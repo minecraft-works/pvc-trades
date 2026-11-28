@@ -1,6 +1,7 @@
 /**
- * Right-click menu on a trade row: copy the shop's coordinates, or a sentence
- * about the trade that can be pasted in chat.
+ * Right-click menu on a trade row: copy the shop's coordinates, a sentence
+ * about the trade that can be pasted in chat, or an advertisement. On a
+ * selected row the menu acts on every selected trade.
  *
  * @module rendering/trade-context-menu
  */
@@ -8,7 +9,7 @@
 import { html } from 'lit-html';
 
 import { CONTEXT_MENU } from '../constants.js';
-import { formatChatMessage, formatCoordinates } from '../trade-share.js';
+import { formatAdvertisement, formatChatMessages, formatCoordinatesList } from '../trade-share.js';
 import type { FilterResult } from '../types.js';
 import { replaceContent } from './render.js';
 
@@ -20,17 +21,18 @@ export interface MenuPosition {
 
 /** Public API of the trade context menu */
 export interface TradeContextMenu {
-    /** Open the menu for a trade; closing it returns focus to `row` */
-    open: (result: FilterResult, position: MenuPosition, row: HTMLElement) => void;
+    /** Open the menu for trades; closing it returns focus to `row` */
+    open: (results: readonly FilterResult[], position: MenuPosition, row: HTMLElement) => void;
     /** Open the menu on right-click, the Menu key or a long press of `row` */
     bind: (row: HTMLElement, result: FilterResult) => void;
 }
 
 /**
  * Create the context menu. Its element is added to the page on first use.
+ * @param getTargets - Trades a menu opened on `result` acts on: the selection when `result` is part of it, otherwise just `result`
  * @returns The menu handler
  */
-export function createTradeContextMenu(): TradeContextMenu {
+export function createTradeContextMenu(getTargets: (result: FilterResult) => readonly FilterResult[]): TradeContextMenu {
     let menu: HTMLElement | undefined;
     let closeCurrent: (() => void) | undefined;
 
@@ -52,7 +54,7 @@ export function createTradeContextMenu(): TradeContextMenu {
         element.style.top = `${top}px`;
     }
 
-    function open(result: FilterResult, position: MenuPosition, row: HTMLElement): void {
+    function open(results: readonly FilterResult[], position: MenuPosition, row: HTMLElement): void {
         closeCurrent?.();
         const element = getMenu();
         const abort = new AbortController();
@@ -79,9 +81,12 @@ export function createTradeContextMenu(): TradeContextMenu {
             if (event.currentTarget instanceof HTMLElement) { void copy(text, event.currentTarget); }
         };
 
+        const trades = results.map(result => result.trade);
+        const suffix = results.length > 1 ? ` (${results.length} trades)` : '';
         replaceContent(element, html`
-            <button type="button" role="menuitem" data-copy="coordinates" @click=${onCopy(formatCoordinates(result.trade))}>Copy coordinates</button>
-            <button type="button" role="menuitem" data-copy="message" @click=${onCopy(formatChatMessage(result))}>Copy chat message</button>
+            <button type="button" role="menuitem" data-copy="coordinates" @click=${onCopy(formatCoordinatesList(trades))}>Copy coordinates${suffix}</button>
+            <button type="button" role="menuitem" data-copy="message" @click=${onCopy(formatChatMessages(results))}>Copy chat message${suffix}</button>
+            <button type="button" role="menuitem" data-copy="advertisement" @click=${onCopy(formatAdvertisement(results))}>Copy advertisement${suffix}</button>
         `);
         element.classList.remove('hidden');
         // A text selection left by the press would show the browser's own toolbar over the menu
@@ -134,7 +139,7 @@ export function createTradeContextMenu(): TradeContextMenu {
             start = { x: event.clientX, y: event.clientY };
             timer = setTimeout(() => {
                 longPressed = true;
-                open(result, start, row);
+                open(getTargets(result), start, row);
             }, CONTEXT_MENU.LONG_PRESS_MS);
         });
         row.addEventListener('pointermove', (event) => {
@@ -160,7 +165,7 @@ export function createTradeContextMenu(): TradeContextMenu {
             // Opened from the keyboard (Menu key, Shift+F10) there is no pointer position
             const { left, bottom } = row.getBoundingClientRect();
             const fromKeyboard = event.clientX === 0 && event.clientY === 0;
-            open(result, fromKeyboard ? { x: left, y: bottom } : { x: event.clientX, y: event.clientY }, row);
+            open(getTargets(result), fromKeyboard ? { x: left, y: bottom } : { x: event.clientX, y: event.clientY }, row);
         });
     }
 

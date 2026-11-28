@@ -873,12 +873,30 @@ function setupTradeRowClickHandler(): void {
             return;
         }
 
+        // Ctrl/Cmd+click toggles the row in the selection, Shift+click selects a range
+        if (event.ctrlKey || event.metaKey) {
+            renderer.selectRow(row, 'toggle');
+            return;
+        }
+        if (event.shiftKey) {
+            renderer.selectRow(row, 'range');
+            return;
+        }
+
         // Click anywhere else on row → open map dialog
         shopMapDialog.open(x, y, z, world);
     });
 
+    // Shift+click extends a selection: keep the browser from selecting text as well
+    results.addEventListener('mousedown', (event) => {
+        if (event.shiftKey && event.target instanceof Element && event.target.closest(`.${CSS_CLASSES.TRADE_ROW}`)) {
+            event.preventDefault();
+        }
+    });
+
     // Keyboard on a focused row: Enter opens the map, arrows move between rows,
-    // Esc (or ↑ on the top row) returns to the search field
+    // Esc clears the selection, then (or ↑ on the top row) returns to the search field.
+    // Ctrl+Space toggles the row, Shift+arrows extend the selection, Ctrl+A selects all.
     results.addEventListener('keydown', (event) => {
         const row = event.target;
         if (!(row instanceof HTMLElement) || !row.classList.contains(CSS_CLASSES.TRADE_ROW)) { return; }
@@ -893,6 +911,10 @@ function setupTradeRowClickHandler(): void {
             row.querySelector<HTMLElement>('.add-to-cart-btn')?.click();
             return;
         }
+        if (handleRowSelectionKey(event, row)) {
+            event.preventDefault();
+            return;
+        }
         const target = getRowKeyTarget(row, event.key);
         if (!target) { return; }
         event.preventDefault();
@@ -902,6 +924,43 @@ function setupTradeRowClickHandler(): void {
             target.focus();
         }
     });
+}
+
+/**
+ * Shift+arrow: extend the selection to the neighbouring row and focus it
+ * @param event - Keydown event
+ * @param row - The focused trade row
+ */
+function extendSelectionByKey(event: KeyboardEvent, row: HTMLElement): void {
+    const next = event.key === 'ArrowDown' ? row.nextElementSibling : row.previousElementSibling;
+    if (next instanceof HTMLElement && next.classList.contains(CSS_CLASSES.TRADE_ROW)) {
+        renderer.selectRow(next, 'range', row);
+        next.focus();
+    }
+}
+
+/**
+ * Selection shortcuts on a focused trade row
+ * @param event - Keydown event
+ * @param row - The focused trade row
+ * @returns True if the key was a selection shortcut and has been handled
+ */
+function handleRowSelectionKey(event: KeyboardEvent, row: HTMLElement): boolean {
+    const withCommandKey = event.ctrlKey || event.metaKey;
+    if (withCommandKey && event.key === ' ') {
+        renderer.selectRow(row, 'toggle');
+        return true;
+    }
+    if (withCommandKey && event.key.toLowerCase() === 'a') {
+        renderer.selectAll();
+        return true;
+    }
+    if (event.key === 'Escape') { return renderer.clearSelection(); }
+    if (event.shiftKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+        extendSelectionByKey(event, row);
+        return true;
+    }
+    return false;
 }
 
 /**
