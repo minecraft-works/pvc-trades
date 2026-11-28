@@ -154,6 +154,11 @@ There are no new buttons. Each search field is the picker for its side:
 - A click or tap outside an open menu only closes it. A backdrop catches it,
   so it doesn't also open the trade row or map underneath; on phones, where
   the menu covers most of the page, the backdrop dims the page.
+- On a touch screen there is no Esc and the menu leaves hardly any backdrop to
+  tap, so a bar at the bottom of the screen ("Show 163 trades") closes it,
+  and so does Back: an open menu takes a history entry of its own, which Back
+  removes while keeping the picks. A menu that changed nothing leaves its
+  entry for the next search to reuse.
 - Esc on a menu opened by a click closes it and keeps the search; while
   typing, Esc clears the field as before. Enter always closes the menu: it
   picks the highlighted row, if any (a category or filter too, which a click

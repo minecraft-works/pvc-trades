@@ -10,6 +10,8 @@
  * - On a touch screen the first touch in the open list hides the keyboard
  *   (the field lets go of focus) and the list stays open, so browsing gets
  *   the whole screen; tapping the field again brings the keyboard back.
+ *   A bar at the bottom closes the menu, and so does Back (url-sync.ts), which
+ *   keeps what was picked (see menu-backdrop.ts).
  * - In a submenu, typing narrows its list (text already in the field is kept
  *   and put back on leaving); Backspace or ← with nothing typed goes back.
  *
@@ -25,6 +27,7 @@
 
 import { QUICK_SEARCH } from '../constants.js';
 import { parseExactQuery, rankSuggestions } from '../search/query.js';
+import { getDoneBarTop, hideBackdrop, showBackdrop } from './menu-backdrop.js';
 
 /** Colour family of a scope option: item lens, shop/owner, or trade filter */
 export type ScopeTone = 'what' | 'who' | 'how';
@@ -130,49 +133,6 @@ const CLOSED: Mode = { kind: 'closed' };
 const ARIA_LABEL = 'aria-label';
 
 let instanceCount = 0;
-
-/**
- * Layer behind an open list, shared by both fields. A click or tap outside
- * the list only closes it, instead of also opening what lies underneath
- * (a trade row, the map) — on a phone the list covers most of the page.
- */
-let backdrop: HTMLElement | undefined;
-/** Closes the list that is open, if any */
-let dismissOpenList: (() => void) | undefined;
-
-function getBackdrop(): HTMLElement {
-    if (backdrop) { return backdrop; }
-    const element = document.createElement('div');
-    element.className = 'search-menu-backdrop hidden';
-    element.setAttribute('aria-hidden', 'true');
-    // Keep focus in the field: its blur would close the list before the click lands here
-    element.addEventListener('mousedown', (event) => { event.preventDefault(); });
-    element.addEventListener('click', () => { dismissOpenList?.(); });
-    document.body.append(element);
-    backdrop = element;
-    return element;
-}
-
-/**
- * Show the backdrop for an open list
- * @param dismiss - Closes that list
- */
-function showBackdrop(dismiss: () => void): void {
-    // The other field's list can still be open while browsing it by touch (the field let go of focus)
-    if (dismissOpenList && dismissOpenList !== dismiss) { dismissOpenList(); }
-    dismissOpenList = dismiss;
-    getBackdrop().classList.remove('hidden');
-}
-
-/**
- * Hide the backdrop when the list it belongs to closes
- * @param dismiss - Closes that list
- */
-function hideBackdrop(dismiss: () => void): void {
-    if (dismissOpenList !== dismiss) { return; }
-    dismissOpenList = undefined;
-    getBackdrop().classList.add('hidden');
-}
 
 /**
  * Fill a menu row: an optional leading symbol, the label and muted detail
@@ -393,8 +353,8 @@ export function createAutocomplete(
         list.setAttribute(ARIA_LABEL, isMenu ? 'Search options' : 'Item suggestions');
         input.setAttribute('aria-expanded', String(isOpen));
         if (isOpen) {
-            fitAboveKeyboard();
             showBackdrop(dismiss);
+            fitAboveKeyboard();
         } else {
             hideBackdrop(dismiss);
         }
@@ -402,15 +362,16 @@ export function createAutocomplete(
     }
 
     /**
-     * Keep the open list above a phone's on-screen keyboard. The keyboard only
-     * shrinks the visual viewport, which CSS viewport units don't follow, so
-     * the room below the list's top goes to its max-height (--menu-room).
+     * Keep the open list above a phone's on-screen keyboard and the bar that
+     * closes the menu. The keyboard only shrinks the visual viewport, which CSS
+     * viewport units don't follow, so the room below the list's top goes to
+     * its max-height (--menu-room).
      */
     function fitAboveKeyboard(): void {
         if (list.classList.contains('hidden')) { return; }
         const viewport = globalThis.visualViewport;
         const visibleBottom = viewport ? viewport.offsetTop + viewport.height : globalThis.innerHeight;
-        const room = visibleBottom - list.getBoundingClientRect().top - QUICK_SEARCH.MENU_KEYBOARD_GAP_PX;
+        const room = Math.min(visibleBottom, getDoneBarTop() ?? visibleBottom) - list.getBoundingClientRect().top - QUICK_SEARCH.MENU_KEYBOARD_GAP_PX;
         list.style.setProperty('--menu-room', `${String(Math.round(Math.max(room, QUICK_SEARCH.MENU_MIN_HEIGHT_PX)))}px`);
     }
 
