@@ -17,7 +17,7 @@ import {
     SORT,
 } from '../constants.js';
 import { getItemFacts, withoutLeadingSize } from '../item-facts.js';
-import { formatTradeCostNames, getCostParts, highlightSegments } from '../library.js';
+import { formatTradeCost, formatTradeCostNames, getCostParts, highlightSegments } from '../library.js';
 import { getTradeKey, isNether } from '../map/map-math.js';
 import { getOverworldDistanceFromOrigin } from '../routing/route-optimizer.js';
 import { isEstimate } from '../search/deviation.js';
@@ -94,13 +94,22 @@ function getElement<T extends HTMLElement = HTMLElement>(id: string): T {
 // ============================================================================
 
 /**
- * Get cost display info for a trade (handles multi-item costs)
+ * Get cost display info for a trade (handles multi-item costs).
+ * The first amount fills the amount column; later amounts stay next to their
+ * own item name, so "2 Gold ingot + 6 Iron ingot" reads as one cost.
  * @param t - Trade to extract cost info from
- * @returns Formatted cost amount and name strings for display
+ * @returns Formatted cost amount, name and tooltip strings for display
  */
-function getCostDisplayInfo(t: Trade): { costAmt: string; costName: string } {
+export function getCostDisplayInfo(t: Readonly<Pick<Trade, 'item1' | 'item2'>>): { costAmt: string; costName: string; costTitle: string } {
     const parts = getCostParts(t);
-    return { costAmt: parts.map(part => part.amount).join('+'), costName: formatTradeCostNames(t) };
+    const first = parts[0];
+    if (!first) { throw new Error('Trade cost is missing'); }
+    const remainingNames = parts.slice(1).map(part => `${part.amount} ${part.name}`);
+    return {
+        costAmt: String(first.amount),
+        costName: [first.name, ...remainingNames].join(' + '),
+        costTitle: formatTradeCost(t),
+    };
 }
 
 /**
@@ -416,7 +425,7 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
      */
     function buildTradeRowTemplate(result: FilterResult, info: { isFavorite: boolean; starClass: string; inCartClass: string; tradeKey: string }): TemplateResult {
         const { trade: t, matchResult, matchCost, displayName, displayAmount } = result;
-        const { costAmt, costName } = getCostDisplayInfo(t);
+        const { costAmt, costName, costTitle } = getCostDisplayInfo(t);
         const costDisplay = highlight(withoutLeadingSize(costName, getItemFacts(t.item1).size), matchCost ? currentGiveRegex : undefined);
         const wantHighlight = matchResult ? currentWantRegex : undefined;
         const resultDisplay = highlight(withoutLeadingSize(displayName, getItemFacts(t.resultItem).size), wantHighlight);
@@ -451,7 +460,7 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
             <span class="col result-amt" role="gridcell">${displayAmount}</span>
             <span class="col result-name" role="gridcell" title="${resultLabel.title}">${getFactBadge([t.resultItem], 'size')}<span class="name-text">${resultDisplay}</span>${resultLabel.content}${getFactBadge([t.resultItem], 'restriction')}${resultInfoIcon}</span>
             <span class="col cost-amt" role="gridcell">${costAmt}</span>
-            <span class="col cost-name" role="gridcell" title="${costName}">${getFactBadge([t.item1, t.item2], 'size')}<span class="name-text">${costDisplay}</span>${getFactBadge([t.item1, t.item2], 'restriction')}${costInfoIcon}${getUnitPrice(t, displayAmount)}</span>
+            <span class="col cost-name" role="gridcell" title="${costTitle}">${getFactBadge([t.item1, t.item2], 'size')}<span class="name-text">${costDisplay}</span>${getFactBadge([t.item1, t.item2], 'restriction')}${costInfoIcon}${getUnitPrice(t, displayAmount)}</span>
             <span class="col dev ${devClass}" role="gridcell" title="${dealTitle}">${devText}</span>
             <span class="col stock ${stockClass}" role="gridcell" title=${stockTitle}>${realStock ?? '∞'}</span>
             <span class="col coord distance" role="gridcell" title="${distanceTitle}">${Math.round(getOverworldDistanceFromOrigin(t))}</span>
