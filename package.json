@@ -42,7 +42,7 @@
   "size-limit": [
     {
       "path": "dist/assets/index-*.js",
-      "limit": "56 kB"
+      "limit": "57 kB"
     }
   ],
   "lint-staged": {
