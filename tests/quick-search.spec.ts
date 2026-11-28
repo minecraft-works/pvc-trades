@@ -411,6 +411,52 @@ test.describe('Field menu on a touch screen', () => {
         await expect(page.locator(WANT_MENU)).toBeHidden();
         await expect(page.locator('#searchGive-suggestions')).toBeVisible();
     });
+
+    test('a bar below the menu closes it and shows how many trades the picks leave', async ({ page }) => {
+        await page.locator(WANT).tap();
+        await page.locator(`${WANT_MENU} .search-suggestion-action`, { hasText: 'Food' }).tap();
+        const done = page.locator('.search-menu-done');
+        await expect(done).toHaveText(/^Show \d+ trades?$/);
+
+        // The list ends above the bar, so its last rows aren't hidden behind it
+        const menuBottom = await page.locator(WANT_MENU).evaluate(element => element.getBoundingClientRect().bottom);
+        const barTop = await done.evaluate(element => element.getBoundingClientRect().top);
+        expect(menuBottom).toBeLessThanOrEqual(barTop);
+
+        await done.tap();
+        await expect(page.locator(WANT_MENU)).toBeHidden();
+        await expect(done).toBeHidden();
+        await expect(page.locator(pill('lens-buy'))).toBeVisible();
+    });
+
+    test('Back closes the menu and keeps what was picked', async ({ page }) => {
+        const start = page.url();
+        await page.locator(WANT).tap();
+        await page.locator(`${WANT_MENU} .search-suggestion-action`, { hasText: 'Food' }).tap();
+        await expect(page).toHaveURL(/lens=/);
+        const searched = page.url();
+
+        await page.goBack();
+        await expect(page.locator(WANT_MENU)).toBeHidden();
+        await expect(page.locator(pill('lens-buy'))).toBeVisible();
+        expect(page.url()).toBe(searched);
+
+        // The next Back is the usual one: the search before the menu
+        await page.goBack();
+        await expect(page.locator(pill('lens-buy'))).toBeHidden();
+        expect(page.url()).toBe(start);
+    });
+
+    test('Back after opening a menu and picking nothing leaves no extra history entry', async ({ page }) => {
+        const start = page.url();
+        await page.locator(WANT).tap();
+        await expect(page.locator(WANT_MENU)).toBeVisible();
+        await page.goBack();
+        await expect(page.locator(WANT_MENU)).toBeHidden();
+        expect(page.url()).toBe(start);
+        await page.locator(WANT).tap();
+        await expect(page.locator(WANT_MENU)).toBeVisible();
+    });
 });
 
 test.describe('Shulkers only', () => {

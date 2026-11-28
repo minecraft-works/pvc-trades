@@ -146,7 +146,7 @@ Rules:
   `getRealStock()`, never `displayStock` (ADR-024). Localhost data has none,
   so tests add them via `tests/helpers/admin-shop-mocks.ts`.
 - **Bundle budget:** initial JS ~66 kB gzip (~57 kB brotli); `size-limit`
-  fails CI above 57 kB brotli. Prefer small in-house code over new runtime
+  fails CI above 58 kB brotli. Prefer small in-house code over new runtime
   dependencies, and load heavy features on demand (ADR-021).
 - Thresholds live in `constants.ts`, e.g. `NAVIGATION.ARRIVAL_THRESHOLD`
   (auto-advance at 8 blocks). Search input is debounced to one search per

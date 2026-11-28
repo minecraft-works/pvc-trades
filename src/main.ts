@@ -59,6 +59,7 @@ import { createLiveNavigationHandler,createNavMapHandler, createNavState, create
 import type { Autocomplete } from './quick-search/autocomplete.js';
 import { createAutocomplete } from './quick-search/autocomplete.js';
 import { createFieldMenu, type FieldMenuDeps } from './quick-search/field-menu.js';
+import { onMenuVisibilityChange } from './quick-search/menu-backdrop.js';
 import { createScopePills, handleFilterShortcut, type ScopePills } from './quick-search/scope-pills.js';
 import type { UrlSearchState, UrlSync } from './quick-search/url-sync.js';
 import { createUrlSync } from './quick-search/url-sync.js';
@@ -520,7 +521,12 @@ function setupQuickSearch(): void {
     urlSync = createUrlSync({
         getState: () => ({ buy: wantInput.value, pay: giveInput.value, scope: searchScopeStore.get() }),
         applyState: applySearchState,
+        closeMenus: () => {
+            wantAutocomplete.close();
+            giveAutocomplete.close();
+        },
     });
+    onMenuVisibilityChange((open) => { if (open) { urlSync.menuOpened(); } else { urlSync.menuClosed(); } });
 }
 
 /** Wire up search input fields, clear buttons, and swap button */
