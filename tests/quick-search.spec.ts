@@ -219,6 +219,26 @@ test.describe('Trade filters', () => {
     }
 });
 
+test('pairs each amount with its item in a two-item cost', async ({ page }) => {
+    await openApp(page, '', {
+        data: [{
+            location: '0.0, 64.0, 0.0',
+            world: 'world',
+            recipes: [{
+                resultItem: { type: 'DIAMOND', name: '', amount: 1 },
+                item1: { type: 'GOLD_INGOT', name: '', amount: 2 },
+                item2: { type: 'IRON_INGOT', name: '', amount: 6 },
+                stock: 5,
+            }],
+        }],
+    });
+
+    const row = page.locator(ROW);
+    await expect(row.locator('.cost-amt')).toHaveText('2');
+    await expect(row.locator('.cost-name .name-text')).toHaveText('Gold ingot + 6 Iron ingot');
+    await expect(row.locator('.cost-name')).toHaveAttribute('title', '2× Gold ingot + 6× Iron ingot');
+});
+
 test.describe('Lenses', () => {
     test.beforeEach(async ({ page }) => { await openApp(page); });
 
