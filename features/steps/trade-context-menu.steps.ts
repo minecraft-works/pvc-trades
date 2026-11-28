@@ -45,8 +45,32 @@ When('I long-press the first trade', async ({ page }) => {
     await row.dispatchEvent('click', point);
 });
 
+When('I focus the first trade', async ({ page }) => {
+    await page.locator(FIRST_ROW).first().focus();
+});
+
+When('I Ctrl+click the first trade', async ({ page }) => {
+    await page.locator(FIRST_ROW).first().locator('.result-name').click({ modifiers: ['Control'] });
+});
+
+When('I Shift+click the third trade', async ({ page }) => {
+    await page.locator(FIRST_ROW).nth(2).locator('.result-name').click({ modifiers: ['Shift'] });
+});
+
 When('I choose {string} from the context menu', async ({ page }, label: string) => {
     await page.locator(MENU).getByRole('menuitem', { name: label }).click();
+});
+
+Then('{int} trade(s) should be selected', async ({ page }, count: number) => {
+    await expect(page.locator('.trade-row.selected')).toHaveCount(count);
+});
+
+Then('the clipboard should hold an advertisement listing {int} trade(s)', async ({ page }, count: number) => {
+    await expect.poll(async () => {
+        const text = await readClipboard(page);
+        return text.split('\n').filter(line => line.includes(' -> ')).length;
+    }).toBe(count);
+    expect(await readClipboard(page)).toContain('**Selling:**');
 });
 
 Then('the clipboard should hold the coordinates of the first trade', async ({ page }) => {

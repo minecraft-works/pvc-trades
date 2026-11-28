@@ -35,6 +35,7 @@ import type {
 } from '../types.js';
 import { replaceContent } from './render.js';
 import { createTradeContextMenu, type TradeContextMenu } from './trade-context-menu.js';
+import { TradeSelection } from './trade-selection.js';
 import { createVirtualList, type VirtualList } from './virtual-list.js';
 
 // ============================================================================
@@ -71,6 +72,16 @@ export interface TradeRendererHandler {
     updateSortArrows: () => void;
     /** Whether the "cart only" filter is active */
     isFilterCartOnly: () => boolean;
+    /**
+     * Change which rows are selected. "toggle" flips `row` (Ctrl/Cmd+click);
+     * "range" selects from the anchor to `row` (Shift+click or Shift+arrow),
+     * starting at `from` when nothing anchors the range yet.
+     */
+    selectRow: (row: HTMLElement, mode: 'toggle' | 'range', from?: HTMLElement) => void;
+    /** Select every trade in the results */
+    selectAll: () => void;
+    /** Deselect everything; returns whether anything was selected */
+    clearSelection: () => boolean;
 }
 
 // ============================================================================
@@ -245,6 +256,16 @@ function onActivate(element: Readonly<Element>, handler: () => void): void {
     });
 }
 
+/**
+ * Show whether a trade row is selected
+ * @param row - Trade row element
+ * @param selected - Whether the row is part of the selection
+ */
+function setRowSelected(row: HTMLElement, selected: boolean): void {
+    row.classList.toggle('selected', selected);
+    row.setAttribute('aria-selected', String(selected));
+}
+
 // ============================================================================
 // Factory
 // ============================================================================
@@ -264,9 +285,55 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
     let currentWantRegex: RegExp | undefined;
     let currentGiveRegex: RegExp | undefined;
     let contextMenu: TradeContextMenu | undefined;
+    const selection = new TradeSelection();
+    let currentResults: readonly FilterResult[] = [];
+    let keyedResults: readonly { key: string; result: FilterResult }[] | undefined;
+
+    /**
+     * Results with their trade keys, computed on first use after each render
+     * @returns Every result in display order
+     */
+    function getKeyedResults(): readonly { key: string; result: FilterResult }[] {
+        keyedResults ??= currentResults.map(result => ({ key: getTradeKey(result.trade), result }));
+        return keyedResults;
+    }
+
+    function getSelectedResults(): FilterResult[] {
+        return getKeyedResults().filter(({ key }) => selection.has(key)).map(({ result }) => result);
+    }
+
+    function syncSelection(): void {
+        for (const row of document.querySelectorAll<HTMLElement>(`#results .${CSS_CLASSES.TRADE_ROW}`)) {
+            setRowSelected(row, selection.has(row.dataset.tradeKey ?? ''));
+        }
+    }
+
+    function selectRow(row: HTMLElement, mode: 'toggle' | 'range', from?: HTMLElement): void {
+        const key = row.dataset.tradeKey;
+        if (!key) { return; }
+        if (mode === 'toggle') {
+            selection.toggle(key);
+        } else {
+            selection.selectRange(getKeyedResults().map(entry => entry.key), key, from?.dataset.tradeKey);
+        }
+        syncSelection();
+    }
+
+    function selectAll(): void {
+        selection.selectAll(getKeyedResults().map(entry => entry.key));
+        syncSelection();
+    }
+
+    function clearSelection(): boolean {
+        const hadSelection = selection.size > 0;
+        selection.clear();
+        if (hadSelection) { syncSelection(); }
+        return hadSelection;
+    }
 
     function getContextMenu(): TradeContextMenu {
-        contextMenu ??= createTradeContextMenu();
+        contextMenu ??= createTradeContextMenu(result =>
+            selection.has(getTradeKey(result.trade)) ? getSelectedResults() : [result]);
         return contextMenu;
     }
     /** Valid sort column identifiers for dataset.col type narrowing */
@@ -492,6 +559,7 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
         row.dataset.tradeKey = tradeKey;
 
         const info = applyTradeRowClasses(row, tradeKey, t);
+        setRowSelected(row, selection.has(tradeKey));
         // A new element per row: rendered once, never diffed
         render(buildTradeRowTemplate(result, { ...info, tradeKey }), row);
 
@@ -504,6 +572,10 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
         // Update global regex state for the row renderer
         currentWantRegex = wantRegex;
         currentGiveRegex = giveRegex;
+        currentResults = results;
+        keyedResults = undefined;
+        // Rows that dropped out of the results can't be copied from view
+        if (selection.size > 0) { selection.retain(new Set(getKeyedResults().map(entry => entry.key))); }
 
         const status = document.querySelector('#results-status');
         if (status) {
@@ -530,6 +602,9 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
     }
 
     return {
+        selectRow,
+        selectAll,
+        clearSelection,
         renderHeader,
         renderResults,
         updateSortArrows,

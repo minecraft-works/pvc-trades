@@ -20,6 +20,40 @@ Feature: Trade row context menu
     Then the clipboard should hold a sentence with the item, the cost and the coordinates of the first trade
 
   @context-menu
+  Scenario: Copy an advertisement for a trade
+    When I right-click the first trade
+    And I choose "Copy advertisement" from the context menu
+    Then the clipboard should hold an advertisement listing 1 trade
+
+  @context-menu @selection
+  Scenario: Ctrl+click and Shift+click select trades without opening the map
+    When I Ctrl+click the first trade
+    Then 1 trade should be selected
+    When I Shift+click the third trade
+    Then 3 trades should be selected
+    And the map dialog should be closed
+
+  @context-menu @selection
+  Scenario: Advertise several selected trades at once
+    When I Ctrl+click the first trade
+    And I Shift+click the third trade
+    And I right-click the first trade
+    And I choose "Copy advertisement" from the context menu
+    Then the clipboard should hold an advertisement listing 3 trades
+
+  @context-menu @selection @keyboard
+  Scenario: Select trades with the keyboard only
+    When I focus the first trade
+    And I press "Control+Space"
+    And I press "Shift+ArrowDown"
+    And I press "Shift+ArrowDown"
+    Then 3 trades should be selected
+    When I press "Shift+ArrowUp"
+    Then 2 trades should be selected
+    When I press "Escape"
+    Then 0 trades should be selected
+
+  @context-menu
   Scenario: A long press on a trade opens the context menu instead of the map
     When I long-press the first trade
     Then the context menu should be visible
