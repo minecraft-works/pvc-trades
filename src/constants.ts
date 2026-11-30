@@ -232,6 +232,30 @@ export const COLUMNS = {
 } as const;
 
 // ============================================================================
+// Real-user Monitoring (ADR-028)
+// ============================================================================
+
+/** Sampling and size limits of the anonymous performance and error reports */
+export const RUM = {
+    /** Share of page views that report Core Web Vitals (errors are reported on every consenting view) */
+    VITALS_SAMPLE_RATE: 0.25,
+    /** Events in one report; the Worker enforces the same limit (workers/telemetry/index.ts) */
+    MAX_EVENTS: 20,
+    /** Longest error message sent; the Worker enforces the same limit */
+    MAX_MESSAGE_CHARS: 160,
+    /** Wait after the first data load before the reporter loads, so it does not compete with rendering */
+    IDLE_DELAY_MS: 2000,
+} as const;
+
+/** Limits of the error buffer, which is in the initial bundle (so apart from `RUM`, which is not) */
+export const RUM_BUFFER = {
+    /** Distinct errors kept per page view */
+    MAX_ERRORS: 10,
+    /** Longest raw error text kept in memory before it is scrubbed */
+    MAX_RAW_CHARS: 600,
+} as const;
+
+// ============================================================================
 // Watchlist Price Alerts (ADR-030)
 // ============================================================================
 
