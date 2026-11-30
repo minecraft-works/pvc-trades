@@ -7,10 +7,10 @@
  */
 
 import { ALERTS } from '../constants.js';
-import { getTradeKey } from '../map/map-math.js';
 import { isEstimate } from '../search/deviation.js';
 import { getRealStock } from '../search/shop-filter.js';
 import type { AlertSeenState } from '../stores/alert-seen-store.js';
+import { getTradeKey } from '../trade-key.js';
 import type { DeviationResult, FavoriteItem, Trade } from '../types.js';
 import { getPairPrice, type PairLot } from '../valuation/item-identity.js';
 
