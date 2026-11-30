@@ -94,6 +94,16 @@ export const DASHBOARD = {
 } as const;
 
 // ============================================================================
+// Shop Data Refresh
+// ============================================================================
+
+/** Background refresh of the shop data (the interval itself is `dataRefreshMs` in config.json) */
+export const DATA_REFRESH = {
+    /** A refresh that hasn't finished downloading after this long is aborted and retried next time */
+    FETCH_TIMEOUT_MS: 30_000,
+} as const;
+
+// ============================================================================
 // Quick Search
 // ============================================================================
 

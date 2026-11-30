@@ -14,7 +14,7 @@ import { cleanLoreLine, isCosmeticEnchant } from '../item-facts.js';
 import { replaceContent } from '../rendering/render.js';
 import type { Item,Trade } from '../types.js';
 import { parseShulkerContents } from '../valuation/item-identity.js';
-import { setupDialogBackdropClose } from './dialog-utilities.js';
+import { openDialog } from './dialog-utilities.js';
 
 // ============================================================================
 // Formatting Helpers
@@ -146,9 +146,6 @@ export function createTradeDetailsHandler(options: TradeDetailsOptions): (row: H
         const closeButton = dialog.querySelector('#close-trade-details');
         closeButton?.addEventListener('click', () => dialog.close(), { once: true });
 
-        // Set up backdrop close
-        setupDialogBackdropClose(dialog);
-
-        dialog.showModal();
+        openDialog(dialog);
     };
 }

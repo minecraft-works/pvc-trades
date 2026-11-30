@@ -14,8 +14,10 @@
 import { html } from 'lit-html';
 import { z } from 'zod/mini';
 
+import { DATA_REFRESH } from '../constants.js';
 import { processTrade } from '../library.js';
 import { getTradeKey } from '../map/map-math.js';
+import { createVisibilityPoller, type VisibilityPoller } from '../polling/visibility-poller.js';
 import { replaceContent } from '../rendering/render.js';
 import { createDeviationCalculator } from '../search/index.js';
 import { getConfig, loadBaseItems, loadConfig, loadFixedRatios } from '../stores/index.js';
@@ -30,6 +32,7 @@ import {
     ShopDataSchema,
 } from '../types.js';
 import { buildValuation, type Valuation } from '../valuation/valuation.js';
+import { fetchShopPayload, getValidator, reuseInFlight } from './shop-fetch.js';
 
 // ============================================================================
 // Dependency & Handler interfaces
@@ -95,10 +98,12 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
     let valuation: Valuation | undefined;
     let getDeviation = createDeviationCalculator(valuation);
     const newTradeKeys = new Set<string>();
-    let _shopRefreshInterval: ReturnType<typeof setInterval> | undefined;
+    let refreshPoller: VisibilityPoller | undefined;
     let lastUpdated: Date | undefined;
     /** Raw body of the last processed shop data, to skip refreshes that bring no changes */
     let lastPayload: string | undefined;
+    /** Cache validator (ETag or Last-Modified) of the last processed shop data */
+    let lastValidator: string | undefined;
 
     function processShops(shops: readonly Shop[]): void {
         allTrades = [];
@@ -135,28 +140,32 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
     /**
      * Refresh shop data from remote API.
      * Returns the number of new trades detected and marks them for highlighting.
+     * @param signal - Aborts the refresh (the poller's, or a timeout when called directly)
      * @returns Number of new trades detected since the last load
      */
-    async function refreshShopData(): Promise<number> {
+    async function refreshOnce(signal: AbortSignal = AbortSignal.timeout(DATA_REFRESH.FETCH_TIMEOUT_MS)): Promise<number> {
         try {
-            const config = getConfig();
-            // Revalidate with the server: unchanged data comes back as a 304 from the HTTP cache
-            const response = await fetch(config.dataUrl, { cache: 'no-cache' });
+            const result = await fetchShopPayload({
+                url: getConfig().dataUrl,
+                fetch: (input, init) => fetch(input, init),
+                signal,
+                lastValidator,
+                lastPayload,
+            });
 
-            if (!response.ok) {
-                console.warn('Failed to refresh shop data:', response.status);
+            if (result.kind === 'failed') {
+                console.warn('Failed to refresh shop data:', result.status);
                 showFreshness(true);
                 return 0;
             }
-
-            const payload = await response.text();
-            if (payload === lastPayload) {
+            if (result.kind === 'unchanged') {
+                lastValidator = result.validator;
                 lastUpdated = new Date();
                 showFreshness(false);
                 return newTradeKeys.size;
             }
 
-            const json: unknown = JSON.parse(payload);
+            const json: unknown = JSON.parse(result.payload);
             const parsed = ShopDataSchema.safeParse(json);
             if (!parsed.success) {
                 console.warn('Invalid shop data format');
@@ -165,7 +174,8 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             }
 
             const data = parsed.data;
-            lastPayload = payload;
+            lastPayload = result.payload;
+            lastValidator = result.validator;
 
             // Track existing trade keys before processing new data
             const existingTradeKeys = new Set(allTrades.map(t => getTradeKey(t)));
@@ -202,6 +212,9 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
         }
     }
 
+    /** Overlapping calls (poller, tests) share one refresh, so an older response never lands last */
+    const refreshShopData = reuseInFlight(refreshOnce);
+
     /** Replace the results with a load error and a retry button */
     function showLoadError(): void {
         const results = deps.getElement('results');
@@ -219,40 +232,60 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
         `);
     }
 
+    /**
+     * Fetch everything the first render needs. Only the shop data waits for
+     * the config (it has the data URL); the other files load alongside it.
+     * @returns Shop data body, its cache validator, shops and mapping rules
+     */
+    async function fetchInitialData(): Promise<{ payload: string; validator: string | undefined; shops: readonly Shop[]; rules: MappingRule[] }> {
+        const mappingRequest = fetch('trade_conversions.json');
+        const dataRequest = loadConfig().then(() => fetch(getConfig().dataUrl));
+        const [dataResponse, mappingResponse] = await Promise.all([
+            dataRequest,
+            mappingRequest,
+            loadFixedRatios(),
+            loadBaseItems(),
+        ]);
+
+        if (!dataResponse.ok || !mappingResponse.ok) {
+            throw new Error('Failed to load shop data');
+        }
+
+        const payload = await dataResponse.text();
+        const dataJson: unknown = JSON.parse(payload);
+        const mappingJson: unknown = await mappingResponse.json();
+
+        const dataParsed = ShopDataSchema.safeParse(dataJson);
+        const mappingParsed = z.array(MappingRuleSchema).safeParse(mappingJson);
+
+        if (!dataParsed.success || !mappingParsed.success) {
+            throw new Error('Invalid shop data or mapping rules format');
+        }
+        return { payload, validator: getValidator(dataResponse.headers), shops: dataParsed.data.data, rules: mappingParsed.data };
+    }
+
+    /** Refresh in the background while the page is visible, without overlapping refreshes */
+    function startRefreshing(): void {
+        const intervalMs = getConfig().dataRefreshMs;
+        refreshPoller?.stop();
+        refreshPoller = undefined;
+        if (intervalMs > 0) {
+            refreshPoller = createVisibilityPoller({
+                intervalMs,
+                timeoutMs: DATA_REFRESH.FETCH_TIMEOUT_MS,
+                run: async (signal) => { await refreshShopData(signal); },
+            });
+            refreshPoller.start();
+        }
+    }
+
     async function loadShops(): Promise<void> {
         try {
-            // Load config first to get the data URL
-            await Promise.all([
-                loadFixedRatios(),
-                loadBaseItems(),
-                loadConfig(),
-            ]);
-
-            const config = getConfig();
-            const [dataResponse, mappingResponse] = await Promise.all([
-                fetch(config.dataUrl),
-                fetch('trade_conversions.json'),
-            ]);
-
-            if (!dataResponse.ok || !mappingResponse.ok) {
-                throw new Error('Failed to load shop data');
-            }
-
-            const payload = await dataResponse.text();
-            const dataJson: unknown = JSON.parse(payload);
-            const mappingJson: unknown = await mappingResponse.json();
-
-            const dataParsed = ShopDataSchema.safeParse(dataJson);
-            const mappingParsed = z.array(MappingRuleSchema).safeParse(mappingJson);
-
-            if (!dataParsed.success || !mappingParsed.success) {
-                throw new Error('Invalid shop data or mapping rules format');
-            }
-
-            const data = dataParsed.data;
-            lastPayload = payload;
-            mappingRules = mappingParsed.data;
-            processShops(data.data);
+            const initial = await fetchInitialData();
+            lastPayload = initial.payload;
+            lastValidator = initial.validator;
+            mappingRules = initial.rules;
+            processShops(initial.shops);
 
             // Calculate item values for deviation column
             recalculateValues();
@@ -269,11 +302,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             lastUpdated = new Date();
             showFreshness(false);
 
-            // Start background refresh interval
-            if (config.dataRefreshMs && config.dataRefreshMs > 0) {
-                clearInterval(_shopRefreshInterval);
-                _shopRefreshInterval = setInterval(() => void refreshShopData(), config.dataRefreshMs);
-            }
+            startRefreshing();
 
             // Expose refreshShopData for E2E tests (dev server and `--mode e2e` builds, not production)
             if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
