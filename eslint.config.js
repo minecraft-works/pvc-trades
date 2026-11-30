@@ -330,6 +330,16 @@ export default tseslint.config(
             'no-restricted-syntax': 'off'
         }
     },
+    // The telemetry reporter keeps small mutable state (the error buffer, the events of a page view)
+    {
+        files: ['src/telemetry/batch.ts', 'src/telemetry/error-buffer.ts', 'src/telemetry/rum.ts', 'src/telemetry/session.ts', 'src/telemetry/privacy-dialog.ts'],
+        rules: {
+            'functional/immutable-data': 'off',
+            'functional/no-let': 'off',
+            'functional/prefer-immutable-types': 'off',
+            'functional/prefer-tacit': 'off'
+        }
+    },
     // UI/DOM modules legitimately mutate DOM elements and local state
     {
         files: [
