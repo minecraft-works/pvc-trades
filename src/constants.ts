@@ -229,17 +229,9 @@ export const COLUMNS = {
 // Price History (ADR-029)
 // ============================================================================
 
-/** Price history shown in the trade details (src/history) */
-export const HISTORY = {
-    /** Days of history requested for the chart; the Worker snaps any value to 7, 30, 90 or 365 */
-    DEFAULT_DAYS: 30,
-    /** The trend compares the median now with the median this many days ago */
-    TREND_DAYS: 7,
-    /** A trend smaller than this (percent, either way) reads as flat */
-    TREND_FLAT_PCT: 3,
-    /** Fetched histories are reused for this long (the snapshot job runs hourly) */
-    CLIENT_TTL_MS: 600_000,
-} as const;
+// The constants of the price history view are in src/history/history-constants.ts:
+// they are only needed once the trade details load it, so they stay out of the
+// initial bundle (ADR-021).
 
 /** The hourly snapshot job (scripts/history-snapshot.ts) */
 export const HISTORY_SNAPSHOT = {

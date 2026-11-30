@@ -8,13 +8,12 @@
  * @module history/price-history-view
  */
 
-import { html, nothing, render, svg, type TemplateResult } from 'lit-html';
+import { html, nothing, render, type TemplateResult } from 'lit-html';
 
-import { HISTORY } from '../constants.js';
 import type { Trade } from '../types.js';
 import { getPairPrice, type PairLot } from '../valuation/item-identity.js';
-import { currencyDisplayName, formatAmount } from '../valuation/rate-presentation.js';
 import { fetchHistory, type PriceHistory } from './history-client.js';
+import { HISTORY } from './history-constants.js';
 import { type Trend, trendOf } from './price-trend.js';
 import { buildSparkline } from './sparkline.js';
 
@@ -27,10 +26,33 @@ export interface PriceHistoryOptions {
     readonly minShops: number;
 }
 
-/** Chart size in SVG units; the template's viewBox repeats it */
+/** Chart size in SVG units; the template's viewBox and line repeat it */
 const WIDTH = 240;
 const HEIGHT = 56;
 const ARROWS = { up: '▲', down: '▼', flat: '▶' } as const;
+
+// Small copies of the Rates tab's formatting (valuation/rate-presentation.ts): importing it
+// would split that module out of the exchange rates chunk and add a preload map to the app.
+
+/**
+ * A price as shown: whole from 10 up, else two significant digits
+ * @param value - Price, or undefined when unknown
+ * @returns Formatted price, or a dash
+ */
+function formatAmount(value: number | undefined): string {
+    if (value === undefined) { return '\u2014'; }
+    return value.toLocaleString('en-US', value >= 10 ? { maximumFractionDigits: 0 } : { maximumSignificantDigits: 2 });
+}
+
+/**
+ * An item or currency name as shown: first letter capitalised, without the enchantment signature
+ * @param name - Valuation name, e.g. "diamond sword [sharpness 5]"
+ * @returns Name as shown, e.g. "Diamond sword"
+ */
+function currencyDisplayName(name: string): string {
+    const plain = name.split(' [', 1)[0] ?? name;
+    return plain.charAt(0).toUpperCase() + plain.slice(1);
+}
 
 /**
  * Trend in words, e.g. "▼ 12 % in 7 days"
@@ -68,16 +90,15 @@ function historyTemplate(history: PriceHistory, pair: PairLot, minShops: number)
     const range = `low ${formatAmount(chart.low)}, high ${formatAmount(chart.high)}, this offer ${formatAmount(pair.price)} ${unit} each`;
     const label = [`Price history of ${currencyDisplayName(pair.resultName)} in ${unit}: ${heading}`, trendText.text, range].filter(Boolean).join('; ');
     const updated = new Date(history.to * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    const reference = chart.referenceY === undefined
-        ? nothing
-        : svg`<line class="sparkline-reference" x1="0" x2="${WIDTH}" y1="${chart.referenceY}" y2="${chart.referenceY}"></line>`;
+    // Always defined here (a reference was given and there is a scale)
+    const referenceY = chart.referenceY ?? HEIGHT;
 
     return html`
         <figure class="trade-detail-history-figure">
             <figcaption class="trade-detail-history-heading">${heading}${trendText.template}</figcaption>
             <svg class="trade-detail-sparkline" viewBox="0 0 240 56" role="img" aria-label="${label}">
                 <title>${label}</title>
-                ${reference}
+                <line class="sparkline-reference" x1="0" x2="240" y1="${referenceY}" y2="${referenceY}"></line>
                 <path class="sparkline-median" d="${chart.path}"></path>
             </svg>
             <div class="trade-detail-history-range">Low ${formatAmount(chart.low)} · High ${formatAmount(chart.high)} · This offer ${formatAmount(pair.price)} (dashed) · Updated ${updated}</div>

@@ -9,7 +9,7 @@
 
 import { z } from 'zod/mini';
 
-import { HISTORY } from '../constants.js';
+import { HISTORY } from './history-constants.js';
 import type { HistoryPoint } from './price-trend.js';
 
 /** `[ts, median|null, min|null, offers, shops]` */
@@ -19,7 +19,7 @@ const PointSchema = z.tuple([z.number(), z.nullable(z.number()), z.nullable(z.nu
 const PriceHistorySchema = z.looseObject({
     from: z.optional(z.number()),
     to: z.optional(z.number()),
-    points: z._default(z.array(PointSchema), []),
+    points: z.array(PointSchema),
 });
 
 /** A pair's recorded medians over a window */
