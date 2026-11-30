@@ -19,11 +19,13 @@ export interface NavState {
     routePolyline: L.Polyline | undefined;
     playerToNextLine: L.Polyline | undefined;
     stopMarkers: L.Marker[];
-    /** Number of completed stops when the stop markers were drawn */
-    drawnCompletedCount: number;
+    /** {@link completedSignature} of the completed stops when the stop markers were drawn */
+    drawnCompleted: string;
+    /** Stops not completed yet, in route order */
     /** Arrow on the navigating player */
     playerMarker: L.Marker | undefined;
     currentRoute: RouteStop[];
+    /** Every stop on the map, completed ones included, in route order */
     currentWorldRoute: RouteStop[];
     mapWorld: string;
     centerTileX: number;
@@ -43,7 +45,7 @@ export function createNavState(): NavState {
         routePolyline: undefined,
         playerToNextLine: undefined,
         stopMarkers: [],
-        drawnCompletedCount: 0,
+        drawnCompleted: '',
         playerMarker: undefined,
         currentRoute: [],
         currentWorldRoute: [],
@@ -53,6 +55,15 @@ export function createNavState(): NavState {
         animationFrameId: undefined,
         poller: undefined,
     };
+}
+
+/**
+ * The completed stops' trade keys as one string, to tell whether they changed
+ * @param completedKeys - Trade keys of the completed stops
+ * @returns The keys, sorted and joined
+ */
+export function completedSignature(completedKeys: ReadonlySet<string>): string {
+    return [...completedKeys].toSorted((a, b) => a.localeCompare(b)).join('\n');
 }
 
 /**
