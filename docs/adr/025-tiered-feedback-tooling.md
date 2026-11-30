@@ -12,7 +12,7 @@ inflated; CPU seconds are the load-independent figure:
 
 | Step | Before | After |
 |------|--------|-------|
-| ESLint, cold cache, single thread | 168 s CPU | 156 s CPU (oxlint takes over 212 rules) |
+| ESLint, cold cache, single thread | 168 s CPU | 156 s CPU (oxlint takes over 211 rules) |
 | ESLint, cold cache, `--concurrency=auto` | n/a (off by default) | 59 s wall vs 289 s wall single thread (same load), 215 s CPU |
 | ESLint, warm cache | 7.6 s | 5-18 s (load dependent) |
 | oxlint, whole repo | n/a | 1-4 s |
@@ -33,7 +33,7 @@ nothing pinned the Node or npm version or the editor settings.
 
 ## Decision
 
-- **oxlint for fast, non-type-aware rules.** `.oxlintrc.json` enables the 212
+- **oxlint for fast, non-type-aware rules.** `.oxlintrc.json` enables the 211
   ESLint core, typescript-eslint and unicorn rules that oxlint implements,
   with the same options and the same per-file overrides as `eslint.config.js`.
   `eslint-plugin-oxlint` (`buildFromConfigFile`, last in the ESLint config)
@@ -42,9 +42,11 @@ nothing pinned the Node or npm version or the editor settings.
   than the ESLint rule for this code base (they stay in ESLint):
   `unicorn/no-useless-undefined`, `unicorn/consistent-function-scoping`,
   `unicorn/prefer-dom-node-text-content`, `unicorn/prefer-array-index-of`,
-  `unicorn/prefer-module`. `eslint/no-empty-pattern` also stays in ESLint
-  because the test fixtures disable it with an `eslint-disable` comment that
-  ESLint would otherwise report as unused.
+  `unicorn/prefer-module`. `unicorn/prefer-string-starts-ends-with` also
+  stays: oxlint misses `'abc'.indexOf('a') === 0`, which ESLint reports.
+  `eslint/no-empty-pattern` stays in ESLint because the test fixtures disable
+  it with an `eslint-disable` comment that ESLint would otherwise report as
+  unused.
 - **ESLint keeps** every type-aware rule and every project rule: no
   `innerHTML`/`insertAdjacentHTML`, mutation guards, `functional/*`,
   `jsdoc/*`, `sonarjs/*`, `regexp/*`, import sorting, unused imports, the
@@ -67,8 +69,9 @@ nothing pinned the Node or npm version or the editor settings.
      repo, knip, dependency rules, lockfile lint, coverage thresholds) and E2E.
 - **Incremental `tsc`** with the build info in `node_modules/.cache/tsc`.
 - **Toolchain pin:** `engines.node >=24`, `packageManager` npm 11.19.1,
-  `.nvmrc` (24), `.editorconfig` (LF, UTF-8, 4 spaces; 2 for JSON, YAML,
-  feature files and TOML).
+  `.nvmrc` (24), `.editorconfig`   (UTF-8, 4 spaces; 2 for JSON, YAML,
+    feature files and TOML). It sets no `end_of_line` yet: tracked files are a
+    mix of CRLF and LF until a separate renormalisation commit.
 - **`src/chatlog/` moved to `tools/chatlog/`.** It is an offline CLI the app
   never imports. `tools/` is type-checked, linted, tested (vitest includes
   `tools/**/*.test.ts`), and covered by knip, dependency-cruiser and ls-lint. It
