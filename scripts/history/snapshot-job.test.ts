@@ -102,4 +102,18 @@ describe('runSnapshot', () => {
             .rejects.toThrow('2 changed rows exceed the limit of 1');
         expect(database.rows('SELECT count(*) AS n FROM snapshot')).toEqual([{ n: 0 }]);
     });
+
+    test('reads the latest rows pair by pair, without scanning every price point', async () => {
+        const database = createD1Stub(MIGRATIONS);
+        const client = stubClient(database);
+        await runSnapshot({ client, trades: market([['ELYTRA', 14]]), now: NOW, model: 1, minShops: 2 });
+        database.executed.length = 0;
+
+        await runSnapshot({ client, trades: market([['ELYTRA', 14]]), now: NOW + HOUR, model: 1, minShops: 2 });
+
+        const previous = database.executed.find(sql => sql.includes('FROM pair p'));
+        const plan = database.rows(`EXPLAIN QUERY PLAN ${previous ?? ''}`).map(row => String(row.detail));
+        expect(plan.some(detail => detail.startsWith('SCAN p'))).toBe(true);
+        expect(plan.filter(detail => /^SCAN (?:pt|price_point)\b/.test(detail))).toEqual([]);
+    });
 });
