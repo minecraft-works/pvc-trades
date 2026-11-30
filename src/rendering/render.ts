@@ -10,6 +10,61 @@
 
 import { render, type TemplateResult } from 'lit-html';
 
+/** Anything that looks like a tag; split on it, so every other index of the parts is a tag */
+const TAG = /(?<tag><[^<>]*>)/;
+
+/**
+ * The only tags the default policy lets through: plain `div`/`span` elements with a class
+ * and a rotation style at most, which is what Leaflet's zoom buttons and the app's marker
+ * icons (`divIcon({ html })`) are made of.
+ */
+const ALLOWED_TAGS = [
+    /^<\/(?:div|span)>$/,
+    /^<(?:div|span)(?: class="[\w -]*")?>$/,
+    /^<span aria-hidden="true">$/,
+    /^<div class="[\w -]*" style="transform: rotate\(-?[\d.]+deg\)">$/,
+];
+
+function escapeAngleBrackets(text: string): string {
+    return text.replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+/**
+ * Escape angle brackets in a markup string, except in {@link ALLOWED_TAGS}.
+ * @param value - String a library assigns to a markup sink such as `innerHTML`
+ * @returns The string, which can only add the allowed elements
+ *
+ * @example
+ * restrictMarkup('<img src=x onerror=1>') // '&lt;img src=x onerror=1&gt;'
+ */
+export function restrictMarkup(value: string): string {
+    return value.split(TAG)
+        .map((part, index) => (index % 2 === 1 && ALLOWED_TAGS.some(allowed => allowed.test(part)) ? part : escapeAngleBrackets(part)))
+        .join('');
+}
+
+/** The part of the Trusted Types API used here (not in TypeScript's DOM typings) */
+interface TrustedTypesApi {
+    createPolicy: (name: string, rules: { createHTML: (value: string) => string }) => unknown;
+}
+
+/**
+ * Markup sinks are locked down by the page's CSP (`require-trusted-types-for`),
+ * which allows the `lit-html` policy and this default policy. The default
+ * policy only serves code that assigns `innerHTML` strings (Leaflet's zoom
+ * buttons, marker icons), through {@link restrictMarkup}.
+ */
+function registerDefaultTrustedTypesPolicy(): void {
+    try {
+        const { trustedTypes } = globalThis as { trustedTypes?: TrustedTypesApi };
+        trustedTypes?.createPolicy('default', { createHTML: restrictMarkup });
+    } catch {
+        // A default policy exists already, or the page's CSP does not list it
+    }
+}
+
+registerDefaultTrustedTypesPolicy();
+
 /**
  * Replace an element's content with a rendered template.
  *

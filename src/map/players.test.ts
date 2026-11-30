@@ -204,4 +204,25 @@ describe('fetchPlayers', () => {
             expect.anything()
         );
     });
+
+    it('passes the abort signal of the caller to the request', async () => {
+        vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ players: [] }) } as Response);
+        const controller = new AbortController();
+
+        await fetchPlayers(controller.signal);
+
+        expect(fetch).toHaveBeenCalledWith(expect.any(String), { signal: controller.signal });
+    });
+
+    it('does not warn when the request was stopped on purpose, only when it failed', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        vi.mocked(fetch).mockRejectedValueOnce(new DOMException('Poller stopped', 'AbortError'));
+        expect(await fetchPlayers()).toEqual([]);
+        expect(warn).not.toHaveBeenCalled();
+
+        vi.mocked(fetch).mockRejectedValueOnce(new DOMException('Timed out', 'TimeoutError'));
+        expect(await fetchPlayers()).toEqual([]);
+        expect(warn).toHaveBeenCalledTimes(1);
+        warn.mockRestore();
+    });
 });

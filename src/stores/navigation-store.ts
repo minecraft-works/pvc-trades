@@ -1,8 +1,11 @@
 /**
  * Navigation State Store
  * 
- * Encapsulates all live navigation state for route following.
- * Separates serializable state from Leaflet map objects.
+ * Live navigation state that outlives the map: whether navigation runs, the
+ * player and their position, route progress, and the view preferences, with
+ * the persisted parts in localStorage. The runtime objects of an open
+ * navigation map (Leaflet layers, the frame loop, player polling) live in
+ * `navigation/nav-state.ts`.
  * 
  * @module stores/navigation-store
  */
@@ -25,22 +28,6 @@ export interface PlayerPosition {
     yaw?: number | undefined;
 }
 
-/** Leaflet map objects (not serializable) */
-interface MapObjects {
-    map: L.Map | undefined;
-    playerMarker: L.Marker | undefined;
-    routePolyline: L.Polyline | undefined;
-    playerToNextLine: L.Polyline | undefined;
-    stopMarkers: L.Marker[];
-}
-
-/** Map viewport state */
-interface MapViewport {
-    world: string;
-    centerTileX: number;
-    centerTileZ: number;
-}
-
 // ============================================================================
 // Navigation Store
 // ============================================================================
@@ -53,7 +40,7 @@ interface MapViewport {
  * - Follow vs manual mode
  * - Player position tracking
  * - Route progress
- * - Leaflet map objects
+ * - View world and its mode
  * 
  * @example
  * ```typescript
@@ -79,25 +66,6 @@ class NavigationStore {
     // View world state (which world's tiles/coords are displayed)
     private _viewWorld: string = WORLDS.OVERWORLD;
     private _viewWorldMode: ViewWorldMode = 'auto';
-
-    // Non-serializable Leaflet objects
-    private _mapObjects: MapObjects = {
-        map: undefined,
-        playerMarker: undefined,
-        routePolyline: undefined,
-        playerToNextLine: undefined,
-        stopMarkers: []
-    };
-
-    // Map viewport state
-    private _viewport: MapViewport = {
-        world: WORLDS.OVERWORLD,
-        centerTileX: 0,
-        centerTileZ: 0
-    };
-
-    // Refresh interval handle
-    private _refreshInterval: ReturnType<typeof setInterval> | undefined;
 
     // ========================================================================
     // Getters (read-only access)
@@ -131,14 +99,6 @@ class NavigationStore {
         return this._worldRoute;
     }
 
-    get mapObjects(): MapObjects {
-        return this._mapObjects;
-    }
-
-    get viewport(): MapViewport {
-        return this._viewport;
-    }
-
     /**
      * Get the current view world (which world's tiles/coords are displayed)
      * @returns The world identifier currently displayed on the map
@@ -153,10 +113,6 @@ class NavigationStore {
      */
     get viewWorldMode(): ViewWorldMode {
         return this._viewWorldMode;
-    }
-
-    get refreshInterval(): ReturnType<typeof setInterval> | undefined {
-        return this._refreshInterval;
     }
 
     /**
@@ -191,12 +147,10 @@ class NavigationStore {
     }
 
     /**
-     * Stop navigation session and cleanup
+     * Stop navigation session
      */
     stop(): void {
         this._isActive = false;
-        this.clearRefreshInterval();
-        this.clearMapObjects();
     }
 
     /**
@@ -330,122 +284,6 @@ class NavigationStore {
             currentIndex: 0
         };
         this.saveProgress();
-    }
-
-    // ========================================================================
-    // Map Objects Management
-    // ========================================================================
-
-    /**
-     * Set Leaflet map instance
-     * @param map - Leaflet map instance, or undefined to clear
-     */
-    setMap(map: L.Map | undefined): void {
-        this._mapObjects.map = map;
-    }
-
-    /**
-     * Set player marker
-     * @param marker - Leaflet marker for player position
-     */
-    setPlayerMarker(marker: L.Marker | undefined): void {
-        this._mapObjects.playerMarker = marker;
-    }
-
-    /**
-     * Set route polyline
-     * @param polyline - Leaflet polyline representing the route path
-     */
-    setRoutePolyline(polyline: L.Polyline | undefined): void {
-        this._mapObjects.routePolyline = polyline;
-    }
-
-    /**
-     * Set player-to-next-stop line
-     * @param line - Leaflet polyline from player to next stop
-     */
-    setPlayerToNextLine(line: L.Polyline | undefined): void {
-        this._mapObjects.playerToNextLine = line;
-    }
-
-    /**
-     * Set stop markers array
-     * @param markers - Array of Leaflet markers for route stops
-     */
-    setStopMarkers(markers: L.Marker[]): void {
-        this._mapObjects.stopMarkers = markers;
-    }
-
-    /**
-     * Clear all Leaflet map objects
-     */
-    clearMapObjects(): void {
-        // Remove markers from map before clearing
-        if (this._mapObjects.playerMarker) {
-            this._mapObjects.playerMarker.remove();
-        }
-        if (this._mapObjects.routePolyline) {
-            this._mapObjects.routePolyline.remove();
-        }
-        if (this._mapObjects.playerToNextLine) {
-            this._mapObjects.playerToNextLine.remove();
-        }
-        for (const marker of this._mapObjects.stopMarkers) {
-            marker.remove();
-        }
-
-        this._mapObjects = {
-            map: undefined,
-            playerMarker: undefined,
-            routePolyline: undefined,
-            playerToNextLine: undefined,
-            stopMarkers: []
-        };
-    }
-
-    // ========================================================================
-    // Viewport Management
-    // ========================================================================
-
-    /**
-     * Set current map world
-     * @param world - World identifier for the current map view
-     */
-    setMapWorld(world: string): void {
-        this._viewport.world = world;
-    }
-
-    /**
-     * Set map center tile coordinates
-     * @param tileX - Horizontal tile coordinate for map center
-     * @param tileZ - Vertical tile coordinate for map center
-     */
-    setMapCenter(tileX: number, tileZ: number): void {
-        this._viewport.centerTileX = tileX;
-        this._viewport.centerTileZ = tileZ;
-    }
-
-    // ========================================================================
-    // Refresh Interval Management
-    // ========================================================================
-
-    /**
-     * Set player refresh interval
-     * @param interval - Active interval handle for player position polling
-     */
-    setRefreshInterval(interval: ReturnType<typeof setInterval>): void {
-        this.clearRefreshInterval();
-        this._refreshInterval = interval;
-    }
-
-    /**
-     * Clear refresh interval
-     */
-    clearRefreshInterval(): void {
-        if (this._refreshInterval) {
-            clearInterval(this._refreshInterval);
-            this._refreshInterval = undefined;
-        }
     }
 
     // ========================================================================
@@ -613,7 +451,6 @@ class NavigationStore {
         this._progress = { completedKeys: new Set(), currentIndex: 0 };
         this._route = [];
         this._worldRoute = [];
-        this._viewport = { world: WORLDS.OVERWORLD, centerTileX: 0, centerTileZ: 0 };
         this._viewWorld = WORLDS.OVERWORLD;
         this._viewWorldMode = 'auto';
     }
