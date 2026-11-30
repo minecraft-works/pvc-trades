@@ -9,7 +9,7 @@
 
 import { DEVIATION,STORAGE_KEYS } from '../constants.js';
 import type { FavoriteItem } from '../types.js';
-import { FavoriteItemArraySchema } from '../types.js';
+import { FavoriteItemSchema } from '../types.js';
 
 // ============================================================================
 // Constants
@@ -92,7 +92,7 @@ export class FavoritesStore {
     }
 
     /**
-     * Add or update an item in favorites
+     * Add or update an item in favorites; re-adding keeps its target price and alert setting
      * @param itemName Item name (case-insensitive)
      * @param maxDeviation Optional deal threshold (e.g., -20 for 20% below market)
      */
@@ -103,6 +103,7 @@ export class FavoritesStore {
             : clampThreshold(maxDeviation);
 
         this._items.set(normalized, {
+            ...this._items.get(normalized),
             itemName: normalized,
             maxDeviation: clampedThreshold,
             addedAt: Date.now()
@@ -130,17 +131,27 @@ export class FavoritesStore {
      * @param maxDeviation New threshold (undefined to remove threshold)
      */
     updateThreshold(itemName: string, maxDeviation?: number): void {
+        this.update(itemName, { maxDeviation: maxDeviation === undefined ? undefined : clampThreshold(maxDeviation) });
+    }
+
+    /**
+     * Change the alert settings (or threshold) of an existing favorite, then save and notify (ADR-030)
+     * @param itemName Item name (case-insensitive)
+     * @param changes Fields to change: `targetPrice` (price per unit and currency, undefined clears it), `alert` on/off
+     * @returns False if the item is not watched or the result is invalid (e.g. a target price that is not positive); nothing changes then
+     *
+     * @example
+     * favoritesStore.update('Elytra', { targetPrice: { amount: 12, currency: 'diamond' }, alert: true });
+     */
+    update(itemName: string, changes: Partial<Pick<FavoriteItem, 'maxDeviation' | 'targetPrice' | 'alert'>>): boolean {
         const normalized = normalizeItemName(itemName);
         const existing = this._items.get(normalized);
-
-        if (existing) {
-            this._items.set(normalized, {
-                ...existing,
-                maxDeviation: maxDeviation === undefined ? undefined : clampThreshold(maxDeviation),
-            });
-            this._save();
-            this._notifyChange();
-        }
+        const next = existing && { ...existing, ...changes };
+        if (!next || !FavoriteItemSchema.safeParse(next).success) { return false; }
+        this._items.set(normalized, next);
+        this._save();
+        this._notifyChange();
+        return true;
     }
 
     /**
@@ -179,17 +190,20 @@ export class FavoritesStore {
     }
 
     /**
-     * Parse and apply favorites data from localStorage.
+     * Parse and apply favorites data from localStorage, entry by entry: an
+     * invalid entry is skipped instead of wiping the whole watchlist.
      */
     private _loadFromStorage(): void {
         const stored = localStorage.getItem(STORAGE_KEYS.FAVORITES);
         if (!stored) { return; }
         const parsed: unknown = JSON.parse(stored);
-        const result = FavoriteItemArraySchema.safeParse(parsed);
-        if (!result.success) { return; }
+        if (!Array.isArray(parsed)) { return; }
         this._items.clear();
-        for (const item of result.data) {
-            this._items.set(normalizeItemName(item.itemName), item);
+        for (const entry of parsed) {
+            const result = FavoriteItemSchema.safeParse(entry);
+            if (result.success) {
+                this._items.set(normalizeItemName(result.data.itemName), result.data);
+            }
         }
     }
 
