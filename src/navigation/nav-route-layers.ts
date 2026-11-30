@@ -15,7 +15,7 @@ import { toViewCoords } from '../routing/route-optimizer.js';
 import { getTradeKey } from '../trade-key.js';
 import type { RouteStop } from '../types.js';
 import { addRouteLine, type NavMapHandler } from './nav-map.js';
-import { clearRouteLayers, type NavState } from './nav-state.js';
+import { clearRouteLayers, completedSignature, type NavState } from './nav-state.js';
 
 /** Style of the line from the player to the next stop */
 const PLAYER_TO_NEXT_STYLE: L.PolylineOptions = { color: '#22c55e', weight: 3, opacity: 0.9, dashArray: '5, 8' };
@@ -84,8 +84,7 @@ export function createNavRouteLayers(state: NavState, deps: NavRouteLayersDeps):
         // All stops in optimized order for display (completed ones give visual context);
         // without a position the drawn order stays
         const allStopsOrdered = playerPos ? deps.computeRoute(playerPos, false) : state.currentWorldRoute;
-        // Stops are only completed or reopened one at a time, so the count tells whether a marker changed
-        const completionChanged = navigationStore.progress.completedKeys.size !== state.drawnCompletedCount;
+        const completionChanged = completedSignature(navigationStore.progress.completedKeys) !== state.drawnCompleted;
         if (!completionChanged && !stopsChanged(state.currentWorldRoute, allStopsOrdered)) { return; }
 
         state.currentWorldRoute = allStopsOrdered;

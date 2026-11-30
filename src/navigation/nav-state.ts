@@ -1,6 +1,6 @@
 /**
  * Runtime state of live navigation: the open navigation map and its layers,
- * the frame loop and the player polling. Shared by the navigation modules;
+ * the frame loop and the player feed subscription. Shared by the navigation modules;
  * nothing here is persisted (that is `stores/navigation-store.ts`).
  *
  * @module navigation/nav-state
@@ -10,7 +10,6 @@ import type * as L from 'leaflet';
 
 import { WORLDS } from '../constants.js';
 import { removeMap } from '../map/leaflet.js';
-import type { VisibilityPoller } from '../polling/visibility-poller.js';
 import type { RouteStop } from '../types.js';
 
 /** Shared mutable state passed to all navigation module factories */
@@ -19,18 +18,20 @@ export interface NavState {
     routePolyline: L.Polyline | undefined;
     playerToNextLine: L.Polyline | undefined;
     stopMarkers: L.Marker[];
-    /** Number of completed stops when the stop markers were drawn */
-    drawnCompletedCount: number;
+    /** {@link completedSignature} of the completed stops when the stop markers were drawn */
+    drawnCompleted: string;
+    /** Stops not completed yet, in route order */
     /** Arrow on the navigating player */
     playerMarker: L.Marker | undefined;
     currentRoute: RouteStop[];
+    /** Every stop on the map, completed ones included, in route order */
     currentWorldRoute: RouteStop[];
     mapWorld: string;
     centerTileX: number;
     centerTileZ: number;
     animationFrameId: number | undefined;
-    /** Polls the player's position while navigating */
-    poller: VisibilityPoller | undefined;
+    /** Stops following the player feed; set while navigating */
+    stopPlayerFeed: (() => void) | undefined;
 }
 
 /**
@@ -43,7 +44,7 @@ export function createNavState(): NavState {
         routePolyline: undefined,
         playerToNextLine: undefined,
         stopMarkers: [],
-        drawnCompletedCount: 0,
+        drawnCompleted: '',
         playerMarker: undefined,
         currentRoute: [],
         currentWorldRoute: [],
@@ -51,8 +52,17 @@ export function createNavState(): NavState {
         centerTileX: 0,
         centerTileZ: 0,
         animationFrameId: undefined,
-        poller: undefined,
+        stopPlayerFeed: undefined,
     };
+}
+
+/**
+ * The completed stops' trade keys as one string, to tell whether they changed
+ * @param completedKeys - Trade keys of the completed stops
+ * @returns The keys, sorted and joined
+ */
+export function completedSignature(completedKeys: ReadonlySet<string>): string {
+    return [...completedKeys].toSorted((a, b) => a.localeCompare(b)).join('\n');
 }
 
 /**

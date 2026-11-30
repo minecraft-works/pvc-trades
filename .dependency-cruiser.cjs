@@ -31,6 +31,14 @@ module.exports = {
                 pathNot: '^src/stores/(config|core-blocks|block-conversions)-store\\.ts$'
             }
         },
+        // Telemetry code must not be able to reach names, queries or the URL state
+        {
+            name: 'telemetry-no-stores',
+            comment: 'src/telemetry/ must not import stores, data-loader or search: it cannot reach names or queries',
+            severity: 'error',
+            from: { path: '^src/telemetry/' },
+            to: { path: '^src/(stores|data-loader|search)/' }
+        },
         // No importing from main.ts (it's the entry point)
         {
             name: 'no-import-main',

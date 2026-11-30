@@ -27,7 +27,7 @@ import { getTradeKey } from '../trade-key.js';
 import type { RouteStop } from '../types.js';
 import { shouldDisableAnimations } from '../types.js';
 import { getRouteTileRange, loadNavMapTilesInView } from './nav-map-tiles.js';
-import { destroyNavMap, type NavState } from './nav-state.js';
+import { completedSignature, destroyNavMap, type NavState } from './nav-state.js';
 
 /** Style of the dashed line along the route */
 const ROUTE_LINE_STYLE: L.PolylineOptions = { color: '#3b82f6', weight: 3, opacity: 0.8, dashArray: '10, 5' };
@@ -50,7 +50,7 @@ export interface NavMapDeps {
 
 /** Public API returned by the factory */
 export interface NavMapHandler {
-    /** Draw the route on a new map of the view world */
+    /** Draw the route (every stop, completed ones included) on a new map of the view world */
     initNavigationMapDialog: (route: RouteStop[]) => void;
     createRouteMarkersUnified: (
         allStops: RouteStop[],
@@ -193,7 +193,7 @@ export function createNavMapHandler(state: NavState, deps: NavMapDeps): NavMapHa
             marker.on('click', () => deps.toggleStopCompletion(stop, allStops));
             state.stopMarkers.push(marker);
         }
-        state.drawnCompletedCount = completedKeys.size;
+        state.drawnCompleted = completedSignature(completedKeys);
 
         return routePoints;
     }
@@ -206,7 +206,8 @@ export function createNavMapHandler(state: NavState, deps: NavMapDeps): NavMapHa
         }
 
         cleanupNavMap();
-        state.currentRoute = route;
+        const { completedKeys } = deps.navigationStore.progress;
+        state.currentRoute = route.filter(stop => !(stop.cartItem && completedKeys.has(getTradeKey(stop.cartItem.trade))));
         if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
             globalThis.__navCurrentRoute = state.currentRoute;
         }
@@ -233,15 +234,12 @@ export function createNavMapHandler(state: NavState, deps: NavMapDeps): NavMapHa
         state.map = map;
         exposeNavTestGlobals(state, tileRange);
 
-        const routePoints = createRouteMarkersUnified(
-            route, tileRange.centerTileX, tileRange.centerTileZ,
-            deps.navigationStore.progress.completedKeys,
-        );
+        const routePoints = createRouteMarkersUnified(route, tileRange.centerTileX, tileRange.centerTileZ, completedKeys);
         state.routePolyline = addRouteLine(map, routePoints);
 
-        if (routePoints.length > 0) {
-            map.fitBounds(leaflet().latLngBounds(routePoints), { padding: [50, 50] });
-        }
+        // With every stop completed there is no route line: show the stops instead
+        const fitPoints = routePoints.length > 0 ? routePoints : state.stopMarkers.map(marker => marker.getLatLng());
+        map.fitBounds(leaflet().latLngBounds(fitPoints), { padding: [50, 50] });
 
         // Only request the tiles in view; panning and zooming load the rest
         loadNavMapTilesInView(map, {

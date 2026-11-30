@@ -60,7 +60,8 @@ async function settle(page: Page): Promise<void> {
  * @param action - Starts the poll
  */
 async function untilPollFinished(page: Page, action: () => Promise<void>): Promise<void> {
-    const finished = page.waitForEvent('requestfinished', request => request.url().includes('pvc-players'));
+    // Not the stream: it is answered 404, and the map polls instead
+    const finished = page.waitForEvent('requestfinished', request => PLAYERS_ROUTE_PATTERN.test(request.url()));
     await action();
     await finished;
     await settle(page);

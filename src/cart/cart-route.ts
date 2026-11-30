@@ -83,13 +83,9 @@ export function getAllCartStops(): RouteStop[] {
  * @param route - Current ordered list of route stops
  */
 export function syncNavProgressWithCart(route: RouteStop[]): void {
-    // Get keys of all shop stops in current route
+    // Keys of every item still in the cart: a partial route must not drop completed stops
     const currentShopKeys = new Set(
-        route.flatMap(stop =>
-            stop.type === 'shop' && stop.cartItem
-                ? [getTradeKey(stop.cartItem.trade)]
-                : []
-        ),
+        getAllCartStops().flatMap(stop => stop.cartItem ? [getTradeKey(stop.cartItem.trade)] : []),
     );
 
     // Get currently completed keys that are still valid
