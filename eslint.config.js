@@ -384,6 +384,7 @@ export default tseslint.config(
             'src/data-loader/**/*.ts',
             'src/chatlog/**/*.ts',
             'src/interpolation/**/*.ts',
+            'src/polling/**/*.ts',
             'src/tile-coords.ts'
         ],
         rules: {
