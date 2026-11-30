@@ -13,6 +13,7 @@ export default {
     },
     mutate: [
         'src/library.ts',
+        'src/trade-cost.ts',
         'src/tile-coords.ts',
         'src/valuation/*.ts',
         'src/routing/*.ts',
@@ -25,6 +26,9 @@ export default {
         'src/search/deviation.ts',
         'src/search/query.ts',
         'src/search/shop-filter.ts',
+        'src/search/sort-results.ts',
+        'src/search/text-match.ts',
+        'src/search/trade-filter.ts',
         'src/stores/cart-store.ts',
         'src/stores/navigation-store.ts',
         'src/stores/snapshot-store.ts',

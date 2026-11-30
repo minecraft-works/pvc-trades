@@ -19,7 +19,7 @@ import {
 } from '../search/scope.js';
 import { ADMIN_SHOPS_FILTER, ADMIN_SHOPS_LABEL, formatShopFilter, isAdminFilter, isAdminShop, rankShopSuggestions, type ShopSuggestion } from '../search/shop-filter.js';
 import type { FilterResult, QuickFilters, ShopFilter, Trade } from '../types.js';
-import type { ActionSuggestion, FieldMenu, MenuEntry, Submenu } from './autocomplete.js';
+import type { ActionSuggestion, FieldMenu, MenuEntry, Submenu } from './menu-model.js';
 
 /** ID of the shop submenu, e.g. to open it from a shop pill */
 export const SHOP_SUBMENU_ID = 'shops';
