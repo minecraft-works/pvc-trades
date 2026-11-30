@@ -14,6 +14,7 @@ export default defineConfig({
                 'src/**/index.ts',
                 'src/types.ts',
                 'src/main.ts',
+                'src/app/**/*.ts',
                 'src/debug.ts',
                 'src/constants.ts',
                 'src/cart/**/*.ts',

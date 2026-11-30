@@ -334,6 +334,7 @@ export default tseslint.config(
     {
         files: [
             'src/main.ts',
+            'src/app/**/*.ts',
             'src/cart/**/*.ts',
             'src/dialogs/**/*.ts',
             'src/favorites/**/*.ts',
