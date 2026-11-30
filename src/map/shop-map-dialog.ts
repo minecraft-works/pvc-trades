@@ -3,8 +3,8 @@
  *
  * Opens a Leaflet map centred on a shop, with the other shops as dots, the
  * players online and the coordinates of the selection. Each time the dialog
- * opens it starts a map session (map, tiles, markers, player polling); closing
- * the dialog ends it: listeners, polling and the frame loop stop and the map
+ * opens it starts a map session (map, tiles, markers, live players); closing
+ * the dialog ends it: listeners, the player feed and the frame loop stop and the map
  * is removed, so nothing keeps running or piles up across openings.
  *
  * @module map/shop-map-dialog
@@ -21,6 +21,8 @@ import { shouldDisableAnimations } from '../types.js';
 import { leaflet, loadLeaflet, removeMap } from './leaflet.js';
 import { calculateFitZoom, getWorldDisplayName, getWorldId, toLeafletCoords, toLeafletCoordsRelative } from './map-math.js';
 import { setupOutsideGestures } from './outside-gestures.js';
+import type { PlayerFeed } from './player-feed.js';
+import { loadPlayerFeed } from './player-feed-loader.js';
 import { renderPlayerInfo, renderShopInfo } from './shop-map-info.js';
 import { createShopMapMarkers, type ShopMapMarkers } from './shop-map-markers.js';
 import { createShopMapPlayers, type ShopMapPlayers } from './shop-map-players.js';
@@ -78,6 +80,8 @@ interface SessionStart {
     readonly z: number;
     readonly center: CenterTile;
     readonly signal: AbortSignal;
+    /** Live player positions */
+    readonly feed: PlayerFeed;
 }
 
 /** One opening of the map, from `open()` until the dialog closes */
@@ -200,9 +204,9 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
             center,
             tiles,
             signal,
+            feed: start.feed,
             dialog: elements.dialog,
             coordsElement: elements.coords,
-            refreshMs: deps.getConfig().squaremap.playerRefreshMs,
             zIndexOffset: Z_PLAYER,
             onPlayerClick: name => { selectPlayer(elements, name); },
         });
@@ -253,10 +257,10 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
         mapCenter = { tileX: center.tileX, tileZ: center.tileZ };
         openDialog(DIALOG_IDS.MAP);
 
-        void loadLeaflet().then(() => requestAnimationFrame(() => {
+        void Promise.all([loadPlayerFeed(deps.getConfig().squaremap.playerRefreshMs), loadLeaflet()]).then(([feed]) => requestAnimationFrame(() => {
             // Closed (or opened elsewhere) before Leaflet was ready
             if (signal.aborted) { return; }
-            session = startSession({ elements, worldId, x, z, signal, center: mapCenter });
+            session = startSession({ elements, worldId, x, z, signal, feed, center: mapCenter });
         }));
     }
 
