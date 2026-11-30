@@ -34,6 +34,7 @@ import { QUICK_SEARCH } from './constants.js';
 import { createDataLoaderHandler } from './data-loader/index.js';
 import { debugNavigation } from './debug.js';
 import { prefetchLeaflet } from './map/leaflet.js';
+import { loadTradeContextMenu } from './rendering/trade-context-menu.js';
 import { cartStore, navigationStore } from './stores/index.js';
 
 // Global error boundary — routes uncaught async errors to debug logger
@@ -58,6 +59,7 @@ function prefetchAfterLoad(app: App): void {
     // A failed prefetch is retried, and reported, when the details are opened
     app.tradeDetails.load().catch(() => { /* see above */ });
     app.favoritesUI.loadDialog().catch(() => { /* retried when the watchlist opens */ });
+    loadTradeContextMenu().catch(() => { /* retried when the menu opens */ });
 }
 
 document.addEventListener('DOMContentLoaded', () => {
