@@ -12,9 +12,9 @@
  */
 import { expect } from '@playwright/test';
 
-import { setupColoredTileMocks } from '../../tests/helpers/navigation-mocks';
 import { mockConfigRoute } from '../../tests/helpers/test-config';
-import { Given, Then,When } from './fixtures';
+import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
+import { consoleErrors, Given, Then,When } from './fixtures';
 
 // ============================================================================
 // Constants
@@ -497,19 +497,9 @@ Then('every visible trade should have a snapshot entry', async ({ page }) => {
 });
 
 Then('no error should appear in the console', async ({ page }) => {
-    // Collect console errors during a brief wait
-    const errors: string[] = [];
-    const handler = (message: import('@playwright/test').ConsoleMessage) => {
-        if (message.type() === 'error') {
-            errors.push(message.text());
-        }
-    };
-    page.on('console', handler);
-    await page.waitForTimeout(500);
-    page.off('console', handler);
-
+    // The page fixture collects console errors from the first load on
     // Filter out known non-critical errors (like favicon 404)
-    const criticalErrors = errors.filter(
+    const criticalErrors = consoleErrors(page).filter(
         (error) => !error.includes('favicon') && !error.includes('404')
     );
     expect(criticalErrors).toHaveLength(0);
