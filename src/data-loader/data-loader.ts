@@ -275,8 +275,8 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
                 _shopRefreshInterval = setInterval(() => void refreshShopData(), config.dataRefreshMs);
             }
 
-            // Expose refreshShopData for E2E tests (dev server only)
-            if (import.meta.env.DEV) {
+            // Expose refreshShopData for E2E tests (dev server and `--mode e2e` builds, not production)
+            if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
                 globalThis.refreshShopData = refreshShopData;
             }
         } catch (error) {
