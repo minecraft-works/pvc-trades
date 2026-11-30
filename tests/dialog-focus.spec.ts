@@ -6,6 +6,29 @@
 
 import { expect, test } from './helpers/global-setup';
 import { BASE_URL, setupMockRoutes, VIEWPORT, waitForAppReady } from './helpers/layout-fixtures';
+import { mockConfigRoute } from './helpers/test-config';
+
+/** Two trades whose result has details (enchantments), so their rows have an info icon */
+const ENCHANTED_SHOP_DATA = {
+    data: [{
+        shopName: 'Smithy',
+        shopOwner: 'Smith',
+        location: '100.0, 64.0, 200.0',
+        world: 'world',
+        recipes: [
+            {
+                resultItem: { type: 'DIAMOND_SWORD', name: 'Diamond Sword', amount: 1, enchant: { 'minecraft:sharpness': 5 } },
+                item1: { type: 'EMERALD', name: 'Emerald', amount: 20 },
+                stock: 3
+            },
+            {
+                resultItem: { type: 'IRON_SWORD', name: 'Iron Sword', amount: 1, enchant: { 'minecraft:sharpness': 2 } },
+                item1: { type: 'EMERALD', name: 'Emerald', amount: 5 },
+                stock: 3
+            }
+        ]
+    }]
+};
 
 test.describe('Dialog focus and backdrop', () => {
     test.beforeEach(async ({ page }) => {
@@ -39,5 +62,45 @@ test.describe('Dialog focus and backdrop', () => {
         await page.mouse.click(5, 5);
         await expect(dialog).not.toBeVisible();
         await expect(searchField).toBeFocused();
+    });
+});
+
+test.describe('Dialog focus after the rows re-render', () => {
+    test.beforeEach(async ({ page }) => {
+        await mockConfigRoute(page);
+        await page.route('**/data.json', route => route.fulfill({ json: ENCHANTED_SHOP_DATA }));
+        await page.setViewportSize(VIEWPORT);
+        await page.goto(BASE_URL);
+        await waitForAppReady(page);
+    });
+
+    test('closing focuses the same trade\'s row when the opener\'s row was replaced', async ({ page }) => {
+        const row = page.locator('#results .trade-row').filter({ has: page.locator('.info-icon') }).first();
+        const tradeKey = await row.getAttribute('data-trade-key') ?? '';
+        expect(tradeKey).not.toBe('');
+        const dialog = page.locator('#trade-details-dialog');
+        await row.locator('.info-icon').first().click();
+        await expect(dialog).toBeVisible();
+
+        // The virtual list replaces row elements when it re-renders
+        await page.evaluate((key) => {
+            const original = [...document.querySelectorAll<HTMLElement>('#results .trade-row')].find(element => element.dataset.tradeKey === key);
+            original?.replaceWith(original.cloneNode(true));
+        }, tradeKey);
+        await page.keyboard.press('Escape');
+        await expect(dialog).not.toBeVisible();
+        await expect.poll(() => page.evaluate(() =>
+            document.activeElement instanceof HTMLElement ? document.activeElement.dataset.tradeKey : undefined)).toBe(tradeKey);
+    });
+
+    test('a trade details chunk that fails to load is reported', async ({ page }) => {
+        await page.route('**/dialogs/trade-details*', route => route.abort('internetdisconnected'));
+        // Again, so that the prefetch after the data load fails as well
+        await page.reload();
+        await waitForAppReady(page);
+        await page.locator('#results .trade-row .info-icon').first().click();
+        await expect(page.locator('#data-freshness')).toContainText("Couldn't load the item details");
+        await expect(page.getByRole('alert')).toContainText("Couldn't load the item details");
+        await expect(page.locator('#trade-details-dialog')).not.toBeVisible();
     });
 });
