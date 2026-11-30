@@ -12,6 +12,7 @@ import type { DirectiveResult } from 'lit-html/directive.js';
 import { keyed } from 'lit-html/directives/keyed.js';
 
 import { formatName } from '../formatting.js';
+import { formatQuantity } from '../formatting.js';
 import { cleanLoreLine, isCosmeticEnchant } from '../item-facts.js';
 import { replaceContent } from '../rendering/render.js';
 import { configStore } from '../stores/config-store.js';
@@ -97,7 +98,7 @@ function renderEnchants(item: Readonly<Item>): TemplateResult | typeof nothing {
  */
 function renderItemDetails(item: Item): TemplateResult {
     const contents = item.type.toUpperCase().includes('SHULKER_BOX') && item.lore ? parseShulkerContents(item.lore).items : [];
-    const summary = contents.map(content => `${content.total * item.amount}× ${content.name}`).join(', ');
+    const summary = contents.map(content => formatQuantity(content.total * item.amount, content.name)).join(', ');
     const contentsBlock = contents.length > 0 ? html`<div class="trade-detail-contents">Contains ${summary}</div>` : nothing;
 
     return html`

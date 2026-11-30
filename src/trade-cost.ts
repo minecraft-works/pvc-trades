@@ -5,6 +5,7 @@
  * @module trade-cost
  */
 
+import { formatQuantity } from './formatting.js';
 import { formatUnitPrice } from './search/query.js';
 import type { Trade } from './types.js';
 import { describeItemStack } from './valuation/item-identity.js';
@@ -30,7 +31,7 @@ export function getCostParts(trade: Readonly<Pick<Trade, 'item1' | 'item2'>>): r
  * formatTradeCost(trade) // '64× Emerald'
  */
 export function formatTradeCost(trade: Readonly<Pick<Trade, 'item1' | 'item2'>>): string {
-    return getCostParts(trade).map(part => `${part.amount}× ${part.name}`).join(' + ');
+    return getCostParts(trade).map(part => formatQuantity(part.amount, part.name)).join(' + ');
 }
 
 /**

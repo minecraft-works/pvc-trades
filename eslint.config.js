@@ -389,7 +389,8 @@ export default tseslint.config(
             'src/interpolation/**/*.ts',
             'src/polling/**/*.ts',
             'src/history/**/*.ts',
-            'src/tile-coords.ts'
+            'src/tile-coords.ts',
+            'src/trade-key.ts'
         ],
         rules: {
             'functional/immutable-data': 'off',

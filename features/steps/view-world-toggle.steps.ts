@@ -9,6 +9,7 @@ import { expect } from '@playwright/test';
 import type { PlayerMock } from '../../tests/helpers/player-mocks';
 import { setupPlayerApiMock } from '../../tests/helpers/player-mocks';
 import { setupColoredTileMocks, setupMultiWorldDataMock } from '../../tests/helpers/tile-map-mocks';
+import { isTileRequestUrl, tileWorldLabel } from '../../tests/helpers/tile-url';
 import { Given, Then, When } from './fixtures';
 import { expectMarkerAt, expectPlayerCentered, startNavigation, trackTileWorlds, waitForPlayerPosition } from './helpers/navigation';
 
@@ -63,6 +64,16 @@ async function crossPortal(page: Page, playerMock: PlayerMock, move: () => void)
     await waitForPlayerPosition(page, playerMock.state.position);
     move();
     await waitForPlayerPosition(page, playerMock.state.position);
+}
+
+/**
+ * World of every tile image on the navigation map.
+ * @param page
+ */
+async function tileWorldsOnMap(page: Page): Promise<string[]> {
+    const sources = await page.locator('#nav-dialog-map-container img.leaflet-image-layer')
+        .evaluateAll(images => images.map(image => (image as HTMLImageElement).src));
+    return sources.filter(source => isTileRequestUrl(source)).map(source => tileWorldLabel(source));
 }
 
 // ============================================================================
@@ -201,6 +212,13 @@ Then('overworld tiles should be loaded', async ({ tileRequests }) => {
 Then('overworld tiles should still be loaded', async ({ tileRequests }) => {
     // In manual mode the map keeps the overworld tiles: no nether tile is requested
     expect(tileRequests.filter(world => world === 'nether')).toEqual([]);
+});
+
+Then('the map should show only nether tiles', async ({ page }) => {
+    // Tiles are cached by the browser, so check the tiles on the map rather than the requests.
+    // The first view's tiles are added at once, so once one is there they all are.
+    await expect.poll(() => tileWorldsOnMap(page), { message: 'worlds of the tiles on the map' }).toContain('nether');
+    expect(await tileWorldsOnMap(page)).not.toContain('overworld');
 });
 
 Then('overworld shops should show at divided coordinates', async ({ page }) => {
