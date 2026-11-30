@@ -8,6 +8,7 @@
 
 import { loadOnce } from '../app/load-once.js';
 import type { AlertNotifierDeps } from './alert-notifier.js';
+import { isAlerting } from './price-alerts.js';
 
 /** Public API */
 export interface AlertTrigger {
@@ -30,7 +31,7 @@ export function createAlertTrigger(deps: AlertNotifierDeps): AlertTrigger {
 
     function check(): void {
         // Once loaded it also stops the hidden refresh when the last alert is turned off
-        if (!loaded && !deps.favoritesStore.getAll().some(favorite => favorite.alert)) { return; }
+        if (!loaded && !deps.favoritesStore.getAll().some(favorite => isAlerting(favorite))) { return; }
         load().then(notifier => { notifier.check(); }).catch((error: unknown) => {
             console.warn('Failed to check price alerts:', error);
         });

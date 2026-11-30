@@ -121,8 +121,13 @@ Given('my watchlist was saved by an older version with {string} at {int}% and a 
     ]);
 });
 
-Given('the browser can show notifications', async ({ page }) => {
-    await page.addInitScript((notifyKey) => {
+/**
+ * Replace the Notification API with a stub that records what the page asks for.
+ * @param page
+ * @param pageNotifications - 'throws' acts like Android, where only a service worker can show notifications
+ */
+async function stubNotifications(page: Page, pageNotifications: 'work' | 'throws'): Promise<void> {
+    await page.addInitScript(({ notifyKey, throws }) => {
         const log: NotificationLog = { requests: 0, shown: [] };
         class FakeNotification {
             // Granted once asked, or when an earlier visit turned notifications on
@@ -134,6 +139,7 @@ Given('the browser can show notifications', async ({ page }) => {
                 return Promise.resolve('granted');
             }
             constructor(title: string, options: NotificationOptions = {}) {
+                if (throws) { throw new TypeError('Illegal constructor. Use ServiceWorkerRegistration.showNotification() instead.'); }
                 log.shown.push({ title, body: options.body, data: options.data as { url?: string } });
             }
             addEventListener(): void { /* clicks are not simulated */ }
@@ -143,7 +149,15 @@ Given('the browser can show notifications', async ({ page }) => {
             Notification: { value: FakeNotification, configurable: true, writable: true },
             __notificationLog: { value: log, configurable: true },
         });
-    }, ALERT_NOTIFY_KEY);
+    }, { notifyKey: ALERT_NOTIFY_KEY, throws: pageNotifications === 'throws' });
+}
+
+Given('the browser can show notifications', async ({ page }) => {
+    await stubNotifications(page, 'work');
+});
+
+Given('the browser can only show notifications through a service worker', async ({ page }) => {
+    await stubNotifications(page, 'throws');
 });
 
 Given('notifications for price alerts are on', async ({ page }) => {
@@ -281,4 +295,50 @@ Then('a system notification {string} opens the {string} search', async ({ page }
     const [notification] = await shown();
     expect(notification?.title).toBe(title);
     expect(new URL(notification?.data?.url ?? '').searchParams.get('buy')).toBe(query);
+});
+
+When('I clear the target price of {string}', async ({ page }, itemName: string) => {
+    const row = rowOf(page, itemName);
+    await row.locator('.edit-favorite').click();
+    await row.getByRole('spinbutton', { name: `Alert price per item for ${itemName}` }).fill('');
+    await row.locator('.save-favorite').click();
+});
+
+When('I type {string} as the target price of {string} and save', async ({ page }, amount: string, itemName: string) => {
+    const row = rowOf(page, itemName);
+    await row.locator('.edit-favorite').click();
+    const input = row.getByRole('spinbutton', { name: `Alert price per item for ${itemName}` });
+    await input.fill('');
+    await input.pressSequentially(amount);
+    await row.locator('.save-favorite').click();
+});
+
+When('the service worker asks to open the {string} search', async ({ page }, query: string) => {
+    // What the PWA service worker posts after a notification click (src/pwa/service-worker.ts)
+    await page.evaluate((buy) => {
+        const url = `${location.origin}${location.pathname}?buy=${encodeURIComponent(buy)}`;
+        navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'open-search', url } }));
+    }, query);
+});
+
+Then('the price alert of {string} cannot be turned on', async ({ page }, itemName: string) => {
+    await expect(page.getByRole('button', { name: `Price alert for ${itemName}` })).toBeDisabled();
+});
+
+Then('the target price field of {string} is marked invalid', async ({ page }, itemName: string) => {
+    const row = rowOf(page, itemName);
+    await expect(row.getByRole('spinbutton', { name: `Alert price per item for ${itemName}` })).toHaveAttribute('aria-invalid', 'true');
+    await expect(row.locator('.save-favorite')).toBeVisible();
+});
+
+Then('the saved target price of {string} is still {int} {string}', async ({ page }, itemName: string, amount: number, currency: string) => {
+    const saved = await page.evaluate(({ key, name }) => {
+        const favorites = JSON.parse(localStorage.getItem(key) ?? '[]') as { itemName: string; targetPrice?: unknown }[];
+        return favorites.find(favorite => favorite.itemName === name)?.targetPrice;
+    }, { key: FAVORITES_KEY, name: itemName });
+    expect(saved).toEqual({ amount, currency });
+});
+
+Then('the watchlist does not offer notifications', async ({ page }) => {
+    await expect(page.locator('#favorites-alerts-bar')).toBeHidden();
 });

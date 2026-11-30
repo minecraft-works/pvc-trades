@@ -11,6 +11,8 @@ import {
     describeAlerts,
     findAlertMatches,
     formatAlertPrice,
+    isAlerting,
+    readOpenSearchUrl,
     selectNewAlerts,
 } from './price-alerts.js';
 
@@ -22,12 +24,14 @@ interface Offer {
     readonly owner?: string;
     readonly shopName?: string;
     readonly x?: number;
+    /** Shulker box contents of the result, e.g. ['- 27x DIAMOND_BLOCK'] */
+    readonly lore?: readonly string[];
 }
 
-function makeTrade({ gives = [1, 'ELYTRA'], takes, takes2, stock = 5, owner = 'Ann', shopName, x = 10 }: Offer): Trade {
+function makeTrade({ gives = [1, 'ELYTRA'], takes, takes2, stock = 5, owner = 'Ann', shopName, x = 10, lore }: Offer): Trade {
     return processTrade(
         {
-            resultItem: { type: gives[1], name: '', amount: gives[0] },
+            resultItem: { type: gives[1], name: '', amount: gives[0], ...(lore && { lore: [...lore] }) },
             item1: { type: takes[1], name: '', amount: takes[0] },
             item2: takes2 ? { type: takes2[1], name: '', amount: takes2[0] } : undefined,
             stock,
@@ -44,6 +48,8 @@ const elytraAlert = (fields: Partial<FavoriteItem> = {}): FavoriteItem => ({
     targetPrice: { amount: 12, currency: 'diamond' },
     ...fields,
 });
+
+const diamondBlockAlert = (amount: number): FavoriteItem[] => [elytraAlert({ itemName: 'diamond block', targetPrice: { amount, currency: 'emerald' } })];
 
 const noDeviation = (): undefined => undefined;
 
@@ -78,6 +84,28 @@ describe('findAlertMatches', () => {
     test('the price is per unit of the item', () => {
         const trades = [makeTrade({ gives: [4, 'ELYTRA'], takes: [44, 'DIAMOND'] })];
         expect(findAlertMatches({ trades, favorites: [elytraAlert()], getDeviation: noDeviation })[0]?.price).toBe(11);
+    });
+
+    test('a block is priced per block, not per base unit: 1 Diamond block for 54 Emerald is 54', () => {
+        const trades = [makeTrade({ gives: [1, 'DIAMOND_BLOCK'], takes: [54, 'EMERALD'] })];
+        expect(findAlertMatches({ trades, favorites: diamondBlockAlert(50), getDeviation: noDeviation })).toEqual([]);
+        expect(findAlertMatches({ trades, favorites: diamondBlockAlert(54), getDeviation: noDeviation })[0]).toMatchObject({ itemName: 'Diamond block', price: 54, currency: 'Emerald' });
+    });
+
+    test('a filled shulker box of blocks is priced per block, also for several boxes', () => {
+        const blockAlert = diamondBlockAlert(10);
+        const oneBox = makeTrade({ gives: [1, 'SHULKER_BOX'], lore: ['- 27x DIAMOND_BLOCK'], takes: [270, 'EMERALD'] });
+        const twoBoxes = makeTrade({ gives: [2, 'SHULKER_BOX'], lore: ['- 27x DIAMOND_BLOCK'], takes: [270, 'EMERALD'], x: 30 });
+        expect(findAlertMatches({ trades: [oneBox, twoBoxes], favorites: blockAlert, getDeviation: noDeviation }).map(match => match.price)).toEqual([10, 5]);
+    });
+
+    test('nothing matches with alerts on but neither a target price nor a threshold', () => {
+        const trades = [makeTrade({ takes: [1, 'DIAMOND'] })];
+        expect(findAlertMatches({ trades, favorites: [elytraAlert({ targetPrice: undefined })], getDeviation: deviationOf(-90) })).toEqual([]);
+        expect(isAlerting(elytraAlert({ targetPrice: undefined }))).toBe(false);
+        expect(isAlerting(elytraAlert({ targetPrice: undefined, maxDeviation: -25 }))).toBe(true);
+        expect(isAlerting(elytraAlert({ alert: false }))).toBe(false);
+        expect(isAlerting(elytraAlert())).toBe(true);
     });
 
     test('an offer in another currency is ignored', () => {
@@ -247,5 +275,26 @@ describe('collectAlertCurrencies', () => {
             makeTrade({ takes: [1, 'DIAMOND'], takes2: [1, 'EMERALD'] }),
         ];
         expect(collectAlertCurrencies(trades, 'elytra')).toEqual(['diamond', 'emerald']);
+    });
+});
+
+describe('readOpenSearchUrl', () => {
+    const app = { origin: 'https://example.github.io', basePath: '/pvc-trades/' };
+
+    test('returns the search URL of an open-search message for a page of the app', () => {
+        const url = 'https://example.github.io/pvc-trades/?buy=elytra';
+        expect(readOpenSearchUrl({ type: 'open-search', url }, app)).toBe(url);
+    });
+
+    test.each([
+        ['another message', { type: 'SKIP_WAITING' }],
+        ['another type', { type: 'other', url: 'https://example.github.io/pvc-trades/?buy=x' }],
+        ['another site', { type: 'open-search', url: 'https://evil.example/pvc-trades/?buy=x' }],
+        ['another path', { type: 'open-search', url: 'https://example.github.io/other/?buy=x' }],
+        ['a script URL', { type: 'open-search', url: 'javascript:alert(1)' }],
+        ['no URL', { type: 'open-search', url: 'not a url' }],
+        ['no object', 'open-search'],
+    ])('ignores %s', (_case, data) => {
+        expect(readOpenSearchUrl(data, app)).toBeUndefined();
     });
 });

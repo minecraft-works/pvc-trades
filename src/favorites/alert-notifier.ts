@@ -16,7 +16,7 @@ import { alertSeenStore } from '../stores/alert-seen-store.js';
 import type { FavoritesStore } from '../stores/favorites-store.js';
 import type { DeviationResult, Trade } from '../types.js';
 import { getNotificationState, showSystemNotification } from './alert-notifications.js';
-import { type AlertMatch, describeAlerts, findAlertMatches, selectNewAlerts } from './price-alerts.js';
+import { type AlertMatch, describeAlerts, findAlertMatches, isAlerting, readOpenSearchUrl, selectNewAlerts } from './price-alerts.js';
 
 /** The shop data the alerts check, and the refresh they keep going while hidden (the data loader) */
 export interface AlertDataSource {
@@ -53,13 +53,42 @@ function alertUrl(match: AlertMatch | undefined): string {
 }
 
 /**
- * Show an item's search: put its URL in the history and let the URL sync
- * (quick-search/url-sync.ts) apply it, as Back/Forward would
+ * Show an item's search: put its URL in the history (a new entry unless it is
+ * the current page) and let the URL sync (quick-search/url-sync.ts) apply it,
+ * as Back/Forward would
  * @param url - The search URL
  */
 function showSearch(url: string): void {
-    history.pushState(undefined, '', url);
+    document.querySelector<HTMLDialogElement>('#favorites-dialog')?.close();
+    if (url === globalThis.location.href) {
+        history.replaceState(undefined, '', url);
+    } else {
+        history.pushState(undefined, '', url);
+    }
     globalThis.dispatchEvent(new PopStateEvent('popstate'));
+}
+
+/**
+ * Apply the search a notification click asks for: the PWA service worker
+ * focuses this window and posts `{ type: 'open-search', url }`. Inert without
+ * a service worker.
+ */
+function listenForNotificationClicks(): void {
+    if (!('serviceWorker' in navigator)) { return; }
+    const basePath = import.meta.env.BASE_URL;
+    navigator.serviceWorker.addEventListener('message', (event) => {
+        const url = readOpenSearchUrl(event.data, { origin: globalThis.location.origin, basePath });
+        if (url) { showSearch(url); }
+    });
+}
+
+/**
+ * Refresh while hidden only while an item has alerts on and notifications work
+ * @param dataLoader - The refresh to adjust
+ * @param alerting - Whether an item has alerts on
+ */
+function syncHiddenRefresh(dataLoader: AlertDataSource, alerting: boolean): void {
+    dataLoader.setHiddenRefreshMs(alerting && getNotificationState() === 'on' ? ALERTS.HIDDEN_REFRESH_MS : undefined);
 }
 
 /**
@@ -68,6 +97,8 @@ function showSearch(url: string): void {
  * @returns The notifier
  */
 export function createAlertNotifier(deps: AlertNotifierDeps): AlertNotifier {
+    listenForNotificationClicks();
+
     /**
      * Announce new matches: always a toast, plus a system notification while hidden
      * @param fresh - New matches (at least one)
@@ -81,7 +112,6 @@ export function createAlertNotifier(deps: AlertNotifierDeps): AlertNotifier {
                 deps.openWatchlist();
                 return;
             }
-            document.querySelector<HTMLDialogElement>('#favorites-dialog')?.close();
             showSearch(url);
         };
         const hidden = document.visibilityState === 'hidden';
@@ -93,14 +123,15 @@ export function createAlertNotifier(deps: AlertNotifierDeps): AlertNotifier {
             ...(hidden && { timeoutMs: 0 }),
         });
         if (hidden && getNotificationState() === 'on') {
-            void showSystemNotification({ url, title: text.title, body: text.body, onClick: show });
+            // Where the page cannot show notifications after all, stop refreshing while hidden
+            void showSystemNotification({ url, title: text.title, body: text.body, onClick: show }).then(() => { syncHiddenRefresh(deps.dataLoader, true); });
         }
     }
 
     function check(): void {
         const favorites = deps.favoritesStore.getAll();
-        const alerting = favorites.some(favorite => favorite.alert);
-        deps.dataLoader.setHiddenRefreshMs(alerting && getNotificationState() === 'on' ? ALERTS.HIDDEN_REFRESH_MS : undefined);
+        const alerting = favorites.some(favorite => isAlerting(favorite));
+        syncHiddenRefresh(deps.dataLoader, alerting);
         const trades = deps.dataLoader.getAllTrades();
         // Without data every offer would look gone (and be forgotten)
         if (!alerting || trades.length === 0) { return; }

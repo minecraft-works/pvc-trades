@@ -19,22 +19,28 @@ bundle is close to its size budget (ADR-021).
 ## Decision
 
 1. **Target price per favourite, opt-in alert flag.** `FavoriteItem` gains
-   optional `targetPrice: { amount, currency }` (per 1 unit, base units,
-   currency = valuation name in lower case) and `alert: boolean`. `alert` is
-   off by default, so existing thresholds stay silent until the user turns the
-   bell on; setting a new target price in the watchlist turns it on. Same
-   storage key: old entries load unchanged and older app versions strip the new
-   keys (zod `object` strips unknown keys). Loading now validates **entry by
-   entry**, so one invalid entry no longer wipes the watchlist.
-2. **Client-side check after every data change.** The data loader calls its
-   `afterDataChange` dep after the first load and after each refresh that
-   brought a changed payload; the watchlist (whose code is prefetched after the
-   first load anyway) checks then and on every watchlist change. Matching
-   (`src/favorites/price-alerts.ts`, pure): a trade of a watched item with
-   alerts on, in stock (admin shops always are), whose price per unit
-   (`getPairPrice`, so a Diamond block counts as 9 Diamond) in the target
-   currency is ≤ the target, or whose same-currency deviation (never an "≈"
-   estimate, ADR-019) is ≤ the threshold.
+   optional `targetPrice: { amount, currency }` (per 1 unit of the watched
+   item, the currency in base units: a valuation name in lower case) and
+   `alert: boolean`. `alert` is off by default, so existing thresholds stay
+   silent until the user turns the bell on; setting a new target price in the
+   watchlist turns it on, and clearing both the target and the threshold turns
+   it off. Same storage key; old entries load unchanged. Entries are read with
+   `z.looseObject`, so keys of a newer version survive a load and save by an
+   older one. Loading validates **entry by entry**, so one invalid entry no
+   longer wipes the watchlist. The store does not validate `update()`: the
+   watchlist validates what the user types (also text the browser cannot read
+   as a number).
+2. **Client-side check after every data change.** The data loader's `search`
+   dep runs after the first load and after each refresh that brought a changed
+   payload; `main.ts` also checks the alerts there. The watchlist (whose code
+   is prefetched after the first load anyway) checks then and on every
+   watchlist change. Matching (`src/favorites/price-alerts.ts`, pure): a trade
+   of a watched item with alerts on and a target or threshold, in stock (admin
+   shops always are), whose price per unit of the watched item (a Diamond
+   block or a box of them is priced per block; the cost counts in base units,
+   so 1 Diamond block paid is 9 Diamond) in the target currency is ≤ the
+   target, or whose same-currency deviation (never an "≈" estimate, ADR-019)
+   is ≤ the threshold.
 3. **Dedupe and re-arm.** An alert key is `tradeKey|reason` (the trade key
    includes the lot sizes, so a price change is a new offer). A key alerts once
    while it keeps matching. A key that stops matching is forgotten after
@@ -46,10 +52,14 @@ bundle is close to its size budget (ADR-021).
    **Show** action: one match searches for the item (through the URL sync, as
    Back/Forward would), several open the watchlist. While the tab is hidden the
    toast stays until dismissed and, if the user turned notifications on, a
-   system notification is shown: through the service worker's
-   `registration.showNotification()` when one controls the page (required on
-   Android; `data.url` is the search URL, which the PWA's `notificationclick`
-   handler opens), else `new Notification()`. One tag, so a newer notification
+   system notification is shown: through the app's service worker registration
+   when there is one (required on Android; `data.url` is the search URL), else
+   `new Notification()`. If that throws a TypeError (Android without a service
+   worker), notifications count as unsupported for the rest of the visit: the
+   watchlist stops offering them and hidden refreshing stops. A click on the
+   notification makes the PWA's service worker focus a window and post
+   `{ type: 'open-search', url }`; the alerts code applies that URL like
+   **Show** (only for pages of this app). One tag, so a newer notification
    replaces the previous one. Texts are capped at `ALERTS.MAX_TEXT_CHARS`; names
    from the public feed are plain text everywhere.
 5. **Permission only on request.** `Notification.requestPermission()` is only
@@ -61,8 +71,8 @@ bundle is close to its size budget (ADR-021).
    `ALERTS.HIDDEN_REFRESH_MS` (5 min) while hidden
    (`setHiddenIntervalMs`); otherwise refreshing pauses while hidden as before.
    That is at most 288 requests per hidden tab-day instead of 1,440.
-7. **Bundle.** Only the hook, the schema fields, the store's `update()` and
-   per-entry loading are in the initial bundle. The matching, the notifier
+7. **Bundle.** Only the check call, the schema fields, the store's `update()`
+   and per-entry loading are in the initial bundle. The matching, the notifier
    (`alert-notifier` chunk, loaded once an item has alerts on) and the UI are
    on demand (ADR-021). The notifier uses the toast view directly, not
    `showToast()`, which would otherwise become live code in the initial chunk.

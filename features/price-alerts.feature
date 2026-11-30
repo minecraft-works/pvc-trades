@@ -89,3 +89,45 @@ Feature: Watchlist price alerts
     When the tab goes to the background
     And a shop starts selling "Elytra" for 11 "Diamond"
     Then a system notification "Price alert: Elytra" opens the "elytra" search
+
+  @alerts
+  Scenario: Clearing the target price and threshold turns the alert off
+    Given my watchlist alerts when "elytra" costs at most 12 "diamond"
+    And I open the trade viewer
+    When I open the watchlist
+    And I clear the target price of "elytra"
+    Then the price alert of "elytra" is off
+    And the price alert of "elytra" cannot be turned on
+
+  @alerts
+  Scenario Outline: An invalid target price is not saved
+    Given my watchlist alerts when "elytra" costs at most 12 "diamond"
+    And I open the trade viewer
+    When I open the watchlist
+    And I type "<amount>" as the target price of "elytra" and save
+    Then the target price field of "elytra" is marked invalid
+    And the saved target price of "elytra" is still 12 "diamond"
+
+    Examples:
+      | amount |
+      | -5     |
+      | 1e     |
+
+  @alerts @notifications
+  Scenario: Clicking an alert notification in another window opens its search
+    Given my watchlist alerts when "elytra" costs at most 12 "diamond"
+    And I open the trade viewer
+    When the service worker asks to open the "elytra" search
+    Then the Buying search is "elytra"
+
+  @alerts @notifications
+  Scenario: A browser that cannot show page notifications stops offering them
+    Given the browser can only show notifications through a service worker
+    And notifications for price alerts are on
+    And my watchlist alerts when "elytra" costs at most 12 "diamond"
+    And I open the trade viewer
+    When the tab goes to the background
+    And a shop starts selling "Elytra" for 11 "Diamond"
+    Then I see the price alert "🔔 Elytra for 11 Diamond at Elytra Emporium"
+    When I open the watchlist
+    Then the watchlist does not offer notifications
