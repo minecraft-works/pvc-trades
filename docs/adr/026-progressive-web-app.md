@@ -70,7 +70,7 @@ reload. `src/pwa/register.ts` (lazy chunk) registers `sw.js` with
 builds only; it offers a toast "A new version is available" with **Reload**
 when a new version is waiting, which posts `SKIP_WAITING`; `controllerchange`
 reloads (every controlled tab, once). It checks for updates when the page
-becomes visible and the last check is older than `PWA.UPDATE_CHECK_MS`. The
+becomes visible and the last check is older than `PWA_UPDATE_CHECK_MS`. The
 URL passes the page's Trusted Types CSP through a `service-worker` policy that
 accepts only that URL. `online` triggers an immediate data refresh.
 

@@ -10,7 +10,7 @@
  * @module pwa/sw-cache
  */
 
-import { PWA } from '../constants.js';
+import { PWA_STORED_AT_HEADER } from '../constants.js';
 
 /** The bits of a `Cache` the shop data needs */
 export interface DataStore {
@@ -79,7 +79,7 @@ export function withStoredAt(response: Response, now: number): Response {
     const headers = new Headers(response.headers);
     // The stored copy is matched by its key alone
     headers.delete('vary');
-    headers.set(PWA.STORED_AT_HEADER, String(now));
+    headers.set(PWA_STORED_AT_HEADER, String(now));
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
