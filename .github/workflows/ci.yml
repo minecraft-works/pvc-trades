@@ -24,7 +24,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '24'
+          node-version-file: .nvmrc
           cache: 'npm'
 
       - name: Install dependencies
@@ -33,8 +33,9 @@ jobs:
       - name: TypeScript type check
         run: npm run typecheck
 
+      # `npm run lint` is oxlint plus multithreaded ESLint over every TypeScript folder
       - name: Lint TypeScript
-        run: npx eslint "src/**/*.ts" "scripts/**/*.ts" "tests/**/*.ts" "features/**/*.ts" "workers/**/*.ts"
+        run: npm run lint
 
       - name: Lint CSS
         run: npm run lint:css
@@ -80,7 +81,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '24'
+          node-version-file: .nvmrc
           cache: 'npm'
 
       - name: Install dependencies
@@ -105,7 +106,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '24'
+          node-version-file: .nvmrc
           cache: 'npm'
 
       - name: Install dependencies
@@ -159,7 +160,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '24'
+          node-version-file: .nvmrc
           cache: 'npm'
 
       - name: Install dependencies
