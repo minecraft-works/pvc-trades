@@ -10,7 +10,6 @@ import type * as L from 'leaflet';
 
 import { WORLDS } from '../constants.js';
 import { removeMap } from '../map/leaflet.js';
-import { getTradeKey } from '../map/map-math.js';
 import type { VisibilityPoller } from '../polling/visibility-poller.js';
 import type { RouteStop } from '../types.js';
 

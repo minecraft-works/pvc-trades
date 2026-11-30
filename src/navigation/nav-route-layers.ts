@@ -9,9 +9,10 @@
 import type * as L from 'leaflet';
 
 import { leaflet } from '../map/leaflet.js';
-import { getTradeKey, toLeafletCoordsRelative } from '../map/map-math.js';
+import { toLeafletCoordsRelative } from '../map/map-math.js';
 import { TILE_CONFIG } from '../map/tile-loader.js';
 import { toViewCoords } from '../routing/route-optimizer.js';
+import { getTradeKey } from '../trade-key.js';
 import type { RouteStop } from '../types.js';
 import { addRouteLine, type NavMapHandler } from './nav-map.js';
 import { clearRouteLayers, type NavState } from './nav-state.js';
