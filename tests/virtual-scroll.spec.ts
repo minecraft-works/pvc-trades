@@ -12,11 +12,9 @@
 
 import type { Page } from '@playwright/test';
 
-import { expect,test } from './helpers/global-setup';
-import { mockConfigRoute } from './helpers/test-config';
+import { mockShopData, openApp } from './helpers/app';
+import { expect, test } from './helpers/global-setup';
 
-// Test configuration
-const BASE_URL = `http://localhost:${process.env.PORT ?? '5173'}`;
 const VIEWPORT = { width: 1280, height: 720 };
 
 // Generate a large mock dataset to test virtualization
@@ -49,32 +47,57 @@ function generateLargeMockData(count: number) {
 // 500 trades should be enough to test virtualization
 const LARGE_MOCK_DATA = generateLargeMockData(500);
 
-// Helper to set up mock routes with large dataset
-async function setupLargeMockRoutes(page: Page): Promise<void> {
-    await mockConfigRoute(page);
-
-    await page.route('**/data.json', route => {
-        route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify(LARGE_MOCK_DATA)
-        });
+/**
+ * Whether the rendered rows cover the viewport (or reach the start/end of the list)
+ * @param page - Page
+ * @returns True when no part of the viewport lacks its rows
+ */
+function rowsCoverViewport(page: Page): Promise<boolean> {
+    return page.evaluate(() => {
+        const results = document.querySelector<HTMLElement>('#results');
+        const rows = [...document.querySelectorAll('.trade-row')];
+        const first = rows.at(0)?.getBoundingClientRect();
+        const last = rows.at(-1)?.getBoundingClientRect();
+        if (!results || !first || !last) { return false; }
+        const { paddingTop, paddingBottom } = getComputedStyle(results);
+        const coversTop = first.top <= 0 || Number.parseFloat(paddingTop) === 0;
+        const coversBottom = last.bottom >= innerHeight || Number.parseFloat(paddingBottom) === 0;
+        return coversTop && coversBottom;
     });
 }
 
-// Helper to wait for app to be ready
-async function waitForAppReady(page: Page): Promise<void> {
-    await page.waitForSelector('.search-container', { state: 'visible' });
-    // Wait for trades to render
-    await page.waitForSelector('.trade-row', { state: 'visible', timeout: 10_000 });
+/**
+ * Scroll the window, then wait until the virtual list has rendered the rows for
+ * the new position: it updates in the animation frame after the scroll event.
+ * @param page - Page
+ * @param scroll - Scroll by a distance or to a position, in px
+ * @param scroll.by - Distance to scroll down
+ * @param scroll.to - Position to scroll to
+ */
+async function scrollWindow(page: Page, scroll: { by: number } | { to: number }): Promise<void> {
+    await page.evaluate(async (target) => {
+        if ('to' in target) { window.scrollTo(0, target.to); } else { window.scrollBy(0, target.by); }
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }, scroll);
+    await expect.poll(() => rowsCoverViewport(page), 'Rows should cover the viewport at the new scroll position').toBe(true);
+}
+
+/**
+ * Type a Buying search and wait until the results show it (matches are highlighted).
+ * @param page - Page
+ * @param text - Search text
+ */
+async function searchWant(page: Page, text: string): Promise<void> {
+    await page.fill('#searchWant', text);
+    const highlights = page.locator('.trade-row mark');
+    await (text ? expect(highlights.first()).toBeVisible() : expect(highlights).toHaveCount(0));
 }
 
 test.describe('Virtual Scrolling - DOM Efficiency', () => {
     test.beforeEach(async ({ page }) => {
-        await setupLargeMockRoutes(page);
+        await mockShopData(page, LARGE_MOCK_DATA);
         await page.setViewportSize(VIEWPORT);
-        await page.goto(BASE_URL);
-        await waitForAppReady(page);
+        await openApp(page);
     });
 
     test('renders fewer rows than total data count (virtualization active)', async ({ page }) => {
@@ -114,12 +137,7 @@ test.describe('Virtual Scrolling - DOM Efficiency', () => {
         const initialData = await getFirstRowData();
 
         // Scroll down significantly
-        await page.evaluate(() => {
-            window.scrollBy(0, 2000);
-        });
-
-        // Wait for virtual scroller to update
-        await page.waitForTimeout(200);
+        await scrollWindow(page, { by: 2000 });
 
         // First visible row should now be different
         const afterScrollData = await getFirstRowData();
@@ -143,12 +161,10 @@ test.describe('Virtual Scrolling - DOM Efficiency', () => {
         const initialX = await getFirstRowData();
 
         // Scroll down
-        await page.evaluate(() => window.scrollBy(0, 2000));
-        await page.waitForTimeout(200);
+        await scrollWindow(page, { by: 2000 });
 
         // Scroll back up
-        await page.evaluate(() => window.scrollTo(0, 0));
-        await page.waitForTimeout(200);
+        await scrollWindow(page, { to: 0 });
 
         // First row should be back to original
         const afterScrollBackX = await getFirstRowData();
@@ -161,13 +177,11 @@ test.describe('Virtual Scrolling - DOM Efficiency', () => {
         const initialCount = await getRowCount();
 
         // Scroll to middle
-        await page.evaluate(() => window.scrollBy(0, 5000));
-        await page.waitForTimeout(200);
+        await scrollWindow(page, { by: 5000 });
         const middleCount = await getRowCount();
 
         // Scroll to near bottom
-        await page.evaluate(() => window.scrollBy(0, 10_000));
-        await page.waitForTimeout(200);
+        await scrollWindow(page, { by: 10_000 });
         const bottomCount = await getRowCount();
 
         // Row count should stay within a reasonable range (not grow unbounded)
@@ -181,16 +195,14 @@ test.describe('Virtual Scrolling - DOM Efficiency', () => {
 
 test.describe('Virtual Scrolling - Search Integration', () => {
     test.beforeEach(async ({ page }) => {
-        await setupLargeMockRoutes(page);
+        await mockShopData(page, LARGE_MOCK_DATA);
         await page.setViewportSize(VIEWPORT);
-        await page.goto(BASE_URL);
-        await waitForAppReady(page);
+        await openApp(page);
     });
 
     test('search filters virtual scroller results', async ({ page }) => {
         // Search for specific term that won't match all
-        await page.fill('#searchWant', 'diamond');
-        await page.waitForTimeout(100); // Debounce
+        await searchWant(page, 'diamond');
 
         const filteredCount = await page.locator('.trade-row').count();
         
@@ -201,31 +213,15 @@ test.describe('Virtual Scrolling - Search Integration', () => {
 
     test('clearing search restores virtual scroller', async ({ page }) => {
         // Search for something
-        await page.fill('#searchWant', 'diamond');
-        await page.waitForTimeout(100);
+        await searchWant(page, 'diamond');
 
         // Clear search
-        await page.fill('#searchWant', '');
-        await page.waitForTimeout(100);
+        await searchWant(page, '');
 
         // Should still have results and virtual scrolling should work
         const count = await page.locator('.trade-row').count();
         expect(count).toBeGreaterThan(0);
         expect(count).toBeLessThan(500); // Still virtualized
-    });
-
-    test('search with no results shows empty message', async ({ page }) => {
-        // Search for something that doesn't exist
-        await page.fill('#searchWant', 'xyznonexistent123');
-        await page.waitForTimeout(100);
-
-        // Should show no results message
-        const noResults = page.locator('.no-results');
-        await expect(noResults).toBeVisible();
-        
-        // Should have no trade rows
-        const rowCount = await page.locator('.trade-row').count();
-        expect(rowCount).toBe(0);
     });
 
     test('empty results leave no scroll space and the layout does not shift', async ({ page }) => {
@@ -245,12 +241,10 @@ test.describe('Virtual Scrolling - Search Integration', () => {
 
     test('search after scroll works correctly', async ({ page }) => {
         // Scroll down first
-        await page.evaluate(() => window.scrollBy(0, 2000));
-        await page.waitForTimeout(200);
+        await scrollWindow(page, { by: 2000 });
 
         // Now search - virtual scroller should update with filtered results
-        await page.fill('#searchWant', 'diamond');
-        await page.waitForTimeout(100);
+        await searchWant(page, 'diamond');
 
         // Rows should be visible (all our mock data has Diamond)
         const rowCount = await page.locator('.trade-row').count();
@@ -260,16 +254,14 @@ test.describe('Virtual Scrolling - Search Integration', () => {
 
 test.describe('Virtual Scrolling - Layout Integrity', () => {
     test.beforeEach(async ({ page }) => {
-        await setupLargeMockRoutes(page);
+        await mockShopData(page, LARGE_MOCK_DATA);
         await page.setViewportSize(VIEWPORT);
-        await page.goto(BASE_URL);
-        await waitForAppReady(page);
+        await openApp(page);
     });
 
     test('header columns align with virtual scrolled rows', async ({ page }) => {
         // Scroll down to ensure we're viewing virtualized rows
-        await page.evaluate(() => window.scrollBy(0, 1000));
-        await page.waitForTimeout(200);
+        await scrollWindow(page, { by: 1000 });
 
         // Header has 10 cols, row has 10
         // Only visible columns should align
@@ -305,8 +297,7 @@ test.describe('Virtual Scrolling - Layout Integrity', () => {
     });
 
     test('row grid template matches header grid template', async ({ page }) => {
-        await page.evaluate(() => window.scrollBy(0, 500));
-        await page.waitForTimeout(200);
+        await scrollWindow(page, { by: 500 });
 
         const header = page.locator('#table-header');
         const firstRow = page.locator('.trade-row').first();
@@ -334,8 +325,7 @@ test.describe('Virtual Scrolling - Layout Integrity', () => {
         const initialHeights = await measureRowHeights();
 
         // Scroll down
-        await page.evaluate(() => window.scrollBy(0, 2000));
-        await page.waitForTimeout(200);
+        await scrollWindow(page, { by: 2000 });
 
         const scrolledHeights = await measureRowHeights();
 
@@ -352,8 +342,7 @@ test.describe('Virtual Scrolling - Layout Integrity', () => {
 
     test('click handlers work on virtual scrolled rows', async ({ page }) => {
         // Scroll down to get different rows
-        await page.evaluate(() => window.scrollBy(0, 1500));
-        await page.waitForTimeout(200);
+        await scrollWindow(page, { by: 1500 });
 
         // Click on a trade row distance cell to open map
         const row = page.locator('.trade-row').first();
@@ -370,12 +359,11 @@ test.describe('Virtual Scrolling - Layout Integrity', () => {
 
 test.describe('Virtual Scrolling - Performance', () => {
     test('initial render completes quickly with large dataset', async ({ page }) => {
-        await setupLargeMockRoutes(page);
+        await mockShopData(page, LARGE_MOCK_DATA);
         await page.setViewportSize(VIEWPORT);
 
         const startTime = Date.now();
-        await page.goto(BASE_URL);
-        await waitForAppReady(page);
+        await openApp(page);
         const endTime = Date.now();
 
         const loadTime = endTime - startTime;
@@ -385,24 +373,22 @@ test.describe('Virtual Scrolling - Performance', () => {
     });
 
     test('scroll events are handled efficiently', async ({ page }) => {
-        await setupLargeMockRoutes(page);
+        await mockShopData(page, LARGE_MOCK_DATA);
         await page.setViewportSize(VIEWPORT);
-        await page.goto(BASE_URL);
-        await waitForAppReady(page);
+        await openApp(page);
 
         // Perform rapid scrolling
         const startTime = Date.now();
         
         for (let index = 0; index < 10; index++) {
-            await page.evaluate(() => window.scrollBy(0, 500));
-            await page.waitForTimeout(50);
+            await scrollWindow(page, { by: 500 });
         }
         
         const endTime = Date.now();
         const scrollTime = endTime - startTime;
 
         // Rapid scrolling should not cause significant lag
-        // 10 scrolls with 50ms delays = 500ms minimum, allow up to 2s
+        // 10 scrolls, each waiting for the list to render its rows, within 2 s
         expect(scrollTime, 'Scrolling should be smooth').toBeLessThan(2000);
 
         // Should still have reasonable row count after rapid scroll
@@ -413,10 +399,9 @@ test.describe('Virtual Scrolling - Performance', () => {
 
 test.describe('Virtual Scrolling - CSS Properties', () => {
     test.beforeEach(async ({ page }) => {
-        await setupLargeMockRoutes(page);
+        await mockShopData(page, LARGE_MOCK_DATA);
         await page.setViewportSize(VIEWPORT);
-        await page.goto(BASE_URL);
-        await waitForAppReady(page);
+        await openApp(page);
     });
 
     test('#results container is block display for virtual scroller', async ({ page }) => {
