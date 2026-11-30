@@ -115,8 +115,8 @@ function renderItemDetails(item: Item): TemplateResult {
 
 /**
  * Show the price history of a trade's pair in its slot, loading the chart
- * code on demand (ADR-029). Failures leave the slot hidden.
- * @param slot - Hidden slot in the dialog content
+ * code on demand (ADR-029). Failures collapse the slot.
+ * @param slot - Slot in the dialog content, reserving the chart's space while it loads
  * @param trade - Trade whose pair to show
  * @param historyUrl - Base URL of the history Worker
  */
@@ -127,20 +127,22 @@ async function showPriceHistory(slot: HTMLElement, trade: Trade, historyUrl: str
         await renderPriceHistory(slot, { trade, historyUrl, minShops });
     } catch (error) {
         console.warn('Failed to show the price history:', error);
+        slot.hidden = true;
     }
 }
 
 /**
- * A hidden slot for the price history when the trade's pair can have one
- * (history configured, single-cost trade). Keyed per opening, so a slot
- * never shows the previous trade's chart.
+ * A slot for the price history when the trade's pair can have one (history
+ * configured, single-cost trade). It is busy and keeps the chart's space
+ * while the history loads, so the dialog does not grow when the chart
+ * arrives. Keyed per opening, so a slot never shows the previous trade's chart.
  * @param trade - Trade shown
  * @param opening - Number of this opening of the dialog
  * @returns Slot template, or nothing
  */
 function historySlot(trade: Trade, opening: number): DirectiveResult | typeof nothing {
     if (configStore.get().historyUrl === undefined || !getPairPrice(trade)) { return nothing; }
-    return keyed(opening, html`<section class="trade-detail-history" aria-label="Price history" hidden></section>`);
+    return keyed(opening, html`<section class="trade-detail-history" aria-label="Price history" aria-busy="true"></section>`);
 }
 
 /**

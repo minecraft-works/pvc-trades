@@ -15,6 +15,15 @@ Feature: Price history in the trade details
     And the price history was requested for the diamond sword in diamond
 
   @price-history
+  Scenario: Trade details keep their size while the price history loads
+    Given the history service answers slowly with a price that fell 12 % this week
+    When I open the details of the enchanted diamond sword
+    Then space for the price history is reserved while it loads
+    When the history service answers
+    Then the trade details show a price chart
+    And the trade details dialog kept its height
+
+  @price-history
   Scenario: Trade details show no price history without data
     Given the history service has no data
     When I open the details of the enchanted diamond sword

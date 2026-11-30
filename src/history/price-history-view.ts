@@ -101,29 +101,33 @@ function historyTemplate(history: PriceHistory, pair: PairLot, minShops: number)
                 <line class="sparkline-reference" x1="0" x2="240" y1="${referenceY}" y2="${referenceY}"></line>
                 <path class="sparkline-median" d="${chart.path}"></path>
             </svg>
-            <div class="trade-detail-history-range">Low ${formatAmount(chart.low)} · High ${formatAmount(chart.high)} · This offer ${formatAmount(pair.price)} (dashed) · Updated ${updated}</div>
+            <div class="trade-detail-history-range">Low ${formatAmount(chart.low)} · High ${formatAmount(chart.high)} · This offer ${formatAmount(pair.price)} (dashed)</div>
+            <div class="trade-detail-history-range">Updated ${updated}</div>
         </figure>
     `;
 }
 
 /**
  * Fetch and show the price history of a trade's pair in a slot of the trade
- * details. The slot stays hidden when there is nothing to show, the Worker
- * fails, or the dialog moved on to another trade meanwhile.
- * @param slot - Hidden element to render into
+ * details. The slot collapses when there is nothing to show or the Worker
+ * fails; nothing happens when the dialog moved on to another trade meanwhile.
+ * @param slot - Busy element to render into
  * @param options - Trade, Worker URL and evidence threshold
  */
 export async function renderPriceHistory(slot: HTMLElement, options: PriceHistoryOptions): Promise<void> {
     const pair = getPairPrice(options.trade);
-    if (!pair) { return; }
-    const history = await fetchHistory({
+    const history = pair && await fetchHistory({
         baseUrl: options.historyUrl,
         item: pair.resultName.toLowerCase(),
         currency: pair.costName.toLowerCase(),
         days: HISTORY.DEFAULT_DAYS,
     });
-    const template = history ? historyTemplate(history, pair, options.minShops) : undefined;
-    if (!template || !slot.isConnected) { return; }
-    render(template, slot);
-    slot.hidden = false;
+    const template = pair && history ? historyTemplate(history, pair, options.minShops) : undefined;
+    if (!slot.isConnected) { return; }
+    if (template) {
+        render(template, slot);
+    } else {
+        slot.hidden = true;
+    }
+    slot.removeAttribute('aria-busy');
 }
