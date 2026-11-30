@@ -3,7 +3,11 @@ import { describe, expect, test } from 'vitest';
 import { processTrade } from '../library.js';
 import { createTrade, namedBoxRecipe } from '../test-fixtures.js';
 import type { Shop, Trade } from '../types.js';
-import { calculateFitZoom, clampToCircle, fromLeafletCoordsRelative, getMarkerScale, getPinchZoomDelta, getTileOffset, getTradeKey, getWorldId, isNether, measurePointers, shouldSwitchMapWorld, toLeafletCoords, toLeafletCoordsRelative } from './map-math.js';
+import {
+    calculateFitZoom, clampToCircle, fromLeafletCoordsRelative, getActivePyramidLevel, getEdgeMarkerSize, getFlightSeconds,
+    getLevelsToLoad, getMarkerScale, getTileLatLngBounds, getTileOffset, getTileRangeInView, getTradeKey, getWorldDisplayName,
+    getWorldId, isNether, toLeafletCoords, toLeafletCoordsRelative,
+} from './map-math.js';
 
 // String constants to avoid duplication
 const EMERALD_LOWER = 'emerald';
@@ -24,28 +28,6 @@ describe('getMarkerScale', () => {
     test('stays within limits so markers remain visible and never cover the map', () => {
         expect(getMarkerScale(-8)).toBe(0.7);
         expect(getMarkerScale(6)).toBe(1.6);
-    });
-});
-
-describe('measurePointers', () => {
-    test('one pointer is its own centre, without spread', () => {
-        expect(measurePointers([{ x: 4, y: 7 }])).toEqual({ center: { x: 4, y: 7 }, spread: 0 });
-    });
-
-    test('two pointers: midpoint and half their distance', () => {
-        expect(measurePointers([{ x: 0, y: 0 }, { x: 6, y: 8 }])).toEqual({ center: { x: 3, y: 4 }, spread: 5 });
-    });
-});
-
-describe('getPinchZoomDelta', () => {
-    test('fingers twice as far apart zoom in one level, half as far zoom out one', () => {
-        expect(getPinchZoomDelta(50, 100)).toBe(1);
-        expect(getPinchZoomDelta(100, 50)).toBe(-1);
-    });
-
-    test('no zoom when a spread is too small to measure', () => {
-        expect(getPinchZoomDelta(0, 80)).toBe(0);
-        expect(getPinchZoomDelta(80, 0.5)).toBe(0);
     });
 });
 
@@ -475,58 +457,103 @@ describe('getTradeKey', () => {
     });
 });
 
-// ============================================================================
-// shouldSwitchMapWorld tests
-// ============================================================================
+describe('getWorldDisplayName', () => {
+    test('names each world', () => {
+        expect(getWorldDisplayName('the_nether')).toBe('Nether');
+        expect(getWorldDisplayName('world_the_end')).toBe('The End');
+        expect(getWorldDisplayName('overworld')).toBe('Overworld');
+    });
+});
 
-describe('shouldSwitchMapWorld', () => {
-    // Basic cases - should NOT switch
-    test('returns false when no previous position (first poll)', () => {
-        expect(shouldSwitchMapWorld(undefined, 'the_nether', 'overworld', 5)).toBe(false);
+describe('getActivePyramidLevel', () => {
+    test('detail from zoom 0 up, one coarser level per zoom level below', () => {
+        expect(getActivePyramidLevel(3)).toBe(4);
+        expect(getActivePyramidLevel(0)).toBe(4);
+        expect(getActivePyramidLevel(-0.5)).toBe(3);
+        expect(getActivePyramidLevel(-1)).toBe(3);
+        expect(getActivePyramidLevel(-1.5)).toBe(2);
+        expect(getActivePyramidLevel(-3)).toBe(1);
+        expect(getActivePyramidLevel(-3.01)).toBe(0);
+        expect(getActivePyramidLevel(-5)).toBe(0);
+    });
+});
+
+describe('getLevelsToLoad', () => {
+    test('the shown level and the coarse underlay beneath it', () => {
+        expect(getLevelsToLoad(0)).toEqual([4, 0]);
+        expect(getLevelsToLoad(-2)).toEqual([2, 0]);
     });
 
-    test('returns false when player stayed in same world', () => {
-        expect(shouldSwitchMapWorld('overworld', 'overworld', 'overworld', 5)).toBe(false);
+    test('only the underlay when it is the shown level', () => {
+        expect(getLevelsToLoad(-5)).toEqual([0]);
+    });
+});
+
+describe('getFlightSeconds', () => {
+    test('short hops are quick, longer trips take longer, up to a limit', () => {
+        expect(getFlightSeconds(0, 800)).toBe(0.5);
+        expect(getFlightSeconds(800, 800)).toBe(0.75);
+        expect(getFlightSeconds(2400, 800)).toBe(1);
+        expect(getFlightSeconds(1e9, 800)).toBe(1.6);
     });
 
-    test('returns false when map already shows player world', () => {
-        expect(shouldSwitchMapWorld('overworld', 'the_nether', 'the_nether', 5)).toBe(false);
+    test('a view without width does not divide by zero', () => {
+        expect(getFlightSeconds(1, 0)).toBe(0.75);
+    });
+});
+
+describe('getEdgeMarkerSize', () => {
+    test('nearby players get a big dot, far ones a small one', () => {
+        expect(getEdgeMarkerSize(0, 100)).toBe(12);
+        expect(getEdgeMarkerSize(100, 100)).toBe(11);
+        expect(getEdgeMarkerSize(900, 100)).toBe(8);
+        expect(getEdgeMarkerSize(1e6, 100)).toBe(4);
+    });
+});
+
+describe('getTileLatLngBounds', () => {
+    test('a detail tile relative to the centre tile', () => {
+        expect(getTileLatLngBounds({ tileX: 1, tileZ: 0, blocksPerTile: 512 }, { tileX: 0, tileZ: 0 })).toEqual([[-512, 512], [-0, 1024]]);
+        expect(getTileLatLngBounds({ tileX: 3, tileZ: -2, blocksPerTile: 512 }, { tileX: 2, tileZ: -2 })).toEqual([[-512, 512], [-0, 1024]]);
     });
 
-    test('returns false when no shops in player new world', () => {
-        expect(shouldSwitchMapWorld('overworld', 'the_nether', 'overworld', 0)).toBe(false);
+    test('a coarse tile covers more blocks', () => {
+        expect(getTileLatLngBounds({ tileX: -1, tileZ: 1, blocksPerTile: 8192 }, { tileX: 1, tileZ: 2 })).toEqual([[-15_360, -8704], [-7168, -512]]);
     });
 
-    // Cases where it SHOULD switch
-    test('returns true when player enters nether with nether shops', () => {
-        expect(shouldSwitchMapWorld('overworld', 'the_nether', 'overworld', 3)).toBe(true);
+    test('places a block inside its tile', () => {
+        const center = { tileX: 2, tileZ: -3 };
+        const [[south, west], [north, east]] = getTileLatLngBounds({ tileX: 0, tileZ: 0, blocksPerTile: 2048 }, center);
+        const { lat, lng } = toLeafletCoordsRelative(100, 1500, center.tileX, center.tileZ);
+        expect(lng).toBeGreaterThanOrEqual(west);
+        expect(lng).toBeLessThan(east);
+        expect(lat).toBeLessThanOrEqual(north);
+        expect(lat).toBeGreaterThan(south);
+    });
+});
+
+describe('getTileRangeInView', () => {
+    test('tiles covering a view around the centre tile', () => {
+        expect(getTileRangeInView({ west: 0, east: 600, north: 0, south: -100 }, 512, { tileX: 0, tileZ: 0 }))
+            .toEqual({ minTileX: 0, maxTileX: 1, minTileZ: 0, maxTileZ: 0 });
+        expect(getTileRangeInView({ west: -10, east: 10, north: 10, south: -10 }, 512, { tileX: 5, tileZ: -5 }))
+            .toEqual({ minTileX: 4, maxTileX: 5, minTileZ: -6, maxTileZ: -5 });
     });
 
-    test('returns true when player returns to overworld with overworld shops', () => {
-        expect(shouldSwitchMapWorld('the_nether', 'overworld', 'the_nether', 10)).toBe(true);
+    test('coarser levels need fewer tiles', () => {
+        expect(getTileRangeInView({ west: -3000, east: 3000, north: 3000, south: -3000 }, 8192, { tileX: 0, tileZ: 0 }))
+            .toEqual({ minTileX: -1, maxTileX: 0, minTileZ: -1, maxTileZ: 0 });
     });
 
-    test('returns true when player enters the_end with end shops', () => {
-        expect(shouldSwitchMapWorld('overworld', 'the_end', 'overworld', 1)).toBe(true);
-    });
-
-    // Edge cases
-    test('returns true with exactly 1 shop in new world', () => {
-        expect(shouldSwitchMapWorld('overworld', 'the_nether', 'overworld', 1)).toBe(true);
-    });
-
-    test('handles multiple world transitions correctly', () => {
-        // overworld -> nether (with nether shops)
-        expect(shouldSwitchMapWorld('overworld', 'the_nether', 'overworld', 5)).toBe(true);
-        // nether -> end (with end shops)
-        expect(shouldSwitchMapWorld('the_nether', 'the_end', 'the_nether', 2)).toBe(true);
-        // end -> overworld (with overworld shops)
-        expect(shouldSwitchMapWorld('the_end', 'overworld', 'the_end', 8)).toBe(true);
-    });
-
-    test('returns false when changing worlds but map shows third world with shops there', () => {
-        // Player goes from nether to end, but map shows overworld (and has overworld shops)
-        // This shouldn't happen in practice, but the function should handle it
-        expect(shouldSwitchMapWorld('the_nether', 'the_end', 'overworld', 5)).toBe(true);
+    test('every tile of the range overlaps the view', () => {
+        const center = { tileX: 3, tileZ: 7 };
+        const view = { west: -700, east: 300, north: 250, south: -900 };
+        const range = getTileRangeInView(view, 1024, center);
+        for (const tileX of [range.minTileX, range.maxTileX]) {
+            for (const tileZ of [range.minTileZ, range.maxTileZ]) {
+                const [[south, west], [north, east]] = getTileLatLngBounds({ tileX, tileZ, blocksPerTile: 1024 }, center);
+                expect(west <= view.east && east > view.west && south <= view.north && north > view.south).toBe(true);
+            }
+        }
     });
 });

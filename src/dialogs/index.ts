@@ -14,11 +14,3 @@ export {
 // Trade details dialog
 export { createTradeDetailsHandler } from './trade-details.js';
 
-// Shop map helpers
-export {
-    createEdgeMarker,
-    getWorldDisplayName,
-    pickNamedRimMarkers,
-    resolvePlayerLabelPositions,
-    spreadAngles,
-    updateEdgeMarker} from './shop-map-helpers.js';
