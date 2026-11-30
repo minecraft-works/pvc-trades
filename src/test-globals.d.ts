@@ -7,6 +7,7 @@
  * @module test-globals
  */
 
+import type { ToastOptions } from './rendering/toast-model.js';
 import type { CartStore } from './stores/cart-store.js';
 import type { FavoritesStore } from './stores/favorites-store.js';
 import type { RouteStop } from './types.js';
@@ -31,6 +32,8 @@ declare global {
     
     /** Triggers a shop data refresh and returns count of new trades */
     var refreshShopData: () => Promise<number>;
+    /** Shows a toast (`showToast` in rendering/toast.ts) */
+    var __showToast: (options: ToastOptions) => void;
 }
 
 // Export the NavMap type for potential external use
