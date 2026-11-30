@@ -38,29 +38,29 @@ export interface MenuKeyContext {
  * @returns Handler that returns true if the event was fully handled
  */
 export function createMenuKeyHandler(context: MenuKeyContext): (event: KeyboardEvent) => boolean {
-    const { input, menu } = context;
+    const { input, menu, getMode, getSuggestions, getHighlighted, moveHighlight, getSubmenuQuery, accept, close, goBack, openRoot, refresh } = context;
 
     function highlightedRow(): Suggestion | undefined {
-        return context.getSuggestions()[context.getHighlighted()];
+        return getSuggestions()[getHighlighted()];
     }
 
     function handleBackspace(event: KeyboardEvent): boolean {
-        const inSubmenu = context.getMode().kind === 'submenu';
-        if (inSubmenu && context.getSubmenuQuery() === '') {
+        const inSubmenu = getMode().kind === 'submenu';
+        if (inSubmenu && getSubmenuQuery() === '') {
             event.preventDefault();
-            context.goBack();
+            goBack();
             return true;
         }
         // A held key (auto-repeat after clearing the text) must not remove every pill
         if (input.value || event.repeat) { return false; }
         if (inSubmenu) {
             event.preventDefault();
-            context.goBack();
+            goBack();
             return true;
         }
         if (menu.removeLast?.()) {
             event.preventDefault();
-            context.refresh();
+            refresh();
             return true;
         }
         return false;
@@ -75,7 +75,7 @@ export function createMenuKeyHandler(context: MenuKeyContext): (event: KeyboardE
         const current = highlightedRow();
         if (current?.kind !== 'submenu') { return false; }
         event.preventDefault();
-        context.accept(current);
+        accept(current);
         return true;
     }
 
@@ -85,9 +85,9 @@ export function createMenuKeyHandler(context: MenuKeyContext): (event: KeyboardE
      * @returns True if the menu went back
      */
     function leaveSubmenu(event: KeyboardEvent): boolean {
-        if (context.getMode().kind !== 'submenu' || context.getSubmenuQuery()) { return false; }
+        if (getMode().kind !== 'submenu' || getSubmenuQuery()) { return false; }
         event.preventDefault();
-        context.goBack();
+        goBack();
         return true;
     }
 
@@ -102,12 +102,12 @@ export function createMenuKeyHandler(context: MenuKeyContext): (event: KeyboardE
     function acceptHighlighted(event: KeyboardEvent): boolean {
         const current = highlightedRow();
         if (current === undefined) {
-            context.close();
+            close();
             return false;
         }
         event.preventDefault();
-        context.accept(current);
-        if (current.kind === 'action' || current.kind === 'toggle') { context.close(); }
+        accept(current);
+        if (current.kind === 'action' || current.kind === 'toggle') { close(); }
         return true;
     }
 
@@ -117,8 +117,8 @@ export function createMenuKeyHandler(context: MenuKeyContext): (event: KeyboardE
      */
     function acceptOnTab(event: KeyboardEvent): void {
         const current = highlightedRow();
-        if (current !== undefined && !event.shiftKey && (current.kind === 'name' || current.kind === 'action')) { context.accept(current); }
-        context.close();
+        if (current !== undefined && !event.shiftKey && (current.kind === 'name' || current.kind === 'action')) { accept(current); }
+        close();
     }
 
     /**
@@ -129,13 +129,13 @@ export function createMenuKeyHandler(context: MenuKeyContext): (event: KeyboardE
      */
     function moveOrLeave(event: KeyboardEvent): boolean {
         const down = event.key === 'ArrowDown';
-        const hasNames = context.getSuggestions().some(suggestion => suggestion.kind === 'name');
-        if (down && context.getHighlighted() === -1 && context.getMode().kind === 'typing' && !hasNames) {
-            context.close();
+        const hasNames = getSuggestions().some(suggestion => suggestion.kind === 'name');
+        if (down && getHighlighted() === -1 && getMode().kind === 'typing' && !hasNames) {
+            close();
             return false;
         }
         event.preventDefault();
-        context.moveHighlight(down ? 1 : -1);
+        moveHighlight(down ? 1 : -1);
         return true;
     }
 
@@ -145,9 +145,9 @@ export function createMenuKeyHandler(context: MenuKeyContext): (event: KeyboardE
      * @returns True if the field should not handle Esc itself
      */
     function closeOnEscape(event: KeyboardEvent): boolean {
-        const kind = context.getMode().kind;
+        const kind = getMode().kind;
         const isMenu = kind === 'root' || kind === 'submenu';
-        context.close();
+        close();
         if (isMenu) { event.preventDefault(); }
         return isMenu;
     }
@@ -184,11 +184,11 @@ export function createMenuKeyHandler(context: MenuKeyContext): (event: KeyboardE
         if (event.isComposing) { return false; }
         if (event.key === 'ArrowDown' && event.altKey) {
             event.preventDefault();
-            if (context.getMode().kind === 'closed') { context.openRoot(); }
+            if (getMode().kind === 'closed') { openRoot(); }
             return true;
         }
         if (event.key === 'Backspace') { return handleBackspace(event); }
-        if (context.getSuggestions().length === 0) { return false; }
+        if (getSuggestions().length === 0) { return false; }
         return handleListKey(event);
     };
 }
