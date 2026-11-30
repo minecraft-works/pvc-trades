@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main, develop]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -89,6 +92,8 @@ jobs:
   e2e:
     name: E2E (${{ matrix.shard }})
     runs-on: ubuntu-latest
+    env:
+      E2E_PREVIEW: '1'
     strategy:
       fail-fast: false
       matrix:
@@ -166,6 +171,17 @@ jobs:
       - name: Check bundle size
         run: npx size-limit
 
+      # Deploy publishes exactly this build instead of building again
+      - name: Upload build for deployment
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+      # lighthouserc.json serves the built dist/ with `vite preview` under /pvc-trades/
       - name: Run Lighthouse CI
         uses: treosh/lighthouse-ci-action@3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
         with:
