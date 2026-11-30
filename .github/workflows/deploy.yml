@@ -24,7 +24,8 @@ jobs:
       actions: read
       contents: read
     steps:
-      # A manual run redeploys the newest build CI approved on main
+      # A manual run redeploys the newest build CI approved on main whose
+      # dist artifact has not expired (the newest run's artifact may have)
       - name: Find the CI run
         id: ci
         env:
@@ -32,11 +33,18 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           if [ -z "$RUN_ID" ]; then
-            RUN_ID=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main \
-              --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+            CANDIDATES=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=dist&per_page=100" \
+              --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main") | .workflow_run.id')
+            for CANDIDATE in $CANDIDATES; do
+              CONCLUSION=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE" --jq '.conclusion')
+              if [ "$CONCLUSION" = "success" ]; then
+                RUN_ID=$CANDIDATE
+                break
+              fi
+            done
           fi
           if [ -z "$RUN_ID" ]; then
-            echo "::error::No successful CI run found on main"
+            echo "::error::No successful CI run on main has an unexpired dist artifact; re-run CI on main"
             exit 1
           fi
           echo "run-id=$RUN_ID" >> "$GITHUB_OUTPUT"
