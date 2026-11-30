@@ -156,6 +156,11 @@ describe('sortResults with several columns', () => {
         expect(names(sortResults(results, new Map([['dev', 'desc']]), getDeviation))).toEqual(['Dear', 'Cheap', 'Guess', 'Unknown']);
     });
 
+    test('sorts by total cost amount', () => {
+        const results = [createTrade(1, 5, 'Mid', 1), createTrade(1, 9, 'High', 1), createTrade(1, 1, 'Low', 1)].map(resultOf);
+        expect(names(sortResults(results, new Map([['cost-amt', 'asc']])))).toEqual(['Low', 'Mid', 'High']);
+    });
+
     test('keeps the order for deals without a deviation lookup', () => {
         const results = ['B', 'A'].map(name => resultOf(createTrade(1, 1, name, 1)));
         expect(names(sortResults(results, new Map([['dev', 'asc']])))).toEqual(['B', 'A']);
