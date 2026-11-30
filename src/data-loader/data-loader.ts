@@ -57,6 +57,8 @@ export interface DataLoaderDeps {
      * @returns Keys of trades that are new since the previous visit
      */
     showDashboard: () => readonly string[];
+    /** Called after each successful initial load (also after a retry), once the trades are shown */
+    afterLoad?: () => void;
 }
 
 /**
@@ -308,6 +310,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
                 globalThis.refreshShopData = refreshShopData;
             }
+            deps.afterLoad?.();
         } catch (error) {
             console.error('Failed to load shop data:', error);
             showLoadError();
