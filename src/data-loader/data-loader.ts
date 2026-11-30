@@ -77,6 +77,8 @@ export interface DataLoaderHandler {
     getValuation: () => Valuation | undefined;
     /** Return set of new trade keys for highlighting */
     getNewTradeKeys: () => ReadonlySet<string>;
+    /** Settles once the initial load has succeeded (after a Retry too); at once when it already has */
+    whenLoaded: () => Promise<void>;
 }
 
 // ============================================================================
@@ -99,6 +101,8 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
     let getDeviation = createDeviationCalculator(valuation);
     const newTradeKeys = new Set<string>();
     let refreshPoller: VisibilityPoller | undefined;
+    let loaded = false;
+    const loadWaiters: (() => void)[] = [];
     let lastUpdated: Date | undefined;
     /** Raw body of the last processed shop data, to skip refreshes that bring no changes */
     let lastPayload: string | undefined;
@@ -308,6 +312,8 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
                 globalThis.refreshShopData = refreshShopData;
             }
+            loaded = true;
+            for (const resolve of loadWaiters.splice(0)) { resolve(); }
         } catch (error) {
             console.error('Failed to load shop data:', error);
             showLoadError();
@@ -322,5 +328,6 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
         getDeviation: () => getDeviation,
         getValuation: () => valuation,
         getNewTradeKeys: (): ReadonlySet<string> => newTradeKeys,
+        whenLoaded: () => (loaded ? Promise.resolve() : new Promise<void>(resolve => { loadWaiters.push(resolve); })),
     };
 }
