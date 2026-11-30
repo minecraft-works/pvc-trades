@@ -224,3 +224,19 @@ export const COLUMNS = {
     COST_AMT: 'cost-amt',
     RESULT_AMT: 'result-amt',
 } as const;
+
+// ============================================================================
+// Watchlist Price Alerts (ADR-030)
+// ============================================================================
+
+/** Watchlist price alerts (src/favorites/price-alerts.ts) */
+export const ALERTS = {
+    /** An offer that stopped matching alerts again if it matches after this long (6 h) */
+    REARM_MS: 21_600_000,
+    /** Alert keys remembered at most; the oldest are dropped */
+    MAX_SEEN: 500,
+    /** Shop data refresh while the tab is hidden, only with system notifications on (5 min) */
+    HIDDEN_REFRESH_MS: 300_000,
+    /** Longest alert text; names come from a public feed */
+    MAX_TEXT_CHARS: 120,
+} as const;
