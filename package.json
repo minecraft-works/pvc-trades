@@ -16,7 +16,6 @@
     "test:e2e:ui": "bddgen && playwright test --project=chromium --ui",
     "test:spec": "playwright test --project=chromium-spec",
     "test:mutation": "stryker run",
-    "test:load": "playwright test --project=perf",
     "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/tsbuildinfo",
     "lint": "run-p -l --aggregate-output --continue-on-error lint:oxlint lint:eslint",
     "lint:oxlint": "oxlint",
