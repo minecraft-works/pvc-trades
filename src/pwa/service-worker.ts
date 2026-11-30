@@ -20,8 +20,6 @@ declare const __PRECACHE__: readonly string[];
 declare const __SW_VERSION__: string;
 /** `dataUrl` of config.json (set by the build) */
 declare const __SHOPS_URL__: string;
-/** Git short SHA of the app build (set by the build) */
-declare const __BUILD_ID__: string;
 
 const scope = self.registration.scope;
 const precache = __PRECACHE__;
@@ -35,7 +33,7 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-    console.info(`Service worker ${__SW_VERSION__} (build ${__BUILD_ID__}) active`);
+    console.info(`Service worker ${__SW_VERSION__} active`);
     event.waitUntil((async () => {
         const stale = obsoleteCaches(await caches.keys(), __SW_VERSION__);
         await Promise.all(stale.map(name => caches.delete(name)));

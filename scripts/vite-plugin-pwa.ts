@@ -1,7 +1,7 @@
 /**
  * Vite plugin that builds the service worker (ADR-026) after the app: it
  * lists the files to precache (the build's output plus the public files that
- * ship, but never the shop data), hashes them into a version, and bundles
+ * ship, but never the shop data), hashes their names and contents into a version, and bundles
  * src/pwa/service-worker.ts with that list into `sw.js` as a classic script.
  *
  * @module scripts/vite-plugin-pwa
@@ -17,9 +17,10 @@ import { build, type Plugin, type ResolvedConfig } from 'vite';
 export interface PwaPluginOptions {
     /** Service worker entry, relative to the project root */
     readonly entry: string;
-    /** Git short SHA of the app build, logged by the service worker */
-    readonly buildId: () => string;
 }
+
+/** Content of a precached file: a chunk's code, an asset's or a public file's bytes */
+export type FileContent = string | Uint8Array;
 
 /** Public files that are never precached: the shop data is cached separately, and only when fetched */
 const NOT_PRECACHED = new Set(['data.json', 'sw.js']);
@@ -40,23 +41,26 @@ function listFiles(directory: string): string[] {
  * @param name - Path relative to the output directory
  * @returns False for source maps, Vite metadata and excluded files
  */
-function isPrecached(name: string): boolean {
+export function isPrecached(name: string): boolean {
     return !name.endsWith('.map') && !name.startsWith('.vite/') && !NOT_PRECACHED.has(name);
 }
 
 /**
- * Content hash of a build: hashed file names already encode their content;
- * public files keep their names, so their content is hashed too
- * @param files - Precached files, sorted
- * @param publicDir - Public directory
- * @param publicFiles - Precached public files
+ * Version of a build: a hash over the name and content of every precached
+ * file, so `sw.js` (which contains it) changes exactly when what it serves
+ * does, and a change to a file without a hashed name (index.html, config.json)
+ * is a new version too
+ * @param files - Precached files by name
  * @returns First 10 hex digits of a SHA-256
  */
-function versionOf(files: readonly string[], publicDir: string, publicFiles: ReadonlySet<string>): string {
+export function versionOf(files: ReadonlyMap<string, FileContent>): string {
     const hash = createHash('sha256');
-    for (const file of files) {
-        hash.update(`${file}\n`);
-        if (publicFiles.has(file)) { hash.update(readFileSync(path.join(publicDir, file))); }
+    for (const name of [...files.keys()].toSorted((a, b) => a.localeCompare(b, 'en'))) {
+        const content = files.get(name) ?? '';
+        const bytes = typeof content === 'string' ? Buffer.from(content) : content;
+        // Name and length first, so content can't pass for another file's name
+        hash.update(`${name}\n${String(bytes.length)}\n`);
+        hash.update(bytes);
     }
     return hash.digest('hex').slice(0, 10);
 }
@@ -88,9 +92,15 @@ export function pwaServiceWorker(options: PwaPluginOptions): Plugin {
         async writeBundle(_output, bundle) {
             if (!config) { return; }
             const publicDir = config.publicDir;
-            const publicFiles = new Set(publicDir ? listFiles(publicDir).filter(file => isPrecached(file)) : []);
-            const files = [...new Set([...Object.keys(bundle), ...publicFiles])].filter(file => isPrecached(file)).toSorted((a, b) => a.localeCompare(b, 'en'));
-            const version = versionOf(files, publicDir, publicFiles);
+            const contents = new Map<string, FileContent>();
+            for (const file of publicDir ? listFiles(publicDir).filter(name => isPrecached(name)) : []) {
+                contents.set(file, readFileSync(path.join(publicDir, file)));
+            }
+            for (const [name, output] of Object.entries(bundle)) {
+                if (isPrecached(name)) { contents.set(name, output.type === 'chunk' ? output.code : output.source); }
+            }
+            const files = [...contents.keys()].toSorted((a, b) => a.localeCompare(b, 'en'));
+            const version = versionOf(contents);
             await build({
                 configFile: false,
                 root: config.root,
@@ -100,7 +110,6 @@ export function pwaServiceWorker(options: PwaPluginOptions): Plugin {
                     __PRECACHE__: JSON.stringify(files),
                     __SW_VERSION__: JSON.stringify(version),
                     __SHOPS_URL__: JSON.stringify(publicDir ? shopsUrl(publicDir) : ''),
-                    __BUILD_ID__: JSON.stringify(options.buildId()),
                 },
                 build: {
                     outDir: config.build.outDir,

@@ -19,9 +19,13 @@ half-old, half-new app.
 `dist/sw.js` as a classic script by `scripts/vite-plugin-pwa.ts` after each
 build. The plugin lists the files to precache (the build output plus the
 public files that ship; never `data.json` or source maps), hashes them into a
-version (`SW_VERSION`, SHA-256 over sorted names and public file contents)
-and injects the list, the version, the shops Worker URL (`dataUrl` of
-`public/config.json`) and the build id. The service worker has its own
+version (`SW_VERSION`, SHA-256 over the name and content of every precached
+file, including `index.html`) and injects the list, the version and the shops
+Worker URL (`dataUrl` of `public/config.json`). Nothing else varies, so
+`sw.js` changes exactly when what it precaches changes; a build that changes
+nothing it serves does not prompt users. (The app bundle embeds the git SHA as
+`__BUILD_ID__` for telemetry, so in practice every commit that is deployed is a
+new version.) The service worker has its own
 `tsconfig.sw.json` (WebWorker types); `npm run typecheck` runs both.
 
 **Allow-list routing** (`src/pwa/sw-routes.ts`, pure, unit tested). Only GET
@@ -46,7 +50,9 @@ one entry that survives versions):
   copy and immediately refreshes, which gives stale-while-revalidate without a
   message channel (a message posted before the page listens would be lost).
 - Refreshes (`no-cache`) go network first and fall back to the stored copy on
-  a network error, a 5xx or after `SERVICE_WORKER.DATA_NETWORK_TIMEOUT_MS`.
+  a network error, a 5xx or after `SERVICE_WORKER.DATA_NETWORK_TIMEOUT_MS`;
+  an answer that arrives after the timeout is still stored. Without a stored
+  copy there is no timeout: a slow network beats no data.
 - A 200 is stored, re-wrapped with `X-PVC-Stored-At` (epoch ms), unless the
   stored copy has the same ETag/Last-Modified. Only stored copies carry that
   header, so the app knows a response is the stored copy and how old it is
