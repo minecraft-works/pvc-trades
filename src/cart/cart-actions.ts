@@ -5,8 +5,8 @@
  * @module cart/cart-actions
  */
 
-import { getTradeKey } from '../map/map-math.js';
 import { cartStore, navigationStore } from '../stores/index.js';
+import { getTradeKey } from '../trade-key.js';
 
 /** Update the cart badge count */
 export function updateCartBadge(): void {

@@ -1,10 +1,11 @@
 /**
- * Lifecycle of the shop map: closing it ends its player polling, reopening it
- * does not add pollers, and polling pauses while the page is hidden.
+ * Lifecycle of the maps: closing the shop map ends its player polling,
+ * reopening it does not add pollers, polling pauses while the page is hidden,
+ * and a map closed right after a drag stops moving.
  *
- * Time is controlled with Playwright's clock: it is paused before the map
- * opens, and advanced one poll interval at a time, each step waiting for that
- * poll's request to finish before the next.
+ * Time is controlled with Playwright's clock in the polling tests: it is paused
+ * before the map opens, and advanced one poll interval at a time, each step
+ * waiting for that poll's request to finish before the next.
  */
 
 import type { Page } from '@playwright/test';
@@ -12,6 +13,7 @@ import type { Page } from '@playwright/test';
 import { PLAYERS_ROUTE_PATTERN } from './helpers/endpoints';
 import { expect, test } from './helpers/global-setup';
 import { setupMockRoutes, showAllTrades, VIEWPORT, waitForAppReady } from './helpers/layout-fixtures';
+import { createPlayerMock, setupPlayerApiMock } from './helpers/player-mocks';
 import { TEST_APP_CONFIG } from './helpers/test-config';
 
 const REFRESH_MS = TEST_APP_CONFIG.squaremap.playerRefreshMs;
@@ -113,6 +115,19 @@ async function setVisibility(page: Page, state: 'hidden' | 'visible'): Promise<v
     }, state);
 }
 
+/**
+ * Start navigating to the first trade and wait for the navigation map
+ * @param page - Playwright page
+ */
+async function openNavigationMap(page: Page): Promise<void> {
+    await page.locator('.add-to-cart-btn').first().click();
+    await page.locator('#open-cart').click();
+    await page.locator('#tab-navigate').click();
+    await page.locator('#player-name-input').fill('TestPlayer');
+    await page.locator('#start-navigation').click();
+    await expect(page.locator('.nav-player-marker')).toBeVisible();
+}
+
 test.describe('Shop map lifecycle', () => {
     test.beforeEach(async ({ page }) => {
         await page.clock.install();
@@ -158,4 +173,38 @@ test.describe('Shop map lifecycle', () => {
         expect(counter.count).toBe(whileHidden + 1);
         await expectOnePollPerInterval(page, counter, 2);
     });
+});
+
+test.describe('Closing a map right after a drag', () => {
+    const maps = [
+        { name: 'shop map', container: '#map-container', open: (page: Page) => page.locator('.trade-row').first().locator('.distance').click() },
+        { name: 'navigation map', container: '#nav-dialog-map-container', open: openNavigationMap },
+    ];
+
+    for (const map of maps) {
+        test(`the ${map.name} stops panning when closed during its drag inertia`, async ({ page }) => {
+            await setupMockRoutes(page);
+            await setupPlayerApiMock(page, createPlayerMock());
+            await page.setViewportSize(VIEWPORT);
+            await page.goto('./');
+            await waitForAppReady(page);
+            await showAllTrades(page);
+            const errors: string[] = [];
+            page.on('pageerror', error => { errors.push(error.message); });
+            await map.open(page);
+            await expect(page.locator(`${map.container} .leaflet-control-zoom`)).toBeVisible();
+
+            // A quick drag: Leaflet keeps the map moving a little (inertia), starting next frame
+            const box = await page.locator(map.container).boundingBox();
+            if (!box) { throw new Error('map has no box'); }
+            await page.mouse.move(box.x + box.width * 0.75, box.y + box.height / 2);
+            await page.mouse.down();
+            await page.mouse.move(box.x + box.width * 0.25, box.y + box.height / 2, { steps: 5 });
+            await page.mouse.up();
+            await page.keyboard.press('Escape');
+            await page.evaluate(() => new Promise(resolve => { requestAnimationFrame(() => { requestAnimationFrame(resolve); }); }));
+
+            expect(errors).toEqual([]);
+        });
+    }
 });
