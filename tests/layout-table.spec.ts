@@ -4,13 +4,13 @@
  */
 
 import { expect, test } from './helpers/global-setup';
-import { BASE_URL, beefForEmeralds,setupMockRoutes, showAllTrades, VIEWPORT, waitForAppReady } from './helpers/layout-fixtures';
+import { beefForEmeralds,setupMockRoutes, showAllTrades, VIEWPORT, waitForAppReady } from './helpers/layout-fixtures';
 
 test.describe('CSS Layout - Table Structure', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockRoutes(page);
         await page.setViewportSize(VIEWPORT);
-        await page.goto(BASE_URL);
+        await page.goto('./');
         await waitForAppReady(page);
     });
 
@@ -46,7 +46,7 @@ test.describe('CSS Layout - Trade Rows', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockRoutes(page);
         await page.setViewportSize(VIEWPORT);
-        await page.goto(BASE_URL);
+        await page.goto('./');
         await waitForAppReady(page);
         await showAllTrades(page);
     });
@@ -330,7 +330,7 @@ test.describe('CSS Layout - Visual Invariants', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockRoutes(page);
         await page.setViewportSize(VIEWPORT);
-        await page.goto(BASE_URL);
+        await page.goto('./');
         await waitForAppReady(page);
         await showAllTrades(page);
     });
@@ -456,7 +456,7 @@ test.describe('CSS Layout - Distance Column', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockRoutes(page);
         await page.setViewportSize(VIEWPORT);
-        await page.goto(BASE_URL);
+        await page.goto('./');
         await waitForAppReady(page);
         await showAllTrades(page);
     });
@@ -529,7 +529,7 @@ test.describe('CSS Layout - Sorting', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockRoutes(page);
         await page.setViewportSize(VIEWPORT);
-        await page.goto(BASE_URL);
+        await page.goto('./');
         await waitForAppReady(page);
         await showAllTrades(page);
     });
@@ -677,7 +677,7 @@ test.describe('CSS Layout - Header Alignment', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockRoutes(page);
         await page.setViewportSize(VIEWPORT);
-        await page.goto(BASE_URL);
+        await page.goto('./');
         await waitForAppReady(page);
         await showAllTrades(page);
     });
