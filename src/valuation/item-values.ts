@@ -10,10 +10,8 @@
  */
 
 import { formatName } from '../formatting.js';
-import {
-    blockConversionsStore,
-    configStore,
-} from '../stores/index.js';
+import { blockConversionsStore } from '../stores/block-conversions-store.js';
+import { configStore } from '../stores/config-store.js';
 import {
     type ItemValueEntry,
     type ItemValues,
