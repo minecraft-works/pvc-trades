@@ -333,6 +333,7 @@ export default tseslint.config(
     {
         files: [
             'src/main.ts',
+            'src/app/**/*.ts',
             'src/cart/**/*.ts',
             'src/dialogs/**/*.ts',
             'src/favorites/**/*.ts',
@@ -382,6 +383,7 @@ export default tseslint.config(
             'src/valuation/**/*.ts',
             'src/search/**/*.ts',
             'src/data-loader/**/*.ts',
+            'src/polling/**/*.ts',
             'src/chatlog/**/*.ts',
             'src/interpolation/**/*.ts',
             'src/tile-coords.ts'
