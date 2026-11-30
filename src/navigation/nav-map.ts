@@ -104,16 +104,21 @@ function createNavLeafletMap(container: HTMLElement, onMapDrag: () => void): L.M
 }
 
 /**
- * Expose navigation map globals for E2E testing
+ * Expose navigation map globals for E2E testing. `__navMap` and `__leafletMap`
+ * are documented for inspection; the rest only exist in the dev server and
+ * `--mode e2e` builds (ADR-003).
  * @param state - Shared mutable NavState
  * @param tileRange - The tile range calculated for the current route
  */
 function exposeNavTestGlobals(state: NavState, tileRange: TileRange): void {
     globalThis.__navMap = state.map;
-    globalThis.__navMapWorld = state.mapWorld;
-    globalThis.__navMapCenterTileX = tileRange.centerTileX;
-    globalThis.__navMapCenterTileZ = tileRange.centerTileZ;
     globalThis.__leafletMap = state.map;
+    if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
+        globalThis.__navMapWorld = state.mapWorld;
+        globalThis.__navMapCenterTileX = tileRange.centerTileX;
+        globalThis.__navMapCenterTileZ = tileRange.centerTileZ;
+        globalThis.__navCurrentWorldRoute = state.currentWorldRoute;
+    }
 }
 
 /**
@@ -202,7 +207,9 @@ export function createNavMapHandler(state: NavState, deps: NavMapDeps): NavMapHa
 
         cleanupNavMap();
         state.currentRoute = route;
-        globalThis.__navCurrentRoute = state.currentRoute;
+        if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
+            globalThis.__navCurrentRoute = state.currentRoute;
+        }
 
         if (route.length === 0) {
             replaceContent(container, html`<p class="${CSS_CLASSES.CART_EMPTY}" style="text-align: center; padding: 20px; color: var(--color-text-muted);">No route to display</p>`);
@@ -217,7 +224,6 @@ export function createNavMapHandler(state: NavState, deps: NavMapDeps): NavMapHa
         state.mapWorld = worldToShow;
         // Use optimized route order for display rather than unordered cart insertion order
         state.currentWorldRoute = route;
-        globalThis.__navCurrentWorldRoute = route;
 
         const tileRange = getRouteTileRange(route, worldToShow);
         state.centerTileX = tileRange.centerTileX;
