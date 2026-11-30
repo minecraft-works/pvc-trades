@@ -1,0 +1,197 @@
+/**
+ * Quick search: the field menus, scope pills, URL sync and the suggestion
+ * lists they draw from (cached per trade list).
+ *
+ * @module app/quick-search-setup
+ */
+
+import { DIALOG_IDS, SELECTORS } from '../constants.js';
+import type { Autocomplete } from '../quick-search/autocomplete.js';
+import { createAutocomplete } from '../quick-search/autocomplete.js';
+import { createFieldMenu, type FieldMenuDeps } from '../quick-search/field-menu.js';
+import { onMenuVisibilityChange } from '../quick-search/menu-backdrop.js';
+import { createScopePills, type ScopePills } from '../quick-search/scope-pills.js';
+import type { UrlSearchState, UrlSync } from '../quick-search/url-sync.js';
+import { createUrlSync } from '../quick-search/url-sync.js';
+import { loadBiomeRules } from '../search/biomes.js';
+import { updateClearButtonVisibility } from '../search/index.js';
+import { collectItemNames } from '../search/query.js';
+import { EMPTY_SCOPE, removeLastPill } from '../search/scope.js';
+import { collectShopLocations, collectShopSuggestions, type ShopLocation, type ShopSuggestion } from '../search/shop-filter.js';
+import { searchScopeStore } from '../stores/index.js';
+import type { ShopFilter, Trade } from '../types.js';
+import type { App, QuickSearch } from './app.js';
+import { CLEAR_SEARCH_GIVE_ID, CLEAR_SEARCH_WANT_ID, getElement, SEARCH_GIVE_ID, SEARCH_WANT_ID } from './dom.js';
+
+/**
+ * Create the quick search
+ * @param app - The app's handlers
+ * @returns The quick search; call `setup()` once the DOM is ready
+ */
+export function createQuickSearch(app: App): QuickSearch {
+    let scopePills: ScopePills;
+    let urlSync: UrlSync;
+    let wantAutocomplete: Autocomplete;
+    let giveAutocomplete: Autocomplete;
+    // True while URL state is being applied, which runs its own search (or none before data loads)
+    let applyingSearchState = false;
+    /** Whether the biome item rules were asked for, see loadBiomes */
+    let biomesRequested = false;
+    let suggestionSource: { trades: readonly Trade[]; names: ReturnType<typeof collectItemNames> } | undefined;
+    let shopSuggestionSource: { trades: readonly Trade[]; suggestions: readonly ShopSuggestion[] } | undefined;
+    let shopLocationSource: { trades: readonly Trade[]; locations: readonly ShopLocation[] } | undefined;
+
+    /**
+     * Item names for autocomplete, recomputed only when the trade list changes
+     * @param kind - "want" for Buying names, "give" for Paying names
+     * @returns Unique item names
+     */
+    function getSuggestionNames(kind: 'want' | 'give'): readonly string[] {
+        const trades = app.dataLoader.getAllTrades();
+        if (suggestionSource?.trades !== trades) {
+            suggestionSource = { trades, names: collectItemNames(trades) };
+        }
+        return suggestionSource.names[kind];
+    }
+
+    /**
+     * Shop and owner suggestions, recomputed only when the trade list changes
+     * @returns One suggestion per owner and per named shop
+     */
+    function getShopSuggestions(): readonly ShopSuggestion[] {
+        const trades = app.dataLoader.getAllTrades();
+        if (shopSuggestionSource?.trades !== trades) {
+            shopSuggestionSource = { trades, suggestions: collectShopSuggestions(trades) };
+        }
+        return shopSuggestionSource.suggestions;
+    }
+
+    /**
+     * Shops with something in stock, for the dots on the map; recomputed only when the trade list changes
+     * @returns Shop locations
+     */
+    function getShopLocations(): readonly ShopLocation[] {
+        const trades = app.dataLoader.getAllTrades();
+        if (shopLocationSource?.trades !== trades) {
+            shopLocationSource = { trades, locations: collectShopLocations(trades) };
+        }
+        return shopLocationSource.locations;
+    }
+
+    /**
+     * Show all trades of one shop: clears the search terms, lenses and filters and sets the shop filter
+     * @param filter - Shop or owner to show
+     */
+    function showShopTrades(filter: ShopFilter): void {
+        // Leaving the map for the results, not returning to the cart
+        app.mapOpenedFromCart = false;
+        document.querySelector<HTMLDialogElement>(SELECTORS.MAP_DIALOG)?.close();
+        document.querySelector<HTMLDialogElement>(`#${DIALOG_IDS.MATRIX}`)?.close();
+        applySearchState({ buy: '', pay: '', scope: { ...EMPTY_SCOPE, shop: filter } }, true);
+    }
+
+    /** Show every new trade: clears the search terms, lenses, shop and other filters and turns on the "New" filter */
+    function showNewTrades(): void {
+        applySearchState({ buy: '', pay: '', scope: { ...EMPTY_SCOPE, filters: { ...EMPTY_SCOPE.filters, newOnly: true } } }, true);
+    }
+
+    /**
+     * Put search terms and the search scope into the search UI, e.g. from the URL
+     * @param state - Buying/Paying terms and scope
+     * @param runSearch - Whether to re-run the search
+     */
+    function applySearchState(state: UrlSearchState, runSearch: boolean): void {
+        const wantInput = getElement<HTMLInputElement>(SEARCH_WANT_ID);
+        const giveInput = getElement<HTMLInputElement>(SEARCH_GIVE_ID);
+        wantInput.value = state.buy;
+        giveInput.value = state.pay;
+        applyingSearchState = true;
+        searchScopeStore.set(state.scope);
+        applyingSearchState = false;
+        updateClearButtonVisibility(wantInput, CLEAR_SEARCH_WANT_ID);
+        updateClearButtonVisibility(giveInput, CLEAR_SEARCH_GIVE_ID);
+        wantAutocomplete.close();
+        giveAutocomplete.close();
+        if (runSearch) { app.search.search(); }
+    }
+
+    /** Redraw the pills and open menus, and re-run the search, after the scope changed */
+    function onScopeChanged(): void {
+        const scope = searchScopeStore.get();
+        if (scope.buyBiome !== undefined || scope.payBiome !== undefined) { loadBiomes(); }
+        scopePills.render();
+        wantAutocomplete.refresh();
+        giveAutocomplete.refresh();
+        if (!applyingSearchState) { app.search.search(); }
+    }
+
+    /**
+     * Load the biome item rules (once, ADR-021), then redo the open menus, which
+     * counted every biome as empty until now, and the search if a biome is in it.
+     */
+    function loadBiomes(): void {
+        if (biomesRequested) { return; }
+        biomesRequested = true;
+        void loadBiomeRules().then(() => {
+            wantAutocomplete.refresh();
+            giveAutocomplete.refresh();
+            const { buyBiome, payBiome } = searchScopeStore.get();
+            // Re-rendering the rows would drop the keyboard focus, so only when the results change
+            if (buyBiome !== undefined || payBiome !== undefined) { app.search.search(); }
+        });
+    }
+
+    /** Set up the field menus, scope pills and URL sync (must run before data loads) */
+    function setupQuickSearch(): void {
+        const wantInput = getElement<HTMLInputElement>(SEARCH_WANT_ID);
+        const giveInput = getElement<HTMLInputElement>(SEARCH_GIVE_ID);
+
+        const menuDeps: FieldMenuDeps = {
+            getShopSuggestions,
+            loadBiomes,
+            getTrades: () => app.dataLoader.getAllTrades(),
+            getScope: () => searchScopeStore.get(),
+            createSearchMatcher: part => app.search.createSearchMatcher(part),
+            setLens: (side, lens) => { searchScopeStore.setLens(side, lens); },
+            setBiome: (side, biome) => { searchScopeStore.setBiome(side, biome); },
+            setShop: (shop) => { searchScopeStore.setShop(shop); },
+            toggleFilter: (key) => { searchScopeStore.toggleFilter(key); },
+            removeLast: (side) => {
+                const next = removeLastPill(searchScopeStore.get(), side);
+                if (next) { searchScopeStore.set(next); }
+                return next !== undefined;
+            },
+        };
+        wantAutocomplete = createAutocomplete(wantInput, () => getSuggestionNames('want'), createFieldMenu('buy', menuDeps));
+        giveAutocomplete = createAutocomplete(giveInput, () => getSuggestionNames('give'), createFieldMenu('pay', menuDeps));
+
+        scopePills = createScopePills(getElement('scope-pills'), {
+            getScope: () => searchScopeStore.get(),
+            setScope: (scope) => { searchScopeStore.set(scope); },
+            openMenu: (side, submenuId) => { (side === 'buy' ? wantAutocomplete : giveAutocomplete).openMenu(submenuId); },
+            focusField: (side) => { getElement(side === 'buy' ? SEARCH_WANT_ID : SEARCH_GIVE_ID).focus(); },
+        });
+        searchScopeStore.onChange(onScopeChanged);
+
+        urlSync = createUrlSync({
+            getState: () => ({ buy: wantInput.value, pay: giveInput.value, scope: searchScopeStore.get() }),
+            applyState: applySearchState,
+            closeMenus: () => {
+                wantAutocomplete.close();
+                giveAutocomplete.close();
+            },
+        });
+        onMenuVisibilityChange((open) => { if (open) { urlSync.menuOpened(); } else { urlSync.menuClosed(); } });
+    }
+
+    return {
+        getSuggestionNames,
+        getShopLocations,
+        showShopTrades,
+        showNewTrades,
+        loadBiomes,
+        setup: setupQuickSearch,
+        getAutocomplete: kind => kind === 'want' ? wantAutocomplete : giveAutocomplete,
+        recordUrl: () => { urlSync.record(); },
+    };
+}
