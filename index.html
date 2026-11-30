@@ -100,8 +100,12 @@
     <dialog id="cart-dialog">
         <div class="cart-header">
             <h2>🛒 Shopping Cart</h2>
-            <button id="close-cart" aria-label="Close">&times;</button>
+            <div class="cart-header-actions">
+                <button id="share-cart" type="button" class="share-cart-btn" title="Share this cart as a link" aria-label="Share cart">🔗 Share</button>
+                <button id="close-cart" aria-label="Close">&times;</button>
+            </div>
         </div>
+        <input id="share-cart-url" class="share-cart-url" type="text" readonly hidden aria-label="Cart link, copy it to share">
         <div class="cart-content">
             <!-- Tab Bar -->
             <div class="cart-tabs" role="tablist" aria-label="Cart view">
@@ -143,6 +147,13 @@
             <button id="clear-cart" class="clear-cart-btn hidden">Clear Cart</button>
             <button type="button" id="start-navigation" class="start-nav-btn hidden">Start Navigation</button>
         </div>
+    </dialog>
+
+    <dialog id="cart-import-dialog" aria-labelledby="cart-import-title">
+        <div class="cart-header">
+            <h2 id="cart-import-title">🔗 Shared cart</h2>
+        </div>
+        <div id="cart-import-content" class="cart-import-content"></div>
     </dialog>
 
     <dialog id="trade-details-dialog">
