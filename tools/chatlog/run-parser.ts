@@ -1,8 +1,8 @@
 /**
  * CLI script to parse chatlog.json and print summary + messages.
  *
- * Usage: npx tsx src/chatlog/run-parser.ts [path-to-chatlog.json]
- * Default: src/chatlog.json
+ * Usage: npx tsx tools/chatlog/run-parser.ts [path-to-chatlog.json]
+ * Default: tools/chatlog/chatlog.json
  */
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
@@ -10,7 +10,7 @@ import path from 'node:path';
 
 import { parseChatlog } from './chatlog-parser.js';
 
-const filePath = path.resolve(process.argv[2] ?? 'src/chatlog.json');
+const filePath = path.resolve(process.argv[2] ?? 'tools/chatlog/chatlog.json');
 const raw: unknown = JSON.parse(readFileSync(filePath, 'utf8'));
 const results = parseChatlog(raw as any);
 
