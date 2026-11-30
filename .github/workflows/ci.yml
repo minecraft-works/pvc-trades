@@ -137,6 +137,11 @@ jobs:
       - name: Run E2E and BDD tests
         run: npm run test:e2e -- --shard=${{ matrix.shard }}
 
+      # The service worker only exists in builds, so its tests build and preview their own (ADR-026)
+      - name: Run PWA tests
+        if: matrix.shard == '1/2'
+        run: npm run test:e2e:pwa
+
       - name: Name report artifact
         if: always()
         id: artifact
@@ -151,6 +156,7 @@ jobs:
             reports/playwright-results.json
             reports/cucumber-report.html
             playwright-report/
+            playwright-report-pwa/
           retention-days: 30
 
   build:
