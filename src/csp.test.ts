@@ -3,7 +3,12 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 
 const html = readFileSync('index.html', 'utf8');
-const config = JSON.parse(readFileSync('public/config.json', 'utf8')) as { dataUrl: string; squaremap: { baseUrl: string } };
+const config = JSON.parse(readFileSync('public/config.json', 'utf8')) as {
+    dataUrl: string;
+    historyUrl: string;
+    telemetryUrl: string;
+    squaremap: { baseUrl: string };
+};
 
 function directive(name: string): string[] {
     const policy = /http-equiv="Content-Security-Policy" content="(?<policy>[^"]+)"/.exec(html)?.groups?.policy ?? '';
@@ -18,6 +23,16 @@ describe('index.html Content-Security-Policy', () => {
 
     test('allows the shop data Worker in config.json to be fetched', () => {
         expect(directive('connect-src')).toContain(new URL(config.dataUrl).origin);
+    });
+
+    test('allows the history and telemetry Workers in config.json to be fetched', () => {
+        expect(directive('connect-src')).toContain(new URL(config.historyUrl).origin);
+        expect(directive('connect-src')).toContain(new URL(config.telemetryUrl).origin);
+    });
+
+    test('allows the web app manifest and the service worker only from the site itself', () => {
+        expect(directive('manifest-src')).toEqual(["'self'"]);
+        expect(directive('worker-src')).toEqual(["'self'"]);
     });
 
     test('allows no image or connection to arbitrary hosts', () => {

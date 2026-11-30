@@ -1,5 +1,7 @@
 {
   "dataUrl": "https://pvc-shops.minecraft-works.workers.dev/",
+  "historyUrl": "https://pvc-history.minecraft-works.workers.dev/",
+  "telemetryUrl": "https://pvc-telemetry.minecraft-works.workers.dev/",
   "dataRefreshMs": 60000,
   "squaremap": {
     "baseUrl": "https://web.peacefulvanilla.club/maps",
