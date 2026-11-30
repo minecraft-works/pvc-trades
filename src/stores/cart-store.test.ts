@@ -361,4 +361,28 @@ describe('CartStore', () => {
             expect(cartStore.items).toHaveLength(0);
         });
     });
+
+    describe('replaceAll', () => {
+        test('swaps the cart with one save and one notification', () => {
+            cartStore.add(createMockTrade({ x: 1 }));
+            const onChange = vi.fn();
+            cartStore.onChange(onChange);
+            localStorageMock.setItem.mockClear();
+
+            cartStore.replaceAll([{ trade: createMockTrade({ x: 2 }), quantity: 3 }]);
+
+            expect(cartStore.items.map(item => [item.trade.x, item.quantity])).toEqual([[2, 3]]);
+            expect(onChange).toHaveBeenCalledTimes(1);
+            expect(localStorageMock.setItem).toHaveBeenCalledTimes(1);
+        });
+
+        test('does not share the given items with the caller', () => {
+            const given = { trade: createMockTrade(), quantity: 1 };
+
+            cartStore.replaceAll([given]);
+            cartStore.updateQuantity(given.trade, 2);
+
+            expect(given.quantity).toBe(1);
+        });
+    });
 });
