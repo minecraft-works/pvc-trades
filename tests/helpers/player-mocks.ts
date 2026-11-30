@@ -6,7 +6,7 @@
 
 import type { Page, Route } from '@playwright/test';
 
-import { PLAYERS_ROUTE_PATTERN } from './endpoints.js';
+import { PLAYERS_ROUTE_PATTERN, PLAYERS_STREAM_ROUTE_PATTERN } from './endpoints.js';
 
 export interface PlayerState {
     uuid: string;
@@ -160,4 +160,50 @@ export async function setupMultiPlayerApiMock(page: Page, multiPlayerMock: Multi
             })
         });
     });
+}
+
+/** Mocked Server-Sent Events stream of player positions (ADR-027) */
+export interface PlayerStreamMock {
+    /** Stream connections the page has opened so far */
+    readonly connections: () => number;
+    /** Answer the next stream connection (now or when it comes) with one `players` event per list */
+    readonly send: (...frames: PlayerState[][]) => void;
+}
+
+/**
+ * Serve the player stream: each connection waits for {@link PlayerStreamMock.send}, gets
+ * its events, and ends; the browser reconnects after `retryMs`. Register after the
+ * default stream mock (the last route wins).
+ * @param page - Page
+ * @param retryMs - Reconnect delay the stream asks for
+ * @returns Stream controls
+ */
+export async function mockPlayerStream(page: Page, retryMs = 100): Promise<PlayerStreamMock> {
+    let connections = 0;
+    let nextId = 1;
+    const ready: string[] = [];
+    const waiting: ((body: string) => void)[] = [];
+    await page.route(PLAYERS_STREAM_ROUTE_PATTERN, async (route: Route) => {
+        connections++;
+        const body = ready.shift() ?? await new Promise<string>(resolve => { waiting.push(resolve); });
+        try {
+            await route.fulfill({
+                status: 200,
+                headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'text/event-stream' },
+                body,
+            });
+        } catch {
+            // The page closed the stream while it waited
+        }
+    });
+    return {
+        connections: () => connections,
+        send(...frames) {
+            const events = frames.map(players => `id: ${String(nextId++)}\nevent: players\ndata: `
+                + `${JSON.stringify({ players, t: Date.now() })}\n\n`);
+            const body = [`retry: ${String(retryMs)}\n\n`, ...events].join('');
+            const answer = waiting.shift();
+            if (answer) { answer(body); } else { ready.push(body); }
+        },
+    };
 }
