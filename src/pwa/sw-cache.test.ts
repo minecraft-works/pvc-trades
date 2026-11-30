@@ -55,6 +55,18 @@ function run(overrides: Partial<ShopsResponseOptions>): Run {
     return { response, settled: async () => { await response; return Promise.all(pending); } };
 }
 
+/**
+ * A network that answers after a delay (fake timers)
+ * @param body - Response body
+ * @param ms - Delay
+ * @returns Fetch function
+ */
+function answerAfter(body: string, ms: number): () => Promise<Response> {
+    return () => new Promise((resolve) => {
+        setTimeout(() => { resolve(new Response(body, { headers: { ETag: `"${body}"` } })); }, ms);
+    });
+}
+
 function failing(): Promise<Response> {
     return Promise.resolve(new Response('down', { status: 503 }));
 }
@@ -161,6 +173,34 @@ describe('respondWithShops on a refresh', () => {
         await vi.advanceTimersByTimeAsync(8000);
         const answer = await response;
         expect(await answer.text()).toBe('stored');
+    });
+
+    test('stores an answer that comes after the timeout, for the next time', async () => {
+        vi.useFakeTimers();
+        const store = memoryStore(storedResponse('stored', '"v1"'));
+        const { response, settled } = run({ store, timeoutMs: 8000, fetch: answerAfter('late', 10_000) });
+        await vi.advanceTimersByTimeAsync(8000);
+        const answer = await response;
+        expect(await answer.text()).toBe('stored');
+        await vi.advanceTimersByTimeAsync(2000);
+        await settled();
+        expect(await store.entries.get(KEY)?.text()).toBe('late');
+    });
+
+    test('timeout with no copy: waits for the slow network, answers and stores it', async () => {
+        vi.useFakeTimers();
+        const store = memoryStore();
+        const slow = answerAfter('slow', 20_000);
+        for (const refresh of [false, true]) {
+            store.entries.clear();
+            const { response, settled } = run({ refresh, store, timeoutMs: 8000, fetch: slow });
+            await vi.advanceTimersByTimeAsync(20_000);
+            const answer = await response;
+            expect(answer.type).not.toBe('error');
+            expect(await answer.text()).toBe('slow');
+            await settled();
+            expect(await store.entries.get(KEY)?.text()).toBe('slow');
+        }
     });
 
     test('falls back to the stored copy on a server error, and passes the error on without one', async () => {
