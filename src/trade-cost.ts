@@ -1,0 +1,53 @@
+/**
+ * Pure description of what a trade costs: the amount and name of each cost
+ * item, as shown in the table, cart, flips and shared adverts.
+ *
+ * @module trade-cost
+ */
+
+import type { Trade } from './types.js';
+import { describeItemStack } from './valuation/item-identity.js';
+
+/**
+ * Display amount and name of each cost item; a filled shulker box shows its
+ * contents ("1728× Cobblestone") rather than "1× Shulker box".
+ *
+ * @param trade - Trade whose cost should be described
+ * @returns One entry per cost item
+ */
+export function getCostParts(trade: Readonly<Pick<Trade, 'item1' | 'item2'>>): readonly { readonly amount: number; readonly name: string }[] {
+    return trade.item2 ? [describeItemStack(trade.item1), describeItemStack(trade.item2)] : [describeItemStack(trade.item1)];
+}
+
+/**
+ * Format a trade's cost with per-item amounts (handles two-item costs).
+ *
+ * @param trade - Trade whose cost should be formatted
+ * @returns Human-readable cost, e.g. "5× Diamond block + 5× Emerald block"
+ *
+ * @example
+ * formatTradeCost(trade) // '64× Emerald'
+ */
+export function formatTradeCost(trade: Readonly<Pick<Trade, 'item1' | 'item2'>>): string {
+    return getCostParts(trade).map(part => `${part.amount}× ${part.name}`).join(' + ');
+}
+
+/**
+ * Format a trade's cost item names without amounts (handles two-item costs).
+ *
+ * @param trade - Trade whose cost names should be formatted
+ * @returns Cost names joined with " + ", e.g. "Diamond block + Emerald block"
+ */
+export function formatTradeCostNames(trade: Readonly<Pick<Trade, 'item1' | 'item2'>>): string {
+    return getCostParts(trade).map(part => part.name).join(' + ');
+}
+
+/**
+ * Total displayed cost amount (shulker contents counted), for sorting.
+ *
+ * @param trade - Trade
+ * @returns Sum of displayed cost amounts
+ */
+export function getTotalCostAmount(trade: Readonly<Pick<Trade, 'item1' | 'item2'>>): number {
+    return getCostParts(trade).reduce((sum, part) => sum + part.amount, 0);
+}
