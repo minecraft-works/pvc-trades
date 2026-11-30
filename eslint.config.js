@@ -352,7 +352,8 @@ export default tseslint.config(
             'src/navigation/**/*.ts',
             'src/rendering/**/*.ts',
             'src/dashboard/**/*.ts',
-            'src/quick-search/**/*.ts'
+            'src/quick-search/**/*.ts',
+            'src/history/price-history-view.ts'
         ],
         rules: {
             'functional/immutable-data': 'off',
@@ -397,6 +398,7 @@ export default tseslint.config(
             'tools/chatlog/**/*.ts',
             'src/interpolation/**/*.ts',
             'src/polling/**/*.ts',
+            'src/history/**/*.ts',
             'src/tile-coords.ts',
             'src/trade-key.ts'
         ],
@@ -475,7 +477,7 @@ export default tseslint.config(
     },
     // Relaxed rules for unit tests
     {
-        files: ['src/**/*.test.ts', 'tools/**/*.test.ts'],
+        files: ['src/**/*.test.ts', 'tools/**/*.test.ts', 'scripts/**/*.test.ts', 'workers/**/*.test.ts'],
         rules: {
             // Type assertions are standard practice for partial test mocks
             '@typescript-eslint/no-unsafe-type-assertion': 'off',
@@ -638,7 +640,7 @@ export default tseslint.config(
     },
     // Relaxed rules for CLI build scripts
     {
-        files: ['scripts/*.ts'],
+        files: ['scripts/**/*.ts'],
         rules: {
             // CLI scripts can be large
             'max-lines': 'off',

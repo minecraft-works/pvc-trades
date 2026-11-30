@@ -112,6 +112,73 @@
     background-color: var(--surface-hover);
 }
 
+/* Price history (src/history/price-history-view.ts). The slot keeps the chart's height while it
+   loads (heading line, gap, 56px chart, gap, two text lines, padding and border), so the dialog
+   does not grow when the chart arrives; it collapses (hidden) only without data. */
+.trade-detail-history {
+    margin-top: var(--spacing-md);
+    padding-top: var(--spacing-md);
+    border-top: 1px solid var(--color-border);
+    min-height: calc(0.9rem * 1.5 + 2 * 0.8rem * 1.5 + 2 * var(--spacing-sm) + 56px + var(--spacing-md) + 1px);
+}
+
+.trade-detail-history[aria-busy="true"]::before {
+    content: "Loading price history…";
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+.trade-detail-history-figure {
+    margin: 0;
+}
+
+.trade-detail-history-heading {
+    color: var(--color-text);
+    font-size: 0.9rem;
+    line-height: 1.5;
+    margin-bottom: var(--spacing-sm);
+}
+
+.trade-detail-history-trend.trend-down {
+    color: var(--color-good-deal);
+}
+
+.trade-detail-history-trend.trend-up {
+    color: var(--color-bad-deal);
+}
+
+.trade-detail-sparkline {
+    display: block;
+    width: 100%;
+    max-width: 240px;
+    height: auto;
+    overflow: visible;
+}
+
+.sparkline-median {
+    fill: none;
+    stroke: var(--color-accent);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+}
+
+.sparkline-reference {
+    stroke: var(--color-text-muted);
+    stroke-width: 1;
+    stroke-dasharray: 4 3;
+    vector-effect: non-scaling-stroke;
+}
+
+.trade-detail-history-range {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+
+.trade-detail-sparkline + .trade-detail-history-range {
+    margin-top: var(--spacing-sm);
+}
+
 .trade-row .info-icon {
     background: none;
     border: none;

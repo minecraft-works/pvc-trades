@@ -20,7 +20,7 @@ const graph: CurrencyGraph = {
 };
 
 beforeAll(() => {
-    blockConversionsStore._setConversions({
+    blockConversionsStore.set({
         'diamond block': { base: 'diamond', multiplier: 9 },
         'emerald block': { base: 'emerald', multiplier: 9 },
     });

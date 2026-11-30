@@ -7,11 +7,9 @@
  * @module valuation/statistics
  */
 
-import {
-    blockConversionsStore,
-    configStore,
-    coreBlocksStore,
-} from '../stores/index.js';
+import { blockConversionsStore } from '../stores/block-conversions-store.js';
+import { configStore } from '../stores/config-store.js';
+import { coreBlocksStore } from '../stores/core-blocks-store.js';
 import {
     type BlockConversions,
     type Coordinates,

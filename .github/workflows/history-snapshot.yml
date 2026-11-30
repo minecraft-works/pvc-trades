@@ -1,0 +1,52 @@
+name: History Snapshot
+
+# Records the price history (ADR-029): every hour, compute the median unit
+# price of every item per currency from the live shop data and write the
+# changed rows to the pvc-history D1 database. Skipped (not failed) while the
+# Cloudflare credentials are not configured.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: history-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    name: Snapshot
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HISTORY_CONFIGURED: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' && secrets.HISTORY_D1_TOKEN != '' && vars.HISTORY_DATABASE_ID != '' }}
+    steps:
+      - name: Checkout
+        if: env.HISTORY_CONFIGURED == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        if: env.HISTORY_CONFIGURED == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+
+      - name: Install dependencies
+        if: env.HISTORY_CONFIGURED == 'true'
+        run: npm ci
+
+      - name: Record snapshot
+        if: env.HISTORY_CONFIGURED == 'true'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HISTORY_D1_TOKEN: ${{ secrets.HISTORY_D1_TOKEN }}
+          HISTORY_DATABASE_ID: ${{ vars.HISTORY_DATABASE_ID }}
+        run: npx tsx scripts/history-snapshot.ts
+
+      - name: Skipped
+        if: env.HISTORY_CONFIGURED != 'true'
+        run: echo "::notice::CLOUDFLARE_ACCOUNT_ID / HISTORY_D1_TOKEN / HISTORY_DATABASE_ID are not configured; skipping."

@@ -28,6 +28,7 @@ export default defineConfig({
                 'src/map/{index,leaflet,outside-gestures,player-layer,shop-map-*,tile-loader,tile-types}.ts',
                 'src/search/search-sort.ts',
                 'src/dialogs/**/*.ts',
+                'src/history/price-history-view.ts',
                 'src/favorites/**/*.ts',
                 'src/navigation/**/*.ts',
                 'src/rendering/**/*.ts',
