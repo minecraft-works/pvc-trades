@@ -16,9 +16,11 @@ export interface Env {
     SHOPS_UPSTREAM_URL: string;
 }
 
+const ALLOWED_METHODS = 'GET, HEAD, OPTIONS';
+
 const CORS_HEADERS = {
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Allow-Methods': ALLOWED_METHODS,
     'Access-Control-Expose-Headers': 'ETag, Last-Modified',
 };
 
@@ -117,6 +119,9 @@ export default {
         if (request.method === 'OPTIONS') {
             return new Response(undefined, { status: 204, headers: CORS_HEADERS });
         }
+        if (request.method !== 'GET' && request.method !== 'HEAD') {
+            return new Response(undefined, { status: 405, headers: { ...CORS_HEADERS, Allow: ALLOWED_METHODS } });
+        }
 
         try {
             const shops = await getShops(env.SHOPS_UPSTREAM_URL);
@@ -124,7 +129,8 @@ export default {
             if (isNotModified(request, shops.validators)) {
                 return new Response(undefined, { status: 304, headers });
             }
-            return new Response(shops.body, { status: 200, headers });
+            // A HEAD response has the headers of the GET response but no body
+            return new Response(request.method === 'HEAD' ? undefined : shops.body, { status: 200, headers });
         } catch (error) {
             return Response.json(
                 { error: error instanceof Error ? error.message : 'Upstream request failed' },
