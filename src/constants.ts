@@ -73,6 +73,12 @@ export const STORAGE_KEYS = {
     NAV_MODE: 'shop-trades-nav-mode',
     NAV_VIEW_WORLD: 'shop-trades-nav-view-world',
     NAV_VIEW_WORLD_MODE: 'shop-trades-nav-view-world-mode',
+    /** Price alerts already shown, so each alert appears once */
+    ALERTS_SEEN: 'shop-trades-alerts-seen',
+    /** Whether price alerts may show system notifications */
+    ALERT_NOTIFY: 'shop-trades-alert-notify',
+    /** Real-user monitoring opt-out: the value 'off' disables telemetry */
+    TELEMETRY: 'shop-trades-telemetry',
 } as const;
 
 // ============================================================================
