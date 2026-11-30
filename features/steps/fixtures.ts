@@ -6,6 +6,7 @@
  */
 import { createBdd,test as base } from 'playwright-bdd';
 
+import { mockDefaultEndpoints } from '../../tests/helpers/default-endpoint-mocks';
 import { createMultiPlayerMock, createPlayerMock, type MultiPlayerMock,type PlayerMock } from '../../tests/helpers/navigation-mocks';
 
 // Re-export so step definition files only need to import from this one module.
@@ -20,6 +21,8 @@ export interface BddFixtures {
     multiPlayerMock: MultiPlayerMock;
     /** Track tile requests for debugging */
     tileRequests: string[];
+    /** Bodies of the telemetry beacons the page sent (mocked, see mockDefaultEndpoints) */
+    telemetryBeacons: string[];
 }
 
 /**
@@ -27,7 +30,8 @@ export interface BddFixtures {
  */
 export const test = base.extend<BddFixtures>({
     // Override page fixture to disable animations for faster, more stable tests
-    page: async ({ page }, use) => {
+    page: async ({ page, telemetryBeacons }, use) => {
+        await mockDefaultEndpoints(page, telemetryBeacons);
         // Inject animation disable script before any page loads
         await page.addInitScript(() => {
             // JS flag checked by shouldDisableAnimations() in types.ts
@@ -79,6 +83,10 @@ export const test = base.extend<BddFixtures>({
     tileRequests: async ({}, use) => {
         const requests: string[] = [];
         await use(requests);
+    },
+    // eslint-disable-next-line no-empty-pattern
+    telemetryBeacons: async ({}, use) => {
+        await use([]);
     },
 });
 
