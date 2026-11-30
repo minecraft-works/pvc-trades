@@ -80,6 +80,8 @@ export interface DataLoaderHandler {
     getNewTradeKeys: () => ReadonlySet<string>;
     /** Settles once the initial load has succeeded (after a Retry too); at once when it already has */
     whenLoaded: () => Promise<void>;
+    /** Keep refreshing while the page is hidden, every `ms`; undefined (the default) pauses refreshing while hidden */
+    setHiddenRefreshMs: (ms: number | undefined) => void;
 }
 
 // ============================================================================
@@ -347,5 +349,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
         getValuation: () => valuation,
         getNewTradeKeys: (): ReadonlySet<string> => newTradeKeys,
         whenLoaded: () => (loaded ? Promise.resolve() : new Promise<void>(resolve => { loadWaiters.push(resolve); })),
+        // Before the first load there is no poller yet; the alerts set this again on every check, also after that load
+        setHiddenRefreshMs: (ms) => { refreshPoller?.setHiddenIntervalMs(ms); },
     };
 }

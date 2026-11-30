@@ -31,6 +31,7 @@ export function createFavorites(app: App): FavoritesUIHandler {
         favoritesStore,
         triggerSearch: app.search.triggerSearch,
         getItemNames: () => app.quickSearch.getSuggestionNames('want'),
+        dataLoader: app.dataLoader,
     });
     favoritesUI.setupFavoritesDialog();
     favoritesUI.updateFavoritesBadge();

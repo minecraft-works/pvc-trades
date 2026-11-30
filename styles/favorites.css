@@ -247,10 +247,10 @@
     gap: 12px;
 }
 
-/* Edit mode: input and threshold dropdown side by side */
+/* Edit mode: input and threshold dropdown side by side, the alert price below */
 .favorites-item-edit {
     display: flex;
-    flex-direction: row;
+    flex-flow: row wrap;
     align-items: center;
     gap: 8px;
 }
@@ -343,4 +343,87 @@
 .favorites-item-add {
     border: 1px dashed var(--color-border);
     background: transparent;
+}
+
+/* Price alerts (ADR-030): target price, alert toggle, notifications bar */
+.favorites-item-target {
+    font-size: 0.85rem;
+    color: var(--color-accent);
+    white-space: nowrap;
+}
+
+.favorites-target-field {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-basis: 100%;
+}
+
+.favorites-target-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+}
+
+.favorites-target-amount,
+.favorites-target-currency {
+    padding: 4px 8px;
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    color: var(--color-text);
+    font-size: 0.85rem;
+}
+
+.favorites-target-amount {
+    width: 6em;
+}
+
+.favorites-target-amount[aria-invalid="true"] {
+    border-color: var(--color-bad-deal);
+}
+
+.favorites-target-amount:focus,
+.favorites-target-currency:focus {
+    outline: none;
+    border-color: var(--color-accent);
+}
+
+.favorites-item-actions .alert-favorite:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.favorites-alerts-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 20px;
+    border-top: 1px solid var(--color-border);
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+}
+
+.favorites-alerts-note {
+    flex: 1;
+    min-width: 12em;
+    margin: 0;
+}
+
+.favorites-notify-btn {
+    min-height: 32px;
+    padding: 4px 12px;
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    color: var(--color-text);
+    cursor: pointer;
+}
+
+.favorites-notify-btn:hover {
+    border-color: var(--color-accent);
 }
