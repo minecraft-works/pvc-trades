@@ -5,6 +5,7 @@
  * @module trade-cost
  */
 
+import { formatUnitPrice } from './search/query.js';
 import type { Trade } from './types.js';
 import { describeItemStack } from './valuation/item-identity.js';
 
@@ -50,4 +51,38 @@ export function formatTradeCostNames(trade: Readonly<Pick<Trade, 'item1' | 'item
  */
 export function getTotalCostAmount(trade: Readonly<Pick<Trade, 'item1' | 'item2'>>): number {
     return getCostParts(trade).reduce((sum, part) => sum + part.amount, 0);
+}
+
+/**
+ * Get cost display info for a trade (handles multi-item costs).
+ * The first amount fills the amount column; later amounts stay next to their
+ * own item name, so "2 Gold ingot + 6 Iron ingot" reads as one cost.
+ * @param trade - Trade to extract cost info from
+ * @returns Formatted cost amount, name and tooltip strings for display
+ */
+export function getCostDisplayInfo(trade: Readonly<Pick<Trade, 'item1' | 'item2'>>): Readonly<{ costAmt: string; costName: string; costTitle: string }> {
+    const parts = getCostParts(trade);
+    const first = parts[0];
+    if (!first) { throw new Error('Trade cost is missing'); }
+    const remainingNames = parts.slice(1).map(part => `${part.amount} ${part.name}`);
+    return {
+        costAmt: String(first.amount),
+        costName: [first.name, ...remainingNames].join(' + '),
+        costTitle: formatTradeCost(trade),
+    };
+}
+
+/**
+ * Per-item price for the cost cell's badge. Only given for single-item costs
+ * (a shulker of one kind counts as its contents) when more than one item is
+ * received; otherwise the cost column already is the per-item price.
+ * @param trade - Trade
+ * @param displayAmount - Number of items received (shulker contents counted)
+ * @returns The price text, e.g. "2 each", or an empty string for no badge
+ */
+export function getUnitPriceText(trade: Readonly<Pick<Trade, 'item1' | 'item2'>>, displayAmount: number): string {
+    const [cost, ...rest] = getCostParts(trade);
+    // Mixed shulkers keep their own name, so the badge would be meaningless
+    if (!cost || rest.length > 0 || displayAmount <= 1 || cost.name.includes('(')) { return ''; }
+    return formatUnitPrice(cost.amount, displayAmount);
 }

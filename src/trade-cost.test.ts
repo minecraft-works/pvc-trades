@@ -5,9 +5,10 @@
 import { describe, expect, test } from 'vitest';
 
 import { aggregateShoppingList } from './routing/navigation-helpers.js';
+import { formatUnitPrice } from './search/query.js';
 import { filterTrade } from './search/trade-filter.js';
 import { createTrade, plainItem } from './test-fixtures.js';
-import { formatTradeCost, formatTradeCostNames, getCostParts } from './trade-cost.js';
+import { formatTradeCost, formatTradeCostNames, getCostDisplayInfo, getCostParts, getUnitPriceText } from './trade-cost.js';
 import type { Trade } from './types.js';
 
 const EMERALD = 'EMERALD';
@@ -51,5 +52,41 @@ describe('shulker box costs', () => {
         const list = aggregateShoppingList([{ trade: cobbleShulker, quantity: 2 }]);
         expect(list.costs.get('Cobblestone')).toBe(256);
         expect(list.costs.has('Shulker box')).toBe(false);
+    });
+});
+
+describe('getCostDisplayInfo', () => {
+    test('keeps the first amount in its column and pairs later amounts with their names', () => {
+        expect(getCostDisplayInfo({
+            item1: plainItem('GOLD_INGOT', 2),
+            item2: plainItem('IRON_INGOT', 6),
+        })).toEqual({
+            costAmt: '2',
+            costName: 'Gold ingot + 6 Iron ingot',
+            costTitle: '2× Gold ingot + 6× Iron ingot',
+        });
+    });
+
+    test('keeps the existing display for a single-item cost', () => {
+        expect(getCostDisplayInfo({
+            item1: plainItem('EMERALD', 3),
+        })).toEqual({
+            costAmt: '3',
+            costName: 'Emerald',
+            costTitle: '3× Emerald',
+        });
+    });
+});
+
+describe('getUnitPriceText', () => {
+    test('gives the price per item when several items are received for one cost item', () => {
+        expect(getUnitPriceText({ item1: plainItem('EMERALD', 4) }, 2)).toBe(formatUnitPrice(4, 2));
+    });
+
+    test('gives no price for a single item, a two-item cost or a mixed shulker', () => {
+        expect(getUnitPriceText({ item1: plainItem('EMERALD', 4) }, 1)).toBe('');
+        expect(getUnitPriceText({ item1: plainItem('EMERALD', 4), item2: plainItem('DIAMOND', 1) }, 2)).toBe('');
+        const mixed = { type: 'SHULKER_BOX', name: '', amount: 1, lore: ['- 64x COBBLESTONE', '- 10x SAND'] };
+        expect(getUnitPriceText({ item1: mixed }, 2)).toBe('');
     });
 });
