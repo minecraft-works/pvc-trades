@@ -140,55 +140,25 @@ function itemHasDetails(item: Item): boolean {
 }
 
 /**
- * The item cell: size badge, highlighted name, seller label, restriction badge and details button
- * @param result - Filter result of the row
- * @param regex - Buying search highlight, if the query matched the item
- * @returns The cell
+ * A details button, when the items have lore or enchantments
+ * @param items - Items of the cell
+ * @param side - Which side's details it opens
+ * @returns The button, or nothing
  */
-function resultCell(result: FilterResult, regex: RegExp | undefined): TemplateResult {
-    const { trade: t, displayName } = result;
-    const name = highlight(withoutLeadingSize(displayName, getItemFacts(t.resultItem).size), regex);
-    const label = getResultLabel(t.resultLabel, displayName, regex);
-    const info = itemHasDetails(t.resultItem) ? html`<button class="info-icon" data-info="result" title="View details">ℹ</button>` : nothing;
-    return html`<span class="col result-name" role="gridcell" title="${label.title}">${getFactBadge([t.resultItem], 'size')}<span class="name-text">${name}</span>${label.content}${getFactBadge([t.resultItem], 'restriction')}${info}</span>`;
+function infoButton(items: readonly (Item | undefined)[], side: 'result' | 'cost'): TemplateResult | typeof nothing {
+    return items.some(item => item !== undefined && itemHasDetails(item))
+        ? html`<button class="info-icon" data-info="${side}" title="View details">ℹ</button>`
+        : nothing;
 }
 
 /**
- * The amount and name cells of the cost, with badges, details button and per-item price
- * @param result - Filter result of the row
- * @param regex - Paying search highlight, if the query matched the cost
- * @returns The two cells
- */
-function costCells(result: FilterResult, regex: RegExp | undefined): TemplateResult {
-    const { trade: t, displayAmount } = result;
-    const { costAmt, costName, costTitle } = getCostDisplayInfo(t);
-    const name = highlight(withoutLeadingSize(costName, getItemFacts(t.item1).size), regex);
-    const items = [t.item1, t.item2];
-    const info = (itemHasDetails(t.item1) || (t.item2 && itemHasDetails(t.item2))) ? html`<button class="info-icon" data-info="cost" title="View details">ℹ</button>` : nothing;
-    return html`
-        <span class="col cost-amt" role="gridcell">${costAmt}</span>
-        <span class="col cost-name" role="gridcell" title="${costTitle}">${getFactBadge(items, 'size')}<span class="name-text">${name}</span>${getFactBadge(items, 'restriction')}${info}${getUnitPrice(t, displayAmount)}</span>
-    `;
-}
-
-/**
- * The stock, distance and world cells
+ * Tooltip of the distance cell: coordinates and the shop
  * @param t - Trade
- * @returns The three cells
+ * @returns Tooltip text
  */
-function locationCells(t: Trade): TemplateResult {
-    const { abbrev: worldAbbrev, title: worldTitle } = getWorldDisplayInfo(t.world);
-    const stockClass = t.displayStock === 0 ? 'no-stock' : 'in-stock';
-    // Admin shops report a placeholder: their stock is unlimited
-    const realStock = getRealStock(t);
-    const stockTitle = realStock === undefined ? 'Admin shop: unlimited stock' : nothing;
+function getDistanceTitle(t: Trade): string {
     const coordsTitle = `X: ${t.x}, Y: ${t.y}, Z: ${t.z}`;
-    const distanceTitle = (isNether(t.world) ? `${coordsTitle} (Nether; distance shown in overworld blocks)` : coordsTitle) + getShopTitle(t);
-    return html`
-        <span class="col stock ${stockClass}" role="gridcell" title=${stockTitle}>${realStock ?? '∞'}</span>
-        <span class="col coord distance" role="gridcell" title="${distanceTitle}">${Math.round(getOverworldDistanceFromOrigin(t))}</span>
-        <span class="col coord world" role="gridcell" title="${worldTitle}">${worldAbbrev}</span>
-    `;
+    return (isNether(t.world) ? `${coordsTitle} (Nether; distance shown in overworld blocks)` : coordsTitle) + getShopTitle(t);
 }
 
 /**
@@ -198,16 +168,31 @@ function locationCells(t: Trade): TemplateResult {
  * @returns Template for the row's cells
  */
 export function buildTradeRowTemplate(result: FilterResult, view: TradeRowView): TemplateResult {
-    const { trade: t, matchResult, matchCost, displayAmount } = result;
+    const { trade: t, matchResult, matchCost, displayName, displayAmount } = result;
+    const { costAmt, costName, costTitle } = getCostDisplayInfo(t);
+    const wantRegex = matchResult ? view.wantRegex : undefined;
+    const resultName = highlight(withoutLeadingSize(displayName, getItemFacts(t.resultItem).size), wantRegex);
+    const resultLabel = getResultLabel(t.resultLabel, displayName, wantRegex);
+    const costDisplay = highlight(withoutLeadingSize(costName, getItemFacts(t.item1).size), matchCost ? view.giveRegex : undefined);
+    const costItems = [t.item1, t.item2];
     const { devClass, devText, dealTitle } = view.deal;
+    const { abbrev: worldAbbrev, title: worldTitle } = getWorldDisplayInfo(t.world);
+    const stockClass = t.displayStock === 0 ? 'no-stock' : 'in-stock';
+    // Admin shops report a placeholder: their stock is unlimited
+    const realStock = getRealStock(t);
+    const stockTitle = realStock === undefined ? 'Admin shop: unlimited stock' : nothing;
     const starTitle = view.isFavorite ? 'Edit favorite' : 'Add to favorites';
+
     return html`
         <button class="col ${view.starClass}" role="gridcell" data-item="${t.resultName}" title="${starTitle}" aria-label="${starTitle}: ${t.resultName}" @click=${view.onStarClick}>★</button>
         <span class="col result-amt" role="gridcell">${displayAmount}</span>
-        ${resultCell(result, matchResult ? view.wantRegex : undefined)}
-        ${costCells(result, matchCost ? view.giveRegex : undefined)}
+        <span class="col result-name" role="gridcell" title="${resultLabel.title}">${getFactBadge([t.resultItem], 'size')}<span class="name-text">${resultName}</span>${resultLabel.content}${getFactBadge([t.resultItem], 'restriction')}${infoButton([t.resultItem], 'result')}</span>
+        <span class="col cost-amt" role="gridcell">${costAmt}</span>
+        <span class="col cost-name" role="gridcell" title="${costTitle}">${getFactBadge(costItems, 'size')}<span class="name-text">${costDisplay}</span>${getFactBadge(costItems, 'restriction')}${infoButton(costItems, 'cost')}${getUnitPrice(t, displayAmount)}</span>
         <span class="col dev ${devClass}" role="gridcell" title="${dealTitle}">${devText}</span>
-        ${locationCells(t)}
+        <span class="col stock ${stockClass}" role="gridcell" title=${stockTitle}>${realStock ?? '∞'}</span>
+        <span class="col coord distance" role="gridcell" title="${getDistanceTitle(t)}">${Math.round(getOverworldDistanceFromOrigin(t))}</span>
+        <span class="col coord world" role="gridcell" title="${worldTitle}">${worldAbbrev}</span>
         <button class="col add-to-cart-btn${view.inCartClass}" role="gridcell" data-trade-key="${view.tradeKey}" title="Add to cart (+ on a focused row)" aria-label="Add ${t.resultName} to cart" @click=${view.onCartClick}>+</button>
     `;
 }
