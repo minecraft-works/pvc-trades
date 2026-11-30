@@ -28,9 +28,11 @@ Feature: Shop Tooltip
   @tooltip @auto-hide
   Scenario: Tooltip auto-hides after 4 seconds
     Given I am navigating as "TestPlayer" far from the shop
-    And the player enters the area of the shop at (50, 50)
-    And the shop tooltip is visible
-    When 4 seconds pass
+    And the clock is paused
+    When the player enters the area of the shop at (50, 50) on the next poll
+    And 3900 milliseconds pass
+    Then the shop tooltip is visible
+    When 200 milliseconds pass
     Then the shop tooltip should be hidden
 
   @tooltip @area

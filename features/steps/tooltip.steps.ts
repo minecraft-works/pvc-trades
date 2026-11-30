@@ -7,7 +7,7 @@ import { expect } from '@playwright/test';
 import { setupPlayerApiMock } from '../../tests/helpers/player-mocks';
 import { setupColoredTileMocks, setupMultiWorldDataMock } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
-import { openNavigateTab, startNavigation, waitForPlayerPosition } from './helpers/navigation';
+import { appliedPlayerPosition, openNavigateTab, startNavigation, waitForPlayerPosition } from './helpers/navigation';
 
 const SELECTOR_SHOP_TOOLTIP = '#nav-shop-tooltip';
 
@@ -16,6 +16,12 @@ const FAR_AWAY = { x: 1000, z: 1000 };
 
 /** Inside the 100-block shop area, but outside the 8-block auto-complete radius */
 const AREA_OFFSET = 10;
+
+/** Page time a paused clock is stepped on by while waiting for a poll */
+const CLOCK_SLICE_MS = 50;
+
+/** Longest page time to wait for a player poll (two poll intervals) */
+const MAX_POLL_WAIT_MS = 2000;
 
 Given('the app is loaded with shops in the overworld and a controllable clock', async ({ page, playerMock }) => {
     // The tooltip hides itself on a timer, which runs on Playwright's clock
@@ -60,6 +66,19 @@ When(String.raw`the player enters the area of the shop at \({int}, {int})`, asyn
     await waitForPlayerPosition(page, { x: x + AREA_OFFSET, z });
 });
 
+When(String.raw`the player enters the area of the shop at \({int}, {int}) on the next poll`, async ({ page, playerMock }, x: number, z: number) => {
+    // With the clock paused, step it on in small slices until a poll applies the
+    // new position: the tooltip then opened at most one slice before the clock stopped
+    const target = { x: x + AREA_OFFSET, z };
+    playerMock.setPosition(target.x, target.z, 'World', 64);
+    for (let elapsed = 0; elapsed < MAX_POLL_WAIT_MS; elapsed += CLOCK_SLICE_MS) {
+        await page.clock.runFor(CLOCK_SLICE_MS);
+        const position = await appliedPlayerPosition(page);
+        if (position?.x === target.x && position.z === target.z) { return; }
+    }
+    throw new Error(`No player poll applied (${target.x}, ${target.z}) within ${MAX_POLL_WAIT_MS} ms of page time`);
+});
+
 When(String.raw`the player moves within the area of the shop at \({int}, {int})`, async ({ page, playerMock }, x: number, z: number) => {
     playerMock.setPosition(x + 2 * AREA_OFFSET, z, 'World', 64);
     await waitForPlayerPosition(page, { x: x + 2 * AREA_OFFSET, z });
@@ -75,7 +94,8 @@ Given('the shop tooltip is visible', async ({ page }) => {
 });
 
 Then('the shop tooltip should be hidden', async ({ page }) => {
-    await expect(page.locator(SELECTOR_SHOP_TOOLTIP)).toBeHidden();
+    // The hide timer has fired on the page clock by now; no real time is needed
+    await expect(page.locator(SELECTOR_SHOP_TOOLTIP)).toBeHidden({ timeout: 500 });
 });
 
 Then(/^the shop tooltip should list (\d+) items?$/, async ({ page }, count: string) => {

@@ -160,3 +160,57 @@ export async function expectPlayerCentered(page: Page): Promise<void> {
         return offset !== undefined && offset.x < 0.25 && offset.y < 0.25;
     }, { message: 'player marker near the map centre' }).toBe(true);
 }
+
+/** Where a marker is drawn on the navigation map */
+export interface DrawnMarker {
+    /** Block coordinates in the world the map shows */
+    x: number;
+    z: number;
+    /** World the map shows ('overworld' | 'the_nether') */
+    mapWorld: string;
+}
+
+/**
+ * Block positions of the markers drawn on the navigation map, read back from
+ * Leaflet: the inverse of toLeafletCoordsRelative (512-block detail tiles).
+ * @param page
+ * @param markerClass - CSS class of the marker icons, e.g. 'nav-route-marker'
+ */
+export async function drawnMarkers(page: Page, markerClass: string): Promise<DrawnMarker[]> {
+    return page.evaluate((cssClass) => {
+        const tileSize = 512;
+        const markers: { x: number; z: number; mapWorld: string }[] = [];
+        globalThis.__navMap?.eachLayer((layer) => {
+            const marker = layer as Partial<Pick<import('leaflet').Marker, 'getElement' | 'getLatLng'>>;
+            if (!marker.getElement?.()?.classList.contains(cssClass) || !marker.getLatLng) { return; }
+            const { lat, lng } = marker.getLatLng();
+            markers.push({
+                x: lng + globalThis.__navMapCenterTileX * tileSize,
+                z: -lat + globalThis.__navMapCenterTileZ * tileSize,
+                mapWorld: globalThis.__navMapWorld,
+            });
+        });
+        return markers;
+    }, markerClass);
+}
+
+/**
+ * Expect a marker to be drawn (eventually) at a block position.
+ * @param page
+ * @param options
+ * @param options.markerClass - CSS class of the marker icons
+ * @param options.x
+ * @param options.z
+ * @param options.overworldEquivalent - Compare overworld-equivalent positions (nether × 8)
+ * @param options.tolerance - Allowed distance in blocks (the player marker eases into place)
+ */
+export async function expectMarkerAt(page: Page, options: { markerClass: string; x: number; z: number; overworldEquivalent?: boolean; tolerance?: number }): Promise<void> {
+    const { markerClass, x, z, overworldEquivalent = false, tolerance = 1 } = options;
+    await expect.poll(async () => {
+        const markers = await drawnMarkers(page, markerClass);
+        return markers.some(marker => {
+            const scale = overworldEquivalent && marker.mapWorld.includes('nether') ? 8 : 1;
+            return Math.hypot(marker.x * scale - x, marker.z * scale - z) <= tolerance;
+        });
+    }, { message: `.${markerClass} drawn at (${x}, ${z})` }).toBe(true);
+}

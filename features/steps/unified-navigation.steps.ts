@@ -5,6 +5,7 @@
 import { expect } from '@playwright/test';
 
 import { Given, Then,When } from './fixtures';
+import { expectMarkerAt, waitForPlayerPosition } from './helpers/navigation';
 
 // Constants
 const NETHER_RATIO = 8;
@@ -111,34 +112,31 @@ Then('nether shops should appear on overworld tiles', async ({ page }) => {
     await expect(netherMarkers.first()).toBeVisible({ timeout: DEFAULT_TIMEOUT });
 });
 
-Then('the nether shop marker should be positioned at 8x nether coordinates', async ({ page }) => {
-    // Wait for route to be set
-    await expect.poll(async () => {
-        return await page.evaluate(() => {
-            return globalThis.__navCurrentWorldRoute;
-        });
-    }, { timeout: DEFAULT_TIMEOUT }).not.toBeNull();
-    
-    // Get the nether shop's raw and display coordinates from the route
-    const coords = await page.evaluate(() => {
-        // @ts-expect-error - exposed for testing
-        const route = globalThis.__navCurrentWorldRoute as { world: string; x: number; z: number; displayX: number; displayZ: number }[] | undefined;
-        if (!route) { return; }
-        // Find nether shop
-        const netherStop = route.find((s) => s.world.toLowerCase().includes('nether'));
-        if (!netherStop) { return; }
-        return {
-            rawX: netherStop.x,
-            rawZ: netherStop.z,
-            displayX: netherStop.displayX,
-            displayZ: netherStop.displayZ
-        };
+/**
+ * Nether coordinates of the nether stop in the navigation route, once the map has its route.
+ * @param page
+ */
+async function netherStopInRoute(page: import('@playwright/test').Page): Promise<{ x: number; z: number } | undefined> {
+    return page.evaluate(() => {
+        const stop = globalThis.__navCurrentWorldRoute?.find(s => s.world.toLowerCase().includes('nether'));
+        return stop ? { x: stop.x, z: stop.z } : undefined;
     });
-    
-    expect(coords).toBeDefined();
-    // Display coords should be 8× the raw nether coords
-    expect(coords?.displayX).toBe((coords?.rawX ?? 0) * NETHER_RATIO);
-    expect(coords?.displayZ).toBe((coords?.rawZ ?? 0) * NETHER_RATIO);
+}
+
+Then('the nether shop marker should be positioned at 8x nether coordinates', async ({ page }) => {
+    let netherShop: { x: number; z: number } | undefined;
+    await expect.poll(async () => {
+        netherShop = await netherStopInRoute(page);
+        return netherShop !== undefined;
+    }, { message: 'nether stop in the navigation route' }).toBe(true);
+    if (!netherShop) { throw new Error('No nether stop in the route'); }
+
+    // Drawn on the overworld map at 8× its nether coordinates
+    await expectMarkerAt(page, {
+        markerClass: 'nav-route-marker--nether',
+        x: netherShop.x * NETHER_RATIO,
+        z: netherShop.z * NETHER_RATIO,
+    });
 });
 
 // ============================================================================
@@ -181,58 +179,13 @@ Then('the tooltip should show overworld equivalent coordinates', async ({ page }
 // THEN Steps - Player Position
 // ============================================================================
 
-// Type for player position from browser context
-interface PlayerPosition {
-    x: number;
-    y: number;
-    z: number;
-    world: string;
-    yaw?: number;
-}
-
 Then(String.raw`the player marker should be at position \({int}, {int}\)`, async ({ page }, expectedX: number, expectedZ: number) => {
-    // Wait for player position to be available
-    await expect.poll(async () => {
-        return await page.evaluate(() => {
-            // @ts-expect-error - exposed for testing
-            return globalThis.__currentPlayerPosition;
-        });
-    }, { timeout: DEFAULT_TIMEOUT }).not.toBeNull();
-    
-    const playerPos: PlayerPosition | undefined = await page.evaluate(() => {
-        // @ts-expect-error - exposed for testing
-        return globalThis.__currentPlayerPosition as PlayerPosition | undefined;
-    });
-    
-    expect(playerPos).toBeDefined();
-    expect(playerPos?.x).toBe(expectedX);
-    expect(playerPos?.z).toBe(expectedZ);
+    // In the coordinates of the world the map shows; the marker eases into place
+    await expectMarkerAt(page, { markerClass: 'nav-player-marker', x: expectedX, z: expectedZ, tolerance: 2 });
 });
 
 Then(String.raw`the player marker should be at overworld-equivalent position \({int}, {int}\)`, async ({ page }, expectedX: number, expectedZ: number) => {
-    // Wait for player position to be available
-    await expect.poll(async () => {
-        return await page.evaluate(() => {
-            // @ts-expect-error - exposed for testing
-            return globalThis.__currentPlayerPosition;
-        });
-    }, { timeout: DEFAULT_TIMEOUT }).not.toBeNull();
-    
-    const displayPos: { x: number; z: number } | undefined = await page.evaluate(() => {
-        // @ts-expect-error - exposed for testing
-        const pos = globalThis.__currentPlayerPosition as PlayerPosition | undefined;
-        if (!pos) { return; }
-        
-        // If in nether, display position should be * 8
-        if (pos.world.toLowerCase().includes('nether')) {
-            return { x: pos.x * 8, z: pos.z * 8 };
-        }
-        return { x: pos.x, z: pos.z };
-    });
-    
-    expect(displayPos).toBeDefined();
-    expect(displayPos?.x).toBe(expectedX);
-    expect(displayPos?.z).toBe(expectedZ);
+    await expectMarkerAt(page, { markerClass: 'nav-player-marker', x: expectedX, z: expectedZ, overworldEquivalent: true, tolerance: 16 });
 });
 
 Then('the player marker should have nether styling', async ({ page }) => {
@@ -258,14 +211,18 @@ Then('the player marker should change to overworld styling', async ({ page }) =>
     }, { timeout: DEFAULT_TIMEOUT }).toBe(true);
 });
 
-Then('the player marker should stay at approximately the same map position', async ({ page }) => {
-    // When moving between nether (100, 50) and overworld (800, 400), the 
-    // overworld-equivalent position is the same, so marker shouldn't jump
-    const playerMarker = page.locator(SELECTOR_NAV_PLAYER_MARKER);
-    await expect(playerMarker).toBeVisible();
-    
-    // The marker should remain visible without jumping to a completely different location
-    // This is verified by checking visibility persists through the transition
+Then('the player marker should stay at approximately the same map position', async ({ page, playerMock }) => {
+    // Nether (100, 50) and overworld (800, 400) are the same place on the
+    // unified map, so after the portal the marker is still drawn there
+    const scale = playerMock.state.world?.toLowerCase().includes('nether') ? NETHER_RATIO : 1;
+    await waitForPlayerPosition(page, playerMock.state.position);
+    await expectMarkerAt(page, {
+        markerClass: 'nav-player-marker',
+        x: playerMock.state.position.x * scale,
+        z: playerMock.state.position.z * scale,
+        overworldEquivalent: true,
+        tolerance: 16,
+    });
 });
 
 // ============================================================================

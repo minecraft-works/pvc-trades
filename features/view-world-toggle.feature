@@ -67,7 +67,7 @@ Feature: View World Toggle
     When the player crosses a portal to the nether
     Then the view should switch to nether
     And nether tiles should be loaded
-    # Not checked yet: a portal crossing does not update the toggle's 🔥 icon (handlePortalCrossing)
+    And the world toggle button should show nether active
 
   @navigation @view-toggle @auto @portal
   Scenario: View auto-switches when player returns to overworld
@@ -94,10 +94,10 @@ Feature: View World Toggle
   @navigation @view-toggle @coords
   Scenario: Nether view shows native nether coordinates
     Given player "TestPlayer" is in the nether at (100, 50)
-    And I open the navigation dialog with a nether shop at (200, 100)
+    And I open the navigation dialog with a nether shop at (100, 50)
     And I switch to manual view mode
     When I toggle to nether view
-    Then the nether shop marker should be at position (200, 100)
+    Then the nether shop marker should be at position (100, 50)
     And the player marker should be at position (100, 50)
 
   @navigation @view-toggle @coords

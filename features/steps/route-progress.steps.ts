@@ -203,8 +203,25 @@ When(String.raw`player moves more than {int} blocks to \({int}, {int})`, async (
     await waitForPlayerPosition(page, { x, z });
 });
 
-Then(String.raw`the route should be recalculated from \({int}, {int})`, async ({ page }, _x: number, _z: number) => {
-    await expect(page.locator(SELECTOR_NAV_DIALOG_OPEN)).toBeVisible();
+/**
+ * Whether the current navigation route starts at the stop nearest to a position.
+ * @param page
+ * @param x
+ * @param z
+ */
+async function routeStartsNearest(page: Page, x: number, z: number): Promise<boolean> {
+    return page.evaluate(({ playerX, playerZ }) => {
+        const route = globalThis.__navCurrentWorldRoute ?? [];
+        const distances = route.map(stop => Math.hypot(stop.displayX - playerX, stop.displayZ - playerZ));
+        const first = distances[0];
+        return first !== undefined && first <= Math.min(...distances);
+    }, { playerX: x, playerZ: z });
+}
+
+Then(String.raw`the route should be recalculated from \({int}, {int})`, async ({ page }, x: number, z: number) => {
+    // The recalculated route starts at the stop nearest to the player's new position
+    await expect.poll(() => routeStartsNearest(page, x, z), { message: `route starts at the stop nearest to (${x}, ${z})` })
+        .toBe(true);
 });
 
 Then('a dotted green line should connect player to shop', async ({ page }) => {
