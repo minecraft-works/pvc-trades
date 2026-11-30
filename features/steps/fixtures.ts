@@ -4,11 +4,10 @@
  * This file sets up the connection between Playwright fixtures and BDD steps.
  * All step definition files should import Given, When, Then from here.
  */
+import type { Page } from '@playwright/test';
 import { createBdd,test as base } from 'playwright-bdd';
 
-import { createMultiPlayerMock, createPlayerMock, type MultiPlayerMock,type PlayerMock } from '../../tests/helpers/navigation-mocks';
-
-// Re-export so step definition files only need to import from this one module.
+import { createMultiPlayerMock, createPlayerMock, type MultiPlayerMock,type PlayerMock } from '../../tests/helpers/player-mocks';
 
 /**
  * Custom fixtures for BDD tests
@@ -22,12 +21,28 @@ export interface BddFixtures {
     tileRequests: string[];
 }
 
+const consoleErrorsByPage = new WeakMap<Page, string[]>();
+
+/**
+ * Console errors the page has logged since it was created.
+ * @param page
+ */
+export function consoleErrors(page: Page): readonly string[] {
+    return consoleErrorsByPage.get(page) ?? [];
+}
+
 /**
  * Extended test with custom fixtures
  */
 export const test = base.extend<BddFixtures>({
     // Override page fixture to disable animations for faster, more stable tests
     page: async ({ page }, use) => {
+        const errors: string[] = [];
+        consoleErrorsByPage.set(page, errors);
+        page.on('console', message => {
+            if (message.type() === 'error') { errors.push(message.text()); }
+        });
+
         // Inject animation disable script before any page loads
         await page.addInitScript(() => {
             // JS flag checked by shouldDisableAnimations() in types.ts
