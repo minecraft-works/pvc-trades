@@ -7,7 +7,7 @@
  * @module history/price-trend
  */
 
-import { HISTORY } from '../constants.js';
+import { HISTORY } from './history-constants.js';
 
 /** One recorded change of a pair */
 export interface HistoryPoint {
