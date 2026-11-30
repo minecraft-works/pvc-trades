@@ -8,6 +8,7 @@
  */
 
 import { ZOOM_HEIGHT } from '../constants.js';
+import { formatQuantity } from '../formatting.js';
 import { type RouteStop,type ShoppingList, type Trade } from '../types.js';
 import { describeItemStack } from '../valuation/item-identity.js';
 import { calculateRouteDistance } from './route-optimizer.js';
@@ -111,7 +112,7 @@ export function buildMarkerContent(isCompleted: boolean, index: number, isNether
  */
 export function buildStopTooltip(stop: Readonly<RouteStop>, isCompleted: boolean): string {
     let text = stop.cartItem
-        ? `${stop.cartItem.quantity}× ${stop.cartItem.trade.resultName}`
+        ? formatQuantity(stop.cartItem.quantity, stop.cartItem.trade.resultName)
         : 'Stop';
 
     if (isCompleted) {
