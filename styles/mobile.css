@@ -45,13 +45,36 @@
     .search-actions {
         align-self: start;
         margin-top: calc(var(--spacing-sm) - 3px);
-        gap: 2px;
+
+        /* Each button's touch area is 44px (see below), so the gap is what keeps them from overlapping */
+        gap: 14px;
     }
 
     .search-actions button {
         height: 30px;
         min-width: 30px;
         font-size: 1rem;
+    }
+
+    /* Touch targets of at least 44px without changing what is drawn: an invisible
+       extension of the button, which only reaches into free space around it */
+    .search-actions button,
+    .search-input-wrapper button,
+    #swap-search {
+        position: relative;
+    }
+
+    .search-actions button::after {
+        content: "";
+        position: absolute;
+        inset: -7px;
+    }
+
+    .search-input-wrapper button::after,
+    #swap-search::after {
+        content: "";
+        position: absolute;
+        inset: -4px 0;
     }
 
     /* Narrower ✕ and ☆ inside the fields leave more room for the text */
@@ -155,11 +178,6 @@
 
     .cart-col-header {
         width: 24px;
-    }
-
-    /* Show mobile-only elements on mobile */
-    .mobile-only {
-        display: flex !important;
     }
 
     /* Distance column mobile styling */
