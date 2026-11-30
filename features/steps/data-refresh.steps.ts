@@ -14,6 +14,7 @@ import {
 import { SHOPS_OR_DATA_ROUTE_REGEX } from '../../tests/helpers/endpoints';
 import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
+import { waitForAnimationFrames } from './helpers/page';
 
 // ============================================================================
 // Constants
@@ -39,20 +40,9 @@ function dataMockOf(page: Page): DynamicDataMock {
 }
 
 /**
- * Wait until the browser has rendered two more frames, so a search the app
- * scheduled for the next animation frame has been drawn.
- * @param page
- */
-async function waitForRenderedFrame(page: Page): Promise<void> {
-    await page.evaluate(() => new Promise<void>(resolve => {
-        requestAnimationFrame(() => { requestAnimationFrame(() => { resolve(); }); });
-    }));
-}
-
-/**
  * Add shops to the mocked feed and let the app refresh its data.
  * The dev build exposes refreshShopData(), which resolves once the new data
- * has been processed and the search re-run.
+ * has been processed and the search re-run; the next frames draw it.
  * @param page
  * @param shops
  */
@@ -60,7 +50,7 @@ async function refreshWithShops(page: Page, shops: readonly MockShop[]): Promise
     const mock = dataMockOf(page);
     for (const shop of shops) { mock.addShop(shop); }
     await page.evaluate(() => globalThis.refreshShopData());
-    await waitForRenderedFrame(page);
+    await waitForAnimationFrames(page);
 }
 
 /**

@@ -21,7 +21,7 @@ import {
     tilePathFragment,
 } from '../../tests/helpers/tile-url';
 import { Given, Then, When } from './fixtures';
-import { startNavigation, waitForPlayerPolls, waitForPlayerPosition } from './helpers/navigation';
+import { startNavigation, waitForPlayerPolls, waitForPlayerPosition, zoomNavMapTo } from './helpers/navigation';
 
 // ============================================================================
 // Test data with controlled shop locations
@@ -241,14 +241,7 @@ When('I zoom the map out to level {int}', async ({ page }, level: number) => {
         await followToggle.click();
         await expect(followToggle).toHaveAttribute('data-mode', 'manual');
     }
-    const zoom = async () => await page.evaluate(() => globalThis.__navMap?.getZoom()) ?? level;
-    await page.locator(`${SELECTOR_NAV_MAP_CONTAINER}.leaflet-container`).focus();
-    for (let current = await zoom(); current > level; current = await zoom()) {
-        // Leaflet's keyboard zoom: '-' zooms out one level
-        await page.keyboard.press('Minus');
-        await expect.poll(zoom, { message: 'navigation map zoom' }).toBeLessThan(current);
-    }
-    await expect.poll(zoom, { message: 'navigation map zoom' }).toBe(level);
+    await zoomNavMapTo(page, level);
     await waitForTilesLoaded(page);
 });
 
