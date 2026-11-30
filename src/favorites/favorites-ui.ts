@@ -16,6 +16,7 @@ import { openDialog } from '../dialogs/dialog-utilities.js';
 import { createAutocomplete } from '../quick-search/autocomplete.js';
 import type { FavoritesStore } from '../stores/favorites-store.js';
 import {
+    bindPopoverClose,
     FAVORITE_POPOVER_SELECTOR,
     type FavoritesUIState,
     hidePopover,
@@ -283,22 +284,12 @@ export function createFavoritesUIHandler(dependencies: FavoritesUIDependencies):
     // Local state for the popover
     const state: FavoritesUIState = {
         activePopoverItemName: undefined,
-        handlePopoverOutsideClick: undefined
+        popoverTrigger: undefined
     };
 
     function hideFavoritePopover(): void {
         hidePopover(state);
     }
-
-    // Create the outside click handler
-    state.handlePopoverOutsideClick = (event: MouseEvent): void => {
-        const popover = document.querySelector(FAVORITE_POPOVER_SELECTOR);
-        if (!(event.target instanceof HTMLElement)) { return; }
-        const target = event.target;
-        if (popover && !popover.contains(target) && !target.classList.contains('favorite-star')) {
-            hideFavoritePopover();
-        }
-    };
 
     function showFavoritePopover(button: HTMLElement, itemName: string): void {
         const popover = document.querySelector(FAVORITE_POPOVER_SELECTOR);
@@ -308,14 +299,7 @@ export function createFavoritesUIHandler(dependencies: FavoritesUIDependencies):
 
         state.activePopoverItemName = itemName;
         updatePopoverUI(popover, itemName, favoritesStore);
-        positionAndShowPopover(popover, button);
-
-        // Close when clicking outside (use setTimeout to avoid immediate close)
-        setTimeout(() => {
-            if (state.handlePopoverOutsideClick) {
-                document.addEventListener('click', state.handlePopoverOutsideClick);
-            }
-        }, 0);
+        positionAndShowPopover(popover, button, state);
     }
 
     function saveFavoriteFromPopover(): void {
@@ -468,9 +452,10 @@ export function createFavoritesUIHandler(dependencies: FavoritesUIDependencies):
     /** Wire popover button handlers */
     function setupPopoverHandlers(): void {
         const popover = document.querySelector(FAVORITE_POPOVER_SELECTOR);
-        if (!popover) {
+        if (!(popover instanceof HTMLElement)) {
             return;
         }
+        bindPopoverClose(popover, state);
         popover.querySelector('.btn-primary')?.addEventListener('click', saveFavoriteFromPopover);
         popover.querySelector('.btn-secondary')?.addEventListener('click', hideFavoritePopover);
         popover.querySelector('.btn-remove')?.addEventListener('click', removeFavoriteFromPopover);

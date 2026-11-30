@@ -48,8 +48,14 @@ export interface VirtualList<T> {
     destroy: () => void;
 }
 
+/** Rows before the list inside its grid: the column header row */
+const HEADER_ROWS = 1;
+
 /**
  * Render a long list into `container`, which scrolls with the window.
+ * When the container sits in an ARIA grid, the grid gets `aria-rowcount` and
+ * every rendered row `aria-rowindex`, so assistive technology reports the
+ * position among all rows although only a few are in the DOM.
  * @param container - Block element in the page flow
  * @param renderItem - Creates the element for one item
  * @returns Handle to update or remove the list
@@ -59,6 +65,7 @@ export function createVirtualList<T>(container: HTMLElement, renderItem: (item: 
     let rowHeight = ESTIMATED_ROW_HEIGHT;
     let rendered = { start: 0, end: 0 };
     let frame: number | undefined;
+    const grid = container.closest('[role="grid"]');
 
     function measureRowHeight(): void {
         const row = container.firstElementChild;
@@ -79,7 +86,11 @@ export function createVirtualList<T>(container: HTMLElement, renderItem: (item: 
     }
 
     function renderRows(start: number, end: number): HTMLElement[] {
-        return items.slice(start, end).map(item => renderItem(item));
+        return items.slice(start, end).map((item, offset) => {
+            const row = renderItem(item);
+            row.setAttribute('aria-rowindex', String(start + offset + 1 + HEADER_ROWS));
+            return row;
+        });
     }
 
     /**
@@ -126,6 +137,7 @@ export function createVirtualList<T>(container: HTMLElement, renderItem: (item: 
     return {
         setItems(next): void {
             items = next;
+            grid?.setAttribute('aria-rowcount', String(items.length + HEADER_ROWS));
             apply(currentRange(), true);
             const estimate = rowHeight;
             measureRowHeight();
@@ -137,6 +149,7 @@ export function createVirtualList<T>(container: HTMLElement, renderItem: (item: 
             globalThis.removeEventListener('resize', onResize);
             if (frame !== undefined) { cancelAnimationFrame(frame); }
             container.replaceChildren();
+            grid?.removeAttribute('aria-rowcount');
             container.style.removeProperty('padding-top');
             container.style.removeProperty('padding-bottom');
         },
