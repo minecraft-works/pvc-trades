@@ -59,7 +59,9 @@ Aggregated public prices only: no owners, shop names or coordinates.
 `workers/history/migrations/0001_init.sql`: `pair(id, item, currency)`,
 `price_point(pair_id, ts, median, min, offers, shops)` (`WITHOUT ROWID`,
 primary key `(pair_id, ts)`, no other index) and `snapshot(ts, model, trades,
-pairs, changed)`.
+pairs, changed)`. `0002_snapshot_model_index.sql` adds `snapshot(model, ts)`,
+so the Worker finds the first and latest snapshot of a model with two index
+lookups instead of scanning the snapshots on every uncached request.
 
 - A point holds from its `ts` (hour-aligned unix seconds) until the next point
   of the same pair. Missed runs only lower the resolution.
@@ -67,6 +69,14 @@ pairs, changed)`.
   pairs, a median that moved more than 0.5 %, a changed minimum, offer or shop
   count, and vanished pairs (`median` NULL, `offers` 0). Stock is ignored: it
   changes with every purchase.
+- The job reads each pair's latest row with
+  `FROM pair p CROSS JOIN price_point pt ON pt.pair_id = p.id AND pt.ts =
+  (SELECT max(ts) FROM price_point WHERE pair_id = p.id)`. D1 has no `ANALYZE`
+  statistics, and with a plain `JOIN` SQLite may scan `price_point` as the
+  outer table with a correlated subquery per row: every row read every hour,
+  several million reads a day once the table grows, beyond the 5M/day Free
+  quota. `CROSS JOIN` fixes the order (walk `pair`, two primary-key lookups
+  per pair); a unit test checks the query plan has no `SCAN pt`.
 - Rows are written in chunks of 500 as one JSON parameter
   (`json_each`, `->>`); a rerun in the same hour is a no-op (`INSERT OR IGNORE`).
 - More than 20,000 changed rows fails the run without writing, to protect the
@@ -91,31 +101,45 @@ with the most offers now (for a later watchlist trend).
 - Names are trimmed and lowercased, at most 128 characters; `days` snaps to
   7, 30, 90 or 365; anything else is a 400. Only GET and OPTIONS.
 - `to` is the latest snapshot, so a response only changes with a snapshot:
-  `ETag: "<latest snapshot ts>-<model>"` (304 on match), `Cache-Control:
-  public, max-age=900, stale-while-revalidate=3600`, and the response is put in
-  the edge cache under the normalised URL, so repeat requests skip D1.
+  `ETag: "<latest snapshot ts>-<model>"` (304 on match) and `Cache-Control:
+  public, max-age=900, stale-while-revalidate=3600`, with `Vary: Origin`
+  because CORS is echoed per origin. Browsers cache and revalidate with these.
+- Edge caching uses **Workers Caching** (`[cache] enabled = true` in
+  `wrangler.toml`, Wrangler 4.69+, which `wrangler-action`'s default `4`
+  resolves to): Cloudflare answers repeat requests from its tiered cache per
+  `Cache-Control`, one variant per `Origin`, without running the Worker or
+  reading D1, and collapses concurrent misses. The Cache API (`caches.default`)
+  is not used: its operations only work on custom domains and do nothing on
+  `pvc-history.*.workers.dev`. If Workers Caching is unavailable on the plan,
+  the API still works; every request then costs one Worker run and the D1
+  reads, bounded by the browser cache.
 - CORS: the request's `Origin` is echoed only when it is in `ALLOWED_ORIGINS`
   (`wrangler.toml`), always with `Vary: Origin`.
 
 ### 6. Retention
 
 The Worker's Cron (`20 3 * * *`) deletes points older than 730 days, except
-each pair's latest point (it still holds), and old snapshots except each
-model's first (it marks where the model starts). `price_point` has no index on
-`ts`, so a full scan would read every row; each run handles one seventh of the
-pairs (a `pair_id` range, a primary-key range scan) and the run does nothing
-until the oldest snapshot is older than the retention period.
+the point that holds at the cutoff (the latest at or before it: it is the step
+at the start of any retained window, and each pair's latest point when nothing
+changed since), and old snapshots except each model's first (it marks where
+the model starts). `price_point` has no index on `ts`, so a full scan would
+read every row; each run handles one seventh of the pairs (the `pair_id` range
+`(n × size, (n + 1) × size]`, ids start at 1; a primary-key range scan) and
+the run does nothing until the oldest snapshot is older than the retention
+period.
 
 ### 7. UI
 
-The trade details dialog (already lazy) gets a hidden `<section>` for
-single-cost trades when `config.historyUrl` is set. The chunk
+The trade details dialog (already lazy) gets a `<section>` for single-cost
+trades when `config.historyUrl` is set. While the history loads it is
+`aria-busy` and keeps the chart's height (a CSS `min-height`), so the dialog
+does not grow when the chart arrives. The chunk
 `price-history-view` (lit-html SVG, ~2.3 kB gzip) loads with it and shows the
 30-day step line of the median, this offer's price as a dashed line, low/high,
 "updated" time and the 7-day trend ("▼ 12 % in 7 days", flat below 3 %). The
 SVG has `role="img"` and an `aria-label`/`<title>` with the same numbers in
-words. No data, a 4xx/5xx or a network error keeps the section hidden; the
-dialog is unaffected. `trendOf()` (`src/history/price-trend.ts`) is pure so
+words. No data, a 4xx/5xx or a network error collapses the section (hidden);
+the dialog is otherwise unaffected. `trendOf()` (`src/history/price-trend.ts`) is pure so
 the watchlist can show trend arrows later. Initial bundle: +0.08 kB brotli.
 
 ## Alternatives considered
