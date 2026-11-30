@@ -21,9 +21,12 @@ import * as fc from 'fast-check';
 import { beforeAll,describe, expect, test } from 'vitest';
 
 import { formatName } from './formatting.js';
-import { filterTrade, getRegex, highlightSegments, matchesQuery, parseLocation, sortResults } from './library.js';
+import { parseLocation } from './library.js';
 import { clampToCircle, getTileOffset, getWorldId, isNether } from './map/map-math.js';
 import { buildDistanceMatrix, calculateOrderDistance, calculateRouteDistance, nearestNeighborOrder, type RoutePoint, toOverworldEquivalent, twoOptOptimize } from './routing/route-optimizer.js';
+import { sortResults } from './search/sort-results.js';
+import { getRegex, highlightSegments, matchesQuery } from './search/text-match.js';
+import { filterTrade } from './search/trade-filter.js';
 import { getTileCoords } from './tile-coords.js';
 import type { FilterResult, Item, Trade } from './types.js';
 import { median } from './valuation/statistics.js';
@@ -848,7 +851,7 @@ describe('sortResults properties', () => {
                 fc.constantFrom('result-amt', 'cost-amt', 'stock', 'dev'),
                 fc.constantFrom('asc', 'desc'),
                 (results, column, direction) => {
-                    const sorted = sortResults(results, column, direction);
+                    const sorted = sortResults(results, new Map([[column, direction]]));
                     expect(sorted.length).toBe(results.length);
                 }
             )
@@ -863,7 +866,7 @@ describe('sortResults properties', () => {
                 fc.constantFrom('asc', 'desc'),
                 (results, column, direction) => {
                     const originalSet = new Set(results);
-                    const sortedSet = new Set(sortResults(results, column, direction));
+                    const sortedSet = new Set(sortResults(results, new Map([[column, direction]])));
                     expect(sortedSet.size).toBe(originalSet.size);
                 }
             )

@@ -1,0 +1,161 @@
+/**
+ * Lifecycle of the shop map: closing it ends its player polling, reopening it
+ * does not add pollers, and polling pauses while the page is hidden.
+ *
+ * Time is controlled with Playwright's clock: it is paused before the map
+ * opens, and advanced one poll interval at a time, each step waiting for that
+ * poll's request to finish before the next.
+ */
+
+import type { Page } from '@playwright/test';
+
+import { PLAYERS_ROUTE_PATTERN } from './helpers/endpoints';
+import { expect, test } from './helpers/global-setup';
+import { BASE_URL, setupMockRoutes, showAllTrades, VIEWPORT, waitForAppReady } from './helpers/layout-fixtures';
+import { TEST_APP_CONFIG } from './helpers/test-config';
+
+const REFRESH_MS = TEST_APP_CONFIG.squaremap.playerRefreshMs;
+const MAP_DIALOG = '#map-dialog';
+/** One animation frame and a bit, for stepping the paused clock */
+const FRAME_MS = 20;
+
+/** Requests for player positions so far */
+interface RequestCounter {
+    count: number;
+}
+
+/**
+ * Answer player requests with no players, counting them
+ * @param page - Playwright page
+ * @returns Counter of player requests
+ */
+async function countPlayerRequests(page: Page): Promise<RequestCounter> {
+    const counter: RequestCounter = { count: 0 };
+    await page.route(PLAYERS_ROUTE_PATTERN, async route => {
+        counter.count++;
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ players: [] }) });
+    });
+    return counter;
+}
+
+/**
+ * Let the page handle the tasks already queued (a finished response, its JSON):
+ * a message channel round trip is a real task, unaffected by the paused clock
+ * @param page - Playwright page
+ */
+async function settle(page: Page): Promise<void> {
+    await page.evaluate(() => new Promise<void>(resolve => {
+        const channel = new MessageChannel();
+        channel.port1.addEventListener('message', () => { resolve(); });
+        channel.port1.start();
+        channel.port2.postMessage(undefined);
+    }));
+}
+
+/**
+ * Run `action` and wait until the player request it causes has finished
+ * @param page - Playwright page
+ * @param action - Starts the poll
+ */
+async function untilPollFinished(page: Page, action: () => Promise<void>): Promise<void> {
+    const finished = page.waitForEvent('requestfinished', request => request.url().includes('pvc-players'));
+    await action();
+    await finished;
+    await settle(page);
+}
+
+/**
+ * Open the shop map from the first trade; the clock is paused, so it is
+ * stepped until the map (created in an animation frame) exists
+ * @param page - Playwright page
+ */
+async function openShopMap(page: Page): Promise<void> {
+    await page.locator('.trade-row').first().locator('.distance').click();
+    await expect(page.locator(MAP_DIALOG)).toBeVisible();
+    await expect.poll(async () => {
+        await page.clock.runFor(FRAME_MS);
+        return page.evaluate(() => Boolean((globalThis as { __leafletMap?: unknown }).__leafletMap));
+    }).toBe(true);
+}
+
+/**
+ * Close the shop map with Escape
+ * @param page - Playwright page
+ */
+async function closeShopMap(page: Page): Promise<void> {
+    await page.keyboard.press('Escape');
+    await expect(page.locator(MAP_DIALOG)).toBeHidden();
+}
+
+/**
+ * Advance the clock one poll interval at a time; each step must make exactly one request
+ * @param page - Playwright page
+ * @param counter - Player request counter
+ * @param intervals - Number of intervals
+ */
+async function expectOnePollPerInterval(page: Page, counter: RequestCounter, intervals: number): Promise<void> {
+    const start = counter.count;
+    for (let step = 1; step <= intervals; step++) {
+        await untilPollFinished(page, () => page.clock.runFor(REFRESH_MS));
+        expect(counter.count).toBe(start + step);
+    }
+}
+
+/**
+ * Pretend the page was hidden or shown again
+ * @param page - Playwright page
+ * @param state - Visibility to report
+ */
+async function setVisibility(page: Page, state: 'hidden' | 'visible'): Promise<void> {
+    await page.evaluate((visibility) => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }, state);
+}
+
+test.describe('Shop map lifecycle', () => {
+    test.beforeEach(async ({ page }) => {
+        await page.clock.install();
+        await setupMockRoutes(page);
+        await page.setViewportSize(VIEWPORT);
+        await page.goto(BASE_URL);
+        await waitForAppReady(page);
+        await showAllTrades(page);
+        await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+    });
+
+    test('reopening the map keeps one player poll per interval, and closing it stops polling', async ({ page }) => {
+        const counter = await countPlayerRequests(page);
+        for (let opening = 0; opening < 3; opening++) {
+            await untilPollFinished(page, () => openShopMap(page));
+            await closeShopMap(page);
+        }
+        await untilPollFinished(page, () => openShopMap(page));
+
+        await expectOnePollPerInterval(page, counter, 4);
+
+        await closeShopMap(page);
+        const afterClose = counter.count;
+        await page.clock.runFor(REFRESH_MS * 4);
+        await settle(page);
+        expect(counter.count).toBe(afterClose);
+        // The map is removed with the dialog, so maps can't pile up either
+        expect(await page.evaluate(() => (globalThis as { __leafletMap?: unknown }).__leafletMap)).toBeUndefined();
+    });
+
+    test('player polling pauses while the page is hidden and polls at once when shown', async ({ page }) => {
+        const counter = await countPlayerRequests(page);
+        await untilPollFinished(page, () => openShopMap(page));
+        await expectOnePollPerInterval(page, counter, 1);
+
+        await setVisibility(page, 'hidden');
+        const whileHidden = counter.count;
+        await page.clock.runFor(REFRESH_MS * 4);
+        await settle(page);
+        expect(counter.count).toBe(whileHidden);
+
+        await untilPollFinished(page, () => setVisibility(page, 'visible'));
+        expect(counter.count).toBe(whileHidden + 1);
+        await expectOnePollPerInterval(page, counter, 2);
+    });
+});
