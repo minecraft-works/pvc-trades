@@ -12,9 +12,11 @@
 import { html, type TemplateResult } from 'lit-html';
 
 import { NAVIGATION } from '../constants.js';
-import { getTradeKey, getWorldId } from '../map/map-math.js';
+import { formatQuantity } from '../formatting.js';
+import { getWorldId } from '../map/map-math.js';
 import { replaceContent } from '../rendering/render.js';
 import { calculateRouteDistance } from '../routing/route-optimizer.js';
+import { getTradeKey } from '../trade-key.js';
 import type { RouteStop } from '../types.js';
 import { createNavPlayerMarker, type NavPlayerMarker, type NavPlayerMarkerDeps } from './nav-player-marker.js';
 import { createNavRouteLayers, type NavRouteLayers, type NavRouteLayersDeps } from './nav-route-layers.js';
@@ -70,7 +72,7 @@ function buildStopDistance(
     const coordsText = isNetherShop
         ? `${stop.x}, ${stop.y}, ${stop.z} (Nether → OW: ${stop.displayX}, ${stop.displayZ})`
         : `${stop.x}, ${stop.y}, ${stop.z}`;
-    const buyText = `${quantity}× ${itemName}`;
+    const buyText = formatQuantity(quantity, itemName);
     const dialog = html`
         <div class="nav-info-row">
             <span class="nav-info-label">📍</span>

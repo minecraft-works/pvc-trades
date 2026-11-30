@@ -9,6 +9,7 @@
 import type * as L from 'leaflet';
 
 import { WORLDS } from '../constants.js';
+import { removeMap } from '../map/leaflet.js';
 import type { RouteStop } from '../types.js';
 
 /** Shared mutable state passed to all navigation module factories */
@@ -17,6 +18,8 @@ export interface NavState {
     routePolyline: L.Polyline | undefined;
     playerToNextLine: L.Polyline | undefined;
     stopMarkers: L.Marker[];
+    /** Number of completed stops when the stop markers were drawn */
+    drawnCompletedCount: number;
     /** Arrow on the navigating player */
     playerMarker: L.Marker | undefined;
     currentRoute: RouteStop[];
@@ -39,6 +42,7 @@ export function createNavState(): NavState {
         routePolyline: undefined,
         playerToNextLine: undefined,
         stopMarkers: [],
+        drawnCompletedCount: 0,
         playerMarker: undefined,
         currentRoute: [],
         currentWorldRoute: [],
@@ -72,7 +76,7 @@ export function destroyNavMap(state: NavState): void {
     state.playerMarker?.remove();
     state.playerMarker = undefined;
     if (state.map) {
-        try { state.map.remove(); } catch { /* already removed */ }
+        try { removeMap(state.map); } catch { /* already removed */ }
     }
     state.map = undefined;
 }

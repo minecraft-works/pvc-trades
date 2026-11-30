@@ -12,9 +12,9 @@
 import { html, render, type TemplateResult } from 'lit-html';
 
 import { CSS_CLASSES } from '../constants.js';
-import { getTradeKey } from '../map/map-math.js';
 import type { DeviationResult } from '../search/index.js';
 import { cartStore } from '../stores/index.js';
+import { getTradeKey } from '../trade-key.js';
 import type {
     EmptyResultsHint,
     FilterResult,
