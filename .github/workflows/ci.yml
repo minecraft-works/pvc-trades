@@ -55,13 +55,16 @@ jobs:
       - name: Parse safety check
         run: npm run lint:parse-safety
 
-      - name: Check eslint-disable budget
+      - name: Check lint-disable budget
         run: |
-          COUNT=$(grep -rc 'eslint-disable' src/ --include='*.ts' | awk -F: '{s+=$2}END{print s}')
+          # src/chatlog moves to tools/, so count it there too; oxlint honours both comment forms
+          DIRS="src"
+          [ -d tools ] && DIRS="$DIRS tools"
+          COUNT=$(grep -rcE '(eslint|oxlint)-disable' $DIRS --include='*.ts' | awk -F: '{s+=$2}END{print s}')
           BUDGET=0
-          echo "eslint-disable count: $COUNT (budget: $BUDGET)"
+          echo "lint-disable count: $COUNT (budget: $BUDGET)"
           if [ "$COUNT" -gt "$BUDGET" ]; then
-            echo "::error::eslint-disable budget exceeded: $COUNT > $BUDGET"
+            echo "::error::lint-disable budget exceeded: $COUNT > $BUDGET"
             exit 1
           fi
 
