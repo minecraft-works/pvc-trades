@@ -134,6 +134,21 @@ async function playerMarkerOffset(page: Page): Promise<{ x: number; y: number } 
 }
 
 /**
+ * Zoom the navigation map to a level with Leaflet's keyboard zoom ('+'/'-').
+ * Follow mode sets the zoom from the player's altitude, so use this in manual mode.
+ * @param page
+ * @param level
+ */
+export async function zoomNavMapTo(page: Page, level: number): Promise<void> {
+    const zoom = async (): Promise<number> => await page.evaluate(() => globalThis.__navMap?.getZoom()) ?? level;
+    await page.locator(`${SELECTOR_NAV_MAP_CONTAINER}.leaflet-container`).focus();
+    for (let current = await zoom(); Math.round(current) !== level; current = await zoom()) {
+        await page.keyboard.press(current > level ? 'Minus' : 'Equal');
+        await expect.poll(zoom, { message: 'navigation map zoom' }).not.toBe(current);
+    }
+}
+
+/**
  * Expect the map to (eventually) keep the player marker in its central half.
  * The follow animation eases the map towards the player, so this polls.
  * @param page
