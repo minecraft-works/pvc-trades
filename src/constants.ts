@@ -150,7 +150,6 @@ export const SELECTORS = {
     RECENTER_MAP: '#recenter-map',
     NAV_VIEW_MODE_TOGGLE: '#nav-view-mode-toggle',
     NAV_WORLD_TOGGLE: '#nav-world-toggle',
-    FAVORITE_POPOVER: '#favorite-popover',
 } as const;
 
 // ============================================================================

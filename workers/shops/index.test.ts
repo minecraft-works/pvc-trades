@@ -75,4 +75,20 @@ describe('shops worker', () => {
 
         expect(response.status).toBe(502);
     });
+
+    test('answers HEAD with the GET headers and no body', async () => {
+        const response = await worker.fetch(new Request('https://pvc-shops.test/', { method: 'HEAD' }), env);
+
+        expect(response.status).toBe(200);
+        expect(response.headers.get('ETag')).toBe(ETAG);
+        expect(await response.text()).toBe('');
+    });
+
+    test.each(['POST', 'PUT', 'DELETE', 'PATCH'])('rejects %s with 405 and the allowed methods', async (method) => {
+        const response = await worker.fetch(new Request('https://pvc-shops.test/', { method, body: '{}' }), env);
+
+        expect(response.status).toBe(405);
+        expect(response.headers.get('Allow')).toBe('GET, HEAD, OPTIONS');
+        expect(upstream).not.toHaveBeenCalled();
+    });
 });
