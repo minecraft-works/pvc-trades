@@ -13,8 +13,8 @@
 
 import type * as L from 'leaflet';
 
+import { getPinchZoomDelta, measurePointers, type PointerSpread, type ScreenPoint } from './gesture-math.js';
 import { leaflet } from './leaflet.js';
-import { getPinchZoomDelta, measurePointers, type PointerSpread, type ScreenPoint } from './map-math.js';
 
 /** Most a press may move and still count as a tap, in pixels */
 const TAP_SLOP_PX = 6;
@@ -45,10 +45,9 @@ function moveMap(map: L.Map, from: L.Point, to: L.Point, zoomDelta: number): voi
  * Let gestures that start outside the round map move it.
  * @param dialog - Map dialog
  * @param getMap - Current Leaflet map, if open
+ * @param signal - Removes the listeners when aborted (the map closed)
  */
-export function setupOutsideGestures(dialog: HTMLDialogElement, getMap: () => L.Map | undefined): void {
-    if (Object.hasOwn(dialog.dataset, 'outsideGestures')) { return; }
-    dialog.dataset.outsideGestures = 'true';
+export function setupOutsideGestures(dialog: HTMLDialogElement, getMap: () => L.Map | undefined, signal: AbortSignal): void {
 
     /** Every pointer that is down, wherever it started */
     const pointers = new Map<number, ScreenPoint>();
@@ -107,7 +106,7 @@ export function setupOutsideGestures(dialog: HTMLDialogElement, getMap: () => L.
         if (event.target !== dialog || !map) { return; }
         dialog.setPointerCapture(event.pointerId);
         start(map);
-    }, { capture: true });
+    }, { capture: true, signal });
 
     document.addEventListener('pointermove', event => {
         if (!pointers.has(event.pointerId)) { return; }
@@ -119,20 +118,20 @@ export function setupOutsideGestures(dialog: HTMLDialogElement, getMap: () => L.
             if (!gesture.moved) { return; }
         }
         frame ??= requestAnimationFrame(step);
-    }, { capture: true });
+    }, { capture: true, signal });
 
     const release = (event: PointerEvent): void => {
         pointers.delete(event.pointerId);
         if (gesture && pointers.size === 0) { end(); }
     };
-    document.addEventListener('pointerup', release, { capture: true });
-    document.addEventListener('pointercancel', release, { capture: true });
+    document.addEventListener('pointerup', release, { capture: true, signal });
+    document.addEventListener('pointercancel', release, { capture: true, signal });
 
     dialog.addEventListener('click', event => {
         if (!suppressClick) { return; }
         suppressClick = false;
         event.stopImmediatePropagation();
-    }, { capture: true });
+    }, { capture: true, signal });
 
     // Mouse wheel on the backdrop zooms around the pointer
     dialog.addEventListener('wheel', event => {
@@ -143,5 +142,5 @@ export function setupOutsideGestures(dialog: HTMLDialogElement, getMap: () => L.
         const point = toContainer({ x: event.clientX, y: event.clientY }, rect);
         const deltaPx = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * WHEEL_LINE_PX : event.deltaY;
         moveMap(map, point, point, -deltaPx * WHEEL_ZOOM_PER_PX);
-    }, { passive: false });
+    }, { passive: false, signal });
 }
