@@ -67,17 +67,38 @@ function getInitialFocus(dialog: HTMLDialogElement): HTMLElement | undefined {
     return dialog.querySelector<HTMLElement>('[autofocus]') ?? dialog.querySelector<HTMLElement>(FOCUSABLE_SELECTOR) ?? undefined;
 }
 
+/** Where the focus goes when the opener is gone and no row for it can be found */
+const FALLBACK_FOCUS_SELECTOR = '#searchWant';
+
+/**
+ * What to give the focus back to: the opener itself, or, when the results
+ * were re-rendered while the dialog was open (the virtual list replaces
+ * rows), the row for the same trade, or else the search field
+ * @param opener - Element that had the focus when the dialog opened
+ * @param tradeKey - Trade key of the row the opener was in, if any
+ * @returns Element to focus, or undefined to leave the focus alone
+ */
+function findFocusTarget(opener: Element | null, tradeKey: string | undefined): HTMLElement | undefined {
+    if (!(opener instanceof HTMLElement) || opener === document.body) { return undefined; }
+    if (opener.isConnected) { return opener; }
+    const row = tradeKey === undefined
+        ? undefined
+        : document.querySelector<HTMLElement>(`#results [data-trade-key="${CSS.escape(tradeKey)}"]`);
+    return row ?? document.querySelector<HTMLElement>(FALLBACK_FOCUS_SELECTOR) ?? undefined;
+}
+
 /**
  * Give the focus back to the control that opened a dialog, unless it has
  * moved on since (to another dialog, or a control outside this one)
  * @param dialog - The dialog that closed
  * @param opener - Element that had the focus when the dialog opened
+ * @param tradeKey - Trade key of the row the opener was in, if any
  */
-function restoreFocus(dialog: HTMLDialogElement, opener: Element | null): void {
+function restoreFocus(dialog: HTMLDialogElement, opener: Element | null, tradeKey: string | undefined): void {
     const active = document.activeElement;
     const focusLost = active === null || active === document.body || dialog.contains(active);
-    if (focusLost && opener instanceof HTMLElement && opener.isConnected) {
-        opener.focus();
+    if (focusLost) {
+        findFocusTarget(opener, tradeKey)?.focus();
     }
 }
 
@@ -104,10 +125,11 @@ export function openDialog(dialogOrId: HTMLDialogElement | string, prepare?: () 
     if (dialog.open) { return; }
 
     const opener = document.activeElement;
+    const tradeKey = opener?.closest<HTMLElement>('[data-trade-key]')?.dataset.tradeKey;
     setupDialogBackdropClose(dialog);
     dialog.showModal();
     if (document.activeElement === dialog || !dialog.contains(document.activeElement)) {
         getInitialFocus(dialog)?.focus();
     }
-    dialog.addEventListener('close', () => { restoreFocus(dialog, opener); }, { once: true });
+    dialog.addEventListener('close', () => { restoreFocus(dialog, opener, tradeKey); }, { once: true });
 }
