@@ -25,7 +25,7 @@ const HOUR_MS = 3_600_000;
 /** What the stubbed Notification API recorded */
 interface NotificationLog {
     requests: number;
-    shown: { title: string; body?: string; data?: { url?: string } }[];
+    shown: { title: string; body?: string | undefined; data?: { url?: string } | undefined }[];
 }
 
 const dataMocks = new WeakMap<Page, DynamicDataMock>();
