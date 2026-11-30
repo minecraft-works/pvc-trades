@@ -73,6 +73,12 @@ export const STORAGE_KEYS = {
     NAV_MODE: 'shop-trades-nav-mode',
     NAV_VIEW_WORLD: 'shop-trades-nav-view-world',
     NAV_VIEW_WORLD_MODE: 'shop-trades-nav-view-world-mode',
+    /** Price alerts already shown, so each alert appears once */
+    ALERTS_SEEN: 'shop-trades-alerts-seen',
+    /** Whether price alerts may show system notifications */
+    ALERT_NOTIFY: 'shop-trades-alert-notify',
+    /** Real-user monitoring opt-out: the value 'off' disables telemetry */
+    TELEMETRY: 'shop-trades-telemetry',
 } as const;
 
 // ============================================================================
@@ -135,6 +141,14 @@ export const CONTEXT_MENU = {
     LONG_PRESS_MS: 500,
     /** A finger moving further than this is scrolling, not pressing */
     LONG_PRESS_TOLERANCE_PX: 10,
+} as const;
+
+/** Toast notifications (src/rendering/toast.ts) */
+export const TOAST = {
+    /** How long a toast stays visible unless the call sets its own timeout */
+    DEFAULT_TIMEOUT_MS: 6000,
+    /** Toasts shown at once; a new one beyond this closes the oldest */
+    MAX_VISIBLE: 3,
 } as const;
 
 // ============================================================================

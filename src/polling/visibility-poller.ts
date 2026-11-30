@@ -2,8 +2,9 @@
  * Polling that pauses while the page is hidden.
  *
  * A poller calls `run` every `intervalMs` while started and the page is
- * visible. When the page is hidden the schedule stops; when it is shown
- * again the poller polls at once and resumes. Polls never overlap: a tick
+ * visible. When the page is hidden the schedule stops, or slows down to
+ * `hiddenIntervalMs` if that is set; when it is shown again the poller polls
+ * at once and resumes. Polls never overlap: a tick
  * while a poll is still running is skipped, and {@link VisibilityPoller.pollNow}
  * then returns the running poll. Each poll gets an `AbortSignal` that aborts
  * when the poller stops (its result is stale then) or after `timeoutMs`.
@@ -28,6 +29,8 @@ export interface VisibilityPollerOptions {
     readonly document?: VisibilitySource;
     /** Abort a poll that takes longer than this (default: never) */
     readonly timeoutMs?: number;
+    /** Time between polls while hidden (default: undefined, no polls while hidden) */
+    readonly hiddenIntervalMs?: number | undefined;
 }
 
 /** Public API */
@@ -38,6 +41,8 @@ export interface VisibilityPoller {
     stop: () => void;
     /** Poll now, or return the poll that is running; works whether started or not */
     pollNow: () => Promise<void>;
+    /** Change the interval while hidden; `undefined` pauses polling while hidden. Applies at once. */
+    setHiddenIntervalMs: (ms: number | undefined) => void;
 }
 
 interface RunningPoll {
@@ -53,6 +58,7 @@ interface RunningPoll {
 export function createVisibilityPoller(options: VisibilityPollerOptions): VisibilityPoller {
     const { intervalMs, run, timeoutMs } = options;
     const source = options.document ?? document;
+    let hiddenIntervalMs = options.hiddenIntervalMs;
     let started = false;
     let timer: ReturnType<typeof setInterval> | undefined;
     let running: RunningPoll | undefined;
@@ -91,17 +97,17 @@ export function createVisibilityPoller(options: VisibilityPollerOptions): Visibi
         timer = undefined;
     }
 
+    /** Poll at the interval for the current visibility, or not at all while hidden without one */
     function schedule(): void {
         unschedule();
-        timer = setInterval(() => { void pollNow(); }, intervalMs);
+        const interval = source.visibilityState === 'hidden' ? hiddenIntervalMs : intervalMs;
+        if (interval !== undefined) {
+            timer = setInterval(() => { void pollNow(); }, interval);
+        }
     }
 
     function onVisibilityChange(): void {
-        if (source.visibilityState === 'hidden') {
-            unschedule();
-            return;
-        }
-        void pollNow();
+        if (source.visibilityState !== 'hidden') { void pollNow(); }
         schedule();
     }
 
@@ -110,7 +116,7 @@ export function createVisibilityPoller(options: VisibilityPollerOptions): Visibi
             if (started) { return; }
             started = true;
             source.addEventListener('visibilitychange', onVisibilityChange);
-            if (source.visibilityState !== 'hidden') { schedule(); }
+            schedule();
         },
         stop() {
             started = false;
@@ -118,6 +124,10 @@ export function createVisibilityPoller(options: VisibilityPollerOptions): Visibi
             unschedule();
             running?.controller.abort(new DOMException('Poller stopped', 'AbortError'));
             running = undefined;
+        },
+        setHiddenIntervalMs(ms) {
+            hiddenIntervalMs = ms;
+            if (started && source.visibilityState === 'hidden') { schedule(); }
         },
         pollNow,
     };

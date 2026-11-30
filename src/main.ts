@@ -34,12 +34,19 @@ import { QUICK_SEARCH } from './constants.js';
 import { createDataLoaderHandler } from './data-loader/index.js';
 import { debugNavigation } from './debug.js';
 import { prefetchLeaflet } from './map/leaflet.js';
+import { showToast } from './rendering/toast.js';
+import { loadTradeContextMenu } from './rendering/trade-context-menu.js';
 import { cartStore, navigationStore } from './stores/index.js';
 
 // Global error boundary — routes uncaught async errors to debug logger
 globalThis.addEventListener('unhandledrejection', (event) => {
     debugNavigation('Unhandled promise rejection: %O', event.reason);
 });
+
+// E2E tests show toasts directly (dev server and `--mode e2e` builds only, not production)
+if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
+    globalThis.__showToast = showToast;
+}
 
 /**
  * Work for after the first data load: prefetch what is likely needed next
@@ -57,6 +64,8 @@ function prefetchAfterLoad(app: App): void {
     void app.exchangeRates.load();
     // A failed prefetch is retried, and reported, when the details are opened
     app.tradeDetails.load().catch(() => { /* see above */ });
+    app.favoritesUI.loadDialog().catch(() => { /* retried when the watchlist opens */ });
+    loadTradeContextMenu().catch(() => { /* retried when the menu opens */ });
 }
 
 document.addEventListener('DOMContentLoaded', () => {

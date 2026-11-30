@@ -56,7 +56,11 @@ export const AppConfigSchema = z.object({
     dataUrl: z.string().check(z.minLength(1)),
     dataRefreshMs: z._default(z.int().check(z.positive()), 60_000),
     squaremap: SquaremapConfigSchema,
-    analysis: AnalysisConfigSchema
+    analysis: AnalysisConfigSchema,
+    /** Price history Worker; unset hides price history (localhost, tests, forks) */
+    historyUrl: z.optional(z.url()),
+    /** Real-user monitoring Worker; unset disables telemetry */
+    telemetryUrl: z.optional(z.url())
 });
 
 export type AppConfig = z.infer<typeof AppConfigSchema>;

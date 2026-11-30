@@ -7,6 +7,7 @@
 import type { Page } from '@playwright/test';
 import { createBdd,test as base } from 'playwright-bdd';
 
+import { mockDefaultEndpoints } from '../../tests/helpers/default-endpoint-mocks';
 import { createMultiPlayerMock, createPlayerMock, type MultiPlayerMock,type PlayerMock } from '../../tests/helpers/player-mocks';
 
 /**
@@ -19,6 +20,8 @@ export interface BddFixtures {
     multiPlayerMock: MultiPlayerMock;
     /** World ('overworld' | 'nether') of each tile requested, filled by trackTileWorlds() */
     tileRequests: string[];
+    /** Bodies of the telemetry beacons the page sent (mocked, see mockDefaultEndpoints) */
+    telemetryBeacons: string[];
 }
 
 const consoleErrorsByPage = new WeakMap<Page, string[]>();
@@ -36,12 +39,13 @@ export function consoleErrors(page: Page): readonly string[] {
  */
 export const test = base.extend<BddFixtures>({
     // Override page fixture to disable animations for faster, more stable tests
-    page: async ({ page }, use) => {
+    page: async ({ page, telemetryBeacons }, use) => {
         const errors: string[] = [];
         consoleErrorsByPage.set(page, errors);
         page.on('console', message => {
             if (message.type() === 'error') { errors.push(message.text()); }
         });
+        await mockDefaultEndpoints(page, telemetryBeacons);
 
         // Inject animation disable script before any page loads
         await page.addInitScript(() => {
@@ -94,6 +98,10 @@ export const test = base.extend<BddFixtures>({
     tileRequests: async ({}, use) => {
         const requests: string[] = [];
         await use(requests);
+    },
+    // eslint-disable-next-line no-empty-pattern
+    telemetryBeacons: async ({}, use) => {
+        await use([]);
     },
 });
 
