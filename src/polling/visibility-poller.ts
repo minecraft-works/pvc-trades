@@ -1,95 +1,123 @@
 /**
- * Visibility-aware polling: runs a task every `intervalMs` while the page is
- * visible, pauses while it is hidden, and runs once right away when it
- * becomes visible again. Runs never overlap: the next one is scheduled only
- * after the previous one has finished, so a slow run cannot pile up.
+ * Polling that pauses while the page is hidden.
+ *
+ * A poller calls `run` every `intervalMs` while started and the page is
+ * visible. When the page is hidden the schedule stops; when it is shown
+ * again the poller polls at once and resumes. Polls never overlap: a tick
+ * while a poll is still running is skipped, and {@link VisibilityPoller.pollNow}
+ * then returns the running poll. Each poll gets an `AbortSignal` that aborts
+ * when the poller stops (its result is stale then) or after `timeoutMs`.
  *
  * @module polling/visibility-poller
  */
 
-/** The parts of `Document` the poller uses (injectable for tests) */
-export type VisibilityDocument = Pick<Document, 'hidden' | 'addEventListener' | 'removeEventListener'>;
+/** The bits of `document` the poller needs (a fake in tests) */
+export interface VisibilitySource {
+    readonly visibilityState: DocumentVisibilityState;
+    addEventListener: (type: 'visibilitychange', listener: () => void) => void;
+    removeEventListener: (type: 'visibilitychange', listener: () => void) => void;
+}
 
 /** Options for {@link createVisibilityPoller} */
 export interface VisibilityPollerOptions {
-    /** Time between the end of one run and the start of the next */
+    /** Time between polls while visible */
     readonly intervalMs: number;
-    /** The task; errors are caught so polling continues */
-    readonly run: () => unknown;
-    /** Document whose visibility pauses and resumes polling */
-    readonly document: VisibilityDocument;
+    /** One poll; should stop its work when `signal` aborts */
+    readonly run: (signal: Readonly<AbortSignal>) => Promise<void> | void;
+    /** Document whose visibility pauses polling (default: the page's `document`) */
+    readonly document?: VisibilitySource;
+    /** Abort a poll that takes longer than this (default: never) */
+    readonly timeoutMs?: number;
 }
 
-/** A poller created by {@link createVisibilityPoller} */
+/** Public API */
 export interface VisibilityPoller {
-    /** Start polling; the first run is one interval from now (or on {@link pollNow}) */
-    readonly start: () => void;
-    /** Stop polling; a run in progress finishes but schedules nothing */
-    readonly stop: () => void;
-    /** Run now (or join the run in progress), then continue on the interval */
-    readonly pollNow: () => Promise<void>;
+    /** Poll every `intervalMs` while the page is visible. Does not poll at once: call `pollNow` for that. */
+    start: () => void;
+    /** Stop polling and abort a running poll */
+    stop: () => void;
+    /** Poll now, or return the poll that is running; works whether started or not */
+    pollNow: () => Promise<void>;
+}
+
+interface RunningPoll {
+    readonly controller: AbortController;
+    readonly done: Promise<void>;
 }
 
 /**
- * Create a poller that pauses while the page is hidden and never runs concurrently.
- * @param options - Interval, task and document
- * @returns Poller with start, stop and pollNow
+ * Create a poller that pauses while the page is hidden.
+ * @param options - Interval, poll function, document and timeout
+ * @returns Poller, not started yet
  */
 export function createVisibilityPoller(options: VisibilityPollerOptions): VisibilityPoller {
-    const { intervalMs, run, document } = options;
-    let running = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let inFlight: Promise<void> | undefined;
+    const { intervalMs, run, timeoutMs } = options;
+    const source = options.document ?? document;
+    let started = false;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let running: RunningPoll | undefined;
 
-    function clearTimer(): void {
-        clearTimeout(timer);
-        timer = undefined;
-    }
-
-    function schedule(): void {
-        clearTimer();
-        if (running && !document.hidden && !inFlight) {
-            timer = setTimeout(() => { void pollNow(); }, intervalMs);
-        }
-    }
-
-    async function runOnce(): Promise<void> {
+    async function execute(controller: AbortController): Promise<void> {
+        const timeout = timeoutMs === undefined
+            ? undefined
+            : setTimeout(() => { controller.abort(new DOMException('Poll timed out', 'TimeoutError')); }, timeoutMs);
         try {
-            await run();
+            await run(controller.signal);
         } catch {
-            // The task reports its own errors; polling carries on
+            // `run` reports its own failures; a failed or aborted poll just waits for the next one
+        } finally {
+            clearTimeout(timeout);
+            if (isRunning(controller)) { running = undefined; }
         }
     }
 
     function pollNow(): Promise<void> {
-        if (inFlight) { return inFlight; }
-        clearTimer();
-        inFlight = runOnce().finally(() => {
-            inFlight = undefined;
-            schedule();
-        });
-        return inFlight;
+        if (running) { return running.done; }
+        const controller = new AbortController();
+        const placeholder: RunningPoll = { controller, done: Promise.resolve() };
+        running = placeholder;
+        const done = execute(controller);
+        // Unless `run` already finished (it threw synchronously), this poll is the running one
+        if (isRunning(controller)) { running = { controller, done }; }
+        return done;
+    }
+
+    function isRunning(controller: AbortController): boolean {
+        return running?.controller === controller;
+    }
+
+    function unschedule(): void {
+        clearInterval(timer);
+        timer = undefined;
+    }
+
+    function schedule(): void {
+        unschedule();
+        timer = setInterval(() => { void pollNow(); }, intervalMs);
     }
 
     function onVisibilityChange(): void {
-        if (document.hidden) {
-            clearTimer();
-        } else if (running) {
-            void pollNow();
+        if (source.visibilityState === 'hidden') {
+            unschedule();
+            return;
         }
+        void pollNow();
+        schedule();
     }
 
     return {
-        start: () => {
-            if (running) { return; }
-            running = true;
-            document.addEventListener('visibilitychange', onVisibilityChange);
-            schedule();
+        start() {
+            if (started) { return; }
+            started = true;
+            source.addEventListener('visibilitychange', onVisibilityChange);
+            if (source.visibilityState !== 'hidden') { schedule(); }
         },
-        stop: () => {
-            running = false;
-            clearTimer();
-            document.removeEventListener('visibilitychange', onVisibilityChange);
+        stop() {
+            started = false;
+            source.removeEventListener('visibilitychange', onVisibilityChange);
+            unschedule();
+            running?.controller.abort(new DOMException('Poller stopped', 'AbortError'));
+            running = undefined;
         },
         pollNow,
     };

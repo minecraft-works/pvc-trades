@@ -1,45 +1,40 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { createVisibilityPoller, type VisibilityDocument } from './visibility-poller.js';
-
-const INTERVAL_MS = 1000;
+import { createVisibilityPoller, type VisibilitySource } from './visibility-poller.js';
 
 /**
- * A document stand-in whose visibility the test controls
- * @returns Fake document with a visibility setter and a listener count
+ * Document stand-in whose visibility the test controls
+ * @returns Fake document
  */
-function createFakeDocument(): VisibilityDocument & { setHidden: (hidden: boolean) => void; listenerCount: () => number } {
-    const target = new EventTarget();
-    let hidden = false;
-    let listeners = 0;
+function createFakeDocument(): VisibilitySource & { setVisibility: (state: DocumentVisibilityState) => void; listenerCount: () => number } {
+    const listeners = new Set<() => void>();
+    let visibilityState: DocumentVisibilityState = 'visible';
     return {
-        get hidden() { return hidden; },
-        addEventListener: (type: string, listener: EventListenerOrEventListenerObject) => {
-            listeners++;
-            target.addEventListener(type, listener);
+        get visibilityState() { return visibilityState; },
+        addEventListener: (_type, listener) => { listeners.add(listener); },
+        removeEventListener: (_type, listener) => { listeners.delete(listener); },
+        setVisibility(state) {
+            visibilityState = state;
+            for (const listener of listeners) { listener(); }
         },
-        removeEventListener: (type: string, listener: EventListenerOrEventListenerObject) => {
-            listeners--;
-            target.removeEventListener(type, listener);
-        },
-        setHidden: (value: boolean) => {
-            hidden = value;
-            target.dispatchEvent(new Event('visibilitychange'));
-        },
-        listenerCount: () => listeners,
+        listenerCount: () => listeners.size,
     };
 }
 
 /**
- * A task that stays in progress until the test finishes it
- * @returns The task, its call count and a function that finishes the latest call
+ * A poll that stays in flight until the test settles it
+ * @returns Poll function, the signals it was called with, and a way to settle it
  */
-function createDeferredTask(): { run: () => Promise<void>; calls: () => number; finish: () => void } {
-    const resolvers: (() => void)[] = [];
+function createDeferredRun(): { run: (signal: AbortSignal) => Promise<void>; calls: AbortSignal[]; settle: () => void } {
+    const calls: AbortSignal[] = [];
+    const gate = new EventTarget();
     return {
-        run: () => new Promise<void>((resolve) => { resolvers.push(resolve); }),
-        calls: () => resolvers.length,
-        finish: () => { for (const resolve of resolvers) { resolve(); } },
+        calls,
+        run(signal) {
+            calls.push(signal);
+            return new Promise<void>(done => { gate.addEventListener('settle', () => { done(); }, { once: true }); });
+        },
+        settle() { gate.dispatchEvent(new Event('settle')); },
     };
 }
 
@@ -47,99 +42,137 @@ describe('createVisibilityPoller', () => {
     beforeEach(() => { vi.useFakeTimers(); });
     afterEach(() => { vi.useRealTimers(); });
 
-    test('runs once per interval after start, not right away', async () => {
+    test('polls once per interval while visible, not at start', async () => {
         const run = vi.fn();
-        const poller = createVisibilityPoller({ run, intervalMs: INTERVAL_MS, document: createFakeDocument() });
+        const poller = createVisibilityPoller({ run, intervalMs: 1000, document: createFakeDocument() });
         poller.start();
         expect(run).not.toHaveBeenCalled();
-        await vi.advanceTimersByTimeAsync(INTERVAL_MS);
-        expect(run).toHaveBeenCalledTimes(1);
-        await vi.advanceTimersByTimeAsync(INTERVAL_MS * 2);
+        await vi.advanceTimersByTimeAsync(3000);
         expect(run).toHaveBeenCalledTimes(3);
         poller.stop();
     });
 
-    test('never runs concurrently: a slow run delays the next instead of overlapping it', async () => {
-        const task = createDeferredTask();
-        const poller = createVisibilityPoller({ intervalMs: INTERVAL_MS, run: task.run, document: createFakeDocument() });
+    test('starting twice does not schedule twice', async () => {
+        const run = vi.fn();
+        const poller = createVisibilityPoller({ run, intervalMs: 1000, document: createFakeDocument() });
         poller.start();
-        await vi.advanceTimersByTimeAsync(INTERVAL_MS);
-        expect(task.calls()).toBe(1);
-        await vi.advanceTimersByTimeAsync(INTERVAL_MS * 5);
-        expect(task.calls()).toBe(1);
-        task.finish();
-        await vi.advanceTimersByTimeAsync(INTERVAL_MS);
-        expect(task.calls()).toBe(2);
+        poller.start();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(run).toHaveBeenCalledTimes(2);
         poller.stop();
     });
 
-    test('pollNow joins the run in progress', async () => {
-        const task = createDeferredTask();
-        const poller = createVisibilityPoller({ intervalMs: INTERVAL_MS, run: task.run, document: createFakeDocument() });
+    test('pauses while hidden and polls at once when visible again', async () => {
+        const run = vi.fn();
+        const fakeDocument = createFakeDocument();
+        const poller = createVisibilityPoller({ run, intervalMs: 1000, document: fakeDocument });
+        poller.start();
+        fakeDocument.setVisibility('hidden');
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(run).not.toHaveBeenCalled();
+
+        fakeDocument.setVisibility('visible');
+        expect(run).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(run).toHaveBeenCalledTimes(2);
+        poller.stop();
+    });
+
+    test('does not schedule when started while hidden', async () => {
+        const run = vi.fn();
+        const fakeDocument = createFakeDocument();
+        fakeDocument.setVisibility('hidden');
+        const poller = createVisibilityPoller({ run, intervalMs: 1000, document: fakeDocument });
+        poller.start();
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(run).not.toHaveBeenCalled();
+        poller.stop();
+    });
+
+    test('skips ticks while a poll is in flight', async () => {
+        const deferred = createDeferredRun();
+        const poller = createVisibilityPoller({ intervalMs: 1000, run: deferred.run, document: createFakeDocument() });
+        poller.start();
+        await vi.advanceTimersByTimeAsync(3500);
+        expect(deferred.calls).toHaveLength(1);
+
+        deferred.settle();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(deferred.calls).toHaveLength(2);
+        poller.stop();
+    });
+
+    test('pollNow returns the running poll instead of starting another', async () => {
+        const deferred = createDeferredRun();
+        const poller = createVisibilityPoller({ intervalMs: 1000, run: deferred.run, document: createFakeDocument() });
         const first = poller.pollNow();
         const second = poller.pollNow();
         expect(second).toBe(first);
-        expect(task.calls()).toBe(1);
-        task.finish();
+        expect(deferred.calls).toHaveLength(1);
+        deferred.settle();
         await first;
+        void poller.pollNow();
+        expect(deferred.calls).toHaveLength(2);
     });
 
-    test('pollNow before start runs once without starting the interval', async () => {
-        const run = vi.fn();
-        const poller = createVisibilityPoller({ run, intervalMs: INTERVAL_MS, document: createFakeDocument() });
-        await poller.pollNow();
-        await vi.advanceTimersByTimeAsync(INTERVAL_MS * 3);
-        expect(run).toHaveBeenCalledTimes(1);
-    });
-
-    test('pauses while hidden and runs once right away when visible again', async () => {
-        const run = vi.fn();
-        const document = createFakeDocument();
-        const poller = createVisibilityPoller({ run, document, intervalMs: INTERVAL_MS });
+    test('stop aborts the running poll, ends the schedule and the visibility listener', async () => {
+        const deferred = createDeferredRun();
+        const fakeDocument = createFakeDocument();
+        const poller = createVisibilityPoller({ intervalMs: 1000, run: deferred.run, document: fakeDocument });
         poller.start();
-        document.setHidden(true);
-        await vi.advanceTimersByTimeAsync(INTERVAL_MS * 5);
-        expect(run).not.toHaveBeenCalled();
-        document.setHidden(false);
-        await vi.advanceTimersByTimeAsync(0);
-        expect(run).toHaveBeenCalledTimes(1);
-        await vi.advanceTimersByTimeAsync(INTERVAL_MS);
-        expect(run).toHaveBeenCalledTimes(2);
+        expect(fakeDocument.listenerCount()).toBe(1);
+        await vi.advanceTimersByTimeAsync(1000);
+        poller.stop();
+
+        expect(deferred.calls[0]?.aborted).toBe(true);
+        expect(fakeDocument.listenerCount()).toBe(0);
+        fakeDocument.setVisibility('hidden');
+        fakeDocument.setVisibility('visible');
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(deferred.calls).toHaveLength(1);
+    });
+
+    test('a new poll can start right after stop, even if the aborted one never settles', () => {
+        const deferred = createDeferredRun();
+        const poller = createVisibilityPoller({ intervalMs: 1000, run: deferred.run, document: createFakeDocument() });
+        void poller.pollNow();
+        poller.stop();
+        void poller.pollNow();
+        expect(deferred.calls).toHaveLength(2);
+        expect(deferred.calls[1]?.aborted).toBe(false);
+    });
+
+    test('aborts a poll that takes longer than the timeout, so the next one can run', async () => {
+        const deferred = createDeferredRun();
+        const run = (signal: AbortSignal): Promise<void> => {
+            const pending = deferred.run(signal);
+            signal.addEventListener('abort', deferred.settle);
+            return pending;
+        };
+        const poller = createVisibilityPoller({ run, intervalMs: 1000, document: createFakeDocument(), timeoutMs: 1500 });
+        poller.start();
+        await vi.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1500);
+        expect(deferred.calls[0]?.aborted).toBe(true);
+        await vi.advanceTimersByTimeAsync(500);
+        expect(deferred.calls).toHaveLength(2);
         poller.stop();
     });
 
-    test('a failing run does not stop polling', async () => {
+    test('a failing poll does not stop the schedule', async () => {
         const run = vi.fn(() => Promise.reject(new Error('offline')));
-        const poller = createVisibilityPoller({ run, intervalMs: INTERVAL_MS, document: createFakeDocument() });
+        const poller = createVisibilityPoller({ run, intervalMs: 1000, document: createFakeDocument() });
         poller.start();
-        await vi.advanceTimersByTimeAsync(INTERVAL_MS * 2);
+        await vi.advanceTimersByTimeAsync(2000);
         expect(run).toHaveBeenCalledTimes(2);
         poller.stop();
     });
 
-    test('stop cancels the next run, ignores visibility and removes its listener', async () => {
-        const run = vi.fn();
-        const document = createFakeDocument();
-        const poller = createVisibilityPoller({ run, document, intervalMs: INTERVAL_MS });
-        poller.start();
-        poller.start();
-        expect(document.listenerCount()).toBe(1);
-        poller.stop();
-        document.setHidden(true);
-        document.setHidden(false);
-        await vi.advanceTimersByTimeAsync(INTERVAL_MS * 3);
-        expect(run).not.toHaveBeenCalled();
-        expect(document.listenerCount()).toBe(0);
-    });
-
-    test('a run in progress when stopped schedules nothing afterwards', async () => {
-        const task = createDeferredTask();
-        const poller = createVisibilityPoller({ intervalMs: INTERVAL_MS, run: task.run, document: createFakeDocument() });
-        poller.start();
-        await vi.advanceTimersByTimeAsync(INTERVAL_MS);
-        poller.stop();
-        task.finish();
-        await vi.advanceTimersByTimeAsync(INTERVAL_MS * 3);
-        expect(task.calls()).toBe(1);
+    test('a poll that throws synchronously does not block the next one', async () => {
+        const run = vi.fn(() => { throw new Error('boom'); });
+        const poller = createVisibilityPoller({ run, intervalMs: 1000, document: createFakeDocument() });
+        await poller.pollNow();
+        await poller.pollNow();
+        expect(run).toHaveBeenCalledTimes(2);
     });
 });
