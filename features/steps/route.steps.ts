@@ -375,15 +375,9 @@ Given('I am actively navigating', async ({ page }) => {
 });
 
 Then('the stop should toggle completion', async ({ page }) => {
-    // After clicking a marker during navigation, the route recalculates
-    // and the completed stop is removed from the map (excluded from route)
-    // So we should now have 0 markers (only had 1 stop which is now complete)
-    await page.waitForTimeout(500); // Wait for route recalculation
-    const markers = page.locator('.nav-marker');
-    const count = await markers.count();
-    // The marker should be gone (route excludes completed items) or have a completion indicator
-    // Since we only had 1 item, after toggling it should be removed from route
-    expect(count).toBeLessThanOrEqual(1);
+    // The only stop is now complete: no open stop is left on the map
+    // (completed stops are drawn as done or dropped from the route)
+    await expect(page.locator('.nav-route-marker:not(.nav-route-marker--completed)')).toHaveCount(0);
 });
 
 Then('the map should stay open', async ({ page }) => {

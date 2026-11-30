@@ -5,7 +5,7 @@
  */
 import { expect } from '@playwright/test';
 
-import { setupColoredTileMocks,setupMultiWorldDataMock } from '../../tests/helpers/navigation-mocks';
+import { setupColoredTileMocks,setupMultiWorldDataMock } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then,When } from './fixtures';
 
 // ============================================================================

@@ -17,7 +17,7 @@ export interface BddFixtures {
     playerMock: PlayerMock;
     /** Multi-player mock for testing player markers on shop maps */
     multiPlayerMock: MultiPlayerMock;
-    /** Track tile requests for debugging */
+    /** World ('overworld' | 'nether') of each tile requested, filled by trackTileWorlds() */
     tileRequests: string[];
 }
 
@@ -102,5 +102,3 @@ export const test = base.extend<BddFixtures>({
  * Import these in your step definition files
  */
 export const { Given, When, Then } = createBdd(test);
-
-export {TILE_FORMAT, TILE_ROUTE_PATTERN} from '../../tests/helpers/test-config';
