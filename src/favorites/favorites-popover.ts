@@ -15,30 +15,58 @@ export const FAVORITE_POPOVER_SELECTOR = '#favorite-popover';
 /** Internal state for the favorites UI */
 export interface FavoritesUIState {
     activePopoverItemName: string | undefined;
-    handlePopoverOutsideClick: ((event: MouseEvent) => void) | undefined;
+    /** Control that opened the popover, which gets the focus back on close */
+    popoverTrigger: HTMLElement | undefined;
 }
 
 /**
- * Hide the favorite popover and clean up
- * @param state - The favorites UI state containing the active popover reference
+ * Forget the open popover's item and return the focus to the control that opened it.
+ * @param popover - The popover element, already closed
+ * @param state - The favorites UI state
  */
-export function hidePopover(state: FavoritesUIState): void {
-    const popover = document.querySelector(FAVORITE_POPOVER_SELECTOR);
-    if (popover) {
-        popover.classList.add('hidden');
-    }
+function onPopoverClosed(popover: HTMLElement, state: FavoritesUIState): void {
+    const trigger = state.popoverTrigger;
     state.activePopoverItemName = undefined;
-    if (state.handlePopoverOutsideClick) {
-        document.removeEventListener('click', state.handlePopoverOutsideClick);
+    state.popoverTrigger = undefined;
+    const focusLost = document.activeElement === document.body || popover.contains(document.activeElement);
+    if (trigger?.isConnected && focusLost) {
+        trigger.focus();
     }
 }
 
 /**
- * Position and show the popover near a button
+ * Keep the UI state in step with the popover when the browser closes it
+ * (light dismiss, Escape), not only when the code does.
+ * @param popover - The popover element
+ * @param state - The favorites UI state
+ */
+export function bindPopoverClose(popover: HTMLElement, state: FavoritesUIState): void {
+    popover.addEventListener('toggle', () => {
+        if (!popover.matches(':popover-open')) {
+            onPopoverClosed(popover, state);
+        }
+    });
+}
+
+/**
+ * Close the favorite popover
+ * @param _state - The favorites UI state, reset by the popover's close handler
+ */
+export function hidePopover(_state: FavoritesUIState): void {
+    const popover = document.querySelector(FAVORITE_POPOVER_SELECTOR);
+    if (popover instanceof HTMLElement && popover.matches(':popover-open')) {
+        popover.hidePopover();
+    }
+}
+
+/**
+ * Position the popover near a button, show it and move the focus into it
  * @param popover - The popover element to position and show
  * @param button - The trigger button whose position determines popover placement
+ * @param state - The favorites UI state, which remembers the trigger for focus return
  */
-export function positionAndShowPopover(popover: HTMLElement, button: HTMLElement): void {
+export function positionAndShowPopover(popover: HTMLElement, button: HTMLElement, state: FavoritesUIState): void {
+    state.popoverTrigger = button;
     const rect = button.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
         popover.style.top = `${rect.bottom + 4}px`;
@@ -50,7 +78,10 @@ export function positionAndShowPopover(popover: HTMLElement, button: HTMLElement
         popover.style.left = '50%';
         popover.style.transform = 'translate(-50%, -50%)';
     }
-    popover.classList.remove('hidden');
+    if (!popover.matches(':popover-open')) {
+        popover.showPopover();
+    }
+    popover.querySelector<HTMLElement>('input[name="threshold-type"]:checked')?.focus();
 }
 
 /**
