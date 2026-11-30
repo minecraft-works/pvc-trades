@@ -52,12 +52,26 @@ const NAVIGATIONS: ReadonlySet<string> = new Set(['navigate', 'reload', 'back-fo
 const BUILD_ID: Readonly<RegExp> = /^[\w.-]{1,32}$/;
 const DIGITS: Readonly<RegExp> = /^\d+$/;
 
-// Replace each quoted text (`'…'`, `"…"`, `` `…` ``) by an ellipsis, and a quote that is never closed and all after it
+const LETTER: Readonly<RegExp> = /^\p{L}$/u;
+
+// An apostrophe between two letters (can't, Steve's) is part of a word, not a quote
+function isQuote(text: string, index: number): boolean {
+    const char = text.charAt(index);
+    if (char === "'") {
+        return !(LETTER.test(text.charAt(index - 1)) && LETTER.test(text.charAt(index + 1)));
+    }
+    return char === '"' || char === '`';
+}
+
+// Replace everything from the first quote to the last one by an ellipsis, as one span: quotes
+// inside quoted text (JSON in a message) must not end it early. A single quote is never closed,
+// so it removes all after it.
 function stripQuoted(text: string): string {
-    const start = text.search(/['"`]/);
-    if (start === -1) { return text; }
-    const end = text.indexOf(text.charAt(start), start + 1);
-    return `${text.slice(0, start)}…${end === -1 ? '' : stripQuoted(text.slice(end + 1))}`;
+    const quotes = Array.from({ length: text.length }, (_char, index) => index).filter(index => isQuote(text, index));
+    const first = quotes.at(0);
+    const last = quotes.at(-1);
+    if (first === undefined || last === undefined) { return text; }
+    return `${text.slice(0, first)}…${first === last ? '' : text.slice(last + 1)}`;
 }
 
 // A word that holds a URL becomes its file name, with an ellipsis if the URL had a query or hash
@@ -140,7 +154,8 @@ function scrubErrors(errors: readonly RawError[], origin: string): { t: 'err'; k
         .slice(0, RUM_BUFFER.MAX_ERRORS)
         .flatMap(({ k, m, src }) => {
             const source = scrubSource(src, origin);
-            return source === undefined ? [] : [{ t: 'err' as const, m: scrubMessage(m), src: source, k }];
+            // A rejection without a frame in our own code comes from elsewhere (extensions, injected scripts)
+            return source === undefined || (k === 'rejection' && source === '') ? [] : [{ t: 'err' as const, m: scrubMessage(m), src: source, k }];
         })
         .filter((error, index, all) => all.findIndex(other => other.m === error.m && other.src === error.src) === index);
 }

@@ -25,9 +25,19 @@ describe('installErrorBuffer', () => {
         expect(buffer.errors).toEqual([
             { k: 'error', m: 'Uncaught TypeError: x', src: 'https://a.test/index.js:3:4' },
             { k: 'rejection', m: 'boom', src: boom.stack?.slice(0, RUM_BUFFER.MAX_RAW_CHARS) },
-            { k: 'rejection', m: 'plain string', src: '' },
-            { k: 'rejection', m: '', src: '' },
+            { k: 'rejection', m: 'non-Error rejection (string)', src: '' },
+            { k: 'rejection', m: 'non-Error rejection (object)', src: '' },
         ]);
+    });
+
+    test('never stores the value of a rejection that is not an Error', () => {
+        const target = new EventTarget();
+        const buffer = installErrorBuffer(target);
+
+        dispatchRejection(target, 'Notch sold Elytra');
+        dispatchRejection(target, { owner: 'Notch' });
+
+        expect(JSON.stringify(buffer.errors)).not.toMatch(/Notch|Elytra/);
     });
 
     test('has no source for an error event without a file (cross-origin scripts)', () => {

@@ -34,7 +34,7 @@ test.describe('Anonymous reports', () => {
         await expect.poll(() => telemetryBeacons.length).toBe(1);
         const report = parseReport(telemetryBeacons[0]);
         expect(report).toMatchObject({ v: 1, b: expect.stringMatching(/^[\w.-]+$/), d: 'd' });
-        expect(report.e).toEqual([{ t: 'err', k: 'rejection', m: expect.stringMatching(/^Cannot find … at \S*…$/), src: expect.stringMatching(/^(?:[\w.~-]+:\d+:\d+)?$/) }]);
+        expect(report.e).toEqual([{ t: 'err', k: 'rejection', m: expect.stringMatching(/^Cannot find … at \S*…$/), src: expect.stringMatching(/^boom\.js:\d+:\d+$/) }]);
         expect(telemetryBeacons[0]).not.toMatch(/secret|iron|localhost|example\.test|pvc-trades\/|\?|#/);
 
         // A second leave (visibilitychange and pagehide both fire) has nothing new to report
@@ -58,6 +58,12 @@ test.describe('Anonymous reports', () => {
             expect(Object.keys(event).toSorted((a, b) => a.localeCompare(b))).toEqual(['n', 'r', 't', 'v']);
         }
         expect(telemetryBeacons.join('')).not.toMatch(/localhost|http/);
+
+        // web-vitals reports CLS and INP again when the page is hidden again: each is sent once
+        await leavePage(page);
+        await leavePage(page);
+        const names = telemetryBeacons.flatMap(body => parseReport(body).e.map(event => event.n));
+        expect(new Set(names).size).toBe(names.length);
     });
 
     test('sends nothing when the visitor opted out', async ({ page, telemetryBeacons }) => {

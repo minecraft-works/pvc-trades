@@ -54,8 +54,13 @@ export async function openReportingApp(page: Page, options: { sampled?: boolean;
  * @param reporterLoads - Whether reporting is on, so the reporter's code is requested
  */
 export async function failOnPage(page: Page, message: string, reporterLoads = true): Promise<void> {
+    // The error must come from a script of the app's own origin, as the reporter drops others
+    await page.route('**/boom.js', route => route.fulfill({
+        contentType: 'text/javascript',
+        body: `Promise.reject(new Error(${JSON.stringify(message)}));`,
+    }));
     const loaded = reporterLoads ? page.waitForResponse(response => REPORTER_CHUNK.test(new URL(response.url()).pathname)) : undefined;
-    await page.evaluate((text) => { void Promise.reject(new Error(text)); }, message);
+    await page.evaluate((url) => import(url), new URL('boom.js', page.url()).href);
     await loaded;
     await page.waitForLoadState('networkidle');
 }
