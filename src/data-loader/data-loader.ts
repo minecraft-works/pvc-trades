@@ -16,11 +16,11 @@ import { z } from 'zod/mini';
 
 import { DATA_REFRESH } from '../constants.js';
 import { processTrade } from '../library.js';
-import { getTradeKey } from '../map/map-math.js';
 import { createVisibilityPoller, type VisibilityPoller } from '../polling/visibility-poller.js';
 import { replaceContent } from '../rendering/render.js';
 import { createDeviationCalculator } from '../search/index.js';
 import { getConfig, loadBaseItems, loadConfig, loadFixedRatios } from '../stores/index.js';
+import { getTradeKey } from '../trade-key.js';
 import type {
     DeviationResult,
     MappingRule,

@@ -137,21 +137,20 @@ function loadNavMapTiles(map: L.Map, options: Omit<TileLoadContext, 'map'>): voi
 /**
  * Load the tiles in view now and after every pan and zoom
  * @param map - Navigation map
- * @param options - Worlds and centre tile
- * @param options.initialWorldId - World whose tiles load first
- * @param options.getWorldId - World whose tiles load after a pan or zoom
+ * @param options - World and centre tile
+ * @param options.worldId - World whose tiles the map shows
  * @param options.center - Tile the map's coordinates are relative to
  */
 export function loadNavMapTilesInView(
     map: L.Map,
-    options: { readonly initialWorldId: string; readonly getWorldId: () => string; readonly center: CenterTile },
+    options: { readonly worldId: string; readonly center: CenterTile },
 ): void {
-    const { center } = options;
+    const { center, worldId } = options;
     const addedToMap = new Set<string>();
-    loadNavMapTiles(map, { center, addedToMap, worldId: options.initialWorldId, range: getViewTileRange(map, center) });
+    loadNavMapTiles(map, { center, addedToMap, worldId, range: getViewTileRange(map, center) });
     map.on('moveend zoomend', () => {
         const range = getViewTileRange(map, center);
         debugTiles('loadVisibleNavMapTiles: view range [%d,%d]->[%d,%d]', range.minTileX, range.minTileZ, range.maxTileX, range.maxTileZ);
-        loadNavMapTiles(map, { center, range, addedToMap, worldId: options.getWorldId() });
+        loadNavMapTiles(map, { center, range, addedToMap, worldId });
     });
 }

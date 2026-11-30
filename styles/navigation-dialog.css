@@ -81,6 +81,13 @@
     border-radius: 0 0 var(--border-radius) var(--border-radius);
 }
 
+/* The map is a circle that clips its corners (1 - 1/√2 ≈ 15% of the side), which
+   would hide Leaflet's bottom-left zoom control: move it inside the circle */
+#nav-dialog-map-container .leaflet-bottom.leaflet-left {
+    bottom: 15%;
+    left: 15%;
+}
+
 /* Shop tooltip when player is nearby */
 .nav-shop-tooltip {
     position: absolute;
