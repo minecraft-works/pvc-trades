@@ -186,6 +186,7 @@ export function createNavMapHandler(state: NavState, deps: NavMapDeps): NavMapHa
             marker.on('click', () => deps.toggleStopCompletion(stop, allStops));
             state.stopMarkers.push(marker);
         }
+        state.drawnCompletedCount = completedKeys.size;
 
         return routePoints;
     }

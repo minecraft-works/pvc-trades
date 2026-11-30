@@ -76,13 +76,16 @@ export function createNavRouteLayers(state: NavState, deps: NavRouteLayersDeps):
     }
 
     function recalculateRouteFromPlayer(): void {
+        if (!state.map) { return; }
         const playerPos = navigationStore.playerPosition;
-        if (!state.map || !playerPos) { return; }
 
         state.currentRoute = deps.computeRoute(playerPos, true);
-        // All stops in optimized order for display (completed ones give visual context)
-        const allStopsOrdered = deps.computeRoute(playerPos, false);
-        if (!stopsChanged(state.currentWorldRoute, allStopsOrdered)) { return; }
+        // All stops in optimized order for display (completed ones give visual context);
+        // without a position the drawn order stays
+        const allStopsOrdered = playerPos ? deps.computeRoute(playerPos, false) : state.currentWorldRoute;
+        // Stops are only completed or reopened one at a time, so the count tells whether a marker changed
+        const completionChanged = navigationStore.progress.completedKeys.size !== state.drawnCompletedCount;
+        if (!completionChanged && !stopsChanged(state.currentWorldRoute, allStopsOrdered)) { return; }
 
         state.currentWorldRoute = allStopsOrdered;
         globalThis.__navCurrentWorldRoute = allStopsOrdered;
