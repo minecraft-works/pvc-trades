@@ -11,7 +11,8 @@
  * @module valuation/currency-graph
  */
 
-import { configStore, coreBlocksStore } from '../stores/index.js';
+import { configStore } from '../stores/config-store.js';
+import { coreBlocksStore } from '../stores/core-blocks-store.js';
 import type { PairPrices, PriceEntry } from '../types.js';
 import { getPairKey, toBaseUnit } from './item-identity.js';
 import { countIndependentShops, median } from './statistics.js';

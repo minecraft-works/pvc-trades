@@ -17,5 +17,5 @@ export { playerPositionService } from './player-position-service.js';
 
 // Configuration stores
 export { blockConversionsStore, loadFixedRatios } from './block-conversions-store.js';
-export { configStore, getConfig, loadConfig } from './config-store.js';
+export { getConfig, loadConfig } from './config-store.js';
 export { coreBlocksStore, loadBaseItems } from './core-blocks-store.js';
