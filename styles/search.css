@@ -155,6 +155,13 @@
     box-shadow: none;
 }
 
+/* The last button in a search field shares the field's rounded right corners
+   (an id rule, so it beats the generic search button rule in the later trade-table.css) */
+#add-to-watchlist,
+#clear-search-give {
+    border-radius: 0 calc(var(--border-radius) - 1px) calc(var(--border-radius) - 1px) 0;
+}
+
 #add-to-watchlist {
     position: relative;
     background: transparent;

@@ -1,25 +1,15 @@
 /* ============================================================================
    Animation Disable Rules
    ============================================================================
-   These rules disable CSS animations/transitions for:
-   1. Users who prefer reduced motion (accessibility)
-   2. Automated tests (via data-animations-disabled attribute)
+   Animations and transitions are disabled for automated tests (via the
+   data-animations-disabled attribute); users who prefer reduced motion get the
+   same through the media query in base.css.
    
    Test code should add the attribute to <html> before page load:
    await page.addInitScript(() => { 
        document.documentElement.dataset.animationsDisabled = 'true';
    });
    ============================================================================ */
-
-@media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
-    }
-}
 
 /* Test mode: disable all animations */
 [data-animations-disabled="true"] *,

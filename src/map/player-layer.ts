@@ -12,11 +12,11 @@
 import type * as L from 'leaflet';
 import { html } from 'lit-html';
 
-import { createEdgeMarker, pickNamedRimMarkers, resolvePlayerLabelPositions, spreadAngles, updateEdgeMarker } from '../dialogs/index.js';
-import type { EdgeMarkerParameters } from '../dialogs/shop-map-helpers.js';
 import { renderToElement } from '../rendering/render.js';
 import type { Player } from '../types.js';
 import { leaflet } from './leaflet.js';
+import { getEdgeMarkerSize } from './map-math.js';
+import { getRadialLabelRotation, pickNamedRimMarkers, resolvePlayerLabelPositions, spreadAngles } from './player-labels.js';
 
 /** Height of a player name label */
 const EDGE_LABEL_HEIGHT_PX = 15;
@@ -63,6 +63,68 @@ interface RimPlayer {
     readonly entry: Entry;
     readonly coords: L.LatLngLiteral;
     readonly angle: number;
+}
+
+/** Where an edge marker for an off-map player goes */
+interface EdgeMarkerParameters {
+    player: {
+        name: string;
+    };
+    angle: number;
+    centerX: number;
+    centerY: number;
+    edgeRadius: number;
+    visibleRadiusMapUnits: number;
+    playerCoords: { lat: number; lng: number };
+    mapCenter: { lat: number; lng: number };
+}
+
+/**
+ * Move an edge marker to its place on the rim and point its name inward.
+ * Positions are set with a transform, which the browser can update every
+ * frame without re-laying out the page.
+ *
+ * @param edgeMarker - Element from {@link createEdgeMarker}
+ * @param parameters - Edge marker configuration
+ */
+function updateEdgeMarker(edgeMarker: HTMLElement, parameters: EdgeMarkerParameters): void {
+    const { angle, centerX, centerY, edgeRadius, visibleRadiusMapUnits, playerCoords, mapCenter } = parameters;
+    const distance = Math.hypot(playerCoords.lng - mapCenter.lng, playerCoords.lat - mapCenter.lat);
+    const size = getEdgeMarkerSize(distance, visibleRadiusMapUnits);
+
+    const edgeX = (centerX + edgeRadius * Math.cos(angle)).toFixed(1);
+    const edgeY = (centerY - edgeRadius * Math.sin(angle)).toFixed(1);
+    edgeMarker.style.transform = `translate3d(${edgeX}px, ${edgeY}px, 0) translate(-50%, -50%)`;
+    edgeMarker.style.width = `${size}px`;
+    edgeMarker.style.height = `${size}px`;
+
+    const nameLabel = edgeMarker.querySelector<HTMLElement>('.player-name');
+    if (!nameLabel) { return; }
+    const { degrees, flipped } = getRadialLabelRotation(angle);
+    nameLabel.style.setProperty('--label-angle', `${degrees}deg`);
+    nameLabel.classList.toggle('label-radial-end', flipped);
+}
+
+/**
+ * Create an edge marker element for a player who is off-screen.
+ * The marker appears at the edge of the visible map area, pointing toward the
+ * player, with the name running inward toward the map centre.
+ *
+ * @param parameters - Edge marker configuration
+ * @returns The created edge marker DOM element
+ */
+function createEdgeMarker(parameters: EdgeMarkerParameters): HTMLElement {
+    const edgeMarker = document.createElement('div');
+    edgeMarker.className = 'player-edge-marker';
+    edgeMarker.title = parameters.player.name;
+
+    const nameLabel = document.createElement('span');
+    nameLabel.className = 'player-name label-radial';
+    nameLabel.textContent = parameters.player.name;
+    edgeMarker.append(nameLabel);
+
+    updateEdgeMarker(edgeMarker, parameters);
+    return edgeMarker;
 }
 
 /**
