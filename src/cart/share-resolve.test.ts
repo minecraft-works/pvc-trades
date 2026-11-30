@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { getTradeKey } from '../map/map-math.js';
+import { getTradeKey } from '../trade-key.js';
 import type { Trade } from '../types.js';
 import type { SharePayload } from './share-codec.js';
 import { describeKey, describeOldCost, mergeCarts, resolveShare, type TradeLookup } from './share-resolve.js';
