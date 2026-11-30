@@ -15,6 +15,7 @@ export default {
         'src/library.ts',
         'src/trade-cost.ts',
         'src/tile-coords.ts',
+        'src/trade-key.ts',
         'src/valuation/*.ts',
         'src/routing/*.ts',
         'src/interpolation/interpolation.ts',

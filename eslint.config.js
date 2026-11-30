@@ -387,7 +387,8 @@ export default tseslint.config(
             'tools/chatlog/**/*.ts',
             'src/interpolation/**/*.ts',
             'src/polling/**/*.ts',
-            'src/tile-coords.ts'
+            'src/tile-coords.ts',
+            'src/trade-key.ts'
         ],
         rules: {
             'functional/immutable-data': 'off',

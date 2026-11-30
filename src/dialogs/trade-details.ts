@@ -10,6 +10,7 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { formatName } from '../formatting.js';
+import { formatQuantity } from '../formatting.js';
 import { cleanLoreLine, isCosmeticEnchant } from '../item-facts.js';
 import { replaceContent } from '../rendering/render.js';
 import type { Item,Trade } from '../types.js';
@@ -91,7 +92,7 @@ function renderEnchants(item: Readonly<Item>): TemplateResult | typeof nothing {
  */
 function renderItemDetails(item: Item): TemplateResult {
     const contents = item.type.toUpperCase().includes('SHULKER_BOX') && item.lore ? parseShulkerContents(item.lore).items : [];
-    const summary = contents.map(content => `${content.total * item.amount}× ${content.name}`).join(', ');
+    const summary = contents.map(content => formatQuantity(content.total * item.amount, content.name)).join(', ');
     const contentsBlock = contents.length > 0 ? html`<div class="trade-detail-contents">Contains ${summary}</div>` : nothing;
 
     return html`
