@@ -61,7 +61,7 @@ interface NearestShopResult {
  * @param route - Array of route stops for the current navigation
  * @returns Nearest shop result with distance and key, or undefined if none within threshold
  */
-function findNearestShop(
+export function findNearestShop(
     playerPosition: PlayerPosition,
     route: RouteStop[]
 ): NearestShopResult | undefined {
