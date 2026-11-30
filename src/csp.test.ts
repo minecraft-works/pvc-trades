@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 
 const html = readFileSync('index.html', 'utf8');
-const config = JSON.parse(readFileSync('config.json', 'utf8')) as { dataUrl: string; squaremap: { baseUrl: string } };
+const config = JSON.parse(readFileSync('public/config.json', 'utf8')) as { dataUrl: string; squaremap: { baseUrl: string } };
 
 function directive(name: string): string[] {
     const policy = /http-equiv="Content-Security-Policy" content="(?<policy>[^"]+)"/.exec(html)?.groups?.policy ?? '';
