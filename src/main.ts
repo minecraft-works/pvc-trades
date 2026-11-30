@@ -13,6 +13,7 @@
  * - `app/dialogs-setup.ts`      — watchlist, dashboard, shop map, header dialogs
  * - `app/exchange-rates.ts`     — exchange rates dialog (loaded on demand)
  * - `app/trade-details-loader.ts` — trade details dialog (loaded on demand)
+ * - `app/pwa-setup.ts`          — service worker registration (production builds)
  *
  * @module main
  */
@@ -25,6 +26,7 @@ import { getElement } from './app/dom.js';
 import { createExchangeRates } from './app/exchange-rates.js';
 import { setupKeyboardShortcuts } from './app/keyboard.js';
 import { createNavigation } from './app/navigation-setup.js';
+import { setupPwa } from './app/pwa-setup.js';
 import { createQuickSearch } from './app/quick-search-setup.js';
 import { createRenderer, createSearch, setupSearchInputs } from './app/search-setup.js';
 import { setupShare } from './app/share-setup.js';
@@ -71,6 +73,7 @@ function prefetchAfterLoad(app: App): void {
     app.tradeDetails.load().catch(() => { /* see above */ });
     app.favoritesUI.loadDialog().catch(() => { /* retried when the watchlist opens */ });
     loadTradeContextMenu().catch(() => { /* retried when the menu opens */ });
+    setupPwa();
 }
 
 document.addEventListener('DOMContentLoaded', () => {

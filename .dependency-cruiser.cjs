@@ -61,6 +61,22 @@ module.exports = {
             to: {
                 dependencyTypes: ['npm-no-pkg', 'npm-unknown']
             }
+        },
+        // The service worker is its own bundle (ADR-026): its helpers stay out of the app
+        {
+            name: 'sw-isolated',
+            comment: 'Only src/pwa/service-worker.ts (and tests) may import src/pwa/sw-*.ts; nothing imports service-worker.ts',
+            severity: 'error',
+            from: { pathNot: '^src/pwa/(service-worker\\.ts|sw-[^/]+\\.ts)$' },
+            to: { path: '^src/pwa/(service-worker|sw-[^/]+)\\.ts$', pathNot: '\\.test\\.ts$' }
+        },
+        // The service worker and its helpers run without the page: no DOM, stores or UI
+        {
+            name: 'sw-pure',
+            comment: 'src/pwa/service-worker.ts and sw-*.ts may only import sw-*.ts and src/constants.ts',
+            severity: 'error',
+            from: { path: '^src/pwa/(service-worker|sw-[^/]+)\\.ts$', pathNot: '\\.test\\.ts$' },
+            to: { pathNot: '^src/(pwa/sw-[^/]+|constants)\\.ts$' }
         }
     ],
     options: {
