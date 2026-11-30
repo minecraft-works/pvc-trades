@@ -140,14 +140,15 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
     /**
      * Refresh shop data from remote API.
      * Returns the number of new trades detected and marks them for highlighting.
+     * @param signal - Aborts the refresh (the poller's, or a timeout when called directly)
      * @returns Number of new trades detected since the last load
      */
-    async function refreshOnce(): Promise<number> {
+    async function refreshOnce(signal: AbortSignal = AbortSignal.timeout(DATA_REFRESH.FETCH_TIMEOUT_MS)): Promise<number> {
         try {
             const result = await fetchShopPayload({
                 url: getConfig().dataUrl,
                 fetch: (input, init) => fetch(input, init),
-                timeoutMs: DATA_REFRESH.FETCH_TIMEOUT_MS,
+                signal,
                 lastValidator,
                 lastPayload,
             });
@@ -158,6 +159,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
                 return 0;
             }
             if (result.kind === 'unchanged') {
+                lastValidator = result.validator;
                 lastUpdated = new Date();
                 showFreshness(false);
                 return newTradeKeys.size;
@@ -268,7 +270,11 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
         refreshPoller?.stop();
         refreshPoller = undefined;
         if (intervalMs > 0) {
-            refreshPoller = createVisibilityPoller({ intervalMs, document, run: refreshShopData });
+            refreshPoller = createVisibilityPoller({
+                intervalMs,
+                timeoutMs: DATA_REFRESH.FETCH_TIMEOUT_MS,
+                run: async (signal) => { await refreshShopData(signal); },
+            });
             refreshPoller.start();
         }
     }

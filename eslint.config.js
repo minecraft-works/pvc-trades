@@ -383,9 +383,9 @@ export default tseslint.config(
             'src/valuation/**/*.ts',
             'src/search/**/*.ts',
             'src/data-loader/**/*.ts',
-            'src/polling/**/*.ts',
             'src/chatlog/**/*.ts',
             'src/interpolation/**/*.ts',
+            'src/polling/**/*.ts',
             'src/tile-coords.ts'
         ],
         rules: {
