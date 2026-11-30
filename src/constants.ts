@@ -224,3 +224,39 @@ export const COLUMNS = {
     COST_AMT: 'cost-amt',
     RESULT_AMT: 'result-amt',
 } as const;
+
+// ============================================================================
+// Price History (ADR-029)
+// ============================================================================
+
+/** Price history shown in the trade details (src/history) */
+export const HISTORY = {
+    /** Days of history requested for the chart; the Worker snaps any value to 7, 30, 90 or 365 */
+    DEFAULT_DAYS: 30,
+    /** The trend compares the median now with the median this many days ago */
+    TREND_DAYS: 7,
+    /** A trend smaller than this (percent, either way) reads as flat */
+    TREND_FLAT_PCT: 3,
+    /** Fetched histories are reused for this long (the snapshot job runs hourly) */
+    CLIENT_TTL_MS: 600_000,
+} as const;
+
+/** The hourly snapshot job (scripts/history-snapshot.ts) */
+export const HISTORY_SNAPSHOT = {
+    /** A median that moved less than this fraction is not written again */
+    MEDIAN_EPSILON: 0.005,
+    /** More changed rows than this in one run fails the job instead of eating the D1 write quota */
+    MAX_ROWS_PER_RUN: 20_000,
+    /** Rows sent per D1 statement (as one JSON parameter) */
+    ROWS_PER_STATEMENT: 500,
+    /** Longer item or currency names are not recorded; the history Worker rejects them too */
+    MAX_NAME_LENGTH: 128,
+} as const;
+
+/**
+ * Version of the base-unit and valuation model behind the recorded prices. Bump
+ * it together with `STORAGE_KEYS.SNAPSHOT` when that model changes: the history
+ * restarts, as older medians are not comparable. workers/history/index.ts has a
+ * copy that must match.
+ */
+export const HISTORY_MODEL_VERSION = 1;

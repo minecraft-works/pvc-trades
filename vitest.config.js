@@ -6,7 +6,7 @@ export default defineConfig({
         __BUILD_ID__: JSON.stringify('test'),
     },
     test: {
-        include: ['src/**/*.test.ts', 'tools/**/*.test.ts', 'workers/**/*.test.ts'],
+        include: ['src/**/*.test.ts', 'tools/**/*.test.ts', 'workers/**/*.test.ts', 'scripts/**/*.test.ts'],
         exclude: ['tests/**', 'node_modules/**'],
         coverage: {
             provider: 'v8',
@@ -28,6 +28,7 @@ export default defineConfig({
                 'src/map/{index,leaflet,outside-gestures,player-layer,shop-map-*,tile-loader,tile-types}.ts',
                 'src/search/search-sort.ts',
                 'src/dialogs/**/*.ts',
+                'src/history/price-history-view.ts',
                 'src/favorites/**/*.ts',
                 'src/navigation/**/*.ts',
                 'src/rendering/**/*.ts',
