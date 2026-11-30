@@ -168,25 +168,24 @@ export function createNavPlayerPoll(state: NavState, deps: NavPlayerPollDeps): N
         // spring-damper interpolation), so no per-poll centerMapOnPlayer call needed.
     }
 
+    /**
+     * Move the navigation along with the player's new position (the feed reports errors)
+     * @param players - Players from the feed
+     */
     function onPlayers(players: Player[]): void {
         const { input, name } = getPlayerNameInput();
         if (!name || !state.map || !navigationStore.isActive) { return; }
 
-        try {
-            const player = players.find(candidate => candidate.name.toLowerCase() === name);
-            if (!player) {
-                debugPlayerPoll('Player not found: %s', name);
-                showPlayerNotFound(input);
-                return;
-            }
-            const previousPosition = navigationStore.playerPosition;
-            debugPlayerPoll('Player found name=%s world=%s x=%d z=%d prevWorld=%s',
-                player.name, player.world, player.position.x, player.position.z, previousPosition?.world);
-            handleFoundPlayer(player, previousPosition);
-        } catch (error) {
-            debugPlayerPoll('Update failed: %s', error);
-            console.warn('Failed to update player position:', error);
+        const player = players.find(candidate => candidate.name.toLowerCase() === name);
+        if (!player) {
+            debugPlayerPoll('Player not found: %s', name);
+            showPlayerNotFound(input);
+            return;
         }
+        const previousPosition = navigationStore.playerPosition;
+        debugPlayerPoll('Player found name=%s world=%s x=%d z=%d prevWorld=%s',
+            player.name, player.world, player.position.x, player.position.z, previousPosition?.world);
+        handleFoundPlayer(player, previousPosition);
     }
 
     async function fetchInitialPlayerPosition(playerName: string): Promise<void> {
