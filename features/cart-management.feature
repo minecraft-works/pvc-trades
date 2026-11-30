@@ -55,3 +55,12 @@ Feature: Cart Management
     Then the clear cart button should ask for confirmation
     And the cart badge should still show "1"
 
+  @cart @persistence
+  Scenario: Cart contents survive a page refresh
+    Given I add a trade to the cart
+    And I increase the quantity to 3
+    When I refresh the page
+    Then the cart badge should still show "3"
+    When I open the cart dialog
+    Then I should see total costs showing "3× Diamond"
+

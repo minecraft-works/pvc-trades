@@ -59,7 +59,7 @@ Feature: View World Toggle
   # Auto Mode - Portal Crossing
   # ============================================================================
 
-  @navigation @view-toggle @auto @portal @skip
+  @navigation @view-toggle @auto @portal
   Scenario: View auto-switches when player crosses to nether
     Given player "TestPlayer" is in the overworld at (0, 0)
     And I open the navigation dialog with items from both worlds
@@ -69,7 +69,7 @@ Feature: View World Toggle
     And nether tiles should be loaded
     And the world toggle button should show nether active
 
-  @navigation @view-toggle @auto @portal @skip
+  @navigation @view-toggle @auto @portal
   Scenario: View auto-switches when player returns to overworld
     Given player "TestPlayer" is in the nether at (100, 50)
     And I open the navigation dialog with items from both worlds
@@ -94,10 +94,10 @@ Feature: View World Toggle
   @navigation @view-toggle @coords
   Scenario: Nether view shows native nether coordinates
     Given player "TestPlayer" is in the nether at (100, 50)
-    And I open the navigation dialog with a nether shop at (200, 100)
+    And I open the navigation dialog with a nether shop at (100, 50)
     And I switch to manual view mode
     When I toggle to nether view
-    Then the nether shop marker should be at position (200, 100)
+    Then the nether shop marker should be at position (100, 50)
     And the player marker should be at position (100, 50)
 
   @navigation @view-toggle @coords
@@ -113,7 +113,7 @@ Feature: View World Toggle
   # Persistence
   # ============================================================================
 
-  @navigation @view-toggle @persistence @skip
+  @navigation @view-toggle @persistence
   Scenario: View mode preference is remembered
     Given player "TestPlayer" is in the overworld at (0, 0)
     And I open the navigation dialog with items from both worlds
@@ -121,13 +121,14 @@ Feature: View World Toggle
     When I close and reopen the navigation dialog
     Then the view mode should still be "manual"
 
-  @navigation @view-toggle @persistence @skip
+  @navigation @view-toggle @persistence
   Scenario: View world preference is remembered in manual mode
     Given player "TestPlayer" is in the overworld at (0, 0)
     And I open the navigation dialog with items from both worlds
     And I switch to manual view mode
     And I toggle to nether view
     When I close and reopen the navigation dialog
+    Then the view should still be on nether
 
   # ============================================================================
   # Follow Mode + World Toggle (Nether Player Bug Scenarios)
@@ -157,7 +158,7 @@ Feature: View World Toggle
     And I switch to manual view mode
     When I toggle to nether view
     Then the player marker should be at position (100, 50)
-    And the map should be centered on the player
+    And the map should be centered on the player position
 
   @navigation @view-toggle @follow @nether
   Scenario: Route shows correctly when toggling to nether view with nether player

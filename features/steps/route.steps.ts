@@ -3,7 +3,9 @@
  */
 import { expect } from '@playwright/test';
 
+import { setupPlayerApiMock } from '../../tests/helpers/player-mocks';
 import { Given, Then,When } from './fixtures';
+import { startNavigation } from './helpers/navigation';
 
 // ============================================================================
 // GIVEN Steps
@@ -361,29 +363,23 @@ Then('it should be centered on that shop', async ({ page }) => {
     await expect(mapDialog.first()).toBeVisible();
 });
 
-Given('I am actively navigating', async ({ page }) => {
-    await page.waitForSelector('.trade-row', { state: 'visible', timeout: 5000 });
-    const row = page.locator('.trade-row').first();
-    await row.locator('.add-to-cart-btn').click();
-    
-    await page.locator('#open-cart').click();
-    await page.waitForSelector('#cart-dialog', { state: 'visible' });
-    await page.locator('#tab-navigate').click();
-    await page.locator('#player-name-input').fill('TestPlayer');
-    await page.locator('#start-navigation').click();
-    await page.waitForSelector('#nav-dialog[open]', { state: 'visible', timeout: 5000 });
+Given('I am actively navigating', async ({ page, playerMock }) => {
+    await setupPlayerApiMock(page, playerMock);
+    await expect(page.locator('.trade-row').first()).toBeVisible();
+    await page.locator('.trade-row').first().locator('.add-to-cart-btn').click();
+    await startNavigation(page);
 });
 
-Then('the stop should toggle completion', async ({ page }) => {
-    // After clicking a marker during navigation, the route recalculates
-    // and the completed stop is removed from the map (excluded from route)
-    // So we should now have 0 markers (only had 1 stop which is now complete)
-    await page.waitForTimeout(500); // Wait for route recalculation
-    const markers = page.locator('.nav-marker');
-    const count = await markers.count();
-    // The marker should be gone (route excludes completed items) or have a completion indicator
-    // Since we only had 1 item, after toggling it should be removed from route
-    expect(count).toBeLessThanOrEqual(1);
+Then('the stop should be recorded as completed', async ({ page }) => {
+    // The click handler stores the completed trade key in the navigation progress
+    await expect.poll(() => page.evaluate(() => {
+        const stored = localStorage.getItem('shop-trades-nav-progress');
+        return stored ? (JSON.parse(stored) as { completedKeys?: unknown[] }).completedKeys?.length ?? 0 : 0;
+    }), { message: 'completed stops in the saved navigation progress' }).toBe(1);
+});
+
+Then('the clicked marker should show the stop as completed', async ({ page }) => {
+    await expect(page.locator('.nav-route-marker--completed')).toHaveCount(1);
 });
 
 Then('the map should stay open', async ({ page }) => {
