@@ -28,6 +28,9 @@ declare global {
     var __leafletMap: L.Map | undefined;
     var __cartStore: CartStore;
     var __favoritesStore: FavoritesStore;
+
+    /** Last player position live navigation applied (dev server and `--mode e2e` builds only) */
+    var __currentPlayerPosition: { x: number; y: number; z: number; world: string } | undefined;
     
     /** Triggers a shop data refresh and returns count of new trades */
     var refreshShopData: () => Promise<number>;

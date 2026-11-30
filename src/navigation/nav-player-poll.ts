@@ -103,8 +103,10 @@ export function createNavPlayerPoll(state: NavState, deps: NavPlayerPollDeps): N
 
     function setPosition(position: NavPlayerPosition): void {
         navigationStore.setPlayerPosition(position);
-        // @ts-expect-error - exposed for testing
-        globalThis.__currentPlayerPosition = position;
+        // For E2E tests: the dev server and `--mode e2e` builds show the last applied position
+        if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
+            globalThis.__currentPlayerPosition = position;
+        }
     }
 
     function pushSample(player: Player): void {
