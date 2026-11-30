@@ -11,6 +11,12 @@
  * `GET /history?item=<name>` → `{ item, from, to, series: [{ currency, points }] }` for the
  * currencies with the most offers.
  *
+ * Caching: answers carry `Cache-Control` and an `ETag` per snapshot, with
+ * `Vary: Origin` (CORS is echoed per origin). Browsers cache and revalidate
+ * them, and Workers Caching (`[cache]` in wrangler.toml) serves repeats from
+ * the edge without running the Worker. The Cache API (`caches.default`) is not
+ * used: it does nothing on a `*.workers.dev` hostname.
+ *
  * Deploy: `cd workers/history && npx wrangler d1 migrations apply pvc-history --remote && npx wrangler deploy`
  */
 
@@ -33,11 +39,6 @@ export interface Env {
     ALLOWED_ORIGINS: string;
 }
 
-/** The part of the Workers `ExecutionContext` used here */
-interface ExecutionContext {
-    waitUntil: (promise: Promise<unknown>) => void;
-}
-
 /** Version of the valuation model; must match HISTORY_MODEL_VERSION in src/constants.ts */
 const MODEL_VERSION = 1;
 
@@ -51,7 +52,7 @@ const DEFAULT_DAYS = 30;
 /** Currencies returned when the request names none */
 const MAX_SERIES = 3;
 
-/** Points older than this are deleted, except each pair's latest (it still holds) */
+/** Points older than this are deleted, except the one that holds at the cutoff (and so each pair's latest) */
 const RETENTION_DAYS = 730;
 
 /** The retention Cron cleans one of this many slices of the pairs per day, to bound D1 reads */
@@ -113,19 +114,6 @@ function parseQuery(url: URL): Query | string {
 }
 
 /**
- * The URL a query is cached under: same query, same key, whatever else the request had
- * @param url - Request URL
- * @param query - Validated query
- * @returns Normalised URL
- */
-function cacheKey(url: URL, query: Query): string {
-    const parameters = new URLSearchParams({ item: query.item });
-    if (query.currency !== undefined) { parameters.set('currency', query.currency); }
-    parameters.set('days', String(query.days));
-    return `${url.origin}/history?${parameters.toString()}`;
-}
-
-/**
  * CORS headers: the request's origin is echoed only when it is on the allowlist
  * @param request - Request
  * @param env - Bindings with the allowlist
@@ -177,28 +165,6 @@ function withCors(request: Request, response: Response, cors: Record<string, str
     return new Response(response.body, { status: response.status, headers });
 }
 
-/** The part of the Workers edge cache (`caches.default`) used here */
-interface EdgeCache {
-    match: (key: string) => Promise<Response | undefined>;
-    put: (key: string, response: Response) => Promise<void>;
-}
-
-function isEdgeCache(value: unknown): value is EdgeCache {
-    return typeof value === 'object' && value !== null
-        && 'match' in value && typeof value.match === 'function'
-        && 'put' in value && typeof value.put === 'function';
-}
-
-/**
- * The edge cache
- * @returns `caches.default`, or undefined outside Cloudflare
- */
-function edgeCache(): EdgeCache | undefined {
-    const storage: unknown = globalThis.caches;
-    if (typeof storage !== 'object' || storage === null || !('default' in storage)) { return undefined; }
-    return isEdgeCache(storage.default) ? storage.default : undefined;
-}
-
 // ============================================================================
 // Queries
 // ============================================================================
@@ -216,8 +182,9 @@ function toPoint(row: Readonly<Record<string, unknown>>): Point | undefined {
 }
 
 async function loadWindow(database: D1Database, days: number): Promise<Window> {
-    const { results } = await database.prepare('SELECT max(ts) AS latest, min(ts) AS start FROM snapshot WHERE model = ?1')
-        .bind(MODEL_VERSION).all();
+    // Two index lookups (snapshot_model_ts) instead of a scan of all snapshots
+    const { results } = await database.prepare(`SELECT (SELECT max(ts) FROM snapshot WHERE model = ?1) AS latest,
+        (SELECT min(ts) FROM snapshot WHERE model = ?1) AS start`).bind(MODEL_VERSION).all();
     const to = numberOrUndefined(results[0]?.latest) ?? 0;
     const start = numberOrUndefined(results[0]?.start) ?? 0;
     return { to, start, from: Math.max(0, to - days * SECONDS_PER_DAY) };
@@ -300,7 +267,8 @@ async function buildResponse(request: Request, env: Env, query: Query): Promise<
 
 /**
  * Delete points older than the retention period in one slice of the pairs,
- * keeping each pair's latest point (it still holds), and old snapshots except
+ * keeping the point that holds at the cutoff (the step at the start of any
+ * window, and the pair's latest when nothing changed since), and old snapshots except
  * each model's first (it marks where the model's history starts)
  * @param database - Database
  * @param now - Current time in unix seconds
@@ -312,19 +280,20 @@ async function applyRetention(database: D1Database, now: number): Promise<void> 
     const pairs = numberOrUndefined(results[0]?.pairs) ?? 0;
     if (oldest === undefined || oldest >= cutoff) { return; }
 
+    // Pair ids start at 1: slice n covers ids (n ? size, (n + 1) ? size]
     const sliceSize = Math.ceil(pairs / RETENTION_SLICES) || 1;
     const slice = Math.floor(now / SECONDS_PER_DAY) % RETENTION_SLICES;
     const firstPair = slice * sliceSize;
     await database.batch([
-        database.prepare(`DELETE FROM price_point WHERE pair_id >= ?2 AND pair_id < ?3 AND ts < ?1
-            AND ts < (SELECT max(latest.ts) FROM price_point latest WHERE latest.pair_id = price_point.pair_id)`)
+        database.prepare(`DELETE FROM price_point WHERE pair_id > ?2 AND pair_id <= ?3 AND ts < ?1
+            AND ts < (SELECT max(kept.ts) FROM price_point kept WHERE kept.pair_id = price_point.pair_id AND kept.ts <= ?1)`)
             .bind(cutoff, firstPair, firstPair + sliceSize),
         database.prepare('DELETE FROM snapshot WHERE ts < ?1 AND ts NOT IN (SELECT min(ts) FROM snapshot GROUP BY model)').bind(cutoff),
     ]);
 }
 
 export default {
-    async fetch(request: Request, env: Env, context?: ExecutionContext): Promise<Response> {
+    async fetch(request: Request, env: Env): Promise<Response> {
         const cors = corsHeaders(request, env);
         if (request.method === 'OPTIONS') {
             return new Response(undefined, {
@@ -340,14 +309,8 @@ export default {
         const query = parseQuery(url);
         if (typeof query === 'string') { return errorResponse(400, query, cors); }
 
-        const cache = edgeCache();
-        const key = cacheKey(url, query);
-        const cached = await cache?.match(key);
-        if (cached) { return withCors(request, cached, cors); }
         try {
-            const response = await buildResponse(request, env, query);
-            if (cache && response.status === 200) { context?.waitUntil(cache.put(key, response.clone())); }
-            return withCors(request, response, cors);
+            return withCors(request, await buildResponse(request, env, query), cors);
         } catch (error) {
             console.error('History query failed:', error);
             return errorResponse(503, 'History unavailable', cors);

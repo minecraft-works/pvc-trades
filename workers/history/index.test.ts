@@ -147,35 +147,36 @@ describe('history worker', () => {
         expect(preflight.headers.get('Access-Control-Allow-Methods')).toBe('GET, OPTIONS');
     });
 
-    test('serves repeat queries from the edge cache under the normalised URL', async () => {
+    test('marks answers cacheable per origin for the browser and Workers Caching, errors not', async () => {
         const { database, env } = setup();
         snapshots(database, 1, NOW);
-        pair(database, 1, 'elytra', 'diamond', [[NOW, 14, 3]]);
-        const store = new Map<string, Response>();
-        vi.stubGlobal('caches', { default: {
-            match: (key: string) => Promise.resolve(store.get(key)?.clone()),
-            put: (key: string, response: Response) => { store.set(key, response); return Promise.resolve(); },
-        } });
-        const pending: Promise<unknown>[] = [];
-        const context = { waitUntil: (promise: Promise<unknown>) => { pending.push(promise); } };
 
-        await worker.fetch(request('item=Elytra&currency=diamond&days=30&x=1'), env, context);
-        await Promise.all(pending);
-        database.executed.length = 0;
-        const cached = await worker.fetch(request('item=elytra&currency=diamond'), env, context);
+        const answer = await worker.fetch(request('item=elytra&currency=diamond'), env);
+        const error = await worker.fetch(request('item='), env);
 
-        expect([...store.keys()]).toEqual(['https://pvc-history.test/history?item=elytra&currency=diamond&days=30']);
-        expect(database.executed).toEqual([]);
-        expect(cached.headers.get('Access-Control-Allow-Origin')).toBe(SITE);
-        expect(await cached.json()).toMatchObject({ points: [[NOW, 14, 14, 3, 2]] });
+        expect(answer.headers.get('Cache-Control')).toBe('public, max-age=900, stale-while-revalidate=3600');
+        expect(answer.headers.get('Vary')).toBe('Origin');
+        expect(error.headers.get('Cache-Control')).toBe('no-store');
     });
 
-    test('retention deletes old points except each pair\'s latest, and old snapshots except each model\'s first', async () => {
+    test('finds the window in the snapshot index instead of scanning the snapshots', async () => {
+        const { database, env } = setup();
+        snapshots(database, 1, NOW);
+
+        await worker.fetch(request('item=elytra&currency=diamond'), env);
+
+        const windowQuery = database.executed.find(sql => sql.includes('FROM snapshot')) ?? '';
+        const plan = database.rows(`EXPLAIN QUERY PLAN ${windowQuery}`).map(row => String(row.detail));
+        expect(plan.filter(detail => detail.startsWith('SCAN snapshot'))).toEqual([]);
+        expect(plan.some(detail => detail.includes('COVERING INDEX snapshot_model_ts'))).toBe(true);
+    });
+
+    test('retention keeps the point that holds at the cutoff, and old snapshots except each model\'s first', async () => {
         const { database, env } = setup();
         const old = NOW - 800 * DAY;
         snapshots(database, 0, old - DAY, old);
         snapshots(database, 1, old + DAY, NOW);
-        pair(database, 1, 'elytra', 'diamond', [[old - DAY, 9, 1], [old, 10, 1], [NOW, 14, 3]]);
+        pair(database, 1, 'elytra', 'diamond', [[old - DAY, 9, 1], [old, 10, 1], [NOW - 100 * DAY, 12, 2], [NOW, 14, 3]]);
         pair(database, 2, 'sand', 'emerald', [[old - DAY, 1, 1], [old, 2, 1]]);
 
         // Every slice once
@@ -184,9 +185,26 @@ describe('history worker', () => {
         }
 
         expect(database.rows('SELECT pair_id, ts FROM price_point ORDER BY pair_id, ts')).toEqual([
+            { pair_id: 1, ts: old },
+            { pair_id: 1, ts: NOW - 100 * DAY },
             { pair_id: 1, ts: NOW },
             { pair_id: 2, ts: old },
         ]);
         expect(database.rows('SELECT ts FROM snapshot ORDER BY ts').map(row => row.ts)).toEqual([old - DAY, old + DAY, NOW]);
+    });
+
+    test('retention reaches every pair in seven days, including the highest id', async () => {
+        const { database, env } = setup();
+        const old = NOW - 800 * DAY;
+        snapshots(database, 1, old - DAY, NOW);
+        for (let id = 1; id <= 7; id++) {
+            pair(database, id, `item ${String(id)}`, 'emerald', [[old - DAY, 1, 1], [old, 2, 1]]);
+        }
+
+        for (let day = 0; day < 7; day++) {
+            await worker.scheduled({ scheduledTime: (NOW + day * DAY) * 1000 }, env);
+        }
+
+        expect(database.rows('SELECT count(*) AS n FROM price_point WHERE ts < ?1', old)).toEqual([{ n: 0 }]);
     });
 });

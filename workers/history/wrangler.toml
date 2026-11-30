@@ -16,5 +16,10 @@ migrations_dir = "migrations"
 [triggers]
 crons = ["20 3 * * *"]
 
+# Workers Caching (Wrangler 4.69+): repeat requests are answered from the edge per
+# Cache-Control and Vary: Origin, without running the Worker or reading D1
+[cache]
+enabled = true
+
 [vars]
 ALLOWED_ORIGINS = "https://minecraft-works.github.io,http://localhost:5173,http://localhost:4173"
