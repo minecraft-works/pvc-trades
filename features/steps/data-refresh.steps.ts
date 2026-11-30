@@ -1,16 +1,19 @@
 /**
  * Data refresh and new items step definitions
  */
+import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 
-import { SHOPS_OR_DATA_ROUTE_REGEX, SHOPS_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
-import { 
+import {
     createDynamicDataMock,
-    type DynamicDataMock, 
-    setupColoredTileMocks,
-    setupDynamicDataMock, 
-    setupFastRefreshConfig} from '../../tests/helpers/navigation-mocks';
-import { Given, test,Then, When } from './fixtures';
+    type DynamicDataMock,
+    type MockShop,
+    setupDynamicDataMock,
+    setupFastRefreshConfig,
+} from '../../tests/helpers/data-refresh-mocks';
+import { SHOPS_OR_DATA_ROUTE_REGEX } from '../../tests/helpers/endpoints';
+import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
+import { Given, Then, When } from './fixtures';
 
 // ============================================================================
 // Constants
@@ -18,24 +21,73 @@ import { Given, test,Then, When } from './fixtures';
 
 const SELECTOR_TRADE_ROW = '.trade-row';
 const SELECTOR_NEW_TRADE = '.trade-row.new-item, .trade-row[data-new="true"]';
-const SELECTOR_SEARCH_CONTAINER = '.search-container';
 
-// Extend fixtures for dynamic data mock
-declare module './fixtures' {
-    interface BddFixtures {
-        dynamicDataMock: DynamicDataMock;
-    }
+/** Shop data mock of each page, to add trades and count fetches */
+const dataMocks = new WeakMap<Page, DynamicDataMock>();
+
+/** Fetches made by the time the app finished loading */
+const fetchCountsAtLoad = new WeakMap<Page, number>();
+
+/**
+ * The shop data mock of a page.
+ * @param page
+ */
+function dataMockOf(page: Page): DynamicDataMock {
+    const mock = dataMocks.get(page);
+    if (!mock) { throw new Error('The dynamic data mock is not set up'); }
+    return mock;
 }
 
-// Add the dynamic data mock fixture
-test.extend<{ dynamicDataMock: DynamicDataMock }>({
-    // eslint-disable-next-line no-empty-pattern
-    dynamicDataMock: async ({}, use) => {
-        const mock = createDynamicDataMock();
-        await use(mock);
-        mock.reset();
-    }
-});
+/**
+ * Wait until the browser has rendered two more frames, so a search the app
+ * scheduled for the next animation frame has been drawn.
+ * @param page
+ */
+async function waitForRenderedFrame(page: Page): Promise<void> {
+    await page.evaluate(() => new Promise<void>(resolve => {
+        requestAnimationFrame(() => { requestAnimationFrame(() => { resolve(); }); });
+    }));
+}
+
+/**
+ * Add shops to the mocked feed and let the app refresh its data.
+ * The dev build exposes refreshShopData(), which resolves once the new data
+ * has been processed and the search re-run.
+ * @param page
+ * @param shops
+ */
+async function refreshWithShops(page: Page, shops: readonly MockShop[]): Promise<void> {
+    const mock = dataMockOf(page);
+    for (const shop of shops) { mock.addShop(shop); }
+    await page.evaluate(() => globalThis.refreshShopData());
+    await waitForRenderedFrame(page);
+}
+
+/**
+ * A shop at a distinct location selling one item.
+ * @param options
+ * @param options.name
+ * @param options.location
+ * @param options.result
+ * @param options.cost
+ */
+function newShop(options: { name: string; location: string; result: MockShop['recipes'][number]['resultItem']; cost: MockShop['recipes'][number]['item1'] }): MockShop {
+    return {
+        shopName: options.name,
+        shopOwner: 'NewOwner',
+        location: options.location,
+        world: 'World',
+        recipes: [{ resultItem: options.result, item1: options.cost, stock: 10 }],
+    };
+}
+
+/**
+ * Minecraft item type of a display name, e.g. "Coal Block" → "COAL_BLOCK".
+ * @param itemName
+ */
+function itemType(itemName: string): string {
+    return itemName.toUpperCase().replaceAll(' ', '_');
+}
 
 // ============================================================================
 // GIVEN Steps
@@ -43,43 +95,27 @@ test.extend<{ dynamicDataMock: DynamicDataMock }>({
 
 Given('the app is loaded with dynamic mock data', async ({ page }) => {
     const mock = createDynamicDataMock();
-    
-    // Set up mocks BEFORE navigating - order matters!
+    dataMocks.set(page, mock);
+
+    // Refresh timers run on Playwright's clock, so scenarios fast-forward instead of waiting
+    await page.clock.install();
     await setupColoredTileMocks(page);
-    await setupFastRefreshConfig(page, 60_000); // Use default refresh, also mocks config.json
+    await setupFastRefreshConfig(page, 60_000);
     await setupDynamicDataMock(page, mock);
-    
-    // Navigate to app
+
     await page.goto('/');
-    await page.waitForSelector(SELECTOR_SEARCH_CONTAINER, { state: 'visible' });
-    await page.waitForSelector(SELECTOR_TRADE_ROW, { state: 'visible', timeout: 10_000 });
-    
-    // Store mock in page context for later steps
-    await page.evaluate((mockData) => {
-        (globalThis as unknown as { __dynamicMock: typeof mockData }).__dynamicMock = mockData;
-    }, { shops: mock.shops, fetchCount: mock.fetchCount });
+    await expect(page.locator(SELECTOR_TRADE_ROW).first()).toBeVisible();
 });
 
 Given('there are {int} trades initially', async ({ page }, expectedCount: number) => {
-    // Wait for initial trades to load
-    await page.waitForSelector(SELECTOR_TRADE_ROW, { state: 'visible', timeout: 5000 });
-    
-    // Count all trades (the mock data has 5 shops with 1 recipe each = 5 trades)
-    const tradeCount = await page.locator(SELECTOR_TRADE_ROW).count();
-    expect(tradeCount).toBe(expectedCount);
+    await expect(page.locator(SELECTOR_TRADE_ROW)).toHaveCount(expectedCount);
 });
 
 Given('the refresh interval is set to {int} seconds', async ({ page }, seconds: number) => {
-    const mock = createDynamicDataMock();
-    
-    // Set up fast refresh config
     await setupFastRefreshConfig(page, seconds * 1000);
-    await setupColoredTileMocks(page);
-    await setupDynamicDataMock(page, mock);
-    
-    // Navigate to app
-    await page.goto('/');
-    await page.waitForSelector(SELECTOR_TRADE_ROW, { state: 'visible', timeout: 5000 });
+    await page.reload();
+    await expect(page.locator(SELECTOR_TRADE_ROW).first()).toBeVisible();
+    fetchCountsAtLoad.set(page, dataMockOf(page).fetchCount);
 });
 
 // ============================================================================
@@ -87,268 +123,110 @@ Given('the refresh interval is set to {int} seconds', async ({ page }, seconds: 
 // ============================================================================
 
 When(String.raw`the shop data refreshes with {int} new trade\(s)`, async ({ page }, newTradeCount: number) => {
-    // Add new trades by updating the route handler to return additional shops
-    // First, unroute any existing handlers then set up a new one with more shops
-    await page.unroute(SHOPS_OR_DATA_ROUTE_REGEX);
-    
-    // Get existing shop count from page context
-    const existingShops = await page.evaluate(() => {
-        return (globalThis as unknown as { __dynamicMock?: { shops: unknown[] } }).__dynamicMock?.shops ?? [];
-    });
-    
-    // Create new shop data with additional trades - spread creates a copy
-    const newShops = [...existingShops];
-    for (let index = 0; index < newTradeCount; index++) {
-        newShops.push({
-            shopName: `New Shop ${Date.now()}-${index}`,
-            shopOwner: 'NewOwner',
-            location: `${500 + index * 50}.0, 64.0, ${500 + index * 50}.0`,
-            world: 'World',
-            recipes: [{
-                resultItem: { type: 'GOLD_INGOT', name: 'Gold Ingot', amount: 4 },
-                item1: { type: 'EMERALD', name: 'Emerald', amount: 1 },
-                stock: 10
-            }]
-        });
-    }
-    
-    // Set up new route with updated data
-    await page.route(SHOPS_OR_DATA_ROUTE_REGEX, async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({ data: newShops })
-        });
-    });
-    
-    // Trigger refresh
-    await page.evaluate(async () => {
-        const refreshFunction = (globalThis as unknown as { refreshShopData?: () => Promise<number> }).refreshShopData;
-        if (typeof refreshFunction === 'function') {
-            await refreshFunction();
-        }
-    });
-    
-    // Wait for DOM update
-    await page.waitForTimeout(200);
+    const shops = Array.from({ length: newTradeCount }, (_, index) => newShop({
+        name: `New Shop ${index}`,
+        location: `${500 + index * 50}.0, 64.0, ${500 + index * 50}.0`,
+        result: { type: 'GOLD_INGOT', name: 'Gold Ingot', amount: 4 },
+        cost: { type: 'EMERALD', name: 'Emerald', amount: 1 },
+    }));
+    await refreshWithShops(page, shops);
 });
 
 When(String.raw`the shop data refreshes with {int} new trade\(s) for {string}`, async ({ page }, _count: number, itemName: string) => {
-    // Update route with a new trade for the specific item
-    await page.unroute(SHOPS_OR_DATA_ROUTE_REGEX);
-    
-    const existingShops = await page.evaluate(() => {
-        return (globalThis as unknown as { __dynamicMock?: { shops: unknown[] } }).__dynamicMock?.shops ?? [];
-    });
-    
-    const newShops = [
-        ...existingShops,
-        {
-            shopName: `New ${itemName} Shop`,
-            shopOwner: 'NewOwner',
-            location: '600.0, 64.0, 600.0',
-            world: 'World',
-            recipes: [{
-                resultItem: { 
-                    type: itemName.toUpperCase().replaceAll(' ', '_'), 
-                    name: itemName, 
-                    amount: 1 
-                },
-                item1: { type: 'EMERALD', name: 'Emerald', amount: 10 },
-                stock: 5
-            }]
-        }
-    ];
-    
-    await page.route(SHOPS_OR_DATA_ROUTE_REGEX, async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({ data: newShops })
-        });
-    });
-    
-    await page.evaluate(async () => {
-        const refreshFunction = (globalThis as unknown as { refreshShopData?: () => Promise<number> }).refreshShopData;
-        if (typeof refreshFunction === 'function') {
-            await refreshFunction();
-        }
-    });
-
-    await page.waitForTimeout(200);
+    await refreshWithShops(page, [newShop({
+        name: `New ${itemName} Shop`,
+        location: '600.0, 64.0, 600.0',
+        result: { type: itemType(itemName), name: itemName, amount: 1 },
+        cost: { type: 'EMERALD', name: 'Emerald', amount: 10 },
+    })]);
 });
 
 When('the shop data refreshes with a new {string} trade', async ({ page }, itemName: string) => {
-    await page.unroute(SHOPS_OR_DATA_ROUTE_REGEX);
-    
-    const existingShops = await page.evaluate(() => {
-        return (globalThis as unknown as { __dynamicMock?: { shops: unknown[] } }).__dynamicMock?.shops ?? [];
-    });
-    
-    const newShops = [
-        ...existingShops,
-        {
-            shopName: `New ${itemName} Shop`,
-            shopOwner: 'NewOwner',
-            location: '700.0, 64.0, 700.0',
-            world: 'World',
-            recipes: [{
-                resultItem: { 
-                    type: itemName.toUpperCase().replaceAll(' ', '_'), 
-                    name: itemName, 
-                    amount: 1 
-                },
-                // Use Iron as cost to avoid matching common search terms
-                item1: { type: 'IRON_INGOT', name: 'Iron Ingot', amount: 5 },
-                stock: 10
-            }]
-        }
-    ];
-    
-    await page.route(SHOPS_OR_DATA_ROUTE_REGEX, async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({ data: newShops })
-        });
-    });
-    
-    await page.evaluate(async () => {
-        const refreshFunction = (globalThis as unknown as { refreshShopData?: () => Promise<number> }).refreshShopData;
-        if (typeof refreshFunction === 'function') {
-            await refreshFunction();
-        }
-    });
-
-    await page.waitForTimeout(200);
+    await refreshWithShops(page, [newShop({
+        name: `New ${itemName} Shop`,
+        location: '700.0, 64.0, 700.0',
+        result: { type: itemType(itemName), name: itemName, amount: 1 },
+        // Iron as cost avoids matching common search terms
+        cost: { type: 'IRON_INGOT', name: 'Iron Ingot', amount: 5 },
+    })]);
 });
 
-When('the shop data refreshes', async({ page }) => {
-    // Trigger refresh without adding new trades
-    await page.evaluate(async () => {
-        const refreshFunction = (globalThis as unknown as { refreshShopData?: () => Promise<number> }).refreshShopData;
-        if (typeof refreshFunction === 'function') {
-            await refreshFunction();
-        }
-    });
-    await page.waitForTimeout(100);
+When('the shop data refreshes', async ({ page }) => {
+    await refreshWithShops(page, []);
 });
 
 When('the data refresh fails with a network error', async ({ page }) => {
-    // Set up a failing route for the next request
-    await page.route(SHOPS_ROUTE_PATTERN, async (route) => {
-        await route.abort('failed');
-    });
-    
-    // Wait for the refresh interval
-    await page.waitForTimeout(100);
+    await page.route(SHOPS_OR_DATA_ROUTE_REGEX, route => route.abort('failed'));
+    await page.evaluate(() => globalThis.refreshShopData());
 });
 
 When('I scroll to view the new trade', async ({ page }) => {
-    // Scroll to the new trade indicator
-    const newTrade = page.locator('.trade-row.new-item, .trade-row[data-new="true"]').first();
-    if (await newTrade.count() > 0) {
-        await newTrade.scrollIntoViewIfNeeded();
-    }
+    await page.locator(SELECTOR_NEW_TRADE).first().scrollIntoViewIfNeeded();
 });
 
 When('I refresh the page', async ({ page }) => {
     await page.reload();
-    await page.waitForSelector(SELECTOR_TRADE_ROW, { state: 'visible', timeout: 5000 });
+    await expect(page.locator(SELECTOR_TRADE_ROW).first()).toBeVisible();
 });
-
-// Note: "I wait for {int} seconds" is defined in tooltip.steps.ts
 
 // ============================================================================
 // THEN Steps
 // ============================================================================
 
 Then('I should see {int} total trades', async ({ page }, expectedCount: number) => {
-    await page.waitForTimeout(200); // Allow DOM to update
-    const tradeCount = await page.locator(SELECTOR_TRADE_ROW).count();
-    expect(tradeCount).toBe(expectedCount);
+    await expect(page.locator(SELECTOR_TRADE_ROW)).toHaveCount(expectedCount);
 });
 
 Then('the new trades should be highlighted', async ({ page }) => {
-    // Look for trades with new-item class or data-new attribute
-    const highlightedTrades = page.locator(SELECTOR_NEW_TRADE);
-    const count = await highlightedTrades.count();
-    expect(count).toBeGreaterThan(0);
+    await expect(page.locator(SELECTOR_NEW_TRADE).first()).toBeVisible();
 });
 
 Then('the {string} trade should have a {string} indicator', async ({ page }, itemName: string, indicatorType: string) => {
-    // Find the trade row containing the item name
     const tradeRow = page.locator(SELECTOR_TRADE_ROW).filter({ hasText: itemName }).first();
     await expect(tradeRow).toBeVisible();
-    
-    // Check for the indicator class
     if (indicatorType === 'new') {
-        await expect(tradeRow).toHaveClass(/new-item|data-new/);
+        await expect(tradeRow).toHaveClass(/new-item/);
     }
 });
 
 Then('the new trades should still be highlighted', async ({ page }) => {
-    // Verify highlights persist (don't auto-fade)
-    const highlightedTrades = page.locator(SELECTOR_NEW_TRADE);
-    const count = await highlightedTrades.count();
-    expect(count).toBeGreaterThan(0);
+    await expect(page.locator(SELECTOR_NEW_TRADE).first()).toBeVisible();
 });
 
 Then('I should not see the new {string} trade', async ({ page }, itemName: string) => {
-    const visibleTrades = page.locator(SELECTOR_TRADE_ROW).filter({ visible: true });
-    const count = await visibleTrades.count();
-    
-    for (let index = 0; index < count; index++) {
-        const text = await visibleTrades.nth(index).textContent();
-        expect(text?.toLowerCase()).not.toContain(itemName.toLowerCase());
-    }
+    await expect(page.locator(SELECTOR_TRADE_ROW).filter({ hasText: itemName })).toHaveCount(0);
 });
 
-Then('clearing the search should show the new trade', async ({ page }) => {
-    // Clear the search field
-    const searchInput = page.locator('#searchWant');
-    await searchInput.fill('');
-    
-    // Wait for the trade list to update
-    await page.waitForTimeout(200);
-    
-    // The new trade should now be visible
-    const tradeCount = await page.locator(SELECTOR_TRADE_ROW).count();
-    expect(tradeCount).toBeGreaterThan(0);
+Then('clearing the search should show the new {string} trade', async ({ page }, itemName: string) => {
+    await page.locator('#searchWant').fill('');
+    await expect(page.locator(SELECTOR_TRADE_ROW).filter({ hasText: itemName })).toBeVisible();
 });
 
 Then('my cart should still contain the trade', async ({ page }) => {
-    // Check cart badge is visible (not hidden class)
-    const cartBadge = page.locator('#cart-badge:not(.hidden)');
-    await expect(cartBadge).toBeVisible();
+    await expect(page.locator('#cart-badge:not(.hidden)')).toBeVisible();
 });
 
 Then('the cart badge should still show {string}', async ({ page }, expectedCount: string) => {
-    const cartBadge = page.locator('#cart-badge');
-    await expect(cartBadge).toHaveText(expectedCount);
+    await expect(page.locator('#cart-badge')).toHaveText(expectedCount);
 });
 
 Then('the existing trades should still be visible', async ({ page }) => {
-    const tradeRows = page.locator(SELECTOR_TRADE_ROW);
-    const count = await tradeRows.count();
-    expect(count).toBeGreaterThan(0);
+    await expect(page.locator(SELECTOR_TRADE_ROW)).toHaveCount(dataMockOf(page).shops.length);
+});
+
+Then('the data freshness note should say the refresh failed', async ({ page }) => {
+    await expect(page.locator('#data-freshness')).toContainText('refresh failed');
 });
 
 Then('no error message should be shown to the user', async ({ page }) => {
-    // Check that no error dialog or message is visible
-    const errorMessage = page.locator('.error-message, .error-dialog, [role="alert"]');
-    await expect(errorMessage).toHaveCount(0);
+    await expect(page.locator('.error-message, .error-dialog, [role="alert"]')).toHaveCount(0);
 });
 
 Then('the data should have been fetched again', async ({ page }) => {
-    // This would require tracking fetch count in the mock
-    // For now, just verify the app is still functional
-    const tradeRows = page.locator(SELECTOR_TRADE_ROW);
-    const count = await tradeRows.count();
-    expect(count).toBeGreaterThan(0);
+    const fetchCountAtLoad = fetchCountsAtLoad.get(page) ?? 1;
+    await expect.poll(() => dataMockOf(page).fetchCount, { message: 'shop data fetches' }).toBeGreaterThan(fetchCountAtLoad);
 });
 
 Then('I should see only {int} trades', async ({ page }, expectedCount: number) => {
-    const tradeRows = page.locator(SELECTOR_TRADE_ROW).filter({ visible: true });
-    await expect(tradeRows).toHaveCount(expectedCount);
+    await expect(page.locator(SELECTOR_TRADE_ROW).filter({ visible: true })).toHaveCount(expectedCount);
 });
