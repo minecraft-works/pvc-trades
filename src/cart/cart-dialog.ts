@@ -11,12 +11,12 @@
 import { html, nothing, render } from 'lit-html';
 
 import { CSS_CLASSES, DIALOG_IDS } from '../constants.js';
-import { getTradeKey } from '../map/map-math.js';
 import { getElement } from '../rendering/dom.js';
 import { replaceContent } from '../rendering/render.js';
 import { aggregateShoppingList } from '../routing/navigation-helpers.js';
 import { cartStore, navigationStore } from '../stores/index.js';
 import { formatTradeCost } from '../trade-cost.js';
+import { getTradeKey } from '../trade-key.js';
 import type { RouteStop, Trade } from '../types.js';
 import { refreshCartButtonStates } from './cart-actions.js';
 import { syncNavProgressWithCart } from './cart-route.js';

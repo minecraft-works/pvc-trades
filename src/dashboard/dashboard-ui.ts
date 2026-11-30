@@ -10,9 +10,9 @@
 import { html, nothing, render, type TemplateResult } from 'lit-html';
 
 import { DASHBOARD } from '../constants.js';
-import { getTradeKey } from '../map/map-math.js';
 import { confidentOnly } from '../search/deviation.js';
 import type { DeviationResult } from '../search/index.js';
+import { getTradeKey } from '../trade-key.js';
 import type { DashboardData, FavoriteItem,PriceDrop, Trade, TradeSnapshot, WatchlistHit } from '../types.js';
 import { computeDashboardData, formatRelativeTime } from './dashboard-data.js';
 

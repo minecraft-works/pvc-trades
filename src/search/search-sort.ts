@@ -15,8 +15,8 @@ import {
     SORT,
 } from '../constants.js';
 import { isFavoritesFilterActive } from '../favorites/index.js';
-import { getTradeKey } from '../map/map-math.js';
 import { cartStore, favoritesStore } from '../stores/index.js';
+import { getTradeKey } from '../trade-key.js';
 import type {
     DeviationResult,
     EmptyResultsHint,
