@@ -50,7 +50,7 @@ export function installErrorBuffer(target: Pick<Window, 'addEventListener'> = gl
     target.addEventListener('unhandledrejection', (event) => {
         const reason: unknown = event.reason;
         const isError = reason instanceof Error;
-        add('rejection', isError ? reason.message : reason, isError && reason.stack);
+        add('rejection', isError ? reason.message : `non-Error rejection (${typeof reason})`, isError && reason.stack);
     });
     return buffer;
 }

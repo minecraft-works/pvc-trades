@@ -28,6 +28,26 @@ describe('scrubMessage', () => {
         expect(scrubMessage(message)).toBe(expected);
     });
 
+    test.each([
+        // V8: quotes inside the quoted JSON text
+        ['Unexpected token \']\', "[{"owner":"Notch","item":"Elytra"},]" is not valid JSON', ['Notch', 'Elytra']],
+        ['Expected \',\' or \'}\' after property value in JSON: {"owner":"Notch","item":"Elytra"', ['Notch', 'Elytra']],
+        // Firefox: apostrophes in words, double-quoted property names
+        ['can\'t access property "Elytra", Notch is undefined and "Steve" too', ['Elytra', 'Steve']],
+        ['"Notch" is not a function (near "...Elytra...")', ['Notch', 'Elytra']],
+        ["Cannot find 'Steve's Shop' of 'Notch' in cart", ['Steve', 'Notch', 'Shop']],
+    ])('leaves no quoted name of %s', (message, names) => {
+        const scrubbed = scrubMessage(message);
+
+        for (const name of names) {
+            expect(scrubbed).not.toContain(name);
+        }
+    });
+
+    test('does not take an apostrophe inside a word for a quote', () => {
+        expect(scrubMessage("can't access property 'name', x is undefined")).toBe("can't access property …, x is undefined");
+    });
+
     test('keeps at most MAX_MESSAGE_CHARS characters', () => {
         expect(scrubMessage('x'.repeat(1000))).toHaveLength(RUM.MAX_MESSAGE_CHARS);
     });
@@ -96,6 +116,15 @@ describe('buildBatch', () => {
     test('has nothing to send without events', () => {
         expect(buildBatch(CONTEXT, { vitals: [], errors: [] })).toBeUndefined();
         expect(buildBatch(CONTEXT, { vitals: [], errors: [{ k: 'error', m: 'x', src: 'chrome-extension://abc/x.js:1:1' }] })).toBeUndefined();
+    });
+
+    test('drops rejections without a position in the app\'s own code, whatever their message says', () => {
+        const rejections: RawError[] = [
+            { k: 'rejection', m: 'Notch sold Elytra', src: '' },
+            { k: 'rejection', m: 'from an extension', src: 'Error\n at x (chrome-extension://abc/inject.js:1:1)' },
+        ];
+
+        expect(buildBatch(CONTEXT, { vitals: [], errors: rejections })).toBeUndefined();
     });
 
     test('drops errors from foreign scripts and duplicates, and caps the counts', () => {
