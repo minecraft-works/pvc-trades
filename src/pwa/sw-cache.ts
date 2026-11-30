@@ -118,20 +118,30 @@ async function storeIfNewer(options: ShopsResponseOptions, response: Response): 
 }
 
 /**
- * Network first: the fresh data, stored for later; the stored copy when the
- * network fails, takes longer than `timeoutMs` or the server errors.
+ * Network first: the fresh data, stored for later. With a stored copy, that
+ * copy answers when the network fails, takes longer than `timeoutMs` or the
+ * server errors; an answer that comes after the timeout is still stored.
+ * Without a copy there is nothing better than waiting for the network.
  * @param options - Fetch, store and timeout
  * @returns Response for the page (a network error without network or copy)
  */
 async function networkFirst(options: ShopsResponseOptions): Promise<Response> {
+    const network = options.fetch();
+    // Handled below; this only keeps a failure during the cache lookup from counting as unhandled
+    network.catch(() => { /* see below */ });
+    const stored = await options.store.match(options.key);
     let response: Response;
     try {
-        response = await withTimeout(options.fetch(), options.timeoutMs);
+        response = await (stored ? withTimeout(network, options.timeoutMs) : network);
     } catch {
-        return await options.store.match(options.key) ?? Response.error();
+        if (!stored) { return Response.error(); }
+        options.waitUntil(network
+            .then(late => (late.status === 200 ? storeIfNewer(options, late) : undefined))
+            .catch(() => { /* the network failed: the stored copy stays */ }));
+        return stored;
     }
     if (response.status >= 500) {
-        return await options.store.match(options.key) ?? response;
+        return stored ?? response;
     }
     if (response.status === 200) {
         options.waitUntil(storeIfNewer(options, response.clone()));
