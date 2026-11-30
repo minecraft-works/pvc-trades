@@ -4,7 +4,8 @@
  *
  * Coordinates between nav-map (Leaflet infrastructure), nav-updates (route
  * recalculation, animation, distance display), nav-controls (follow and view
- * world modes), nav-player-poll (player polling) and navigate-tab.
+ * world modes), nav-player-poll (player tracking via the shared player feed)
+ * and navigate-tab.
  *
  * @module navigation/live-navigation
  */
@@ -14,6 +15,8 @@ import { debugNavigation } from '../debug.js';
 import { openDialog } from '../dialogs/dialog-utilities.js';
 import { loadLeaflet } from '../map/leaflet.js';
 import { getWorldId } from '../map/map-math.js';
+import type { PlayerFeed } from '../map/player-feed.js';
+import { loadPlayerFeed } from '../map/player-feed-loader.js';
 import type { RouteStop } from '../types.js';
 import { createNavControls, type NavControlsDeps } from './nav-controls.js';
 import type { NavMapHandler } from './nav-map.js';
@@ -45,6 +48,7 @@ export interface LiveNavigationDeps extends NavigateTabDeps, Omit<NavPlayerPollD
         removePlayer: (name: string) => void;
     };
     cartStoreUniqueCount: () => number;
+    getConfig: () => { squaremap: { playerRefreshMs: number } };
 }
 
 /** Public API returned by the factory */
@@ -74,7 +78,7 @@ export function createLiveNavigationHandler(state: NavState, deps: LiveNavigatio
     const controls = createNavControls(state, deps);
     const playerPoll = createNavPlayerPoll(state, { ...deps, renderViewWorldButtons: controls.renderViewWorldButtons });
 
-    function initMapAndStartPolling(): void {
+    function initMapAndStartTracking(feed: PlayerFeed): void {
         const route = deps.computeRoute(navigationStore.playerPosition, true);
         state.currentRoute = route;
         const playerWorld = navigationStore.playerPosition?.world;
@@ -85,7 +89,7 @@ export function createLiveNavigationHandler(state: NavState, deps: LiveNavigatio
             deps.navUpdatesHandler.centerMapOnPlayer();
         }
 
-        playerPoll.startPolling();
+        playerPoll.startTracking(feed);
         deps.navUpdatesHandler.startNavAnimationLoop();
     }
 
@@ -110,16 +114,20 @@ export function createLiveNavigationHandler(state: NavState, deps: LiveNavigatio
         }
         openDialog(DIALOG_IDS.NAV);
 
-        await Promise.all([playerPoll.fetchInitialPlayerPosition(playerName.toLowerCase()), loadLeaflet()]);
+        const [feed] = await Promise.all([
+            loadPlayerFeed(deps.getConfig().squaremap.playerRefreshMs),
+            playerPoll.fetchInitialPlayerPosition(playerName.toLowerCase()),
+            loadLeaflet(),
+        ]);
         requestAnimationFrame(() => {
             // Navigation may have stopped while the position and Leaflet loaded
-            if (navigationStore.isActive) { initMapAndStartPolling(); }
+            if (navigationStore.isActive) { initMapAndStartTracking(feed); }
         });
     }
 
     function stopNavigation(): void {
         deps.navUpdatesHandler.stopNavAnimationLoop();
-        playerPoll.stopPolling();
+        playerPoll.stopTracking();
         deps.playerPositionService.removePlayer(navigationStore.playerName);
         navigationStore.stop();
 
@@ -158,7 +166,7 @@ export function createLiveNavigationHandler(state: NavState, deps: LiveNavigatio
                 stopNavigation();
             }
         });
-        // Escape closes the dialog on its own: end navigation too, so nothing keeps polling
+        // Escape closes the dialog on its own: end navigation too, so nothing keeps tracking
         navDialog?.addEventListener('close', () => {
             if (navigationStore.isActive) { stopNavigation(); }
         });
