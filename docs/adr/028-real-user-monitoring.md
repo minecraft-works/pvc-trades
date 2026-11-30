@@ -37,6 +37,9 @@ has 100k requests per day for the whole account.
   interaction grouping and bfcache handling, the kind of subtle code ADR-021 says
   not to own. It sends **one `navigator.sendBeacon`** per page view, when the page
   is hidden (`visibilitychange`) or on `pagehide`, to `<telemetryUrl>/collect`.
+  `web-vitals` reports CLS and INP again every time the page is hidden, so
+  `vitals-queue.ts` hands each vital out once; a restore from the back/forward
+  cache is a new page view and reports again. Later hides only send new errors.
   The body is a `text/plain` Blob (CORS-safelisted: no preflight). Fallback:
   `fetch` with `keepalive`. Nothing is sent if there are no events, or if the
   visitor opted out meanwhile (checked again when sending). The reporter never
@@ -44,11 +47,16 @@ has 100k requests per day for the whole account.
   and shared routes); it only reads `location.origin`, to tell the app's own stack
   frames from others.
 - **Report** (`batch.ts`, pure): numbers, values from short lists, and scrubbed
-  text, see the table. Error messages lose quoted text (`'…'`, `"…"`, `` `…` ``),
-  everything after a quote that is never closed, and URLs except their file name;
-  they are cut at 160 characters. The source of an error is the file name, line
-  and column of the first stack frame in the app's own origin, without path or
-  query. Errors from other origins (extensions, injected scripts) are dropped.
+  text, see the table. Error messages lose everything from the first quote
+  (`'`, `"` or `` ` ``) to the last one as one span (quotes inside quoted text,
+  such as JSON in a V8 message, must not end it early; an apostrophe between two
+  letters is part of a word), a single unclosed quote and all after it, and URLs
+  except their file name; they are cut at 160 characters. The source of an error is
+  the file name, line and column of the first stack frame in the app's own origin,
+  without path or query. Errors from other origins (extensions, injected scripts)
+  are dropped, and so are rejections without a frame in our own code. The value of
+  a rejection that is not an `Error` is never stored (only
+  `non-Error rejection (<typeof>)`).
   Unquoted text cannot be scrubbed, so `throw new Error(...)` must not
   interpolate names unquoted (shop, item, owner or player names).
 - **Opt-out**: a "Privacy" link in the footer (shown only when reporting is
@@ -65,7 +73,7 @@ report through), and a hand-validated body (invalid events are dropped, an
 invalid report is 400). Each event becomes one Workers Analytics Engine data point
 (dataset `pvc_rum`, binding `RUM`), and the answer is 204 (also when the write
 fails). `OPTIONS` answers 204 with the allow-listed origin echoed (`Vary: Origin`);
-anything else is 404. The Worker is self-contained (ADR-024): the limits that
+anything else on `/collect` is 405 with `Allow: POST, OPTIONS`, other paths 404. The Worker is self-contained (ADR-024): the limits that
 must match the client are duplicated with a comment.
 
 ### Data inventory
