@@ -4,13 +4,13 @@
  */
 
 import { expect, test } from './helpers/global-setup';
-import { BASE_URL, type LeafletWindow,MOBILE_VIEWPORT, setupMockRoutes, showAllTrades, VIEWPORT, waitForAppReady, waitForShopMap } from './helpers/layout-fixtures';
+import { type LeafletWindow,MOBILE_VIEWPORT, setupMockRoutes, showAllTrades, VIEWPORT, waitForAppReady, waitForShopMap } from './helpers/layout-fixtures';
 
 test.describe('CSS Layout - Matrix Dialog', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockRoutes(page);
         await page.setViewportSize(VIEWPORT);
-        await page.goto(BASE_URL);
+        await page.goto('./');
         await waitForAppReady(page);
     });
 
@@ -74,7 +74,7 @@ test.describe('CSS Layout - Map Dialog', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockRoutes(page);
         await page.setViewportSize(VIEWPORT);
-        await page.goto(BASE_URL);
+        await page.goto('./');
         await waitForAppReady(page);
         await showAllTrades(page);
     });
@@ -206,7 +206,7 @@ test.describe('Map Dialog - Leaflet Integration', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockRoutes(page);
         await page.setViewportSize(VIEWPORT);
-        await page.goto(BASE_URL);
+        await page.goto('./');
         await waitForAppReady(page);
         await showAllTrades(page);
     });
@@ -267,7 +267,7 @@ test.describe('Map Dialog - Player Markers Structure', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockRoutes(page);
         await page.setViewportSize(VIEWPORT);
-        await page.goto(BASE_URL);
+        await page.goto('./');
         await waitForAppReady(page);
         await showAllTrades(page);
     });
@@ -338,7 +338,7 @@ test.describe('Map Dialog - Backdrop Close Behavior', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockRoutes(page);
         await page.setViewportSize(VIEWPORT);
-        await page.goto(BASE_URL);
+        await page.goto('./');
         await waitForAppReady(page);
         await showAllTrades(page);
     });
