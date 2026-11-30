@@ -4,8 +4,8 @@
 import { expect } from '@playwright/test';
 
 import { SHOPS_OR_DATA_ROUTE_REGEX } from '../../tests/helpers/endpoints';
-import { setupColoredTileMocks, setupMultiWorldDataMock } from '../../tests/helpers/navigation-mocks';
 import { mockConfigRoute } from '../../tests/helpers/test-config';
+import { setupColoredTileMocks, setupMultiWorldDataMock } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
 
 const SELECTOR_TRADE_ROW = '.trade-row';
