@@ -113,6 +113,26 @@ export function isSelectable(suggestion: Suggestion | undefined): suggestion is 
 }
 
 /**
+ * Index to highlight when a list is shown with a wanted highlight: kept
+ * within the list and moved off a heading (to the next row, else the one
+ * before), so aria-activedescendant always names an option.
+ * @param suggestions - Rows of the list
+ * @param wanted - Wanted index; -1 for no highlight
+ * @returns Index of a selectable row, or -1
+ */
+export function resolveHighlight(suggestions: readonly Suggestion[], wanted: number): number {
+    if (wanted < 0) { return -1; }
+    const start = Math.min(wanted, suggestions.length - 1);
+    for (let index = start; index < suggestions.length; index++) {
+        if (isSelectable(suggestions[index])) { return index; }
+    }
+    for (let index = start - 1; index >= 0; index--) {
+        if (isSelectable(suggestions[index])) { return index; }
+    }
+    return -1;
+}
+
+/**
  * Index after moving the highlight one row (↓/↑), skipping headings. Moving
  * up from the first row leaves the list (-1); moving down from the last row
  * stays put.

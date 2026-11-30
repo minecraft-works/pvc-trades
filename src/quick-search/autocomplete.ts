@@ -35,6 +35,7 @@ import {
     getTypedSuggestions,
     type Mode,
     NO_MENU,
+    resolveHighlight,
     stepHighlight,
     type Submenu,
     type Suggestion,
@@ -178,7 +179,7 @@ export function createAutocomplete(
     function show(next: Mode, entries: readonly Suggestion[], highlight = -1): void {
         mode = entries.length > 0 ? next : CLOSED;
         suggestions = entries;
-        highlighted = Math.min(highlight, entries.length - 1);
+        highlighted = resolveHighlight(entries, highlight);
         renderList();
     }
 

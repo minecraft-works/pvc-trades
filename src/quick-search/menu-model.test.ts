@@ -9,6 +9,7 @@ import {
     getSubmenuQuery,
     getTypedSuggestions,
     type MenuEntry,
+    resolveHighlight,
     stepHighlight,
     type Suggestion,
 } from './menu-model.js';
@@ -19,6 +20,31 @@ const toggle: MenuEntry = { kind: 'toggle', label: 'In stock', detail: 'Alt+1', 
 
 // Categories heading, two rows, Filters heading, one row
 const menu: readonly Suggestion[] = [heading('Categories'), name('a'), name('b'), heading('Filters'), toggle];
+
+describe('resolveHighlight', () => {
+    test('keeps no highlight and a highlight on a row', () => {
+        expect(resolveHighlight(menu, -1)).toBe(-1);
+        expect(resolveHighlight(menu, 2)).toBe(2);
+    });
+
+    test('moves a highlight off a heading to the next row', () => {
+        expect(resolveHighlight(menu, 0)).toBe(1);
+        expect(resolveHighlight(menu, 3)).toBe(4);
+    });
+
+    test('keeps the highlight within a shorter list', () => {
+        expect(resolveHighlight(menu, 9)).toBe(4);
+    });
+
+    test('falls back to the row before a trailing heading', () => {
+        expect(resolveHighlight([name('a'), heading('Empty')], 1)).toBe(0);
+    });
+
+    test('has nothing to highlight in an empty list or one of headings', () => {
+        expect(resolveHighlight([], 0)).toBe(-1);
+        expect(resolveHighlight([heading('Only')], 0)).toBe(-1);
+    });
+});
 
 describe('stepHighlight', () => {
     test('skips headings going down and up', () => {
