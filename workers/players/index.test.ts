@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { PlayersDataSchema } from '../../src/types.js';
-import worker, { resetCache, STREAM_MAX_FAILURES, STREAM_MAX_MS, STREAM_PING_MS, STREAM_TICK_MS } from './index.js';
+import worker, { resetCache, STREAM_MAX_FAILURES, STREAM_MAX_MS, STREAM_PING_MS, STREAM_TICK_MS, UPSTREAM_TIMEOUT_MS } from './index.js';
 
 const env = { PLAYERS_UPSTREAM_URL: 'https://upstream.test/maps/tiles/players.json' };
+
+const STREAM_URL = 'https://pvc-players.test/stream';
 
 const VALID = { uuid: 'u-1', name: 'Steve', world: 'world', x: 10, y: 64, z: -20, yaw: 90 };
 
@@ -150,7 +152,7 @@ function readStream(response: Response): StreamReading {
 }
 
 function openStream(headers: Record<string, string> = {}): Promise<Response> {
-    return worker.fetch(new Request('https://pvc-players.test/stream', { headers }), env);
+    return worker.fetch(new Request(STREAM_URL, { headers }), env);
 }
 
 /**
@@ -306,7 +308,7 @@ describe('players worker stream lifetime', () => {
     test('answers HEAD on the stream with its headers and no body', async () => {
         const upstream = stubUpstream([VALID]);
 
-        const response = await worker.fetch(new Request('https://pvc-players.test/stream', { method: 'HEAD' }), env);
+        const response = await worker.fetch(new Request(STREAM_URL, { method: 'HEAD' }), env);
 
         expect(response.headers.get('Content-Type')).toContain('text/event-stream');
         expect(await response.text()).toBe('');
@@ -314,9 +316,73 @@ describe('players worker stream lifetime', () => {
     });
 
     test('allows the Last-Event-ID header across origins', async () => {
-        const response = await worker.fetch(new Request('https://pvc-players.test/stream', { method: 'OPTIONS' }), env);
+        const response = await worker.fetch(new Request(STREAM_URL, { method: 'OPTIONS' }), env);
 
         expect(response.status).toBe(204);
         expect(response.headers.get('Access-Control-Allow-Headers')).toBe('Last-Event-ID');
+    });
+});
+
+/**
+ * Upstream that never answers, not even when its request is aborted
+ * @returns The stubbed fetch
+ */
+function stubHangingUpstream() {
+    const upstream = vi.fn(() => new Promise<Response>(() => { /* never settles */ }));
+    vi.stubGlobal('fetch', upstream);
+    return upstream;
+}
+
+/**
+ * Execution context stand-in that counts what is kept alive
+ * @returns Context and the number of waitUntil calls
+ */
+function createContext(): { context: { waitUntil: (promise: Promise<unknown>) => void }; kept: () => number } {
+    const waitUntil = vi.fn<(promise: Promise<unknown>) => void>();
+    return { context: { waitUntil }, kept: () => waitUntil.mock.calls.length };
+}
+
+describe('players worker upstream failures', () => {
+    useStreamSetup();
+
+    test('a hanging upstream request fails after UPSTREAM_TIMEOUT_MS instead of blocking the JSON route', async () => {
+        stubHangingUpstream();
+
+        const pending = worker.fetch(get(), env);
+        await vi.advanceTimersByTimeAsync(UPSTREAM_TIMEOUT_MS);
+
+        const response = await pending;
+        expect(response.status).toBe(502);
+    });
+
+    test('an in-flight request older than the timeout is replaced, even if it never settles', async () => {
+        // The request that started it was cancelled with its timers, so nothing settles it
+        const upstream = vi.fn()
+            .mockImplementationOnce(() => new Promise<Response>(() => { /* never settles */ }))
+            .mockImplementation(() => Promise.resolve(Response.json({ players: [VALID] })));
+        vi.stubGlobal('fetch', upstream);
+        void worker.fetch(get(), env);
+        await vi.advanceTimersByTimeAsync(0);
+
+        vi.setSystemTime(Date.now() + UPSTREAM_TIMEOUT_MS + 1);
+        const players = await readPlayers(await worker.fetch(get(), env));
+
+        expect(players.map(player => player.name)).toEqual(['Steve']);
+        expect(upstream).toHaveBeenCalledTimes(2);
+    });
+
+    test('keeps the upstream request and the stream alive with waitUntil', async () => {
+        stubUpstream([VALID]);
+        const json = createContext();
+        await worker.fetch(get(), env, json.context);
+        expect(json.kept()).toBe(1);
+
+        resetCache();
+        const stream = createContext();
+        const reading = readStream(await worker.fetch(new Request(STREAM_URL), env, stream.context));
+        await vi.advanceTimersByTimeAsync(0);
+        // The stream's pump, and the upstream request it started
+        expect(stream.kept()).toBe(2);
+        await reading.reader.cancel();
     });
 });
