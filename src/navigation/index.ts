@@ -9,9 +9,9 @@ export {
 } from './live-navigation.js';
 export {
     createNavMapHandler,
-    createNavState,
     type NavMapHandler,
 } from './nav-map.js';
+export { createNavState } from './nav-state.js';
 export {
     createNavUpdatesHandler,
     type NavUpdatesHandler,

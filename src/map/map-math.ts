@@ -1,8 +1,18 @@
 /**
  * Map Coordinate Utilities
  *
- * Pure functions for Minecraft↔Leaflet coordinate conversions,
- * tile offsets, zoom calculations, and world-type detection.
+ * Pure map maths, one API for both maps (shop map and navigation map):
+ * - worlds: {@link isNether}, {@link getWorldId}, {@link getWorldDisplayName}
+ * - projection (Minecraft blocks ↔ Leaflet CRS.Simple, relative to a centre
+ *   tile): {@link toLeafletCoords}, {@link toLeafletCoordsRelative},
+ *   {@link fromLeafletCoordsRelative}
+ * - zoom and scale: {@link calculateFitZoom}, {@link getMarkerScale}, {@link getFlightSeconds}
+ * - distance: {@link clampToCircle}, {@link getEdgeMarkerSize}
+ *
+ * Block ↔ tile transforms live in `tile-coords.ts`; this module builds on them.
+ * The server's tile pyramid on a map (level per zoom, tile bounds and ranges)
+ * is in `tile-pyramid.ts`.
+ * `getTradeKey` is here for historical reasons (many modules import it).
  *
  * @module map/map-math
  */
@@ -123,37 +133,22 @@ export function getWorldId(world: string): string {
 }
 
 /**
- * Determine if the navigation map should switch to a different world.
+ * Get a human-readable display name for a world.
  *
- * @param previousWorld - The world the player was in before (normalized)
- * @param currentWorld - The world the player is now in (normalized)
- * @param currentMapWorld - The world the map is currently showing (normalized)
- * @param shopsInCurrentWorld - Number of uncompleted shops in the player's current world
- * @returns true if the map should switch to show the player's current world
+ * @param world - The raw world identifier
+ * @returns Display name for the world
+ *
+ * @example
+ * getWorldDisplayName('the_nether') // 'Nether'
  */
-export function shouldSwitchMapWorld(
-    previousWorld: string | undefined,
-    currentWorld: string,
-    currentMapWorld: string,
-    shopsInCurrentWorld: number
-): boolean {
-    // No previous position - can't determine if world changed
-    if (!previousWorld) {
-        return false;
+export function getWorldDisplayName(world: string): string {
+    if (world.includes('nether')) {
+        return 'Nether';
     }
-
-    // Player didn't change worlds
-    if (previousWorld === currentWorld) {
-        return false;
+    if (world.includes('end')) {
+        return 'The End';
     }
-
-    // Map is already showing the player's current world
-    if (currentWorld === currentMapWorld) {
-        return false;
-    }
-
-    // Player changed worlds AND map is showing different world AND there are shops in player's world
-    return shopsInCurrentWorld > 0;
+    return 'Overworld';
 }
 
 // ============================================================================
@@ -215,6 +210,27 @@ const MARKER_SCALE_PER_ZOOM = 0.25;
  */
 export function getMarkerScale(zoom: number): number {
     return Math.min(MARKER_SCALE_MAX, Math.max(MARKER_SCALE_MIN, 2 ** (zoom * MARKER_SCALE_PER_ZOOM)));
+}
+
+/** Flight to a player: seconds for a short hop, extra per doubling of the distance (in screens), and at most */
+const FLIGHT_MIN_SECONDS = 0.5;
+const FLIGHT_SECONDS_PER_DOUBLING = 0.25;
+const FLIGHT_MAX_SECONDS = 1.6;
+
+/**
+ * Flight time across a map: short hops are quick, long trips take a little longer.
+ *
+ * @param distancePx - Distance from the view centre to the destination, in pixels
+ * @param viewWidthPx - Width of the view, in pixels
+ * @returns Duration in seconds
+ *
+ * @example
+ * getFlightSeconds(0, 800)    // 0.5
+ * getFlightSeconds(800, 800)  // 0.75 (one screen away)
+ */
+export function getFlightSeconds(distancePx: number, viewWidthPx: number): number {
+    const screens = distancePx / Math.max(viewWidthPx, 1);
+    return Math.min(FLIGHT_MAX_SECONDS, FLIGHT_MIN_SECONDS + Math.log2(1 + screens) * FLIGHT_SECONDS_PER_DOUBLING);
 }
 
 /**
@@ -332,48 +348,21 @@ export function clampToCircle(
     };
 }
 
-// ============================================================================
-// Gestures
-// ============================================================================
-
-/** A pointer position on screen */
-export interface ScreenPoint {
-    readonly x: number;
-    readonly y: number;
-}
-
-/** Where a set of pointers is and how far apart they are */
-export interface PointerSpread {
-    readonly center: ScreenPoint;
-    /** Mean distance from the centre; 0 for a single pointer */
-    readonly spread: number;
-}
-
 /**
- * Centre and spread of the pointers on screen.
- * @param points - Pointer positions
- * @returns Centre and mean distance from it
+ * Size of a rim marker for a player off the round map: nearby players get a
+ * big dot, far away ones a small one.
+ *
+ * @param distance - Distance from the map centre, in map units
+ * @param visibleRadius - Radius of the round map, in map units
+ * @returns Dot size in pixels (4 to 12)
  *
  * @example
- * measurePointers([{ x: 0, y: 0 }, { x: 10, y: 0 }]) // { center: { x: 5, y: 0 }, spread: 5 }
+ * getEdgeMarkerSize(100, 100)   // 11
+ * getEdgeMarkerSize(1e6, 100)   // 4
  */
-export function measurePointers(points: readonly ScreenPoint[]): PointerSpread {
-    if (points.length === 0) { return { center: { x: 0, y: 0 }, spread: 0 }; }
-    const x = points.reduce((sum, point) => sum + point.x, 0) / points.length;
-    const y = points.reduce((sum, point) => sum + point.y, 0) / points.length;
-    const spread = points.length < 2
-        ? 0
-        : points.reduce((sum, point) => sum + Math.hypot(point.x - x, point.y - y), 0) / points.length;
-    return { center: { x, y }, spread };
-}
-
-/**
- * How much a pinch zooms: the change in spread, in zoom levels (one level is a factor 2).
- * @param before - Spread at the previous step
- * @param after - Spread now
- * @returns Zoom change, 0 when either spread is too small to measure
- */
-export function getPinchZoomDelta(before: number, after: number): number {
-    if (before < 1 || after < 1) { return 0; }
-    return Math.log2(after / before);
+export function getEdgeMarkerSize(distance: number, visibleRadius: number): number {
+    const minSize = 4;
+    const maxSize = 12;
+    const logScale = Math.log10(distance / visibleRadius + 1);
+    return Math.round(Math.max(minSize, maxSize - logScale * 4));
 }

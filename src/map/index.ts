@@ -1,26 +1,11 @@
 /**
  * Map Module Barrel Export
  * 
- * Exports map tile loading functionality.
+ * Exposes the shop map dialog handler. Other map code is imported from the
+ * module that defines it.
  * 
  * @module map
  */
-
-// Types
-export type {
-    LoadNavMapTilesOptions,
-    TileRange} from './tile-types.js';
-
-// Tile loader
-export {
-    calculateOverviewCoords,
-    loadTileToMap,
-    TILE_CONFIG} from './tile-loader.js';
-
-// Player utilities
-export {
-    fetchPlayers,
-    getPlayerWorld} from './players.js';
 
 // Shop Map Dialog
 export type {
