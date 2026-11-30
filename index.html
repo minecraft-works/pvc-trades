@@ -6,7 +6,7 @@
     <!-- The map server only serves tiles to requests without a foreign Referer -->
     <meta name="referrer" content="no-referrer">
     <!-- Keep the hosts in sync with config.json and src/map/players.ts (csp.test.ts checks them) -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://pvc-players.minecraft-works.workers.dev https://pvc-shops.minecraft-works.workers.dev https://pvc-history.minecraft-works.workers.dev https://pvc-telemetry.minecraft-works.workers.dev; img-src 'self' data: https://web.peacefulvanilla.club; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; require-trusted-types-for 'script'; trusted-types lit-html default;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://pvc-players.minecraft-works.workers.dev https://pvc-shops.minecraft-works.workers.dev https://pvc-history.minecraft-works.workers.dev https://pvc-telemetry.minecraft-works.workers.dev; img-src 'self' data: https://web.peacefulvanilla.club; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; require-trusted-types-for 'script'; trusted-types lit-html default service-worker;">
     <meta name="color-scheme" content="dark">
     <meta name="theme-color" content="#1a1a1a">
     <meta name="description" content="Search, compare and plan shopping routes for thousands of PeacefulVanilla Minecraft shop trades.">
@@ -19,6 +19,8 @@
     <meta name="twitter:description" content="Search, compare and plan shopping routes for thousands of PeacefulVanilla Minecraft shop trades.">
     <title>Shop Listings</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icons/app-180.png">
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>

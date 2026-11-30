@@ -109,7 +109,8 @@
     display: none;
 }
 
-.data-freshness.stale {
+.data-freshness.stale,
+.data-freshness.offline {
     color: var(--color-warning, #ffb74d);
 }
 

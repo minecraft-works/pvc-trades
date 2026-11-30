@@ -32,6 +32,7 @@ import {
     ShopDataSchema,
 } from '../types.js';
 import { buildValuation, type Valuation } from '../valuation/valuation.js';
+import { formatDataTime, type FreshnessState, freshnessText, storedTime } from './data-source.js';
 import { fetchShopPayload, getValidator, reuseInFlight } from './shop-fetch.js';
 
 // ============================================================================
@@ -99,7 +100,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
     let getDeviation = createDeviationCalculator(valuation);
     const newTradeKeys = new Set<string>();
     let refreshPoller: VisibilityPoller | undefined;
-    let lastUpdated: Date | undefined;
+    let lastUpdated: Readonly<Date> | undefined;
     /** Raw body of the last processed shop data, to skip refreshes that bring no changes */
     let lastPayload: string | undefined;
     /** Cache validator (ETag or Last-Modified) of the last processed shop data */
@@ -124,17 +125,26 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
     }
 
     /**
-     * Show when the shop data was last updated, and whether the latest refresh failed
-     * @param stale - True when the latest refresh failed and older data is shown
+     * Show when the shop data was last updated, whether the latest refresh
+     * failed, or that the service worker's stored copy is shown while offline
+     * @param state - Fresh, refresh failed (older data shown), or offline
      */
-    function showFreshness(stale: boolean): void {
+    function showFreshness(state: FreshnessState): void {
         const element = document.querySelector('#data-freshness');
         if (!element || !lastUpdated) { return; }
-        const time = lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        element.textContent = stale
-            ? `Shop data from ${time} · refresh failed, retrying`
-            : `Shop data updated ${time}`;
-        element.classList.toggle('stale', stale);
+        element.textContent = freshnessText(state, formatDataTime(lastUpdated, Date.now()));
+        element.classList.toggle('stale', state === 'stale');
+        element.classList.toggle('offline', state === 'offline');
+    }
+
+    /**
+     * Note the time of data that a refresh loaded and show it: now for fresh
+     * data; for the service worker's stored copy (the network failed) the time it was stored
+     * @param storedAt - When the stored copy was stored, undefined for fresh data
+     */
+    function markLoaded(storedAt: Readonly<Date> | undefined): void {
+        lastUpdated = storedAt ?? new Date();
+        showFreshness(storedAt ? 'offline' : 'fresh');
     }
 
     /**
@@ -145,9 +155,14 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
      */
     async function refreshOnce(signal: AbortSignal = AbortSignal.timeout(DATA_REFRESH.FETCH_TIMEOUT_MS)): Promise<number> {
         try {
+            let storedAt: Readonly<Date> | undefined;
             const result = await fetchShopPayload({
                 url: getConfig().dataUrl,
-                fetch: (input, init) => fetch(input, init),
+                fetch: async (input, init) => {
+                    const response = await fetch(input, init);
+                    storedAt = storedTime(response.headers, Date.now());
+                    return response;
+                },
                 signal,
                 lastValidator,
                 lastPayload,
@@ -155,13 +170,12 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
 
             if (result.kind === 'failed') {
                 console.warn('Failed to refresh shop data:', result.status);
-                showFreshness(true);
+                showFreshness('stale');
                 return 0;
             }
             if (result.kind === 'unchanged') {
                 lastValidator = result.validator;
-                lastUpdated = new Date();
-                showFreshness(false);
+                markLoaded(storedAt);
                 return newTradeKeys.size;
             }
 
@@ -169,7 +183,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             const parsed = ShopDataSchema.safeParse(json);
             if (!parsed.success) {
                 console.warn('Invalid shop data format');
-                showFreshness(true);
+                showFreshness('stale');
                 return 0;
             }
 
@@ -196,8 +210,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             // Refresh the search results
             deps.search();
 
-            lastUpdated = new Date();
-            showFreshness(false);
+            markLoaded(storedAt);
 
             const newTradeCount = newTradeKeys.size;
             if (newTradeCount > 0) {
@@ -207,7 +220,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             return newTradeCount;
         } catch (error) {
             console.warn('Error refreshing shop data:', error);
-            showFreshness(true);
+            showFreshness('stale');
             return 0;
         }
     }
@@ -235,9 +248,9 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
     /**
      * Fetch everything the first render needs. Only the shop data waits for
      * the config (it has the data URL); the other files load alongside it.
-     * @returns Shop data body, its cache validator, shops and mapping rules
+     * @returns Shop data body, its cache validator and stored time (see {@link storedTime}), shops and mapping rules
      */
-    async function fetchInitialData(): Promise<{ payload: string; validator: string | undefined; shops: readonly Shop[]; rules: MappingRule[] }> {
+    async function fetchInitialData(): Promise<{ payload: string; validator: string | undefined; storedAt: Readonly<Date> | undefined; shops: readonly Shop[]; rules: MappingRule[] }> {
         const mappingRequest = fetch('trade_conversions.json');
         const dataRequest = loadConfig().then(() => fetch(getConfig().dataUrl));
         const [dataResponse, mappingResponse] = await Promise.all([
@@ -261,7 +274,13 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
         if (!dataParsed.success || !mappingParsed.success) {
             throw new Error('Invalid shop data or mapping rules format');
         }
-        return { payload, validator: getValidator(dataResponse.headers), shops: dataParsed.data.data, rules: mappingParsed.data };
+        return {
+            payload,
+            validator: getValidator(dataResponse.headers),
+            storedAt: storedTime(dataResponse.headers, Date.now()),
+            shops: dataParsed.data.data,
+            rules: mappingParsed.data,
+        };
     }
 
     /** Refresh in the background while the page is visible, without overlapping refreshes */
@@ -299,10 +318,14 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
 
             deps.search(); // Show all trades on load
 
-            lastUpdated = new Date();
-            showFreshness(false);
+            // The service worker's stored copy shows at once; a refresh then fetches the current data
+            lastUpdated = initial.storedAt ?? new Date();
+            showFreshness('fresh');
 
             startRefreshing();
+            if (initial.storedAt) { void refreshShopData(); }
+            // Back online: refresh at once rather than at the next interval
+            globalThis.addEventListener('online', () => { void refreshShopData(); });
 
             // Expose refreshShopData for E2E tests (dev server and `--mode e2e` builds, not production)
             if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {

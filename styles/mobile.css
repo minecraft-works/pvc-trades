@@ -174,8 +174,8 @@
         text-align: left;
     }
 
-    /* Only worth the space when a refresh failed */
-    .data-freshness:not(.stale) {
+    /* Only worth the space when a refresh failed or the app is offline */
+    .data-freshness:not(.stale, .offline) {
         display: none;
     }
 
