@@ -8,7 +8,7 @@ const BASE = '/pvc-trades/';
 
 /** Player list URL of the map server configured in config.json */
 function playersUpstreamUrl(): string {
-    const config = JSON.parse(readFileSync('config.json', 'utf8')) as { squaremap: { baseUrl: string } };
+    const config = JSON.parse(readFileSync('public/config.json', 'utf8')) as { squaremap: { baseUrl: string } };
     return `${config.squaremap.baseUrl}/tiles/players.json`;
 }
 

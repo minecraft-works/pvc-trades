@@ -13,7 +13,7 @@ const CONFIG_JSON = 'config.json';
 
 describe('config.json file validation', () => {
     test('dataUrl points to remote API, not a local file', async () => {
-        const raw = await readFile(path.resolve(__dirname, '..', CONFIG_JSON), 'utf8');
+        const raw = await readFile(path.resolve(__dirname, '..', 'public', CONFIG_JSON), 'utf8');
         const json: unknown = JSON.parse(raw);
         const result = AppConfigSchema.safeParse(json);
         expect(result.success).toBe(true);
