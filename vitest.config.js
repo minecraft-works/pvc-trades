@@ -1,6 +1,10 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+    // Build-time constants that vite.config.ts defines for the app
+    define: {
+        __BUILD_ID__: JSON.stringify('test'),
+    },
     test: {
         include: ['src/**/*.test.ts', 'tools/**/*.test.ts', 'workers/**/*.test.ts'],
         exclude: ['tests/**', 'node_modules/**'],

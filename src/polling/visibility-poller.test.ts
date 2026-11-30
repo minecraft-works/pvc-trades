@@ -168,6 +168,76 @@ describe('createVisibilityPoller', () => {
         poller.stop();
     });
 
+    test('polls at the hidden interval while hidden, and at the normal one when visible again', async () => {
+        const run = vi.fn();
+        const fakeDocument = createFakeDocument();
+        const poller = createVisibilityPoller({ run, intervalMs: 1000, hiddenIntervalMs: 5000, document: fakeDocument });
+        poller.start();
+        fakeDocument.setVisibility('hidden');
+        await vi.advanceTimersByTimeAsync(4999);
+        expect(run).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(5001);
+        expect(run).toHaveBeenCalledTimes(2);
+
+        fakeDocument.setVisibility('visible');
+        expect(run).toHaveBeenCalledTimes(3);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(run).toHaveBeenCalledTimes(4);
+        poller.stop();
+    });
+
+    test('polls at the hidden interval when started while hidden', async () => {
+        const run = vi.fn();
+        const fakeDocument = createFakeDocument();
+        fakeDocument.setVisibility('hidden');
+        const poller = createVisibilityPoller({ run, intervalMs: 1000, hiddenIntervalMs: 3000, document: fakeDocument });
+        poller.start();
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(run).toHaveBeenCalledTimes(1);
+        poller.stop();
+    });
+
+    test('setHiddenIntervalMs starts and stops polling while hidden at once', async () => {
+        const run = vi.fn();
+        const fakeDocument = createFakeDocument();
+        const poller = createVisibilityPoller({ run, intervalMs: 1000, document: fakeDocument });
+        poller.start();
+        fakeDocument.setVisibility('hidden');
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(run).not.toHaveBeenCalled();
+
+        poller.setHiddenIntervalMs(2000);
+        await vi.advanceTimersByTimeAsync(4000);
+        expect(run).toHaveBeenCalledTimes(2);
+
+        poller.setHiddenIntervalMs(undefined);
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(run).toHaveBeenCalledTimes(2);
+        poller.stop();
+    });
+
+    test('setHiddenIntervalMs leaves the visible schedule and a stopped poller alone', async () => {
+        const run = vi.fn();
+        const fakeDocument = createFakeDocument();
+        const poller = createVisibilityPoller({ run, intervalMs: 1000, document: fakeDocument });
+        poller.start();
+        await vi.advanceTimersByTimeAsync(500);
+        poller.setHiddenIntervalMs(5000);
+        await vi.advanceTimersByTimeAsync(500);
+        expect(run).toHaveBeenCalledTimes(1);
+
+        poller.stop();
+        fakeDocument.setVisibility('hidden');
+        poller.setHiddenIntervalMs(100);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(run).toHaveBeenCalledTimes(1);
+
+        poller.start();
+        await vi.advanceTimersByTimeAsync(100);
+        expect(run).toHaveBeenCalledTimes(2);
+        poller.stop();
+    });
+
     test('a poll that throws synchronously does not block the next one', async () => {
         const run = vi.fn(() => { throw new Error('boom'); });
         const poller = createVisibilityPoller({ run, intervalMs: 1000, document: createFakeDocument() });

@@ -7,12 +7,25 @@
 
 import { test as base } from '@playwright/test';
 
+import { mockDefaultEndpoints } from './default-endpoint-mocks.js';
+
+/** Fixtures added to Playwright's */
+interface SpecFixtures {
+    /** Bodies of the telemetry beacons the page sent (mocked, see mockDefaultEndpoints) */
+    telemetryBeacons: string[];
+}
+
 /**
- * Extended test with animation disabling.
+ * Extended test with animation disabling and the default endpoint mocks.
  * Import this instead of `@playwright/test` in spec files to get animations disabled.
  */
-export const test = base.extend({
-    page: async ({ page }, use) => {
+export const test = base.extend<SpecFixtures>({
+    // eslint-disable-next-line no-empty-pattern
+    telemetryBeacons: async ({}, use) => {
+        await use([]);
+    },
+    page: async ({ page, telemetryBeacons }, use) => {
+        await mockDefaultEndpoints(page, telemetryBeacons);
         // Disable animations for faster, more stable tests
         await page.addInitScript(() => {
             // JS flag checked by shouldDisableAnimations() in types.ts

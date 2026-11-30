@@ -44,6 +44,10 @@ export const TILE_ROUTE_PATTERN = `**/tiles/**/*.${TILE_FORMAT}` as const;
 export interface TestConfigOverrides {
     dataUrl?: string;
     dataRefreshMs?: number;
+    /** Unset (the default) hides price history */
+    historyUrl?: string;
+    /** Unset (the default) disables telemetry */
+    telemetryUrl?: string;
     squaremap?: Partial<AppConfig['squaremap']>;
     analysis?: Partial<AppConfig['analysis']>;
 }

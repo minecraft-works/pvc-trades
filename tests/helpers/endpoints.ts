@@ -3,8 +3,20 @@
  * @module tests/helpers/endpoints
  */
 
-/** Glob matching the live player positions endpoint. */
-export const PLAYERS_ROUTE_PATTERN = '**/pvc-players.minecraft-works.workers.dev**';
+/**
+ * Matches the live player positions endpoint, but not its `/stream`: the stream keeps its
+ * default mock (404, see {@link PLAYERS_STREAM_ROUTE_PATTERN}) whatever a test registers here.
+ */
+export const PLAYERS_ROUTE_PATTERN = /pvc-players\.minecraft-works\.workers\.dev(?!\/stream)/;
+
+/** Glob matching the live player positions stream (Server-Sent Events). */
+export const PLAYERS_STREAM_ROUTE_PATTERN = '**/pvc-players.minecraft-works.workers.dev/stream**';
+
+/** Glob matching the price history Worker (config `historyUrl`). */
+export const HISTORY_ROUTE_PATTERN = '**/pvc-history.minecraft-works.workers.dev/**';
+
+/** Glob matching the real-user monitoring Worker (config `telemetryUrl`). */
+export const TELEMETRY_ROUTE_PATTERN = '**/pvc-telemetry.minecraft-works.workers.dev/**';
 
 /** Glob matching the shops data endpoint. */
 export const SHOPS_ROUTE_PATTERN = '**/pvc-shops.minecraft-works.workers.dev/**';
