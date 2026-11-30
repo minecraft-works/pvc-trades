@@ -10,9 +10,9 @@ import {
     getAllCartStops,
     syncNavProgressWithCart,
 } from '../cart/index.js';
-import { getTradeKey } from '../map/map-math.js';
 import { createLiveNavigationHandler, createNavMapHandler, createNavState, createNavUpdatesHandler, createShopTooltipHandler } from '../navigation/index.js';
 import { cartStore, getConfig, navigationStore, playerPositionService } from '../stores/index.js';
+import { getTradeKey } from '../trade-key.js';
 import type { App, Navigation } from './app.js';
 import { switchTab } from './cart-tabs.js';
 import { getElement } from './dom.js';

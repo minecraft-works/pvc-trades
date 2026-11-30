@@ -81,9 +81,9 @@ export function createLiveNavigationHandler(state: NavState, deps: LiveNavigatio
     function initMapAndStartTracking(feed: PlayerFeed): void {
         const route = deps.computeRoute(navigationStore.playerPosition, true);
         state.currentRoute = route;
-        const playerWorld = navigationStore.playerPosition?.world;
-        debugNavigation('Initializing map stops=%d targetWorld=%s worlds=%o', route.length, playerWorld, [...new Set(route.map(stop => getWorldId(stop.world)))]);
-        deps.navMapHandler.initNavigationMapDialog(route, playerWorld);
+        debugNavigation('Initializing map stops=%d viewWorld=%s playerWorld=%s worlds=%o', route.length, navigationStore.viewWorld,
+            navigationStore.playerPosition?.world, [...new Set(route.map(stop => getWorldId(stop.world)))]);
+        deps.navMapHandler.initNavigationMapDialog(route);
 
         if (navigationStore.mode === 'follow' && navigationStore.playerPosition) {
             deps.navUpdatesHandler.centerMapOnPlayer();
