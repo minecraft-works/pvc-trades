@@ -8,8 +8,8 @@
  * @module valuation/flips
  */
 
-import { getTradeKey } from '../map/map-math.js';
 import { calculateRouteDistance } from '../routing/route-optimizer.js';
+import { getTradeKey } from '../trade-key.js';
 import type { Trade } from '../types.js';
 import { getPairKey, getPairPrice, type PairLot } from './item-identity.js';
 

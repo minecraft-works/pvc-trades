@@ -3,7 +3,7 @@
  */
 import { describe, expect, test } from 'vitest';
 
-import { getTradeKey } from '../map/map-math.js';
+import { getTradeKey } from '../trade-key.js';
 import type { FavoriteItem, Trade, TradeSnapshot } from '../types.js';
 import { computeDashboardData, formatRelativeTime } from './dashboard-data.js';
 
