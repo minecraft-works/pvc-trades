@@ -137,6 +137,12 @@ export const CONTEXT_MENU = {
     LONG_PRESS_TOLERANCE_PX: 10,
 } as const;
 
+/** The + (add to cart) button of a trade row */
+export const CART_BUTTON = {
+    /** How long the button shows the "added" flash */
+    ADDED_FLASH_MS: 200,
+} as const;
+
 // ============================================================================
 // CSS Classes
 // ============================================================================
