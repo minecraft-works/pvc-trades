@@ -11,8 +11,7 @@ export {
     openDialog,
     setupDialogBackdropClose} from './dialog-utilities.js';
 
-// Trade details dialog
-export { createTradeDetailsHandler } from './trade-details.js';
+// The trade details dialog is loaded on demand: import('./trade-details.js')
 
 // Shop map helpers
 export {
