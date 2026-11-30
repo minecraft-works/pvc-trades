@@ -9,21 +9,15 @@ import { refreshCartButtonStates } from '../cart/cart-actions.js';
 import { showCartImport } from '../cart/cart-import-dialog.js';
 import { decodeShare } from '../cart/share-codec.js';
 import { mergeCarts, resolveShare } from '../cart/share-resolve.js';
-import { SHOPS_LOADED_EVENT } from '../constants.js';
 import { showToast } from '../rendering/toast.js';
 import { cartStore, navigationStore } from '../stores/index.js';
 import type { App } from './app.js';
-import { openCartDialog } from './cart-setup.js';
-import { switchTab } from './cart-tabs.js';
 
-/**
- * Wait for the shop data, which a link is compared with
- * @param app - The app's handlers
- * @returns Settles once the trades are loaded (also after a failed first load that is retried)
- */
-function shopsLoaded(app: App): Promise<void> {
-    if (app.dataLoader.getAllTrades().length > 0) { return Promise.resolve(); }
-    return new Promise(resolve => { document.addEventListener(SHOPS_LOADED_EVENT, () => { resolve(); }, { once: true }); });
+/** Show the cart dialog on its Cart tab, through its own buttons (no import of the cart setup, which loads this chunk) */
+function showCart(): void {
+    refreshCartButtonStates();
+    document.querySelector<HTMLElement>('#tab-cart')?.click();
+    document.querySelector<HTMLElement>('#open-cart')?.click();
 }
 
 /**
@@ -39,16 +33,11 @@ export async function openSharedLink(text: string, app: App): Promise<void> {
         showToast({ message: 'This cart link is invalid or too long', tone: 'alert' });
         return;
     }
-    await shopsLoaded(app);
+    await app.dataLoader.whenLoaded();
     const resolved = resolveShare(payload, {
         byKey: key => app.dataLoader.getTradeByKey(key),
         all: () => app.dataLoader.getAllTrades(),
     });
-    const done = (): void => {
-        refreshCartButtonStates();
-        switchTab(app, 'cart');
-        openCartDialog(app, false);
-    };
     showCartImport({
         resolved,
         title: payload.n,
@@ -56,11 +45,11 @@ export async function openSharedLink(text: string, app: App): Promise<void> {
         onReplace: () => {
             cartStore.replaceAll(resolved.items);
             navigationStore.resetProgress();
-            done();
+            showCart();
         },
         onAdd: () => {
             cartStore.replaceAll(mergeCarts(cartStore.items, resolved.items));
-            done();
+            showCart();
         },
     });
 }

@@ -6,7 +6,6 @@
  * @module cart/cart-share
  */
 
-import { SHARE_FRAGMENT_PREFIX } from '../constants.js';
 import { getElement } from '../rendering/dom.js';
 import { showToast } from '../rendering/toast.js';
 import { cartStore } from '../stores/index.js';
@@ -24,7 +23,7 @@ async function buildCartLink(): Promise<string | undefined> {
     const items = cartStore.items.filter(item => item.quantity > 0);
     const encoded = await encodeShare({ i: items.map(item => [getTradeKey(item.trade), item.quantity]) });
     const { origin, pathname } = globalThis.location;
-    return encoded === undefined ? undefined : `${origin}${pathname}${SHARE_FRAGMENT_PREFIX}${encoded}`;
+    return encoded === undefined ? undefined : `${origin}${pathname}${SHARE.FRAGMENT_PREFIX}${encoded}`;
 }
 
 /**
@@ -43,7 +42,18 @@ async function shareWithSystem(url: string): Promise<boolean> {
 }
 
 /**
- * Show the link in a field, selected, for when nothing can copy it
+ * Hide the link field and forget the link
+ */
+function hideLinkField(): void {
+    const field = getElement<HTMLInputElement>('share-cart-url');
+    field.hidden = true;
+    field.value = '';
+}
+
+/**
+ * Show the link in a field, selected, for when nothing can copy it. The field
+ * goes away again when the cart changes or its dialog closes, so a stale link
+ * cannot be copied.
  * @param url - The link
  */
 function showLinkField(url: string): void {
@@ -52,6 +62,14 @@ function showLinkField(url: string): void {
     field.hidden = false;
     field.focus();
     field.select();
+    const unsubscribe = cartStore.onChange(() => {
+        unsubscribe();
+        hideLinkField();
+    });
+    getElement('cart-dialog').addEventListener('close', () => {
+        unsubscribe();
+        hideLinkField();
+    }, { once: true });
 }
 
 /**
@@ -59,13 +77,14 @@ function showLinkField(url: string): void {
  * clipboard (with a toast), else a field to copy from.
  */
 export async function shareCart(): Promise<void> {
+    hideLinkField();
     const url = await buildCartLink();
     if (url === undefined) {
         showToast({ message: `This cart is too large to share (up to ${SHARE.MAX_ITEMS} trades)`, tone: 'alert' });
         return;
     }
     if (await shareWithSystem(url)) { return; }
-    const long = url.length - SHARE_FRAGMENT_PREFIX.length > SHARE.WARN_CHARS;
+    const long = url.length - SHARE.FRAGMENT_PREFIX.length > SHARE.WARN_CHARS;
     try {
         await navigator.clipboard.writeText(url);
         showToast({ message: long ? 'Link copied. It is long: some chat apps cut long links' : 'Link copied' });

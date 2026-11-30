@@ -151,12 +151,6 @@ export const TOAST = {
     MAX_VISIBLE: 3,
 } as const;
 
-/** The URL fragment a shared cart travels in, followed by `<version>.<payload>` (ADR-031; limits: src/cart/share-limits.ts) */
-export const SHARE_FRAGMENT_PREFIX = '#cart=';
-
-/** Fired on `document` when the shop data has loaded for the first time, for code that waited for it (ADR-031) */
-export const SHOPS_LOADED_EVENT = 'shops-loaded';
-
 /** The + (add to cart) button of a trade row */
 export const CART_BUTTON = {
     /** How long the button shows the "added" flash */

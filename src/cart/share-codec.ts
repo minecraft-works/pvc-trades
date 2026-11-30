@@ -18,14 +18,16 @@ import { z } from 'zod/mini';
 import { SHARE } from './share-limits.js';
 
 const ShareItemSchema = z.tuple([
-    z.string().check(z.maxLength(SHARE.MAX_KEY_CHARS)),
+    z.string(),
     z.int().check(z.gte(1), z.lte(SHARE.MAX_QUANTITY)),
 ]);
 
+// Length limits are checked in `validate`: zod's maxLength check would add to the initial bundle,
+// where the shared zod code lives
 const SharePayloadSchema = z.object({
-    i: z.array(ShareItemSchema).check(z.minLength(1), z.maxLength(SHARE.MAX_ITEMS)),
+    i: z.array(ShareItemSchema).check(z.minLength(1)),
     o: z.optional(z.array(z.int().check(z.nonnegative()))),
-    n: z.optional(z.string().check(z.maxLength(SHARE.MAX_TITLE_CHARS))),
+    n: z.optional(z.string()),
 });
 
 /** What a link carries (the JSON of format version 1) */
@@ -54,8 +56,11 @@ function isPermutation(order: readonly number[], itemCount: number): boolean {
 function validate(value: unknown): SharePayload | undefined {
     const parsed = SharePayloadSchema.safeParse(value);
     if (!parsed.success) { return undefined; }
-    const { o: order } = parsed.data;
-    return order === undefined || isPermutation(order, parsed.data.i.length) ? parsed.data : undefined;
+    const { i: items, o: order, n: title } = parsed.data;
+    const withinLimits = items.length <= SHARE.MAX_ITEMS
+        && items.every(([key]) => key.length <= SHARE.MAX_KEY_CHARS)
+        && (title ?? '').length <= SHARE.MAX_TITLE_CHARS;
+    return withinLimits && (order === undefined || isPermutation(order, items.length)) ? parsed.data : undefined;
 }
 
 /**

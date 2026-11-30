@@ -63,6 +63,19 @@ Given('the browser has no system share sheet but can use the clipboard', async (
     });
 });
 
+Given('the browser has no system share sheet and refuses clipboard access', async ({ page }) => {
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+        Object.defineProperty(navigator.clipboard, 'writeText', { value: () => Promise.reject(new Error('denied')), configurable: true });
+    });
+});
+
+const SHARE_CODE = /share-lazy/;
+
+Given('the code for opening cart links cannot be loaded', async ({ page }) => {
+    await page.route(SHARE_CODE, route => route.abort());
+});
+
 Given('the browser has a system share sheet that records what it is given', async ({ page }) => {
     await page.addInitScript(() => {
         const shared: unknown[] = [];
@@ -80,6 +93,18 @@ Given('the browser has a system share sheet that records what it is given', asyn
 
 When('I click the share button', async ({ page }) => {
     await page.locator('#share-cart').click();
+});
+
+When('the code for opening cart links can be loaded again', async ({ page }) => {
+    await page.unroute(SHARE_CODE);
+});
+
+When('I choose {string} in the message', async ({ page }, label: string) => {
+    await page.locator('#toast-region .toast').getByRole('button', { name: label, exact: true }).click();
+});
+
+When('I add one more of the trade in the cart dialog', async ({ page }) => {
+    await page.locator('#cart-dialog .qty-plus').first().click();
 });
 
 When('I open a link to {int} of the {string} trade', async ({ page }, quantity: number, name: string) => {
@@ -136,6 +161,17 @@ Then('the share sheet should have been given a link to the {string} trade', asyn
     expect(url.startsWith(new URL('./', page.url()).href)).toBe(true);
     const payload = await decodeShare(url.slice(url.indexOf(FRAGMENT) + FRAGMENT.length));
     expect(payload?.i[0]?.[0]).toContain(keyPartOf(name));
+});
+
+Then('the cart link field should show a link', async ({ page }) => {
+    const field = page.locator('#share-cart-url');
+    await expect(field).toBeVisible();
+    await expect(field).toHaveValue(/#cart=1z\./);
+});
+
+Then('the cart link field should be hidden', async ({ page }) => {
+    await expect(page.locator('#share-cart-url')).toBeHidden();
+    await expect(page.locator('#share-cart-url')).toHaveValue('');
 });
 
 Then('the share button should be hidden', async ({ page }) => {

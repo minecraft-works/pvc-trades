@@ -77,7 +77,18 @@ function indexByPlace(trades: readonly Trade[]): Map<string, { trade: Trade; key
 }
 
 /**
- * Find the trade that replaced a vanished one: same shop and result. If the
+ * The extras of a trade key (`#hash` of lore, enchantments, shulker contents), which a
+ * price change leaves as it is
+ * @param key - Trade key
+ * @returns `#hash`, or '' for a trade without extras
+ */
+function extrasOf(key: string): string {
+    const extras = key.indexOf('#', key.lastIndexOf('|'));
+    return extras === -1 ? '' : key.slice(extras);
+}
+
+/**
+ * Find the trade that replaced a vanished one: same shop, result and extras. If the
  * cost item is the same too, only the amounts changed. Only a clear match counts.
  * @param key - Key from the link
  * @param candidates - Trades of that shop not in the link or already taken
@@ -85,7 +96,8 @@ function indexByPlace(trades: readonly Trade[]): Map<string, { trade: Trade; key
  */
 function findReplacement(key: string, candidates: readonly { trade: Trade; key: string }[]): Trade | undefined {
     const place = placeOf(key) ?? '';
-    const sameResult = candidates.filter(entry => key.startsWith(`${place}${entry.trade.resultName},`));
+    const extras = extrasOf(key);
+    const sameResult = candidates.filter(entry => key.startsWith(`${place}${entry.trade.resultName},`) && extrasOf(entry.key) === extras);
     const sameCost = sameResult.filter(entry => key.startsWith(`${place}${entry.trade.resultName},${entry.trade.costName}|`));
     const [only, ...others] = sameCost.length > 0 ? sameCost : sameResult;
     return only !== undefined && others.length === 0 ? only.trade : undefined;

@@ -17,6 +17,7 @@ import { navigationStore } from '../stores/index.js';
 import type { App } from './app.js';
 import { restoreActiveTab } from './cart-tabs.js';
 import { getElement } from './dom.js';
+import { shareCartClicked } from './share-setup.js';
 
 /** Time the clear-cart button waits for a confirming second click */
 const CLEAR_CART_CONFIRM_MS = 4000;
@@ -72,6 +73,10 @@ export function setupCartDialog(app: App): void {
         cartDialog.close();
     });
     setupClearCartButton(cartDialog);
+    // One listener for the buttons that do their work in lazy code
+    cartDialog.addEventListener('click', (event) => {
+        if (event.target instanceof Element && event.target.closest('#share-cart')) { shareCartClicked(); }
+    });
 }
 
 /**
