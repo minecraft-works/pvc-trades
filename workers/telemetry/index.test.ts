@@ -181,13 +181,20 @@ describe('telemetry worker: preflight and routing', () => {
         expect(foreign.headers.get(ALLOW_ORIGIN)).toBeNull();
     });
 
-    test('answers 404 for other paths and methods', async () => {
+    test('answers 404 for other paths', async () => {
         const { env } = makeEnv();
 
         const otherPath = await worker.fetch(post(report([VITAL]), APP_HEADERS, '/'), env);
-        const otherMethod = await worker.fetch(new Request(`${WORKER_URL}/collect`), env);
 
         expect(otherPath.status).toBe(404);
-        expect(otherMethod.status).toBe(404);
+    });
+
+    test('answers 405 with the allowed methods for other methods on /collect', async () => {
+        const { env } = makeEnv();
+
+        const response = await worker.fetch(new Request(`${WORKER_URL}/collect`), env);
+
+        expect(response.status).toBe(405);
+        expect(response.headers.get('Allow')).toBe('POST, OPTIONS');
     });
 });
