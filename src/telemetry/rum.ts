@@ -6,9 +6,10 @@
  * @module telemetry/rum
  */
 
-import { type BatchContext, buildBatch, collectUrl, type VitalEvent, type VitalName, type VitalRating } from './batch.js';
+import { type BatchContext, buildBatch, collectUrl, type VitalName, type VitalRating } from './batch.js';
 import { isOptedOut } from './consent.js';
 import type { ErrorBuffer } from './error-buffer.js';
+import { createVitalsQueue } from './vitals-queue.js';
 
 /** What the reporter needs from the app */
 export interface RumOptions {
@@ -48,13 +49,13 @@ function send(url: string, body: string): void {
  * @param options - The endpoint, the error buffer and the sampling decision
  */
 export async function startRum(options: RumOptions): Promise<void> {
-    const vitals = new Map<VitalName, VitalEvent>();
+    const queue = createVitalsQueue();
     let navigation: string | undefined;
 
     if (options.vitals) {
         const { onCLS, onFCP, onINP, onLCP, onTTFB } = await import('web-vitals');
         const record = (metric: { name: VitalName; value: number; rating: string; navigationType: string }): void => {
-            vitals.set(metric.name, { n: metric.name, v: metric.value, r: RATINGS[metric.rating] ?? 'p' });
+            queue.record({ n: metric.name, v: metric.value, r: RATINGS[metric.rating] ?? 'p' }, metric.navigationType);
             navigation = metric.navigationType;
         };
         for (const observe of [onLCP, onINP, onCLS, onFCP, onTTFB]) {
@@ -70,9 +71,9 @@ export async function startRum(options: RumOptions): Promise<void> {
             connection: effectiveConnectionType(),
             origin: location.origin,
         };
+        const vitals = queue.take();
         // Reports turned off in the privacy dialog stop at once, not at the next page view
-        const body = isOptedOut() ? undefined : buildBatch(context, { vitals: [...vitals.values()], errors: options.buffer.errors });
-        vitals.clear();
+        const body = isOptedOut() ? undefined : buildBatch(context, { vitals, errors: options.buffer.errors });
         options.buffer.errors.length = 0;
         if (body !== undefined) { send(options.url, body); }
     };

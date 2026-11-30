@@ -332,7 +332,7 @@ export default tseslint.config(
     },
     // The telemetry reporter keeps small mutable state (the error buffer, the events of a page view)
     {
-        files: ['src/telemetry/batch.ts', 'src/telemetry/error-buffer.ts', 'src/telemetry/rum.ts', 'src/telemetry/session.ts', 'src/telemetry/privacy-dialog.ts'],
+        files: ['src/telemetry/batch.ts', 'src/telemetry/error-buffer.ts', 'src/telemetry/rum.ts', 'src/telemetry/session.ts', 'src/telemetry/privacy-dialog.ts', 'src/telemetry/vitals-queue.ts'],
         rules: {
             'functional/immutable-data': 'off',
             'functional/no-let': 'off',
