@@ -32,7 +32,7 @@ reports/
 .stryker-tmp/
 
 lint-output.txt
-src/chatlog.json
+tools/chatlog/chatlog.json
 chatlog-parsed.txt
 
 eslint-out.txt

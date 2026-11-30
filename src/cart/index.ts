@@ -1,13 +1,17 @@
+export {
+    cleanupZeroQuantityItems,
+    clearCart,
+    refreshCartButtonStates,
+    updateCartBadge,
+} from './cart-actions.js';
 export type {
     CartDialogHandler,
 } from './cart-dialog.js';
 export {
-    cleanupZeroQuantityItems,
-    clearCart,
-    computeRoute,
     createCartDialogHandler,
-    getAllCartStops,
-    refreshCartButtonStates,
-    syncNavProgressWithCart,
-    updateCartBadge,
 } from './cart-dialog.js';
+export {
+    computeRoute,
+    getAllCartStops,
+    syncNavProgressWithCart,
+} from './cart-route.js';

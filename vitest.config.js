@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
     test: {
-        include: ['src/**/*.test.ts', 'workers/**/*.test.ts'],
+        include: ['src/**/*.test.ts', 'tools/**/*.test.ts', 'workers/**/*.test.ts'],
         exclude: ['tests/**', 'node_modules/**'],
         coverage: {
             provider: 'v8',
@@ -21,15 +21,14 @@ export default defineConfig({
                 'src/dashboard/dashboard-ui.ts',
                 'src/data-loader/**/*.ts',
                 // DOM/Leaflet code is covered by the browser tests; pure modules in these folders stay in
-                'src/map/{index,leaflet,outside-gestures,player-layer,shop-map-dialog,tile-loader,tile-types}.ts',
+                'src/map/{index,leaflet,outside-gestures,player-layer,shop-map-*,tile-loader,tile-types}.ts',
                 'src/search/search-sort.ts',
                 'src/dialogs/**/*.ts',
                 'src/favorites/**/*.ts',
                 'src/navigation/**/*.ts',
                 'src/rendering/**/*.ts',
                 'src/quick-search/**/*.ts',
-                'src/test-globals.d.ts',
-                'src/chatlog/run-parser.ts'
+                'src/test-globals.d.ts'
             ],
             thresholds: {
                 statements: 86,

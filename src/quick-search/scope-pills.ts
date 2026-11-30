@@ -14,8 +14,8 @@ import { findLens } from '../search/lenses.js';
 import { getScopeBiome, isScopeActive, type SearchScope, type SearchSide, TRADE_FILTERS } from '../search/scope.js';
 import { ADMIN_SHOPS_LABEL, formatShopFilter, isAdminFilter } from '../search/shop-filter.js';
 import type { QuickFilters, ShopFilter } from '../types.js';
-import type { ScopeTone } from './autocomplete.js';
 import { SHOP_SUBMENU_ID } from './field-menu.js';
+import type { ScopeTone } from './menu-model.js';
 
 /** Dependencies from the host module */
 export interface ScopePillsDeps {

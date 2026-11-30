@@ -160,7 +160,6 @@ export const SELECTORS = {
     RECENTER_MAP: '#recenter-map',
     NAV_VIEW_MODE_TOGGLE: '#nav-view-mode-toggle',
     NAV_WORLD_TOGGLE: '#nav-world-toggle',
-    FAVORITE_POPOVER: '#favorite-popover',
 } as const;
 
 // ============================================================================
@@ -170,7 +169,9 @@ export const SELECTORS = {
 /** Dialog element IDs (without #) */
 export const DIALOG_IDS = {
     CART: 'cart-dialog',
+    MAP: 'map-dialog',
     MATRIX: 'matrix-dialog',
+    NAV: 'nav-dialog',
 } as const;
 
 // ============================================================================

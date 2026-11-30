@@ -32,11 +32,6 @@
     position: relative; /* For ::before indicator */
 }
 
-/* Hide mobile-only elements on desktop */
-.mobile-only {
-    display: none !important;
-}
-
 #table-header .col {
     padding: 8px 4px;
     font-size: 0.75rem;
