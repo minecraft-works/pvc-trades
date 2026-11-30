@@ -167,16 +167,6 @@ Then('nether shop markers should show a nether icon indicator', async ({ page })
     expect(hasNetherIndicator).toBe(true);
 });
 
-Then('the tooltip should show nether coords {string}', async ({ page }, expectedCoords: string) => {
-    const tooltip = page.locator(SELECTOR_LEAFLET_TOOLTIP);
-    await expect(tooltip).toContainText(expectedCoords);
-});
-
-Then('the tooltip should show overworld equivalent {string}', async ({ page }, expectedEquiv: string) => {
-    const tooltip = page.locator(SELECTOR_LEAFLET_TOOLTIP);
-    await expect(tooltip).toContainText(expectedEquiv);
-});
-
 Then('the tooltip should show nether coordinates', async ({ page }) => {
     const tooltip = page.locator(SELECTOR_LEAFLET_TOOLTIP);
     await expect(tooltip).toContainText('Nether:');
@@ -341,35 +331,9 @@ Then('the distance should be calculated using 8x nether coordinates', async ({ p
     expect(actualDistance).toBeLessThan(expectedDistanceUsing8x * 1.15);
 });
 
-Then('the distance shown should be approximately {int} blocks', async ({ page }, expectedDistance: number) => {
-    const distanceText = await page.locator('#nav-dialog-distance').textContent();
-    
-    // Extract number from text like "800 blocks" or "~800 blocks"
-    const match = distanceText?.match(/(\d+)/);
-    expect(match).toBeDefined();
-    
-    // Safe to use after expect check
-    const actualDistance = Number.parseInt(match?.[1] ?? '0', 10);
-    // Allow 10% tolerance
-    expect(actualDistance).toBeGreaterThan(expectedDistance * 0.9);
-    expect(actualDistance).toBeLessThan(expectedDistance * 1.1);
-});
-
 // ============================================================================
 // THEN Steps - Timeline
 // ============================================================================
-
-Then('overworld stops should show {string} world indicator', async ({ page }, _indicator: string) => {
-    // Overworld stops don't have the timeline-stop-nether class
-    const overworldStop = page.locator('.timeline-stop:not(.timeline-stop-nether)');
-    await expect(overworldStop.first()).toBeVisible();
-});
-
-Then('nether stops should show {string} world indicator with nether styling', async ({ page }, _indicator: string) => {
-    // Nether stops have timeline-stop-nether class for styling
-    const netherStop = page.locator('.timeline-stop.timeline-stop-nether');
-    await expect(netherStop.first()).toBeVisible();
-});
 
 When('I open the cart with items from both worlds', async ({ page }) => {
     // Background step already set up the app with mock data
