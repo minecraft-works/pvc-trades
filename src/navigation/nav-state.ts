@@ -1,6 +1,6 @@
 /**
  * Runtime state of live navigation: the open navigation map and its layers,
- * the frame loop and the player polling. Shared by the navigation modules;
+ * the frame loop and the player feed subscription. Shared by the navigation modules;
  * nothing here is persisted (that is `stores/navigation-store.ts`).
  *
  * @module navigation/nav-state
@@ -9,7 +9,6 @@
 import type * as L from 'leaflet';
 
 import { WORLDS } from '../constants.js';
-import type { VisibilityPoller } from '../polling/visibility-poller.js';
 import type { RouteStop } from '../types.js';
 
 /** Shared mutable state passed to all navigation module factories */
@@ -26,8 +25,8 @@ export interface NavState {
     centerTileX: number;
     centerTileZ: number;
     animationFrameId: number | undefined;
-    /** Polls the player's position while navigating */
-    poller: VisibilityPoller | undefined;
+    /** Stops following the player feed; set while navigating */
+    stopPlayerFeed: (() => void) | undefined;
 }
 
 /**
@@ -47,7 +46,7 @@ export function createNavState(): NavState {
         centerTileX: 0,
         centerTileZ: 0,
         animationFrameId: undefined,
-        poller: undefined,
+        stopPlayerFeed: undefined,
     };
 }
 

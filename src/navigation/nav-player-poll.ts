@@ -1,7 +1,7 @@
 /**
- * Polling the navigating player's position: the first position before the
- * map opens, then a poll every `playerRefreshMs` (paused while the page is
- * hidden) that moves the marker, updates the distance, completes stops on
+ * Tracking the navigating player's position: the first position (one poll)
+ * before the map opens, then every update of the shared player feed
+ * (ADR-027) moves the marker, updates the distance, completes stops on
  * arrival and follows the player through portals.
  *
  * @module navigation/nav-player-poll
@@ -9,13 +9,13 @@
 
 import { SELECTORS } from '../constants.js';
 import { debugInterpolation, debugNavigation, debugPlayerPoll } from '../debug.js';
-import { fetchPlayers, getPlayerWorld, PLAYER_FETCH_TIMEOUT_MS } from '../map/players.js';
-import { createVisibilityPoller } from '../polling/visibility-poller.js';
+import type { PlayerFeed } from '../map/player-feed.js';
+import { fetchPlayers, getPlayerWorld } from '../map/players.js';
 import { hasPositionMoved } from '../routing/navigation-helpers.js';
 import type { Player, RouteStop } from '../types.js';
 import type { NavState } from './nav-state.js';
 
-/** The player moved this far (blocks) since the last poll: optimise the route again */
+/** The player moved this far (blocks) since the last update: optimise the route again */
 const REROUTE_DISTANCE = 10;
 
 /** A player's position as the navigation store keeps it */
@@ -38,7 +38,6 @@ export interface NavPlayerPollDeps {
         recalculateRouteFromPlayer: () => void;
         updatePlayerToNextLine: () => void;
     };
-    getConfig: () => { squaremap: { playerRefreshMs: number } };
     playerPositionService: {
         pushSample: (name: string, sample: { x: number; y: number; z: number; yaw?: number | undefined; timestamp: number }) => void;
         resetPlayer: (name: string) => void;
@@ -54,10 +53,10 @@ export interface NavPlayerPollDeps {
 export interface NavPlayerPoll {
     /** Fetch where the player is before the map opens */
     fetchInitialPlayerPosition: (playerName: string) => Promise<void>;
-    /** Poll now and then every `playerRefreshMs` */
-    startPolling: () => void;
-    /** Stop polling; a poll in flight is aborted */
-    stopPolling: () => void;
+    /** Follow the player's position in the feed */
+    startTracking: (feed: PlayerFeed) => void;
+    /** Stop following the feed */
+    stopTracking: () => void;
 }
 
 /**
@@ -93,10 +92,10 @@ function toNavPosition(player: Player): NavPlayerPosition {
 }
 
 /**
- * Create the player polling of live navigation.
- * @param state - Shared navigation state (holds the poller)
- * @param deps - Stores, handlers and settings
- * @returns Polling controls
+ * Create the player tracking of live navigation.
+ * @param state - Shared navigation state (holds the feed subscription)
+ * @param deps - Stores and handlers
+ * @returns Tracking controls
  */
 export function createNavPlayerPoll(state: NavState, deps: NavPlayerPollDeps): NavPlayerPoll {
     const { navigationStore, playerPositionService } = deps;
@@ -169,14 +168,11 @@ export function createNavPlayerPoll(state: NavState, deps: NavPlayerPollDeps): N
         // spring-damper interpolation), so no per-poll centerMapOnPlayer call needed.
     }
 
-    async function pollPlayerPosition(signal: AbortSignal): Promise<void> {
+    function onPlayers(players: Player[]): void {
         const { input, name } = getPlayerNameInput();
-        if (!name || !state.map) { return; }
+        if (!name || !state.map || !navigationStore.isActive) { return; }
 
         try {
-            const players = await fetchPlayers(signal);
-            // Navigation may have stopped while the request was in flight
-            if (signal.aborted || !navigationStore.isActive) { return; }
             const player = players.find(candidate => candidate.name.toLowerCase() === name);
             if (!player) {
                 debugPlayerPoll('Player not found: %s', name);
@@ -188,8 +184,8 @@ export function createNavPlayerPoll(state: NavState, deps: NavPlayerPollDeps): N
                 player.name, player.world, player.position.x, player.position.z, previousPosition?.world);
             handleFoundPlayer(player, previousPosition);
         } catch (error) {
-            debugPlayerPoll('Poll failed: %s', error);
-            console.warn('Failed to poll player position:', error);
+            debugPlayerPoll('Update failed: %s', error);
+            console.warn('Failed to update player position:', error);
         }
     }
 
@@ -213,22 +209,15 @@ export function createNavPlayerPoll(state: NavState, deps: NavPlayerPollDeps): N
         }
     }
 
-    function stopPolling(): void {
-        state.poller?.stop();
-        state.poller = undefined;
+    function stopTracking(): void {
+        state.stopPlayerFeed?.();
+        state.stopPlayerFeed = undefined;
     }
 
-    function startPolling(): void {
-        stopPolling();
-        const poller = createVisibilityPoller({
-            intervalMs: deps.getConfig().squaremap.playerRefreshMs,
-            timeoutMs: PLAYER_FETCH_TIMEOUT_MS,
-            run: pollPlayerPosition,
-        });
-        state.poller = poller;
-        void poller.pollNow();
-        poller.start();
+    function startTracking(feed: PlayerFeed): void {
+        stopTracking();
+        state.stopPlayerFeed = feed.subscribe(onPlayers);
     }
 
-    return { fetchInitialPlayerPosition, startPolling, stopPolling };
+    return { fetchInitialPlayerPosition, startTracking, stopTracking };
 }
