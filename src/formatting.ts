@@ -27,3 +27,14 @@ export function formatName(item: Readonly<Item>): string {
     const lower = text.toLowerCase();
     return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
+
+/**
+ * Format an amount of an item, as the cart, route and navigation show it.
+ *
+ * @param amount - How many
+ * @param name - Item name
+ * @returns Amount and name, e.g. "64× Emerald"
+ */
+export function formatQuantity(amount: number, name: string): string {
+    return `${amount}× ${name}`;
+}
