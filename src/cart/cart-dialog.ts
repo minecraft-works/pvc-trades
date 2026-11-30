@@ -140,7 +140,7 @@ export function createCartDialogHandler(deps: CartDialogDeps): CartDialogHandler
         renderCartDialog();
         deps.renderNavigateTab();
 
-        if (navigationStore.isActive && navigationStore.playerPosition) {
+        if (navigationStore.isActive) {
             deps.recalculateRouteFromPlayer();
             deps.updatePlayerToNextLine();
             deps.updateLiveDistance();
