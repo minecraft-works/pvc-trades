@@ -5,7 +5,7 @@
  */
 
 import { expect, test } from './helpers/global-setup';
-import { BASE_URL, setupMockRoutes, VIEWPORT, waitForAppReady } from './helpers/layout-fixtures';
+import { setupMockRoutes, VIEWPORT, waitForAppReady } from './helpers/layout-fixtures';
 import { mockConfigRoute } from './helpers/test-config';
 
 /** Two trades whose result has details (enchantments), so their rows have an info icon */
@@ -34,7 +34,7 @@ test.describe('Dialog focus and backdrop', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockRoutes(page);
         await page.setViewportSize(VIEWPORT);
-        await page.goto(BASE_URL);
+        await page.goto('./');
         await waitForAppReady(page);
     });
 
@@ -70,7 +70,7 @@ test.describe('Dialog focus after the rows re-render', () => {
         await mockConfigRoute(page);
         await page.route('**/data.json', route => route.fulfill({ json: ENCHANTED_SHOP_DATA }));
         await page.setViewportSize(VIEWPORT);
-        await page.goto(BASE_URL);
+        await page.goto('./');
         await waitForAppReady(page);
     });
 
