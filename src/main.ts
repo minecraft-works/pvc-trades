@@ -91,6 +91,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderHeader: () => renderer.renderHeader(),
         search: () => search.search(),
         showDashboard: () => dashboardUI.showDashboard(),
+        afterDataChange: () => { favoritesUI.checkAlerts(); },
     });
     const quickSearch = createQuickSearch(app);
     const exchangeRates = createExchangeRates(app);
