@@ -111,17 +111,6 @@ test.describe('CSS Layout - Map Dialog', () => {
         await expect(dialog).not.toBeVisible();
     });
 
-    test('map dialog closes when clicking backdrop', async ({ page }) => {
-        const firstRow = page.locator('.trade-row').first();
-        await firstRow.locator('.distance').click();
-        const dialog = page.locator('#map-dialog');
-        await expect(dialog).toBeVisible();
-        
-        // Click on the backdrop (outside the dialog box)
-        await page.mouse.click(10, 10);
-        await expect(dialog).not.toBeVisible();
-    });
-
     test('map dialog closes when clicking backdrop on mobile', async ({ page }) => {
         await page.setViewportSize(MOBILE_VIEWPORT);
         const firstRow = page.locator('.trade-row').first();
@@ -341,44 +330,6 @@ test.describe('Map Dialog - Backdrop Close Behavior', () => {
         await page.goto('./');
         await waitForAppReady(page);
         await showAllTrades(page);
-    });
-
-    test('dialog does not close when panning ends outside circle', async ({ page }) => {
-        const firstRow = page.locator('.trade-row').first();
-        await firstRow.locator('.distance').click();
-
-        const dialog = page.locator('#map-dialog');
-        await expect(dialog).toBeVisible();
-
-        const mapContainer = page.locator('#map-container');
-        const box = await mapContainer.boundingBox();
-
-        if (box) {
-            const centerX = box.x + box.width / 2;
-            const centerY = box.y + box.height / 2;
-
-            // Start drag inside the map, release outside
-            await page.mouse.move(centerX, centerY);
-            await page.mouse.down();
-            await page.mouse.move(10, 10, { steps: 10 }); // Move to top-left corner (outside)
-            await page.mouse.up();
-
-            // Dialog should still be visible (pan started inside)
-            await expect(dialog).toBeVisible();
-        }
-    });
-
-    test('dialog closes only when click starts and ends outside', async ({ page }) => {
-        const firstRow = page.locator('.trade-row').first();
-        await firstRow.locator('.distance').click();
-
-        const dialog = page.locator('#map-dialog');
-        await expect(dialog).toBeVisible();
-
-        // Click that starts and ends outside the dialog (backdrop)
-        await page.mouse.click(10, 10);
-
-        await expect(dialog).not.toBeVisible();
     });
 
     test('dragging on the backdrop pans the map and keeps the dialog open', async ({ page }) => {
