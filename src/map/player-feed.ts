@@ -16,7 +16,7 @@
 import { createVisibilityPoller, type VisibilityPoller, type VisibilitySource } from '../polling/visibility-poller.js';
 import type { Player } from '../types.js';
 import { PlayersDataSchema } from '../types.js';
-import { fetchPlayers, PLAYER_FETCH_TIMEOUT_MS, PLAYERS_STREAM_URL } from './players.js';
+import { fetchPlayers, PLAYER_FETCH_TIMEOUT_MS, PLAYERS_API_URL } from './players.js';
 
 /** Timing of the stream watchdogs */
 export const PLAYER_STREAM = {
@@ -239,17 +239,21 @@ export function createPlayerFeed(options: PlayerFeedOptions): PlayerFeed {
     };
 }
 
+let shared: PlayerFeed | undefined;
+
 /**
- * Create the page's feed: the players Worker's stream, with polling as the fallback.
+ * The page's feed, created on the first call: the players Worker's stream,
+ * with polling as the fallback.
  * @param pollIntervalMs - Time between polls while polling (`squaremap.playerRefreshMs`)
  * @returns Feed
  */
-export function createSharedPlayerFeed(pollIntervalMs: number): PlayerFeed {
-    return createPlayerFeed({
+export function getSharedPlayerFeed(pollIntervalMs: number): PlayerFeed {
+    shared ??= createPlayerFeed({
         fetchPlayers,
         pollIntervalMs,
-        streamUrl: PLAYERS_STREAM_URL,
+        streamUrl: `${PLAYERS_API_URL}/stream`,
         pollTimeoutMs: PLAYER_FETCH_TIMEOUT_MS,
         createEventSource: typeof EventSource === 'undefined' ? undefined : url => new EventSource(url),
     });
+    return shared;
 }

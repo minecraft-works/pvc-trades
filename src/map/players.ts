@@ -9,10 +9,7 @@ import { PlayersDataSchema } from '../types.js';
 import { getWorldId } from './map-math.js';
 
 /** API endpoint for player positions (the players Worker unless overridden for local dev) */
-const PLAYERS_API_URL = import.meta.env.VITE_PLAYERS_URL ?? 'https://pvc-players.minecraft-works.workers.dev';
-
-/** Server-Sent Events stream of player positions (ADR-027) */
-export const PLAYERS_STREAM_URL = `${PLAYERS_API_URL}/stream`;
+export const PLAYERS_API_URL = import.meta.env.VITE_PLAYERS_URL ?? 'https://pvc-players.minecraft-works.workers.dev';
 
 /** Timeout for player fetch requests in milliseconds */
 export const PLAYER_FETCH_TIMEOUT_MS = 3000;
