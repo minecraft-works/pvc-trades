@@ -19,13 +19,14 @@ import { getTileCoords } from '../tile-coords.js';
 import type { ShopFilter } from '../types.js';
 import { shouldDisableAnimations } from '../types.js';
 import { leaflet, loadLeaflet } from './leaflet.js';
-import { calculateFitZoom, type CenterTile, getWorldDisplayName, getWorldId, toLeafletCoords, toLeafletCoordsRelative } from './map-math.js';
+import { calculateFitZoom, getWorldDisplayName, getWorldId, toLeafletCoords, toLeafletCoordsRelative } from './map-math.js';
 import { setupOutsideGestures } from './outside-gestures.js';
 import { renderPlayerInfo, renderShopInfo } from './shop-map-info.js';
 import { createShopMapMarkers, type ShopMapMarkers } from './shop-map-markers.js';
 import { createShopMapPlayers, type ShopMapPlayers } from './shop-map-players.js';
 import { createShopMapTiles } from './shop-map-tiles.js';
 import { TILE_CONFIG } from './tile-loader.js';
+import type { CenterTile } from './tile-pyramid.js';
 
 /** Player markers stack above shop dots and below the selected shop */
 const Z_PLAYER = 5000;

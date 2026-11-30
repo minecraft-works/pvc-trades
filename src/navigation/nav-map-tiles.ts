@@ -8,8 +8,8 @@
 import type * as L from 'leaflet';
 
 import { debugTiles } from '../debug.js';
-import { type CenterTile, getTileLatLngBounds } from '../map/map-math.js';
 import { calculateOverviewCoords, loadTileToMap, TILE_CONFIG } from '../map/tile-loader.js';
+import { type CenterTile, getTileLatLngBounds } from '../map/tile-pyramid.js';
 import type { TileRange } from '../map/tile-types.js';
 import { toViewCoords } from '../routing/route-optimizer.js';
 import { getTileCoords } from '../tile-coords.js';
