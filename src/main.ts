@@ -27,6 +27,7 @@ import { setupKeyboardShortcuts } from './app/keyboard.js';
 import { createNavigation } from './app/navigation-setup.js';
 import { createQuickSearch } from './app/quick-search-setup.js';
 import { createRenderer, createSearch, setupSearchInputs } from './app/search-setup.js';
+import { setupShare } from './app/share-setup.js';
 import { setupTelemetry } from './app/telemetry-setup.js';
 import { createTradeDetailsLoader } from './app/trade-details-loader.js';
 import { setupTradeRows } from './app/trade-rows.js';
@@ -88,6 +89,9 @@ document.addEventListener('DOMContentLoaded', () => {
         get navigation() { return navigation; },
         mapOpenedFromCart: false,
     };
+
+    // Before anything reads the URL: a cart link is taken out of it so that no history entry keeps it
+    setupShare(app);
 
     // Initialize data loader (owns trade state, item values, deviation calculator)
     const dataLoader = createDataLoaderHandler({
