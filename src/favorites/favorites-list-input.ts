@@ -7,7 +7,10 @@
 
 import { createAutocomplete } from '../quick-search/autocomplete.js';
 import type { FavoritesStore } from '../stores/favorites-store.js';
+import type { Trade } from '../types.js';
+import { readTargetFields, renderAlertsBar } from './favorites-alert-fields.js';
 import { enterEditMode, NEW_ITEM_INPUT_ID, readFavoriteRow, renderFavoritesList } from './favorites-list.js';
+import { collectAlertCurrencies } from './price-alerts.js';
 
 /** What the list input needs */
 export interface FavoritesListInputDeps {
@@ -16,6 +19,10 @@ export interface FavoritesListInputDeps {
     readonly getItemNames: () => readonly string[];
     /** Called after the watchlist changed (badge and search refresh) */
     readonly onChange: () => void;
+    /** All trades, for the currencies an item's target price can be in */
+    readonly getTrades: () => readonly Trade[];
+    /** Called after system notifications for price alerts were turned on or off */
+    readonly onAlertSettingsChange: () => void;
 }
 
 /** Rendering and input of the list */
@@ -35,8 +42,15 @@ export function createFavoritesListInput(deps: FavoritesListInputDeps): Favorite
     const { favoritesStore } = deps;
 
     function render(): void {
-        renderFavoritesList(favoritesStore);
+        renderFavoritesList(favoritesStore, itemName => collectAlertCurrencies(deps.getTrades(), itemName));
         setupAddRowAutocomplete();
+        const alertsBar = document.querySelector('#favorites-alerts-bar');
+        if (alertsBar instanceof HTMLElement) {
+            renderAlertsBar(alertsBar, {
+                hasAlerts: () => favoritesStore.getAll().some(fav => fav.alert),
+                onChange: deps.onAlertSettingsChange,
+            });
+        }
     }
 
     function afterChange(): void {
@@ -80,14 +94,30 @@ export function createFavoritesListInput(deps: FavoritesListInputDeps): Favorite
         const originalName = itemRow.dataset.item;
         if (!originalName) { return; }
         const { itemName, maxDeviation } = readFavoriteRow(itemRow);
-        if (!itemName) { return; }
+        const targetFields = readTargetFields(itemRow);
+        if (!itemName || !targetFields.valid) { return; }
+        const previous = favoritesStore.get(originalName);
 
         // Remove old and add new (handles rename)
         if (itemName !== originalName) {
             favoritesStore.remove(originalName);
         }
         favoritesStore.add(itemName, maxDeviation);
+        const { target } = targetFields;
+        // A new target price is what the user wants alerts for; otherwise the toggle stays as it was
+        const isNewTarget = target !== undefined && previous?.targetPrice === undefined;
+        favoritesStore.update(itemName, { targetPrice: target, alert: isNewTarget || previous?.alert === true });
         afterChange();
+    }
+
+    /**
+     * Turn a watched item's price alert on or off
+     * @param itemName - The watched item
+     */
+    function toggleAlert(itemName: string): void {
+        favoritesStore.update(itemName, { alert: favoritesStore.get(itemName)?.alert !== true });
+        afterChange();
+        document.querySelector<HTMLElement>(`.alert-favorite[data-item="${CSS.escape(itemName)}"]`)?.focus();
     }
 
     /**
@@ -110,6 +140,9 @@ export function createFavoritesListInput(deps: FavoritesListInputDeps): Favorite
         if (target.classList.contains('remove-favorite') && itemName) {
             favoritesStore.remove(itemName);
             afterChange();
+        }
+        if (target.classList.contains('alert-favorite') && itemName) {
+            toggleAlert(itemName);
         }
 
         if (!(itemRow instanceof HTMLElement)) { return; }

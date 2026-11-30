@@ -57,6 +57,8 @@ export interface DataLoaderDeps {
      * @returns Keys of trades that are new since the previous visit
      */
     showDashboard: () => readonly string[];
+    /** Called after the trades changed: after the first load and after a refresh that brought new data */
+    afterDataChange?: () => void;
 }
 
 /**
@@ -77,6 +79,8 @@ export interface DataLoaderHandler {
     getValuation: () => Valuation | undefined;
     /** Return set of new trade keys for highlighting */
     getNewTradeKeys: () => ReadonlySet<string>;
+    /** Keep refreshing while the page is hidden, every `ms`; undefined (the default) pauses refreshing while hidden */
+    setHiddenRefreshMs: (ms: number | undefined) => void;
 }
 
 // ============================================================================
@@ -195,6 +199,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
 
             // Refresh the search results
             deps.search();
+            deps.afterDataChange?.();
 
             lastUpdated = new Date();
             showFreshness(false);
@@ -298,6 +303,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             }
 
             deps.search(); // Show all trades on load
+            deps.afterDataChange?.();
 
             lastUpdated = new Date();
             showFreshness(false);
@@ -322,5 +328,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
         getDeviation: () => getDeviation,
         getValuation: () => valuation,
         getNewTradeKeys: (): ReadonlySet<string> => newTradeKeys,
+        // Before the first load there is no poller yet; the alerts set this again on every check, also after that load
+        setHiddenRefreshMs: (ms) => { refreshPoller?.setHiddenIntervalMs(ms); },
     };
 }
