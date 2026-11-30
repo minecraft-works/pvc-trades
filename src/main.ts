@@ -12,6 +12,7 @@
  * - `app/navigation-setup.ts`   — live navigation handlers
  * - `app/dialogs-setup.ts`      — watchlist, dashboard, shop map, header dialogs
  * - `app/exchange-rates.ts`     — exchange rates dialog (loaded on demand)
+ * - `app/trade-details-loader.ts` — trade details dialog (loaded on demand)
  *
  * @module main
  */
@@ -26,6 +27,7 @@ import { setupKeyboardShortcuts } from './app/keyboard.js';
 import { createNavigation } from './app/navigation-setup.js';
 import { createQuickSearch } from './app/quick-search-setup.js';
 import { createRenderer, createSearch, setupSearchInputs } from './app/search-setup.js';
+import { createTradeDetailsLoader } from './app/trade-details-loader.js';
 import { setupTradeRows } from './app/trade-rows.js';
 import { updateCartBadge } from './cart/index.js';
 import { QUICK_SEARCH } from './constants.js';
@@ -53,6 +55,8 @@ function prefetchAfterLoad(app: App): void {
         setTimeout(loadBiomes, QUICK_SEARCH.BIOME_PREFETCH_TIMEOUT_MS);
     }
     void app.exchangeRates.load();
+    // A failed prefetch is retried, and reported, when the details are opened
+    app.tradeDetails.load().catch(() => { /* see above */ });
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -66,6 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
         get dashboardUI() { return dashboardUI; },
         get shopMapDialog() { return shopMapDialog; },
         get exchangeRates() { return exchangeRates; },
+        get tradeDetails() { return tradeDetails; },
         get cart() { return cart; },
         get navigation() { return navigation; },
         mapOpenedFromCart: false,
@@ -80,6 +85,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     const quickSearch = createQuickSearch(app);
     const exchangeRates = createExchangeRates(app);
+    const tradeDetails = createTradeDetailsLoader(app);
     void dataLoader.loadShops().then(() => { prefetchAfterLoad(app); });
 
     // Register cart change listener before loading

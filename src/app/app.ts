@@ -46,6 +46,14 @@ export interface ExchangeRates {
     readonly open: () => Promise<void>;
 }
 
+/** The trade details dialog, see `createTradeDetailsLoader` (app/trade-details-loader.ts) */
+export interface TradeDetails {
+    /** Load the dialog's code (once) without opening it */
+    readonly load: () => Promise<unknown>;
+    /** Open the details of a row's result (`isResult`) or cost items, loading the code first if needed */
+    readonly open: (row: HTMLElement, isResult: boolean) => void;
+}
+
 /** The live navigation handlers, see `createNavigation` (app/navigation-setup.ts) */
 export interface Navigation {
     readonly navMapHandler: NavMapHandler;
@@ -63,6 +71,7 @@ export interface App {
     readonly dashboardUI: DashboardUIHandler;
     readonly shopMapDialog: ShopMapDialogHandler;
     readonly exchangeRates: ExchangeRates;
+    readonly tradeDetails: TradeDetails;
     readonly cart: CartDialogHandler;
     readonly navigation: Navigation;
     /** Whether the map dialog was opened from the cart (closing it goes back there) */
