@@ -68,6 +68,10 @@
         <p id="results-status" class="visually-hidden" role="status"></p>
     </main>
 
+    <footer id="privacy-footer" class="site-footer" hidden>
+        <button id="open-privacy" type="button" class="link-button">Privacy</button>
+    </footer>
+
     <dialog id="matrix-dialog">
         <div id="matrix-container"></div>
     </dialog>
@@ -160,6 +164,25 @@
             </div>
         </div>
         <div id="favorites-alerts-bar" class="favorites-alerts-bar hidden"></div>
+    </dialog>
+
+    <dialog id="privacy-dialog" aria-labelledby="privacy-title">
+        <div class="privacy-header">
+            <h2 id="privacy-title">Privacy</h2>
+            <button id="close-privacy" type="button" aria-label="Close">&times;</button>
+        </div>
+        <div class="privacy-content">
+            <p>This site sends an anonymous report to its maintainer on some visits, to find slow pages and bugs.
+                It contains page load timings (Core Web Vitals), the kind of device (touch or not) and connection,
+                the app version, and the text and position of JavaScript errors.</p>
+            <p>It never contains what you search for, your cart, your watchlist, player or item names, the page
+                address, cookies or any identifier. Your IP address is not stored. The Do Not Track and Global
+                Privacy Control settings of your browser turn the reports off.</p>
+            <label class="privacy-option">
+                <input type="checkbox" id="privacy-reports" checked>
+                Send anonymous performance and error reports
+            </label>
+        </div>
     </dialog>
 
     <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>

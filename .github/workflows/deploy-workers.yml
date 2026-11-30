@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        worker: [shops, players]
+        worker: [shops, players, telemetry]
     steps:
       - name: Checkout
         if: env.CLOUDFLARE_CONFIGURED == 'true'

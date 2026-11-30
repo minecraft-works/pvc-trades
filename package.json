@@ -36,6 +36,7 @@
     "lint:lockfile": "lockfile-lint --type npm --path package-lock.json --allowed-hosts npm --validate-https",
     "lint:parse-safety": "tsx scripts/check-parse-safety.ts",
     "fetch-data": "tsx scripts/fetch-data.ts",
+    "telemetry:report": "tsx scripts/telemetry-report.ts",
     "prepare": "husky",
     "size": "size-limit"
   },
@@ -107,6 +108,7 @@
   "dependencies": {
     "leaflet": "^1.9.4",
     "lit-html": "^3.3.3",
+    "web-vitals": "^6.2.3",
     "zod": "^4.6.7"
   },
   "overrides": {

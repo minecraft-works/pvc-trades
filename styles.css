@@ -20,4 +20,5 @@
 @import url("./styles/trade-details.css") layer(overlays);
 @import url("./styles/favorites.css") layer(overlays);
 @import url("./styles/toast.css") layer(overlays);
+@import url("./styles/privacy.css") layer(overlays);
 @import url("./styles/test-mode.css") layer(test);
