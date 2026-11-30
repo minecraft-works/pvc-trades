@@ -1,0 +1,29 @@
+import { readFileSync } from 'node:fs';
+
+import { describe, expect, test } from 'vitest';
+
+const html = readFileSync('index.html', 'utf8');
+const config = JSON.parse(readFileSync('public/config.json', 'utf8')) as { dataUrl: string; squaremap: { baseUrl: string } };
+
+function directive(name: string): string[] {
+    const policy = /http-equiv="Content-Security-Policy" content="(?<policy>[^"]+)"/.exec(html)?.groups?.policy ?? '';
+    const found = policy.split(';').map(part => part.trim().split(/\s+/)).find(parts => parts[0] === name);
+    return found?.slice(1) ?? [];
+}
+
+describe('index.html Content-Security-Policy', () => {
+    test('allows tile images from the map server in config.json', () => {
+        expect(directive('img-src')).toContain(new URL(config.squaremap.baseUrl).origin);
+    });
+
+    test('allows the shop data Worker in config.json to be fetched', () => {
+        expect(directive('connect-src')).toContain(new URL(config.dataUrl).origin);
+    });
+
+    test('allows no image or connection to arbitrary hosts', () => {
+        for (const name of ['img-src', 'connect-src']) {
+            expect(directive(name)).not.toContain('https:');
+            expect(directive(name)).not.toContain('*');
+        }
+    });
+});

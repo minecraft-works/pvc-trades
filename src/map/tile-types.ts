@@ -48,20 +48,6 @@ export interface LoadTileOptions {
     pane?: string;
 }
 
-/** Options for loading navigation map tiles */
-export interface LoadNavMapTilesOptions {
-    /** World identifier */
-    worldId: string;
-    /** Tile range to load */
-    tileRange: TileRange;
-    /** Set tracking tiles already added */
-    addedToMap: Set<string>;
-    /** Override center X for positioning (defaults to tileRange.centerTileX) */
-    mapCenterTileX?: number;
-    /** Override center Z for positioning (defaults to tileRange.centerTileZ) */
-    mapCenterTileZ?: number;
-}
-
 /** Tile range bounds */
 export interface TileRange {
     minTileX: number;

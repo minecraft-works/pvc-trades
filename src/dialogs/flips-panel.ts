@@ -7,8 +7,8 @@
 
 import { html, type TemplateResult } from 'lit-html';
 
-import { getCostParts } from '../library.js';
 import { replaceContent } from '../rendering/render.js';
+import { getCostParts } from '../trade-cost.js';
 import type { Trade } from '../types.js';
 import type { Flip, FlipLeg } from '../valuation/flips.js';
 import { currencyDisplayName, formatAmount, presentAmount } from '../valuation/rate-presentation.js';

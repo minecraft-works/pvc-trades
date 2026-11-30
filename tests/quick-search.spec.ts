@@ -6,8 +6,9 @@
 
 import type { Page } from '@playwright/test';
 
+import { QUICK_SEARCH } from '../src/constants';
+import { mockShopData, openApp as openAppAt } from './helpers/app';
 import { expect, test } from './helpers/global-setup';
-import { mockConfigRoute } from './helpers/test-config';
 
 const ROW = '.trade-row';
 const WANT = '#searchWant';
@@ -101,14 +102,8 @@ const SHOP_DATA = {
 };
 
 async function openApp(page: Page, query = '', data: unknown = SHOP_DATA): Promise<void> {
-    await mockConfigRoute(page);
-    await page.route('**/data.json', route => route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(data),
-    }));
-    await page.goto(`./${query}`);
-    await page.waitForSelector(ROW, { state: 'visible', timeout: 10_000 });
+    await mockShopData(page, data);
+    await openAppAt(page, query);
 }
 
 async function resultNames(page: Page): Promise<string[]> {
@@ -687,14 +682,17 @@ test.describe('URL search history', () => {
     });
 
     test('searching updates the URL and Back returns to the previous probe', async ({ page }) => {
+        await page.clock.install();
         await openApp(page);
         await page.locator(WANT).fill('sand');
         await expect(page).toHaveURL(/[?&]buy=sand/);
 
-        // Let the probe settle into its own history entry, then start the next one
-        await page.waitForTimeout(1000);
+        // Let the probe settle into its own history entry: the next one gets a new entry
+        await page.clock.runFor(QUICK_SEARCH.HISTORY_SETTLE_MS);
+        const entries = await page.evaluate(() => history.length);
         await page.locator(WANT).fill('iron');
         await expect(page).toHaveURL(/[?&]buy=iron/);
+        expect(await page.evaluate(() => history.length)).toBe(entries + 1);
 
         await page.goBack();
         await expect(page.locator(WANT)).toHaveValue('sand');

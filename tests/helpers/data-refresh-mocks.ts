@@ -55,9 +55,10 @@ export interface DynamicDataMock {
 }
 
 /**
- * Initial shops for dynamic mock - same as MULTI_WORLD_SHOP_DATA
+ * Shops in both worlds: the initial dynamic mock data, and the base of the
+ * multi-world shop data in tile-map-mocks.ts
  */
-const INITIAL_DYNAMIC_SHOPS: MockShop[] = [
+export const MULTI_WORLD_SHOPS: readonly MockShop[] = [
     {
         shopName: 'Overworld Shop',
         shopOwner: 'TestOwner',
@@ -129,7 +130,7 @@ const INITIAL_DYNAMIC_SHOPS: MockShop[] = [
  * Creates a dynamic data mock for testing data refresh scenarios
  */
 export function createDynamicDataMock(): DynamicDataMock {
-    let shops: MockShop[] = structuredClone(INITIAL_DYNAMIC_SHOPS);
+    let shops: MockShop[] = structuredClone([...MULTI_WORLD_SHOPS]);
     let fetchCount = 0;
     let nextFetchError = false;
     let shopCounter = 100;
@@ -163,7 +164,7 @@ export function createDynamicDataMock(): DynamicDataMock {
         },
         
         reset() {
-            shops = structuredClone(INITIAL_DYNAMIC_SHOPS);
+            shops = structuredClone([...MULTI_WORLD_SHOPS]);
             fetchCount = 0;
             nextFetchError = false;
             shopCounter = 100;

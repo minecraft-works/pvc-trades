@@ -5,11 +5,9 @@
 
 import type { Page } from '@playwright/test';
 
+import { mockShopData } from './app';
 import { expect } from './global-setup';
-import { mockConfigRoute } from './test-config';
 
-// Test configuration
-export const BASE_URL = `http://localhost:${process.env.PORT ?? '5173'}`;
 export const VIEWPORT = { width: 1280, height: 720 };
 export const MOBILE_VIEWPORT = { width: 375, height: 667 };
 
@@ -69,15 +67,7 @@ const MOCK_SHOP_DATA = {
 
 // Helper to set up mock routes
 export async function setupMockRoutes(page: Page): Promise<void> {
-    await mockConfigRoute(page);
-
-    await page.route('**/data.json', async route => {
-        await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify(MOCK_SHOP_DATA)
-        });
-    });
+    await mockShopData(page, MOCK_SHOP_DATA);
 }
 
 // Helper to wait for app to be ready
