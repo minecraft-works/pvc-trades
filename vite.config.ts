@@ -65,6 +65,6 @@ export default defineConfig(({ command }) => ({
     plugins: [
         localPlayersWorker(),
         // Builds sw.js after each production build (ADR-026)
-        pwaServiceWorker({ entry: 'src/pwa/service-worker.ts', buildId: gitBuildId }),
+        pwaServiceWorker({ entry: 'src/pwa/service-worker.ts' }),
     ]
 }));
