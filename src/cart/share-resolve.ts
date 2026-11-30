@@ -6,7 +6,7 @@
  * @module cart/share-resolve
  */
 
-import { getTradeKey } from '../map/map-math.js';
+import { getTradeKey } from '../trade-key.js';
 import type { Trade } from '../types.js';
 import type { SharePayload } from './share-codec.js';
 

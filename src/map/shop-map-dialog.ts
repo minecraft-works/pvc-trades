@@ -18,7 +18,7 @@ import type { ShopLocation, ShopSummary } from '../search/shop-filter.js';
 import { getTileCoords } from '../tile-coords.js';
 import type { ShopFilter } from '../types.js';
 import { shouldDisableAnimations } from '../types.js';
-import { leaflet, loadLeaflet } from './leaflet.js';
+import { leaflet, loadLeaflet, removeMap } from './leaflet.js';
 import { calculateFitZoom, getWorldDisplayName, getWorldId, toLeafletCoords, toLeafletCoordsRelative } from './map-math.js';
 import { setupOutsideGestures } from './outside-gestures.js';
 import { renderPlayerInfo, renderShopInfo } from './shop-map-info.js';
@@ -219,7 +219,7 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
         signal.addEventListener('abort', () => {
             players.dispose();
             tiles.dispose();
-            map.remove();
+            removeMap(map);
             if (globalThis.__leafletMap === map) { globalThis.__leafletMap = undefined; }
             if (session?.map === map) { session = undefined; }
         }, { once: true });

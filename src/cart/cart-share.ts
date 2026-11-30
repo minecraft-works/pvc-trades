@@ -7,10 +7,10 @@
  */
 
 import { SHARE_FRAGMENT_PREFIX } from '../constants.js';
-import { getTradeKey } from '../map/map-math.js';
 import { getElement } from '../rendering/dom.js';
 import { showToast } from '../rendering/toast.js';
 import { cartStore } from '../stores/index.js';
+import { getTradeKey } from '../trade-key.js';
 import { encodeShare } from './share-codec.js';
 import { SHARE } from './share-limits.js';
 

@@ -8,7 +8,7 @@
  * @module dashboard/dashboard-data
  */
 
-import { getTradeKey } from '../map/map-math.js';
+import { getTradeKey } from '../trade-key.js';
 import {
     type DashboardData,
     type FavoriteItem,
