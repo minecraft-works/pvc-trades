@@ -61,10 +61,12 @@ function toMarketRow(row: Readonly<Record<string, unknown>>): MarketRow | undefi
 async function readPrevious(client: D1Client, model: number): Promise<{ previous: ReadonlyMap<string, MarketRow>; keyframe: boolean }> {
     const [latest] = await client.query('SELECT model FROM snapshot ORDER BY ts DESC LIMIT 1');
     if (latest?.model !== model) { return { previous: new Map(), keyframe: true }; }
+    // CROSS JOIN fixes the join order (D1 has no ANALYZE statistics): walk the pairs and look up
+    // each pair's latest point in the primary key, instead of scanning every price point
     const rows = await client.query(`SELECT p.item AS item, p.currency AS currency, pt.median AS median, pt.min AS min,
         pt.offers AS offers, pt.shops AS shops
-        FROM pair p JOIN price_point pt ON pt.pair_id = p.id
-        WHERE pt.ts = (SELECT max(ts) FROM price_point WHERE pair_id = p.id)`);
+        FROM pair p CROSS JOIN price_point pt
+          ON pt.pair_id = p.id AND pt.ts = (SELECT max(ts) FROM price_point WHERE pair_id = p.id)`);
     return { previous: indexRows(rows.map(toMarketRow).filter(row => row !== undefined)), keyframe: false };
 }
 
