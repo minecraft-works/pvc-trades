@@ -56,28 +56,32 @@ it and Back never imports it again. A link pasted into an open tab
 a dialog lists the trades:
 
 - unchanged trades;
-- trades whose key is gone but whose shop still sells the same result: the
+- trades whose key is gone but whose shop still sells the same result with the
+  same extras (lore, enchantments, shulker contents: the `#hash` of the key): the
   price or amount changed, the current trade is offered (shown "was …");
   a replacement is only used when it is unambiguous;
 - trades no longer sold.
 
 With an empty cart the choices are **Import** and Cancel; with items in the cart
 **Replace cart (N)**, **Add to cart** and Cancel. An invalid link shows a toast
-and changes nothing.
+and changes nothing. If the lazy code cannot load, the link (already removed from the
+address) is kept in memory and a toast offers **Retry**.
 
 ### 5. Share button
 
 `#share-cart` in the cart dialog's header (hidden while the cart is empty) uses
 the system share sheet when the browser can share a URL, else copies the link
-and confirms with a toast, else shows the link in a field to copy.
+and confirms with a toast, else shows the link in a field to copy. The field goes
+away when the cart changes or the dialog closes.
 
 ### 6. Lazy code
 
-Only the button wiring, the fragment check and the `hashchange` listener are in the initial
-bundle (`src/app/share-setup.ts`, about +0.4 kB brotli including the cross-chunk bindings and
-the preload map entries that any lazy chunk costs). The codec, resolver, share handler,
-link handler and import dialog load on first use (ADR-021). A link in the address starts
-loading its chunk at once, in parallel with the shop data.
+Only the fragment check, the `hashchange` listener and one click handler on the cart
+dialog are in the initial bundle (`src/app/share-setup.ts`, about +0.4 kB brotli). Everything
+else is one lazy chunk (`src/app/share-lazy.ts`: codec, resolver, share handler, link
+handler, import dialog), loaded on first use (ADR-021); a link in the address starts loading
+it at once, in parallel with the shop data. The link handler waits for the data loader's
+`whenLoaded()`.
 
 ### Not built yet: stop order
 
