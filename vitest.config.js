@@ -32,6 +32,7 @@ export default defineConfig({
                 'src/navigation/**/*.ts',
                 'src/rendering/**/*.ts',
                 'src/quick-search/**/*.ts',
+                'src/telemetry/{rum,session,privacy-dialog}.ts',
                 'src/test-globals.d.ts'
             ],
             thresholds: {
