@@ -851,7 +851,7 @@ describe('sortResults properties', () => {
                 fc.constantFrom('result-amt', 'cost-amt', 'stock', 'dev'),
                 fc.constantFrom('asc', 'desc'),
                 (results, column, direction) => {
-                    const sorted = sortResults(results, column, direction);
+                    const sorted = sortResults(results, new Map([[column, direction]]));
                     expect(sorted.length).toBe(results.length);
                 }
             )
@@ -866,7 +866,7 @@ describe('sortResults properties', () => {
                 fc.constantFrom('asc', 'desc'),
                 (results, column, direction) => {
                     const originalSet = new Set(results);
-                    const sortedSet = new Set(sortResults(results, column, direction));
+                    const sortedSet = new Set(sortResults(results, new Map([[column, direction]])));
                     expect(sortedSet.size).toBe(originalSet.size);
                 }
             )
