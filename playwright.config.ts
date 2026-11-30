@@ -13,6 +13,15 @@ const bddTestDir = defineBddConfig({
 const PORT = Number(process.env.PORT ?? 5173);
 const BASE_URL = `http://localhost:${String(PORT)}/pvc-trades/`;
 
+// E2E_PREVIEW=1 tests a build (mode `e2e`: production code plus the test hooks)
+// served by `vite preview`, closer to what is deployed than the dev server.
+// It builds into its own directory so it never ends up in dist/.
+const PREVIEW = process.env.E2E_PREVIEW === '1';
+const PREVIEW_DIR = 'dist-e2e';
+const DEV_SERVER = `npm run dev -- --port ${String(PORT)} --strictPort`;
+const PREVIEW_SERVER = `npx vite build --mode e2e --outDir ${PREVIEW_DIR} --emptyOutDir --logLevel warn`
+    + ` && npx vite preview --outDir ${PREVIEW_DIR} --port ${String(PORT)} --strictPort`;
+
 export default defineConfig({
     // BDD tests have their own testDir, regular tests use 'tests' dir
     testDir: bddTestDir,
@@ -33,8 +42,9 @@ export default defineConfig({
     
     use: {
         baseURL: BASE_URL,
-        trace: 'retain-on-failure',
-        video: 'retain-on-failure',
+        // Recording every test costs time; a retry (CI) records the second attempt
+        trace: 'on-first-retry',
+        video: 'on-first-retry',
         screenshot: 'only-on-failure',
     },
 
@@ -50,23 +60,16 @@ export default defineConfig({
             name: 'chromium-spec',
             testDir: './tests',
             testMatch: '**/*.spec.ts',
-            // Timing benchmarks run on demand via `npm run test:load`
-            testIgnore: '**/tile-load-testing.spec.ts',
-            use: { ...devices['Desktop Chrome'] },
-        },
-        {
-            name: 'perf',
-            testDir: './tests',
-            testMatch: '**/tile-load-testing.spec.ts',
             use: { ...devices['Desktop Chrome'] },
         },
     ],
 
-    // Start dev server before running tests
+    // Start the dev server (or build and preview) before running tests
     webServer: {
-        command: `npm run dev -- --port ${String(PORT)} --strictPort`,
+        command: PREVIEW ? PREVIEW_SERVER : DEV_SERVER,
         url: BASE_URL,
-        reuseExistingServer: !process.env.CI,
-        timeout: 30000,
+        // A dev server already running on the port would silently replace the preview
+        reuseExistingServer: !process.env.CI && !PREVIEW,
+        timeout: PREVIEW ? 180_000 : 30_000,
     },
 });

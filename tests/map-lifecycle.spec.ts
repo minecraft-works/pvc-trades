@@ -11,7 +11,7 @@ import type { Page } from '@playwright/test';
 
 import { PLAYERS_ROUTE_PATTERN } from './helpers/endpoints';
 import { expect, test } from './helpers/global-setup';
-import { BASE_URL, setupMockRoutes, showAllTrades, VIEWPORT, waitForAppReady } from './helpers/layout-fixtures';
+import { setupMockRoutes, showAllTrades, VIEWPORT, waitForAppReady } from './helpers/layout-fixtures';
 import { TEST_APP_CONFIG } from './helpers/test-config';
 
 const REFRESH_MS = TEST_APP_CONFIG.squaremap.playerRefreshMs;
@@ -118,7 +118,7 @@ test.describe('Shop map lifecycle', () => {
         await page.clock.install();
         await setupMockRoutes(page);
         await page.setViewportSize(VIEWPORT);
-        await page.goto(BASE_URL);
+        await page.goto('./');
         await waitForAppReady(page);
         await showAllTrades(page);
         await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
