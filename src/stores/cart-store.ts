@@ -173,6 +173,16 @@ class CartStore {
     }
 
     /**
+     * Replace the whole cart (one save, one change notification)
+     * @param items - The new cart contents
+     */
+    replaceAll(items: readonly CartItem[]): void {
+        this._items = items.map(({ trade, quantity }) => ({ trade, quantity }));
+        this._save();
+        this._notifyChange();
+    }
+
+    /**
      * Clear the entire cart
      */
     clear(): void {

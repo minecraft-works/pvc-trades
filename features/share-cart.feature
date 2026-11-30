@@ -1,0 +1,107 @@
+Feature: Share a cart as a link
+  As a player planning a shopping run with friends
+  I want to send my cart as a link and open one I received
+  So that we all shop the same trades, and nothing changes until I confirm
+
+  @share
+  Scenario: Sharing a cart copies a link
+    Given the browser has no system share sheet but can use the clipboard
+    And the app is loaded with mock shop data
+    And I add a trade to the cart
+    When I open the cart dialog
+    And I click the share button
+    Then I should see the message "Link copied"
+    And the clipboard should hold a link to the "Emerald for Diamond" trade
+
+  @share
+  Scenario: Sharing uses the system share sheet when available
+    Given the browser has a system share sheet that records what it is given
+    And the app is loaded with mock shop data
+    And I add a trade to the cart
+    When I open the cart dialog
+    And I click the share button
+    Then the share sheet should have been given a link to the "Emerald for Diamond" trade
+
+  @share
+  Scenario: The share button is hidden while the cart is empty
+    Given the app is loaded with mock shop data
+    When I open the cart dialog
+    Then the share button should be hidden
+
+  @share
+  Scenario: Opening a cart link into an empty cart
+    Given the app is loaded with mock shop data
+    When I open a link to 2 of the "Emerald for Diamond" trade
+    Then the import dialog should list 1 trade
+    And the import dialog should offer "Import" and "Cancel"
+    When I choose "Import" in the import dialog
+    Then the cart dialog should be open
+    And the cart should hold 2 of the "Emerald for Diamond" trade
+    And the address should have no cart fragment
+
+  @share
+  Scenario: Opening a cart link asks before replacing my cart
+    Given the app is loaded with mock shop data
+    And I add a trade to the cart
+    When I open a link to 3 of the "Diamond sword" trade
+    Then the import dialog should offer "Replace cart (1)", "Add to cart" and "Cancel"
+    And the cart badge should show 1
+    When I choose "Replace cart (1)" in the import dialog
+    Then the cart should hold 3 of the "Diamond sword" trade
+    And the cart should not hold the "Emerald for Diamond" trade
+
+  @share
+  Scenario: Adding a shared cart to my cart
+    Given the app is loaded with mock shop data
+    And I add a trade to the cart
+    When I open a link to 3 of the "Diamond sword" trade
+    And I choose "Add to cart" in the import dialog
+    Then the cart should hold 3 of the "Diamond sword" trade
+    And the cart should hold 1 of the "Emerald for Diamond" trade
+
+  @share
+  Scenario: Cancelling leaves my cart alone
+    Given the app is loaded with mock shop data
+    And I add a trade to the cart
+    When I open a link to 3 of the "Diamond sword" trade
+    And I choose "Cancel" in the import dialog
+    Then the cart badge should show 1
+    And the cart should not hold the "Diamond sword" trade
+
+  @share
+  Scenario: Shared trades whose price changed or that are gone are listed
+    Given the app is loaded with mock shop data
+    When I open a link to the "Emerald for Diamond" trade at an old price and a trade that no longer exists
+    Then the import dialog should list a changed price for "Emerald"
+    And the import dialog should list a trade that is no longer available
+    When I choose "Import" in the import dialog
+    Then the cart should hold 1 of the "Emerald for Diamond" trade
+
+  @share
+  Scenario: A link pasted into the open page is handled the same way
+    Given the app is loaded with mock shop data
+    When I paste a link to 2 of the "Emerald for Diamond" trade into the open page
+    Then the import dialog should list 1 trade
+    And the address should have no cart fragment
+
+  @share
+  Scenario: Back after importing does not import again
+    Given the app is loaded with mock shop data
+    When I open a link to 2 of the "Emerald for Diamond" trade
+    And I choose "Import" in the import dialog
+    And I close the cart dialog
+    And I search for "diamond" in the want field
+    And I go back to the page before the search
+    Then the import dialog should be closed
+    And the address should have no cart fragment
+    And the cart badge should show 2
+
+  @share
+  Scenario: An invalid cart link leaves my cart alone
+    Given the app is loaded with mock shop data
+    And I add a trade to the cart
+    When I open a link with an invalid cart
+    Then I should see the message "This cart link is invalid or too long"
+    And the import dialog should be closed
+    And the cart badge should show 1
+    And the address should have no cart fragment
