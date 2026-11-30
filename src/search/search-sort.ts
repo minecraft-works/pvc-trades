@@ -15,10 +15,10 @@ import {
     SORT,
 } from '../constants.js';
 import { isFavoritesFilterActive } from '../favorites/index.js';
-import { filterTrade, formatTradeCostNames, getRegex, getTotalCostAmount } from '../library.js';
 import { getTradeKey } from '../map/map-math.js';
 import { getOverworldDistanceFromOrigin } from '../routing/route-optimizer.js';
 import { cartStore, favoritesStore } from '../stores/index.js';
+import { formatTradeCostNames, getTotalCostAmount } from '../trade-cost.js';
 import type {
     DeviationResult,
     EmptyResultsHint,
@@ -33,6 +33,8 @@ import { confidentOnly, isEstimate } from './deviation.js';
 import { parseExactQuery, pickBestPerItem } from './query.js';
 import { createItemScopeMatcher, getItemScopeLabels, type ScopePart, type SearchScope } from './scope.js';
 import { getRealStock, matchesShopFilter } from './shop-filter.js';
+import { getRegex } from './text-match.js';
+import { filterTrade } from './trade-filter.js';
 
 /** "Deals only" shows trades at least this much below market */
 const DEALS_ONLY_MAX_PERCENT = QUICK_SEARCH.DEALS_ONLY_MAX_PERCENT;

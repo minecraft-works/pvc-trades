@@ -1,0 +1,110 @@
+/**
+ * Unit tests for search/trade-filter.ts
+ */
+
+import { describe, expect, test } from 'vitest';
+
+import { processTrade } from '../library.js';
+import { createTrade, plainItem } from '../test-fixtures.js';
+import type { Shop, Trade } from '../types.js';
+import { filterTrade } from './trade-filter.js';
+
+const EMERALD = 'EMERALD';
+const EMERALD_LOWER = 'emerald';
+const MINECRAFT_OVERWORLD = 'minecraft:overworld';
+const EMERALD_BLOCK = 'emerald block';
+const COOKED_BEEF_TITLE = 'Cooked beef';
+const DIAMOND_TITLE = 'Diamond';
+
+describe('filterTrade exact queries', () => {
+    const emeraldBlockCost: Trade = { ...createTrade(1, 1, DIAMOND_TITLE, 5), item1: plainItem('EMERALD_BLOCK', 1), costText: EMERALD_BLOCK, costName: 'Emerald block' };
+    const emeraldCost: Trade = createTrade(1, 9, DIAMOND_TITLE, 5);
+
+    test('a quoted cost query matches the whole item name only', () => {
+        expect(filterTrade(emeraldCost, '', '"emerald"')).toBeDefined();
+        expect(filterTrade(emeraldBlockCost, '', '"emerald"')).toBeUndefined();
+        expect(filterTrade(emeraldBlockCost, '', 'emerald')).toBeDefined();
+    });
+
+    test('a quoted result query matches the whole item name only', () => {
+        const pickaxe = createTrade(1, 9, 'Diamond pickaxe', 5);
+        expect(filterTrade(emeraldCost, '"diamond"', '')).toBeDefined();
+        expect(filterTrade(pickaxe, '"diamond"', '')).toBeUndefined();
+    });
+});
+
+describe('filterTrade', () => {
+    const trade = {
+        stock: 10,
+        resultText: 'diamond',
+        costText: EMERALD_LOWER,
+        resultName: 'Diamond',
+        resultAmount: 1,
+        shulkerItems: undefined
+    } as unknown as Trade;
+
+    test('returns null when out of stock', () => {
+        const result = filterTrade({ ...trade, stock: 0 }, 'diamond', '');
+        expect(result).toBeUndefined();
+    });
+
+    test('matches by result text', () => {
+        const result = filterTrade(trade, 'diamond', '');
+        expect(result).not.toBeUndefined();
+        expect(result?.matchResult).toBe(true);
+    });
+
+    test('matches by cost text', () => {
+        const result = filterTrade(trade, '', 'emerald');
+        expect(result).not.toBeUndefined();
+        expect(result?.matchCost).toBe(true);
+    });
+
+    test('returns null for no match', () => {
+        const result = filterTrade(trade, 'iron', '');
+        expect(result).toBeUndefined();
+    });
+
+    test('matches shulker contents', () => {
+        const shulkerTrade = {
+            ...trade,
+            resultText: 'shulker box',
+            shulkerItems: [{ key: 'cooked_beef', name: COOKED_BEEF_TITLE, total: 64 }]
+        } as unknown as Trade;
+        const result = filterTrade(shulkerTrade, 'cooked_beef', '');
+        expect(result).not.toBeUndefined();
+        expect(result?.displayName).toBe(COOKED_BEEF_TITLE);
+        expect(result?.displayAmount).toBe(64);
+    });
+
+    test('returns match when no queries provided', () => {
+        const result = filterTrade(trade, '', '');
+        expect(result).not.toBeUndefined();
+        expect(result?.matchResult).toBeFalsy();
+        expect(result?.matchCost).toBeFalsy();
+    });
+
+    describe('facts from lore', () => {
+        const shop: Shop = { location: '0, 0, 0', world: MINECRAFT_OVERWORLD, recipes: [] };
+        const protection = processTrade({
+            resultItem: {
+                type: 'COAL_ORE',
+                name: 'Standard Protection Block',
+                amount: 1,
+                lore: ['§7• §6Will protect 32x32 blocks.', '§8• §6Write §6§o/guide§6 for more informations.'],
+            },
+            item1: { type: EMERALD, name: '', amount: 1 },
+            stock: 3
+        }, shop, []);
+
+        test('finds a protection block by its size', () => {
+            expect(filterTrade(protection, '32x32', '')?.matchResult).toBe(true);
+            expect(filterTrade(protection, '64x64', '')).toBeUndefined();
+        });
+
+        test('only matches lore text that states a fact, and not for exact names', () => {
+            expect(filterTrade(protection, 'guide', '')).toBeUndefined();
+            expect(filterTrade(protection, '"32x32"', '')).toBeUndefined();
+        });
+    });
+});

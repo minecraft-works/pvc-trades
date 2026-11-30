@@ -17,14 +17,15 @@ import {
     SORT,
 } from '../constants.js';
 import { getItemFacts, withoutLeadingSize } from '../item-facts.js';
-import { formatTradeCost, formatTradeCostNames, getCostParts, highlightSegments } from '../library.js';
 import { getTradeKey, isNether } from '../map/map-math.js';
 import { getOverworldDistanceFromOrigin } from '../routing/route-optimizer.js';
 import { isEstimate } from '../search/deviation.js';
 import type { DeviationResult } from '../search/index.js';
 import { formatUnitPrice } from '../search/query.js';
 import { getRealStock, isAdminShop } from '../search/shop-filter.js';
+import { highlightSegments } from '../search/text-match.js';
 import { cartStore, favoritesStore } from '../stores/index.js';
+import { formatTradeCost, formatTradeCostNames, getCostParts } from '../trade-cost.js';
 import type {
     EmptyResultsHint,
     FilterResult,
