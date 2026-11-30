@@ -1,13 +1,24 @@
 /**
  * Map Coordinate Utilities
  *
- * Pure functions for Minecraft↔Leaflet coordinate conversions,
- * tile offsets, zoom calculations, and world-type detection.
+ * Pure map maths, one API for both maps (shop map and navigation map):
+ * - worlds: {@link isNether}, {@link getWorldId}, {@link getWorldDisplayName}
+ * - projection (Minecraft blocks ↔ Leaflet CRS.Simple, relative to a centre
+ *   tile): {@link toLeafletCoords}, {@link toLeafletCoordsRelative},
+ *   {@link fromLeafletCoordsRelative}, {@link getTileLatLngBounds},
+ *   {@link getTileRangeInView}
+ * - zoom and scale: {@link calculateFitZoom}, {@link getMarkerScale},
+ *   {@link getActivePyramidLevel}, {@link getLevelsToLoad}, {@link getFlightSeconds}
+ * - distance: {@link clampToCircle}, {@link getEdgeMarkerSize}
+ *
+ * Block ↔ tile transforms live in `tile-coords.ts`; this module builds on them.
+ * `getTradeKey` is here for historical reasons (many modules import it).
  *
  * @module map/map-math
  */
 
-import { getTileCoords } from '../tile-coords.js';
+import { getTileBounds, getTileCoords } from '../tile-coords.js';
+import { DETAIL_LEVEL } from './tile-layout.js';
 
 // ============================================================================
 // World Detection
@@ -123,37 +134,22 @@ export function getWorldId(world: string): string {
 }
 
 /**
- * Determine if the navigation map should switch to a different world.
+ * Get a human-readable display name for a world.
  *
- * @param previousWorld - The world the player was in before (normalized)
- * @param currentWorld - The world the player is now in (normalized)
- * @param currentMapWorld - The world the map is currently showing (normalized)
- * @param shopsInCurrentWorld - Number of uncompleted shops in the player's current world
- * @returns true if the map should switch to show the player's current world
+ * @param world - The raw world identifier
+ * @returns Display name for the world
+ *
+ * @example
+ * getWorldDisplayName('the_nether') // 'Nether'
  */
-export function shouldSwitchMapWorld(
-    previousWorld: string | undefined,
-    currentWorld: string,
-    currentMapWorld: string,
-    shopsInCurrentWorld: number
-): boolean {
-    // No previous position - can't determine if world changed
-    if (!previousWorld) {
-        return false;
+export function getWorldDisplayName(world: string): string {
+    if (world.includes('nether')) {
+        return 'Nether';
     }
-
-    // Player didn't change worlds
-    if (previousWorld === currentWorld) {
-        return false;
+    if (world.includes('end')) {
+        return 'The End';
     }
-
-    // Map is already showing the player's current world
-    if (currentWorld === currentMapWorld) {
-        return false;
-    }
-
-    // Player changed worlds AND map is showing different world AND there are shops in player's world
-    return shopsInCurrentWorld > 0;
+    return 'Overworld';
 }
 
 // ============================================================================
@@ -215,6 +211,70 @@ const MARKER_SCALE_PER_ZOOM = 0.25;
  */
 export function getMarkerScale(zoom: number): number {
     return Math.min(MARKER_SCALE_MAX, Math.max(MARKER_SCALE_MIN, 2 ** (zoom * MARKER_SCALE_PER_ZOOM)));
+}
+
+/**
+ * Leaflet zoom at which the detail (highest-resolution) tile level shows: one
+ * tile pixel per screen pixel (server tiles are 1 px per block at detail).
+ * With a factor-2 pyramid, each coarser level shows from 1 zoom unit lower.
+ */
+const ZOOM_SHOW_DETAIL = 0;
+
+/**
+ * Coarsest pyramid level, always shown beneath the current level: a handful
+ * of tiles covers the whole view, so anything not loaded yet shows blurry
+ * terrain instead of an empty map
+ */
+export const UNDERLAY_LEVEL = 0;
+
+/**
+ * Pyramid level to show at a Leaflet zoom.
+ *
+ * @param zoom - Leaflet zoom (may be fractional)
+ * @returns Pyramid level (0 = coarsest, {@link DETAIL_LEVEL} = detail)
+ *
+ * @example
+ * getActivePyramidLevel(0)    // 4 (detail)
+ * getActivePyramidLevel(-1.5) // 2
+ */
+export function getActivePyramidLevel(zoom: number): number {
+    for (let level = DETAIL_LEVEL; level > 0; level--) {
+        if (zoom >= ZOOM_SHOW_DETAIL - (DETAIL_LEVEL - level)) { return level; }
+    }
+    return 0;
+}
+
+/**
+ * Levels to request for a zoom: the level shown there, plus the coarse
+ * underlay that stays visible beneath it.
+ *
+ * @param zoom - Leaflet zoom
+ * @returns Pyramid levels, shown level first
+ */
+export function getLevelsToLoad(zoom: number): number[] {
+    const level = getActivePyramidLevel(zoom);
+    return level === UNDERLAY_LEVEL ? [level] : [level, UNDERLAY_LEVEL];
+}
+
+/** Flight to a player: seconds for a short hop, extra per doubling of the distance (in screens), and at most */
+const FLIGHT_MIN_SECONDS = 0.5;
+const FLIGHT_SECONDS_PER_DOUBLING = 0.25;
+const FLIGHT_MAX_SECONDS = 1.6;
+
+/**
+ * Flight time across a map: short hops are quick, long trips take a little longer.
+ *
+ * @param distancePx - Distance from the view centre to the destination, in pixels
+ * @param viewWidthPx - Width of the view, in pixels
+ * @returns Duration in seconds
+ *
+ * @example
+ * getFlightSeconds(0, 800)    // 0.5
+ * getFlightSeconds(800, 800)  // 0.75 (one screen away)
+ */
+export function getFlightSeconds(distancePx: number, viewWidthPx: number): number {
+    const screens = distancePx / Math.max(viewWidthPx, 1);
+    return Math.min(FLIGHT_MAX_SECONDS, FLIGHT_MIN_SECONDS + Math.log2(1 + screens) * FLIGHT_SECONDS_PER_DOUBLING);
 }
 
 /**
@@ -332,48 +392,100 @@ export function clampToCircle(
     };
 }
 
-// ============================================================================
-// Gestures
-// ============================================================================
-
-/** A pointer position on screen */
-export interface ScreenPoint {
-    readonly x: number;
-    readonly y: number;
-}
-
-/** Where a set of pointers is and how far apart they are */
-export interface PointerSpread {
-    readonly center: ScreenPoint;
-    /** Mean distance from the centre; 0 for a single pointer */
-    readonly spread: number;
-}
-
 /**
- * Centre and spread of the pointers on screen.
- * @param points - Pointer positions
- * @returns Centre and mean distance from it
+ * Size of a rim marker for a player off the round map: nearby players get a
+ * big dot, far away ones a small one.
+ *
+ * @param distance - Distance from the map centre, in map units
+ * @param visibleRadius - Radius of the round map, in map units
+ * @returns Dot size in pixels (4 to 12)
  *
  * @example
- * measurePointers([{ x: 0, y: 0 }, { x: 10, y: 0 }]) // { center: { x: 5, y: 0 }, spread: 5 }
+ * getEdgeMarkerSize(100, 100)   // 11
+ * getEdgeMarkerSize(1e6, 100)   // 4
  */
-export function measurePointers(points: readonly ScreenPoint[]): PointerSpread {
-    if (points.length === 0) { return { center: { x: 0, y: 0 }, spread: 0 }; }
-    const x = points.reduce((sum, point) => sum + point.x, 0) / points.length;
-    const y = points.reduce((sum, point) => sum + point.y, 0) / points.length;
-    const spread = points.length < 2
-        ? 0
-        : points.reduce((sum, point) => sum + Math.hypot(point.x - x, point.y - y), 0) / points.length;
-    return { center: { x, y }, spread };
+export function getEdgeMarkerSize(distance: number, visibleRadius: number): number {
+    const minSize = 4;
+    const maxSize = 12;
+    const logScale = Math.log10(distance / visibleRadius + 1);
+    return Math.round(Math.max(minSize, maxSize - logScale * 4));
+}
+
+// ============================================================================
+// Tiles on a map
+// ============================================================================
+
+/** A tile of the server's pyramid: its coordinates and the blocks it covers */
+export interface PyramidTile {
+    readonly tileX: number;
+    readonly tileZ: number;
+    readonly blocksPerTile: number;
+}
+
+/** Detail tile a map's Leaflet coordinates are relative to */
+export interface CenterTile {
+    readonly tileX: number;
+    readonly tileZ: number;
+}
+
+/** Leaflet bounds `[[south, west], [north, east]]` */
+export type LatLngBoundsTuple = [[number, number], [number, number]];
+
+/** Leaflet view bounds (CRS.Simple: lng = x, lat = −z) */
+export interface ViewBounds {
+    readonly west: number;
+    readonly east: number;
+    readonly north: number;
+    readonly south: number;
+}
+
+/** Tile coordinates covering an area, inclusive */
+export interface TileSpan {
+    readonly minTileX: number;
+    readonly maxTileX: number;
+    readonly minTileZ: number;
+    readonly maxTileZ: number;
 }
 
 /**
- * How much a pinch zooms: the change in spread, in zoom levels (one level is a factor 2).
- * @param before - Spread at the previous step
- * @param after - Spread now
- * @returns Zoom change, 0 when either spread is too small to measure
+ * Leaflet bounds of a tile on a map whose coordinates are relative to a centre tile.
+ *
+ * @param tile - Tile and the blocks it covers
+ * @param center - Centre tile of the map
+ * @param tileSize - Blocks per detail tile (default 512)
+ * @returns Bounds `[[south, west], [north, east]]`
+ *
+ * @example
+ * getTileLatLngBounds({ tileX: 1, tileZ: 0, blocksPerTile: 512 }, { tileX: 0, tileZ: 0 })
+ * // [[-512, 512], [0, 1024]]
  */
-export function getPinchZoomDelta(before: number, after: number): number {
-    if (before < 1 || after < 1) { return 0; }
-    return Math.log2(after / before);
+export function getTileLatLngBounds(tile: PyramidTile, center: CenterTile, tileSize = 512): LatLngBoundsTuple {
+    const { west, east, north, south } = getTileBounds(tile.tileX, tile.tileZ, tile.blocksPerTile);
+    const southWest = toLeafletCoordsRelative(west, south, center.tileX, center.tileZ, tileSize);
+    const northEast = toLeafletCoordsRelative(east, north, center.tileX, center.tileZ, tileSize);
+    return [[southWest.lat, southWest.lng], [northEast.lat, northEast.lng]];
+}
+
+/**
+ * Tiles of one pyramid level that cover a map view.
+ *
+ * @param view - Leaflet bounds of the view
+ * @param blocksPerTile - Blocks per tile at the level
+ * @param center - Centre tile of the map
+ * @param tileSize - Blocks per detail tile (default 512)
+ * @returns Tile span at that level
+ *
+ * @example
+ * getTileRangeInView({ west: 0, east: 600, north: 0, south: -100 }, 512, { tileX: 0, tileZ: 0 })
+ * // { minTileX: 0, maxTileX: 1, minTileZ: 0, maxTileZ: 0 }
+ */
+export function getTileRangeInView(view: ViewBounds, blocksPerTile: number, center: CenterTile, tileSize = 512): TileSpan {
+    const centerX = center.tileX * tileSize;
+    const centerZ = center.tileZ * tileSize;
+    return {
+        minTileX: Math.floor((centerX + view.west) / blocksPerTile),
+        maxTileX: Math.floor((centerX + view.east) / blocksPerTile),
+        minTileZ: Math.floor((centerZ - view.north) / blocksPerTile),
+        maxTileZ: Math.floor((centerZ - view.south) / blocksPerTile),
+    };
 }
