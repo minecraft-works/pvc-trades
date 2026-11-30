@@ -7,9 +7,30 @@
  */
 
 import { CSS_CLASSES, WORLDS } from '../constants.js';
-import { createTradeDetailsHandler } from '../dialogs/index.js';
 import type { App } from './app.js';
 import { focusSearchField, getElement, SEARCH_WANT_ID } from './dom.js';
+
+type OpenTradeDetails = (row: HTMLElement, isResult: boolean) => void;
+
+/**
+ * Opener of the trade details dialog, whose code loads on first use (ADR-021)
+ * @param app - The app's handlers
+ * @returns Function that opens the details of a row's result or cost items
+ */
+function createLazyTradeDetails(app: App): OpenTradeDetails {
+    let loading: Promise<OpenTradeDetails> | undefined;
+    return (row, isResult) => {
+        loading ??= import('../dialogs/trade-details.js')
+            .then(({ createTradeDetailsHandler }) => createTradeDetailsHandler({
+                getTrade: (key) => app.dataLoader.getTradeByKey(key)
+            }))
+            .catch((error: unknown) => {
+                loading = undefined;
+                throw error;
+            });
+        void loading.then((open) => { open(row, isResult); });
+    };
+}
 
 /**
  * Set up event delegation for trade row clicks and keyboard access
@@ -17,9 +38,7 @@ import { focusSearchField, getElement, SEARCH_WANT_ID } from './dom.js';
  * @param app - The app's handlers
  */
 export function setupTradeRows(app: App): void {
-    const openTradeDetailsPopover = createTradeDetailsHandler({
-        getTrade: (key) => app.dataLoader.getTradeByKey(key)
-    });
+    const openTradeDetailsPopover = createLazyTradeDetails(app);
     const results = getElement('results');
     results.addEventListener('click', (event) => {
         if (!(event.target instanceof HTMLElement)) { return; }
