@@ -8,13 +8,19 @@
  */
 
 import { html, nothing, type TemplateResult } from 'lit-html';
+import type { DirectiveResult } from 'lit-html/directive.js';
+import { keyed } from 'lit-html/directives/keyed.js';
 
 import { formatName } from '../formatting.js';
 import { cleanLoreLine, isCosmeticEnchant } from '../item-facts.js';
 import { replaceContent } from '../rendering/render.js';
+import { configStore } from '../stores/config-store.js';
 import type { Item,Trade } from '../types.js';
-import { parseShulkerContents } from '../valuation/item-identity.js';
+import { getPairPrice, parseShulkerContents } from '../valuation/item-identity.js';
 import { openDialog } from './dialog-utilities.js';
+
+/** Independent shops a pair needs for a price trend when config.json doesn't say */
+const DEFAULT_MIN_ITEM_SHOPS = 2;
 
 // ============================================================================
 // Formatting Helpers
@@ -103,6 +109,53 @@ function renderItemDetails(item: Item): TemplateResult {
 }
 
 // ============================================================================
+// Price History
+// ============================================================================
+
+/**
+ * Show the price history of a trade's pair in its slot, loading the chart
+ * code on demand (ADR-029). Failures leave the slot hidden.
+ * @param slot - Hidden slot in the dialog content
+ * @param trade - Trade whose pair to show
+ * @param historyUrl - Base URL of the history Worker
+ */
+async function showPriceHistory(slot: HTMLElement, trade: Trade, historyUrl: string): Promise<void> {
+    try {
+        const { renderPriceHistory } = await import('../history/price-history-view.js');
+        const minShops = configStore.get().analysis.minIndependentShopsPerItem ?? DEFAULT_MIN_ITEM_SHOPS;
+        await renderPriceHistory(slot, { trade, historyUrl, minShops });
+    } catch (error) {
+        console.warn('Failed to show the price history:', error);
+    }
+}
+
+/**
+ * A hidden slot for the price history when the trade's pair can have one
+ * (history configured, single-cost trade). Keyed per opening, so a slot
+ * never shows the previous trade's chart.
+ * @param trade - Trade shown
+ * @param opening - Number of this opening of the dialog
+ * @returns Slot template, or nothing
+ */
+function historySlot(trade: Trade, opening: number): DirectiveResult | typeof nothing {
+    if (configStore.get().historyUrl === undefined || !getPairPrice(trade)) { return nothing; }
+    return keyed(opening, html`<section class="trade-detail-history" aria-label="Price history" hidden></section>`);
+}
+
+/**
+ * Fill the slot from {@link historySlot}, if the content has one
+ * @param content - Dialog content
+ * @param trade - Trade shown
+ */
+function startPriceHistory(content: Element, trade: Trade): void {
+    const { historyUrl } = configStore.get();
+    const slot = content.querySelector<HTMLElement>('.trade-detail-history');
+    if (historyUrl !== undefined && slot) {
+        void showPriceHistory(slot, trade, historyUrl);
+    }
+}
+
+// ============================================================================
 // Trade Details Popover
 // ============================================================================
 
@@ -122,6 +175,8 @@ export interface TradeDetailsOptions {
  */
 export function createTradeDetailsHandler(options: TradeDetailsOptions): (row: HTMLElement, isResult: boolean) => void {
     const { getTrade } = options;
+    /** Counts openings, so every opening gets a fresh history slot */
+    let openings = 0;
 
     return function openTradeDetailsPopover(row: HTMLElement, isResult: boolean): void {
         const tradeKey = row.dataset.tradeKey;
@@ -140,7 +195,9 @@ export function createTradeDetailsHandler(options: TradeDetailsOptions): (row: H
         titleElement.textContent = 'Item Details';
 
         const items = isResult ? [trade.resultItem] : [trade.item1, ...(trade.item2 ? [trade.item2] : [])];
-        replaceContent(contentElement, html`${items.map(item => renderItemDetails(item))}`);
+        openings++;
+        replaceContent(contentElement, html`${items.map(item => renderItemDetails(item))}${historySlot(trade, openings)}`);
+        startPriceHistory(contentElement, trade);
 
         // Set up close button
         const closeButton = dialog.querySelector('#close-trade-details');
