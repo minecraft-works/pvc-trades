@@ -83,6 +83,18 @@ body {
     display: none !important;
 }
 
+/* Users who prefer reduced motion get no animations, transitions or smooth scrolling */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
 /* Focus: one indicator color everywhere. Free-standing controls get a ring
    just outside; controls that sit inside a framed container draw it inside,
    so it follows the container's edges instead of crossing them. */
@@ -100,10 +112,4 @@ body {
 /* Buttons inside a search field fill its full height, so their ring hugs the field's edges */
 .search-input-wrapper > button {
     align-self: stretch;
-}
-
-/* The last button in a search field shares the field's rounded right corners */
-#add-to-watchlist,
-#clear-search-give {
-    border-radius: 0 calc(var(--border-radius) - 1px) calc(var(--border-radius) - 1px) 0;
 }
