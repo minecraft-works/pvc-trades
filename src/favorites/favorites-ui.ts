@@ -2,18 +2,16 @@
  * Favorites Watchlist UI Module
  *
  * Handles:
- * - Favorites dialog listing all favorites (list in favorites-list.ts,
- *   its input in favorites-list-input.ts)
+ * - Opening the watchlist dialog, whose code (favorites-dialog.ts) is loaded
+ *   on demand (ADR-021)
  * - Favorites badge count updates
  * - Filter toggle for showing only favorites
  *
  * @module favorites/favorites-ui
  */
 
-import { openDialog } from '../dialogs/dialog-utilities.js';
+import { loadOnce } from '../app/load-once.js';
 import type { FavoritesStore } from '../stores/favorites-store.js';
-import { enterEditMode, NEW_ITEM_INPUT_ID } from './favorites-list.js';
-import { createFavoritesListInput } from './favorites-list-input.js';
 
 /**
  * Check if favorites filter is active (standalone utility - no dependencies)
@@ -46,10 +44,10 @@ export interface FavoritesUIHandler {
     updateDealsBadge: (dealsCount: number) => void;
     /** Setup the favorites dialog event handlers */
     setupFavoritesDialog: () => void;
-    /** Render the favorites dialog content */
-    renderFavoritesDialog: () => void;
-    /** Open the favorites dialog for a specific item (highlight if exists, pre-fill if new) */
+    /** Open the favorites dialog for a specific item (highlight if exists, pre-fill if new), loading its code first if needed */
     openDialogForItem: (itemName: string) => void;
+    /** Load the dialog's code (once) without opening it; a failed load is retried on the next call */
+    loadDialog: () => Promise<unknown>;
 }
 
 /**
@@ -92,13 +90,16 @@ function updateDealsBadgeElement(dealsCount: number): void {
 export function createFavoritesUIHandler(dependencies: FavoritesUIDependencies): FavoritesUIHandler {
     const { favoritesStore, triggerSearch, getItemNames } = dependencies;
 
-    const listInput = createFavoritesListInput({
-        favoritesStore,
-        getItemNames,
-        onChange: () => {
-            updateFavoritesBadge();
-            triggerSearch();
-        },
+    const loadDialog = loadOnce(async () => {
+        const { createFavoritesDialog } = await import('./favorites-dialog.js');
+        return createFavoritesDialog({
+            favoritesStore,
+            getItemNames,
+            onChange: () => {
+                updateFavoritesBadge();
+                triggerSearch();
+            },
+        });
     });
 
     function updateFavoritesBadge(): void {
@@ -113,8 +114,6 @@ export function createFavoritesUIHandler(dependencies: FavoritesUIDependencies):
             }
         });
 
-        document.querySelector('.favorites-content')?.addEventListener('click', listInput.handleClick);
-
         document.querySelector('#add-to-watchlist')?.addEventListener('click', () => {
             const searchInput = document.querySelector('#searchWant');
             const query = searchInput instanceof HTMLInputElement ? searchInput.value.trim() : '';
@@ -127,40 +126,16 @@ export function createFavoritesUIHandler(dependencies: FavoritesUIDependencies):
      * @param itemName - Item name to scroll-to and edit (if exists) or pre-fill (if new)
      */
     function openDialogForItem(itemName: string): void {
-        // First render and open the dialog
-        listInput.render();
-        openDialog('favorites-dialog');
-
-        const list = document.querySelector('.favorites-list');
-        if (!list) {
-            return;
-        }
-
-        // Normalize to match how items are stored (lowercase, trimmed)
-        const normalizedName = itemName.toLowerCase().trim();
-        const existingRow = list.querySelector(`[data-item="${CSS.escape(normalizedName)}"]`);
-
-        if (existingRow instanceof HTMLElement) {
-            // Item exists - scroll to it and enter edit mode
-            existingRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            enterEditMode(existingRow);
-            return;
-        }
-        // Item doesn't exist - pre-fill the add form
-        const addInput = list.querySelector(`#${NEW_ITEM_INPUT_ID}`);
-        if (addInput instanceof HTMLInputElement) {
-            addInput.value = itemName;
-            addInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            addInput.focus();
-            addInput.select();
-        }
+        loadDialog().then((dialog) => { dialog.openForItem(itemName); }).catch((error: unknown) => {
+            console.warn('Failed to open the watchlist:', error);
+        });
     }
 
     return {
         updateFavoritesBadge,
         setupFavoritesDialog,
         openDialogForItem,
-        renderFavoritesDialog: listInput.render,
+        loadDialog,
         updateDealsBadge: updateDealsBadgeElement,
     };
 }

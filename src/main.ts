@@ -57,6 +57,7 @@ function prefetchAfterLoad(app: App): void {
     void app.exchangeRates.load();
     // A failed prefetch is retried, and reported, when the details are opened
     app.tradeDetails.load().catch(() => { /* see above */ });
+    app.favoritesUI.loadDialog().catch(() => { /* retried when the watchlist opens */ });
 }
 
 document.addEventListener('DOMContentLoaded', () => {
