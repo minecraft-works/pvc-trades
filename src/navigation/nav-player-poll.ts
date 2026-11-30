@@ -137,8 +137,8 @@ export function createNavPlayerPoll(state: NavState, deps: NavPlayerPollDeps): N
         pushSample(player);
         deps.renderViewWorldButtons();
 
-        if (state.map && state.currentRoute.length > 0) {
-            deps.navMapHandler.initNavigationMapDialog(state.currentRoute);
+        if (state.map && state.mapWorld !== playerWorld) {
+            deps.navMapHandler.initNavigationMapDialog(state.currentWorldRoute);
             return true;
         }
         return false;
