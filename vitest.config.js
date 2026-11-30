@@ -32,6 +32,8 @@ export default defineConfig({
                 'src/navigation/**/*.ts',
                 'src/rendering/**/*.ts',
                 'src/quick-search/**/*.ts',
+                // Service worker events and registration: covered by tests/pwa.spec.ts
+                'src/pwa/{service-worker,register}.ts',
                 'src/test-globals.d.ts'
             ],
             thresholds: {

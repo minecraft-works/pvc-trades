@@ -1,0 +1,17 @@
+{
+  "id": "/pvc-trades/",
+  "name": "PeacefulVanilla Shop Trades",
+  "short_name": "PVC Trades",
+  "description": "Search, compare and plan shopping routes for thousands of PeacefulVanilla Minecraft shop trades.",
+  "start_url": "/pvc-trades/",
+  "scope": "/pvc-trades/",
+  "display": "standalone",
+  "background_color": "#1a1a1a",
+  "theme_color": "#1a1a1a",
+  "icons": [
+    { "src": "icons/app-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/app-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/app-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
