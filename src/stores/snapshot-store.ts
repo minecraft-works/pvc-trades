@@ -13,7 +13,7 @@
  */
 
 import { DASHBOARD,STORAGE_KEYS } from '../constants.js';
-import { getTradeKey } from '../map/map-math.js';
+import { getTradeKey } from '../trade-key.js';
 import type { CompactSnapshotHistory,DeviationResult, Trade, TradeSnapshot, TradeSnapshotEntry } from '../types.js';
 import { CompactSnapshotHistorySchema,SnapshotHistorySchema, TradeSnapshotSchema } from '../types.js';
 
