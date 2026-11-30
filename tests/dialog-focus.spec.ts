@@ -92,15 +92,31 @@ test.describe('Dialog focus after the rows re-render', () => {
         await expect.poll(() => page.evaluate(() =>
             document.activeElement instanceof HTMLElement ? document.activeElement.dataset.tradeKey : undefined)).toBe(tradeKey);
     });
+});
+
+/**
+ * The trade details chunk: `src/dialogs/trade-details.ts` on the dev server,
+ * `assets/trade-details-<hash>.js` in a build (not `trade-details-loader.ts`,
+ * which the app needs to start)
+ */
+const TRADE_DETAILS_CHUNK = /\/trade-details(?:\.ts|-[\w-]+\.js)(?:\?|$)/;
+
+test.describe('Trade details that fail to load', () => {
+    test.beforeEach(async ({ page }) => {
+        // Before the first load, so the prefetch after the data load fails as well
+        await page.route(TRADE_DETAILS_CHUNK, route => route.abort('internetdisconnected'));
+        await mockConfigRoute(page);
+        await page.route('**/data.json', route => route.fulfill({ json: ENCHANTED_SHOP_DATA }));
+        await page.setViewportSize(VIEWPORT);
+        await page.goto('./');
+        await waitForAppReady(page);
+    });
 
     test('a trade details chunk that fails to load is reported', async ({ page }) => {
-        await page.route('**/dialogs/trade-details*', route => route.abort('internetdisconnected'));
-        // Again, so that the prefetch after the data load fails as well
-        await page.reload();
-        await waitForAppReady(page);
+        const message = "Couldn't load the item details";
         await page.locator('#results .trade-row .info-icon').first().click();
-        await expect(page.locator('#data-freshness')).toContainText("Couldn't load the item details");
-        await expect(page.getByRole('alert')).toContainText("Couldn't load the item details");
+        await expect(page.locator('#data-freshness')).toContainText(message);
+        await expect(page.getByRole('alert').filter({ hasText: message })).toBeAttached();
         await expect(page.locator('#trade-details-dialog')).not.toBeVisible();
     });
 });
