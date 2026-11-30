@@ -1,0 +1,132 @@
+/**
+ * Price Trend
+ *
+ * Reading the recorded price history (ADR-029): a step series per pair, where
+ * a point's median holds until the next point. Pure functions.
+ *
+ * @module history/price-trend
+ */
+
+import { HISTORY } from '../constants.js';
+
+/** One recorded change of a pair */
+export interface HistoryPoint {
+    /** Unix seconds, hour-aligned */
+    readonly ts: number;
+    /** Median currency units per item unit; undefined while the pair had no trusted median */
+    readonly median: number | undefined;
+    /** Lowest price; undefined while the pair had none */
+    readonly min: number | undefined;
+    /** In-stock offers */
+    readonly offers: number;
+    /** Independent shops */
+    readonly shops: number;
+}
+
+/** How the median moved over a window */
+export interface Trend {
+    /** Change in percent, positive when the price went up */
+    readonly changePct: number;
+    readonly direction: 'up' | 'down' | 'flat';
+    /** Median now */
+    readonly latest: number;
+    /** Lowest median in the window */
+    readonly low: number;
+    /** Highest median in the window */
+    readonly high: number;
+}
+
+/** Options for {@link trendOf} */
+export interface TrendOptions {
+    /** Unix seconds; defaults to the last point's time */
+    readonly now?: number;
+    /** Window length; defaults to {@link HISTORY.TREND_DAYS} */
+    readonly windowDays?: number;
+    /** Independent shops the latest point needs for a trend (default 1) */
+    readonly minShops?: number;
+}
+
+const SECONDS_PER_DAY = 86_400;
+
+/**
+ * The point that holds at a time
+ * @param points - Points sorted by time
+ * @param ts - Unix seconds
+ * @returns The last point at or before `ts`, or undefined before the first
+ */
+function pointAt(points: readonly HistoryPoint[], ts: number): HistoryPoint | undefined {
+    let found: HistoryPoint | undefined;
+    for (const point of points) {
+        if (point.ts > ts) { break; }
+        found = point;
+    }
+    return found;
+}
+
+/**
+ * The median that holds at a time
+ * @param points - Points sorted by time
+ * @param ts - Unix seconds
+ * @returns Median, or undefined before the first point or while the pair had none
+ *
+ * @example
+ * valueAt([{ ts: 0, median: 10, ... }, { ts: 3600, median: 12, ... }], 1800) // 10
+ */
+export function valueAt(points: readonly HistoryPoint[], ts: number): number | undefined {
+    return pointAt(points, ts)?.median;
+}
+
+/**
+ * How the median moved over the last days: the change from the median that
+ * held at the window's start to the one that holds now. Used by the trade
+ * details and, later, the watchlist.
+ *
+ * @param points - Points sorted by time
+ * @param options - Time, window and evidence threshold
+ * @returns The trend, or undefined with fewer than two medians, without a median at
+ *          both ends of the window, or with too few independent shops now
+ *
+ * @example
+ * trendOf(points, { now, windowDays: 7 }) // { changePct: -12, direction: 'down', latest: 13.2, low: 13.2, high: 15 }
+ */
+export function trendOf(points: readonly HistoryPoint[], options: TrendOptions = {}): Trend | undefined {
+    const medians = points.flatMap(point => (point.median === undefined ? [] : [{ ts: point.ts, median: point.median }]));
+    const last = points.at(-1);
+    if (medians.length < 2 || !last) { return undefined; }
+    const { now = last.ts, windowDays = HISTORY.TREND_DAYS, minShops = 1 } = options;
+    const start = now - windowDays * SECONDS_PER_DAY;
+    const ends = windowEnds(points, { start, now, minShops });
+    if (!ends) { return undefined; }
+
+    const inWindow = [ends.past, ...medians.filter(point => point.ts > start && point.ts <= now).map(point => point.median)];
+    const changePct = (ends.latest - ends.past) / ends.past * 100;
+    return { changePct, direction: directionOf(changePct), latest: ends.latest, low: Math.min(...inWindow), high: Math.max(...inWindow) };
+}
+
+/** A window to read a trend over */
+interface TrendWindow {
+    /** Unix seconds */
+    readonly start: number;
+    /** Unix seconds */
+    readonly now: number;
+    /** Independent shops needed at the end */
+    readonly minShops: number;
+}
+
+/**
+ * The medians at both ends of a window
+ * @param points - Points sorted by time
+ * @param window - Start, end and the shops needed at the end
+ * @returns Both medians, or undefined when either is missing or the end has too few shops
+ */
+function windowEnds(points: readonly HistoryPoint[], window: TrendWindow): { readonly past: number; readonly latest: number } | undefined {
+    const current = pointAt(points, window.now);
+    const past = valueAt(points, window.start);
+    if (current?.median === undefined || current.shops < window.minShops || past === undefined || past <= 0) { return undefined; }
+    return { past, latest: current.median };
+}
+
+function directionOf(changePct: number): Trend['direction'] {
+    if (Math.abs(changePct) < HISTORY.TREND_FLAT_PCT) { return 'flat'; }
+    return changePct > 0 ? 'up' : 'down';
+}
