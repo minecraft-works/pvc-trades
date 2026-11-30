@@ -89,7 +89,9 @@ export function createNavRouteLayers(state: NavState, deps: NavRouteLayersDeps):
         if (!completionChanged && !stopsChanged(state.currentWorldRoute, allStopsOrdered)) { return; }
 
         state.currentWorldRoute = allStopsOrdered;
-        globalThis.__navCurrentWorldRoute = allStopsOrdered;
+        if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
+            globalThis.__navCurrentWorldRoute = allStopsOrdered;
+        }
         drawRoute(state.map, allStopsOrdered);
     }
 
