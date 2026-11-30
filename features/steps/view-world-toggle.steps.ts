@@ -10,7 +10,7 @@ import type { PlayerMock } from '../../tests/helpers/player-mocks';
 import { setupPlayerApiMock } from '../../tests/helpers/player-mocks';
 import { setupColoredTileMocks, setupMultiWorldDataMock } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
-import { expectPlayerCentered, startNavigation, trackTileWorlds, waitForPlayerPosition } from './helpers/navigation';
+import { expectMarkerAt, expectPlayerCentered, startNavigation, trackTileWorlds, waitForPlayerPosition } from './helpers/navigation';
 
 const SELECTOR_NAV_DIALOG = '#nav-dialog[open]';
 const SELECTOR_VIEW_MODE_TOGGLE = '#nav-view-mode-toggle';
@@ -18,6 +18,15 @@ const SELECTOR_WORLD_TOGGLE = '#nav-world-toggle';
 const SELECTOR_CROSS_WORLD_MARKER = '.nav-route-marker--cross-world';
 const SELECTOR_NETHER_TRADE = '.trade-row:has-text("Netherite") .add-to-cart-btn';
 const SELECTOR_OVERWORLD_TRADE = '.add-to-cart-btn[data-trade-key*="Emerald,Diamond"]';
+
+/**
+ * Add-to-cart button of the trade of the shop at a location (trade keys start with x,y,z).
+ * @param x
+ * @param z
+ */
+function tradeAt(x: number, z: number): string {
+    return `.add-to-cart-btn[data-trade-key^="${x},"][data-trade-key*=",${z},"]`;
+}
 
 /**
  * Load the multi-world app, add trades to the cart and start navigation,
@@ -60,12 +69,12 @@ async function crossPortal(page: Page, playerMock: PlayerMock, move: () => void)
 // GIVEN Steps
 // ============================================================================
 
-Given(String.raw`I open the navigation dialog with a nether shop at \({int}, {int})`, async ({ page, playerMock, tileRequests }, _x: number, _z: number) => {
-    await navigateWithTrades({ page, playerMock, tileRequests, tradeButtons: [SELECTOR_NETHER_TRADE] });
+Given(String.raw`I open the navigation dialog with a nether shop at \({int}, {int})`, async ({ page, playerMock, tileRequests }, x: number, z: number) => {
+    await navigateWithTrades({ page, playerMock, tileRequests, tradeButtons: [tradeAt(x, z)] });
 });
 
-Given(String.raw`I open the navigation dialog with an overworld shop at \({int}, {int})`, async ({ page, playerMock, tileRequests }, _x: number, _z: number) => {
-    await navigateWithTrades({ page, playerMock, tileRequests, tradeButtons: [SELECTOR_OVERWORLD_TRADE] });
+Given(String.raw`I open the navigation dialog with an overworld shop at \({int}, {int})`, async ({ page, playerMock, tileRequests }, x: number, z: number) => {
+    await navigateWithTrades({ page, playerMock, tileRequests, tradeButtons: [tradeAt(x, z)] });
 });
 
 Given('I start navigation with items from both worlds', async ({ page, playerMock, tileRequests }) => {
@@ -228,12 +237,13 @@ Then('the view should remain on overworld', async ({ page }) => {
     await expect(page.locator(SELECTOR_WORLD_TOGGLE)).toHaveAttribute('data-world', 'overworld');
 });
 
-Then(String.raw`the nether shop marker should be at position \({int}, {int})`, async ({ page }, _x: number, _z: number) => {
-    await expect(page.locator('.nav-route-marker .nav-marker').first()).toBeVisible();
+Then(String.raw`the nether shop marker should be at position \({int}, {int})`, async ({ page }, x: number, z: number) => {
+    // In the coordinates of the world the map shows
+    await expectMarkerAt(page, { markerClass: 'nav-route-marker--nether', x, z });
 });
 
-Then(String.raw`the overworld shop marker should be at position \({int}, {int})`, async ({ page }, _x: number, _z: number) => {
-    await expect(page.locator('.nav-route-marker .nav-marker').first()).toBeVisible();
+Then(String.raw`the overworld shop marker should be at position \({int}, {int})`, async ({ page }, x: number, z: number) => {
+    await expectMarkerAt(page, { markerClass: 'nav-route-marker', x, z });
 });
 
 Then('the marker should have cross-world styling', async ({ page }) => {
