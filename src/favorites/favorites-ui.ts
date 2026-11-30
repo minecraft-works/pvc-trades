@@ -2,7 +2,6 @@
  * Favorites Watchlist UI Module
  *
  * Handles:
- * - Favorites popover for adding/editing favorites with thresholds
  * - Favorites dialog listing all favorites (list in favorites-list.ts,
  *   its input in favorites-list-input.ts)
  * - Favorites badge count updates
@@ -15,13 +14,6 @@ import { openDialog } from '../dialogs/dialog-utilities.js';
 import type { FavoritesStore } from '../stores/favorites-store.js';
 import { enterEditMode, NEW_ITEM_INPUT_ID } from './favorites-list.js';
 import { createFavoritesListInput } from './favorites-list-input.js';
-import {
-    FAVORITE_POPOVER_SELECTOR,
-    type FavoritesUIState,
-    hidePopover,
-    positionAndShowPopover,
-    readThresholdFromPopover,
-    updatePopoverUI} from './favorites-popover.js';
 
 /**
  * Check if favorites filter is active (standalone utility - no dependencies)
@@ -48,15 +40,11 @@ export interface FavoritesUIDependencies {
  * Favorites UI handler interface
  */
 export interface FavoritesUIHandler {
-    /** Show the favorite popover positioned near a button */
-    showFavoritePopover: (button: HTMLElement, itemName: string) => void;
-    /** Hide the favorite popover */
-    hideFavoritePopover: () => void;
     /** Update the favorites badge count */
     updateFavoritesBadge: () => void;
     /** Update the deals badge with count of trades meeting thresholds */
     updateDealsBadge: (dealsCount: number) => void;
-    /** Setup the favorites dialog and popover event handlers */
+    /** Setup the favorites dialog event handlers */
     setupFavoritesDialog: () => void;
     /** Render the favorites dialog content */
     renderFavoritesDialog: () => void;
@@ -113,84 +101,8 @@ export function createFavoritesUIHandler(dependencies: FavoritesUIDependencies):
         },
     });
 
-    // Local state for the popover
-    const state: FavoritesUIState = {
-        activePopoverItemName: undefined,
-        handlePopoverOutsideClick: undefined
-    };
-
-    function hideFavoritePopover(): void {
-        hidePopover(state);
-    }
-
-    // Create the outside click handler
-    state.handlePopoverOutsideClick = (event: MouseEvent): void => {
-        const popover = document.querySelector(FAVORITE_POPOVER_SELECTOR);
-        if (!(event.target instanceof HTMLElement)) { return; }
-        const target = event.target;
-        if (popover && !popover.contains(target) && !target.classList.contains('favorite-star')) {
-            hideFavoritePopover();
-        }
-    };
-
-    function showFavoritePopover(button: HTMLElement, itemName: string): void {
-        const popover = document.querySelector(FAVORITE_POPOVER_SELECTOR);
-        if (!(popover instanceof HTMLElement)) {
-            return;
-        }
-
-        state.activePopoverItemName = itemName;
-        updatePopoverUI(popover, itemName, favoritesStore);
-        positionAndShowPopover(popover, button);
-
-        // Close when clicking outside (use setTimeout to avoid immediate close)
-        setTimeout(() => {
-            if (state.handlePopoverOutsideClick) {
-                document.addEventListener('click', state.handlePopoverOutsideClick);
-            }
-        }, 0);
-    }
-
-    function saveFavoriteFromPopover(): void {
-        if (!state.activePopoverItemName) {
-            return;
-        }
-        const popover = document.querySelector(FAVORITE_POPOVER_SELECTOR);
-        if (!(popover instanceof HTMLElement)) {
-            return;
-        }
-
-        const maxDeviation = readThresholdFromPopover(popover);
-        favoritesStore.add(state.activePopoverItemName, maxDeviation);
-        hideFavoritePopover();
-        triggerSearch();
-        updateBadge(favoritesStore);
-    }
-
-    function removeFavoriteFromPopover(): void {
-        if (!state.activePopoverItemName) {
-            return;
-        }
-        favoritesStore.remove(state.activePopoverItemName);
-        hideFavoritePopover();
-        triggerSearch();
-        updateBadge(favoritesStore);
-    }
-
     function updateFavoritesBadge(): void {
         updateBadge(favoritesStore);
-    }
-
-    /** Wire popover button handlers */
-    function setupPopoverHandlers(): void {
-        const popover = document.querySelector(FAVORITE_POPOVER_SELECTOR);
-        if (!popover) {
-            return;
-        }
-        popover.querySelector('.btn-primary')?.addEventListener('click', saveFavoriteFromPopover);
-        popover.querySelector('.btn-secondary')?.addEventListener('click', hideFavoritePopover);
-        popover.querySelector('.btn-remove')?.addEventListener('click', removeFavoriteFromPopover);
-        popover.querySelector('.popover-close')?.addEventListener('click', hideFavoritePopover);
     }
 
     function setupFavoritesDialog(): void {
@@ -202,8 +114,6 @@ export function createFavoritesUIHandler(dependencies: FavoritesUIDependencies):
         });
 
         document.querySelector('.favorites-content')?.addEventListener('click', listInput.handleClick);
-
-        setupPopoverHandlers();
 
         document.querySelector('#add-to-watchlist')?.addEventListener('click', () => {
             const searchInput = document.querySelector('#searchWant');
@@ -247,8 +157,6 @@ export function createFavoritesUIHandler(dependencies: FavoritesUIDependencies):
     }
 
     return {
-        showFavoritePopover,
-        hideFavoritePopover,
         updateFavoritesBadge,
         setupFavoritesDialog,
         openDialogForItem,
