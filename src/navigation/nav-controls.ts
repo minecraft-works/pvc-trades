@@ -20,7 +20,7 @@ export interface NavControlsDeps {
         setViewWorld: (world: string) => void;
         toggleViewWorldMode: () => 'auto' | 'manual';
     };
-    navMapHandler: { initNavigationMapDialog: (route: RouteStop[], targetWorld?: string) => void };
+    navMapHandler: { initNavigationMapDialog: (route: RouteStop[]) => void };
     navUpdatesHandler: { centerMapOnPlayer: () => void };
 }
 
