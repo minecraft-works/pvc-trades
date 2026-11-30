@@ -457,6 +457,21 @@
         "unicorn/no-null": "off",
         "unicorn/no-array-callback-reference": "off"
       }
+    },
+    {
+      "files": [
+        "tests/**/*.ts",
+        "features/**/*.ts"
+      ],
+      "rules": {
+        "eslint/no-restricted-properties": [
+          "error",
+          {
+            "property": "waitForTimeout",
+            "message": "Wait for a condition (expect(...).toBeVisible(), expect.poll, waitForResponse), not a fixed time."
+          }
+        ]
+      }
     }
   ],
   "ignorePatterns": [
