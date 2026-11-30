@@ -1,0 +1,20 @@
+name = "pvc-telemetry"
+main = "index.ts"
+compatibility_date = "2024-11-01"
+workers_dev = true
+preview_urls = false
+
+# Reports of the app's real users, see docs/adr/028-real-user-monitoring.md.
+# The dataset is created on first write.
+[[analytics_engine_datasets]]
+binding = "RUM"
+dataset = "pvc_rum"
+
+# 10 reports per minute per visitor; the IP address is only the counter's key and is never stored
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
+
+[vars]
+ALLOWED_ORIGINS = "https://minecraft-works.github.io,http://localhost:5173,http://localhost:4173"

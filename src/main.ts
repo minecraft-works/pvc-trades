@@ -29,6 +29,7 @@ import { createNavigation } from './app/navigation-setup.js';
 import { setupPwa } from './app/pwa-setup.js';
 import { createQuickSearch } from './app/quick-search-setup.js';
 import { createRenderer, createSearch, setupSearchInputs } from './app/search-setup.js';
+import { setupTelemetry } from './app/telemetry-setup.js';
 import { createTradeDetailsLoader } from './app/trade-details-loader.js';
 import { setupTradeRows } from './app/trade-rows.js';
 import { updateCartBadge } from './cart/index.js';
@@ -39,6 +40,9 @@ import { prefetchLeaflet } from './map/leaflet.js';
 import { showToast } from './rendering/toast.js';
 import { loadTradeContextMenu } from './rendering/trade-context-menu.js';
 import { cartStore, navigationStore } from './stores/index.js';
+
+// Collect errors from the very start; reporting starts after the first data load
+const telemetry = setupTelemetry();
 
 // Global error boundary — routes uncaught async errors to debug logger
 globalThis.addEventListener('unhandledrejection', (event) => {
@@ -98,7 +102,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const quickSearch = createQuickSearch(app);
     const exchangeRates = createExchangeRates(app);
     const tradeDetails = createTradeDetailsLoader(app);
-    void dataLoader.loadShops().then(() => { prefetchAfterLoad(app); });
+    void dataLoader.loadShops().then(() => {
+        prefetchAfterLoad(app);
+        telemetry.start();
+    });
 
     // Register cart change listener before loading
     cartStore.onChange(updateCartBadge);

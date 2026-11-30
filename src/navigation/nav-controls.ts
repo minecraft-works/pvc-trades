@@ -98,8 +98,8 @@ export function createNavControls(state: NavState, deps: NavControlsDeps): NavCo
         navigationStore.setViewWorld(navigationStore.viewWorld === WORLDS.OVERWORLD ? WORLDS.NETHER : WORLDS.OVERWORLD);
         renderViewWorldButtons();
 
-        if (state.map && state.currentRoute.length > 0) {
-            deps.navMapHandler.initNavigationMapDialog(state.currentRoute);
+        if (state.map && state.mapWorld !== navigationStore.viewWorld) {
+            deps.navMapHandler.initNavigationMapDialog(state.currentWorldRoute);
             if (navigationStore.mode === 'follow') {
                 deps.navUpdatesHandler.centerMapOnPlayer();
             }

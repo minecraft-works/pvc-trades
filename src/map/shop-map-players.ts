@@ -1,6 +1,6 @@
 /**
- * Players on the shop map: polling their positions (paused while the page is
- * hidden), the frame loop that moves their markers, clicking and selecting a
+ * Players on the shop map: their positions from the shared player feed
+ * (ADR-027), the frame loop that moves their markers, clicking and selecting a
  * player, and flying the map to them.
  *
  * @module map/shop-map-players
@@ -8,13 +8,13 @@
 
 import type * as L from 'leaflet';
 
-import { createVisibilityPoller } from '../polling/visibility-poller.js';
 import { playerPositionService } from '../stores/player-position-service.js';
 import type { Player } from '../types.js';
 import { leaflet } from './leaflet.js';
 import { getFlightSeconds, getWorldDisplayName, toLeafletCoordsRelative } from './map-math.js';
+import type { PlayerFeed } from './player-feed.js';
 import { createPlayerLayer } from './player-layer.js';
-import { fetchPlayers, filterPlayersByWorld, getPlayerWorld, PLAYER_FETCH_TIMEOUT_MS } from './players.js';
+import { filterPlayersByWorld, getPlayerWorld } from './players.js';
 import type { ShopMapTiles } from './shop-map-tiles.js';
 import { TILE_CONFIG } from './tile-loader.js';
 import type { CenterTile } from './tile-pyramid.js';
@@ -35,8 +35,8 @@ export interface ShopMapPlayersOptions {
     /** Tile the map's coordinates are relative to */
     readonly center: CenterTile;
     readonly tiles: ShopMapTiles;
-    /** Time between player polls */
-    readonly refreshMs: number;
+    /** Where player positions come from */
+    readonly feed: PlayerFeed;
     /** Stacking of player markers relative to other markers */
     readonly zIndexOffset: number;
     /** Aborted when the map closes: removes the listeners */
@@ -49,13 +49,13 @@ export interface ShopMapPlayersOptions {
 export interface ShopMapPlayers {
     /** Highlight a player and fly there, or clear the selection */
     select: (name: string | undefined) => void;
-    /** Stop polling and the frame loop, and remove the markers */
+    /** Stop following the feed and the frame loop, and remove the markers */
     dispose: () => void;
 }
 
 /**
- * Feed fetched positions to the interpolators that smooth the markers' motion
- * @param players - Players just fetched
+ * Feed new positions to the interpolators that smooth the markers' motion
+ * @param players - Players just received
  */
 function pushSamples(players: readonly Player[]): void {
     const now = performance.now();
@@ -94,11 +94,11 @@ function listenForPlayerClicks(dialog: HTMLDialogElement, onPlayerClick: (name: 
 
 /**
  * Show the players of a shop map's world and keep them moving.
- * @param options - Map, dialog, world and polling settings
+ * @param options - Map, dialog, world and player feed
  * @returns Player controls
  */
 export function createShopMapPlayers(options: ShopMapPlayersOptions): ShopMapPlayers {
-    const { map, dialog, coordsElement, worldId, center, tiles, refreshMs, signal } = options;
+    const { map, dialog, coordsElement, worldId, center, tiles, signal } = options;
     let players: Player[] = [];
     let selected: string | undefined;
     let frameId: number | undefined;
@@ -132,13 +132,12 @@ export function createShopMapPlayers(options: ShopMapPlayersOptions): ShopMapPla
         frameId = requestAnimationFrame(tick);
     }
 
-    async function refresh(pollSignal: AbortSignal): Promise<void> {
-        const fetched = await fetchPlayers(pollSignal);
-        // The map may have closed while the request was in flight
-        if (pollSignal.aborted || signal.aborted) { return; }
-        players = fetched;
-        pushSamples(fetched);
-        layer.setPlayers(filterPlayersByWorld(fetched, worldId));
+    function update(received: Player[]): void {
+        players = received;
+        pushSamples(received);
+        layer.setPlayers(filterPlayersByWorld(received, worldId));
+        // The markers start moving once there are positions
+        frameId ??= requestAnimationFrame(tick);
     }
 
     /**
@@ -164,11 +163,7 @@ export function createShopMapPlayers(options: ShopMapPlayersOptions): ShopMapPla
     map.on('zoomend', () => { zoomAnimating = false; });
     listenForPlayerClicks(dialog, options.onPlayerClick, signal);
 
-    const poller = createVisibilityPoller({ intervalMs: refreshMs, timeoutMs: PLAYER_FETCH_TIMEOUT_MS, run: refresh });
-    void poller.pollNow().then(() => {
-        if (!signal.aborted) { frameId ??= requestAnimationFrame(tick); }
-    });
-    poller.start();
+    const unsubscribe = options.feed.subscribe(update);
 
     return {
         select(name) {
@@ -179,7 +174,7 @@ export function createShopMapPlayers(options: ShopMapPlayersOptions): ShopMapPla
             flyTo(name);
         },
         dispose() {
-            poller.stop();
+            unsubscribe();
             if (frameId !== undefined) { cancelAnimationFrame(frameId); }
             frameId = undefined;
             layer.remove();
