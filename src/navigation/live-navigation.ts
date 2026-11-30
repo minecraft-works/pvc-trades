@@ -79,8 +79,8 @@ export function createLiveNavigationHandler(state: NavState, deps: LiveNavigatio
     const playerPoll = createNavPlayerPoll(state, { ...deps, renderViewWorldButtons: controls.renderViewWorldButtons });
 
     function initMapAndStartTracking(feed: PlayerFeed): void {
-        const route = deps.computeRoute(navigationStore.playerPosition, true);
-        state.currentRoute = route;
+        // Every stop, so completed ones stay on the map (and in the progress when one is clicked)
+        const route = deps.computeRoute(navigationStore.playerPosition, false);
         debugNavigation('Initializing map stops=%d viewWorld=%s playerWorld=%s worlds=%o', route.length, navigationStore.viewWorld,
             navigationStore.playerPosition?.world, [...new Set(route.map(stop => getWorldId(stop.world)))]);
         deps.navMapHandler.initNavigationMapDialog(route);
