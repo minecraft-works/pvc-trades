@@ -5,13 +5,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- The map server only serves tiles to requests without a foreign Referer -->
     <meta name="referrer" content="no-referrer">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://pvc-players.minecraft-works.workers.dev https://pvc-shops.minecraft-works.workers.dev; img-src 'self' https: data: blob:;">
+    <!-- Keep the hosts in sync with config.json and src/map/players.ts (csp.test.ts checks them) -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://pvc-players.minecraft-works.workers.dev https://pvc-shops.minecraft-works.workers.dev; img-src 'self' data: https://web.peacefulvanilla.club; object-src 'none'; base-uri 'self'; form-action 'none'; require-trusted-types-for 'script'; trusted-types lit-html default;">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#1a1a1a">
+    <meta name="description" content="Search, compare and plan shopping routes for thousands of PeacefulVanilla Minecraft shop trades.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="PVC Trades">
+    <meta property="og:title" content="PeacefulVanilla Shop Listings">
+    <meta property="og:description" content="Search, compare and plan shopping routes for thousands of PeacefulVanilla Minecraft shop trades.">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="PeacefulVanilla Shop Listings">
+    <meta name="twitter:description" content="Search, compare and plan shopping routes for thousands of PeacefulVanilla Minecraft shop trades.">
     <title>Shop Listings</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <div class="search-container">
-        <div class="search-box">
+    <header class="search-container">
+        <h1 class="visually-hidden">PeacefulVanilla shop listings</h1>
+        <div class="search-box" role="search" aria-label="Search trades">
             <div class="search-input-wrapper">
                 <label for="searchWant" class="visually-hidden">Search for items to buy</label>
                 <input type="text" id="searchWant" placeholder="Buying..." autofocus aria-keyshortcuts="/ Control+F Alt+ArrowDown" title="Click or Alt+↓: categories, shops and filters · Tab: go to Paying · Esc: clear · ↓: suggestions or results · / or Ctrl+F: jump here · Alt+1…4: filters">
@@ -36,21 +49,24 @@
             <div id="scope-pills" class="scope-pills hidden" role="list" aria-label="Active categories, shop and filters"></div>
             <p id="data-freshness" class="data-freshness"></p>
         </div>
-    </div>
+    </header>
 
-    <div id="deals-dashboard" class="deals-dashboard hidden" role="status" aria-label="Daily deals summary">
-        <div class="dashboard-header">
-            <span class="dashboard-title">📊 Since <span id="dashboard-time-ago"></span></span>
-            <button id="dismiss-dashboard" type="button" class="dashboard-dismiss" aria-label="Dismiss">✕</button>
+    <main>
+        <div id="deals-dashboard" class="deals-dashboard hidden" role="status" aria-label="Daily deals summary">
+            <div class="dashboard-header">
+                <span class="dashboard-title">📊 Since <span id="dashboard-time-ago"></span></span>
+                <button id="dismiss-dashboard" type="button" class="dashboard-dismiss" aria-label="Dismiss">✕</button>
+            </div>
+            <div id="dashboard-sections" class="dashboard-sections"></div>
         </div>
-        <div id="dashboard-sections" class="dashboard-sections"></div>
-    </div>
 
-    <div id="table-container" role="grid" aria-label="Trade listings">
-        <div id="table-header"></div>
-        <div id="results" role="rowgroup"></div>
-    </div>
-    <p id="results-status" class="visually-hidden" role="status"></p>
+        <!-- aria-rowcount and each row's aria-rowindex are kept by the virtual list; the header is row 1 -->
+        <div id="table-container" role="grid" aria-label="Trade listings">
+            <div id="table-header" aria-rowindex="1"></div>
+            <div id="results" role="rowgroup"></div>
+        </div>
+        <p id="results-status" class="visually-hidden" role="status"></p>
+    </main>
 
     <dialog id="matrix-dialog">
         <div id="matrix-container"></div>
@@ -145,8 +161,8 @@
         </div>
     </dialog>
 
-    <!-- Favorite popover (positioned dynamically) -->
-    <div id="favorite-popover" class="favorite-popover hidden">
+    <!-- Favorite popover (positioned dynamically; light dismiss and Escape are native) -->
+    <div id="favorite-popover" class="favorite-popover" popover="auto" role="dialog" aria-labelledby="popover-item-name">
         <div class="popover-header">
             <span id="popover-item-name">Item Name</span>
             <button id="popover-close" type="button" class="popover-close" aria-label="Close">&times;</button>
