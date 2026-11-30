@@ -54,7 +54,7 @@ export function createNavigateTabRenderer(state: NavState, deps: NavigateTabDeps
             container.append(deps.createTimelineStop(stop, index, route, previousStop));
             previousStop = stop;
         }
-        container.classList.toggle('navigating', state.poller !== undefined);
+        container.classList.toggle('navigating', state.stopPlayerFeed !== undefined);
     }
 
     return () => {
