@@ -436,16 +436,11 @@ When('I hover over the nether shop marker', async ({ page }) => {
     });
     
     if (markerInfo) {
-        // Pan the map to center on the nether marker
+        // Centre the map on the nether marker without animation, so it is in view straight away
         await page.evaluate((coords) => {
             const map = globalThis.__navMap;
-            if (map) {
-                map.setView([coords.lat, coords.lng], map.getZoom());
-            }
+            map?.setView([coords.lat, coords.lng], map.getZoom(), { animate: false });
         }, markerInfo);
-        
-        // Wait for map to finish moving
-        await page.waitForTimeout(500);
     }
     
     await expect(netherMarker).toBeVisible({ timeout: 3000 });
