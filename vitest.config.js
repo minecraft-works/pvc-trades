@@ -31,8 +31,9 @@ export default defineConfig({
                 'src/favorites/**/*.ts',
                 'src/navigation/**/*.ts',
                 'src/rendering/**/*.ts',
-                'src/quick-search/**/*.ts',
                 'src/telemetry/{rum,session,privacy-dialog}.ts',
+                // menu-model.ts is pure and stays in
+                'src/quick-search/!(menu-model).ts',
                 'src/test-globals.d.ts'
             ],
             thresholds: {

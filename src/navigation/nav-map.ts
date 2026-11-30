@@ -17,12 +17,13 @@ import { html } from 'lit-html';
 import { CSS_CLASSES } from '../constants.js';
 import { debugMap } from '../debug.js';
 import { leaflet } from '../map/leaflet.js';
-import { getTradeKey, isNether, toLeafletCoordsRelative } from '../map/map-math.js';
+import { isNether, toLeafletCoordsRelative } from '../map/map-math.js';
 import { TILE_CONFIG } from '../map/tile-loader.js';
 import type { TileRange } from '../map/tile-types.js';
 import { renderToElement, replaceContent } from '../rendering/render.js';
 import { buildMarkerContent, buildStopTooltip } from '../routing/navigation-helpers.js';
 import { toViewCoords } from '../routing/route-optimizer.js';
+import { getTradeKey } from '../trade-key.js';
 import type { RouteStop } from '../types.js';
 import { shouldDisableAnimations } from '../types.js';
 import { getRouteTileRange, loadNavMapTilesInView } from './nav-map-tiles.js';
@@ -49,7 +50,8 @@ export interface NavMapDeps {
 
 /** Public API returned by the factory */
 export interface NavMapHandler {
-    initNavigationMapDialog: (route: RouteStop[], targetWorld?: string) => void;
+    /** Draw the route on a new map of the view world */
+    initNavigationMapDialog: (route: RouteStop[]) => void;
     createRouteMarkersUnified: (
         allStops: RouteStop[],
         centerTileX: number,
@@ -102,16 +104,21 @@ function createNavLeafletMap(container: HTMLElement, onMapDrag: () => void): L.M
 }
 
 /**
- * Expose navigation map globals for E2E testing
+ * Expose navigation map globals for E2E testing. `__navMap` and `__leafletMap`
+ * are documented for inspection; the rest only exist in the dev server and
+ * `--mode e2e` builds (ADR-003).
  * @param state - Shared mutable NavState
  * @param tileRange - The tile range calculated for the current route
  */
 function exposeNavTestGlobals(state: NavState, tileRange: TileRange): void {
     globalThis.__navMap = state.map;
-    globalThis.__navMapWorld = state.mapWorld;
-    globalThis.__navMapCenterTileX = tileRange.centerTileX;
-    globalThis.__navMapCenterTileZ = tileRange.centerTileZ;
     globalThis.__leafletMap = state.map;
+    if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
+        globalThis.__navMapWorld = state.mapWorld;
+        globalThis.__navMapCenterTileX = tileRange.centerTileX;
+        globalThis.__navMapCenterTileZ = tileRange.centerTileZ;
+        globalThis.__navCurrentWorldRoute = state.currentWorldRoute;
+    }
 }
 
 /**
@@ -186,11 +193,12 @@ export function createNavMapHandler(state: NavState, deps: NavMapDeps): NavMapHa
             marker.on('click', () => deps.toggleStopCompletion(stop, allStops));
             state.stopMarkers.push(marker);
         }
+        state.drawnCompletedCount = completedKeys.size;
 
         return routePoints;
     }
 
-    function initNavigationMapDialog(route: RouteStop[], targetWorld?: string): void {
+    function initNavigationMapDialog(route: RouteStop[]): void {
         const container = document.querySelector('#nav-dialog-map-container');
         if (!(container instanceof HTMLElement)) {
             debugMap('Map container not found');
@@ -199,7 +207,9 @@ export function createNavMapHandler(state: NavState, deps: NavMapDeps): NavMapHa
 
         cleanupNavMap();
         state.currentRoute = route;
-        globalThis.__navCurrentRoute = state.currentRoute;
+        if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
+            globalThis.__navCurrentRoute = state.currentRoute;
+        }
 
         if (route.length === 0) {
             replaceContent(container, html`<p class="${CSS_CLASSES.CART_EMPTY}" style="text-align: center; padding: 20px; color: var(--color-text-muted);">No route to display</p>`);
@@ -209,13 +219,13 @@ export function createNavMapHandler(state: NavState, deps: NavMapDeps): NavMapHa
         }
 
         container.replaceChildren();
-        const worldToShow = targetWorld ?? deps.navigationStore.viewWorld;
+        // Markers, route and tiles all show the view world, whatever world the player is in
+        const worldToShow = deps.navigationStore.viewWorld;
         state.mapWorld = worldToShow;
         // Use optimized route order for display rather than unordered cart insertion order
         state.currentWorldRoute = route;
-        globalThis.__navCurrentWorldRoute = route;
 
-        const tileRange = getRouteTileRange(route, deps.navigationStore.viewWorld);
+        const tileRange = getRouteTileRange(route, worldToShow);
         state.centerTileX = tileRange.centerTileX;
         state.centerTileZ = tileRange.centerTileZ;
 
@@ -235,8 +245,7 @@ export function createNavMapHandler(state: NavState, deps: NavMapDeps): NavMapHa
 
         // Only request the tiles in view; panning and zooming load the rest
         loadNavMapTilesInView(map, {
-            initialWorldId: worldToShow,
-            getWorldId: () => deps.navigationStore.viewWorld,
+            worldId: worldToShow,
             center: { tileX: tileRange.centerTileX, tileZ: tileRange.centerTileZ },
         });
     }

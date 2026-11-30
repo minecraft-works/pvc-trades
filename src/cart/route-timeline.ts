@@ -8,6 +8,7 @@
 import { html, nothing, render } from 'lit-html';
 
 import { WORLDS } from '../constants.js';
+import { formatQuantity } from '../formatting.js';
 import { isNether } from '../map/map-math.js';
 import { toOverworldEquivalent } from '../routing/route-optimizer.js';
 import { navigationStore } from '../stores/index.js';
@@ -96,7 +97,7 @@ export function createRouteTimeline(deps: RouteTimelineDeps): (stop: RouteStop, 
         // Shop name trails the item so narrow screens cut it first
         const shopLabel = item.trade.shopName ?? item.trade.shopOwner;
         const shopText = shopLabel ? html`<span class="stop-shop"> · ${shopLabel}</span>` : nothing;
-        const stopText = html`<span class="stop-text">${item.quantity}× ${item.trade.resultName}${shopText}</span>`;
+        const stopText = html`<span class="stop-text">${formatQuantity(item.quantity, item.trade.resultName)}${shopText}</span>`;
         render(forNavPanel
             ? stopText
             : html`${stopText}<span class="coord-ow">${coords.overworld}</span><span class="coord-nether">${coords.nether}</span>`, content);
