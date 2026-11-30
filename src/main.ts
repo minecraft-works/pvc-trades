@@ -100,7 +100,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const dataLoader = createDataLoaderHandler({
         getElement,
         renderHeader: () => renderer.renderHeader(),
-        search: () => search.search(),
+        // After the first load and each refresh that brought new data: also the moment to check the price alerts
+        search: () => {
+            search.search();
+            favoritesUI.checkAlerts();
+        },
         showDashboard: () => dashboardUI.showDashboard(),
     });
     const quickSearch = createQuickSearch(app);

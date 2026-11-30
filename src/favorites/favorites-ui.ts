@@ -4,6 +4,7 @@
  * Handles:
  * - Opening the watchlist dialog, whose code (favorites-dialog.ts) is loaded
  *   on demand (ADR-021)
+ * - Checking the price alerts after data changes (in the dialog's code, ADR-030)
  * - Favorites badge count updates
  * - Filter toggle for showing only favorites
  *
@@ -12,6 +13,7 @@
 
 import { loadOnce } from '../app/load-once.js';
 import type { FavoritesStore } from '../stores/favorites-store.js';
+import type { AlertDataSource } from './alert-notifier.js';
 
 /**
  * Check if favorites filter is active (standalone utility - no dependencies)
@@ -32,6 +34,8 @@ export interface FavoritesUIDependencies {
     triggerSearch: () => void;
     /** Item names to suggest while typing an item to watch */
     getItemNames: () => readonly string[];
+    /** Trades and prices the price alerts check, and the refresh they keep going while hidden */
+    dataLoader: AlertDataSource;
 }
 
 /**
@@ -48,6 +52,8 @@ export interface FavoritesUIHandler {
     openDialogForItem: (itemName: string) => void;
     /** Load the dialog's code (once) without opening it; a failed load is retried on the next call */
     loadDialog: () => Promise<unknown>;
+    /** Check the watchlist price alerts after the shop data changed (loads the dialog's code first) */
+    checkAlerts: () => void;
 }
 
 /**
@@ -88,13 +94,14 @@ function updateDealsBadgeElement(dealsCount: number): void {
  * @returns Handler object with favorites UI lifecycle and rendering functions
  */
 export function createFavoritesUIHandler(dependencies: FavoritesUIDependencies): FavoritesUIHandler {
-    const { favoritesStore, triggerSearch, getItemNames } = dependencies;
+    const { favoritesStore, triggerSearch, getItemNames, dataLoader } = dependencies;
 
     const loadDialog = loadOnce(async () => {
         const { createFavoritesDialog } = await import('./favorites-dialog.js');
         return createFavoritesDialog({
             favoritesStore,
             getItemNames,
+            dataLoader,
             onChange: () => {
                 updateFavoritesBadge();
                 triggerSearch();
@@ -137,5 +144,7 @@ export function createFavoritesUIHandler(dependencies: FavoritesUIDependencies):
         openDialogForItem,
         loadDialog,
         updateDealsBadge: updateDealsBadgeElement,
+        // A failed load is retried at the next data change
+        checkAlerts: () => void loadDialog().then(dialog => { dialog.checkAlerts(); }).catch(() => { /* see above */ }),
     };
 }

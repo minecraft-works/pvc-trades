@@ -8,6 +8,8 @@
 import { html, nothing, render, type TemplateResult } from 'lit-html';
 
 import type { FavoritesStore } from '../stores/favorites-store.js';
+import type { FavoriteItem } from '../types.js';
+import { alertToggleTemplate, targetFieldsTemplate, targetText } from './favorites-alert-fields.js';
 
 /** CSS class for hiding elements */
 const HIDDEN_CLASS = 'hidden';
@@ -36,32 +38,35 @@ function thresholdOptions(selected: string): TemplateResult {
 /**
  * Create the element for a watched item's row
  * @param fav - Favorite item data
- * @param fav.itemName - The item name being watched
- * @param fav.maxDeviation - Optional deviation threshold filter
+ * @param currencies - Currencies the item is sold for, for its target price
  * @returns A fully rendered HTMLDivElement for the favorites list
  */
-function createFavoriteItemElement(fav: { itemName: string; maxDeviation?: number | undefined }): HTMLDivElement {
+function createFavoriteItemElement(fav: FavoriteItem, currencies: readonly string[]): HTMLDivElement {
     const item = document.createElement('div');
     item.className = 'favorites-item';
     item.dataset.item = fav.itemName;
 
     const thresholdValue = fav.maxDeviation === undefined ? '' : String(fav.maxDeviation);
     const thresholdText = fav.maxDeviation === undefined ? '' : `≤${fav.maxDeviation}%`;
+    const target = targetText(fav);
 
     render(html`
         <div class="favorites-item-content">
             <div class="favorites-item-display">
                 <span class="favorites-item-name">${fav.itemName}</span>
                 ${thresholdText ? html`<span class="favorites-item-threshold">${thresholdText}</span>` : nothing}
+                ${target ? html`<span class="favorites-item-target">${target}</span>` : nothing}
             </div>
             <div class="favorites-item-edit hidden">
                 <input type="text" class="favorites-item-name-input" value="${fav.itemName}">
                 <select class="favorites-threshold-select" title="Only show trades with deviation at or below this value">
                     ${thresholdOptions(thresholdValue)}
                 </select>
+                ${targetFieldsTemplate(fav, currencies)}
             </div>
         </div>
         <div class="favorites-item-actions">
+            ${alertToggleTemplate(fav)}
             <button class="remove-favorite" data-item="${fav.itemName}" title="Remove">🗑️</button>
             <button class="save-favorite hidden" data-item="${fav.itemName}" title="Save">💾</button>
             <button class="edit-favorite" data-item="${fav.itemName}" title="Edit">✏️</button>
@@ -97,8 +102,9 @@ function createAddRow(): HTMLDivElement {
 /**
  * Render the favorites dialog list: the watched items, then the add row
  * @param favoritesStore - Store providing the current list of favorites to render
+ * @param getCurrencies - Currencies an item is sold for, most offers first, for its target price
  */
-export function renderFavoritesList(favoritesStore: FavoritesStore): void {
+export function renderFavoritesList(favoritesStore: FavoritesStore, getCurrencies: (itemName: string) => readonly string[]): void {
     const list = document.querySelector('.favorites-list');
     const empty = document.querySelector('.favorites-empty');
 
@@ -112,7 +118,7 @@ export function renderFavoritesList(favoritesStore: FavoritesStore): void {
     list.classList.remove(HIDDEN_CLASS);
     empty.classList.toggle(HIDDEN_CLASS, favorites.length > 0);
 
-    list.replaceChildren(...favorites.map(fav => createFavoriteItemElement(fav)), createAddRow());
+    list.replaceChildren(...favorites.map(fav => createFavoriteItemElement(fav, getCurrencies(fav.itemName))), createAddRow());
 }
 
 /**
