@@ -30,7 +30,7 @@ export interface NavPlayerPollDeps {
         setPlayerPosition: (pos: NavPlayerPosition) => void;
         setViewWorld: (world: string) => void;
     };
-    navMapHandler: { initNavigationMapDialog: (route: RouteStop[], targetWorld?: string) => void };
+    navMapHandler: { initNavigationMapDialog: (route: RouteStop[]) => void };
     navUpdatesHandler: {
         updatePlayerMarker: () => void;
         updateLiveDistance: () => void;

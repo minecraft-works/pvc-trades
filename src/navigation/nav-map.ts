@@ -49,7 +49,8 @@ export interface NavMapDeps {
 
 /** Public API returned by the factory */
 export interface NavMapHandler {
-    initNavigationMapDialog: (route: RouteStop[], targetWorld?: string) => void;
+    /** Draw the route on a new map of the view world */
+    initNavigationMapDialog: (route: RouteStop[]) => void;
     createRouteMarkersUnified: (
         allStops: RouteStop[],
         centerTileX: number,
@@ -191,7 +192,7 @@ export function createNavMapHandler(state: NavState, deps: NavMapDeps): NavMapHa
         return routePoints;
     }
 
-    function initNavigationMapDialog(route: RouteStop[], targetWorld?: string): void {
+    function initNavigationMapDialog(route: RouteStop[]): void {
         const container = document.querySelector('#nav-dialog-map-container');
         if (!(container instanceof HTMLElement)) {
             debugMap('Map container not found');
@@ -210,13 +211,14 @@ export function createNavMapHandler(state: NavState, deps: NavMapDeps): NavMapHa
         }
 
         container.replaceChildren();
-        const worldToShow = targetWorld ?? deps.navigationStore.viewWorld;
+        // Markers, route and tiles all show the view world, whatever world the player is in
+        const worldToShow = deps.navigationStore.viewWorld;
         state.mapWorld = worldToShow;
         // Use optimized route order for display rather than unordered cart insertion order
         state.currentWorldRoute = route;
         globalThis.__navCurrentWorldRoute = route;
 
-        const tileRange = getRouteTileRange(route, deps.navigationStore.viewWorld);
+        const tileRange = getRouteTileRange(route, worldToShow);
         state.centerTileX = tileRange.centerTileX;
         state.centerTileZ = tileRange.centerTileZ;
 
@@ -236,8 +238,7 @@ export function createNavMapHandler(state: NavState, deps: NavMapDeps): NavMapHa
 
         // Only request the tiles in view; panning and zooming load the rest
         loadNavMapTilesInView(map, {
-            initialWorldId: worldToShow,
-            getWorldId: () => deps.navigationStore.viewWorld,
+            worldId: worldToShow,
             center: { tileX: tileRange.centerTileX, tileZ: tileRange.centerTileZ },
         });
     }
