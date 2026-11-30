@@ -1,8 +1,8 @@
 /**
  * Tile request budget of the navigation map (ADR-010): however the map is
- * panned and zoomed, it only requests tiles near what was in view, and never
- * the same tile twice. Counts requests instead of timing them, so the result
- * does not depend on machine speed.
+ * panned and zoomed, each step only requests tiles near the view it shows,
+ * and no tile is requested twice. Counts requests instead of timing them, so
+ * the result does not depend on machine speed.
  */
 
 import type { Page } from '@playwright/test';
@@ -105,6 +105,16 @@ function viewCount(page: Page): Promise<number> {
 }
 
 /**
+ * The views the map showed from a given one on.
+ * @param page - Page
+ * @param from - Index of the first view
+ * @returns Detail tiles of each view
+ */
+function viewsSince(page: Page, from: number): Promise<ViewTiles[]> {
+    return page.evaluate(start => (globalThis as unknown as { __navViews: ViewTiles[] }).__navViews.slice(start), from);
+}
+
+/**
  * Wait until every tile the map asked for is answered and decoded.
  * @param page - Page
  * @param tracker - Tile request record
@@ -118,19 +128,6 @@ async function waitForTilesSettled(page: Page, tracker: TileTracker): Promise<vo
         }, MAP)),
     });
     await expect.poll(state, 'All requested tiles should be loaded').toEqual({ pending: 0, shown: true, loading: [] });
-}
-
-/**
- * Do something that moves the map and wait until it has stopped and its tiles have loaded.
- * @param page - Page
- * @param tracker - Tile request record
- * @param move - Action that pans or zooms the map
- */
-async function moveMap(page: Page, tracker: TileTracker, move: () => Promise<void>): Promise<void> {
-    const before = await viewCount(page);
-    await move();
-    await expect.poll(() => viewCount(page), 'The map should finish moving').toBeGreaterThan(before);
-    await waitForTilesSettled(page, tracker);
 }
 
 /**
@@ -177,6 +174,36 @@ function isNearAView(url: string, views: readonly ViewTiles[]): boolean {
         maxZ >= view.minZ - MARGIN_TILES && minZ <= view.maxZ + MARGIN_TILES);
 }
 
+/**
+ * Every tile requested since a given request lies near a view shown since a given view.
+ * Checked per step, so a large zoomed-out view cannot cover for a later zoomed-in one.
+ * @param page - Page
+ * @param tracker - Tile request record
+ * @param since - First request and first view of the step
+ * @param since.request - Index of the step's first tile request
+ * @param since.view - Index of the step's first view
+ */
+async function expectTilesNearViews(page: Page, tracker: TileTracker, since: { request: number; view: number }): Promise<void> {
+    const views = await viewsSince(page, since.view);
+    const outside = tracker.urls.slice(since.request).filter(url => !isNearAView(url, views));
+    expect(outside, 'Every tile should lie within a margin of a view shown in the same step').toEqual([]);
+}
+
+/**
+ * Do something that moves the map, wait until it has stopped and its tiles
+ * have loaded, and check the tiles it requested are near the new view.
+ * @param page - Page
+ * @param tracker - Tile request record
+ * @param move - Action that pans or zooms the map
+ */
+async function moveMap(page: Page, tracker: TileTracker, move: () => Promise<void>): Promise<void> {
+    const since = { request: tracker.urls.length, view: await viewCount(page) };
+    await move();
+    await expect.poll(() => viewCount(page), 'The map should finish moving').toBeGreaterThan(since.view);
+    await waitForTilesSettled(page, tracker);
+    await expectTilesNearViews(page, tracker, since);
+}
+
 async function openNavigationMap(page: Page): Promise<void> {
     await page.locator('.add-to-cart-btn').first().click();
     await page.locator('#open-cart').click();
@@ -199,6 +226,7 @@ test('panning and zooming the navigation map requests each tile once, only near 
     await waitForTilesSettled(page, tracker);
     const initialRequests = tracker.urls.length;
     expect(initialRequests, 'Opening the map should request tiles').toBeGreaterThan(0);
+    await expectTilesNearViews(page, tracker, { request: 0, view: 0 });
 
     // Leaflet's keyboard zoom: one level per key press (its buttons sit under the dialog's overlays)
     const zoomOut = { click: () => page.locator(MAP).press('Minus') };
@@ -229,7 +257,4 @@ test('panning and zooming the navigation map requests each tile once, only near 
     const repeated = tracker.urls.filter((url, index) => tracker.urls.indexOf(url) !== index);
     expect(repeated, 'No tile should be requested twice').toEqual([]);
 
-    const views = await page.evaluate(() => (globalThis as unknown as { __navViews: ViewTiles[] }).__navViews);
-    const outside = tracker.urls.filter(url => !isNearAView(url, views));
-    expect(outside, 'Every tile should lie within a margin of a view the map showed').toEqual([]);
 });
