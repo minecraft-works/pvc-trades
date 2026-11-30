@@ -67,6 +67,12 @@ const KNOWN_WORLD = /^(?:(?:minecraft[:_])?(?:world_)?(?:overworld|the_nether|ne
  */
 const UPSTREAM_CACHE_MS = 1000;
 
+/**
+ * An upstream request fails after this long, so a hanging map server can't
+ * block the requests and streams that share it
+ */
+export const UPSTREAM_TIMEOUT_MS = 3000;
+
 interface UpstreamPlayer {
     uuid: string;
     name: string;
@@ -93,7 +99,14 @@ interface Snapshot {
 }
 
 let cached: Snapshot | undefined;
-let inFlight: Promise<Snapshot> | undefined;
+/** The upstream request in flight, shared by all requests and streams of the isolate */
+let inFlight: { promise: Promise<Snapshot>; startedAt: number } | undefined;
+
+/** The bit of the Workers `ExecutionContext` used here */
+interface WorkerContext {
+    /** Keep the invocation alive until the promise settles, even if its client went away */
+    waitUntil: (promise: Promise<unknown>) => void;
+}
 
 function isBoundedText(value: unknown): value is string {
     return typeof value === 'string' && value.length > 0 && value.length <= MAX_TEXT_LENGTH;
@@ -136,8 +149,8 @@ function json(body: unknown, status = 200, method = 'GET'): Response {
     return Response.json(body, { status, headers: CORS_HEADERS });
 }
 
-async function fetchUpstreamPlayers(url: string): Promise<AppPlayer[]> {
-    const upstream = await fetch(url);
+async function fetchUpstreamPlayers(url: string, signal: AbortSignal): Promise<AppPlayer[]> {
+    const upstream = await fetch(url, { signal });
     if (!upstream.ok) {
         throw new Error(`Upstream returned ${String(upstream.status)}`);
     }
@@ -156,24 +169,64 @@ function toSnapshot(players: AppPlayer[], fetchedAt: number): Snapshot {
 }
 
 /**
+ * Fetch the upstream players, failing after {@link UPSTREAM_TIMEOUT_MS} even
+ * if the request ignores its abort signal
+ * @param url - Upstream player list URL
+ * @returns Players in the app's format
+ */
+async function fetchWithTimeout(url: string): Promise<AppPlayer[]> {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+            const error = new Error('Upstream timed out');
+            controller.abort(error);
+            reject(error);
+        }, UPSTREAM_TIMEOUT_MS);
+    });
+    try {
+        return await Promise.race([fetchUpstreamPlayers(url, controller.signal), timeout]);
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+/**
  * Get players, reusing a fresh cached response and sharing concurrent upstream requests.
  * Freshness counts from the start of the upstream request, so a stream that
- * checks every second gets a new response every second.
+ * checks every second gets a new response every second. A shared request
+ * older than {@link UPSTREAM_TIMEOUT_MS} is abandoned: the invocation that
+ * started it may have been cancelled, and then it never settles.
  * @param url - Upstream player list URL
+ * @param context - Keeps the upstream request alive when its client goes away
  * @returns Players in the app's format, serialised
  */
-async function getSnapshot(url: string): Promise<Snapshot> {
+async function getSnapshot(url: string, context: WorkerContext | undefined): Promise<Snapshot> {
     const now = Date.now();
     if (cached && now - cached.fetchedAt < UPSTREAM_CACHE_MS) {
         return cached;
     }
-    inFlight ??= fetchUpstreamPlayers(url)
-        .then((players) => {
-            cached = toSnapshot(players, now);
-            return cached;
-        })
-        .finally(() => { inFlight = undefined; });
-    return inFlight;
+    if (inFlight && now - inFlight.startedAt <= UPSTREAM_TIMEOUT_MS) {
+        return inFlight.promise;
+    }
+    const request = {
+        startedAt: now,
+        promise: fetchWithTimeout(url)
+            .then((players) => {
+                // An abandoned request that settles late must not replace newer players
+                if (!cached || cached.fetchedAt <= now) { cached = toSnapshot(players, now); }
+                return cached;
+            })
+            .finally(() => {
+                if (inFlight === request) { inFlight = undefined; }
+            }),
+    };
+    inFlight = request;
+    // Settles (or fails) on its own; keep it running for the others sharing it
+    context?.waitUntil(request.promise.catch(() => {
+        // The callers get the error
+    }));
+    return request.promise;
 }
 
 /** Forget the cached upstream response (tests only) */
@@ -186,9 +239,9 @@ function sleep(ms: number): Promise<void> {
     return new Promise(resolve => { setTimeout(resolve, ms); });
 }
 
-async function trySnapshot(url: string): Promise<Snapshot | undefined> {
+async function trySnapshot(url: string, context: WorkerContext | undefined): Promise<Snapshot | undefined> {
     try {
-        return await getSnapshot(url);
+        return await getSnapshot(url, context);
     } catch {
         return undefined;
     }
@@ -201,8 +254,14 @@ async function trySnapshot(url: string): Promise<Snapshot | undefined> {
  * @param writer - Writes to the response body
  * @param url - Upstream player list URL
  * @param lastEventId - Id of the snapshot the client already has, if any
+ * @param context - Keeps upstream requests alive when the client goes away
  */
-async function pumpStream(writer: WritableStreamDefaultWriter<Uint8Array>, url: string, lastEventId: string | undefined): Promise<void> {
+async function pumpStream(
+    writer: WritableStreamDefaultWriter<Uint8Array>,
+    url: string,
+    lastEventId: string | undefined,
+    context: WorkerContext | undefined,
+): Promise<void> {
     const encoder = new TextEncoder();
     const send = (text: string) => writer.write(encoder.encode(text));
     const startedAt = Date.now();
@@ -214,7 +273,7 @@ async function pumpStream(writer: WritableStreamDefaultWriter<Uint8Array>, url: 
         await send(`retry: ${String(STREAM_RETRY_MS)}\n\n`);
         // desiredSize is null once the client went away
         while (failures < STREAM_MAX_FAILURES && Date.now() - startedAt < STREAM_MAX_MS && writer.desiredSize !== null) {
-            const snapshot = await trySnapshot(url);
+            const snapshot = await trySnapshot(url, context);
             failures = snapshot ? 0 : failures + 1;
             if (snapshot && snapshot.id !== sentId && snapshot.playersJson !== sentPlayersJson) {
                 lastSentAt = Date.now();
@@ -239,19 +298,29 @@ async function pumpStream(writer: WritableStreamDefaultWriter<Uint8Array>, url: 
  * Answer `/stream`: Server-Sent Events with the players
  * @param request - The request (its `Last-Event-ID` skips a snapshot the client has)
  * @param env - Worker bindings
+ * @param context - Keeps the stream's work alive until it ends (at most {@link STREAM_MAX_MS})
  * @returns Streaming response
  */
-function streamPlayers(request: Request, env: Env): Response {
+function streamPlayers(request: Request, env: Env, context: WorkerContext | undefined): Response {
     if (request.method === 'HEAD') {
         return new Response(undefined, { headers: STREAM_HEADERS });
     }
     const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
-    void pumpStream(writable.getWriter(), env.PLAYERS_UPSTREAM_URL, request.headers.get('Last-Event-ID') ?? undefined);
+    const pump = pumpStream(writable.getWriter(), env.PLAYERS_UPSTREAM_URL, request.headers.get('Last-Event-ID') ?? undefined, context);
+    // Ends by itself: on its time limit, or at the next tick after the client went away
+    context?.waitUntil(pump);
     return new Response(readable, { headers: STREAM_HEADERS });
 }
 
 export default {
-    async fetch(request: Request, env: Env): Promise<Response> {
+    /**
+     * Answer a request
+     * @param request - The request
+     * @param env - Worker bindings
+     * @param context - Execution context (absent in the dev server)
+     * @returns Response
+     */
+    async fetch(request: Request, env: Env, context?: WorkerContext): Promise<Response> {
         if (request.method === 'OPTIONS') {
             return new Response(undefined, { status: 204, headers: CORS_HEADERS });
         }
@@ -259,11 +328,11 @@ export default {
             return new Response(undefined, { status: 405, headers: { ...CORS_HEADERS, Allow: ALLOWED_METHODS } });
         }
         if (new URL(request.url).pathname === '/stream') {
-            return streamPlayers(request, env);
+            return streamPlayers(request, env, context);
         }
 
         try {
-            const { players } = await getSnapshot(env.PLAYERS_UPSTREAM_URL);
+            const { players } = await getSnapshot(env.PLAYERS_UPSTREAM_URL, context);
             return json({ players }, 200, request.method);
         } catch (error) {
             return json({ error: error instanceof Error ? error.message : 'Upstream request failed' }, 502, request.method);
