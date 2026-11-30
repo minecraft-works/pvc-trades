@@ -206,7 +206,9 @@ export default {
         const allowed = env.ALLOWED_ORIGINS.split(',').map(origin => origin.trim());
         const origin = requestOrigin !== null && allowed.includes(requestOrigin) ? requestOrigin : undefined;
         if (request.method === 'OPTIONS') { return respond(204, origin); }
-        if (request.method !== 'POST') { return new Response(undefined, { status: 404 }); }
+        if (request.method !== 'POST') {
+            return new Response(undefined, { status: 405, headers: { Allow: 'POST, OPTIONS', Vary: 'Origin' } });
+        }
         return collect(request, env, origin);
     },
 };
