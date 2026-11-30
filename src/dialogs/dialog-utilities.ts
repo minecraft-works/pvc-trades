@@ -55,7 +55,7 @@ export function setupDialogBackdropClose(dialog: HTMLDialogElement): void {
 // ============================================================================
 
 /** Controls that can take the initial focus in a dialog */
-const FOCUSABLE_SELECTOR = ':is(button, input, select, textarea, a[href], [tabindex]):not([disabled], [hidden], [tabindex="-1"], [type="hidden"])';
+const FOCUSABLE_SELECTOR = 'button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /**
  * The control that should have the focus when a dialog opens: one marked
