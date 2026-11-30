@@ -27,7 +27,7 @@ import { setupKeyboardShortcuts } from './app/keyboard.js';
 import { createNavigation } from './app/navigation-setup.js';
 import { createQuickSearch } from './app/quick-search-setup.js';
 import { createRenderer, createSearch, setupSearchInputs } from './app/search-setup.js';
-import { notifyShopsLoaded, setupShare } from './app/share-setup.js';
+import { setupShare } from './app/share-setup.js';
 import { createTradeDetailsLoader } from './app/trade-details-loader.js';
 import { setupTradeRows } from './app/trade-rows.js';
 import { updateCartBadge } from './cart/index.js';
@@ -95,7 +95,6 @@ document.addEventListener('DOMContentLoaded', () => {
         renderHeader: () => renderer.renderHeader(),
         search: () => search.search(),
         showDashboard: () => dashboardUI.showDashboard(),
-        afterLoad: notifyShopsLoaded,
     });
     const quickSearch = createQuickSearch(app);
     const exchangeRates = createExchangeRates(app);

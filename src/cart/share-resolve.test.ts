@@ -157,6 +157,41 @@ describe('resolveShare', () => {
     });
 });
 
+const book = (enchant: string, amount: number): Trade => trade({
+    resultName: 'Enchanted book',
+    resultItem: { type: 'ENCHANTED_BOOK', name: '', amount: 1, enchant: { [enchant]: 1 } },
+    item1: diamonds(amount),
+});
+
+describe('resolveShare extras (lore, enchantments, shulker contents)', () => {
+    test('a trade with other extras is not the replacement', () => {
+        const mendingKey = getTradeKey(book('mending', 5));
+
+        const result = resolveShare({ i: [[mendingKey, 1]] }, lookupOf([book('unbreaking', 5)]));
+
+        expect(result.changed).toEqual([]);
+        expect(result.missing).toEqual([mendingKey]);
+    });
+
+    test('the trade with the same extras is the replacement, not ambiguous with the others', () => {
+        const mendingKey = getTradeKey(book('mending', 5));
+        const mendingNow = book('mending', 7);
+
+        const result = resolveShare({ i: [[mendingKey, 2]] }, lookupOf([book('unbreaking', 5), mendingNow]));
+
+        expect(result.changed).toEqual([{ key: mendingKey, trade: mendingNow, quantity: 2 }]);
+        expect(result.missing).toEqual([]);
+    });
+
+    test('a plain trade is not replaced by one with extras', () => {
+        const plainKey = getTradeKey(trade({ resultName: 'Enchanted book' }));
+
+        const result = resolveShare({ i: [[plainKey, 1]] }, lookupOf([book('mending', 5)]));
+
+        expect(result.missing).toEqual([plainKey]);
+    });
+});
+
 describe('mergeCarts', () => {
     test('adds quantities of trades already in the cart and appends new ones', () => {
         const cart = [{ trade: elytra, quantity: 1 }];

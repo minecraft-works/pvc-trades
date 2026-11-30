@@ -29,6 +29,40 @@ Feature: Share a cart as a link
     Then the share button should be hidden
 
   @share
+  Scenario: A link in the copy field is hidden again when the cart dialog is reopened
+    Given the browser has no system share sheet and refuses clipboard access
+    And the app is loaded with mock shop data
+    And I add a trade to the cart
+    When I open the cart dialog
+    And I click the share button
+    Then the cart link field should show a link
+    When I close the cart dialog
+    And I open the cart dialog
+    Then the cart link field should be hidden
+
+  @share
+  Scenario: A link in the copy field is hidden when the cart changes
+    Given the browser has no system share sheet and refuses clipboard access
+    And the app is loaded with mock shop data
+    And I add a trade to the cart
+    When I open the cart dialog
+    And I click the share button
+    Then the cart link field should show a link
+    When I add one more of the trade in the cart dialog
+    Then the cart link field should be hidden
+
+  @share
+  Scenario: A cart link can be opened again when its code could not be loaded
+    Given the app is loaded with mock shop data
+    And the code for opening cart links cannot be loaded
+    When I open a link to 2 of the "Emerald for Diamond" trade
+    Then I should see the message "Could not open the cart link"
+    When the code for opening cart links can be loaded again
+    And I choose "Retry" in the message
+    Then the import dialog should list 1 trade
+    And the address should have no cart fragment
+
+  @share
   Scenario: Opening a cart link into an empty cart
     Given the app is loaded with mock shop data
     When I open a link to 2 of the "Emerald for Diamond" trade

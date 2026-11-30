@@ -9,6 +9,8 @@
 
 /** What a link may carry; a decoder refuses anything beyond it */
 export const SHARE = {
+    /** The URL fragment a shared cart travels in, followed by `<version>.<payload>`; app/share-setup.ts writes it out */
+    FRAGMENT_PREFIX: '#cart=',
     /** Most trades in one shared cart */
     MAX_ITEMS: 60,
     /** Longest trade key a link may carry */
