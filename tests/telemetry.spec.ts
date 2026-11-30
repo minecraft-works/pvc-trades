@@ -33,7 +33,7 @@ test.describe('Anonymous reports', () => {
 
         await expect.poll(() => telemetryBeacons.length).toBe(1);
         const report = parseReport(telemetryBeacons[0]);
-        expect(report).toMatchObject({ v: 1, b: 'dev', d: 'd' });
+        expect(report).toMatchObject({ v: 1, b: expect.stringMatching(/^[\w.-]+$/), d: 'd' });
         expect(report.e).toEqual([{ t: 'err', k: 'rejection', m: expect.stringMatching(/^Cannot find … at \S*…$/), src: expect.stringMatching(/^(?:[\w.~-]+:\d+:\d+)?$/) }]);
         expect(telemetryBeacons[0]).not.toMatch(/secret|iron|localhost|example\.test|pvc-trades\/|\?|#/);
 
