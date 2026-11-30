@@ -143,6 +143,14 @@ export const CONTEXT_MENU = {
     LONG_PRESS_TOLERANCE_PX: 10,
 } as const;
 
+/** Toast notifications (src/rendering/toast.ts) */
+export const TOAST = {
+    /** How long a toast stays visible unless the call sets its own timeout */
+    DEFAULT_TIMEOUT_MS: 6000,
+    /** Toasts shown at once; a new one beyond this closes the oldest */
+    MAX_VISIBLE: 3,
+} as const;
+
 // ============================================================================
 // CSS Classes
 // ============================================================================
