@@ -11,7 +11,7 @@ import { html, nothing, render, type TemplateResult } from 'lit-html';
 import type { FavoriteItem, FavoriteTargetPrice } from '../types.js';
 import { FavoriteTargetPriceSchema } from '../types.js';
 import { disableNotifications, enableNotifications, getNotificationState } from './alert-notifications.js';
-import { formatAlertPrice } from './price-alerts.js';
+import { formatAlertPrice, isAlerting } from './price-alerts.js';
 
 /** Currencies offered when an item has no offers to take them from */
 const DEFAULT_CURRENCIES = ['diamond', 'emerald'] as const;
@@ -51,7 +51,7 @@ const ALERT_TITLES = {
  */
 export function alertToggleTemplate(fav: FavoriteItem): TemplateResult {
     const canAlert = fav.targetPrice !== undefined || fav.maxDeviation !== undefined;
-    const on = canAlert && fav.alert === true;
+    const on = isAlerting(fav);
     let title: string = on ? ALERT_TITLES.on : ALERT_TITLES.off;
     if (!canAlert) { title = ALERT_TITLES.unavailable; }
     return html`<button type="button" class="alert-favorite ${on ? 'active' : ''}" data-item="${fav.itemName}"
@@ -99,7 +99,11 @@ export function readTargetFields(itemRow: HTMLElement): TargetFields {
         return { valid: true, target: undefined };
     }
     const text = amountInput.value.trim();
-    if (!text) { return { valid: true, target: undefined }; }
+    // Text the browser cannot read as a number (e.g. "1e") also leaves the value empty
+    if (!text && !amountInput.validity.badInput) {
+        amountInput.setAttribute('aria-invalid', 'false');
+        return { valid: true, target: undefined };
+    }
     const target = { amount: Number(text), currency: currencySelect.value };
     const valid = FavoriteTargetPriceSchema.safeParse(target).success;
     amountInput.setAttribute('aria-invalid', String(!valid));

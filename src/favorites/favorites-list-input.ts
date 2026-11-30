@@ -10,7 +10,7 @@ import type { FavoritesStore } from '../stores/favorites-store.js';
 import type { Trade } from '../types.js';
 import { readTargetFields, renderAlertsBar } from './favorites-alert-fields.js';
 import { enterEditMode, NEW_ITEM_INPUT_ID, readFavoriteRow, renderFavoritesList } from './favorites-list.js';
-import { collectAlertCurrencies } from './price-alerts.js';
+import { collectAlertCurrencies, isAlerting } from './price-alerts.js';
 
 /** What the list input needs */
 export interface FavoritesListInputDeps {
@@ -47,7 +47,7 @@ export function createFavoritesListInput(deps: FavoritesListInputDeps): Favorite
         const alertsBar = document.querySelector('#favorites-alerts-bar');
         if (alertsBar instanceof HTMLElement) {
             renderAlertsBar(alertsBar, {
-                hasAlerts: () => favoritesStore.getAll().some(fav => fav.alert),
+                hasAlerts: () => favoritesStore.getAll().some(fav => isAlerting(fav)),
                 onChange: deps.onAlertSettingsChange,
             });
         }
@@ -105,8 +105,10 @@ export function createFavoritesListInput(deps: FavoritesListInputDeps): Favorite
         favoritesStore.add(itemName, maxDeviation);
         const { target } = targetFields;
         // A new target price is what the user wants alerts for; otherwise the toggle stays as it was
+        // Without a target price or threshold there is nothing to alert on, so the alert goes off
         const isNewTarget = target !== undefined && previous?.targetPrice === undefined;
-        favoritesStore.update(itemName, { targetPrice: target, alert: isNewTarget || previous?.alert === true });
+        const canAlert = target !== undefined || maxDeviation !== undefined;
+        favoritesStore.update(itemName, { targetPrice: target, alert: canAlert && (isNewTarget || previous?.alert === true) });
         afterChange();
     }
 

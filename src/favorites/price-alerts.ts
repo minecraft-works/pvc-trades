@@ -6,13 +6,15 @@
  * @module favorites/price-alerts
  */
 
+import { z } from 'zod/mini';
+
 import { ALERTS } from '../constants.js';
 import { isEstimate } from '../search/deviation.js';
 import { getRealStock } from '../search/shop-filter.js';
 import type { AlertSeenState } from '../stores/alert-seen-store.js';
 import { getTradeKey } from '../trade-key.js';
 import type { DeviationResult, FavoriteItem, Trade } from '../types.js';
-import { getPairPrice, type PairLot } from '../valuation/item-identity.js';
+import { getPairPrice, type PairLot, toBaseUnit } from '../valuation/item-identity.js';
 
 /** Allowance for floating-point prices computed from lot sizes, e.g. 11 / 3 * 3 */
 const PRICE_EPSILON = 1e-9;
@@ -25,7 +27,7 @@ export interface AlertMatch {
     readonly itemName: string;
     /** 'target' = at or below the target price; 'deal' = meets the deviation threshold */
     readonly reason: 'target' | 'deal';
-    /** Price per unit, in base units of `currency` */
+    /** Price per unit of the watched item (per block for a block), in base units of `currency` */
     readonly price: number;
     /** Currency's valuation name, e.g. 'Diamond' */
     readonly currency: string;
@@ -46,19 +48,30 @@ export interface AlertMatchInput {
 }
 
 /**
+ * Whether a watched item raises alerts: turned on, with a target price or a deal threshold to match
+ * @param favorite - The watched item
+ * @returns True if its offers are checked
+ */
+export function isAlerting(favorite: FavoriteItem): boolean {
+    return favorite.alert === true && (favorite.targetPrice !== undefined || favorite.maxDeviation !== undefined);
+}
+
+/**
  * Why a trade matches a favorite's alert, if it does
- * @param pair - The trade's price per unit and currency
+ * @param pair - The trade's currency
+ * @param price - Price per unit of the watched item, in base units of the currency
  * @param favorite - The watched item, with alerts on
  * @param deviation - The trade's same-currency deviation, if any
  * @returns The reason, or undefined
  */
 function matchReason(
     pair: PairLot,
+    price: number,
     favorite: FavoriteItem,
     deviation: Readonly<DeviationResult> | undefined
 ): AlertMatch['reason'] | undefined {
     const target = favorite.targetPrice;
-    if (target?.currency.toLowerCase() === pair.costName.toLowerCase() && pair.price <= target.amount + PRICE_EPSILON) {
+    if (target?.currency.toLowerCase() === pair.costName.toLowerCase() && price <= target.amount + PRICE_EPSILON) {
         return 'target';
     }
     if (favorite.maxDeviation !== undefined && deviation && deviation.percent <= favorite.maxDeviation) {
@@ -83,14 +96,16 @@ function matchTrade(
     // Two-item costs and mixed shulker boxes have no price per unit
     const pair = getPairPrice(trade);
     if (!pair || (stock !== undefined && stock <= 0)) { return undefined; }
+    // The pair counts the item in base units: a Diamond block (or a box of them) is priced per block
+    const price = pair.price * toBaseUnit(trade.resultName, 1).amount;
     const judged = getDeviation(trade);
     const deviation = judged && !isEstimate(judged) ? judged : undefined;
-    const reason = matchReason(pair, favorite, deviation);
+    const reason = matchReason(pair, price, favorite, deviation);
     return reason && {
         reason,
+        price,
         key: `${getTradeKey(trade)}|${reason}`,
         itemName: trade.resultName,
-        price: pair.price,
         currency: pair.costName,
         deviationText: deviation?.text,
         shopName: trade.shopName,
@@ -115,7 +130,7 @@ function matchTrade(
  * // [{ itemName: 'Elytra', reason: 'target', price: 11, currency: 'Diamond', … }]
  */
 export function findAlertMatches(input: AlertMatchInput): AlertMatch[] {
-    const watched = new Map(input.favorites.filter(favorite => favorite.alert).map(favorite => [favorite.itemName, favorite]));
+    const watched = new Map(input.favorites.filter(favorite => isAlerting(favorite)).map(favorite => [favorite.itemName, favorite]));
     const matches: AlertMatch[] = [];
     if (watched.size === 0) { return matches; }
     for (const trade of input.trades) {
@@ -241,4 +256,26 @@ export function collectAlertCurrencies(trades: readonly Trade[], itemName: strin
         if (currency) { counts.set(currency, (counts.get(currency) ?? 0) + 1); }
     }
     return [...counts].toSorted((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([currency]) => currency);
+}
+
+const OpenSearchMessageSchema = z.object({ type: z.string(), url: z.string() });
+
+/**
+ * The search URL in a service worker message after a notification click
+ * (`{ type: 'open-search', url }`), if it is a page of this app
+ * @param data - The message data (untrusted)
+ * @param app - The app's origin and base path
+ * @param app.origin - e.g. 'https://minecraft-works.github.io'
+ * @param app.basePath - e.g. '/pvc-trades/'
+ * @returns The URL to show, or undefined for other messages and other sites
+ *
+ * @example
+ * readOpenSearchUrl({ type: 'open-search', url: 'https://a.io/app/?buy=elytra' }, { origin: 'https://a.io', basePath: '/app/' })
+ * // 'https://a.io/app/?buy=elytra'
+ */
+export function readOpenSearchUrl(data: unknown, app: { readonly origin: string; readonly basePath: string }): string | undefined {
+    const message = OpenSearchMessageSchema.safeParse(data);
+    if (!message.success || message.data.type !== 'open-search' || !URL.canParse(message.data.url)) { return undefined; }
+    const url = new URL(message.data.url);
+    return url.origin === app.origin && url.pathname.startsWith(app.basePath) ? url.href : undefined;
 }

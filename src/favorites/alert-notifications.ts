@@ -17,12 +17,15 @@ const ENABLED = 'on';
 /** Same tag on every alert notification, so a newer one replaces the previous one */
 const NOTIFICATION_TAG = 'pvc-alert';
 
+/** Set when the page itself cannot show notifications (Android without a service worker), for the rest of the visit */
+const pageCannotNotify = { value: false };
+
 /**
  * Whether price alerts show system notifications
  * @returns 'on' when allowed and turned on; 'blocked' when the browser denies them
  */
 export function getNotificationState(): NotificationState {
-    if (!('Notification' in globalThis)) { return 'unsupported'; }
+    if (!('Notification' in globalThis) || pageCannotNotify.value) { return 'unsupported'; }
     if (Notification.permission === 'denied') { return 'blocked'; }
     try {
         return Notification.permission === 'granted' && localStorage.getItem(STORAGE_KEYS.ALERT_NOTIFY) === ENABLED ? 'on' : 'off';
@@ -66,10 +69,12 @@ export interface SystemNotification {
 }
 
 /**
- * Show a system notification. Through the service worker when one controls
- * the page (required on Android, where `new Notification()` throws; its
- * notificationclick handler opens `data.url`), else with `new Notification`.
- * Names in the text come from a public feed: notifications show them as plain text.
+ * Show a system notification. Through the app's service worker registration
+ * when there is one (required on Android; its notificationclick handler opens
+ * `data.url`), else with `new Notification`. Where that throws a TypeError
+ * (Android without a service worker), notifications count as unsupported for
+ * the rest of the visit. Names in the text come from a public feed:
+ * notifications show them as plain text.
  * @param notification - Title, body, click URL and handler
  */
 export async function showSystemNotification(notification: SystemNotification): Promise<void> {
@@ -81,11 +86,16 @@ export async function showSystemNotification(notification: SystemNotification): 
         data: { url },
     };
     try {
-        if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-            const registration = await navigator.serviceWorker.ready;
+        const registration = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
+        if (registration) {
             await registration.showNotification(title, options);
             return;
         }
+    } catch (error) {
+        console.warn('Failed to show the price alert notification:', error);
+        return;
+    }
+    try {
         const shown = new Notification(title, options);
         shown.addEventListener('click', () => {
             globalThis.focus();
@@ -93,6 +103,8 @@ export async function showSystemNotification(notification: SystemNotification): 
             onClick();
         });
     } catch (error) {
+        // Android: "Illegal constructor", only a service worker may show notifications
+        if (error instanceof TypeError) { pageCannotNotify.value = true; }
         console.warn('Failed to show the price alert notification:', error);
     }
 }
