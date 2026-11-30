@@ -400,8 +400,8 @@ export const FavoriteTargetPriceSchema = z.object({
     currency: z.string().check(z.minLength(1)),
 });
 
-/** One saved watchlist entry; unknown keys are stripped, so older versions read newer entries */
-export const FavoriteItemSchema = z.object({
+/** One saved watchlist entry; unknown keys are kept, so settings of a newer version survive a save by an older one */
+export const FavoriteItemSchema = z.looseObject({
     itemName: z.string().check(z.minLength(1)),
     maxDeviation: z.optional(z.int().check(z.gte(-99), z.lte(999))),
     addedAt: z.int().check(z.positive()),
