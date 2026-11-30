@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { createTrade } from '../test-fixtures.js';
-import type { FilterResult, Trade } from '../types.js';
+import type { DeviationResult, FilterResult, Trade } from '../types.js';
 import { sortResults } from './sort-results.js';
 
 const EMERALD = 'EMERALD';
@@ -40,7 +40,7 @@ describe('sortResults', () => {
             { trade: createTrade(50, 1, 'B', 1), matchResult: true, matchCost: false, displayName: 'B', displayAmount: 50 },
             { trade: createTrade(25, 1, 'C', 1), matchResult: true, matchCost: false, displayName: 'C', displayAmount: 25 }
         ];
-        const sorted0 = sortResults(results, 'result-amt', 'desc');
+        const sorted0 = sortResults(results, new Map([['result-amt', 'desc']]));
         expect(sorted0[0]!.trade.resultName).toBe('B');
         expect(sorted0[1]!.trade.resultName).toBe('C');
         expect(sorted0[2]!.trade.resultName).toBe('A');
@@ -52,7 +52,7 @@ describe('sortResults', () => {
             { trade: createTrade(1, 1, 'Apple', 1), matchResult: true, matchCost: false, displayName: 'Apple', displayAmount: 1 },
             { trade: createTrade(1, 1, 'Mango', 1), matchResult: true, matchCost: false, displayName: 'Mango', displayAmount: 1 }
         ];
-        const sorted1 = sortResults(results, 'result-name', 'asc');
+        const sorted1 = sortResults(results, new Map([['result-name', 'asc']]));
         expect(sorted1[0]!.trade.resultName).toBe('Apple');
         expect(sorted1[1]!.trade.resultName).toBe('Mango');
         expect(sorted1[2]!.trade.resultName).toBe('Zebra');
@@ -64,7 +64,7 @@ describe('sortResults', () => {
             { trade: createTrade(1, 1, 'B', 1, OVERWORLD), matchResult: true, matchCost: false, displayName: 'B', displayAmount: 1 },
             { trade: createTrade(1, 1, 'C', 1, 'the_end'), matchResult: true, matchCost: false, displayName: 'C', displayAmount: 1 }
         ];
-        const sorted2 = sortResults(results, 'world', 'asc');
+        const sorted2 = sortResults(results, new Map([['world', 'asc']]));
         expect(sorted2[0]!.trade.world).toBe(OVERWORLD);
         expect(sorted2[1]!.trade.world).toBe('the_end');
         expect(sorted2[2]!.trade.world).toBe(THE_NETHER);
@@ -76,7 +76,7 @@ describe('sortResults', () => {
             { trade: createTradeWithCoords('Far', 1000, 1000), matchResult: true, matchCost: false, displayName: 'Far', displayAmount: 1 },
             { trade: createTradeWithCoords('Mid', 100, 100), matchResult: true, matchCost: false, displayName: 'Mid', displayAmount: 1 }
         ];
-        const sorted3 = sortResults(results, 'distance', 'desc');
+        const sorted3 = sortResults(results, new Map([['distance', 'desc']]));
         expect(sorted3[0]!.trade.resultName).toBe('Far');
         expect(sorted3[1]!.trade.resultName).toBe('Mid');
         expect(sorted3[2]!.trade.resultName).toBe('Near');
@@ -88,7 +88,7 @@ describe('sortResults', () => {
             { trade: createTradeWithCoords('Near', 10, 10), matchResult: true, matchCost: false, displayName: 'Near', displayAmount: 1 },
             { trade: createTradeWithCoords('Mid', 100, 100), matchResult: true, matchCost: false, displayName: 'Mid', displayAmount: 1 }
         ];
-        const sorted4 = sortResults(results, 'distance', 'asc');
+        const sorted4 = sortResults(results, new Map([['distance', 'asc']]));
         expect(sorted4[0]!.trade.resultName).toBe('Near');
         expect(sorted4[1]!.trade.resultName).toBe('Mid');
         expect(sorted4[2]!.trade.resultName).toBe('Far');
@@ -104,7 +104,7 @@ describe('sortResults', () => {
             { trade: createTradeWithCoords('B', 100, 100), matchResult: true, matchCost: false, displayName: 'B', displayAmount: 1 },
             { trade: createTradeWithCoords('C', 0, 600), matchResult: true, matchCost: false, displayName: 'C', displayAmount: 1 }
         ];
-        const sorted5 = sortResults(results, 'distance', 'asc');
+        const sorted5 = sortResults(results, new Map([['distance', 'asc']]));
         expect(sorted5[0]!.trade.resultName).toBe('B'); // ~141
         expect(sorted5[1]!.trade.resultName).toBe('A'); // 500
         expect(sorted5[2]!.trade.resultName).toBe('C'); // 600
@@ -118,7 +118,46 @@ describe('sortResults', () => {
             { trade: overworld, matchResult: true, matchCost: false, displayName: 'Overworld', displayAmount: 1 },
         ];
         // Nether (100, 0) is 800 overworld blocks away, farther than overworld (500, 0)
-        const sorted = sortResults(results, 'distance', 'asc');
+        const sorted = sortResults(results, new Map([['distance', 'asc']]));
         expect(sorted.map(r => r.trade.resultName)).toEqual(['Overworld', 'Nether']);
+    });
+});
+
+const resultOf = (trade: Trade): FilterResult => ({ trade, matchResult: true, matchCost: false, displayName: trade.resultName, displayAmount: 1 });
+const names = (results: readonly FilterResult[]): string[] => results.map(result => result.trade.resultName);
+
+describe('sortResults with several columns', () => {
+    test('returns the results unchanged without a sort column', () => {
+        const results = [resultOf(createTrade(1, 1, 'B', 1)), resultOf(createTrade(1, 1, 'A', 1))];
+        expect(sortResults(results, new Map())).toBe(results);
+    });
+
+    test('breaks ties by the next column in priority order', () => {
+        const results = [createTrade(2, 1, 'B', 1), createTrade(1, 1, 'C', 1), createTrade(2, 1, 'A', 1)].map(resultOf);
+        expect(names(sortResults(results, new Map([['result-amt', 'desc'], ['result-name', 'asc']])))).toEqual(['A', 'B', 'C']);
+    });
+
+    test('sinks admin shops by stock, whatever the direction', () => {
+        const admin = { ...createTrade(1, 1, 'Admin', 1), shopOwner: 'Server Admins' };
+        const results = [admin, createTrade(1, 1, 'Few', 1), createTrade(1, 1, 'Many', 9)].map(resultOf);
+        expect(names(sortResults(results, new Map([['stock', 'desc']])))).toEqual(['Many', 'Few', 'Admin']);
+        expect(names(sortResults(results, new Map([['stock', 'asc']])))).toEqual(['Few', 'Many', 'Admin']);
+    });
+
+    test('sorts deals with unknown deals and estimates last, whatever the direction', () => {
+        const deviations = new Map<string, DeviationResult>([
+            ['Cheap', { ratio: 0.5, percent: -50, text: '-50%', isGood: true, basis: 'same-currency' }],
+            ['Dear', { ratio: 2, percent: 100, text: '+100%', isGood: false, basis: 'same-currency' }],
+            ['Guess', { ratio: 0.1, percent: -90, text: '-90%', isGood: true, basis: 'cross-currency' }],
+        ]);
+        const results = ['Unknown', 'Guess', 'Dear', 'Cheap'].map(name => resultOf(createTrade(1, 1, name, 1)));
+        const getDeviation = (trade: Trade): DeviationResult | undefined => deviations.get(trade.resultName);
+        expect(names(sortResults(results, new Map([['dev', 'asc']]), getDeviation))).toEqual(['Cheap', 'Dear', 'Guess', 'Unknown']);
+        expect(names(sortResults(results, new Map([['dev', 'desc']]), getDeviation))).toEqual(['Dear', 'Cheap', 'Guess', 'Unknown']);
+    });
+
+    test('keeps the order for deals without a deviation lookup', () => {
+        const results = ['B', 'A'].map(name => resultOf(createTrade(1, 1, name, 1)));
+        expect(names(sortResults(results, new Map([['dev', 'asc']])))).toEqual(['B', 'A']);
     });
 });
