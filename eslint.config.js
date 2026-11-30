@@ -698,6 +698,28 @@ export default tseslint.config(
             'unicorn/name-replacements': ['error', { replacements: { env: false, Env: false } }]
         }
     },
+    // Service worker (ADR-026): event handlers and the stored shop data keep local state
+    {
+        files: ['src/pwa/**/*.ts'],
+        ignores: ['src/pwa/**/*.test.ts'],
+        rules: {
+            'functional/no-let': 'off',
+            'functional/immutable-data': 'off',
+            'functional/prefer-immutable-types': 'off',
+            '@typescript-eslint/no-unsafe-type-assertion': 'off'
+        }
+    },
+    // The service worker has WebWorker types instead of DOM ones, from its own tsconfig
+    {
+        files: ['src/pwa/service-worker.ts'],
+        languageOptions: {
+            parserOptions: {
+                projectService: false,
+                project: './tsconfig.sw.json',
+                tsconfigRootDir: import.meta.dirname
+            }
+        }
+    },
     // Last: switch off the ESLint rules that oxlint (.oxlintrc.json) already enforces, per file override
     ...(await oxlint.buildFromConfigFile('./.oxlintrc.json'))
 );

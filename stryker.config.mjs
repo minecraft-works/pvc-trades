@@ -35,6 +35,8 @@ export default {
         'src/stores/snapshot-store.ts',
         'src/stores/favorites-store.ts',
         'src/stores/player-interpolator.ts',
+        'src/pwa/sw-*.ts',
+        'src/data-loader/data-source.ts',
         '!src/**/*.test.ts'
     ],
     // Mutation score thresholds

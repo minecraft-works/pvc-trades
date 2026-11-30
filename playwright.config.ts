@@ -46,6 +46,9 @@ export default defineConfig({
         trace: 'on-first-retry',
         video: 'on-first-retry',
         screenshot: 'only-on-failure',
+        // A service worker (e2e builds register one) would answer requests that page.route mocks;
+        // tests/pwa.spec.ts runs with it (playwright.pwa.config.ts)
+        serviceWorkers: 'block',
     },
 
     // Store visual regression baselines in a tracked directory (not .features-gen which is gitignored)
@@ -60,6 +63,8 @@ export default defineConfig({
             name: 'chromium-spec',
             testDir: './tests',
             testMatch: '**/*.spec.ts',
+            // pwa.spec.ts has its own config (a build); builds do register a service worker
+            testIgnore: PREVIEW ? ['**/pwa.spec.ts', '**/service-worker-unregistered.spec.ts'] : '**/pwa.spec.ts',
             use: { ...devices['Desktop Chrome'] },
         },
     ],

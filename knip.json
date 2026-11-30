@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["scripts/*.ts", "tools/chatlog/run-parser.ts", "workers/*/index.ts"],
+  "entry": ["scripts/*.ts", "tools/chatlog/run-parser.ts", "workers/*/index.ts", "src/pwa/service-worker.ts"],
   "project": ["src/**/*.ts", "scripts/**/*.ts", "tools/**/*.ts", "workers/**/*.ts"],
   "ignoreDependencies": ["@stryker-mutator/api", "@axe-core/playwright"],
   "ignoreExportsUsedInFile": {

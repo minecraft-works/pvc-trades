@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
+import { PWA_STORED_AT_HEADER } from '../constants.js';
 import { fetchShopPayload, getValidator, reuseInFlight, type ShopFetchOptions } from './shop-fetch.js';
 
 const URL = 'https://shops.example/data.json';
@@ -62,6 +63,17 @@ describe('fetchShopPayload', () => {
     test('an HTTP error is reported with its status', async () => {
         const result = await fetchShopPayload(options(new Response('nope', { status: 502 })));
         expect(result).toEqual({ kind: 'failed', status: 502 });
+    });
+
+    test("tells the service worker's stored copy (offline) apart from fresh data, changed or not", async () => {
+        const storedAt = Date.now() - 60_000;
+        const headers = { ETag: '"v1"', [PWA_STORED_AT_HEADER]: String(storedAt) };
+        const unchanged = await fetchShopPayload(options(new Response(BODY, { headers }), { lastValidator: 'etag:"v1"' }));
+        expect(unchanged).toEqual({ kind: 'unchanged', validator: 'etag:"v1"', storedAt: new Date(storedAt) });
+        const changed = await fetchShopPayload(options(new Response(BODY, { headers })));
+        expect(changed).toEqual({ kind: 'changed', payload: BODY, validator: 'etag:"v1"', storedAt: new Date(storedAt) });
+        const fresh = await fetchShopPayload(options(new Response(BODY, { headers: { ETag: '"v1"' } })));
+        expect(fresh.kind === 'changed' ? fresh.storedAt : 'not changed').toBeUndefined();
     });
 
     test('an aborted signal (poller stopped or timed out) aborts the request', async () => {

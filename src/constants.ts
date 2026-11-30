@@ -254,3 +254,30 @@ export const RUM_BUFFER = {
     /** Longest raw error text kept in memory before it is scrubbed */
     MAX_RAW_CHARS: 600,
 } as const;
+
+// ============================================================================
+// Progressive Web App (ADR-026)
+// ============================================================================
+
+// The app's side of the service worker: single constants, not an object, so
+// the minifier inlines them.
+
+/** Response header with the time (epoch ms) the service worker stored the shop data; only its stored copy has it */
+export const PWA_STORED_AT_HEADER = 'X-PVC-Stored-At';
+
+/** Shop data older than this shows its date as well as its time */
+export const PWA_SHOW_DATE_AFTER_MS = 86_400_000;
+
+/** Check for a new version when the page becomes visible and the last check is older than this (src/pwa/register.ts) */
+export const PWA_UPDATE_CHECK_MS = 3_600_000;
+/** Only the service worker uses these (src/pwa/service-worker.ts), so they stay out of the app's bundle */
+export const SERVICE_WORKER = {
+    /** A shop data refresh that gets no answer within this falls back to the stored copy */
+    DATA_NETWORK_TIMEOUT_MS: 8000,
+    /** App shell cache name, followed by the build's content hash */
+    SHELL_CACHE_PREFIX: 'pvc-shell-',
+    /** Cache with the last shop data; one entry that outlives app versions */
+    DATA_CACHE: 'pvc-data-v1',
+    /** Cache key of that entry, relative to the scope (never a real file) */
+    DATA_CACHE_KEY: 'shop-data',
+} as const;

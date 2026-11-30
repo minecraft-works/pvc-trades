@@ -6,7 +6,7 @@ export default defineConfig({
         __BUILD_ID__: JSON.stringify('test'),
     },
     test: {
-        include: ['src/**/*.test.ts', 'tools/**/*.test.ts', 'workers/**/*.test.ts'],
+        include: ['src/**/*.test.ts', 'tools/**/*.test.ts', 'workers/**/*.test.ts', 'scripts/**/*.test.ts'],
         exclude: ['tests/**', 'node_modules/**'],
         coverage: {
             provider: 'v8',
@@ -34,6 +34,8 @@ export default defineConfig({
                 'src/telemetry/{rum,session,privacy-dialog}.ts',
                 // menu-model.ts is pure and stays in
                 'src/quick-search/!(menu-model).ts',
+                // Service worker events and registration: covered by tests/pwa.spec.ts
+                'src/pwa/{service-worker,register}.ts',
                 'src/test-globals.d.ts'
             ],
             thresholds: {

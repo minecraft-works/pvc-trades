@@ -33,6 +33,8 @@ describe('index.html Content-Security-Policy', () => {
     test('allows the web app manifest and the service worker only from the site itself', () => {
         expect(directive('manifest-src')).toEqual(["'self'"]);
         expect(directive('worker-src')).toEqual(["'self'"]);
+        // src/pwa/register.ts passes the service worker URL through this Trusted Types policy
+        expect(directive('trusted-types')).toContain('service-worker');
     });
 
     test('allows no image or connection to arbitrary hosts', () => {
