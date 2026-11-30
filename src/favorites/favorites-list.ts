@@ -13,7 +13,7 @@ import type { FavoritesStore } from '../stores/favorites-store.js';
 const HIDDEN_CLASS = 'hidden';
 
 /** CSS selector for item name input */
-export const ITEM_NAME_INPUT_SELECTOR = '.favorites-item-name-input';
+const ITEM_NAME_INPUT_SELECTOR = '.favorites-item-name-input';
 
 /** ID of the add row's item name field */
 export const NEW_ITEM_INPUT_ID = 'favorites-new-item-input';

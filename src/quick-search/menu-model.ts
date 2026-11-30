@@ -108,7 +108,7 @@ export const CLOSED: Mode = { kind: 'closed' };
  * @param suggestion - Row of the list, if any
  * @returns True for a row that can be picked
  */
-export function isSelectable(suggestion: Suggestion | undefined): suggestion is Selectable {
+function isSelectable(suggestion: Suggestion | undefined): suggestion is Selectable {
     return suggestion !== undefined && suggestion.kind !== 'heading';
 }
 
