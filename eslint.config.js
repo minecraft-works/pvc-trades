@@ -7,6 +7,7 @@ import simpleImportSort from 'eslint-plugin-simple-import-sort';
 import functional from 'eslint-plugin-functional';
 import jsdoc from 'eslint-plugin-jsdoc';
 import regexp from 'eslint-plugin-regexp';
+import oxlint from 'eslint-plugin-oxlint';
 
 // Mutation guards — ban common AI drift patterns
 const MUTATION_GUARD_SELECTORS = [
@@ -382,7 +383,7 @@ export default tseslint.config(
             'src/valuation/**/*.ts',
             'src/search/**/*.ts',
             'src/data-loader/**/*.ts',
-            'src/chatlog/**/*.ts',
+            'tools/chatlog/**/*.ts',
             'src/interpolation/**/*.ts',
             'src/tile-coords.ts'
         ],
@@ -413,7 +414,7 @@ export default tseslint.config(
     },
     // Chatlog run-parser: CLI script that handles unknown JSON — safety overrides needed
     {
-        files: ['src/chatlog/run-parser.ts'],
+        files: ['tools/chatlog/run-parser.ts'],
         rules: {
             '@typescript-eslint/no-explicit-any': 'off',
             '@typescript-eslint/no-unsafe-argument': 'off',
@@ -461,7 +462,7 @@ export default tseslint.config(
     },
     // Relaxed rules for unit tests
     {
-        files: ['src/**/*.test.ts'],
+        files: ['src/**/*.test.ts', 'tools/**/*.test.ts'],
         rules: {
             // Type assertions are standard practice for partial test mocks
             '@typescript-eslint/no-unsafe-type-assertion': 'off',
@@ -683,5 +684,7 @@ export default tseslint.config(
             'functional/prefer-tacit': 'off',
             'unicorn/name-replacements': ['error', { replacements: { env: false, Env: false } }]
         }
-    }
+    },
+    // Last: switch off the ESLint rules that oxlint (.oxlintrc.json) already enforces, per file override
+    ...(await oxlint.buildFromConfigFile('./.oxlintrc.json'))
 );

@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
     test: {
-        include: ['src/**/*.test.ts', 'workers/**/*.test.ts'],
+        include: ['src/**/*.test.ts', 'tools/**/*.test.ts', 'workers/**/*.test.ts'],
         exclude: ['tests/**', 'node_modules/**'],
         coverage: {
             provider: 'v8',
@@ -27,8 +27,7 @@ export default defineConfig({
                 'src/navigation/**/*.ts',
                 'src/rendering/**/*.ts',
                 'src/quick-search/**/*.ts',
-                'src/test-globals.d.ts',
-                'src/chatlog/run-parser.ts'
+                'src/test-globals.d.ts'
             ],
             thresholds: {
                 statements: 86,
