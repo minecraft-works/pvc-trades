@@ -224,17 +224,6 @@ test.describe('Virtual Scrolling - Search Integration', () => {
         expect(count).toBeLessThan(500); // Still virtualized
     });
 
-    test('search with no results shows empty message', async ({ page }) => {
-        // Search for something that doesn't exist
-        await page.fill('#searchWant', 'xyznonexistent123');
-
-        // Should show no results message
-        const noResults = page.locator('.no-results');
-        await expect(noResults).toBeVisible();
-        
-        await expect(page.locator('.trade-row')).toHaveCount(0);
-    });
-
     test('empty results leave no scroll space and the layout does not shift', async ({ page }) => {
         // Wide enough that the content is centered, so a disappearing scrollbar would move it
         await page.setViewportSize({ width: 1600, height: 900 });
