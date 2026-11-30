@@ -6,7 +6,7 @@
  * @module data-loader/data-source
  */
 
-import { PWA } from '../constants.js';
+import { PWA_SHOW_DATE_AFTER_MS, PWA_STORED_AT_HEADER } from '../constants.js';
 
 /** What the freshness line says: updated, refresh failed, or offline with stored data */
 export type FreshnessState = 'fresh' | 'stale' | 'offline';
@@ -20,20 +20,20 @@ export type FreshnessState = 'fresh' | 'stale' | 'offline';
  */
 export function storedTime(headers: Headers, now: number): Readonly<Date> | undefined {
     // A missing header is 0 and a broken one NaN: neither is a stored copy
-    const storedAt = Number(headers.get(PWA.STORED_AT_HEADER));
+    const storedAt = Number(headers.get(PWA_STORED_AT_HEADER));
     return storedAt > 0 ? new Date(Math.min(storedAt, now)) : undefined;
 }
 
 /**
  * Format the time of the shop data: just the time, with the date when it is
- * older than `PWA.SHOW_DATE_AFTER_MS`
+ * older than `PWA_SHOW_DATE_AFTER_MS`
  * @param date - Time of the data
  * @param now - Current time (epoch ms)
  * @param locales - Locale (default: the browser's)
  * @returns E.g. "14:05" or "28 Nov, 14:05"
  */
 export function formatDataTime(date: Readonly<Date>, now: number, locales?: string): string {
-    const old = now - date.getTime() >= PWA.SHOW_DATE_AFTER_MS;
+    const old = now - date.getTime() >= PWA_SHOW_DATE_AFTER_MS;
     return date.toLocaleString(locales, old
         ? { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }
         : { hour: '2-digit', minute: '2-digit' });
@@ -46,9 +46,10 @@ export function formatDataTime(date: Readonly<Date>, now: number, locales?: stri
  * @returns Text
  */
 export function freshnessText(state: FreshnessState, time: string): string {
+    const from = `data from ${time}`;
     switch (state) {
         case 'fresh': { return `Shop data updated ${time}`; }
-        case 'stale': { return `Shop data from ${time} · refresh failed, retrying`; }
-        case 'offline': { return `Offline · shop data from ${time}`; }
+        case 'stale': { return `Shop ${from} · refresh failed, retrying`; }
+        case 'offline': { return `Offline · shop ${from}`; }
     }
 }

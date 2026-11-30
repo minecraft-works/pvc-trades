@@ -7,14 +7,13 @@
  * @module pwa/register
  */
 
+import { PWA_UPDATE_CHECK_MS } from '../constants.js';
 import type { ToastOptions } from '../rendering/toast-model.js';
 
-/** Dependencies of {@link registerServiceWorker}, passed in so this chunk imports nothing from the app's */
+/** Dependencies of {@link registerServiceWorker} */
 export interface RegisterDeps {
     /** Shows the update prompt */
     readonly showToast: (options: ToastOptions) => void;
-    /** Look for a new version when the page is shown and the last check is older than this */
-    readonly updateCheckMs: number;
 }
 
 /** The part of the Trusted Types API used here (not in TypeScript's DOM typings) */
@@ -42,7 +41,7 @@ function trustedScriptUrl(url: string): string {
 /**
  * Register `sw.js` for the app's scope and wire the update prompt.
  * Failures are logged, never thrown: the app works without it.
- * @param deps - Toasts and the update check interval
+ * @param deps - Toasts
  */
 export async function registerServiceWorker(deps: RegisterDeps): Promise<void> {
     try {
@@ -54,7 +53,7 @@ export async function registerServiceWorker(deps: RegisterDeps): Promise<void> {
 
 /**
  * See {@link registerServiceWorker}
- * @param deps - Toasts and the update check interval
+ * @param deps - Toasts
  */
 async function register(deps: RegisterDeps): Promise<void> {
     const container = navigator.serviceWorker;
@@ -104,7 +103,7 @@ async function register(deps: RegisterDeps): Promise<void> {
 
     let lastCheck = Date.now();
     document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState !== 'visible' || Date.now() - lastCheck < deps.updateCheckMs) { return; }
+        if (document.visibilityState !== 'visible' || Date.now() - lastCheck < PWA_UPDATE_CHECK_MS) { return; }
         lastCheck = Date.now();
         registration.update().catch(() => { /* offline: checked again next time */ });
     });

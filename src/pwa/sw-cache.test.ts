@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { PWA } from '../constants.js';
+import { PWA_STORED_AT_HEADER } from '../constants.js';
 import {
     bodyVersion,
     type DataStore,
@@ -31,7 +31,7 @@ function memoryStore(initial?: Response): DataStore & { readonly entries: Map<st
 }
 
 function storedResponse(body: string, etag: string, storedAt = NOW - 60_000): Response {
-    return new Response(body, { headers: { ETag: etag, [PWA.STORED_AT_HEADER]: String(storedAt) } });
+    return new Response(body, { headers: { ETag: etag, [PWA_STORED_AT_HEADER]: String(storedAt) } });
 }
 
 interface Run {
@@ -102,7 +102,7 @@ describe('withStoredAt', () => {
     test('stamps the time, keeps status, body and other headers, and drops Vary', async () => {
         const original = new Response('body', { status: 200, headers: { ETag: '"a"', Vary: 'Origin' } });
         const stored = withStoredAt(original, NOW);
-        expect(stored.headers.get(PWA.STORED_AT_HEADER)).toBe(String(NOW));
+        expect(stored.headers.get(PWA_STORED_AT_HEADER)).toBe(String(NOW));
         expect(stored.headers.get('etag')).toBe('"a"');
         expect(stored.headers.get('vary')).toBeNull();
         expect(stored.status).toBe(200);
@@ -125,7 +125,7 @@ describe('respondWithShops on a first load', () => {
         const fetch = vi.fn(() => Promise.resolve(new Response('fresh')));
         const response = await run({ fetch, refresh: false, store: memoryStore(storedResponse('stored', '"v1"')) }).response;
         expect(await response.text()).toBe('stored');
-        expect(response.headers.get(PWA.STORED_AT_HEADER)).not.toBeNull();
+        expect(response.headers.get(PWA_STORED_AT_HEADER)).not.toBeNull();
         expect(fetch).not.toHaveBeenCalled();
     });
 
@@ -137,7 +137,7 @@ describe('respondWithShops on a first load', () => {
         await settled();
         const stored = store.entries.get(KEY);
         expect(await stored?.text()).toBe('fresh');
-        expect(stored?.headers.get(PWA.STORED_AT_HEADER)).toBe(String(NOW));
+        expect(stored?.headers.get(PWA_STORED_AT_HEADER)).toBe(String(NOW));
     });
 });
 
@@ -147,7 +147,7 @@ describe('respondWithShops on a refresh', () => {
         const { response, settled } = run({ store });
         const answer = await response;
         expect(await answer.text()).toBe('fresh');
-        expect(answer.headers.get(PWA.STORED_AT_HEADER)).toBeNull();
+        expect(answer.headers.get(PWA_STORED_AT_HEADER)).toBeNull();
         await settled();
         expect(await store.entries.get(KEY)?.text()).toBe('fresh');
     });
@@ -156,14 +156,14 @@ describe('respondWithShops on a refresh', () => {
         const store = memoryStore(storedResponse('stored', '"v2"', NOW - 5000));
         const { settled } = run({ store });
         await settled();
-        expect(store.entries.get(KEY)?.headers.get(PWA.STORED_AT_HEADER)).toBe(String(NOW - 5000));
+        expect(store.entries.get(KEY)?.headers.get(PWA_STORED_AT_HEADER)).toBe(String(NOW - 5000));
     });
 
     test('falls back to the stored copy when the network fails', async () => {
         const store = memoryStore(storedResponse('stored', '"v1"'));
         const response = await run({ store, fetch: () => Promise.reject(new TypeError('Failed to fetch')) }).response;
         expect(await response.text()).toBe('stored');
-        expect(response.headers.get(PWA.STORED_AT_HEADER)).not.toBeNull();
+        expect(response.headers.get(PWA_STORED_AT_HEADER)).not.toBeNull();
     });
 
     test('falls back to the stored copy when the network is too slow', async () => {

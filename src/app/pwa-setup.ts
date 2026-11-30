@@ -6,7 +6,6 @@
  * @module app/pwa-setup
  */
 
-import { PWA } from '../constants.js';
 import { showToast } from '../rendering/toast.js';
 
 /**
@@ -17,6 +16,6 @@ import { showToast } from '../rendering/toast.js';
 export function setupPwa(): void {
     if (!import.meta.env.PROD || !('serviceWorker' in navigator)) { return; }
     import('../pwa/register.js')
-        .then(module => module.registerServiceWorker({ showToast, updateCheckMs: PWA.UPDATE_CHECK_MS }))
+        .then(module => module.registerServiceWorker({ showToast }))
         .catch(() => { /* the chunk failed to load (offline): the next visit registers */ });
 }

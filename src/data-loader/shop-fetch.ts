@@ -5,10 +5,15 @@
  * @module data-loader/shop-fetch
  */
 
-/** Outcome of {@link fetchShopPayload} */
+import { storedTime } from './data-source.js';
+
+/**
+ * Outcome of {@link fetchShopPayload}. `storedAt` is set when the service
+ * worker answered with its stored copy (the network failed), see {@link storedTime}.
+ */
 export type ShopFetchResult =
-    | { readonly kind: 'unchanged'; readonly validator: string | undefined }
-    | { readonly kind: 'changed'; readonly payload: string; readonly validator: string | undefined }
+    | { readonly kind: 'unchanged'; readonly validator: string | undefined; readonly storedAt: Readonly<Date> | undefined }
+    | { readonly kind: 'changed'; readonly payload: string; readonly validator: string | undefined; readonly storedAt: Readonly<Date> | undefined }
     | { readonly kind: 'failed'; readonly status: number };
 
 /** Options for {@link fetchShopPayload} */
@@ -56,17 +61,18 @@ export async function fetchShopPayload(options: ShopFetchOptions): Promise<ShopF
     }
 
     const validator = getValidator(response.headers);
+    const storedAt = storedTime(response.headers, Date.now());
     if (validator !== undefined && validator === options.lastValidator) {
         await response.body?.cancel();
-        return { kind: 'unchanged', validator };
+        return { kind: 'unchanged', validator, storedAt };
     }
 
     const payload = await response.text();
     // Same body under a new validator: remember the validator so the next refresh can skip the body
     if (payload === options.lastPayload) {
-        return { kind: 'unchanged', validator };
+        return { kind: 'unchanged', validator, storedAt };
     }
-    return { kind: 'changed', payload, validator };
+    return { kind: 'changed', payload, validator, storedAt };
 }
 
 /**

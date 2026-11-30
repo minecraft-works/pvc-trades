@@ -159,14 +159,9 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
      */
     async function refreshOnce(signal: AbortSignal = AbortSignal.timeout(DATA_REFRESH.FETCH_TIMEOUT_MS)): Promise<number> {
         try {
-            let storedAt: Readonly<Date> | undefined;
             const result = await fetchShopPayload({
                 url: getConfig().dataUrl,
-                fetch: async (input, init) => {
-                    const response = await fetch(input, init);
-                    storedAt = storedTime(response.headers, Date.now());
-                    return response;
-                },
+                fetch: (input, init) => fetch(input, init),
                 signal,
                 lastValidator,
                 lastPayload,
@@ -179,7 +174,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             }
             if (result.kind === 'unchanged') {
                 lastValidator = result.validator;
-                markLoaded(storedAt);
+                markLoaded(result.storedAt);
                 return newTradeKeys.size;
             }
 
@@ -214,7 +209,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             // Refresh the search results
             deps.search();
 
-            markLoaded(storedAt);
+            markLoaded(result.storedAt);
 
             const newTradeCount = newTradeKeys.size;
             if (newTradeCount > 0) {
