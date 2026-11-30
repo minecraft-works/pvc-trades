@@ -293,7 +293,8 @@
         "src/navigation/**/*.ts",
         "src/rendering/**/*.ts",
         "src/dashboard/**/*.ts",
-        "src/quick-search/**/*.ts"
+        "src/quick-search/**/*.ts",
+        "src/history/price-history-view.ts"
       ],
       "rules": {
         "eslint/max-lines-per-function": "off",
@@ -319,6 +320,7 @@
         "src/data-loader/**/*.ts",
         "tools/chatlog/**/*.ts",
         "src/interpolation/**/*.ts",
+        "src/history/**/*.ts",
         "src/tile-coords.ts"
       ],
       "rules": {
@@ -369,7 +371,9 @@
     {
       "files": [
         "src/**/*.test.ts",
-        "tools/**/*.test.ts"
+        "tools/**/*.test.ts",
+        "scripts/**/*.test.ts",
+        "workers/**/*.test.ts"
       ],
       "rules": {
         "eslint/max-lines": "off",
@@ -424,7 +428,7 @@
     },
     {
       "files": [
-        "scripts/*.ts"
+        "scripts/**/*.ts"
       ],
       "rules": {
         "eslint/max-lines": "off",

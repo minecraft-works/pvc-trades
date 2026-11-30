@@ -10,7 +10,7 @@
  * @module valuation/rate-presentation
  */
 
-import { blockConversionsStore } from '../stores/index.js';
+import { blockConversionsStore } from '../stores/block-conversions-store.js';
 import type { CurrencyGraph } from './currency-graph.js';
 
 /** A rate ready to display: 1 `item` = `buy` / `sell` `unit` */

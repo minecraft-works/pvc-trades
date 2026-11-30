@@ -20,6 +20,17 @@ module.exports = {
             from: { path: '^src/stores/' },
             to: { path: '^src/(dialogs|favorites|rendering|cart)/' }
         },
+        // Valuation runs in Node too (scripts/history-snapshot.ts): only the config stores, imported directly
+        {
+            name: 'valuation-no-ui-stores',
+            comment: 'src/valuation/ may only import the config stores, directly (not the stores barrel)',
+            severity: 'error',
+            from: { path: '^src/valuation/', pathNot: '\\.test\\.ts$' },
+            to: {
+                path: '^src/stores/',
+                pathNot: '^src/stores/(config|core-blocks|block-conversions)-store\\.ts$'
+            }
+        },
         // Telemetry code must not be able to reach names, queries or the URL state
         {
             name: 'telemetry-no-stores',

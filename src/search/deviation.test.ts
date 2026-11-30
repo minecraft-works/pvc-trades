@@ -81,11 +81,11 @@ describe('deal % (deviation)', () => {
     }
 
     beforeAll(() => {
-        blockConversionsStore._setConversions({
+        blockConversionsStore.set({
             'diamond block': { base: 'diamond', multiplier: 9 },
             'emerald block': { base: 'emerald', multiplier: 9 },
         });
-        coreBlocksStore._setBlocks(['Diamond Block', 'Diamond', 'Emerald Block']);
+        coreBlocksStore.set(['Diamond Block', 'Diamond', 'Emerald Block']);
     });
 
     test('paying with a block or with its base gives the same Deal %', () => {

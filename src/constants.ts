@@ -232,6 +232,34 @@ export const COLUMNS = {
 } as const;
 
 // ============================================================================
+// Price History (ADR-029)
+// ============================================================================
+
+// The constants of the price history view are in src/history/history-constants.ts:
+// they are only needed once the trade details load it, so they stay out of the
+// initial bundle (ADR-021).
+
+/** The hourly snapshot job (scripts/history-snapshot.ts) */
+export const HISTORY_SNAPSHOT = {
+    /** A median that moved less than this fraction is not written again */
+    MEDIAN_EPSILON: 0.005,
+    /** More changed rows than this in one run fails the job instead of eating the D1 write quota */
+    MAX_ROWS_PER_RUN: 20_000,
+    /** Rows sent per D1 statement (as one JSON parameter) */
+    ROWS_PER_STATEMENT: 500,
+    /** Longer item or currency names are not recorded; the history Worker rejects them too */
+    MAX_NAME_LENGTH: 128,
+} as const;
+
+/**
+ * Version of the base-unit and valuation model behind the recorded prices. Bump
+ * it together with `STORAGE_KEYS.SNAPSHOT` when that model changes: the history
+ * restarts, as older medians are not comparable. workers/history/index.ts has a
+ * copy that must match.
+ */
+export const HISTORY_MODEL_VERSION = 1;
+
+// ============================================================================
 // Real-user Monitoring (ADR-028)
 // ============================================================================
 

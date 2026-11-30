@@ -1,0 +1,112 @@
+/**
+ * One price history snapshot (ADR-029): summarise the market, compare it with
+ * the latest recorded rows and write only what changed to D1.
+ * @module scripts/history/snapshot-job
+ */
+
+import { HISTORY_SNAPSHOT } from '../../src/constants.js';
+import type { Trade } from '../../src/types.js';
+import { diffSnapshot, indexRows } from '../../src/valuation/history-diff.js';
+import { type MarketRow, summarizeMarket } from '../../src/valuation/market-summary.js';
+import type { D1Client } from './d1-client.js';
+
+const SECONDS_PER_HOUR = 3600;
+
+/** Options for {@link runSnapshot} */
+export interface SnapshotOptions {
+    readonly client: D1Client;
+    /** All processed trades */
+    readonly trades: readonly Trade[];
+    /** Current time in milliseconds */
+    readonly now: number;
+    /** Valuation model version (`HISTORY_MODEL_VERSION`) */
+    readonly model: number;
+    /** Independent shops a pair needs to be recorded */
+    readonly minShops: number;
+    /** More changed rows than this fails the run; defaults to {@link HISTORY_SNAPSHOT.MAX_ROWS_PER_RUN} */
+    readonly maxRows?: number;
+}
+
+/** What a snapshot wrote */
+export interface SnapshotResult {
+    /** Hour-aligned unix seconds */
+    readonly ts: number;
+    /** Pairs in the market now */
+    readonly pairs: number;
+    /** Rows written */
+    readonly changed: number;
+    /** True when every pair was written because the model changed (or nothing was recorded yet) */
+    readonly keyframe: boolean;
+}
+
+function numberOrUndefined(value: unknown): number | undefined {
+    return typeof value === 'number' ? value : undefined;
+}
+
+function toMarketRow(row: Readonly<Record<string, unknown>>): MarketRow | undefined {
+    const { item, currency, offers, shops } = row;
+    if (typeof item !== 'string' || typeof currency !== 'string' || typeof offers !== 'number' || typeof shops !== 'number') {
+        return undefined;
+    }
+    return { item, currency, offers, shops, median: numberOrUndefined(row.median), min: numberOrUndefined(row.min) };
+}
+
+/**
+ * The latest recorded row of every pair, or nothing when the latest snapshot
+ * was made under another model (the next write is then a keyframe)
+ * @param client - D1 client
+ * @param model - Current model version
+ * @returns Rows by pair key, and whether this is a keyframe
+ */
+async function readPrevious(client: D1Client, model: number): Promise<{ previous: ReadonlyMap<string, MarketRow>; keyframe: boolean }> {
+    const [latest] = await client.query('SELECT model FROM snapshot ORDER BY ts DESC LIMIT 1');
+    if (latest?.model !== model) { return { previous: new Map(), keyframe: true }; }
+    // CROSS JOIN fixes the join order (D1 has no ANALYZE statistics): walk the pairs and look up
+    // each pair's latest point in the primary key, instead of scanning every price point
+    const rows = await client.query(`SELECT p.item AS item, p.currency AS currency, pt.median AS median, pt.min AS min,
+        pt.offers AS offers, pt.shops AS shops
+        FROM pair p CROSS JOIN price_point pt
+          ON pt.pair_id = p.id AND pt.ts = (SELECT max(ts) FROM price_point WHERE pair_id = p.id)`);
+    return { previous: indexRows(rows.map(toMarketRow).filter(row => row !== undefined)), keyframe: false };
+}
+
+/**
+ * Write rows in chunks, each chunk as one JSON parameter (D1 limits bound parameters per statement)
+ * @param client - D1 client
+ * @param ts - Snapshot time
+ * @param rows - Rows to write
+ */
+async function writeRows(client: D1Client, ts: number, rows: readonly MarketRow[]): Promise<void> {
+    for (let start = 0; start < rows.length; start += HISTORY_SNAPSHOT.ROWS_PER_STATEMENT) {
+        // Undefined (a vanished pair) serialises as null
+        const json = JSON.stringify(rows.slice(start, start + HISTORY_SNAPSHOT.ROWS_PER_STATEMENT)
+            .map(row => [row.item, row.currency, row.median, row.min, row.offers, row.shops]));
+        await client.query('INSERT OR IGNORE INTO pair(item, currency) SELECT value->>0, value->>1 FROM json_each(?1)', [json]);
+        // OR IGNORE: a rerun within the same hour keeps the first run's points
+        await client.query(`INSERT OR IGNORE INTO price_point(pair_id, ts, median, min, offers, shops)
+            SELECT p.id, ?2, j.value->>2, j.value->>3, j.value->>4, j.value->>5
+            FROM json_each(?1) j JOIN pair p ON p.item = j.value->>0 AND p.currency = j.value->>1`, [json, ts]);
+    }
+}
+
+/**
+ * Record one snapshot. Fails without writing when more rows changed than
+ * {@link HISTORY_SNAPSHOT.MAX_ROWS_PER_RUN}, to protect the D1 write quota.
+ * @param options - Client, trades, time, model and evidence threshold
+ * @returns What was written
+ */
+export async function runSnapshot(options: SnapshotOptions): Promise<SnapshotResult> {
+    const { client, trades, model, minShops, maxRows = HISTORY_SNAPSHOT.MAX_ROWS_PER_RUN } = options;
+    const ts = Math.floor(options.now / 1000 / SECONDS_PER_HOUR) * SECONDS_PER_HOUR;
+    const rows = summarizeMarket(trades, { minShops, maxNameLength: HISTORY_SNAPSHOT.MAX_NAME_LENGTH });
+    const { previous, keyframe } = await readPrevious(client, model);
+    const changed = diffSnapshot(previous, rows);
+    if (changed.length > maxRows) {
+        throw new Error(`${String(changed.length)} changed rows exceed the limit of ${String(maxRows)}; nothing written`);
+    }
+    await writeRows(client, ts, changed);
+    const inStock = trades.filter(trade => trade.stock > 0).length;
+    await client.query('INSERT OR IGNORE INTO snapshot(ts, model, trades, pairs, changed) VALUES (?1, ?2, ?3, ?4, ?5)',
+        [ts, model, inStock, rows.length, changed.length]);
+    return { ts, keyframe, pairs: rows.length, changed: changed.length };
+}

@@ -40,7 +40,7 @@ class CoreBlocksStore {
             }
             const data: unknown = await response.json();
             if (Array.isArray(data) && data.every(item => typeof item === 'string')) {
-                this.blocks = data;
+                this.set(data);
             }
             return this.blocks;
         } catch (error) {
@@ -49,8 +49,11 @@ class CoreBlocksStore {
         }
     }
 
-    // For testing purposes
-    _setBlocks(blocks: string[]): void {
+    /**
+     * Use a list of core blocks without fetching it, e.g. read from disk by a Node script or in tests
+     * @param blocks - Core block names
+     */
+    set(blocks: string[]): void {
         this.blocks = blocks;
     }
 }
