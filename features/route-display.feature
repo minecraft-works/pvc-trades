@@ -118,3 +118,14 @@ Feature: Route Display
     Given I am actively navigating
     When I click on a shop stop
     Then the clicked marker should show the stop as completed
+
+  # Navigation restarts with the saved progress: the map must still show (and
+  # keep) the stops completed before
+  @route @click
+  Scenario: Completing a stop keeps the stops completed before
+    Given I am actively navigating to 2 shops
+    And I click the route marker of an open stop
+    When I close and reopen the navigation dialog
+    And I click the route marker of an open stop
+    Then 2 stops should be recorded as completed
+    And 2 route markers should show their stops as completed
