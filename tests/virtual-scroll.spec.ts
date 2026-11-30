@@ -55,9 +55,9 @@ const LARGE_MOCK_DATA = generateLargeMockData(500);
 function rowsCoverViewport(page: Page): Promise<boolean> {
     return page.evaluate(() => {
         const results = document.querySelector<HTMLElement>('#results');
-        const rows = document.querySelectorAll('.trade-row');
-        const first = rows[0]?.getBoundingClientRect();
-        const last = rows[rows.length - 1]?.getBoundingClientRect();
+        const rows = [...document.querySelectorAll('.trade-row')];
+        const first = rows.at(0)?.getBoundingClientRect();
+        const last = rows.at(-1)?.getBoundingClientRect();
         if (!results || !first || !last) { return false; }
         const { paddingTop, paddingBottom } = getComputedStyle(results);
         const coversTop = first.top <= 0 || Number.parseFloat(paddingTop) === 0;

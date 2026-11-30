@@ -19,12 +19,7 @@ const BASE_URL = `http://localhost:${String(PORT)}/pvc-trades/`;
 const PREVIEW = process.env.E2E_PREVIEW === '1';
 const PREVIEW_DIR = 'dist-e2e';
 const DEV_SERVER = `npm run dev -- --port ${String(PORT)} --strictPort`;
-// The dev server serves these from the repository root; deploy copies them into the build
-const ROOT_DATA_FILES = ['config.json', 'trade_conversions.json', 'core_currencies.json', 'block_conversions.json'];
-const COPY_ROOT_DATA = `node -e "for (const f of ${JSON.stringify(ROOT_DATA_FILES).replaceAll('"', "'")}) `
-    + `require('fs').copyFileSync(f, '${PREVIEW_DIR}/' + f)"`;
 const PREVIEW_SERVER = `npx vite build --mode e2e --outDir ${PREVIEW_DIR} --emptyOutDir --logLevel warn`
-    + ` && ${COPY_ROOT_DATA}`
     + ` && npx vite preview --outDir ${PREVIEW_DIR} --port ${String(PORT)} --strictPort`;
 
 export default defineConfig({
