@@ -10,6 +10,8 @@ import type * as L from 'leaflet';
 
 import { leaflet } from './leaflet.js';
 import { createLevelSwitcher } from './level-switcher.js';
+import { blocksPerTile, DETAIL_LEVEL } from './tile-layout.js';
+import { addTileOverlay, getTileUrl, TILE_CONFIG } from './tile-loader.js';
 import {
     type CenterTile,
     getActivePyramidLevel,
@@ -19,9 +21,7 @@ import {
     type TileSpan,
     UNDERLAY_LEVEL,
     type ViewBounds,
-} from './map-math.js';
-import { blocksPerTile, DETAIL_LEVEL } from './tile-layout.js';
-import { addTileOverlay, getTileUrl, TILE_CONFIG } from './tile-loader.js';
+} from './tile-pyramid.js';
 
 /** Least time between underlay checks while the map moves */
 const UNDERLAY_MOVE_CHECK_MS = 100;

@@ -12,11 +12,12 @@ import { createVisibilityPoller } from '../polling/visibility-poller.js';
 import { playerPositionService } from '../stores/player-position-service.js';
 import type { Player } from '../types.js';
 import { leaflet } from './leaflet.js';
-import { type CenterTile, getFlightSeconds, getWorldDisplayName, toLeafletCoordsRelative } from './map-math.js';
+import { getFlightSeconds, getWorldDisplayName, toLeafletCoordsRelative } from './map-math.js';
 import { createPlayerLayer } from './player-layer.js';
 import { fetchPlayers, filterPlayersByWorld, getPlayerWorld, PLAYER_FETCH_TIMEOUT_MS } from './players.js';
 import type { ShopMapTiles } from './shop-map-tiles.js';
 import { TILE_CONFIG } from './tile-loader.js';
+import type { CenterTile } from './tile-pyramid.js';
 
 /** Most a press may move and still count as a click on a player, in pixels */
 const PLAYER_CLICK_SLOP_PX = 6;
