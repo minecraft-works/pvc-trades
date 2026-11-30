@@ -1,0 +1,122 @@
+/**
+ * Pure multi-column sorting of search results.
+ *
+ * @module search/sort-results
+ */
+
+import { SORT } from '../constants.js';
+import { getOverworldDistanceFromOrigin } from '../routing/route-optimizer.js';
+import { formatTradeCostNames, getTotalCostAmount } from '../trade-cost.js';
+import type { DeviationResult, FilterResult, SortColumn, SortDirection, Trade } from '../types.js';
+import { isEstimate } from './deviation.js';
+import { getRealStock } from './shop-filter.js';
+
+/** A trade's price compared with other shops, if known */
+export type DeviationLookup = (trade: Readonly<Trade>) => Readonly<DeviationResult> | undefined;
+
+/**
+ * Compare two trades by stock. Admin shops have no real stock (a placeholder
+ * for unlimited), so they sink to the bottom, regardless of direction.
+ * @param ta - First trade
+ * @param tb - Second trade
+ * @param multiplier - 1 ascending, -1 descending
+ * @returns Sort order
+ */
+function compareStock(ta: Readonly<Trade>, tb: Readonly<Trade>, multiplier: number): number {
+    const stockA = getRealStock(ta);
+    const stockB = getRealStock(tb);
+    if (stockA === undefined || stockB === undefined) { return Number(stockA === undefined) - Number(stockB === undefined); }
+    return multiplier * (stockA - stockB);
+}
+
+/**
+ * Compare two trades by deal. Trades without a deviation sink to the bottom
+ * and cross-currency estimates come after same-currency judgements,
+ * regardless of direction.
+ * @param ta - First trade
+ * @param tb - Second trade
+ * @param multiplier - 1 ascending, -1 descending
+ * @param getDeviation - Deviation of a trade
+ * @returns Sort order
+ */
+function compareDeviation(ta: Readonly<Trade>, tb: Readonly<Trade>, multiplier: number, getDeviation: DeviationLookup): number {
+    const deviationA = getDeviation(ta);
+    const deviationB = getDeviation(tb);
+    if (!deviationA && !deviationB) { return 0; }
+    if (!deviationA) { return 1; }
+    if (!deviationB) { return -1; }
+    const estimateA = isEstimate(deviationA);
+    if (estimateA !== isEstimate(deviationB)) { return estimateA ? 1 : -1; }
+    return multiplier * (deviationA.percent - deviationB.percent);
+}
+
+/**
+ * Compare two results by one column
+ * @param a - First result
+ * @param b - Second result
+ * @param column - Column to compare
+ * @param multiplier - 1 ascending, -1 descending
+ * @param getDeviation - Deviation of a trade, for the deal column
+ * @returns Sort order
+ */
+function compareByColumn(a: FilterResult, b: FilterResult, column: SortColumn, multiplier: number, getDeviation: DeviationLookup | undefined): number {
+    const ta = a.trade;
+    const tb = b.trade;
+    switch (column) {
+        case 'dev': {
+            return getDeviation ? compareDeviation(ta, tb, multiplier, getDeviation) : 0;
+        }
+        case 'cost-amt': {
+            return multiplier * (getTotalCostAmount(ta) - getTotalCostAmount(tb));
+        }
+        case 'cost-name': {
+            return multiplier * formatTradeCostNames(ta).localeCompare(formatTradeCostNames(tb));
+        }
+        case 'result-amt': {
+            return multiplier * (ta.resultAmount - tb.resultAmount);
+        }
+        case 'result-name': {
+            return multiplier * ta.resultName.localeCompare(tb.resultName);
+        }
+        case 'stock': {
+            return compareStock(ta, tb, multiplier);
+        }
+        case 'world': {
+            return multiplier * ta.world.localeCompare(tb.world);
+        }
+        case 'distance': {
+            return multiplier * (getOverworldDistanceFromOrigin(ta) - getOverworldDistanceFromOrigin(tb));
+        }
+        default: {
+            return 0;
+        }
+    }
+}
+
+/**
+ * Sort filter results by one or more columns. Returns a new sorted array
+ * (the same one when there is nothing to sort by).
+ *
+ * @param results - Array of filter results to sort
+ * @param sorts - Columns and directions; insertion order is the priority
+ * @param getDeviation - Deviation of a trade, for the deal column (none: deals tie)
+ * @returns The sorted results
+ *
+ * @example
+ * sortResults(results, new Map([['result-amt', 'desc']])); // Sort by amount descending
+ */
+export function sortResults(
+    results: readonly FilterResult[],
+    sorts: ReadonlyMap<SortColumn, SortDirection>,
+    getDeviation?: DeviationLookup
+): readonly FilterResult[] {
+    if (sorts.size === 0) { return results; }
+    const columns = [...sorts.entries()].map(([column, direction]) => ({ column, multiplier: direction === SORT.ASC ? 1 : -1 }));
+    return results.toSorted((a, b) => {
+        for (const { column, multiplier } of columns) {
+            const cmp = compareByColumn(a, b, column, multiplier, getDeviation);
+            if (cmp !== 0) { return cmp; }
+        }
+        return 0;
+    });
+}

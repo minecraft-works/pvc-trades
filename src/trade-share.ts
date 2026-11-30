@@ -5,8 +5,8 @@
  * @module trade-share
  */
 
-import { getCostParts } from './library.js';
 import { isNether } from './map/map-math.js';
+import { getCostParts } from './trade-cost.js';
 import type { FilterResult, Trade } from './types.js';
 
 /**

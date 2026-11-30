@@ -15,9 +15,7 @@ import {
     SORT,
 } from '../constants.js';
 import { isFavoritesFilterActive } from '../favorites/index.js';
-import { filterTrade, formatTradeCostNames, getRegex, getTotalCostAmount } from '../library.js';
 import { getTradeKey } from '../map/map-math.js';
-import { getOverworldDistanceFromOrigin } from '../routing/route-optimizer.js';
 import { cartStore, favoritesStore } from '../stores/index.js';
 import type {
     DeviationResult,
@@ -29,10 +27,13 @@ import type {
     Trade,
 } from '../types.js';
 import { isFilledShulker } from '../valuation/item-identity.js';
-import { confidentOnly, isEstimate } from './deviation.js';
+import { confidentOnly } from './deviation.js';
 import { parseExactQuery, pickBestPerItem } from './query.js';
 import { createItemScopeMatcher, getItemScopeLabels, type ScopePart, type SearchScope } from './scope.js';
 import { getRealStock, matchesShopFilter } from './shop-filter.js';
+import { sortResults } from './sort-results.js';
+import { getRegex } from './text-match.js';
+import { filterTrade } from './trade-filter.js';
 
 /** "Deals only" shows trades at least this much below market */
 const DEALS_ONLY_MAX_PERCENT = QUICK_SEARCH.DEALS_ONLY_MAX_PERCENT;
@@ -44,21 +45,6 @@ const DEALS_ONLY_MAX_PERCENT = QUICK_SEARCH.DEALS_ONLY_MAX_PERCENT;
  */
 function involvesFilledShulker(trade: Readonly<Trade>): boolean {
     return [trade.resultItem, trade.item1, trade.item2].some(item => item !== undefined && isFilledShulker(item));
-}
-
-/**
- * Compare two trades by stock. Admin shops have no real stock (a placeholder
- * for unlimited), so they sink to the bottom, regardless of direction.
- * @param ta - First trade
- * @param tb - Second trade
- * @param multiplier - 1 ascending, -1 descending
- * @returns Sort order
- */
-function compareStock(ta: Readonly<Trade>, tb: Readonly<Trade>, multiplier: number): number {
-    const stockA = getRealStock(ta);
-    const stockB = getRealStock(tb);
-    if (stockA === undefined || stockB === undefined) { return Number(stockA === undefined) - Number(stockB === undefined); }
-    return multiplier * (stockA - stockB);
 }
 
 // ============================================================================
@@ -314,7 +300,7 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
             )];
         }
 
-        const sortedResults = sortResults(results);
+        const sortedResults = sortResults(results, activeSorts, deps.getDeviation());
         const hint = sortedResults.length === 0 ? buildLensHint(collected.outsideLensCount, getItemScopeLabels(scope)) : undefined;
         deps.renderResults(sortedResults, wantRegex, giveRegex, hint);
 
@@ -322,73 +308,6 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
         const dealsCount = countDeals(sortedResults);
         deps.updateDealsBadge(dealsCount);
         deps.onSearched();
-    }
-
-    function compareDeviation(ta: Trade, tb: Trade, multiplier: number): number {
-        const deviationCalc = deps.getDeviation();
-        const deviationA = deviationCalc(ta);
-        const deviationB = deviationCalc(tb);
-        // Trades without a deviation always sink to the bottom, regardless of direction
-        if (!deviationA && !deviationB) { return 0; }
-        if (!deviationA) { return 1; }
-        if (!deviationB) { return -1; }
-        // Cross-currency estimates come after same-currency judgements, regardless of direction
-        const estimateA = isEstimate(deviationA);
-        if (estimateA !== isEstimate(deviationB)) { return estimateA ? 1 : -1; }
-        return multiplier * (deviationA.percent - deviationB.percent);
-    }
-
-    function compareByColumn(a: FilterResult, b: FilterResult, column: SortColumn, direction: SortDirection): number {
-        const multiplier = direction === SORT.ASC ? 1 : -1;
-        const ta = a.trade;
-        const tb = b.trade;
-
-        switch (column) {
-            case 'dev': {
-                return compareDeviation(ta, tb, multiplier);
-            }
-            case COLUMNS.COST_AMT: {
-                return multiplier * (getTotalCostAmount(ta) - getTotalCostAmount(tb));
-            }
-            case COLUMNS.COST_NAME: {
-                return multiplier * formatTradeCostNames(ta).localeCompare(formatTradeCostNames(tb));
-            }
-            case COLUMNS.RESULT_AMT: {
-                return multiplier * (ta.resultAmount - tb.resultAmount);
-            }
-            case COLUMNS.RESULT_NAME: {
-                return multiplier * ta.resultName.localeCompare(tb.resultName);
-            }
-            case 'stock': {
-                return compareStock(ta, tb, multiplier);
-            }
-            case 'world': {
-                return multiplier * ta.world.localeCompare(tb.world);
-            }
-            case 'distance': {
-                return multiplier * (getOverworldDistanceFromOrigin(ta) - getOverworldDistanceFromOrigin(tb));
-            }
-            default: {
-                return 0;
-            }
-        }
-    }
-
-    function sortResults(results: readonly FilterResult[]): readonly FilterResult[] {
-        if (activeSorts.size === 0) {
-            return results; // No sorting applied
-        }
-
-        // Map insertion order is the sort priority (most recently clicked first)
-        const sortColumns = [...activeSorts.entries()];
-
-        return results.toSorted((a, b) => {
-            for (const [column, direction] of sortColumns) {
-                const cmp = compareByColumn(a, b, column, direction);
-                if (cmp !== 0) { return cmp; }
-            }
-            return 0;
-        });
     }
 
     /**
