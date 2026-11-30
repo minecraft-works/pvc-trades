@@ -59,12 +59,12 @@ export async function addTradeToCart(page: Page, text: string): Promise<void> {
 }
 
 /**
- * The player position the app last applied, if any.
+ * The player position the app last applied, if any (set by the dev server
+ * and `--mode e2e` builds only).
  * @param page
  */
 export async function appliedPlayerPosition(page: Page): Promise<AppliedPlayerPosition | undefined> {
-    return page.evaluate(() =>
-        (globalThis as unknown as { __currentPlayerPosition?: AppliedPlayerPosition }).__currentPlayerPosition);
+    return page.evaluate(() => globalThis.__currentPlayerPosition);
 }
 
 /**

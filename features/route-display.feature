@@ -113,9 +113,7 @@ Feature: Route Display
     Then the stop should be recorded as completed
     And the map should stay open
 
-  # Skipped: the completion is stored, but the navigation map does not redraw
-  # the clicked marker, so it keeps its number instead of the completed style.
-  @route @click @skip
+  @route @click
   Scenario: A clicked route marker shows its stop as completed
     Given I am actively navigating
     When I click on a shop stop

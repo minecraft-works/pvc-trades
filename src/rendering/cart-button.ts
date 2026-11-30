@@ -4,11 +4,9 @@
  * @module rendering/cart-button
  */
 
+import { CART_BUTTON } from '../constants.js';
 import { cartStore } from '../stores/index.js';
 import type { Trade } from '../types.js';
-
-/** How long the button shows the "added" flash */
-const ADDED_FLASH_MS = 200;
 
 /**
  * Click handler for a row's cart button
@@ -22,6 +20,6 @@ export function createAddToCartHandler(trade: Trade): (event: Event) => void {
         if (!(cartButton instanceof HTMLElement)) { return; }
         cartStore.add(trade);
         cartButton.classList.add('in-cart', 'added');
-        setTimeout(() => cartButton.classList.remove('added'), ADDED_FLASH_MS);
+        setTimeout(() => cartButton.classList.remove('added'), CART_BUTTON.ADDED_FLASH_MS);
     };
 }
