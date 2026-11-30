@@ -3,7 +3,7 @@
  */
 import { describe, expect, test } from 'vitest';
 
-import { formatName } from './formatting.js';
+import { formatName, formatQuantity } from './formatting.js';
 
 // String constants to avoid duplication
 const DIAMOND = 'DIAMOND';
@@ -24,5 +24,12 @@ describe('formatName', () => {
 
     test('handles empty name and type', () => {
         expect(formatName({ type: '', name: '', amount: 1 })).toBe('');
+    });
+});
+
+describe('formatQuantity', () => {
+    test('puts the amount before the name with a multiplication sign', () => {
+        expect(formatQuantity(64, 'Emerald')).toBe('64× Emerald');
+        expect(formatQuantity(1, 'Shulker box')).toBe('1× Shulker box');
     });
 });

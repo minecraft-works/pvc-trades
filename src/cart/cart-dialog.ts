@@ -11,6 +11,7 @@
 import { html, nothing, render } from 'lit-html';
 
 import { CSS_CLASSES, DIALOG_IDS } from '../constants.js';
+import { formatQuantity } from '../formatting.js';
 import { getElement } from '../rendering/dom.js';
 import { replaceContent } from '../rendering/render.js';
 import { aggregateShoppingList } from '../routing/navigation-helpers.js';
@@ -62,7 +63,7 @@ export interface CartDialogHandler {
 function renderTotals(container: HTMLElement, totals: ReadonlyMap<string, number>): void {
     for (const [name, amount] of totals) {
         const li = document.createElement('li');
-        li.textContent = `${amount}× ${name}`;
+        li.textContent = formatQuantity(amount, name);
         container.append(li);
     }
 }
@@ -109,7 +110,7 @@ export function createCartDialogHandler(deps: CartDialogDeps): CartDialogHandler
         };
         render(html`
             <span class="cart-item-info">
-                <strong>${trade.resultAmount}× ${trade.resultName}</strong>
+                <strong>${formatQuantity(trade.resultAmount, trade.resultName)}</strong>
                 <span class="cart-item-cost">← ${formatTradeCost(trade)}</span>
                 ${shopName ? html`<span class="cart-item-shop">🏪 ${shopName}</span>` : nothing}
             </span>
