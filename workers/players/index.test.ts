@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { PlayersDataSchema } from '../../src/types.js';
-import worker, { resetCache } from './index.js';
+import worker, { resetCache, STREAM_MAX_FAILURES, STREAM_MAX_MS, STREAM_PING_MS, STREAM_TICK_MS } from './index.js';
 
 const env = { PLAYERS_UPSTREAM_URL: 'https://upstream.test/maps/tiles/players.json' };
 
@@ -101,5 +101,222 @@ describe('players worker', () => {
         const response = await worker.fetch(get(), env);
 
         expect(response.status).toBe(502);
+    });
+});
+
+/** One Server-Sent Event as the stream wrote it */
+interface StreamEvent {
+    retry?: string;
+    id?: string;
+    event?: string;
+    data?: string;
+}
+
+/** Events read from a stream so far, and whether it has ended */
+interface StreamReading {
+    readonly events: () => StreamEvent[];
+    readonly ended: () => boolean;
+    readonly reader: ReadableStreamDefaultReader<Uint8Array>;
+}
+
+function parseEvent(block: string): StreamEvent {
+    return Object.fromEntries(block.split('\n').map(line => {
+        const colon = line.indexOf(': ');
+        return [line.slice(0, colon), line.slice(colon + 2)];
+    }));
+}
+
+/**
+ * Read a stream's events in the background, as a browser would
+ * @param response - Stream response
+ * @returns The events, filled as they arrive
+ */
+function readStream(response: Response): StreamReading {
+    const reader = (response.body ?? new ReadableStream<Uint8Array>()).getReader();
+    const decoder = new TextDecoder();
+    let events: StreamEvent[] = [];
+    let buffer = '';
+    let ended = false;
+    void (async () => {
+        for (;;) {
+            const { done, value } = await reader.read().catch(() => ({ done: true, value: undefined }));
+            if (done) { ended = true; return; }
+            const blocks = (buffer + decoder.decode(value)).split('\n\n');
+            buffer = blocks.at(-1) ?? '';
+            events = [...events, ...blocks.slice(0, -1).map(block => parseEvent(block))];
+        }
+    })();
+    return { reader, events: () => events, ended: () => ended };
+}
+
+function openStream(headers: Record<string, string> = {}): Promise<Response> {
+    return worker.fetch(new Request('https://pvc-players.test/stream', { headers }), env);
+}
+
+/**
+ * Upstream answering with the given player lists in turn (the last one repeats)
+ * @param lists - Player lists
+ * @returns The stubbed fetch
+ */
+function stubUpstream(...lists: unknown[][]) {
+    let call = 0;
+    const upstream = vi.fn(() => {
+        const players = lists[Math.min(call++, lists.length - 1)];
+        return Promise.resolve(Response.json({ players }));
+    });
+    vi.stubGlobal('fetch', upstream);
+    return upstream;
+}
+
+const named = (events: StreamEvent[], name: string) => events.filter(event => event.event === name);
+
+/** Fresh cache, fake timers and no stubs around each stream test */
+function useStreamSetup(): void {
+    beforeEach(() => {
+        resetCache();
+        vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+    });
+}
+
+describe('players worker stream events', () => {
+    useStreamSetup();
+
+    test('starts with a retry hint and the current snapshot', async () => {
+        stubUpstream([VALID]);
+
+        const response = await openStream();
+        const stream = readStream(response);
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(response.headers.get('Content-Type')).toBe('text/event-stream; charset=utf-8');
+        expect(response.headers.get('Cache-Control')).toBe('no-store, no-transform');
+        expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');
+        expect(stream.events()[0]).toEqual({ retry: '1000' });
+        const [players] = named(stream.events(), 'players');
+        expect(players?.id).toBe(String(Date.now()));
+        const data: unknown = JSON.parse(players?.data ?? '');
+        expect(data).toMatchObject({ players: [{ name: 'Steve', position: { x: 10 } }], t: Date.now() });
+        expect(PlayersDataSchema.safeParse(data).success).toBe(true);
+        await stream.reader.cancel();
+    });
+
+    test('skips the snapshot the client already has (Last-Event-ID) and pings instead', async () => {
+        stubUpstream([VALID]);
+        const first = readStream(await openStream());
+        await vi.advanceTimersByTimeAsync(0);
+        const id = named(first.events(), 'players')[0]?.id ?? '';
+
+        // Players unchanged a few seconds later: the id stays the same
+        await vi.advanceTimersByTimeAsync(3 * STREAM_TICK_MS);
+        const second = readStream(await openStream({ 'Last-Event-ID': id }));
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(named(second.events(), 'players')).toHaveLength(0);
+        expect(named(second.events(), 'ping')).toHaveLength(1);
+        await first.reader.cancel();
+        await second.reader.cancel();
+    });
+
+    test('sends a snapshot only when the players change', async () => {
+        const moved = { ...VALID, x: 11 };
+        stubUpstream([VALID], [VALID], [moved], [moved], [VALID]);
+        const stream = readStream(await openStream());
+
+        await vi.advanceTimersByTimeAsync(5 * STREAM_TICK_MS);
+
+        const xs = named(stream.events(), 'players').map((event) => {
+            const parsed = PlayersDataSchema.safeParse(JSON.parse(event.data ?? ''));
+            return parsed.success ? parsed.data.players[0]?.position.x : undefined;
+        });
+        expect(xs).toEqual([10, 11, 10]);
+        expect(new Set(named(stream.events(), 'players').map(event => event.id)).size).toBe(3);
+        await stream.reader.cancel();
+    });
+
+    test('pings while nothing changes', async () => {
+        stubUpstream([VALID]);
+        const stream = readStream(await openStream());
+
+        await vi.advanceTimersByTimeAsync(STREAM_PING_MS * 2 + STREAM_TICK_MS);
+
+        const pings = named(stream.events(), 'ping');
+        expect(pings).toHaveLength(2);
+        expect(Number(pings[0]?.data)).toBeGreaterThan(0);
+        await stream.reader.cancel();
+    });
+});
+
+describe('players worker stream lifetime', () => {
+    useStreamSetup();
+
+    test('ends after STREAM_MAX_MS with one upstream request per tick at most', async () => {
+        const upstream = stubUpstream([VALID]);
+        const stream = readStream(await openStream());
+
+        await vi.advanceTimersByTimeAsync(STREAM_MAX_MS - STREAM_TICK_MS);
+        expect(stream.ended()).toBe(false);
+        await vi.advanceTimersByTimeAsync(STREAM_TICK_MS);
+
+        expect(stream.ended()).toBe(true);
+        expect(upstream).toHaveBeenCalledTimes(STREAM_MAX_MS / STREAM_TICK_MS);
+    });
+
+    test('ends after repeated upstream failures', async () => {
+        vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('down', { status: 503 }))));
+        const stream = readStream(await openStream());
+
+        await vi.advanceTimersByTimeAsync(STREAM_MAX_FAILURES * STREAM_TICK_MS);
+
+        expect(stream.ended()).toBe(true);
+        expect(named(stream.events(), 'players')).toHaveLength(0);
+    });
+
+    test('concurrent streams and JSON requests share one upstream request per tick', async () => {
+        const upstream = stubUpstream([VALID]);
+        const streams = await Promise.all([openStream(), openStream(), openStream()]);
+        const readings = streams.map(response => readStream(response));
+        await readPlayers(await worker.fetch(get(), env));
+
+        await vi.advanceTimersByTimeAsync(4 * STREAM_TICK_MS);
+
+        expect(upstream).toHaveBeenCalledTimes(5);
+        for (const reading of readings) {
+            expect(named(reading.events(), 'players')).toHaveLength(1);
+            await reading.reader.cancel();
+        }
+    });
+
+    test('stops checking upstream when the client goes away', async () => {
+        const upstream = stubUpstream([VALID]);
+        const stream = readStream(await openStream());
+        await vi.advanceTimersByTimeAsync(STREAM_TICK_MS);
+        const calls = upstream.mock.calls.length;
+
+        await stream.reader.cancel();
+        await vi.advanceTimersByTimeAsync(5 * STREAM_TICK_MS);
+
+        expect(upstream.mock.calls.length).toBeLessThanOrEqual(calls + 1);
+    });
+
+    test('answers HEAD on the stream with its headers and no body', async () => {
+        const upstream = stubUpstream([VALID]);
+
+        const response = await worker.fetch(new Request('https://pvc-players.test/stream', { method: 'HEAD' }), env);
+
+        expect(response.headers.get('Content-Type')).toContain('text/event-stream');
+        expect(await response.text()).toBe('');
+        expect(upstream).not.toHaveBeenCalled();
+    });
+
+    test('allows the Last-Event-ID header across origins', async () => {
+        const response = await worker.fetch(new Request('https://pvc-players.test/stream', { method: 'OPTIONS' }), env);
+
+        expect(response.status).toBe(204);
+        expect(response.headers.get('Access-Control-Allow-Headers')).toBe('Last-Event-ID');
     });
 });
