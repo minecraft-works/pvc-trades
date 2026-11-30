@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
 import { defineConfig, type Plugin } from 'vite';
@@ -5,6 +6,18 @@ import { defineConfig, type Plugin } from 'vite';
 import playersWorker from './workers/players/index.ts';
 
 const BASE = '/pvc-trades/';
+
+/**
+ * Identifies the deployed build (`__BUILD_ID__`): the git short SHA, or
+ * 'unknown' outside a git checkout
+ */
+function gitBuildId(): string {
+    try {
+        return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || 'unknown';
+    } catch {
+        return 'unknown';
+    }
+}
 
 /** Player list URL of the map server configured in config.json */
 function playersUpstreamUrl(): string {
@@ -31,7 +44,10 @@ function localPlayersWorker(): Plugin {
     };
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
     base: BASE,
+    define: {
+        __BUILD_ID__: JSON.stringify(command === 'serve' ? 'dev' : gitBuildId()),
+    },
     plugins: [localPlayersWorker()]
-});
+}));
