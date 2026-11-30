@@ -94,12 +94,14 @@ function updateDealsBadgeElement(dealsCount: number): void {
  * @returns Handler object with favorites UI lifecycle and rendering functions
  */
 export function createFavoritesUIHandler(dependencies: FavoritesUIDependencies): FavoritesUIHandler {
-    const { favoritesStore, triggerSearch } = dependencies;
+    const { favoritesStore, triggerSearch, getItemNames, dataLoader } = dependencies;
 
     const loadDialog = loadOnce(async () => {
         const { createFavoritesDialog } = await import('./favorites-dialog.js');
         return createFavoritesDialog({
-            ...dependencies,
+            favoritesStore,
+            getItemNames,
+            dataLoader,
             onChange: () => {
                 updateFavoritesBadge();
                 triggerSearch();
@@ -142,8 +144,7 @@ export function createFavoritesUIHandler(dependencies: FavoritesUIDependencies):
         openDialogForItem,
         loadDialog,
         updateDealsBadge: updateDealsBadgeElement,
-        checkAlerts: () => {
-            loadDialog().then((dialog) => { dialog.checkAlerts(); }).catch(() => { /* retried at the next data change */ });
-        },
+        // A failed load is retried at the next data change
+        checkAlerts: () => void loadDialog().then(dialog => { dialog.checkAlerts(); }).catch(() => { /* see above */ }),
     };
 }

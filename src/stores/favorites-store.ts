@@ -126,32 +126,22 @@ export class FavoritesStore {
     }
 
     /**
-     * Update threshold for an existing favorite
-     * @param itemName Item name (case-insensitive)
-     * @param maxDeviation New threshold (undefined to remove threshold)
-     */
-    updateThreshold(itemName: string, maxDeviation?: number): void {
-        this.update(itemName, { maxDeviation: maxDeviation === undefined ? undefined : clampThreshold(maxDeviation) });
-    }
-
-    /**
-     * Change the alert settings (or threshold) of an existing favorite, then save and notify (ADR-030)
-     * @param itemName Item name (case-insensitive)
+     * Change the alert settings (or threshold) of an existing favorite, then save and notify (ADR-030).
+     * Values are not validated here: the watchlist validates what the user enters.
+     * @param itemName Item name (case-insensitive); an item not watched is ignored
      * @param changes Fields to change: `targetPrice` (price per unit and currency, undefined clears it), `alert` on/off
-     * @returns False if the item is not watched or the result is invalid (e.g. a target price that is not positive); nothing changes then
      *
      * @example
      * favoritesStore.update('Elytra', { targetPrice: { amount: 12, currency: 'diamond' }, alert: true });
      */
-    update(itemName: string, changes: Partial<Pick<FavoriteItem, 'maxDeviation' | 'targetPrice' | 'alert'>>): boolean {
+    update(itemName: string, changes: Partial<Pick<FavoriteItem, 'maxDeviation' | 'targetPrice' | 'alert'>>): void {
         const normalized = normalizeItemName(itemName);
         const existing = this._items.get(normalized);
-        const next = existing && { ...existing, ...changes };
-        if (!next || !FavoriteItemSchema.safeParse(next).success) { return false; }
-        this._items.set(normalized, next);
-        this._save();
-        this._notifyChange();
-        return true;
+        if (existing) {
+            this._items.set(normalized, { ...existing, ...changes });
+            this._save();
+            this._notifyChange();
+        }
     }
 
     /**

@@ -57,8 +57,6 @@ export interface DataLoaderDeps {
      * @returns Keys of trades that are new since the previous visit
      */
     showDashboard: () => readonly string[];
-    /** Called after the trades changed: after the first load and after a refresh that brought new data */
-    afterDataChange?: () => void;
 }
 
 /**
@@ -199,7 +197,6 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
 
             // Refresh the search results
             deps.search();
-            deps.afterDataChange?.();
 
             lastUpdated = new Date();
             showFreshness(false);
@@ -303,7 +300,6 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             }
 
             deps.search(); // Show all trades on load
-            deps.afterDataChange?.();
 
             lastUpdated = new Date();
             showFreshness(false);
