@@ -9,16 +9,22 @@ the structure, update this file in the same change.
 
 Minecraft shop trade viewer for the PeacefulVanilla server: search ~7k shop
 trades, judge deals (deviation from the median price), plan a shopping route,
-and navigate it live on the server's map. Static site (Vite) deployed to GitHub
-Pages; data comes from two Cloudflare Workers that add CORS to the map server:
+navigate it live on the server's map, watch prices and share carts. Static
+site (Vite, installable PWA) deployed to GitHub Pages; data comes from
+Cloudflare Workers (`workers/`) and the map server:
 
-| Data | Source |
-|------|--------|
-| Shop trades | `workers/shops` (`pvc-shops`), proxies `…/shops/data.json` and appends the admin shops, supports ETag/304 |
-| Live players | `workers/players` (`pvc-players`), proxies `…/maps/tiles/players.json` |
-| Map tiles | Loaded by the browser straight from the map server as `<img>` |
+| Data | Source | Config (`public/config.json`) |
+|------|--------|--------|
+| Shop trades | `workers/shops` (`pvc-shops`): proxies `…/shops/data.json` with CORS, ETag/304 | `dataUrl`, `dataRefreshMs` |
+| Live players | `workers/players` (`pvc-players`): `…/maps/tiles/players.json`; `GET /stream` pushes changes as SSE (ADR-027) | `VITE_PLAYERS_URL` (default in `src/map/players.ts`), `squaremap.playerRefreshMs` |
+| Price history | `workers/history` (`pvc-history`): read-only D1 API, written hourly by `scripts/history-snapshot.ts` (ADR-029) | `historyUrl` (optional: unset hides it) |
+| Telemetry | `workers/telemetry` (`pvc-telemetry`): `POST /collect` into Analytics Engine (ADR-028) | `telemetryUrl` (optional: unset sends nothing) |
+| Map tiles | Loaded by the browser straight from the map server as `<img>` | `squaremap.baseUrl` |
 
-On `localhost` the app reads `public/data.json` instead of the shops Worker
+Static data sits next to the config in `public/` (`core_currencies.json`,
+`block_conversions.json`, `trade_conversions.json`); `analysis.*` tunes the
+valuation. All of it is validated with the schemas in `types.ts`. On
+`localhost` the app reads `public/data.json` instead of `dataUrl`
 (`npm run fetch-data` downloads it).
 
 ## Commands
@@ -26,55 +32,77 @@ On `localhost` the app reads `public/data.json` instead of the shops Worker
 | Command | What it does |
 |---------|--------------|
 | `npm run dev` | Dev server at http://localhost:5173/pvc-trades/ |
-| `npm run dev:players` | Dev server that also serves the players Worker locally |
-| `npm run fetch-data` | Download live shop data to `public/data.json` |
-| `npm test` | Unit tests (Vitest, ~2 s) |
-| `npm run typecheck` | `tsc` over all code: src, tests, features, scripts, workers |
-| `npm run lint` | ESLint with cache (cold ~60 s, warm ~5 s) |
-| `npm run check` | Full gate: typecheck, all linters, knip, file names, lockfile, dependency rules, coverage |
-| `npm run test:e2e` | Playwright-BDD + Playwright specs (~4 min) |
-| `npm run build` | Production build to `dist/` |
-| `npx size-limit` | Bundle size budget (after a build) |
+| `npm run dev:players` | Dev server that also serves the players Worker (and its stream) locally |
+| `npm run fetch-data` | Download live shop data to `public/data.json` (gitignored) |
+| `npm test` | Unit tests (Vitest: src, tools, workers, scripts) |
+| `npm run typecheck` | Incremental `tsc` over src, tests, features, scripts, tools, workers, plus `tsconfig.sw.json` (service worker) |
+| `npm run lint` | oxlint (via `scripts/run-oxlint.ts`) and cached multi-threaded ESLint in parallel; `lint:oxlint`, `lint:eslint`, `lint:fix` |
+| `npm run check:fast` | Push gate (~8 s): typecheck, unit tests, oxlint, stylelint, htmlhint, file names, parse safety |
+| `npm run check` | Full gate, in parallel: typecheck, all linters, knip, file names, lockfile, dependency rules, coverage |
+| `npm run test:e2e` | Playwright-BDD scenarios + Playwright specs on the dev server; `E2E_PREVIEW=1` tests a `--mode e2e` build in `vite preview` (CI does) |
+| `npm run test:e2e:pwa` | Service worker tests against a preview build (`playwright.pwa.config.ts`) |
+| `npm run build` | Production build to `dist/`, including `sw.js` |
+| `npm run size` | Bundle size budget (`size-limit`, after a build) |
+| `npm run telemetry:report [days]` | Vitals and errors from Analytics Engine (`CLOUDFLARE_ACCOUNT_ID`, `CF_ANALYTICS_TOKEN`) |
+| `npx tsx tools/chatlog/run-parser.ts [file]` | Offline chat log parser |
 
 Several worktrees can run E2E side by side: `PORT=5199 npm run test:e2e`
-starts its own dev server on that port (Playwright otherwise reuses whatever
-runs on 5173, which may be another checkout).
+starts its own server on that port (Playwright otherwise reuses whatever runs
+on 5173, which may be another checkout; preview mode never reuses one). On
+Windows, run a `--grep` containing `|` as
+`node node_modules/@playwright/test/cli.js test …`. If typed lint reports
+unresolved types after a merge or branch switch, delete
+`node_modules/.cache/eslint`.
 
-**Before you finish a change:** `npm run check`, plus `npm run test:e2e` when
-UI behaviour changed. Hooks: pre-commit runs lint-staged, typecheck and unit
-tests (~15 s); pre-push runs `npm run check`. Do not bypass them with
-`--no-verify`; fix the failure.
+Feedback tiers (ADR-025):
+
+| When | Runs |
+|------|------|
+| pre-commit (lint-staged) | oxlint `--fix`, cached ESLint `--fix`, stylelint, htmlhint on staged files; `vitest related` for staged src/tools/workers files |
+| pre-push | `npm run check:fast` |
+| CI, and **before you finish a change** | `npm run check`, plus `npm run test:e2e` when UI behaviour changed (`test:e2e:pwa` for service worker changes) |
+
+Do not bypass the hooks with `--no-verify`; fix the failure.
 
 ## Where code goes
 
 ```
 src/
-├── main.ts              Entry: creates the handlers below and wires DOM events
-├── library.ts           Pure: trade processing, search matching, sorting
+├── main.ts              Composition root: creates the handlers in order, calls the app/ setup
+├── app/                 Feature wiring sharing one App object (app.ts): *-setup.ts, lazy loaders, load-once.ts
+├── library.ts           Pure: trade processing (mapping rules, shulker contents, location)
+├── trade-key.ts         Pure: getTradeKey(), the stable identity of a trade
+├── trade-cost.ts        Pure: cost parts and text, price per item
+├── trade-share.ts       Pure: coordinates, chat sentence, advert text for selected trades
 ├── types.ts             Types and zod schemas (snapshot-types.ts for snapshots)
-├── constants.ts         Storage keys, CSS classes, selectors, thresholds
+├── constants.ts         Storage keys, CSS classes, selectors, thresholds (all in the initial bundle)
 ├── debug.ts             Namespaced debug loggers (see Debugging)
-├── formatting.ts        Pure name formatting
+├── formatting.ts        Pure: formatName(), formatQuantity()
 ├── item-facts.ts        Pure: size/world facts from lore, lore cleaning, cosmetic enchantments
 ├── tile-coords.ts       Pure tile coordinate maths (single source of truth)
-├── valuation/           Pure: buildValuation (pair prices, currency graph, item values), rates, flips, item identity (shulkers, base units)
+├── valuation/           Pure: buildValuation, valuation-model.ts (restoreValuation), rates, flips, item identity, market summary
 ├── routing/             Pure: route optimisation (nearest neighbour + 2-opt), navigation helpers
 ├── interpolation/       Pure: player position spring-damper maths
-├── search/              query.ts, deviation.ts, shop-filter.ts, lenses.ts, biomes.ts, scope.ts (pure); search-sort.ts (DOM)
+├── polling/             Pure: createVisibilityPoller()
+├── search/              Pure: query, text-match, trade-filter, sort-results, deviation, shop-filter, lenses, biomes, scope; search-sort.ts (DOM)
 ├── dashboard/           dashboard-data.ts (pure), dashboard-ui.ts (DOM)
 ├── stores/              Class-based state stores with localStorage persistence (ADR-005)
-├── data-loader/         Fetches, validates and refreshes shop data
-├── rendering/           Trade table rows and virtual-list.ts (window-scrolled list)
-├── quick-search/        Field menus (autocomplete, lenses, biomes, shops, filters), scope pills, URL sync
-├── dialogs/             Exchange-rate matrix, flips, trade details
-├── cart/                Cart dialog and route timeline
-├── favorites/           Watchlist dialog and popover
-├── navigation/          Live navigation: nav map, updates, shop tooltip
-├── map/                 Leaflet (leaflet.ts), shop map dialog, tiles, players
-└── chatlog/             Offline chat log parser (CLI: run-parser.ts)
-workers/                 Cloudflare Workers (shops, players), each with wrangler.toml
-styles.css               Entry stylesheet; imports styles/*.css in cascade order
-features/                Gherkin scenarios; features/steps/*.steps.ts step definitions
+├── data-loader/         Fetches and refreshes shop data; processes it in a module worker (shop-data.worker.ts, ADR-032)
+├── rendering/           render.ts (lit helpers, Trusted Types default policy), trade table, virtual-list.ts, toast, context menu
+├── quick-search/        Field menus (menu-model.ts pure, menu-list, menu-keys, autocomplete), scope pills, URL sync
+├── dialogs/             openDialog(), exchange-rate matrix, flips panel, trade details
+├── cart/                Cart dialog, route and timeline, share links (share-*.ts, cart-share, import dialog)
+├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy)
+├── history/             Price history: client, pure trend and sparkline maths, lazy view
+├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, shop tooltip
+├── map/                 leaflet.ts, shop map dialog (+tiles, markers, players, info), tile pyramid, player feed (ADR-027)
+├── pwa/                 Service worker (own tsconfig), pure sw-routes/sw-cache, lazy register.ts (ADR-026)
+└── telemetry/           Error buffer (initial), pure consent/batch/vitals-queue, lazy session/rum/privacy dialog
+tools/chatlog/           Offline chat log parser (CLI)
+workers/                 Cloudflare Workers shops, players, history (D1 migrations), telemetry; each with wrangler.toml
+scripts/                 Node scripts: fetch-data, history snapshot job, telemetry report, run-oxlint, PWA Vite plugin, checks
+styles.css               Entry stylesheet: declares the cascade layers and imports styles/*.css into them
+features/                Gherkin scenarios; steps in features/steps/*.steps.ts, shared helpers in features/steps/helpers/
 tests/                   Playwright specs (*.spec.ts) and shared helpers (tests/helpers/)
 docs/                    architecture.md, glossary.md, ADRs (docs/adr/)
 ```
@@ -82,21 +110,42 @@ docs/                    architecture.md, glossary.md, ADRs (docs/adr/)
 Rules:
 
 - Pure logic (no DOM, no fetch) goes in a pure module with a unit test next to
-  it. DOM code stays in the UI modules. Dependency rules are enforced by
-  `npm run lint:deps` (e.g. library.ts and stores never import UI modules,
-  nothing imports `main.ts`, no cycles).
+  it. DOM code stays in the UI modules. `npm run lint:deps` enforces the
+  dependency rules (library.ts and stores never import UI modules, telemetry
+  never imports stores, data-loader or search, the service worker only imports
+  `sw-*.ts` and constants, nothing imports `main.ts`, no cycles).
 - Import from the module that defines a symbol. Do not add re-export layers;
-  the folder `index.ts` files only expose a folder's public handlers.
+  the folder `index.ts` files only expose a folder's public handlers. The one
+  exception is a lazy entry such as `app/share-lazy.ts`, which re-exports
+  several lazily used functions so they share one chunk.
 - UI modules use a factory with injected dependencies:
-  `createXxxHandler(deps) → handler`, created in `main.ts`.
+  `createXxxHandler(deps) → handler`. `main.ts` creates them; their wiring
+  lives in an `app/*-setup.ts` and they reach each other lazily through `App`.
 - Shared state lives in a store class (`stores/`), exported as a singleton.
-- CSS goes in the matching `styles/*.css` file. Order in `styles.css` is the
-  cascade order; use the custom properties in `styles/base.css` for colours.
+  Runtime state that is not persisted stays in its feature
+  (`navigation/nav-state.ts`).
+- Open a modal dialog only with `openDialog()` (`dialogs/dialog-utilities.ts`):
+  initial focus, backdrop close and focus restore. Never call `showModal()`.
+- Tell the user something with `showToast()` (`rendering/toast.ts`).
+- Poll with `createVisibilityPoller()`: it pauses while the page is hidden,
+  never overlaps polls and aborts slow ones. No `setInterval` for network.
+- Load what the first render does not need on demand (ADR-021): wrap the
+  `import()` in `loadOnce()` (`app/load-once.ts`), prefetch it after the first
+  data load if it is likely needed, and only `import type` it elsewhere (a
+  static import pulls it back into the initial bundle).
+- CSS goes in the matching `styles/*.css` file (see Cascade layers below); use
+  the custom properties in `styles/base.css` for colours.
+- A lint rule lives in exactly one linter: `.oxlintrc.json` if oxlint gives the
+  same result on this code base, otherwise `eslint.config.js` (ADR-025).
 - Keep files under ~400 lines and functions under ~75; split by sub-feature.
 
 ## Coding conventions
 
-- TypeScript strict, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`.
+- TypeScript `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`,
+  `verbatimModuleSyntax` (`import type` for types), `erasableSyntaxOnly` (no
+  enums, namespaces or parameter properties: use `as const` objects),
+  `noPropertyAccessFromIndexSignature` (`process.env['CI']`),
+  `noImplicitOverride`, no unreachable code or unused labels.
 - No `any`, `as any`, `@ts-ignore` or non-null `!`. `eslint-disable` is not
   allowed in `src/` (CI budget is 0).
 - `undefined`, not `null`. `for…of`, not `.forEach()`. Template literals.
@@ -117,15 +166,24 @@ Rules:
   own. Never assign `innerHTML`/`outerHTML` or call `insertAdjacentHTML`
   (ESLint blocks it) and never use `unsafeHTML`: shop, item, owner and player
   names come from a public feed and are untrusted. Search highlighting:
-  `highlightSegments()` (pure, `library.ts`) plus a `<mark>` template.
+  `highlightSegments()` (pure, `search/text-match.ts`) plus a `<mark>` template.
+- **Trusted Types** (ADR-033): the CSP requires them. lit-html has its own
+  policy; the `default` policy in `render.ts` only lets plain `div`/`span`
+  markup through, for Leaflet's own `innerHTML`; never rely on it. A new
+  script URL sink (`new Worker`, `serviceWorker.register`) gets a named policy
+  that accepts only that URL, listed in the CSP's `trusted-types`.
+- **Cascade layers** (ADR-033): `styles.css` declares `base, leaflet, layout,
+  dialogs, components, mobile, overlays, test` and imports each
+  `styles/*.css` file into one of them; a later layer wins whatever the
+  specificity. No `@layer` blocks or unlayered imports.
 - **Leaflet is loaded on demand.** Await `loadLeaflet()` (src/map/leaflet.ts)
   before creating a map; code that only runs while a map exists calls
-  `leaflet()`. Use `import type * as L from 'leaflet'` for types. Never import
-  `leaflet` at runtime elsewhere, or it lands in the initial bundle. The
-  exchange rates dialog (`dialogs/matrix-dialog.ts`, `valuation/flips.ts`) is
-  loaded the same way by `loadExchangeRates()` in `main.ts`: only type imports
-  of those two modules elsewhere.
+  `leaflet()`. Remove a map with `removeMap()`, not `map.remove()`. Use
+  `import type * as L from 'leaflet'` for types. Never import `leaflet` at
+  runtime elsewhere, or it lands in the initial bundle.
 - Test-only behaviour belongs in test fixtures, not production code (ADR-003).
+  Test hooks on `globalThis` are guarded by
+  `import.meta.env.DEV || import.meta.env.MODE === 'e2e'`.
 
 ## Runtime constraints
 
@@ -135,42 +193,67 @@ Rules:
   Missing tiles are HTTP 200 with an empty body; the overlay is removed on
   `error`. Only request what is visible; the server is a community resource
   (ADR-009, ADR-010).
+- **Workers Free plan:** 100k requests a day and 10 ms CPU per request for the
+  whole account. No Worker parses shop data (ADR-027 to ADR-029).
+- **CSP** is a `<meta>` in `index.html`. When a host in `config.json` or a
+  Worker URL changes, update `connect-src`/`img-src`; `src/csp.test.ts` checks
+  them. No `https:` or `*` sources.
+- **Service worker** (builds only, ADR-026): answers only the app shell,
+  navigations and the shop data; everything else passes through. List a new
+  endpoint in `sw-routes.test.ts`. Its version is the content hash of what it
+  precaches, so nothing in the bundle may depend on the commit.
 - **Coordinates:** nether × 8 = overworld. Normalise to overworld before any
   distance (`calculateRouteDistance`, ADR-008). Worlds:
   `'overworld' | 'the_nether' | 'the_end'`.
-- **Shop data refresh** (default 60 s) revalidates with the Worker and skips
-  all processing when the payload is unchanged.
-- **Admin shops:** the shops Worker appends the server's spawn shops with
-  owner `ADMIN_SHOP_OWNER` (`constants.ts`; the Worker keeps a copy that must
-  match). Their `stock` is a placeholder for unlimited: rank by
-  `getRealStock()`, never `displayStock` (ADR-024). Localhost data has none,
-  so tests add them via `tests/helpers/admin-shop-mocks.ts`.
-- **Bundle budget:** initial JS ~66 kB gzip (~57 kB brotli); `size-limit`
-  fails CI above 58 kB brotli. Prefer small in-house code over new runtime
-  dependencies, and load heavy features on demand (ADR-021).
+- **Shop data refresh** every `dataRefreshMs` (60 s) while the page is
+  visible: never overlapping, 30 s timeout, and an unchanged ETag/Last-Modified
+  or body skips all processing. While hidden it pauses, or runs every 5 min
+  when price alerts with notifications are on. Processing runs in a worker
+  (ADR-032): anything it reads from stores must be sent in `PipelineSettings`.
+- **Admin shops:** owner `ADMIN_SHOP_OWNER` (`Server Admins`), the server's
+  spawn shops. Their `stock` is a placeholder for unlimited: rank by
+  `getRealStock()`, never `displayStock` (ADR-024). The shops Worker in this
+  repository does not add them; tests use `tests/helpers/admin-shop-mocks.ts`.
+- **Bundle budget:** initial JS ~67 kB gzip (~57.3 kB brotli); `size-limit`
+  fails CI above 58 kB brotli, and above 3 kB for `sw.js` (~2 kB). Prefer
+  small in-house code over new runtime dependencies, and load features on
+  demand (ADR-021).
 - Thresholds live in `constants.ts`, e.g. `NAVIGATION.ARRIVAL_THRESHOLD`
   (auto-advance at 8 blocks). Search input is debounced to one search per
-  animation frame; player polling uses `squaremap.playerRefreshMs`.
+  animation frame. Player positions come from the stream, with polling every
+  `squaremap.playerRefreshMs` as the fallback.
 
 ## Testing
 
 | Code under test | Test | Location |
 |-----------------|------|----------|
-| Pure function | Vitest unit test | `src/**/x.test.ts` next to `x.ts` |
+| Pure function | Vitest unit test | `src/**/x.test.ts` next to `x.ts` (also `tools/`, `scripts/`) |
 | Broad input domains | fast-check property test | `src/library.property.test.ts` |
-| Worker | Vitest with stubbed `fetch` | `workers/*/index.test.ts` |
+| Worker | Vitest with stubbed `fetch`; D1 via `tests/helpers/d1-stub.ts` (node:sqlite) | `workers/*/index.test.ts` |
 | User-visible behaviour | Gherkin scenario + steps | `features/*.feature`, `features/steps/` |
-| Layout/CSS invariants, perf | Playwright spec | `tests/*.spec.ts` |
+| Layout/CSS invariants, perf, request budgets | Playwright spec | `tests/*.spec.ts` |
+| Service worker | Playwright spec on a preview build | `tests/pwa.spec.ts` (`npm run test:e2e:pwa`) |
 
 - Unit tests run in Node without a DOM: keep logic testable as pure functions.
-- Step files import `Given/When/Then` from `features/steps/fixtures.ts`, which
-  also disables animations and provides player mocks.
+- Specs import `test` from `tests/helpers/global-setup.ts`; step files import
+  `Given/When/Then` from `features/steps/fixtures.ts`. Both disable animations
+  (`tests/helpers/disable-animations.ts`) and mock the optional Workers
+  (`default-endpoint-mocks.ts`: player stream 404, empty history, telemetry
+  204 recorded in the `telemetryBeacons` fixture); a route a test registers
+  later wins. App setup: `tests/helpers/app.ts` (`mockShopData`, `openApp`,
+  `waitForTrades`).
 - Never hit real endpoints. Mock with `page.route` using the patterns in
   `tests/helpers/endpoints.ts`; config via `mockConfigRoute()` in
-  `tests/helpers/test-config.ts`; players via `tests/helpers/player-mocks.ts`;
-  tiles via `tests/helpers/tile-map-mocks.ts`.
-- Wait for conditions (`expect(...).toBeVisible()`, `expect.poll`), never fixed
-  timeouts. Maps appear after Leaflet loads: poll for `__leafletMap`/`__navMap`.
+  `tests/helpers/test-config.ts` (pass `historyUrl`/`telemetryUrl` to enable
+  those features); players via `tests/helpers/player-mocks.ts`
+  (`mockPlayerStream()` for SSE); tiles via `tests/helpers/tile-map-mocks.ts`.
+- Never sleep: `waitForTimeout` is a lint error in `tests/` and `features/`.
+  Wait for conditions (`expect(...).toBeVisible()`, `expect.poll`). For
+  timers, `page.clock.install()` before the page loads, then the
+  "N seconds pass" step. Transitions settle a frame late: poll layout. Maps
+  appear after Leaflet loads: poll for `__leafletMap`/`__navMap`.
+- The main E2E config blocks service workers. To make a lazy chunk fail, abort
+  it with a regex matching both the dev `.ts` and the built `-<hash>.js` URL.
 - Coverage thresholds (`vitest.config.js`) apply to pure modules; DOM modules
   are covered by the browser tests. Mutation testing (Stryker) runs weekly and
   on PRs touching pure modules (`stryker.config.mjs`).
@@ -183,22 +266,40 @@ localStorage.debug = 'app:*,-app:tiles'; // all but tiles
 delete localStorage.debug;
 ```
 
-Reload after changing it; enable the "Verbose" console level. The app exposes
-`__cartStore`, `__favoritesStore`, `__leafletMap` and `__navMap` on
-`globalThis` for tests and inspection; the dev build also exposes
-`refreshShopData()`.
+Reload after changing it; enable the "Verbose" console level. Every build
+exposes `__cartStore`, `__favoritesStore`, `__leafletMap` and `__navMap` on
+`globalThis`. The dev server and `--mode e2e` builds also expose
+`refreshShopData()`, `__showToast`, `__currentPlayerPosition` and the nav map
+state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
+`__navCurrentWorldRoute`); see `src/test-globals.d.ts`.
 
 ## Git
 
-- Branches: `main` (production, deployed after CI passes), `develop`,
-  `feature/*`, `fix/*`, `chore/*`.
+- Branches: `main` (production), `develop`, `feature/*`, `fix/*`, `chore/*`.
+  CI uploads the tested `dist/`, and `deploy.yml` publishes that artifact to
+  Pages without rebuilding. `deploy-workers.yml` deploys changed Workers
+  (skipped without the Cloudflare secrets, see README). CodeQL and dependency
+  review run on pull requests.
 - Conventional commits, enforced by commitlint. Types: `feat`, `fix`, `perf`,
   `refactor`, `test`, `docs`, `chore`, `ci`, `style`, `revert` (no `build`).
-  Body lines under 100 characters; explain why, not what.
+  Header up to 100 characters, body lines under 100; explain why, not what.
+- Worktrees share one stash: use WIP commits on your branch, not `git stash`.
 
 ## Documentation
 
-- `docs/architecture.md`: module map, data flow, tile system, dashboard.
-- `docs/glossary.md`: domain terms (deviation, independent shops, core blocks, …).
+- `docs/architecture.md`: module map, data flow, PWA, players stream, price
+  history, telemetry, maps and tiles, dashboard, persistence, lazy chunks.
+- `docs/glossary.md`: domain terms (deviation, independent shops, stored copy, …).
 - `docs/adr/`: decisions. Read the relevant ADR before changing an established
-  pattern, and add an ADR for a new one.
+  pattern, and add an ADR (next free number) for a new one:
+  - Data and prices: 001 price aggregation, 018 deviation model, 019 exchange
+    rates, 024 admin shops, 029 price history, 030 watchlist alerts, 032 shop
+    data worker
+  - Search and UI: 007 virtual scrolling, 023 lenses and scopes, 031 share links
+  - Maps and navigation: 004 route optimisation, 008 nether coordinates,
+    009 tiles from the map server, 010 map server requests, 011 player
+    interpolation, 027 player stream
+  - Platform and tooling: 002 BDD tests, 003 animations off in tests,
+    005 class-based stores, 006 zod, 021 lean dependencies and lazy chunks,
+    022 agent feedback loop, 025 tiered tooling, 026 PWA, 028 real-user
+    monitoring, 033 cascade layers and Trusted Types

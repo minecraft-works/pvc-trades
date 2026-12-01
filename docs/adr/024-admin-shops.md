@@ -1,16 +1,21 @@
 # ADR-024: Admin Shops
 
 ## Status
-**Implemented** - 2026-11
+**Implemented** in the app - 2026-11. **Not in the shops Worker:** the
+Worker code that appends the admin shops (planned as
+`workers/shops/admin-shops.ts`) was never committed; `workers/shops` in this
+repository only proxies `data.json` (checked 2026-12). The app handles admin
+shops whenever the feed contains them; see Consequences.
 
 ## Context
 
-The shops Worker appends the server's own shops (the spawn villagers) to the
-player shop list. They come from a separate mapper API whose domain is a Worker
-secret. They have the same schema as player shops, with a few differences:
+The shops Worker was to append the server's own shops (the spawn villagers)
+to the player shop list. They come from a separate mapper API whose domain
+would be a Worker secret. They have the same schema as player shops, with a
+few differences:
 
-- Every admin shop has the owner **`Server Admins`**. The Worker renames the
-  mapper's `##ADMIN##`. The space means no player can have this name.
+- Every admin shop has the owner **`Server Admins`**. The Worker would rename
+  the mapper's `##ADMIN##`. The space means no player can have this name.
 - About 33 shops and 198 trades. Most are around spawn (x −250…−100,
   z −170…170), and several are 1–7 blocks apart. Two are at x ≈ −20,
   z ≈ −160, one is far out at (−2857, 2828), and one is in the Nether.
@@ -28,9 +33,9 @@ and also to leave it out.
 
 Lenses are item categories (ADR-023). Admin shops are a seller, so they are
 the owner filter `{ owner: 'Server Admins' }` (`?owner=Server+Admins`), with no
-new lens. The owner name is `ADMIN_SHOP_OWNER` in `src/constants.ts`. The
-Worker keeps its own copy, because it can't import from `src`, and a comment
-there says the two must match.
+new lens. The owner name is `ADMIN_SHOP_OWNER` in `src/constants.ts`. A
+Worker that appends admin shops must use the same name (it can't import from
+`src`, so it keeps a copy with a comment that the two must match).
 
 - **Show them**: a pinned **Admin shops** row under "Sold by" in the Buying
   menu. It is picked in place like a category, its pill reads "Admin shops",
@@ -104,11 +109,14 @@ shop.
 
 ## Consequences
 
+- While the deployed shops Worker matches this repository, the feed has no
+  admin shops: the "Admin shops" row stays hidden and nothing else changes. Adding
+  the append to `workers/shops` (with its own unit tests, the mapper domain
+  as a secret) completes this decision without app changes.
 - On the first visit after the Worker change, the dashboard lists the admin
   trades as new once.
 - Navigation auto-advances a stop within 8 blocks (`ARRIVAL_THRESHOLD`). With
   several admin shops 1–7 blocks apart, a route through them completes them
   one per position update. That already happened in dense player areas.
 - Local development and the E2E tests add admin shops through fixtures
-  (`tests/helpers/admin-shop-mocks.ts`, ADR-003). `public/admin-shops.json`
-  is a gitignored local sample.
+  (`tests/helpers/admin-shop-mocks.ts`, ADR-003).
