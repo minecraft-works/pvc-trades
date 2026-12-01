@@ -50,6 +50,10 @@ one entry that survives versions):
   copy at once if there is one, else the network. The data loader sees the
   copy and immediately refreshes, which gives stale-while-revalidate without a
   message channel (a message posted before the page listens would be lost).
+  The copy may be days old, so the daily-deals dashboard (a comparison with
+  the previous visit) waits for that refresh, and its snapshot (the baseline
+  of later visits) is only saved from fresh data; when the refresh fails, the
+  dashboard shows without a snapshot (`src/data-loader/startup-tracker.ts`).
 - Refreshes (`no-cache`) go network first and fall back to the stored copy on
   a network error, a 5xx or after `SERVICE_WORKER.DATA_NETWORK_TIMEOUT_MS`;
   an answer that arrives after the timeout is still stored. Without a stored

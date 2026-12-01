@@ -31,6 +31,7 @@ import { formatDataTime, type FreshnessState, freshnessText, storedTime } from '
 import { fetchShopPayload, getValidator, reuseInFlight } from './shop-fetch.js';
 import { createShopProcessor } from './shop-processor.js';
 import type { ProcessedShopData } from './shop-worker-protocol.js';
+import { createStartupTracker, type DataSource } from './startup-tracker.js';
 
 // ============================================================================
 // Dependency & Handler interfaces
@@ -39,7 +40,7 @@ import type { ProcessedShopData } from './shop-worker-protocol.js';
 /**
  * Dependencies injected from the host module.
  *
- * Lazy callbacks (`renderHeader`, `search`, `showDashboard`) reference
+ * Lazy callbacks (`renderHeader`, `search`, `showDashboard`, `saveSnapshot`) reference
  * handlers created _after_ the data loader but _before_ `loadShops`
  * resumes from its first `await`.
  */
@@ -52,9 +53,13 @@ export interface DataLoaderDeps {
     search: () => void;
     /**
      * Show the daily-deals dashboard (lazy: bound after dashboardUI init)
+     * @param options - What else to do
+     * @param options.saveSnapshot - Also save the trades as a baseline for later visits
      * @returns Keys of trades that are new since the previous visit
      */
-    showDashboard: () => readonly string[];
+    showDashboard: (options: { readonly saveSnapshot: boolean }) => readonly string[];
+    /** Save the trades as a baseline for later visits, when one is due (lazy, like showDashboard) */
+    saveSnapshot: () => void;
 }
 
 /**
@@ -110,6 +115,29 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
     let lastValidator: string | undefined;
     /** Parses, processes and prices the shop data off the main thread (ADR-032) */
     const processPayload = createShopProcessor();
+    /** Holds back the dashboard and its snapshot while a stored copy is shown */
+    const startup = createStartupTracker();
+
+    /**
+     * Do what the start of the visit still waits for (see {@link createStartupTracker})
+     * @param source - Where the data now shown came from
+     * @param initial - True for the initial load
+     * @returns Whether trades were marked new, so the results need a new search
+     */
+    function advanceStartup(source: DataSource, initial: boolean): boolean {
+        const step = startup.advance(source, initial);
+        let marked = false;
+        if (step.showDashboard) {
+            // Compare with the previous visit; those trades count as new for the 🆕 filter
+            for (const key of deps.showDashboard({ saveSnapshot: step.saveSnapshot })) {
+                newTradeKeys.add(key);
+                marked = true;
+            }
+        } else if (step.saveSnapshot) {
+            deps.saveSnapshot();
+        }
+        return marked;
+    }
 
     /**
      * Use newly processed shop data: its trades, prices and the deviations
@@ -152,12 +180,12 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
     }
 
     /**
-     * Refresh shop data from remote API.
-     * Returns the number of new trades detected and marks them for highlighting.
-     * @param signal - Aborts the refresh (the poller's, or a timeout when called directly)
-     * @returns Number of new trades detected since the last load
+     * Download the shop data and use it when it changed
+     * @param signal - Aborts the download and processing
+     * @returns Where the data now shown came from, and whether it changed
      */
-    async function refreshOnce(signal: AbortSignal = AbortSignal.timeout(DATA_REFRESH.FETCH_TIMEOUT_MS)): Promise<number> {
+    async function fetchAndApply(signal: Readonly<AbortSignal>): Promise<{ source: DataSource; changed: boolean }> {
+        const failed = { source: 'failed', changed: false } as const;
         try {
             const result = await fetchShopPayload({
                 url: getConfig().dataUrl,
@@ -170,19 +198,20 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             if (result.kind === 'failed') {
                 console.warn('Failed to refresh shop data:', result.status);
                 showFreshness('stale');
-                return 0;
+                return failed;
             }
+            const source = result.storedAt ? 'stored' : 'fresh';
             if (result.kind === 'unchanged') {
                 lastValidator = result.validator;
                 markLoaded(result.storedAt);
-                return newTradeKeys.size;
+                return { source, changed: false };
             }
 
             const processed = await processPayload(result.payload, mappingRules, signal);
             if (processed.kind === 'invalid') {
                 console.warn('Invalid shop data format');
                 showFreshness('stale');
-                return 0;
+                return failed;
             }
 
             lastPayload = result.payload;
@@ -199,23 +228,33 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
                     newTradeKeys.add(key);
                 }
             }
-
-            // Refresh the search results
-            deps.search();
-
             markLoaded(result.storedAt);
-
-            const newTradeCount = newTradeKeys.size;
-            if (newTradeCount > 0) {
-                console.log(`Shop data refreshed: ${newTradeCount} new trades`);
-            }
-
-            return newTradeCount;
+            return { source, changed: true };
         } catch (error) {
             console.warn('Error refreshing shop data:', error);
             showFreshness('stale');
-            return 0;
+            return failed;
         }
+    }
+
+    /**
+     * Refresh shop data from remote API.
+     * Returns the number of new trades detected and marks them for highlighting.
+     * @param signal - Aborts the refresh (the poller's, or a timeout when called directly)
+     * @returns Number of new trades detected since the last load
+     */
+    async function refreshOnce(signal: AbortSignal = AbortSignal.timeout(DATA_REFRESH.FETCH_TIMEOUT_MS)): Promise<number> {
+        const { source, changed } = await fetchAndApply(signal);
+        const marked = advanceStartup(source, false);
+        // Refresh the search results
+        if (changed || marked) { deps.search(); }
+        if (source === 'failed') { return 0; }
+
+        const newTradeCount = newTradeKeys.size;
+        if (changed && newTradeCount > 0) {
+            console.log(`Shop data refreshed: ${newTradeCount} new trades`);
+        }
+        return newTradeCount;
     }
 
     /** Overlapping calls (poller, tests) share one refresh, so an older response never lands last */
@@ -301,10 +340,8 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
 
             deps.renderHeader();
 
-            // Compare with the previous visit; those trades count as new for the 🆕 filter
-            for (const key of deps.showDashboard()) {
-                newTradeKeys.add(key);
-            }
+            // A stored copy waits for the refresh below: the dashboard compares current data with the previous visit
+            advanceStartup(initial.storedAt ? 'stored' : 'fresh', true);
 
             deps.search(); // Show all trades on load
 
