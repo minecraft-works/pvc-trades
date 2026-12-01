@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { processTrade } from './library.js';
 import { createTrade, namedBoxRecipe } from './test-fixtures.js';
-import { getTradeKey } from './trade-key.js';
+import { getTradeKey, rememberTradeKeys } from './trade-key.js';
 import type { Shop, Trade } from './types.js';
 
 const EMERALD_LOWER = 'emerald';
@@ -82,5 +82,15 @@ describe('getTradeKey', () => {
         const shop: Shop = { location: '0, 0, 0', world: MINECRAFT_OVERWORLD, recipes: [] };
         const books = ['mending', 'silk touch', 'sweeping edge iii'].map(name => processTrade(namedBoxRecipe(name, ['- 1x ENCHANTED_BOOK']), shop, []));
         expect(new Set(books.map(getTradeKey)).size).toBe(3);
+    });
+});
+
+describe('rememberTradeKeys', () => {
+    test('makes getTradeKey return the remembered key of that trade object only', () => {
+        const trade = createTrade(3, 1, DIAMOND_TITLE, 41);
+        const twin = { ...trade };
+        rememberTradeKeys([trade], ['remembered']);
+        expect(getTradeKey(trade)).toBe('remembered');
+        expect(getTradeKey(twin)).not.toBe('remembered');
     });
 });

@@ -13,6 +13,27 @@ interface TradeKeyItem {
     readonly enchant?: Readonly<Record<string, number>> | undefined;
 }
 
+/** Keys of trade objects calculated elsewhere (the shop data worker, ADR-032), see {@link rememberTradeKeys} */
+const knownKeys = new WeakMap<object, string>();
+
+/**
+ * Remember the keys of trades whose keys were already calculated (by the shop
+ * data worker), so {@link getTradeKey} returns them without hashing again.
+ * Trades are immutable, so a remembered key never goes stale.
+ * @param trades - Trades
+ * @param keys - The key of each trade, in the same order
+ *
+ * @example
+ * rememberTradeKeys(data.trades, data.keys);
+ * getTradeKey(data.trades[0]) === data.keys[0]; // true, without hashing
+ */
+export function rememberTradeKeys(trades: readonly object[], keys: readonly string[]): void {
+    for (const [index, trade] of trades.entries()) {
+        const key = keys[index];
+        if (key !== undefined) { knownKeys.set(trade, key); }
+    }
+}
+
 /**
  * Short, stable FNV-1a hash (base 36) for compact keys
  * @param text - Text to hash
@@ -70,6 +91,8 @@ export function getTradeKey(trade: Readonly<{
     x: number; y: number; z: number; world: string; costName: string; resultName: string;
     resultAmount?: number; resultItem?: TradeKeyItem; item1?: TradeKeyItem; item2?: TradeKeyItem | undefined;
 }>): string {
+    const known = knownKeys.get(trade);
+    if (known !== undefined) { return known; }
     const base = `${trade.x},${trade.y},${trade.z},${trade.world},${trade.resultName},${trade.costName}`;
     if (trade.item1 === undefined || trade.resultAmount === undefined) { return base; }
 

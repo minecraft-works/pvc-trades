@@ -14,26 +14,23 @@
 import { html } from 'lit-html';
 import { z } from 'zod/mini';
 
-import { DATA_REFRESH } from '../constants.js';
-import { processTrade } from '../library.js';
+import { DATA_REFRESH, SHOP_WORKER } from '../constants.js';
 import { createVisibilityPoller, type VisibilityPoller } from '../polling/visibility-poller.js';
 import { replaceContent } from '../rendering/render.js';
 import { createDeviationCalculator } from '../search/index.js';
 import { getConfig, loadBaseItems, loadConfig, loadFixedRatios } from '../stores/index.js';
-import { getTradeKey } from '../trade-key.js';
+import { rememberTradeKeys } from '../trade-key.js';
 import type {
     DeviationResult,
     MappingRule,
-    Shop,
     Trade,
 } from '../types.js';
-import {
-    MappingRuleSchema,
-    ShopDataSchema,
-} from '../types.js';
-import { buildValuation, type Valuation } from '../valuation/valuation.js';
+import { MappingRuleSchema } from '../types.js';
+import { restoreValuation, type Valuation } from '../valuation/valuation-model.js';
 import { formatDataTime, type FreshnessState, freshnessText, storedTime } from './data-source.js';
 import { fetchShopPayload, getValidator, reuseInFlight } from './shop-fetch.js';
+import { createShopProcessor } from './shop-processor.js';
+import type { ProcessedShopData } from './shop-worker-protocol.js';
 
 // ============================================================================
 // Dependency & Handler interfaces
@@ -97,7 +94,7 @@ export interface DataLoaderHandler {
  * @returns Handler object with trade access and lifecycle methods
  */
 export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler {
-    let allTrades: Trade[] = [];
+    let allTrades: readonly Trade[] = [];
     const tradesByKey = new Map<string, Trade>();
     let mappingRules: MappingRule[] = [];
     let valuation: Valuation | undefined;
@@ -111,23 +108,24 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
     let lastPayload: string | undefined;
     /** Cache validator (ETag or Last-Modified) of the last processed shop data */
     let lastValidator: string | undefined;
+    /** Parses, processes and prices the shop data off the main thread (ADR-032) */
+    const processPayload = createShopProcessor();
 
-    function processShops(shops: readonly Shop[]): void {
-        allTrades = [];
+    /**
+     * Use newly processed shop data: its trades, prices and the deviations
+     * the pipeline already calculated
+     * @param data - Output of the shop data pipeline
+     */
+    function applyData(data: ProcessedShopData): void {
+        allTrades = data.trades;
+        rememberTradeKeys(data.trades, data.keys);
         tradesByKey.clear();
-        for (const shop of shops) {
-            for (const recipe of shop.recipes) {
-                const trade = processTrade(recipe, shop, mappingRules);
-                allTrades.push(trade);
-                tradesByKey.set(getTradeKey(trade), trade);
-            }
+        for (const [index, key] of data.keys.entries()) {
+            const trade = data.trades[index];
+            if (trade) { tradesByKey.set(key, trade); }
         }
-    }
-
-    /** Recalculate prices and the deviation calculator from the current trades */
-    function recalculateValues(): void {
-        valuation = buildValuation(allTrades);
-        getDeviation = createDeviationCalculator(valuation);
+        valuation = restoreValuation(data.prices);
+        getDeviation = createDeviationCalculator(valuation, data);
     }
 
     /**
@@ -180,33 +178,27 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
                 return newTradeKeys.size;
             }
 
-            const json: unknown = JSON.parse(result.payload);
-            const parsed = ShopDataSchema.safeParse(json);
-            if (!parsed.success) {
+            const processed = await processPayload(result.payload, mappingRules, signal);
+            if (processed.kind === 'invalid') {
                 console.warn('Invalid shop data format');
                 showFreshness('stale');
                 return 0;
             }
 
-            const data = parsed.data;
             lastPayload = result.payload;
             lastValidator = result.validator;
 
-            // Track existing trade keys before processing new data
-            const existingTradeKeys = new Set(allTrades.map(t => getTradeKey(t)));
+            // Track existing trade keys before using the new data
+            const existingTradeKeys = new Set(tradesByKey.keys());
 
-            processShops(data.data);
+            applyData(processed.data);
 
             // Identify new trades and add them to the highlight set
-            for (const trade of allTrades) {
-                const key = getTradeKey(trade);
+            for (const key of processed.data.keys) {
                 if (!existingTradeKeys.has(key)) {
                     newTradeKeys.add(key);
                 }
             }
-
-            // Recalculate item values
-            recalculateValues();
 
             // Refresh the search results
             deps.search();
@@ -249,9 +241,9 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
     /**
      * Fetch everything the first render needs. Only the shop data waits for
      * the config (it has the data URL); the other files load alongside it.
-     * @returns Shop data body, its cache validator and stored time (see {@link storedTime}), shops and mapping rules
+     * @returns Shop data body, its cache validator and stored time (see {@link storedTime}), processed data and mapping rules
      */
-    async function fetchInitialData(): Promise<{ payload: string; validator: string | undefined; storedAt: Readonly<Date> | undefined; shops: readonly Shop[]; rules: MappingRule[] }> {
+    async function fetchInitialData(): Promise<{ payload: string; validator: string | undefined; storedAt: Readonly<Date> | undefined; data: ProcessedShopData; rules: MappingRule[] }> {
         const mappingRequest = fetch('trade_conversions.json');
         const dataRequest = loadConfig().then(() => fetch(getConfig().dataUrl));
         const [dataResponse, mappingResponse] = await Promise.all([
@@ -266,20 +258,20 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
         }
 
         const payload = await dataResponse.text();
-        const dataJson: unknown = JSON.parse(payload);
         const mappingJson: unknown = await mappingResponse.json();
-
-        const dataParsed = ShopDataSchema.safeParse(dataJson);
         const mappingParsed = z.array(MappingRuleSchema).safeParse(mappingJson);
+        const processed = mappingParsed.success
+            ? await processPayload(payload, mappingParsed.data, AbortSignal.timeout(SHOP_WORKER.FIRST_LOAD_TIMEOUT_MS))
+            : undefined;
 
-        if (!dataParsed.success || !mappingParsed.success) {
+        if (!mappingParsed.success || processed?.kind !== 'processed') {
             throw new Error('Invalid shop data or mapping rules format');
         }
         return {
             payload,
             validator: getValidator(dataResponse.headers),
             storedAt: storedTime(dataResponse.headers, Date.now()),
-            shops: dataParsed.data.data,
+            data: processed.data,
             rules: mappingParsed.data,
         };
     }
@@ -305,10 +297,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             lastPayload = initial.payload;
             lastValidator = initial.validator;
             mappingRules = initial.rules;
-            processShops(initial.shops);
-
-            // Calculate item values for deviation column
-            recalculateValues();
+            applyData(initial.data);
 
             deps.renderHeader();
 
