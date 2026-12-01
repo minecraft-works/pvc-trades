@@ -13,6 +13,7 @@
  * - `app/dialogs-setup.ts`      — watchlist, dashboard, shop map, header dialogs
  * - `app/exchange-rates.ts`     — exchange rates dialog (loaded on demand)
  * - `app/trade-details-loader.ts` — trade details dialog (loaded on demand)
+ * - `app/price-trends.ts`       — trend arrows in the rows (fetched on demand)
  * - `app/pwa-setup.ts`          — service worker registration (production builds)
  *
  * @module main
@@ -26,6 +27,7 @@ import { getElement } from './app/dom.js';
 import { createExchangeRates } from './app/exchange-rates.js';
 import { setupKeyboardShortcuts } from './app/keyboard.js';
 import { createNavigation } from './app/navigation-setup.js';
+import { createPriceTrends } from './app/price-trends.js';
 import { setupPwa } from './app/pwa-setup.js';
 import { createQuickSearch } from './app/quick-search-setup.js';
 import { createRenderer, createSearch, setupSearchInputs } from './app/search-setup.js';
@@ -101,15 +103,18 @@ document.addEventListener('DOMContentLoaded', () => {
         getElement,
         renderHeader: () => renderer.renderHeader(),
         // After the first load and each refresh that brought new data: also the moment to check the price alerts
+        // and, at most hourly, the price trends
         search: () => {
             search.search();
             favoritesUI.checkAlerts();
+            refreshPriceTrends();
         },
         showDashboard: (options) => dashboardUI.showDashboard(options),
     });
     const quickSearch = createQuickSearch(app);
     const exchangeRates = createExchangeRates(app);
     const tradeDetails = createTradeDetailsLoader(app);
+    const refreshPriceTrends = createPriceTrends(app);
     void dataLoader.loadShops().then(() => {
         prefetchAfterLoad(app);
         telemetry.start();

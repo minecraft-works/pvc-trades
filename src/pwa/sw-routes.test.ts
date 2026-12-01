@@ -63,6 +63,7 @@ describe('classifyRequest', () => {
             `${SCOPE}api/players`,
             // Price history
             'https://pvc-history.minecraft-works.workers.dev/history?item=elytra',
+            'https://pvc-history.minecraft-works.workers.dev/trends',
             // Telemetry (also never cached as a GET)
             'https://pvc-telemetry.minecraft-works.workers.dev/collect',
         ];

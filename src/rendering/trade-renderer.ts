@@ -28,7 +28,7 @@ import { replaceContent } from './render.js';
 import { createTableHeader } from './table-header.js';
 import { buildTradeRowTemplate } from './trade-cells.js';
 import { createTradeContextMenu, type TradeContextMenu } from './trade-context-menu.js';
-import { getDealDisplay, getFavoriteInfo } from './trade-row-status.js';
+import { getDealDisplay, getFavoriteInfo, getRowTrend } from './trade-row-status.js';
 import { TradeSelection } from './trade-selection.js';
 import { createVirtualList, type VirtualList } from './virtual-list.js';
 
@@ -72,6 +72,8 @@ export interface TradeRendererHandler {
     selectAll: () => void;
     /** Deselect everything; returns whether anything was selected */
     clearSelection: () => boolean;
+    /** Render the visible rows again with the current results, e.g. when the trend arrows arrived */
+    refreshRows: () => void;
 }
 
 /**
@@ -210,6 +212,7 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
             wantRegex: currentWantRegex,
             giveRegex: currentGiveRegex,
             deal: getDealDisplay(t, deps.getDeviation()(t)),
+            trend: getRowTrend(t),
             isFavorite: favorite.isFavorite,
             starClass: favorite.starClass,
             inCartClass: cartStore.has(t) ? ' in-cart' : '',
@@ -263,5 +266,6 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
         renderHeader: header.render,
         updateSortArrows: header.updateSortArrows,
         isFilterCartOnly: () => filterCartOnly,
+        refreshRows: () => { virtualList?.setItems(currentResults); },
     };
 }

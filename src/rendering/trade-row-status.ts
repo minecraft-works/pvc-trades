@@ -8,8 +8,10 @@
 import { isEstimate } from '../search/deviation.js';
 import type { DeviationResult } from '../search/index.js';
 import { favoritesStore } from '../stores/index.js';
+import { trendStore } from '../stores/trend-store.js';
 import { formatTradeCostNames } from '../trade-cost.js';
-import type { Trade } from '../types.js';
+import type { RowTrend, Trade } from '../types.js';
+import { getPairKey, getPairPrice } from '../valuation/item-identity.js';
 import type { DealDisplay } from './trade-cells.js';
 
 /** Watchlist state of a row's item */
@@ -46,6 +48,17 @@ export function getDealDisplay(t: Trade, deviation: DeviationResult | undefined)
         : `Estimate: too few shops sell ${t.resultName} for ${formatTradeCostNames(t)}, so this is converted from prices in other currencies. Not used for deals or alerts.`;
     const estimateClass = isEstimate(deviation) ? ' deal-estimate' : '';
     return { devClass: `${getDeviationClass(deviation.isGood)}${estimateClass}`, devText: deviation.text, dealTitle };
+}
+
+/**
+ * The 7-day price trend of a trade's pair, the same pair the trade details chart (ADR-029)
+ * @param t - Trade
+ * @returns The trend, or undefined for multi-cost trades and pairs without one
+ */
+export function getRowTrend(t: Trade): RowTrend | undefined {
+    if (trendStore.isEmpty) { return undefined; }
+    const pair = getPairPrice(t);
+    return pair && trendStore.get(getPairKey(pair.resultName, pair.costName));
 }
 
 /**

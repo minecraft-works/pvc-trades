@@ -37,3 +37,18 @@ Feature: Price history in the trade details
     Then the trade details dialog should be visible
     And I should see the result item name
     And the trade details show no price history
+
+  @price-history
+  Scenario: A trend arrow in the trade row opens the price history
+    Given the price trends report that the diamond sword fell 12 % this week
+    And the history service reports a price that fell 12 % this week
+    Then the diamond sword row shows a falling price trend
+    When I click the trend arrow of the diamond sword
+    Then the trade details dialog should be visible
+    And the trade details show a price chart
+    And the map dialog is not opened
+
+  @price-history
+  Scenario: No trend arrows when the price trends are unavailable
+    Given the price trends are unavailable
+    Then no trade row shows a trend arrow

@@ -1,6 +1,6 @@
 /**
- * Clicks and keys on the trade rows: info icons open the trade details,
- * a row opens its shop on the map, and rows can be selected and walked
+ * Clicks and keys on the trade rows: info icons and trend arrows open the
+ * trade details, a row opens its shop on the map, and rows can be selected and walked
  * through with the keyboard.
  *
  * @module app/trade-rows
@@ -29,8 +29,8 @@ export function setupTradeRows(app: App): void {
         const z = Number.parseInt(row.dataset['z'] ?? '0', 10);
         const world = row.dataset['world'] ?? WORLDS.OVERWORLD;
 
-        // Click on info icon → open trade details popover
-        const infoIcon = target.closest('.info-icon');
+        // Click on info icon or trend arrow → open trade details popover
+        const infoIcon = target.closest('.info-icon, .trend-icon');
         if (infoIcon instanceof HTMLElement) {
             const isResult = infoIcon.dataset['info'] === 'result';
             openTradeDetailsPopover(row, isResult);

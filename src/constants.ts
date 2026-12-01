@@ -287,6 +287,16 @@ export const HISTORY_SNAPSHOT = {
  */
 export const HISTORY_MODEL_VERSION = 1;
 
+/** The 7-day price trend: the trend arrows in the trade rows (app/price-trends.ts) and the trade details */
+export const PRICE_TRENDS = {
+    /** `/trends` is fetched again at most this often, on a data refresh (the snapshot job runs hourly) */
+    REFRESH_MS: 3_600_000,
+    /** The trend compares the median now with the median this many days ago; the history Worker has a copy */
+    DAYS: 7,
+    /** A trend smaller than this (percent, either way) reads as flat */
+    FLAT_PCT: 3,
+} as const;
+
 // =====================================================================
 // ============================================================================
 // Real-user Monitoring (ADR-028)

@@ -1,9 +1,9 @@
 /**
  * Step definitions for the price history in the trade details (ADR-029)
  */
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
-import { HISTORY_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
+import { HISTORY_ROUTE_PATTERN, HISTORY_TRENDS_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
 import { mockConfigRoute } from '../../tests/helpers/test-config';
 import { setupColoredTileMocks, setupMultiWorldDataMock } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
@@ -15,6 +15,9 @@ const DAY = 86_400;
 
 /** History requests the page made, per page */
 const historyRequests = new WeakMap<Page, URL[]>();
+
+/** Trends requests the page made, per page */
+const trendsRequests = new WeakMap<Page, URL[]>();
 
 /** Releases a held history answer, per page (see "answers slowly") */
 const releaseHistory = new WeakMap<Page, () => void>();
@@ -33,10 +36,30 @@ async function mockHistory(page: Page, status: number, body: unknown, hold: Prom
     const requests: URL[] = [];
     historyRequests.set(page, requests);
     await page.route(HISTORY_ROUTE_PATTERN, async route => {
-        requests.push(new URL(route.request().url()));
+        const url = new URL(route.request().url());
+        // The trends of all pairs have their own mock
+        if (url.pathname === '/trends') { return route.fallback(); }
+        requests.push(url);
         await hold;
         await route.fulfill({ status, headers: CORS_HEADERS, contentType: 'application/json', body: JSON.stringify(body) });
     });
+}
+
+/**
+ * Answer the trends of all pairs, then load the app again so it fetches them
+ * @param page - Page
+ * @param status - HTTP status
+ * @param body - JSON body
+ */
+async function mockTrendsAndReload(page: Page, status: number, body: unknown): Promise<void> {
+    const requests: URL[] = [];
+    trendsRequests.set(page, requests);
+    await page.route(HISTORY_TRENDS_ROUTE_PATTERN, async route => {
+        requests.push(new URL(route.request().url()));
+        await route.fulfill({ status, headers: CORS_HEADERS, contentType: 'application/json', body: JSON.stringify(body) });
+    });
+    await page.reload();
+    await expect(page.locator('.trade-row').first()).toBeVisible();
 }
 
 /** A history whose median fell from 15 to 13.2 diamonds in the last week */
@@ -137,4 +160,42 @@ Then('the trade details show no price history', async ({ page }) => {
     await expect(slot).toHaveCount(1);
     await expect(slot).toBeHidden();
     await expect(slot.locator('svg')).toHaveCount(0);
+});
+
+/** Trend arrows in the trade rows */
+const TREND_ICON = '.result-name .trend-icon';
+
+function swordRow(page: Page): Locator {
+    return page.locator('.trade-row').filter({ hasText: /diamond sword/i }).first();
+}
+
+Given('the price trends report that the diamond sword fell 12 % this week', async ({ page }) => {
+    await mockTrendsAndReload(page, 200, { to: 0, trends: { 'diamond sword [sharpness 5, unbreaking 3]|diamond': -12 } });
+});
+
+Given('the price trends are unavailable', async ({ page }) => {
+    await mockTrendsAndReload(page, 503, { error: 'History unavailable' });
+});
+
+Then('the diamond sword row shows a falling price trend', async ({ page }) => {
+    const arrow = swordRow(page).locator(TREND_ICON);
+    await expect(arrow).toHaveText('▼');
+    await expect(arrow).toHaveClass(/trend-down/);
+    await expect(arrow).toHaveAccessibleName('Price down 12 % in 7 days – show price history');
+    // Only pairs with a trend get an arrow
+    await expect(page.locator(TREND_ICON)).toHaveCount(1);
+});
+
+When('I click the trend arrow of the diamond sword', async ({ page }) => {
+    await swordRow(page).locator(TREND_ICON).click();
+});
+
+Then('the map dialog is not opened', async ({ page }) => {
+    await expect(page.locator('#map-dialog')).toBeHidden();
+});
+
+Then('no trade row shows a trend arrow', async ({ page }) => {
+    await expect.poll(() => trendsRequests.get(page)?.length ?? 0).toBeGreaterThan(0);
+    await expect(page.locator('.trade-row').first()).toBeVisible();
+    await expect(page.locator(TREND_ICON)).toHaveCount(0);
 });

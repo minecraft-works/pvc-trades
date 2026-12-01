@@ -15,6 +15,9 @@ export const PLAYERS_STREAM_ROUTE_PATTERN = '**/pvc-players.minecraft-works.work
 /** Glob matching the price history Worker (config `historyUrl`). */
 export const HISTORY_ROUTE_PATTERN = '**/pvc-history.minecraft-works.workers.dev/**';
 
+/** Glob matching the price history Worker's trends of all pairs (the arrows in the rows). */
+export const HISTORY_TRENDS_ROUTE_PATTERN = '**/pvc-history.minecraft-works.workers.dev/trends';
+
 /** Glob matching the real-user monitoring Worker (config `telemetryUrl`). */
 export const TELEMETRY_ROUTE_PATTERN = '**/pvc-telemetry.minecraft-works.workers.dev/**';
 
