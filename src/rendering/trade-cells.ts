@@ -14,7 +14,7 @@ import { getOverworldDistanceFromOrigin } from '../routing/route-optimizer.js';
 import { getRealStock, isAdminShop } from '../search/shop-filter.js';
 import { highlightSegments } from '../search/text-match.js';
 import { getCostDisplayInfo, getUnitPriceText } from '../trade-cost.js';
-import type { FilterResult, Item, Trade } from '../types.js';
+import type { FilterResult, Item, RowTrend, Trade } from '../types.js';
 
 /** How the deal column shows a trade's price compared with other shops */
 export interface DealDisplay {
@@ -29,6 +29,8 @@ export interface TradeRowView {
     readonly wantRegex: RegExp | undefined;
     readonly giveRegex: RegExp | undefined;
     readonly deal: DealDisplay;
+    /** The pair's 7-day price trend, if known */
+    readonly trend: RowTrend | undefined;
     readonly isFavorite: boolean;
     readonly starClass: string;
     /** ' in-cart' when the trade is in the cart, else '' */
@@ -152,6 +154,17 @@ function infoButton(items: readonly (Item | undefined)[], side: 'result' | 'cost
 }
 
 /**
+ * A trend arrow that opens the result's details with the price history
+ * @param trend - The pair's trend, if known
+ * @returns The button, or nothing
+ */
+function trendButton(trend: RowTrend | undefined): TemplateResult | typeof nothing {
+    return trend
+        ? html`<button class="trend-icon trend-${trend.direction}" data-info="result" title="${trend.label}" aria-label="${trend.label}">${trend.arrow}</button>`
+        : nothing;
+}
+
+/**
  * Tooltip of the distance cell: coordinates and the shop
  * @param t - Trade
  * @returns Tooltip text
@@ -186,7 +199,7 @@ export function buildTradeRowTemplate(result: FilterResult, view: TradeRowView):
     return html`
         <button class="col ${view.starClass}" role="gridcell" data-item="${t.resultName}" title="${starTitle}" aria-label="${starTitle}: ${t.resultName}" @click=${view.onStarClick}>★</button>
         <span class="col result-amt" role="gridcell">${displayAmount}</span>
-        <span class="col result-name" role="gridcell" title="${resultLabel.title}">${getFactBadge([t.resultItem], 'size')}<span class="name-text">${resultName}</span>${resultLabel.content}${getFactBadge([t.resultItem], 'restriction')}${infoButton([t.resultItem], 'result')}</span>
+        <span class="col result-name" role="gridcell" title="${resultLabel.title}">${getFactBadge([t.resultItem], 'size')}<span class="name-text">${resultName}</span>${resultLabel.content}${trendButton(view.trend)}${getFactBadge([t.resultItem], 'restriction')}${infoButton([t.resultItem], 'result')}</span>
         <span class="col cost-amt" role="gridcell">${costAmt}</span>
         <span class="col cost-name" role="gridcell" title="${costTitle}">${getFactBadge(costItems, 'size')}<span class="name-text">${costDisplay}</span>${getFactBadge(costItems, 'restriction')}${infoButton(costItems, 'cost')}${getUnitPrice(t, displayAmount)}</span>
         <span class="col dev ${devClass}" role="gridcell" title="${dealTitle}">${devText}</span>

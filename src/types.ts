@@ -332,6 +332,18 @@ export type ItemValues = ReadonlyMap<string, ItemValueEntry>;
  */
 export type PairPrices = ReadonlyMap<string, readonly PriceEntry[]>;
 
+/**
+ * How a pair's median moved over the last week, as the trend arrow in a
+ * trade row shows it (ADR-029). Built by src/history/trends-client.ts.
+ */
+export interface RowTrend {
+    readonly direction: 'up' | 'down' | 'flat';
+    /** ▲, ▼ or ▶ */
+    readonly arrow: string;
+    /** Tooltip and accessible name, e.g. "Price down 12 % in 7 days – show price history" */
+    readonly label: string;
+}
+
 // ============================================================================
 // Utility Types
 // ============================================================================

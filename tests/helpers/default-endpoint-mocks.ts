@@ -7,14 +7,14 @@
 
 import type { Page } from '@playwright/test';
 
-import { HISTORY_ROUTE_PATTERN, PLAYERS_STREAM_ROUTE_PATTERN, TELEMETRY_ROUTE_PATTERN } from './endpoints.js';
+import { HISTORY_ROUTE_PATTERN, HISTORY_TRENDS_ROUTE_PATTERN, PLAYERS_STREAM_ROUTE_PATTERN, TELEMETRY_ROUTE_PATTERN } from './endpoints.js';
 
 /** The Workers are on other origins: without this the browser hides the mocked answers */
 const CORS_HEADERS = { 'Access-Control-Allow-Origin': '*' };
 
 /**
  * Answer the player stream with 404 (the app falls back to polling at once), price
- * history with no points, and telemetry with 204, recording each beacon's body.
+ * history with no points and no trends, and telemetry with 204, recording each beacon's body.
  * @param page - Page
  * @param telemetryBeacons - Receives the body of every telemetry request, in order
  */
@@ -25,6 +25,12 @@ export async function mockDefaultEndpoints(page: Page, telemetryBeacons: string[
         headers: CORS_HEADERS,
         contentType: 'application/json',
         body: JSON.stringify({ points: [] }),
+    }));
+    await page.route(HISTORY_TRENDS_ROUTE_PATTERN, route => route.fulfill({
+        status: 200,
+        headers: CORS_HEADERS,
+        contentType: 'application/json',
+        body: JSON.stringify({ to: 0, trends: {} }),
     }));
     await page.route(TELEMETRY_ROUTE_PATTERN, route => {
         telemetryBeacons.push(route.request().postData() ?? '');
