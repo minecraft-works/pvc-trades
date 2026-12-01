@@ -26,7 +26,7 @@ export function createSearch(app: App): SearchSortHandler {
         getElement,
         getAllTrades: () => app.dataLoader.getAllTrades(),
         getDeviation: () => app.dataLoader.getDeviation(),
-        getNewTradeKeys: () => app.dataLoader.getNewTradeKeys(),
+        getNewTradeKeys: () => app.dataLoader.newTrades.get(),
         renderResults: (...arguments_) => app.renderer.renderResults(...arguments_),
         updateSortArrows: () => app.renderer.updateSortArrows(),
         updateDealsBadge: (count) => app.favoritesUI.updateDealsBadge(count),
@@ -48,7 +48,7 @@ export function createRenderer(app: App): TradeRendererHandler {
     return createTradeRendererHandler({
         getDeviation: () => app.dataLoader.getDeviation(),
         getActiveSorts: () => app.search.getActiveSorts(),
-        getNewTradeKeys: () => app.dataLoader.getNewTradeKeys(),
+        getNewTradeKeys: () => app.dataLoader.newTrades.get(),
         search: () => app.search.search(),
         sortByColumn: (col) => app.search.sortByColumn(col),
         openDialogForItem: (name) => app.favoritesUI.openDialogForItem(name),

@@ -2,7 +2,8 @@
  * Daily Deals Dashboard UI rendering and interaction.
  *
  * Uses a factory pattern: call {@link createDashboardUIHandler} with
- * dependencies from the host module (main.ts) to get a handler object.
+ * dependencies from the host module (app/dashboard-setup.ts) to get a handler
+ * object. Loaded on demand with the snapshot store (ADR-021).
  *
  * @module dashboard/dashboard-ui
  */
@@ -10,6 +11,7 @@
 import { html, nothing, render, type TemplateResult } from 'lit-html';
 
 import { DASHBOARD } from '../constants.js';
+import { replaceContent } from '../rendering/render.js';
 import { confidentOnly } from '../search/deviation.js';
 import type { DeviationResult } from '../search/index.js';
 import { getTradeKey } from '../trade-key.js';
@@ -42,8 +44,6 @@ const DASHBOARD_TOGGLE_SELECTOR = '#open-dashboard';
 export interface DashboardUIDependencies {
     /** Return current trade list */
     getAllTrades: () => readonly Trade[];
-    /** Return current deviation calculator */
-    getDeviation: () => (trade: Trade) => DeviationResult | undefined;
     /** Trigger a search refresh after clicking a dashboard link */
     search: () => void;
     /** Show every new trade: clear the search and turn on the "new trades only" filter */
@@ -59,6 +59,23 @@ export interface DashboardUIDependencies {
     favoritesStore: {
         getAll: () => FavoriteItem[];
     };
+    /** The trades shown as new (ADR-034): the history Worker's or the local ones, plus those that appeared in this visit */
+    getNewTradeKeys: () => ReadonlySet<string>;
+    /** Hand over the trades missing from the baseline snapshot: the new trades without a history Worker */
+    setLocalNewTrades: (keys: readonly string[]) => void;
+}
+
+/**
+ * The data of the start of the visit, taken when the dashboard is asked for:
+ * its code loads on demand, and a refresh may land meanwhile
+ */
+export interface DashboardStart {
+    /** Also save the trades as a baseline for later visits (current data only) */
+    readonly saveSnapshot: boolean;
+    /** The trades shown then */
+    readonly trades: readonly Trade[];
+    /** Their deviation calculator */
+    readonly getDeviation: (trade: Trade) => DeviationResult | undefined;
 }
 
 /**
@@ -67,15 +84,11 @@ export interface DashboardUIDependencies {
 export interface DashboardUIHandler {
     /**
      * Load baseline, compute diff, render banner (called after data load)
-     * @param options - What else to do
-     * @param options.saveSnapshot - Also save the trades as a baseline for later visits (current data only)
-     * @returns Keys of trades that are new since the previous visit
+     * @param start - The trades to compare with the baseline, and whether to save them as the next one
      */
-    showDashboard: (options: { readonly saveSnapshot: boolean }) => readonly string[];
-    /** Toggle dashboard banner visibility */
-    toggleDashboard: () => void;
-    /** Dismiss (hide) the dashboard banner */
-    dismissDashboard: () => void;
+    showDashboard: (start: DashboardStart) => void;
+    /** Render the dashboard again after the new trades changed (nothing before it was shown) */
+    update: () => void;
 }
 
 // ============================================================================
@@ -159,7 +172,7 @@ function buildWatchlistSection(hits: readonly WatchlistHit[]): HTMLDivElement {
 /**
  * Build the new trades section element: the new items (most listings first),
  * each linking to a search, and a button that shows all new trades.
- * @param newTrades - Trades that are new since the previous visit
+ * @param newTrades - The new trades in stock (ADR-034)
  * @returns Section element listing the new items
  */
 function buildNewTradesSection(newTrades: readonly Trade[]): HTMLDivElement {
@@ -180,7 +193,7 @@ function buildNewTradesSection(newTrades: readonly Trade[]): HTMLDivElement {
     const section = document.createElement('div');
     section.className = SECTION_CLASS;
     render(html`
-        <div class="dashboard-section-title">🆕 New Trades (${total})</div>
+        <div class="dashboard-section-title">🆕 New in the last 24 hours (${total})</div>
         <div class="dashboard-summary">${plural(total, 'new listing')} appeared
             <button type="button" class="dashboard-show-new">Show all new trades</button>
         </div>
@@ -230,19 +243,19 @@ function buildPriceDropsSection(drops: readonly PriceDrop[]): HTMLDivElement | u
 /**
  * Append dashboard sections (watchlist hits, new trades, price drops).
  * @param sectionsElement - Container element for the dashboard sections
- * @param data - Computed dashboard data to render
- * @param newTrades - Trades behind `data.newTradeKeys`
+ * @param data - Computed dashboard data to render, undefined without a baseline (only the new trades then)
+ * @param newTrades - The new trades in stock
  */
-function appendDashboardSections(sectionsElement: Element, data: DashboardData, newTrades: readonly Trade[]): void {
+function appendDashboardSections(sectionsElement: Element, data: DashboardData | undefined, newTrades: readonly Trade[]): void {
     sectionsElement.replaceChildren();
 
-    if (data.watchlistHits.length > 0) {
+    if (data && data.watchlistHits.length > 0) {
         sectionsElement.append(buildWatchlistSection(data.watchlistHits));
     }
     if (newTrades.length > 0) {
         sectionsElement.append(buildNewTradesSection(newTrades));
     }
-    if (data.priceDrops.length > 0) {
+    if (data && data.priceDrops.length > 0) {
         const priceDropsSection = buildPriceDropsSection(data.priceDrops);
         if (priceDropsSection) {
             sectionsElement.append(priceDropsSection);
@@ -255,25 +268,32 @@ function appendDashboardSections(sectionsElement: Element, data: DashboardData, 
 // ============================================================================
 
 /**
- * Create a Dashboard UI handler wired to the given dependencies.
+ * Create a Dashboard UI handler wired to the given dependencies. Loaded on
+ * demand (app/dashboard-setup.ts) after the first data load.
  *
  * @param deps - Dependencies injected from the host module
- * @returns Handler with showDashboard, toggleDashboard, and dismissDashboard methods
+ * @returns Handler with showDashboard and update
  * @example
  * ```ts
  * const dashboardUI = createDashboardUIHandler({
  *     getAllTrades: () => allTrades,
- *     getDeviation: () => getDeviation,
  *     search,
  *     showNewTrades,
  *     updateClearButtonVisibility,
  *     snapshotStore,
  *     favoritesStore,
+ *     getNewTradeKeys: () => newTrades.get(),
+ *     setLocalNewTrades: keys => { newTrades.setLocal(keys); },
  * });
- * dashboardUI.showDashboard({ saveSnapshot: true });
+ * dashboardUI.showDashboard({ saveSnapshot: true, trades: allTrades, getDeviation });
  * ```
  */
 export function createDashboardUIHandler(deps: DashboardUIDependencies): DashboardUIHandler {
+    /** Set once shown: the comparison with the baseline, `data` undefined without a baseline */
+    let shown: { readonly data: DashboardData | undefined } | undefined;
+
+    document.querySelector('#dismiss-dashboard')?.addEventListener('click', dismissDashboardBanner);
+
     /**
      * Wire click handlers on dashboard item links to populate search.
      * @param container - Container element whose links should be wired
@@ -296,17 +316,22 @@ export function createDashboardUIHandler(deps: DashboardUIDependencies): Dashboa
 
     /**
      * Render the dashboard banner with sections for watchlist hits, new trades,
-     * and price drops.
-     * @param data - Computed dashboard data to render
-     * @param newTrades - Trades behind `data.newTradeKeys`
+     * and price drops, and show its toggle button while it has any
+     * @param data - Comparison with the baseline, undefined without one
      */
-    function renderDashboard(data: DashboardData, newTrades: readonly Trade[]): void {
-        const dashboard = document.querySelector(DASHBOARD_SELECTOR);
-        if (!dashboard) { return; }
+    function renderDashboard(data: DashboardData | undefined): void {
+        const newKeys = deps.getNewTradeKeys();
+        // Out-of-stock trades are hidden from the results, so they are not listed here either
+        const newTrades = newKeys.size === 0 ? [] : deps.getAllTrades().filter(trade => trade.stock > 0 && newKeys.has(getTradeKey(trade)));
+        const hasContent = newTrades.length > 0 || (data !== undefined && (data.watchlistHits.length > 0 || data.priceDrops.length > 0));
+        document.querySelector(DASHBOARD_TOGGLE_SELECTOR)?.classList.toggle('hidden', !hasContent);
+        if (!hasContent) { dismissDashboardBanner(); }
 
-        const timeAgoElement = document.querySelector('#dashboard-time-ago');
-        if (timeAgoElement && data.lastVisit) {
-            timeAgoElement.textContent = formatRelativeTime(data.lastVisit);
+        const title = document.querySelector('.dashboard-title');
+        if (title) {
+            replaceContent(title, data?.lastVisit === undefined
+                ? html`📊 Daily deals`
+                : html`📊 Since <span id="dashboard-time-ago">${formatRelativeTime(data.lastVisit)}</span>`);
         }
 
         const sectionsElement = document.querySelector('#dashboard-sections');
@@ -318,60 +343,39 @@ export function createDashboardUIHandler(deps: DashboardUIDependencies): Dashboa
             dismissDashboardBanner();
             deps.showNewTrades();
         });
-
-        document.querySelector('#dismiss-dashboard')?.addEventListener('click', dismissDashboardBanner);
     }
 
-    function showDashboard(options: { readonly saveSnapshot: boolean }): readonly string[] {
+    function showDashboard(start: DashboardStart): void {
         const baseline = deps.snapshotStore.loadBaseline();
         const favorites = deps.favoritesStore.getAll();
         // Cross-currency estimates never count as price drops or watchlist hits (ADR-019)
-        const currentGetDeviation = confidentOnly(deps.getDeviation());
+        const currentGetDeviation = confidentOnly(start.getDeviation);
 
         const dashboardData = computeDashboardData(
-            deps.getAllTrades(),
+            start.trades,
             currentGetDeviation,
             baseline,
             favorites,
             DASHBOARD.PRICE_DROP_THRESHOLD,
         );
 
-        if (options.saveSnapshot) {
-            deps.snapshotStore.appendIfDue(deps.getAllTrades(), currentGetDeviation);
+        if (start.saveSnapshot) {
+            deps.snapshotStore.appendIfDue(start.trades, currentGetDeviation);
         }
 
-        const hasContent = dashboardData.watchlistHits.length > 0
-            || dashboardData.newTradeKeys.length > 0
-            || dashboardData.priceDrops.length > 0;
-
-        if (!hasContent || !baseline) {
-            return dashboardData.newTradeKeys;
-        }
-
-        const toggleButton = document.querySelector(DASHBOARD_TOGGLE_SELECTOR);
-        toggleButton?.classList.remove('hidden');
-
-        const newKeys = new Set(dashboardData.newTradeKeys);
-        const newTrades = deps.getAllTrades().filter(trade => newKeys.has(getTradeKey(trade)));
-        renderDashboard(dashboardData, newTrades);
-        return dashboardData.newTradeKeys;
+        // Without a baseline (a first visit) only the new trades can be shown
+        shown = { data: baseline ? dashboardData : undefined };
+        deps.setLocalNewTrades(dashboardData.newTradeKeys);
+        renderDashboard(shown.data);
     }
 
-    return { showDashboard, toggleDashboard: toggleDashboardBanner, dismissDashboard: dismissDashboardBanner };
+    return {
+        showDashboard,
+        update: () => { if (shown) { renderDashboard(shown.data); } },
+    };
 }
 
 /** Dismiss the dashboard banner */
 function dismissDashboardBanner(): void {
-    const dashboard = document.querySelector(DASHBOARD_SELECTOR);
-    if (dashboard) {
-        dashboard.classList.add('hidden');
-    }
-}
-
-/** Toggle the dashboard banner visibility */
-function toggleDashboardBanner(): void {
-    const dashboard = document.querySelector(DASHBOARD_SELECTOR);
-    if (dashboard) {
-        dashboard.classList.toggle('hidden');
-    }
+    document.querySelector(DASHBOARD_SELECTOR)?.classList.add('hidden');
 }

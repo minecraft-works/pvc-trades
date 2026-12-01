@@ -7,18 +7,17 @@
 
 import { DIALOG_IDS, SELECTORS } from '../constants.js';
 import type { DashboardUIHandler } from '../dashboard/dashboard-ui.js';
-import { createDashboardUIHandler } from '../dashboard/dashboard-ui.js';
 import { setupDialogBackdropClose } from '../dialogs/index.js';
 import type { FavoritesUIHandler } from '../favorites/index.js';
 import { createFavoritesUIHandler } from '../favorites/index.js';
 import type { ShopMapDialogHandler } from '../map/index.js';
 import { createShopMapDialogHandler } from '../map/index.js';
-import { updateClearButtonVisibility } from '../search/index.js';
 import { summarizeOwner, summarizeShopAt } from '../search/shop-filter.js';
-import { favoritesStore, getConfig, snapshotStore } from '../stores/index.js';
-import type { App } from './app.js';
+import { favoritesStore, getConfig } from '../stores/index.js';
+import type { App, Dashboard } from './app.js';
 import { openCartDialog } from './cart-setup.js';
 import { getElement } from './dom.js';
+import { loadOnce } from './load-once.js';
 
 /**
  * Load the watchlist and create its UI
@@ -39,20 +38,25 @@ export function createFavorites(app: App): FavoritesUIHandler {
 }
 
 /**
- * Create the daily deals dashboard
+ * Create the daily deals dashboard: its code and the snapshot store load on
+ * demand (app/dashboard-setup.ts) when it is first shown
  * @param app - The app's handlers
- * @returns The dashboard UI handler
+ * @returns Shows and updates the dashboard
  */
-export function createDashboard(app: App): DashboardUIHandler {
-    return createDashboardUIHandler({
-        getAllTrades: () => app.dataLoader.getAllTrades(),
-        getDeviation: () => app.dataLoader.getDeviation(),
-        search: () => app.search.search(),
-        showNewTrades: () => { app.quickSearch.showNewTrades(); },
-        updateClearButtonVisibility,
-        snapshotStore,
-        favoritesStore,
-    });
+export function createDashboard(app: App): Dashboard {
+    let ui: DashboardUIHandler | undefined;
+    const load = loadOnce(() => import('./dashboard-setup.js'));
+    return {
+        show: (options) => {
+            // The data of this moment: a refresh may land while the code loads
+            const start = { ...options, trades: app.dataLoader.getAllTrades(), getDeviation: app.dataLoader.getDeviation() };
+            load().then(({ createDashboardUI }) => {
+                ui ??= createDashboardUI(app);
+                ui.showDashboard(start);
+            }).catch((error: unknown) => { console.warn('Failed to load the dashboard:', error); });
+        },
+        update: () => { ui?.update(); },
+    };
 }
 
 /**
@@ -84,8 +88,10 @@ export function setupDialogs(app: App): void {
         void app.exchangeRates.open();
     });
 
-    // Dashboard toggle
-    document.querySelector('#open-dashboard')?.addEventListener('click', () => app.dashboardUI.toggleDashboard());
+    // Dashboard toggle (the button shows once the dashboard has something to show)
+    document.querySelector('#open-dashboard')?.addEventListener('click', () => {
+        document.querySelector('#deals-dashboard')?.classList.toggle('hidden');
+    });
 
     // Map dialog
     const mapDialog = document.querySelector<HTMLDialogElement>(SELECTORS.MAP_DIALOG);

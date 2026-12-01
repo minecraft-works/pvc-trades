@@ -3,9 +3,9 @@
  *
  * Fetches the hourly price moves of all pairs from the history Worker's
  * `/trends` (ADR-029), turns each into the arrow a trade row shows, and
- * fetches again soon after each hourly snapshot (trends-schedule.ts) while
+ * fetches again soon after each hourly snapshot (snapshot-updates.ts) while
  * the page is visible. Loaded on demand after the first data load
- * (app/price-trends.ts), so it stays out of the initial bundle.
+ * (app/history-updates.ts), so it stays out of the initial bundle.
  *
  * @module history/trends-client
  */
@@ -13,9 +13,10 @@
 import { z } from 'zod/mini';
 
 import { PRICE_TRENDS } from '../constants.js';
-import { createVisibilityPoller, type VisibilityPoller, type VisibilitySource } from '../polling/visibility-poller.js';
+import type { VisibilityPoller, VisibilitySource } from '../polling/visibility-poller.js';
 import type { RowTrend } from '../types.js';
-import { isStaleTrend, nextTrendsFetchAt, TRENDS_SCHEDULE } from './trends-schedule.js';
+import { followSnapshots, serverTimeOf,type SnapshotAnswer } from './snapshot-updates.js';
+import { TRENDS_SCHEDULE } from './trends-schedule.js';
 
 /**
  * Response of `GET /trends`: change in percent per `"<item>|<currency>"` from
@@ -38,15 +39,8 @@ export interface TrendsUpdate {
     readonly trends: ReadonlyMap<string, RowTrend>;
 }
 
-/** An answer of `/trends` */
-export interface TrendsAnswer extends TrendsUpdate {
-    /**
-     * The server's time from the `Date` header (milliseconds), undefined
-     * without one. An edge-cached answer may carry the time it was made: off by
-     * at most the cache lifetime (6 minutes), against client clocks off by hours.
-     */
-    readonly serverTime: number | undefined;
-}
+/** An answer of `/trends`, with the server's time (see {@link SnapshotAnswer}) */
+export interface TrendsAnswer extends TrendsUpdate, SnapshotAnswer {}
 
 /**
  * The arrow for a pair's change over the last hour: none below
@@ -82,8 +76,7 @@ export async function fetchTrends(baseUrl: string, send: typeof fetch = fetch): 
             const trend = toRowTrend(changePct);
             return trend ? [[key, trend] as const] : [];
         }));
-        const serverTime = new Date(response.headers.get('Date') ?? '').getTime();
-        return { trends, to: parsed.data.to, serverTime: Number.isFinite(serverTime) ? serverTime : undefined };
+        return { trends, to: parsed.data.to, serverTime: serverTimeOf(response) };
     } catch {
         return undefined;
     }
@@ -105,43 +98,17 @@ export interface TrendUpdatesOptions {
 
 /**
  * Fetch the trends now and again after each snapshot, while the page is
- * visible; drop them once they are too old (checked at once when the page is
- * shown again). Timing uses the server's clock, estimated from each answer,
- * so a client clock that is off neither keeps old arrows nor hides new ones.
+ * visible; drop them once they are too old to stand for the last hour
+ * (followSnapshots(), on the server's clock).
  * @param options - Worker URL, change callback and test seams
  * @returns The poller (started), to stop the updates
  */
 export function startTrendUpdates(options: TrendUpdatesOptions): VisibilityPoller {
-    const clientNow = options.now ?? Date.now;
-    // Server time minus client time
-    let offset = 0;
-    const now = (): number => clientNow() + offset;
-    let due = 0;
-    let shown: number | undefined;
-    let misses = 0;
-
-    const poller = createVisibilityPoller({
-        intervalMs: TRENDS_SCHEDULE.CHECK_MS,
+    return followSnapshots({
+        load: () => fetchTrends(options.baseUrl, options.fetch),
+        maxAgeMs: TRENDS_SCHEDULE.MAX_AGE_MS,
+        onChange: (answer) => { options.onChange(answer && { to: answer.to, trends: answer.trends }); },
         ...(options.document && { document: options.document }),
-        run: async () => {
-            if (shown !== undefined && isStaleTrend(shown, now())) {
-                shown = undefined;
-                options.onChange(undefined);
-            }
-            if (now() < due) { return; }
-            const update = await fetchTrends(options.baseUrl, options.fetch);
-            if (update?.serverTime !== undefined) { offset = update.serverTime - clientNow(); }
-            if (update && !isStaleTrend(update.to, now()) && (shown === undefined || update.to > shown)) {
-                shown = update.to;
-                misses = 0;
-                options.onChange({ to: update.to, trends: update.trends });
-            } else {
-                misses++;
-            }
-            due = nextTrendsFetchAt({ to: shown, now: now(), misses });
-        },
+        ...(options.now && { now: options.now }),
     });
-    poller.start();
-    void poller.pollNow();
-    return poller;
 }

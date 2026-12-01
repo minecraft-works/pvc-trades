@@ -202,7 +202,7 @@ export interface QuickFilters {
     readonly bestPerItem: boolean;
     /** Only trades that buy or sell a filled shulker box */
     readonly shulkersOnly: boolean;
-    /** Only trades that are new since the last visit */
+    /** Only the new trades: those that appeared in the last 24 hours (ADR-034) */
     readonly newOnly: boolean;
 }
 

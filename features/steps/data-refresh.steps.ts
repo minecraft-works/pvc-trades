@@ -12,6 +12,7 @@ import {
     setupFastRefreshConfig,
 } from '../../tests/helpers/data-refresh-mocks';
 import { SHOPS_OR_DATA_ROUTE_REGEX } from '../../tests/helpers/endpoints';
+import { mockConfigRoute, type TestConfigOverrides } from '../../tests/helpers/test-config';
 import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
 import { waitForAnimationFrames } from './helpers/page';
@@ -22,6 +23,7 @@ import { waitForAnimationFrames } from './helpers/page';
 
 const SELECTOR_TRADE_ROW = '.trade-row';
 const SELECTOR_NEW_TRADE = '.trade-row.new-item, .trade-row[data-new="true"]';
+const HISTORY_URL = 'https://pvc-history.minecraft-works.workers.dev/';
 
 /** Shop data mock of each page, to add trades and count fetches */
 const dataMocks = new WeakMap<Page, DynamicDataMock>();
@@ -79,22 +81,37 @@ function itemType(itemName: string): string {
     return itemName.toUpperCase().replaceAll(' ', '_');
 }
 
-// ============================================================================
-// GIVEN Steps
-// ============================================================================
-
-Given('the app is loaded with dynamic mock data', async ({ page }) => {
+/**
+ * Load the app with the dynamic shop data mock, refreshing every minute on Playwright's clock
+ * @param page
+ * @param config - Config overrides, e.g. a history Worker
+ */
+async function loadWithDynamicData(page: Page, config: TestConfigOverrides): Promise<void> {
     const mock = createDynamicDataMock();
     dataMocks.set(page, mock);
 
     // Refresh timers run on Playwright's clock, so scenarios fast-forward instead of waiting
     await page.clock.install();
     await setupColoredTileMocks(page);
-    await setupFastRefreshConfig(page, 60_000);
+    await mockConfigRoute(page, { dataRefreshMs: 60_000, ...config });
     await setupDynamicDataMock(page, mock);
 
     await page.goto('/');
     await expect(page.locator(SELECTOR_TRADE_ROW).first()).toBeVisible();
+    // The dashboard loads on demand after the rows show and saves the snapshot of this first visit: later visits compare with it
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('shop-trades-snapshot-dev4')), { message: 'saved snapshot' }).not.toBeNull();
+}
+
+// ============================================================================
+// GIVEN Steps
+// ============================================================================
+
+Given('the app is loaded with dynamic mock data', async ({ page }) => {
+    await loadWithDynamicData(page, {});
+});
+
+Given('the app is loaded with dynamic mock data and price history', async ({ page }) => {
+    await loadWithDynamicData(page, { historyUrl: HISTORY_URL });
 });
 
 Given('there are {int} trades initially', async ({ page }, expectedCount: number) => {

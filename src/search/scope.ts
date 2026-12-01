@@ -70,8 +70,8 @@ export const TRADE_FILTERS: readonly TradeFilterSpec[] = [
         title: 'Only trades that buy or sell a filled shulker box',
     },
     {
-        key: 'newOnly', param: 'new', label: 'New', menuLabel: 'New since last visit',
-        title: 'Only trades that are new since your last visit',
+        key: 'newOnly', param: 'new', label: 'New (24 h)', menuLabel: 'New in the last 24 hours',
+        title: 'Trades that appeared in the last 24 hours',
     },
 ];
 
