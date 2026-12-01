@@ -181,8 +181,10 @@ test.describe('Trade filters', () => {
 
         await page.locator(WANT).click();
         await page.evaluate(() => { (globalThis as unknown as { showKeyboard: (height: number) => void }).showKeyboard(400); });
-        const menu = await page.locator(WANT_MENU).boundingBox();
-        expect((menu?.y ?? 0) + (menu?.height ?? 0)).toBeLessThanOrEqual(400);
+        await expect.poll(async () => {
+            const menu = await page.locator(WANT_MENU).boundingBox();
+            return (menu?.y ?? 0) + (menu?.height ?? 0);
+        }).toBeLessThanOrEqual(400);
     });
 
     // A phone's menu takes the room down to the screen's bottom when it needs it, so the
