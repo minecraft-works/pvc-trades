@@ -9,7 +9,7 @@ layout and conventions; this document explains how the parts work together.
 ```
 GitHub Pages (static: index.html, JS, CSS, sw.js, public/*.json, icons, manifest)
         │
-Browser ├── shop data ─► pvc-shops Worker ──► map server /shops/data.json         (60 s refresh while visible, ETag/304)
+Browser ├── shop data ─► pvc-shops Worker ──► map server /shops/data.json + mapper admin shops (60 s refresh while visible, ETag/304)
         ├── players ───► pvc-players Worker ► map server /maps/tiles/players.json (SSE /stream while a map is open, polling fallback)
         ├── history ───► pvc-history Worker ► D1 (written hourly by GitHub Actions) (trade details, optional)
         ├── reports ───► pvc-telemetry Worker ► Workers Analytics Engine            (one beacon per sampled view, optional)

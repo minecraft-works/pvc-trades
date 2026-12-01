@@ -15,7 +15,7 @@ Cloudflare Workers (`workers/`) and the map server:
 
 | Data | Source | Config (`public/config.json`) |
 |------|--------|--------|
-| Shop trades | `workers/shops` (`pvc-shops`): proxies `…/shops/data.json` with CORS, ETag/304 | `dataUrl`, `dataRefreshMs` |
+| Shop trades | `workers/shops` (`pvc-shops`): proxies `…/shops/data.json` with CORS, ETag/304, and appends the admin shops from the mapper (ADR-024) | `dataUrl`, `dataRefreshMs` |
 | Live players | `workers/players` (`pvc-players`): `…/maps/tiles/players.json`; `GET /stream` pushes changes as SSE (ADR-027) | `VITE_PLAYERS_URL` (default in `src/map/players.ts`), `squaremap.playerRefreshMs` |
 | Price history | `workers/history` (`pvc-history`): read-only D1 API, written hourly by `scripts/history-snapshot.ts` (ADR-029) | `historyUrl` (optional: unset hides it) |
 | Telemetry | `workers/telemetry` (`pvc-telemetry`): `POST /collect` into Analytics Engine (ADR-028) | `telemetryUrl` (optional: unset sends nothing) |
@@ -218,8 +218,10 @@ Rules:
   refresh's abort only cancels that request.
 - **Admin shops:** owner `ADMIN_SHOP_OWNER` (`Server Admins`), the server's
   spawn shops. Their `stock` is a placeholder for unlimited: rank by
-  `getRealStock()`, never `displayStock` (ADR-024). The shops Worker in this
-  repository does not add them; tests use `tests/helpers/admin-shop-mocks.ts`.
+  `getRealStock()`, never `displayStock` (ADR-024). The shops Worker appends
+  them from the mapper (`workers/shops/admin-shops.ts`: weekly, cached in KV,
+  mapper URL is the `ADMIN_SHOPS_URL` secret); tests use
+  `tests/helpers/admin-shop-mocks.ts`.
 - **Bundle budget:** initial JS ~67 kB gzip (~57.3 kB brotli); `size-limit`
   fails CI above 58 kB brotli, and above 3 kB for `sw.js` (~2 kB). Prefer
   small in-house code over new runtime dependencies, and load features on
