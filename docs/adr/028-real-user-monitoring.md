@@ -80,7 +80,7 @@ must match the client are duplicated with a comment.
 
 | Field | Purpose | Why it is not personal |
 |-------|---------|------------------------|
-| `b` build id | Compare builds, find regressions | The git short SHA of the deploy |
+| `b` build id | Compare builds, find regressions | The content hash of the main chunk (`index-<hash>.js`), so it changes exactly when the code does; `dev` off a build |
 | `d` `m`/`d` | Touch or other device | Two values |
 | `c` connection | Slow-network context | `slow-2g`/`2g`/`3g`/`4g` or absent |
 | `nav` navigation type | Tell reloads and bfcache from loads | One of six values |
