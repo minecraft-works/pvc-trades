@@ -12,6 +12,7 @@ import path from 'node:path';
 
 import type { BrowserContext, Page } from '@playwright/test';
 
+import { encodeShare } from '../src/cart/share-codec';
 import { STORAGE_KEYS } from '../src/constants';
 import { HISTORY_ROUTE_PATTERN, PLAYERS_ROUTE_PATTERN, TELEMETRY_ROUTE_PATTERN } from './helpers/endpoints';
 import { expect, test } from './helpers/global-setup';
@@ -245,6 +246,23 @@ test.describe('Progressive Web App', () => {
         await expect(page.locator('.trade-row')).toHaveCount(2);
         await expect(page.locator('.trade-row')).toHaveCount(3);
         await expect.poll(() => snapshotTradeCount(page)).toBe(3);
+    });
+
+    test('opens a cart link with the current trades, not with the stored copy', async ({ page }) => {
+        await storeShopData(page);
+        const key = await page.locator('.add-to-cart-btn[data-trade-key*="Diamond"]').first().getAttribute('data-trade-key');
+        const link = await encodeShare({ i: [[key ?? '', 1]] });
+
+        // The stored copy has 10 diamonds in stock; the refresh that follows has 3
+        startWithStoredCopy(network);
+        await page.goto('about:blank');
+        await page.goto(`./#cart=${link ?? ''}`);
+        await page.locator('#cart-import-dialog').getByRole('button', { name: 'Import' }).click();
+
+        await expect.poll(() => page.evaluate((cartKey) => {
+            const cart = JSON.parse(localStorage.getItem(cartKey) ?? '[]') as { trade: { stock: number } }[];
+            return cart.map(item => item.trade.stock);
+        }, STORAGE_KEYS.CART)).toEqual([3]);
     });
 
     test('offers a reload when a new version is installed, and switches to it', async ({ page }) => {

@@ -33,7 +33,8 @@ export async function openSharedLink(text: string, app: App): Promise<void> {
         showToast({ message: 'This cart link is invalid or too long', tone: 'alert' });
         return;
     }
-    await app.dataLoader.whenLoaded();
+    // A stored copy is only shown until the refresh that follows: the link is matched with current trades
+    await app.dataLoader.whenFresh();
     const resolved = resolveShare(payload, {
         byKey: key => app.dataLoader.getTradeByKey(key),
         all: () => app.dataLoader.getAllTrades(),
