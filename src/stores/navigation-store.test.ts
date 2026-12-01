@@ -225,6 +225,35 @@ describe('NavigationStore', () => {
         });
     });
 
+    describe('loadView', () => {
+        test('restores a manual view of the nether', () => {
+            localStorageMock._setStore({ [STORAGE_KEYS.NAV_VIEW_WORLD_MODE]: 'manual', [STORAGE_KEYS.NAV_VIEW_WORLD]: 'the_nether' });
+            navigationStore.loadView();
+            expect(navigationStore.viewWorldMode).toBe('manual');
+            expect(navigationStore.viewWorld).toBe('the_nether');
+        });
+
+        test('leaves the world to the player in auto mode', () => {
+            localStorageMock._setStore({ [STORAGE_KEYS.NAV_VIEW_WORLD_MODE]: 'auto', [STORAGE_KEYS.NAV_VIEW_WORLD]: 'the_nether' });
+            navigationStore.loadView();
+            expect(navigationStore.viewWorldMode).toBe('auto');
+            expect(navigationStore.viewWorld).toBe('overworld');
+        });
+
+        test('ignores values that are not a mode or a world', () => {
+            localStorageMock._setStore({ [STORAGE_KEYS.NAV_VIEW_WORLD_MODE]: 'manual', [STORAGE_KEYS.NAV_VIEW_WORLD]: 'the_void' });
+            navigationStore.loadView();
+            expect(navigationStore.viewWorldMode).toBe('manual');
+            expect(navigationStore.viewWorld).toBe('overworld');
+        });
+
+        test('keeps the defaults without a saved view', () => {
+            navigationStore.loadView();
+            expect(navigationStore.viewWorldMode).toBe('auto');
+            expect(navigationStore.viewWorld).toBe('overworld');
+        });
+    });
+
     // ========================================================================
     // Player Position
     // ========================================================================

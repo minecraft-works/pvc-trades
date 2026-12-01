@@ -8,6 +8,12 @@ import functional from 'eslint-plugin-functional';
 import jsdoc from 'eslint-plugin-jsdoc';
 import regexp from 'eslint-plugin-regexp';
 import oxlint from 'eslint-plugin-oxlint';
+import { spawnSync } from 'node:child_process';
+
+// oxlint can run here. Outside CI an OS policy (e.g. Windows Smart App Control) may block its native
+// binary; scripts/run-oxlint.ts then skips it, and ESLint keeps oxlint's rules on instead (ADR-025).
+const oxlintRuns = process.env.CI !== undefined
+    || spawnSync(process.execPath, ['node_modules/oxlint/bin/oxlint', '--version'], { stdio: 'ignore' }).status === 0;
 
 // Mutation guards — ban common AI drift patterns
 const MUTATION_GUARD_SELECTORS = [
@@ -723,5 +729,5 @@ export default tseslint.config(
         }
     },
     // Last: switch off the ESLint rules that oxlint (.oxlintrc.json) already enforces, per file override
-    ...(await oxlint.buildFromConfigFile('./.oxlintrc.json'))
+    ...(oxlintRuns ? await oxlint.buildFromConfigFile('./.oxlintrc.json') : [])
 );
