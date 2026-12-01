@@ -286,7 +286,11 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             if (!parsed.success) { throw new Error('Invalid mapping rules format'); }
             return parsed.data;
         });
+        // The pipeline also reads the core blocks and block conversions from their stores: without them
+        // the prices and deals would depend on which file arrived first
+        const inputsLoaded = Promise.all([rulesRequest, loadFixedRatios(), loadBaseItems()]);
         const process = async (payload: string): Promise<ProcessedShopData | undefined> => {
+            await inputsLoaded;
             const processed = await processPayload(payload, await rulesRequest);
             return processed.kind === 'processed' ? processed.data : undefined;
         };
@@ -296,7 +300,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             cache,
             process,
         }));
-        const [shops, rules] = await Promise.all([dataRequest, rulesRequest, loadFixedRatios(), loadBaseItems()]);
+        const [shops, rules] = await Promise.all([dataRequest, rulesRequest, inputsLoaded]);
         if (!shops) {
             throw new Error('Failed to load shop data');
         }
