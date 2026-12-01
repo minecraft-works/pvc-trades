@@ -65,6 +65,11 @@ Keep the initial bundle small and load heavy features on demand.
     bundle, and prefetch after the first data load what is likely needed.
     A lazy entry may re-export several functions so that they share one
     chunk (`app/share-lazy.ts`); that is the only allowed re-export layer.
+    A module that two lazy chunks import becomes a chunk of its own, and
+    the first such chunk adds Vite's preload map (~0.15 kB brotli) to the
+    initial bundle: put what two chunks share, such as a few constants, in
+    `src/constants.ts` instead (`PRICE_TRENDS`, shared by the chart and the
+    row trend arrows).
     The chunks of a build:
 
     | Chunk | Contents | Loaded |
@@ -79,6 +84,7 @@ Keep the initial bundle small and load heavy features on demand.
     | `player-feed` | Shared player stream/poller (ADR-027) | With a map |
     | `share-lazy` | Cart link codec, resolver, import dialog, Share (ADR-031) | First share, or a cart link in the address |
     | `price-history-view` | Price history chart (ADR-029) | With the trade details, when `historyUrl` is set |
+    | `trends-client` | Fetches the row trend arrows (ADR-029) | After the first load, when `historyUrl` is set |
     | `alert-notifier` | Price alert matching and delivery (ADR-030) | Once an item has alerts on |
     | `register` | Service worker registration (ADR-026) | After the first load, production builds |
     | `session`, `privacy-dialog`, `rum`, `web-vitals` | Telemetry (ADR-028) | After the first load with `telemetryUrl`; `rum` and `web-vitals` only for sampled or failing views |

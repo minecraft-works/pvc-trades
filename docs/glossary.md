@@ -168,6 +168,9 @@ A link that carries a cart in the URL fragment (`#cart=1z.…`): trade keys, qua
 ### Price History
 The median, minimum, offers and independent shops per (item, currency) pair over time, recorded hourly and shown as a 30-day chart in the trade details ([ADR-029](adr/029-price-history.md)).
 
+### Price Trend
+How a pair's median moved over the last 7 days: the median now against the one that held 7 days ago, in percent; below 3 % either way it is *steady*. Shown in the trade details and as a **trend arrow** after the item name in the trade rows (▼ cheaper, green; ▲ dearer, red; ▶ steady), which opens the chart. Pairs without enough history get none ([ADR-029](adr/029-price-history.md)).
+
 ### Toast
 A short message in the corner of the page (`showToast()`), optionally with an action button such as **Reload** or **Show**; announced to screen readers through a live region.
 
