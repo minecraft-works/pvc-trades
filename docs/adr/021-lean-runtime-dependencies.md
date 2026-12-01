@@ -47,23 +47,54 @@ Keep the initial bundle small and load heavy features on demand.
    bundle hit the 56 kB brotli limit). The Rates/Flips dialog
    (`dialogs/matrix-dialog.ts` with `flips-panel.ts` and
    `valuation/rate-presentation.ts`) and `valuation/flips.ts` are only needed
-   once the dialog opens, so they are separate chunks (~4.4 kB gzip).
-   `loadExchangeRates()` in `main.ts` imports them once; the dialog opens
-   when they have loaded. They are prefetched right after the first data
-   load, so in practice the dialog opens without a wait. Like Leaflet, other
-   modules may only type-import them.
+   once the dialog opens, so they are a separate chunk
+   (`exchange-rates-dialog`, ~4.5 kB gzip). `createExchangeRates()`
+   (`app/exchange-rates.ts`) imports it once; the dialog opens when it has
+   loaded. It is prefetched right after the first data load, so in practice
+   the dialog opens without a wait. Like Leaflet, other modules may only
+   type-import these modules.
 9. **Biome item rules on demand** (added 2026-11-28, ADR-023). The item
    lists of the 29 biomes (`search/biome-rules.ts`, ~1.6 kB gzip) load via
    `loadBiomeRules()` when the browser is idle after the first data load, or
-   earlier when a field menu opens or the URL has a biome; `main.ts` then
-   searches again. The catalogue of names stays in the initial bundle.
+   earlier when a field menu opens or the URL has a biome; the quick search
+   then searches again. The catalogue of names stays in the initial bundle.
+10. **Every feature the first render does not need is a lazy chunk** (added
+    2026-12, during the overhaul). The pattern: wrap the `import()` in
+    `loadOnce()` (`app/load-once.ts`: one shared load, retried after a
+    failure), keep only a small entry (and type imports) in the initial
+    bundle, and prefetch after the first data load what is likely needed.
+    A lazy entry may re-export several functions so that they share one
+    chunk (`app/share-lazy.ts`); that is the only allowed re-export layer.
+    The chunks of a build:
 
-`size-limit` (package.json) enforces the budget in CI.
+    | Chunk | Contents | Loaded |
+    |-------|----------|--------|
+    | `leaflet-src` | Leaflet | Idle after the first load, or when a map opens |
+    | `biome-rules` | Biome item rules (item 9) | Idle, a field menu, or a biome in the URL |
+    | `exchange-rates-dialog` | Rates and flips (item 8) | Prefetched after the first load |
+    | `trade-details` | Trade details dialog | Prefetched after the first load |
+    | `favorites-dialog` | Watchlist dialog and alert controls | Prefetched after the first load |
+    | `trade-context-menu-view` | Row context menu | Prefetched after the first load |
+    | `toast-view` | Toast rendering (`showToast()` is the entry) | First toast |
+    | `player-feed` | Shared player stream/poller (ADR-027) | With a map |
+    | `share-lazy` | Cart link codec, resolver, import dialog, Share (ADR-031) | First share, or a cart link in the address |
+    | `price-history-view` | Price history chart (ADR-029) | With the trade details, when `historyUrl` is set |
+    | `alert-notifier` | Price alert matching and delivery (ADR-030) | Once an item has alerts on |
+    | `register` | Service worker registration (ADR-026) | After the first load, production builds |
+    | `session`, `privacy-dialog`, `rum`, `web-vitals` | Telemetry (ADR-028) | After the first load with `telemetryUrl`; `rum` and `web-vitals` only for sampled or failing views |
+    | `shop-data.worker` | Shop data pipeline in a worker (ADR-032) | Started with the data loader |
+    | `shop-pipeline` | The same pipeline on the main thread | Only when the worker fails |
+
+`size-limit` (package.json) enforces the budget in CI: 58 kB brotli for the
+initial chunk, 3 kB for the service worker.
 
 ## Consequences
 
-- Initial JS: 132 kB â†’ 57 kB gzip (lit-html included); 62 kB gzip (53 kB
-  brotli) after the exchange rates dialog moved out, with more features.
+- Initial JS: 132 kB → 57 kB gzip (lit-html included); 62 kB gzip (53 kB
+  brotli) after the exchange rates dialog moved out, with more features. At
+  the end of the overhaul (December 2026) it is 67 kB gzip (57.3 kB brotli)
+  with the PWA, share links, price history, alerts, the player stream and
+  telemetry, whose code is almost all in the chunks above.
 - A new runtime dependency needs a size check (`npm run build` prints gzip
   sizes) and should be loaded on demand if it is not needed for the first
   render.
