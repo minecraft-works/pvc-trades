@@ -103,18 +103,18 @@ document.addEventListener('DOMContentLoaded', () => {
         getElement,
         renderHeader: () => renderer.renderHeader(),
         // After the first load and each refresh that brought new data: also the moment to check the price alerts
-        // and, at most hourly, the price trends
+        // and to start the price trend updates (once; they follow the hourly snapshots themselves)
         search: () => {
             search.search();
             favoritesUI.checkAlerts();
-            refreshPriceTrends();
+            startPriceTrends();
         },
         showDashboard: (options) => dashboardUI.showDashboard(options),
     });
     const quickSearch = createQuickSearch(app);
     const exchangeRates = createExchangeRates(app);
     const tradeDetails = createTradeDetailsLoader(app);
-    const refreshPriceTrends = createPriceTrends(app);
+    const startPriceTrends = createPriceTrends(app);
     void dataLoader.loadShops().then(() => {
         prefetchAfterLoad(app);
         telemetry.start();

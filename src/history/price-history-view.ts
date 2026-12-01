@@ -10,11 +10,11 @@
 
 import { html, nothing, render, type TemplateResult } from 'lit-html';
 
-import type { Trade } from '../types.js';
+import type { RowTrend, Trade } from '../types.js';
 import { getPairPrice, type PairLot } from '../valuation/item-identity.js';
 import { fetchHistory, type PriceHistory } from './history-client.js';
 import { HISTORY } from './history-constants.js';
-import { type Trend, trendOf } from './price-trend.js';
+import { trendOf, valueAt } from './price-trend.js';
 import { buildSparkline } from './sparkline.js';
 
 /** Options for {@link renderPriceHistory} */
@@ -24,12 +24,25 @@ export interface PriceHistoryOptions {
     readonly historyUrl: string;
     /** Independent shops the latest point needs for a trend */
     readonly minShops: number;
+    /** The pair's change over the last hour as its trade row shows it, if it moved */
+    readonly hourTrend?: RowTrend | undefined;
+    /** Snapshot of the row trends: an older cached history is fetched again */
+    readonly snapshot?: number | undefined;
 }
 
 /** Chart size in SVG units; the template's viewBox and line repeat it */
 const WIDTH = 240;
 const HEIGHT = 56;
 const ARROWS = { up: '▲', down: '▼', flat: '▶' } as const;
+
+/** A change as shown: its direction and whole percent */
+interface Change {
+    readonly direction: 'up' | 'down' | 'flat';
+    readonly percent: number;
+}
+
+/** The changes below the heading: window in days and in words */
+const CHANGE_WINDOWS = [[1, '24 hours'], [HISTORY.TREND_DAYS, `${String(HISTORY.TREND_DAYS)} days`]] as const;
 
 // Small copies of the Rates tab's formatting (valuation/rate-presentation.ts): importing it
 // would split that module out of the exchange rates chunk and add a preload map to the app.
@@ -55,47 +68,75 @@ function currencyDisplayName(name: string): string {
 }
 
 /**
- * Trend in words, e.g. "▼ 12 % in 7 days"
- * @param trend - Trend, or undefined without enough history
- * @returns Visible text template and its plain-text equivalent
+ * A change in words, e.g. "▼ 12 % in 7 days"
+ * @param change - Change, or undefined without enough history
+ * @param period - Its window in words, e.g. "7 days"
+ * @returns Visible text template and its plain-text equivalent (empty without a change)
  */
-function describeTrend(trend: Trend | undefined): { readonly template: TemplateResult | typeof nothing; readonly text: string } {
-    if (!trend) { return { template: nothing, text: '' }; }
-    const { direction } = trend;
-    const days = `${String(HISTORY.TREND_DAYS)} days`;
+function describeChange(change: Change | undefined, period: string): { readonly template: TemplateResult | typeof nothing; readonly text: string } {
+    if (!change) { return { template: nothing, text: '' }; }
+    const { direction } = change;
     const flat = direction === 'flat';
-    const amount = flat ? `steady over ${days}` : `${String(Math.round(Math.abs(trend.changePct)))} % in ${days}`;
+    const amount = flat ? `steady over ${period}` : `${String(change.percent)} % in ${period}`;
     const spoken = flat ? nothing : html`<span class="visually-hidden">${direction}</span> `;
     return {
-        template: html` · <span class="trade-detail-history-trend trend-${direction}"><span aria-hidden="true">${ARROWS[direction]}</span> ${spoken}${amount}</span>`,
+        template: html`<span class="trade-detail-history-trend trend-${direction}"><span aria-hidden="true">${ARROWS[direction]}</span> ${spoken}${amount}</span>`,
         text: flat ? amount : `${direction} ${amount}`,
     };
+}
+
+/**
+ * The 24-hour and 7-day changes, from the points like the chart
+ * @param history - Recorded medians
+ * @param minShops - Independent shops needed for a trend
+ * @returns The changes there is enough history for
+ */
+function recentChanges(history: PriceHistory, minShops: number): ReturnType<typeof describeChange>[] {
+    return CHANGE_WINDOWS.flatMap(([windowDays, period]) => {
+        const trend = trendOf(history.points, { now: history.to, minShops, windowDays });
+        return trend ? [describeChange({ direction: trend.direction, percent: Math.round(Math.abs(trend.changePct)) }, period)] : [];
+    });
+}
+
+/**
+ * The line of recent changes under the heading
+ * @param changes - From {@link recentChanges}
+ * @returns The line, or nothing without changes
+ */
+function changesLine(changes: readonly ReturnType<typeof describeChange>[]): TemplateResult | typeof nothing {
+    if (changes.length === 0) { return nothing; }
+    const parts = changes.map((change, index) => (index === 0 ? change.template : html` · ${change.template}`));
+    return html`<span class="trade-detail-history-changes">${parts}</span>`;
 }
 
 /**
  * The chart, header and range line for a pair with history
  * @param history - Recorded medians
  * @param pair - This trade's pair and price
- * @param minShops - Independent shops needed for a trend
+ * @param options - Evidence threshold and the row's hourly trend
  * @returns Template, or undefined when the window has no median to draw
  */
-function historyTemplate(history: PriceHistory, pair: PairLot, minShops: number): TemplateResult | undefined {
+function historyTemplate(history: PriceHistory, pair: PairLot, options: PriceHistoryOptions): TemplateResult | undefined {
     const chart = buildSparkline(history.points, { width: WIDTH, height: HEIGHT, from: history.from, to: history.to, reference: pair.price });
     if (!chart.path) { return undefined; }
-    const trend = trendOf(history.points, { now: history.to, minShops });
     const unit = currencyDisplayName(pair.costName);
-    const latest = trend?.latest ?? history.points.findLast(point => point.median !== undefined)?.median;
+    const latest = valueAt(history.points, history.to) ?? history.points.findLast(point => point.median !== undefined)?.median;
     const heading = `${String(HISTORY.DEFAULT_DAYS)}-day median ${formatAmount(latest)} ${unit}`;
-    const trendText = describeTrend(trend);
+    const hour = describeChange(options.hourTrend, '1 hour');
+    const hourPart = options.hourTrend ? html` · ${hour.template}` : nothing;
+    const changes = recentChanges(history, options.minShops);
     const range = `low ${formatAmount(chart.low)}, high ${formatAmount(chart.high)}, this offer ${formatAmount(pair.price)} ${unit} each`;
-    const label = [`Price history of ${currencyDisplayName(pair.resultName)} in ${unit}: ${heading}`, trendText.text, range].filter(Boolean).join('; ');
+    const label = [`Price history of ${currencyDisplayName(pair.resultName)} in ${unit}: ${heading}`, hour.text, ...changes.map(change => change.text), range].filter(Boolean).join('; ');
     const updated = new Date(history.to * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     // Always defined here (a reference was given and there is a scale)
     const referenceY = chart.referenceY ?? HEIGHT;
 
     return html`
         <figure class="trade-detail-history-figure">
-            <figcaption class="trade-detail-history-heading">${heading}${trendText.template}</figcaption>
+            <figcaption class="trade-detail-history-heading">
+                ${heading}${hourPart}
+                ${changesLine(changes)}
+            </figcaption>
             <svg class="trade-detail-sparkline" viewBox="0 0 240 56" role="img" aria-label="${label}">
                 <title>${label}</title>
                 <line class="sparkline-reference" x1="0" x2="240" y1="${referenceY}" y2="${referenceY}"></line>
@@ -121,8 +162,9 @@ export async function renderPriceHistory(slot: HTMLElement, options: PriceHistor
         item: pair.resultName.toLowerCase(),
         currency: pair.costName.toLowerCase(),
         days: HISTORY.DEFAULT_DAYS,
+        snapshot: options.snapshot,
     });
-    const template = pair && history ? historyTemplate(history, pair, options.minShops) : undefined;
+    const template = pair && history ? historyTemplate(history, pair, options) : undefined;
     if (!slot.isConnected) { return; }
     if (template) {
         render(template, slot);

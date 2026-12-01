@@ -15,7 +15,7 @@ describe('fetchHistory', () => {
 
         const history = await fetchHistory({ baseUrl: BASE, item: 'diamond sword [sharpness 5]', currency: 'diamond', days: 30, fetch: send, now: NOW });
 
-        expect(send).toHaveBeenCalledWith('https://pvc-history.test/history?item=diamond+sword+%5Bsharpness+5%5D&currency=diamond&days=30');
+        expect(send).toHaveBeenCalledWith('https://pvc-history.test/history?item=diamond+sword+%5Bsharpness+5%5D&currency=diamond&days=30', { cache: 'no-cache' });
         expect(history).toEqual({
             from: 10, to: 20,
             points: [{ ts: 5, median: 14, min: 12, offers: 3, shops: 2 }, { ts: 15, median: undefined, min: undefined, offers: 0, shops: 0 }],
@@ -38,6 +38,20 @@ describe('fetchHistory', () => {
         await fetchHistory({ ...options, now: NOW + 60_000 });
         await fetchHistory({ ...options, now: NOW + 3_600_000 });
 
+        expect(send).toHaveBeenCalledTimes(2);
+    });
+
+    test('fetches again when the row trends are from a newer snapshot than the cached answer', async () => {
+        const send = vi.fn<typeof fetch>(() => answer({ from: 0, to: 7200, points: [] }));
+        send.mockImplementationOnce(() => answer({ from: 0, to: 3600, points: [] }));
+        const options = { baseUrl: BASE, item: 'newer', currency: 'diamond', days: 30, fetch: send };
+
+        await fetchHistory({ ...options, now: NOW, snapshot: 3600 });
+        const same = await fetchHistory({ ...options, now: NOW + 60_000, snapshot: 3600 });
+        const newer = await fetchHistory({ ...options, now: NOW + 120_000, snapshot: 7200 });
+
+        expect(same?.to).toBe(3600);
+        expect(newer?.to).toBe(7200);
         expect(send).toHaveBeenCalledTimes(2);
     });
 

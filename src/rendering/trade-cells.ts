@@ -29,7 +29,7 @@ export interface TradeRowView {
     readonly wantRegex: RegExp | undefined;
     readonly giveRegex: RegExp | undefined;
     readonly deal: DealDisplay;
-    /** The pair's 7-day price trend, if known */
+    /** The pair's change over the last hour, if it moved */
     readonly trend: RowTrend | undefined;
     readonly isFavorite: boolean;
     readonly starClass: string;
@@ -160,7 +160,7 @@ function infoButton(items: readonly (Item | undefined)[], side: 'result' | 'cost
  */
 function trendButton(trend: RowTrend | undefined): TemplateResult | typeof nothing {
     return trend
-        ? html`<button class="trend-icon trend-${trend.direction}" data-info="result" title="${trend.label}" aria-label="${trend.label}">${trend.arrow}</button>`
+        ? html`<button class="trend-icon trend-${trend.direction}" data-info="result" title="${trend.label}" aria-label="${trend.label}">${trend.text}</button>`
         : nothing;
 }
 

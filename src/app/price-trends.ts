@@ -1,39 +1,38 @@
 /**
- * The price trend arrows in the trade rows (ADR-029). The fetch and parsing
- * code (history/trends-client.ts) loads on demand after the first data load,
- * when a history Worker is configured; rows show arrows once it has answered.
+ * The price trend arrows in the trade rows (ADR-029). The fetch, parsing and
+ * update schedule (history/trends-client.ts) load on demand after the first
+ * data load, when a history Worker is configured; rows show arrows once it
+ * has answered, are rendered again with each new snapshot's trends, and lose
+ * them when they get too old.
  *
  * @module app/price-trends
  */
 
-import { PRICE_TRENDS } from '../constants.js';
 import { configStore } from '../stores/config-store.js';
 import { trendStore } from '../stores/trend-store.js';
 import type { App } from './app.js';
-import { loadOnce } from './load-once.js';
 
 /**
- * Create the trend refresher, to call after each data load that brought new data
+ * Create the trend starter, to call after each data load
  * @param app - The app's handlers
- * @returns Fetches the trends when there are none yet or they are older than
- *          {@link PRICE_TRENDS.REFRESH_MS}; failures leave the rows without arrows
+ * @returns Starts the trend updates once (a failed chunk load is retried on the next call)
  */
 export function createPriceTrends(app: App): () => void {
-    const load = loadOnce(() => import('../history/trends-client.js'));
-    let requestedAt = Number.NEGATIVE_INFINITY;
+    let started = false;
 
     return () => {
         const { historyUrl } = configStore.get();
-        const now = Date.now();
-        if (historyUrl === undefined || now - requestedAt < PRICE_TRENDS.REFRESH_MS) { return; }
-        requestedAt = now;
-        load()
-            .then(({ fetchTrends }) => fetchTrends(historyUrl))
-            .then((trends) => {
-                if (!trends || (trends.size === 0 && trendStore.isEmpty)) { return; }
-                trendStore.set(trends);
-                app.renderer.refreshRows();
-            })
-            .catch(() => { /* No arrows until the next try */ });
+        if (started || historyUrl === undefined) { return; }
+        started = true;
+        import('../history/trends-client.js')
+            .then(({ startTrendUpdates }) => startTrendUpdates({
+                baseUrl: historyUrl,
+                onChange: (update) => {
+                    const wasEmpty = trendStore.isEmpty;
+                    trendStore.set(update?.trends ?? new Map(), update?.to);
+                    if (!wasEmpty || !trendStore.isEmpty) { app.renderer.refreshRows(); }
+                },
+            }))
+            .catch(() => { started = false; });
     };
 }
