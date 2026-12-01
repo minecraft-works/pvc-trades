@@ -28,6 +28,12 @@ export interface StartupTracker {
      * @returns What to do now
      */
     advance: (source: DataSource, initial: boolean) => StartupStep;
+    /**
+     * Settles once the data is as current as the start of the visit gets: at a
+     * load with fresh data, else once the first refresh has settled (with fresh
+     * data, or failed); at once when it already has
+     */
+    whenFresh: () => Promise<void>;
 }
 
 /**
@@ -41,6 +47,7 @@ export function createStartupTracker(): StartupTracker {
     let loaded = false;
     let dashboardShown = false;
     let snapshotSaved = false;
+    const freshWaiters: (() => void)[] = [];
 
     return {
         advance: (source, initial) => {
@@ -51,7 +58,12 @@ export function createStartupTracker(): StartupTracker {
             const saveSnapshot = !snapshotSaved && fresh;
             dashboardShown ||= showDashboard;
             snapshotSaved ||= saveSnapshot;
+            // The dashboard shows at the same moment: the first data that is as current as it gets
+            if (dashboardShown) {
+                for (const resolve of freshWaiters.splice(0)) { resolve(); }
+            }
             return { showDashboard, saveSnapshot };
         },
+        whenFresh: () => (dashboardShown ? Promise.resolve() : new Promise<void>((resolve) => { freshWaiters.push(resolve); })),
     };
 }

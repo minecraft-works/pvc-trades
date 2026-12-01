@@ -80,8 +80,12 @@ export interface DataLoaderHandler {
     getValuation: () => Valuation | undefined;
     /** Return set of new trade keys for highlighting */
     getNewTradeKeys: () => ReadonlySet<string>;
-    /** Settles once the initial load has succeeded (after a Retry too); at once when it already has */
-    whenLoaded: () => Promise<void>;
+    /**
+     * Settles once the data shown is current: at once after a load with fresh data; after a load
+     * with the service worker's stored copy, once the refresh that follows has settled (fresh data,
+     * or offline). Waits for the initial load (after a Retry too)
+     */
+    whenFresh: () => Promise<void>;
     /** Keep refreshing while the page is hidden, every `ms`; undefined (the default) pauses refreshing while hidden */
     setHiddenRefreshMs: (ms: number | undefined) => void;
 }
@@ -106,8 +110,6 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
     let getDeviation = createDeviationCalculator(valuation);
     const newTradeKeys = new Set<string>();
     let refreshPoller: VisibilityPoller | undefined;
-    let loaded = false;
-    const loadWaiters: (() => void)[] = [];
     let lastUpdated: Readonly<Date> | undefined;
     /** Raw body of the last processed shop data, to skip refreshes that bring no changes */
     let lastPayload: string | undefined;
@@ -358,8 +360,6 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
                 globalThis.refreshShopData = refreshShopData;
             }
-            loaded = true;
-            for (const resolve of loadWaiters.splice(0)) { resolve(); }
         } catch (error) {
             console.error('Failed to load shop data:', error);
             showLoadError();
@@ -374,7 +374,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
         getDeviation: () => getDeviation,
         getValuation: () => valuation,
         getNewTradeKeys: (): ReadonlySet<string> => newTradeKeys,
-        whenLoaded: () => (loaded ? Promise.resolve() : new Promise<void>(resolve => { loadWaiters.push(resolve); })),
+        whenFresh: () => startup.whenFresh(),
         // Before the first load there is no poller yet; the alerts set this again on every check, also after that load
         setHiddenRefreshMs: (ms) => { refreshPoller?.setHiddenIntervalMs(ms); },
     };
