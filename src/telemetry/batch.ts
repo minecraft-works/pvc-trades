@@ -27,7 +27,7 @@ export interface VitalEvent {
 
 /** What is the same for every event of a page view */
 export interface BatchContext {
-    /** Build id of the app (`__BUILD_ID__`) */
+    /** Build id of the app (`buildIdFromUrl()`) */
     readonly build: string;
     /** `m` = touch device, `d` = other */
     readonly device: 'm' | 'd';

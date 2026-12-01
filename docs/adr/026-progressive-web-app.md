@@ -23,9 +23,10 @@ version (`SW_VERSION`, SHA-256 over the name and content of every precached
 file, including `index.html`) and injects the list, the version and the shops
 Worker URL (`dataUrl` of `public/config.json`). Nothing else varies, so
 `sw.js` changes exactly when what it precaches changes; a build that changes
-nothing it serves does not prompt users. (The app bundle embeds the git SHA as
-`__BUILD_ID__` for telemetry, so in practice every commit that is deployed is a
-new version.) The service worker has its own
+nothing it serves does not prompt users. (Nothing in the bundle may come from
+the commit: telemetry derives its build id at runtime from the content hash in
+the main chunk's file name, `src/telemetry/build-id.ts`, so a docs-only commit
+produces an identical `dist/`.) The service worker has its own
 `tsconfig.sw.json` (WebWorker types); `npm run typecheck` runs both.
 
 **Allow-list routing** (`src/pwa/sw-routes.ts`, pure, unit tested). Only GET
