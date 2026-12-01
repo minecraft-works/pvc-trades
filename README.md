@@ -202,22 +202,33 @@ history stays hidden and telemetry reports are dropped while those Workers answe
    (a token with *Account Analytics: Read*) in your shell; it is not used in CI.
 3. **Prepare the telemetry Worker:** enable Workers Analytics Engine on the account (the
    `pvc_rum` dataset is created on first write). The rate limit binding's `namespace_id`
-   (`1001` in `workers/telemetry/wrangler.toml`) must be unique in the account; change it
-   if another Worker uses it.
+   (`1001` in `workers/telemetry/wrangler.toml`, `1002` for its dev environment) must be
+   unique in the account; change it if another Worker uses it.
 4. **Deploy the Workers once by hand:** run the *Deploy Workers* workflow
    (workflow_dispatch). It applies the D1 migrations before deploying, which must happen
-   before the hourly *History Snapshot* workflow writes; later deploys run when
+   before the hourly *History Snapshot* workflow can write (until then it ends with a
+   notice saying so instead of failing); later deploys run when
    `workers/**` changes on `main`.
 5. **Check the workers.dev subdomain:** the URLs assume the account's subdomain is
    `minecraft-works` (`*.minecraft-works.workers.dev`). It is hard-coded in the CSP in
    `index.html`, in `public/config.json` (and `src/map/players.ts`) and in the test
    mocks (`tests/helpers/endpoints.ts`); on another account, update all of them. The
    history and telemetry Workers only accept the origins in their `ALLOWED_ORIGINS`
-   (`wrangler.toml`): the Pages site and localhost.
+   (`wrangler.toml`): the Pages site, and for the history Worker localhost too. The
+   telemetry Worker accepts localhost only in its dev environment
+   (`npx wrangler dev --env dev` in `workers/telemetry`), so Lighthouse CI and local
+   previews don't count as real users.
 6. **Keep scheduled workflows running:** GitHub disables scheduled workflows in a public
    repository after 60 days without activity, which stops the history snapshots (and the
-   weekly CodeQL and mutation runs). Re-enable them on the Actions tab (select the
-   workflow, *Enable workflow*); any commit resets the 60 days.
+   weekly CodeQL and mutation runs). For the history snapshots the history Worker can do
+   it for you: create a fine-grained personal access token for this repository with
+   *Actions: Read and write*, and store it as a Worker secret with
+   `cd workers/history && npx wrangler secret put GITHUB_DISPATCH_TOKEN`. Its hourly Cron
+   then turns the *History Snapshot* workflow on again and starts a run when the latest
+   snapshot is over 3 hours old and GitHub disabled the workflow (ADR-029). Otherwise,
+   and for the other workflows, re-enable them on the Actions tab (select the workflow,
+   *Enable workflow*); any commit resets the 60 days. The token expires: renew it
+   before then.
 7. **Enable the dependency graph** (Settings → Security / Code security): the
    *Dependency review* workflow fails without it.
 

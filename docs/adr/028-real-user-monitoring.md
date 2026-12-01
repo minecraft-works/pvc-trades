@@ -141,6 +141,10 @@ errors), against the account's 100k requests per day shared by all Workers.
   is advisory.
 - The Origin check and CORS only stop other *sites*; anything can still `curl` the
   Worker. The rate limit, the size cap and the validation bound the damage.
-- The dev server and `localhost` send reports too, with the build id `dev`
-  (the Worker allows `localhost` origins so it can be tested); the queries
-  exclude them.
+- The dev server and `localhost` send reports with the build id `dev`, but the
+  production Worker only accepts the site's origin (`ALLOWED_ORIGINS` in
+  `wrangler.toml`): Lighthouse CI and local previews serve the production build
+  on `localhost` and would otherwise count as real users. To test the Worker
+  locally, `npx wrangler dev --env dev` (in `workers/telemetry`) accepts
+  `http://localhost:5173` and `:4173`, with a dataset of its own
+  (`pvc_rum_dev`).

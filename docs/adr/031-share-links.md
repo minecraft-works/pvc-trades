@@ -81,7 +81,8 @@ dialog are in the initial bundle (`src/app/share-setup.ts`, about +0.4 kB brotli
 else is one lazy chunk (`src/app/share-lazy.ts`: codec, resolver, share handler, link
 handler, import dialog), loaded on first use (ADR-021); a link in the address starts loading
 it at once, in parallel with the shop data. The link handler waits for the data loader's
-`whenLoaded()`.
+`whenFresh()`: when the visit starts with the service worker's stored copy (ADR-026), that
+waits for the refresh that follows, so a link is matched with the trades sold now.
 
 ### Not built yet: stop order
 

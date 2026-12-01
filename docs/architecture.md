@@ -39,11 +39,16 @@ Before anything else, `setupTelemetry()` installs the error buffer and
 1. **Share fragment.** `setupShare()` reads `#cart=…` and removes it with
    `history.replaceState` before the URL sync starts, so no history entry
    keeps it. The lazy `share-lazy` chunk starts loading at once; the import
-   dialog waits for `dataLoader.whenLoaded()` (ADR-031).
+   dialog waits for `dataLoader.whenFresh()` (ADR-031): after a stored copy,
+   until the refresh that follows has settled.
 2. **Files.** The data loader loads `config.json`, `core_currencies.json`,
    `block_conversions.json` and `trade_conversions.json` alongside the shop
    data (`dataUrl`, which waits only for the config). Every file is validated
-   with zod/mini `safeParse`.
+   with zod/mini `safeParse`. The shop data request uses the default cache
+   mode, so the service worker answers with its stored copy at once; a copy
+   that fails to process is requested again with `no-cache` (network first),
+   and so is Retry after a load error (`fetchInitialShopData()`,
+   `data-loader/shop-fetch.ts`).
 3. **Worker pipeline** (ADR-032). The response body goes to a module worker
    (`data-loader/shop-data.worker.ts`, started when the loader is created).
    `shop-pipeline.ts` parses and validates the payload, turns each recipe into
@@ -52,7 +57,9 @@ Before anything else, `setupTelemetry()` installs the error buffer and
    settings the pipeline needs (config, core blocks, block conversions,
    mapping rules) are sent with each request (`PipelineSettings`). Trades come
    back in messages of 1,000, then the price tables. Without a working worker
-   (no `Worker`, blocked script, 15 s timeout on the first load) the same
+   (no `Worker`, blocked script, or no answer within
+   `SHOP_WORKER.PROCESS_TIMEOUT_MS`, 15 s: the worker's own limit, apart from
+   the refresh's abort signal) the same
    pipeline runs on the main thread from the lazy `shop-pipeline` chunk.
 4. **Valuation** (`src/valuation/`, ADR-019), computed in the worker:
    - trades are converted to **base units** (a block that crafts back into
@@ -73,7 +80,11 @@ Before anything else, `setupTelemetry()` installs the error buffer and
    (below), then `search-sort` filters and sorts, and `trade-renderer` renders
    the rows into the virtual list (ADR-007; an ARIA grid with
    `aria-rowcount`/`aria-rowindex`, the header is row 1). The search callback
-   also runs the watchlist's price alert check.
+   also runs the watchlist's price alert check. When the data is the service
+   worker's stored copy, the dashboard and its snapshot wait for the refresh
+   that follows at once (`data-loader/startup-tracker.ts`, ADR-026): fresh
+   data shows the dashboard and saves the snapshot; a failed refresh shows the
+   dashboard without saving one.
 6. **After the first load** the app prefetches Leaflet, the biome rules, the
    exchange rates, trade details, watchlist and context menu chunks when idle,
    registers the service worker (production builds) and starts telemetry.
@@ -193,7 +204,8 @@ Compares current trades with a baseline about a day old to show new trades,
 price drops (≥ `DASHBOARD.PRICE_DROP_THRESHOLD` percentage points) and
 watchlist hits (`dashboard/dashboard-data.ts`, pure; `dashboard-ui.ts`, DOM).
 
-- **Rolling snapshots** (`snapshotStore`): on each load a snapshot of every
+- **Rolling snapshots** (`snapshotStore`): on each load with fresh data (not
+  the service worker's stored copy) a snapshot of every
   trade's deviation and stock is appended if the last one is older than
   `DASHBOARD.SNAPSHOT_INTERVAL_MS` (1 h); snapshots older than
   `SNAPSHOT_MAX_AGE_MS` (30 h) are pruned.
@@ -221,10 +233,14 @@ worker post `open-search` to the page (ADR-030).
 - **Snapshot job** (`scripts/history-snapshot.ts`, `history-snapshot.yml`,
   hourly): runs the app's valuation code in Node on the live feed, summarises
   each (item, currency) pair (`valuation/market-summary.ts`) and writes only
-  changed rows (`valuation/history-diff.ts`) to D1 over its HTTP API.
+  changed rows (`valuation/history-diff.ts`) to D1 over its HTTP API. Before
+  the migrations ran it ends with a notice instead of failing.
 - **Worker** `workers/history`: read-only `GET /history?item=&currency=&days=`,
   cached at the edge (Workers Caching) and in the browser (ETag per
-  snapshot); a daily Cron prunes points older than two years.
+  snapshot); an hourly Cron prunes points older than two years (in its 03:xx
+  UTC run) and, with the `GITHUB_DISPATCH_TOKEN` secret, turns the snapshot
+  workflow on again and runs it when GitHub turned it off for inactivity
+  (`keep-alive.ts`).
 - **UI:** with `historyUrl` set, the trade details dialog loads the
   `price-history-view` chunk and draws the 30-day median, low/high and 7-day
   trend (`history/history-client.ts`, `price-trend.ts`, `sparkline.ts`).

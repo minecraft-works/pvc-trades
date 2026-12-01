@@ -20,7 +20,7 @@ import { coreBlocksStore } from '../src/stores/core-blocks-store';
 import { AppConfigSchema, BlockConversionsSchema, MappingRuleSchema, ShopDataSchema } from '../src/types';
 import { summarizeMarket } from '../src/valuation/market-summary';
 import { createD1Client } from './history/d1-client';
-import { runSnapshot } from './history/snapshot-job';
+import { missingTables, runSnapshot } from './history/snapshot-job';
 
 const DEFAULT_MIN_ITEM_SHOPS = 2;
 
@@ -66,7 +66,13 @@ if (process.argv.includes('--dry-run')) {
         databaseId: requireEnvironment('HISTORY_DATABASE_ID'),
         token: requireEnvironment('HISTORY_D1_TOKEN'),
     });
-    const result = await runSnapshot({ client, trades, minShops, now: Date.now(), model: HISTORY_MODEL_VERSION });
-    const kind = result.keyframe ? ' (keyframe)' : '';
-    console.log(`Snapshot ${String(result.ts)}${kind}: ${String(result.pairs)} pairs, ${String(result.changed)} rows written`);
+    const missing = await missingTables(client);
+    if (missing.length > 0) {
+        // Secrets set before the first Worker deploy: not a failure, every hourly run would fail until then
+        console.log(`::notice::The history database has no ${missing.join(', ')} table yet. Run the "Deploy Workers" workflow first (it applies the migrations); skipping.`);
+    } else {
+        const result = await runSnapshot({ client, trades, minShops, now: Date.now(), model: HISTORY_MODEL_VERSION });
+        const kind = result.keyframe ? ' (keyframe)' : '';
+        console.log(`Snapshot ${String(result.ts)}${kind}: ${String(result.pairs)} pairs, ${String(result.changed)} rows written`);
+    }
 }

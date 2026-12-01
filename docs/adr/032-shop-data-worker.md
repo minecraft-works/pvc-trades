@@ -101,11 +101,12 @@ Without `Worker`, when the policy or constructor throws, or when the worker
 fires `error`/`messageerror` (script blocked or missing), the processor runs
 the same pipeline on the main thread, loaded on demand
 (`shop-pipeline-*.js`), and stays there. The same happens when a worker stays
-silent (its script request hangs): each request carries an abort signal, and a
-timeout (`TimeoutError`) counts as a worker failure. A refresh uses its poll
-signal (`DATA_REFRESH.FETCH_TIMEOUT_MS`), the first load
-`SHOP_WORKER.FIRST_LOAD_TIMEOUT_MS` (15 s); any other abort (the poller
-stopped) only gives up that request. Invalid JSON is an error from the
+silent (its script request hangs): each request has a time limit of its own,
+`SHOP_WORKER.PROCESS_TIMEOUT_MS` (15 s), and only that limit counts as a worker
+failure. The caller's signal (a refresh's poll signal, whose
+`DATA_REFRESH.FETCH_TIMEOUT_MS` also covers the download) only gives up that
+request, so a slow download can't turn the worker off for the session.
+Invalid JSON is an error from the
 worker, not a worker failure, and fails the load or refresh as before.
 
 ## Results

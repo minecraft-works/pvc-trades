@@ -17,4 +17,22 @@ namespace_id = "1001"
 simple = { limit = 10, period = 60 }
 
 [vars]
-ALLOWED_ORIGINS = "https://minecraft-works.github.io,http://localhost:5173,http://localhost:4173"
+ALLOWED_ORIGINS = "https://minecraft-works.github.io"
+
+# Local testing: `npx wrangler dev --env dev` also accepts the dev server and `vite preview`.
+# Production doesn't: Lighthouse CI and local previews serve the production build on
+# localhost and would report as real users. An environment inherits neither bindings
+# nor vars, so they are repeated here (with a dataset of its own).
+[env.dev]
+
+[[env.dev.analytics_engine_datasets]]
+binding = "RUM"
+dataset = "pvc_rum_dev"
+
+[[env.dev.ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1002"
+simple = { limit = 10, period = 60 }
+
+[env.dev.vars]
+ALLOWED_ORIGINS = "http://localhost:5173,http://localhost:4173"

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, test, vi } from 'vitest';
 
 import worker, { type Env } from './index.js';
@@ -196,5 +198,31 @@ describe('telemetry worker: preflight and routing', () => {
 
         expect(response.status).toBe(405);
         expect(response.headers.get('Allow')).toBe('POST, OPTIONS');
+    });
+});
+
+/**
+ * The `ALLOWED_ORIGINS` of each `[…vars]` table in wrangler.toml
+ * @returns Origins by table name (`vars`, `env.dev.vars`)
+ */
+function allowedOriginsByTable(): Map<string, string[]> {
+    const toml = readFileSync(new URL('wrangler.toml', import.meta.url), 'utf8');
+    const origins = new Map<string, string[]>();
+    let table = '';
+    for (const line of toml.split(/\r?\n/)) {
+        table = /^\[(?<name>[\w.]+)\]$/.exec(line.trim())?.groups?.['name'] ?? table;
+        const value = /^ALLOWED_ORIGINS\s*=\s*"(?<origins>[^"]*)"/.exec(line.trim())?.groups?.['origins'];
+        if (value !== undefined) { origins.set(table, value.split(',').map(origin => origin.trim())); }
+    }
+    return origins;
+}
+
+describe('telemetry worker: configuration', () => {
+    test('production accepts only the site; localhost only in the dev environment', () => {
+        const origins = allowedOriginsByTable();
+
+        // Lighthouse CI and local previews serve the production build on localhost
+        expect(origins.get('vars')).toEqual([APP_ORIGIN]);
+        expect(origins.get('env.dev.vars')).toEqual(expect.arrayContaining(['http://localhost:5173', 'http://localhost:4173']));
     });
 });
