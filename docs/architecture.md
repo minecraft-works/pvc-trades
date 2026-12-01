@@ -236,21 +236,25 @@ worker post `open-search` to the page (ADR-030).
   changed rows (`valuation/history-diff.ts`) to D1 over its HTTP API. Before
   the migrations ran it ends with a notice instead of failing.
 - **Worker** `workers/history`: read-only `GET /history?item=&currency=&days=`
-  and `GET /trends` (the 7-day trend of every pair, `trends.ts`),
-  cached at the edge (Workers Caching) and in the browser (ETag per
+  and `GET /trends` (every pair that moved at least 3 % since the previous
+  hourly snapshot, `trends.ts`), cached at the edge (Workers Caching) and in the browser (ETag per
   snapshot); an hourly Cron prunes points older than two years (in its 03:xx
   UTC run) and, with the `GITHUB_DISPATCH_TOKEN` secret, turns the snapshot
   workflow on again and runs it when GitHub turned it off for inactivity
   (`keep-alive.ts`).
 - **UI:** with `historyUrl` set, the trade details dialog loads the
-  `price-history-view` chunk and draws the 30-day median, low/high and 7-day
-  trend (`history/history-client.ts`, `price-trend.ts`, `sparkline.ts`).
+  `price-history-view` chunk and draws the 30-day median, low/high, the
+  row's 1-hour change and the 24-hour and 7-day changes
+  (`history/history-client.ts`, `price-trend.ts`, `sparkline.ts`).
   Errors and empty answers hide the section (ADR-029).
-- **Trend arrows:** after the first data load, and on a data refresh at most
-  hourly, `app/price-trends.ts` loads the `trends-client` chunk, which fetches
-  `/trends` and turns each change into an arrow (`RowTrend`) in
+- **Trend arrows:** after the first data load, `app/price-trends.ts` loads
+  the `trends-client` chunk, which fetches `/trends` and turns each change
+  into an arrow with its percentage (`RowTrend`, e.g. ▼12%) in
   `stores/trend-store.ts`; the renderer then renders the visible rows again
-  (`refreshRows()`). A row reads its pair's arrow with `getRowTrend()`
+  (`refreshRows()`). While the page is visible it fetches again about 22
+  minutes after the next snapshot's hour (`trends-schedule.ts`), backs off
+  10–30 minutes while that snapshot is late, and drops trends more than two
+  hours old. A row reads its pair's arrow with `getRowTrend()`
   (`rendering/trade-row-status.ts`, the pair of `getPairPrice()`), and the
   arrow opens the trade details like the ℹ button. Failures leave the rows
   without arrows.

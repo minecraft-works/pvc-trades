@@ -122,49 +122,76 @@ with the most offers now (for a later watchlist trend).
 
 ### 5b. Trends of all pairs
 
-`GET /trends` → `{ to, trends: { "<item>|<currency>": <change in percent> } }`
-(`workers/history/trends.ts`): the 7-day trend of every pair that has one,
-for the trend arrows in the trade rows. Keys are the lowercase valuation
-names joined like the client's `getPairKey()`, so a row finds its pair with
-one map lookup; a flat object is the compact shape (gzip and brotli take out
-the repeated currency names, and it needs no nesting to look up).
+`GET /trends` → `{ from, to, trends: { "<item>|<currency>": <change in percent> } }`
+(`workers/history/trends.ts`): every pair whose median moved since the
+previous snapshot, for the trend arrows in the trade rows. `to` is the latest
+snapshot, `from` the one before (0 without one). Keys are the lowercase
+valuation names joined like the client's `getPairKey()`, so a row finds its
+pair with one map lookup; a flat object is the compact shape (gzip and brotli
+take out the repeated currency names, and it needs no nesting to look up).
 
-- **Same definition as the chart.** `trendOf()` over what `/history?days=30`
-  returns, with `minShops` 2 (the default `analysis.minIndependentShopsPerItem`
-  in `public/config.json`, a constant in the Worker): the median at the latest
-  snapshot (with at least 2 independent shops) against the median that held
-  7 days earlier, both in the current model; none when either is missing or
-  the 30-day window holds fewer than two medians. A unit test checks the two
-  agree pair by pair. Pairs without a trend are left out.
+- **The last hour** (2026-12; first 7 days, briefly 24 hours): the median at
+  the latest snapshot (with at least 2 independent shops, the default
+  `analysis.minIndependentShopsPerItem`, a constant in the Worker) against the
+  median that held at the previous snapshot, both in the current model. The
+  previous snapshot's time comes from the `snapshot` table, not `to` − 1 h,
+  so a late or skipped run compares with the snapshot actually before it.
+  When that one is more than 2 hours older than the latest (the job did not
+  run for a while) or belongs to another model, `trends` is empty: a change
+  over a longer gap would read as an hourly one. Points are only written at
+  snapshot times, so the result equals `trendOf()` over `/history?days=30`
+  with a one-hour window whenever there is no gap; a unit test checks the two
+  agree pair by pair.
+- **Only real moves:** with the step model most pairs did not change within
+  an hour (0 %), and a steady arrow on thousands of rows is clutter. Only
+  changes of at least 3 % either way are sent (`PRICE_TRENDS.FLAT_PCT`, a
+  copy in the Worker); the rows show no arrow for the others.
 - **Truncated, not rounded:** the change is sent truncated toward zero to one
-  decimal (`-12.37` → `-12.3`). The client reads it like the dialog: flat
-  below 3 % (`PRICE_TRENDS.FLAT_PCT`) and `Math.round(|x|)` for the label;
-  truncation keeps both decisions equal to the exact value, rounding would
-  not (2.96 would become 3.0).
-- **One query**, walking `pair` with a `CROSS JOIN` on the latest point (as
-  in §3) and only primary-key lookups per pair: the latest point, the median
-  at the trend's start, and an `EXISTS` for a second median in the window. A
-  unit test checks the plan has no scan of `price_point`. About five rows
-  read per pair. Every `ts` range has a single lower bound (`max()` of the
-  model start and the window's step; `/history` likewise): given two, SQLite
-  seeks to one and filters on the other, and seeking to the model start walked
-  the whole history before the window (1.5 s for 300 pairs of two years).
-  Tests time both endpoints with a long history before the window against
-  none.
-- **Caching** as `/history`: `ETag` per snapshot (a 304 costs the two
-  snapshot index lookups), the same `Cache-Control`, `Vary: Origin`, CORS,
-  Workers Caching. The URL takes no query string (400), so cache-busting
-  parameters can't force D1 reads, and the isolate keeps the latest answer
-  in memory, so a cache miss (another origin, a new isolate) reads D1 at most
-  once per snapshot per isolate.
-- Size: ~30 bytes per pair before compression.
+  decimal (`-12.37` → `-12.3`). The client reads it like the dialog: the
+  3 % threshold and `Math.round(|x|)` for the label; truncation keeps both
+  decisions equal to the exact value, rounding would not (2.96 would become
+  3.0).
+- **Two small queries.** The previous snapshot is one primary-key seek
+  (`max(ts)` below the latest, a single bound). The trends query walks `pair`
+  with a `CROSS JOIN` on the latest point (as in §3) and only primary-key
+  lookups per pair: the latest point, kept only when it is newer than the
+  previous snapshot (with the step model no other pair can have moved), and
+  the median at the previous snapshot. A unit test checks the plans have no
+  scan of `price_point` or `snapshot`. Every `ts` range has a single lower
+  bound (`/history` likewise): given two, SQLite seeks to one and filters on
+  the other, and seeking to the model start walked the whole history before
+  the window (1.5 s for 300 pairs of two years). Tests time both endpoints
+  with a long history before the window against none, and fail on a query
+  that walks the history. After a gap the trends query is skipped.
+- **Caching** as `/history` (`ETag` per snapshot, a 304 costs the two
+  snapshot index lookups, `Vary: Origin`, CORS, Workers Caching), but with
+  `Cache-Control: public, max-age=300, stale-while-revalidate=60`, so a new
+  snapshot reaches the rows within minutes. The URL takes no query string
+  (400), so cache-busting parameters can't force D1 reads, and the isolate
+  keeps the latest answer in memory, so a cache miss (another origin, a new
+  isolate) reads D1 at most once per snapshot per isolate.
+- Size: ~30 bytes per pair that moved, before compression.
 
-The client (`app/price-trends.ts`) fetches it after the first data load and
-again on a data refresh once the copy is an hour old, through the on-demand
-chunk `trends-client` (fetch, zod/mini validation, arrows; ~0.5 kB gzip). The
-rows only read a `Map` (`stores/trend-store.ts`); the initial bundle grew by
-0.19 kB brotli. A failed fetch or an invalid answer leaves the rows without
-arrows until the next try an hour later.
+The client (`app/price-trends.ts`) loads the on-demand chunk `trends-client`
+(fetch, zod/mini validation, arrows, schedule; ~0.9 kB gzip) after the first
+data load and starts the updates once. They run on the page's visibility
+poller (`polling/visibility-poller.ts`, a check a minute, none while hidden):
+
+- The first fetch is at once; the next at the expected time of the next
+  snapshot, `to` + 1 hour + 22 minutes (snapshots are stamped with their hour
+  and the workflow runs at :17), `history/trends-schedule.ts`.
+- An unchanged answer (the same `to`, also on a 304) or a failure backs off
+  10, 20, then 30 minutes at most. Requests revalidate (`cache: 'no-cache'`)
+  so the browser's copy never hides a new snapshot.
+- Trends whose snapshot is more than 2 hours old are dropped and the rows
+  rendered again without them, e.g. when the tab was hidden or the job is
+  late; showing the page checks this at once.
+- An answer without `from` (the 7-day answer of an older Worker) is rejected.
+
+The rows only read a `Map` (`stores/trend-store.ts`); the initial bundle grew
+by 0.19 kB brotli for the first arrows and stays within the budget (ADR-021).
+A failed fetch or an invalid answer leaves the rows without arrows until the
+next try.
 
 ### 6. Retention
 
@@ -207,7 +234,8 @@ trades when `config.historyUrl` is set. While the history loads it is
 does not grow when the chart arrives. The chunk
 `price-history-view` (lit-html SVG, ~2.3 kB gzip) loads with it and shows the
 30-day step line of the median, this offer's price as a dashed line, low/high,
-"updated" time and the 7-day trend ("▼ 12 % in 7 days", flat below 3 %). The
+"updated" time and the 7-day trend ("▼ 12 % in 7 days", flat below 3 %; since
+2026-12 also the row's 1-hour change in the heading and the 24-hour change). The
 SVG has `role="img"` and an `aria-label`/`<title>` with the same numbers in
 words. No data, a 4xx/5xx or a network error collapses the section (hidden);
 the dialog is otherwise unaffected. `trendOf()` (`src/history/price-trend.ts`) is pure so
@@ -215,14 +243,22 @@ the watchlist can show trend arrows later. Initial bundle: +0.08 kB brotli.
 
 **Trend arrows in the rows** (2026-12). The chart was only reachable through
 the ℹ button, which only items with lore or enchantments have. Trades whose
-pair has a trend (§5b) show a small button right after the result name: ▼
-(green, `--color-good-deal`) when the price fell, ▲ (red, `--color-bad-deal`)
-when it rose, ▶ (muted) when it moved less than 3 %. Its title and
-accessible name say it in words ("Price down 12 % in 7 days – show price
-history"); it is a real `<button>`, so it is focusable and works with Enter.
-A click opens the trade details of the result side, like the ℹ button
-(`app/trade-rows.ts`), never the map; the details then show the chart. No
-arrows appear until `/trends` has answered, and none without `historyUrl`.
+pair moved at least 3 % since the previous hourly snapshot (§5b) show a small
+button right after the result name with the change: ▼12% (green,
+`--color-good-deal`) when the price fell, ▲4% (red, `--color-bad-deal`) when
+it rose; steady pairs show nothing. The percentage is rounded like the
+dialog's (tabular figures, no wrapping); on a phone it narrows the name,
+which is cut off with an ellipsis, and the columns stay aligned. Its title
+and accessible name say it in words ("Price down 12 % in the last hour –
+show price history"); it is a real `<button>`, so it is focusable and works
+with Enter. A click opens the trade details of the result side, like the ℹ
+button (`app/trade-rows.ts`), never the map. The details show the chart with
+the same 1-hour change in the heading ("▼ 12 % in 1 hour", taken from the
+row's trend so the two always agree) and a smaller line with the 24-hour and
+7-day changes, computed in the chunk from the `/history` points
+(`trendOf()`). A cached history (10 minutes) older than the row's snapshot
+is fetched again, so the chart is never behind the arrow. No arrows appear
+until `/trends` has answered, and none without `historyUrl`.
 
 ## Alternatives considered
 
@@ -239,6 +275,12 @@ arrows appear until `/trends` has answered, and none without `historyUrl`.
   the details. A precomputed trends file written by the snapshot job would
   save the Worker's D1 reads, but needs another write path; the in-memory and
   edge caches of §5b keep the reads to about one per snapshot.
+- **A 7-day or 24-hour arrow** (the first versions). Slow moves put an arrow
+  (often ▶ steady) on most rows and lag what a buyer sees now; the details
+  still show both.
+- **A fixed `to` − 1 hour.** With the step model it reads the same median,
+  but can't tell a gap: after hours without a snapshot it would show the
+  change over those hours as the last hour's.
 
 ## Consequences
 
