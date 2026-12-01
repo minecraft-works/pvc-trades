@@ -5,7 +5,8 @@
 
 import type { Page } from '@playwright/test';
 
-import { openApp } from './helpers/app';
+import { openApp, waitForTrades } from './helpers/app';
+import { MULTI_WORLD_SHOPS } from './helpers/data-refresh-mocks';
 import { expect, test } from './helpers/global-setup';
 import { mockConfigRoute } from './helpers/test-config';
 
@@ -66,5 +67,25 @@ test.describe('Shop data processing', () => {
         await page.addInitScript(() => { Reflect.deleteProperty(globalThis, 'Worker'); });
 
         expect(await loadAndRefresh(page)).toBe(1);
+    });
+
+    test('prices the same when the core currencies and block conversions arrive after the shop data', async ({ page }) => {
+        const rowTexts = (): Promise<string[]> => page.locator('.trade-row').allInnerTexts();
+        await mockConfigRoute(page);
+        await page.route('**/data.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: MULTI_WORLD_SHOPS }) }));
+        await openApp(page);
+        const expected = await rowTexts();
+
+        // The prices read both files: hold them until the shop data has fully arrived
+        const shopDataArrived = page.waitForEvent('requestfinished', request => request.url().endsWith('/data.json'));
+        await page.route(/\/(?:core_currencies|block_conversions)\.json$/, async (route) => {
+            await shopDataArrived;
+            await route.fallback();
+        });
+        await page.reload();
+        await waitForTrades(page);
+
+        // Same deals, so the same order
+        expect(await rowTexts()).toEqual(expected);
     });
 });
