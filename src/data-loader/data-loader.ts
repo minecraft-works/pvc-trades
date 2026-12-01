@@ -14,7 +14,7 @@
 import { html } from 'lit-html';
 import { z } from 'zod/mini';
 
-import { DATA_REFRESH } from '../constants.js';
+import { DATA_REFRESH, SHOP_WORKER } from '../constants.js';
 import { createVisibilityPoller, type VisibilityPoller } from '../polling/visibility-poller.js';
 import { replaceContent } from '../rendering/render.js';
 import { createDeviationCalculator } from '../search/index.js';
@@ -178,7 +178,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
                 return newTradeKeys.size;
             }
 
-            const processed = await processPayload(result.payload, mappingRules);
+            const processed = await processPayload(result.payload, mappingRules, signal);
             if (processed.kind === 'invalid') {
                 console.warn('Invalid shop data format');
                 showFreshness('stale');
@@ -260,7 +260,9 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
         const payload = await dataResponse.text();
         const mappingJson: unknown = await mappingResponse.json();
         const mappingParsed = z.array(MappingRuleSchema).safeParse(mappingJson);
-        const processed = mappingParsed.success ? await processPayload(payload, mappingParsed.data) : undefined;
+        const processed = mappingParsed.success
+            ? await processPayload(payload, mappingParsed.data, AbortSignal.timeout(SHOP_WORKER.FIRST_LOAD_TIMEOUT_MS))
+            : undefined;
 
         if (!mappingParsed.success || processed?.kind !== 'processed') {
             throw new Error('Invalid shop data or mapping rules format');
