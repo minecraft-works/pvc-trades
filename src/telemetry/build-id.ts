@@ -20,5 +20,5 @@ const CHUNK_HASH: Readonly<RegExp> = /\/[\w.]+-(?<hash>[\w-]{8})\.js$/;
  */
 export function buildIdFromUrl(moduleUrl: string): string {
     const path = moduleUrl.split(/[?#]/, 1)[0] ?? '';
-    return CHUNK_HASH.exec(path)?.groups?.hash ?? DEV_BUILD_ID;
+    return CHUNK_HASH.exec(path)?.groups?.['hash'] ?? DEV_BUILD_ID;
 }

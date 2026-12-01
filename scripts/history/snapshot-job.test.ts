@@ -112,7 +112,7 @@ describe('runSnapshot', () => {
         await runSnapshot({ client, trades: market([['ELYTRA', 14]]), now: NOW + HOUR, model: 1, minShops: 2 });
 
         const previous = database.executed.find(sql => sql.includes('FROM pair p'));
-        const plan = database.rows(`EXPLAIN QUERY PLAN ${previous ?? ''}`).map(row => String(row.detail));
+        const plan = database.rows(`EXPLAIN QUERY PLAN ${previous ?? ''}`).map(row => String(row['detail']));
         expect(plan.some(detail => detail.startsWith('SCAN p'))).toBe(true);
         expect(plan.filter(detail => /^SCAN (?:pt|price_point)\b/.test(detail))).toEqual([]);
     });

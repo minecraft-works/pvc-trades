@@ -266,7 +266,7 @@ const removedTradeKeys = new WeakMap<Page, string>();
  */
 async function tradeKeysInCart(page: Page): Promise<string[]> {
     return page.locator('.add-to-cart-btn.in-cart').evaluateAll(buttons =>
-        buttons.map(button => (button as HTMLElement).dataset.tradeKey ?? ''));
+        buttons.map(button => (button as HTMLElement).dataset['tradeKey'] ?? ''));
 }
 
 Given('I have completed some shops', async ({ page }) => {

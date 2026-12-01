@@ -201,7 +201,7 @@ describe('SnapshotStore', () => {
             storeCompact(snapshots);
 
             const baseline = snapshotStore.loadBaseline();
-            expect(baseline?.trades.a?.stock).toBe(2);
+            expect(baseline?.trades['a']?.stock).toBe(2);
         });
 
         test('returns oldest snapshot when all are younger than target', () => {
@@ -213,7 +213,7 @@ describe('SnapshotStore', () => {
             storeCompact(snapshots);
 
             const baseline = snapshotStore.loadBaseline();
-            expect(baseline?.trades.a?.stock).toBe(1);
+            expect(baseline?.trades['a']?.stock).toBe(1);
         });
 
         test('returns single snapshot when only one exists', () => {
@@ -221,7 +221,7 @@ describe('SnapshotStore', () => {
             storeCompact([makeSnapshot(now - 3_600_000, { a: { stock: 7 } })]);
 
             const baseline = snapshotStore.loadBaseline();
-            expect(baseline?.trades.a?.stock).toBe(7);
+            expect(baseline?.trades['a']?.stock).toBe(7);
         });
 
         test('accepts custom target age', () => {
@@ -234,7 +234,7 @@ describe('SnapshotStore', () => {
             storeCompact(snapshots);
 
             const baseline = snapshotStore.loadBaseline(6 * 3_600_000);
-            expect(baseline?.trades.a?.stock).toBe(2);
+            expect(baseline?.trades['a']?.stock).toBe(2);
         });
     });
 
@@ -255,7 +255,7 @@ describe('SnapshotStore', () => {
             ]);
 
             const latest = snapshotStore.loadLatest();
-            expect(latest?.trades.a?.stock).toBe(2);
+            expect(latest?.trades['a']?.stock).toBe(2);
         });
     });
 
@@ -308,7 +308,7 @@ describe('SnapshotStore', () => {
             const snapshots = parseStoredSnapshots();
             // 40h snapshot pruned, 25h + old latest + new = 3
             expect(snapshots).toHaveLength(3);
-            expect(snapshots[0]?.trades.a?.stock).toBe(2);
+            expect(snapshots[0]?.trades['a']?.stock).toBe(2);
         });
 
         test('stores correct trade data', () => {
@@ -408,13 +408,13 @@ describe('SnapshotStore', () => {
 
             // Load triggers migration
             const baseline = snapshotStore.loadBaseline();
-            expect(baseline?.trades.key1?.stock).toBe(10);
+            expect(baseline?.trades['key1']?.stock).toBe(10);
 
             // Appending converts to compact format
             snapshotStore.save([makeTrade()], fixedDeviation(0));
             const snapshots = parseStoredSnapshots();
             expect(snapshots).toHaveLength(2);
-            expect(snapshots[0]?.trades.key1?.stock).toBe(10);
+            expect(snapshots[0]?.trades['key1']?.stock).toBe(10);
         });
 
         test('v2 history format is migrated on re-save', () => {
@@ -454,8 +454,8 @@ describe('SnapshotStore', () => {
 
             expect(unpacked).toHaveLength(1);
             expect(unpacked[0]?.timestamp).toBe(1000);
-            expect(unpacked[0]?.trades.key1).toEqual({ deviationPercent: -15, stock: 42 });
-            expect(unpacked[0]?.trades.key2).toEqual({ deviationPercent: undefined, stock: 7 });
+            expect(unpacked[0]?.trades['key1']).toEqual({ deviationPercent: -15, stock: 42 });
+            expect(unpacked[0]?.trades['key2']).toEqual({ deviationPercent: undefined, stock: 7 });
         });
 
         test('deduplicates keys across snapshots', () => {
@@ -488,12 +488,12 @@ describe('SnapshotStore', () => {
             const unpacked = unpackSnapshots(packed);
 
             // First snapshot has 'a' but not 'b'
-            expect(unpacked[0]?.trades.a?.stock).toBe(1);
-            expect(unpacked[0]?.trades.b?.stock).toBe(0); // placeholder
+            expect(unpacked[0]?.trades['a']?.stock).toBe(1);
+            expect(unpacked[0]?.trades['b']?.stock).toBe(0); // placeholder
 
             // Second snapshot has 'b' but not 'a'
-            expect(unpacked[1]?.trades.b?.stock).toBe(2);
-            expect(unpacked[1]?.trades.a?.stock).toBe(0); // placeholder
+            expect(unpacked[1]?.trades['b']?.stock).toBe(2);
+            expect(unpacked[1]?.trades['a']?.stock).toBe(0); // placeholder
         });
 
         test('preserves null deviation through compact format', () => {
@@ -505,7 +505,7 @@ describe('SnapshotStore', () => {
             expect(packed.snapshots[0]?.v[0]?.[0]).toBeNull(); // stored as null
 
             const unpacked = unpackSnapshots(packed);
-            expect(unpacked[0]?.trades.a?.deviationPercent).toBeUndefined(); // restored as undefined
+            expect(unpacked[0]?.trades['a']?.deviationPercent).toBeUndefined(); // restored as undefined
         });
 
         test('empty snapshot array packs and unpacks', () => {

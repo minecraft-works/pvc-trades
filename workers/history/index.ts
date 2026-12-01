@@ -174,19 +174,19 @@ function numberOrUndefined(value: unknown): number | undefined {
 }
 
 function toPoint(row: Readonly<Record<string, unknown>>): Point | undefined {
-    const ts = numberOrUndefined(row.ts);
-    const offers = numberOrUndefined(row.offers);
-    const shops = numberOrUndefined(row.shops);
+    const ts = numberOrUndefined(row['ts']);
+    const offers = numberOrUndefined(row['offers']);
+    const shops = numberOrUndefined(row['shops']);
     if (ts === undefined || offers === undefined || shops === undefined) { return undefined; }
-    return [ts, numberOrUndefined(row.median), numberOrUndefined(row.min), offers, shops];
+    return [ts, numberOrUndefined(row['median']), numberOrUndefined(row['min']), offers, shops];
 }
 
 async function loadWindow(database: D1Database, days: number): Promise<Window> {
     // Two index lookups (snapshot_model_ts) instead of a scan of all snapshots
     const { results } = await database.prepare(`SELECT (SELECT max(ts) FROM snapshot WHERE model = ?1) AS latest,
         (SELECT min(ts) FROM snapshot WHERE model = ?1) AS start`).bind(MODEL_VERSION).all();
-    const to = numberOrUndefined(results[0]?.latest) ?? 0;
-    const start = numberOrUndefined(results[0]?.start) ?? 0;
+    const to = numberOrUndefined(results[0]?.['latest']) ?? 0;
+    const start = numberOrUndefined(results[0]?.['start']) ?? 0;
     return { to, start, from: Math.max(0, to - days * SECONDS_PER_DAY) };
 }
 
@@ -208,7 +208,7 @@ async function loadPoints(database: D1Database, pairId: number, window: Window):
 
 async function findPair(database: D1Database, item: string, currency: string): Promise<number | undefined> {
     const { results } = await database.prepare('SELECT id FROM pair WHERE item = ?1 AND currency = ?2').bind(item, currency).all();
-    return numberOrUndefined(results[0]?.id);
+    return numberOrUndefined(results[0]?.['id']);
 }
 
 /**
@@ -225,8 +225,8 @@ async function findTopPairs(database: D1Database, item: string, window: Window):
           AND pt.ts = (SELECT max(ts) FROM price_point WHERE pair_id = p.id)
         ORDER BY pt.offers DESC, p.currency LIMIT ?3`).bind(item, window.start, MAX_SERIES).all();
     return results.flatMap((row) => {
-        const id = numberOrUndefined(row.id);
-        return id !== undefined && typeof row.currency === 'string' ? [{ id, currency: row.currency }] : [];
+        const id = numberOrUndefined(row['id']);
+        return id !== undefined && typeof row['currency'] === 'string' ? [{ id, currency: row['currency'] }] : [];
     });
 }
 
@@ -276,8 +276,8 @@ async function buildResponse(request: Request, env: Env, query: Query): Promise<
 async function applyRetention(database: D1Database, now: number): Promise<void> {
     const cutoff = now - RETENTION_DAYS * SECONDS_PER_DAY;
     const { results } = await database.prepare('SELECT min(ts) AS oldest, (SELECT max(id) FROM pair) AS pairs FROM snapshot').all();
-    const oldest = numberOrUndefined(results[0]?.oldest);
-    const pairs = numberOrUndefined(results[0]?.pairs) ?? 0;
+    const oldest = numberOrUndefined(results[0]?.['oldest']);
+    const pairs = numberOrUndefined(results[0]?.['pairs']) ?? 0;
     if (oldest === undefined || oldest >= cutoff) { return; }
 
     // Pair ids start at 1: slice n covers ids (n ? size, (n + 1) ? size]

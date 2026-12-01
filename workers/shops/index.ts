@@ -49,7 +49,7 @@ function responseHeaders(validators: Readonly<Record<string, string>>): Headers 
 }
 
 async function fetchUpstream(url: string): Promise<CachedResponse> {
-    const etag = cached?.validators.etag;
+    const etag = cached?.validators['etag'];
     const upstream = await fetch(url, etag ? { headers: { 'If-None-Match': etag } } : {});
     if (upstream.status === 304 && cached) {
         return { ...cached, fetchedAt: Date.now() };
@@ -101,7 +101,7 @@ function opaqueTag(tag: string): string {
 function isNotModified(request: Request, validators: Readonly<Record<string, string>>): boolean {
     const ifNoneMatch = request.headers.get('If-None-Match');
     if (ifNoneMatch !== null) {
-        const etag = validators.etag;
+        const etag = validators['etag'];
         return etag !== undefined && ifNoneMatch.split(',').some(tag => opaqueTag(tag) === opaqueTag(etag));
     }
     const ifModifiedSince = request.headers.get('If-Modified-Since');
