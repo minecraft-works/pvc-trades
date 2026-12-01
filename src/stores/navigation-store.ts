@@ -435,6 +435,17 @@ class NavigationStore {
         return this._viewWorldMode;
     }
 
+    /**
+     * Restore the saved view. The world is only restored in manual mode: in
+     * auto mode it follows the player, and a stale one would show the wrong
+     * world until the first position arrives.
+     */
+    loadView(): void {
+        if (this.loadViewWorldMode() === 'manual') {
+            this.loadViewWorld();
+        }
+    }
+
     // ========================================================================
     // Testing Support
     // ========================================================================
