@@ -1,10 +1,11 @@
 /**
  * history — Cloudflare Worker
  *
- * Read-only API over the price history in D1 (ADR-029). The hourly snapshot
- * job (scripts/history-snapshot.ts, run by GitHub Actions) writes the data;
- * this Worker only reads it, plus an hourly Cron: a daily retention run
- * that deletes old points with plain SQL, and a keep-alive that restarts the
+ * Read-only API over the price history and the new trades in D1 (ADR-029,
+ * ADR-034). The hourly snapshot job (scripts/history-snapshot.ts, run by
+ * GitHub Actions) writes the data; this Worker only reads it, plus an hourly
+ * Cron: a daily retention run that deletes old points and trades gone for a
+ * month with plain SQL, and a keep-alive that restarts the
  * snapshot workflow when GitHub turned it off (keep-alive.ts).
  *
  * `GET /history?item=<name>&currency=<name>&days=<7|30|90|365>[&at=<snapshot>]`
@@ -16,6 +17,8 @@
  * currencies with the most offers.
  * `GET /trends` → `{ from, to, trends: { "<item>|<currency>": <change in percent> } }`: the
  * change since the previous snapshot of every pair that moved (trends.ts).
+ * `GET /new-trades` → `{ since, to, keys: [<trade key>, …] }`: the trades in stock that
+ * appeared in the 24 hours up to the latest snapshot (new-trades.ts, ADR-034).
  *
  * Caching: answers carry `Cache-Control` and an `ETag` per snapshot, with
  * `Vary: Origin` (CORS is echoed per origin). Browsers cache and revalidate
@@ -27,6 +30,7 @@
  */
 
 import { keepSnapshotsRunning } from './keep-alive.js';
+import { deleteGoneTrades, loadNewTrades, NEW_TRADES_CACHE_CONTROL } from './new-trades.js';
 import { loadTrends, TRENDS_CACHE_CONTROL } from './trends.js';
 
 /** The part of a D1 prepared statement used here */
@@ -316,6 +320,10 @@ function route(request: Request, env: Env): (() => Promise<Response>) | { readon
         // Reads only the latest snapshots, not a window of days
         return () => buildResponse(request, env, { days: 0, cacheControl: TRENDS_CACHE_CONTROL, load: window => loadTrends(env.DB, window) });
     }
+    if (url.pathname === '/new-trades') {
+        if (url.search !== '') { return { status: 400, message: 'new-trades takes no query' }; }
+        return () => buildResponse(request, env, { days: 0, cacheControl: NEW_TRADES_CACHE_CONTROL, load: window => loadNewTrades(env.DB, window) });
+    }
     if (url.pathname !== '/history') { return { status: 404, message: 'Not found' }; }
     const query = parseQuery(url);
     if (typeof query === 'string') { return { status: 400, message: query }; }
@@ -395,6 +403,7 @@ export default {
             console.error('Snapshot workflow keep-alive failed:', error);
         }
         if (new Date(controller.scheduledTime).getUTCHours() === RETENTION_HOUR_UTC) {
+            await deleteGoneTrades(env.DB, now);
             await applyRetention(env.DB, now);
         }
     },
