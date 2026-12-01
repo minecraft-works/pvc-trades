@@ -358,3 +358,13 @@ export const ALERTS = {
     /** Longest alert text; names come from a public feed */
     MAX_TEXT_CHARS: 120,
 } as const;
+
+// ============================================================================
+// Shop Data Worker (ADR-032)
+// ============================================================================
+
+/** Shop data worker (src/data-loader/shop-data.worker.ts) */
+export const SHOP_WORKER = {
+    /** Trades per message to the page: each message is read in a task of its own, so none blocks for long */
+    TRADES_PER_MESSAGE: 1000,
+} as const;
