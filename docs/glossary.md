@@ -50,7 +50,7 @@ A shopkeeper at specific coordinates that offers trades. The shop data gives mos
 Limits the results to one owner's shops, or to one named shop of that owner. Set by picking a shop or owner in the Buying field's menu (typed, or from **Shops & owners**), or with "All N trades →" on the map. Shown as a removable pill under the search and kept in the URL (`?owner=…&shop=…`).
 
 ### Admin Shop
-One of the server's own shops (the spawn villagers), added by the shops Worker. Owner `Server Admins` (`ADMIN_SHOP_OWNER`), fixed prices and unlimited stock. The `stock` value is a placeholder, shown as ∞ and never used for ranking. Pick **Admin shops** in the Buying menu to see only them (`?owner=Server+Admins`). Together they count as one independent shop ([ADR-024](adr/024-admin-shops.md)).
+One of the server's own shops (the spawn villagers), which the shops Worker appends to the feed (ADR-024). Owner `Server Admins` (`ADMIN_SHOP_OWNER`), fixed prices and unlimited stock. The `stock` value is a placeholder, shown as ∞ and never used for ranking. Pick **Admin shops** in the Buying menu to see only them (`?owner=Server+Admins`). Together they count as one independent shop ([ADR-024](adr/024-admin-shops.md)).
 
 ### Independent Shop
 A shop that is more than **16 blocks** away from other shops **and** has a different owner. Shops of one owner count as one source wherever they are, which prevents price manipulation through proximity or through one player's chain of shops (see [ADR-001](adr/001-price-aggregation-design.md)).
@@ -67,12 +67,13 @@ How much a trade's effective price differs from the market median. Calculated as
 - **No deviation data**: Gray, insufficient market data
 
 ### Core Blocks / Core Currencies
-The base value items used for price comparison:
+The base value items used for price comparison (`public/core_currencies.json`):
+- Netherite Ingot
+- Diamond Block
+- Diamond
 - Emerald Block
-- Diamond Block  
 - Gold Block
 - Iron Block
-- Netherite Ingot
 
 ### Item Value
 The calculated worth of an item in emerald-equivalent units, derived through:
@@ -114,10 +115,16 @@ How the map behaves during live navigation:
 - `manual`: User controls map position
 
 ### Auto-Advance
-Automatic completion of stops when the player comes within **50 blocks** of a shop during live navigation.
+Automatic completion of stops when the player comes within **8 blocks** of a shop during live navigation (`NAVIGATION.ARRIVAL_THRESHOLD`).
 
 ### Live Navigation
-Real-time tracking mode that polls player position from the live player feed and updates the route display.
+Real-time tracking mode that follows the player's position from the player feed and updates the route display.
+
+### Player Feed / Player Stream
+The live player positions, one feed per page shared by the shop map and live navigation (`src/map/player-feed.ts`). It listens to the players Worker's `/stream` (Server-Sent Events: a snapshot whenever players move) and falls back to polling every `squaremap.playerRefreshMs` when the stream is unavailable ([ADR-027](adr/027-player-positions-stream.md)).
+
+### View World
+The world (Overworld, Nether, End) the navigation map shows. In `auto` mode it follows the player through portals; in `manual` mode the user picked it with the world toggle. Both are kept in localStorage and restored at startup.
 
 ## UI Concepts
 
@@ -150,7 +157,22 @@ A square 512×512 px map image at a specific zoom and coordinate. URL: `{baseUrl
 Performance optimization that only renders the trade rows in and around the viewport; padding stands in for the rest (`src/rendering/virtual-list.ts`, ADR-007).
 
 ### Favorites / Watchlist
-A user-curated list of items they want to track. Each favorite can have an optional **threshold** filter. When the dashboard detects trades for favorited items, they appear in the **Watchlist Deals** section.
+A user-curated list of items they want to track. Each favorite can have an optional **threshold** filter, a **target price** and an **alert** flag. When the dashboard detects trades for favorited items, they appear in the **Watchlist Deals** section.
+
+### Price Alert
+A message that a watched item is offered at or below its **target price** (per item, in one currency) or its deviation **threshold**. Only for favorites with the alert bell on; each offer alerts once (it alerts again if it comes back after 6 hours). Shown as a toast, and as a system notification while the tab is hidden if the user enabled them. Alerts only arrive while a tab is open ([ADR-030](adr/030-watchlist-alerts.md)).
+
+### Cart Link
+A link that carries a cart in the URL fragment (`#cart=1z.…`): trade keys, quantities and an optional title, compressed. Opening it never changes the cart without asking: a dialog shows which trades are unchanged, changed or no longer sold, then offers Import, Replace or Add ([ADR-031](adr/031-share-links.md)).
+
+### Price History
+The median, minimum, offers and independent shops per (item, currency) pair over time, recorded hourly and shown as a 30-day chart in the trade details ([ADR-029](adr/029-price-history.md)).
+
+### Price Trend
+How a pair's median moved over a window: the median now against the one that held at the window's start, in percent; below 3 % either way it is *steady*. The trade rows show the last hour's change (the latest hourly snapshot against the one before) as a **trend arrow** with the percentage after the item name (▼12% cheaper, green; ▲4% dearer, red), only for pairs that really moved; it opens the trade details, which show the same 1-hour change and the 24-hour and 7-day changes (▶ steady). Pairs without enough history get none ([ADR-029](adr/029-price-history.md)).
+
+### Toast
+A short message in the corner of the page (`showToast()`), optionally with an action button such as **Reload** or **Show**; announced to screen readers through a live region.
 
 ### Lens
 A built-in item category (Map Art, Redstone, Gear, …) that narrows one side of the search: on Buying it keeps trades whose received item is in the lens, on Paying trades that ask for one. Lenses match on vanilla item IDs, may overlap, and count a shulker box by its contents; **Map Art** also takes bundles the seller named, which are map art sets, and **Admin Currency** and **Community Currency** take the named currencies (certificates, Bank-O'-Notes, coins) by type and name: issued by the server or by players. A lens collects a set that typing one word can't find. The UI calls them *categories* ([ADR-023](adr/023-search-lenses-and-scopes.md)).
@@ -203,7 +225,22 @@ A transformation applied to trade display:
 What an item's lore says about itself (`src/item-facts.ts`): the area a protection block covers (`32x32`, `Chunk`) and whether it only works in the Nether. Shown as a badge next to the name and matched by search (`32x32`, `nether`). Enchantments that only make an item glow (Lure on a protection block) are cosmetic: they are shown as "Glint effect" and do not split price keys.
 
 ### Trade Key
-A unique identifier for a trade: `${x}-${y}-${z}-${resultName}-${costName}`
+A unique identifier for a trade (`getTradeKey()`, `src/trade-key.ts`): `x,y,z,world,result,cost`, followed by the amounts and a hash of lore and enchantments when known, e.g. `100,64,-200,overworld,Diamond,Shulker box|3:1#k2x9f1`. Used by the cart, navigation progress, snapshots, alerts and cart links.
+
+### Stored Copy
+The last shop data the service worker kept (Cache Storage `pvc-data-v1`, header `X-PVC-Stored-At`). The app opens with it at once and refreshes; when the network fails it shows "Offline · shop data from …". The daily-deals dashboard, its snapshot and opened cart links wait for that refresh ([ADR-026](adr/026-progressive-web-app.md)).
+
+### RUM (Real-User Monitoring)
+Anonymous performance and error reports from real page views (`src/telemetry/`, [ADR-028](adr/028-real-user-monitoring.md)). Off with the Privacy opt-out, Do Not Track or Global Privacy Control.
+
+### Core Web Vitals
+The page load and responsiveness measurements RUM reports: LCP, INP, CLS, plus FCP and TTFB (measured with `web-vitals`).
+
+### Beacon
+The one report a page view sends (`navigator.sendBeacon` to the telemetry Worker's `/collect`) when the page is hidden. It holds no URL, names, search, cart or identifier.
+
+### Sampled View
+A page view picked at random (25 %) to report Core Web Vitals. Errors are reported on every view, sampled or not.
 
 ### Leaflet Coordinates
 Leaflet uses `[latitude, longitude]` (y, x) format, while Minecraft uses `(x, z)`. Conversion functions handle this mapping.

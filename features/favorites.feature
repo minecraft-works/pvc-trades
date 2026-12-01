@@ -220,7 +220,7 @@ Feature: Favorites Watchlist
   # Filtering by Favorites
   # ============================================================================
 
-  @favorites @filter @skip
+  @favorites @filter
   Scenario: Filter to show only favorited items
     Given I have "Diamond Pickaxe" in my favorites
     When I click the favorites filter button

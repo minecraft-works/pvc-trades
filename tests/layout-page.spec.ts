@@ -4,13 +4,13 @@
  */
 
 import { expect, test } from './helpers/global-setup';
-import { BASE_URL, MOBILE_VIEWPORT, setupMockRoutes, showAllTrades,VIEWPORT, waitForAppReady } from './helpers/layout-fixtures';
+import { MOBILE_VIEWPORT, setupMockRoutes, showAllTrades,VIEWPORT, waitForAppReady } from './helpers/layout-fixtures';
 
 test.describe('CSS Layout - Search Container', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockRoutes(page);
         await page.setViewportSize(VIEWPORT);
-        await page.goto(BASE_URL);
+        await page.goto('./');
         await waitForAppReady(page);
     });
 
@@ -50,7 +50,7 @@ test.describe('CSS Layout - CSS Custom Properties', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockRoutes(page);
         await page.setViewportSize(VIEWPORT);
-        await page.goto(BASE_URL);
+        await page.goto('./');
         await waitForAppReady(page);
     });
 
@@ -86,7 +86,7 @@ test.describe('CSS Layout - Mobile Responsiveness', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockRoutes(page);
         await page.setViewportSize(MOBILE_VIEWPORT);
-        await page.goto(BASE_URL);
+        await page.goto('./');
         await waitForAppReady(page);
     });
 
@@ -264,7 +264,7 @@ test.describe('CSS Layout - Mobile Distance Column', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockRoutes(page);
         await page.setViewportSize(MOBILE_VIEWPORT);
-        await page.goto(BASE_URL);
+        await page.goto('./');
         await waitForAppReady(page);
         await showAllTrades(page);
     });

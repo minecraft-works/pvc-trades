@@ -1,0 +1,105 @@
+# ADR-025: Tiered Feedback Tooling
+
+## Status
+**Implemented** - 2026-11
+
+## Context
+
+ADR-022 made hooks cheap enough for agents, but the loop was still slow and
+serial. Measured on one Windows machine (16 logical cores) while ~8 agents
+were building and running E2E at the same time, so wall-clock numbers are
+inflated; CPU seconds are the load-independent figure:
+
+| Step | Before | After |
+|------|--------|-------|
+| ESLint, cold cache, single thread | 168 s CPU | 156 s CPU (oxlint takes over 211 rules) |
+| ESLint, cold cache, `--concurrency=auto` | n/a (off by default) | 59 s wall vs 289 s wall single thread (same load), 215 s CPU |
+| ESLint, warm cache | 7.6 s | 5-18 s (load dependent) |
+| oxlint, whole repo | n/a | 1-4 s |
+| `tsc --noEmit` | 8 s idle, 31-49 s under load | 5 s warm with `--incremental`, 15 s under load |
+| Pre-commit, 1 staged file | ESLint 33 s + tsc 38 s + all unit tests 8 s = 79 s | oxlint 1.5 s + cached ESLint 6 s + `vitest related` 4.5 s |
+| Pre-push | `npm run check`, serial, 26 s warm (more cold) | `npm run check:fast`, parallel, 8 s |
+| `npm run check` | serial, 26 s warm | parallel, 16 s warm |
+
+ESLint's `TIMING` output shows no single expensive rule: the typed
+typescript-eslint, SonarJS and jsdoc rules each cost 2-7 % of the rule time, and
+the rest is building the TypeScript program. Moving rules to a native linter
+therefore saves little CPU; running ESLint on several threads is the big win.
+
+Other problems: the commit hook ran the full typecheck and every unit test for
+any change, `check` ran its 10 independent steps one after another, `package.json`
+had five duplicate scripts (`test:bdd*`, `test:all`, `test:property`), and
+nothing pinned the Node or npm version or the editor settings.
+
+## Decision
+
+- **oxlint for fast, non-type-aware rules.** `.oxlintrc.json` enables the 211
+  ESLint core, typescript-eslint and unicorn rules that oxlint implements,
+  with the same options and the same per-file overrides as `eslint.config.js`.
+  `eslint-plugin-oxlint` (`buildFromConfigFile`, last in the ESLint config)
+  switches those rules off in ESLint, so each rule runs once and the two
+  configs cannot drift. Not moved, because oxlint reports different results
+  than the ESLint rule for this code base (they stay in ESLint):
+  `unicorn/no-useless-undefined`, `unicorn/consistent-function-scoping`,
+  `unicorn/prefer-dom-node-text-content`, `unicorn/prefer-array-index-of`,
+  `unicorn/prefer-module`. `unicorn/prefer-string-starts-ends-with` also
+  stays: oxlint misses `'abc'.indexOf('a') === 0`, which ESLint reports.
+  `eslint/no-empty-pattern` stays in ESLint because the test fixtures disable
+  it with an `eslint-disable` comment that ESLint would otherwise report as
+  unused.
+- **ESLint keeps** every type-aware rule and every project rule: no
+  `innerHTML`/`insertAdjacentHTML`, mutation guards, `functional/*`,
+  `jsdoc/*`, `sonarjs/*`, `regexp/*`, import sorting, unused imports, the
+  quote/semicolon style rules. No rule is dropped. It runs with
+  `--concurrency=auto` and `--cache`.
+- **Parallel scripts** with `npm-run-all2` (`run-p -l --aggregate-output
+  --continue-on-error`): each task's output stays together under a label and
+  every failure is shown, not only the first. `npm run check` stays the full
+  gate; `npm run lint` runs oxlint and ESLint; `lint:oxlint`, `lint:eslint`
+  and `lint:fix:*` run them separately. Duplicate scripts are removed and
+  `bddgen` is called directly.
+- **Three tiers:**
+  1. *Commit* (lint-staged): oxlint `--fix`, cached ESLint `--fix` on the staged
+     files, stylelint, htmlhint, and `vitest related --run` for staged
+     `src`/`tools`/`workers` files. The full typecheck and all tests are not run
+     here: they cost more than the rest together and the push tier runs them.
+  2. *Push* (`npm run check:fast`, parallel): typecheck, all unit tests, oxlint
+     on the whole repo, stylelint, htmlhint, file names, parse safety.
+  3. *CI and before finishing*: `npm run check` (adds typed ESLint on the whole
+     repo, knip, dependency rules, lockfile lint, coverage thresholds) and E2E.
+- **Incremental `tsc`** with the build info in `node_modules/.cache/tsc`.
+- **Toolchain pin:** `engines.node >=24`, `packageManager` npm 11.19.1,
+  `.nvmrc` (24), `.editorconfig`   (UTF-8, 4 spaces; 2 for JSON, YAML,
+    feature files and TOML). It sets no `end_of_line` yet: tracked files are a
+    mix of CRLF and LF until a separate renormalisation commit.
+- **`src/chatlog/` moved to `tools/chatlog/`.** It is an offline CLI the app
+  never imports. `tools/` is type-checked, linted, tested (vitest includes
+  `tools/**/*.test.ts`), and covered by knip, dependency-cruiser and ls-lint. It
+  is outside the `src/**` coverage scope, so the coverage thresholds describe
+  the app only.
+
+## Consequences
+
+- A commit costs seconds instead of over a minute, so the hook has no reason
+  to be bypassed. A type error or a failing unrelated test is now found at
+  push time, not commit time.
+- Typed ESLint findings on files that were not staged are only found by
+  `npm run lint` / `check` and CI. CI must run oxlint as well as ESLint.
+- A rule is enforced by exactly one linter. When enabling a rule, add it to
+  `.oxlintrc.json` only if oxlint gives the same result on the code base;
+  otherwise configure it in ESLint.
+- ESLint reports an `eslint-disable` directive for an oxlint-owned rule as
+  unused. Keep such rules in ESLint if a directive is needed.
+- Multi-threaded ESLint uses more total CPU (each thread builds a TypeScript
+  program) for a much lower wall time; on a busy shared machine pass
+  `--concurrency=off`.
+- oxlint's type-aware mode (`oxlint-tsgolint`) and TypeScript 7 remain to be
+  re-evaluated when they cover the typed rules used here.
+- An operating system policy can refuse oxlint's unsigned native binary
+  (Windows Smart App Control did after a reboot; oxlint has no WebAssembly
+  build). Scripts and hooks therefore run oxlint through
+  `scripts/run-oxlint.ts`: outside CI it skips a binary that cannot load with a
+  warning, and `eslint.config.js` then keeps oxlint's rules on in ESLint, so no
+  rule goes unchecked (lint is slower). In CI a binary that cannot load fails
+  the build. Rules that only exist in `.oxlintrc.json` (for example the
+  `waitForTimeout` ban) are then checked by CI alone.

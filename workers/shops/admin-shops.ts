@@ -1,0 +1,173 @@
+/**
+ * Admin shops for the shops Worker.
+ *
+ * The map server's shop list only holds player shops; the admin shops (spawn
+ * villagers etc.) come from the community mapper. They almost never change, so
+ * they are fetched at most once a week. The copy is kept in a KV namespace
+ * (when bound), which survives Worker restarts, and in memory in front of it.
+ * A failing mapper never breaks anything: the last good copy keeps being used.
+ */
+
+import { z } from 'zod/mini';
+
+/** The part of a Workers KV namespace this module uses */
+export interface KvStore {
+    readonly get: (key: string) => Promise<string | null | undefined>;
+    readonly put: (key: string, value: string) => Promise<void>;
+}
+
+export interface AdminShopsSource {
+    /** Mapper API URL listing all shops (`…/api/v2/fetch/all`); no admin shops when unset */
+    readonly url: string | undefined;
+    /** Persistent copy shared across Worker restarts; memory only when unset */
+    readonly kv: KvStore | undefined;
+}
+
+export interface AdminShops {
+    readonly shops: readonly object[];
+    /** Serialised shops, to tell whether a refresh changed anything */
+    readonly json: string;
+}
+
+interface MemoryCache {
+    readonly value: AdminShops | undefined;
+    readonly expiresAt: number;
+}
+
+/**
+ * Owner given to admin shops. The mapper calls it `##ADMIN##`, which would be
+ * shown as-is. The space makes it an invalid Minecraft username, so it can
+ * never collide with a real player. Must match ADMIN_SHOP_OWNER in
+ * src/constants.ts (the Worker is deployed separately and can't import it).
+ */
+const ADMIN_SHOP_OWNER = 'Server Admins';
+
+/** Marker the mapper uses as `shopOwner` for admin shops */
+const MAPPER_ADMIN_OWNER = '##ADMIN##';
+
+/** How long the admin shops are reused before asking the mapper again (one week) */
+const ADMIN_CACHE_MS = 7 * 24 * 3_600_000;
+
+/** How soon to retry the mapper after a failed request */
+const ADMIN_RETRY_MS = 15 * 60_000;
+
+const KV_KEY = 'admin-shops';
+
+const MapperSchema = z.looseObject({ shops: z.looseObject({ data: z.array(z.unknown()) }) });
+
+const AdminShopSchema = z.looseObject({
+    shopOwner: z.literal(MAPPER_ADMIN_OWNER),
+    recipes: z.array(z.unknown()),
+});
+
+const StoredSchema = z.object({ fetchedAt: z.number(), shops: z.array(z.looseObject({})) });
+
+const UpstreamSchema = z.looseObject({ data: z.array(z.unknown()) });
+
+interface Stored {
+    readonly fetchedAt: number;
+    readonly shops: readonly object[];
+}
+
+let memory: MemoryCache | undefined;
+let inFlight: Promise<AdminShops | undefined> | undefined;
+
+/** Forget the cached admin shops (tests only) */
+export function resetAdminShops(): void {
+    memory = undefined;
+    inFlight = undefined;
+}
+
+async function loadFromMapper(url: string): Promise<Stored | undefined> {
+    try {
+        const response = await fetch(url, { headers: { 'User-Agent': 'pvc-trades-shops-worker' } });
+        if (!response.ok) { return undefined; }
+        const parsed = MapperSchema.safeParse(await response.json());
+        if (!parsed.success) { return undefined; }
+        const shops = parsed.data.shops.data
+            .map(shop => AdminShopSchema.safeParse(shop))
+            .filter(result => result.success)
+            .map(result => ({ ...result.data, shopOwner: ADMIN_SHOP_OWNER }));
+        return { fetchedAt: Date.now(), shops };
+    } catch {
+        return undefined;
+    }
+}
+
+async function readStored(kv: KvStore | undefined): Promise<Stored | undefined> {
+    try {
+        const raw = await kv?.get(KV_KEY);
+        const parsed = StoredSchema.safeParse(raw ? JSON.parse(raw) : undefined);
+        return parsed.success ? parsed.data : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+async function writeStored(kv: KvStore | undefined, stored: Stored): Promise<void> {
+    try {
+        await kv?.put(KV_KEY, JSON.stringify(stored));
+    } catch {
+        // The in-memory copy still serves; the next refresh tries again
+    }
+}
+
+/**
+ * Remember admin shops in memory.
+ * @param shops - Shops to remember, or undefined for none
+ * @param expiresAt - When to look for newer shops
+ * @returns The shops; the previous object when nothing changed, so callers can compare by identity
+ */
+function remember(shops: readonly object[] | undefined, expiresAt: number): AdminShops | undefined {
+    const json = shops && JSON.stringify(shops);
+    let value: AdminShops | undefined;
+    if (shops && json !== undefined) {
+        value = memory?.value?.json === json ? memory.value : { shops, json };
+    }
+    memory = { value, expiresAt };
+    return value;
+}
+
+async function refresh(url: string, kv: KvStore | undefined): Promise<AdminShops | undefined> {
+    const stored = await readStored(kv);
+    if (stored && Date.now() - stored.fetchedAt < ADMIN_CACHE_MS) {
+        return remember(stored.shops, stored.fetchedAt + ADMIN_CACHE_MS);
+    }
+    const loaded = await loadFromMapper(url);
+    if (loaded) {
+        await writeStored(kv, loaded);
+        return remember(loaded.shops, loaded.fetchedAt + ADMIN_CACHE_MS);
+    }
+    return remember(stored?.shops ?? memory?.value?.shops, Date.now() + ADMIN_RETRY_MS);
+}
+
+/**
+ * Get the admin shops: from memory, else from KV, else from the mapper (at most once a week).
+ * @param source - Mapper URL and optional KV namespace
+ * @returns The admin shops, or undefined when none are available
+ */
+export async function getAdminShops(source: AdminShopsSource): Promise<AdminShops | undefined> {
+    if (source.url === undefined || source.url === '') { return undefined; }
+    if (memory && Date.now() < memory.expiresAt) {
+        return memory.value;
+    }
+    const { url, kv } = source;
+    inFlight ??= refresh(url, kv).finally(() => { inFlight = undefined; });
+    return inFlight;
+}
+
+/**
+ * Append admin shops to an upstream shop list.
+ * @param body - Upstream response body
+ * @param admin - Admin shops to add
+ * @returns The merged body, or the upstream body unchanged when it is not a shop list
+ */
+export function mergeAdminShops(body: string, admin: AdminShops): string {
+    try {
+        const parsed = UpstreamSchema.safeParse(JSON.parse(body));
+        if (!parsed.success) { return body; }
+        return JSON.stringify({ ...parsed.data, data: [...parsed.data.data, ...admin.shops] });
+    } catch {
+        return body;
+    }
+}

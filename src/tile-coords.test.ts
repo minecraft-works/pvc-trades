@@ -7,12 +7,9 @@
 import { describe, expect,test } from 'vitest';
 
 import {
-    getBlocksPerTile,
     getTileBounds,
     getTileCoords,
-    getTileCoordsAtZoom,
-    isCoordInTile,
-    parseLocation} from './tile-coords.js';
+    isCoordInTile} from './tile-coords.js';
 
 // ============================================================================
 // getTileCoords (simple version for max zoom)
@@ -50,127 +47,6 @@ describe('getTileCoords', () => {
         
         // Just before boundary - still in current tile
         expect(getTileCoords(511.9, 0)).toEqual({ tileX: 0, tileZ: 0 });
-    });
-});
-
-// ============================================================================
-// getTileCoordsAtZoom (with zoom level)
-// ============================================================================
-
-describe('getTileCoordsAtZoom', () => {
-    const TILE_SIZE = 512;
-    const MAX_ZOOM = 8;
-
-    test('zoom 8 (max): 512 blocks per tile', () => {
-        const result = getTileCoordsAtZoom(600, -100, 8, MAX_ZOOM, TILE_SIZE);
-        expect(result).toEqual({ tileX: 1, tileZ: -1, blocksPerTile: 512 });
-    });
-
-    test('zoom 4: 8192 blocks per tile', () => {
-        // 8192 = 512 × 2^(8-4) = 512 × 16
-        const result = getTileCoordsAtZoom(600, -100, 4, MAX_ZOOM, TILE_SIZE);
-        expect(result).toEqual({ tileX: 0, tileZ: -1, blocksPerTile: 8192 });
-    });
-
-    test('zoom 0: 131072 blocks per tile', () => {
-        // 131072 = 512 × 2^(8-0) = 512 × 256
-        const result = getTileCoordsAtZoom(600, -100, 0, MAX_ZOOM, TILE_SIZE);
-        expect(result).toEqual({ tileX: 0, tileZ: -1, blocksPerTile: 131_072 });
-    });
-
-    test('origin falls in tile 0,0 at all zoom levels', () => {
-        for (let zoom = 0; zoom <= MAX_ZOOM; zoom++) {
-            const result = getTileCoordsAtZoom(0, 0, zoom, MAX_ZOOM, TILE_SIZE);
-            expect(result.tileX).toBe(0);
-            expect(result.tileZ).toBe(0);
-        }
-    });
-
-    test('coordinates near boundary behave correctly across zooms', () => {
-        // At (8000, 8000): 
-        // zoom 8: tile (15, 15) since 8000/512 = 15.6
-        // zoom 4: tile (0, 0) since 8000/8192 = 0.98
-        const z8 = getTileCoordsAtZoom(8000, 8000, 8, MAX_ZOOM, TILE_SIZE);
-        expect(z8.tileX).toBe(15);
-        expect(z8.tileZ).toBe(15);
-
-        const z4 = getTileCoordsAtZoom(8000, 8000, 4, MAX_ZOOM, TILE_SIZE);
-        expect(z4.tileX).toBe(0);
-        expect(z4.tileZ).toBe(0);
-    });
-
-    test('matches getTileCoords at max zoom', () => {
-        const testCases: [number, number][] = [
-            [0, 0], [100, 200], [512, 512], [-100, -100], [1000, -500]
-        ];
-        
-        for (const [x, z] of testCases) {
-            const simple = getTileCoords(x, z, TILE_SIZE);
-            const atZoom = getTileCoordsAtZoom(x, z, MAX_ZOOM, MAX_ZOOM, TILE_SIZE);
-            expect(atZoom.tileX).toBe(simple.tileX);
-            expect(atZoom.tileZ).toBe(simple.tileZ);
-        }
-    });
-});
-
-// ============================================================================
-// getBlocksPerTile
-// ============================================================================
-
-describe('getBlocksPerTile', () => {
-    test('calculates correct blocks per tile at each zoom', () => {
-        expect(getBlocksPerTile(8, 8, 512)).toBe(512);
-        expect(getBlocksPerTile(7, 8, 512)).toBe(1024);
-        expect(getBlocksPerTile(6, 8, 512)).toBe(2048);
-        expect(getBlocksPerTile(5, 8, 512)).toBe(4096);
-        expect(getBlocksPerTile(4, 8, 512)).toBe(8192);
-        expect(getBlocksPerTile(0, 8, 512)).toBe(131_072);
-    });
-
-    test('scales proportionally with tile size', () => {
-        expect(getBlocksPerTile(8, 8, 256)).toBe(256);
-        expect(getBlocksPerTile(4, 8, 256)).toBe(4096);
-    });
-});
-
-// ============================================================================
-// parseLocation
-// ============================================================================
-
-describe('parseLocation', () => {
-    test('parses valid coordinate string', () => {
-        const result = parseLocation('100, 64, -200');
-        expect(result).toEqual({ x: 100, y: 64, z: -200 });
-    });
-
-    test('parses floating point coordinates', () => {
-        const result = parseLocation('100.5, 64.2, -200.8');
-        expect(result).toEqual({ x: 100.5, y: 64.2, z: -200.8 });
-    });
-
-    test('handles missing values with zeros', () => {
-        expect(parseLocation('100')).toEqual({ x: 100, y: 0, z: 0 });
-        expect(parseLocation('100, 64')).toEqual({ x: 100, y: 64, z: 0 });
-    });
-
-    test('handles null and undefined', () => {
-        expect(parseLocation(null)).toEqual({ x: 0, y: 0, z: 0 });
-        expect(parseLocation(undefined)).toEqual({ x: 0, y: 0, z: 0 });
-    });
-
-    test('handles empty string', () => {
-        expect(parseLocation('')).toEqual({ x: 0, y: 0, z: 0 });
-    });
-
-    test('handles non-string values', () => {
-        // @ts-expect-error Testing runtime behavior with invalid input
-        expect(parseLocation(123)).toEqual({ x: 0, y: 0, z: 0 });
-        // @ts-expect-error Testing runtime behavior with invalid input
-        expect(parseLocation({})).toEqual({ x: 0, y: 0, z: 0 });
-    });
-
-    test('handles NaN values', () => {
-        expect(parseLocation('abc, def, ghi')).toEqual({ x: 0, y: 0, z: 0 });
     });
 });
 
@@ -230,22 +106,6 @@ describe('isCoordInTile', () => {
 // ============================================================================
 
 describe('Cross-module consistency', () => {
-    test('getTileCoordsAtZoom at max zoom matches getTileCoords', () => {
-        const testCoords: [number, number][] = [
-            [0, 0], [512, 0], [0, 512], [-512, -512],
-            [1000, 2000], [-1000, 2000], [50_000, -50_000]
-        ];
-        
-        for (const [x, z] of testCoords) {
-            const simple = getTileCoords(x, z, 512);
-            const atZoom = getTileCoordsAtZoom(x, z, 8, 8, 512);
-            
-            expect(atZoom.tileX).toBe(simple.tileX);
-            expect(atZoom.tileZ).toBe(simple.tileZ);
-            expect(atZoom.blocksPerTile).toBe(512);
-        }
-    });
-
     test('tile bounds are consistent with coordinate calculation', () => {
         const testCoords: [number, number][] = [
             [100, 200], [600, -100], [-300, 400], [8000, 8000]

@@ -54,16 +54,12 @@
     max-height: 60vh;
 }
 
-.trade-detail-item {
-    margin-bottom: var(--spacing-md);
-    padding-bottom: var(--spacing-md);
-    border-bottom: 1px solid var(--color-border);
-}
-
-.trade-detail-item:last-child {
-    margin-bottom: 0;
-    padding-bottom: 0;
-    border-bottom: none;
+/* Dividers go between siblings: between items, and above the price history (its own border-top),
+   so there is one line, and none below the last item when the history is hidden */
+.trade-detail-item + .trade-detail-item {
+    margin-top: var(--spacing-md);
+    padding-top: var(--spacing-md);
+    border-top: 1px solid var(--color-border);
 }
 
 .trade-detail-name {
@@ -112,6 +108,80 @@
     background-color: var(--surface-hover);
 }
 
+/* Price history (src/history/price-history-view.ts). The slot keeps the chart's height while it
+   loads (heading line, changes line, gap, 56px chart, gap, two text lines, padding and border), so
+   the dialog does not grow when the chart arrives; it collapses (hidden) only without data. */
+.trade-detail-history {
+    margin-top: var(--spacing-md);
+    padding-top: var(--spacing-md);
+    border-top: 1px solid var(--color-border);
+    min-height: calc(0.9rem * 1.5 + 3 * 0.8rem * 1.5 + 2 * var(--spacing-sm) + 56px + var(--spacing-md) + 1px);
+}
+
+.trade-detail-history[aria-busy="true"]::before {
+    content: "Loading price history…";
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+.trade-detail-history-figure {
+    margin: 0;
+}
+
+.trade-detail-history-heading {
+    color: var(--color-text);
+    font-size: 0.9rem;
+    line-height: 1.5;
+    margin-bottom: var(--spacing-sm);
+}
+
+/* The 24-hour and 7-day changes under the heading */
+.trade-detail-history-changes {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+.trade-detail-history-trend.trend-down {
+    color: var(--color-good-deal);
+}
+
+.trade-detail-history-trend.trend-up {
+    color: var(--color-bad-deal);
+}
+
+.trade-detail-sparkline {
+    display: block;
+    width: 100%;
+    max-width: 240px;
+    height: auto;
+    overflow: visible;
+}
+
+.sparkline-median {
+    fill: none;
+    stroke: var(--color-accent);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+}
+
+.sparkline-reference {
+    stroke: var(--color-text-muted);
+    stroke-width: 1;
+    stroke-dasharray: 4 3;
+    vector-effect: non-scaling-stroke;
+}
+
+.trade-detail-history-range {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+
+.trade-detail-sparkline + .trade-detail-history-range {
+    margin-top: var(--spacing-sm);
+}
+
 .trade-row .info-icon {
     background: none;
     border: none;
@@ -126,4 +196,36 @@
 
 .trade-row .info-icon:hover {
     opacity: 1;
+}
+
+/* Trend arrow after the result name (ADR-029): a falling price is good for the buyer */
+.trade-row .trend-icon {
+    flex-shrink: 0;
+    background: none;
+    border: none;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    padding: 0 0.25rem;
+    margin-left: 0.25rem;
+    vertical-align: middle;
+}
+
+.trade-row .trend-icon.trend-down {
+    color: var(--color-good-deal);
+}
+
+.trade-row .trend-icon.trend-up {
+    color: var(--color-bad-deal);
+}
+
+/* Tighter on a phone, so the icon stays inside a cell that also holds a size badge */
+@media (width <= 600px) {
+    .trade-row > .col > .info-icon,
+    .trade-row > .col > .trend-icon {
+        margin-left: 0;
+        padding: 0 2px;
+    }
 }

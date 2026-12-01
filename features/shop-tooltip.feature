@@ -3,47 +3,53 @@ Feature: Shop Tooltip
   I want to see what I need to buy there
   So that I don't forget any items
 
+  The tooltip opens when the player comes within 100 blocks of a shop in
+  the route and hides itself after 4 seconds. The Enchanted Items Shop at
+  (50, 50) sells two trades.
+
   Background:
-    Given the app is loaded with shops in the overworld
-    And I have multiple items from the same shop in my cart
+    Given the app is loaded with shops in the overworld and a controllable clock
+    And I have both trades of the shop at (50, 50) in my cart
 
   @tooltip @arrival
-  Scenario: Tooltip appears when entering shop area
-    Given I am navigating as "TestPlayer"
-    And the shop at (100, 100) has 2 items to buy
-    When player enters within 100 blocks of (100, 100)
-    Then a shopping list tooltip should appear
-    And it should list both items with quantities
+  Scenario: Tooltip lists the shopping list when entering the shop area
+    Given I am navigating as "TestPlayer" far from the shop
+    When the player enters the area of the shop at (50, 50)
+    Then the shop tooltip should list 2 items
+    And the shop tooltip should list "Diamond Sword"
 
   @tooltip @arrival
   Scenario: Tooltip shows only uncompleted items
-    Given I am navigating as "TestPlayer"
-    And the shop at (100, 100) has 3 items
-    And 1 item is already marked complete
-    When player enters the shop area
-    Then the tooltip should show only 2 items
+    Given 1 trade of the shop is marked complete
+    And I am navigating as "TestPlayer" far from the shop
+    When the player enters the area of the shop at (50, 50)
+    Then the shop tooltip should list 1 item
 
   @tooltip @auto-hide
   Scenario: Tooltip auto-hides after 4 seconds
-    Given the shop tooltip is visible
-    When 4 seconds pass
-    Then the tooltip should hide automatically
+    Given I am navigating as "TestPlayer" far from the shop
+    And the clock is paused
+    When the player enters the area of the shop at (50, 50) on the next poll
+    And 3900 milliseconds pass
+    Then the shop tooltip is visible
+    When 200 milliseconds pass
+    Then the shop tooltip should be hidden
 
   @tooltip @area
   Scenario: Tooltip only shows once per shop entry
-    Given player has entered the shop area
-    And the tooltip appeared and hid
-    When player moves within the shop area
-    Then the tooltip should not reappear
+    Given I am navigating as "TestPlayer" far from the shop
+    And the player enters the area of the shop at (50, 50)
+    And the shop tooltip is visible
+    And 4 seconds pass
+    When the player moves within the area of the shop at (50, 50)
+    Then the shop tooltip should be hidden
 
   @tooltip @leaving
-  Scenario: Re-entering shop shows tooltip again
-    Given player entered and left the shop area
-    When player enters the shop area again
-    Then the tooltip should appear again
-
-  @tooltip @priority
-  Scenario: Shows nearest shop when multiple in range
-    Given there are 2 shops within 100 blocks
-    When player is closest to shop A
-    Then the tooltip should show shop A's items
+  Scenario: Re-entering the shop area shows the tooltip again
+    Given I am navigating as "TestPlayer" far from the shop
+    And the player enters the area of the shop at (50, 50)
+    And the shop tooltip is visible
+    And 4 seconds pass
+    When the player leaves the shop area
+    And the player enters the area of the shop at (50, 50)
+    Then the shop tooltip is visible

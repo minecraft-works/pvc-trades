@@ -7,6 +7,8 @@ node_modules/
 
 # Build outputs
 dist/
+dist-e2e/
+dist-pwa/
 
 # Coverage reports
 coverage/
@@ -22,6 +24,7 @@ shops.zip
 # Test artifacts
 test-results/
 playwright-report/
+playwright-report-pwa/
 .lighthouseci/
 players.json
 
@@ -32,7 +35,7 @@ reports/
 .stryker-tmp/
 
 lint-output.txt
-src/chatlog.json
+tools/chatlog/chatlog.json
 chatlog-parsed.txt
 
 eslint-out.txt
@@ -42,3 +45,6 @@ lint-jsdoc.json
 
 # Wrangler local state
 .wrangler/
+
+# Admin shop data (personal use)
+public/admin-shops.json

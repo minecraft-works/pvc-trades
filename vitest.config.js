@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
     test: {
-        include: ['src/**/*.test.ts', 'workers/**/*.test.ts'],
+        include: ['src/**/*.test.ts', 'tools/**/*.test.ts', 'workers/**/*.test.ts', 'scripts/**/*.test.ts'],
         exclude: ['tests/**', 'node_modules/**'],
         coverage: {
             provider: 'v8',
@@ -14,21 +14,26 @@ export default defineConfig({
                 'src/**/index.ts',
                 'src/types.ts',
                 'src/main.ts',
+                'src/app/**/*.ts',
                 'src/debug.ts',
                 'src/constants.ts',
                 'src/cart/**/*.ts',
                 'src/dashboard/dashboard-ui.ts',
                 'src/data-loader/**/*.ts',
                 // DOM/Leaflet code is covered by the browser tests; pure modules in these folders stay in
-                'src/map/{index,leaflet,outside-gestures,player-layer,shop-map-dialog,tile-loader,tile-types}.ts',
+                'src/map/{index,leaflet,outside-gestures,player-layer,shop-map-*,tile-loader,tile-types}.ts',
                 'src/search/search-sort.ts',
                 'src/dialogs/**/*.ts',
+                'src/history/price-history-view.ts',
                 'src/favorites/**/*.ts',
                 'src/navigation/**/*.ts',
                 'src/rendering/**/*.ts',
-                'src/quick-search/**/*.ts',
-                'src/test-globals.d.ts',
-                'src/chatlog/run-parser.ts'
+                'src/telemetry/{rum,session,privacy-dialog}.ts',
+                // menu-model.ts is pure and stays in
+                'src/quick-search/!(menu-model).ts',
+                // Service worker events and registration: covered by tests/pwa.spec.ts
+                'src/pwa/{service-worker,register}.ts',
+                'src/test-globals.d.ts'
             ],
             thresholds: {
                 statements: 86,

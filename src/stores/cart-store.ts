@@ -8,7 +8,7 @@
  */
 
 import { STORAGE_KEYS } from '../constants.js';
-import { getTradeKey } from '../map/map-math.js';
+import { getTradeKey } from '../trade-key.js';
 import type { CartItem, Trade } from '../types.js';
 import { CartItemArraySchema } from '../types.js';
 
@@ -170,6 +170,16 @@ class CartStore {
             this._notifyChange();
         }
         return hadZeroItems;
+    }
+
+    /**
+     * Replace the whole cart (one save, one change notification)
+     * @param items - The new cart contents
+     */
+    replaceAll(items: readonly CartItem[]): void {
+        this._items = items.map(({ trade, quantity }) => ({ trade, quantity }));
+        this._save();
+        this._notifyChange();
     }
 
     /**

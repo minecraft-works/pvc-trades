@@ -1,0 +1,16 @@
+{
+  "dataUrl": "https://pvc-shops.minecraft-works.workers.dev/",
+  "historyUrl": "https://pvc-history.minecraft-works.workers.dev/",
+  "telemetryUrl": "https://pvc-telemetry.minecraft-works.workers.dev/",
+  "dataRefreshMs": 60000,
+  "squaremap": {
+    "baseUrl": "https://web.peacefulvanilla.club/maps",
+    "playerRefreshMs": 1000
+  },
+  "analysis": {
+    "shopClusterDistance": 16,
+    "maxTransitiveIterations": 10,
+    "minIndependentShops": 3,
+    "minIndependentShopsPerItem": 2
+  }
+}

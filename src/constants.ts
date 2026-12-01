@@ -9,8 +9,10 @@
 
 import type { SortDirection } from './types.js';
 
+// =====================================================================
 // ============================================================================
 // Navigation Constants
+// =====================================================================
 // ============================================================================
 
 /** Navigation-related thresholds and timing */
@@ -35,8 +37,10 @@ export const ZOOM_HEIGHT = {
     MIN_ZOOM: -3,
 } as const;
 
+// =====================================================================
 // ============================================================================
 // Deviation Constants
+// =====================================================================
 // ============================================================================
 
 /** Price deviation display limits */
@@ -45,8 +49,10 @@ export const DEVIATION = {
     MAX_PERCENT: 999,
 } as const;
 
+// =====================================================================
 // ============================================================================
 // Sort Constants
+// =====================================================================
 // ============================================================================
 
 /** Sort direction values */
@@ -55,8 +61,10 @@ export const SORT = {
     DESC: 'desc' as SortDirection,
 } as const;
 
+// =====================================================================
 // ============================================================================
 // Storage Keys
+// =====================================================================
 // ============================================================================
 
 /** localStorage keys for persistence */
@@ -73,10 +81,18 @@ export const STORAGE_KEYS = {
     NAV_MODE: 'shop-trades-nav-mode',
     NAV_VIEW_WORLD: 'shop-trades-nav-view-world',
     NAV_VIEW_WORLD_MODE: 'shop-trades-nav-view-world-mode',
+    /** Price alerts already shown, so each alert appears once */
+    ALERTS_SEEN: 'shop-trades-alerts-seen',
+    /** Whether price alerts may show system notifications */
+    ALERT_NOTIFY: 'shop-trades-alert-notify',
+    /** Real-user monitoring opt-out: the value 'off' disables telemetry */
+    TELEMETRY: 'shop-trades-telemetry',
 } as const;
 
+// =====================================================================
 // ============================================================================
 // Dashboard Constants
+// =====================================================================
 // ============================================================================
 
 /** Daily deals dashboard thresholds */
@@ -93,8 +109,22 @@ export const DASHBOARD = {
     SNAPSHOT_MAX_AGE_MS: 30 * 60 * 60 * 1000,
 } as const;
 
+// =====================================================================
+// ============================================================================
+// Shop Data Refresh
+// =====================================================================
+// ============================================================================
+
+/** Background refresh of the shop data (the interval itself is `dataRefreshMs` in config.json) */
+export const DATA_REFRESH = {
+    /** A refresh that hasn't finished downloading after this long is aborted and retried next time */
+    FETCH_TIMEOUT_MS: 30_000,
+} as const;
+
+// =====================================================================
 // ============================================================================
 // Quick Search
+// =====================================================================
 // ============================================================================
 
 /** Fast-probing helpers: quick bar, autocomplete and URL history */
@@ -127,8 +157,24 @@ export const CONTEXT_MENU = {
     LONG_PRESS_TOLERANCE_PX: 10,
 } as const;
 
+/** Toast notifications (src/rendering/toast.ts) */
+export const TOAST = {
+    /** How long a toast stays visible unless the call sets its own timeout */
+    DEFAULT_TIMEOUT_MS: 6000,
+    /** Toasts shown at once; a new one beyond this closes the oldest */
+    MAX_VISIBLE: 3,
+} as const;
+
+/** The + (add to cart) button of a trade row */
+export const CART_BUTTON = {
+    /** How long the button shows the "added" flash */
+    ADDED_FLASH_MS: 200,
+} as const;
+
+// =====================================================================
 // ============================================================================
 // CSS Classes
+// =====================================================================
 // ============================================================================
 
 /** CSS class names used in JavaScript */
@@ -137,8 +183,10 @@ export const CSS_CLASSES = {
     TRADE_ROW: 'trade-row',
 } as const;
 
+// =====================================================================
 // ============================================================================
 // DOM Selectors
+// =====================================================================
 // ============================================================================
 
 /** CSS selectors for querying DOM elements */
@@ -150,21 +198,26 @@ export const SELECTORS = {
     RECENTER_MAP: '#recenter-map',
     NAV_VIEW_MODE_TOGGLE: '#nav-view-mode-toggle',
     NAV_WORLD_TOGGLE: '#nav-world-toggle',
-    FAVORITE_POPOVER: '#favorite-popover',
 } as const;
 
+// =====================================================================
 // ============================================================================
 // Dialog IDs
+// =====================================================================
 // ============================================================================
 
 /** Dialog element IDs (without #) */
 export const DIALOG_IDS = {
     CART: 'cart-dialog',
+    MAP: 'map-dialog',
     MATRIX: 'matrix-dialog',
+    NAV: 'nav-dialog',
 } as const;
 
+// =====================================================================
 // ============================================================================
 // World Identifiers
+// =====================================================================
 // ============================================================================
 
 /** Minecraft world/dimension identifiers */
@@ -176,8 +229,10 @@ export const WORLDS = {
     NETHER_RATIO: 8,
 } as const;
 
+// =====================================================================
 // ============================================================================
 // Admin Shops
+// =====================================================================
 // ============================================================================
 
 /**
@@ -188,8 +243,10 @@ export const WORLDS = {
  */
 export const ADMIN_SHOP_OWNER = 'Server Admins';
 
+// =====================================================================
 // ============================================================================
 // Column Identifiers
+// =====================================================================
 // ============================================================================
 
 /** Sort column identifiers */
@@ -198,4 +255,126 @@ export const COLUMNS = {
     RESULT_NAME: 'result-name',
     COST_AMT: 'cost-amt',
     RESULT_AMT: 'result-amt',
+} as const;
+
+// =====================================================================
+// ============================================================================
+// Price History (ADR-029)
+// =====================================================================
+// ============================================================================
+
+// The constants of the price history view are in src/history/history-constants.ts:
+// they are only needed once the trade details load it, so they stay out of the
+// initial bundle (ADR-021).
+
+/** The hourly snapshot job (scripts/history-snapshot.ts) */
+export const HISTORY_SNAPSHOT = {
+    /** A median that moved less than this fraction is not written again */
+    MEDIAN_EPSILON: 0.005,
+    /** More changed rows than this in one run fails the job instead of eating the D1 write quota */
+    MAX_ROWS_PER_RUN: 20_000,
+    /** Rows sent per D1 statement (as one JSON parameter) */
+    ROWS_PER_STATEMENT: 500,
+    /** Longer item or currency names are not recorded; the history Worker rejects them too */
+    MAX_NAME_LENGTH: 128,
+} as const;
+
+/**
+ * Version of the base-unit and valuation model behind the recorded prices. Bump
+ * it together with `STORAGE_KEYS.SNAPSHOT` when that model changes: the history
+ * restarts, as older medians are not comparable. workers/history/index.ts has a
+ * copy that must match.
+ */
+export const HISTORY_MODEL_VERSION = 1;
+
+/** The price trends: the arrows in the trade rows (app/price-trends.ts) and the trade details (ADR-029) */
+export const PRICE_TRENDS = {
+    /** The trade details also show the change over this many days (and over 24 hours) */
+    DAYS: 7,
+    /** A change smaller than this (percent, either way) reads as steady: no arrow in the rows; the history Worker has a copy */
+    FLAT_PCT: 3,
+} as const;
+
+// =====================================================================
+// ============================================================================
+// Real-user Monitoring (ADR-028)
+// =====================================================================
+// ============================================================================
+
+/** Sampling and size limits of the anonymous performance and error reports */
+export const RUM = {
+    /** Share of page views that report Core Web Vitals (errors are reported on every consenting view) */
+    VITALS_SAMPLE_RATE: 0.25,
+    /** Events in one report; the Worker enforces the same limit (workers/telemetry/index.ts) */
+    MAX_EVENTS: 20,
+    /** Longest error message sent; the Worker enforces the same limit */
+    MAX_MESSAGE_CHARS: 160,
+    /** Wait after the first data load before the reporter loads, so it does not compete with rendering */
+    IDLE_DELAY_MS: 2000,
+} as const;
+
+/** Limits of the error buffer, which is in the initial bundle (so apart from `RUM`, which is not) */
+export const RUM_BUFFER = {
+    /** Distinct errors kept per page view */
+    MAX_ERRORS: 10,
+    /** Longest raw error text kept in memory before it is scrubbed */
+    MAX_RAW_CHARS: 600,
+} as const;
+
+// =====================================================================
+// ============================================================================
+// Progressive Web App (ADR-026)
+// =====================================================================
+// ============================================================================
+
+// The app's side of the service worker: single constants, not an object, so
+// the minifier inlines them.
+
+/** Response header with the time (epoch ms) the service worker stored the shop data; only its stored copy has it */
+export const PWA_STORED_AT_HEADER = 'X-PVC-Stored-At';
+
+/** Shop data older than this shows its date as well as its time */
+export const PWA_SHOW_DATE_AFTER_MS = 86_400_000;
+
+/** Check for a new version when the page becomes visible and the last check is older than this (src/pwa/register.ts) */
+export const PWA_UPDATE_CHECK_MS = 3_600_000;
+/** Only the service worker uses these (src/pwa/service-worker.ts), so they stay out of the app's bundle */
+export const SERVICE_WORKER = {
+    /** A shop data refresh that gets no answer within this falls back to the stored copy */
+    DATA_NETWORK_TIMEOUT_MS: 8000,
+    /** App shell cache name, followed by the build's content hash */
+    SHELL_CACHE_PREFIX: 'pvc-shell-',
+    /** Cache with the last shop data; one entry that outlives app versions */
+    DATA_CACHE: 'pvc-data-v1',
+    /** Cache key of that entry, relative to the scope (never a real file) */
+    DATA_CACHE_KEY: 'shop-data',
+} as const;
+
+// ============================================================================
+// Watchlist Price Alerts (ADR-030)
+// =====================================================================
+// ============================================================================
+
+/** Watchlist price alerts (src/favorites/price-alerts.ts) */
+export const ALERTS = {
+    /** An offer that stopped matching alerts again if it matches after this long (6 h) */
+    REARM_MS: 21_600_000,
+    /** Alert keys remembered at most; the oldest are dropped */
+    MAX_SEEN: 500,
+    /** Shop data refresh while the tab is hidden, only with system notifications on (5 min) */
+    HIDDEN_REFRESH_MS: 300_000,
+    /** Longest alert text; names come from a public feed */
+    MAX_TEXT_CHARS: 120,
+} as const;
+
+// ============================================================================
+// Shop Data Worker (ADR-032)
+// ============================================================================
+
+/** Shop data worker (src/data-loader/shop-data.worker.ts) */
+export const SHOP_WORKER = {
+    /** Trades per message to the page: each message is read in a task of its own, so none blocks for long */
+    TRADES_PER_MESSAGE: 1000,
+    /** A worker that hasn't answered a request after this long counts as failed: that and later requests run on the main thread */
+    PROCESS_TIMEOUT_MS: 15_000,
 } as const;

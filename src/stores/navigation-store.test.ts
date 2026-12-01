@@ -6,7 +6,7 @@
 
 import { afterEach,beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { STORAGE_KEYS, WORLDS } from '../constants.js';
+import { STORAGE_KEYS } from '../constants.js';
 import type { RouteStop } from '../types.js';
 import { navigationStore, type PlayerPosition } from './navigation-store.js';
 
@@ -106,11 +106,6 @@ describe('NavigationStore', () => {
             expect(navigationStore.worldRoute).toEqual([]);
         });
 
-        test('viewport defaults to overworld at origin', () => {
-            expect(navigationStore.viewport.world).toBe(WORLDS.OVERWORLD);
-            expect(navigationStore.viewport.centerTileX).toBe(0);
-            expect(navigationStore.viewport.centerTileZ).toBe(0);
-        });
     });
 
     // ========================================================================
@@ -152,18 +147,6 @@ describe('NavigationStore', () => {
             expect(navigationStore.isActive).toBe(false);
         });
 
-        test('clears refresh interval', () => {
-            const clearIntervalSpy = vi.spyOn(globalThis, 'clearInterval');
-            const interval = setInterval(() => {}, 1000);
-            navigationStore.setRefreshInterval(interval);
-            
-            navigationStore.stop();
-            
-            expect(clearIntervalSpy).toHaveBeenCalled();
-            expect(navigationStore.refreshInterval).toBeUndefined();
-            
-            clearIntervalSpy.mockRestore();
-        });
     });
 
     // ========================================================================
@@ -239,6 +222,35 @@ describe('NavigationStore', () => {
             localStorageMock._setStore({ [STORAGE_KEYS.NAV_MODE]: 'invalid' });
             const result = navigationStore.loadMode();
             expect(result).toBe('follow');
+        });
+    });
+
+    describe('loadView', () => {
+        test('restores a manual view of the nether', () => {
+            localStorageMock._setStore({ [STORAGE_KEYS.NAV_VIEW_WORLD_MODE]: 'manual', [STORAGE_KEYS.NAV_VIEW_WORLD]: 'the_nether' });
+            navigationStore.loadView();
+            expect(navigationStore.viewWorldMode).toBe('manual');
+            expect(navigationStore.viewWorld).toBe('the_nether');
+        });
+
+        test('leaves the world to the player in auto mode', () => {
+            localStorageMock._setStore({ [STORAGE_KEYS.NAV_VIEW_WORLD_MODE]: 'auto', [STORAGE_KEYS.NAV_VIEW_WORLD]: 'the_nether' });
+            navigationStore.loadView();
+            expect(navigationStore.viewWorldMode).toBe('auto');
+            expect(navigationStore.viewWorld).toBe('overworld');
+        });
+
+        test('ignores values that are not a mode or a world', () => {
+            localStorageMock._setStore({ [STORAGE_KEYS.NAV_VIEW_WORLD_MODE]: 'manual', [STORAGE_KEYS.NAV_VIEW_WORLD]: 'the_void' });
+            navigationStore.loadView();
+            expect(navigationStore.viewWorldMode).toBe('manual');
+            expect(navigationStore.viewWorld).toBe('overworld');
+        });
+
+        test('keeps the defaults without a saved view', () => {
+            navigationStore.loadView();
+            expect(navigationStore.viewWorldMode).toBe('auto');
+            expect(navigationStore.viewWorld).toBe('overworld');
         });
     });
 
@@ -502,72 +514,6 @@ describe('NavigationStore', () => {
     });
 
     // ========================================================================
-    // Viewport Management
-    // ========================================================================
-
-    describe('setMapWorld', () => {
-        test('sets viewport world', () => {
-            navigationStore.setMapWorld(WORLDS.NETHER);
-            expect(navigationStore.viewport.world).toBe(WORLDS.NETHER);
-        });
-    });
-
-    describe('setMapCenter', () => {
-        test('sets viewport center coordinates', () => {
-            navigationStore.setMapCenter(100, 200);
-            expect(navigationStore.viewport.centerTileX).toBe(100);
-            expect(navigationStore.viewport.centerTileZ).toBe(200);
-        });
-    });
-
-    // ========================================================================
-    // Refresh Interval
-    // ========================================================================
-
-    describe('setRefreshInterval', () => {
-        test('stores interval reference', () => {
-            const interval = setInterval(() => {}, 1000);
-            navigationStore.setRefreshInterval(interval);
-            expect(navigationStore.refreshInterval).toBe(interval);
-            clearInterval(interval);
-        });
-
-        test('clears previous interval when setting new one', () => {
-            const clearIntervalSpy = vi.spyOn(globalThis, 'clearInterval');
-            const interval1 = setInterval(() => {}, 1000);
-            const interval2 = setInterval(() => {}, 1000);
-            
-            navigationStore.setRefreshInterval(interval1);
-            navigationStore.setRefreshInterval(interval2);
-            
-            expect(clearIntervalSpy).toHaveBeenCalledWith(interval1);
-            expect(navigationStore.refreshInterval).toBe(interval2);
-            
-            clearInterval(interval2);
-            clearIntervalSpy.mockRestore();
-        });
-    });
-
-    describe('clearRefreshInterval', () => {
-        test('clears interval and sets to undefined', () => {
-            const clearIntervalSpy = vi.spyOn(globalThis, 'clearInterval');
-            const interval = setInterval(() => {}, 1000);
-            navigationStore.setRefreshInterval(interval);
-            
-            navigationStore.clearRefreshInterval();
-            
-            expect(clearIntervalSpy).toHaveBeenCalledWith(interval);
-            expect(navigationStore.refreshInterval).toBeUndefined();
-            
-            clearIntervalSpy.mockRestore();
-        });
-
-        test('handles clearing when no interval is set', () => {
-            expect(() => navigationStore.clearRefreshInterval()).not.toThrow();
-        });
-    });
-
-    // ========================================================================
     // Reset
     // ========================================================================
 
@@ -580,8 +526,6 @@ describe('NavigationStore', () => {
             navigationStore.setRoute([createMockShopStop()]);
             navigationStore.setWorldRoute([createMockShopStop()]);
             navigationStore.markStopComplete('shop-1');
-            navigationStore.setMapWorld(WORLDS.NETHER);
-            navigationStore.setMapCenter(100, 200);
 
             // Reset
             navigationStore._reset();
@@ -594,9 +538,6 @@ describe('NavigationStore', () => {
             expect(navigationStore.worldRoute).toEqual([]);
             expect(navigationStore.progress.completedKeys.size).toBe(0);
             expect(navigationStore.progress.currentIndex).toBe(0);
-            expect(navigationStore.viewport.world).toBe(WORLDS.OVERWORLD);
-            expect(navigationStore.viewport.centerTileX).toBe(0);
-            expect(navigationStore.viewport.centerTileZ).toBe(0);
         });
     });
 });

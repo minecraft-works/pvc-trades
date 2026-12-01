@@ -46,7 +46,7 @@ class ConfigStore {
             const data: unknown = await response.json();
             const parsed = AppConfigSchema.safeParse(data);
             if (parsed.success) {
-                this.config = parsed.data;
+                this.set(parsed.data);
                 
                 // Use local data.json when running on localhost
                 if (globalThis.location.hostname === 'localhost') {
@@ -68,8 +68,11 @@ class ConfigStore {
         }
     }
 
-    // For testing purposes
-    _setConfig(config: AppConfig): void {
+    /**
+     * Use a config without fetching it, e.g. read from disk by a Node script or in tests
+     * @param config - Config validated with `AppConfigSchema`
+     */
+    set(config: AppConfig): void {
         this.config = config;
         this.loaded = true;
     }

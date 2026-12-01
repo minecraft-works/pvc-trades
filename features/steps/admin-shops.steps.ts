@@ -4,7 +4,7 @@
 import { expect } from '@playwright/test';
 
 import { setupAdminShopDataMock } from '../../tests/helpers/admin-shop-mocks';
-import { setupColoredTileMocks } from '../../tests/helpers/navigation-mocks';
+import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
 
 const SELECTOR_TRADE_ROW = '.trade-row';

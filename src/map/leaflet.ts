@@ -36,6 +36,19 @@ export function leaflet(): LeafletModule {
     return loaded;
 }
 
+/**
+ * Remove a map and everything on it.
+ *
+ * A drag that ends with inertia pans the map one animation frame later, also
+ * when the map was removed in between (a dialog closed right after a drag);
+ * Leaflet then reads its removed panes and throws. The removed map ignores it.
+ * @param map - Map to remove
+ */
+export function removeMap(map: Leaflet.Map): void {
+    map.remove();
+    map.panBy = () => map;
+}
+
 function loadInBackground(): void {
     void loadLeaflet();
 }

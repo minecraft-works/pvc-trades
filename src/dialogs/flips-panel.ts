@@ -7,8 +7,8 @@
 
 import { html, type TemplateResult } from 'lit-html';
 
-import { getCostParts } from '../library.js';
 import { replaceContent } from '../rendering/render.js';
+import { getCostParts } from '../trade-cost.js';
 import type { Trade } from '../types.js';
 import type { Flip, FlipLeg } from '../valuation/flips.js';
 import { currencyDisplayName, formatAmount, presentAmount } from '../valuation/rate-presentation.js';
@@ -103,7 +103,7 @@ export function renderFlipsPanel(panel: HTMLElement, deps: FlipsPanelDeps): void
     panel.addEventListener('click', event => {
         if (!(event.target instanceof Element)) { return; }
         const button = event.target.closest<HTMLButtonElement>('button[data-flip]');
-        const flip = flips[Number(button?.dataset.flip)];
+        const flip = flips[Number(button?.dataset['flip'])];
         if (!button || !flip) { return; }
 
         if (button.classList.contains('flip-add')) {
@@ -112,6 +112,6 @@ export function renderFlipsPanel(panel: HTMLElement, deps: FlipsPanelDeps): void
             button.disabled = true;
             return;
         }
-        deps.openShop(button.dataset.leg === 'buy' ? flip.buy.trade : flip.sell.trade);
+        deps.openShop(button.dataset['leg'] === 'buy' ? flip.buy.trade : flip.sell.trade);
     });
 }

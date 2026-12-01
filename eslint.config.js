@@ -7,6 +7,13 @@ import simpleImportSort from 'eslint-plugin-simple-import-sort';
 import functional from 'eslint-plugin-functional';
 import jsdoc from 'eslint-plugin-jsdoc';
 import regexp from 'eslint-plugin-regexp';
+import oxlint from 'eslint-plugin-oxlint';
+import { spawnSync } from 'node:child_process';
+
+// oxlint can run here. Outside CI an OS policy (e.g. Windows Smart App Control) may block its native
+// binary; scripts/run-oxlint.ts then skips it, and ESLint keeps oxlint's rules on instead (ADR-025).
+const oxlintRuns = process.env.CI !== undefined
+    || spawnSync(process.execPath, ['node_modules/oxlint/bin/oxlint', '--version'], { stdio: 'ignore' }).status === 0;
 
 // Mutation guards — ban common AI drift patterns
 const MUTATION_GUARD_SELECTORS = [
@@ -329,10 +336,21 @@ export default tseslint.config(
             'no-restricted-syntax': 'off'
         }
     },
+    // The telemetry reporter keeps small mutable state (the error buffer, the events of a page view)
+    {
+        files: ['src/telemetry/batch.ts', 'src/telemetry/error-buffer.ts', 'src/telemetry/rum.ts', 'src/telemetry/session.ts', 'src/telemetry/privacy-dialog.ts', 'src/telemetry/vitals-queue.ts'],
+        rules: {
+            'functional/immutable-data': 'off',
+            'functional/no-let': 'off',
+            'functional/prefer-immutable-types': 'off',
+            'functional/prefer-tacit': 'off'
+        }
+    },
     // UI/DOM modules legitimately mutate DOM elements and local state
     {
         files: [
             'src/main.ts',
+            'src/app/**/*.ts',
             'src/cart/**/*.ts',
             'src/dialogs/**/*.ts',
             'src/favorites/**/*.ts',
@@ -340,7 +358,8 @@ export default tseslint.config(
             'src/navigation/**/*.ts',
             'src/rendering/**/*.ts',
             'src/dashboard/**/*.ts',
-            'src/quick-search/**/*.ts'
+            'src/quick-search/**/*.ts',
+            'src/history/price-history-view.ts'
         ],
         rules: {
             'functional/immutable-data': 'off',
@@ -382,9 +401,12 @@ export default tseslint.config(
             'src/valuation/**/*.ts',
             'src/search/**/*.ts',
             'src/data-loader/**/*.ts',
-            'src/chatlog/**/*.ts',
+            'tools/chatlog/**/*.ts',
             'src/interpolation/**/*.ts',
-            'src/tile-coords.ts'
+            'src/polling/**/*.ts',
+            'src/history/**/*.ts',
+            'src/tile-coords.ts',
+            'src/trade-key.ts'
         ],
         rules: {
             'functional/immutable-data': 'off',
@@ -413,7 +435,7 @@ export default tseslint.config(
     },
     // Chatlog run-parser: CLI script that handles unknown JSON — safety overrides needed
     {
-        files: ['src/chatlog/run-parser.ts'],
+        files: ['tools/chatlog/run-parser.ts'],
         rules: {
             '@typescript-eslint/no-explicit-any': 'off',
             '@typescript-eslint/no-unsafe-argument': 'off',
@@ -461,7 +483,7 @@ export default tseslint.config(
     },
     // Relaxed rules for unit tests
     {
-        files: ['src/**/*.test.ts'],
+        files: ['src/**/*.test.ts', 'tools/**/*.test.ts', 'scripts/**/*.test.ts', 'workers/**/*.test.ts'],
         rules: {
             // Type assertions are standard practice for partial test mocks
             '@typescript-eslint/no-unsafe-type-assertion': 'off',
@@ -624,7 +646,7 @@ export default tseslint.config(
     },
     // Relaxed rules for CLI build scripts
     {
-        files: ['scripts/*.ts'],
+        files: ['scripts/**/*.ts'],
         rules: {
             // CLI scripts can be large
             'max-lines': 'off',
@@ -683,5 +705,29 @@ export default tseslint.config(
             'functional/prefer-tacit': 'off',
             'unicorn/name-replacements': ['error', { replacements: { env: false, Env: false } }]
         }
-    }
+    },
+    // Service worker (ADR-026): event handlers and the stored shop data keep local state
+    {
+        files: ['src/pwa/**/*.ts'],
+        ignores: ['src/pwa/**/*.test.ts'],
+        rules: {
+            'functional/no-let': 'off',
+            'functional/immutable-data': 'off',
+            'functional/prefer-immutable-types': 'off',
+            '@typescript-eslint/no-unsafe-type-assertion': 'off'
+        }
+    },
+    // The service worker has WebWorker types instead of DOM ones, from its own tsconfig
+    {
+        files: ['src/pwa/service-worker.ts'],
+        languageOptions: {
+            parserOptions: {
+                projectService: false,
+                project: './tsconfig.sw.json',
+                tsconfigRootDir: import.meta.dirname
+            }
+        }
+    },
+    // Last: switch off the ESLint rules that oxlint (.oxlintrc.json) already enforces, per file override
+    ...(oxlintRuns ? await oxlint.buildFromConfigFile('./.oxlintrc.json') : [])
 );

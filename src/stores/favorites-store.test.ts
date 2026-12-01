@@ -138,25 +138,6 @@ describe('FavoritesStore', () => {
         });
     });
 
-    describe('updateThreshold', () => {
-        test('updates threshold for existing favorite', () => {
-            store.add('Diamond', -20);
-            store.updateThreshold('Diamond', -40);
-            expect(store.get('diamond')?.maxDeviation).toBe(-40);
-        });
-
-        test('clears threshold when undefined', () => {
-            store.add('Diamond', -20);
-            store.updateThreshold('Diamond');
-            expect(store.get('diamond')?.maxDeviation).toBeUndefined();
-        });
-
-        test('does nothing for non-existent item', () => {
-            store.updateThreshold('Diamond', -20);
-            expect(store.has('diamond')).toBe(false);
-        });
-    });
-
     describe('meetsThreshold', () => {
         test('returns true when deviation is at or below threshold', () => {
             store.add('Diamond', -20);
@@ -200,6 +181,101 @@ describe('FavoritesStore', () => {
             store.load();
             expect(store.getAll()).toHaveLength(0);
         });
+
+        test('loads a watchlist saved before target prices existed', () => {
+            const legacy = [
+                { itemName: 'elytra', maxDeviation: -25, addedAt: 1_700_000_000_000 },
+                { itemName: 'diamond', addedAt: 1_700_000_000_001 },
+            ];
+            mockLocalStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(legacy));
+            store.load();
+            expect(store.getAll()).toHaveLength(2);
+            expect(store.get('elytra')).toEqual(legacy[0]);
+            expect(store.get('elytra')?.alert).toBeUndefined();
+        });
+
+        test('skips an invalid entry instead of wiping the others', () => {
+            const data = [
+                { itemName: 'elytra', addedAt: 1 },
+                { itemName: '', addedAt: 2 },
+                { itemName: 'beacon', addedAt: 'yesterday' },
+                'not an entry',
+                { itemName: 'trident', addedAt: 3, targetPrice: { amount: -1, currency: 'diamond' } },
+                { itemName: 'diamond', addedAt: 4, targetPrice: { amount: 12, currency: 'diamond' }, alert: true },
+            ];
+            mockLocalStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(data));
+            store.load();
+            expect(store.getAll().map(fav => fav.itemName)).toEqual(['diamond', 'elytra']);
+            expect(store.get('diamond')?.targetPrice).toEqual({ amount: 12, currency: 'diamond' });
+            expect(store.get('diamond')?.alert).toBe(true);
+        });
+
+        test('keeps keys it does not know, so settings of a newer version survive a save', () => {
+            const data = [{ itemName: 'elytra', addedAt: 1, futureField: 'x' }];
+            mockLocalStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(data));
+            store.load();
+            expect(store.get('elytra')).toEqual({ itemName: 'elytra', addedAt: 1, futureField: 'x' });
+            store.update('elytra', { alert: true });
+            const stored = JSON.parse(mockLocalStorage.getItem(STORAGE_KEYS.FAVORITES) ?? '[]') as Record<string, unknown>[];
+            expect(stored[0]).toMatchObject({ futureField: 'x', alert: true });
+        });
+
+        test('keeps the current list when the saved value is not a list', () => {
+            store.add('Diamond');
+            mockLocalStorage.setItem(STORAGE_KEYS.FAVORITES, '{"itemName":"elytra"}');
+            store.load();
+            expect(store.has('diamond')).toBe(true);
+        });
+    });
+
+    describe('update (price alerts)', () => {
+        const target = { amount: 12, currency: 'diamond' };
+
+        test('sets the target price and persists it', () => {
+            store.add('Elytra');
+            store.update('elytra', { targetPrice: target });
+            expect(store.get('elytra')?.targetPrice).toEqual(target);
+            const stored = JSON.parse(mockLocalStorage.getItem(STORAGE_KEYS.FAVORITES) ?? '[]') as FavoriteItem[];
+            expect(stored[0]?.targetPrice).toEqual(target);
+        });
+
+        test('undefined clears the target price', () => {
+            store.add('Elytra');
+            store.update('elytra', { targetPrice: target });
+            store.update('elytra', { targetPrice: undefined });
+            expect(store.get('elytra')?.targetPrice).toBeUndefined();
+        });
+
+        test('turns alerts on and off and notifies', () => {
+            store.add('Elytra');
+            const callback = vi.fn();
+            store.onChange(callback);
+            store.update('ELYTRA', { alert: true });
+            expect(store.get('elytra')?.alert).toBe(true);
+            store.update('elytra', { alert: false });
+            expect(store.get('elytra')?.alert).toBe(false);
+            expect(callback).toHaveBeenCalledTimes(2);
+        });
+
+        test('ignores an item not watched', () => {
+            store.update('elytra', { targetPrice: target, alert: true });
+            expect(store.has('elytra')).toBe(false);
+        });
+
+        test('re-adding an item keeps its target price and alert', () => {
+            store.add('Elytra', -25);
+            store.update('elytra', { targetPrice: target, alert: true });
+            store.add('Elytra', -50);
+            expect(store.get('elytra')).toMatchObject({ maxDeviation: -50, targetPrice: target, alert: true });
+        });
+
+        test('settings survive a reload', () => {
+            store.add('Elytra');
+            store.update('elytra', { targetPrice: target, alert: true });
+            const reloaded = new FavoritesStore();
+            reloaded.load();
+            expect(reloaded.get('elytra')).toMatchObject({ targetPrice: target, alert: true });
+        });
     });
 
     describe('onChange', () => {
@@ -222,7 +298,7 @@ describe('FavoritesStore', () => {
             const callback = vi.fn();
             store.add('Diamond', -20);
             store.onChange(callback);
-            store.updateThreshold('Diamond', -40);
+            store.update('Diamond', { maxDeviation: -40 });
             expect(callback).toHaveBeenCalled();
         });
 

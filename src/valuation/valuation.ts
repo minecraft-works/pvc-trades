@@ -9,29 +9,10 @@
  * @module valuation/valuation
  */
 
-import type { ItemValues, PairPrices, Trade, TradeInput } from '../types.js';
-import { buildCurrencyGraph, type CurrencyGraph, findCurrencies } from './currency-graph.js';
-import { toBaseUnit, toValuationInput } from './item-identity.js';
+import type { Trade, TradeInput } from '../types.js';
+import { toValuationInput } from './item-identity.js';
 import { calculateItemValues, calculatePairPrices } from './item-values.js';
-import { getTrustedItemValue } from './statistics.js';
-
-/** Everything derived from one set of trades */
-export interface Valuation {
-    /** In-stock per-unit prices per (result, cost) pair, in base units */
-    readonly pairPrices: PairPrices;
-    /** Exchange rates between currencies */
-    readonly currencies: CurrencyGraph;
-    /** Emerald values derived from trades (anchored to the currency graph) */
-    readonly itemValues: ItemValues;
-    /**
-     * Emerald value of one unit of an item
-     * @param name - Valuation name
-     * @returns Value in emeralds, or undefined without trusted data
-     */
-    readonly getValue: (name: string) => number | undefined;
-}
-
-const BASE_CURRENCY = 'Emerald';
+import { assembleValuation, BASE_CURRENCY, buildRates, type Valuation } from './valuation-model.js';
 
 /**
  * Build all prices from the current trades. Only in-stock trades count:
@@ -54,22 +35,7 @@ export function buildValuation(trades: readonly Trade[]): Valuation {
     }
 
     const pairPrices = calculatePairPrices(inputs);
-    const currencies = buildCurrencyGraph(pairPrices, findCurrencies(pairPrices));
-    const anchors = new Map<string, number>();
-    for (const currency of currencies.currencies) {
-        const value = currencies.quote(currency, BASE_CURRENCY)?.mid;
-        if (value !== undefined) { anchors.set(currency.toLowerCase(), value); }
-    }
-    const itemValues = calculateItemValues(inputs, BASE_CURRENCY, anchors);
-
-    return {
-        pairPrices,
-        currencies,
-        itemValues,
-        getValue(name: string): number | undefined {
-            const base = toBaseUnit(name, 1);
-            const anchor = anchors.get(base.name.toLowerCase());
-            return anchor === undefined ? getTrustedItemValue(name, itemValues) : anchor * base.amount;
-        },
-    };
+    const rates = buildRates(pairPrices);
+    const itemValues = calculateItemValues(inputs, BASE_CURRENCY, rates.anchors);
+    return assembleValuation({ pairPrices, itemValues }, rates);
 }

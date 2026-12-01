@@ -2,10 +2,13 @@
  * Step definitions for shop map player marker scenarios
  * Tests that player markers are correctly filtered by world
  */
+import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 
-import { setupMultiPlayerApiMock } from '../../tests/helpers/navigation-mocks';
+import { PLAYERS_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
+import { type MultiPlayerMock, setupMultiPlayerApiMock } from '../../tests/helpers/player-mocks';
 import { Given, Then,When } from './fixtures';
+import { waitForAnimationFrames } from './helpers/page';
 
 // Selectors
 const SELECTOR_TRADE_ROW = '.trade-row';
@@ -36,49 +39,35 @@ Given('there are no players in the nether', async ({ multiPlayerMock }) => {
     }
 });
 
-When('I click on the distance cell of an overworld shop', async ({ page, multiPlayerMock }) => {
-    // Set up the multi-player API mock
+/**
+ * Open the shop map from the distance cell of the first shop in a world,
+ * and wait until the player positions it fetched have been drawn.
+ * @param page
+ * @param multiPlayerMock
+ * @param worldLetter - "O" for overworld, "N" for nether (the world column)
+ */
+async function openShopMapForWorld(page: Page, multiPlayerMock: MultiPlayerMock, worldLetter: 'O' | 'N'): Promise<void> {
     await setupMultiPlayerApiMock(page, multiPlayerMock);
-    
-    // Find an overworld shop (world indicator shows "O") and click its distance cell
-    const overworldRow = page.locator(SELECTOR_TRADE_ROW).filter({ has: page.locator('.world:has-text("O")') }).first();
-    await overworldRow.locator('.distance').click();
-    
-    // Wait for map dialog to open
-    await expect(page.locator(SELECTOR_MAP_DIALOG)).toBeVisible({ timeout: 5000 });
-    
-    // Wait for player markers to load (API fetch)
-    await page.waitForTimeout(500);
+    const playersAnswered = page.waitForResponse(PLAYERS_ROUTE_PATTERN);
+
+    const row = page.locator(SELECTOR_TRADE_ROW).filter({ has: page.locator(`.world:has-text("${worldLetter}")`) }).first();
+    await row.locator('.distance').click();
+    await expect(page.locator(SELECTOR_MAP_DIALOG)).toBeVisible();
+
+    await playersAnswered;
+    await waitForAnimationFrames(page);
+}
+
+When('I click on the distance cell of an overworld shop', async ({ page, multiPlayerMock }) => {
+    await openShopMapForWorld(page, multiPlayerMock, 'O');
 });
 
 When('I click on the distance cell of a nether shop', async ({ page, multiPlayerMock }) => {
-    // Set up the multi-player API mock
-    await setupMultiPlayerApiMock(page, multiPlayerMock);
-    
-    // Find a nether shop (world indicator shows "N") and click its distance cell
-    const netherRow = page.locator(SELECTOR_TRADE_ROW).filter({ has: page.locator('.world:has-text("N")') }).first();
-    await netherRow.locator('.distance').click();
-    
-    // Wait for map dialog to open
-    await expect(page.locator(SELECTOR_MAP_DIALOG)).toBeVisible({ timeout: 5000 });
-    
-    // Wait for player markers to load (API fetch)
-    await page.waitForTimeout(500);
+    await openShopMapForWorld(page, multiPlayerMock, 'N');
 });
 
 When(String.raw`I click on the distance cell of an overworld shop at \({int}, {int}\)`, async ({ page, multiPlayerMock }, _x: number, _z: number) => {
-    // Set up the multi-player API mock
-    await setupMultiPlayerApiMock(page, multiPlayerMock);
-    
-    // Find an overworld shop and click its distance cell
-    const overworldRow = page.locator(SELECTOR_TRADE_ROW).filter({ has: page.locator('.world:has-text("O")') }).first();
-    await overworldRow.locator('.distance').click();
-    
-    // Wait for map dialog to open
-    await expect(page.locator(SELECTOR_MAP_DIALOG)).toBeVisible({ timeout: 5000 });
-    
-    // Wait for player markers to load (API fetch)
-    await page.waitForTimeout(500);
+    await openShopMapForWorld(page, multiPlayerMock, 'O');
 });
 
 Then('the map should show player marker for {string}', async ({ page }, playerName: string) => {

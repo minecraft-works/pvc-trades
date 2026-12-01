@@ -58,12 +58,10 @@
     width: 100%;
     height: 100%;
     font-size: 0.9rem;
-    background: transparent;
     border: none;
     color: var(--color-text-dimmed);
     cursor: pointer;
     transition: color 0.15s, transform 0.15s;
-    padding: 0;
 }
 
 .favorite-star:hover {
@@ -249,10 +247,10 @@
     gap: 12px;
 }
 
-/* Edit mode: input and threshold dropdown side by side */
+/* Edit mode: input and threshold dropdown side by side, the alert price below */
 .favorites-item-edit {
     display: flex;
-    flex-direction: row;
+    flex-flow: row wrap;
     align-items: center;
     gap: 8px;
 }
@@ -347,137 +345,85 @@
     background: transparent;
 }
 
-.threshold-input {
-    width: 50px;
+/* Price alerts (ADR-030): target price, alert toggle, notifications bar */
+.favorites-item-target {
+    font-size: 0.85rem;
+    color: var(--color-accent);
+    white-space: nowrap;
+}
+
+.favorites-target-field {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-basis: 100%;
+}
+
+.favorites-target-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+}
+
+.favorites-target-amount,
+.favorites-target-currency {
     padding: 4px 8px;
     background: var(--color-bg-secondary);
     border: 1px solid var(--color-border);
     border-radius: 4px;
     color: var(--color-text);
     font-size: 0.85rem;
-    text-align: center;
 }
 
-/* Favorite popover */
-.favorite-popover {
-    position: fixed;
-    z-index: 1000;
-    background: var(--color-bg-secondary);
-    border: 1px solid var(--color-border);
-    border-radius: var(--border-radius);
-    box-shadow: 0 4px 20px rgb(0 0 0 / 50%);
-    min-width: 220px;
-    max-width: 280px;
+.favorites-target-amount {
+    width: 6em;
 }
 
-.favorite-popover.hidden {
-    display: none;
+.favorites-target-amount[aria-invalid="true"] {
+    border-color: var(--color-bad-deal);
 }
 
-.popover-header {
+.favorites-target-amount:focus,
+.favorites-target-currency:focus {
+    outline: none;
+    border-color: var(--color-accent);
+}
+
+.favorites-item-actions .alert-favorite:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.favorites-alerts-bar {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 10px 12px;
-    border-bottom: 1px solid var(--color-border);
-    font-weight: 500;
-    color: #ffd700;
-    font-size: 0.9rem;
-}
-
-.popover-header span {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.popover-close {
-    background: none;
-    border: none;
-    color: var(--color-text-muted);
-    font-size: 1.2rem;
-    cursor: pointer;
-    padding: 0 4px;
-    line-height: 1;
-    flex-shrink: 0;
-}
-
-.popover-close:hover {
-    color: var(--color-text);
-}
-
-.popover-content {
-    padding: 12px;
-}
-
-.threshold-options {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.threshold-options label {
-    display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    font-size: 0.85rem;
-    color: var(--color-text-muted);
-    cursor: pointer;
-}
-
-.threshold-options input[type="radio"] {
-    accent-color: #ffd700;
-}
-
-.popover-actions {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 10px 12px;
+    padding: 12px 20px;
     border-top: 1px solid var(--color-border);
-}
-
-.btn-primary {
-    padding: 6px 16px;
-    background: #ffd700;
-    border: none;
-    border-radius: 4px;
-    color: var(--color-bg);
-    font-weight: 600;
-    cursor: pointer;
     font-size: 0.85rem;
+    color: var(--color-text-muted);
 }
 
-.btn-primary:hover {
-    background: #ffeb3b;
+.favorites-alerts-note {
+    flex: 1;
+    min-width: 12em;
+    margin: 0;
 }
 
-.btn-secondary {
-    padding: 6px 12px;
-    background: transparent;
+.favorites-notify-btn {
+    min-height: 32px;
+    padding: 4px 12px;
+    background: var(--color-bg);
     border: 1px solid var(--color-border);
     border-radius: 4px;
-    color: var(--color-text-muted);
-    cursor: pointer;
-    font-size: 0.85rem;
-}
-
-.btn-secondary:hover {
-    border-color: var(--color-text-muted);
     color: var(--color-text);
-}
-
-.btn-remove {
-    padding: 6px 12px;
-    background: transparent;
-    border: 1px solid var(--color-bad-deal);
-    border-radius: 4px;
-    color: var(--color-bad-deal);
     cursor: pointer;
-    font-size: 0.85rem;
 }
 
-.btn-remove:hover {
-    background: rgb(255 107 107 / 10%);
+.favorites-notify-btn:hover {
+    border-color: var(--color-accent);
 }

@@ -8,13 +8,22 @@
  */
 
 import { html, nothing, type TemplateResult } from 'lit-html';
+import type { DirectiveResult } from 'lit-html/directive.js';
+import { keyed } from 'lit-html/directives/keyed.js';
 
 import { formatName } from '../formatting.js';
+import { formatQuantity } from '../formatting.js';
 import { cleanLoreLine, isCosmeticEnchant } from '../item-facts.js';
 import { replaceContent } from '../rendering/render.js';
+import { getRowTrend } from '../rendering/trade-row-status.js';
+import { configStore } from '../stores/config-store.js';
+import { trendStore } from '../stores/trend-store.js';
 import type { Item,Trade } from '../types.js';
-import { parseShulkerContents } from '../valuation/item-identity.js';
-import { setupDialogBackdropClose } from './dialog-utilities.js';
+import { getPairPrice, parseShulkerContents } from '../valuation/item-identity.js';
+import { openDialog } from './dialog-utilities.js';
+
+/** Independent shops a pair needs for a price trend when config.json doesn't say */
+const DEFAULT_MIN_ITEM_SHOPS = 2;
 
 // ============================================================================
 // Formatting Helpers
@@ -91,7 +100,7 @@ function renderEnchants(item: Readonly<Item>): TemplateResult | typeof nothing {
  */
 function renderItemDetails(item: Item): TemplateResult {
     const contents = item.type.toUpperCase().includes('SHULKER_BOX') && item.lore ? parseShulkerContents(item.lore).items : [];
-    const summary = contents.map(content => `${content.total * item.amount}× ${content.name}`).join(', ');
+    const summary = contents.map(content => formatQuantity(content.total * item.amount, content.name)).join(', ');
     const contentsBlock = contents.length > 0 ? html`<div class="trade-detail-contents">Contains ${summary}</div>` : nothing;
 
     return html`
@@ -100,6 +109,56 @@ function renderItemDetails(item: Item): TemplateResult {
             ${contentsBlock}${renderLore(item.lore)}${renderEnchants(item)}
         </div>
     `;
+}
+
+// ============================================================================
+// Price History
+// ============================================================================
+
+/**
+ * Show the price history of a trade's pair in its slot, loading the chart
+ * code on demand (ADR-029). Failures collapse the slot.
+ * @param slot - Slot in the dialog content, reserving the chart's space while it loads
+ * @param trade - Trade whose pair to show
+ * @param historyUrl - Base URL of the history Worker
+ */
+async function showPriceHistory(slot: HTMLElement, trade: Trade, historyUrl: string): Promise<void> {
+    try {
+        const { renderPriceHistory } = await import('../history/price-history-view.js');
+        const minShops = configStore.get().analysis.minIndependentShopsPerItem ?? DEFAULT_MIN_ITEM_SHOPS;
+        // The row's hourly trend, so the details say the same as the arrow that may have opened them
+        await renderPriceHistory(slot, { trade, historyUrl, minShops, hourTrend: getRowTrend(trade), snapshot: trendStore.snapshot });
+    } catch (error) {
+        console.warn('Failed to show the price history:', error);
+        slot.hidden = true;
+    }
+}
+
+/**
+ * A slot for the price history when the trade's pair can have one (history
+ * configured, single-cost trade). It is busy and keeps the chart's space
+ * while the history loads, so the dialog does not grow when the chart
+ * arrives. Keyed per opening, so a slot never shows the previous trade's chart.
+ * @param trade - Trade shown
+ * @param opening - Number of this opening of the dialog
+ * @returns Slot template, or nothing
+ */
+function historySlot(trade: Trade, opening: number): DirectiveResult | typeof nothing {
+    if (configStore.get().historyUrl === undefined || !getPairPrice(trade)) { return nothing; }
+    return keyed(opening, html`<section class="trade-detail-history" aria-label="Price history" aria-busy="true"></section>`);
+}
+
+/**
+ * Fill the slot from {@link historySlot}, if the content has one
+ * @param content - Dialog content
+ * @param trade - Trade shown
+ */
+function startPriceHistory(content: Element, trade: Trade): void {
+    const { historyUrl } = configStore.get();
+    const slot = content.querySelector<HTMLElement>('.trade-detail-history');
+    if (historyUrl !== undefined && slot) {
+        void showPriceHistory(slot, trade, historyUrl);
+    }
 }
 
 // ============================================================================
@@ -122,9 +181,11 @@ export interface TradeDetailsOptions {
  */
 export function createTradeDetailsHandler(options: TradeDetailsOptions): (row: HTMLElement, isResult: boolean) => void {
     const { getTrade } = options;
+    /** Counts openings, so every opening gets a fresh history slot */
+    let openings = 0;
 
     return function openTradeDetailsPopover(row: HTMLElement, isResult: boolean): void {
-        const tradeKey = row.dataset.tradeKey;
+        const tradeKey = row.dataset['tradeKey'];
         if (!tradeKey) { return; }
 
         const trade = getTrade(tradeKey);
@@ -140,15 +201,14 @@ export function createTradeDetailsHandler(options: TradeDetailsOptions): (row: H
         titleElement.textContent = 'Item Details';
 
         const items = isResult ? [trade.resultItem] : [trade.item1, ...(trade.item2 ? [trade.item2] : [])];
-        replaceContent(contentElement, html`${items.map(item => renderItemDetails(item))}`);
+        openings++;
+        replaceContent(contentElement, html`${items.map(item => renderItemDetails(item))}${historySlot(trade, openings)}`);
+        startPriceHistory(contentElement, trade);
 
         // Set up close button
         const closeButton = dialog.querySelector('#close-trade-details');
         closeButton?.addEventListener('click', () => dialog.close(), { once: true });
 
-        // Set up backdrop close
-        setupDialogBackdropClose(dialog);
-
-        dialog.showModal();
+        openDialog(dialog);
     };
 }

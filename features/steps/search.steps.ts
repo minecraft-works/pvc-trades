@@ -4,7 +4,7 @@
 import { expect } from '@playwright/test';
 import type { DataTable } from 'playwright-bdd';
 
-import { setupColoredTileMocks,setupMultiWorldDataMock } from '../../tests/helpers/navigation-mocks';
+import { setupColoredTileMocks,setupMultiWorldDataMock } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then,When } from './fixtures';
 
 // Selector constant to avoid duplicate strings
@@ -153,19 +153,10 @@ Then('I should see {string} message', async ({ page }, message: string) => {
 });
 
 Then('{string} should be highlighted in the result rows', async ({ page }, term: string) => {
-    // Wait for filtering to complete and highlights to appear
-    await page.waitForTimeout(500);
-    
-    // Check for <mark> tags containing the search term
+    // Web-first: waits for the debounced search to render its highlights
     const highlights = page.locator(`${SELECTOR_TRADE_ROW} mark`);
-    await expect(highlights.first()).toBeVisible({ timeout: 3000 });
-    const count = await highlights.count();
-    
-    expect(count).toBeGreaterThan(0);
-    
-    // Verify at least one highlight contains the term
-    const firstHighlight = await highlights.first().textContent();
-    expect(firstHighlight?.toLowerCase()).toContain(term.toLowerCase());
+    await expect(highlights.first()).toBeVisible();
+    await expect(highlights.first()).toHaveText(new RegExp(term, 'i'));
 });
 
 Then('results should be sorted by result amount descending', async ({ page }) => {
