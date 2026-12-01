@@ -7,13 +7,25 @@
  * `Cache-Control: no-cache`, so a browser refresh of unchanged data is a 304
  * instead of a full download.
  *
- * Configure the upstream in wrangler.toml (`SHOPS_UPSTREAM_URL`).
+ * The map server's list only holds player shops. The admin shops (spawn
+ * villagers etc.) are added from the community mapper (`ADMIN_SHOPS_URL`, see
+ * admin-shops.ts): fetched once a week and kept in KV, and a mapper outage never
+ * affects the player shops. When admin shops are merged in, the response
+ * carries its own content-hash `ETag`.
+ *
+ * Configure the upstreams in wrangler.toml.
  * Deploy: `cd workers/shops && npx wrangler deploy`
  */
+
+import { type AdminShops, getAdminShops, type KvStore, mergeAdminShops, resetAdminShops } from './admin-shops.js';
 
 export interface Env {
     /** URL of the map server's shop list, e.g. `https://example.com/shops/data.json` */
     SHOPS_UPSTREAM_URL: string;
+    /** URL of the mapper API listing all shops (`…/api/v2/fetch/all`); admin shops are skipped when unset */
+    ADMIN_SHOPS_URL?: string;
+    /** KV namespace keeping the admin shops between Worker restarts; optional */
+    ADMIN_SHOPS_KV?: KvStore;
 }
 
 const ALLOWED_METHODS = 'GET, HEAD, OPTIONS';
@@ -31,9 +43,15 @@ const UPSTREAM_CACHE_MS = 15_000;
 const VALIDATOR_HEADERS = ['etag', 'last-modified'] as const;
 
 interface CachedResponse {
+    /** Body served to clients: upstream shops plus admin shops */
     readonly body: string;
+    /** Validators served to clients */
     readonly validators: Readonly<Record<string, string>>;
     readonly fetchedAt: number;
+    /** Raw upstream body and validators, kept to revalidate upstream and to re-merge */
+    readonly upstreamBody: string;
+    readonly upstreamValidators: Readonly<Record<string, string>>;
+    readonly admin: AdminShops | undefined;
 }
 
 let cached: CachedResponse | undefined;
@@ -48,11 +66,26 @@ function responseHeaders(validators: Readonly<Record<string, string>>): Headers 
     });
 }
 
-async function fetchUpstream(url: string): Promise<CachedResponse> {
-    const etag = cached?.validators['etag'];
-    const upstream = await fetch(url, etag ? { headers: { 'If-None-Match': etag } } : {});
+/**
+ * Entity tag derived from the content, for responses that no upstream validator describes.
+ * @param body - Response body
+ * @returns A strong entity tag
+ */
+async function contentTag(body: string): Promise<string> {
+    const digest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(body));
+    return `"${Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')}"`;
+}
+
+async function fetchUpstream(env: Env): Promise<CachedResponse> {
+    const etag = cached?.upstreamValidators['etag'];
+    const [upstream, admin] = await Promise.all([
+        fetch(env.SHOPS_UPSTREAM_URL, etag ? { headers: { 'If-None-Match': etag } } : {}),
+        getAdminShops({ url: env.ADMIN_SHOPS_URL, kv: env.ADMIN_SHOPS_KV }),
+    ]);
     if (upstream.status === 304 && cached) {
-        return { ...cached, fetchedAt: Date.now() };
+        return admin === cached.admin
+            ? { ...cached, fetchedAt: Date.now() }
+            : build(cached.upstreamBody, cached.upstreamValidators, admin);
     }
     if (!upstream.ok) {
         throw new Error(`Upstream returned ${String(upstream.status)}`);
@@ -60,20 +93,29 @@ async function fetchUpstream(url: string): Promise<CachedResponse> {
     const validators = Object.fromEntries(VALIDATOR_HEADERS
         .map(name => [name, upstream.headers.get(name)] as const)
         .filter((pair): pair is readonly [typeof pair[0], string] => pair[1] !== null));
-    const body = await upstream.text();
-    return { body, validators, fetchedAt: Date.now() };
+    return build(await upstream.text(), validators, admin);
+}
+
+async function build(
+    upstreamBody: string,
+    upstreamValidators: Readonly<Record<string, string>>,
+    admin: AdminShops | undefined
+): Promise<CachedResponse> {
+    const body = admin ? mergeAdminShops(upstreamBody, admin) : upstreamBody;
+    const validators = body === upstreamBody ? upstreamValidators : { etag: await contentTag(body) };
+    return { fetchedAt: Date.now(), body, validators, upstreamBody, upstreamValidators, admin };
 }
 
 /**
  * Get the shop list, reusing a fresh cached copy and sharing concurrent upstream requests.
- * @param url - Upstream shop list URL
- * @returns Latest upstream body and its validators
+ * @param env - Worker configuration
+ * @returns Latest shop list and its validators
  */
-async function getShops(url: string): Promise<CachedResponse> {
+async function getShops(env: Env): Promise<CachedResponse> {
     if (cached && Date.now() - cached.fetchedAt < UPSTREAM_CACHE_MS) {
         return cached;
     }
-    inFlight ??= fetchUpstream(url)
+    inFlight ??= fetchUpstream(env)
         .then((response) => {
             cached = response;
             return response;
@@ -112,6 +154,7 @@ function isNotModified(request: Request, validators: Readonly<Record<string, str
 export function resetCache(): void {
     cached = undefined;
     inFlight = undefined;
+    resetAdminShops();
 }
 
 export default {
@@ -124,7 +167,7 @@ export default {
         }
 
         try {
-            const shops = await getShops(env.SHOPS_UPSTREAM_URL);
+            const shops = await getShops(env);
             const headers = responseHeaders(shops.validators);
             if (isNotModified(request, shops.validators)) {
                 return new Response(undefined, { status: 304, headers });

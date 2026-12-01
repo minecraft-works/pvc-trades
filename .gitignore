@@ -45,3 +45,6 @@ lint-jsdoc.json
 
 # Wrangler local state
 .wrangler/
+
+# Admin shop data (personal use)
+public/admin-shops.json
