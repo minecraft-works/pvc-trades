@@ -7,8 +7,11 @@
  * that deletes old points with plain SQL, and a keep-alive that restarts the
  * snapshot workflow when GitHub turned it off (keep-alive.ts).
  *
- * `GET /history?item=<name>&currency=<name>&days=<7|30|90|365>`
- * → `{ item, currency, from, to, points: [[ts, median|null, min|null, offers, shops], …] }`
+ * `GET /history?item=<name>&currency=<name>&days=<7|30|90|365>[&at=<snapshot>]`
+ * → `{ item, currency, from, to, points: [[ts, median|null, min|null, offers, shops], …] }`.
+ * `at` names the snapshot the client expects (the `to` of `/trends`), giving each snapshot
+ * its own URL in the edge cache; any other value than the latest snapshot is redirected
+ * (302, uncached) to the latest's URL.
  * `GET /history?item=<name>` → `{ item, from, to, series: [{ currency, points }] }` for the
  * currencies with the most offers.
  * `GET /trends` → `{ from, to, trends: { "<item>|<currency>": <change in percent> } }`: the
@@ -82,6 +85,8 @@ interface Query {
     readonly item: string;
     readonly currency: string | undefined;
     readonly days: number;
+    /** The snapshot the client expects (`at`), so each snapshot has its own URL and edge cache entry */
+    readonly at: number | undefined;
 }
 
 /** What {@link buildResponse} answers with */
@@ -90,6 +95,8 @@ interface Answer {
     readonly days: number;
     /** Defaults to {@link CACHE_CONTROL} */
     readonly cacheControl?: string;
+    /** The snapshot the URL names; another one than the latest is redirected to the latest */
+    readonly at?: number | undefined;
     /** Reads the body for the window */
     readonly load: (window: Window) => Promise<unknown>;
 }
@@ -133,7 +140,9 @@ function parseQuery(url: URL): Query | string {
     if (rawCurrency !== null && !currency) { return `currency must be at most ${String(MAX_NAME_LENGTH)} characters`; }
     const days = parseDays(url.searchParams.get('days'));
     if (days === undefined) { return 'days must be a positive whole number'; }
-    return { item, currency, days };
+    const rawAt = url.searchParams.get('at');
+    if (rawAt !== null && !/^\d{1,12}$/.test(rawAt)) { return 'at must be a snapshot time in unix seconds'; }
+    return { item, currency, days, at: rawAt === null ? undefined : Number(rawAt) };
 }
 
 /**
@@ -146,7 +155,8 @@ function corsHeaders(request: Request, env: Env): Record<string, string> {
     const origin = request.headers.get('Origin');
     const allowed = env.ALLOWED_ORIGINS.split(',').map(entry => entry.trim());
     return origin !== null && allowed.includes(origin)
-        ? { Vary: 'Origin', 'Access-Control-Allow-Origin': origin }
+        // Date: the trends client estimates the server's clock from it (src/history/trends-client.ts)
+        ? { Vary: 'Origin', 'Access-Control-Allow-Origin': origin, 'Access-Control-Expose-Headers': 'Date' }
         : { Vary: 'Origin' };
 }
 
@@ -278,6 +288,13 @@ async function loadHistory(database: D1Database, query: Query, window: Window): 
  */
 async function buildResponse(request: Request, env: Env, answer: Answer): Promise<Response> {
     const window = await loadWindow(env.DB, answer.days);
+    // Another snapshot than the latest: sent on to the latest's URL, uncached and without reading the points,
+    // so made-up `at` values cost no more than a 304 and never fill the edge cache
+    if (answer.at !== undefined && answer.at !== window.to) {
+        const latest = new URL(request.url);
+        latest.searchParams.set('at', String(window.to));
+        return new Response(undefined, { status: 302, headers: { Location: latest.href, 'Cache-Control': 'no-store' } });
+    }
     const etag = `"${String(window.to)}-${String(MODEL_VERSION)}"`;
     const headers = { 'Content-Type': 'application/json', 'Cache-Control': answer.cacheControl ?? CACHE_CONTROL, ETag: etag };
     // Nothing to read when the client copy is current
@@ -302,7 +319,7 @@ function route(request: Request, env: Env): (() => Promise<Response>) | { readon
     if (url.pathname !== '/history') { return { status: 404, message: 'Not found' }; }
     const query = parseQuery(url);
     if (typeof query === 'string') { return { status: 400, message: query }; }
-    return () => buildResponse(request, env, { days: query.days, load: window => loadHistory(env.DB, query, window) });
+    return () => buildResponse(request, env, { days: query.days, at: query.at, load: window => loadHistory(env.DB, query, window) });
 }
 
 /**

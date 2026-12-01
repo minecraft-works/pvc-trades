@@ -41,7 +41,10 @@ export interface FetchHistoryOptions {
     /** Lowercase valuation name of the currency */
     readonly currency: string;
     readonly days: number;
-    /** Latest snapshot known from elsewhere (the row trends): an older cached history is fetched again */
+    /**
+     * Snapshot of the row trends: named in the URL (`at`), so neither the edge
+     * cache nor this one answers with an older snapshot's history
+     */
     readonly snapshot?: number | undefined;
     /** Injected for tests */
     readonly fetch?: typeof fetch;
@@ -55,8 +58,7 @@ const cache = new Map<string, { readonly at: number; readonly history: Promise<P
 
 async function request(url: string, options: FetchHistoryOptions, now: number): Promise<PriceHistory | undefined> {
     try {
-        // Revalidate: the browser's copy may be from an older snapshot than the row trends
-        const response = await (options.fetch ?? fetch)(url, { cache: 'no-cache' });
+        const response = await (options.fetch ?? fetch)(url);
         if (!response.ok) { return undefined; }
         const parsed = PriceHistorySchema.safeParse(await response.json());
         if (!parsed.success) { return undefined; }
@@ -71,21 +73,20 @@ async function request(url: string, options: FetchHistoryOptions, now: number): 
 
 /**
  * Fetch a pair's price history. Answers are reused for
- * {@link HISTORY.CLIENT_TTL_MS} unless `snapshot` says a newer one exists;
- * failures are not reused, so the next call retries.
+ * {@link HISTORY.CLIENT_TTL_MS} per URL (so per `snapshot`); failures are
+ * not reused, so the next call retries. With a `snapshot` the Worker answers
+ * for its latest snapshot, sending an older `at` on to that one.
  * @param options - Worker URL, pair, window
  * @returns The history, or undefined when the Worker is unreachable, fails or answers nonsense
  */
 export async function fetchHistory(options: FetchHistoryOptions): Promise<PriceHistory | undefined> {
     const url = new URL('history', options.baseUrl);
     url.search = new URLSearchParams({ item: options.item, currency: options.currency, days: String(options.days) }).toString();
+    if (options.snapshot !== undefined) { url.searchParams.set('at', String(options.snapshot)); }
     const key = url.href;
     const now = options.now ?? Date.now();
     const hit = cache.get(key);
-    if (hit && now - hit.at < HISTORY.CLIENT_TTL_MS) {
-        const cached = await hit.history;
-        if (cached && cached.to >= (options.snapshot ?? 0)) { return cached; }
-    }
+    if (hit && now - hit.at < HISTORY.CLIENT_TTL_MS) { return hit.history; }
 
     const history = request(key, options, now);
     cache.set(key, { at: now, history });

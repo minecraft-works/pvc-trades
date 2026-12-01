@@ -126,6 +126,45 @@ function windowEnds(points: readonly HistoryPoint[], window: TrendWindow): { rea
     return { past, latest: current.median };
 }
 
+/** A change over the last hour as shown: direction and whole percent */
+export interface HourChange {
+    readonly direction: 'up' | 'down';
+    readonly percent: number;
+}
+
+/** Input of {@link hourChange} */
+export interface HourChangeOptions {
+    /** Latest snapshot of the history, unix seconds */
+    readonly to: number;
+    /** Snapshot of the row trends, unix seconds; undefined without any */
+    readonly snapshot: number | undefined;
+    /** The row's change, from the trends of `snapshot`; undefined while steady */
+    readonly row: HourChange | undefined;
+    /** Independent shops the latest point needs */
+    readonly minShops: number;
+}
+
+/**
+ * The change over the last hour to show beside a history, never from another
+ * snapshot than the history's: the row's change when both are of the same
+ * snapshot; when the history is newer (the row trends are about to follow),
+ * the same reading from its points, unless more than one skipped snapshot
+ * lies between (the Worker sends none over such a gap); else none.
+ * @param points - The history's points, sorted by time
+ * @param options - Snapshots, the row's change and the evidence threshold
+ * @returns The change, or undefined when steady or unknown
+ *
+ * @example
+ * hourChange(points, { to: 7200, snapshot: 7200, row: { direction: 'down', percent: 12 }, minShops: 2 }) // the row's
+ */
+export function hourChange(points: readonly HistoryPoint[], options: HourChangeOptions): HourChange | undefined {
+    const { to, snapshot } = options;
+    if (snapshot === undefined || to < snapshot || to - snapshot > HISTORY.MAX_SNAPSHOT_GAP_S) { return undefined; }
+    if (to === snapshot) { return options.row; }
+    const trend = trendOf(points, { now: to, minShops: options.minShops, windowDays: HISTORY.HOUR_WINDOW_DAYS });
+    return trend && trend.direction !== 'flat' ? { direction: trend.direction, percent: Math.round(Math.abs(trend.changePct)) } : undefined;
+}
+
 function directionOf(changePct: number): Trend['direction'] {
     if (Math.abs(changePct) < HISTORY.TREND_FLAT_PCT) { return 'flat'; }
     return changePct > 0 ? 'up' : 'down';

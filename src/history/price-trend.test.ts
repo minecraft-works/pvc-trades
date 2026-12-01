@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { type HistoryPoint, trendOf, valueAt } from './price-trend.js';
+import { type HistoryPoint, hourChange, trendOf, valueAt } from './price-trend.js';
 
 const DAY = 86_400;
 const NOW = 1_800_000_000;
@@ -44,5 +44,29 @@ describe('trendOf', () => {
         expect(trendOf([point(NOW - 8 * DAY, 10), point(NOW - DAY, undefined)], { now: NOW })).toBeUndefined();
         expect(trendOf([point(NOW - 6 * DAY, 10), point(NOW - DAY, 12)], { now: NOW })).toBeUndefined();
         expect(trendOf([point(NOW - 8 * DAY, 10), point(NOW - DAY, 12, 1)], { now: NOW, minShops: 2 })).toBeUndefined();
+    });
+});
+
+describe('hourChange', () => {
+    const HOUR = 3600;
+    const row = { direction: 'down', percent: 12 } as const;
+    // Fell 10 % at NOW, after holding since a day before
+    const points = [point(NOW - DAY, 20), point(NOW, 18)];
+
+    test('beside a history of the row\'s snapshot, shows the row\'s change, or none when the row has none', () => {
+        expect(hourChange(points, { row, to: NOW, snapshot: NOW, minShops: 2 })).toBe(row);
+        expect(hourChange(points, { to: NOW, snapshot: NOW, row: undefined, minShops: 2 })).toBeUndefined();
+    });
+
+    test('beside a newer history, reads the change from its points instead of showing an older snapshot\'s', () => {
+        expect(hourChange(points, { row, to: NOW, snapshot: NOW - HOUR, minShops: 2 })).toEqual({ direction: 'down', percent: 10 });
+        expect(hourChange(points, { row, to: NOW, snapshot: NOW - 2 * HOUR, minShops: 2 })).toEqual({ direction: 'down', percent: 10 });
+        expect(hourChange([point(NOW - DAY, 20), point(NOW, 19.9)], { row, to: NOW, snapshot: NOW - HOUR, minShops: 2 })).toBeUndefined();
+    });
+
+    test('shows none without row trends, after a gap, or beside an older history', () => {
+        expect(hourChange(points, { row, to: NOW, snapshot: undefined, minShops: 2 })).toBeUndefined();
+        expect(hourChange(points, { row, to: NOW, snapshot: NOW - 3 * HOUR, minShops: 2 })).toBeUndefined();
+        expect(hourChange(points, { row, to: NOW - HOUR, snapshot: NOW, minShops: 2 })).toBeUndefined();
     });
 });

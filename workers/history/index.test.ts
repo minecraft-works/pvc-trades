@@ -57,6 +57,8 @@ describe('history worker', () => {
         ['item=elytra&currency=', 400],
         ['item=elytra&days=abc', 400],
         ['item=elytra&days=0', 400],
+        ['item=elytra&at=-1', 400],
+        ['item=elytra&at=1e9', 400],
     ])('rejects the query "%s"', async (query, status) => {
         const { env } = setup();
 
@@ -141,6 +143,30 @@ describe('history worker', () => {
         expect(database.executed).toHaveLength(1);
     });
 
+    test('a URL naming the latest snapshot gets its answer; another snapshot is sent on to it, uncached and without reading the points', async () => {
+        const { database, env } = setup();
+        snapshots(database, 1, NOW - DAY, NOW);
+        pair(database, 1, 'elytra', 'diamond', [[NOW - DAY, 14, 3]]);
+        const plain = await fetchJson('item=elytra&currency=diamond', env);
+        database.executed.length = 0;
+
+        const older = await worker.fetch(request(`item=elytra&currency=diamond&at=${String(NOW - 3600)}`), env);
+        const madeUp = await worker.fetch(request('item=elytra&currency=diamond&at=123'), env);
+        const reads = [...database.executed];
+        const latest = await worker.fetch(request(`item=elytra&currency=diamond&at=${String(NOW)}`), env);
+
+        for (const redirect of [older, madeUp]) {
+            expect(redirect.status).toBe(302);
+            expect(redirect.headers.get('Location')).toBe(`https://pvc-history.test/history?item=elytra&currency=diamond&at=${String(NOW)}`);
+            expect(redirect.headers.get('Cache-Control')).toBe('no-store');
+            expect(redirect.headers.get('Access-Control-Allow-Origin')).toBe(SITE);
+        }
+        expect(reads.filter(sql => sql.includes('price_point'))).toEqual([]);
+        expect(latest.status).toBe(200);
+        expect(latest.headers.get('Cache-Control')).toBe('public, max-age=900, stale-while-revalidate=3600');
+        expect(await latest.json()).toEqual(plain);
+    });
+
     test('echoes allowed origins only, and always varies on Origin', async () => {
         const { env } = setup();
 
@@ -149,6 +175,7 @@ describe('history worker', () => {
         const preflight = await worker.fetch(request('item=elytra', { method: 'OPTIONS' }), env);
 
         expect(allowed.headers.get('Access-Control-Allow-Origin')).toBe(SITE);
+        expect(allowed.headers.get('Access-Control-Expose-Headers')).toBe('Date');
         expect(denied.headers.get('Access-Control-Allow-Origin')).toBeNull();
         expect(denied.headers.get('Vary')).toBe('Origin');
         expect(preflight.status).toBe(204);
