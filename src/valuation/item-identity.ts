@@ -99,9 +99,9 @@ export function parseShulkerContents(lore: readonly string[]): Readonly<ShulkerP
     const shulkerRegex = /-\s*(?<quantity>\d+)x\s+(?<item>.+)/i;
     for (const line of lore) {
         const match = shulkerRegex.exec(line);
-        if (match?.groups?.quantity && match.groups.item) {
-            const amt = Number.parseInt(match.groups.quantity, 10);
-            const item = match.groups.item.trim();
+        if (match?.groups?.['quantity'] && match.groups['item']) {
+            const amt = Number.parseInt(match.groups['quantity'], 10);
+            const item = match.groups['item'].trim();
             counts[item] = (counts[item] ?? 0) + amt;
         }
     }

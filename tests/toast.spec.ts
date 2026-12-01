@@ -19,7 +19,7 @@ test.describe('Toasts', () => {
         await page.evaluate(() => {
             globalThis.__showToast({
                 message: 'A new version is available',
-                action: { label: 'Reload', run: () => { document.body.dataset.toastAction = 'ran'; } },
+                action: { label: 'Reload', run: () => { document.body.dataset['toastAction'] = 'ran'; } },
                 timeoutMs: 0,
             });
         });
@@ -67,7 +67,7 @@ test.describe('Toasts', () => {
         await expect(dialog).toBeVisible();
 
         await page.evaluate(() => {
-            globalThis.__showToast({ message: 'Over the cart', action: { label: 'Undo', run: () => { document.body.dataset.toastAction = 'undo'; } }, timeoutMs: 0 });
+            globalThis.__showToast({ message: 'Over the cart', action: { label: 'Undo', run: () => { document.body.dataset['toastAction'] = 'undo'; } }, timeoutMs: 0 });
         });
         await page.getByRole('button', { name: 'Undo' }).click();
         await expect(page.locator('body')).toHaveAttribute('data-toast-action', 'undo');

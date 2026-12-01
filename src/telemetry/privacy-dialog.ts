@@ -28,8 +28,8 @@ export function openPrivacyDialog(): void {
     const checkbox = dialog?.querySelector<HTMLInputElement>('#privacy-reports');
     if (!dialog || !checkbox) { return; }
     checkbox.checked = !isOptedOut();
-    if (dialog.dataset.wired === undefined) {
-        dialog.dataset.wired = '';
+    if (dialog.dataset['wired'] === undefined) {
+        dialog.dataset['wired'] = '';
         checkbox.addEventListener('change', () => { remember(checkbox.checked); });
         dialog.querySelector('#close-privacy')?.addEventListener('click', () => { dialog.close(); });
     }

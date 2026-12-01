@@ -84,13 +84,13 @@ test.describe('Dialog focus after the rows re-render', () => {
 
         // The virtual list replaces row elements when it re-renders
         await page.evaluate((key) => {
-            const original = [...document.querySelectorAll<HTMLElement>('#results .trade-row')].find(element => element.dataset.tradeKey === key);
+            const original = [...document.querySelectorAll<HTMLElement>('#results .trade-row')].find(element => element.dataset['tradeKey'] === key);
             original?.replaceWith(original.cloneNode(true));
         }, tradeKey);
         await page.keyboard.press('Escape');
         await expect(dialog).not.toBeVisible();
         await expect.poll(() => page.evaluate(() =>
-            document.activeElement instanceof HTMLElement ? document.activeElement.dataset.tradeKey : undefined)).toBe(tradeKey);
+            document.activeElement instanceof HTMLElement ? document.activeElement.dataset['tradeKey'] : undefined)).toBe(tradeKey);
     });
 });
 

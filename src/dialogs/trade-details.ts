@@ -182,7 +182,7 @@ export function createTradeDetailsHandler(options: TradeDetailsOptions): (row: H
     let openings = 0;
 
     return function openTradeDetailsPopover(row: HTMLElement, isResult: boolean): void {
-        const tradeKey = row.dataset.tradeKey;
+        const tradeKey = row.dataset['tradeKey'];
         if (!tradeKey) { return; }
 
         const trade = getTrade(tradeKey);

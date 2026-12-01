@@ -144,7 +144,7 @@ export function createMenuListRenderer(list: HTMLUListElement, idPrefix: string,
             title.className = 'search-suggestion-heading';
             title.textContent = heading.label;
             group.setAttribute('aria-labelledby', title.id);
-            if (heading.section) { section.dataset.section = heading.section; }
+            if (heading.section) { section.dataset['section'] = heading.section; }
             section.append(title);
         }
         section.append(group);

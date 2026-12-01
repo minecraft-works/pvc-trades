@@ -17,7 +17,7 @@ const result = spawnSync(process.execPath, [OXLINT_BIN, ...process.argv.slice(2)
     stdio: ['inherit', 'inherit', 'pipe'],
 });
 
-if (result.stderr.includes(BLOCKED_MESSAGE) && process.env.CI === undefined) {
+if (result.stderr.includes(BLOCKED_MESSAGE) && process.env['CI'] === undefined) {
     console.warn('oxlint skipped: its native binary could not load (blocked by the OS?). ESLint enforces its rules instead.');
     process.exit(0);
 }

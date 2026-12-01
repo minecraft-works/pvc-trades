@@ -81,7 +81,7 @@ function pushSamples(players: readonly Player[]): void {
 function listenForPlayerClicks(dialog: HTMLDialogElement, onPlayerClick: (name: string) => void, signal: AbortSignal): void {
     let pressed: { name: string; x: number; y: number } | undefined;
     dialog.addEventListener('pointerdown', event => {
-        const name = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-player]')?.dataset.player : undefined;
+        const name = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-player]')?.dataset['player'] : undefined;
         pressed = name === undefined ? undefined : { name, x: event.clientX, y: event.clientY };
     }, { capture: true, signal });
     dialog.addEventListener('pointerup', event => {

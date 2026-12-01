@@ -177,7 +177,7 @@ export function createPlayerLayer(options: PlayerLayerOptions): PlayerLayer {
         }).addTo(layer);
         const markerElement = marker.getElement();
         if (markerElement) {
-            markerElement.dataset.player = player.name;
+            markerElement.dataset['player'] = player.name;
             setVisible(markerElement, false);
         }
 
@@ -186,7 +186,7 @@ export function createPlayerLayer(options: PlayerLayerOptions): PlayerLayer {
             playerCoords: { lat: 0, lng: 0 }, mapCenter: { lat: 0, lng: 0 },
         });
         edge.title = `Go to ${player.name}`;
-        edge.dataset.player = player.name;
+        edge.dataset['player'] = player.name;
         setVisible(edge, false);
         rim.append(edge);
         return { player, marker, edge, labelClass: '' };
