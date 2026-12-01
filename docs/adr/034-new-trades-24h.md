@@ -35,6 +35,7 @@ CREATE TABLE trade_seen (
   gone_at INTEGER               -- first snapshot without it; NULL while in stock
 ) WITHOUT ROWID;
 CREATE INDEX trade_seen_present ON trade_seen(first_seen, gone_at) WHERE gone_at IS NULL;
+CREATE TABLE trade_seen_state (id INTEGER PRIMARY KEY CHECK (id = 1), baseline_ts INTEGER NOT NULL);
 ```
 
 The snapshot job (`scripts/history/trade-seen.ts`, called by `runSnapshot()`
@@ -63,10 +64,29 @@ at once (`HISTORY_SNAPSHOT.MAX_NEW_SHARE`), or the model changed
 **baseline** (`first_seen` = 0): never new. That covers the first run (empty
 table: every trade would look new on day one), a change of `getTradeKey()`
 (bump `HISTORY_MODEL_VERSION`; the old keys go and age out), and a change of
-the mapping rules that renames many items. A feed with fewer than half of the
+the mapping rules that renames many items.
+
+**A baseline survives a failed run.** Its keys go in several statements (500
+keys each), each committing on its own, so a run that fails part-way (a D1
+error, a rate limit, the job's timeout) would leave the next run seeing fewer
+than half appear and record the rest as new: ~1,700 of ~4,700 trades right
+after the migration. The job therefore writes `trade_seen_state` before the
+first chunk and deletes it after the last; while the row is there, the next
+run records whatever appears as baseline too and then clears it. A run that is
+not a baseline needs no such note: its writes are idempotent, and a retry
+finds what is left (a trade it missed gets the next hour as its first
+sighting).
+
+**A broken feed, or a smaller market.** A feed with fewer than half of the
 recorded trades (`MIN_PRESENT_SHARE`) looks broken: nothing is written that
 hour, so a half-empty feed neither marks thousands of trades gone nor brings
-them back as a flap.
+them back as a flap. The job then logs a `::warning::` with both counts. But
+nothing else lowers the recorded count, so after a real shrink (a map reset,
+the admin shops gone) tracking would stop for good while `/new-trades` keeps a
+current `to` and an emptying list. So a smaller feed is accepted once it held
+for `SHRINK_ACCEPT_RUNS` (3) snapshots in a row, judged by the in-stock counts
+of the snapshot rows before (`snapshot.trades`, written every run, also when
+the trades were skipped). A model change (a keyframe) is never skipped.
 
 **Write volume.** An index entry is written with each row, so a change costs
 about 2 rows. With 100–300 trades appearing or going per hour that is about
@@ -114,7 +134,15 @@ less than an index entry on every write.
 - **Appeared in this visit**: trades a minute refresh adds, so a trade that
   appears between hourly snapshots is highlighted at once. Not after a
   refresh that replaces the service worker's stored copy: those trades are
-  only newer than that copy.
+  only newer than that copy. Each keeps the time it appeared (client clock)
+  and is dropped once a server answer covers it: when it appeared at least
+  one snapshot interval before the answer's `to` (on the server's clock, from
+  the `Date` header), the job had seen it, so the server's list decides from
+  then on (and drops it after its 24 hours, or if it sold out). In any case
+  it is dropped 24 hours after it appeared (`NEW_TRADES.MAX_AGE_MS`), so a tab
+  or installed app open for days never keeps it new; every refresh, also an
+  unchanged one, checks this and renders the rows and the dashboard again
+  when one dropped.
 - **Fallback (local keys)**: the trades missing from the dashboard's
   baseline snapshot, as before. Used without `historyUrl` (dev, forks), until
   the first answer, while `/new-trades` fails, for an empty history (`to` 0),
@@ -158,7 +186,10 @@ of `/new-trades` are in the `history-lazy` chunk.
   new for 24 hours after the snapshot that first saw it (up to an hour more
   for one that appeared during the visit).
 - The first run after deploying records everything as baseline: no trade is
-  new until the second hourly run.
+  new until the second hourly run. If a baseline run fails part-way, the run
+  that finishes it also records that hour's real newcomers as baseline.
+- After a real shrink of the market, new trades are not recorded for the two
+  hourly runs before it is accepted.
 - Without the history Worker, the app behaves as before.
 - Deploy: migration 0003 must be applied before the job records trades; the
   "Deploy Workers" workflow applies the migrations of the history Worker

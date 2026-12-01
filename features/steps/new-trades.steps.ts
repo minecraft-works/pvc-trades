@@ -4,7 +4,7 @@
 import { expect } from '@playwright/test';
 
 import { HISTORY_NEW_TRADES_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
-import { Given, Then } from './fixtures';
+import { Given, Then, When } from './fixtures';
 
 const CORS_HEADERS = { 'Access-Control-Allow-Origin': '*' };
 
@@ -29,6 +29,12 @@ Given('the history Worker reports the {string} trade as new', async ({ page }, i
 
 Given('the history Worker fails to report new trades', async ({ page }) => {
     await page.route(HISTORY_NEW_TRADES_ROUTE_PATTERN, route => route.fulfill({ status: 503, headers: CORS_HEADERS, contentType: 'application/json', body: '{"error":"History unavailable"}' }));
+});
+
+When('a day passes', async ({ page }) => {
+    // Jumps the page's clock; the refresh then finds the trades that appeared during the visit expired
+    await page.clock.fastForward('24:00:00');
+    await page.evaluate(() => globalThis.refreshShopData());
 });
 
 Then('the {string} trade should be highlighted as new', async ({ page }, itemName: string) => {

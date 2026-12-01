@@ -42,7 +42,7 @@ describe('startNewTradeUpdates', () => {
         let body: unknown = { to: SNAPSHOT, keys: ['a'] };
         const changes: (readonly string[] | undefined)[] = [];
 
-        const poller = startNewTradeUpdates({ baseUrl: BASE, fetch: () => answer(body), document: visible, onChange: (keys) => { changes.push(keys); } });
+        const poller = startNewTradeUpdates({ baseUrl: BASE, fetch: () => answer(body), document: visible, onChange: (update) => { changes.push(update?.keys); } });
         await vi.advanceTimersByTimeAsync(0);
         expect(changes).toEqual([['a']]);
 
@@ -71,5 +71,19 @@ describe('startNewTradeUpdates', () => {
         expect(changes).toEqual([]);
         empty.stop();
         failing.stop();
+    });
+
+    test('covers the trades the app saw appear up to an hour before the snapshot, on the server\'s clock', async () => {
+        // The client's clock is two hours behind the server's
+        const skew = 120 * MINUTE_MS;
+        vi.useFakeTimers({ now: (SNAPSHOT + 30 * 60) * 1000 - skew });
+        const send = (): Promise<Response> => Promise.resolve(Response.json({ to: SNAPSHOT, keys: ['a'] }, { headers: { Date: new Date(Date.now() + skew).toUTCString() } }));
+        const covered: number[] = [];
+
+        const poller = startNewTradeUpdates({ baseUrl: BASE, fetch: send, document: visible, onChange: (update) => { if (update) { covered.push(update.coveredBefore); } } });
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(covered).toEqual([(SNAPSHOT - HOUR) * 1000 - skew]);
+        poller.stop();
     });
 });

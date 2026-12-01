@@ -69,8 +69,9 @@ describe('recordTrades', () => {
 
         const result = await recordTrades({ client: stubClient(database), trades: trades(1, 2, 3), ts: T0, keyframe: false });
 
-        expect(result).toEqual({ appeared: 3, gone: 0, baseline: true, skipped: false });
+        expect(result).toEqual({ appeared: 3, gone: 0, baseline: true, skipped: false, inStock: 3, recorded: 0 });
         expect(seen(database)).toEqual({ 1: [0, null], 2: [0, null], 3: [0, null] });
+        expect(database.rows('SELECT * FROM trade_seen_state')).toEqual([]);
     });
 
     test('writes only what appeared and what went', async () => {
@@ -79,10 +80,10 @@ describe('recordTrades', () => {
 
         const result = await recordTrades({ client, trades: trades(1, 2, 3, 5), ts: T0 + HOUR, keyframe: false });
 
-        expect(result).toEqual({ appeared: 1, gone: 1, baseline: false, skipped: false });
+        expect(result).toEqual({ appeared: 1, gone: 1, baseline: false, skipped: false, inStock: 4, recorded: 4 });
         expect(seen(database)).toEqual({ 1: [0, null], 2: [0, null], 3: [0, null], 4: [0, T0 + HOUR], 5: [T0 + HOUR, null] });
-        // One read, one upsert and one update
-        expect(database.executed).toHaveLength(3);
+        // Two reads (present keys, unfinished baseline), one upsert and one update
+        expect(database.executed).toHaveLength(4);
     });
 
     test('a trade back within 24 hours keeps its first sighting; after 24 hours or more it is new again', async () => {
@@ -115,7 +116,7 @@ describe('recordTrades', () => {
         const rekeyed = await recordTrades({ client, trades: trades(1, 5, 6, 7), ts: T0 + HOUR, keyframe: false });
         const model = await recordTrades({ client, trades: trades(1, 5, 6, 7, 8), ts: T0 + 2 * HOUR, keyframe: true });
 
-        expect(rekeyed).toEqual({ appeared: 3, gone: 3, baseline: true, skipped: false });
+        expect(rekeyed).toEqual({ appeared: 3, gone: 3, baseline: true, skipped: false, inStock: 4, recorded: 4 });
         expect(model).toMatchObject({ appeared: 1, baseline: true });
         expect(seen(database)).toMatchObject({ 5: [0, null], 8: [0, null] });
     });
@@ -127,9 +128,48 @@ describe('recordTrades', () => {
         const broken = await recordTrades({ client, trades: trades(1), ts: T0 + HOUR, keyframe: false });
         const rerun = await recordTrades({ client, trades: trades(1, 2, 3, 4), ts: T0, keyframe: false });
 
-        expect(broken).toEqual({ appeared: 0, gone: 0, baseline: false, skipped: true });
-        expect(rerun).toEqual({ appeared: 0, gone: 0, baseline: false, skipped: false });
+        expect(broken).toEqual({ appeared: 0, gone: 0, baseline: false, skipped: true, inStock: 1, recorded: 4 });
+        expect(rerun).toEqual({ appeared: 0, gone: 0, baseline: false, skipped: false, inStock: 4, recorded: 4 });
         expect(database.executed.filter(sql => !sql.startsWith('SELECT'))).toEqual([]);
+    });
+
+    test('accepts a smaller market once it held for three snapshots in a row, and any feed at a model change', async () => {
+        const { database, client } = await seeded();
+        const shrunk = trades(1);
+        // The snapshot job writes a snapshot row after each run, with the trades in stock
+        const run = async (ts: number, keyframe = false): Promise<boolean> => {
+            const { skipped } = await recordTrades({ client, keyframe, ts, trades: shrunk });
+            database.exec(`INSERT INTO snapshot(ts, model, trades, pairs, changed) VALUES (${String(ts)}, 1, ${String(shrunk.length)}, 1, 0)`);
+            return skipped;
+        };
+
+        expect([await run(T0 + HOUR), await run(T0 + 2 * HOUR), await run(T0 + 3 * HOUR)]).toEqual([true, true, false]);
+        expect(seen(database)).toMatchObject({ 2: [0, T0 + 3 * HOUR], 4: [0, T0 + 3 * HOUR] });
+
+        const other = await seeded();
+        const atModelChange = await recordTrades({ client: other.client, trades: shrunk, ts: T0 + HOUR, keyframe: true });
+        expect(atModelChange).toMatchObject({ skipped: false, gone: 3 });
+    });
+
+    test('a baseline that failed part-way is finished as baseline by the next run, not recorded as new', async () => {
+        const database = createD1Stub(MIGRATIONS);
+        const many = Array.from({ length: HISTORY_SNAPSHOT.ROWS_PER_STATEMENT * 3 }, (_, index) => trade(index + 1));
+        const healthy = stubClient(database);
+        let upserts = 0;
+        // D1 fails on the third chunk: two thirds of the keys are written
+        const failing: D1Client = {
+            query: async (sql, parameters) => {
+                if (sql.startsWith('INSERT INTO trade_seen(') && ++upserts === 3) { throw new Error('D1 query failed (HTTP 503)'); }
+                return healthy.query(sql, parameters);
+            },
+        };
+        await expect(recordTrades({ client: failing, trades: many, ts: T0, keyframe: false })).rejects.toThrow('503');
+
+        const retry = await recordTrades({ client: healthy, trades: many, ts: T0 + HOUR, keyframe: false });
+
+        expect(retry).toMatchObject({ appeared: HISTORY_SNAPSHOT.ROWS_PER_STATEMENT, baseline: true });
+        expect(database.rows('SELECT count(*) AS n FROM trade_seen WHERE first_seen > 0')).toEqual([{ n: 0 }]);
+        expect(database.rows('SELECT * FROM trade_seen_state')).toEqual([]);
     });
 
     test('sends the keys in chunks', async () => {
@@ -138,7 +178,7 @@ describe('recordTrades', () => {
 
         await recordTrades({ client: stubClient(database), trades: many, ts: T0, keyframe: false });
 
-        expect(database.executed.filter(sql => sql.startsWith('INSERT'))).toHaveLength(3);
+        expect(database.executed.filter(sql => sql.startsWith('INSERT INTO trade_seen('))).toHaveLength(3);
         expect(database.rows('SELECT count(*) AS n FROM trade_seen')).toEqual([{ n: many.length }]);
     });
 

@@ -11,3 +11,10 @@ CREATE TABLE trade_seen (
 -- present keys. Partial, so a trade that went costs no index entry; gone_at (always NULL
 -- here) makes it covering, so neither reads the table.
 CREATE INDEX trade_seen_present ON trade_seen(first_seen, gone_at) WHERE gone_at IS NULL;
+
+-- A baseline being written: its keys go in several statements, so a run that fails part-way
+-- leaves this row and the next run records the rest as baseline too, not as new.
+CREATE TABLE trade_seen_state (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  baseline_ts INTEGER NOT NULL  -- snapshot of the run that started the baseline
+);

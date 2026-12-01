@@ -109,6 +109,12 @@ export const DASHBOARD = {
     SNAPSHOT_MAX_AGE_MS: 30 * 60 * 60 * 1000,
 } as const;
 
+/** The new trades (ADR-034): the 🆕 rows, the "New (24 h)" filter and the dashboard section */
+export const NEW_TRADES = {
+    /** A trade that appeared during the visit stops being new after this long, like on the server */
+    MAX_AGE_MS: 24 * 60 * 60 * 1000,
+} as const;
+
 // =====================================================================
 // ============================================================================
 // Shop Data Refresh
@@ -281,6 +287,8 @@ export const HISTORY_SNAPSHOT = {
     TRADE_RETURN_S: 86_400,
     /** Fewer in-stock trades than this share of the recorded ones looks like a broken feed: no trade is recorded */
     MIN_PRESENT_SHARE: 0.5,
+    /** ...unless the feed was that small for this many snapshots in a row (this one included): the market shrank */
+    SHRINK_ACCEPT_RUNS: 3,
     /** More new trades than this share of the in-stock ones is a re-keying or the first run: recorded as baseline, not new */
     MAX_NEW_SHARE: 0.5,
 } as const;

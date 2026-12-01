@@ -50,9 +50,9 @@ describe('runSnapshot', () => {
         const second = await runSnapshot({ client, trades: market([['ELYTRA', 14, 16]]), now: NOW + HOUR, model: 1, minShops: 2 });
 
         expect(ts % 3600).toBe(0);
-        expect(first).toEqual({ ts, pairs: 2, changed: 2, keyframe: true, trades: { appeared: 4, gone: 0, baseline: true, skipped: false } });
+        expect(first).toEqual({ ts, pairs: 2, changed: 2, keyframe: true, trades: { appeared: 4, gone: 0, baseline: true, skipped: false, inStock: 4, recorded: 0 } });
         // Bob's Elytra at 16 is another trade than at 14
-        expect(second).toEqual({ ts: ts + 3600, pairs: 1, changed: 2, keyframe: false, trades: { appeared: 1, gone: 3, baseline: false, skipped: false } });
+        expect(second).toEqual({ ts: ts + 3600, pairs: 1, changed: 2, keyframe: false, trades: { appeared: 1, gone: 3, baseline: false, skipped: false, inStock: 2, recorded: 4 } });
         expect(points(database)).toEqual([
             { ts, item: 'elytra', median: 14, offers: 2 },
             { ts, item: 'trident', median: 20, offers: 2 },

@@ -45,12 +45,23 @@ export async function fetchNewTrades(baseUrl: string, send: typeof fetch = fetch
     }
 }
 
+/** The new trades of one snapshot, as the app takes them (see `ServerNewTrades` in data-loader/new-trade-keys.ts) */
+export interface NewTradesUpdate {
+    /** Trade keys of the new trades */
+    readonly keys: readonly string[];
+    /**
+     * Trades the app saw appear up to this time (its own clock, ms) were in the
+     * snapshot: one snapshot interval before it, on the server's clock
+     */
+    readonly coveredBefore: number;
+}
+
 /** Options for {@link startNewTradeUpdates} */
 export interface NewTradeUpdatesOptions {
     /** Base URL of the history Worker */
     readonly baseUrl: string;
-    /** Called with the keys of each new snapshot, and with undefined when the ones shown got too old */
-    readonly onChange: (keys: readonly string[] | undefined) => void;
+    /** Called with each new snapshot's new trades, and with undefined when the ones shown got too old */
+    readonly onChange: (update: NewTradesUpdate | undefined) => void;
     /** Injected for tests */
     readonly fetch?: typeof fetch;
     /** Injected for tests */
@@ -68,10 +79,16 @@ export interface NewTradeUpdatesOptions {
  * @returns The poller (started), to stop the updates
  */
 export function startNewTradeUpdates(options: NewTradeUpdatesOptions): VisibilityPoller {
+    const clientNow = options.now ?? Date.now;
     return followSnapshots({
         load: () => fetchNewTrades(options.baseUrl, options.fetch),
         maxAgeMs: TRENDS_SCHEDULE.NEW_TRADES_MAX_AGE_MS,
-        onChange: (answer) => { options.onChange(answer?.keys); },
+        onChange: (answer) => {
+            if (!answer) { options.onChange(undefined); return; }
+            // The snapshot job read the feed after `to`: whatever appeared an interval before it is in there
+            const offset = answer.serverTime === undefined ? 0 : answer.serverTime - clientNow();
+            options.onChange({ keys: answer.keys, coveredBefore: answer.to * 1000 - TRENDS_SCHEDULE.SNAPSHOT_INTERVAL_MS - offset });
+        },
         ...(options.document && { document: options.document }),
         ...(options.now && { now: options.now }),
     });
