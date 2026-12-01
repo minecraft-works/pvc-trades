@@ -11,7 +11,7 @@ GitHub Pages (static: index.html, JS, CSS, sw.js, public/*.json, icons, manifest
         │
 Browser ├── shop data ─► pvc-shops Worker ──► map server /shops/data.json + mapper admin shops (60 s refresh while visible, ETag/304)
         ├── players ───► pvc-players Worker ► map server /maps/tiles/players.json (SSE /stream while a map is open, polling fallback)
-        ├── history ───► pvc-history Worker ► D1 (written hourly by GitHub Actions) (trade details, optional)
+        ├── history ───► pvc-history Worker ► D1 (written hourly by GitHub Actions) (trade details, row trend arrows; optional)
         ├── reports ───► pvc-telemetry Worker ► Workers Analytics Engine            (one beacon per sampled view, optional)
         └── tiles ─────► map server /maps/tiles/minecraft_{world}/{zoom}/{x}_{z}.png (<img>, no referrer)
 ```
@@ -235,7 +235,8 @@ worker post `open-search` to the page (ADR-030).
   each (item, currency) pair (`valuation/market-summary.ts`) and writes only
   changed rows (`valuation/history-diff.ts`) to D1 over its HTTP API. Before
   the migrations ran it ends with a notice instead of failing.
-- **Worker** `workers/history`: read-only `GET /history?item=&currency=&days=`,
+- **Worker** `workers/history`: read-only `GET /history?item=&currency=&days=`
+  and `GET /trends` (the 7-day trend of every pair, `trends.ts`),
   cached at the edge (Workers Caching) and in the browser (ETag per
   snapshot); an hourly Cron prunes points older than two years (in its 03:xx
   UTC run) and, with the `GITHUB_DISPATCH_TOKEN` secret, turns the snapshot
@@ -245,6 +246,14 @@ worker post `open-search` to the page (ADR-030).
   `price-history-view` chunk and draws the 30-day median, low/high and 7-day
   trend (`history/history-client.ts`, `price-trend.ts`, `sparkline.ts`).
   Errors and empty answers hide the section (ADR-029).
+- **Trend arrows:** after the first data load, and on a data refresh at most
+  hourly, `app/price-trends.ts` loads the `trends-client` chunk, which fetches
+  `/trends` and turns each change into an arrow (`RowTrend`) in
+  `stores/trend-store.ts`; the renderer then renders the visible rows again
+  (`refreshRows()`). A row reads its pair's arrow with `getRowTrend()`
+  (`rendering/trade-row-status.ts`, the pair of `getPairPrice()`), and the
+  arrow opens the trade details like the ℹ button. Failures leave the rows
+  without arrows.
 
 ## Progressive Web App
 

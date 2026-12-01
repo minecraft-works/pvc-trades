@@ -120,6 +120,47 @@ with the most offers now (for a later watchlist trend).
 - CORS: the request's `Origin` is echoed only when it is in `ALLOWED_ORIGINS`
   (`wrangler.toml`), always with `Vary: Origin`.
 
+### 5b. Trends of all pairs
+
+`GET /trends` → `{ to, trends: { "<item>|<currency>": <change in percent> } }`
+(`workers/history/trends.ts`): the 7-day trend of every pair that has one,
+for the trend arrows in the trade rows. Keys are the lowercase valuation
+names joined like the client's `getPairKey()`, so a row finds its pair with
+one map lookup; a flat object is the compact shape (gzip and brotli take out
+the repeated currency names, and it needs no nesting to look up).
+
+- **Same definition as the chart.** `trendOf()` over what `/history?days=30`
+  returns, with `minShops` 2 (the default `analysis.minIndependentShopsPerItem`
+  in `public/config.json`, a constant in the Worker): the median at the latest
+  snapshot (with at least 2 independent shops) against the median that held
+  7 days earlier, both in the current model; none when either is missing or
+  the 30-day window holds fewer than two medians. A unit test checks the two
+  agree pair by pair. Pairs without a trend are left out.
+- **Truncated, not rounded:** the change is sent truncated toward zero to one
+  decimal (`-12.37` → `-12.3`). The client reads it like the dialog: flat
+  below 3 % (`PRICE_TRENDS.FLAT_PCT`) and `Math.round(|x|)` for the label;
+  truncation keeps both decisions equal to the exact value, rounding would
+  not (2.96 would become 3.0).
+- **One query**, walking `pair` with a `CROSS JOIN` on the latest point (as
+  in §3) and only primary-key lookups per pair: the latest point, the median
+  at the trend's start, and an `EXISTS` for a second median in the window. A
+  unit test checks the plan has no scan of `price_point`. About five rows
+  read per pair.
+- **Caching** as `/history`: `ETag` per snapshot (a 304 costs the two
+  snapshot index lookups), the same `Cache-Control`, `Vary: Origin`, CORS,
+  Workers Caching. The URL takes no query string (400), so cache-busting
+  parameters can't force D1 reads, and the isolate keeps the latest answer
+  in memory, so a cache miss (another origin, a new isolate) reads D1 at most
+  once per snapshot per isolate.
+- Size: ~30 bytes per pair before compression.
+
+The client (`app/price-trends.ts`) fetches it after the first data load and
+again on a data refresh once the copy is an hour old, through the on-demand
+chunk `trends-client` (fetch, zod/mini validation, arrows; ~0.5 kB gzip). The
+rows only read a `Map` (`stores/trend-store.ts`); the initial bundle grew by
+0.19 kB brotli. A failed fetch or an invalid answer leaves the rows without
+arrows until the next try an hour later.
+
 ### 6. Retention
 
 The Worker's Cron runs hourly (`20 * * * *`); retention runs only in the
@@ -167,6 +208,17 @@ words. No data, a 4xx/5xx or a network error collapses the section (hidden);
 the dialog is otherwise unaffected. `trendOf()` (`src/history/price-trend.ts`) is pure so
 the watchlist can show trend arrows later. Initial bundle: +0.08 kB brotli.
 
+**Trend arrows in the rows** (2026-12). The chart was only reachable through
+the ℹ button, which only items with lore or enchantments have. Trades whose
+pair has a trend (§5b) show a small button right after the result name: ▼
+(green, `--color-good-deal`) when the price fell, ▲ (red, `--color-bad-deal`)
+when it rose, ▶ (muted) when it moved less than 3 %. Its title and
+accessible name say it in words ("Price down 12 % in 7 days – show price
+history"); it is a real `<button>`, so it is focusable and works with Enter.
+A click opens the trade details of the result side, like the ℹ button
+(`app/trade-rows.ts`), never the map; the details then show the chart. No
+arrows appear until `/trends` has answered, and none without `historyUrl`.
+
 ## Alternatives considered
 
 - **Compute in a Worker Cron.** Not possible on Free (10 ms CPU). On Workers
@@ -177,8 +229,11 @@ the watchlist can show trend arrows later. Initial bundle: +0.08 kB brotli.
   ~2M writes a month.
 - **Browser-only history** (extend the dashboard snapshots). Per device, only
   while a tab is open, and limited by `localStorage`.
-- **A trend column in the table.** Needs a bulk endpoint (~90 kB); a
-  precomputed `/trends` file from the snapshot job is a possible follow-up.
+- **A trend column in the table.** Takes a column on phones for a number most
+  rows don't need; the arrow after the name (§7) shows the direction and opens
+  the details. A precomputed trends file written by the snapshot job would
+  save the Worker's D1 reads, but needs another write path; the in-memory and
+  edge caches of §5b keep the reads to about one per snapshot.
 
 ## Consequences
 
