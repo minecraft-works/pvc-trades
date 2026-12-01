@@ -353,7 +353,79 @@ describe('trends', () => {
         expect(plan.some(detail => detail.startsWith('SCAN p'))).toBe(true);
         expect(plan.filter(detail => /^SCAN (?:cur|price_point)\b/.test(detail))).toEqual([]);
     });
+
+    test('reads only the chart window, however long the history before it', async () => {
+        const { database, env } = setup();
+        const now = nextSnapshot();
+        snapshots(database, 1, now - 30 * DAY, now);
+        const early = hourlyHistory(database, { pairs: 20, points: 10_000, until: now });
+
+        const times = await compareModelStarts(database, early, () => worker.fetch(trendsRequest(), env));
+
+        expect(times.bodies[0]).toEqual(times.bodies[1]);
+        expect(Object.keys((times.bodies[0] as { trends: object }).trends)).toHaveLength(20);
+        expect(times.long).toBeLessThan(times.short * 3 + 5);
+    });
 });
+
+describe('query cost', () => {
+    test('the history of a pair reads only its window, however long the history before it', async () => {
+        const { database, env } = setup();
+        snapshots(database, 1, NOW - 30 * DAY, NOW);
+        const early = hourlyHistory(database, { pairs: 1, points: 400_000, until: NOW });
+
+        const times = await compareModelStarts(database, early, () => worker.fetch(request('item=item%201&currency=diamond&days=7'), env));
+
+        expect(times.bodies[0]).toEqual(times.bodies[1]);
+        expect(times.long).toBeLessThan(times.short * 3 + 5);
+    });
+});
+
+/**
+ * Pairs `item 1` … `item n` in diamond, each with a point every hour until `until`
+ * @param database - Database
+ * @param options - Number of pairs, points per pair, and the time of the latest point
+ * @param options.pairs - Number of pairs
+ * @param options.points - Points per pair
+ * @param options.until - Time of the latest point
+ * @returns The time of the oldest point
+ */
+function hourlyHistory(database: D1Stub, options: { pairs: number; points: number; until: number }): number {
+    const { pairs, points, until } = options;
+    database.exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${String(pairs)})
+        INSERT INTO pair(id, item, currency) SELECT i, 'item ' || i, 'diamond' FROM n`);
+    database.exec(`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ${String(points - 1)})
+        INSERT INTO price_point SELECT p.id, ${String(until)} - i * 3600, 10 + i % 7, 10, 3, 3 FROM pair p CROSS JOIN n`);
+    return until - (points - 1) * 3600;
+}
+
+/**
+ * Time a request with the model starting at the oldest point (a long history
+ * before the window) and at the window, alternately (so the Worker's in-memory
+ * trends never answer), keeping the fastest of five runs of each. Only the
+ * window should be read: a query that walks from the model start takes
+ * time in proportion to the history before the window.
+ * @param database - Database
+ * @param early - Time of the oldest point
+ * @param send - Sends the request
+ * @returns Fastest times in ms, and the bodies with the long and the short history
+ */
+async function compareModelStarts(database: D1Stub, early: number, send: () => Promise<Response>): Promise<{ long: number; short: number; bodies: unknown[] }> {
+    const fastest = { long: Number.POSITIVE_INFINITY, short: Number.POSITIVE_INFINITY };
+    const bodies: unknown[] = [];
+    for (let round = 0; round < 5; round++) {
+        for (const start of ['long', 'short'] as const) {
+            database.exec(start === 'long'
+                ? `INSERT INTO snapshot(ts, model, trades, pairs, changed) VALUES (${String(early)}, 1, 100, 10, 1)`
+                : `DELETE FROM snapshot WHERE ts = ${String(early)}`);
+            const started = performance.now();
+            const response = await send();
+            fastest[start] = Math.min(fastest[start], performance.now() - started);
+            if (round === 0) { bodies.push(await response.json()); }
+        }
+    }
+    return { ...fastest, bodies };
+}
 
 /**
  * Stub GitHub's API: the workflow is in `state`, every other call succeeds

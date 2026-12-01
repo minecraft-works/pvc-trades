@@ -145,7 +145,12 @@ the repeated currency names, and it needs no nesting to look up).
   in §3) and only primary-key lookups per pair: the latest point, the median
   at the trend's start, and an `EXISTS` for a second median in the window. A
   unit test checks the plan has no scan of `price_point`. About five rows
-  read per pair.
+  read per pair. Every `ts` range has a single lower bound (`max()` of the
+  model start and the window's step; `/history` likewise): given two, SQLite
+  seeks to one and filters on the other, and seeking to the model start walked
+  the whole history before the window (1.5 s for 300 pairs of two years).
+  Tests time both endpoints with a long history before the window against
+  none.
 - **Caching** as `/history`: `ETag` per snapshot (a 304 costs the two
   snapshot index lookups), the same `Cache-Control`, `Vary: Origin`, CORS,
   Workers Caching. The URL takes no query string (400), so cache-busting

@@ -60,6 +60,9 @@ export interface TrendsBody {
  * `price_point` instead, see ADR-029 §3), with primary-key lookups only:
  * the latest point (`cur`), the median that held at the trend's start
  * (`past`), and whether another median lies in the chart window before `cur`.
+ * Each `ts` range has one lower bound (`max()` of the model start and the
+ * window's step): SQLite seeks to only one of two separate bounds and filters
+ * on the other, which walked every point since the model start.
  * ?1 model start, ?2 chart window start, ?3 trend start, ?4 latest snapshot, ?5 shops.
  */
 const TRENDS_QUERY = `SELECT p.item AS item, p.currency AS currency, cur.median AS latest,
@@ -67,8 +70,8 @@ const TRENDS_QUERY = `SELECT p.item AS item, p.currency AS currency, cur.median 
     FROM pair p CROSS JOIN price_point cur ON cur.pair_id = p.id
         AND cur.ts = (SELECT max(ts) FROM price_point WHERE pair_id = p.id AND ts <= ?4)
     WHERE cur.ts >= ?1 AND cur.median IS NOT NULL AND cur.shops >= ?5
-      AND EXISTS (SELECT 1 FROM price_point WHERE pair_id = p.id AND ts >= ?1 AND ts < cur.ts AND median IS NOT NULL
-          AND ts >= coalesce((SELECT max(ts) FROM price_point WHERE pair_id = p.id AND ts <= ?2), ?2))`;
+      AND EXISTS (SELECT 1 FROM price_point WHERE pair_id = p.id AND ts < cur.ts AND median IS NOT NULL
+          AND ts >= max(?1, coalesce((SELECT max(ts) FROM price_point WHERE pair_id = p.id AND ts <= ?2), ?2)))`;
 
 /** The latest answer: an isolate answers repeats for the same snapshot without reading D1 again */
 let cachedTrends: { readonly key: string; readonly body: TrendsBody } | undefined;
