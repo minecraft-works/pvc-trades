@@ -236,10 +236,10 @@ export const WORLDS = {
 // ============================================================================
 
 /**
- * Shop owner of the admin shops (the server's spawn villagers). A shops
- * Worker that appends them renames the mapper's `##ADMIN##` to this; it can't
- * import from src, so it needs its own copy (ADR-024: workers/shops does not
- * append them yet). The space means no player can have this name.
+ * Shop owner of the admin shops (the server's spawn villagers). The shops
+ * Worker renames the mapper's `##ADMIN##` to this; workers/shops/admin-shops.ts
+ * has its own copy (it can't import from src), so the two must match. The space
+ * means no player can have this name.
  */
 export const ADMIN_SHOP_OWNER = 'Server Admins';
 
