@@ -27,7 +27,10 @@ import { inStockKeys, type RecordTradesResult, TRADE_SEEN_TABLE } from './histor
 const DEFAULT_MIN_ITEM_SHOPS = 2;
 
 function describeTrades(result: RecordTradesResult): string {
-    if (result.skipped) { return '::warning::Far fewer trades in stock than recorded: the feed looks broken, new trades not recorded'; }
+    if (result.skipped) {
+        return `::warning::Only ${String(result.inStock)} trades in stock against ${String(result.recorded)} recorded: the feed looks broken, `
+            + `new trades not recorded (a smaller market is accepted after ${String(HISTORY_SNAPSHOT.SHRINK_ACCEPT_RUNS)} such snapshots in a row)`;
+    }
     const kind = result.baseline ? ' (as baseline, not new)' : '';
     return `Trades: ${String(result.appeared)} appeared${kind}, ${String(result.gone)} went`;
 }

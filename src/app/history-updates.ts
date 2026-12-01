@@ -38,9 +38,9 @@ export function createHistoryUpdates(app: App): () => void {
                 });
                 startNewTradeUpdates({
                     baseUrl: historyUrl,
-                    onChange: (keys) => {
+                    onChange: (update) => {
                         // The rows, the "New" filter and the dashboard read the set: render them again when it changed
-                        if (!app.dataLoader.newTrades.setServer(keys)) { return; }
+                        if (!app.dataLoader.newTrades.setServer(update)) { return; }
                         app.search.search();
                         app.dashboardUI.update();
                     },

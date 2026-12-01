@@ -38,6 +38,10 @@ export interface RecordTradesResult {
     readonly baseline: boolean;
     /** True when nothing was written because the feed had far fewer trades than recorded */
     readonly skipped: boolean;
+    /** Keys of the trades in stock now */
+    readonly inStock: number;
+    /** Keys recorded as in stock before this run */
+    readonly recorded: number;
 }
 
 /**
@@ -63,30 +67,65 @@ async function forChunks(client: D1Client, sql: string, keys: readonly string[],
 }
 
 /**
+ * Whether the feed looks broken: far fewer trades in stock than recorded. A
+ * smaller market that held for {@link HISTORY_SNAPSHOT.SHRINK_ACCEPT_RUNS}
+ * snapshots in a row (a map reset, admin shops gone) is accepted, from the
+ * in-stock counts of the snapshots before; so is any feed at a model change.
+ * @param client - D1 client
+ * @param counts - Keys in stock now and recorded as in stock, the snapshot time and keyframe
+ * @param counts.current - Keys in stock now
+ * @param counts.present - Keys recorded as in stock
+ * @param counts.ts - Snapshot time
+ * @param counts.keyframe - Whether the model changed
+ * @returns True when nothing should be recorded this run
+ */
+async function feedLooksBroken(client: D1Client, counts: { current: number; present: number; ts: number; keyframe: boolean }): Promise<boolean> {
+    const floor = counts.present * HISTORY_SNAPSHOT.MIN_PRESENT_SHARE;
+    if (counts.keyframe || counts.current >= floor) { return false; }
+    const before = HISTORY_SNAPSHOT.SHRINK_ACCEPT_RUNS - 1;
+    // A seek in the snapshot primary key
+    const rows = await client.query('SELECT trades FROM snapshot WHERE ts < ?1 ORDER BY ts DESC LIMIT ?2', [counts.ts, before]);
+    const held = rows.length === before && rows.every(row => typeof row['trades'] === 'number' && row['trades'] < floor);
+    return !held;
+}
+
+/**
  * Compare the trades in stock with the ones recorded as present and write
  * the difference: a new trade gets `first_seen` = `ts`; a trade back after
  * {@link HISTORY_SNAPSHOT.TRADE_RETURN_S} or more is new again, after a shorter
  * gap it keeps its first sighting; a trade that went gets `gone_at` = `ts`.
+ *
  * When more than {@link HISTORY_SNAPSHOT.MAX_NEW_SHARE} of the trades appear at once
  * (the first run, or keys that changed) or the model changed, they are recorded as
- * baseline (`first_seen` 0): never new. A feed with fewer than
- * {@link HISTORY_SNAPSHOT.MIN_PRESENT_SHARE} of the recorded trades is not trusted:
- * nothing is written. A rerun in the same hour writes nothing.
+ * baseline (`first_seen` 0): never new. The keys go in chunks, each its own
+ * statement, so a baseline is noted in `trade_seen_state` first and cleared
+ * last: a run that fails part-way leaves it, and the next run records the rest
+ * as baseline too. Other runs need no such note: a retry finds what is left.
+ *
+ * A feed with fewer than {@link HISTORY_SNAPSHOT.MIN_PRESENT_SHARE} of the recorded
+ * trades is not trusted (see {@link feedLooksBroken}): nothing is written. A rerun
+ * in the same hour writes nothing.
  * @param options - Client, trades, snapshot time and keyframe
  * @returns What was written
  */
 export async function recordTrades(options: RecordTradesOptions): Promise<RecordTradesResult> {
-    const { client, ts } = options;
+    const { client, ts, keyframe } = options;
     const current = inStockKeys(options.trades);
     // An index-only read of the present keys (trade_seen_present)
     const rows = await client.query('SELECT key FROM trade_seen WHERE gone_at IS NULL');
     const present = new Set(rows.map(row => row['key']).filter(key => typeof key === 'string'));
-    if (current.size < present.size * HISTORY_SNAPSHOT.MIN_PRESENT_SHARE) {
-        return { appeared: 0, gone: 0, baseline: false, skipped: true };
+    const counts = { inStock: current.size, recorded: present.size };
+    if (await feedLooksBroken(client, { current: current.size, present: present.size, ts, keyframe })) {
+        return { ...counts, appeared: 0, gone: 0, baseline: false, skipped: true };
     }
     const appeared = [...current].filter(key => !present.has(key));
     const gone = [...present].filter(key => !current.has(key));
-    const baseline = options.keyframe || appeared.length > current.size * HISTORY_SNAPSHOT.MAX_NEW_SHARE;
+    const [state] = await client.query('SELECT baseline_ts FROM trade_seen_state WHERE id = 1');
+    const unfinished = state !== undefined;
+    const baseline = unfinished || keyframe || appeared.length > current.size * HISTORY_SNAPSHOT.MAX_NEW_SHARE;
+    if (baseline && !unfinished && appeared.length > 0) {
+        await client.query('INSERT OR REPLACE INTO trade_seen_state(id, baseline_ts) VALUES (1, ?1)', [ts]);
+    }
 
     // A row that went is present again; its first sighting is reset when it was gone long enough
     // (`WHERE true`: SQLite needs it to tell the upsert from a join in `INSERT … SELECT`)
@@ -95,5 +134,6 @@ export async function recordTrades(options: RecordTradesOptions): Promise<Record
             first_seen = CASE WHEN gone_at <= ?3 THEN excluded.first_seen ELSE first_seen END`,
     appeared, [baseline ? 0 : ts, ts - HISTORY_SNAPSHOT.TRADE_RETURN_S]);
     await forChunks(client, 'UPDATE trade_seen SET gone_at = ?2 WHERE gone_at IS NULL AND key IN (SELECT value FROM json_each(?1))', gone, [ts]);
-    return { baseline, appeared: appeared.length, gone: gone.length, skipped: false };
+    if (baseline && (unfinished || appeared.length > 0)) { await client.query('DELETE FROM trade_seen_state'); }
+    return { ...counts, baseline, appeared: appeared.length, gone: gone.length, skipped: false };
 }

@@ -216,7 +216,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             applyData(processed.data);
 
             // Trades that appeared since the last refresh are new, unless what was shown was an old stored copy
-            if (currentShown) { newTrades.addAppeared(processed.data.keys.filter(key => !existingTradeKeys.has(key))); }
+            if (currentShown) { newTrades.addAppeared(processed.data.keys.filter(key => !existingTradeKeys.has(key)), Date.now()); }
             currentShown = source === 'fresh';
             markLoaded(result.storedAt);
             return { source, changed: true };
@@ -228,15 +228,17 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
     }
 
     /**
-     * Refresh shop data from remote API; trades it adds are marked new.
+     * Refresh shop data from remote API; trades it adds are marked new, and
+     * those that appeared in this visit more than a day ago are new no longer.
      * @param signal - Aborts the refresh (the poller's, or a timeout when called directly)
      * @returns Number of trades shown as new
      */
     async function refreshOnce(signal: AbortSignal = AbortSignal.timeout(DATA_REFRESH.FETCH_TIMEOUT_MS)): Promise<number> {
         const { source, changed } = await fetchAndApply(signal);
         advanceStartup(source, false);
-        // Refresh the search results
-        if (changed) { deps.search(); }
+        // Every refresh (also an unchanged one) drops the expired; the results and dashboard then render again
+        const expired = newTrades.expire(Date.now());
+        if (changed || expired) { deps.search(); }
         return source === 'failed' ? 0 : newTrades.get().size;
     }
 

@@ -46,3 +46,12 @@ Feature: New trades in the last 24 hours
     And I refresh the page
     Then the "Netherite Ingot" trade should have a "new" indicator
     And the "Iron Ingot" trade should not be highlighted as new
+
+  @new-trades @refresh
+  Scenario: A trade that appeared during the visit is no longer new a day later
+    Given the history Worker fails to report new trades
+    And the app is loaded with dynamic mock data and price history
+    When the shop data refreshes with 1 new trade(s) for "Netherite Ingot"
+    Then the "Netherite Ingot" trade should have a "new" indicator
+    When a day passes
+    Then the "Netherite Ingot" trade should not be highlighted as new
