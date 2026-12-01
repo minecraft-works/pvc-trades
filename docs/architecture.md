@@ -1,35 +1,67 @@
 # Architecture
 
 Static single-page app (Vite, vanilla TypeScript, lit-html templates, Leaflet
-maps). See [AGENTS.md](../AGENTS.md) for the folder layout and conventions;
-this document explains how the parts work together.
+maps), installable as a PWA. See [AGENTS.md](../AGENTS.md) for the folder
+layout and conventions; this document explains how the parts work together.
 
 ## Runtime overview
 
 ```
-GitHub Pages (static: index.html, JS, CSS, config.json, *_conversions.json)
+GitHub Pages (static: index.html, JS, CSS, sw.js, public/*.json, icons, manifest)
         │
-Browser ├── shop data ──► pvc-shops Worker ──► map server /shops/data.json   (60 s refresh, ETag/304)
-        ├── players ────► pvc-players Worker ─► map server /maps/tiles/players.json (polling while a map is open)
-        └── tiles ──────► map server /maps/tiles/minecraft_{world}/{zoom}/{x}_{z}.png (<img>, no referrer)
+Browser ├── shop data ─► pvc-shops Worker ──► map server /shops/data.json + mapper admin shops (60 s refresh while visible, ETag/304)
+        ├── players ───► pvc-players Worker ► map server /maps/tiles/players.json (SSE /stream while a map is open, polling fallback)
+        ├── history ───► pvc-history Worker ► D1 (written hourly by GitHub Actions) (trade details, row trend arrows; optional)
+        ├── reports ───► pvc-telemetry Worker ► Workers Analytics Engine            (one beacon per sampled view, optional)
+        └── tiles ─────► map server /maps/tiles/minecraft_{world}/{zoom}/{x}_{z}.png (<img>, no referrer)
 ```
 
 The map server sends no CORS headers, so JSON goes through the Workers
 (`workers/`). Tiles are plain images and need no Worker. On `localhost` the
 app reads `public/data.json` (`npm run fetch-data`) instead of the shops
-Worker.
+Worker. All Workers share the account's Free plan budget (100k requests a
+day, 10 ms CPU per request), so none of them parses the shop data.
+
+## Composition
+
+`main.ts` is the composition root. On `DOMContentLoaded` it creates the
+handlers in order (data loader, quick search, search, watchlist, dashboard,
+shop map, renderer, cart, navigation) and calls the `src/app/*` setup
+functions that wire the DOM. Handlers share one `App` object
+(`app/app.ts`) whose getters return the handlers; a handler only uses another
+one lazily, inside a callback, since it may be created later.
+
+Before anything else, `setupTelemetry()` installs the error buffer and
+`setupShare()` takes a cart link out of the address (below).
 
 ## Startup and data flow
 
-1. `main.ts` creates the handlers (data loader, renderer, search, dialogs,
-   navigation, …) on `DOMContentLoaded`, injecting their dependencies.
-2. `data-loader` loads `config.json`, `core_currencies.json`,
-   `block_conversions.json`, then the shop data and `trade_conversions.json`.
-   Every payload is validated with zod/mini `safeParse`.
-3. `processTrade()` (`library.ts`) turns each shop recipe into a `Trade`
-   (names, mapping rules, shulker contents, trade key).
-4. Valuation: `buildValuation()` (`src/valuation/valuation.ts`, ADR-019)
-   turns the in-stock trades into one set of prices:
+1. **Share fragment.** `setupShare()` reads `#cart=…` and removes it with
+   `history.replaceState` before the URL sync starts, so no history entry
+   keeps it. The lazy `share-lazy` chunk starts loading at once; the import
+   dialog waits for `dataLoader.whenFresh()` (ADR-031): after a stored copy,
+   until the refresh that follows has settled.
+2. **Files.** The data loader loads `config.json`, `core_currencies.json`,
+   `block_conversions.json` and `trade_conversions.json` alongside the shop
+   data (`dataUrl`, which waits only for the config). Every file is validated
+   with zod/mini `safeParse`. The shop data request uses the default cache
+   mode, so the service worker answers with its stored copy at once; a copy
+   that fails to process is requested again with `no-cache` (network first),
+   and so is Retry after a load error (`fetchInitialShopData()`,
+   `data-loader/shop-fetch.ts`).
+3. **Worker pipeline** (ADR-032). The response body goes to a module worker
+   (`data-loader/shop-data.worker.ts`, started when the loader is created).
+   `shop-pipeline.ts` parses and validates the payload, turns each recipe into
+   a `Trade` (`processTrade()`, `library.ts`), computes its key
+   (`getTradeKey()`), builds the valuation and every trade's deviation. The
+   settings the pipeline needs (config, core blocks, block conversions,
+   mapping rules) are sent with each request (`PipelineSettings`). Trades come
+   back in messages of 1,000, then the price tables. Without a working worker
+   (no `Worker`, blocked script, or no answer within
+   `SHOP_WORKER.PROCESS_TIMEOUT_MS`, 15 s: the worker's own limit, apart from
+   the refresh's abort signal) the same
+   pipeline runs on the main thread from the lazy `shop-pipeline` chunk.
+4. **Valuation** (`src/valuation/`, ADR-019), computed in the worker:
    - trades are converted to **base units** (a block that crafts back into
      its base counts as that base, 1 Diamond block = 9 Diamond);
    - `calculatePairPrices()` collects per-unit prices per (item, currency);
@@ -37,66 +69,100 @@ Worker.
      currencies from direct markets, or composed through other currencies
      (Sell never above Buy);
    - `calculateItemValues()` derives emerald values anchored to those rates.
-   `createDeviationCalculator()` (`search/deviation.ts`) compares a trade
-   with the median of the same item in the same currency (ADR-018); without
-   enough data it estimates across currencies, shown as "≈" and never
-   counted as a deal. The 💱 Rates tab, converter and flips read the same
-   valuation; their dialog code is a separate chunk, loaded on demand
-   (ADR-021). Trust requires enough **independent shops** (clustered by
-   distance and owner); statistics are cached per price array.
-5. The dashboard compares trades with the stored snapshot (below), then
-   `search-sort` filters and sorts, and `trade-renderer` renders the rows into
-   the virtual list (ADR-007). Ctrl/Cmd+click, Shift+click (or Ctrl+Space,
-   Shift+arrows, Ctrl+A on a focused row) select rows, tracked by
-   `trade-selection`. Right-clicking or long-pressing a row opens
-   `trade-context-menu`, which copies the coordinates, a chat sentence or an
-   advertisement (grouped by shop) for the selected rows, or for that row
-   alone; the text is built by `trade-share`.
-6. After the first load, Leaflet is prefetched when the browser is idle
-   (ADR-021).
+   On the page, `restoreValuation()` (`valuation/valuation-model.ts`) rebuilds
+   the currency graph from the tables, and `createDeviationCalculator()`
+   (`search/deviation.ts`) starts with the worker's deviations. A deviation
+   compares a trade with the median of the same item in the same currency
+   (ADR-018); without enough data it estimates across currencies, shown as
+   "≈" and never counted as a deal. Trust requires enough **independent
+   shops** (clustered by distance and owner).
+5. **First render.** The dashboard compares trades with the stored snapshot
+   (below), then `search-sort` filters and sorts, and `trade-renderer` renders
+   the rows into the virtual list (ADR-007; an ARIA grid with
+   `aria-rowcount`/`aria-rowindex`, the header is row 1). The search callback
+   also runs the watchlist's price alert check. When the data is the service
+   worker's stored copy, the dashboard and its snapshot wait for the refresh
+   that follows at once (`data-loader/startup-tracker.ts`, ADR-026): fresh
+   data shows the dashboard and saves the snapshot; a failed refresh shows the
+   dashboard without saving one.
+6. **After the first load** the app prefetches Leaflet, the biome rules, the
+   exchange rates, trade details, watchlist and context menu chunks when idle,
+   registers the service worker (production builds) and starts telemetry.
 
-**Refresh:** every `dataRefreshMs` the loader fetches with
-`cache: 'no-cache'`. The Worker answers 304 when unchanged, and the loader
-also skips everything when the body equals the last one. Otherwise steps 3–5
-run again and new trade keys are highlighted.
+**Refresh.** `createVisibilityPoller()` (`polling/visibility-poller.ts`) runs
+a refresh every `dataRefreshMs` while the page is visible, never two at once,
+each aborted after `DATA_REFRESH.FETCH_TIMEOUT_MS` (30 s); `refreshShopData()`
+shares an in-flight refresh. The loader fetches with `cache: 'no-cache'`; the
+Worker answers 304 when unchanged, and the loader skips everything when the
+validator or the body equals the last one. Otherwise steps 3–5 run again
+(without the dashboard), new trade keys are highlighted and the price alerts
+are checked. While hidden the poller pauses, or polls every 5 min when an
+item has alerts on and notifications are enabled (ADR-030). Coming back
+online refreshes at once. The freshness line shows the data's time, "stale"
+after a failed refresh, and "Offline · shop data from …" for the service
+worker's stored copy (`data-loader/data-source.ts`).
 
 ## Search
 
 - Two queries: *Buying* (result item) and *Paying* (cost items). Matching
   ignores spaces/underscores and word order; a quoted query
-  (`"emerald"`) matches whole names only (`search/query.ts`).
-- The search scope (lenses, biomes, shop/owner and trade filters, ADR-023) is chosen
-  from each field's menu (`quick-search/autocomplete.ts`, `field-menu.ts`),
-  shown as pills (`scope-pills.ts`) and held by `searchScopeStore`. Lenses
-  and biomes match on item IDs (`search/lenses.ts`, `search/biomes.ts`) and
-  intersect (`createItemScopeMatcher`); the whole search state is mirrored
-  in the URL (`url-sync.ts`, `search/scope.ts`).
-- Admin shops (owner `ADMIN_SHOP_OWNER`, appended by the shops Worker) are
-  the owner filter "Admin shops", pinned under "Sold by" with counts that
-  follow the search (`createSearchMatcher('shop')`). Their stock is
-  unlimited, so ranking uses `getRealStock()` (`search/shop-filter.ts`,
-  ADR-024).
-- Sorting supports several columns at once (`search-sort.ts`).
+  (`"emerald"`) matches whole names only (`search/query.ts`,
+  `search/text-match.ts`, `search/trade-filter.ts`).
+- The search scope (lenses, biomes, shop/owner and trade filters, ADR-023) is
+  chosen from each field's menu (`quick-search/`: `menu-model.ts` is the pure
+  model, `menu-list.ts` and `menu-keys.ts` the DOM and keys,
+  `autocomplete.ts` the combobox, `field-menu.ts` the offers), shown as pills
+  (`scope-pills.ts`) and held by `searchScopeStore`. Lenses and biomes match
+  on item IDs (`search/lenses.ts`, `search/biomes.ts`; the biome item rules
+  are a lazy chunk) and intersect (`createItemScopeMatcher`); the whole
+  search state is mirrored in the URL (`url-sync.ts`, `search/scope.ts`).
+- Admin shops (owner `ADMIN_SHOP_OWNER`) are the owner filter "Admin shops",
+  pinned under "Sold by" with counts that follow the search
+  (`createSearchMatcher('shop')`). Their stock is unlimited, so ranking uses
+  `getRealStock()` (`search/shop-filter.ts`, ADR-024).
+- Sorting supports several columns at once (`search/sort-results.ts`, pure).
+- Ctrl/Cmd+click, Shift+click (or Ctrl+Space, Shift+arrows, Ctrl+A on a
+  focused row) select rows (`trade-selection`). Right-clicking or
+  long-pressing a row opens the context menu (lazy view), which copies the
+  coordinates, a chat sentence or an advertisement for the selected rows; the
+  text is built by `trade-share.ts`.
 
 ## Cart, route and navigation
 
 - `cartStore` keeps trades and quantities (localStorage). The cart dialog
-  aggregates a shopping list and computes a route.
+  aggregates a shopping list and computes a route (`cart/cart-route.ts`,
+  `route-timeline.ts`).
+- **Share links** (ADR-031): the Share button puts the cart in a
+  `#cart=1z.<base64url deflate-raw JSON>` fragment (`1j.` without
+  `CompressionStream`). Opening one always asks first: the import dialog
+  matches the link's trade keys with current trades, offers replacements for
+  changed prices and lists trades no longer sold. Limits are in
+  `cart/share-limits.ts`.
 - Routing (`src/routing/`): distances are normalised to overworld coordinates
   (nether × 8, ADR-008); the order is nearest-neighbour improved by 2-opt
   (ADR-004).
-- Live navigation (`src/navigation/`) polls the player's position, smooths it
-  with a spring-damper (`player-position-service`, ADR-011), follows the
-  player on a round map, marks stops done within
+- Live navigation (`src/navigation/`) follows the player from the shared
+  player feed, smooths the position with a spring-damper
+  (`stores/player-position-service.ts`, ADR-011), marks stops done within
   `NAVIGATION.ARRIVAL_THRESHOLD` blocks, and recalculates the route after
-  moving.
+  moving. `navigationStore` holds only plain and persisted state (progress,
+  player name, mode, view world); the runtime state (map, layers, frame loop,
+  feed subscription) is `navigation/nav-state.ts`. The nav map shows every
+  stop of the viewed world, completed ones included (`currentWorldRoute`;
+  `currentRoute` is the open stops), and is rebuilt whenever its world differs
+  from the view world. The view mode and a manually chosen view world are
+  restored at startup (`navigationStore.loadView()`).
 
 ## Maps and tiles
 
 Leaflet is loaded on demand (`src/map/leaflet.ts`). Two maps exist: the shop
-map dialog (`map/shop-map-dialog.ts`) and the navigation map
-(`navigation/nav-map.ts`). Both use `CRS.Simple` with coordinates relative to
-a centre tile (`lat = -z`, `lng = x`).
+map dialog (`map/shop-map-dialog.ts` with `-tiles`, `-markers`, `-players`,
+`-info`) and the navigation map (`navigation/nav-map.ts` with
+`nav-map-tiles`, `nav-route-layers`, `nav-player-marker`). Both use
+`CRS.Simple` with coordinates relative to a centre tile (`lat = -z`,
+`lng = x`). Each opening of the shop map is a session: closing the dialog
+stops its listeners, player feed and frame loop and removes the map with
+`removeMap()`.
 
 Tiles come from a Squaremap zoom pyramid:
 
@@ -107,15 +173,30 @@ tileX = floor(blockX / blocksPerTile)
 ```
 
 - `map/tile-layout.ts` maps app pyramid levels 0–4 to server zooms 4–8 and
-  builds URLs; `tile-coords.ts` is the single source of truth for tile maths.
+  builds URLs; `map/tile-pyramid.ts` places tiles on a map and finds the ones
+  covering a view; `tile-coords.ts` is the single source of truth for tile
+  maths.
 - `map/tile-loader.ts` adds each tile once per map as an image overlay. The
   server answers 200 with an empty body for unrendered tiles; those fail to
   decode and are removed.
 - Only visible tiles are requested (plus a prefetch of the zoom target), and
-  the browser HTTP cache handles reuse (ADR-009, ADR-010).
+  the browser HTTP cache handles reuse (ADR-009, ADR-010;
+  `tests/tile-requests.spec.ts` guards the request budget).
 - World ids: data `world`/`world_nether`/`world_the_end` →
   `overworld`/`the_nether`/`the_end` (`getWorldId()`), tile path
   `minecraft_{id}`.
+
+## Live players
+
+`map/player-feed.ts` (lazy, loaded with the maps by `player-feed-loader.ts`)
+is one feed per page, shared by the shop map and live navigation (ADR-027).
+The first subscriber opens an `EventSource` on the players Worker's
+`/stream`, which sends a snapshot only when the players changed, a `ping`
+after 10 s without an event, and ends after 30 s (the browser reconnects with
+`Last-Event-ID`). The feed falls back to polling every
+`squaremap.playerRefreshMs` when the stream is missing, silent or broken, and
+retries the stream after a minute. It closes while the page is hidden. Each
+update goes to `playerPositionService.pushSample()` (ADR-011).
 
 ## Daily deals dashboard
 
@@ -123,7 +204,8 @@ Compares current trades with a baseline about a day old to show new trades,
 price drops (≥ `DASHBOARD.PRICE_DROP_THRESHOLD` percentage points) and
 watchlist hits (`dashboard/dashboard-data.ts`, pure; `dashboard-ui.ts`, DOM).
 
-- **Rolling snapshots** (`snapshotStore`): on each load a snapshot of every
+- **Rolling snapshots** (`snapshotStore`): on each load with fresh data (not
+  the service worker's stored copy) a snapshot of every
   trade's deviation and stock is appended if the last one is older than
   `DASHBOARD.SNAPSHOT_INTERVAL_MS` (1 h); snapshots older than
   `SNAPSHOT_MAX_AGE_MS` (30 h) are pruned.
@@ -134,23 +216,143 @@ watchlist hits (`dashboard/dashboard-data.ts`, pure; `dashboard-ui.ts`, DOM).
 - Storage is compact (keys stored once, values in parallel arrays) and
   versioned with the deviation model, so old baselines are discarded.
 
-## Persistence (localStorage)
+## Watchlist and price alerts
+
+The watchlist (`favoritesStore`) holds items with an optional deviation
+threshold, target price and alert flag; its dialog is a lazy chunk. After the
+first load, every changed refresh and every watchlist change,
+`favorites/alert-trigger.ts` loads the notifier (lazy, only once an item has
+alerts on), which matches trades with `price-alerts.ts` (pure), remembers
+announced keys in `alertSeenStore` and shows a toast, plus a system
+notification while the tab is hidden if the user enabled them (through the
+service worker when there is one). A notification click makes the service
+worker post `open-search` to the page (ADR-030).
+
+## Price history
+
+- **Snapshot job** (`scripts/history-snapshot.ts`, `history-snapshot.yml`,
+  hourly): runs the app's valuation code in Node on the live feed, summarises
+  each (item, currency) pair (`valuation/market-summary.ts`) and writes only
+  changed rows (`valuation/history-diff.ts`) to D1 over its HTTP API. Before
+  the migrations ran it ends with a notice instead of failing.
+- **Worker** `workers/history`: read-only `GET /history?item=&currency=&days=`
+  and `GET /trends` (every pair that moved at least 3 % since the previous
+  hourly snapshot, `trends.ts`), cached at the edge (Workers Caching) and in the browser (ETag per
+  snapshot); an hourly Cron prunes points older than two years (in its 03:xx
+  UTC run) and, with the `GITHUB_DISPATCH_TOKEN` secret, turns the snapshot
+  workflow on again and runs it when GitHub turned it off for inactivity
+  (`keep-alive.ts`).
+- **UI:** with `historyUrl` set, the trade details dialog loads the
+  `price-history-view` chunk and draws the 30-day median, low/high, the
+  row's 1-hour change and the 24-hour and 7-day changes
+  (`history/history-client.ts`, `price-trend.ts`, `sparkline.ts`).
+  Errors and empty answers hide the section (ADR-029).
+- **Trend arrows:** after the first data load, `app/price-trends.ts` loads
+  the `trends-client` chunk, which fetches `/trends` and turns each change
+  into an arrow with its percentage (`RowTrend`, e.g. ▼12%) in
+  `stores/trend-store.ts`; the renderer then renders the visible rows again
+  (`refreshRows()`). While the page is visible it fetches again about 22
+  minutes after the next snapshot's hour (`trends-schedule.ts`), backs off
+  10–30 minutes while that snapshot is late, and drops trends more than two
+  hours old, all on the server's clock (from the `Date` header). The trade
+  details fetch the history for the row's snapshot (`at=`), so the heading
+  and the chart never show different snapshots. A row reads its pair's arrow with `getRowTrend()`
+  (`rendering/trade-row-status.ts`, the pair of `getPairPrice()`), and the
+  arrow opens the trade details like the ℹ button. Failures leave the rows
+  without arrows.
+
+## Progressive Web App
+
+`src/pwa/service-worker.ts` is built to `dist/sw.js` by
+`scripts/vite-plugin-pwa.ts`, which injects the precache list (build output
+and shipped public files), the version (SHA-256 over every precached file) and
+the shops URL (ADR-026). `pwa/register.ts` (lazy) registers it after the first
+data load in production and `--mode e2e` builds.
+
+| Route (`pwa/sw-routes.ts`) | Requests | Strategy |
+|-------|----------|----------|
+| `navigation` | the scope or `index.html` | precached `index.html` |
+| `shell` | precached files of this version | cache first |
+| `shops` | `dataUrl`, or `data.json` next to the app | first load: stored copy at once; refresh: network first, stored copy on error, 5xx or 8 s timeout |
+| `passthrough` | everything else (tiles, players, history, telemetry, non-GET) | not handled |
+
+A stored copy carries `X-PVC-Stored-At`, so the app knows its age and
+refreshes at once. A new version waits until the user accepts the
+"A new version is available" toast (`SKIP_WAITING`), then every tab reloads.
+
+## Telemetry
+
+Anonymous real-user monitoring (ADR-028). Only `telemetry/error-buffer.ts` is
+in the initial bundle: it keeps up to 10 errors in memory. After the first
+data load, with `telemetryUrl` set, the lazy `session` chunk shows the
+Privacy link and decides with `consent.ts`: nothing with the opt-out, Do Not
+Track or Global Privacy Control; errors on every view, Core Web Vitals on a
+25 % sample. The `rum` chunk (and `web-vitals`) then sends one
+`sendBeacon` per page view to `/collect` when the page is hidden; `batch.ts`
+scrubs messages and keeps only fields from short lists. The build id is the
+content hash of the main chunk's file name (`telemetry/build-id.ts`).
+Telemetry never reads the URL's hash or query and cannot import stores, the
+data loader or search (dependency rule). `npm run telemetry:report` queries
+the results.
+
+## Persistence
+
+localStorage (validated with zod/mini on load; invalid data falls back to an
+empty state):
 
 | Key | Content |
 |-----|---------|
 | `shop-trades-cart` | Cart items and quantities |
-| `shop-trades-favorites` | Watchlist with optional deviation thresholds |
-| `shop-trades-snapshot-dev4` | Dashboard baseline (older keys are removed on load) |
-| `shop-trades-nav-*` | Navigation progress, player name, tab, follow mode, view world |
+| `shop-trades-favorites` | Watchlist: per item an optional deviation threshold, target price and alert flag (loaded entry by entry; unknown keys kept) |
+| `shop-trades-snapshot-dev4` | Dashboard baseline (older `-snapshot*` keys are removed on load) |
+| `shop-trades-nav-progress` | Completed route stops |
+| `shop-trades-nav-player`, `-nav-tab`, `-nav-mode` | Player name, cart dialog tab, follow/manual mode |
+| `shop-trades-nav-view-world`, `-nav-view-world-mode` | World the nav map shows, and whether it was chosen manually |
+| `shop-trades-alerts-seen` | Price alerts already shown (at most 500) |
+| `shop-trades-alert-notify` | System notifications for price alerts enabled |
+| `shop-trades-telemetry` | `off` when the visitor opted out of reports |
 | `debug` | Debug log namespaces (see AGENTS.md) |
 
-All of it is validated with zod/mini on load and falls back to an empty state.
+Cache Storage (service worker only):
+
+| Cache | Content |
+|-------|---------|
+| `pvc-shell-<version>` | App shell of one build; older ones are deleted on activate |
+| `pvc-data-v1` | The last shop data (one entry, `X-PVC-Stored-At`), kept across versions |
+
+## Lazy chunks
+
+The initial chunk (`index-<hash>.js`) holds what the first render needs;
+everything else loads on demand (ADR-021):
+
+| Chunk | Loaded |
+|-------|--------|
+| `leaflet-src` | Idle after the first load, or when a map opens |
+| `biome-rules` | Idle after the first load, a field menu or a biome in the URL |
+| `exchange-rates-dialog` (matrix, flips) | Prefetched after the first load |
+| `trade-details`, `favorites-dialog`, `trade-context-menu-view` | Prefetched after the first load |
+| `price-history-view` | With the trade details, when `historyUrl` is set |
+| `toast-view` | First toast |
+| `player-feed` | With a map |
+| `share-lazy` (codec, resolver, import dialog, share) | First share, or a cart link in the address |
+| `alert-notifier` | Once an item has alerts on |
+| `register` | After the first load (production builds) |
+| `session`, `privacy-dialog`, `rum`, `web-vitals` | Telemetry, see above |
+| `shop-data.worker` (+ `shop-pipeline` fallback) | Worker started with the data loader; fallback only without a worker |
 
 ## Build and deploy
 
-- `vite build` → `dist/` (initial JS chunk, a lazy Leaflet chunk, one CSS
-  file). `size-limit` guards the initial chunk.
+- `vite build` → `dist/`: the initial chunk, the lazy chunks above, one CSS
+  file, `sw.js`. `size-limit` guards the initial chunk (58 kB brotli) and
+  `sw.js` (3 kB).
 - CI (`.github/workflows/ci.yml`) runs static checks, unit tests with
-  coverage, E2E in two shards, and build + size + Lighthouse in parallel.
-- `deploy.yml` deploys to GitHub Pages after CI passes on `main`.
-- Workers are deployed separately: `cd workers/<name> && npx wrangler deploy`.
+  coverage, E2E in shards against a `--mode e2e` preview build
+  (`E2E_PREVIEW=1`) plus the PWA tests, and build + size + Lighthouse, which
+  uploads `dist/` as an artifact. CodeQL and dependency review run on pull
+  requests.
+- `deploy.yml` publishes that tested artifact to GitHub Pages after CI passes
+  on `main`, without rebuilding.
+- `deploy-workers.yml` type-checks, tests and deploys the Workers when
+  `workers/**` changes on `main` (the history Worker also applies its D1
+  migrations); `history-snapshot.yml` runs the hourly snapshot job. Both are
+  skipped without the Cloudflare secrets (README, Operations).

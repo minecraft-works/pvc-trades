@@ -56,6 +56,21 @@ describe('deviation calculator', () => {
         // 28 + 4×9 = 64 emeralds for 64 beef that usually cost 2 emeralds each
         expect(getDeviation(shulkerTrade)).toMatchObject({ percent: -50, basis: 'same-currency' });
     });
+
+    test('starts from deviations calculated elsewhere and calculates the rest', () => {
+        const cheap = beefTrade('GOLD_INGOT', 1, 0);
+        const expensive = beefTrade('GOLD_INGOT', 3, 1000);
+        const known = { ratio: 0.9, percent: -10, text: '-10%', isGood: true, basis: 'same-currency' } as const;
+        const getDeviation = createDeviationCalculator(buildValuation([cheap, expensive]), { trades: [cheap], deviations: [known] });
+        expect(getDeviation(cheap)).toBe(known);
+        expect(getDeviation(expensive)).toMatchObject({ percent: 50 });
+    });
+
+    test('gives no deviation before prices are loaded, even with known deviations', () => {
+        const cheap = beefTrade('GOLD_INGOT', 1, 0);
+        const known = { ratio: 0.9, percent: -10, text: '-10%', isGood: true, basis: 'same-currency' } as const;
+        expect(createDeviationCalculator(undefined, { trades: [cheap], deviations: [known] })(cheap)).toBeUndefined();
+    });
 });
 
 describe('deal % (deviation)', () => {
@@ -81,11 +96,11 @@ describe('deal % (deviation)', () => {
     }
 
     beforeAll(() => {
-        blockConversionsStore._setConversions({
+        blockConversionsStore.set({
             'diamond block': { base: 'diamond', multiplier: 9 },
             'emerald block': { base: 'emerald', multiplier: 9 },
         });
-        coreBlocksStore._setBlocks(['Diamond Block', 'Diamond', 'Emerald Block']);
+        coreBlocksStore.set(['Diamond Block', 'Diamond', 'Emerald Block']);
     });
 
     test('paying with a block or with its base gives the same Deal %', () => {

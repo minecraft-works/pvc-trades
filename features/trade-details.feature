@@ -20,27 +20,6 @@ Feature: Trade Details Popover
     And the dialog title should be "Item Details"
     And I should see the cost item name
 
-  @trade-details @item2 @skip
-  Scenario: Cost details shows both items when item2 exists
-    Given there is a trade with two cost items
-    When I click on the cost name of that trade
-    Then the trade details dialog should be visible
-    And I should see both cost item names
-
-  @trade-details @lore @skip
-  Scenario: Trade details shows lore when present
-    Given there is a trade with lore on the result item
-    When I click on the result name of that trade
-    Then the trade details dialog should be visible
-    And I should see the lore text
-
-  @trade-details @enchant @skip
-  Scenario: Trade details shows enchantments when present
-    Given there is a trade with enchanted items
-    When I click on the result name of that trade
-    Then the trade details dialog should be visible
-    And I should see enchantment details
-
   @trade-details @close
   Scenario: Close button closes the trade details dialog
     When I click on the result name of a trade

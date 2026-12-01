@@ -9,10 +9,10 @@ import { PlayersDataSchema } from '../types.js';
 import { getWorldId } from './map-math.js';
 
 /** API endpoint for player positions (the players Worker unless overridden for local dev) */
-const PLAYERS_API_URL = import.meta.env.VITE_PLAYERS_URL ?? 'https://pvc-players.minecraft-works.workers.dev';
+export const PLAYERS_API_URL = import.meta.env.VITE_PLAYERS_URL ?? 'https://pvc-players.minecraft-works.workers.dev';
 
 /** Timeout for player fetch requests in milliseconds */
-const FETCH_TIMEOUT_MS = 3000;
+export const PLAYER_FETCH_TIMEOUT_MS = 3000;
 
 /**
  * Determine which world a player is in.
@@ -34,13 +34,12 @@ export function getPlayerWorld(player: Player): string {
  * Fetch player positions from API.
  * Returns empty array if fetch fails (graceful degradation - no dots shown).
  * 
+ * @param signal - Aborts the request (default: a {@link PLAYER_FETCH_TIMEOUT_MS} timeout)
  * @returns Promise resolving to array of Player objects
  */
-export async function fetchPlayers(): Promise<Player[]> {
+export async function fetchPlayers(signal: AbortSignal = AbortSignal.timeout(PLAYER_FETCH_TIMEOUT_MS)): Promise<Player[]> {
     try {
-        const response = await fetch(PLAYERS_API_URL, {
-            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
-        });
+        const response = await fetch(PLAYERS_API_URL, { signal });
         if (response.ok) {
             const json: unknown = await response.json();
             const parsed = PlayersDataSchema.safeParse(json);
@@ -49,7 +48,9 @@ export async function fetchPlayers(): Promise<Player[]> {
             }
         }
     } catch (error) {
-        console.warn('Failed to fetch players:', error);
+        // A poll stopped on purpose (dialog closed, navigation ended) is not a failure
+        const stopped = error instanceof DOMException && error.name === 'AbortError';
+        if (!stopped) { console.warn('Failed to fetch players:', error); }
     }
     // Return empty on failure - no dots shown
     return [];

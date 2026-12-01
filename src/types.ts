@@ -56,7 +56,11 @@ export const AppConfigSchema = z.object({
     dataUrl: z.string().check(z.minLength(1)),
     dataRefreshMs: z._default(z.int().check(z.positive()), 60_000),
     squaremap: SquaremapConfigSchema,
-    analysis: AnalysisConfigSchema
+    analysis: AnalysisConfigSchema,
+    /** Price history Worker; unset hides price history (localhost, tests, forks) */
+    historyUrl: z.optional(z.url()),
+    /** Real-user monitoring Worker; unset disables telemetry */
+    telemetryUrl: z.optional(z.url())
 });
 
 export type AppConfig = z.infer<typeof AppConfigSchema>;
@@ -328,6 +332,21 @@ export type ItemValues = ReadonlyMap<string, ItemValueEntry>;
  */
 export type PairPrices = ReadonlyMap<string, readonly PriceEntry[]>;
 
+/**
+ * How a pair's median moved since the previous hourly snapshot, as the trend
+ * arrow in a trade row shows it (ADR-029); only for real moves (at least
+ * `PRICE_TRENDS.FLAT_PCT`). Built by src/history/trends-client.ts.
+ */
+export interface RowTrend {
+    readonly direction: 'up' | 'down';
+    /** The change, rounded to a whole percent, e.g. 12 */
+    readonly percent: number;
+    /** As shown: the arrow and the change, e.g. "▼12%" */
+    readonly text: string;
+    /** Tooltip and accessible name, e.g. "Price down 12 % in the last hour – show price history" */
+    readonly label: string;
+}
+
 // ============================================================================
 // Utility Types
 // ============================================================================
@@ -377,15 +396,33 @@ export interface FavoriteItem {
     readonly maxDeviation?: number | undefined;
     /** Timestamp when added (for sort order) */
     readonly addedAt: number;
+    /** Optional: alert when offered at or below this price per unit (ADR-030) */
+    readonly targetPrice?: FavoriteTargetPrice | undefined;
+    /** Whether matching offers raise a price alert (default off, so existing thresholds stay silent) */
+    readonly alert?: boolean | undefined;
 }
 
-const FavoriteItemSchema = z.object({
-    itemName: z.string().check(z.minLength(1)),
-    maxDeviation: z.optional(z.int().check(z.gte(-99), z.lte(999))),
-    addedAt: z.int().check(z.positive())
+/** A watched item's target price: per 1 unit, in base units */
+export interface FavoriteTargetPrice {
+    readonly amount: number;
+    /** Currency's valuation name, lowercase, e.g. 'diamond' */
+    readonly currency: string;
+}
+
+/** A target price as saved; also validates one set in the watchlist */
+export const FavoriteTargetPriceSchema = z.object({
+    amount: z.number().check(z.positive(), z.lte(1e6)),
+    currency: z.string().check(z.minLength(1)),
 });
 
-export const FavoriteItemArraySchema = z.array(FavoriteItemSchema);
+/** One saved watchlist entry; unknown keys are kept, so settings of a newer version survive a save by an older one */
+export const FavoriteItemSchema = z.looseObject({
+    itemName: z.string().check(z.minLength(1)),
+    maxDeviation: z.optional(z.int().check(z.gte(-99), z.lte(999))),
+    addedAt: z.int().check(z.positive()),
+    targetPrice: z.optional(FavoriteTargetPriceSchema),
+    alert: z.optional(z.boolean()),
+});
 
 // ============================================================================
 // Snapshot & Dashboard Types (extracted to snapshot-types.ts)

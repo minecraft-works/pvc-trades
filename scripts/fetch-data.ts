@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 import { AppConfigSchema, ShopDataSchema } from '../src/types';
 
-const config = AppConfigSchema.safeParse(JSON.parse(readFileSync('config.json', 'utf8')));
+const config = AppConfigSchema.safeParse(JSON.parse(readFileSync('public/config.json', 'utf8')));
 if (!config.success) {
     throw new Error('Invalid config.json');
 }

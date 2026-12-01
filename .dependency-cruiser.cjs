@@ -20,6 +20,25 @@ module.exports = {
             from: { path: '^src/stores/' },
             to: { path: '^src/(dialogs|favorites|rendering|cart)/' }
         },
+        // Valuation runs in Node too (scripts/history-snapshot.ts): only the config stores, imported directly
+        {
+            name: 'valuation-no-ui-stores',
+            comment: 'src/valuation/ may only import the config stores, directly (not the stores barrel)',
+            severity: 'error',
+            from: { path: '^src/valuation/', pathNot: '\\.test\\.ts$' },
+            to: {
+                path: '^src/stores/',
+                pathNot: '^src/stores/(config|core-blocks|block-conversions)-store\\.ts$'
+            }
+        },
+        // Telemetry code must not be able to reach names, queries or the URL state
+        {
+            name: 'telemetry-no-stores',
+            comment: 'src/telemetry/ must not import stores, data-loader or search: it cannot reach names or queries',
+            severity: 'error',
+            from: { path: '^src/telemetry/' },
+            to: { path: '^src/(stores|data-loader|search)/' }
+        },
         // No importing from main.ts (it's the entry point)
         {
             name: 'no-import-main',
@@ -53,6 +72,22 @@ module.exports = {
             to: {
                 dependencyTypes: ['npm-no-pkg', 'npm-unknown']
             }
+        },
+        // The service worker is its own bundle (ADR-026): its helpers stay out of the app
+        {
+            name: 'sw-isolated',
+            comment: 'Only src/pwa/service-worker.ts (and tests) may import src/pwa/sw-*.ts; nothing imports service-worker.ts',
+            severity: 'error',
+            from: { pathNot: '^src/pwa/(service-worker\\.ts|sw-[^/]+\\.ts)$' },
+            to: { path: '^src/pwa/(service-worker|sw-[^/]+)\\.ts$', pathNot: '\\.test\\.ts$' }
+        },
+        // The service worker and its helpers run without the page: no DOM, stores or UI
+        {
+            name: 'sw-pure',
+            comment: 'src/pwa/service-worker.ts and sw-*.ts may only import sw-*.ts and src/constants.ts',
+            severity: 'error',
+            from: { path: '^src/pwa/(service-worker|sw-[^/]+)\\.ts$', pathNot: '\\.test\\.ts$' },
+            to: { pathNot: '^src/(pwa/sw-[^/]+|constants)\\.ts$' }
         }
     ],
     options: {

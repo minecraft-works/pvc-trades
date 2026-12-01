@@ -24,7 +24,7 @@ Feature: Data Refresh and New Items
     Given there are 5 trades initially
     When the shop data refreshes with 1 new trade(s)
     And I scroll to view the new trade
-    And I wait for 5 seconds
+    And 5 seconds pass
     Then the new trades should still be highlighted
 
   @refresh @new-items
@@ -40,7 +40,7 @@ Feature: Data Refresh and New Items
     And I search for "blaze" in the want field
     When the shop data refreshes with a new "Coal Block" trade
     Then I should not see the new "Coal Block" trade
-    But clearing the search should show the new trade
+    But clearing the search should show the new "Coal Block" trade
 
   @refresh @cart
   Scenario: Cart is preserved across data refresh
@@ -51,15 +51,15 @@ Feature: Data Refresh and New Items
 
   @refresh @error
   Scenario: Failed refresh does not disrupt the UI
-    Given the app is loaded with dynamic mock data
     When the data refresh fails with a network error
-    Then the existing trades should still be visible
+    Then the data freshness note should say the refresh failed
+    And the existing trades should still be visible
     And no error message should be shown to the user
 
   @refresh @interval
   Scenario: Data refreshes at configured interval
     Given the refresh interval is set to 2 seconds
-    When I wait for 2 seconds
+    When 2 seconds pass
     Then the data should have been fetched again
 
   @refresh @filter @new-items

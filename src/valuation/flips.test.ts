@@ -34,7 +34,7 @@ const VALUES: Readonly<Record<string, number | undefined>> = { 'Emerald': 1, 'Ir
 const getValue = (name: string): number | undefined => VALUES[name];
 
 beforeAll(() => {
-    blockConversionsStore._setConversions({ 'diamond block': { base: 'diamond', multiplier: 9 } });
+    blockConversionsStore.set({ 'diamond block': { base: 'diamond', multiplier: 9 } });
 });
 
 describe('findFlips', () => {

@@ -43,7 +43,7 @@ class BlockConversionsStore {
             const data: unknown = await response.json();
             const parsed = BlockConversionsSchema.safeParse(data);
             if (parsed.success) {
-                this.conversions = parsed.data;
+                this.set(parsed.data);
             } else {
                 console.warn('Invalid block conversions format:', parsed.error);
             }
@@ -54,8 +54,11 @@ class BlockConversionsStore {
         }
     }
 
-    // For testing purposes
-    _setConversions(conversions: BlockConversions): void {
+    /**
+     * Use conversions without fetching them, e.g. read from disk by a Node script or in tests
+     * @param conversions - Conversions validated with `BlockConversionsSchema`
+     */
+    set(conversions: BlockConversions): void {
         this.conversions = conversions;
     }
 }

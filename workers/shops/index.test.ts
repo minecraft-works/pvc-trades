@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { z } from 'zod/mini';
 
 import worker, { resetCache } from './index.js';
 
@@ -74,5 +75,128 @@ describe('shops worker', () => {
         const response = await worker.fetch(request(), env);
 
         expect(response.status).toBe(502);
+    });
+
+    test('answers HEAD with the GET headers and no body', async () => {
+        const response = await worker.fetch(new Request('https://pvc-shops.test/', { method: 'HEAD' }), env);
+
+        expect(response.status).toBe(200);
+        expect(response.headers.get('ETag')).toBe(ETAG);
+        expect(await response.text()).toBe('');
+    });
+
+    test.each(['POST', 'PUT', 'DELETE', 'PATCH'])('rejects %s with 405 and the allowed methods', async (method) => {
+        const response = await worker.fetch(new Request('https://pvc-shops.test/', { method, body: '{}' }), env);
+
+        expect(response.status).toBe(405);
+        expect(response.headers.get('Allow')).toBe('GET, HEAD, OPTIONS');
+        expect(upstream).not.toHaveBeenCalled();
+    });
+});
+
+const MergedSchema = z.object({
+    information: z.unknown(),
+    data: z.array(z.looseObject({ shopName: z.optional(z.string()), shopOwner: z.string() })),
+});
+
+const MAPPER_URL = 'https://mapper.test/api/v2/fetch/all';
+
+function urlOf(input: Parameters<typeof fetch>[0]): string {
+    if (typeof input === 'string') { return input; }
+    return input instanceof URL ? input.href : input.url;
+}
+
+function isMapperCall(input: Parameters<typeof fetch>[0]): boolean {
+    return urlOf(input).startsWith(MAPPER_URL);
+}
+
+async function merged(response: Response): Promise<z.infer<typeof MergedSchema>> {
+    return MergedSchema.parse(await response.json());
+}
+
+describe('shops worker with admin shops', () => {
+    const adminEnv = { ...env, ADMIN_SHOPS_URL: MAPPER_URL };
+    const UPSTREAM = JSON.stringify({ information: { timeDumped: 'now' }, data: [{ shopOwner: 'Steve', recipes: [] }] });
+    const mapperShop = { shopName: 'Bimbus', shopOwner: '##ADMIN##', location: '1, 2, 3', world: 'World', recipes: [] };
+    const mapper = { shops: { data: [mapperShop, { shopOwner: 'Alex', recipes: [] }] }, places: [] };
+
+    const upstream = vi.fn<typeof fetch>();
+    let mapperResponse: () => Response;
+
+    beforeEach(() => {
+        resetCache();
+        vi.useFakeTimers();
+        mapperResponse = () => Response.json(mapper);
+        upstream.mockReset();
+        upstream.mockImplementation(input => Promise.resolve(isMapperCall(input)
+            ? mapperResponse()
+            : new Response(UPSTREAM, { status: 200, headers: { ETag: ETAG } })));
+        vi.stubGlobal('fetch', upstream);
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+    });
+
+    async function shops(headers: Record<string, string> = {}): Promise<Response> {
+        return worker.fetch(request(headers), adminEnv);
+    }
+
+    test('appends only the mapper admin shops, owned by "Server Admins"', async () => {
+        const response = await shops();
+        const body = await merged(response);
+
+        expect(body.information).toEqual({ timeDumped: 'now' });
+        expect(body.data.map(shop => shop.shopOwner)).toEqual(['Steve', 'Server Admins']);
+        expect(body.data[1]?.shopName).toBe('Bimbus');
+    });
+
+    test('serves a content ETag that supports 304 and differs from the upstream one', async () => {
+        const first = await shops();
+        const etag = first.headers.get('ETag');
+
+        const revalidated = await shops({ 'If-None-Match': etag ?? '' });
+
+        expect(etag).not.toBe(ETAG);
+        expect(revalidated.status).toBe(304);
+    });
+
+    test('keeps serving the last admin shops when the mapper fails later', async () => {
+        await shops();
+        mapperResponse = () => new Response('down', { status: 503 });
+        vi.advanceTimersByTime(604_800_001);
+
+        const response = await shops();
+        const body = await merged(response);
+
+        expect(body.data.map(shop => shop.shopOwner)).toEqual(['Steve', 'Server Admins']);
+    });
+
+    test('serves the player shops unchanged when the mapper is down', async () => {
+        mapperResponse = () => new Response('down', { status: 503 });
+
+        const response = await shops();
+
+        expect(await response.text()).toBe(UPSTREAM);
+        expect(response.headers.get('ETag')).toBe(ETAG);
+    });
+
+    test('ignores mapper data of an unexpected shape', async () => {
+        mapperResponse = () => Response.json({ shops: { error: 'boom' } });
+
+        const response = await shops();
+
+        expect(await response.text()).toBe(UPSTREAM);
+    });
+
+    test('asks the mapper once a week, not on every upstream refresh', async () => {
+        await shops();
+        vi.advanceTimersByTime(86_400_000);
+        await shops();
+        vi.advanceTimersByTime(86_400_000);
+        await shops();
+
+        expect(upstream.mock.calls.filter(([input]) => isMapperCall(input))).toHaveLength(1);
     });
 });

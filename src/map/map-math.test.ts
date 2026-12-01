@@ -1,18 +1,12 @@
 import { describe, expect, test } from 'vitest';
 
-import { processTrade } from '../library.js';
-import { createTrade, namedBoxRecipe } from '../test-fixtures.js';
-import type { Shop, Trade } from '../types.js';
-import { calculateFitZoom, clampToCircle, fromLeafletCoordsRelative, getMarkerScale, getPinchZoomDelta, getTileOffset, getTradeKey, getWorldId, isNether, measurePointers, shouldSwitchMapWorld, toLeafletCoords, toLeafletCoordsRelative } from './map-math.js';
+import {
+    calculateFitZoom, clampToCircle, fromLeafletCoordsRelative, getEdgeMarkerSize, getFlightSeconds,
+    getMarkerScale, getTileOffset, getWorldDisplayName,
+    getWorldId, isNether, toLeafletCoords, toLeafletCoordsRelative,
+} from './map-math.js';
 
-// String constants to avoid duplication
-const EMERALD_LOWER = 'emerald';
 const OVERWORLD = 'overworld';
-const THE_NETHER = 'the_nether';
-const MINECRAFT_OVERWORLD = 'minecraft:overworld';
-const DIAMOND_LOWER = 'diamond';
-const GOLD_INGOT = 'gold ingot';
-const DIAMOND_TITLE = 'Diamond';
 
 describe('getMarkerScale', () => {
     test('grows gently with zoom, far less than the map itself', () => {
@@ -25,35 +19,6 @@ describe('getMarkerScale', () => {
         expect(getMarkerScale(-8)).toBe(0.7);
         expect(getMarkerScale(6)).toBe(1.6);
     });
-});
-
-describe('measurePointers', () => {
-    test('one pointer is its own centre, without spread', () => {
-        expect(measurePointers([{ x: 4, y: 7 }])).toEqual({ center: { x: 4, y: 7 }, spread: 0 });
-    });
-
-    test('two pointers: midpoint and half their distance', () => {
-        expect(measurePointers([{ x: 0, y: 0 }, { x: 6, y: 8 }])).toEqual({ center: { x: 3, y: 4 }, spread: 5 });
-    });
-});
-
-describe('getPinchZoomDelta', () => {
-    test('fingers twice as far apart zoom in one level, half as far zoom out one', () => {
-        expect(getPinchZoomDelta(50, 100)).toBe(1);
-        expect(getPinchZoomDelta(100, 50)).toBe(-1);
-    });
-
-    test('no zoom when a spread is too small to measure', () => {
-        expect(getPinchZoomDelta(0, 80)).toBe(0);
-        expect(getPinchZoomDelta(80, 0.5)).toBe(0);
-    });
-});
-
-// Helper: 3 diamonds sold for one shulker box filled with `content`
-const diamondsForShulkerOf = (content: string): Trade => ({
-    ...createTrade(3, 1, DIAMOND_TITLE, 41),
-    item1: { type: 'SHULKER_BOX', name: '', amount: 1, lore: [`- 64x ${content}`] },
-    costName: 'Shulker box',
 });
 
 // ============================================================================
@@ -406,127 +371,33 @@ describe('isNether', () => {
     });
 });
 
-// ============================================================================
-// getTradeKey tests
-// ============================================================================
-
-describe('getTradeKey', () => {
-    test('generates key from trade coordinates and items', () => {
-        const trade = {
-            x: 100,
-            y: 64,
-            z: -200,
-            world: OVERWORLD,
-            costName: DIAMOND_LOWER,
-            resultName: EMERALD_LOWER
-        };
-        expect(getTradeKey(trade)).toBe('100,64,-200,overworld,emerald,diamond');
-    });
-
-    test('different coordinates produce different keys', () => {
-        const trade1 = { x: 100, y: 64, z: 200, world: OVERWORLD, costName: DIAMOND_LOWER, resultName: EMERALD_LOWER };
-        const trade2 = { x: 101, y: 64, z: 200, world: OVERWORLD, costName: DIAMOND_LOWER, resultName: EMERALD_LOWER };
-        expect(getTradeKey(trade1)).not.toBe(getTradeKey(trade2));
-    });
-
-    test('different worlds produce different keys', () => {
-        const trade1 = { x: 100, y: 64, z: 200, world: OVERWORLD, costName: DIAMOND_LOWER, resultName: EMERALD_LOWER };
-        const trade2 = { x: 100, y: 64, z: 200, world: THE_NETHER, costName: DIAMOND_LOWER, resultName: EMERALD_LOWER };
-        expect(getTradeKey(trade1)).not.toBe(getTradeKey(trade2));
-    });
-
-    test('different items produce different keys', () => {
-        const trade1 = { x: 100, y: 64, z: 200, world: OVERWORLD, costName: DIAMOND_LOWER, resultName: EMERALD_LOWER };
-        const trade2 = { x: 100, y: 64, z: 200, world: OVERWORLD, costName: GOLD_INGOT, resultName: EMERALD_LOWER };
-        expect(getTradeKey(trade1)).not.toBe(getTradeKey(trade2));
-    });
-
-    test('same trade produces same key', () => {
-        const trade = { x: 100, y: 64, z: 200, world: OVERWORLD, costName: DIAMOND_LOWER, resultName: EMERALD_LOWER };
-        expect(getTradeKey(trade)).toBe(getTradeKey(trade));
-    });
-
-    test('handles negative coordinates for trade key', () => {
-        const trade = { x: -100, y: 64, z: -200, world: OVERWORLD, costName: DIAMOND_LOWER, resultName: EMERALD_LOWER };
-        expect(getTradeKey(trade)).toBe('-100,64,-200,overworld,emerald,diamond');
-    });
-
-    test('handles item names with spaces', () => {
-        const trade = { x: 100, y: 64, z: 200, world: OVERWORLD, costName: GOLD_INGOT, resultName: 'iron block' };
-        expect(getTradeKey(trade)).toBe(`100,64,200,overworld,iron block,${GOLD_INGOT}`);
-    });
-
-    test('trades at one shop that differ only in shulker contents get different keys', () => {
-        const keys = ['COBBLESTONE', 'STONE', 'SAND'].map(content => getTradeKey(diamondsForShulkerOf(content)));
-        expect(new Set(keys).size).toBe(3);
-        // Readable prefix is kept for selectors and debugging
-        expect(keys[0]).toMatch(/^0,0,0,overworld,Diamond,Shulker box\|3:1#/);
-    });
-
-    test('trades at one shop that differ only in amounts get different keys', () => {
-        expect(getTradeKey(createTrade(1, 5, DIAMOND_TITLE, 5))).not.toBe(getTradeKey(createTrade(2, 9, DIAMOND_TITLE, 5)));
-        expect(getTradeKey(createTrade(1, 5, DIAMOND_TITLE, 5))).toBe(getTradeKey(createTrade(1, 5, DIAMOND_TITLE, 99)));
-    });
-
-    test('identical shulker boxes the seller named differently get different keys', () => {
-        const shop: Shop = { location: '0, 0, 0', world: MINECRAFT_OVERWORLD, recipes: [] };
-        const books = ['mending', 'silk touch', 'sweeping edge iii'].map(name => processTrade(namedBoxRecipe(name, ['- 1x ENCHANTED_BOOK']), shop, []));
-        expect(new Set(books.map(getTradeKey)).size).toBe(3);
+describe('getWorldDisplayName', () => {
+    test('names each world', () => {
+        expect(getWorldDisplayName('the_nether')).toBe('Nether');
+        expect(getWorldDisplayName('world_the_end')).toBe('The End');
+        expect(getWorldDisplayName('overworld')).toBe('Overworld');
     });
 });
 
-// ============================================================================
-// shouldSwitchMapWorld tests
-// ============================================================================
-
-describe('shouldSwitchMapWorld', () => {
-    // Basic cases - should NOT switch
-    test('returns false when no previous position (first poll)', () => {
-        expect(shouldSwitchMapWorld(undefined, 'the_nether', 'overworld', 5)).toBe(false);
+describe('getFlightSeconds', () => {
+    test('short hops are quick, longer trips take longer, up to a limit', () => {
+        expect(getFlightSeconds(0, 800)).toBe(0.5);
+        expect(getFlightSeconds(800, 800)).toBe(0.75);
+        expect(getFlightSeconds(2400, 800)).toBe(1);
+        expect(getFlightSeconds(1e9, 800)).toBe(1.6);
     });
 
-    test('returns false when player stayed in same world', () => {
-        expect(shouldSwitchMapWorld('overworld', 'overworld', 'overworld', 5)).toBe(false);
-    });
-
-    test('returns false when map already shows player world', () => {
-        expect(shouldSwitchMapWorld('overworld', 'the_nether', 'the_nether', 5)).toBe(false);
-    });
-
-    test('returns false when no shops in player new world', () => {
-        expect(shouldSwitchMapWorld('overworld', 'the_nether', 'overworld', 0)).toBe(false);
-    });
-
-    // Cases where it SHOULD switch
-    test('returns true when player enters nether with nether shops', () => {
-        expect(shouldSwitchMapWorld('overworld', 'the_nether', 'overworld', 3)).toBe(true);
-    });
-
-    test('returns true when player returns to overworld with overworld shops', () => {
-        expect(shouldSwitchMapWorld('the_nether', 'overworld', 'the_nether', 10)).toBe(true);
-    });
-
-    test('returns true when player enters the_end with end shops', () => {
-        expect(shouldSwitchMapWorld('overworld', 'the_end', 'overworld', 1)).toBe(true);
-    });
-
-    // Edge cases
-    test('returns true with exactly 1 shop in new world', () => {
-        expect(shouldSwitchMapWorld('overworld', 'the_nether', 'overworld', 1)).toBe(true);
-    });
-
-    test('handles multiple world transitions correctly', () => {
-        // overworld -> nether (with nether shops)
-        expect(shouldSwitchMapWorld('overworld', 'the_nether', 'overworld', 5)).toBe(true);
-        // nether -> end (with end shops)
-        expect(shouldSwitchMapWorld('the_nether', 'the_end', 'the_nether', 2)).toBe(true);
-        // end -> overworld (with overworld shops)
-        expect(shouldSwitchMapWorld('the_end', 'overworld', 'the_end', 8)).toBe(true);
-    });
-
-    test('returns false when changing worlds but map shows third world with shops there', () => {
-        // Player goes from nether to end, but map shows overworld (and has overworld shops)
-        // This shouldn't happen in practice, but the function should handle it
-        expect(shouldSwitchMapWorld('the_nether', 'the_end', 'overworld', 5)).toBe(true);
+    test('a view without width does not divide by zero', () => {
+        expect(getFlightSeconds(1, 0)).toBe(0.75);
     });
 });
+
+describe('getEdgeMarkerSize', () => {
+    test('nearby players get a big dot, far ones a small one', () => {
+        expect(getEdgeMarkerSize(0, 100)).toBe(12);
+        expect(getEdgeMarkerSize(100, 100)).toBe(11);
+        expect(getEdgeMarkerSize(900, 100)).toBe(8);
+        expect(getEdgeMarkerSize(1e6, 100)).toBe(4);
+    });
+});
+

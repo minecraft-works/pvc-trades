@@ -21,6 +21,10 @@ A web application for viewing and analyzing Minecraft shop trades with exchange 
   Clicking the Paying field shows the same categories ("pay with Food" finds shops that accept food). Typing keeps the menu under the item-name suggestions; each category shows how many results picking it would give for the current search and filters. On phones the menu spans the search card and stays above the keyboard, and the first touch in the menu hides the keyboard so the menu gets the whole screen; a click outside an open menu only closes it. Whatever is active shows as a pill under the fields (✕ removes it) and is kept in the URL (`?lens=redstone&owner=…&filters=best`). See [ADR-023](docs/adr/023-search-lenses-and-scopes.md)
 - **Shops and Owners**: The shop's name and owner appear on the map, in the route and in the cart (not in the trade table). The map also shows every other shop with stock as a dot; hover for its name, click to select it. Pick a shop or player from the Buying menu, or use "All N trades →" on the map, to see only that shop's trades; the filter is kept in the URL (`?owner=…&shop=…`), so a shop can be shared as a link
 - **Flip Finder**: The **Flips** tab of the exchange-rates dialog (💱) lists items you can buy at one shop and sell to another player's shop for more, with the profit per trip; "Add both to cart" plans the route
+- **Price Alerts**: Give a watched item a target price and turn on its bell: a message appears when a shop offers it at or below that price, also as a system notification while the tab is in the background if you enable them. See [ADR-030](docs/adr/030-watchlist-alerts.md)
+- **Price History**: The trade details show the item's median price over the last 30 days and how it moved over the last hour, 24 hours and 7 days. Trades whose price moved at least 3 % since the previous hourly snapshot get a small arrow with the change after the item name (▼12% cheaper, ▲4% dearer) that opens the chart. See [ADR-029](docs/adr/029-price-history.md)
+- **Share a Cart**: The Share button in the cart makes a link; whoever opens it sees the trades (and which prices changed) and chooses whether to import them. See [ADR-031](docs/adr/031-share-links.md)
+- **Installable and Offline**: Install the site as an app; it opens without a connection with the last shop data it saw, and says how old that data is. See [ADR-026](docs/adr/026-progressive-web-app.md)
 
 ### Keyboard Shortcuts
 
@@ -45,21 +49,21 @@ Put a name in double quotes (`"emerald"`) for an exact match: it matches Emerald
 
 ## Tech Stack
 
-- **TypeScript 6** with strict mode, checked over all code (app, tests, scripts, Workers)
-- **Vite 8** for development and builds
-- **lit-html** for escaped-by-default DOM templates
+- **TypeScript 6** with strict mode, checked over all code (app, service worker, tests, scripts, tools, Workers)
+- **Vite 8** for development and builds, with a hand-written service worker
+- **lit-html** for escaped-by-default DOM templates, under a Trusted Types CSP
 - **zod/mini** for runtime schema validation
 - **Leaflet** for maps, loaded on demand
-- **Vitest** for unit tests, **Playwright-BDD** for browser tests
-- **ESLint 10** (typescript-eslint, SonarJS, Unicorn), stylelint, knip, dependency-cruiser
-- **Cloudflare Workers** that add CORS to the map server's shop and player data
+- **Vitest** for unit tests, **Playwright-BDD** and Playwright for browser tests
+- **oxlint** and **ESLint 10** (typescript-eslint, SonarJS, Unicorn), stylelint, htmlhint, knip, dependency-cruiser
+- **Cloudflare Workers**: CORS proxies for the map server's shop and player data, a price history API on D1, and an anonymous telemetry endpoint
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js 22.12+ (24 recommended)
-- npm 10+
+- Node.js 24 (`.nvmrc`)
+- npm 11
 
 ### Installation
 
@@ -73,77 +77,160 @@ npm install
 npm run dev          # Dev server at http://localhost:5173/pvc-trades/
 npm run fetch-data   # Download live shop data to public/data.json (used on localhost)
 npm test             # Unit tests
+npm run check:fast   # Quick gate: typecheck, unit tests, oxlint, CSS/HTML lint
+npm run check        # Full gate: typecheck, all linters, knip, dependency rules, coverage
 npm run test:e2e     # BDD and Playwright spec tests (PORT=5199 for a separate dev server)
-npm run check        # Full gate: typecheck, linters, knip, dependency rules, coverage
 ```
+
+Git hooks run automatically: pre-commit lints and fixes the staged files and runs the
+related unit tests; pre-push runs `npm run check:fast`. CI runs `npm run check` and the
+E2E tests. See [AGENTS.md](AGENTS.md) for every command.
 
 ## Project Structure
 
 ```text
-├── src/               # App: main.ts wires feature folders (search, rendering, map, navigation, …)
-├── styles.css         # Entry stylesheet importing styles/*.css
+├── src/               # App: main.ts wires feature folders (app, search, rendering, map, navigation, pwa, telemetry, …)
+├── styles.css         # Entry stylesheet: cascade layers, imports styles/*.css
+├── public/            # Static files copied as-is: config and data JSON, icons, manifest, favicon
 ├── features/          # Gherkin scenarios and step definitions
 ├── tests/             # Playwright specs and shared test helpers
-├── workers/           # Cloudflare Workers: shops and players (CORS proxies)
-├── scripts/           # fetch-data and CI checks
+├── workers/           # Cloudflare Workers: shops, players, history, telemetry
+├── scripts/           # fetch-data, history snapshot job, telemetry report, build plugin, checks
+├── tools/             # Offline tools (chat log parser)
 ├── docs/              # Architecture, glossary, ADRs
 ├── index.html
-├── config.json        # Application configuration
-├── core_currencies.json   # Core blocks for ratio matrix
-├── block_conversions.json # Block ↔ ingot conversion rates
 └── AGENTS.md          # Conventions and workflow (for AI agents and humans)
 ```
 
 ## Configuration
 
-### `config.json`
+The JSON files in `public/` are served next to the app and validated on load.
+
+### `public/config.json`
 
 ```json
 {
+  "dataUrl": "https://pvc-shops.minecraft-works.workers.dev/",
+  "historyUrl": "https://pvc-history.minecraft-works.workers.dev/",
+  "telemetryUrl": "https://pvc-telemetry.minecraft-works.workers.dev/",
+  "dataRefreshMs": 60000,
   "squaremap": {
-    "baseUrl": "https://your-map-server.com/maps",
+    "baseUrl": "https://web.peacefulvanilla.club/maps",
     "playerRefreshMs": 1000
   },
   "analysis": {
     "shopClusterDistance": 16,
-    "minIndependentShops": 3
+    "maxTransitiveIterations": 10,
+    "minIndependentShops": 3,
+    "minIndependentShopsPerItem": 2
   }
 }
 ```
 
-### `core_currencies.json`
+`historyUrl` and `telemetryUrl` are optional: without them price history is hidden and
+no reports are sent. The players Worker URL is set at build time (`VITE_PLAYERS_URL`,
+default in `src/map/players.ts`). When a host changes, update the Content-Security-Policy
+in `index.html` too (`src/csp.test.ts` checks it).
 
-List of core blocks used for exchange rate calculations:
+### `public/core_currencies.json`
+
+The currencies used for exchange rates:
 
 ```json
-["Emerald Block", "Diamond Block", "Gold Block", "Iron Block", "Netherite Block"]
+["Netherite Ingot", "Diamond Block", "Diamond", "Emerald Block", "Gold Block", "Iron Block"]
 ```
 
-### `block_conversions.json`
+### `public/block_conversions.json`
 
-Fixed conversion ratios between blocks and ingots:
+Blocks and the base item they are made of; `"reversible": false` keeps a block that
+cannot be crafted back (quartz) a separate item:
 
 ```json
 {
-  "Diamond Block": { "Diamond": 9 },
-  "Gold Block": { "Gold Ingot": 9 }
+  "diamond block": { "base": "diamond", "multiplier": 9 },
+  "gold block": { "base": "gold ingot", "multiplier": 9 }
 }
 ```
+
+### `public/trade_conversions.json`
+
+Renames custom server items (matched on item type, exact name and enchantment levels),
+e.g. a book named "Playtime Certificate" becomes `PLAYTIME_CERTIFICATE`.
 
 ## Testing
 
 ```bash
-# Run unit tests
-npm test
-
-# Run with coverage
-npm run test:coverage
-
-# Run BDD tests
-npm run test:e2e
+npm test                 # Unit tests
+npm run test:coverage    # With coverage thresholds (vitest.config.js)
+npm run test:e2e         # BDD scenarios and Playwright specs against the dev server
+E2E_PREVIEW=1 npm run test:e2e   # The same against a production-like build (as CI does)
+npm run test:e2e:pwa     # Service worker tests against a build
 ```
 
-Coverage thresholds are enforced in `vitest.config.js`.
+## Privacy
+
+On some visits the site sends one anonymous report to its maintainer: page load timings
+(Core Web Vitals), touch or not, connection type, app version and JavaScript errors. It
+never contains what you search for, your cart or watchlist, shop, item or player names,
+the page address, cookies or any identifier, and your IP address is not stored. Do Not
+Track and Global Privacy Control turn it off, and so does the Privacy link at the bottom
+of the page. The code is in `src/telemetry/` and `workers/telemetry/`
+([ADR-028](docs/adr/028-real-user-monitoring.md)).
+
+Everything else (cart, watchlist, alerts, navigation progress) stays in your browser's
+local storage. Shared cart links carry the cart in the part of the address after `#`,
+which browsers never send to a server.
+
+## Operations
+
+The site deploys itself: after CI passes on `main`, `deploy.yml` publishes the build CI
+tested to GitHub Pages. The Workers and the price history need a one-time setup; until
+then their workflows are skipped (not failed), and the app degrades gracefully: price
+history stays hidden and telemetry reports are dropped while those Workers answer 404.
+
+1. **Create the D1 database:** `npx wrangler d1 create pvc-history` and note its id.
+2. **Set the repository secrets and variables** (Settings → Secrets and variables → Actions):
+
+   | Name | Kind | Value |
+   |------|------|-------|
+   | `CLOUDFLARE_API_TOKEN` | secret | API token with *Workers Scripts: Edit* and *D1: Edit*, plus what the telemetry Worker's Analytics Engine binding needs (e.g. *Account Settings: Read*) |
+   | `CLOUDFLARE_ACCOUNT_ID` | secret | Cloudflare account id |
+   | `HISTORY_D1_TOKEN` | secret | API token with *D1: Edit* only, for the hourly snapshot job |
+   | `HISTORY_DATABASE_ID` | variable | The id from step 1 |
+
+   For `npm run telemetry:report`, set `CLOUDFLARE_ACCOUNT_ID` and `CF_ANALYTICS_TOKEN`
+   (a token with *Account Analytics: Read*) in your shell; it is not used in CI.
+3. **Prepare the telemetry Worker:** enable Workers Analytics Engine on the account (the
+   `pvc_rum` dataset is created on first write). The rate limit binding's `namespace_id`
+   (`1001` in `workers/telemetry/wrangler.toml`, `1002` for its dev environment) must be
+   unique in the account; change it if another Worker uses it.
+4. **Deploy the Workers once by hand:** run the *Deploy Workers* workflow
+   (workflow_dispatch). It applies the D1 migrations before deploying, which must happen
+   before the hourly *History Snapshot* workflow can write (until then it ends with a
+   notice saying so instead of failing); later deploys run when
+   `workers/**` changes on `main`.
+5. **Check the workers.dev subdomain:** the URLs assume the account's subdomain is
+   `minecraft-works` (`*.minecraft-works.workers.dev`). It is hard-coded in the CSP in
+   `index.html`, in `public/config.json` (and `src/map/players.ts`) and in the test
+   mocks (`tests/helpers/endpoints.ts`); on another account, update all of them. The
+   history and telemetry Workers only accept the origins in their `ALLOWED_ORIGINS`
+   (`wrangler.toml`): the Pages site, and for the history Worker localhost too. The
+   telemetry Worker accepts localhost only in its dev environment
+   (`npx wrangler dev --env dev` in `workers/telemetry`), so Lighthouse CI and local
+   previews don't count as real users.
+6. **Keep scheduled workflows running:** GitHub disables scheduled workflows in a public
+   repository after 60 days without activity, which stops the history snapshots (and the
+   weekly CodeQL and mutation runs). For the history snapshots the history Worker can do
+   it for you: create a fine-grained personal access token for this repository with
+   *Actions: Read and write*, and store it as a Worker secret with
+   `cd workers/history && npx wrangler secret put GITHUB_DISPATCH_TOKEN`. Its hourly Cron
+   then turns the *History Snapshot* workflow on again and starts a run when the latest
+   snapshot is over 3 hours old and GitHub disabled the workflow (ADR-029). Otherwise,
+   and for the other workflows, re-enable them on the Actions tab (select the workflow,
+   *Enable workflow*); any commit resets the 60 days. The token expires: renew it
+   before then.
+7. **Enable the dependency graph** (Settings → Security / Code security): the
+   *Dependency review* workflow fails without it.
 
 ## Documentation
 
@@ -170,6 +257,15 @@ Coverage thresholds are enforced in `vitest.config.js`.
 - [ADR-022: Fast Feedback Loop for AI Agents](docs/adr/022-agent-feedback-loop.md)
 - [ADR-023: Lenses, Shops and Filters in the Search Field Menus](docs/adr/023-search-lenses-and-scopes.md)
 - [ADR-024: Admin Shops](docs/adr/024-admin-shops.md)
+- [ADR-025: Tiered Feedback Tooling](docs/adr/025-tiered-feedback-tooling.md)
+- [ADR-026: Progressive Web App](docs/adr/026-progressive-web-app.md)
+- [ADR-027: Player Positions over Server-Sent Events](docs/adr/027-player-positions-stream.md)
+- [ADR-028: Real-User Monitoring](docs/adr/028-real-user-monitoring.md)
+- [ADR-029: Price History](docs/adr/029-price-history.md)
+- [ADR-030: Watchlist Price Alerts](docs/adr/030-watchlist-alerts.md)
+- [ADR-031: Share Links for Carts](docs/adr/031-share-links.md)
+- [ADR-032: Shop Data Processing in a Web Worker](docs/adr/032-shop-data-worker.md)
+- [ADR-033: Cascade Layers and Trusted Types](docs/adr/033-cascade-layers-and-trusted-types.md)
 
 ## Troubleshooting
 
@@ -178,13 +274,14 @@ Coverage thresholds are enforced in `vitest.config.js`.
 | Map tiles blank | Map server unreachable, or it now rejects tile requests (it returns 403 for tiles requested with a foreign `Referer`) | Check the Network tab for tile requests; see [ADR-009](docs/adr/009-tile-caching-strategy.md) |
 | Player not found | Name mismatch with the server's player list | Check exact spelling, case-sensitive |
 | Cart not saving | localStorage blocked | Check browser privacy settings |
+| "Offline · shop data from …" | The shop data could not be refreshed; the app shows its stored copy | Check the connection; it refreshes on its own when back online |
 | Search returns nothing | Regex syntax error | Escape special chars or use wildcards |
 
 ## Contributing
 
 1. Create a feature branch from `develop`
 2. Follow [Conventional Commits](https://conventionalcommits.org)
-3. Ensure `npm run check` passes (the pre-push hook runs it), plus `npm run test:e2e` for UI changes
+3. Ensure `npm run check` passes (the pre-push hook runs the quicker `check:fast`), plus `npm run test:e2e` for UI changes
 4. Open a PR with description
 
 See [AGENTS.md](AGENTS.md) for conventions.

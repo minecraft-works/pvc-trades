@@ -109,7 +109,8 @@
     display: none;
 }
 
-.data-freshness.stale {
+.data-freshness.stale,
+.data-freshness.offline {
     color: var(--color-warning, #ffb74d);
 }
 
@@ -153,6 +154,13 @@
 .search-input-wrapper #searchGive:focus {
     outline: none;
     box-shadow: none;
+}
+
+/* The last button in a search field shares the field's rounded right corners
+   (an id rule, so it beats the generic search button rule in the later trade-table.css) */
+#add-to-watchlist,
+#clear-search-give {
+    border-radius: 0 calc(var(--border-radius) - 1px) calc(var(--border-radius) - 1px) 0;
 }
 
 #add-to-watchlist {

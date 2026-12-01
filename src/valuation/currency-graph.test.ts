@@ -43,12 +43,12 @@ const diamondMarket = (): Trade[] => [
 ];
 
 beforeAll(() => {
-    blockConversionsStore._setConversions({
+    blockConversionsStore.set({
         'diamond block': { base: 'diamond', multiplier: 9 },
         'emerald block': { base: 'emerald', multiplier: 9 },
         'quartz block': { base: 'nether quartz', multiplier: 4, reversible: false },
     });
-    coreBlocksStore._setBlocks(['Netherite Ingot', 'Diamond Block', 'Diamond', 'Emerald Block']);
+    coreBlocksStore.set(['Netherite Ingot', 'Diamond Block', 'Diamond', 'Emerald Block']);
 });
 
 describe('currency graph', () => {
