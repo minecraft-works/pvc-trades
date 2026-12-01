@@ -367,6 +367,6 @@ export const ALERTS = {
 export const SHOP_WORKER = {
     /** Trades per message to the page: each message is read in a task of its own, so none blocks for long */
     TRADES_PER_MESSAGE: 1000,
-    /** The first load gives up on a worker that hasn't answered after this long and processes on the main thread */
-    FIRST_LOAD_TIMEOUT_MS: 15_000,
+    /** A worker that hasn't answered a request after this long counts as failed: that and later requests run on the main thread */
+    PROCESS_TIMEOUT_MS: 15_000,
 } as const;
