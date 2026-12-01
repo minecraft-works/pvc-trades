@@ -17,17 +17,28 @@ import { createResultCollector, type PipelineResult, type ShopWorkerRequest, typ
  * Process a shop data body: see `processShopPayload()` in shop-pipeline.ts
  * @param payload - Body of the shop data response
  * @param rules - Mapping rules
+ * @param signal - When it times out (`TimeoutError`) before the worker answers, the worker
+ *   counts as failed and the body is processed on the main thread; any other abort rejects
  * @returns Processed data, or `invalid`; rejects when the payload is not JSON
  */
-export type ShopProcessor = (payload: string, rules: readonly MappingRule[]) => Promise<PipelineResult>;
+export type ShopProcessor = (payload: string, rules: readonly MappingRule[], signal: Readonly<AbortSignal>) => Promise<PipelineResult>;
 
 /** The part of the Trusted Types API used here (not in TypeScript's DOM typings) */
 interface TrustedTypesApi {
     createPolicy: (name: string, rules: { createScriptURL: (value: string) => string }) => { createScriptURL: (value: string) => string };
 }
 
-/** The worker could not start or stopped working; the request runs on the main thread */
+/** The worker could not start, stopped working or didn't answer in time; the request runs on the main thread */
 class WorkerFailure extends Error {}
+
+/**
+ * Whether an abort reason is a timeout (`AbortSignal.timeout()`, the poller's timeout)
+ * @param reason - `signal.reason`
+ * @returns True for a `TimeoutError`
+ */
+function isTimeout(reason: unknown): boolean {
+    return reason instanceof DOMException && reason.name === 'TimeoutError';
+}
 
 /**
  * The worker URL as the page's CSP (`require-trusted-types-for`) accepts it:
@@ -101,7 +112,7 @@ export function createShopProcessor(): ShopProcessor {
         }
     }
 
-    function inWorker(payload: string, rules: readonly MappingRule[]): Promise<PipelineResult> {
+    function inWorker(payload: string, rules: readonly MappingRule[], signal: Readonly<AbortSignal>): Promise<PipelineResult> {
         const running = worker ?? startWorker();
         worker = running;
         const id = nextId++;
@@ -111,7 +122,20 @@ export function createShopProcessor(): ShopProcessor {
             settings: { config: getConfig(), coreBlocks: coreBlocksStore.get(), blockConversions: blockConversionsStore.get(), rules },
         };
         return new Promise((resolve, reject) => {
-            pending.set(id, { collect: createResultCollector(), resolve, reject });
+            // A worker that stays silent (its script never loads) must not hold the load or the refreshes forever
+            const onAbort = (): void => {
+                if (isTimeout(signal.reason)) { fail(); return; }
+                pending.delete(id);
+                reject(signal.reason instanceof Error ? signal.reason : new Error('Shop data processing aborted'));
+            };
+            const settle = (): void => { signal.removeEventListener('abort', onAbort); };
+            pending.set(id, {
+                collect: createResultCollector(),
+                resolve: (result) => { settle(); resolve(result); },
+                reject: (error) => { settle(); reject(error); },
+            });
+            if (signal.aborted) { onAbort(); return; }
+            signal.addEventListener('abort', onAbort, { once: true });
             running.postMessage(request);
         });
     }
@@ -125,10 +149,10 @@ export function createShopProcessor(): ShopProcessor {
         }
     }
 
-    return async (payload, rules) => {
+    return async (payload, rules, signal) => {
         if (!workerFailed) {
             try {
-                return await inWorker(payload, rules);
+                return await inWorker(payload, rules, signal);
             } catch (error) {
                 if (!(error instanceof WorkerFailure)) { throw error; }
                 console.warn('Shop data worker unavailable, processing on the main thread');
