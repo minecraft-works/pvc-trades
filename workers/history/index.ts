@@ -11,8 +11,8 @@
  * → `{ item, currency, from, to, points: [[ts, median|null, min|null, offers, shops], …] }`
  * `GET /history?item=<name>` → `{ item, from, to, series: [{ currency, points }] }` for the
  * currencies with the most offers.
- * `GET /trends` → `{ to, trends: { "<item>|<currency>": <change in percent> } }`: the 7-day
- * trend of every pair that has one (trends.ts).
+ * `GET /trends` → `{ from, to, trends: { "<item>|<currency>": <change in percent> } }`: the
+ * change since the previous snapshot of every pair that moved (trends.ts).
  *
  * Caching: answers carry `Cache-Control` and an `ETag` per snapshot, with
  * `Vary: Origin` (CORS is echoed per origin). Browsers cache and revalidate
@@ -24,7 +24,7 @@
  */
 
 import { keepSnapshotsRunning } from './keep-alive.js';
-import { loadTrends, TREND_CHART_DAYS } from './trends.js';
+import { loadTrends, TRENDS_CACHE_CONTROL } from './trends.js';
 
 /** The part of a D1 prepared statement used here */
 export interface D1PreparedStatement {
@@ -82,6 +82,16 @@ interface Query {
     readonly item: string;
     readonly currency: string | undefined;
     readonly days: number;
+}
+
+/** What {@link buildResponse} answers with */
+interface Answer {
+    /** Window length */
+    readonly days: number;
+    /** Defaults to {@link CACHE_CONTROL} */
+    readonly cacheControl?: string;
+    /** Reads the body for the window */
+    readonly load: (window: Window) => Promise<unknown>;
 }
 
 interface Window {
@@ -263,17 +273,16 @@ async function loadHistory(database: D1Database, query: Query, window: Window): 
  * Answer from D1, with a validator that changes with every snapshot
  * @param request - Request, for its If-None-Match
  * @param env - Bindings
- * @param days - Window length
- * @param load - Reads the body for the window
+ * @param answer - Window length, cache lifetime and reader of the body
  * @returns Response without CORS headers, as stored in the edge cache
  */
-async function buildResponse(request: Request, env: Env, days: number, load: (window: Window) => Promise<unknown>): Promise<Response> {
-    const window = await loadWindow(env.DB, days);
+async function buildResponse(request: Request, env: Env, answer: Answer): Promise<Response> {
+    const window = await loadWindow(env.DB, answer.days);
     const etag = `"${String(window.to)}-${String(MODEL_VERSION)}"`;
-    const headers = { 'Content-Type': 'application/json', 'Cache-Control': CACHE_CONTROL, ETag: etag };
+    const headers = { 'Content-Type': 'application/json', 'Cache-Control': answer.cacheControl ?? CACHE_CONTROL, ETag: etag };
     // Nothing to read when the client copy is current
     if (matchesEtag(request, etag)) { return new Response(undefined, { status: 304, headers }); }
-    return Response.json(await load(window), { status: 200, headers });
+    return Response.json(await answer.load(window), { status: 200, headers });
 }
 
 /**
@@ -287,12 +296,13 @@ function route(request: Request, env: Env): (() => Promise<Response>) | { readon
     if (url.pathname === '/trends') {
         // One URL only, so every request can come from the edge cache
         if (url.search !== '') { return { status: 400, message: 'trends takes no query' }; }
-        return () => buildResponse(request, env, TREND_CHART_DAYS, window => loadTrends(env.DB, window));
+        // Reads only the latest snapshots, not a window of days
+        return () => buildResponse(request, env, { days: 0, cacheControl: TRENDS_CACHE_CONTROL, load: window => loadTrends(env.DB, window) });
     }
     if (url.pathname !== '/history') { return { status: 404, message: 'Not found' }; }
     const query = parseQuery(url);
     if (typeof query === 'string') { return { status: 400, message: query }; }
-    return () => buildResponse(request, env, query.days, window => loadHistory(env.DB, query, window));
+    return () => buildResponse(request, env, { days: query.days, load: window => loadHistory(env.DB, query, window) });
 }
 
 /**
