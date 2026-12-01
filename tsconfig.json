@@ -13,6 +13,9 @@
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true,
     "noPropertyAccessFromIndexSignature": true,
+    "noImplicitOverride": true,
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false,
     "skipLibCheck": true,
     "noEmit": true,
     "lib": ["ES2023", "DOM", "DOM.Iterable"]
