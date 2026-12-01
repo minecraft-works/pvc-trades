@@ -212,9 +212,10 @@ async function loadWindow(database: D1Database, days: number): Promise<Window> {
  * @returns Points sorted by time
  */
 async function loadPoints(database: D1Database, pairId: number, window: Window): Promise<Point[]> {
+    // One lower bound, so SQLite seeks to it instead of walking from the model start (see trends.ts)
     const { results } = await database.prepare(`SELECT ts, median, min, offers, shops FROM price_point
-        WHERE pair_id = ?1 AND ts >= ?3 AND ts <= ?4
-          AND ts >= coalesce((SELECT max(ts) FROM price_point WHERE pair_id = ?1 AND ts <= ?2), ?2)
+        WHERE pair_id = ?1 AND ts <= ?4
+          AND ts >= max(?3, coalesce((SELECT max(ts) FROM price_point WHERE pair_id = ?1 AND ts <= ?2), ?2))
         ORDER BY ts`).bind(pairId, window.from, window.start, window.to).all();
     return results.map(row => toPoint(row)).filter(point => point !== undefined);
 }
