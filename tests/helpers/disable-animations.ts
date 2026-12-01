@@ -19,7 +19,7 @@ export async function disableAnimations(page: Page): Promise<void> {
         // CSS attribute checked by the [data-animations-disabled] rules in styles/test-mode.css.
         // At init time the document has no root element yet: wait for it.
         const flagDocument = (): void => {
-            document.documentElement.dataset.animationsDisabled = 'true';
+            document.documentElement.dataset['animationsDisabled'] = 'true';
         };
         if (document.documentElement as HTMLElement | null) {
             flagDocument();

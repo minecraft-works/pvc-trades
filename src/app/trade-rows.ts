@@ -24,15 +24,15 @@ export function setupTradeRows(app: App): void {
         const row = target.closest<HTMLElement>(`.${CSS_CLASSES.TRADE_ROW}`);
         if (!row) { return; }
 
-        const x = Number.parseInt(row.dataset.x ?? '0', 10);
-        const y = Number.parseInt(row.dataset.y ?? '0', 10);
-        const z = Number.parseInt(row.dataset.z ?? '0', 10);
-        const world = row.dataset.world ?? WORLDS.OVERWORLD;
+        const x = Number.parseInt(row.dataset['x'] ?? '0', 10);
+        const y = Number.parseInt(row.dataset['y'] ?? '0', 10);
+        const z = Number.parseInt(row.dataset['z'] ?? '0', 10);
+        const world = row.dataset['world'] ?? WORLDS.OVERWORLD;
 
         // Click on info icon → open trade details popover
         const infoIcon = target.closest('.info-icon');
         if (infoIcon instanceof HTMLElement) {
-            const isResult = infoIcon.dataset.info === 'result';
+            const isResult = infoIcon.dataset['info'] === 'result';
             openTradeDetailsPopover(row, isResult);
             return;
         }

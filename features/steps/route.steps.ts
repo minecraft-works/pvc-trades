@@ -392,7 +392,7 @@ Given('I am actively navigating to {int} shops', async ({ page, playerMock }, co
     await expect(page.locator('.trade-row').first()).toBeVisible();
     // One trade per shop location (trade keys start with x,y,z), so no two markers overlap
     const keys = await page.locator('.add-to-cart-btn').evaluateAll(buttons =>
-        buttons.map(button => (button as HTMLElement).dataset.tradeKey ?? ''));
+        buttons.map(button => (button as HTMLElement).dataset['tradeKey'] ?? ''));
     const byLocation = new Map(keys.toReversed().map(key => [key.split(',').slice(0, 3).join(','), key]));
     const picked = [...byLocation.values()].slice(0, count);
     expect(picked, 'trades at different shops').toHaveLength(count);

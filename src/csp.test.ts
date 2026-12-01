@@ -11,7 +11,7 @@ const config = JSON.parse(readFileSync('public/config.json', 'utf8')) as {
 };
 
 function directive(name: string): string[] {
-    const policy = /http-equiv="Content-Security-Policy" content="(?<policy>[^"]+)"/.exec(html)?.groups?.policy ?? '';
+    const policy = /http-equiv="Content-Security-Policy" content="(?<policy>[^"]+)"/.exec(html)?.groups?.['policy'] ?? '';
     const found = policy.split(';').map(part => part.trim().split(/\s+/)).find(parts => parts[0] === name);
     return found?.slice(1) ?? [];
 }

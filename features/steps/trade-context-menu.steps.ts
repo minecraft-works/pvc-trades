@@ -75,13 +75,13 @@ Then('the clipboard should hold an advertisement listing {int} trade(s)', async 
 
 Then('the clipboard should hold the coordinates of the first trade', async ({ page }) => {
     const row = page.locator(FIRST_ROW).first();
-    const [x, y, z] = await row.evaluate(element => [element.dataset.x, element.dataset.y, element.dataset.z]);
+    const [x, y, z] = await row.evaluate(element => [element.dataset['x'], element.dataset['y'], element.dataset['z']]);
     await expect.poll(() => readClipboard(page)).toBe(`${x} ${y} ${z}`);
 });
 
 Then('the clipboard should hold a sentence with the item, the cost and the coordinates of the first trade', async ({ page }) => {
     const row = page.locator(FIRST_ROW).first();
-    const [x, y, z] = await row.evaluate(element => [element.dataset.x, element.dataset.y, element.dataset.z]);
+    const [x, y, z] = await row.evaluate(element => [element.dataset['x'], element.dataset['y'], element.dataset['z']]);
     const itemText = await row.locator('.result-name .name-text').innerText();
     const costText = await row.locator('.cost-name .name-text').innerText();
     const item = escapeRegex(itemText.trim());

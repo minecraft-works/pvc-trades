@@ -47,7 +47,7 @@ function renderFollowMode(mode: 'follow' | 'manual'): void {
     }
     const toggleButton = document.querySelector<HTMLButtonElement>('#nav-follow-toggle');
     if (!toggleButton) { return; }
-    toggleButton.dataset.mode = mode;
+    toggleButton.dataset['mode'] = mode;
     toggleButton.title = mode === 'follow' ? 'Auto-follow enabled' : 'Auto-follow disabled (click to re-center)';
 }
 
@@ -77,7 +77,7 @@ export function createNavControls(state: NavState, deps: NavControlsDeps): NavCo
         const world = navigationStore.viewWorld;
         const viewModeButton = document.querySelector<HTMLButtonElement>(SELECTORS.NAV_VIEW_MODE_TOGGLE);
         if (viewModeButton) {
-            viewModeButton.dataset.mode = mode;
+            viewModeButton.dataset['mode'] = mode;
             viewModeButton.title = mode === 'auto' ? 'Auto (follows player world)' : 'Manual (fixed world view)';
         }
 
@@ -85,7 +85,7 @@ export function createNavControls(state: NavState, deps: NavControlsDeps): NavCo
         if (worldToggleButton) {
             const isOverworld = world === WORLDS.OVERWORLD;
             const worldName = isOverworld ? 'Overworld' : 'Nether';
-            worldToggleButton.dataset.world = world;
+            worldToggleButton.dataset['world'] = world;
             worldToggleButton.disabled = mode === 'auto';
             worldToggleButton.title = mode === 'auto' ? 'World toggle disabled in auto mode' : `Viewing: ${worldName}`;
             worldToggleButton.textContent = isOverworld ? '🌍' : '🔥';

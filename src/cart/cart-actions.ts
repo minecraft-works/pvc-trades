@@ -27,7 +27,7 @@ export function refreshCartButtonStates(): void {
     const cartKeys = new Set(cartStore.items.map(item => getTradeKey(item.trade)));
 
     for (const button of buttons) {
-        const key = button.dataset.tradeKey;
+        const key = button.dataset['tradeKey'];
         if (key) {
             button.classList.toggle('in-cart', cartKeys.has(key));
         }
