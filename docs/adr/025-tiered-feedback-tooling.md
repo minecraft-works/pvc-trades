@@ -95,3 +95,11 @@ nothing pinned the Node or npm version or the editor settings.
   `--concurrency=off`.
 - oxlint's type-aware mode (`oxlint-tsgolint`) and TypeScript 7 remain to be
   re-evaluated when they cover the typed rules used here.
+- An operating system policy can refuse oxlint's unsigned native binary
+  (Windows Smart App Control did after a reboot; oxlint has no WebAssembly
+  build). Scripts and hooks therefore run oxlint through
+  `scripts/run-oxlint.ts`: outside CI it skips a binary that cannot load with a
+  warning, and `eslint.config.js` then keeps oxlint's rules on in ESLint, so no
+  rule goes unchecked (lint is slower). In CI a binary that cannot load fails
+  the build. Rules that only exist in `.oxlintrc.json` (for example the
+  `waitForTimeout` ban) are then checked by CI alone.
