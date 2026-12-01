@@ -11,6 +11,8 @@
  * → `{ item, currency, from, to, points: [[ts, median|null, min|null, offers, shops], …] }`
  * `GET /history?item=<name>` → `{ item, from, to, series: [{ currency, points }] }` for the
  * currencies with the most offers.
+ * `GET /trends` → `{ to, trends: { "<item>|<currency>": <change in percent> } }`: the 7-day
+ * trend of every pair that has one (trends.ts).
  *
  * Caching: answers carry `Cache-Control` and an `ETag` per snapshot, with
  * `Vary: Origin` (CORS is echoed per origin). Browsers cache and revalidate
@@ -22,6 +24,7 @@
  */
 
 import { keepSnapshotsRunning } from './keep-alive.js';
+import { loadTrends, TREND_CHART_DAYS } from './trends.js';
 
 /** The part of a D1 prepared statement used here */
 export interface D1PreparedStatement {
@@ -256,19 +259,57 @@ async function loadHistory(database: D1Database, query: Query, window: Window): 
 }
 
 /**
- * Answer a valid query from D1, with a validator that changes with every snapshot
+ * Answer from D1, with a validator that changes with every snapshot
  * @param request - Request, for its If-None-Match
  * @param env - Bindings
- * @param query - Validated query
+ * @param days - Window length
+ * @param load - Reads the body for the window
  * @returns Response without CORS headers, as stored in the edge cache
  */
-async function buildResponse(request: Request, env: Env, query: Query): Promise<Response> {
-    const window = await loadWindow(env.DB, query.days);
+async function buildResponse(request: Request, env: Env, days: number, load: (window: Window) => Promise<unknown>): Promise<Response> {
+    const window = await loadWindow(env.DB, days);
     const etag = `"${String(window.to)}-${String(MODEL_VERSION)}"`;
     const headers = { 'Content-Type': 'application/json', 'Cache-Control': CACHE_CONTROL, ETag: etag };
     // Nothing to read when the client copy is current
     if (matchesEtag(request, etag)) { return new Response(undefined, { status: 304, headers }); }
-    return Response.json(await loadHistory(env.DB, query, window), { status: 200, headers });
+    return Response.json(await load(window), { status: 200, headers });
+}
+
+/**
+ * The answer a GET request asks for
+ * @param request - Request
+ * @param env - Bindings
+ * @returns Reader of the answer, or an error message with its status
+ */
+function route(request: Request, env: Env): (() => Promise<Response>) | { readonly status: number; readonly message: string } {
+    const url = new URL(request.url);
+    if (url.pathname === '/trends') {
+        // One URL only, so every request can come from the edge cache
+        if (url.search !== '') { return { status: 400, message: 'trends takes no query' }; }
+        return () => buildResponse(request, env, TREND_CHART_DAYS, window => loadTrends(env.DB, window));
+    }
+    if (url.pathname !== '/history') { return { status: 404, message: 'Not found' }; }
+    const query = parseQuery(url);
+    if (typeof query === 'string') { return { status: 400, message: query }; }
+    return () => buildResponse(request, env, query.days, window => loadHistory(env.DB, query, window));
+}
+
+/**
+ * Answer a GET request
+ * @param request - Request
+ * @param env - Bindings
+ * @param cors - CORS headers for this request
+ * @returns Response with CORS headers
+ */
+async function handleGet(request: Request, env: Env, cors: Record<string, string>): Promise<Response> {
+    const respond = route(request, env);
+    if (typeof respond !== 'function') { return errorResponse(respond.status, respond.message, cors); }
+    try {
+        return withCors(request, await respond(), cors);
+    } catch (error) {
+        console.error('History query failed:', error);
+        return errorResponse(503, 'History unavailable', cors);
+    }
 }
 
 // ============================================================================
@@ -314,17 +355,7 @@ export default {
         if (request.method !== 'GET') {
             return new Response(undefined, { status: 405, headers: { ...cors, Allow: ALLOWED_METHODS } });
         }
-        const url = new URL(request.url);
-        if (url.pathname !== '/history') { return errorResponse(404, 'Not found', cors); }
-        const query = parseQuery(url);
-        if (typeof query === 'string') { return errorResponse(400, query, cors); }
-
-        try {
-            return withCors(request, await buildResponse(request, env, query), cors);
-        } catch (error) {
-            console.error('History query failed:', error);
-            return errorResponse(503, 'History unavailable', cors);
-        }
+        return handleGet(request, env, cors);
     },
 
     async scheduled(controller: { scheduledTime: number }, env: Env): Promise<void> {
