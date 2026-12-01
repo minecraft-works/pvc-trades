@@ -106,7 +106,6 @@ document.addEventListener('DOMContentLoaded', () => {
             favoritesUI.checkAlerts();
         },
         showDashboard: (options) => dashboardUI.showDashboard(options),
-        saveSnapshot: () => { dashboardUI.saveSnapshot(); },
     });
     const quickSearch = createQuickSearch(app);
     const exchangeRates = createExchangeRates(app);
