@@ -97,7 +97,11 @@ project-root/
 
 ### 2. Configuration
 
-All configuration lives in `playwright.config.ts`:
+All configuration lives in `playwright.config.ts`. The example below is the
+configuration as decided in 2025; the current file also has a `chromium-spec`
+project for `tests/*.spec.ts`, records traces on the first retry, blocks
+service workers, and with `E2E_PREVIEW=1` tests a `--mode e2e` build served
+by `vite preview` instead of the dev server.
 
 ```typescript
 import { defineConfig, devices } from '@playwright/test';
@@ -179,8 +183,8 @@ Then('only trades offering {word} should be displayed', async ({ page }, item: s
 # Generate tests and run
 npx bddgen && npx playwright test
 
-# Or use npm script
-npm run test:bdd
+# Or use npm script (BDD scenarios and Playwright specs)
+npm run test:e2e
 
 # Run specific feature
 npx bddgen && npx playwright test --grep "Search and Filter"
@@ -203,7 +207,9 @@ npx bddgen && npx playwright test --ui
   run: npx bddgen && npx playwright test
 ```
 
-No special setup required - `webServer` handles everything.
+No special setup required - `webServer` handles everything. Today
+`.github/workflows/ci.yml` runs `npm run test:e2e` in shards with
+`E2E_PREVIEW=1`, plus `npm run test:e2e:pwa`.
 
 ## Consequences
 
