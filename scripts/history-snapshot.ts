@@ -3,7 +3,8 @@
  * .github/workflows/history-snapshot.yml: fetch the shop data from the
  * configured `dataUrl`, compute the median unit price of every item per
  * currency with the app's own valuation code, and write the changed rows to
- * the `pvc-history` D1 database over the D1 HTTP API.
+ * the `pvc-history` D1 database over the D1 HTTP API. Also records the trades
+ * that appeared or went, keyed like the app's rows (ADR-034).
  *
  * Environment: CLOUDFLARE_ACCOUNT_ID, HISTORY_DATABASE_ID, HISTORY_D1_TOKEN.
  * `--dry-run` computes the market summary and writes nothing (no credentials needed).
@@ -13,16 +14,23 @@ import { readFileSync } from 'node:fs';
 import { z } from 'zod/mini';
 
 import { HISTORY_MODEL_VERSION, HISTORY_SNAPSHOT } from '../src/constants';
-import { processTrade } from '../src/library';
+import { processShopPayload } from '../src/data-loader/shop-pipeline';
 import { blockConversionsStore } from '../src/stores/block-conversions-store';
 import { configStore } from '../src/stores/config-store';
 import { coreBlocksStore } from '../src/stores/core-blocks-store';
-import { AppConfigSchema, BlockConversionsSchema, MappingRuleSchema, ShopDataSchema } from '../src/types';
+import { AppConfigSchema, BlockConversionsSchema, MappingRuleSchema } from '../src/types';
 import { summarizeMarket } from '../src/valuation/market-summary';
 import { createD1Client } from './history/d1-client';
 import { missingTables, runSnapshot } from './history/snapshot-job';
+import { inStockKeys, type RecordTradesResult, TRADE_SEEN_TABLE } from './history/trade-seen';
 
 const DEFAULT_MIN_ITEM_SHOPS = 2;
+
+function describeTrades(result: RecordTradesResult): string {
+    if (result.skipped) { return '::warning::Far fewer trades in stock than recorded: the feed looks broken, new trades not recorded'; }
+    const kind = result.baseline ? ' (as baseline, not new)' : '';
+    return `Trades: ${String(result.appeared)} appeared${kind}, ${String(result.gone)} went`;
+}
 
 function readJson<T>(path: string, schema: z.ZodMiniType<T>): T {
     const parsed = schema.safeParse(JSON.parse(readFileSync(path, 'utf8')));
@@ -50,16 +58,17 @@ const response = await fetch(config.dataUrl);
 if (!response.ok) {
     throw new Error(`${config.dataUrl} returned ${String(response.status)}`);
 }
-const shopData = ShopDataSchema.safeParse(await response.json());
-if (!shopData.success) {
+// The app's own pipeline (shop data worker, ADR-032): the same trades, so the same trade keys as the rows
+const processed = processShopPayload(await response.text(), rules);
+if (processed.kind !== 'processed') {
     throw new Error('Shop data does not match ShopDataSchema; nothing written');
 }
-const trades = shopData.data.data.flatMap(shop => shop.recipes.map(recipe => processTrade(recipe, shop, rules)));
+const { trades } = processed.data;
 const minShops = config.analysis.minIndependentShopsPerItem ?? DEFAULT_MIN_ITEM_SHOPS;
 
 if (process.argv.includes('--dry-run')) {
     const rows = summarizeMarket(trades, { minShops, maxNameLength: HISTORY_SNAPSHOT.MAX_NAME_LENGTH });
-    console.log(`Dry run: ${String(trades.length)} trades, ${String(rows.length)} pairs; nothing written`);
+    console.log(`Dry run: ${String(trades.length)} trades (${String(inStockKeys(trades).size)} in stock), ${String(rows.length)} pairs; nothing written`);
 } else {
     const client = createD1Client({
         accountId: requireEnvironment('CLOUDFLARE_ACCOUNT_ID'),
@@ -67,12 +76,19 @@ if (process.argv.includes('--dry-run')) {
         token: requireEnvironment('HISTORY_D1_TOKEN'),
     });
     const missing = await missingTables(client);
-    if (missing.length > 0) {
+    const priceTablesMissing = missing.filter(name => name !== TRADE_SEEN_TABLE);
+    if (priceTablesMissing.length > 0) {
         // Secrets set before the first Worker deploy: not a failure, every hourly run would fail until then
-        console.log(`::notice::The history database has no ${missing.join(', ')} table yet. Run the "Deploy Workers" workflow first (it applies the migrations); skipping.`);
+        console.log(`::notice::The history database has no ${priceTablesMissing.join(', ')} table yet. Run the "Deploy Workers" workflow first (it applies the migrations); skipping.`);
     } else {
-        const result = await runSnapshot({ client, trades, minShops, now: Date.now(), model: HISTORY_MODEL_VERSION });
+        const trackTrades = !missing.includes(TRADE_SEEN_TABLE);
+        if (!trackTrades) {
+            // Migration 0003 not applied yet: record the prices, the new trades once "Deploy Workers" has run
+            console.log(`::notice::The history database has no ${TRADE_SEEN_TABLE} table yet; recording prices only.`);
+        }
+        const result = await runSnapshot({ client, trades, minShops, trackTrades, now: Date.now(), model: HISTORY_MODEL_VERSION });
         const kind = result.keyframe ? ' (keyframe)' : '';
         console.log(`Snapshot ${String(result.ts)}${kind}: ${String(result.pairs)} pairs, ${String(result.changed)} rows written`);
+        if (result.trades) { console.log(describeTrades(result.trades)); }
     }
 }

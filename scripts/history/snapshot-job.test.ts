@@ -50,8 +50,9 @@ describe('runSnapshot', () => {
         const second = await runSnapshot({ client, trades: market([['ELYTRA', 14, 16]]), now: NOW + HOUR, model: 1, minShops: 2 });
 
         expect(ts % 3600).toBe(0);
-        expect(first).toEqual({ ts, pairs: 2, changed: 2, keyframe: true });
-        expect(second).toEqual({ ts: ts + 3600, pairs: 1, changed: 2, keyframe: false });
+        expect(first).toEqual({ ts, pairs: 2, changed: 2, keyframe: true, trades: { appeared: 4, gone: 0, baseline: true, skipped: false } });
+        // Bob's Elytra at 16 is another trade than at 14
+        expect(second).toEqual({ ts: ts + 3600, pairs: 1, changed: 2, keyframe: false, trades: { appeared: 1, gone: 3, baseline: false, skipped: false } });
         expect(points(database)).toEqual([
             { ts, item: 'elytra', median: 14, offers: 2 },
             { ts, item: 'trident', median: 20, offers: 2 },
@@ -83,6 +84,15 @@ describe('runSnapshot', () => {
         const next = await runSnapshot({ client, trades: market([['ELYTRA', 14]]), now: NOW + HOUR, model: 2, minShops: 2 });
 
         expect(next).toMatchObject({ changed: 1, keyframe: true });
+    });
+
+    test('records the trades only while the database has their table', async () => {
+        const database = createD1Stub(MIGRATIONS);
+
+        const result = await runSnapshot({ client: stubClient(database), trades: market([['ELYTRA', 14]]), now: NOW, model: 1, minShops: 2, trackTrades: false });
+
+        expect(result.trades).toBeUndefined();
+        expect(database.executed.filter(sql => sql.includes('trade_seen'))).toEqual([]);
     });
 
     test('sends rows in chunks of 500', async () => {
@@ -122,7 +132,7 @@ describe('missingTables', () => {
     test('names the tables a database without the migrations lacks, and none after them', async () => {
         // This directory has no .sql files: an empty database, as before "Deploy Workers" ran
         const empty = createD1Stub(new URL('.', import.meta.url));
-        await expect(missingTables(stubClient(empty))).resolves.toEqual(['pair', 'price_point', 'snapshot']);
+        await expect(missingTables(stubClient(empty))).resolves.toEqual(['pair', 'price_point', 'snapshot', 'trade_seen']);
 
         await expect(missingTables(stubClient(createD1Stub(MIGRATIONS)))).resolves.toEqual([]);
     });
