@@ -234,8 +234,7 @@ test.describe('Virtual Scrolling - Search Integration', () => {
         await expect(page.locator('.no-results')).toBeVisible();
 
         // The scroller's inline padding must not linger as a page-high empty area
-        const isScrollable = await page.evaluate(() => document.documentElement.scrollHeight > innerHeight);
-        expect(isScrollable).toBe(false);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(false);
         expect(await searchLeft()).toBe(leftWithResults);
     });
 

@@ -7,6 +7,7 @@
  */
 
 import { getConfig } from '../stores/index.js';
+import { buildIdFromUrl } from '../telemetry/build-id.js';
 import { installErrorBuffer } from '../telemetry/error-buffer.js';
 
 /** The reporting set up by {@link setupTelemetry} */
@@ -26,7 +27,7 @@ export function setupTelemetry(): Telemetry {
         start: () => {
             const url = getConfig().telemetryUrl;
             if (url !== undefined) {
-                import('../telemetry/session.js').then(({ startSession }) => { startSession({ url, buffer, build: __BUILD_ID__ }); }).catch(() => { /* reports are best effort */ });
+                import('../telemetry/session.js').then(({ startSession }) => { startSession({ url, buffer, build: buildIdFromUrl(import.meta.url) }); }).catch(() => { /* reports are best effort */ });
             }
         },
     };
