@@ -51,7 +51,7 @@ export function getDealDisplay(t: Trade, deviation: DeviationResult | undefined)
 }
 
 /**
- * The 7-day price trend of a trade's pair, the same pair the trade details chart (ADR-029)
+ * The hourly price trend of a trade's pair, the same pair the trade details chart (ADR-029)
  * @param t - Trade
  * @returns The trend, or undefined for multi-cost trades and pairs without one
  */

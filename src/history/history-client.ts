@@ -41,6 +41,8 @@ export interface FetchHistoryOptions {
     /** Lowercase valuation name of the currency */
     readonly currency: string;
     readonly days: number;
+    /** Latest snapshot known from elsewhere (the row trends): an older cached history is fetched again */
+    readonly snapshot?: number | undefined;
     /** Injected for tests */
     readonly fetch?: typeof fetch;
     /** Current time in milliseconds, injected for tests */
@@ -53,7 +55,8 @@ const cache = new Map<string, { readonly at: number; readonly history: Promise<P
 
 async function request(url: string, options: FetchHistoryOptions, now: number): Promise<PriceHistory | undefined> {
     try {
-        const response = await (options.fetch ?? fetch)(url);
+        // Revalidate: the browser's copy may be from an older snapshot than the row trends
+        const response = await (options.fetch ?? fetch)(url, { cache: 'no-cache' });
         if (!response.ok) { return undefined; }
         const parsed = PriceHistorySchema.safeParse(await response.json());
         if (!parsed.success) { return undefined; }
@@ -68,7 +71,8 @@ async function request(url: string, options: FetchHistoryOptions, now: number): 
 
 /**
  * Fetch a pair's price history. Answers are reused for
- * {@link HISTORY.CLIENT_TTL_MS}; failures are not, so the next call retries.
+ * {@link HISTORY.CLIENT_TTL_MS} unless `snapshot` says a newer one exists;
+ * failures are not reused, so the next call retries.
  * @param options - Worker URL, pair, window
  * @returns The history, or undefined when the Worker is unreachable, fails or answers nonsense
  */
@@ -78,7 +82,10 @@ export async function fetchHistory(options: FetchHistoryOptions): Promise<PriceH
     const key = url.href;
     const now = options.now ?? Date.now();
     const hit = cache.get(key);
-    if (hit && now - hit.at < HISTORY.CLIENT_TTL_MS) { return hit.history; }
+    if (hit && now - hit.at < HISTORY.CLIENT_TTL_MS) {
+        const cached = await hit.history;
+        if (cached && cached.to >= (options.snapshot ?? 0)) { return cached; }
+    }
 
     const history = request(key, options, now);
     cache.set(key, { at: now, history });

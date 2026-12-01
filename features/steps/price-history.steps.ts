@@ -62,9 +62,24 @@ async function mockTrendsAndReload(page: Page, status: number, body: unknown): P
     await expect(page.locator('.trade-row').first()).toBeVisible();
 }
 
-/** A history whose median fell from 15 to 13.2 diamonds in the last week */
+/** The latest snapshot: the current hour, unix seconds */
+function currentSnapshot(): number {
+    return Math.floor(Date.now() / 1000 / 3600) * 3600;
+}
+
+/**
+ * The trends of the current snapshot
+ * @param trends - Change in percent per pair key
+ * @returns `/trends` answer
+ */
+function trendsAnswer(trends: Record<string, number>): unknown {
+    const to = currentSnapshot();
+    return { from: to - 3600, to, trends };
+}
+
+/** A history whose median fell from 15 to 13.2 diamonds in the last week, and from 14 in the last day */
 function fallingHistory(): unknown {
-    const now = Math.floor(Date.now() / 1000 / 3600) * 3600;
+    const now = currentSnapshot();
     return {
         item: 'diamond sword [sharpness 5, unbreaking 3]',
         currency: 'diamond',
@@ -82,6 +97,8 @@ Given('the app is loaded with price history enabled', async ({ page }) => {
     await setupColoredTileMocks(page);
     await setupMultiWorldDataMock(page);
     await mockConfigRoute(page, { historyUrl: HISTORY_URL });
+    // No pair moved, unless a scenario says otherwise (a later route wins)
+    await page.route(HISTORY_TRENDS_ROUTE_PATTERN, route => route.fulfill({ headers: CORS_HEADERS, contentType: 'application/json', body: JSON.stringify(trendsAnswer({})) }));
     await page.goto('/');
     await expect(page.locator('.trade-row').first()).toBeVisible();
 });
@@ -137,12 +154,26 @@ Then('the trade details show a price chart', async ({ page }) => {
     expect(await reference.evaluate(element => element instanceof SVGLineElement)).toBe(true);
 });
 
-Then('the price trend reads {string} going down', async ({ page }, text: string) => {
+Then('the price changes read {string} and {string} going down', async ({ page }, day: string, week: string) => {
     const slot = page.locator(HISTORY_SLOT);
-    await expect(slot.locator('.trade-detail-history-trend.trend-down')).toContainText(text);
+    const changes = slot.locator('.trade-detail-history-changes .trade-detail-history-trend.trend-down');
+    await expect(changes).toHaveText([new RegExp(day), new RegExp(week)]);
     // The chart's text alternative says the same in words
+    const chart = slot.locator('svg.trade-detail-sparkline');
+    await expect(chart).toHaveAttribute('aria-label', new RegExp(`down ${day}; down ${week}`));
+    await expect(chart).toHaveAttribute('role', 'img');
+});
+
+Then('the price heading reads {string} going down', async ({ page }, text: string) => {
+    const slot = page.locator(HISTORY_SLOT);
+    await expect(slot.locator('.trade-detail-history-heading > .trade-detail-history-trend.trend-down')).toContainText(text);
     await expect(slot.locator('svg.trade-detail-sparkline')).toHaveAttribute('aria-label', new RegExp(`down ${text}`));
-    await expect(slot.locator('svg.trade-detail-sparkline')).toHaveAttribute('role', 'img');
+});
+
+Then('the price heading shows no change over the last hour', async ({ page }) => {
+    const heading = page.locator(`${HISTORY_SLOT} .trade-detail-history-heading`);
+    await expect(heading).toBeVisible();
+    await expect(heading).not.toContainText('1 hour');
 });
 
 Then('the price history was requested for the diamond sword in diamond', async ({ page }) => {
@@ -169,21 +200,50 @@ function swordRow(page: Page): Locator {
     return page.locator('.trade-row').filter({ hasText: /diamond sword/i }).first();
 }
 
-Given('the price trends report that the diamond sword fell 12 % this week', async ({ page }) => {
-    await mockTrendsAndReload(page, 200, { to: 0, trends: { 'diamond sword [sharpness 5, unbreaking 3]|diamond': -12 } });
+function emeraldRow(page: Page): Locator {
+    return page.locator('.trade-row').filter({ has: page.locator('.result-name .name-text', { hasText: /^Emerald$/ }) }).first();
+}
+
+/**
+ * Check a row's trend arrow
+ * @param row - Trade row
+ * @param expected - Text, direction and percentage
+ * @param expected.text - Text shown, e.g. "▼12%"
+ * @param expected.direction - Up or down
+ * @param expected.percent - Whole percentage
+ */
+async function expectTrendArrow(row: Locator, expected: { text: string; direction: 'up' | 'down'; percent: number }): Promise<void> {
+    const arrow = row.locator(TREND_ICON);
+    await expect(arrow).toHaveText(expected.text);
+    await expect(arrow).toHaveClass(new RegExp(`trend-${expected.direction}`));
+    await expect(arrow).toHaveAccessibleName(`Price ${expected.direction} ${String(expected.percent)} % in the last hour – show price history`);
+}
+
+Given('the price trends report that the diamond sword fell 12 % in the last hour', async ({ page }) => {
+    await mockTrendsAndReload(page, 200, trendsAnswer({ 'diamond sword [sharpness 5, unbreaking 3]|diamond': -12.3 }));
+});
+
+Given('the price trends report that only the emerald rose 4 % in the last hour', async ({ page }) => {
+    await mockTrendsAndReload(page, 200, trendsAnswer({ 'emerald|diamond': 4.2 }));
 });
 
 Given('the price trends are unavailable', async ({ page }) => {
     await mockTrendsAndReload(page, 503, { error: 'History unavailable' });
 });
 
-Then('the diamond sword row shows a falling price trend', async ({ page }) => {
-    const arrow = swordRow(page).locator(TREND_ICON);
-    await expect(arrow).toHaveText('▼');
-    await expect(arrow).toHaveClass(/trend-down/);
-    await expect(arrow).toHaveAccessibleName('Price down 12 % in 7 days – show price history');
-    // Only pairs with a trend get an arrow
+Then('the diamond sword row shows {string} falling {int} % in the last hour', async ({ page }, text: string, percent: number) => {
+    await expectTrendArrow(swordRow(page), { text, percent, direction: 'down' });
+    // Only pairs that moved get an arrow
     await expect(page.locator(TREND_ICON)).toHaveCount(1);
+});
+
+Then('the emerald row shows {string} rising {int} % in the last hour', async ({ page }, text: string, percent: number) => {
+    await expectTrendArrow(emeraldRow(page), { text, percent, direction: 'up' });
+});
+
+Then('the diamond sword row shows no trend arrow', async ({ page }) => {
+    await expect(swordRow(page)).toBeVisible();
+    await expect(swordRow(page).locator(TREND_ICON)).toHaveCount(0);
 });
 
 When('I click the trend arrow of the diamond sword', async ({ page }) => {

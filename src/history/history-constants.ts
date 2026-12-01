@@ -2,7 +2,7 @@
  * Price history constants for the view in the trade details (ADR-029).
  * Kept out of src/constants.ts, which is in the initial bundle: they are
  * only needed once the trade details load the history chunk (ADR-021).
- * The trend's window and flat threshold are in src/constants.ts
+ * The 7-day window and the flat threshold are in src/constants.ts
  * (`PRICE_TRENDS`): the trend arrows in the rows (history/trends-client.ts,
  * another chunk) use them too, and a module shared by two chunks would be
  * split into a third one, adding a preload map to the initial bundle.
@@ -20,6 +20,6 @@ export const HISTORY = {
     TREND_DAYS: PRICE_TRENDS.DAYS,
     /** A trend smaller than this (percent, either way) reads as flat */
     TREND_FLAT_PCT: PRICE_TRENDS.FLAT_PCT,
-    /** Fetched histories are reused for this long (the snapshot job runs hourly) */
+    /** Fetched histories are reused for this long (the snapshot job runs hourly), unless the row trends are from a newer snapshot */
     CLIENT_TTL_MS: 600_000,
 } as const;

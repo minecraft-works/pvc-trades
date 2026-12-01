@@ -7,11 +7,12 @@ Feature: Price history in the trade details
     Given the app is loaded with price history enabled
 
   @price-history
-  Scenario: Trade details show the price history and trend
+  Scenario: Trade details show the price history and its recent changes
     Given the history service reports a price that fell 12 % this week
     When I open the details of the enchanted diamond sword
     Then the trade details show a price chart
-    And the price trend reads "12 % in 7 days" going down
+    And the price changes read "6 % in 24 hours" and "12 % in 7 days" going down
+    And the price heading shows no change over the last hour
     And the price history was requested for the diamond sword in diamond
 
   @price-history
@@ -39,14 +40,21 @@ Feature: Price history in the trade details
     And the trade details show no price history
 
   @price-history
-  Scenario: A trend arrow in the trade row opens the price history
-    Given the price trends report that the diamond sword fell 12 % this week
+  Scenario: A trend arrow with the change in the trade row opens the price history
+    Given the price trends report that the diamond sword fell 12 % in the last hour
     And the history service reports a price that fell 12 % this week
-    Then the diamond sword row shows a falling price trend
+    Then the diamond sword row shows "▼12%" falling 12 % in the last hour
     When I click the trend arrow of the diamond sword
     Then the trade details dialog should be visible
     And the trade details show a price chart
+    And the price heading reads "12 % in 1 hour" going down
     And the map dialog is not opened
+
+  @price-history
+  Scenario: Only pairs that moved show a trend arrow
+    Given the price trends report that only the emerald rose 4 % in the last hour
+    Then the emerald row shows "▲4%" rising 4 % in the last hour
+    And the diamond sword row shows no trend arrow
 
   @price-history
   Scenario: No trend arrows when the price trends are unavailable

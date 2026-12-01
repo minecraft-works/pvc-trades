@@ -113,13 +113,13 @@
 }
 
 /* Price history (src/history/price-history-view.ts). The slot keeps the chart's height while it
-   loads (heading line, gap, 56px chart, gap, two text lines, padding and border), so the dialog
-   does not grow when the chart arrives; it collapses (hidden) only without data. */
+   loads (heading line, changes line, gap, 56px chart, gap, two text lines, padding and border), so
+   the dialog does not grow when the chart arrives; it collapses (hidden) only without data. */
 .trade-detail-history {
     margin-top: var(--spacing-md);
     padding-top: var(--spacing-md);
     border-top: 1px solid var(--color-border);
-    min-height: calc(0.9rem * 1.5 + 2 * 0.8rem * 1.5 + 2 * var(--spacing-sm) + 56px + var(--spacing-md) + 1px);
+    min-height: calc(0.9rem * 1.5 + 3 * 0.8rem * 1.5 + 2 * var(--spacing-sm) + 56px + var(--spacing-md) + 1px);
 }
 
 .trade-detail-history[aria-busy="true"]::before {
@@ -137,6 +137,13 @@
     font-size: 0.9rem;
     line-height: 1.5;
     margin-bottom: var(--spacing-sm);
+}
+
+/* The 24-hour and 7-day changes under the heading */
+.trade-detail-history-changes {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
 }
 
 .trade-detail-history-trend.trend-down {
@@ -203,6 +210,8 @@
     color: var(--color-text-muted);
     cursor: pointer;
     font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
     padding: 0 0.25rem;
     margin-left: 0.25rem;
     vertical-align: middle;
