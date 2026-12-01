@@ -13,7 +13,7 @@ import path from 'node:path';
 import type { BrowserContext, Page } from '@playwright/test';
 
 import { encodeShare } from '../src/cart/share-codec';
-import { STORAGE_KEYS } from '../src/constants';
+import { PWA_STORED_AT_HEADER, STORAGE_KEYS } from '../src/constants';
 import { HISTORY_ROUTE_PATTERN, PLAYERS_ROUTE_PATTERN, TELEMETRY_ROUTE_PATTERN } from './helpers/endpoints';
 import { expect, test } from './helpers/global-setup';
 import { buildTestConfig } from './helpers/test-config';
@@ -263,6 +263,21 @@ test.describe('Progressive Web App', () => {
             const cart = JSON.parse(localStorage.getItem(cartKey) ?? '[]') as { trade: { stock: number } }[];
             return cart.map(item => item.trade.stock);
         }, STORAGE_KEYS.CART)).toEqual([3]);
+    });
+
+    test('loads from the network when the stored copy cannot be read', async ({ page }) => {
+        await storeShopData(page);
+        await page.evaluate(async (header) => {
+            const cache = await caches.open('pvc-data-v1');
+            const [key] = await cache.keys();
+            if (key) { await cache.put(key, new Response('{"data": broken', { headers: { [header]: String(Date.now()) } })); }
+        }, PWA_STORED_AT_HEADER);
+
+        // The first request gets the broken copy; the app then asks the network
+        network.failures = 1;
+        await page.reload();
+        await expect(page.locator('.trade-row')).toHaveCount(2);
+        await expect(page.locator('.retry-load-btn')).toHaveCount(0);
     });
 
     test('offers a reload when a new version is installed, and switches to it', async ({ page }) => {
