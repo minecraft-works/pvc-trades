@@ -14,7 +14,7 @@
 import { html } from 'lit-html';
 import { z } from 'zod/mini';
 
-import { DATA_REFRESH, SHOP_WORKER } from '../constants.js';
+import { DATA_REFRESH } from '../constants.js';
 import { createVisibilityPoller, type VisibilityPoller } from '../polling/visibility-poller.js';
 import { replaceContent } from '../rendering/render.js';
 import { createDeviationCalculator } from '../search/index.js';
@@ -293,7 +293,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             return parsed.data;
         });
         const process = async (payload: string): Promise<ProcessedShopData | undefined> => {
-            const processed = await processPayload(payload, await rulesRequest, AbortSignal.timeout(SHOP_WORKER.FIRST_LOAD_TIMEOUT_MS));
+            const processed = await processPayload(payload, await rulesRequest);
             return processed.kind === 'processed' ? processed.data : undefined;
         };
         const dataRequest = loadConfig().then(() => fetchInitialShopData({

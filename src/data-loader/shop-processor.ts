@@ -6,6 +6,7 @@
  * @module data-loader/shop-processor
  */
 
+import { SHOP_WORKER } from '../constants.js';
 import { blockConversionsStore } from '../stores/block-conversions-store.js';
 import { getConfig } from '../stores/config-store.js';
 import { coreBlocksStore } from '../stores/core-blocks-store.js';
@@ -17,11 +18,12 @@ import { createResultCollector, type PipelineResult, type ShopWorkerRequest, typ
  * Process a shop data body: see `processShopPayload()` in shop-pipeline.ts
  * @param payload - Body of the shop data response
  * @param rules - Mapping rules
- * @param signal - When it times out (`TimeoutError`) before the worker answers, the worker
- *   counts as failed and the body is processed on the main thread; any other abort rejects
+ * @param signal - Aborting it rejects with its reason (a refresh that took too long or
+ *   was stopped). The worker has a time limit of its own (`SHOP_WORKER.PROCESS_TIMEOUT_MS`):
+ *   past that it counts as failed and the body is processed on the main thread
  * @returns Processed data, or `invalid`; rejects when the payload is not JSON
  */
-export type ShopProcessor = (payload: string, rules: readonly MappingRule[], signal: Readonly<AbortSignal>) => Promise<PipelineResult>;
+export type ShopProcessor = (payload: string, rules: readonly MappingRule[], signal?: Readonly<AbortSignal>) => Promise<PipelineResult>;
 
 /** The part of the Trusted Types API used here (not in TypeScript's DOM typings) */
 interface TrustedTypesApi {
@@ -30,15 +32,6 @@ interface TrustedTypesApi {
 
 /** The worker could not start, stopped working or didn't answer in time; the request runs on the main thread */
 class WorkerFailure extends Error {}
-
-/**
- * Whether an abort reason is a timeout (`AbortSignal.timeout()`, the poller's timeout)
- * @param reason - `signal.reason`
- * @returns True for a `TimeoutError`
- */
-function isTimeout(reason: unknown): boolean {
-    return reason instanceof DOMException && reason.name === 'TimeoutError';
-}
 
 /**
  * The worker URL as the page's CSP (`require-trusted-types-for`) accepts it:
@@ -112,7 +105,7 @@ export function createShopProcessor(): ShopProcessor {
         }
     }
 
-    function inWorker(payload: string, rules: readonly MappingRule[], signal: Readonly<AbortSignal>): Promise<PipelineResult> {
+    function inWorker(payload: string, rules: readonly MappingRule[], signal: Readonly<AbortSignal> | undefined): Promise<PipelineResult> {
         const running = worker ?? startWorker();
         worker = running;
         const id = nextId++;
@@ -122,20 +115,25 @@ export function createShopProcessor(): ShopProcessor {
             settings: { config: getConfig(), coreBlocks: coreBlocksStore.get(), blockConversions: blockConversionsStore.get(), rules },
         };
         return new Promise((resolve, reject) => {
-            // A worker that stays silent (its script never loads) must not hold the load or the refreshes forever
             const onAbort = (): void => {
-                if (isTimeout(signal.reason)) { fail(); return; }
+                settle();
                 pending.delete(id);
-                reject(signal.reason instanceof Error ? signal.reason : new Error('Shop data processing aborted'));
+                reject(signal?.reason instanceof Error ? signal.reason : new Error('Shop data processing aborted'));
             };
-            const settle = (): void => { signal.removeEventListener('abort', onAbort); };
+            // A worker that stays silent (its script never loads) must not hold the load or the refreshes forever.
+            // Only this limit counts against the worker: the caller's signal may time out on a slow download.
+            const timer = setTimeout(fail, SHOP_WORKER.PROCESS_TIMEOUT_MS);
+            function settle(): void {
+                clearTimeout(timer);
+                signal?.removeEventListener('abort', onAbort);
+            }
             pending.set(id, {
                 collect: createResultCollector(),
                 resolve: (result) => { settle(); resolve(result); },
                 reject: (error) => { settle(); reject(error); },
             });
-            if (signal.aborted) { onAbort(); return; }
-            signal.addEventListener('abort', onAbort, { once: true });
+            if (signal?.aborted) { onAbort(); return; }
+            signal?.addEventListener('abort', onAbort, { once: true });
             running.postMessage(request);
         });
     }
