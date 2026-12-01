@@ -10,6 +10,7 @@
     "noFallthroughCasesInSwitch": true,
     "esModuleInterop": true,
     "isolatedModules": true,
+    "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "noEmit": true,
     "lib": ["ES2023", "DOM", "DOM.Iterable"]
