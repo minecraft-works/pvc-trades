@@ -6,3 +6,11 @@ preview_urls = false
 
 [vars]
 SHOPS_UPSTREAM_URL = "https://web.peacefulvanilla.club/shops/data.json"
+
+# ADMIN_SHOPS_URL (mapper API listing all shops, for the admin shops) is a secret,
+# not a var: set it with `npx wrangler secret put ADMIN_SHOPS_URL`.
+
+# Keeps the admin shops between Worker restarts, so the mapper is asked once a week
+[[kv_namespaces]]
+binding = "ADMIN_SHOPS_KV"
+id = "6bf8acafe0614d5699a8d963eb005be2"
