@@ -12,6 +12,22 @@ import type { D1Client } from './d1-client.js';
 
 const SECONDS_PER_HOUR = 3600;
 
+/** Tables the job reads and writes, created by workers/history/migrations */
+const TABLES = ['pair', 'price_point', 'snapshot'] as const;
+
+/**
+ * The job's tables that the database doesn't have yet: the migrations are
+ * applied by the "Deploy Workers" workflow, which may not have run yet
+ * @param client - D1 client
+ * @returns Missing table names, sorted; empty when the schema is there
+ */
+export async function missingTables(client: D1Client): Promise<string[]> {
+    const names = TABLES.map(name => `'${name}'`).join(', ');
+    const rows = await client.query(`SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${names})`);
+    const present = new Set(rows.map(row => row['name']));
+    return TABLES.filter(name => !present.has(name));
+}
+
 /** Options for {@link runSnapshot} */
 export interface SnapshotOptions {
     readonly client: D1Client;

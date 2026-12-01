@@ -5,7 +5,7 @@ import { setupTestStores } from '../../src/test-fixtures.js';
 import type { Recipe, Trade } from '../../src/types.js';
 import { createD1Stub, type D1Stub } from '../../tests/helpers/d1-stub.js';
 import type { D1Client } from './d1-client.js';
-import { runSnapshot } from './snapshot-job.js';
+import { missingTables, runSnapshot } from './snapshot-job.js';
 
 setupTestStores();
 
@@ -115,5 +115,15 @@ describe('runSnapshot', () => {
         const plan = database.rows(`EXPLAIN QUERY PLAN ${previous ?? ''}`).map(row => String(row['detail']));
         expect(plan.some(detail => detail.startsWith('SCAN p'))).toBe(true);
         expect(plan.filter(detail => /^SCAN (?:pt|price_point)\b/.test(detail))).toEqual([]);
+    });
+});
+
+describe('missingTables', () => {
+    test('names the tables a database without the migrations lacks, and none after them', async () => {
+        // This directory has no .sql files: an empty database, as before "Deploy Workers" ran
+        const empty = createD1Stub(new URL('.', import.meta.url));
+        await expect(missingTables(stubClient(empty))).resolves.toEqual(['pair', 'price_point', 'snapshot']);
+
+        await expect(missingTables(stubClient(createD1Stub(MIGRATIONS)))).resolves.toEqual([]);
     });
 });

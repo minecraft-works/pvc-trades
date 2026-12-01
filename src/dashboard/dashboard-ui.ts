@@ -67,9 +67,11 @@ export interface DashboardUIDependencies {
 export interface DashboardUIHandler {
     /**
      * Load baseline, compute diff, render banner (called after data load)
+     * @param options - What else to do
+     * @param options.saveSnapshot - Also save the trades as a baseline for later visits (current data only)
      * @returns Keys of trades that are new since the previous visit
      */
-    showDashboard: () => readonly string[];
+    showDashboard: (options: { readonly saveSnapshot: boolean }) => readonly string[];
     /** Toggle dashboard banner visibility */
     toggleDashboard: () => void;
     /** Dismiss (hide) the dashboard banner */
@@ -268,7 +270,7 @@ function appendDashboardSections(sectionsElement: Element, data: DashboardData, 
  *     snapshotStore,
  *     favoritesStore,
  * });
- * dashboardUI.showDashboard();
+ * dashboardUI.showDashboard({ saveSnapshot: true });
  * ```
  */
 export function createDashboardUIHandler(deps: DashboardUIDependencies): DashboardUIHandler {
@@ -320,7 +322,7 @@ export function createDashboardUIHandler(deps: DashboardUIDependencies): Dashboa
         document.querySelector('#dismiss-dashboard')?.addEventListener('click', dismissDashboardBanner);
     }
 
-    function showDashboard(): readonly string[] {
+    function showDashboard(options: { readonly saveSnapshot: boolean }): readonly string[] {
         const baseline = deps.snapshotStore.loadBaseline();
         const favorites = deps.favoritesStore.getAll();
         // Cross-currency estimates never count as price drops or watchlist hits (ADR-019)
@@ -334,7 +336,9 @@ export function createDashboardUIHandler(deps: DashboardUIDependencies): Dashboa
             DASHBOARD.PRICE_DROP_THRESHOLD,
         );
 
-        deps.snapshotStore.appendIfDue(deps.getAllTrades(), currentGetDeviation);
+        if (options.saveSnapshot) {
+            deps.snapshotStore.appendIfDue(deps.getAllTrades(), currentGetDeviation);
+        }
 
         const hasContent = dashboardData.watchlistHits.length > 0
             || dashboardData.newTradeKeys.length > 0

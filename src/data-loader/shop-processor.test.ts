@@ -3,6 +3,7 @@
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { SHOP_WORKER } from '../constants.js';
 import { createShopProcessor } from './shop-processor.js';
 import { type ShopWorkerRequest, toWorkerMessages } from './shop-worker-protocol.js';
 
@@ -75,10 +76,10 @@ describe('shop data processor', () => {
         expect(FakeWorker.started[0]?.terminated).toBe(false);
     });
 
-    test('processes on the main thread when the worker stays silent until the signal times out', async () => {
+    test('processes on the main thread when the worker stays silent for its own time limit', async () => {
         const process = createShopProcessor();
-        const result = process(PAYLOAD, [], timeoutSignal(WORKER_ANSWER_TIMEOUT_MS));
-        await vi.advanceTimersByTimeAsync(WORKER_ANSWER_TIMEOUT_MS);
+        const result = process(PAYLOAD, []);
+        await vi.advanceTimersByTimeAsync(SHOP_WORKER.PROCESS_TIMEOUT_MS);
 
         await expect(result).resolves.toMatchObject({ kind: 'processed', data: { trades: [] } });
         const worker = FakeWorker.started[0];
@@ -87,6 +88,20 @@ describe('shop data processor', () => {
         // Later requests skip the worker
         await expect(process(PAYLOAD, [], timeoutSignal(WORKER_ANSWER_TIMEOUT_MS))).resolves.toMatchObject({ kind: 'processed' });
         expect(worker?.requests).toHaveLength(1);
+    });
+
+    test("a timeout of the caller's signal (a slow refresh) rejects, and keeps the worker", async () => {
+        const process = createShopProcessor();
+        const result = process(PAYLOAD, [], timeoutSignal(WORKER_ANSWER_TIMEOUT_MS));
+        const rejected = expect(result).rejects.toMatchObject({ name: 'TimeoutError' });
+        await vi.advanceTimersByTimeAsync(WORKER_ANSWER_TIMEOUT_MS);
+
+        await rejected;
+        expect(FakeWorker.started[0]?.terminated).toBe(false);
+
+        fakeWorkers.answers = true;
+        await expect(process(PAYLOAD, [], timeoutSignal(WORKER_ANSWER_TIMEOUT_MS))).resolves.toMatchObject({ kind: 'processed' });
+        expect(FakeWorker.started[0]?.requests).toHaveLength(2);
     });
 
     test('gives up a request whose signal aborts for another reason, and keeps the worker', async () => {

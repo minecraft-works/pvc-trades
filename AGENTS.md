@@ -201,7 +201,10 @@ Rules:
 - **Service worker** (builds only, ADR-026): answers only the app shell,
   navigations and the shop data; everything else passes through. List a new
   endpoint in `sw-routes.test.ts`. Its version is the content hash of what it
-  precaches, so nothing in the bundle may depend on the commit.
+  precaches, so nothing in the bundle may depend on the commit. A page's first
+  shop data request gets its stored copy at once: code that must not act on
+  old data (the dashboard snapshot, cart links) waits for
+  `dataLoader.whenFresh()` / the startup tracker, not the first render.
 - **Coordinates:** nether × 8 = overworld. Normalise to overworld before any
   distance (`calculateRouteDistance`, ADR-008). Worlds:
   `'overworld' | 'the_nether' | 'the_end'`.
@@ -210,6 +213,8 @@ Rules:
   or body skips all processing. While hidden it pauses, or runs every 5 min
   when price alerts with notifications are on. Processing runs in a worker
   (ADR-032): anything it reads from stores must be sent in `PipelineSettings`.
+  The worker has its own time limit (`SHOP_WORKER.PROCESS_TIMEOUT_MS`); a
+  refresh's abort only cancels that request.
 - **Admin shops:** owner `ADMIN_SHOP_OWNER` (`Server Admins`), the server's
   spawn shops. Their `stock` is a placeholder for unlimited: rank by
   `getRealStock()`, never `displayStock` (ADR-024). The shops Worker in this
