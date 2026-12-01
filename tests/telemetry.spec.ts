@@ -62,7 +62,7 @@ test.describe('Anonymous reports', () => {
         // web-vitals reports CLS and INP again when the page is hidden again: each is sent once
         await leavePage(page);
         await leavePage(page);
-        const names = telemetryBeacons.flatMap(body => parseReport(body).e.map(event => event.n));
+        const names = telemetryBeacons.flatMap(body => parseReport(body).e.map(event => event['n']));
         expect(new Set(names).size).toBe(names.length);
     });
 

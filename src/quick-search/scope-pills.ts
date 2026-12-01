@@ -143,7 +143,7 @@ export function createScopePills(container: HTMLElement, deps: ScopePillsDeps): 
      * @param pill - Pill to remove
      */
     function removePill(pill: PillSpec): void {
-        const ids = [...container.querySelectorAll<HTMLElement>('[data-pill]')].map(element => element.dataset.pill);
+        const ids = [...container.querySelectorAll<HTMLElement>('[data-pill]')].map(element => element.dataset['pill']);
         const index = ids.indexOf(pill.id);
         pill.remove();
         const clears = [...container.querySelectorAll<HTMLElement>('.scope-pill-clear')];
@@ -173,7 +173,7 @@ export function createScopePills(container: HTMLElement, deps: ScopePillsDeps): 
  */
 export function handleFilterShortcut(event: KeyboardEvent, toggle: (key: keyof QuickFilters) => void): boolean {
     if (!event.altKey || event.ctrlKey || event.metaKey) { return false; }
-    const digit = /^Digit(?<n>\d)$/.exec(event.code)?.groups?.n;
+    const digit = /^Digit(?<n>\d)$/.exec(event.code)?.groups?.['n'];
     const spec = digit ? TRADE_FILTERS[Number(digit) - 1] : undefined;
     if (!spec) { return false; }
     toggle(spec.key);

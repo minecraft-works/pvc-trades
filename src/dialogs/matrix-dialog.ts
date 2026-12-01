@@ -309,7 +309,7 @@ export function renderExchangeMatrix(
             for (const element of container.querySelectorAll('.matrix-tab')) {
                 element.classList.toggle('matrix-tab--active', element === tab);
             }
-            const showFlips = tab.dataset.tab === 'flips';
+            const showFlips = tab.dataset['tab'] === 'flips';
             ratesPanel?.classList.toggle('hidden', showFlips);
             flipsPanel?.classList.toggle('hidden', !showFlips);
             if (showFlips && flips && flipsPanel && !flipsRendered) {

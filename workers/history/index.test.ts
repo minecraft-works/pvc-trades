@@ -166,7 +166,7 @@ describe('history worker', () => {
         await worker.fetch(request('item=elytra&currency=diamond'), env);
 
         const windowQuery = database.executed.find(sql => sql.includes('FROM snapshot')) ?? '';
-        const plan = database.rows(`EXPLAIN QUERY PLAN ${windowQuery}`).map(row => String(row.detail));
+        const plan = database.rows(`EXPLAIN QUERY PLAN ${windowQuery}`).map(row => String(row['detail']));
         expect(plan.filter(detail => detail.startsWith('SCAN snapshot'))).toEqual([]);
         expect(plan.some(detail => detail.includes('COVERING INDEX snapshot_model_ts'))).toBe(true);
     });
@@ -190,7 +190,7 @@ describe('history worker', () => {
             { pair_id: 1, ts: NOW },
             { pair_id: 2, ts: old },
         ]);
-        expect(database.rows('SELECT ts FROM snapshot ORDER BY ts').map(row => row.ts)).toEqual([old - DAY, old + DAY, NOW]);
+        expect(database.rows('SELECT ts FROM snapshot ORDER BY ts').map(row => row['ts'])).toEqual([old - DAY, old + DAY, NOW]);
     });
 
     test('retention reaches every pair in seven days, including the highest id', async () => {

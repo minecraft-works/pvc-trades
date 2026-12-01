@@ -140,17 +140,17 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
 
     function syncSelection(): void {
         for (const row of document.querySelectorAll<HTMLElement>(`#results .${CSS_CLASSES.TRADE_ROW}`)) {
-            setRowSelected(row, selection.has(row.dataset.tradeKey ?? ''));
+            setRowSelected(row, selection.has(row.dataset['tradeKey'] ?? ''));
         }
     }
 
     function selectRow(row: HTMLElement, mode: 'toggle' | 'range', from?: HTMLElement): void {
-        const key = row.dataset.tradeKey;
+        const key = row.dataset['tradeKey'];
         if (!key) { return; }
         if (mode === 'toggle') {
             selection.toggle(key);
         } else {
-            selection.selectRange(getKeyedResults().map(entry => entry.key), key, from?.dataset.tradeKey);
+            selection.selectRange(getKeyedResults().map(entry => entry.key), key, from?.dataset['tradeKey']);
         }
         syncSelection();
     }
@@ -186,21 +186,21 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
         row.setAttribute('role', 'row');
         // Focusable so the row's "open map" action works from the keyboard
         row.tabIndex = 0;
-        row.dataset.x = String(t.x);
-        row.dataset.y = String(t.y);
-        row.dataset.z = String(t.z);
-        row.dataset.world = t.world;
+        row.dataset['x'] = String(t.x);
+        row.dataset['y'] = String(t.y);
+        row.dataset['z'] = String(t.z);
+        row.dataset['world'] = t.world;
         getContextMenu().bind(row, result);
 
         const tradeKey = getTradeKey(t);
-        row.dataset.tradeKey = tradeKey;
+        row.dataset['tradeKey'] = tradeKey;
 
         const favorite = getFavoriteInfo(t, () => deps.getDeviation()(t));
         if (favorite.isFavorite) { row.classList.add('favorite'); }
         if (favorite.isDealAlert) { row.classList.add('deal-alert'); }
         if (deps.getNewTradeKeys().has(tradeKey)) {
             row.classList.add('new-item');
-            row.dataset.new = 'true';
+            row.dataset['new'] = 'true';
         }
         setRowSelected(row, selection.has(tradeKey));
 
