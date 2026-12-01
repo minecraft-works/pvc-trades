@@ -187,10 +187,13 @@ Everything besides the typed text that narrows the results: a **lens** and a **b
 A per-favorite deviation filter (e.g., ≤−25%). Only trades at or below this deviation level trigger a watchlist hit in the dashboard. Items with no threshold show all matching trades.
 
 ### Dashboard / Daily Deals
-A collapsible banner at the top of the page that shows changes since the user's last visit:
-- **New Trades**: Trades not present in the previous snapshot
-- **Price Drops**: Trades whose deviation improved by ≥5 percentage points
+A collapsible banner at the top of the page that shows what changed:
+- **New in the last 24 hours**: the **new trades** (below)
+- **Price Drops**: Trades whose deviation improved by ≥5 percentage points since the user's last visit (the baseline snapshot)
 - **Watchlist Deals**: Favorited items with matching trades, sorted by most decreased deviation
+
+### New Trades
+Trades in stock that appeared in the last 24 hours, marked 🆕 in the rows, listed by the "New (24 h)" filter and the dashboard. The history Worker's `/new-trades` provides them, the same on every device and after a reload: the hourly snapshot job records when each trade (by its **trade key**) was first seen; a trade back after being gone for 24 hours or more counts as new again, and the trades of the first run are a **baseline** that is never new. Trades a refresh adds during the visit are new at once. Without a history Worker, or while it fails, the app falls back to the trades missing from its baseline snapshot ([ADR-034](adr/034-new-trades-24h.md)).
 
 ### Snapshot
 A localStorage record of all trade deviations at a point in time. Used as a baseline for dashboard comparison.
@@ -225,7 +228,7 @@ A transformation applied to trade display:
 What an item's lore says about itself (`src/item-facts.ts`): the area a protection block covers (`32x32`, `Chunk`) and whether it only works in the Nether. Shown as a badge next to the name and matched by search (`32x32`, `nether`). Enchantments that only make an item glow (Lure on a protection block) are cosmetic: they are shown as "Glint effect" and do not split price keys.
 
 ### Trade Key
-A unique identifier for a trade (`getTradeKey()`, `src/trade-key.ts`): `x,y,z,world,result,cost`, followed by the amounts and a hash of lore and enchantments when known, e.g. `100,64,-200,overworld,Diamond,Shulker box|3:1#k2x9f1`. Used by the cart, navigation progress, snapshots, alerts and cart links.
+A unique identifier for a trade (`getTradeKey()`, `src/trade-key.ts`): `x,y,z,world,result,cost`, followed by the amounts and a hash of lore and enchantments when known, e.g. `100,64,-200,overworld,Diamond,Shulker box|3:1#k2x9f1`. Used by the cart, navigation progress, snapshots, alerts, cart links and the new trades of the history Worker (a change needs a `HISTORY_MODEL_VERSION` bump).
 
 ### Stored Copy
 The last shop data the service worker kept (Cache Storage `pvc-data-v1`, header `X-PVC-Stored-At`). The app opens with it at once and refreshes; when the network fails it shows "Offline · shop data from …". The daily-deals dashboard, its snapshot and opened cart links wait for that refresh ([ADR-026](adr/026-progressive-web-app.md)).

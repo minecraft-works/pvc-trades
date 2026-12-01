@@ -23,6 +23,7 @@ A web application for viewing and analyzing Minecraft shop trades with exchange 
 - **Flip Finder**: The **Flips** tab of the exchange-rates dialog (💱) lists items you can buy at one shop and sell to another player's shop for more, with the profit per trip; "Add both to cart" plans the route
 - **Price Alerts**: Give a watched item a target price and turn on its bell: a message appears when a shop offers it at or below that price, also as a system notification while the tab is in the background if you enable them. See [ADR-030](docs/adr/030-watchlist-alerts.md)
 - **Price History**: The trade details show the item's median price over the last 30 days and how it moved over the last hour, 24 hours and 7 days. Trades whose price moved at least 3 % since the previous hourly snapshot get a small arrow with the change after the item name (▼12% cheaper, ▲4% dearer) that opens the chart. See [ADR-029](docs/adr/029-price-history.md)
+- **New Trades**: Trades that appeared in the last 24 hours are marked 🆕, the "New (24 h)" filter lists them and the 📊 dashboard counts them per item; the same on every device and after a reload, from the hourly history. See [ADR-034](docs/adr/034-new-trades-24h.md)
 - **Share a Cart**: The Share button in the cart makes a link; whoever opens it sees the trades (and which prices changed) and chooses whether to import them. See [ADR-031](docs/adr/031-share-links.md)
 - **Installable and Offline**: Install the site as an app; it opens without a connection with the last shop data it saw, and says how old that data is. See [ADR-026](docs/adr/026-progressive-web-app.md)
 
@@ -42,7 +43,7 @@ A web application for viewing and analyzing Minecraft shop trades with exchange 
 | `Enter` | Result row | Open the shop on the map |
 | `+` | Result row | Add the trade to the cart |
 | `Esc` | Result row | Back to the Buying field |
-| `Alt+1` / `Alt+2` / `Alt+3` / `Alt+4` | Anywhere | Toggle "Deals only" (≤ −75%) / "Best per item" / "Shulkers" (only trades with a filled shulker box) / "New" (new since your last visit) |
+| `Alt+1` / `Alt+2` / `Alt+3` / `Alt+4` | Anywhere | Toggle "Deals only" (≤ −75%) / "Best per item" / "Shulkers" (only trades with a filled shulker box) / "New (24 h)" (trades that appeared in the last 24 hours) |
 | `Ctrl+Shift+X` | Anywhere | Swap the Buying and Paying terms and lenses |
 
 Put a name in double quotes (`"emerald"`) for an exact match: it matches Emerald but not Emerald block.
@@ -56,7 +57,7 @@ Put a name in double quotes (`"emerald"`) for an exact match: it matches Emerald
 - **Leaflet** for maps, loaded on demand
 - **Vitest** for unit tests, **Playwright-BDD** and Playwright for browser tests
 - **oxlint** and **ESLint 10** (typescript-eslint, SonarJS, Unicorn), stylelint, htmlhint, knip, dependency-cruiser
-- **Cloudflare Workers**: CORS proxies for the map server's shop and player data, a price history API on D1, and an anonymous telemetry endpoint
+- **Cloudflare Workers**: CORS proxies for the map server's shop and player data, a price history and new trades API on D1, and an anonymous telemetry endpoint
 
 ## Getting Started
 
@@ -208,7 +209,11 @@ history stays hidden and telemetry reports are dropped while those Workers answe
    (workflow_dispatch). It applies the D1 migrations before deploying, which must happen
    before the hourly *History Snapshot* workflow can write (until then it ends with a
    notice saying so instead of failing); later deploys run when
-   `workers/**` changes on `main`.
+   `workers/**` changes on `main` and apply new migrations first. The history Worker
+   serves `GET /history`, `/trends` and `/new-trades`; the last needs migration
+   `0003_trade_seen.sql` (ADR-034): until it is applied the snapshot job records only
+   the prices (with a notice), and its first run after that records every trade as a
+   baseline, so trades show as new from the second hourly run on.
 5. **Check the workers.dev subdomain:** the URLs assume the account's subdomain is
    `minecraft-works` (`*.minecraft-works.workers.dev`). It is hard-coded in the CSP in
    `index.html`, in `public/config.json` (and `src/map/players.ts`) and in the test
@@ -266,6 +271,7 @@ history stays hidden and telemetry reports are dropped while those Workers answe
 - [ADR-031: Share Links for Carts](docs/adr/031-share-links.md)
 - [ADR-032: Shop Data Processing in a Web Worker](docs/adr/032-shop-data-worker.md)
 - [ADR-033: Cascade Layers and Trusted Types](docs/adr/033-cascade-layers-and-trusted-types.md)
+- [ADR-034: New Trades in the Last 24 Hours](docs/adr/034-new-trades-24h.md)
 
 ## Troubleshooting
 
