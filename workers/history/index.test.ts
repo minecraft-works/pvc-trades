@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+import { trendOf } from '../../src/history/price-trend.js';
 import { createD1Stub, type D1Stub } from '../../tests/helpers/d1-stub.js';
 import worker from './index.js';
+import { trendPercent } from './trends.js';
 
 const DAY = 86_400;
 const NOW = 1_800_000_000 - (1_800_000_000 % 3600);
@@ -226,6 +228,130 @@ describe('history worker', () => {
 
         expect(database.rows('SELECT count(*) AS n FROM price_point')).toEqual([{ n: 2 }]);
         expect(database.executed.filter(sql => sql.startsWith('DELETE'))).toEqual([]);
+    });
+});
+
+function trendsRequest(init: RequestInit = {}, path = '/trends'): Request {
+    return new Request(`https://pvc-history.test${path}`, { headers: { Origin: SITE }, ...init });
+}
+
+// A pair in diamond with points `[ts, median, shops]`
+function pairWithShops(database: D1Stub, id: number, item: string, points: readonly (readonly [number, number | null, number])[]): void {
+    database.exec(`INSERT INTO pair(id, item, currency) VALUES (${String(id)}, '${item}', 'diamond')`);
+    for (const [ts, median, shops] of points) {
+        const value = median === null ? 'NULL' : String(median);
+        database.exec(`INSERT INTO price_point VALUES (${String(id)}, ${String(ts)}, ${value}, ${value}, 3, ${String(shops)})`);
+    }
+}
+
+describe('trends', () => {
+    /** The Worker keeps the latest trends per snapshot in memory: each test gets its own snapshot time */
+    let snapshotHour = 0;
+    function nextSnapshot(): number {
+        snapshotHour += 1;
+        return NOW + snapshotHour * 3600;
+    }
+
+    test('agrees with the chart in the trade details: trendOf over the 30-day history', async () => {
+        const { database, env } = setup();
+        const now = nextSnapshot();
+        snapshots(database, 0, now - 60 * DAY);
+        snapshots(database, 1, now - 50 * DAY, now);
+        const cases: readonly (readonly [string, readonly (readonly [number, number | null, number])[]])[] = [
+            ['falling', [[now - 40 * DAY, 15, 3], [now - 3 * DAY, 14, 3], [now - 3600, 13.2, 3]]],
+            ['rising', [[now - 10 * DAY, 10, 2], [now - DAY, 10.25, 2]]],
+            ['unchanged for long', [[now - 40 * DAY, 15, 3]]],
+            ['one median in the window', [[now - 40 * DAY, null, 0], [now - DAY, 15, 3]]],
+            ['too new', [[now - 3 * DAY, 10, 3], [now - DAY, 12, 3]]],
+            ['vanished', [[now - 10 * DAY, 10, 3], [now - DAY, null, 0]]],
+            ['too few shops', [[now - 10 * DAY, 10, 3], [now - DAY, 12, 1]]],
+            ['older model', [[now - 55 * DAY, 10, 3], [now - DAY, 12, 3]]],
+            ['after the snapshot', [[now - 10 * DAY, 10, 3], [now + 3600, 12, 3]]],
+        ];
+        for (const [index, [item, points]] of cases.entries()) { pairWithShops(database, index + 1, item, points); }
+
+        const response = await worker.fetch(trendsRequest(), env);
+        const body = await response.json() as { to: number; trends: Record<string, number> };
+
+        expect(response.status).toBe(200);
+        expect(body).toEqual({ to: now, trends: { 'falling|diamond': -12, 'rising|diamond': 2.5 } });
+        for (const [item] of cases) {
+            const history = await fetchJson(`item=${encodeURIComponent(item)}&currency=diamond&days=30`, env) as { to: number; points: [number, number | null, number | null, number, number][] };
+            const points = history.points.map(([ts, median, min, offers, shops]) => ({ ts, offers, shops, median: median ?? undefined, min: min ?? undefined }));
+            const trend = trendOf(points, { now: history.to, minShops: 2 });
+            expect(body.trends[`${item}|diamond`], item).toBe(trend === undefined ? undefined : Math.trunc(trend.changePct * 10) / 10 + 0);
+        }
+    });
+
+    test('truncates the change toward zero to one decimal', () => {
+        expect(trendPercent(100, 87.68)).toBe(-12.3);
+        expect(trendPercent(100, 102.99)).toBe(2.9);
+        expect(trendPercent(3, 3)).toBe(0);
+        expect(Object.is(trendPercent(100, 99.99), 0)).toBe(true);
+    });
+
+    test('is empty before the first snapshot', async () => {
+        const { env } = setup();
+
+        const response = await worker.fetch(trendsRequest(), env);
+
+        expect(await response.json()).toEqual({ to: 0, trends: {} });
+    });
+
+    test('is cacheable per snapshot and answers 304 to a current validator without reading the points', async () => {
+        const { database, env } = setup();
+        const now = nextSnapshot();
+        snapshots(database, 1, now);
+        const first = await worker.fetch(trendsRequest(), env);
+        const etag = first.headers.get('ETag') ?? '';
+        database.executed.length = 0;
+
+        const second = await worker.fetch(trendsRequest({ headers: { Origin: SITE, 'If-None-Match': etag } }), env);
+
+        expect(first.headers.get('Cache-Control')).toBe('public, max-age=900, stale-while-revalidate=3600');
+        expect(first.headers.get('Access-Control-Allow-Origin')).toBe(SITE);
+        expect(first.headers.get('Vary')).toBe('Origin');
+        expect(etag).toBe(`"${String(now)}-1"`);
+        expect(second.status).toBe(304);
+        expect(database.executed).toHaveLength(1);
+    });
+
+    test('reads the points once per snapshot', async () => {
+        const { database, env } = setup();
+        const now = nextSnapshot();
+        snapshots(database, 1, now - 10 * DAY, now);
+        pairWithShops(database, 1, 'elytra', [[now - 10 * DAY, 10, 3], [now - DAY, 12, 3]]);
+
+        await worker.fetch(trendsRequest(), env);
+        const again = await worker.fetch(trendsRequest({ headers: { Origin: 'http://localhost:5173' } }), env);
+
+        expect(await again.json()).toEqual({ to: now, trends: { 'elytra|diamond': 20 } });
+        expect(database.executed.filter(sql => sql.includes('FROM pair p'))).toHaveLength(1);
+    });
+
+    test('rejects a query string, other paths and methods', async () => {
+        const { env } = setup();
+
+        const query = await worker.fetch(trendsRequest({}, '/trends?v=2'), env);
+        const path = await worker.fetch(trendsRequest({}, '/trends/x'), env);
+        const post = await worker.fetch(trendsRequest({ method: 'POST' }), env);
+
+        expect(query.status).toBe(400);
+        expect(path.status).toBe(404);
+        expect(post.status).toBe(405);
+        expect(post.headers.get('Allow')).toBe('GET, OPTIONS');
+    });
+
+    test('walks the pairs with primary-key lookups instead of scanning every price point', async () => {
+        const { database, env } = setup();
+        snapshots(database, 1, nextSnapshot());
+
+        await worker.fetch(trendsRequest(), env);
+
+        const query = database.executed.find(sql => sql.includes('FROM pair p')) ?? '';
+        const plan = database.rows(`EXPLAIN QUERY PLAN ${query}`).map(row => String(row['detail']));
+        expect(plan.some(detail => detail.startsWith('SCAN p'))).toBe(true);
+        expect(plan.filter(detail => /^SCAN (?:cur|price_point)\b/.test(detail))).toEqual([]);
     });
 });
 
