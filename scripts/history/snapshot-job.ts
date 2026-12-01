@@ -48,7 +48,7 @@ function toMarketRow(row: Readonly<Record<string, unknown>>): MarketRow | undefi
     if (typeof item !== 'string' || typeof currency !== 'string' || typeof offers !== 'number' || typeof shops !== 'number') {
         return undefined;
     }
-    return { item, currency, offers, shops, median: numberOrUndefined(row.median), min: numberOrUndefined(row.min) };
+    return { item, currency, offers, shops, median: numberOrUndefined(row['median']), min: numberOrUndefined(row['min']) };
 }
 
 /**
@@ -60,7 +60,7 @@ function toMarketRow(row: Readonly<Record<string, unknown>>): MarketRow | undefi
  */
 async function readPrevious(client: D1Client, model: number): Promise<{ previous: ReadonlyMap<string, MarketRow>; keyframe: boolean }> {
     const [latest] = await client.query('SELECT model FROM snapshot ORDER BY ts DESC LIMIT 1');
-    if (latest?.model !== model) { return { previous: new Map(), keyframe: true }; }
+    if (latest?.['model'] !== model) { return { previous: new Map(), keyframe: true }; }
     // CROSS JOIN fixes the join order (D1 has no ANALYZE statistics): walk the pairs and look up
     // each pair's latest point in the primary key, instead of scanning every price point
     const rows = await client.query(`SELECT p.item AS item, p.currency AS currency, pt.median AS median, pt.min AS min,

@@ -44,7 +44,7 @@ function thresholdOptions(selected: string): TemplateResult {
 function createFavoriteItemElement(fav: FavoriteItem, currencies: readonly string[]): HTMLDivElement {
     const item = document.createElement('div');
     item.className = 'favorites-item';
-    item.dataset.item = fav.itemName;
+    item.dataset['item'] = fav.itemName;
 
     const thresholdValue = fav.maxDeviation === undefined ? '' : String(fav.maxDeviation);
     const thresholdText = fav.maxDeviation === undefined ? '' : `≤${fav.maxDeviation}%`;

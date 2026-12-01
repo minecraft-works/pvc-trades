@@ -138,10 +138,10 @@ describe('buildBatch', () => {
 
         const batch = parse(buildBatch(CONTEXT, { vitals, errors }));
 
-        expect(batch.e.filter(event => event.t === 'err').length).toBeLessThanOrEqual(RUM_BUFFER.MAX_ERRORS);
+        expect(batch.e.filter(event => event['t'] === 'err').length).toBeLessThanOrEqual(RUM_BUFFER.MAX_ERRORS);
         expect(batch.e.length).toBeLessThanOrEqual(RUM.MAX_EVENTS);
-        expect(batch.e.filter(event => event.m === 'ext')).toEqual([]);
-        expect(batch.e.filter(event => event.m === 'Cannot read …')).toHaveLength(1);
+        expect(batch.e.filter(event => event['m'] === 'ext')).toEqual([]);
+        expect(batch.e.filter(event => event['m'] === 'Cannot read …')).toHaveLength(1);
     });
 
     test('leaves out a connection, navigation type or build id that is not on the list', () => {
@@ -180,7 +180,7 @@ describe('buildBatch', () => {
 
             expect(Object.keys(batch).toSorted((a, b) => a.localeCompare(b))).toEqual(['b', 'c', 'd', 'e', 'nav', 'v']);
             for (const event of batch.e) {
-                expect(Object.keys(event).toSorted((a, b) => a.localeCompare(b))).toEqual(event.t === 'vital' ? ['n', 'r', 't', 'v'] : ['k', 'm', 'src', 't']);
+                expect(Object.keys(event).toSorted((a, b) => a.localeCompare(b))).toEqual(event['t'] === 'vital' ? ['n', 'r', 't', 'v'] : ['k', 'm', 'src', 't']);
             }
         });
     });

@@ -43,7 +43,7 @@ export function cleanLoreLine(line: string): string {
 
 function getProtectedArea(text: string): string | undefined {
     const area = AREA_PATTERN.exec(text)?.groups;
-    if (area?.width && area.depth) { return `${area.width}x${area.depth}`; }
+    if (area?.['width'] && area['depth']) { return `${area['width']}x${area['depth']}`; }
     return CHUNK_PATTERN.test(text) ? 'Chunk' : undefined;
 }
 

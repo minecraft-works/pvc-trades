@@ -74,8 +74,8 @@ export function createTableHeader(deps: TableHeaderDeps): TableHeader {
     function updateSortArrows(): void {
         const [primaryColumn, primaryDirection] = [...deps.getActiveSorts().entries()][0] ?? [];
         for (const element of document.querySelectorAll<HTMLElement>('#table-header .header')) {
-            const label = element.dataset.label ?? '';
-            const col = element.dataset.col ?? '';
+            const label = element.dataset['label'] ?? '';
+            const col = element.dataset['col'] ?? '';
             const arrow = getArrow(col);
             element.textContent = RIGHT_ALIGNED_COLS.has(col) ? arrow + label : label + arrow;
             element.classList.toggle('active-sort', isSortColumn(col) && deps.getActiveSorts().has(col));
@@ -89,7 +89,7 @@ export function createTableHeader(deps: TableHeaderDeps): TableHeader {
     function bindToggles(header: HTMLElement): void {
         for (const element of header.querySelectorAll<HTMLElement>('.header')) {
             onActivate(element, () => {
-                const col = element.dataset.col ?? '';
+                const col = element.dataset['col'] ?? '';
                 if (isSortColumn(col)) { deps.sortByColumn(col); }
             });
         }

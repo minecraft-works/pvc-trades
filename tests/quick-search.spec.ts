@@ -740,7 +740,7 @@ test.describe('Shulker box costs', () => {
         expect(costs.toSorted((a, b) => a.localeCompare(b))).toEqual(['Cobblestone', 'Stone']);
         await expect(page.locator(`${ROW} .cost-amt`)).toHaveText(['1728', '1728']);
 
-        const keys = await page.locator(ROW).evaluateAll(rows => rows.map(row => (row as HTMLElement).dataset.tradeKey));
+        const keys = await page.locator(ROW).evaluateAll(rows => rows.map(row => (row as HTMLElement).dataset['tradeKey']));
         expect(new Set(keys).size).toBe(2);
     });
 

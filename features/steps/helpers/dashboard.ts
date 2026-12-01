@@ -153,9 +153,9 @@ export function wrapAsHistory(snapshot: object): object {
  */
 export function extractSnapshots(parsed: Record<string, unknown>): { timestamp: number; trades: Record<string, { deviationPercent?: number; stock: number }> }[] {
     // Compact format: { keys: string[], snapshots: [{ t, v }] }
-    if (Array.isArray(parsed.keys) && Array.isArray(parsed.snapshots)) {
-        const keys = parsed.keys as string[];
-        return (parsed.snapshots as { t: number; v: [number | null, number][] }[]).map((cs) => {
+    if (Array.isArray(parsed['keys']) && Array.isArray(parsed['snapshots'])) {
+        const keys = parsed['keys'] as string[];
+        return (parsed['snapshots'] as { t: number; v: [number | null, number][] }[]).map((cs) => {
             const trades: Record<string, { deviationPercent?: number; stock: number }> = {};
             for (const [index, key] of keys.entries()) {
                 const value = cs.v[index];
@@ -169,8 +169,8 @@ export function extractSnapshots(parsed: Record<string, unknown>): { timestamp: 
     }
 
     // History format: { snapshots: [{ timestamp, trades }] }
-    if (Array.isArray(parsed.snapshots)) {
-        return parsed.snapshots as { timestamp: number; trades: Record<string, { deviationPercent?: number; stock: number }> }[];
+    if (Array.isArray(parsed['snapshots'])) {
+        return parsed['snapshots'] as { timestamp: number; trades: Record<string, { deviationPercent?: number; stock: number }> }[];
     }
 
     // Legacy single: { timestamp, trades }

@@ -190,7 +190,7 @@ test.describe('Progressive Web App', () => {
 
         const toast = page.locator('#toast-region .toast');
         await expect(toast).toHaveText(/A new version is available/);
-        await page.evaluate(() => { document.body.dataset.beforeUpdate = 'yes'; });
+        await page.evaluate(() => { document.body.dataset['beforeUpdate'] = 'yes'; });
         await toast.getByRole('button', { name: 'Reload' }).click();
 
         // The page reloads under the new version, whose activation drops the old shell

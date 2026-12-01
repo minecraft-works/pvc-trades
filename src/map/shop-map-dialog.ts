@@ -133,7 +133,7 @@ function findMapElements(): MapElements | undefined {
 function setupCloseButton(dialog: HTMLDialogElement): void {
     const closeButton = dialog.querySelector<HTMLElement>('#close-map');
     if (closeButton && !Object.hasOwn(closeButton.dataset, 'initialized')) {
-        closeButton.dataset.initialized = 'true';
+        closeButton.dataset['initialized'] = 'true';
         closeButton.addEventListener('click', () => dialog.close());
     }
 }

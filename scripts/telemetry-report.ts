@@ -10,8 +10,8 @@
  */
 import { z } from 'zod/mini';
 
-const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
-const token = process.env.CF_ANALYTICS_TOKEN;
+const accountId = process.env['CLOUDFLARE_ACCOUNT_ID'];
+const token = process.env['CF_ANALYTICS_TOKEN'];
 if (!accountId || !token) {
     console.error('Set CLOUDFLARE_ACCOUNT_ID and CF_ANALYTICS_TOKEN (permission: Account Analytics: Read).');
     process.exit(1);
