@@ -68,7 +68,7 @@ function isOneOf(value: unknown, allowed: ReadonlySet<string>): value is string 
 
 function parseContext(report: Record<string, unknown>): ReportContext | undefined {
     const { b, d, c, nav } = report;
-    if (report.v !== FORMAT_VERSION || typeof b !== 'string' || !BUILD_ID.test(b) || !isOneOf(d, DEVICES)) {
+    if (report['v'] !== FORMAT_VERSION || typeof b !== 'string' || !BUILD_ID.test(b) || !isOneOf(d, DEVICES)) {
         return undefined;
     }
     return {
@@ -124,10 +124,10 @@ function toDataPoints(body: string): DataPoint[] | undefined {
     } catch {
         return undefined;
     }
-    if (!isRecord(report) || !Array.isArray(report.e)) { return undefined; }
+    if (!isRecord(report) || !Array.isArray(report['e'])) { return undefined; }
     const context = parseContext(report);
     if (!context) { return undefined; }
-    return report.e
+    return report['e']
         .slice(0, MAX_EVENTS)
         .map((event: unknown) => toDataPoint(context, event))
         .filter((point): point is DataPoint => point !== undefined);

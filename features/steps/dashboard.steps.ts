@@ -180,7 +180,7 @@ Then('the new trades section should list {string} and {string}', async ({ page }
 Then('only the 2 trades missing from the previous snapshot should be listed', async ({ page }) => {
     const rows = page.locator(TRADE_ROW_SELECTOR);
     await expect(rows).toHaveCount(2);
-    const keys = await rows.evaluateAll(elements => elements.map(element => (element as HTMLElement).dataset.tradeKey ?? ''));
+    const keys = await rows.evaluateAll(elements => elements.map(element => (element as HTMLElement).dataset['tradeKey'] ?? ''));
     const expected = [MOCK_TRADE_KEYS.cheapDiamonds, MOCK_TRADE_KEYS.ironWorks];
     expect(keys.toSorted((a, b) => a.localeCompare(b))).toEqual(expected.toSorted((a, b) => a.localeCompare(b)));
 });

@@ -91,7 +91,7 @@ export function createFavoritesListInput(deps: FavoritesListInputDeps): Favorite
      * @param itemRow - The favorites row element containing the renamed item and threshold inputs
      */
     function saveEdit(itemRow: HTMLElement): void {
-        const originalName = itemRow.dataset.item;
+        const originalName = itemRow.dataset['item'];
         if (!originalName) { return; }
         const { itemName, maxDeviation } = readFavoriteRow(itemRow);
         const targetFields = readTargetFields(itemRow);
@@ -137,7 +137,7 @@ export function createFavoritesListInput(deps: FavoritesListInputDeps): Favorite
         if (!(event.target instanceof HTMLElement)) { return; }
         const target = event.target;
         const itemRow = target.closest('.favorites-item');
-        const itemName = target.dataset.item;
+        const itemName = target.dataset['item'];
 
         if (target.classList.contains('remove-favorite') && itemName) {
             favoritesStore.remove(itemName);

@@ -125,7 +125,7 @@ export function openDialog(dialogOrId: HTMLDialogElement | string, prepare?: () 
     if (dialog.open) { return; }
 
     const opener = document.activeElement;
-    const tradeKey = opener?.closest<HTMLElement>('[data-trade-key]')?.dataset.tradeKey;
+    const tradeKey = opener?.closest<HTMLElement>('[data-trade-key]')?.dataset['tradeKey'];
     setupDialogBackdropClose(dialog);
     dialog.showModal();
     if (document.activeElement === dialog || !dialog.contains(document.activeElement)) {
