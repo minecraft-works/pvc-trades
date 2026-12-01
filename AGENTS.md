@@ -212,7 +212,8 @@ Rules:
   visible: never overlapping, 30 s timeout, and an unchanged ETag/Last-Modified
   or body skips all processing. While hidden it pauses, or runs every 5 min
   when price alerts with notifications are on. Processing runs in a worker
-  (ADR-032): anything it reads from stores must be sent in `PipelineSettings`.
+  (ADR-032): anything it reads from stores must be sent in `PipelineSettings`
+  and be loaded before the first processing.
   The worker has its own time limit (`SHOP_WORKER.PROCESS_TIMEOUT_MS`); a
   refresh's abort only cancels that request.
 - **Admin shops:** owner `ADMIN_SHOP_OWNER` (`Server Admins`), the server's
