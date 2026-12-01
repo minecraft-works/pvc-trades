@@ -27,8 +27,8 @@ import type {
 } from '../types.js';
 import { MappingRuleSchema } from '../types.js';
 import { restoreValuation, type Valuation } from '../valuation/valuation-model.js';
-import { formatDataTime, type FreshnessState, freshnessText, storedTime } from './data-source.js';
-import { fetchShopPayload, getValidator, reuseInFlight } from './shop-fetch.js';
+import { formatDataTime, type FreshnessState, freshnessText } from './data-source.js';
+import { fetchInitialShopData, fetchShopPayload, type InitialShopData, reuseInFlight } from './shop-fetch.js';
 import { createShopProcessor } from './shop-processor.js';
 import type { ProcessedShopData } from './shop-worker-protocol.js';
 import { createStartupTracker, type DataSource } from './startup-tracker.js';
@@ -267,7 +267,8 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
         const results = deps.getElement('results');
         const retryLoad = (): void => {
             replaceContent(results, html`<div class="no-results" role="row"><p role="gridcell">Loading…</p></div>`);
-            void loadShops();
+            // Network first: the service worker's stored copy may be what failed
+            void loadShops('no-cache');
         };
         // A message inside the trade grid is a row with one cell
         replaceContent(results, html`
@@ -282,39 +283,30 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
     /**
      * Fetch everything the first render needs. Only the shop data waits for
      * the config (it has the data URL); the other files load alongside it.
-     * @returns Shop data body, its cache validator and stored time (see {@link storedTime}), processed data and mapping rules
+     * @param cache - Cache mode of the shop data request (see {@link fetchInitialShopData})
+     * @returns Shop data (see {@link InitialShopData}) and mapping rules
      */
-    async function fetchInitialData(): Promise<{ payload: string; validator: string | undefined; storedAt: Readonly<Date> | undefined; data: ProcessedShopData; rules: MappingRule[] }> {
-        const mappingRequest = fetch('trade_conversions.json');
-        const dataRequest = loadConfig().then(() => fetch(getConfig().dataUrl));
-        const [dataResponse, mappingResponse] = await Promise.all([
-            dataRequest,
-            mappingRequest,
-            loadFixedRatios(),
-            loadBaseItems(),
-        ]);
-
-        if (!dataResponse.ok || !mappingResponse.ok) {
+    async function fetchInitialData(cache: RequestCache): Promise<InitialShopData<ProcessedShopData> & { rules: MappingRule[] }> {
+        const rulesRequest = fetch('trade_conversions.json').then(async (response): Promise<MappingRule[]> => {
+            const parsed = z.array(MappingRuleSchema).safeParse(response.ok ? await response.json() : undefined);
+            if (!parsed.success) { throw new Error('Invalid mapping rules format'); }
+            return parsed.data;
+        });
+        const process = async (payload: string): Promise<ProcessedShopData | undefined> => {
+            const processed = await processPayload(payload, await rulesRequest, AbortSignal.timeout(SHOP_WORKER.FIRST_LOAD_TIMEOUT_MS));
+            return processed.kind === 'processed' ? processed.data : undefined;
+        };
+        const dataRequest = loadConfig().then(() => fetchInitialShopData({
+            url: getConfig().dataUrl,
+            fetch: (input, init) => fetch(input, init),
+            cache,
+            process,
+        }));
+        const [shops, rules] = await Promise.all([dataRequest, rulesRequest, loadFixedRatios(), loadBaseItems()]);
+        if (!shops) {
             throw new Error('Failed to load shop data');
         }
-
-        const payload = await dataResponse.text();
-        const mappingJson: unknown = await mappingResponse.json();
-        const mappingParsed = z.array(MappingRuleSchema).safeParse(mappingJson);
-        const processed = mappingParsed.success
-            ? await processPayload(payload, mappingParsed.data, AbortSignal.timeout(SHOP_WORKER.FIRST_LOAD_TIMEOUT_MS))
-            : undefined;
-
-        if (!mappingParsed.success || processed?.kind !== 'processed') {
-            throw new Error('Invalid shop data or mapping rules format');
-        }
-        return {
-            payload,
-            validator: getValidator(dataResponse.headers),
-            storedAt: storedTime(dataResponse.headers, Date.now()),
-            data: processed.data,
-            rules: mappingParsed.data,
-        };
+        return { ...shops, rules };
     }
 
     /** Refresh in the background while the page is visible, without overlapping refreshes */
@@ -332,9 +324,13 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
         }
     }
 
-    async function loadShops(): Promise<void> {
+    /**
+     * Load everything and show the trades, or a load error with Retry
+     * @param cache - Cache mode of the shop data request: `default` takes the service worker's stored copy at once
+     */
+    async function loadShops(cache: RequestCache = 'default'): Promise<void> {
         try {
-            const initial = await fetchInitialData();
+            const initial = await fetchInitialData(cache);
             lastPayload = initial.payload;
             lastValidator = initial.validator;
             mappingRules = initial.rules;
