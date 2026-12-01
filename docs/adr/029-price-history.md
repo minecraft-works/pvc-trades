@@ -56,7 +56,9 @@ independent shops have no trusted median and are not recorded. Names are the
 lowercase valuation names (e.g. `elytra`, `diamond sword [sharpness 5]`), at
 most 128 characters.
 
-Aggregated public prices only: no owners, shop names or coordinates.
+Aggregated public prices only: no owners, shop names or coordinates. (The
+new trades of ADR-034 record trade keys, which hold the shop's coordinates
+and item names as the public feed does; still no owners.)
 
 ### 3. Data model: change-only step series
 
@@ -66,6 +68,8 @@ primary key `(pair_id, ts)`, no other index) and `snapshot(ts, model, trades,
 pairs, changed)`. `0002_snapshot_model_index.sql` adds `snapshot(model, ts)`,
 so the Worker finds the first and latest snapshot of a model with two index
 lookups instead of scanning the snapshots on every uncached request.
+`0003_trade_seen.sql` adds the new trades' table (ADR-034), which the job
+writes before the snapshot row.
 
 - A point holds from its `ts` (hour-aligned unix seconds) until the next point
   of the same pair. Missed runs only lower the resolution.
@@ -93,6 +97,8 @@ with every snapshot. When the base units or the valuation change, bump it
 together with `STORAGE_KEYS.SNAPSHOT` (ADR-018): the next run writes every pair
 (a keyframe) and the API only returns points from the first snapshot of the
 current model on. The history restarts; older medians are not comparable.
+Bump it too when `getTradeKey()` changes: the next run records every trade
+under its new key as baseline, not as new (ADR-034).
 
 ### 5. API
 
@@ -181,10 +187,12 @@ take out the repeated currency names, and it needs no nesting to look up).
   isolate) reads D1 at most once per snapshot per isolate.
 - Size: ~30 bytes per pair that moved, before compression.
 
-The client (`app/price-trends.ts`) loads the on-demand chunk `trends-client`
-(fetch, zod/mini validation, arrows, schedule; ~0.9 kB gzip) after the first
+The client (`app/history-updates.ts`, formerly `app/price-trends.ts`) loads
+the on-demand chunk `history-lazy` (fetch, zod/mini validation, arrows,
+schedule; with the new trades' client of ADR-034 since 2026-12) after the first
 data load and starts the updates once. They run on the page's visibility
-poller (`polling/visibility-poller.ts`, a check a minute, none while hidden):
+poller (`polling/visibility-poller.ts`, a check a minute, none while hidden),
+through `history/snapshot-updates.ts`, which `/new-trades` shares:
 
 - The first fetch is at once; the next at the expected time of the next
   snapshot, `to` + 1 hour + 22 minutes (snapshots are stamped with their hour
@@ -208,6 +216,13 @@ by 0.19 kB brotli for the first arrows and stays within the budget (ADR-021).
 A failed fetch or an invalid answer leaves the rows without arrows until the
 next try.
 
+### 5c. New trades
+
+`GET /new-trades` → `{ since, to, keys }`: the trades in stock that appeared
+in the 24 hours up to the latest snapshot, keyed like the rows; cached like
+`/trends`. The job records them in `trade_seen`, writing only the trades
+that appeared or went. See ADR-034.
+
 ### 6. Retention
 
 The Worker's Cron runs hourly (`20 * * * *`); retention runs only in the
@@ -219,7 +234,8 @@ the model starts). `price_point` has no index on `ts`, so a full scan would
 read every row; each run handles one seventh of the pairs (the `pair_id` range
 `(n × size, (n + 1) × size]`, ids start at 1; a primary-key range scan) and
 the run does nothing until the oldest snapshot is older than the retention
-period.
+period. The same run deletes the new trades' rows of trades gone for more
+than 30 days (ADR-034).
 
 ### 6b. Workflow keep-alive
 
