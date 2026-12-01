@@ -1,6 +1,7 @@
 /**
  * Trade keys: the stable identity of a trade (cart, navigation progress,
- * snapshots, table rows).
+ * snapshots, table rows, and the history Worker's new trades: a change of the
+ * key needs a `HISTORY_MODEL_VERSION` bump, ADR-034).
  *
  * @module trade-key
  */

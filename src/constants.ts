@@ -99,7 +99,7 @@ export const STORAGE_KEYS = {
 export const DASHBOARD = {
     /** Minimum deviation improvement (percentage points) to count as a price drop */
     PRICE_DROP_THRESHOLD: 5,
-    /** Maximum distinct items listed in the "New Trades" section */
+    /** Maximum distinct items listed in the "New in the last 24 hours" section */
     MAX_NEW_ITEMS: 24,
     /** Target baseline age: compare against a snapshot ~24h old */
     BASELINE_TARGET_AGE_MS: 24 * 60 * 60 * 1000,
@@ -277,17 +277,24 @@ export const HISTORY_SNAPSHOT = {
     ROWS_PER_STATEMENT: 500,
     /** Longer item or currency names are not recorded; the history Worker rejects them too */
     MAX_NAME_LENGTH: 128,
+    /** A trade back after being gone this long (seconds) is new again; a shorter gap keeps its first sighting (ADR-034) */
+    TRADE_RETURN_S: 86_400,
+    /** Fewer in-stock trades than this share of the recorded ones looks like a broken feed: no trade is recorded */
+    MIN_PRESENT_SHARE: 0.5,
+    /** More new trades than this share of the in-stock ones is a re-keying or the first run: recorded as baseline, not new */
+    MAX_NEW_SHARE: 0.5,
 } as const;
 
 /**
  * Version of the base-unit and valuation model behind the recorded prices. Bump
  * it together with `STORAGE_KEYS.SNAPSHOT` when that model changes: the history
- * restarts, as older medians are not comparable. workers/history/index.ts has a
- * copy that must match.
+ * restarts, as older medians are not comparable. Bump it too when `getTradeKey()`
+ * changes: the next snapshot records every trade under its new key as baseline,
+ * not as new (ADR-034). workers/history/index.ts has a copy that must match.
  */
 export const HISTORY_MODEL_VERSION = 1;
 
-/** The price trends: the arrows in the trade rows (app/price-trends.ts) and the trade details (ADR-029) */
+/** The price trends: the arrows in the trade rows (app/history-updates.ts) and the trade details (ADR-029) */
 export const PRICE_TRENDS = {
     /** The trade details also show the change over this many days (and over 24 hours) */
     DAYS: 7,
