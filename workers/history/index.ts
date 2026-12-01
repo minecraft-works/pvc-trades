@@ -3,8 +3,9 @@
  *
  * Read-only API over the price history in D1 (ADR-029). The hourly snapshot
  * job (scripts/history-snapshot.ts, run by GitHub Actions) writes the data;
- * this Worker only reads it, plus a daily retention Cron that deletes old
- * points with plain SQL.
+ * this Worker only reads it, plus an hourly Cron: a daily retention run
+ * that deletes old points with plain SQL, and a keep-alive that restarts the
+ * snapshot workflow when GitHub turned it off (keep-alive.ts).
  *
  * `GET /history?item=<name>&currency=<name>&days=<7|30|90|365>`
  * → `{ item, currency, from, to, points: [[ts, median|null, min|null, offers, shops], …] }`
@@ -19,6 +20,8 @@
  *
  * Deploy: `cd workers/history && npx wrangler d1 migrations apply pvc-history --remote && npx wrangler deploy`
  */
+
+import { keepSnapshotsRunning } from './keep-alive.js';
 
 /** The part of a D1 prepared statement used here */
 export interface D1PreparedStatement {
@@ -37,6 +40,10 @@ export interface Env {
     DB: D1Database;
     /** Comma-separated origins allowed to read the API from a browser */
     ALLOWED_ORIGINS: string;
+    /** `owner/name` of the repository with the snapshot workflow (keep-alive.ts) */
+    GITHUB_REPOSITORY?: string;
+    /** Secret: fine-grained token with "Actions: write" on that repository; unset turns the keep-alive off */
+    GITHUB_DISPATCH_TOKEN?: string;
 }
 
 /** Version of the valuation model; must match HISTORY_MODEL_VERSION in src/constants.ts */
@@ -57,6 +64,9 @@ const RETENTION_DAYS = 730;
 
 /** The retention Cron cleans one of this many slices of the pairs per day, to bound D1 reads */
 const RETENTION_SLICES = 7;
+
+/** The Cron runs hourly (for the keep-alive); retention runs in this hour (UTC) only */
+const RETENTION_HOUR_UTC = 3;
 
 const SECONDS_PER_DAY = 86_400;
 const ALLOWED_METHODS = 'GET, OPTIONS';
@@ -318,6 +328,15 @@ export default {
     },
 
     async scheduled(controller: { scheduledTime: number }, env: Env): Promise<void> {
-        await applyRetention(env.DB, Math.floor(controller.scheduledTime / 1000));
+        const now = Math.floor(controller.scheduledTime / 1000);
+        try {
+            const outcome = await keepSnapshotsRunning(env, now);
+            if (outcome === 'dispatched') { console.log('Snapshot workflow was turned off for inactivity: turned on and started'); }
+        } catch (error) {
+            console.error('Snapshot workflow keep-alive failed:', error);
+        }
+        if (new Date(controller.scheduledTime).getUTCHours() === RETENTION_HOUR_UTC) {
+            await applyRetention(env.DB, now);
+        }
     },
 };

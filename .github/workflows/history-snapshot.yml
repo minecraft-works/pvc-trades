@@ -3,7 +3,9 @@ name: History Snapshot
 # Records the price history (ADR-029): every hour, compute the median unit
 # price of every item per currency from the live shop data and write the
 # changed rows to the pvc-history D1 database. Skipped (not failed) while the
-# Cloudflare credentials are not configured.
+# Cloudflare credentials are not configured. GitHub turns this schedule off
+# after 60 days without repository activity; the history Worker's hourly Cron
+# then turns it on again and starts a run (keep-alive, ADR-029).
 on:
   schedule:
     - cron: '17 * * * *'

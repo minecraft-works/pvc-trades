@@ -18,7 +18,7 @@ the account:
 |---|---|---|
 | CPU per request / per Cron run | 10 ms | Parsing the ~2–3 MB feed alone takes longer: no Worker may valuate shop data |
 | Requests | 100k/day per account | The history API must be cheap and cacheable |
-| Cron Triggers | 5 per account | One is enough (retention) |
+| Cron Triggers | 5 per account | One is enough (hourly: retention and the workflow keep-alive) |
 | D1 | 5 GB, 5M rows read/day, 100k rows written/day | Write only what changed; bound full scans |
 
 ## Decision
@@ -34,8 +34,9 @@ the account:
   `HISTORY_DATABASE_ID`. Without them the workflow is skipped, not failed.
   `concurrency: history-snapshot` keeps runs from overlapping. `--dry-run`
   computes the summary without credentials and writes nothing.
-- **Worker** `workers/history` (`pvc-history`): read-only API plus a daily
-  retention Cron. It never parses shop data, so it stays far below 10 ms.
+- **Worker** `workers/history` (`pvc-history`): read-only API plus an hourly
+  Cron (daily retention, and the workflow keep-alive below). It never parses
+  shop data, so it stays far below 10 ms.
 - The valuation code runs in Node because `src/valuation/` imports the three
   config stores directly (not the stores barrel) and those stores have a
   public `set()` for data read from disk. A dependency-cruiser rule
@@ -118,7 +119,8 @@ with the most offers now (for a later watchlist trend).
 
 ### 6. Retention
 
-The Worker's Cron (`20 3 * * *`) deletes points older than 730 days, except
+The Worker's Cron runs hourly (`20 * * * *`); retention runs only in the
+03:xx UTC run, so its work stays bounded as before. It deletes points older than 730 days, except
 the point that holds at the cutoff (the latest at or before it: it is the step
 at the start of any retained window, and each pair's latest point when nothing
 changed since), and old snapshots except each model's first (it marks where
@@ -127,6 +129,26 @@ read every row; each run handles one seventh of the pairs (the `pair_id` range
 `(n × size, (n + 1) × size]`, ids start at 1; a primary-key range scan) and
 the run does nothing until the oldest snapshot is older than the retention
 period.
+
+### 6b. Workflow keep-alive
+
+GitHub turns off the schedules of a public repository after 60 days without
+activity, and the history would silently stop. The same hourly Cron
+(`workers/history/keep-alive.ts`) reads the latest snapshot time (one indexed
+D1 read); when it is older than 3 hours it asks GitHub's REST API for the
+workflow's state, and only when that is `disabled_inactivity` it turns the
+workflow on again (`PUT …/enable`; a turned-off workflow can't be dispatched)
+and starts a run (`workflow_dispatch` on `main`). A workflow that is on (its
+runs may be failing: that shows in Actions and the failure mail) or that
+someone turned off on purpose is left alone, so the keep-alive never doubles
+failing runs. It needs the Worker secret `GITHUB_DISPATCH_TOKEN` (a
+fine-grained token with *Actions: read and write* on this repository) and the
+`GITHUB_REPOSITORY` var; without the secret it does nothing. A GitHub API
+error is logged and doesn't stop the retention.
+
+Reusing the existing Cron (made hourly) instead of adding a second one keeps
+the account at one of its five Cron Triggers. A daily check would also work,
+but would leave up to a day's gap after GitHub turns the schedule off.
 
 ### 7. UI
 
@@ -162,7 +184,9 @@ the watchlist can show trend arrows later. Initial bundle: +0.08 kB brotli.
 - A feed that fails validation fails the job and writes nothing; GitHub sends
   the workflow failure mail.
 - About 5–15k changed rows a day (~150 MB a year), well within D1 Free.
-- One of the account's five Cron Triggers is used.
+- One of the account's five Cron Triggers is used (hourly).
+- Optional: `cd workers/history && npx wrangler secret put GITHUB_DISPATCH_TOKEN`
+  turns on the workflow keep-alive (6b).
 - Setup: `npx wrangler d1 create pvc-history`, then set the repository
   variable `HISTORY_DATABASE_ID` and the secret `HISTORY_D1_TOKEN`. The deploy
   workflow writes the id into `workers/history/wrangler.toml` (which holds a

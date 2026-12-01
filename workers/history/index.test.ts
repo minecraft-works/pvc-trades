@@ -5,12 +5,18 @@ import worker from './index.js';
 
 const DAY = 86_400;
 const NOW = 1_800_000_000 - (1_800_000_000 % 3600);
+/** The hourly Cron's run in the retention hour (03:20 UTC) of the day of NOW */
+const RETENTION_RUN = NOW - (NOW % DAY) + 3 * 3600 + 20 * 60;
 const SITE = 'https://minecraft-works.github.io';
 const ALLOWED_ORIGINS = `${SITE},http://localhost:5173`;
+const REPOSITORY = 'minecraft-works/pvc-trades';
+const WORKFLOW_URL = `https://api.github.com/repos/${REPOSITORY}/actions/workflows/history-snapshot.yml`;
 
-function setup(): { database: D1Stub; env: { DB: D1Stub; ALLOWED_ORIGINS: string } } {
+interface TestEnv { DB: D1Stub; ALLOWED_ORIGINS: string; GITHUB_REPOSITORY: string; GITHUB_DISPATCH_TOKEN?: string }
+
+function setup(): { database: D1Stub; env: TestEnv } {
     const database = createD1Stub(new URL('migrations', import.meta.url));
-    return { database, env: { DB: database, ALLOWED_ORIGINS } };
+    return { database, env: { ALLOWED_ORIGINS, DB: database, GITHUB_REPOSITORY: REPOSITORY } };
 }
 
 function request(query: string, init: RequestInit = {}): Request {
@@ -181,7 +187,7 @@ describe('history worker', () => {
 
         // Every slice once
         for (let day = 0; day < 7; day++) {
-            await worker.scheduled({ scheduledTime: (NOW + day * DAY) * 1000 }, env);
+            await worker.scheduled({ scheduledTime: (RETENTION_RUN + day * DAY) * 1000 }, env);
         }
 
         expect(database.rows('SELECT pair_id, ts FROM price_point ORDER BY pair_id, ts')).toEqual([
@@ -202,9 +208,110 @@ describe('history worker', () => {
         }
 
         for (let day = 0; day < 7; day++) {
-            await worker.scheduled({ scheduledTime: (NOW + day * DAY) * 1000 }, env);
+            await worker.scheduled({ scheduledTime: (RETENTION_RUN + day * DAY) * 1000 }, env);
         }
 
         expect(database.rows('SELECT count(*) AS n FROM price_point WHERE ts < ?1', old)).toEqual([{ n: 0 }]);
+    });
+
+    test('hourly runs outside the retention hour delete nothing', async () => {
+        const { database, env } = setup();
+        const old = NOW - 800 * DAY;
+        snapshots(database, 1, old - DAY, NOW);
+        pair(database, 1, 'sand', 'emerald', [[old - DAY, 1, 1], [old, 2, 1]]);
+
+        for (let hour = 4; hour < 27; hour++) {
+            await worker.scheduled({ scheduledTime: (RETENTION_RUN + (hour - 3) * 3600) * 1000 }, env);
+        }
+
+        expect(database.rows('SELECT count(*) AS n FROM price_point')).toEqual([{ n: 2 }]);
+        expect(database.executed.filter(sql => sql.startsWith('DELETE'))).toEqual([]);
+    });
+});
+
+/**
+ * Stub GitHub's API: the workflow is in `state`, every other call succeeds
+ * @param state - Workflow state, or an HTTP status to fail the lookup with
+ * @returns The fetch mock
+ */
+function stubGitHub(state: string | number): ReturnType<typeof vi.fn<typeof fetch>> {
+    const fetchMock = vi.fn<typeof fetch>((_input, init) => {
+        if ((init?.method ?? 'GET') !== 'GET') { return Promise.resolve(new Response(undefined, { status: 204 })); }
+        return Promise.resolve(typeof state === 'number' ? new Response('error', { status: state }) : Response.json({ state }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+}
+
+// Method and URL of each request
+function calls(fetchMock: ReturnType<typeof stubGitHub>): string[] {
+    return fetchMock.mock.calls.map(([input, init]) => {
+        const url = input instanceof Request ? input.url : input.toString();
+        return `${init?.method ?? 'GET'} ${url}`;
+    });
+}
+
+describe('snapshot workflow keep-alive', () => {
+    const HOUR = 3600;
+    const RUN = NOW + 20 * 60;
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    test('a history without a snapshot for 3 hours turns the workflow on again when GitHub turned it off, and runs it', async () => {
+        const { database, env } = setup();
+        snapshots(database, 1, RUN - 4 * HOUR);
+        const fetchMock = stubGitHub('disabled_inactivity');
+
+        await worker.scheduled({ scheduledTime: RUN * 1000 }, { ...env, GITHUB_DISPATCH_TOKEN: 'token' });
+
+        expect(calls(fetchMock)).toEqual([
+            `GET ${WORKFLOW_URL}`,
+            `PUT ${WORKFLOW_URL}/enable`,
+            `POST ${WORKFLOW_URL}/dispatches`,
+        ]);
+        const dispatch = fetchMock.mock.calls[2]?.[1];
+        expect(dispatch?.body).toBe(JSON.stringify({ ref: 'main' }));
+        expect(new Headers(dispatch?.headers).get('Authorization')).toBe('Bearer token');
+        expect(new Headers(dispatch?.headers).get('User-Agent')).not.toBeNull();
+    });
+
+    test('a current history, or no token, makes no GitHub request', async () => {
+        const { database, env } = setup();
+        const fetchMock = stubGitHub('disabled_inactivity');
+
+        snapshots(database, 1, RUN - 2 * HOUR);
+        await worker.scheduled({ scheduledTime: RUN * 1000 }, { ...env, GITHUB_DISPATCH_TOKEN: 'token' });
+        await worker.scheduled({ scheduledTime: (RUN + 5 * HOUR) * 1000 }, env);
+
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    test.each(['active', 'disabled_manually'])('leaves a workflow that is %s alone', async (state) => {
+        const { env } = setup();
+        const fetchMock = stubGitHub(state);
+
+        await worker.scheduled({ scheduledTime: RUN * 1000 }, { ...env, GITHUB_DISPATCH_TOKEN: 'token' });
+
+        expect(calls(fetchMock)).toEqual([`GET ${WORKFLOW_URL}`]);
+    });
+
+    test('a failing GitHub API is logged and does not stop the retention', async () => {
+        const { database, env } = setup();
+        const old = NOW - 800 * DAY;
+        snapshots(database, 1, old - DAY, old);
+        pair(database, 1, 'sand', 'emerald', [[old - DAY, 1, 1], [old, 2, 1]]);
+        stubGitHub(500);
+        const error = vi.spyOn(console, 'error').mockImplementation(() => { /* expected */ });
+
+        // Every slice once, in the retention hour
+        for (let day = 0; day < 7; day++) {
+            await worker.scheduled({ scheduledTime: (RETENTION_RUN + day * DAY) * 1000 }, { ...env, GITHUB_DISPATCH_TOKEN: 'token' });
+        }
+
+        expect(error).toHaveBeenCalled();
+        expect(database.rows('SELECT ts FROM price_point')).toEqual([{ ts: old }]);
     });
 });
