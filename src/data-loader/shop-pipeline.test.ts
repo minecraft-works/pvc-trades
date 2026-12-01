@@ -1,0 +1,58 @@
+/**
+ * Unit tests for src/data-loader/shop-pipeline.ts
+ */
+import { describe, expect, test } from 'vitest';
+
+import { setupTestStores } from '../test-fixtures.js';
+import { getTradeKey } from '../trade-key.js';
+import { buildValuation } from '../valuation/valuation.js';
+import { restoreValuation } from '../valuation/valuation-model.js';
+import { processShopPayload } from './shop-pipeline.js';
+
+setupTestStores();
+
+/**
+ * A shop of its own selling one diamond
+ * @param index - Shop number: owner and location
+ * @param emeralds - Price in emeralds
+ * @returns Shop in data.json shape
+ */
+const diamondShop = (index: number, emeralds: number): object => ({
+    shopOwner: `Owner ${index}`,
+    location: `${index * 100}.0, 64.0, 0.0`,
+    world: 'world',
+    recipes: [{
+        resultItem: { type: 'DIAMOND', name: 'Diamond', amount: 1 },
+        item1: { type: 'EMERALD', name: 'Emerald', amount: emeralds },
+        stock: 5,
+    }],
+});
+
+const PAYLOAD = JSON.stringify({ data: [diamondShop(1, 8), diamondShop(2, 8), diamondShop(3, 8), diamondShop(4, 16)] });
+
+describe('shop data pipeline', () => {
+    test('processes every recipe into a trade with its key and deviation', () => {
+        const result = processShopPayload(PAYLOAD, []);
+        if (result.kind !== 'processed') { throw new Error('expected processed data'); }
+        const { trades, keys, deviations } = result.data;
+
+        expect(trades.map(trade => [trade.x, trade.item1.amount])).toEqual([[100, 8], [200, 8], [300, 8], [400, 16]]);
+        expect(keys).toEqual(trades.map(trade => getTradeKey(trade)));
+        expect(deviations.map(deviation => deviation?.percent)).toEqual([0, 0, 0, 100]);
+    });
+
+    test('returns data that survives posting to another thread', () => {
+        const result = structuredClone(processShopPayload(PAYLOAD, []));
+        if (result.kind !== 'processed') { throw new Error('expected processed data'); }
+
+        const restored = restoreValuation(result.data.prices);
+        const built = buildValuation(result.data.trades);
+        expect(restored.getValue('Diamond')).toBe(built.getValue('Diamond'));
+        expect(restored.currencies.currencies).toEqual(built.currencies.currencies);
+    });
+
+    test('rejects JSON that is not shop data, and throws on text that is not JSON', () => {
+        expect(processShopPayload(JSON.stringify({ data: [{ recipes: 'none' }] }), [])).toEqual({ kind: 'invalid' });
+        expect(() => processShopPayload('<html>', [])).toThrow(SyntaxError);
+    });
+});

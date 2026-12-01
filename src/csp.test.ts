@@ -37,6 +37,11 @@ describe('index.html Content-Security-Policy', () => {
         expect(directive('trusted-types')).toContain('service-worker');
     });
 
+    test('allows the shop data worker script URL policy', () => {
+        // src/data-loader/shop-processor.ts passes the worker URL through this Trusted Types policy
+        expect(directive('trusted-types')).toContain('shop-data-worker');
+    });
+
     test('allows no image or connection to arbitrary hosts', () => {
         for (const name of ['img-src', 'connect-src']) {
             expect(directive(name)).not.toContain('https:');
