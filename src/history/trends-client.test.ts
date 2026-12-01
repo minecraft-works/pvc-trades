@@ -49,6 +49,16 @@ function trendsAt(to: number): unknown {
     return { to, from: to - HOUR, trends: { 'elytra|diamond': -12 } };
 }
 
+/**
+ * Answer like the Worker from a server whose clock is `skewMs` ahead of the client's
+ * @param body - Body
+ * @param skewMs - Server time minus client time
+ * @returns The answer, with the server's time in its `Date` header
+ */
+function fromServer(body: unknown, skewMs: number): Promise<Response> {
+    return Promise.resolve(Response.json(body, { headers: { Date: new Date(Date.now() + skewMs).toUTCString() } }));
+}
+
 describe('startTrendUpdates', () => {
     afterEach(() => {
         vi.useRealTimers();
@@ -85,6 +95,38 @@ describe('startTrendUpdates', () => {
         await vi.advanceTimersByTimeAsync(MINUTE_MS);
         expect(changes.at(-1)).toBeUndefined();
         expect(changes).toHaveLength(3);
+        poller.stop();
+    });
+
+    test('with a client clock an hour behind, fetches after the next snapshot and drops old trends by the server\'s clock', async () => {
+        const skew = 60 * MINUTE_MS;
+        // Server time 0:30
+        vi.useFakeTimers({ now: (SNAPSHOT + 30 * 60) * 1000 - skew });
+        const send = vi.fn<typeof fetch>(() => fromServer(trendsAt(SNAPSHOT), skew));
+        const changes: (TrendsUpdate | undefined)[] = [];
+
+        const poller = startTrendUpdates({ baseUrl: BASE, fetch: send, document: visible, onChange: (update) => { changes.push(update); } });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(changes.map(update => update?.to)).toEqual([SNAPSHOT]);
+
+        // 1:23 on the server
+        await vi.advanceTimersByTimeAsync(53 * MINUTE_MS);
+        expect(send).toHaveBeenCalledTimes(2);
+        // Past 2:00 on the server: the snapshot job stopped, the arrows go
+        await vi.advanceTimersByTimeAsync(39 * MINUTE_MS);
+        expect(changes).toEqual([expect.objectContaining({ to: SNAPSHOT }), undefined]);
+        poller.stop();
+    });
+
+    test('with a client clock 1 h 40 min ahead, still shows the current trends', async () => {
+        const skew = -100 * MINUTE_MS;
+        vi.useFakeTimers({ now: (SNAPSHOT + 30 * 60) * 1000 - skew });
+        const changes: (TrendsUpdate | undefined)[] = [];
+
+        const poller = startTrendUpdates({ baseUrl: BASE, fetch: () => fromServer(trendsAt(SNAPSHOT), skew), document: visible, onChange: (update) => { changes.push(update); } });
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(changes.map(update => update?.to)).toEqual([SNAPSHOT]);
         poller.stop();
     });
 

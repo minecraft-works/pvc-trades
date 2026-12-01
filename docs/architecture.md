@@ -254,7 +254,9 @@ worker post `open-search` to the page (ADR-030).
   (`refreshRows()`). While the page is visible it fetches again about 22
   minutes after the next snapshot's hour (`trends-schedule.ts`), backs off
   10–30 minutes while that snapshot is late, and drops trends more than two
-  hours old. A row reads its pair's arrow with `getRowTrend()`
+  hours old, all on the server's clock (from the `Date` header). The trade
+  details fetch the history for the row's snapshot (`at=`), so the heading
+  and the chart never show different snapshots. A row reads its pair's arrow with `getRowTrend()`
   (`rendering/trade-row-status.ts`, the pair of `getPairPrice()`), and the
   arrow opens the trade details like the ℹ button. Failures leave the rows
   without arrows.

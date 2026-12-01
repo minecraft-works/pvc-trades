@@ -15,7 +15,7 @@ describe('fetchHistory', () => {
 
         const history = await fetchHistory({ baseUrl: BASE, item: 'diamond sword [sharpness 5]', currency: 'diamond', days: 30, fetch: send, now: NOW });
 
-        expect(send).toHaveBeenCalledWith('https://pvc-history.test/history?item=diamond+sword+%5Bsharpness+5%5D&currency=diamond&days=30', { cache: 'no-cache' });
+        expect(send).toHaveBeenCalledWith('https://pvc-history.test/history?item=diamond+sword+%5Bsharpness+5%5D&currency=diamond&days=30');
         expect(history).toEqual({
             from: 10, to: 20,
             points: [{ ts: 5, median: 14, min: 12, offers: 3, shops: 2 }, { ts: 15, median: undefined, min: undefined, offers: 0, shops: 0 }],
@@ -41,7 +41,7 @@ describe('fetchHistory', () => {
         expect(send).toHaveBeenCalledTimes(2);
     });
 
-    test('fetches again when the row trends are from a newer snapshot than the cached answer', async () => {
+    test('names the row trends\' snapshot in the URL, so no cache answers with an older snapshot', async () => {
         const send = vi.fn<typeof fetch>(() => answer({ from: 0, to: 7200, points: [] }));
         send.mockImplementationOnce(() => answer({ from: 0, to: 3600, points: [] }));
         const options = { baseUrl: BASE, item: 'newer', currency: 'diamond', days: 30, fetch: send };
@@ -53,6 +53,8 @@ describe('fetchHistory', () => {
         expect(same?.to).toBe(3600);
         expect(newer?.to).toBe(7200);
         expect(send).toHaveBeenCalledTimes(2);
+        expect(send).toHaveBeenNthCalledWith(1, 'https://pvc-history.test/history?item=newer&currency=diamond&days=30&at=3600');
+        expect(send).toHaveBeenNthCalledWith(2, 'https://pvc-history.test/history?item=newer&currency=diamond&days=30&at=7200');
     });
 
     test('returns undefined on errors and invalid answers, and retries next time', async () => {

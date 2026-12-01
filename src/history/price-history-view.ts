@@ -14,7 +14,7 @@ import type { RowTrend, Trade } from '../types.js';
 import { getPairPrice, type PairLot } from '../valuation/item-identity.js';
 import { fetchHistory, type PriceHistory } from './history-client.js';
 import { HISTORY } from './history-constants.js';
-import { trendOf, valueAt } from './price-trend.js';
+import { hourChange, trendOf, valueAt } from './price-trend.js';
 import { buildSparkline } from './sparkline.js';
 
 /** Options for {@link renderPriceHistory} */
@@ -26,7 +26,7 @@ export interface PriceHistoryOptions {
     readonly minShops: number;
     /** The pair's change over the last hour as its trade row shows it, if it moved */
     readonly hourTrend?: RowTrend | undefined;
-    /** Snapshot of the row trends: an older cached history is fetched again */
+    /** Snapshot of the row trends: the history is fetched for it, and the row's change only shown beside the same snapshot */
     readonly snapshot?: number | undefined;
 }
 
@@ -113,7 +113,7 @@ function changesLine(changes: readonly ReturnType<typeof describeChange>[]): Tem
  * The chart, header and range line for a pair with history
  * @param history - Recorded medians
  * @param pair - This trade's pair and price
- * @param options - Evidence threshold and the row's hourly trend
+ * @param options - Evidence threshold, and the row's hourly trend and its snapshot
  * @returns Template, or undefined when the window has no median to draw
  */
 function historyTemplate(history: PriceHistory, pair: PairLot, options: PriceHistoryOptions): TemplateResult | undefined {
@@ -122,8 +122,9 @@ function historyTemplate(history: PriceHistory, pair: PairLot, options: PriceHis
     const unit = currencyDisplayName(pair.costName);
     const latest = valueAt(history.points, history.to) ?? history.points.findLast(point => point.median !== undefined)?.median;
     const heading = `${String(HISTORY.DEFAULT_DAYS)}-day median ${formatAmount(latest)} ${unit}`;
-    const hour = describeChange(options.hourTrend, '1 hour');
-    const hourPart = options.hourTrend ? html` · ${hour.template}` : nothing;
+    const hourly = hourChange(history.points, { to: history.to, snapshot: options.snapshot, row: options.hourTrend, minShops: options.minShops });
+    const hour = describeChange(hourly, '1 hour');
+    const hourPart = hourly ? html` · ${hour.template}` : nothing;
     const changes = recentChanges(history, options.minShops);
     const range = `low ${formatAmount(chart.low)}, high ${formatAmount(chart.high)}, this offer ${formatAmount(pair.price)} ${unit} each`;
     const label = [`Price history of ${currencyDisplayName(pair.resultName)} in ${unit}: ${heading}`, hour.text, ...changes.map(change => change.text), range].filter(Boolean).join('; ');

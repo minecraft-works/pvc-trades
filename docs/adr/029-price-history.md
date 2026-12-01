@@ -104,6 +104,14 @@ with the most offers now (for a later watchlist trend).
 
 - Names are trimmed and lowercased, at most 128 characters; `days` snaps to
   7, 30, 90 or 365; anything else is a 400. Only GET and OPTIONS.
+- `at=<snapshot>` (optional, unix seconds) names the snapshot the client
+  expects: the trade details pass the `to` of `/trends`, so each snapshot has
+  its own URL and the edge cache can't answer with an older snapshot's
+  history (Workers Caching ignores the browser's `no-cache`). Only the latest
+  snapshot is answered: any other `at` gets a `302` to the latest's URL with
+  `Cache-Control: no-store`, after the two snapshot index lookups and without
+  reading points, so made-up values cost no more than a 304 and never fill
+  the edge cache. A malformed `at` is a 400.
 - `to` is the latest snapshot, so a response only changes with a snapshot:
   `ETag: "<latest snapshot ts>-<model>"` (304 on match) and `Cache-Control:
   public, max-age=900, stale-while-revalidate=3600`, with `Vary: Origin`
@@ -118,7 +126,8 @@ with the most offers now (for a later watchlist trend).
   the API still works; every request then costs one Worker run and the D1
   reads, bounded by the browser cache.
 - CORS: the request's `Origin` is echoed only when it is in `ALLOWED_ORIGINS`
-  (`wrangler.toml`), always with `Vary: Origin`.
+  (`wrangler.toml`), always with `Vary: Origin`, and `Date` is exposed
+  (`Access-Control-Expose-Headers`) for the trends client's clock.
 
 ### 5b. Trends of all pairs
 
@@ -179,7 +188,13 @@ poller (`polling/visibility-poller.ts`, a check a minute, none while hidden):
 
 - The first fetch is at once; the next at the expected time of the next
   snapshot, `to` + 1 hour + 22 minutes (snapshots are stamped with their hour
-  and the workflow runs at :17), `history/trends-schedule.ts`.
+  and the workflow runs at :17), but never more than an hour away,
+  `history/trends-schedule.ts`.
+- All of this runs on the server's clock: each answer's `Date` header gives
+  the offset to the client's clock, so a client clock that is off by hours
+  neither keeps old arrows nor hides current ones. An edge-cached answer may
+  carry the time it was made, off by at most its cache lifetime (6 minutes);
+  without the header the client's clock is used.
 - An unchanged answer (the same `to`, also on a 304) or a failure backs off
   10, 20, then 30 minutes at most. Requests revalidate (`cache: 'no-cache'`)
   so the browser's copy never hides a new snapshot.
@@ -254,11 +269,14 @@ show price history"); it is a real `<button>`, so it is focusable and works
 with Enter. A click opens the trade details of the result side, like the ℹ
 button (`app/trade-rows.ts`), never the map. The details show the chart with
 the same 1-hour change in the heading ("▼ 12 % in 1 hour", taken from the
-row's trend so the two always agree) and a smaller line with the 24-hour and
-7-day changes, computed in the chunk from the `/history` points
-(`trendOf()`). A cached history (10 minutes) older than the row's snapshot
-is fetched again, so the chart is never behind the arrow. No arrows appear
-until `/trends` has answered, and none without `historyUrl`.
+row's trend) and a smaller line with the 24-hour and 7-day changes, computed
+in the chunk from the `/history` points (`trendOf()`). The history is fetched
+with `at=<the row's snapshot>` (§5), so it is never behind the arrow, and the
+heading never mixes snapshots (`hourChange()`): it shows the row's change
+only when the history is of the same snapshot; when the history is newer (the
+row trends follow within minutes) it reads the 1-hour change from the points
+the same way, unless more than one skipped snapshot lies between; else none.
+No arrows appear until `/trends` has answered, and none without `historyUrl`.
 
 ## Alternatives considered
 

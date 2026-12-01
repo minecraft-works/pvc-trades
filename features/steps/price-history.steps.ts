@@ -250,6 +250,36 @@ When('I click the trend arrow of the diamond sword', async ({ page }) => {
     await swordRow(page).locator(TREND_ICON).click();
 });
 
+When('I click the trend arrow of the emerald', async ({ page }) => {
+    await emeraldRow(page).locator(TREND_ICON).click();
+});
+
+/**
+ * The lines drawn by borders inside the trade details content
+ * @param page - Page
+ * @returns Number of rendered elements with a top or bottom border
+ */
+async function dividerCount(page: Page): Promise<number> {
+    return page.locator('#trade-details-dialog .trade-details-content').evaluate(content => [...content.querySelectorAll('*')].filter((element) => {
+        if (element.getClientRects().length === 0) { return false; }
+        const style = getComputedStyle(element);
+        const top = Number.parseFloat(style.borderTopWidth) > 0 && style.borderTopStyle !== 'none';
+        const bottom = Number.parseFloat(style.borderBottomWidth) > 0 && style.borderBottomStyle !== 'none';
+        return top || bottom;
+    }).length);
+}
+
+Then('the price history has a single divider above it', async ({ page }) => {
+    await expect(page.locator(`${HISTORY_SLOT} svg.trade-detail-sparkline`)).toBeVisible();
+    expect(await dividerCount(page)).toBe(1);
+    await expect(page.locator(HISTORY_SLOT)).toHaveCSS('border-top-style', 'solid');
+});
+
+Then('the trade details show no divider', async ({ page }) => {
+    await expect(page.locator(HISTORY_SLOT)).toBeHidden();
+    expect(await dividerCount(page)).toBe(0);
+});
+
 Then('the map dialog is not opened', async ({ page }) => {
     await expect(page.locator('#map-dialog')).toBeHidden();
 });

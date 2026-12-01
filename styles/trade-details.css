@@ -54,16 +54,12 @@
     max-height: 60vh;
 }
 
-.trade-detail-item {
-    margin-bottom: var(--spacing-md);
-    padding-bottom: var(--spacing-md);
-    border-bottom: 1px solid var(--color-border);
-}
-
-.trade-detail-item:last-child {
-    margin-bottom: 0;
-    padding-bottom: 0;
-    border-bottom: none;
+/* Dividers go between siblings: between items, and above the price history (its own border-top),
+   so there is one line, and none below the last item when the history is hidden */
+.trade-detail-item + .trade-detail-item {
+    margin-top: var(--spacing-md);
+    padding-top: var(--spacing-md);
+    border-top: 1px solid var(--color-border);
 }
 
 .trade-detail-name {

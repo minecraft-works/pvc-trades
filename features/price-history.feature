@@ -13,6 +13,7 @@ Feature: Price history in the trade details
     Then the trade details show a price chart
     And the price changes read "6 % in 24 hours" and "12 % in 7 days" going down
     And the price heading shows no change over the last hour
+    And the price history has a single divider above it
     And the price history was requested for the diamond sword in diamond
 
   @price-history
@@ -30,6 +31,7 @@ Feature: Price history in the trade details
     When I open the details of the enchanted diamond sword
     Then the trade details dialog should be visible
     And the trade details show no price history
+    And the trade details show no divider
 
   @price-history
   Scenario: Trade details still open when the history service is down
@@ -55,6 +57,14 @@ Feature: Price history in the trade details
     Given the price trends report that only the emerald rose 4 % in the last hour
     Then the emerald row shows "▲4%" rising 4 % in the last hour
     And the diamond sword row shows no trend arrow
+
+  @price-history
+  Scenario: The price history of an item without enchantments has a single divider above it
+    Given the price trends report that only the emerald rose 4 % in the last hour
+    And the history service reports a price that fell 12 % this week
+    When I click the trend arrow of the emerald
+    Then the trade details show a price chart
+    And the price history has a single divider above it
 
   @price-history
   Scenario: No trend arrows when the price trends are unavailable

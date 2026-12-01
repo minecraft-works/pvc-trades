@@ -19,6 +19,10 @@ describe('nextTrendsFetchAt', () => {
             .toEqual([10 * MINUTE_MS, 20 * MINUTE_MS, 30 * MINUTE_MS, 30 * MINUTE_MS]);
     });
 
+    test('never waits more than an hour, however far ahead the snapshot seems', () => {
+        expect(nextTrendsFetchAt({ to: SNAPSHOT + 5 * 3600, now: SNAPSHOT_MS, misses: 0 })).toBe(SNAPSHOT_MS + HOUR_MS);
+    });
+
     test('without trends, retries after the back-off', () => {
         expect(nextTrendsFetchAt({ to: undefined, now: SNAPSHOT_MS, misses: 1 })).toBe(SNAPSHOT_MS + 10 * MINUTE_MS);
     });
