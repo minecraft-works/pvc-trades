@@ -130,6 +130,18 @@ Feature: View World Toggle
     When I close and reopen the navigation dialog
     Then the view should still be on nether
 
+  @navigation @view-toggle @persistence
+  Scenario: A manual view of the nether survives a reload
+    Given player "TestPlayer" is in the overworld at (0, 0)
+    And I open the navigation dialog with items from both worlds
+    And I switch to manual view mode
+    And I toggle to nether view
+    When I reload the page
+    And I start navigation again
+    Then the view mode should still be "manual"
+    And the view should still be on nether
+    And the map should show only nether tiles
+
   @navigation @view-toggle @persistence @tiles
   Scenario: A map reopened on the other world than the player's shows only that world's tiles
     Given player "TestPlayer" is in the overworld at (0, 0)

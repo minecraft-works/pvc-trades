@@ -120,6 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
     cartStore.load();
     navigationStore.loadProgress();
     navigationStore.loadMode();
+    navigationStore.loadView();
 
     // Search first: the modules below depend on it
     const search = createSearch(app);
