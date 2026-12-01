@@ -2,7 +2,7 @@
  * Trend Store
  *
  * The hourly price trend per pair (ADR-029), as the trade rows show it, and
- * the snapshot it is from. Filled by app/price-trends.ts from the history
+ * the snapshot it is from. Filled by app/history-updates.ts from the history
  * Worker's `/trends`; empty until then, without a history Worker, or after
  * the trends got too old, so rows show no arrows.
  *

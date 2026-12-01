@@ -7,7 +7,6 @@
  */
 
 import type { CartDialogHandler } from '../cart/index.js';
-import type { DashboardUIHandler } from '../dashboard/dashboard-ui.js';
 import type { DataLoaderHandler } from '../data-loader/index.js';
 import type { FavoritesUIHandler } from '../favorites/index.js';
 import type { ShopMapDialogHandler } from '../map/index.js';
@@ -61,6 +60,18 @@ export interface Navigation {
     readonly liveNav: LiveNavigationHandler;
 }
 
+/** The daily deals dashboard, see `createDashboard` (app/dialogs-setup.ts); its code loads on demand */
+export interface Dashboard {
+    /**
+     * Compare with the baseline snapshot and show the dashboard (once the visit has current data)
+     * @param options - What else to do
+     * @param options.saveSnapshot - Also save the trades as a baseline for later visits
+     */
+    readonly show: (options: { readonly saveSnapshot: boolean }) => void;
+    /** Render it again after the new trades changed; nothing before it was shown */
+    readonly update: () => void;
+}
+
 /** All handlers of the app, plus the little state they share */
 export interface App {
     readonly dataLoader: DataLoaderHandler;
@@ -68,7 +79,7 @@ export interface App {
     readonly quickSearch: QuickSearch;
     readonly renderer: TradeRendererHandler;
     readonly favoritesUI: FavoritesUIHandler;
-    readonly dashboardUI: DashboardUIHandler;
+    readonly dashboardUI: Dashboard;
     readonly shopMapDialog: ShopMapDialogHandler;
     readonly exchangeRates: ExchangeRates;
     readonly tradeDetails: TradeDetails;

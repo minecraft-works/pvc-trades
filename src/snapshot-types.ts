@@ -133,7 +133,7 @@ export interface WatchlistHit {
  * Computed dashboard data from comparing snapshots.
  */
 export interface DashboardData {
-    /** Trade keys that are new since last visit */
+    /** Trade keys missing from the baseline snapshot: the new trades without a history Worker (ADR-034) */
     readonly newTradeKeys: readonly string[];
     /** Trades where deviation improved by ≥5 percentage points */
     readonly priceDrops: readonly PriceDrop[];

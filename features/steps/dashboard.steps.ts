@@ -222,7 +222,7 @@ Then('the dashboard should show the time since last visit', async ({ page }) => 
 
 Then('the dashboard should show a new trades section', async ({ page }) => {
     const sections = page.locator(DASHBOARD_SECTIONS_SELECTOR);
-    await expect(sections).toContainText('New Trades');
+    await expect(sections).toContainText('New in the last 24 hours');
 });
 
 Then('the dashboard should show a price drops section', async ({ page }) => {
@@ -273,14 +273,13 @@ Then('the snapshot should contain trade entries', async ({ page }) => {
 });
 
 Then('the snapshot timestamp should be recent', async ({ page }) => {
-    const raw = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY_SNAPSHOT);
-    expect(raw).not.toBeNull();
-    const parsed = JSON.parse(raw!);
-    const snapshots = extractSnapshots(parsed);
-    const snapshot = snapshots.at(-1)!;
-    const now = Date.now();
-    // Timestamp should be within last 30 seconds
-    expect(now - snapshot.timestamp).toBeLessThan(30_000);
+    // The dashboard appends it once its code has loaded
+    await expect.poll(async () => {
+        const raw = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY_SNAPSHOT);
+        const snapshot = raw === null ? undefined : extractSnapshots(JSON.parse(raw)).at(-1);
+        // Within the last 30 seconds
+        return snapshot !== undefined && Date.now() - snapshot.timestamp < 30_000;
+    }, { message: 'a recent snapshot' }).toBe(true);
 });
 
 Then('the snapshot timestamp should not have changed', async ({ page }) => {
