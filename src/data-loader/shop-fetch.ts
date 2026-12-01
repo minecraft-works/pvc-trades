@@ -104,14 +104,14 @@ export interface InitialShopData<T> {
  */
 async function readShopResponse<T>(response: Response, process: (payload: string) => Promise<T | undefined>): Promise<InitialShopData<T> | undefined> {
     if (!response.ok) { return undefined; }
+    const payload = await response.text();
+    let data: T | undefined;
     try {
-        const payload = await response.text();
-        const data = await process(payload);
-        return data === undefined ? undefined : { payload, data, validator: getValidator(response.headers), storedAt: storedTime(response.headers, Date.now()) };
-    } catch (error) {
-        console.warn('Unusable shop data:', error);
-        return undefined;
+        data = await process(payload);
+    } catch {
+        // A body that isn't JSON: as unusable as invalid data
     }
+    return data === undefined ? undefined : { payload, data, validator: getValidator(response.headers), storedAt: storedTime(response.headers, Date.now()) };
 }
 
 /**

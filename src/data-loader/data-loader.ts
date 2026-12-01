@@ -40,7 +40,7 @@ import { createStartupTracker, type DataSource } from './startup-tracker.js';
 /**
  * Dependencies injected from the host module.
  *
- * Lazy callbacks (`renderHeader`, `search`, `showDashboard`, `saveSnapshot`) reference
+ * Lazy callbacks (`renderHeader`, `search`, `showDashboard`) reference
  * handlers created _after_ the data loader but _before_ `loadShops`
  * resumes from its first `await`.
  */
@@ -58,8 +58,6 @@ export interface DataLoaderDeps {
      * @returns Keys of trades that are new since the previous visit
      */
     showDashboard: (options: { readonly saveSnapshot: boolean }) => readonly string[];
-    /** Save the trades as a baseline for later visits, when one is due (lazy, like showDashboard) */
-    saveSnapshot: () => void;
 }
 
 /**
@@ -129,14 +127,10 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
     function advanceStartup(source: DataSource, initial: boolean): boolean {
         const step = startup.advance(source, initial);
         let marked = false;
-        if (step.showDashboard) {
-            // Compare with the previous visit; those trades count as new for the 🆕 filter
-            for (const key of deps.showDashboard({ saveSnapshot: step.saveSnapshot })) {
-                newTradeKeys.add(key);
-                marked = true;
-            }
-        } else if (step.saveSnapshot) {
-            deps.saveSnapshot();
+        // Compare with the previous visit; those trades count as new for the 🆕 filter
+        for (const key of step ? deps.showDashboard(step) : []) {
+            newTradeKeys.add(key);
+            marked = true;
         }
         return marked;
     }

@@ -72,8 +72,6 @@ export interface DashboardUIHandler {
      * @returns Keys of trades that are new since the previous visit
      */
     showDashboard: (options: { readonly saveSnapshot: boolean }) => readonly string[];
-    /** Save the trades as a baseline for later visits, when one is due (current data only) */
-    saveSnapshot: () => void;
     /** Toggle dashboard banner visibility */
     toggleDashboard: () => void;
     /** Dismiss (hide) the dashboard banner */
@@ -260,7 +258,7 @@ function appendDashboardSections(sectionsElement: Element, data: DashboardData, 
  * Create a Dashboard UI handler wired to the given dependencies.
  *
  * @param deps - Dependencies injected from the host module
- * @returns Handler with showDashboard, saveSnapshot, toggleDashboard, and dismissDashboard methods
+ * @returns Handler with showDashboard, toggleDashboard, and dismissDashboard methods
  * @example
  * ```ts
  * const dashboardUI = createDashboardUIHandler({
@@ -324,10 +322,6 @@ export function createDashboardUIHandler(deps: DashboardUIDependencies): Dashboa
         document.querySelector('#dismiss-dashboard')?.addEventListener('click', dismissDashboardBanner);
     }
 
-    function saveSnapshot(): void {
-        deps.snapshotStore.appendIfDue(deps.getAllTrades(), confidentOnly(deps.getDeviation()));
-    }
-
     function showDashboard(options: { readonly saveSnapshot: boolean }): readonly string[] {
         const baseline = deps.snapshotStore.loadBaseline();
         const favorites = deps.favoritesStore.getAll();
@@ -363,7 +357,7 @@ export function createDashboardUIHandler(deps: DashboardUIDependencies): Dashboa
         return dashboardData.newTradeKeys;
     }
 
-    return { showDashboard, saveSnapshot, toggleDashboard: toggleDashboardBanner, dismissDashboard: dismissDashboardBanner };
+    return { showDashboard, toggleDashboard: toggleDashboardBanner, dismissDashboard: dismissDashboardBanner };
 }
 
 /** Dismiss the dashboard banner */
