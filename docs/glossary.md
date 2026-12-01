@@ -225,7 +225,7 @@ What an item's lore says about itself (`src/item-facts.ts`): the area a protecti
 A unique identifier for a trade (`getTradeKey()`, `src/trade-key.ts`): `x,y,z,world,result,cost`, followed by the amounts and a hash of lore and enchantments when known, e.g. `100,64,-200,overworld,Diamond,Shulker box|3:1#k2x9f1`. Used by the cart, navigation progress, snapshots, alerts and cart links.
 
 ### Stored Copy
-The last shop data the service worker kept (Cache Storage `pvc-data-v1`, header `X-PVC-Stored-At`). The app opens with it at once and refreshes; when the network fails it shows "Offline · shop data from …" ([ADR-026](adr/026-progressive-web-app.md)).
+The last shop data the service worker kept (Cache Storage `pvc-data-v1`, header `X-PVC-Stored-At`). The app opens with it at once and refreshes; when the network fails it shows "Offline · shop data from …". The daily-deals dashboard, its snapshot and opened cart links wait for that refresh ([ADR-026](adr/026-progressive-web-app.md)).
 
 ### RUM (Real-User Monitoring)
 Anonymous performance and error reports from real page views (`src/telemetry/`, [ADR-028](adr/028-real-user-monitoring.md)). Off with the Privacy opt-out, Do Not Track or Global Privacy Control.
