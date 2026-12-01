@@ -11,13 +11,19 @@ import { DEVIATION } from '../constants.js';
 import type { DeviationResult,Trade } from '../types.js';
 import { getPairPrice, valueItemStack } from '../valuation/item-identity.js';
 import { getTrustedPairPrice } from '../valuation/statistics.js';
-import type { Valuation } from '../valuation/valuation.js';
+import type { Valuation } from '../valuation/valuation-model.js';
 
 // Re-export for backward compatibility
 export type { DeviationResult } from '../types.js';
 
 /** What the deviation calculator reads from a {@link Valuation} */
 export type DeviationInput = Pick<Valuation, 'pairPrices' | 'getValue'>;
+
+/** Deviations already calculated elsewhere (the shop data worker, ADR-032), in the order of the trades */
+export interface KnownDeviations {
+    readonly trades: readonly Trade[];
+    readonly deviations: readonly (DeviationResult | undefined)[];
+}
 
 // ============================================================================
 // Deviation Calculator
@@ -36,6 +42,7 @@ export type DeviationInput = Pick<Valuation, 'pairPrices' | 'getValue'>;
  * create a new calculator instance to reset the cache.
  * 
  * @param valuation - Current prices, or undefined before data is loaded
+ * @param known - Deviations of these trades calculated from the same prices, to start the cache with
  * @returns Function to calculate deviation for a trade
  * 
  * @example
@@ -46,10 +53,16 @@ export type DeviationInput = Pick<Valuation, 'pairPrices' | 'getValue'>;
  * ```
  */
 export function createDeviationCalculator(
-    valuation: DeviationInput | undefined
+    valuation: DeviationInput | undefined,
+    known?: KnownDeviations
 ): (trade: Readonly<Trade>) => Readonly<DeviationResult> | undefined {
     // Internal cache for this calculator instance (also caches "no deviation")
     const cache = new Map<Trade, DeviationResult | undefined>();
+    if (valuation && known) {
+        for (const [index, trade] of known.trades.entries()) {
+            cache.set(trade, known.deviations[index]);
+        }
+    }
 
     /**
      * Price ratio against other trades for the same item paid in the same currency
