@@ -32,6 +32,9 @@ the account:
   (`scripts/history/d1-client.ts`). Secrets `CLOUDFLARE_ACCOUNT_ID` and
   `HISTORY_D1_TOKEN` (a token with *D1: Edit* only), variable
   `HISTORY_DATABASE_ID`. Without them the workflow is skipped, not failed.
+  So is a run before the "Deploy Workers" workflow has applied the
+  migrations: the job finds no tables (`missingTables()`) and ends with a
+  `::notice::` instead of failing every hour.
   `concurrency: history-snapshot` keeps runs from overlapping. `--dry-run`
   computes the summary without credentials and writes nothing.
 - **Worker** `workers/history` (`pvc-history`): read-only API plus an hourly
