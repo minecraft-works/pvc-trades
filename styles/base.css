@@ -1,23 +1,26 @@
 :root {
-    --color-bg: #1a1a1a;
-    --color-bg-secondary: #2a2a2a;
-    --color-bg-tertiary: #3a3a3a;
+    /* Pale Garden palette, sampled from Minecraft's pale oak blocks: surfaces in
+       the log's mauve-brown bark, text in its pale top, the accent in leaf sage */
+    --color-bg: #1f1b1a;
+    --color-bg-secondary: #2d2826;
+    --color-bg-tertiary: #393231;
+    --color-bg-hover: #352f2d;
     --color-bg-nether: #3a2020;
+    --color-text: #ebe4e2;
+    --color-text-muted: #b5a8a6;
+    --color-text-subtle: #9c8f8d;
+    --color-text-dimmed: #766967;
+    --color-accent: #b2bea8;
 
-    /* Dark grey and pale oak: the text and the accent are pale oak, and colour
-       is kept for what it means (a good or bad deal, no stock, the Nether) */
-    --color-text: #e6dfd9;
-    --color-text-muted: #aba39c;
-    --color-text-dimmed: #69635e;
-    --color-accent: #d9cfc7;
+    /* Colour that means something: deals, no stock, the Nether, stale data */
     --color-scope-what: var(--color-accent);
-    --color-scope-who: #c4b39f;
-    --color-good-deal: #8fc49a;
-    --color-bad-deal: #e08e8e;
+    --color-scope-who: #c9aba4;
+    --color-good-deal: #a6c79a;
+    --color-bad-deal: #e8866b;
     --color-nether: #e39a7e;
     --color-warning: #e3b778;
-    --color-border: #444;
-    --color-input-bg: #1a1a1a;
+    --color-border: #4f4644;
+    --color-input-bg: #1f1b1a;
 
     /* Overlays on the map tiles keep a strong colour, to stand out on any terrain */
     --color-map-marker: #4fc3f7;
@@ -41,7 +44,7 @@
 html {
     scroll-padding-top: 130px;
     scrollbar-gutter: stable;
-    scrollbar-color: #4a4a4a transparent;
+    scrollbar-color: var(--color-border) transparent;
 }
 
 /* Browsers without scrollbar-color (older Safari) */
@@ -55,13 +58,13 @@ html {
 }
 
 ::-webkit-scrollbar-thumb {
-    background: #4a4a4a padding-box;
+    background: var(--color-border) padding-box;
     border: 2px solid transparent;
     border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background-color: #5f5f5f;
+    background-color: var(--color-text-dimmed);
 }
 
 body {

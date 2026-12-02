@@ -184,7 +184,7 @@
 
 /* A picked category, seller or filter: bold, a check, and a neutral tint (one look for all) */
 .search-suggestions li.is-current:not([aria-selected="true"]) {
-    background: rgb(224 224 224 / 12%);
+    background: color-mix(in srgb, var(--color-text) 12%, transparent);
 }
 
 /* Hover only where there is a pointer that hovers: after a tap, :hover sticks

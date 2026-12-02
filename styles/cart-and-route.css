@@ -43,11 +43,10 @@
     color: var(--color-text-muted);
 }
 
-/* #888 on the row background: 5.3:1 */
 .cart-item-shop {
     min-width: 0;
     overflow: hidden;
-    color: #888;
+    color: var(--color-text-subtle);
     text-overflow: ellipsis;
     white-space: nowrap;
 }

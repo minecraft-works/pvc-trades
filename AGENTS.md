@@ -144,8 +144,9 @@ Rules:
 - CSS goes in the matching `styles/*.css` file (see Cascade layers below); use
   the custom properties in `styles/base.css` for colours rather than a new
   literal. The
-  palette is dark grey and pale oak: text and `--color-accent` are pale oak,
-  tints are `color-mix()` of a token. Colour only carries meaning: deals
+  palette is the Pale Garden, sampled from Minecraft's pale oak blocks:
+  surfaces in the log's mauve-brown bark, text in its pale top, the accent
+  (`--color-accent`) in leaf sage; tints are `color-mix()` of a token. Colour only carries meaning: deals
   (`--color-good-deal`/`--color-bad-deal`), no stock, the Nether
   (`--color-nether`), stale data (`--color-warning`). Overlays on map tiles
   use `--color-map-marker` so they stand out on terrain.
