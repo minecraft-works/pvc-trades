@@ -6,7 +6,6 @@ import { expect } from '@playwright/test';
 
 import { Then, When } from './fixtures';
 import {
-    ADD_DROPDOWN_SELECTOR,
     ADD_INPUT_SELECTOR,
     ADD_SAVE_BTN_SELECTOR,
     ADD_SUGGESTIONS_SELECTOR,
@@ -14,7 +13,6 @@ import {
     CLOSE_FAVORITES_SELECTOR,
     DELETE_BTN_SELECTOR,
     EDIT_BTN_SELECTOR,
-    EDIT_DROPDOWN_SELECTOR,
     EDIT_INPUT_SELECTOR,
     FAVORITES_ADD_ROW_SELECTOR,
     FAVORITES_DIALOG_SELECTOR,
@@ -24,7 +22,6 @@ import {
     rememberedItemName,
     rememberItemName,
     SAVE_BTN_SELECTOR,
-    THRESHOLD_DISPLAY_SELECTOR,
 } from './helpers/favorites';
 
 // ============================================================================
@@ -48,19 +45,8 @@ When('I click the favorites button in the search bar', async ({ page }) => {
 // WHEN Steps - Add Row Interactions
 // ============================================================================
 
-When('the threshold dropdown shows {string}', async ({ page }, expectedValue: string) => {
-    const dropdown = page.locator(ADD_DROPDOWN_SELECTOR);
-    const selectedText = await dropdown.locator('option:checked').textContent();
-    expect(selectedText?.trim()).toBe(expectedValue);
-});
-
 When('I click the save button in the add row', async ({ page }) => {
     await page.locator(ADD_SAVE_BTN_SELECTOR).click();
-});
-
-When('I select {string} in the add row dropdown', async ({ page }, optionText: string) => {
-    const dropdown = page.locator(ADD_DROPDOWN_SELECTOR);
-    await dropdown.selectOption({ label: optionText });
 });
 
 When('I type {string} in the add input', async ({ page }, text: string) => {
@@ -80,9 +66,8 @@ When('I click the edit button for the item', async ({ page }) => {
     await page.locator(EDIT_BTN_SELECTOR).first().click();
 });
 
-When('I select {string} in the edit dropdown', async ({ page }, optionText: string) => {
-    const dropdown = page.locator(`${FAVORITES_ITEM_SELECTOR}:not(${FAVORITES_ADD_ROW_SELECTOR}) ${EDIT_DROPDOWN_SELECTOR}`).first();
-    await dropdown.selectOption({ label: optionText });
+When('I type {string} in the edit input', async ({ page }, text: string) => {
+    await page.locator(`${FAVORITES_ITEM_SELECTOR}:not(${FAVORITES_ADD_ROW_SELECTOR}) ${EDIT_INPUT_SELECTOR}`).first().fill(text);
 });
 
 When('I click the save button in the row', async ({ page }) => {
@@ -115,12 +100,6 @@ Then('the add input should be focused', async ({ page }) => {
     await expect(input).toBeFocused();
 });
 
-Then('the add row threshold should be {string}', async ({ page }, expectedValue: string) => {
-    const dropdown = page.locator(ADD_DROPDOWN_SELECTOR);
-    const selectedText = await dropdown.locator('option:checked').textContent();
-    expect(selectedText?.trim()).toBe(expectedValue);
-});
-
 Then('the add input should be cleared', async ({ page }) => {
     await expect(page.locator(ADD_INPUT_SELECTOR)).toHaveValue('');
 });
@@ -143,21 +122,6 @@ Then('I should see the add row at the bottom', async ({ page }) => {
 
 Then('the add row should have an input field', async ({ page }) => {
     await expect(page.locator(ADD_INPUT_SELECTOR)).toBeVisible();
-});
-
-Then('the add row should have a threshold dropdown', async ({ page }) => {
-    await expect(page.locator(ADD_DROPDOWN_SELECTOR)).toBeVisible();
-});
-
-Then('the add row dropdown should have options:', async ({ page }, dataTable: { raw: () => string[][] }) => {
-    const dropdown = page.locator(ADD_DROPDOWN_SELECTOR);
-    const options = await dropdown.locator('option').allTextContents();
-    const expected = dataTable.raw().flat();
-    expect(options).toEqual(expected);
-});
-
-Then('the add row dropdown should have title {string}', async ({ page }, title: string) => {
-    await expect(page.locator(ADD_DROPDOWN_SELECTOR)).toHaveAttribute('title', title);
 });
 
 // ============================================================================
@@ -200,15 +164,6 @@ Then('the edit button should be visible', async ({ page }) => {
 Then('I should see {string} in the favorites list', async ({ page }, _itemName: string) => {
     // For placeholders, just verify there's an item in the list
     await expect(page.locator(`${FAVORITES_ITEM_SELECTOR}:not(${FAVORITES_ADD_ROW_SELECTOR})`).first()).toBeVisible();
-});
-
-Then('I should see {string} displayed for the item', async ({ page }, thresholdText: string) => {
-    await expect(page.locator(THRESHOLD_DISPLAY_SELECTOR).first()).toHaveText(thresholdText);
-});
-
-Then('no threshold should be displayed for the item', async ({ page }) => {
-    const itemRow = page.locator(`${FAVORITES_ITEM_SELECTOR}:not(${FAVORITES_ADD_ROW_SELECTOR})`).first();
-    await expect(itemRow.locator(THRESHOLD_DISPLAY_SELECTOR)).toHaveCount(0);
 });
 
 Then('I should see text {string} in the dialog', async ({ page }, text: string) => {

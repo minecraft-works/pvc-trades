@@ -21,7 +21,7 @@ A web application for viewing and analyzing Minecraft shop trades with exchange 
   Clicking the Paying field shows the same categories ("pay with Food" finds shops that accept food). Typing keeps the menu under the item-name suggestions; each category shows how many results picking it would give for the current search and filters. On phones the menu spans the search card and stays above the keyboard, and the first touch in the menu hides the keyboard so the menu gets the whole screen; a click outside an open menu only closes it. Whatever is active shows as a pill under the fields (✕ removes it) and is kept in the URL (`?lens=redstone&owner=…&filters=best`). See [ADR-023](docs/adr/023-search-lenses-and-scopes.md)
 - **Shops and Owners**: The shop's name and owner appear on the map, in the route and in the cart (not in the trade table). The map also shows every other shop with stock as a dot; hover for its name, click to select it. Pick a shop or player from the Buying menu, or use "All N trades →" on the map, to see only that shop's trades; the filter is kept in the URL (`?owner=…&shop=…`), so a shop can be shared as a link
 - **Flip Finder**: The **Flips** tab of the exchange-rates dialog (💱) lists items you can buy at one shop and sell to another player's shop for more, with the profit per trip; "Add both to cart" plans the route
-- **Price Alerts**: Give a watched item a target price and turn on its bell: a message appears when a shop offers it at or below that price, also as a system notification while the tab is in the background if you enable them. See [ADR-030](docs/adr/030-watchlist-alerts.md)
+- **Price Alerts**: Every watched item alerts when its cheapest offer drops by 5% or more ("Elytra dropped 15% from 13 to 11 Diamond at Sky Shop"), also as a system notification while the tab is in the background if you enable them; turn an item's bell off to silence it. See [ADR-035](docs/adr/035-watchlist-drop-alerts.md)
 - **Price History**: The trade details show the item's median price over the last 30 days and how it moved over the last hour, 24 hours and 7 days. Trades whose price moved at least 3 % since the previous hourly snapshot get a small arrow with the change after the item name (▼12% cheaper, ▲4% dearer) that opens the chart. See [ADR-029](docs/adr/029-price-history.md)
 - **New Trades**: Trades that appeared in the last 24 hours are marked 🆕 and the "New (24 h)" filter lists them; the same on every device and after a reload, from the hourly history. See [ADR-034](docs/adr/034-new-trades-24h.md)
 - **Share a Cart**: The Share button in the cart makes a link; whoever opens it sees the trades (and which prices changed) and chooses whether to import them. See [ADR-031](docs/adr/031-share-links.md)
@@ -274,6 +274,7 @@ history stays hidden and telemetry reports are dropped while those Workers answe
 - [ADR-032: Shop Data Processing in a Web Worker](docs/adr/032-shop-data-worker.md)
 - [ADR-033: Cascade Layers and Trusted Types](docs/adr/033-cascade-layers-and-trusted-types.md)
 - [ADR-034: New Trades in the Last 24 Hours](docs/adr/034-new-trades-24h.md)
+- [ADR-035: Watchlist Price Drop Alerts](docs/adr/035-watchlist-drop-alerts.md)
 
 ## Troubleshooting
 

@@ -4,7 +4,7 @@
  * Handles:
  * - Opening the watchlist dialog, whose code (favorites-dialog.ts) is loaded
  *   on demand (ADR-021)
- * - Checking the price alerts after data changes (in the dialog's code, ADR-030)
+ * - Checking the price drop alerts after data changes (in the dialog's code, ADR-030, ADR-035)
  * - Favorites badge count updates
  * - Filter toggle for showing only favorites
  *
@@ -44,8 +44,6 @@ export interface FavoritesUIDependencies {
 export interface FavoritesUIHandler {
     /** Update the favorites badge count */
     updateFavoritesBadge: () => void;
-    /** Update the deals badge with count of trades meeting thresholds */
-    updateDealsBadge: (dealsCount: number) => void;
     /** Setup the favorites dialog event handlers */
     setupFavoritesDialog: () => void;
     /** Open the favorites dialog for a specific item (highlight if exists, pre-fill if new), loading its code first if needed */
@@ -69,23 +67,6 @@ function updateBadge(favoritesStore: FavoritesStore): void {
     const count = favoritesStore.getAll().length;
     badge.textContent = String(count);
     badge.classList.toggle('hidden', count === 0);
-    // Reset deals highlight when updating favorites count
-    badge.classList.remove('has-deals');
-}
-
-/**
- * Update the deals badge with count of trades meeting thresholds
- * @param dealsCount - Number of trades currently meeting watchlist thresholds
- */
-function updateDealsBadgeElement(dealsCount: number): void {
-    const badge = document.querySelector('.favorites-badge');
-    if (!badge) {
-        return;
-    }
-
-    badge.textContent = String(dealsCount);
-    badge.classList.toggle('hidden', dealsCount === 0);
-    badge.classList.toggle('has-deals', dealsCount > 0);
 }
 
 /**
@@ -143,7 +124,6 @@ export function createFavoritesUIHandler(dependencies: FavoritesUIDependencies):
         setupFavoritesDialog,
         openDialogForItem,
         loadDialog,
-        updateDealsBadge: updateDealsBadgeElement,
         // A failed load is retried at the next data change
         checkAlerts: () => void loadDialog().then(dialog => { dialog.checkAlerts(); }).catch(() => { /* see above */ }),
     };

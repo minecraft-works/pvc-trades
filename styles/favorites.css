@@ -41,11 +41,6 @@
     padding: 0 2px;
 }
 
-.favorites-badge.has-deals {
-    background: #ffd700;
-    color: var(--color-bg);
-}
-
 .favorites-badge.hidden {
     display: none;
 }
@@ -87,25 +82,6 @@
     width: 3px;
     background: #ffd700;
     border-radius: 3px 0 0 3px;
-}
-
-/* Deal alert - favorite item below threshold */
-.trade-row.deal-alert {
-    animation: deal-pulse 2s ease-in-out infinite;
-}
-
-.trade-row.deal-alert > .col {
-    background: rgb(255 215 0 / 12%);
-}
-
-@keyframes deal-pulse {
-    0%, 100% {
-        box-shadow: none;
-    }
-
-    50% {
-        box-shadow: 0 0 12px rgb(255 215 0 / 40%);
-    }
 }
 
 /* Favorites dialog */
@@ -261,12 +237,6 @@
     color: #ffd700;
 }
 
-.favorites-item-threshold {
-    font-size: 0.85rem;
-    color: var(--color-text-muted);
-    white-space: nowrap;
-}
-
 .favorites-item-name-input {
     flex: 1;
     min-width: 100px;
@@ -280,22 +250,6 @@
 }
 
 .favorites-item-name-input:focus {
-    outline: none;
-    border-color: var(--color-accent);
-}
-
-.favorites-threshold-select {
-    padding: 4px 8px;
-    background: var(--color-bg-secondary);
-    border: 1px solid var(--color-border);
-    border-radius: 4px;
-    color: var(--color-text);
-    font-size: 0.85rem;
-    cursor: pointer;
-    min-width: 80px;
-}
-
-.favorites-threshold-select:focus {
     outline: none;
     border-color: var(--color-accent);
 }
@@ -345,58 +299,7 @@
     background: transparent;
 }
 
-/* Price alerts (ADR-030): target price, alert toggle, notifications bar */
-.favorites-item-target {
-    font-size: 0.85rem;
-    color: var(--color-accent);
-    white-space: nowrap;
-}
-
-.favorites-target-field {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-basis: 100%;
-}
-
-.favorites-target-label {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.85rem;
-    color: var(--color-text-muted);
-    white-space: nowrap;
-}
-
-.favorites-target-amount,
-.favorites-target-currency {
-    padding: 4px 8px;
-    background: var(--color-bg-secondary);
-    border: 1px solid var(--color-border);
-    border-radius: 4px;
-    color: var(--color-text);
-    font-size: 0.85rem;
-}
-
-.favorites-target-amount {
-    width: 6em;
-}
-
-.favorites-target-amount[aria-invalid="true"] {
-    border-color: var(--color-bad-deal);
-}
-
-.favorites-target-amount:focus,
-.favorites-target-currency:focus {
-    outline: none;
-    border-color: var(--color-accent);
-}
-
-.favorites-item-actions .alert-favorite:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-}
-
+/* Drop alerts (ADR-035): notifications bar */
 .favorites-alerts-bar {
     display: flex;
     flex-wrap: wrap;
@@ -412,6 +315,10 @@
     flex: 1;
     min-width: 12em;
     margin: 0;
+}
+
+.favorites-alerts-note:first-child {
+    flex-basis: 100%;
 }
 
 .favorites-notify-btn {

@@ -29,7 +29,6 @@ export function createSearch(app: App): SearchSortHandler {
         getNewTradeKeys: () => app.dataLoader.newTrades.get(),
         renderResults: (...arguments_) => app.renderer.renderResults(...arguments_),
         updateSortArrows: () => app.renderer.updateSortArrows(),
-        updateDealsBadge: (count) => app.favoritesUI.updateDealsBadge(count),
         isFilterCartOnly: () => app.renderer.isFilterCartOnly(),
         getScope: () => searchScopeStore.get(),
         clearLenses: () => { searchScopeStore.clearItemScopes(); },

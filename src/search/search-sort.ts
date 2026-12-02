@@ -82,8 +82,6 @@ export interface SearchSortDeps {
     ) => void;
     /** Update sort arrow indicators in header (lazy: bound after renderer init) */
     updateSortArrows: () => void;
-    /** Update the deals badge count (lazy: bound after favoritesUI init) */
-    updateDealsBadge: (count: number) => void;
     /** Whether "cart only" filter is active (lazy) */
     isFilterCartOnly: () => boolean;
     /** Lenses, biomes, shop filter and trade filters (lazy) */
@@ -171,31 +169,6 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
             searchDebounceTimer = undefined;
             search();
         });
-    }
-
-    /**
-     * Count trades in results that meet their favorite threshold.
-     * A "deal" is a trade for a favorited item with:
-     * - A threshold set AND deviation meets that threshold
-     * @param results - Filtered trade results to count deals in
-     * @returns Number of trades meeting their favorite threshold
-     */
-    function countDeals(results: readonly FilterResult[]): number {
-        const deviationCalc = confidentOnly(deps.getDeviation());
-        let count = 0;
-        for (const result of results) {
-            const trade = result.trade;
-            const itemName = trade.resultName.toLowerCase();
-            const favorite = favoritesStore.get(itemName);
-            if (favorite?.maxDeviation === undefined) {
-                continue;
-            }
-            const deviation = deviationCalc(trade);
-            if (deviation && deviation.percent <= favorite.maxDeviation) {
-                count++;
-            }
-        }
-        return count;
     }
 
     /**
@@ -337,10 +310,6 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
             ? buildEmptyHint(scope, buildLensHint(collected.outsideLensCount, getItemScopeLabels(scope)))
             : undefined;
         deps.renderResults(sortedResults, wantRegex, giveRegex, hint);
-
-        // Update deals badge with count of trades meeting thresholds
-        const dealsCount = countDeals(sortedResults);
-        deps.updateDealsBadge(dealsCount);
         deps.onSearched();
     }
 

@@ -1,5 +1,5 @@
 /**
- * Watchlist price alert step definitions (features/price-alerts.feature).
+ * Watchlist price drop alert step definitions (features/price-alerts.feature).
  * Shop data changes through a dynamic mock and the dev build's
  * refreshShopData() hook; time moves with Playwright's clock.
  */
@@ -16,10 +16,13 @@ import { Given, Then, When } from './fixtures';
 import { waitForAnimationFrames } from './helpers/page';
 
 const FAVORITES_KEY = 'shop-trades-favorites';
-const ALERTS_SEEN_KEY = 'shop-trades-alerts-seen';
+const ALERT_PRICES_KEY = 'shop-trades-alert-prices';
 const ALERT_NOTIFY_KEY = 'shop-trades-alert-notify';
 const ALERT_TOAST = '.toast.toast-alert';
-const ELYTRA_SHOP = 'Elytra Emporium';
+/** Sells the watched item first, setting its reference price */
+const FIRST_SHOP = { name: 'Elytra Emporium', x: 900 };
+/** Starts selling it later, cheaper */
+const CHEAP_SHOP = { name: 'Cheap Wings', x: 950 };
 const HOUR_MS = 3_600_000;
 
 /** What the stubbed Notification API recorded */
@@ -57,7 +60,18 @@ async function lastCheckAt(page: Page): Promise<number | undefined> {
     return page.evaluate((key) => {
         const saved = localStorage.getItem(key);
         return saved ? (JSON.parse(saved) as { checkedAt?: number }).checkedAt : undefined;
-    }, ALERTS_SEEN_KEY);
+    }, ALERT_PRICES_KEY);
+}
+
+/**
+ * Whether a watched item has drop alerts on (they are unless turned off).
+ * @param page
+ */
+async function alertsOn(page: Page): Promise<boolean> {
+    return page.evaluate((key) => {
+        const saved = JSON.parse(localStorage.getItem(key) ?? '[]') as { alert?: boolean }[];
+        return saved.some(favorite => favorite.alert !== false);
+    }, FAVORITES_KEY);
 }
 
 /**
@@ -67,22 +81,19 @@ async function lastCheckAt(page: Page): Promise<number | undefined> {
  */
 async function refreshAndWaitForCheck(page: Page): Promise<void> {
     const before = await lastCheckAt(page);
-    const alertsOn = await page.evaluate((key) => {
-        const saved = JSON.parse(localStorage.getItem(key) ?? '[]') as { alert?: boolean }[];
-        return saved.some(favorite => favorite.alert === true);
-    }, FAVORITES_KEY);
+    const checks = await alertsOn(page);
     await page.evaluate(() => globalThis.refreshShopData());
-    if (alertsOn) {
+    if (checks) {
         await expect.poll(() => lastCheckAt(page), { message: 'price alerts checked' }).not.toBe(before);
     }
     await waitForAnimationFrames(page);
 }
 
-function elytraShop(price: number): Parameters<DynamicDataMock['addShop']>[0] {
+function elytraShop(shop: { readonly name: string; readonly x: number }, price: number): Parameters<DynamicDataMock['addShop']>[0] {
     return {
-        shopName: ELYTRA_SHOP,
+        shopName: shop.name,
         shopOwner: 'Wing',
-        location: '900.0, 64.0, 900.0',
+        location: `${shop.x}.0, 64.0, 900.0`,
         world: 'World',
         recipes: [{ resultItem: { type: 'ELYTRA', name: 'Elytra', amount: 1 }, item1: { type: 'DIAMOND', name: 'Diamond', amount: price }, stock: 3 }],
     };
@@ -109,16 +120,20 @@ Given('my watchlist has {string}', async ({ page }, itemName: string) => {
     await seedWatchlist(page, [{ itemName, addedAt: 1_700_000_000_000 }]);
 });
 
-Given('my watchlist alerts when {string} costs at most {int} {string}', async ({ page }, itemName: string, amount: number, currency: string) => {
-    await seedWatchlist(page, [{ itemName, addedAt: 1_700_000_000_000, targetPrice: { amount, currency }, alert: true }]);
+Given('my watchlist has {string} with its price drop alert off', async ({ page }, itemName: string) => {
+    await seedWatchlist(page, [{ itemName, addedAt: 1_700_000_000_000, alert: false }]);
 });
 
-Given('my watchlist was saved by an older version with {string} at {int}% and a broken entry', async ({ page }, itemName: string, threshold: number) => {
+Given('my watchlist was saved by an older version with a threshold and a target price on {string} and a broken entry', async ({ page }, itemName: string) => {
     await seedWatchlist(page, [
-        { itemName, maxDeviation: threshold, addedAt: 1_700_000_000_002 },
+        { itemName, maxDeviation: -25, targetPrice: { amount: 9, currency: 'diamond' }, addedAt: 1_700_000_000_002 },
         { itemName: 'totem', addedAt: 'last week' },
         { itemName: 'beacon', addedAt: 1_700_000_000_001 },
     ]);
+});
+
+Given('a shop sells {string} for {int} {string}', ({ page }, _item: string, price: number, _currency: string) => {
+    dataMockOf(page).addShop(elytraShop(FIRST_SHOP, price));
 });
 
 /**
@@ -169,8 +184,7 @@ Given('notifications for price alerts are on', async ({ page }) => {
 Given('I open the trade viewer', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.trade-row').first()).toBeVisible();
-    const alertsOn = await page.evaluate((key) => (localStorage.getItem(key) ?? '').includes('"alert":true'), FAVORITES_KEY);
-    if (alertsOn) {
+    if (await alertsOn(page)) {
         // The first check after loading (nothing to announce yet) has run
         await expect.poll(() => lastCheckAt(page), { message: 'price alerts checked' }).toBeDefined();
     }
@@ -185,16 +199,8 @@ When('I open the watchlist', async ({ page }) => {
     await expect(page.locator('#favorites-dialog')).toBeVisible();
 });
 
-When('I set the target price of {string} to {int} {string}', async ({ page }, itemName: string, amount: number, currency: string) => {
-    const row = rowOf(page, itemName);
-    await row.locator('.edit-favorite').click();
-    await row.getByRole('spinbutton', { name: `Alert price per item for ${itemName}` }).fill(String(amount));
-    await row.getByRole('combobox', { name: 'Alert price currency' }).selectOption({ label: currency });
-    await row.locator('.save-favorite').click();
-});
-
 When('a shop starts selling {string} for {int} {string}', async ({ page }, _item: string, price: number, _currency: string) => {
-    dataMockOf(page).addShop(elytraShop(price));
+    dataMockOf(page).addShop(elytraShop(CHEAP_SHOP, price));
     await refreshAndWaitForCheck(page);
 });
 
@@ -203,9 +209,9 @@ When('the shop data changes while the {string} offer stays', async ({ page }, _i
     await refreshAndWaitForCheck(page);
 });
 
-When('the {string} offer is gone', async ({ page }, _item: string) => {
+When('the cheaper {string} offer is gone', async ({ page }, _item: string) => {
     const { shops } = dataMockOf(page);
-    shops.splice(shops.findIndex(shop => shop.shopName === ELYTRA_SHOP), 1);
+    shops.splice(shops.findIndex(shop => shop.shopName === CHEAP_SHOP.name), 1);
     await refreshAndWaitForCheck(page);
 });
 
@@ -242,16 +248,20 @@ Then('the watchlist shows {string}', async ({ page }, itemName: string) => {
     await expect(rowOf(page, itemName)).toBeVisible();
 });
 
-Then('the watchlist shows {string} with {string}', async ({ page }, itemName: string, text: string) => {
-    await expect(rowOf(page, itemName).locator('.favorites-item-display')).toContainText(text);
+Then('the price drop alert of {string} is on', async ({ page }, itemName: string) => {
+    await expect(page.getByRole('button', { name: `Price drop alert for ${itemName}` })).toHaveAttribute('aria-pressed', 'true');
 });
 
-Then('the price alert of {string} is on', async ({ page }, itemName: string) => {
-    await expect(page.getByRole('button', { name: `Price alert for ${itemName}` })).toHaveAttribute('aria-pressed', 'true');
+Then('the price drop alert of {string} is off', async ({ page }, itemName: string) => {
+    await expect(page.getByRole('button', { name: `Price drop alert for ${itemName}` })).toHaveAttribute('aria-pressed', 'false');
 });
 
-Then('the price alert of {string} is off', async ({ page }, itemName: string) => {
-    await expect(page.getByRole('button', { name: `Price alert for ${itemName}` })).toHaveAttribute('aria-pressed', 'false');
+When('I click the price drop alert of {string}', async ({ page }, itemName: string) => {
+    await page.getByRole('button', { name: `Price drop alert for ${itemName}` }).click();
+});
+
+Then('the watchlist explains that drops of {int}% or more alert', async ({ page }, percent: number) => {
+    await expect(page.locator('#favorites-alerts-bar')).toContainText(`drops by ${percent}% or more`);
 });
 
 Then('I see the price alert {string}', async ({ page }, message: string) => {
@@ -297,22 +307,6 @@ Then('a system notification {string} opens the {string} search', async ({ page }
     expect(new URL(notification?.data?.url ?? '').searchParams.get('buy')).toBe(query);
 });
 
-When('I clear the target price of {string}', async ({ page }, itemName: string) => {
-    const row = rowOf(page, itemName);
-    await row.locator('.edit-favorite').click();
-    await row.getByRole('spinbutton', { name: `Alert price per item for ${itemName}` }).fill('');
-    await row.locator('.save-favorite').click();
-});
-
-When('I type {string} as the target price of {string} and save', async ({ page }, amount: string, itemName: string) => {
-    const row = rowOf(page, itemName);
-    await row.locator('.edit-favorite').click();
-    const input = row.getByRole('spinbutton', { name: `Alert price per item for ${itemName}` });
-    await input.fill('');
-    await input.pressSequentially(amount);
-    await row.locator('.save-favorite').click();
-});
-
 When('the service worker asks to open the {string} search', async ({ page }, query: string) => {
     // What the PWA service worker posts after a notification click (src/pwa/service-worker.ts)
     await page.evaluate((buy) => {
@@ -321,24 +315,8 @@ When('the service worker asks to open the {string} search', async ({ page }, que
     }, query);
 });
 
-Then('the price alert of {string} cannot be turned on', async ({ page }, itemName: string) => {
-    await expect(page.getByRole('button', { name: `Price alert for ${itemName}` })).toBeDisabled();
-});
-
-Then('the target price field of {string} is marked invalid', async ({ page }, itemName: string) => {
-    const row = rowOf(page, itemName);
-    await expect(row.getByRole('spinbutton', { name: `Alert price per item for ${itemName}` })).toHaveAttribute('aria-invalid', 'true');
-    await expect(row.locator('.save-favorite')).toBeVisible();
-});
-
-Then('the saved target price of {string} is still {int} {string}', async ({ page }, itemName: string, amount: number, currency: string) => {
-    const saved = await page.evaluate(({ key, name }) => {
-        const favorites = JSON.parse(localStorage.getItem(key) ?? '[]') as { itemName: string; targetPrice?: unknown }[];
-        return favorites.find(favorite => favorite.itemName === name)?.targetPrice;
-    }, { key: FAVORITES_KEY, name: itemName });
-    expect(saved).toEqual({ amount, currency });
-});
-
 Then('the watchlist does not offer notifications', async ({ page }) => {
-    await expect(page.locator('#favorites-alerts-bar')).toBeHidden();
+    const bar = page.locator('#favorites-alerts-bar');
+    await expect(bar).toContainText('drops by');
+    await expect(bar.getByRole('button')).toHaveCount(0);
 });

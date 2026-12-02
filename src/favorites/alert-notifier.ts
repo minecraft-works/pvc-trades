@@ -1,8 +1,8 @@
 /**
- * Delivers watchlist price alerts (ADR-030): after each data change, finds
- * the offers that match a watched item's target price or deal threshold and
- * announces the new ones in a toast, and in a system notification while the
- * tab is in the background (if turned on). Its own chunk, loaded by
+ * Delivers watchlist price drop alerts (ADR-030, ADR-035): after each data
+ * change, finds the cheapest offer of each watched item per currency and
+ * announces the ones that dropped in a toast, and in a system notification
+ * while the tab is in the background (if turned on). Its own chunk, loaded by
  * alert-trigger.ts once an item has alerts on (ADR-021).
  *
  * @module favorites/alert-notifier
@@ -12,18 +12,16 @@ import { ALERTS } from '../constants.js';
 // Already on demand here, so the toast view directly: showToast (toast.ts) would pull its code into the initial bundle
 import { showToastNow } from '../rendering/toast-view.js';
 import { buildSearchHref } from '../search/query.js';
-import { alertSeenStore } from '../stores/alert-seen-store.js';
+import { alertPriceStore } from '../stores/alert-price-store.js';
 import type { FavoritesStore } from '../stores/favorites-store.js';
-import type { DeviationResult, Trade } from '../types.js';
+import type { Trade } from '../types.js';
 import { getNotificationState, showSystemNotification } from './alert-notifications.js';
-import { type AlertMatch, describeAlerts, findAlertMatches, isAlerting, readOpenSearchUrl, selectNewAlerts } from './price-alerts.js';
+import { describeDrops, findCheapestOffers, isAlerting, type PriceDrop, readOpenSearchUrl, selectPriceDrops } from './price-alerts.js';
 
 /** The shop data the alerts check, and the refresh they keep going while hidden (the data loader) */
 export interface AlertDataSource {
     /** All trades */
     readonly getAllTrades: () => readonly Trade[];
-    /** The current deviation calculator */
-    readonly getDeviation: () => (trade: Readonly<Trade>) => Readonly<DeviationResult> | undefined;
     /** Shop data refresh while the page is hidden; undefined pauses it */
     readonly setHiddenRefreshMs: (ms: number | undefined) => void;
 }
@@ -38,18 +36,18 @@ export interface AlertNotifierDeps {
 
 /** Public API */
 export interface AlertNotifier {
-    /** Look for new matches and announce them; also starts or stops refreshing while hidden */
+    /** Look for price drops and announce them; also starts or stops refreshing while hidden */
     readonly check: () => void;
 }
 
 /**
  * The page an alert shows: a search for the item (`?buy=elytra`), or the app for several items
- * @param match - The only new match, if just one
+ * @param drop - The only drop, if just one
  * @returns Absolute URL under the app's base path
  */
-function alertUrl(match: AlertMatch | undefined): string {
+function alertUrl(drop: PriceDrop | undefined): string {
     const base = new URL(import.meta.env.BASE_URL, globalThis.location.origin).href;
-    return match ? buildSearchHref(base, match.itemName.toLowerCase(), '') : base;
+    return drop ? buildSearchHref(base, drop.itemName.toLowerCase(), '') : base;
 }
 
 /**
@@ -100,12 +98,12 @@ export function createAlertNotifier(deps: AlertNotifierDeps): AlertNotifier {
     listenForNotificationClicks();
 
     /**
-     * Announce new matches: always a toast, plus a system notification while hidden
-     * @param fresh - New matches (at least one)
+     * Announce drops: always a toast, plus a system notification while hidden
+     * @param drops - Drops (at least one)
      */
-    function announce(fresh: readonly AlertMatch[]): void {
-        const text = describeAlerts(fresh);
-        const only = fresh.length === 1 ? fresh[0] : undefined;
+    function announce(drops: readonly PriceDrop[]): void {
+        const text = describeDrops(drops);
+        const only = drops.length === 1 ? drops[0] : undefined;
         const url = alertUrl(only);
         const show = (): void => {
             if (!only) {
@@ -133,12 +131,12 @@ export function createAlertNotifier(deps: AlertNotifierDeps): AlertNotifier {
         const alerting = favorites.some(favorite => isAlerting(favorite));
         syncHiddenRefresh(deps.dataLoader, alerting);
         const trades = deps.dataLoader.getAllTrades();
-        // Without data every offer would look gone (and be forgotten)
+        // Without data every pair would look gone
         if (!alerting || trades.length === 0) { return; }
-        const matches = findAlertMatches({ trades, favorites, getDeviation: deps.dataLoader.getDeviation() });
-        const { fresh, next } = selectNewAlerts(matches, alertSeenStore.load(), Date.now());
-        alertSeenStore.save(next);
-        if (fresh.length > 0) { announce(fresh); }
+        const offers = findCheapestOffers(trades, favorites);
+        const { drops, next } = selectPriceDrops(offers, alertPriceStore.load(), Date.now());
+        alertPriceStore.save(next);
+        if (drops.length > 0) { announce(drops); }
     }
 
     return { check };

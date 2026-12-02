@@ -17,16 +17,13 @@ export const FAVORITES_ADD_ROW_SELECTOR = '.favorites-item-add';
 export const ADD_INPUT_SELECTOR = '#favorites-new-item-input';
 /** Visible item-name suggestions under the add input */
 export const ADD_SUGGESTIONS_SELECTOR = '#favorites-new-item-input-suggestions:not(.hidden) [role="option"]';
-export const ADD_DROPDOWN_SELECTOR = '#favorites-new-threshold-select';
 export const ADD_SAVE_BTN_SELECTOR = '.add-favorite-btn';
 export const EDIT_INPUT_SELECTOR = '.favorites-item-name-input';
-export const EDIT_DROPDOWN_SELECTOR = '.favorites-threshold-select';
 export const EDIT_BTN_SELECTOR = '.edit-favorite';
 export const SAVE_BTN_SELECTOR = '.save-favorite';
 export const DELETE_BTN_SELECTOR = '.remove-favorite';
 export const ITEM_DISPLAY_SELECTOR = '.favorites-item-display';
 export const ITEM_EDIT_SELECTOR = '.favorites-item-edit';
-export const THRESHOLD_DISPLAY_SELECTOR = '.favorites-item-threshold';
 
 /** Item name a scenario last starred or typed, to check it shows up later */
 const rememberedItemNames = new WeakMap<Page, string>();
