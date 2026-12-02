@@ -13,7 +13,6 @@
 @import url("./styles/matrix-dialog.css") layer(dialogs);
 @import url("./styles/map-dialog.css") layer(dialogs);
 @import url("./styles/navigation-dialog.css") layer(dialogs);
-@import url("./styles/dashboard.css") layer(components);
 @import url("./styles/quick-search.css") layer(components);
 @import url("./styles/flips.css") layer(components);
 @import url("./styles/mobile.css") layer(mobile);

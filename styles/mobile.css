@@ -17,12 +17,6 @@
         top: 0;
     }
 
-    /* Dashboard mobile */
-    .deals-dashboard {
-        margin: 0 0 var(--spacing-sm);
-        padding: var(--spacing-sm);
-    }
-
     /* Field menus and suggestions hang from the search box instead of their
        field (the fields are static), so they span the whole search card */
     .search-box {
