@@ -16,8 +16,8 @@
     --color-scope-what: var(--color-accent);
     --color-scope-who: #c9aba4;
     --color-good-deal: #a6c79a;
-    --color-bad-deal: #e8866b;
-    --color-nether: #e39a7e;
+    --color-bad-deal: #f08a24; /* eyeblossom orange */
+    --color-nether: #e08fb0; /* crimson stem rose, apart from the orange */
     --color-warning: #e3b778;
     --color-border: #4f4644;
     --color-input-bg: #1f1b1a;
