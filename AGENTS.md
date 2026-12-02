@@ -142,7 +142,13 @@ Rules:
   data load if it is likely needed, and only `import type` it elsewhere (a
   static import pulls it back into the initial bundle).
 - CSS goes in the matching `styles/*.css` file (see Cascade layers below); use
-  the custom properties in `styles/base.css` for colours.
+  the custom properties in `styles/base.css` for colours rather than a new
+  literal. The
+  palette is dark grey and pale oak: text and `--color-accent` are pale oak,
+  tints are `color-mix()` of a token. Colour only carries meaning: deals
+  (`--color-good-deal`/`--color-bad-deal`), no stock, the Nether
+  (`--color-nether`), stale data (`--color-warning`). Overlays on map tiles
+  use `--color-map-marker` so they stand out on terrain.
 - A lint rule lives in exactly one linter: `.oxlintrc.json` if oxlint gives the
   same result on this code base, otherwise `eslint.config.js` (ADR-025).
 - Keep files under ~400 lines and functions under ~75; split by sub-feature.

@@ -1,9 +1,9 @@
 /* --- Scope pills (search meta row): what is narrowing the results --- */
 
-/* Filled and borderless, coloured by dimension: violet = lens, blue = shop, neutral = filter */
+/* Filled and borderless, told apart by tint: pale oak = lens, tan = shop, neutral = filter */
 .scope-pill {
     --pill-color: var(--color-text);
-    --pill-tint: rgb(224 224 224 / 12%);
+    --pill-tint: color-mix(in srgb, var(--pill-color) 12%, transparent);
 
     display: inline-flex;
     align-items: center;
@@ -17,12 +17,12 @@
 
 .scope-pill--what {
     --pill-color: var(--color-scope-what);
-    --pill-tint: rgb(179 157 219 / 18%);
+    --pill-tint: color-mix(in srgb, var(--pill-color) 18%, transparent);
 }
 
 .scope-pill--who {
     --pill-color: var(--color-scope-who);
-    --pill-tint: rgb(79 195 247 / 14%);
+    --pill-tint: color-mix(in srgb, var(--pill-color) 18%, transparent);
 }
 
 .scope-pill-body {
@@ -424,7 +424,7 @@
     border: none;
     border-radius: 999px;
     background: var(--color-accent);
-    color: #0d1b24;
+    color: var(--color-bg);
     cursor: pointer;
 }
 
