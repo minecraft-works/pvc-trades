@@ -71,10 +71,6 @@ export const SORT = {
 export const STORAGE_KEYS = {
     CART: 'shop-trades-cart',
     FAVORITES: 'shop-trades-favorites',
-    /** Versioned with the deviation model and trade-key format: older baselines are not comparable */
-    SNAPSHOT: 'shop-trades-snapshot-dev4',
-    /** Snapshot keys from earlier models/key formats; removed on load */
-    SNAPSHOT_LEGACY: ['shop-trades-snapshot', 'shop-trades-snapshot-dev2', 'shop-trades-snapshot-dev3'],
     NAV_PROGRESS: 'shop-trades-nav-progress',
     NAV_PLAYER: 'shop-trades-nav-player',
     NAV_TAB: 'shop-trades-nav-tab',
@@ -89,25 +85,24 @@ export const STORAGE_KEYS = {
     TELEMETRY: 'shop-trades-telemetry',
 } as const;
 
+/**
+ * localStorage keys of removed features, deleted on load (stores/obsolete-storage.ts).
+ * The daily deals dashboard kept its trade snapshots here (ADR-034).
+ */
+export const OBSOLETE_STORAGE_KEYS = [
+    'shop-trades-snapshot',
+    'shop-trades-snapshot-dev2',
+    'shop-trades-snapshot-dev3',
+    'shop-trades-snapshot-dev4',
+] as const;
+
 // =====================================================================
 // ============================================================================
-// Dashboard Constants
+// New Trades
 // =====================================================================
 // ============================================================================
 
-/** Daily deals dashboard thresholds */
-export const DASHBOARD = {
-    /** Minimum deviation improvement (percentage points) to count as a price drop */
-    PRICE_DROP_THRESHOLD: 5,
-    /** Target baseline age: compare against a snapshot ~24h old */
-    BASELINE_TARGET_AGE_MS: 24 * 60 * 60 * 1000,
-    /** Minimum interval between saving new snapshots (1 hour) */
-    SNAPSHOT_INTERVAL_MS: 1 * 60 * 60 * 1000,
-    /** Maximum snapshot age before pruning (30 hours) */
-    SNAPSHOT_MAX_AGE_MS: 30 * 60 * 60 * 1000,
-} as const;
-
-/** The new trades (ADR-034): the 🆕 rows, the "New (24 h)" filter and the dashboard section */
+/** The new trades (ADR-034): the 🆕 rows and the "New (24 h)" filter */
 export const NEW_TRADES = {
     /** A trade that appeared during the visit stops being new after this long, like on the server */
     MAX_AGE_MS: 24 * 60 * 60 * 1000,
@@ -293,7 +288,7 @@ export const HISTORY_SNAPSHOT = {
 
 /**
  * Version of the base-unit and valuation model behind the recorded prices. Bump
- * it together with `STORAGE_KEYS.SNAPSHOT` when that model changes: the history
+ * it when that model changes: the history
  * restarts, as older medians are not comparable. Bump it too when `getTradeKey()`
  * changes: the next snapshot records every trade under its new key as baseline,
  * not as new (ADR-034). workers/history/index.ts has a copy that must match.

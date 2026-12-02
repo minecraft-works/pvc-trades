@@ -36,6 +36,8 @@ A single-cost trade is first compared with the **median per-unit price of the sa
 
 ### 4. Reset dashboard baselines
 
+*Superseded: the dashboard and its browser snapshots were removed (ADR-034); the `shop-trades-snapshot*` keys are deleted on load.*
+
 Deviation snapshots from the old model are not comparable, so the snapshot storage key is versioned (`shop-trades-snapshot-dev2`) and the legacy key is removed on load. Otherwise the first visit would report false "price drops".
 
 ## Results (same live dataset)

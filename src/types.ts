@@ -433,24 +433,22 @@ export const FavoriteItemSchema = z.looseObject({
     alert: z.optional(z.boolean()),
 });
 
-// ============================================================================
-// Snapshot & Dashboard Types (extracted to snapshot-types.ts)
-// ============================================================================
-
-export type {
-    CompactSnapshotHistory,
-    DashboardData,
-    DeviationResult,
-    PriceDrop,
-    TradeSnapshot,
-    TradeSnapshotEntry,
-    WatchlistHit,
-} from './snapshot-types.js';
-export {
-    CompactSnapshotHistorySchema,
-    SnapshotHistorySchema,
-    TradeSnapshotSchema,
-} from './snapshot-types.js';
+/**
+ * Result of a deviation calculation.
+ * Lives in types.ts to avoid a circular dependency between stores and search.
+ */
+export interface DeviationResult {
+    /** The ratio of actual price to expected price (>1 = paying more) */
+    readonly ratio: number;
+    /** Percentage deviation, clamped to [-99, 999] for display */
+    readonly percent: number;
+    /** Display text like "+10%" or "−5%" */
+    readonly text: string;
+    /** True if good deal (negative deviation), false if bad, undefined if neutral */
+    readonly isGood: boolean | undefined;
+    /** What the price was compared with: same-currency listings, or an estimate across currencies (ADR-019) */
+    readonly basis?: 'same-currency' | 'cross-currency';
+}
 
 // ============================================================================
 // Player Types

@@ -4,8 +4,8 @@
  * schedule (app/history-lazy.ts) load on demand after the first data load,
  * when a history Worker is configured. Rows show arrows once `/trends` has
  * answered and the server's new trades once `/new-trades` has; both follow
- * each hourly snapshot. Without a Worker, or while `/new-trades` fails, the
- * new trades are the browser's own comparison (data-loader/new-trade-keys.ts).
+ * each hourly snapshot. Without a Worker, or while `/new-trades` fails, only
+ * the trades that appeared during the visit are new (data-loader/new-trade-keys.ts).
  *
  * @module app/history-updates
  */

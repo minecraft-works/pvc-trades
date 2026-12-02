@@ -148,7 +148,7 @@ export function isEstimate(deviation: Readonly<DeviationResult>): boolean {
 /**
  * Wrap a deviation calculator so estimates count as "no deviation". Used where
  * a shaky estimate must not trigger anything: the Deals filter, watchlist
- * alerts and the dashboard (ADR-019).
+ * alerts (ADR-019).
  * @param getDeviation - Deviation calculator
  * @returns Calculator that only returns same-currency judgements
  *

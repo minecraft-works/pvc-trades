@@ -85,7 +85,6 @@ Keep the initial bundle small and load heavy features on demand.
     | `share-lazy` | Cart link codec, resolver, import dialog, Share (ADR-031) | First share, or a cart link in the address |
     | `price-history-view` | Price history chart (ADR-029) | With the trade details, when `historyUrl` is set |
     | `history-lazy` | Fetches the row trend arrows (ADR-029) and the new trades (ADR-034) | After the first load, when `historyUrl` is set |
-    | `dashboard-setup` | Daily deals dashboard and its snapshot store (ADR-034) | When the start of the visit has current data |
     | `alert-notifier` | Price alert matching and delivery (ADR-030) | Once an item has alerts on |
     | `register` | Service worker registration (ADR-026) | After the first load, production builds |
     | `session`, `privacy-dialog`, `rum`, `web-vitals` | Telemetry (ADR-028) | After the first load with `telemetryUrl`; `rum` and `web-vitals` only for sampled or failing views |
@@ -102,7 +101,10 @@ initial chunk, 3 kB for the service worker.
   the end of the overhaul (December 2026) it is 67 kB gzip (57.3 kB brotli)
   with the PWA, share links, price history, alerts, the player stream and
   telemetry, whose code is almost all in the chunks above. Moving the
-  dashboard out (ADR-034) took it to 65 kB gzip (56.0 kB brotli).
+  dashboard out (ADR-034) took it to 65 kB gzip (56.0 kB brotli). With the
+  price change filter and the new trades the initial chunk grew to 66.6 kB
+  gzip (57.06 kB brotli); removing the dashboard's wiring and the snapshot
+  schemas (ADR-034) brought it to 66.25 kB gzip (56.8 kB brotli).
 - A new runtime dependency needs a size check (`npm run build` prints gzip
   sizes) and should be loaded on demand if it is not needed for the first
   render.

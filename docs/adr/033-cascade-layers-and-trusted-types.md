@@ -40,7 +40,7 @@ icons. Script URL sinks appeared too: registering the service worker
 | `leaflet` | Leaflet's own CSS (bundled, no CDN) |
 | `layout` | `search.css`, `trade-table.css` |
 | `dialogs` | `cart-and-route.css`, `matrix-dialog.css`, `map-dialog.css`, `navigation-dialog.css` |
-| `components` | `dashboard.css`, `quick-search.css`, `flips.css` |
+| `components` | `quick-search.css`, `flips.css` (`dashboard.css` until the dashboard was removed, ADR-034) |
 | `mobile` | `mobile.css` |
 | `overlays` | `trade-details.css`, `favorites.css`, `toast.css`, `privacy.css` |
 | `test` | `test-mode.css` (animations off in E2E, ADR-003) |

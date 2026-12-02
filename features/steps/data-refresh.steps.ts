@@ -98,8 +98,6 @@ async function loadWithDynamicData(page: Page, config: TestConfigOverrides): Pro
 
     await page.goto('/');
     await expect(page.locator(SELECTOR_TRADE_ROW).first()).toBeVisible();
-    // The dashboard loads on demand after the rows show and saves the snapshot of this first visit: later visits compare with it
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('shop-trades-snapshot-dev4')), { message: 'saved snapshot' }).not.toBeNull();
 }
 
 // ============================================================================

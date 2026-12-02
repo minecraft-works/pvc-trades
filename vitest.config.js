@@ -18,7 +18,6 @@ export default defineConfig({
                 'src/debug.ts',
                 'src/constants.ts',
                 'src/cart/**/*.ts',
-                'src/dashboard/dashboard-ui.ts',
                 'src/data-loader/**/*.ts',
                 // DOM/Leaflet code is covered by the browser tests; pure modules in these folders stay in
                 'src/map/{index,leaflet,outside-gestures,player-layer,shop-map-*,tile-loader,tile-types}.ts',

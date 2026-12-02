@@ -357,7 +357,6 @@ export default tseslint.config(
             'src/map/**/*.ts',
             'src/navigation/**/*.ts',
             'src/rendering/**/*.ts',
-            'src/dashboard/**/*.ts',
             'src/quick-search/**/*.ts',
             'src/history/price-history-view.ts'
         ],

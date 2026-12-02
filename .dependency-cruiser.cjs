@@ -8,8 +8,8 @@ module.exports = {
             severity: 'error',
             from: { path: '^src/library\\.ts$' },
             to: {
-                path: '^src/(main\\.ts|dialogs|favorites|rendering|cart|navigation|dashboard|map)/',
-                pathNot: '(map-math|dashboard-data)\\.ts$'
+                path: '^src/(main\\.ts|dialogs|favorites|rendering|cart|                navigation|map)/',
+                                pathNot: 'map-math\\.ts$'
             }
         },
         // Stores must not import dialog/UI modules

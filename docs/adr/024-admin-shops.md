@@ -104,8 +104,9 @@ shop.
 
 ## Consequences
 
-- On the first visit after the Worker change, the dashboard lists the admin
-  trades as new once.
+- On the first visit after the Worker change, the admin trades were new once
+  for the dashboard (removed since, ADR-034); the "New (24 h)" filter lists
+  them the same way.
 - Navigation auto-advances a stop within 8 blocks (`ARRIVAL_THRESHOLD`). With
   several admin shops 1–7 blocks apart, a route through them completes them
   one per position update. That already happened in dense player areas.
