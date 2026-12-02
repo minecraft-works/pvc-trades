@@ -287,8 +287,16 @@
    wider than its content needs: Categories beside Sold by over Filters.
    Paying has only its categories; the Biomes list fills three columns. */
 @media (width > 600px) {
-    .search-box > .search-input-wrapper:has(> .search-suggestions--grid:not(.hidden)) {
+    /* The Buying menu hangs from the search bar; the Paying menu stays under its own field */
+    .search-box > .search-input-wrapper:has(> #searchWant-suggestions.search-suggestions--grid:not(.hidden)) {
         position: static;
+    }
+
+    #searchGive-suggestions.search-suggestions--grid {
+        top: calc(100% + 4px);
+        right: 0;
+        left: auto;
+        width: max(100%, 360px);
     }
 
     .search-suggestions--grid {
