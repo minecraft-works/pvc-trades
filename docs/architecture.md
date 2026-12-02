@@ -264,7 +264,9 @@ worker post `open-search` to the page (ADR-030).
 - **Price change filter** (ADR-023 §7): `search-sort` keeps the trades whose
   pair moved the chosen way over the chosen window (`trendStore.forTrade()`);
   the Buying menu's *Price change ›* submenu (`quick-search/price-change-menu.ts`)
-  counts each choice, and new trends run the search again while it is on.
+  counts each choice, and new trends run the search again while it is on. `/trends`
+  also says when the history started (`since`): windows the history is too young
+  for are greyed out with the time they open (`search/price-window-availability.ts`).
 - **New trades:** the same chunk fetches `/new-trades` on the same schedule
   (`history/new-trades-client.ts`) and hands the keys to the data loader's
   new trades (see New trades above); an answer more than 6 hours old is

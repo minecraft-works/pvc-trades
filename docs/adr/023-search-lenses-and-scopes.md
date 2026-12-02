@@ -276,10 +276,30 @@ hours or 7 days**. The changes come from the history Worker's `/trends`
   (no "Remove filter", which would drop the filter from a shared link). The
   search runs again when the trends arrive, or when the first `/trends`
   fetch fails or brings nothing (`trendStore.settled`). When the chosen
-  window then has no trends (no history Worker, a failed fetch, a history
-  younger than the window, or a Worker that only sends the last hour), the
-  empty result says "No price changes recorded for this period yet · Remove
-  filter".
+  window then has no trends the empty result explains why, by what is known:
+  a history younger than the window says "24-hour price changes are
+  available from tomorrow 06:00 · Remove filter" (below); a window the
+  history covers but where nothing moved says "No price changes in the last
+  24 hours"; with no history Worker, a failed fetch or a Worker that does
+  not say when its history started: "No price changes recorded for this
+  period yet". Each ends with "Remove filter".
+- **Windows the history is too young for are greyed out.** Price recording
+  starts when the Worker is deployed, so for a day (and a week) the 24-hour
+  and 7-day windows have nothing to show, and an empty result looked like a
+  bug. `/trends` therefore also sends `since`, the first snapshot of the
+  current model (ADR-029 §5b). A window is available once `since` + its
+  length ≤ `to` (`windowAvailableFrom()`, `src/search/price-window-availability.ts`;
+  for the last hour that is a second snapshot). An unavailable row stays in
+  the list but is dimmed, carries `aria-disabled="true"`, shows when it opens
+  instead of a count — "from tomorrow 06:00", "from today 18:00", or "from 9
+  Dec" two or more days out, in the user's time zone and locale
+  (`formatAvailableFrom()`; "soon" when the time has passed but the snapshot
+  has not) — and picking it does nothing, so the menu stays open. It stays
+  in the keyboard order like any option (a disabled option should still be
+  readable: the screen reader says "available from tomorrow 06:00"); skipping
+  it would hide the reason. While the trends have not loaded, or from a Worker
+  without `since`, nothing is greyed out (the history's age is unknown), so
+  there is no flicker of wrong notes; the state is the trend store's `history`.
 
 ## Alternatives considered
 

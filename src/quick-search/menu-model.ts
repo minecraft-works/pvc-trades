@@ -28,6 +28,8 @@ export interface ActionSuggestion {
     readonly current?: boolean;
     /** Nothing to show for it right now: dimmed */
     readonly empty?: boolean;
+    /** Not available: dimmed, announced as disabled, and picking it does nothing (it stays in the keyboard order, so it can be read) */
+    readonly disabled?: boolean;
     /** Picked in place from a menu: it stays open, like a filter row */
     readonly keepOpen?: boolean;
     readonly accept: () => void;

@@ -25,10 +25,12 @@
  * independent shops at the latest. With the step model (only changed rows
  * are written), only pairs with a point after the window's start can have moved.
  *
- * → `{ from, to, trends: { "<item>|<currency>": <change in percent> }, windows: { "24h": {…}, "7d": {…} } }`:
- * `from` is the previous snapshot (0 without one), `to` the latest; names as in
- * `/history` (lowercase valuation names, the client's `getPairKey()`). `trends`
- * keeps the shape clients before `windows` read.
+ * → `{ from, to, since, trends: { "<item>|<currency>": <change in percent> }, windows: { "24h": {…}, "7d": {…} } }`:
+ * `from` is the previous snapshot (0 without one), `to` the latest, `since`
+ * (shape 3) the first snapshot of the current model (0 without one), which
+ * tells the client from when a window has data (`since` ≤ `to` − the window);
+ * names as in `/history` (lowercase valuation names, the client's
+ * `getPairKey()`). `trends` keeps the shape clients before `windows` read.
  */
 
 /** The part of a D1 database binding used here (see `D1Database` in index.ts) */
@@ -59,8 +61,8 @@ const MAX_GAP_SECONDS = 7200;
 const DAY_SECONDS = 86_400;
 const WEEK_SECONDS = 7 * DAY_SECONDS;
 
-/** Version of the answer's shape (in its ETag): 2 added `windows` */
-export const TRENDS_SHAPE = 2;
+/** Version of the answer's shape (in its ETag): 2 added `windows`, 3 added `since` */
+export const TRENDS_SHAPE = 3;
 
 /**
  * Cache lifetime of `/trends`: shorter than the other answers, so a new
@@ -86,6 +88,8 @@ export interface TrendsBody {
     readonly from: number;
     /** The latest snapshot, unix seconds */
     readonly to: number;
+    /** The first snapshot of the current model, unix seconds; 0 without one */
+    readonly since: number;
     /** The last hour */
     readonly trends: Moves;
     /** The longer windows */
@@ -181,7 +185,7 @@ async function loadLongWindows(database: TrendsDatabase, window: TrendWindow): P
  * @returns The answer's body
  */
 export async function loadTrends(database: TrendsDatabase, window: TrendWindow): Promise<TrendsBody> {
-    if (window.to === 0) { return { from: 0, to: 0, trends: {}, windows: { '24h': {}, '7d': {} } }; }
+    if (window.to === 0) { return { from: 0, to: 0, since: 0, trends: {}, windows: { '24h': {}, '7d': {} } }; }
     const key = `${String(window.to)}-${String(window.start)}`;
     if (cachedTrends?.key === key) { return cachedTrends.body; }
 
@@ -191,7 +195,7 @@ export async function loadTrends(database: TrendsDatabase, window: TrendWindow):
     const from = previous >= window.start ? previous : 0;
     const comparable = from > 0 && window.to - from <= MAX_GAP_SECONDS;
     const trends = comparable ? await loadMoves(database, window, from) : {};
-    const body = { from, trends, to: window.to, windows: await loadLongWindows(database, window) };
+    const body = { from, trends, to: window.to, since: window.start, windows: await loadLongWindows(database, window) };
     cachedTrends = { key, body };
     return body;
 }

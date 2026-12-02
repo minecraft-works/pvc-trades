@@ -60,10 +60,12 @@ function fillOption(suggestion: Selectable, option: HTMLLIElement): void {
             return;
         }
         case 'action': {
-            const { label, detail, spokenDetail = detail, actionLabel, tone, current, empty } = suggestion.action;
+            const { label, detail, spokenDetail = detail, actionLabel, tone, current, empty, disabled } = suggestion.action;
             option.classList.add('search-suggestion-action', `search-suggestion--${tone}`);
             option.classList.toggle('is-current', current === true);
             option.classList.toggle('is-empty', empty === true);
+            option.classList.toggle('is-disabled', disabled === true);
+            if (disabled) { option.setAttribute('aria-disabled', 'true'); }
             option.setAttribute(ARIA_LABEL, `${actionLabel}: ${label}, ${spokenDetail}${current ? ', active' : ''}`);
             appendParts(option, undefined, label, detail);
             return;

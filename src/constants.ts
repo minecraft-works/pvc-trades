@@ -301,6 +301,8 @@ export const PRICE_TRENDS = {
     DAYS: 7,
     /** A change smaller than this (percent, either way) reads as steady: no arrow in the rows; the history Worker has a copy */
     FLAT_PCT: 3,
+    /** Length of each window of the price change filter, in seconds: it has data once the history is that old (ADR-023) */
+    WINDOW_SECONDS: { '1h': 3600, '24h': 86_400, '7d': 604_800 },
 } as const;
 
 // =====================================================================

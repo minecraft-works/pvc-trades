@@ -203,8 +203,19 @@
     }
 }
 
-.search-suggestions li.is-empty {
+.search-suggestions li.is-empty,
+.search-suggestions li.is-disabled {
     opacity: 0.55;
+}
+
+/* Not available: no hover highlight, it cannot be picked (the keyboard highlight still reads it out) */
+.search-suggestions li.is-disabled {
+    cursor: default;
+}
+
+.search-suggestions li.is-disabled:hover:not([aria-selected="true"]) {
+    background: none;
+    color: var(--color-text);
 }
 
 .suggestion-icon {
