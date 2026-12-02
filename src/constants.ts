@@ -77,8 +77,8 @@ export const STORAGE_KEYS = {
     NAV_MODE: 'shop-trades-nav-mode',
     NAV_VIEW_WORLD: 'shop-trades-nav-view-world',
     NAV_VIEW_WORLD_MODE: 'shop-trades-nav-view-world-mode',
-    /** Price alerts already shown, so each alert appears once */
-    ALERTS_SEEN: 'shop-trades-alerts-seen',
+    /** Reference prices of the watchlist drop alerts, so a drop alerts once */
+    ALERT_PRICES: 'shop-trades-alert-prices',
     /** Whether price alerts may show system notifications */
     ALERT_NOTIFY: 'shop-trades-alert-notify',
     /** Real-user monitoring opt-out: the value 'off' disables telemetry */
@@ -87,13 +87,15 @@ export const STORAGE_KEYS = {
 
 /**
  * localStorage keys of removed features, deleted on load (stores/obsolete-storage.ts).
- * The daily deals dashboard kept its trade snapshots here (ADR-034).
+ * The daily deals dashboard kept its trade snapshots here (ADR-034); the
+ * target price alerts their announced offers (ADR-035).
  */
 export const OBSOLETE_STORAGE_KEYS = [
     'shop-trades-snapshot',
     'shop-trades-snapshot-dev2',
     'shop-trades-snapshot-dev3',
     'shop-trades-snapshot-dev4',
+    'shop-trades-alerts-seen',
 ] as const;
 
 // =====================================================================
@@ -361,16 +363,16 @@ export const SERVICE_WORKER = {
 } as const;
 
 // ============================================================================
-// Watchlist Price Alerts (ADR-030)
+// Watchlist Price Drop Alerts (ADR-030, ADR-035)
 // =====================================================================
 // ============================================================================
 
-/** Watchlist price alerts (src/favorites/price-alerts.ts) */
+/** Watchlist price drop alerts (src/favorites/price-alerts.ts) */
 export const ALERTS = {
-    /** An offer that stopped matching alerts again if it matches after this long (6 h) */
-    REARM_MS: 21_600_000,
-    /** Alert keys remembered at most; the oldest are dropped */
-    MAX_SEEN: 500,
+    /** Smallest drop of the cheapest offer that alerts, in percent of the reference price */
+    MIN_DROP_PCT: 5,
+    /** A dearer cheapest offer becomes the reference after this long without the lower price (24 h) */
+    REBASE_MS: 86_400_000,
     /** Shop data refresh while the tab is hidden, only with system notifications on (5 min) */
     HIDDEN_REFRESH_MS: 300_000,
     /** Longest alert text; names come from a public feed */

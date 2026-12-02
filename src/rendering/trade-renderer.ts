@@ -202,9 +202,8 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
         const tradeKey = getTradeKey(t);
         row.dataset['tradeKey'] = tradeKey;
 
-        const favorite = getFavoriteInfo(t, () => deps.getDeviation()(t));
+        const favorite = getFavoriteInfo(t);
         if (favorite.isFavorite) { row.classList.add('favorite'); }
-        if (favorite.isDealAlert) { row.classList.add('deal-alert'); }
         if (deps.getNewTradeKeys().has(tradeKey)) {
             row.classList.add('new-item');
             row.dataset['new'] = 'true';

@@ -1,7 +1,7 @@
 /**
- * Watchlist price alerts (ADR-030): which offers match a watched item's
- * target price or deal threshold, which of those are new since the last
- * check, and the text that announces them. Pure: no DOM, no storage.
+ * Watchlist price drop alerts (ADR-035): the cheapest offer of each watched
+ * item per currency, which of those dropped since earlier checks, and the
+ * text that announces them. Pure: no DOM, no storage.
  *
  * @module favorites/price-alerts
  */
@@ -9,30 +9,24 @@
 import { z } from 'zod/mini';
 
 import { ALERTS } from '../constants.js';
-import { isEstimate } from '../search/deviation.js';
 import { getRealStock } from '../search/shop-filter.js';
-import type { AlertSeenState } from '../stores/alert-seen-store.js';
-import { getTradeKey } from '../trade-key.js';
-import type { DeviationResult, FavoriteItem, Trade } from '../types.js';
-import { getPairPrice, type PairLot, toBaseUnit } from '../valuation/item-identity.js';
+import type { AlertPriceState, ReferencePrice } from '../stores/alert-price-store.js';
+import type { FavoriteItem, Trade } from '../types.js';
+import { getPairKey, getPairPrice, toBaseUnit } from '../valuation/item-identity.js';
 
 /** Allowance for floating-point prices computed from lot sizes, e.g. 11 / 3 * 3 */
 const PRICE_EPSILON = 1e-9;
 
-/** An offer that matches a watched item's alert */
-export interface AlertMatch {
-    /** Identifies the offer and why it matched, for dedupe */
+/** The cheapest in-stock offer of a watched item in one currency */
+export interface CheapestOffer {
+    /** Pair key (`getPairKey()`): the item and currency, lowercase */
     readonly key: string;
     /** Item name as shown in the trade list */
     readonly itemName: string;
-    /** 'target' = at or below the target price; 'deal' = meets the deviation threshold */
-    readonly reason: 'target' | 'deal';
     /** Price per unit of the watched item (per block for a block), in base units of `currency` */
     readonly price: number;
     /** Currency's valuation name, e.g. 'Diamond' */
     readonly currency: string;
-    /** Deviation from the median, when there is a same-currency judgement, e.g. '−20%' */
-    readonly deviationText?: string | undefined;
     readonly shopName?: string | undefined;
     readonly owner?: string | undefined;
     readonly x: number;
@@ -40,74 +34,39 @@ export interface AlertMatch {
     readonly world: string;
 }
 
-/** What {@link findAlertMatches} reads */
-export interface AlertMatchInput {
-    readonly trades: readonly Trade[];
-    readonly favorites: readonly FavoriteItem[];
-    readonly getDeviation: (trade: Readonly<Trade>) => Readonly<DeviationResult> | undefined;
+/** A cheapest offer that dropped below its reference price */
+export interface PriceDrop extends CheapestOffer {
+    /** The reference price it dropped from */
+    readonly previousPrice: number;
+    /** How much cheaper, in percent of the previous price */
+    readonly dropPercent: number;
 }
 
 /**
- * Whether a watched item raises alerts: turned on, with a target price or a deal threshold to match
+ * Whether a watched item raises drop alerts: on unless turned off
  * @param favorite - The watched item
  * @returns True if its offers are checked
  */
 export function isAlerting(favorite: FavoriteItem): boolean {
-    return favorite.alert === true && (favorite.targetPrice !== undefined || favorite.maxDeviation !== undefined);
+    return favorite.alert !== false;
 }
 
 /**
- * Why a trade matches a favorite's alert, if it does
- * @param pair - The trade's currency
- * @param price - Price per unit of the watched item, in base units of the currency
- * @param favorite - The watched item, with alerts on
- * @param deviation - The trade's same-currency deviation, if any
- * @returns The reason, or undefined
+ * A trade as a candidate cheapest offer
+ * @param trade - Trade selling a watched item
+ * @returns The offer, or undefined when sold out or without a price per unit
  */
-function matchReason(
-    pair: PairLot,
-    price: number,
-    favorite: FavoriteItem,
-    deviation: Readonly<DeviationResult> | undefined
-): AlertMatch['reason'] | undefined {
-    const target = favorite.targetPrice;
-    if (target?.currency.toLowerCase() === pair.costName.toLowerCase() && price <= target.amount + PRICE_EPSILON) {
-        return 'target';
-    }
-    if (favorite.maxDeviation !== undefined && deviation && deviation.percent <= favorite.maxDeviation) {
-        return 'deal';
-    }
-    return undefined;
-}
-
-/**
- * Whether one trade matches a watched item's alert
- * @param trade - Trade selling the watched item
- * @param favorite - The watched item, with alerts on
- * @param getDeviation - Deviation calculator
- * @returns The match, or undefined
- */
-function matchTrade(
-    trade: Readonly<Trade>,
-    favorite: FavoriteItem,
-    getDeviation: AlertMatchInput['getDeviation']
-): AlertMatch | undefined {
+function toOffer(trade: Readonly<Trade>): CheapestOffer | undefined {
     const stock = getRealStock(trade);
     // Two-item costs and mixed shulker boxes have no price per unit
     const pair = getPairPrice(trade);
     if (!pair || (stock !== undefined && stock <= 0)) { return undefined; }
-    // The pair counts the item in base units: a Diamond block (or a box of them) is priced per block
-    const price = pair.price * toBaseUnit(trade.resultName, 1).amount;
-    const judged = getDeviation(trade);
-    const deviation = judged && !isEstimate(judged) ? judged : undefined;
-    const reason = matchReason(pair, price, favorite, deviation);
-    return reason && {
-        reason,
-        price,
-        key: `${getTradeKey(trade)}|${reason}`,
+    return {
+        key: getPairKey(trade.resultName, pair.costName),
         itemName: trade.resultName,
+        // The pair counts the item in base units: a Diamond block (or a box of them) is priced per block
+        price: pair.price * toBaseUnit(trade.resultName, 1).amount,
         currency: pair.costName,
-        deviationText: deviation?.text,
         shopName: trade.shopName,
         owner: trade.shopOwner,
         x: trade.x,
@@ -117,62 +76,82 @@ function matchTrade(
 }
 
 /**
- * Offers that match the target price or deal threshold of a watched item with
- * alerts on. Only offers in stock count (admin shops always are); deal
- * thresholds use same-currency judgements only, never estimates (ADR-019).
- * Each offer matches at most once, by target price if it meets both.
- * @param input - Trades, favorites and deviation calculator
- * @returns Matches, in trade order
+ * The cheapest in-stock offer of each watched item with alerts on, per
+ * currency (admin shops are always in stock). A tie goes to the first trade.
+ * @param trades - All trades
+ * @param favorites - The watchlist
+ * @returns One offer per item and currency
  *
  * @example
- * findAlertMatches({ trades, favorites: [{ itemName: 'elytra', addedAt: 1, alert: true,
- *     targetPrice: { amount: 12, currency: 'diamond' } }], getDeviation });
- * // [{ itemName: 'Elytra', reason: 'target', price: 11, currency: 'Diamond', … }]
+ * findCheapestOffers(trades, [{ itemName: 'elytra', addedAt: 1 }]);
+ * // [{ key: 'elytra|diamond', price: 11, currency: 'Diamond', shopName: 'Sky Shop', … }]
  */
-export function findAlertMatches(input: AlertMatchInput): AlertMatch[] {
-    const watched = new Map(input.favorites.filter(favorite => isAlerting(favorite)).map(favorite => [favorite.itemName, favorite]));
-    const matches: AlertMatch[] = [];
-    if (watched.size === 0) { return matches; }
-    for (const trade of input.trades) {
-        const favorite = watched.get(trade.resultName.toLowerCase());
-        const match = favorite && matchTrade(trade, favorite, input.getDeviation);
-        if (match) { matches.push(match); }
+export function findCheapestOffers(trades: readonly Trade[], favorites: readonly FavoriteItem[]): CheapestOffer[] {
+    const watched = new Set(favorites.filter(favorite => isAlerting(favorite)).map(favorite => favorite.itemName));
+    const cheapest = new Map<string, CheapestOffer>();
+    if (watched.size === 0) { return []; }
+    for (const trade of trades) {
+        const offer = watched.has(trade.resultName.toLowerCase()) ? toOffer(trade) : undefined;
+        const best = offer && cheapest.get(offer.key);
+        if (offer && (!best || offer.price < best.price - PRICE_EPSILON)) { cheapest.set(offer.key, offer); }
     }
-    return matches;
+    return [...cheapest.values()];
 }
 
 /**
- * Pick the matches to announce. A key alerts once while it keeps matching.
- * A key that stops matching is forgotten after `ALERTS.REARM_MS`, so an offer
- * that disappears and comes back later alerts again, while sold-out/restock
- * flapping does not. At most `ALERTS.MAX_SEEN` keys are kept, newest first.
- * @param matches - Current matches
- * @param previous - What earlier checks announced
+ * The reference price after one check, and the drop to announce, if any
+ * @param offer - Current cheapest offer
+ * @param reference - Its reference price so far
  * @param now - Current time (ms)
- * @returns Matches to announce and the state to keep
+ * @returns The next reference price and the drop
  */
-export function selectNewAlerts(
-    matches: readonly AlertMatch[],
-    previous: AlertSeenState,
+function compareWithReference(offer: CheapestOffer, reference: ReferencePrice | undefined, now: number): { next: ReferencePrice; drop?: PriceDrop } {
+    const current = { price: offer.price, seenAt: now };
+    if (!reference) { return { next: current }; }
+    const dropPercent = (reference.price - offer.price) / reference.price * 100;
+    if (dropPercent >= ALERTS.MIN_DROP_PCT - PRICE_EPSILON) {
+        return { next: current, drop: { ...offer, previousPrice: reference.price, dropPercent } };
+    }
+    // At or a little below the reference: it still holds (several small dips add up to an alert)
+    if (offer.price <= reference.price + PRICE_EPSILON) { return { next: { price: reference.price, seenAt: now } }; }
+    // Dearer: keep the lower reference for a while, so a sell-out and restock does not alert
+    return { next: now - reference.seenAt >= ALERTS.REBASE_MS ? current : reference };
+}
+
+/**
+ * Pick the drops to announce. Each item and currency has a reference price:
+ * the lowest cheapest price seen. An offer at least `ALERTS.MIN_DROP_PCT`
+ * below it is a drop and becomes the new reference. A dearer cheapest offer
+ * replaces the reference only after `ALERTS.REBASE_MS` without any offer at
+ * that price, so a sell-out and restock stays quiet. The first price seen for
+ * a pair (a newly watched item) only sets its reference. A pair without
+ * offers is forgotten after `ALERTS.REBASE_MS`.
+ * @param offers - Current cheapest offers
+ * @param previous - Reference prices of earlier checks
+ * @param now - Current time (ms)
+ * @returns Drops to announce, biggest first, and the state to keep
+ *
+ * @example
+ * selectPriceDrops([elytraAt11], { prices: new Map([['elytra|diamond', { price: 13, seenAt }]]) }, now).drops
+ * // [{ itemName: 'Elytra', price: 11, previousPrice: 13, dropPercent: 15.38…, … }]
+ */
+export function selectPriceDrops(
+    offers: readonly CheapestOffer[],
+    previous: AlertPriceState,
     now: number
-): { fresh: AlertMatch[]; next: AlertSeenState } {
-    const fresh: AlertMatch[] = [];
-    const seen = new Map<string, number>();
-    for (const match of matches) {
-        if (seen.has(match.key)) { continue; }
-        const lastMatched = previous.seen.get(match.key);
-        // Not matching at the last check and long enough ago: it went away and came back
-        const cameBack = lastMatched !== undefined && lastMatched !== previous.checkedAt && now - lastMatched >= ALERTS.REARM_MS;
-        if (lastMatched === undefined || cameBack) { fresh.push(match); }
-        seen.set(match.key, now);
+): { drops: PriceDrop[]; next: AlertPriceState } {
+    const drops: PriceDrop[] = [];
+    const prices = new Map<string, ReferencePrice>();
+    for (const offer of offers) {
+        const { next, drop } = compareWithReference(offer, previous.prices.get(offer.key), now);
+        prices.set(offer.key, next);
+        if (drop) { drops.push(drop); }
     }
-    for (const [key, lastMatched] of previous.seen) {
-        if (!seen.has(key) && now - lastMatched < ALERTS.REARM_MS) { seen.set(key, lastMatched); }
+    for (const [key, reference] of previous.prices) {
+        if (!prices.has(key) && now - reference.seenAt < ALERTS.REBASE_MS) { prices.set(key, reference); }
     }
-    const kept = seen.size > ALERTS.MAX_SEEN
-        ? new Map([...seen].toSorted((a, b) => b[1] - a[1]).slice(0, ALERTS.MAX_SEEN))
-        : seen;
-    return { fresh, next: { checkedAt: now, seen: kept } };
+    drops.sort((a, b) => b.dropPercent - a.dropPercent);
+    return { drops, next: { checkedAt: now, prices } };
 }
 
 /**
@@ -195,7 +174,7 @@ function truncate(text: string): string {
     return text.length > ALERTS.MAX_TEXT_CHARS ? `${text.slice(0, ALERTS.MAX_TEXT_CHARS - 1)}…` : text;
 }
 
-/** How a check's new alerts are announced */
+/** How a check's drops are announced */
 export interface AlertText {
     /** Toast text */
     readonly message: string;
@@ -205,57 +184,41 @@ export interface AlertText {
 }
 
 /**
- * Describe one match: price, place and deviation
- * @param match - The match
- * @returns e.g. '11 Diamond at Sky Shop (−20%)'
+ * Describe where a drop is and what it costs now
+ * @param drop - The drop
+ * @returns e.g. 'from 13 to 11 Diamond at Sky Shop'
  */
-function describeOffer(match: AlertMatch): string {
-    const place = match.shopName ?? (match.owner ? `${match.owner}'s shop` : `${match.x}, ${match.z}`);
-    const deviation = match.deviationText ? ` (${match.deviationText})` : '';
-    return `${formatAlertPrice(match.price)} ${match.currency} at ${place}${deviation}`;
+function describeChange(drop: PriceDrop): string {
+    const place = drop.shopName ?? (drop.owner ? `${drop.owner}'s shop` : `${drop.x}, ${drop.z}`);
+    return `from ${formatAlertPrice(drop.previousPrice)} to ${formatAlertPrice(drop.price)} ${drop.currency} at ${place}`;
 }
 
 /**
- * The text announcing a check's new alerts: one match in full, several as a count
- * @param fresh - New matches (at least one)
+ * The text announcing a check's drops: one in full, several as a count
+ * @param drops - Drops (at least one)
  * @returns Toast message and notification title/body, each at most `ALERTS.MAX_TEXT_CHARS` long
  *
  * @example
- * describeAlerts([elytraAt11]).message // '🔔 Elytra for 11 Diamond at Sky Shop (−20%)'
- * describeAlerts([a, b, c]).message    // '🔔 3 watchlist deals'
+ * describeDrops([elytraFrom13To11]).message // '🔔 Elytra dropped 15% from 13 to 11 Diamond at Sky Shop'
+ * describeDrops([a, b, c]).message          // '🔔 3 watchlist price drops'
  */
-export function describeAlerts(fresh: readonly AlertMatch[]): AlertText {
-    const [only] = fresh;
-    if (fresh.length === 1 && only) {
-        const offer = describeOffer(only);
+export function describeDrops(drops: readonly PriceDrop[]): AlertText {
+    const [only] = drops;
+    if (drops.length === 1 && only) {
+        const headline = `${only.itemName} dropped ${String(Math.round(only.dropPercent))}%`;
+        const change = describeChange(only);
         return {
-            message: truncate(`🔔 ${only.itemName} for ${offer}`),
-            title: truncate(`Price alert: ${only.itemName}`),
-            body: truncate(offer),
+            message: truncate(`🔔 ${headline} ${change}`),
+            title: truncate(headline),
+            body: truncate(`${change.charAt(0).toUpperCase()}${change.slice(1)}`),
         };
     }
-    const names = [...new Set(fresh.map(match => match.itemName))].join(', ');
+    const names = [...new Set(drops.map(drop => drop.itemName))].join(', ');
     return {
-        message: truncate(`🔔 ${fresh.length} watchlist deals`),
-        title: truncate(`${fresh.length} watchlist deals`),
+        message: truncate(`🔔 ${drops.length} watchlist price drops`),
+        title: truncate(`${drops.length} watchlist price drops`),
         body: truncate(names),
     };
-}
-
-/**
- * Currencies a watched item is sold for, most offers first: the choices for its target price
- * @param trades - All trades
- * @param itemName - Watched item, lowercase
- * @returns Currency valuation names in lower case (as targets are stored), e.g. ['diamond', 'emerald']
- */
-export function collectAlertCurrencies(trades: readonly Trade[], itemName: string): string[] {
-    const counts = new Map<string, number>();
-    for (const trade of trades) {
-        if (trade.resultName.toLowerCase() !== itemName) { continue; }
-        const currency = getPairPrice(trade)?.costName.toLowerCase();
-        if (currency) { counts.set(currency, (counts.get(currency) ?? 0) + 1); }
-    }
-    return [...counts].toSorted((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([currency]) => currency);
 }
 
 const OpenSearchMessageSchema = z.object({ type: z.string(), url: z.string() });

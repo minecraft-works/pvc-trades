@@ -395,41 +395,23 @@ export interface TradeInput {
 // ============================================================================
 
 /**
- * A favorited item the user wants to watch for deals.
+ * A favorited item the user wants to watch for price drops.
  * Items are identified by normalized (lowercase) result item name.
+ * Fields of earlier versions (`maxDeviation`, `targetPrice`) load and save unchanged, unused (ADR-035).
  */
 export interface FavoriteItem {
     /** Normalized item name (lowercase) */
     readonly itemName: string;
-    /** Optional: only highlight if deviation ≤ this value (e.g., -20 means 20% below market) */
-    readonly maxDeviation?: number | undefined;
     /** Timestamp when added (for sort order) */
     readonly addedAt: number;
-    /** Optional: alert when offered at or below this price per unit (ADR-030) */
-    readonly targetPrice?: FavoriteTargetPrice | undefined;
-    /** Whether matching offers raise a price alert (default off, so existing thresholds stay silent) */
+    /** Whether a drop of its cheapest price raises an alert; on unless false (ADR-035) */
     readonly alert?: boolean | undefined;
 }
 
-/** A watched item's target price: per 1 unit, in base units */
-export interface FavoriteTargetPrice {
-    readonly amount: number;
-    /** Currency's valuation name, lowercase, e.g. 'diamond' */
-    readonly currency: string;
-}
-
-/** A target price as saved; also validates one set in the watchlist */
-export const FavoriteTargetPriceSchema = z.object({
-    amount: z.number().check(z.positive(), z.lte(1e6)),
-    currency: z.string().check(z.minLength(1)),
-});
-
-/** One saved watchlist entry; unknown keys are kept, so settings of a newer version survive a save by an older one */
+/** One saved watchlist entry; unknown keys are kept, so settings of another version survive a save */
 export const FavoriteItemSchema = z.looseObject({
     itemName: z.string().check(z.minLength(1)),
-    maxDeviation: z.optional(z.int().check(z.gte(-99), z.lte(999))),
     addedAt: z.int().check(z.positive()),
-    targetPrice: z.optional(FavoriteTargetPriceSchema),
     alert: z.optional(z.boolean()),
 });
 

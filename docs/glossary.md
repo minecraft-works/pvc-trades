@@ -157,10 +157,10 @@ A square 512×512 px map image at a specific zoom and coordinate. URL: `{baseUrl
 Performance optimization that only renders the trade rows in and around the viewport; padding stands in for the rest (`src/rendering/virtual-list.ts`, ADR-007).
 
 ### Favorites / Watchlist
-A user-curated list of items they want to track. Each favorite can have an optional **threshold** filter, a **target price** and an **alert** flag. The ★ button next to the search adds the current search to the list; alerts announce good offers.
+A user-curated list of items they want to track. Each favorite has an **alert** bell, on unless turned off. The ★ button next to the search adds the current search to the list; alerts announce price drops. The ★ badge counts the watched items.
 
 ### Price Alert
-A message that a watched item is offered at or below its **target price** (per item, in one currency) or its deviation **threshold**. Only for favorites with the alert bell on; each offer alerts once (it alerts again if it comes back after 6 hours). Shown as a toast, and as a system notification while the tab is hidden if the user enabled them. Alerts only arrive while a tab is open ([ADR-030](adr/030-watchlist-alerts.md)).
+A message that the cheapest offer of a watched item got at least 5 % cheaper in one currency, e.g. "Elytra dropped 15% from 13 to 11 Diamond at Sky Shop". It compares with the item's **reference price** per currency, the lowest cheapest price seen: the first price seen only sets it, and a dearer price replaces it only after a day without the lower one, so a sell-out and restock does not alert again. Shown as a toast, and as a system notification while the tab is hidden if the user enabled them. Alerts only arrive while a tab is open ([ADR-035](adr/035-watchlist-drop-alerts.md), [ADR-030](adr/030-watchlist-alerts.md)).
 
 ### Cart Link
 A link that carries a cart in the URL fragment (`#cart=1z.…`): trade keys, quantities and an optional title, compressed. Opening it never changes the cart without asking: a dialog shows which trades are unchanged, changed or no longer sold, then offers Import, Replace or Add ([ADR-031](adr/031-share-links.md)).
@@ -182,9 +182,6 @@ Where an item comes from (Jungle, Ocean, Deep Dark, …): a second way to narrow
 
 ### Search Scope
 Everything besides the typed text that narrows the results: a **lens** and a **biome** per side (what), a **shop or owner** (who, including the admin shops as a group) and **trade filters** such as Deals or Best per item, plus the **price change filter** (how). Picked from a search field's menu, shown as pills under the fields, and kept in the URL.
-
-### Threshold
-A per-favorite deviation filter (e.g., ≤−25%). Only trades at or below this deviation level trigger a price alert. Items with no threshold alert by their target price only.
 
 ### New Trades
 Trades in stock that appeared in the last 24 hours, marked 🆕 in the rows and listed by the "New (24 h)" filter. The history Worker's `/new-trades` provides them, the same on every device and after a reload: the hourly snapshot job records when each trade (by its **trade key**) was first seen; a trade back after being gone for 24 hours or more counts as new again, and the trades of the first run are a **baseline** that is never new. Trades a refresh adds during the visit are new at once; without a history Worker, or while it fails, those are the only new trades ([ADR-034](adr/034-new-trades-24h.md)).
