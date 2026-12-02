@@ -95,8 +95,10 @@ function setRowSelected(row: HTMLElement, selected: boolean): void {
  * @returns The message row
  */
 function noResultsTemplate(emptyHint: EmptyResultsHint | undefined): TemplateResult {
+    const action = emptyHint?.action;
+    const button = action && html` · <button type="button" class="no-results-action" @click=${action.run}>${action.label}</button>`;
     const hint = emptyHint
-        ? html`<p class="no-results-hint">${emptyHint.message} · <button type="button" class="no-results-action" @click=${emptyHint.onAction}>${emptyHint.actionLabel}</button></p>`
+        ? html`<p class="no-results-hint">${emptyHint.message}${button}</p>`
         : html`<p>Try a different search term</p>`;
     return html`<div class="no-results" role="row"><div role="gridcell"><h2>No trades found</h2>${hint}</div></div>`;
 }

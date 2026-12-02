@@ -272,11 +272,14 @@ hours or 7 days**. The changes come from the history Worker's `/trends`
 - While it is on, the row arrows show the change over the chosen window, so
   the number in the row says why the row is listed; otherwise the last hour.
 - Trends arrive after the first data load (a lazy chunk); a filter restored
-  from the URL lists nothing until then, and the search runs again when they
-  arrive. When the chosen window has no trends at all (no history Worker, a
-  history younger than the window, or a Worker that only sends the last
-  hour), the empty result says "No price changes recorded for this period
-  yet · Remove filter".
+  from the URL lists nothing until then and says "Loading price changes…"
+  (no "Remove filter", which would drop the filter from a shared link). The
+  search runs again when the trends arrive, or when the first `/trends`
+  fetch fails or brings nothing (`trendStore.settled`). When the chosen
+  window then has no trends (no history Worker, a failed fetch, a history
+  younger than the window, or a Worker that only sends the last hour), the
+  empty result says "No price changes recorded for this period yet · Remove
+  filter".
 
 ## Alternatives considered
 

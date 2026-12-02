@@ -15,19 +15,38 @@ const TREND_ICON = '.result-name .trend-icon';
 
 /** Rows listed before any filter, per page */
 const allRows = new WeakMap<Page, number>();
+/** Lets a held /trends answer through, per page */
+const trendReleases = new WeakMap<Page, () => void>();
+
+/**
+ * The /trends answer of the Background: the diamond sword fell 6 % in 24 hours, the emerald rose 30 % in 7 days
+ * @returns Response body
+ */
+function trendsBody(): string {
+    const to = Math.floor(Date.now() / 1000 / 3600) * 3600;
+    return JSON.stringify({
+        to, from: to - 3600, trends: {},
+        windows: { '24h': { 'diamond sword [sharpness 5, unbreaking 3]|diamond': -6.4 }, '7d': { 'emerald|diamond': 30.2 } },
+    });
+}
 
 Given('the price trends report that the diamond sword fell 6 % in 24 hours and the emerald rose 30 % in 7 days', async ({ page }) => {
-    await page.route(HISTORY_TRENDS_ROUTE_PATTERN, (route) => {
-        const to = Math.floor(Date.now() / 1000 / 3600) * 3600;
-        const body = {
-            to, from: to - 3600, trends: {},
-            windows: { '24h': { 'diamond sword [sharpness 5, unbreaking 3]|diamond': -6.4 }, '7d': { 'emerald|diamond': 30.2 } },
-        };
-        return route.fulfill({ headers: CORS_HEADERS, contentType: 'application/json', body: JSON.stringify(body) });
-    });
+    await page.route(HISTORY_TRENDS_ROUTE_PATTERN, route => route.fulfill({ headers: CORS_HEADERS, contentType: 'application/json', body: trendsBody() }));
     await page.reload();
     await expect(page.locator(ROW).first()).toBeVisible();
     allRows.set(page, await page.locator(ROW).count());
+});
+
+Given('the price trends are slow to answer', async ({ page }) => {
+    const held = new Promise<void>((resolve) => { trendReleases.set(page, resolve); });
+    await page.route(HISTORY_TRENDS_ROUTE_PATTERN, async (route) => {
+        await held;
+        await route.fulfill({ headers: CORS_HEADERS, contentType: 'application/json', body: trendsBody() });
+    });
+});
+
+When('the price trends arrive', ({ page }) => {
+    trendReleases.get(page)?.();
 });
 
 When('I pick {string} under {string} in the Buying menu', async ({ page }, window: string, heading: string) => {
@@ -100,4 +119,9 @@ Then('no trades are found, with the hint {string}', async ({ page }, hint: strin
     await expect(page.locator(ROW)).toHaveCount(0);
     await expect(page.locator('.no-results')).toContainText('No trades found');
     await expect(page.locator('.no-results-hint')).toContainText(hint);
+});
+
+Then('the results say {string} without offering to remove the filter', async ({ page }, message: string) => {
+    await expect(page.locator('.no-results-hint')).toHaveText(message);
+    await expect(page.locator('.no-results-action')).toHaveCount(0);
 });

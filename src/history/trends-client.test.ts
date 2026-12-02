@@ -154,4 +154,17 @@ describe('startTrendUpdates', () => {
         expect(changes).toEqual([]);
         poller.stop();
     });
+
+    test('reports a fetch that brought nothing, so the app can stop waiting for trends', async () => {
+        vi.useFakeTimers({ now: (SNAPSHOT + 30 * 60) * 1000 });
+        const onChange = vi.fn<(update: TrendsUpdate | undefined) => void>();
+        const onMiss = vi.fn<() => void>();
+
+        const poller = startTrendUpdates({ baseUrl: BASE, fetch: () => answer({ error: 'down' }, 503), document: visible, onChange, onMiss });
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(onMiss).toHaveBeenCalledTimes(1);
+        expect(onChange).not.toHaveBeenCalled();
+        poller.stop();
+    });
 });

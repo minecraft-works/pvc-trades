@@ -33,6 +33,8 @@ export interface FollowSnapshotsOptions<T extends SnapshotAnswer> {
     readonly maxAgeMs: number;
     /** Called with the answer of each new snapshot, and with undefined when the one shown got too old */
     readonly onChange: (answer: T | undefined) => void;
+    /** Called after a fetch that brought nothing new: a failure, nonsense, an old or an unchanged answer */
+    readonly onMiss?: () => void;
     /** Injected for tests */
     readonly document?: VisibilitySource;
     /** Current time in milliseconds, injected for tests */
@@ -84,6 +86,7 @@ export function followSnapshots<T extends SnapshotAnswer>(options: FollowSnapsho
                 options.onChange(answer);
             } else {
                 misses++;
+                options.onMiss?.();
             }
             due = nextTrendsFetchAt({ to: shown, now: now(), misses });
         },

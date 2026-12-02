@@ -217,8 +217,8 @@ export interface ShopFilter {
 /** Explains an empty result list and offers a way out, e.g. "4 matching trades outside Redstone" */
 export interface EmptyResultsHint {
     readonly message: string;
-    readonly actionLabel: string;
-    readonly onAction: () => void;
+    /** The way out, e.g. "Show all"; none while the reason may still go away by itself (data loading) */
+    readonly action?: { readonly label: string; readonly run: () => void };
 }
 
 // ============================================================================

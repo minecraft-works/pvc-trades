@@ -27,6 +27,14 @@ class TrendStore {
     /** Snapshot time of the trends (unix seconds), undefined without any */
     snapshot: number | undefined;
 
+    /** Whether the history Worker answered `/trends` (or failed to) at least once in this visit */
+    settled = false;
+
+    /** Note that `/trends` failed or brought nothing usable: the empty windows are then known to be empty */
+    markSettled(): void {
+        this.settled = true;
+    }
+
     /**
      * Whether there are no trends (yet) in any window
      * @returns True until trends have arrived
@@ -75,6 +83,7 @@ class TrendStore {
     set(trends: WindowTrends, snapshot: number | undefined): void {
         this.trends = trends;
         this.snapshot = snapshot;
+        this.settled = true;
     }
 }
 

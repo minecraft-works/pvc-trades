@@ -38,3 +38,19 @@ Feature: Price change filter
     When I remove the price change filter from the hint
     Then no pill is shown
     And every trade is listed again
+
+  @price-change
+  Scenario: A shared link waits for the trends instead of saying there are none
+    Given the price trends are slow to answer
+    When I open the app with "?change=drop-24h"
+    Then the results say "Loading price changes…" without offering to remove the filter
+    When the price trends arrive
+    Then only diamond sword trades are listed
+    And the "Price ▼ 24 h" pill is shown
+
+  @price-change
+  Scenario: When the price history fails the empty results say there are no changes
+    Given the price trends are unavailable
+    When I open the app with "?change=drop-24h"
+    Then no trades are found, with the hint "No price changes recorded for this period yet"
+    And the "Price ▼ 24 h" pill is shown

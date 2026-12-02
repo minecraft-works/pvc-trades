@@ -120,13 +120,15 @@ export interface TrendUpdatesOptions {
     readonly document?: VisibilitySource;
     /** Current time in milliseconds, injected for tests */
     readonly now?: () => number;
+    /** Called after a fetch that brought no new trends (it failed, or the history is empty or old) */
+    readonly onMiss?: () => void;
 }
 
 /**
  * Fetch the trends now and again after each snapshot, while the page is
  * visible; drop them once they are too old to stand for the last hour
  * (followSnapshots(), on the server's clock).
- * @param options - Worker URL, change callback and test seams
+ * @param options - Worker URL, change callbacks and test seams
  * @returns The poller (started), to stop the updates
  */
 export function startTrendUpdates(options: TrendUpdatesOptions): VisibilityPoller {
@@ -134,6 +136,7 @@ export function startTrendUpdates(options: TrendUpdatesOptions): VisibilityPolle
         load: () => fetchTrends(options.baseUrl, options.fetch),
         maxAgeMs: TRENDS_SCHEDULE.MAX_AGE_MS,
         onChange: (answer) => { options.onChange(answer && { to: answer.to, trends: answer.trends }); },
+        ...(options.onMiss && { onMiss: options.onMiss }),
         ...(options.document && { document: options.document }),
         ...(options.now && { now: options.now }),
     });

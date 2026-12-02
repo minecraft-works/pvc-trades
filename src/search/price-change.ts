@@ -106,3 +106,24 @@ export function describePriceChange(change: PriceChange): string {
 export function isSamePriceChange(a: PriceChange | undefined, b: PriceChange): boolean {
     return a?.direction === b.direction && a.window === b.window;
 }
+
+/** What the trends say about a window, for the empty results of the price change filter */
+export interface TrendsState {
+    /** A history Worker is configured and has not answered yet (trends load after the first data load) */
+    readonly pending: boolean;
+    /** The window has trends */
+    readonly hasWindow: boolean;
+}
+
+/**
+ * Why the price change filter finds nothing, if the trends explain it: still
+ * loading (no hint that would invite removing a filter from a shared link),
+ * or no changes recorded for the window (no history Worker, its answer or
+ * failure came, and the window is empty)
+ * @param state - The trends' state
+ * @returns `loading`, `no-data`, or undefined when the window has trends
+ */
+export function explainNoPriceChanges(state: TrendsState): 'loading' | 'no-data' | undefined {
+    if (state.hasWindow) { return undefined; }
+    return state.pending ? 'loading' : 'no-data';
+}
