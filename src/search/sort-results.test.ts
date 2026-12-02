@@ -12,7 +12,6 @@ const EMERALD = 'EMERALD';
 const EMERALD_LOWER = 'emerald';
 const ITEM = 'ITEM';
 const OVERWORLD = 'overworld';
-const THE_NETHER = 'the_nether';
 const EMERALD_TITLE = 'Emerald';
 
 // Helper function to create a trade with specific coordinates for tests
@@ -56,18 +55,6 @@ describe('sortResults', () => {
         expect(sorted1[0]!.trade.resultName).toBe('Apple');
         expect(sorted1[1]!.trade.resultName).toBe('Mango');
         expect(sorted1[2]!.trade.resultName).toBe('Zebra');
-    });
-
-    test('sorts by world ascending', () => {
-        const results: FilterResult[] = [
-            { trade: createTrade(1, 1, 'A', 1, THE_NETHER), matchResult: true, matchCost: false, displayName: 'A', displayAmount: 1 },
-            { trade: createTrade(1, 1, 'B', 1, OVERWORLD), matchResult: true, matchCost: false, displayName: 'B', displayAmount: 1 },
-            { trade: createTrade(1, 1, 'C', 1, 'the_end'), matchResult: true, matchCost: false, displayName: 'C', displayAmount: 1 }
-        ];
-        const sorted2 = sortResults(results, new Map([['world', 'asc']]));
-        expect(sorted2[0]!.trade.world).toBe(OVERWORLD);
-        expect(sorted2[1]!.trade.world).toBe('the_end');
-        expect(sorted2[2]!.trade.world).toBe(THE_NETHER);
     });
 
     test('sorts by distance descending', () => {

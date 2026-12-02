@@ -122,9 +122,9 @@ test.describe('CSS Layout - Mobile Responsiveness', () => {
         const header = page.locator('#table-header');
         const gridCols = await header.evaluate(element => getComputedStyle(element).gridTemplateColumns);
         
-        // Mobile shows 10 columns: fav, #, name, #, name, deal, stock, distance, world, cart button
+        // Mobile shows 9 columns: fav, #, name, #, name, deal, stock, distance, cart button
         const columnCount = gridCols.split(/\s+/).filter(v => v && v !== 'none').length;
-        expect(columnCount).toBe(10);
+        expect(columnCount).toBe(9);
     });
 
     test('search container keeps a compact padding on mobile', async ({ page }) => {
@@ -283,10 +283,10 @@ test.describe('CSS Layout - Mobile Distance Column', () => {
         await expect(distanceHeader).toBeVisible();
     });
 
-    test('mobile uses 10-column grid layout', async ({ page }) => {
+    test('mobile uses 9-column grid layout', async ({ page }) => {
         const header = page.locator('#table-header');
         const gridCols = await header.evaluate(element => getComputedStyle(element).gridTemplateColumns);
         const columnCount = gridCols.split(/\s+/).filter(v => v && v !== 'none').length;
-        expect(columnCount).toBe(10);
+        expect(columnCount).toBe(9);
     });
 });
