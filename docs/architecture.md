@@ -110,7 +110,7 @@ worker's stored copy (`data-loader/data-source.ts`).
   ignores spaces/underscores and word order; a quoted query
   (`"emerald"`) matches whole names only (`search/query.ts`,
   `search/text-match.ts`, `search/trade-filter.ts`).
-- The search scope (lenses, biomes, shop/owner and trade filters, ADR-023) is
+- The search scope (lenses, biomes, shop/owner, trade filters and the price change, ADR-023) is
   chosen from each field's menu (`quick-search/`: `menu-model.ts` is the pure
   model, `menu-list.ts` and `menu-keys.ts` the DOM and keys,
   `autocomplete.ts` the combobox, `field-menu.ts` the offers), shown as pills
@@ -203,11 +203,10 @@ update goes to `playerPositionService.pushSample()` (ADR-011).
 ## Daily deals dashboard
 
 Compares current trades with a baseline about a day old to show price drops
-(≥ `DASHBOARD.PRICE_DROP_THRESHOLD` percentage points) and watchlist hits,
-and lists the new trades (`dashboard/dashboard-data.ts`, pure;
-`dashboard-ui.ts`, DOM). Its code and the snapshot store load on demand
-(`app/dashboard-setup.ts`) once the start of the visit has current data; it
-compares the trades of that moment.
+(≥ `DASHBOARD.PRICE_DROP_THRESHOLD` percentage points) and watchlist hits
+(`dashboard/dashboard-data.ts`, pure; `dashboard-ui.ts`, DOM). Its code and
+the snapshot store load on demand (`app/dashboard-setup.ts`) once the start
+of the visit has current data; it compares the trades of that moment.
 
 - **Rolling snapshots** (`snapshotStore`): on each load with fresh data (not
   the service worker's stored copy) a snapshot of every
@@ -215,12 +214,12 @@ compares the trades of that moment.
   `DASHBOARD.SNAPSHOT_INTERVAL_MS` (1 h); snapshots older than
   `SNAPSHOT_MAX_AGE_MS` (30 h) are pruned.
 - **Baseline:** the snapshot closest to `BASELINE_TARGET_AGE_MS` (24 h) old.
-  Without one (first visit) only the new trades can be shown.
-- **New trades** (ADR-034): one set (`data-loader/new-trade-keys.ts`) drives
-  the 🆕 rows, the "New (24 h)" filter and the "🆕 New in the last 24 hours"
-  section: the history Worker's `/new-trades` (or, without it or while it
-  fails, the trades missing from the baseline), plus trades a refresh added
-  during the visit. The section is rendered again when the set changes.
+  Without one (first visit) nothing is shown.
+- **New trades** (ADR-034) are not a dashboard section: one set
+  (`data-loader/new-trade-keys.ts`) drives the 🆕 rows and the "New (24 h)"
+  filter: the history Worker's `/new-trades` (or, without it or while it
+  fails, the trades missing from the baseline, which the dashboard hands
+  over), plus trades a refresh added during the visit.
 - The banner can be dismissed and re-opened with the 📊 button, shown while
   the dashboard has something to show.
 - Storage is compact (keys stored once, values in parallel arrays) and
@@ -249,7 +248,7 @@ worker post `open-search` to the page (ADR-030).
   the migrations ran it ends with a notice instead of failing.
 - **Worker** `workers/history`: read-only `GET /history?item=&currency=&days=`,
   `GET /trends` (every pair that moved at least 3 % since the previous
-  hourly snapshot, `trends.ts`) and `GET /new-trades` (trades that appeared
+  hourly snapshot, and over the last 24 hours and 7 days, `trends.ts`) and `GET /new-trades` (trades that appeared
   in the 24 hours up to the latest snapshot, `new-trades.ts`), cached at the edge (Workers Caching) and in the browser (ETag per
   snapshot); an hourly Cron (:40) prunes points older than two years and trades
   gone for 30 days (in its 03:xx
@@ -274,9 +273,14 @@ worker post `open-search` to the page (ADR-030).
   hours old, all on the server's clock (from the `Date` header). The trade
   details fetch the history for the row's snapshot (`at=`), so the heading
   and the chart never show different snapshots. A row reads its pair's arrow with `getRowTrend()`
-  (`rendering/trade-row-status.ts`, the pair of `getPairPrice()`), and the
+  (`rendering/trade-row-status.ts`, the pair of `getPairPrice()`): the last
+  hour, or the window of the price change filter while it is on, and the
   arrow opens the trade details like the ℹ button. Failures leave the rows
   without arrows.
+- **Price change filter** (ADR-023 §7): `search-sort` keeps the trades whose
+  pair moved the chosen way over the chosen window (`trendStore.forTrade()`);
+  the Buying menu's *Price change ›* submenu (`quick-search/price-change-menu.ts`)
+  counts each choice, and new trends run the search again while it is on.
 - **New trades:** the same chunk fetches `/new-trades` on the same schedule
   (`history/new-trades-client.ts`) and hands the keys to the data loader's
   new trades (see the dashboard above); an answer more than 6 hours old is

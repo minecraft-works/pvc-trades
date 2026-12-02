@@ -169,7 +169,7 @@ A link that carries a cart in the URL fragment (`#cart=1z.…`): trade keys, qua
 The median, minimum, offers and independent shops per (item, currency) pair over time, recorded hourly and shown as a 30-day chart in the trade details ([ADR-029](adr/029-price-history.md)).
 
 ### Price Trend
-How a pair's median moved over a window: the median now against the one that held at the window's start, in percent; below 3 % either way it is *steady*. The trade rows show the last hour's change (the latest hourly snapshot against the one before) as a **trend arrow** with the percentage after the item name (▼12% cheaper, green; ▲4% dearer, red), only for pairs that really moved; it opens the trade details, which show the same 1-hour change and the 24-hour and 7-day changes (▶ steady). Pairs without enough history get none ([ADR-029](adr/029-price-history.md)).
+How a pair's median moved over a window: the median now against the one that held at the window's start, in percent; below 3 % either way it is *steady*. The trade rows show the last hour's change (the latest hourly snapshot against the one before) as a **trend arrow** with the percentage after the item name (▼12% cheaper, green; ▲4% dearer, red), only for pairs that really moved, or the change over the **price change filter**'s window while it is on; it opens the trade details, which show the same 1-hour change and the 24-hour and 7-day changes (▶ steady), the same values `/trends` sends for those windows. Pairs without enough history get none ([ADR-029](adr/029-price-history.md)).
 
 ### Toast
 A short message in the corner of the page (`showToast()`), optionally with an action button such as **Reload** or **Show**; announced to screen readers through a live region.
@@ -181,19 +181,23 @@ A built-in item category (Map Art, Redstone, Gear, …) that narrows one side of
 Where an item comes from (Jungle, Ocean, Deep Dark, …): a second way to narrow one side of the search, next to the lens and intersecting with it (Food + Ocean is fish). A biome holds only what you collect there, its blocks, plants and mob drops, not what is crafted from them, and matches on vanilla item IDs like a lens ([ADR-023](adr/023-search-lenses-and-scopes.md)).
 
 ### Search Scope
-Everything besides the typed text that narrows the results: a **lens** and a **biome** per side (what), a **shop or owner** (who, including the admin shops as a group) and **trade filters** such as Deals or Best per item (how). Picked from a search field's menu, shown as pills under the fields, and kept in the URL.
+Everything besides the typed text that narrows the results: a **lens** and a **biome** per side (what), a **shop or owner** (who, including the admin shops as a group) and **trade filters** such as Deals or Best per item, plus the **price change filter** (how). Picked from a search field's menu, shown as pills under the fields, and kept in the URL.
 
 ### Threshold
 A per-favorite deviation filter (e.g., ≤−25%). Only trades at or below this deviation level trigger a watchlist hit in the dashboard. Items with no threshold show all matching trades.
 
 ### Dashboard / Daily Deals
-A collapsible banner at the top of the page that shows what changed:
-- **New in the last 24 hours**: the **new trades** (below)
-- **Price Drops**: Trades whose deviation improved by ≥5 percentage points since the user's last visit (the baseline snapshot)
+A collapsible banner at the top of the page that shows what changed since the user's last visit (the baseline snapshot):
+- **Price Drops**: Trades whose deviation improved by ≥5 percentage points
 - **Watchlist Deals**: Favorited items with matching trades, sorted by most decreased deviation
 
+The new trades are not on the dashboard: the "New (24 h)" filter lists them.
+
 ### New Trades
-Trades in stock that appeared in the last 24 hours, marked 🆕 in the rows, listed by the "New (24 h)" filter and the dashboard. The history Worker's `/new-trades` provides them, the same on every device and after a reload: the hourly snapshot job records when each trade (by its **trade key**) was first seen; a trade back after being gone for 24 hours or more counts as new again, and the trades of the first run are a **baseline** that is never new. Trades a refresh adds during the visit are new at once. Without a history Worker, or while it fails, the app falls back to the trades missing from its baseline snapshot ([ADR-034](adr/034-new-trades-24h.md)).
+Trades in stock that appeared in the last 24 hours, marked 🆕 in the rows and listed by the "New (24 h)" filter. The history Worker's `/new-trades` provides them, the same on every device and after a reload: the hourly snapshot job records when each trade (by its **trade key**) was first seen; a trade back after being gone for 24 hours or more counts as new again, and the trades of the first run are a **baseline** that is never new. Trades a refresh adds during the visit are new at once. Without a history Worker, or while it fails, the app falls back to the trades missing from its baseline snapshot ([ADR-034](adr/034-new-trades-24h.md)).
+
+### Price Change Filter
+A filter in the Buying menu (*Price change ›*) that keeps the trades whose pair's median moved at least 3 % one way over a chosen window: **dropped** or **rose**, over the last hour, 24 hours or 7 days. Its pill reads "Price ▼ 24 h", the URL `change=drop-24h`. While it is on, the trend arrows in the rows show the change over that window. The changes come from the history Worker's `/trends`; a window with no changes recorded yet (a young history) lists nothing and says so ([ADR-023](adr/023-search-lenses-and-scopes.md)).
 
 ### Snapshot
 A localStorage record of all trade deviations at a point in time. Used as a baseline for dashboard comparison.

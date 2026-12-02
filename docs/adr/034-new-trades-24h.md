@@ -127,8 +127,8 @@ less than an index entry on every write.
 
 ### 3. Client
 
-`data-loader/new-trade-keys.ts` (pure) holds the one set the rows, the
-"New (24 h)" filter and the dashboard read:
+`data-loader/new-trade-keys.ts` (pure) holds the one set the 🆕 rows and the
+"New (24 h)" filter read:
 
 > (server keys, or else the local keys) ∪ trades that appeared in this visit
 
@@ -138,7 +138,7 @@ less than an index entry on every write.
   at once and again soon after each hourly snapshot, on the same schedule,
   server clock and visibility handling as `/trends`
   (`history/snapshot-updates.ts`, `trends-schedule.ts`). Each new answer
-  replaces the server keys and renders the rows and the dashboard again.
+  replaces the server keys and renders the rows again.
 - **Appeared in this visit**: trades a minute refresh adds, so a trade that
   appears between hourly snapshots is highlighted at once. Not after a
   refresh that replaces the service worker's stored copy: those trades are
@@ -149,8 +149,7 @@ less than an index entry on every write.
   then on (and drops it after its 24 hours, or if it sold out). In any case
   it is dropped 24 hours after it appeared (`NEW_TRADES.MAX_AGE_MS`), so a tab
   or installed app open for days never keeps it new; every refresh, also an
-  unchanged one, checks this and renders the rows and the dashboard again
-  when one dropped.
+  unchanged one, checks this and renders the rows again when one dropped.
 - **Fallback (local keys)**: the trades missing from the dashboard's
   baseline snapshot, as before. Used without `historyUrl` (dev, forks), until
   the first answer, while `/new-trades` fails, for an empty history (`to` 0),
@@ -159,10 +158,14 @@ less than an index entry on every write.
 
 Labels: filter pill "New (24 h)", menu "New in the last 24 hours", title
 "Trades that appeared in the last 24 hours"; the URL keeps `filters=new`.
-The dashboard section reads "🆕 New in the last 24 hours (N)" and lists the
-new trades in stock; the 📊 button offers it on a first visit too (then
-without watchlist hits and price drops, which need a baseline), under the
-title "📊 Daily deals".
+
+**A filter, not a dashboard section** (2026-12). The first version also
+listed the new trades on the dashboard ("🆕 New in the last 24 hours (N)",
+with a "Show all new trades" button that turned the filter on). It was
+removed: the filter in the Buying menu already shows them, with the search,
+sorting and other filters, and the 🆕 highlight marks them in any list. The
+dashboard keeps what only it shows: the watchlist hits and price drops since
+the last visit.
 
 **Bundle.** The dashboard (`dashboard-ui.ts`, `dashboard-data.ts`, the
 snapshot store and its schemas) now loads on demand (`app/dashboard-setup.ts`)

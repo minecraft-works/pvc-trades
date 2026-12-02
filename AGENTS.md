@@ -84,12 +84,12 @@ src/
 ├── routing/             Pure: route optimisation (nearest neighbour + 2-opt), navigation helpers
 ├── interpolation/       Pure: player position spring-damper maths
 ├── polling/             Pure: createVisibilityPoller()
-├── search/              Pure: query, text-match, trade-filter, sort-results, deviation, shop-filter, lenses, biomes, scope; search-sort.ts (DOM)
+├── search/              Pure: query, text-match, trade-filter, sort-results, deviation, shop-filter, lenses, biomes, scope, price-change; search-sort.ts (DOM)
 ├── dashboard/           dashboard-data.ts (pure), dashboard-ui.ts (DOM); lazy (app/dashboard-setup.ts) with the snapshot store
 ├── stores/              Class-based state stores with localStorage persistence (ADR-005)
 ├── data-loader/         Fetches and refreshes shop data; processes it in a module worker (shop-data.worker.ts, ADR-032); new-trade-keys.ts (pure, ADR-034)
 ├── rendering/           render.ts (lit helpers, Trusted Types default policy), trade table, virtual-list.ts, toast, context menu
-├── quick-search/        Field menus (menu-model.ts pure, menu-list, menu-keys, autocomplete), scope pills, URL sync
+├── quick-search/        Field menus (menu-model.ts pure, menu-list, menu-keys, autocomplete, price-change-menu), scope pills, URL sync
 ├── dialogs/             openDialog(), exchange-rate matrix, flips panel, trade details
 ├── cart/                Cart dialog, route and timeline, share links (share-*.ts, cart-share, import dialog)
 ├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy)
@@ -222,7 +222,7 @@ Rules:
   them from the mapper (`workers/shops/admin-shops.ts`: weekly, cached in KV,
   mapper URL is the `ADMIN_SHOPS_URL` secret); tests use
   `tests/helpers/admin-shop-mocks.ts`.
-- **Bundle budget:** initial JS ~65 kB gzip (~56.0 kB brotli); `size-limit`
+- **Bundle budget:** initial JS ~66 kB gzip (~57.0 kB brotli); `size-limit`
   fails CI above 58 kB brotli, and above 3 kB for `sw.js` (~2 kB). Prefer
   small in-house code over new runtime dependencies, and load features on
   demand (ADR-021).
