@@ -15,6 +15,12 @@ const trade = processTrade(
 const down: RowTrend = { direction: 'down', percent: 12, text: '▼12%', label: 'Price down 12 %' };
 
 describe('trendStore', () => {
+    test('is settled once trends arrived', () => {
+        expect(trendStore.settled).toBe(false);
+        trendStore.set(NO_TRENDS, 1_800_000_000);
+        expect(trendStore.settled).toBe(true);
+    });
+
     test('finds a trade\'s pair in the window asked for, and knows which windows have trends', () => {
         trendStore.set({ ...NO_TRENDS, '24h': new Map([['elytra|diamond', down]]) }, 1_800_000_000);
 

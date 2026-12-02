@@ -23,6 +23,13 @@ import type { App } from './app.js';
 export function createHistoryUpdates(app: App): () => void {
     let started = false;
 
+    // The first failed or empty answer ends the price change filter's "loading" state
+    const settle = (): void => {
+        if (trendStore.settled) { return; }
+        trendStore.markSettled();
+        if (searchScopeStore.get().priceChange) { app.search.search(); }
+    };
+
     return () => {
         const { historyUrl } = configStore.get();
         if (started || historyUrl === undefined) { return; }
@@ -41,6 +48,7 @@ export function createHistoryUpdates(app: App): () => void {
                             app.renderer.refreshRows();
                         }
                     },
+                    onMiss: settle,
                 });
                 startNewTradeUpdates({
                     baseUrl: historyUrl,
@@ -50,6 +58,9 @@ export function createHistoryUpdates(app: App): () => void {
                     },
                 });
             })
-            .catch(() => { started = false; });
+            .catch(() => {
+                started = false;
+                settle();
+            });
     };
 }
