@@ -1,11 +1,11 @@
 /**
  * Trends Client
  *
- * Fetches the hourly price moves of all pairs from the history Worker's
- * `/trends` (ADR-029), turns each into the arrow a trade row shows, and
- * fetches again soon after each hourly snapshot (snapshot-updates.ts) while
- * the page is visible. Loaded on demand after the first data load
- * (app/history-updates.ts), so it stays out of the initial bundle.
+ * Fetches the price moves of all pairs over the last hour, 24 hours and 7
+ * days from the history Worker's `/trends` (ADR-029), turns each into the
+ * arrow a trade row shows, and fetches again soon after each hourly snapshot
+ * (snapshot-updates.ts) while the page is visible. Loaded on demand after the
+ * first data load (app/history-updates.ts), so it stays out of the initial bundle.
  *
  * @module history/trends-client
  */
@@ -14,49 +14,78 @@ import { z } from 'zod/mini';
 
 import { PRICE_TRENDS } from '../constants.js';
 import type { VisibilityPoller, VisibilitySource } from '../polling/visibility-poller.js';
-import type { RowTrend } from '../types.js';
-import { followSnapshots, serverTimeOf,type SnapshotAnswer } from './snapshot-updates.js';
+import type { WindowTrends } from '../stores/trend-store.js';
+import type { PriceWindow, RowTrend } from '../types.js';
+import { followSnapshots, serverTimeOf, type SnapshotAnswer } from './snapshot-updates.js';
 import { TRENDS_SCHEDULE } from './trends-schedule.js';
 
+/** Change in percent per `"<item>|<currency>"` */
+const MovesSchema = z.record(z.string(), z.number());
+
 /**
- * Response of `GET /trends`: change in percent per `"<item>|<currency>"` from
- * the snapshot `from` to the snapshot `to`. `from` is required: an answer
- * without it is from an older Worker that sent other changes.
+ * Response of `GET /trends`: the change from the snapshot `from` to the
+ * snapshot `to` (the last hour) and, since shape 2, over the last 24 hours
+ * and 7 days (`windows`). `from` is required: an answer without it is from an
+ * older Worker that sent other changes. Without `windows` (a Worker before
+ * shape 2) only the last hour has trends.
  */
 const TrendsSchema = z.looseObject({
     from: z.number(),
     to: z.number(),
-    trends: z.record(z.string(), z.number()),
+    trends: MovesSchema,
+    windows: z.optional(z.looseObject({ '24h': z.optional(MovesSchema), '7d': z.optional(MovesSchema) })),
 });
 
 const ARROWS = { up: '▲', down: '▼' } as const;
+
+/** A window in a row's label */
+const WINDOW_WORDS: Readonly<Record<PriceWindow, string>> = { '1h': 'the last hour', '24h': 'the last 24 hours', '7d': 'the last 7 days' };
 
 /** The trends of one snapshot */
 export interface TrendsUpdate {
     /** Snapshot time, unix seconds */
     readonly to: number;
-    /** Arrow per pair key (`getPairKey()`), only for pairs that moved */
-    readonly trends: ReadonlyMap<string, RowTrend>;
+    /** Arrow per pair key (`getPairKey()`) per window, only for pairs that moved */
+    readonly trends: WindowTrends;
 }
 
 /** An answer of `/trends`, with the server's time (see {@link SnapshotAnswer}) */
 export interface TrendsAnswer extends TrendsUpdate, SnapshotAnswer {}
 
 /**
- * The arrow for a pair's change over the last hour: none below
+ * The arrow for a pair's change over a window: none below
  * {@link PRICE_TRENDS.FLAT_PCT}, else the percentage rounded to a whole
  * number, read the same way as the trends in the trade details
  * @param changePct - Change in percent, positive when the price went up
+ * @param window - Its window, the last hour by default
  * @returns Direction, text and label, or undefined while steady
  *
  * @example
  * toRowTrend(-12.3) // { direction: 'down', percent: 12, text: '▼12%', label: 'Price down 12 % in the last hour – show price history' }
  */
-export function toRowTrend(changePct: number): RowTrend | undefined {
+export function toRowTrend(changePct: number, window: PriceWindow = '1h'): RowTrend | undefined {
     if (Math.abs(changePct) < PRICE_TRENDS.FLAT_PCT) { return undefined; }
     const direction = changePct > 0 ? 'up' : 'down';
     const percent = Math.round(Math.abs(changePct));
-    return { direction, percent, text: `${ARROWS[direction]}${String(percent)}%`, label: `Price ${direction} ${String(percent)} % in the last hour – show price history` };
+    return {
+        direction,
+        percent,
+        text: `${ARROWS[direction]}${String(percent)}%`,
+        label: `Price ${direction} ${String(percent)} % in ${WINDOW_WORDS[window]} – show price history`,
+    };
+}
+
+/**
+ * The arrows of one window
+ * @param moves - Change in percent per pair key, if the answer has the window
+ * @param window - The window
+ * @returns Arrow per pair key, only for real moves
+ */
+function toArrows(moves: Readonly<Record<string, number>> | undefined, window: PriceWindow): ReadonlyMap<string, RowTrend> {
+    return new Map(Object.entries(moves ?? {}).flatMap(([key, changePct]) => {
+        const trend = toRowTrend(changePct, window);
+        return trend ? [[key, trend] as const] : [];
+    }));
 }
 
 /**
@@ -72,16 +101,13 @@ export async function fetchTrends(baseUrl: string, send: typeof fetch = fetch): 
         if (!response.ok) { return undefined; }
         const parsed = TrendsSchema.safeParse(await response.json());
         if (!parsed.success) { return undefined; }
-        const trends = new Map(Object.entries(parsed.data.trends).flatMap(([key, changePct]) => {
-            const trend = toRowTrend(changePct);
-            return trend ? [[key, trend] as const] : [];
-        }));
-        return { trends, to: parsed.data.to, serverTime: serverTimeOf(response) };
+        const { trends: hour, windows, to } = parsed.data;
+        const trends = { '1h': toArrows(hour, '1h'), '24h': toArrows(windows?.['24h'], '24h'), '7d': toArrows(windows?.['7d'], '7d') };
+        return { trends, to, serverTime: serverTimeOf(response) };
     } catch {
         return undefined;
     }
 }
-
 /** Options for {@link startTrendUpdates} */
 export interface TrendUpdatesOptions {
     /** Base URL of the history Worker */

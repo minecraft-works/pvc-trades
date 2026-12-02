@@ -33,6 +33,7 @@ export function createSearch(app: App): SearchSortHandler {
         isFilterCartOnly: () => app.renderer.isFilterCartOnly(),
         getScope: () => searchScopeStore.get(),
         clearLenses: () => { searchScopeStore.clearItemScopes(); },
+        clearPriceChange: () => { searchScopeStore.setPriceChange(undefined); },
         onSearched: () => {
             app.quickSearch.recordUrl();
         },
@@ -49,6 +50,7 @@ export function createRenderer(app: App): TradeRendererHandler {
         getDeviation: () => app.dataLoader.getDeviation(),
         getActiveSorts: () => app.search.getActiveSorts(),
         getNewTradeKeys: () => app.dataLoader.newTrades.get(),
+        getTrendWindow: () => searchScopeStore.get().priceChange?.window ?? '1h',
         search: () => app.search.search(),
         sortByColumn: (col) => app.search.sortByColumn(col),
         openDialogForItem: (name) => app.favoritesUI.openDialogForItem(name),

@@ -19,6 +19,7 @@ import { collectItemNames } from '../search/query.js';
 import { EMPTY_SCOPE, removeLastPill } from '../search/scope.js';
 import { collectShopLocations, collectShopSuggestions, type ShopLocation, type ShopSuggestion } from '../search/shop-filter.js';
 import { searchScopeStore } from '../stores/index.js';
+import { trendStore } from '../stores/trend-store.js';
 import type { ShopFilter, Trade } from '../types.js';
 import type { App, QuickSearch } from './app.js';
 import { CLEAR_SEARCH_GIVE_ID, CLEAR_SEARCH_WANT_ID, getElement, SEARCH_GIVE_ID, SEARCH_WANT_ID } from './dom.js';
@@ -151,6 +152,8 @@ export function createQuickSearch(app: App): QuickSearch {
             setBiome: (side, biome) => { searchScopeStore.setBiome(side, biome); },
             setShop: (shop) => { searchScopeStore.setShop(shop); },
             toggleFilter: (key) => { searchScopeStore.toggleFilter(key); },
+            setPriceChange: (change) => { searchScopeStore.setPriceChange(change); },
+            getTrend: (trade, window) => trendStore.forTrade(trade, window),
             removeLast: (side) => {
                 const next = removeLastPill(searchScopeStore.get(), side);
                 if (next) { searchScopeStore.set(next); }

@@ -18,6 +18,7 @@ import { getTradeKey } from '../trade-key.js';
 import type {
     EmptyResultsHint,
     FilterResult,
+    PriceWindow,
     SortColumn,
     SortDirection,
     Trade,
@@ -42,6 +43,8 @@ export interface TradeRendererDeps {
     getActiveSorts: () => ReadonlyMap<SortColumn, SortDirection>;
     /** Return set of new trade keys for highlighting */
     getNewTradeKeys: () => ReadonlySet<string>;
+    /** The window the row arrows show: the last hour, or the price change filter's while it is on */
+    getTrendWindow: () => PriceWindow;
     /** Trigger a search refresh */
     search: () => void;
     /** Sort by a column (handles toggle logic) */
@@ -212,7 +215,7 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
             wantRegex: currentWantRegex,
             giveRegex: currentGiveRegex,
             deal: getDealDisplay(t, deps.getDeviation()(t)),
-            trend: getRowTrend(t),
+            trend: getRowTrend(t, deps.getTrendWindow()),
             isFavorite: favorite.isFavorite,
             starClass: favorite.starClass,
             inCartClass: cartStore.has(t) ? ' in-cart' : '',

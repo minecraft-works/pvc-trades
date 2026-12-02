@@ -25,14 +25,28 @@ describe('toRowTrend', () => {
 
 describe('fetchTrends', () => {
     test('revalidates /trends and keys the arrows by pair, leaving out steady pairs', async () => {
-        const send = vi.fn<typeof fetch>(() => answer({ from: SNAPSHOT - HOUR, to: SNAPSHOT, trends: { 'elytra|diamond': -12.3, 'sand|emerald': 1 } }));
+        const send = vi.fn<typeof fetch>(() => answer({
+            from: SNAPSHOT - HOUR, to: SNAPSHOT, trends: { 'elytra|diamond': -12.3, 'sand|emerald': 1 },
+            windows: { '24h': { 'elytra|diamond': 20, 'sand|emerald': 2 }, '7d': { 'sand|emerald': -30 } },
+        }));
 
         const update = await fetchTrends(BASE, send);
 
         expect(send).toHaveBeenCalledWith('https://pvc-history.test/trends', { cache: 'no-cache' });
         expect(update?.to).toBe(SNAPSHOT);
-        expect(update?.trends.get('elytra|diamond')?.text).toBe('▼12%');
-        expect(update?.trends.size).toBe(1);
+        expect(update?.trends['1h'].get('elytra|diamond')?.text).toBe('▼12%');
+        expect(update?.trends['1h'].size).toBe(1);
+        expect(update?.trends['24h'].get('elytra|diamond')).toEqual({ direction: 'up', percent: 20, text: '▲20%', label: 'Price up 20 % in the last 24 hours – show price history' });
+        expect(update?.trends['24h'].size).toBe(1);
+        expect(update?.trends['7d'].get('sand|emerald')?.label).toBe('Price down 30 % in the last 7 days – show price history');
+    });
+
+    test('takes the last hour alone from a Worker without the longer windows', async () => {
+        const update = await fetchTrends(BASE, () => answer({ from: SNAPSHOT - HOUR, to: SNAPSHOT, trends: { 'elytra|diamond': -12.3 } }));
+
+        expect(update?.trends['1h'].size).toBe(1);
+        expect(update?.trends['24h'].size).toBe(0);
+        expect(update?.trends['7d'].size).toBe(0);
     });
 
     test('returns undefined on errors, invalid answers and the 7-day answer of an older Worker', async () => {

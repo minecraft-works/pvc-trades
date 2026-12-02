@@ -9,7 +9,7 @@
 import type { BiomeId } from '../search/biomes.js';
 import type { LensId } from '../search/lenses.js';
 import { EMPTY_SCOPE, type SearchScope, type SearchSide } from '../search/scope.js';
-import type { QuickFilters, ShopFilter } from '../types.js';
+import type { PriceChange, QuickFilters, ShopFilter } from '../types.js';
 
 /**
  * Holds the current search scope and tells listeners when it changes.
@@ -81,6 +81,14 @@ class SearchScopeStore {
      */
     toggleFilter(key: keyof QuickFilters): void {
         this.setFilter(key, !this.scope.filters[key]);
+    }
+
+    /**
+     * Set or clear the price change filter
+     * @param priceChange - Direction and window, or undefined to clear
+     */
+    setPriceChange(priceChange: PriceChange | undefined): void {
+        this.set({ ...this.scope, priceChange });
     }
 
     /** Swap the Buying and Paying lenses and biomes, along with the search terms */
