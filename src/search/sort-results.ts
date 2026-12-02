@@ -81,9 +81,6 @@ function compareByColumn(a: FilterResult, b: FilterResult, column: SortColumn, m
         case 'stock': {
             return compareStock(ta, tb, multiplier);
         }
-        case 'world': {
-            return multiplier * ta.world.localeCompare(tb.world);
-        }
         case 'distance': {
             return multiplier * (getOverworldDistanceFromOrigin(ta) - getOverworldDistanceFromOrigin(tb));
         }

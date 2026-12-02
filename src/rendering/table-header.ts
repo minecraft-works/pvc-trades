@@ -34,11 +34,11 @@ export interface TableHeader {
 
 /** Valid sort column identifiers for dataset.col type narrowing */
 const VALID_SORT_COLUMNS: ReadonlySet<string> = new Set<SortColumn>(
-    ['result-amt', 'result-name', 'cost-amt', 'cost-name', 'stock', 'dev', 'world', 'distance']
+    ['result-amt', 'result-name', 'cost-amt', 'cost-name', 'stock', 'dev', 'distance']
 );
 
 // Right-aligned columns get arrow before label, left-aligned get arrow after
-const RIGHT_ALIGNED_COLS = new Set([COLUMNS.RESULT_AMT, COLUMNS.COST_AMT, 'stock', 'dev', 'distance', 'world']);
+const RIGHT_ALIGNED_COLS = new Set([COLUMNS.RESULT_AMT, COLUMNS.COST_AMT, 'stock', 'dev', 'distance']);
 
 function isSortColumn(value: string): value is SortColumn {
     return VALID_SORT_COLUMNS.has(value);
@@ -125,8 +125,7 @@ export function createTableHeader(deps: TableHeaderDeps): TableHeader {
             <span class="col header" role="columnheader" tabindex="0" data-col="cost-name" data-label="Cost">Cost</span>
             <span class="col header dev-header" role="columnheader" tabindex="0" data-col="dev" data-label="Deal" title="Price compared with other shops (negative is cheaper)">Deal</span>
             <span class="col header stock-header" role="columnheader" tabindex="0" data-col="stock" data-label="Stock">Stock</span>
-            <span class="col header distance-header" role="columnheader" tabindex="0" data-col="distance" data-label="Dist" title="Overworld distance from 0, 0 (Nether coordinates ×8)">Dist</span>
-            <span class="col header world-header" role="columnheader" tabindex="0" data-col="world" data-label="W" title="World">W</span>
+            <span class="col header distance-header" role="columnheader" tabindex="0" data-col="distance" data-label="Dist" title="Overworld distance from 0, 0 (Nether shops in orange, their coordinates ×8)">Dist</span>
             <span class="col cart-col-header" role="columnheader" tabindex="0" title="Show only trades in cart">🛒</span>
         `);
         bindToggles(header);

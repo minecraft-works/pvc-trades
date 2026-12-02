@@ -1,6 +1,6 @@
 /**
- * Cells of a trade row: lit-html templates for the item, cost, deal, stock,
- * distance and world columns. Store-free: the row's deal, watchlist state
+ * Cells of a trade row: lit-html templates for the item, cost, deal, stock
+ * and distance columns. Store-free: the row's deal, watchlist state
  * and handlers come in as a {@link TradeRowView}.
  *
  * @module rendering/trade-cells
@@ -9,7 +9,7 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { getItemFacts, withoutLeadingSize } from '../item-facts.js';
-import { getWorldId, isNether } from '../map/map-math.js';
+import { getWorldId } from '../map/map-math.js';
 import { getOverworldDistanceFromOrigin } from '../routing/route-optimizer.js';
 import { getRealStock, isAdminShop } from '../search/shop-filter.js';
 import { highlightSegments } from '../search/text-match.js';
@@ -112,25 +112,6 @@ function getFactBadge(items: readonly (Item | undefined)[], kind: 'size' | 'rest
 }
 
 /**
- * Get world abbreviation and full title
- * @param world - World name string to categorize
- * @returns World abbreviation and full title for display
- */
-function getWorldDisplayInfo(world: string): { abbrev: string; title: string } {
-    switch (getWorldId(world)) {
-        case 'the_nether': {
-            return { abbrev: 'N', title: 'The Nether' };
-        }
-        case 'the_end': {
-            return { abbrev: 'E', title: 'The End' };
-        }
-        default: {
-            return { abbrev: 'O', title: 'Overworld' };
-        }
-    }
-}
-
-/**
  * Check if an item has additional details (lore or enchantments)
  * @param item - Item to check for lore or enchantments
  * @returns True if the item has lore or enchantments
@@ -164,14 +145,19 @@ function trendButton(trend: RowTrend | undefined): TemplateResult | typeof nothi
         : nothing;
 }
 
+/** What the distance tooltip adds for a shop outside the overworld */
+const WORLD_NOTES: Readonly<Record<string, string>> = {
+    the_nether: ' (Nether; distance shown in overworld blocks)',
+    the_end: ' (The End)',
+};
+
 /**
- * Tooltip of the distance cell: coordinates and the shop
+ * Tooltip of the distance cell: coordinates, the world when it is not the overworld, and the shop
  * @param t - Trade
  * @returns Tooltip text
  */
 function getDistanceTitle(t: Trade): string {
-    const coordsTitle = `X: ${t.x}, Y: ${t.y}, Z: ${t.z}`;
-    return (isNether(t.world) ? `${coordsTitle} (Nether; distance shown in overworld blocks)` : coordsTitle) + getShopTitle(t);
+    return `X: ${t.x}, Y: ${t.y}, Z: ${t.z}${WORLD_NOTES[getWorldId(t.world)] ?? ''}${getShopTitle(t)}`;
 }
 
 /**
@@ -189,7 +175,6 @@ export function buildTradeRowTemplate(result: FilterResult, view: TradeRowView):
     const costDisplay = highlight(withoutLeadingSize(costName, getItemFacts(t.item1).size), matchCost ? view.giveRegex : undefined);
     const costItems = [t.item1, t.item2];
     const { devClass, devText, dealTitle } = view.deal;
-    const { abbrev: worldAbbrev, title: worldTitle } = getWorldDisplayInfo(t.world);
     const stockClass = t.displayStock === 0 ? 'no-stock' : 'in-stock';
     // Admin shops report a placeholder: their stock is unlimited
     const realStock = getRealStock(t);
@@ -205,7 +190,6 @@ export function buildTradeRowTemplate(result: FilterResult, view: TradeRowView):
         <span class="col dev ${devClass}" role="gridcell" title="${dealTitle}">${devText}</span>
         <span class="col stock ${stockClass}" role="gridcell" title=${stockTitle}>${realStock ?? '∞'}</span>
         <span class="col coord distance" role="gridcell" title="${getDistanceTitle(t)}">${Math.round(getOverworldDistanceFromOrigin(t))}</span>
-        <span class="col coord world" role="gridcell" title="${worldTitle}">${worldAbbrev}</span>
         <button class="col add-to-cart-btn${view.inCartClass}" role="gridcell" data-trade-key="${view.tradeKey}" title="Add to cart (+ on a focused row)" aria-label="Add ${t.resultName} to cart" @click=${view.onCartClick}>+</button>
     `;
 }

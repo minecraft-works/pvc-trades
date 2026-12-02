@@ -1,6 +1,6 @@
 /*
  * Table
- * 10 columns on desktop: amt, name, amt, name, deal, stock, world, x, y, z
+ * 9 columns on desktop: star, #, item, #, cost, deal, stock, distance, cart
  */
 #table-container {
     max-width: 1200px;
@@ -11,8 +11,8 @@
 #table-header {
     display: grid;
 
-    /* Match trade-row: star, #, name, #, name, deal, stock, dist, world, new, cart */
-    grid-template-columns: 28px 45px minmax(100px, 1fr) 50px minmax(100px, 1fr) 70px 50px 80px 40px 36px;
+    /* Match trade-row: star, #, name, #, name, deal, stock, dist, cart */
+    grid-template-columns: 28px 45px minmax(100px, 1fr) 50px minmax(100px, 1fr) 70px 50px 80px 36px;
     gap: 2px 0;
 }
 
@@ -26,8 +26,8 @@
     display: grid;
     margin-top: 2px; /* Gap between rows (was grid gap before) */
 
-    /* Match header's column definition exactly: star, #, name, #, name, deal, stock, dist, world, new, cart */
-    grid-template-columns: 28px 45px minmax(100px, 1fr) 50px minmax(100px, 1fr) 70px 50px 80px 40px 36px;
+    /* Match header's column definition exactly: star, #, name, #, name, deal, stock, dist, cart */
+    grid-template-columns: 28px 45px minmax(100px, 1fr) 50px minmax(100px, 1fr) 70px 50px 80px 36px;
     cursor: pointer;
     position: relative; /* For ::before indicator */
 }
@@ -62,10 +62,6 @@
 }
 
 #table-header .coord {
-    justify-content: flex-end;
-}
-
-#table-header .world-header {
     justify-content: flex-end;
 }
 
@@ -208,10 +204,6 @@
     justify-content: flex-end;
 }
 
-.trade-row > .col.coord.world {
-    justify-content: flex-end;
-}
-
 .col.stock {
     font-size: 0.8rem;
     text-align: right;
@@ -265,10 +257,9 @@
     text-transform: uppercase;
 }
 
-.col.world-header,
-.col.world {
-    justify-content: flex-end;
-    text-align: right;
+/* No world column: a Nether shop's distance is in the Nether's colour (the tooltip names the world) */
+.trade-row[data-world*="nether" i] > .col.distance {
+    color: var(--color-nether);
 }
 
 .stock.in-stock {
@@ -413,19 +404,22 @@ mark {
     100% { transform: scale(1); }
 }
 
+/* The 🛒 emoji stays grey like the header's buttons; on means full brightness */
 .cart-col-header {
     width: 36px;
     cursor: pointer;
     filter: grayscale(100%);
-    transition: filter 0.2s;
+    opacity: 0.6;
+    transition: opacity 0.2s;
 }
 
-.cart-col-header:hover {
-    filter: grayscale(50%);
+.cart-col-header:hover,
+.cart-col-header.active {
+    opacity: 1;
 }
 
 .cart-col-header.active {
-    filter: none;
+    filter: grayscale(100%) brightness(1.5);
 }
 
 /* Right-click menu on a trade row */
