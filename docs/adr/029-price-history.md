@@ -18,7 +18,7 @@ the account:
 |---|---|---|
 | CPU per request / per Cron run | 10 ms | Parsing the ~2–3 MB feed alone takes longer: no Worker may valuate shop data |
 | Requests | 100k/day per account | The history API must be cheap and cacheable |
-| Cron Triggers | 5 per account | One is enough (hourly: retention and the workflow keep-alive) |
+| Cron Triggers | 5 per account | One is enough (hourly: retention and the snapshot trigger) |
 | D1 | 5 GB, 5M rows read/day, 100k rows written/day | Write only what changed; bound full scans |
 
 ## Decision
@@ -26,7 +26,8 @@ the account:
 ### 1. Compute in GitHub Actions, store in D1, serve from a read-only Worker
 
 - **Snapshot job** (`scripts/history-snapshot.ts`, workflow
-  `.github/workflows/history-snapshot.yml`, hourly at :17): Node + tsx imports
+  `.github/workflows/history-snapshot.yml`, hourly at :17, and dispatched by
+  the history Worker when that schedule leaves an hour out, §6b): Node + tsx imports
   the app's own valuation code, fetches the configured `dataUrl`, summarises
   the market and writes the changed rows to D1 over the D1 HTTP API
   (`scripts/history/d1-client.ts`). Secrets `CLOUDFLARE_ACCOUNT_ID` and
@@ -35,10 +36,13 @@ the account:
   So is a run before the "Deploy Workers" workflow has applied the
   migrations: the job finds no tables (`missingTables()`) and ends with a
   `::notice::` instead of failing every hour.
-  `concurrency: history-snapshot` keeps runs from overlapping. `--dry-run`
+  `concurrency: history-snapshot` keeps runs from overlapping, and the first
+  complete run of an hour wins: a later run in the same hour finds the hour's
+  `snapshot` row (one primary-key read) and writes nothing, so a snapshot
+  never changes after it was served. `--dry-run`
   computes the summary without credentials and writes nothing.
 - **Worker** `workers/history` (`pvc-history`): read-only API plus an hourly
-  Cron (daily retention, and the workflow keep-alive below). It never parses
+  Cron (daily retention, and the snapshot trigger below). It never parses
   shop data, so it stays far below 10 ms.
 - The valuation code runs in Node because `src/valuation/` imports the three
   config stores directly (not the stores barrel) and those stores have a
@@ -82,7 +86,9 @@ lookups instead of scanning the snapshots on every uncached request.
   quota. `CROSS JOIN` fixes the order (walk `pair`, two primary-key lookups
   per pair); a unit test checks the query plan has no `SCAN pt`.
 - Rows are written in chunks of 500 as one JSON parameter
-  (`json_each`, `->>`); a rerun in the same hour is a no-op (`INSERT OR IGNORE`).
+  (`json_each`, `->>`), with `INSERT OR IGNORE`; the `snapshot` row is written
+  last, so a run that failed halfway is completed by the next run in the hour
+  and keeps the points already written.
 - More than 20,000 changed rows fails the run without writing, to protect the
   write quota.
 
@@ -188,7 +194,8 @@ poller (`polling/visibility-poller.ts`, a check a minute, none while hidden):
 
 - The first fetch is at once; the next at the expected time of the next
   snapshot, `to` + 1 hour + 22 minutes (snapshots are stamped with their hour
-  and the workflow runs at :17), but never more than an hour away,
+  and the workflow runs at :17; when the Worker has to start it at :40, the
+  backoff below finds it), but never more than an hour away,
   `history/trends-schedule.ts`.
 - All of this runs on the server's clock: each answer's `Date` header gives
   the offset to the client's clock, so a client clock that is off by hours
@@ -210,7 +217,7 @@ next try.
 
 ### 6. Retention
 
-The Worker's Cron runs hourly (`20 * * * *`); retention runs only in the
+The Worker's Cron runs hourly (`40 * * * *`); retention runs only in the
 03:xx UTC run, so its work stays bounded as before. It deletes points older than 730 days, except
 the point that holds at the cutoff (the latest at or before it: it is the step
 at the start of any retained window, and each pair's latest point when nothing
@@ -221,25 +228,56 @@ read every row; each run handles one seventh of the pairs (the `pair_id` range
 the run does nothing until the oldest snapshot is older than the retention
 period.
 
-### 6b. Workflow keep-alive
+### 6b. Snapshot trigger
 
-GitHub turns off the schedules of a public repository after 60 days without
-activity, and the history would silently stop. The same hourly Cron
-(`workers/history/keep-alive.ts`) reads the latest snapshot time (one indexed
-D1 read); when it is older than 3 hours it asks GitHub's REST API for the
-workflow's state, and only when that is `disabled_inactivity` it turns the
-workflow on again (`PUT …/enable`; a turned-off workflow can't be dispatched)
-and starts a run (`workflow_dispatch` on `main`). A workflow that is on (its
-runs may be failing: that shows in Actions and the failure mail) or that
-someone turned off on purpose is left alone, so the keep-alive never doubles
-failing runs. It needs the Worker secret `GITHUB_DISPATCH_TOKEN` (a
-fine-grained token with *Actions: read and write* on this repository) and the
-`GITHUB_REPOSITORY` var; without the secret it does nothing. A GitHub API
-error is logged and doesn't stop the retention.
+GitHub's schedules are best effort: runs come late or not at all, sometimes
+for hours (in 2026-12 the first three hourly runs after the merge never
+fired, while a manual run worked), and GitHub turns the schedules of a public
+repository off after 60 days without activity. Without hourly snapshots the
+history thins out and the row trends (§5b, at most 2 hours between
+snapshots) disappear. So the history Worker is the reliable trigger and
+GitHub's schedule the backup.
+
+The Worker's Cron runs at :40, after the schedule (:17) had a fair chance
+to run and finish (`workers/history/keep-alive.ts`):
+
+1. Read the latest snapshot time (one indexed D1 read). When it is at or
+   after the start of the current UTC hour (snapshots are stamped with their
+   hour, §3) the hour is recorded: no GitHub request at all. This is the
+   normal case.
+2. Otherwise ask GitHub's REST API for the workflow's state:
+   - `disabled_inactivity`: turn it on (`PUT …/enable`; a turned-off
+     workflow can't be dispatched) and start a run.
+   - `active`: list the latest 5 runs (`GET …/runs?per_page=5`; the
+     `status` filter takes one value only, so one unfiltered request covers
+     queued, waiting and in progress). When one of them is not `completed`,
+     or one started in this hour (it ended without a snapshot: a failure,
+     which shows in Actions and the failure mail; another run would only
+     double it), do nothing. Else start a run (`workflow_dispatch` on `main`).
+   - Anything else (`disabled_manually`): left alone; someone turned it off
+     on purpose.
+
+That is one D1 read an hour, plus 2–3 GitHub requests in an hour without a
+snapshot, far from any rate limit. A non-2xx answer is logged
+(`console.error`) and doesn't stop the retention; the next hour tries again.
+
+Duplicate runs are harmless. When the schedule fires late after the Worker
+started a run, both may run in the same hour: `concurrency: history-snapshot`
+keeps them apart, and the second finds the hour's `snapshot` row and writes
+nothing (§1). A run that starts in the next hour records the next hour.
+
+It needs the Worker secret `GITHUB_DISPATCH_TOKEN` (a fine-grained token with
+*Actions: read and write* on this repository) and the `GITHUB_REPOSITORY`
+var; without the secret it does nothing. **The token expires** (the current
+one around 2027-12): renew it before then (`npx wrangler secret put
+GITHUB_DISPATCH_TOKEN` in `workers/history`). With an expired token every
+hour without a snapshot logs a 401 and only GitHub's schedule remains.
 
 Reusing the existing Cron (made hourly) instead of adding a second one keeps
-the account at one of its five Cron Triggers. A daily check would also work,
-but would leave up to a day's gap after GitHub turns the schedule off.
+the account at one of its five Cron Triggers. Until 2026-12 the Cron ran at
+:20 and only acted after 3 hours without a snapshot and when GitHub had
+turned the workflow off for inactivity; that left hours out whenever the
+schedule simply didn't fire.
 
 ### 7. UI
 
@@ -302,14 +340,15 @@ No arrows appear until `/trends` has answered, and none without `historyUrl`.
 
 ## Consequences
 
-- Hourly resolution at best; a delayed or skipped Actions run lowers it (the
-  step semantics hide the gap). The UI shows when the data was last updated.
+- Hourly resolution at best; an hour without a snapshot (the schedule and the
+  Worker's dispatch both failed) lowers it (the step semantics hide the gap).
+  The UI shows when the data was last updated.
 - A feed that fails validation fails the job and writes nothing; GitHub sends
   the workflow failure mail.
 - About 5–15k changed rows a day (~150 MB a year), well within D1 Free.
 - One of the account's five Cron Triggers is used (hourly).
-- Optional: `cd workers/history && npx wrangler secret put GITHUB_DISPATCH_TOKEN`
-  turns on the workflow keep-alive (6b).
+- Optional but recommended: `cd workers/history && npx wrangler secret put GITHUB_DISPATCH_TOKEN`
+  turns on the snapshot trigger (6b); renew the token before it expires.
 - Setup: `npx wrangler d1 create pvc-history`, then set the repository
   variable `HISTORY_DATABASE_ID` and the secret `HISTORY_D1_TOKEN`. The deploy
   workflow writes the id into `workers/history/wrangler.toml` (which holds a

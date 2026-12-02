@@ -1,14 +1,19 @@
 /**
- * Keeps the hourly snapshot workflow (.github/workflows/history-snapshot.yml)
- * running (ADR-029). GitHub turns off the schedules of a public repository
- * after 60 days without activity, and the history would silently stop. The
- * history Worker's hourly Cron calls {@link keepSnapshotsRunning}: when the
- * latest snapshot is older than {@link STALE_AFTER_SECONDS} and GitHub turned
- * the workflow off for inactivity, it turns it on again and runs it once.
+ * Makes sure every hour gets its price history snapshot (ADR-029). GitHub's
+ * schedule of the snapshot workflow (.github/workflows/history-snapshot.yml,
+ * :17) is best effort: runs come late or not at all, sometimes for hours,
+ * and it is turned off after 60 days without repository activity. The
+ * history Worker's hourly Cron (:40) calls {@link keepSnapshotsRunning}: when
+ * the current hour has no snapshot yet, it starts the workflow, unless a run
+ * is on its way or already ran this hour. A second run in the same hour writes nothing
+ * (scripts/history/snapshot-job.ts), so a late scheduled run does no harm.
  *
  * Needs the `GITHUB_DISPATCH_TOKEN` secret (a fine-grained token with
- * "Actions: write" on the repository); without it this does nothing.
+ * "Actions: read and write" on the repository); without it this does nothing
+ * and only GitHub's schedule remains.
  */
+
+import { z } from 'zod/mini';
 
 /** The part of a D1 database binding used here (see `D1Database` in index.ts) */
 interface SnapshotDatabase {
@@ -20,17 +25,28 @@ interface KeepAliveEnv {
     readonly DB: SnapshotDatabase;
     /** `owner/name` of the repository with the workflow */
     readonly GITHUB_REPOSITORY?: string;
-    /** Fine-grained token with "Actions: write" on that repository (a Worker secret) */
+    /** Fine-grained token with "Actions: read and write" on that repository (a Worker secret) */
     readonly GITHUB_DISPATCH_TOKEN?: string;
 }
 
 /** What {@link keepSnapshotsRunning} found or did */
-type KeepAliveOutcome = 'not-configured' | 'current' | 'left-alone' | 'dispatched';
+export type KeepAliveOutcome = 'not-configured' | 'current' | 'left-alone' | 'has-run' | 'dispatched' | 'enabled';
 
 const WORKFLOW_FILE = 'history-snapshot.yml';
 const WORKFLOW_REF = 'main';
-/** The workflow runs hourly; GitHub's schedules can run late, so a few missed runs are normal */
-const STALE_AFTER_SECONDS = 3 * 3600;
+/** Snapshots are stamped with the start of their hour (UTC) */
+const SECONDS_PER_HOUR = 3600;
+/**
+ * Latest runs read to find one that is on its way. The workflow's concurrency
+ * group allows one running and one pending run, and runs come newest first.
+ */
+const RECENT_RUNS = 5;
+
+/** The part of GitHub's workflow answer used here */
+const WorkflowSchema = z.looseObject({ state: z.string() });
+
+/** The part of GitHub's workflow runs answer used here */
+const RunsSchema = z.looseObject({ workflow_runs: z.array(z.looseObject({ status: z.nullable(z.string()), created_at: z.string() })) });
 
 /**
  * Time of the latest snapshot of any model
@@ -71,9 +87,29 @@ async function gitHub(url: string, token: string, init: GitHubRequest): Promise<
 }
 
 /**
- * Turn the snapshot workflow on again and run it when GitHub turned it off for
- * inactivity and the history has stopped. A workflow that is on (its runs may
- * fail; that shows in Actions) or that someone turned off is left alone.
+ * Whether the hour already has its run: one of the workflow's latest runs is
+ * queued, waiting or in progress (any status but `completed`), or started in
+ * this hour and ended without a snapshot (it failed, which shows in Actions
+ * and the failure mail; another run would only double that). One request: the
+ * API filters on one status only.
+ * @param workflowUrl - The workflow's API URL
+ * @param token - Token
+ * @param hourStart - Start of the current hour in unix seconds
+ * @returns True when a run is on its way or ran this hour
+ */
+async function hasRunThisHour(workflowUrl: string, token: string, hourStart: number): Promise<boolean> {
+    const response = await gitHub(`${workflowUrl}/runs?per_page=${String(RECENT_RUNS)}&exclude_pull_requests=true`, token, { method: 'GET' });
+    const parsed = RunsSchema.safeParse(await response.json());
+    // Unreadable: start a run, a second one in the hour writes nothing
+    if (!parsed.success) { return false; }
+    return parsed.data.workflow_runs.some(run => run.status !== 'completed' || Date.parse(run.created_at) / 1000 >= hourStart);
+}
+
+/**
+ * Start the snapshot workflow when the current hour has no snapshot yet. A
+ * workflow GitHub turned off for inactivity is turned on first (a turned-off
+ * workflow can't be dispatched); one that someone turned off is left alone.
+ * Makes no GitHub request while the hour's snapshot is there.
  * @param env - Database, repository and token
  * @param now - Current time in unix seconds
  * @returns What it found or did; rejects when GitHub's API fails
@@ -82,16 +118,22 @@ export async function keepSnapshotsRunning(env: KeepAliveEnv, now: number): Prom
     const token = env.GITHUB_DISPATCH_TOKEN;
     const repository = env.GITHUB_REPOSITORY;
     if (!token || !repository) { return 'not-configured'; }
-    if (now - await latestSnapshot(env.DB) < STALE_AFTER_SECONDS) { return 'current'; }
+    const hourStart = now - (now % SECONDS_PER_HOUR);
+    if (await latestSnapshot(env.DB) >= hourStart) { return 'current'; }
 
     const workflowUrl = `https://api.github.com/repos/${repository}/actions/workflows/${WORKFLOW_FILE}`;
     const response = await gitHub(workflowUrl, token, { method: 'GET' });
-    const workflow: unknown = await response.json();
-    const state = typeof workflow === 'object' && workflow !== null && 'state' in workflow ? workflow.state : undefined;
-    if (state !== 'disabled_inactivity') { return 'left-alone'; }
-
-    // A turned-off workflow can't be dispatched
-    await gitHub(`${workflowUrl}/enable`, token, { method: 'PUT' });
+    const parsed = WorkflowSchema.safeParse(await response.json());
+    const state = parsed.success ? parsed.data.state : undefined;
+    let outcome: KeepAliveOutcome = 'dispatched';
+    if (state === 'disabled_inactivity') {
+        await gitHub(`${workflowUrl}/enable`, token, { method: 'PUT' });
+        outcome = 'enabled';
+    } else if (state !== 'active') {
+        return 'left-alone';
+    } else if (await hasRunThisHour(workflowUrl, token, hourStart)) {
+        return 'has-run';
+    }
     await gitHub(`${workflowUrl}/dispatches`, token, { method: 'POST', body: JSON.stringify({ ref: WORKFLOW_REF }) });
-    return 'dispatched';
+    return outcome;
 }

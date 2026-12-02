@@ -50,8 +50,8 @@ describe('runSnapshot', () => {
         const second = await runSnapshot({ client, trades: market([['ELYTRA', 14, 16]]), now: NOW + HOUR, model: 1, minShops: 2 });
 
         expect(ts % 3600).toBe(0);
-        expect(first).toEqual({ ts, pairs: 2, changed: 2, keyframe: true });
-        expect(second).toEqual({ ts: ts + 3600, pairs: 1, changed: 2, keyframe: false });
+        expect(first).toEqual({ ts, pairs: 2, changed: 2, keyframe: true, skipped: false });
+        expect(second).toEqual({ ts: ts + 3600, pairs: 1, changed: 2, keyframe: false, skipped: false });
         expect(points(database)).toEqual([
             { ts, item: 'elytra', median: 14, offers: 2 },
             { ts, item: 'trident', median: 20, offers: 2 },
@@ -64,15 +64,30 @@ describe('runSnapshot', () => {
         ]);
     });
 
-    test('writes nothing new when run again in the same hour', async () => {
+    test('writes nothing when run again in the same hour, even when the market moved', async () => {
+        const database = createD1Stub(MIGRATIONS);
+        const client = stubClient(database);
+        const first = await runSnapshot({ client, trades: market([['ELYTRA', 14], ['TRIDENT', 20]]), now: NOW, model: 1, minShops: 2 });
+        const before = database.rows('SELECT * FROM snapshot');
+
+        const again = await runSnapshot({ client, trades: market([['ELYTRA', 30], ['MACE', 50]]), now: NOW + 1000, model: 1, minShops: 2 });
+
+        expect(again).toEqual({ ts: first.ts, pairs: 2, changed: 0, keyframe: false, skipped: true });
+        expect(points(database)).toHaveLength(2);
+        expect(database.rows('SELECT * FROM snapshot')).toEqual(before);
+    });
+
+    test('completes a run that failed before recording its snapshot, keeping the points written', async () => {
         const database = createD1Stub(MIGRATIONS);
         const client = stubClient(database);
         await runSnapshot({ client, trades: market([['ELYTRA', 14]]), now: NOW, model: 1, minShops: 2 });
+        database.exec('DELETE FROM snapshot');
 
-        const again = await runSnapshot({ client, trades: market([['ELYTRA', 14]]), now: NOW + 1000, model: 1, minShops: 2 });
+        const again = await runSnapshot({ client, trades: market([['ELYTRA', 16], ['TRIDENT', 20]]), now: NOW + 1000, model: 1, minShops: 2 });
 
-        expect(again.changed).toBe(0);
-        expect(points(database)).toHaveLength(1);
+        expect(again).toMatchObject({ skipped: false, pairs: 2 });
+        expect(points(database).map(row => [row['item'], row['median']])).toEqual([['elytra', 14], ['trident', 20]]);
+        expect(database.rows('SELECT count(*) AS n FROM snapshot')).toEqual([{ n: 1 }]);
     });
 
     test('writes a keyframe when the model changes', async () => {
