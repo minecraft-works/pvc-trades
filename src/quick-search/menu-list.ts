@@ -129,7 +129,7 @@ export function createMenuListRenderer(list: HTMLUListElement, idPrefix: string,
 
     /**
      * Start a section of the list: a heading (if any) and a group for its rows.
-     * Sections let wide screens put Categories, Biomes and the rest side by side.
+     * Sections let wide screens put Categories, Sold by and Filters side by side.
      * @param heading - Heading that starts the section; none for rows above the first heading
      * @returns The section element and the group its rows go in
      */
@@ -141,13 +141,16 @@ export function createMenuListRenderer(list: HTMLUListElement, idPrefix: string,
         group.setAttribute('role', 'group');
         group.className = 'search-suggestion-group';
         if (heading) {
-            const title = document.createElement('div');
-            title.id = `${idPrefix}-section-${String(sectionCount++)}`;
-            title.className = 'search-suggestion-heading';
-            title.textContent = heading.label;
-            group.setAttribute('aria-labelledby', title.id);
             if (heading.section) { section.dataset['section'] = heading.section; }
-            section.append(title);
+            // An unlabelled heading only starts a section for the layout
+            if (heading.label) {
+                const title = document.createElement('div');
+                title.id = `${idPrefix}-section-${String(sectionCount++)}`;
+                title.className = 'search-suggestion-heading';
+                title.textContent = heading.label;
+                group.setAttribute('aria-labelledby', title.id);
+                section.append(title);
+            }
         }
         section.append(group);
         return { section, group };

@@ -145,8 +145,9 @@ test.describe('Trade filters', () => {
     test('the Paying menu only offers categories and biomes, straight away', async ({ page }) => {
         await page.locator(GIVE).click();
         const menu = page.locator('#searchGive-suggestions');
-        await expect(menu.locator('.search-suggestion-heading')).toHaveText(['Categories', 'Biomes']);
-        await expect(menu.locator('.search-suggestion-toggle, .search-suggestion-submenu')).toHaveCount(0);
+        await expect(menu.locator('.search-suggestion-heading')).toHaveText(['Categories']);
+        await expect(menu.locator('.search-suggestion-toggle')).toHaveCount(0);
+        await expect(menu.locator('.search-suggestion-submenu')).toHaveText([/^Biomes/]);
 
         await menu.locator('.search-suggestion-action', { hasText: 'Ores & Minerals' }).click();
         await expect(page.locator(pill('lens-pay'))).toContainText('paying with Ores & Minerals');
@@ -349,22 +350,41 @@ test.describe('Lenses', () => {
 test.describe('Biomes', () => {
     test.beforeEach(async ({ page }) => { await openApp(page); });
 
-    test('the Biomes section follows the categories; a biome is picked in place, and its pill reopens the menu', async ({ page }) => {
+    test('the Biomes tile follows the categories and opens the biomes; a pick closes it, and its pill reopens the biomes', async ({ page }) => {
         await page.locator(WANT).click();
-        await expect(page.locator(`${WANT_MENU} .search-suggestion-heading`)).toHaveText(['Categories', 'Biomes', 'Sold by', 'Filters']);
+        await expect(page.locator(`${WANT_MENU} .search-suggestion-heading`)).toHaveText(['Categories', 'Sold by', 'Filters']);
+        const biomesTile = page.locator(`${WANT_MENU} .search-suggestion-submenu`, { hasText: 'Biomes' });
+        await biomesTile.click();
         const desert = page.locator(`${WANT_MENU} .search-suggestion-action`, { hasText: 'Desert' });
         await expect(desert).toContainText('1');
+
+        // Typing filters the biomes
+        await page.keyboard.type('des');
+        await expect(page.locator(`${WANT_MENU} .search-suggestion-action`)).toHaveText([/^Desert/]);
         await desert.click();
 
-        // Like a category, the menu stays open with the biome ticked
-        await expect(desert).toHaveClass(/is-current/);
+        // Like a shop, a biome picked from its list closes the menu and keeps the search
+        await expect(page.locator(WANT_MENU)).toBeHidden();
+        await expect(page.locator(WANT)).toHaveValue('');
         expect(await resultNames(page)).toEqual(['Sand']);
         await expect(page.locator(pill('biome-buy'))).toContainText('buying from Desert');
         await expect(page).toHaveURL(/[?&]biome=desert/);
 
-        await page.keyboard.press('Escape');
         await page.locator(`${pill('biome-buy')} .scope-pill-body`).click();
         await expect(desert).toHaveClass(/is-current/);
+        await page.keyboard.press('Escape');
+        await page.locator(WANT).click();
+        await expect(biomesTile).toContainText('Desert');
+    });
+
+    test('typing a biome name offers it after the categories; picking it clears the text', async ({ page }) => {
+        await page.locator(WANT).fill('dese');
+        const desert = page.locator(`${WANT_MENU} .search-suggestion-action`, { hasText: 'Desert' });
+        await desert.click();
+
+        await expect(page.locator(WANT)).toHaveValue('');
+        await expect(page.locator(pill('biome-buy'))).toContainText('buying from Desert');
+        expect(await resultNames(page)).toEqual(['Sand']);
     });
 
     test('a biome intersects the category; the empty-results hint removes both', async ({ page }) => {

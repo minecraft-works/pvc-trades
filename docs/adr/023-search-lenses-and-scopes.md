@@ -123,14 +123,15 @@ There are no new buttons. Each search field is the picker for its side:
 - The grid uses one-line tiles (name and result count) in two columns,
   filters included, to keep the Buying menu short. Categories and biomes
   are listed by name, filling each column top to bottom, so a long grid is
-  easy to scan and ? moves down a column (filters keep their Alt+1?4
-  order, sellers their trade count). Each section (Categories,
-  Biomes, Sold by, Filters) is its own group in the list, so on wider
-  screens the menu hangs from the whole search bar, spans from the Buying
-  field to the last action button and puts
-  the sections side by side: Categories | Biomes above Sold by | Filters
-  from 600 px, and Categories | Biomes (three columns) | Sold by over
-  Filters from 1024 px, so the whole menu shows without scrolling. Menu rows have no icons:
+  easy to scan and ↓ moves down a column (filters keep their Alt+1…4
+  order, sellers their trade count). The 29 biomes sit behind a *Biomes ›*
+  tile (section 6): shown with the categories they made the menu three
+  times as tall and hard to take in. Each section (Categories, Sold by,
+  Filters) is its own group in the list, so on wider screens the menu
+  hangs from the search bar, no wider than it needs (680 px), with
+  Categories beside Sold by over Filters, and the whole menu shows without
+  scrolling. Counts, shortcuts and headings are a step dimmer than the
+  names, so the names carry the menu. Menu rows have no icons:
   the names are short and clear, emoji look different on every platform and
   nothing like Minecraft, and the space is better spent on the name. Only
   the back arrow (‹) stays. Alt+1…4 hints are hidden on touch screens.
@@ -230,10 +231,13 @@ section 2. A broad "nature" lens was left out; per-biome sets are narrow.
   biome, and they intersect: Food + Ocean is fish, Gear + The End is elytra.
   Folding biomes into the lens list would have made that impossible and
   doubled the category grid.
-- In the menu, a *Biomes ›* tile ends the category grid of both fields. Its
-  submenu lists the biomes by region, each with its result count (like the
-  categories). Typing three or more letters of a biome name offers it after
-  the categories; picking it clears the text, like a shop found by name.
+- In the menu, a *Biomes ›* tile ends the category grid of both fields,
+  showing the picked biome. Its submenu lists the biomes by name in three
+  columns, each with its result count (like the categories), and typing
+  filters it. Typing three or more letters of a biome name in the field
+  offers up to three biomes after the categories; picking one clears the
+  text, like a shop found by name. A biome picked from the submenu closes
+  the menu, like a shop.
 - The pill says "buying from Jungle" or "paying from Ocean" and reopens the
   Biomes submenu. Backspace removes a field's biome before its lens.
 - The biome catalogue (IDs and names) is in the initial bundle, so
