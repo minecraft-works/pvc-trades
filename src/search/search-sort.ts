@@ -30,7 +30,8 @@ import type {
 } from '../types.js';
 import { isFilledShulker } from '../valuation/item-identity.js';
 import { confidentOnly } from './deviation.js';
-import { explainNoPriceChanges } from './price-change.js';
+import { describeNoPriceChanges, explainNoPriceChanges } from './price-change.js';
+import { formatAvailableFrom, windowAvailableFrom } from './price-window-availability.js';
 import { parseExactQuery, pickBestPerItem } from './query.js';
 import { createItemScopeMatcher, getItemScopeLabels, type ScopePart, type SearchScope } from './scope.js';
 import { getRealStock, matchesShopFilter } from './shop-filter.js';
@@ -244,20 +245,27 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
     /**
      * Why nothing is found, when it is not the lenses and biomes: the price
      * change filter is on but its window has no trends, either not yet (the
-     * history Worker has not answered) or not at all (no history Worker, it
-     * failed, or the history is younger than the window)
+     * history Worker has not answered, or the history is younger than the
+     * window) or not at all (no history Worker, it failed, or nothing moved)
      * @param scope - Current search scope
      * @param lensHint - The lens hint, which goes first
      * @returns Hint, or undefined
      */
     function buildEmptyHint(scope: SearchScope, lensHint: EmptyResultsHint | undefined): EmptyResultsHint | undefined {
         if (lensHint || !scope.priceChange) { return lensHint; }
+        const { window } = scope.priceChange;
+        const { history } = trendStore;
+        const availableFrom = windowAvailableFrom(history, window);
         const reason = explainNoPriceChanges({
+            availableFrom,
             pending: configStore.get().historyUrl !== undefined && !trendStore.settled,
-            hasWindow: trendStore.has(scope.priceChange.window),
+            hasWindow: trendStore.has(window),
+            historyKnown: history !== undefined,
         });
-        if (reason === 'loading') { return { message: 'Loading price changes…' }; }
-        return reason && { message: 'No price changes recorded for this period yet', action: { label: 'Remove filter', run: deps.clearPriceChange } };
+        if (!reason) { return undefined; }
+        const when = availableFrom === undefined ? undefined : formatAvailableFrom(availableFrom, { now: Date.now() });
+        const message = describeNoPriceChanges(reason, window, when);
+        return reason === 'loading' ? { message } : { message, action: { label: 'Remove filter', run: deps.clearPriceChange } };
     }
 
     /**

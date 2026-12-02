@@ -49,6 +49,17 @@ describe('fetchTrends', () => {
         expect(update?.trends['7d'].size).toBe(0);
     });
 
+    test('passes on when the history started, if the Worker says (shape 3), but not 0 for an empty history', async () => {
+        const body = { from: SNAPSHOT - HOUR, to: SNAPSHOT, trends: {} };
+
+        const young = await fetchTrends(BASE, () => answer({ ...body, since: SNAPSHOT - 5 * HOUR }));
+
+        expect(young?.since).toBe(SNAPSHOT - 5 * HOUR);
+        expect(await fetchTrends(BASE, () => answer({ ...body, since: 0 }))).not.toHaveProperty('since');
+        expect(await fetchTrends(BASE, () => answer(body))).not.toHaveProperty('since');
+        expect(await fetchTrends(BASE, () => answer({ ...body, since: 'yesterday' }))).toBeUndefined();
+    });
+
     test('returns undefined on errors, invalid answers and the 7-day answer of an older Worker', async () => {
         expect(await fetchTrends(BASE, () => answer({ error: 'down' }, 503))).toBeUndefined();
         expect(await fetchTrends(BASE, () => answer({ from: 0, to: 0, trends: { 'elytra|diamond': 'up' } }))).toBeUndefined();

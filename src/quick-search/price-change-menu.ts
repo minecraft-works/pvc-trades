@@ -8,6 +8,7 @@
  */
 
 import { isSamePriceChange, PRICE_DIRECTIONS, PRICE_WINDOWS, toPriceChangeValue } from '../search/price-change.js';
+import { formatAvailableFrom, type TrendHistory, windowAvailableFrom } from '../search/price-window-availability.js';
 import type { SearchScope } from '../search/scope.js';
 import type { FilterResult, PriceChange, PriceWindow, RowTrend, Trade } from '../types.js';
 import type { ActionSuggestion, MenuEntry, Submenu } from './menu-model.js';
@@ -24,6 +25,8 @@ export interface PriceChangeMenuDeps {
     setPriceChange: (change: PriceChange | undefined) => void;
     /** A trade's price trend over a window (the trend store) */
     getTrend: (trade: Trade, window: PriceWindow) => RowTrend | undefined;
+    /** How long the price history is, once the trends have loaded (the trend store) */
+    getHistory: () => TrendHistory | undefined;
 }
 
 /** The six choices, dropped first */
@@ -57,18 +60,23 @@ function countChanges(deps: PriceChangeMenuDeps): ReadonlyMap<string, number> {
  * @returns The submenu
  */
 export function createPriceChangeSubmenu(deps: PriceChangeMenuDeps): Submenu {
-    function changeAction(change: PriceChange, count: number): MenuEntry {
+    function changeAction(change: PriceChange, count: number, availableFrom: number | undefined): MenuEntry {
         const current = isSamePriceChange(deps.getScope().priceChange, change);
         const direction = PRICE_DIRECTIONS.find(entry => entry.id === change.direction);
         const window = PRICE_WINDOWS.find(entry => entry.id === change.window);
+        // A window the history is too young for shows when it opens, not a count
+        const note = availableFrom === undefined ? undefined : formatAvailableFrom(availableFrom, { now: Date.now() });
+        const trades = `${count.toLocaleString()} trade${count === 1 ? '' : 's'}`;
+        const spokenDetail = note === undefined ? trades : `available ${note}`;
         const action: ActionSuggestion = {
             current,
+            spokenDetail,
             label: window?.label ?? change.window,
-            detail: count.toLocaleString(),
-            spokenDetail: `${count.toLocaleString()} trade${count === 1 ? '' : 's'}`,
+            detail: note ?? count.toLocaleString(),
             actionLabel: `Only trades whose price ${direction?.verb ?? ''}`,
             tone: 'how',
-            empty: count === 0,
+            empty: note === undefined && count === 0,
+            disabled: note !== undefined,
             accept: () => { deps.setPriceChange(current ? undefined : change); },
         };
         return { kind: 'action', action };
@@ -80,10 +88,11 @@ export function createPriceChangeSubmenu(deps: PriceChangeMenuDeps): Submenu {
         layout: 'list',
         getEntries: () => {
             const counts = countChanges(deps);
+            const history = deps.getHistory();
             return PRICE_DIRECTIONS.flatMap(direction => [
                 { kind: 'heading', label: `Price ${direction.verb}` } as const,
                 ...CHANGES.filter(change => change.direction === direction.id)
-                    .map(change => changeAction(change, counts.get(toPriceChangeValue(change)) ?? 0)),
+                    .map(change => changeAction(change, counts.get(toPriceChangeValue(change)) ?? 0, windowAvailableFrom(history, change.window))),
             ]);
         },
     };
