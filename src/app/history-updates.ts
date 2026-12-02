@@ -40,7 +40,7 @@ export function createHistoryUpdates(app: App): () => void {
                     baseUrl: historyUrl,
                     onChange: (update) => {
                         const wasEmpty = trendStore.isEmpty;
-                        trendStore.set(update?.trends ?? NO_TRENDS, update?.to);
+                        trendStore.set(update?.trends ?? NO_TRENDS, update?.to, update?.since);
                         // The price change filter chooses the rows by their trends; otherwise only the arrows change
                         if (searchScopeStore.get().priceChange) {
                             app.search.search();

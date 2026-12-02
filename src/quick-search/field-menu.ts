@@ -16,6 +16,7 @@
 import { type Biome, type BiomeId, BIOMES, paysWithBiome, receivesFromBiome } from '../search/biomes.js';
 import { type Lens, LENSES, type LensId, paysWithLens, receivesFromLens } from '../search/lenses.js';
 import { priceChangeShortLabel } from '../search/price-change.js';
+import type { TrendHistory } from '../search/price-window-availability.js';
 import {
     biomePart, getScopeBiome, getScopeLens, type ScopePart, type SearchScope, type SearchSide, TRADE_FILTERS, type TradeFilterSpec,
 } from '../search/scope.js';
@@ -60,6 +61,8 @@ export interface FieldMenuDeps {
     setPriceChange: (change: PriceChange | undefined) => void;
     /** A trade's price trend over a window (the trend store), for the price change counts */
     getTrend: (trade: Trade, window: PriceWindow) => RowTrend | undefined;
+    /** How long the price history is, once the trends have loaded (the trend store), for the price change windows */
+    getHistory: () => TrendHistory | undefined;
     /** Remove the last pill of a field; true if one was removed */
     removeLast: (side: SearchSide) => boolean;
 }
@@ -340,6 +343,7 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
         getScope: deps.getScope,
         setPriceChange: deps.setPriceChange,
         getTrend: deps.getTrend,
+        getHistory: deps.getHistory,
         createSearchMatcher: () => deps.createSearchMatcher('priceChange'),
     });
 

@@ -9,11 +9,11 @@
 
 import type { PriceChange, PriceWindow } from '../types.js';
 
-/** The windows, in menu order, with their words */
-export const PRICE_WINDOWS: readonly { readonly id: PriceWindow; readonly short: string; readonly long: string; readonly label: string }[] = [
-    { id: '1h', short: '1 h', long: 'the last hour', label: 'Last hour' },
-    { id: '24h', short: '24 h', long: 'the last 24 hours', label: 'Last 24 hours' },
-    { id: '7d', short: '7 d', long: 'the last 7 days', label: 'Last 7 days' },
+/** The windows, in menu order, with their words (`unit` as in "24-hour price changes") */
+export const PRICE_WINDOWS: readonly { readonly id: PriceWindow; readonly short: string; readonly long: string; readonly label: string; readonly unit: string }[] = [
+    { id: '1h', short: '1 h', long: 'the last hour', label: 'Last hour', unit: '1-hour' },
+    { id: '24h', short: '24 h', long: 'the last 24 hours', label: 'Last 24 hours', unit: '24-hour' },
+    { id: '7d', short: '7 d', long: 'the last 7 days', label: 'Last 7 days', unit: '7-day' },
 ];
 
 /** A direction of the filter, with its words */
@@ -37,7 +37,7 @@ export const PRICE_DIRECTIONS: readonly DirectionSpec[] = [DROPPED, ROSE];
  * @returns Its short and long words
  */
 function windowOf(window: PriceWindow): (typeof PRICE_WINDOWS)[number] {
-    return PRICE_WINDOWS.find(entry => entry.id === window) ?? { id: window, short: window, long: window, label: window };
+    return PRICE_WINDOWS.find(entry => entry.id === window) ?? { id: window, short: window, long: window, label: window, unit: window };
 }
 
 /**
@@ -113,17 +113,44 @@ export interface TrendsState {
     readonly pending: boolean;
     /** The window has trends */
     readonly hasWindow: boolean;
+    /** From when the history is old enough for the window (unix seconds), if it is not yet (see price-window-availability.ts) */
+    readonly availableFrom?: number | undefined;
+    /** The Worker said how old the history is, so an empty window that is old enough had no moves */
+    readonly historyKnown?: boolean;
 }
+
+/** Why the price change filter finds nothing, as far as the trends explain it */
+export type NoPriceChangesReason = 'loading' | 'not-yet' | 'no-moves' | 'no-data';
 
 /**
  * Why the price change filter finds nothing, if the trends explain it: still
  * loading (no hint that would invite removing a filter from a shared link),
- * or no changes recorded for the window (no history Worker, its answer or
+ * the history is too young for the window, nothing moved over a window the
+ * history covers, or no changes recorded (no history Worker, its answer or
  * failure came, and the window is empty)
  * @param state - The trends' state
- * @returns `loading`, `no-data`, or undefined when the window has trends
+ * @returns The reason, or undefined when the window has trends
  */
-export function explainNoPriceChanges(state: TrendsState): 'loading' | 'no-data' | undefined {
+export function explainNoPriceChanges(state: TrendsState): NoPriceChangesReason | undefined {
     if (state.hasWindow) { return undefined; }
-    return state.pending ? 'loading' : 'no-data';
+    if (state.pending) { return 'loading'; }
+    if (state.availableFrom !== undefined) { return 'not-yet'; }
+    return state.historyKnown ? 'no-moves' : 'no-data';
+}
+
+/**
+ * The hint of the empty results for a reason
+ * @param reason - Why nothing is found
+ * @param window - The filter's window
+ * @param availableFrom - When the window gets data, as `formatAvailableFrom()` words it, for `not-yet`
+ * @returns E.g. "24-hour price changes are available from tomorrow 06:00"
+ */
+export function describeNoPriceChanges(reason: NoPriceChangesReason, window: PriceWindow, availableFrom = 'later'): string {
+    const { long, unit } = windowOf(window);
+    switch (reason) {
+        case 'loading': { return 'Loading price changes…'; }
+        case 'not-yet': { return `${unit} price changes are available ${availableFrom}`; }
+        case 'no-moves': { return `No price changes in ${long}`; }
+        case 'no-data': { return 'No price changes recorded for this period yet'; }
+    }
 }

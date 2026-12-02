@@ -144,12 +144,17 @@ with the most offers now (for a later watchlist trend).
 
 ### 5b. Trends of all pairs
 
-`GET /trends` → `{ from, to, trends: { "<item>|<currency>": <change in percent> }, windows: { "24h": {…}, "7d": {…} } }`
+`GET /trends` → `{ from, to, since, trends: { "<item>|<currency>": <change in percent> }, windows: { "24h": {…}, "7d": {…} } }`
 (`workers/history/trends.ts`): every pair whose median moved since the
 previous snapshot, for the trend arrows in the trade rows, and (since
 2026-12, shape 2) over the last 24 hours and 7 days, for the price change
 filter (ADR-023 §7). `to` is the latest
-snapshot, `from` the one before (0 without one). Keys are the lowercase
+snapshot, `from` the one before (0 without one), and (since shape 3) `since`
+the first snapshot of the current model (0 without one): the history is as
+long as `to` − `since`, so a window of N seconds has data once
+`since` + N ≤ `to`, and the price change menu greys out the windows that
+do not (ADR-023 §7). `since` is the model start `loadWindow()` already reads
+(`min(ts)` over the `snapshot_model_ts` index), so it costs no extra query. Keys are the lowercase
 valuation names joined like the client's `getPairKey()`, so a row finds its
 pair with one map lookup; a flat object is the compact shape (gzip and brotli
 take out the repeated currency names, and it needs no nesting to look up).
@@ -158,7 +163,10 @@ take out the repeated currency names, and it needs no nesting to look up).
   `windows` keep working against the new Worker (zod `looseObject` ignores
   the extra key), and the client takes an answer without `windows` (a Worker
   before shape 2) as the last hour only: the longer windows are then empty.
-  The shape is part of the ETag (`"<to>-<model>-s2"`), so a copy cached before
+  Shape 3 added `since`: it is optional in the client (zod), so the new client
+  works against a Worker that does not send it yet, and then every window
+  counts as available; older clients ignore it. The shape is part of the ETag
+  (`"<to>-<model>-s3"`), so a copy cached before
   the Worker changed is not revalidated as current for the same snapshot.
 
 - **The last hour** (2026-12; first 7 days, briefly 24 hours): the median at

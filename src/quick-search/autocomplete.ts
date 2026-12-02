@@ -266,6 +266,8 @@ export function createAutocomplete(
     }
 
     function acceptAction(action: ActionSuggestion): void {
+        // Stays open: a row that is not available can only be read
+        if (action.disabled) { return; }
         if (action.keepOpen && mode.kind !== 'submenu') {
             // Picked in place: the search text stays and narrows the counts
             action.accept();
