@@ -293,9 +293,9 @@
     min-width: 10ch;
 }
 
-/* Overworld coordinates in the text colour, Nether ones in the Nether's */
+/* Overworld coordinates in leaf green, Nether ones in eyeblossom orange */
 .dist-ow {
-    color: var(--color-text);
+    color: var(--color-overworld);
 }
 
 .dist-nether {
@@ -429,7 +429,7 @@
 }
 
 .coord-ow {
-    color: var(--color-text);
+    color: var(--color-overworld);
 }
 
 .coord-nether {
