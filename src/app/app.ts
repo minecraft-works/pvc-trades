@@ -58,16 +58,6 @@ export interface Navigation {
     readonly liveNav: LiveNavigationHandler;
 }
 
-/** The daily deals dashboard, see `createDashboard` (app/dialogs-setup.ts); its code loads on demand */
-export interface Dashboard {
-    /**
-     * Compare with the baseline snapshot and show the dashboard (once the visit has current data)
-     * @param options - What else to do
-     * @param options.saveSnapshot - Also save the trades as a baseline for later visits
-     */
-    readonly show: (options: { readonly saveSnapshot: boolean }) => void;
-}
-
 /** All handlers of the app, plus the little state they share */
 export interface App {
     readonly dataLoader: DataLoaderHandler;
@@ -75,7 +65,6 @@ export interface App {
     readonly quickSearch: QuickSearch;
     readonly renderer: TradeRendererHandler;
     readonly favoritesUI: FavoritesUIHandler;
-    readonly dashboardUI: Dashboard;
     readonly shopMapDialog: ShopMapDialogHandler;
     readonly exchangeRates: ExchangeRates;
     readonly tradeDetails: TradeDetails;

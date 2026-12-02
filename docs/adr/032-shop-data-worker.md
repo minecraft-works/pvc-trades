@@ -1,7 +1,7 @@
 # ADR-032: Shop Data Processing in a Web Worker
 
 ## Status
-**Implemented** - 2026-12
+**Implemented** - 2026-12. The dashboard it mentions was removed later (ADR-034); the measurements below are from when it existed.
 
 ## Context
 

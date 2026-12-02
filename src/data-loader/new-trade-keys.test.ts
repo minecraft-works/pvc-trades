@@ -16,26 +16,22 @@ function server(...keys: string[]): { keys: string[]; coveredBefore: number } {
 }
 
 describe('createNewTradeKeys', () => {
-    test('shows the server\'s new trades instead of the local ones, plus the trades that appeared in this visit', () => {
+    test('shows the server\'s new trades plus the trades that appeared in this visit', () => {
         const newTrades = createNewTradeKeys();
-        newTrades.setLocal(['local']);
-        expect([...newTrades.get()]).toEqual(['local']);
-
         newTrades.setServer(server('server'));
         newTrades.addAppeared(['appeared'], NOW);
 
         expect([...newTrades.get()].toSorted((a, b) => a.localeCompare(b))).toEqual(['appeared', 'server']);
     });
 
-    test('falls back to the local new trades when the server\'s are gone', () => {
+    test('without a server answer only the trades that appeared in this visit are new', () => {
         const newTrades = createNewTradeKeys();
-        newTrades.setLocal(['local']);
-        newTrades.setServer(server());
-        expect(newTrades.get().size).toBe(0);
+        newTrades.setServer(server('server'));
+        newTrades.addAppeared(['appeared'], NOW);
 
-        newTrades.setServer(undefined);
+        expect(newTrades.setServer(undefined)).toBe(true);
 
-        expect([...newTrades.get()]).toEqual(['local']);
+        expect([...newTrades.get()]).toEqual(['appeared']);
     });
 
     test('keeps the same set until its keys change, and tells whether they did', () => {
@@ -43,7 +39,7 @@ describe('createNewTradeKeys', () => {
         const before = newTrades.get();
 
         expect(newTrades.addAppeared([], NOW)).toBe(false);
-        expect(newTrades.setLocal([])).toBe(false);
+        expect(newTrades.setServer(undefined)).toBe(false);
         expect(newTrades.get()).toBe(before);
         expect(newTrades.addAppeared(['a'], NOW)).toBe(true);
         expect(newTrades.addAppeared(['a'], NOW)).toBe(false);

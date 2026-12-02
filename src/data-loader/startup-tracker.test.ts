@@ -5,34 +5,6 @@ import { describe, expect, test } from 'vitest';
 
 import { createStartupTracker, type StartupTracker } from './startup-tracker.js';
 
-describe('startup tracker', () => {
-    test('fresh data at load shows the dashboard and saves a snapshot, once', () => {
-        const tracker = createStartupTracker();
-        expect(tracker.advance('fresh', true)).toEqual({ saveSnapshot: true });
-        expect(tracker.advance('fresh', false)).toBeUndefined();
-    });
-
-    test('a stored copy at load waits for the refresh, which brings fresh data', () => {
-        const tracker = createStartupTracker();
-        expect(tracker.advance('stored', true)).toBeUndefined();
-        expect(tracker.advance('fresh', false)).toEqual({ saveSnapshot: true });
-        expect(tracker.advance('fresh', false)).toBeUndefined();
-    });
-
-    test.each(['stored', 'failed'] as const)('a %s refresh after a stored copy shows the dashboard without a snapshot', (source) => {
-        const tracker = createStartupTracker();
-        tracker.advance('stored', true);
-        expect(tracker.advance(source, false)).toEqual({ saveSnapshot: false });
-        expect(tracker.advance('fresh', false)).toBeUndefined();
-    });
-
-    test('refreshes before the load count for nothing', () => {
-        const tracker = createStartupTracker();
-        expect(tracker.advance('fresh', false)).toBeUndefined();
-        expect(tracker.advance('stored', true)).toBeUndefined();
-    });
-});
-
 /**
  * Let settled promises run their callbacks
  * @returns Promise that settles after the pending callbacks
@@ -72,6 +44,14 @@ describe('whenFresh', () => {
         tracker.advance(source, false);
         await flush();
         expect(state.settled).toBe(true);
+    });
+
+    test('a refresh before the load counts for nothing', async () => {
+        const tracker = createStartupTracker();
+        const state = watch(tracker);
+        tracker.advance('fresh', false);
+        await flush();
+        expect(state.settled).toBe(false);
     });
 
     test('settles at once when it already has', async () => {

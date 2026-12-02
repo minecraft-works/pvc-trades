@@ -50,10 +50,12 @@ one entry that survives versions):
   copy at once if there is one, else the network. The data loader sees the
   copy and immediately refreshes, which gives stale-while-revalidate without a
   message channel (a message posted before the page listens would be lost).
-  The copy may be days old, so the daily-deals dashboard (a comparison with
-  the previous visit) waits for that refresh, and its snapshot (the baseline
-  of later visits) is only saved from fresh data; when the refresh fails, the
-  dashboard shows without a snapshot (`src/data-loader/startup-tracker.ts`).
+  The copy may be days old, so whatever must not act on old data waits for
+  that refresh: an opened cart link is matched with the current trades
+  (`dataLoader.whenFresh()`, `src/data-loader/startup-tracker.ts`: settles at
+  a load with fresh data, else once the first refresh has settled, fresh or
+  failed). The daily-deals dashboard and its snapshot waited the same way
+  until they were removed (ADR-034).
   A stored copy that can't be processed is not asked for again: the loader
   re-requests with `no-cache` (network first) at once, and Retry after a load
   error always uses `no-cache` (`fetchInitialShopData()` in

@@ -1,12 +1,11 @@
 /**
- * The watchlist, the daily deals dashboard and the shop map dialog, and the
- * header buttons that open the dialogs.
+ * The watchlist and the shop map dialog, and the header buttons that open
+ * the dialogs.
  *
  * @module app/dialogs-setup
  */
 
 import { DIALOG_IDS, SELECTORS } from '../constants.js';
-import type { DashboardUIHandler } from '../dashboard/dashboard-ui.js';
 import { setupDialogBackdropClose } from '../dialogs/index.js';
 import type { FavoritesUIHandler } from '../favorites/index.js';
 import { createFavoritesUIHandler } from '../favorites/index.js';
@@ -14,10 +13,9 @@ import type { ShopMapDialogHandler } from '../map/index.js';
 import { createShopMapDialogHandler } from '../map/index.js';
 import { summarizeOwner, summarizeShopAt } from '../search/shop-filter.js';
 import { favoritesStore, getConfig } from '../stores/index.js';
-import type { App, Dashboard } from './app.js';
+import type { App } from './app.js';
 import { openCartDialog } from './cart-setup.js';
 import { getElement } from './dom.js';
-import { loadOnce } from './load-once.js';
 
 /**
  * Load the watchlist and create its UI
@@ -35,27 +33,6 @@ export function createFavorites(app: App): FavoritesUIHandler {
     favoritesUI.setupFavoritesDialog();
     favoritesUI.updateFavoritesBadge();
     return favoritesUI;
-}
-
-/**
- * Create the daily deals dashboard: its code and the snapshot store load on
- * demand (app/dashboard-setup.ts) when it is first shown
- * @param app - The app's handlers
- * @returns Shows the dashboard
- */
-export function createDashboard(app: App): Dashboard {
-    let ui: DashboardUIHandler | undefined;
-    const load = loadOnce(() => import('./dashboard-setup.js'));
-    return {
-        show: (options) => {
-            // The data of this moment: a refresh may land while the code loads
-            const start = { ...options, trades: app.dataLoader.getAllTrades(), getDeviation: app.dataLoader.getDeviation() };
-            load().then(({ createDashboardUI }) => {
-                ui ??= createDashboardUI(app);
-                ui.showDashboard(start);
-            }).catch((error: unknown) => { console.warn('Failed to load the dashboard:', error); });
-        },
-    };
 }
 
 /**
@@ -77,7 +54,7 @@ export function createShopMap(app: App): ShopMapDialogHandler {
 }
 
 /**
- * Set up the dialogs opened from the header: exchange rates, dashboard and map
+ * Set up the dialogs opened from the header: exchange rates and map
  * @param app - The app's handlers
  */
 export function setupDialogs(app: App): void {
@@ -85,11 +62,6 @@ export function setupDialogs(app: App): void {
     setupDialogBackdropClose(getElement<HTMLDialogElement>(DIALOG_IDS.MATRIX));
     getElement('open-matrix').addEventListener('click', () => {
         void app.exchangeRates.open();
-    });
-
-    // Dashboard toggle (the button shows once the dashboard has something to show)
-    document.querySelector('#open-dashboard')?.addEventListener('click', () => {
-        document.querySelector('#deals-dashboard')?.classList.toggle('hidden');
     });
 
     // Map dialog

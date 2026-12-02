@@ -41,7 +41,7 @@ import { createStartupTracker, type DataSource } from './startup-tracker.js';
 /**
  * Dependencies injected from the host module.
  *
- * Lazy callbacks (`renderHeader`, `search`, `showDashboard`) reference
+ * Lazy callbacks (`renderHeader`, `search`) reference
  * handlers created _after_ the data loader but _before_ `loadShops`
  * resumes from its first `await`.
  */
@@ -52,13 +52,6 @@ export interface DataLoaderDeps {
     renderHeader: () => void;
     /** Execute a full search (lazy: bound after searchHandler init) */
     search: () => void;
-    /**
-     * Show the daily-deals dashboard (lazy: bound after dashboardUI init); it
-     * loads on demand and then sets the local new trades (see {@link NewTradeKeys})
-     * @param options - What else to do
-     * @param options.saveSnapshot - Also save the trades as a baseline for later visits
-     */
-    showDashboard: (options: { readonly saveSnapshot: boolean }) => void;
 }
 
 /**
@@ -77,7 +70,7 @@ export interface DataLoaderHandler {
     getDeviation: () => (t: Trade) => DeviationResult | undefined;
     /** Return current prices: pair prices, exchange rates, item values (undefined before load) */
     getValuation: () => Valuation | undefined;
-    /** The new trades: 🆕 highlight, filter and dashboard (ADR-034) */
+    /** The new trades: 🆕 highlight and filter (ADR-034) */
     readonly newTrades: NewTradeKeys;
     /**
      * Settles once the data shown is current: at once after a load with fresh data; after a load
@@ -118,18 +111,8 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
     let lastValidator: string | undefined;
     /** Parses, processes and prices the shop data off the main thread (ADR-032) */
     const processPayload = createShopProcessor();
-    /** Holds back the dashboard and its snapshot while a stored copy is shown */
+    /** Tells what the start of the visit waits for: current data (see {@link createStartupTracker}) */
     const startup = createStartupTracker();
-
-    /**
-     * Do what the start of the visit still waits for (see {@link createStartupTracker})
-     * @param source - Where the data now shown came from
-     * @param initial - True for the initial load
-     */
-    function advanceStartup(source: DataSource, initial: boolean): void {
-        const step = startup.advance(source, initial);
-        if (step) { deps.showDashboard(step); }
-    }
 
     /**
      * Use newly processed shop data: its trades, prices and the deviations
@@ -235,8 +218,8 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
      */
     async function refreshOnce(signal: AbortSignal = AbortSignal.timeout(DATA_REFRESH.FETCH_TIMEOUT_MS)): Promise<number> {
         const { source, changed } = await fetchAndApply(signal);
-        advanceStartup(source, false);
-        // Every refresh (also an unchanged one) drops the expired; the results and dashboard then render again
+        startup.advance(source, false);
+        // Every refresh (also an unchanged one) drops the expired; the results then render again
         const expired = newTrades.expire(Date.now());
         if (changed || expired) { deps.search(); }
         return source === 'failed' ? 0 : newTrades.get().size;
@@ -326,8 +309,8 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
 
             deps.renderHeader();
 
-            // A stored copy waits for the refresh below: the dashboard compares current data with the previous visit
-            advanceStartup(initial.storedAt ? 'stored' : 'fresh', true);
+            // A stored copy is only shown until the refresh below brings current data
+            startup.advance(initial.storedAt ? 'stored' : 'fresh', true);
 
             deps.search(); // Show all trades on load
 

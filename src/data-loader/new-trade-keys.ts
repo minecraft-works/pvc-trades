@@ -1,18 +1,17 @@
 /**
- * Which trades are new (ADR-034): the 🆕 highlight, the "New (24 h)" filter
- * and the dashboard all read this one set. Its sources:
+ * Which trades are new (ADR-034): the 🆕 highlight and the "New (24 h)" filter
+ * read this one set. Its sources:
  *
  * - **Server**: the history Worker's trades that appeared in the last 24
  *   hours (`/new-trades`), the same on every device and after every reload.
- * - **Local** (fallback, without a history Worker or while it fails): the
- *   trades missing from the browser's ~24-hour-old dashboard snapshot.
  * - **Appeared**: trades a refresh brought during this visit, shown at once
  *   rather than after the next hourly snapshot. Each is dropped once a server
  *   answer covers it (it is then in the server's keys while new), and in any
  *   case after {@link NEW_TRADES.MAX_AGE_MS} (24 hours, for a long-open tab).
  *
- * The set is the server's (or else the local) keys plus the appeared ones.
- * Pure, so the rules are unit tested.
+ * The set is the server's keys plus the appeared ones. Without a history
+ * Worker, or while it fails, only the appeared trades are new. Pure, so the
+ * rules are unit tested.
  *
  * @module data-loader/new-trade-keys
  */
@@ -45,14 +44,8 @@ export interface NewTradeKeys {
      */
     readonly expire: (now: number) => boolean;
     /**
-     * Set the trades new since the browser's snapshot (the fallback)
-     * @param keys - Their keys
-     * @returns Whether the set changed, so the rows need rendering again
-     */
-    readonly setLocal: (keys: Iterable<string>) => boolean;
-    /**
      * Set the history Worker's new trades, dropping the appeared trades its snapshot covers
-     * @param update - Its keys and what it covers; undefined goes back to the local ones
+     * @param update - Its keys and what it covers; undefined when it has no answer (the appeared trades remain)
      * @returns Whether the set changed, so the rows need rendering again
      */
     readonly setServer: (update: ServerNewTrades | undefined) => boolean;
@@ -80,7 +73,6 @@ function sameKeys(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
 export function createNewTradeKeys(): NewTradeKeys {
     /** Key → when it appeared (ms) */
     const appeared = new Map<string, number>();
-    let local = new Set<string>();
     let server: Set<string> | undefined;
     let combined: ReadonlySet<string> = new Set();
 
@@ -89,7 +81,7 @@ export function createNewTradeKeys(): NewTradeKeys {
      * @returns Whether the set changed; an unchanged set stays the same object
      */
     function combine(): boolean {
-        const next = new Set([...(server ?? local), ...appeared.keys()]);
+        const next = new Set([...(server ?? []), ...appeared.keys()]);
         if (sameKeys(next, combined)) { return false; }
         combined = next;
         return true;
@@ -115,10 +107,6 @@ export function createNewTradeKeys(): NewTradeKeys {
         },
         expire: (now) => {
             dropAppeared(now - NEW_TRADES.MAX_AGE_MS);
-            return combine();
-        },
-        setLocal: (keys) => {
-            local = new Set(keys);
             return combine();
         },
         setServer: (update) => {
