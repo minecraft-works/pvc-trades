@@ -218,17 +218,19 @@ history stays hidden and telemetry reports are dropped while those Workers answe
    telemetry Worker accepts localhost only in its dev environment
    (`npx wrangler dev --env dev` in `workers/telemetry`), so Lighthouse CI and local
    previews don't count as real users.
-6. **Keep scheduled workflows running:** GitHub disables scheduled workflows in a public
-   repository after 60 days without activity, which stops the history snapshots (and the
-   weekly CodeQL and mutation runs). For the history snapshots the history Worker can do
-   it for you: create a fine-grained personal access token for this repository with
+6. **Keep scheduled workflows running:** GitHub's schedules are best effort (runs can be
+   skipped for hours) and GitHub disables scheduled workflows in a public repository after
+   60 days without activity, which stops the history snapshots (and the weekly CodeQL and
+   mutation runs). For the history snapshots the history Worker is the reliable trigger:
+   create a fine-grained personal access token for this repository with
    *Actions: Read and write*, and store it as a Worker secret with
    `cd workers/history && npx wrangler secret put GITHUB_DISPATCH_TOKEN`. Its hourly Cron
-   then turns the *History Snapshot* workflow on again and starts a run when the latest
-   snapshot is over 3 hours old and GitHub disabled the workflow (ADR-029). Otherwise,
-   and for the other workflows, re-enable them on the Actions tab (select the workflow,
-   *Enable workflow*); any commit resets the 60 days. The token expires: renew it
-   before then.
+   (:40) then starts the *History Snapshot* workflow whenever the current hour has no
+   snapshot yet and no run is on its way, turning the workflow on again first when GitHub
+   disabled it (ADR-029). Otherwise, and for the other workflows, re-enable them on the
+   Actions tab (select the workflow, *Enable workflow*); any commit resets the 60 days.
+   The token expires (the current one around December 2027): renew it before then, or
+   only GitHub's unreliable schedule remains.
 7. **Enable the dependency graph** (Settings → Security / Code security): the
    *Dependency review* workflow fails without it.
 
