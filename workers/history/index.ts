@@ -3,9 +3,9 @@
  *
  * Read-only API over the price history in D1 (ADR-029). The hourly snapshot
  * job (scripts/history-snapshot.ts, run by GitHub Actions) writes the data;
- * this Worker only reads it, plus an hourly Cron: a daily retention run
- * that deletes old points with plain SQL, and a keep-alive that restarts the
- * snapshot workflow when GitHub turned it off (keep-alive.ts).
+ * this Worker only reads it, plus an hourly Cron (:40): a daily retention run
+ * that deletes old points with plain SQL, and the snapshot trigger that starts
+ * the workflow when GitHub's schedule left the hour without a snapshot (keep-alive.ts).
  *
  * `GET /history?item=<name>&currency=<name>&days=<7|30|90|365>[&at=<snapshot>]`
  * → `{ item, currency, from, to, points: [[ts, median|null, min|null, offers, shops], …] }`.
@@ -26,7 +26,7 @@
  * Deploy: `cd workers/history && npx wrangler d1 migrations apply pvc-history --remote && npx wrangler deploy`
  */
 
-import { keepSnapshotsRunning } from './keep-alive.js';
+import { type KeepAliveOutcome, keepSnapshotsRunning } from './keep-alive.js';
 import { loadTrends, TRENDS_CACHE_CONTROL } from './trends.js';
 
 /** The part of a D1 prepared statement used here */
@@ -48,7 +48,7 @@ export interface Env {
     ALLOWED_ORIGINS: string;
     /** `owner/name` of the repository with the snapshot workflow (keep-alive.ts) */
     GITHUB_REPOSITORY?: string;
-    /** Secret: fine-grained token with "Actions: write" on that repository; unset turns the keep-alive off */
+    /** Secret: fine-grained token with "Actions: read and write" on that repository; unset turns the snapshot trigger off */
     GITHUB_DISPATCH_TOKEN?: string;
 }
 
@@ -71,8 +71,16 @@ const RETENTION_DAYS = 730;
 /** The retention Cron cleans one of this many slices of the pairs per day, to bound D1 reads */
 const RETENTION_SLICES = 7;
 
-/** The Cron runs hourly (for the keep-alive); retention runs in this hour (UTC) only */
+/** The Cron runs hourly (for the snapshot trigger); retention runs in this hour (UTC) only */
 const RETENTION_HOUR_UTC = 3;
+
+/** Log lines of the snapshot trigger's outcomes worth one; the hourly 'current' is not */
+const SNAPSHOT_TRIGGER_LOG: Partial<Record<KeepAliveOutcome, string>> = {
+    'dispatched': 'No snapshot this hour: started the snapshot workflow',
+    'enabled': 'No snapshot this hour and the snapshot workflow was turned off for inactivity: turned it on and started it',
+    'has-run': 'No snapshot this hour, but the snapshot workflow is running or ran this hour: left alone',
+    'left-alone': 'No snapshot this hour, but the snapshot workflow is turned off: left alone',
+};
 
 const SECONDS_PER_DAY = 86_400;
 const ALLOWED_METHODS = 'GET, OPTIONS';
@@ -389,10 +397,10 @@ export default {
     async scheduled(controller: { scheduledTime: number }, env: Env): Promise<void> {
         const now = Math.floor(controller.scheduledTime / 1000);
         try {
-            const outcome = await keepSnapshotsRunning(env, now);
-            if (outcome === 'dispatched') { console.log('Snapshot workflow was turned off for inactivity: turned on and started'); }
+            const message = SNAPSHOT_TRIGGER_LOG[await keepSnapshotsRunning(env, now)];
+            if (message) { console.log(message); }
         } catch (error) {
-            console.error('Snapshot workflow keep-alive failed:', error);
+            console.error('Snapshot workflow trigger failed:', error);
         }
         if (new Date(controller.scheduledTime).getUTCHours() === RETENTION_HOUR_UTC) {
             await applyRetention(env.DB, now);
