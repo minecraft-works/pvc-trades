@@ -12,7 +12,7 @@
     display: grid;
 
     /* Match trade-row: star, #, name, #, name, deal, stock, dist, cart */
-    grid-template-columns: 28px 45px minmax(100px, 1fr) 50px minmax(100px, 1fr) 70px 50px 80px 36px;
+    grid-template-columns: 28px 45px minmax(100px, 1fr) 50px minmax(100px, 1fr) 70px 84px 76px 36px;
     gap: 2px 0;
 }
 
@@ -27,7 +27,7 @@
     margin-top: 2px; /* Gap between rows (was grid gap before) */
 
     /* Match header's column definition exactly: star, #, name, #, name, deal, stock, dist, cart */
-    grid-template-columns: 28px 45px minmax(100px, 1fr) 50px minmax(100px, 1fr) 70px 50px 80px 36px;
+    grid-template-columns: 28px 45px minmax(100px, 1fr) 50px minmax(100px, 1fr) 70px 84px 76px 36px;
     cursor: pointer;
     position: relative; /* For ::before indicator */
 }
