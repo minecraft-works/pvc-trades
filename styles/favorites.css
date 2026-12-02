@@ -10,12 +10,6 @@
     transition: color 0.2s, opacity 0.2s;
 }
 
-.fav-col-header .favorites-badge {
-    top: -8px;
-    right: -10px;
-    opacity: 0.7;
-}
-
 .fav-col-header:hover {
     color: #ffd700;
 }
@@ -24,13 +18,13 @@
     color: #ffd700 !important;
 }
 
-
+/* Count of watched items on the ⭐ header button */
 .favorites-badge {
     position: absolute;
     top: -4px;
     right: -4px;
-    background: #666;
-    color: #fff;
+    background: #ffd700;
+    color: var(--color-bg);
     font-size: 0.6rem;
     font-weight: 700;
     min-width: 14px;

@@ -52,7 +52,7 @@ export function createRenderer(app: App): TradeRendererHandler {
         getTrendWindow: () => searchScopeStore.get().priceChange?.window ?? '1h',
         search: () => app.search.search(),
         sortByColumn: (col) => app.search.sortByColumn(col),
-        openDialogForItem: (name) => app.favoritesUI.openDialogForItem(name),
+        toggleFavorite: (name) => { app.favoritesUI.toggleFavorite(name); },
     });
 }
 

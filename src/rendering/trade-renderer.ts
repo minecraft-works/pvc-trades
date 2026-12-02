@@ -49,8 +49,8 @@ export interface TradeRendererDeps {
     search: () => void;
     /** Sort by a column (handles toggle logic) */
     sortByColumn: (col: SortColumn) => void;
-    /** Open favorites dialog for an item */
-    openDialogForItem: (itemName: string) => void;
+    /** Watch the item, or stop watching it */
+    toggleFavorite: (itemName: string) => void;
 }
 
 /**
@@ -222,7 +222,12 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
             inCartClass: cartStore.has(t) ? ' in-cart' : '',
             onStarClick: (event: Event): void => {
                 event.stopPropagation();
-                deps.openDialogForItem(t.resultName);
+                const hadFocus = event.currentTarget === document.activeElement;
+                deps.toggleFavorite(t.resultName);
+                // The search re-rendered the row: give the focus to its new star
+                if (hadFocus) {
+                    getElement('results').querySelector<HTMLElement>(`[data-trade-key="${CSS.escape(tradeKey)}"] .favorite-star`)?.focus();
+                }
             },
             onCartClick: createAddToCartHandler(t),
         }), row);

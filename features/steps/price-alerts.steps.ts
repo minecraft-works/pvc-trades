@@ -195,7 +195,7 @@ Given('I open the trade viewer', async ({ page }) => {
 // ============================================================================
 
 When('I open the watchlist', async ({ page }) => {
-    await page.locator('#add-to-watchlist').click();
+    await page.locator('#open-watchlist').click();
     await expect(page.locator('#favorites-dialog')).toBeVisible();
 });
 

@@ -8,7 +8,6 @@
 import { html } from 'lit-html';
 
 import { COLUMNS, SORT } from '../constants.js';
-import { favoritesStore } from '../stores/index.js';
 import type { SortColumn, SortDirection } from '../types.js';
 import { getElement } from './dom.js';
 import { replaceContent } from './render.js';
@@ -118,10 +117,8 @@ export function createTableHeader(deps: TableHeaderDeps): TableHeader {
         const header = getElement('table-header');
         // The row role only once it has cells: an empty row is invalid ARIA
         header.setAttribute('role', 'row');
-        // The badge counts the watched items; favorites-ui.ts updates it on changes
-        const watched = favoritesStore.getAll().length;
         replaceContent(header, html`
-            <span class="col fav-col-header" role="columnheader" tabindex="0" title="Show only watchlist items">★<span id="favorites-badge" class="favorites-badge ${watched === 0 ? 'hidden' : ''}">${watched === 0 ? '' : watched}</span></span>
+            <span class="col fav-col-header" role="columnheader" tabindex="0" title="Show only watchlist items">★</span>
             <span class="col header amt" role="columnheader" tabindex="0" data-col="result-amt" data-label="#" aria-label="Item amount">#</span>
             <span class="col header" role="columnheader" tabindex="0" data-col="result-name" data-label="Item">Item</span>
             <span class="col header amt" role="columnheader" tabindex="0" data-col="cost-amt" data-label="#" aria-label="Cost amount">#</span>
