@@ -101,6 +101,13 @@ When('I click the star on a trade row for a new item', async ({ page }) => {
     await hollowStar.click();
 });
 
+When('I press Enter on the star of a trade row for a new item', async ({ page }) => {
+    const hollowStar = page.locator(`${FAVORITE_STAR_SELECTOR}:not(.active)`).first();
+    rememberItemName(page, await hollowStar.getAttribute('data-item') ?? '');
+    await hollowStar.focus();
+    await page.keyboard.press('Enter');
+});
+
 When('I click the filled star on a {string} trade row', async ({ page }, itemName: string) => {
     // Find any star for this item (filled or hollow - star is clickable regardless)
     let actualItemName = itemName;
@@ -131,6 +138,12 @@ When('I click the favorites filter button', async ({ page }) => {
 
 Then('the star should be filled', async ({ page }) => {
     await expect(page.locator(`${FAVORITE_STAR_SELECTOR}.active`).first()).toBeVisible();
+});
+
+Then('the focused star should be filled', async ({ page }) => {
+    const focused = page.locator(`${FAVORITE_STAR_SELECTOR}:focus`);
+    await expect(focused).toHaveClass(/active/);
+    await expect(focused).toHaveAttribute('data-item', rememberedItemName(page));
 });
 
 Then('the star should remain hollow', async ({ page }) => {
@@ -200,12 +213,6 @@ Then('{string} should have price drop alerts off', async ({ page }, itemName: st
     const favorites = await savedFavorites(page);
     const favorite = favorites.find(fav => fav.itemName === itemName.toLowerCase());
     expect(favorite?.alert).toBe(false);
-});
-
-Then('the starred item should still be in my favorites', async ({ page }) => {
-    const favorites = await savedFavorites(page);
-    const names = favorites.map(fav => fav.itemName);
-    expect(names).toContain(rememberedItemName(page).toLowerCase());
 });
 
 Then('{string} should not be in my favorites', async ({ page }, itemName: string) => {

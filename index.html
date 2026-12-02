@@ -31,7 +31,6 @@
                 <label for="searchWant" class="visually-hidden">Search for items to buy</label>
                 <input type="text" id="searchWant" placeholder="Buying..." autofocus aria-keyshortcuts="/ Control+F Alt+ArrowDown" title="Click or Alt+↓: categories, shops and filters · Tab: go to Paying · Esc: clear · ↓: suggestions or results · / or Ctrl+F: jump here · Alt+1…4: filters">
                 <button id="clear-search-want" type="button" class="clear-search-btn hidden" title="Clear search" aria-label="Clear buying search"><svg class="field-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
-                <button id="add-to-watchlist" type="button" title="Add search to watchlist" aria-label="Add to watchlist"><svg class="field-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l1.62 4.58 4.85.12-3.85 2.95L12 13.5 8 10.75 4 13.5l1.38-4.65L1.53 5.9l4.85-.12z"/></svg></button>
             </div>
             <button id="swap-search" type="button" title="Swap search terms and categories" aria-label="Swap search terms and categories">⇄</button>
             <div class="search-input-wrapper">
@@ -42,6 +41,9 @@
         </div>
         <div class="search-actions">
             <button id="open-matrix" type="button" title="Exchange rates and flips" aria-label="Open exchange rates and flips">💱</button>
+            <button id="open-watchlist" type="button" title="Watchlist: price drop alerts for the items you watch" aria-label="Open watchlist">
+                ⭐<span id="favorites-badge" class="favorites-badge hidden"></span>
+            </button>
             <button id="open-cart" type="button" title="Shopping cart" aria-label="Open shopping cart">
                 🛒<span id="cart-badge" class="cart-badge hidden"></span>
             </button>
@@ -164,7 +166,7 @@
             <div id="favorites-list" class="favorites-list"></div>
             <div id="favorites-empty" class="favorites-empty hidden">
                 <p>No items in watchlist</p>
-                <p class="favorites-hint">Click ☆ on any trade to start watching</p>
+                <p class="favorites-hint">Click ★ on any trade to watch it, or add an item by name below</p>
             </div>
         </div>
         <div id="favorites-alerts-bar" class="favorites-alerts-bar hidden"></div>

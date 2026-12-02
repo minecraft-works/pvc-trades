@@ -56,6 +56,12 @@ the user.
    the rule ("drops by 5% or more") and offers notifications as before. The
    watchlist badge counts the watched items; the "deal alert" row highlight is
    gone with the thresholds.
+7. **One click to watch.** With nothing left to set per item, a trade row's ★
+   watches its item, or stops watching it, at once instead of opening the
+   dialog. The dialog opens from a ⭐ button next to the exchange rates and cart
+   buttons, which carries the badge; the ☆ in the Buying field, which opened the
+   dialog for the typed search, is removed (type the name in the dialog's add
+   row instead).
 
 ## Alternatives considered
 
