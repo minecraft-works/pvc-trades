@@ -1,7 +1,9 @@
 # ADR-034: New Trades in the Last 24 Hours
 
 ## Status
-**Implemented** - 2026-12
+**Implemented** - 2026-12. **Updated** - 2026-12: the daily deals dashboard and
+its browser snapshot are removed, and with them the local fallback (see
+"The dashboard and the local fallback are removed" below).
 
 ## Context
 
@@ -130,7 +132,7 @@ less than an index entry on every write.
 `data-loader/new-trade-keys.ts` (pure) holds the one set the 🆕 rows and the
 "New (24 h)" filter read:
 
-> (server keys, or else the local keys) ∪ trades that appeared in this visit
+> (server keys) ∪ trades that appeared in this visit
 
 - **Server keys**: `app/history-updates.ts` loads the chunk `history-lazy`
   (with the trend arrows' client, ADR-029) after the first data load when
@@ -150,11 +152,14 @@ less than an index entry on every write.
   it is dropped 24 hours after it appeared (`NEW_TRADES.MAX_AGE_MS`), so a tab
   or installed app open for days never keeps it new; every refresh, also an
   unchanged one, checks this and renders the rows again when one dropped.
-- **Fallback (local keys)**: the trades missing from the dashboard's
-  baseline snapshot, as before. Used without `historyUrl` (dev, forks), until
-  the first answer, while `/new-trades` fails, for an empty history (`to` 0),
-  and once the latest answer is more than 6 hours old
-  (`TRENDS_SCHEDULE.NEW_TRADES_MAX_AGE_MS`: the job has stopped).
+- **No local fallback** (changed 2026-12): the first version fell back to the
+  trades missing from the dashboard's baseline snapshot when there was no
+  `historyUrl` (dev, forks), until the first answer, while `/new-trades`
+  failed, for an empty history (`to` 0) and once the latest answer was more
+  than 6 hours old (`TRENDS_SCHEDULE.NEW_TRADES_MAX_AGE_MS`: the job had
+  stopped). Now the server keys are empty in all those cases, so only the
+  trades that appeared in this visit are new, and they stop being new after
+  24 hours as always.
 
 Labels: filter pill "New (24 h)", menu "New in the last 24 hours", title
 "Trades that appeared in the last 24 hours"; the URL keeps `filters=new`.
@@ -163,17 +168,33 @@ Labels: filter pill "New (24 h)", menu "New in the last 24 hours", title
 listed the new trades on the dashboard ("🆕 New in the last 24 hours (N)",
 with a "Show all new trades" button that turned the filter on). It was
 removed: the filter in the Buying menu already shows them, with the search,
-sorting and other filters, and the 🆕 highlight marks them in any list. The
-dashboard keeps what only it shows: the watchlist hits and price drops since
-the last visit.
+sorting and other filters, and the 🆕 highlight marks them in any list.
 
-**Bundle.** The dashboard (`dashboard-ui.ts`, `dashboard-data.ts`, the
-snapshot store and its schemas) now loads on demand (`app/dashboard-setup.ts`)
-when the start of the visit has current data; it compares the trades of that
-moment (taken before the chunk loads, so a refresh meanwhile changes
-nothing) and saves the snapshot as before. That took the initial bundle from
-57.85 to 56.0 kB brotli, which pays for the new code. The fetching and parsing
-of `/new-trades` are in the `history-lazy` chunk.
+**The dashboard and the local fallback are removed** (2026-12). The daily
+deals dashboard was the last thing that kept the browser snapshot
+(`STORAGE_KEYS.SNAPSHOT`, up to ~30 hours of snapshots, a few MB of
+`localStorage`), and what it showed has better homes: price drops are the
+"Price change › dropped" filter (server-side history, any window, any
+device), the watchlist hits are the watchlist with its alerts, and the new
+trades are the "New (24 h)" filter. Without the dashboard nothing writes the
+snapshot, so the local fallback could not work any more: keeping it would
+have meant keeping the snapshot store and a save on every load, for the one
+case that the history Worker is missing or down. The trade-off: in that case
+a returning visitor sees only the trades that appear while the page is open,
+not those since the last visit. Gone: `src/dashboard/`, the snapshot store
+and its schemas (`snapshot-types.ts`), `app/dashboard-setup.ts`, the banner
+and the 📊 button, `DASHBOARD` and `STORAGE_KEYS.SNAPSHOT*`, and the
+tracker's dashboard steps (`startup-tracker.ts` keeps only `whenFresh()`,
+which cart links still use, ADR-026). `stores/obsolete-storage.ts` deletes
+the `shop-trades-snapshot*` keys on every load.
+
+**Bundle.** While the dashboard existed it loaded on demand
+(`app/dashboard-setup.ts`), which took the initial bundle from 57.85 to
+56.0 kB brotli and paid for the new code. Removing it took the initial chunk
+from 66.6 to 66.25 kB gzip (57.06 to 56.8 kB brotli): the dashboard's code was
+already in a lazy chunk, so only its wiring, the snapshot schemas and the
+tracker's steps left the initial bundle. The fetching and parsing of
+`/new-trades` are in the `history-lazy` chunk.
 
 ## Alternatives considered
 
@@ -201,7 +222,8 @@ of `/new-trades` are in the `history-lazy` chunk.
   that finishes it also records that hour's real newcomers as baseline.
 - After a real shrink of the market, new trades are not recorded for the two
   hourly runs before it is accepted.
-- Without the history Worker, the app behaves as before.
+- Without the history Worker, only trades that appear while the page is open
+  are new (the browser's comparison with an earlier visit is gone).
 - Deploy: migration 0003 must be applied before the job records trades; the
   "Deploy Workers" workflow applies the migrations of the history Worker
   before deploying it. Until then the job records the prices only (a
