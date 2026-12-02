@@ -127,7 +127,7 @@ async function showPriceHistory(slot: HTMLElement, trade: Trade, historyUrl: str
         const { renderPriceHistory } = await import('../history/price-history-view.js');
         const minShops = configStore.get().analysis.minIndependentShopsPerItem ?? DEFAULT_MIN_ITEM_SHOPS;
         // The row's hourly trend, so the details say the same as the arrow that may have opened them
-        await renderPriceHistory(slot, { trade, historyUrl, minShops, hourTrend: getRowTrend(trade), snapshot: trendStore.snapshot });
+        await renderPriceHistory(slot, { trade, historyUrl, minShops, hourTrend: getRowTrend(trade, '1h'), snapshot: trendStore.snapshot });
     } catch (error) {
         console.warn('Failed to show the price history:', error);
         slot.hidden = true;

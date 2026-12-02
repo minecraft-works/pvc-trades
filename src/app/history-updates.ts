@@ -1,6 +1,6 @@
 /**
  * The history Worker's live updates: the price trend arrows in the trade rows
- * (ADR-029) and the new trades (ADR-034). The fetches, parsing and update
+ * and the price change filter (ADR-029, ADR-023), and the new trades (ADR-034). The fetches, parsing and update
  * schedule (app/history-lazy.ts) load on demand after the first data load,
  * when a history Worker is configured. Rows show arrows once `/trends` has
  * answered and the server's new trades once `/new-trades` has; both follow
@@ -11,7 +11,8 @@
  */
 
 import { configStore } from '../stores/config-store.js';
-import { trendStore } from '../stores/trend-store.js';
+import { searchScopeStore } from '../stores/search-scope-store.js';
+import { NO_TRENDS, trendStore } from '../stores/trend-store.js';
 import type { App } from './app.js';
 
 /**
@@ -32,8 +33,13 @@ export function createHistoryUpdates(app: App): () => void {
                     baseUrl: historyUrl,
                     onChange: (update) => {
                         const wasEmpty = trendStore.isEmpty;
-                        trendStore.set(update?.trends ?? new Map(), update?.to);
-                        if (!wasEmpty || !trendStore.isEmpty) { app.renderer.refreshRows(); }
+                        trendStore.set(update?.trends ?? NO_TRENDS, update?.to);
+                        // The price change filter chooses the rows by their trends; otherwise only the arrows change
+                        if (searchScopeStore.get().priceChange) {
+                            app.search.search();
+                        } else if (!wasEmpty || !trendStore.isEmpty) {
+                            app.renderer.refreshRows();
+                        }
                     },
                 });
                 startNewTradeUpdates({

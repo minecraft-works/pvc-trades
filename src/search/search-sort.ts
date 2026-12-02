@@ -16,6 +16,7 @@ import {
 } from '../constants.js';
 import { isFavoritesFilterActive } from '../favorites/index.js';
 import { cartStore, favoritesStore } from '../stores/index.js';
+import { trendStore } from '../stores/trend-store.js';
 import { getTradeKey } from '../trade-key.js';
 import type {
     DeviationResult,
@@ -86,6 +87,8 @@ export interface SearchSortDeps {
     getScope: () => SearchScope;
     /** Remove the lenses and biomes, from the empty-results hint */
     clearLenses: () => void;
+    /** Remove the price change filter, from the empty-results hint */
+    clearPriceChange: () => void;
     /** Called after every search, e.g. to sync the URL and quick-bar state */
     onSearched: () => void;
 }
@@ -202,6 +205,7 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
         if (scope.shop && !matchesShopFilter(trade, scope.shop)) { return true; }
         if (deps.isFilterCartOnly() && !cartStore.has(trade)) { return true; }
         if (isFavoritesFilterActive() && !favoritesStore.has(trade.resultName.toLowerCase())) { return true; }
+        if (scope.priceChange && trendStore.forTrade(trade, scope.priceChange.window)?.direction !== scope.priceChange.direction) { return true; }
         return isExcludedByQuickFilters(trade, scope.filters);
     }
 
@@ -237,6 +241,19 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
     }
 
     /**
+     * Why nothing is found, when it is not the lenses and biomes: the price
+     * change filter is on but its window has no trends (no history Worker, or
+     * the history is younger than the window)
+     * @param scope - Current search scope
+     * @param lensHint - The lens hint, which goes first
+     * @returns Hint, or undefined
+     */
+    function buildEmptyHint(scope: SearchScope, lensHint: EmptyResultsHint | undefined): EmptyResultsHint | undefined {
+        if (lensHint || !scope.priceChange || trendStore.has(scope.priceChange.window)) { return lensHint; }
+        return { message: 'No price changes recorded for this period yet', actionLabel: 'Remove filter', onAction: deps.clearPriceChange };
+    }
+
+    /**
      * Trades matching the search, and how many more only the lenses and biomes hide
      * @param scope - Current search scope
      * @param wantQuery - Buying text
@@ -261,17 +278,17 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
 
     /**
      * A check for the current search (text, shop, header toggles, trade
-     * filters, lenses and biomes), leaving out one part: a field's lens or
-     * biome, to count what each would show, or the shop filter, to count
-     * per seller
-     * @param leaveOut - The lens or biome of a field, or the shop filter
+     * filters, price change, lenses and biomes), leaving out one part: a field's lens or
+     * biome, to count what each would show, or the shop or price change filter, to count
+     * per seller or per change
+     * @param leaveOut - The lens or biome of a field, or the shop or price change filter
      * @returns Match for a trade, or undefined when the search leaves it out
      */
     function createSearchMatcher(leaveOut: ScopePart): (trade: Trade) => FilterResult | undefined {
         const scope = deps.getScope();
         const wantQuery = deps.getInputValue('searchWant');
         const giveQuery = deps.getInputValue('searchGive');
-        const filterScope = leaveOut === 'shop' ? { ...scope, shop: undefined } : scope;
+        const filterScope = leaveOut === 'shop' || leaveOut === 'priceChange' ? { ...scope, [leaveOut]: undefined } : scope;
         const isInside = createItemScopeMatcher(scope, leaveOut);
         return (trade) => {
             const passes = !isExcludedByFilters(trade, filterScope) && isInside(trade);
@@ -301,7 +318,9 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
         }
 
         const sortedResults = sortResults(results, activeSorts, deps.getDeviation());
-        const hint = sortedResults.length === 0 ? buildLensHint(collected.outsideLensCount, getItemScopeLabels(scope)) : undefined;
+        const hint = sortedResults.length === 0
+            ? buildEmptyHint(scope, buildLensHint(collected.outsideLensCount, getItemScopeLabels(scope)))
+            : undefined;
         deps.renderResults(sortedResults, wantRegex, giveRegex, hint);
 
         // Update deals badge with count of trades meeting thresholds

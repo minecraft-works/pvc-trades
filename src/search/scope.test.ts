@@ -17,7 +17,7 @@ const plainItem = (type: string): Item => ({ type, name: '', amount: 1 });
 const plainTrade = (result: string): Trade => ({ resultItem: plainItem(result), item1: plainItem('EMERALD') }) as Trade;
 
 describe('scope URL state', () => {
-    test('round-trips lenses, biomes, shop and filters, keeping other parameters', () => {
+    test('round-trips lenses, biomes, shop, filters and the price change, keeping other parameters', () => {
         const scope: SearchScope = {
             buyLens: 'redstone',
             payLens: 'ores',
@@ -25,6 +25,7 @@ describe('scope URL state', () => {
             payBiome: 'the_end',
             shop: { owner: 'ValeriaShares' },
             filters: { ...NO_FILTERS, bestPerItem: true, newOnly: true },
+            priceChange: { direction: 'down', window: '24h' },
         };
         const href = buildScopeHref(BASE, scope);
         const url = new URL(href);
@@ -34,38 +35,43 @@ describe('scope URL state', () => {
         expect(url.searchParams.get('biome')).toBe('jungle');
         expect(url.searchParams.get('paybiome')).toBe('the_end');
         expect(url.searchParams.get('filters')).toBe('best,new');
+        expect(url.searchParams.get('change')).toBe('drop-24h');
         expect(readScope(url.search)).toEqual(scope);
+        expect(readScope('?change=rise-7d').priceChange).toEqual({ direction: 'up', window: '7d' });
     });
 
     test('an empty scope removes its parameters', () => {
-        const withScope = buildScopeHref(BASE, { ...EMPTY_SCOPE, buyLens: 'food', buyBiome: 'ocean', filters: { ...NO_FILTERS, dealsOnly: true } });
+        const withScope = buildScopeHref(BASE, { ...EMPTY_SCOPE, buyLens: 'food', buyBiome: 'ocean', filters: { ...NO_FILTERS, dealsOnly: true }, priceChange: { direction: 'up', window: '1h' } });
         expect(buildScopeHref(withScope, EMPTY_SCOPE)).toBe(BASE);
     });
 
-    test('ignores unknown lenses, biomes and filters', () => {
-        expect(readScope('?lens=nether&biome=moon&filters=deals,sparkly')).toEqual({ ...EMPTY_SCOPE, filters: { ...NO_FILTERS, dealsOnly: true } });
+    test('ignores unknown lenses, biomes, filters and price changes', () => {
+        expect(readScope('?lens=nether&biome=moon&filters=deals,sparkly&change=drop-2d')).toEqual({ ...EMPTY_SCOPE, filters: { ...NO_FILTERS, dealsOnly: true } });
+        expect(readScope('?change=fall-24h').priceChange).toBeUndefined();
     });
 });
 
 describe('removeLastPill', () => {
     const full: SearchScope = {
         buyLens: 'redstone', payLens: 'ores', buyBiome: 'jungle', payBiome: 'ocean', shop: { owner: 'Val' }, filters: { ...NO_FILTERS, dealsOnly: true, newOnly: true },
+        priceChange: { direction: 'down', window: '24h' },
     };
 
-    test('Backspace in Buying removes filters from the end, then the shop, then the Buying biome and lens', () => {
+    test('Backspace in Buying removes the price change, filters from the end, then the shop, then the Buying biome and lens', () => {
         const steps: SearchScope[] = [];
         let scope: SearchScope | undefined = full;
         while (scope) {
             steps.push(scope);
             scope = removeLastPill(scope, 'buy');
         }
-        const describeStep = (step: SearchScope) => [step.filters.newOnly, step.filters.dealsOnly, step.shop?.owner, step.buyBiome, step.buyLens];
+        const describeStep = (step: SearchScope) => [step.priceChange?.window, step.filters.newOnly, step.filters.dealsOnly, step.shop?.owner, step.buyBiome, step.buyLens];
         expect(steps.slice(1).map(step => describeStep(step))).toEqual([
-            [false, true, 'Val', 'jungle', 'redstone'],
-            [false, false, 'Val', 'jungle', 'redstone'],
-            [false, false, undefined, 'jungle', 'redstone'],
-            [false, false, undefined, undefined, 'redstone'],
-            [false, false, undefined, undefined, undefined],
+            [undefined, true, true, 'Val', 'jungle', 'redstone'],
+            [undefined, false, true, 'Val', 'jungle', 'redstone'],
+            [undefined, false, false, 'Val', 'jungle', 'redstone'],
+            [undefined, false, false, undefined, 'jungle', 'redstone'],
+            [undefined, false, false, undefined, undefined, 'redstone'],
+            [undefined, false, false, undefined, undefined, undefined],
         ]);
         expect(steps.at(-1)?.payLens).toBe('ores');
     });
