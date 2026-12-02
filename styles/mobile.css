@@ -75,15 +75,10 @@
         inset: -4px 0;
     }
 
-    /* Narrower ✕ and ☆ inside the fields leave more room for the text */
+    /* Narrower ✕ inside the fields leaves more room for the text */
     .search-input-wrapper button {
         min-width: 28px;
         padding: 0 6px;
-    }
-
-    /* The ☆ keeps its width: its id rule beat the rule above before the stylesheets were layered */
-    #add-to-watchlist {
-        padding: 0 8px;
     }
 
     /* The field in use grows so its text has room; both are equal otherwise */

@@ -2,8 +2,9 @@
  * Favorites Watchlist UI Module
  *
  * Handles:
- * - Opening the watchlist dialog, whose code (favorites-dialog.ts) is loaded
- *   on demand (ADR-021)
+ * - Watching an item from a row's star, at once (add or remove)
+ * - Opening the watchlist dialog from its header button; its code
+ *   (favorites-dialog.ts) is loaded on demand (ADR-021)
  * - Checking the price drop alerts after data changes (in the dialog's code, ADR-030, ADR-035)
  * - Favorites badge count updates
  * - Filter toggle for showing only favorites
@@ -46,8 +47,10 @@ export interface FavoritesUIHandler {
     updateFavoritesBadge: () => void;
     /** Setup the favorites dialog event handlers */
     setupFavoritesDialog: () => void;
-    /** Open the favorites dialog for a specific item (highlight if exists, pre-fill if new), loading its code first if needed */
-    openDialogForItem: (itemName: string) => void;
+    /** Watch an item, or stop watching it if it is watched, and refresh the rows and badge */
+    toggleFavorite: (itemName: string) => void;
+    /** Open the watchlist dialog, loading its code first if needed */
+    openWatchlist: () => void;
     /** Load the dialog's code (once) without opening it; a failed load is retried on the next call */
     loadDialog: () => Promise<unknown>;
     /** Check the watchlist price alerts after the shop data changed (loads the dialog's code first) */
@@ -55,7 +58,7 @@ export interface FavoritesUIHandler {
 }
 
 /**
- * Update the favorites badge count (number of watched items)
+ * Update the favorites badge count (number of watched items) on the watchlist button
  * @param favoritesStore - Store containing the current favorites data
  */
 function updateBadge(favoritesStore: FavoritesStore): void {
@@ -83,15 +86,26 @@ export function createFavoritesUIHandler(dependencies: FavoritesUIDependencies):
             favoritesStore,
             getItemNames,
             dataLoader,
-            onChange: () => {
-                updateFavoritesBadge();
-                triggerSearch();
-            },
+            onChange: afterChange,
         });
     });
 
     function updateFavoritesBadge(): void {
         updateBadge(favoritesStore);
+    }
+
+    function afterChange(): void {
+        updateFavoritesBadge();
+        triggerSearch();
+    }
+
+    function toggleFavorite(itemName: string): void {
+        if (favoritesStore.has(itemName)) {
+            favoritesStore.remove(itemName);
+        } else {
+            favoritesStore.add(itemName);
+        }
+        afterChange();
     }
 
     function setupFavoritesDialog(): void {
@@ -102,19 +116,11 @@ export function createFavoritesUIHandler(dependencies: FavoritesUIDependencies):
             }
         });
 
-        document.querySelector('#add-to-watchlist')?.addEventListener('click', () => {
-            const searchInput = document.querySelector('#searchWant');
-            const query = searchInput instanceof HTMLInputElement ? searchInput.value.trim() : '';
-            openDialogForItem(query);
-        });
+        document.querySelector('#open-watchlist')?.addEventListener('click', openWatchlist);
     }
 
-    /**
-     * Open the favorites dialog with a specific item selected or pre-filled
-     * @param itemName - Item name to scroll-to and edit (if exists) or pre-fill (if new)
-     */
-    function openDialogForItem(itemName: string): void {
-        loadDialog().then((dialog) => { dialog.openForItem(itemName); }).catch((error: unknown) => {
+    function openWatchlist(): void {
+        loadDialog().then((dialog) => { dialog.open(); }).catch((error: unknown) => {
             console.warn('Failed to open the watchlist:', error);
         });
     }
@@ -122,7 +128,8 @@ export function createFavoritesUIHandler(dependencies: FavoritesUIDependencies):
     return {
         updateFavoritesBadge,
         setupFavoritesDialog,
-        openDialogForItem,
+        toggleFavorite,
+        openWatchlist,
         loadDialog,
         // A failed load is retried at the next data change
         checkAlerts: () => void loadDialog().then(dialog => { dialog.checkAlerts(); }).catch(() => { /* see above */ }),

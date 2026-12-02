@@ -7,30 +7,31 @@ Feature: Favorites Watchlist
     Given the app is loaded with mock shop data
 
   # ============================================================================
-  # Adding Favorites from Trade Rows (Star Opens Dialog)
+  # Watching from Trade Rows (the Star Toggles at Once)
   # ============================================================================
 
   @favorites @add
-  Scenario: Click star on new item opens dialog with pre-filled add form
+  Scenario: Clicking the star of an item watches it at once
     When I click the star on a trade row for a new item
-    Then I should see the favorites dialog
-    And the add input should contain the item name
-    And the add input should be focused
-
-  @favorites @add
-  Scenario: Add item from a trade row star, with price drop alerts on
-    When I click the star on a trade row for a new item
-    And I click the save button in the add row
     Then the star should be filled
+    And I should not see the favorites dialog
     And the item should be in my favorites
     And the item should have price drop alerts on
+    And the favorites badge should show 1
 
-  @favorites @add
-  Scenario: Close dialog without saving does not add item
-    When I click the star on a trade row for a new item
-    And I close the favorites dialog
-    Then the star should remain hollow
-    And the item should not be in my favorites
+  @favorites @remove
+  Scenario: Clicking the star of a watched item stops watching it
+    Given I have "Diamond" in my favorites
+    When I click the filled star on a "Diamond" trade row
+    Then the item should not be in my favorites
+    And all trade rows should show hollow stars
+    And the favorites badge should be hidden
+
+  @favorites @add @keyboard
+  Scenario: Watching from the keyboard keeps the focus on the star
+    When I press Enter on the star of a trade row for a new item
+    Then the star should be filled
+    And the focused star should be filled
 
   @favorites @add @autocomplete
   Scenario: Typing in the add row suggests item names
@@ -52,27 +53,6 @@ Feature: Favorites Watchlist
     And I should see the favorites dialog
 
   # ============================================================================
-  # Editing Favorites from Trade Rows (Star Opens Dialog in Edit Mode)
-  # ============================================================================
-
-  @favorites @edit
-  Scenario: Click star on existing favorite opens dialog in edit mode
-    Given I have "Diamond" in my favorites
-    When I click the filled star on a "Diamond" trade row
-    Then I should see the favorites dialog
-    And the item row should be in edit mode
-    And the edit input should contain the item name
-
-  @favorites @edit
-  Scenario: Cancel edit mode reverts changes
-    Given I have "Diamond" in my favorites
-    When I click the filled star on a "Diamond" trade row
-    And I type "Mending Book" in the edit input
-    And I close the favorites dialog
-    Then the starred item should still be in my favorites
-    And "Mending Book" should not be in my favorites
-
-  # ============================================================================
   # Editing Favorites via Edit Button
   # ============================================================================
 
@@ -84,6 +64,16 @@ Feature: Favorites Watchlist
     Then the item row should be in edit mode
     And the save button should be visible
     And the edit button should be hidden
+
+  @favorites @edit
+  Scenario: Cancel edit mode reverts changes
+    Given I have "Elytra" in my favorites
+    When I open the favorites dialog
+    And I click the edit button for the item
+    And I type "Mending Book" in the edit input
+    And I close the favorites dialog
+    Then "Elytra" should be in my favorites
+    And "Mending Book" should not be in my favorites
 
   @favorites @edit
   Scenario: Rename an item inline, keeping its alert setting
@@ -120,8 +110,8 @@ Feature: Favorites Watchlist
   # ============================================================================
 
   @favorites @dialog
-  Scenario: Open favorites dialog via button
-    When I click the favorites button in the search bar
+  Scenario: Open the watchlist from its button next to the cart
+    When I click the watchlist button in the menu
     Then I should see the favorites dialog
 
   @favorites @dialog

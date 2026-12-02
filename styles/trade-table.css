@@ -341,20 +341,26 @@ mark {
 
 
 
-/* Exchange rates button */
-#open-matrix {
+/* Exchange rates, watchlist and cart buttons */
+#open-matrix,
+#open-watchlist {
     filter: grayscale(100%);
     opacity: 0.6;
 }
 
-#open-matrix:hover {
+#open-matrix:hover,
+#open-watchlist:hover {
     filter: none;
     opacity: 1;
 }
 
-/* Cart button */
+/* Cart and watchlist buttons carry a count badge */
+#open-watchlist,
 #open-cart {
     position: relative;
+}
+
+#open-cart {
     filter: grayscale(100%);
     opacity: 0.6;
 }

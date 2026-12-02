@@ -9,7 +9,6 @@ import {
     ADD_INPUT_SELECTOR,
     ADD_SAVE_BTN_SELECTOR,
     ADD_SUGGESTIONS_SELECTOR,
-    ADD_TO_WATCHLIST_SELECTOR,
     CLOSE_FAVORITES_SELECTOR,
     DELETE_BTN_SELECTOR,
     EDIT_BTN_SELECTOR,
@@ -19,7 +18,7 @@ import {
     FAVORITES_ITEM_SELECTOR,
     ITEM_DISPLAY_SELECTOR,
     ITEM_EDIT_SELECTOR,
-    rememberedItemName,
+    OPEN_WATCHLIST_SELECTOR,
     rememberItemName,
     SAVE_BTN_SELECTOR,
 } from './helpers/favorites';
@@ -29,7 +28,7 @@ import {
 // ============================================================================
 
 When('I open the favorites dialog', async ({ page }) => {
-    await page.locator(ADD_TO_WATCHLIST_SELECTOR).click();
+    await page.locator(OPEN_WATCHLIST_SELECTOR).click();
     await page.waitForSelector(FAVORITES_DIALOG_SELECTOR, { state: 'visible' });
 });
 
@@ -37,8 +36,8 @@ When('I close the favorites dialog', async ({ page }) => {
     await page.locator(CLOSE_FAVORITES_SELECTOR).click();
 });
 
-When('I click the favorites button in the search bar', async ({ page }) => {
-    await page.locator(ADD_TO_WATCHLIST_SELECTOR).click();
+When('I click the watchlist button in the menu', async ({ page }) => {
+    await page.locator(OPEN_WATCHLIST_SELECTOR).click();
 });
 
 // ============================================================================
@@ -86,19 +85,13 @@ Then('I should see the favorites dialog', async ({ page }) => {
     await expect(page.locator(FAVORITES_DIALOG_SELECTOR)).toBeVisible();
 });
 
+Then('I should not see the favorites dialog', async ({ page }) => {
+    await expect(page.locator(FAVORITES_DIALOG_SELECTOR)).toBeHidden();
+});
+
 // ============================================================================
 // THEN Steps - Add Row Assertions
 // ============================================================================
-
-Then('the add input should contain the item name', async ({ page }) => {
-    const input = page.locator(ADD_INPUT_SELECTOR);
-    await expect(input).toHaveValue(rememberedItemName(page));
-});
-
-Then('the add input should be focused', async ({ page }) => {
-    const input = page.locator(ADD_INPUT_SELECTOR);
-    await expect(input).toBeFocused();
-});
 
 Then('the add input should be cleared', async ({ page }) => {
     await expect(page.locator(ADD_INPUT_SELECTOR)).toHaveValue('');
@@ -133,12 +126,6 @@ Then('the item row should be in edit mode', async ({ page }) => {
     const itemRow = page.locator(`${FAVORITES_ITEM_SELECTOR}:not(${FAVORITES_ADD_ROW_SELECTOR})`).first();
     await expect(itemRow.locator(ITEM_EDIT_SELECTOR)).toBeVisible();
     await expect(itemRow.locator(ITEM_DISPLAY_SELECTOR)).toBeHidden();
-});
-
-Then('the edit input should contain the item name', async ({ page }) => {
-    const input = page.locator(`${FAVORITES_ITEM_SELECTOR}:not(${FAVORITES_ADD_ROW_SELECTOR}) ${EDIT_INPUT_SELECTOR}`).first();
-    const value = await input.inputValue();
-    expect(value.length).toBeGreaterThan(0);
 });
 
 Then('the save button should be visible', async ({ page }) => {

@@ -133,7 +133,7 @@
     font-size: 1rem;
 }
 
-/* Search input wrapper - contains input and add-to-watchlist button */
+/* Search input wrapper - contains the input and its clear button */
 .search-input-wrapper {
     position: relative;
     display: flex;
@@ -158,23 +158,12 @@
 
 /* The last button in a search field shares the field's rounded right corners
    (an id rule, so it beats the generic search button rule in the later trade-table.css) */
-#add-to-watchlist,
+#clear-search-want,
 #clear-search-give {
     border-radius: 0 calc(var(--border-radius) - 1px) calc(var(--border-radius) - 1px) 0;
 }
 
-#add-to-watchlist {
-    position: relative;
-    background: transparent;
-    border: none;
-    color: var(--color-text-muted);
-    padding: 0 8px;
-    cursor: pointer;
-    transition: color 0.2s, transform 0.2s;
-    opacity: 0.6;
-}
-
-/* The ✕ and ☆ are drawn, not text, so they are the same size in every font */
+/* The ✕ is drawn, not text, so it is the same size in every font */
 .field-icon {
     display: block;
     width: 16px;
@@ -186,14 +175,7 @@
     stroke-linejoin: round;
 }
 
-#add-to-watchlist:hover {
-    color: #ffd700;
-    opacity: 1;
-    transform: scale(1.1);
-}
-
 /* Full opacity while focused, so the focus ring keeps its real color */
-#add-to-watchlist:focus-visible,
 .clear-search-btn:focus-visible {
     opacity: 1;
 }

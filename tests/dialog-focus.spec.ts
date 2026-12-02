@@ -52,16 +52,16 @@ test.describe('Dialog focus and backdrop', () => {
         await expect(button).toBeFocused();
     });
 
-    test('the watchlist closes on a backdrop click and gives the focus back', async ({ page }) => {
-        const searchField = page.locator('#searchWant');
+    test('the watchlist closes on a backdrop click and gives the focus back to its button', async ({ page }) => {
+        const button = page.locator('#open-watchlist');
         const dialog = page.locator('#favorites-dialog');
-        await searchField.focus();
-        await page.locator('#add-to-watchlist').click();
+        await button.focus();
+        await page.keyboard.press('Enter');
         await expect(dialog).toBeVisible();
 
         await page.mouse.click(5, 5);
         await expect(dialog).not.toBeVisible();
-        await expect(searchField).toBeFocused();
+        await expect(button).toBeFocused();
     });
 });
 
