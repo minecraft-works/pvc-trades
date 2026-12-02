@@ -26,13 +26,14 @@ export function createSearch(app: App): SearchSortHandler {
         getElement,
         getAllTrades: () => app.dataLoader.getAllTrades(),
         getDeviation: () => app.dataLoader.getDeviation(),
-        getNewTradeKeys: () => app.dataLoader.getNewTradeKeys(),
+        getNewTradeKeys: () => app.dataLoader.newTrades.get(),
         renderResults: (...arguments_) => app.renderer.renderResults(...arguments_),
         updateSortArrows: () => app.renderer.updateSortArrows(),
         updateDealsBadge: (count) => app.favoritesUI.updateDealsBadge(count),
         isFilterCartOnly: () => app.renderer.isFilterCartOnly(),
         getScope: () => searchScopeStore.get(),
         clearLenses: () => { searchScopeStore.clearItemScopes(); },
+        clearPriceChange: () => { searchScopeStore.setPriceChange(undefined); },
         onSearched: () => {
             app.quickSearch.recordUrl();
         },
@@ -48,7 +49,8 @@ export function createRenderer(app: App): TradeRendererHandler {
     return createTradeRendererHandler({
         getDeviation: () => app.dataLoader.getDeviation(),
         getActiveSorts: () => app.search.getActiveSorts(),
-        getNewTradeKeys: () => app.dataLoader.getNewTradeKeys(),
+        getNewTradeKeys: () => app.dataLoader.newTrades.get(),
+        getTrendWindow: () => searchScopeStore.get().priceChange?.window ?? '1h',
         search: () => app.search.search(),
         sortByColumn: (col) => app.search.sortByColumn(col),
         openDialogForItem: (name) => app.favoritesUI.openDialogForItem(name),

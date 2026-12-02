@@ -18,6 +18,9 @@ export const HISTORY_ROUTE_PATTERN = '**/pvc-history.minecraft-works.workers.dev
 /** Glob matching the price history Worker's trends of all pairs (the arrows in the rows). */
 export const HISTORY_TRENDS_ROUTE_PATTERN = '**/pvc-history.minecraft-works.workers.dev/trends';
 
+/** Glob matching the price history Worker's trades that appeared in the last 24 hours (ADR-034). */
+export const HISTORY_NEW_TRADES_ROUTE_PATTERN = '**/pvc-history.minecraft-works.workers.dev/new-trades';
+
 /** Glob matching the real-user monitoring Worker (config `telemetryUrl`). */
 export const TELEMETRY_ROUTE_PATTERN = '**/pvc-telemetry.minecraft-works.workers.dev/**';
 

@@ -1,6 +1,7 @@
 /**
  * One price history snapshot (ADR-029): summarise the market, compare it with
- * the latest recorded rows and write only what changed to D1.
+ * the latest recorded rows and write only what changed to D1; record the
+ * trades that appeared or went (ADR-034, trade-seen.ts).
  * @module scripts/history/snapshot-job
  */
 
@@ -9,11 +10,12 @@ import type { Trade } from '../../src/types.js';
 import { diffSnapshot, indexRows } from '../../src/valuation/history-diff.js';
 import { type MarketRow, summarizeMarket } from '../../src/valuation/market-summary.js';
 import type { D1Client } from './d1-client.js';
+import { recordTrades, type RecordTradesResult, TRADE_SEEN_TABLE } from './trade-seen.js';
 
 const SECONDS_PER_HOUR = 3600;
 
 /** Tables the job reads and writes, created by workers/history/migrations */
-const TABLES = ['pair', 'price_point', 'snapshot'] as const;
+const TABLES = ['pair', 'price_point', 'snapshot', TRADE_SEEN_TABLE] as const;
 
 /**
  * The job's tables that the database doesn't have yet: the migrations are
@@ -41,6 +43,8 @@ export interface SnapshotOptions {
     readonly minShops: number;
     /** More changed rows than this fails the run; defaults to {@link HISTORY_SNAPSHOT.MAX_ROWS_PER_RUN} */
     readonly maxRows?: number;
+    /** Record the new trades too (ADR-034); false while the database lacks their table. Default true */
+    readonly trackTrades?: boolean;
 }
 
 /** What a snapshot wrote */
@@ -55,6 +59,8 @@ export interface SnapshotResult {
     readonly keyframe: boolean;
     /** True when an earlier run already recorded this hour; nothing was written */
     readonly skipped: boolean;
+    /** What the new trades tracking wrote, undefined when it did not run */
+    readonly trades: RecordTradesResult | undefined;
 }
 
 function numberOrUndefined(value: unknown): number | undefined {
@@ -122,7 +128,7 @@ export async function runSnapshot(options: SnapshotOptions): Promise<SnapshotRes
     const ts = Math.floor(options.now / 1000 / SECONDS_PER_HOUR) * SECONDS_PER_HOUR;
     const [recorded] = await client.query('SELECT pairs FROM snapshot WHERE ts = ?1', [ts]);
     if (recorded) {
-        return { ts, pairs: numberOrUndefined(recorded['pairs']) ?? 0, changed: 0, keyframe: false, skipped: true };
+        return { ts, pairs: numberOrUndefined(recorded['pairs']) ?? 0, changed: 0, keyframe: false, skipped: true, trades: undefined };
     }
     const rows = summarizeMarket(trades, { minShops, maxNameLength: HISTORY_SNAPSHOT.MAX_NAME_LENGTH });
     const { previous, keyframe } = await readPrevious(client, model);
@@ -131,8 +137,11 @@ export async function runSnapshot(options: SnapshotOptions): Promise<SnapshotRes
         throw new Error(`${String(changed.length)} changed rows exceed the limit of ${String(maxRows)}; nothing written`);
     }
     await writeRows(client, ts, changed);
+    // Before the snapshot row, which the Worker takes as the latest complete snapshot: a run that fails in
+    // here is completed by the next run of the hour, which finds the trades written so far as present
+    const tradesResult = options.trackTrades === false ? undefined : await recordTrades({ client, trades, ts, keyframe });
     const inStock = trades.filter(trade => trade.stock > 0).length;
     await client.query('INSERT OR IGNORE INTO snapshot(ts, model, trades, pairs, changed) VALUES (?1, ?2, ?3, ?4, ?5)',
         [ts, model, inStock, rows.length, changed.length]);
-    return { ts, keyframe, pairs: rows.length, changed: changed.length, skipped: false };
+    return { ts, keyframe, pairs: rows.length, changed: changed.length, skipped: false, trades: tradesResult };
 }

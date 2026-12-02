@@ -57,42 +57,24 @@ Feature: Daily Deals Dashboard
     Then the deals dashboard should be visible
 
   # ============================================================================
-  # New Trades Section
+  # New Trades: a filter, not a dashboard section
   # ============================================================================
-
-  @dashboard @new-trades
-  Scenario: Dashboard shows new trade count
-    Given I have a previous snapshot missing some trades
-    When I reload the app
-    And I click the dashboard toggle button
-    Then the deals dashboard should be visible
-    And the dashboard should show a new trades section
-    And the new trades section should list "Diamond" and "Iron ingot"
 
   @dashboard @new-trades
   Scenario: Trades new since the last visit appear in the new-only filter
     Given I have a previous snapshot missing some trades
     When I reload the app
-    And I turn on the "New since last visit" filter in the Buying menu
+    And I turn on the "New in the last 24 hours" filter in the Buying menu
     Then only the 2 trades missing from the previous snapshot should be listed
 
   @dashboard @new-trades
-  Scenario: Show all new trades from the dashboard
-    Given I have a previous snapshot missing some trades
+  Scenario: The dashboard does not list the new trades
+    Given I have a previous snapshot with higher deviations, missing some trades
     When I reload the app
     And I click the dashboard toggle button
-    And I click "Show all new trades" on the dashboard
-    Then the deals dashboard should not be visible
-    And only the 2 trades missing from the previous snapshot should be listed
-
-  @dashboard @new-trades
-  Scenario: Show all new trades clears the current search
-    Given I have a previous snapshot missing some trades
-    When I reload the app
-    And I search for "Diamond" in the want field
-    And I click the dashboard toggle button
-    And I click "Show all new trades" on the dashboard
-    Then only the 2 trades missing from the previous snapshot should be listed
+    Then the deals dashboard should be visible
+    And the dashboard should show a price drops section
+    And the dashboard should not mention new trades
 
   # ============================================================================
   # Price Drops Section

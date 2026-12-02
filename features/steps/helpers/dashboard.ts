@@ -5,6 +5,7 @@
  * Computed deviations: A = −43%, B = −14%, C = +14%, D = +129%, E = 0%
  */
 import type { Page } from '@playwright/test';
+import { expect } from '@playwright/test';
 
 import { mockConfigRoute } from '../../../tests/helpers/test-config';
 import { setupColoredTileMocks } from '../../../tests/helpers/tile-map-mocks';
@@ -198,4 +199,6 @@ export async function reloadWithMocks(page: Page): Promise<void> {
     await page.goto('/');
     await page.waitForSelector('.search-container', { state: 'visible' });
     await page.waitForSelector('.trade-row', { state: 'visible', timeout: 10_000 });
+    // The dashboard loads on demand after the rows show: a first visit saves its snapshot then
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('shop-trades-snapshot-dev4')), { message: 'saved snapshot' }).not.toBeNull();
 }

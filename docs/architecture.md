@@ -11,7 +11,7 @@ GitHub Pages (static: index.html, JS, CSS, sw.js, public/*.json, icons, manifest
         │
 Browser ├── shop data ─► pvc-shops Worker ──► map server /shops/data.json + mapper admin shops (60 s refresh while visible, ETag/304)
         ├── players ───► pvc-players Worker ► map server /maps/tiles/players.json (SSE /stream while a map is open, polling fallback)
-        ├── history ───► pvc-history Worker ► D1 (written hourly by GitHub Actions) (trade details, row trend arrows; optional)
+        ├── history ───► pvc-history Worker ► D1 (written hourly by GitHub Actions) (trade details, row trend arrows, new trades; optional)
         ├── reports ───► pvc-telemetry Worker ► Workers Analytics Engine            (one beacon per sampled view, optional)
         └── tiles ─────► map server /maps/tiles/minecraft_{world}/{zoom}/{x}_{z}.png (<img>, no referrer)
 ```
@@ -76,18 +76,19 @@ Before anything else, `setupTelemetry()` installs the error buffer and
    (ADR-018); without enough data it estimates across currencies, shown as
    "≈" and never counted as a deal. Trust requires enough **independent
    shops** (clustered by distance and owner).
-5. **First render.** The dashboard compares trades with the stored snapshot
-   (below), then `search-sort` filters and sorts, and `trade-renderer` renders
+5. **First render.** `search-sort` filters and sorts, and `trade-renderer` renders
    the rows into the virtual list (ADR-007; an ARIA grid with
    `aria-rowcount`/`aria-rowindex`, the header is row 1). The search callback
-   also runs the watchlist's price alert check. When the data is the service
+   also runs the watchlist's price alert check. The dashboard (below) loads on
+   demand and compares the trades with the stored snapshot. When the data is the service
    worker's stored copy, the dashboard and its snapshot wait for the refresh
    that follows at once (`data-loader/startup-tracker.ts`, ADR-026): fresh
    data shows the dashboard and saves the snapshot; a failed refresh shows the
    dashboard without saving one.
 6. **After the first load** the app prefetches Leaflet, the biome rules, the
    exchange rates, trade details, watchlist and context menu chunks when idle,
-   registers the service worker (production builds) and starts telemetry.
+   registers the service worker (production builds), starts telemetry, and
+   (with `historyUrl`) the history updates: trend arrows and new trades.
 
 **Refresh.** `createVisibilityPoller()` (`polling/visibility-poller.ts`) runs
 a refresh every `dataRefreshMs` while the page is visible, never two at once,
@@ -95,7 +96,8 @@ each aborted after `DATA_REFRESH.FETCH_TIMEOUT_MS` (30 s); `refreshShopData()`
 shares an in-flight refresh. The loader fetches with `cache: 'no-cache'`; the
 Worker answers 304 when unchanged, and the loader skips everything when the
 validator or the body equals the last one. Otherwise steps 3–5 run again
-(without the dashboard), new trade keys are highlighted and the price alerts
+(without the dashboard), trades the refresh added join the new trades
+(below) and the price alerts
 are checked. While hidden the poller pauses, or polls every 5 min when an
 item has alerts on and notifications are enabled (ADR-030). Coming back
 online refreshes at once. The freshness line shows the data's time, "stale"
@@ -108,7 +110,7 @@ worker's stored copy (`data-loader/data-source.ts`).
   ignores spaces/underscores and word order; a quoted query
   (`"emerald"`) matches whole names only (`search/query.ts`,
   `search/text-match.ts`, `search/trade-filter.ts`).
-- The search scope (lenses, biomes, shop/owner and trade filters, ADR-023) is
+- The search scope (lenses, biomes, shop/owner, trade filters and the price change, ADR-023) is
   chosen from each field's menu (`quick-search/`: `menu-model.ts` is the pure
   model, `menu-list.ts` and `menu-keys.ts` the DOM and keys,
   `autocomplete.ts` the combobox, `field-menu.ts` the offers), shown as pills
@@ -200,9 +202,11 @@ update goes to `playerPositionService.pushSample()` (ADR-011).
 
 ## Daily deals dashboard
 
-Compares current trades with a baseline about a day old to show new trades,
-price drops (≥ `DASHBOARD.PRICE_DROP_THRESHOLD` percentage points) and
-watchlist hits (`dashboard/dashboard-data.ts`, pure; `dashboard-ui.ts`, DOM).
+Compares current trades with a baseline about a day old to show price drops
+(≥ `DASHBOARD.PRICE_DROP_THRESHOLD` percentage points) and watchlist hits
+(`dashboard/dashboard-data.ts`, pure; `dashboard-ui.ts`, DOM). Its code and
+the snapshot store load on demand (`app/dashboard-setup.ts`) once the start
+of the visit has current data; it compares the trades of that moment.
 
 - **Rolling snapshots** (`snapshotStore`): on each load with fresh data (not
   the service worker's stored copy) a snapshot of every
@@ -211,8 +215,13 @@ watchlist hits (`dashboard/dashboard-data.ts`, pure; `dashboard-ui.ts`, DOM).
   `SNAPSHOT_MAX_AGE_MS` (30 h) are pruned.
 - **Baseline:** the snapshot closest to `BASELINE_TARGET_AGE_MS` (24 h) old.
   Without one (first visit) nothing is shown.
-- The banner can be dismissed and re-opened with the 📊 button; the new-trade
-  keys also drive the "New" trade filter.
+- **New trades** (ADR-034) are not a dashboard section: one set
+  (`data-loader/new-trade-keys.ts`) drives the 🆕 rows and the "New (24 h)"
+  filter: the history Worker's `/new-trades` (or, without it or while it
+  fails, the trades missing from the baseline, which the dashboard hands
+  over), plus trades a refresh added during the visit.
+- The banner can be dismissed and re-opened with the 📊 button, shown while
+  the dashboard has something to show.
 - Storage is compact (keys stored once, values in parallel arrays) and
   versioned with the deviation model, so old baselines are discarded.
 
@@ -233,34 +242,49 @@ worker post `open-search` to the page (ADR-030).
 - **Snapshot job** (`scripts/history-snapshot.ts`, `history-snapshot.yml`,
   hourly): runs the app's valuation code in Node on the live feed, summarises
   each (item, currency) pair (`valuation/market-summary.ts`) and writes only
-  changed rows (`valuation/history-diff.ts`) to D1 over its HTTP API. Before
+  changed rows (`valuation/history-diff.ts`) to D1 over its HTTP API. It also
+  records the in-stock trades that appeared or went, keyed like the rows
+  (`scripts/history/trade-seen.ts`, ADR-034), before the snapshot row. Before
   the migrations ran it ends with a notice instead of failing.
-- **Worker** `workers/history`: read-only `GET /history?item=&currency=&days=`
-  and `GET /trends` (every pair that moved at least 3 % since the previous
-  hourly snapshot, `trends.ts`), cached at the edge (Workers Caching) and in the browser (ETag per
-  snapshot; an hourly Cron (:40) prunes points older than two years (in its 03:xx
+- **Worker** `workers/history`: read-only `GET /history?item=&currency=&days=`,
+  `GET /trends` (every pair that moved at least 3 % since the previous
+  hourly snapshot, and over the last 24 hours and 7 days, `trends.ts`) and `GET /new-trades` (trades that appeared
+  in the 24 hours up to the latest snapshot, `new-trades.ts`), cached at the edge (Workers Caching) and in the browser (ETag per
+  snapshot); an hourly Cron (:40) prunes points older than two years and trades
+  gone for 30 days (in its 03:xx
   UTC run) and, with the `GITHUB_DISPATCH_TOKEN` secret, starts the snapshot
   workflow when GitHub's schedule left the current hour without a snapshot
   (turning it on first when GitHub turned it off for inactivity;
-  `keep-alive.ts`). A second run in an hour writes nothing.
+  `keep-alive.ts`). A second run in an hour writes nothing, new trades included;
+  a run that failed before its snapshot row is completed by the next one.
 - **UI:** with `historyUrl` set, the trade details dialog loads the
   `price-history-view` chunk and draws the 30-day median, low/high, the
   row's 1-hour change and the 24-hour and 7-day changes
   (`history/history-client.ts`, `price-trend.ts`, `sparkline.ts`).
   Errors and empty answers hide the section (ADR-029).
-- **Trend arrows:** after the first data load, `app/price-trends.ts` loads
-  the `trends-client` chunk, which fetches `/trends` and turns each change
+- **Trend arrows:** after the first data load, `app/history-updates.ts` loads
+  the `history-lazy` chunk, which fetches `/trends` and turns each change
   into an arrow with its percentage (`RowTrend`, e.g. ▼12%) in
   `stores/trend-store.ts`; the renderer then renders the visible rows again
   (`refreshRows()`). While the page is visible it fetches again about 22
-  minutes after the next snapshot's hour (`trends-schedule.ts`), backs off
+  minutes after the next snapshot's hour (`snapshot-updates.ts`,
+  `trends-schedule.ts`), backs off
   10–30 minutes while that snapshot is late, and drops trends more than two
   hours old, all on the server's clock (from the `Date` header). The trade
   details fetch the history for the row's snapshot (`at=`), so the heading
   and the chart never show different snapshots. A row reads its pair's arrow with `getRowTrend()`
-  (`rendering/trade-row-status.ts`, the pair of `getPairPrice()`), and the
+  (`rendering/trade-row-status.ts`, the pair of `getPairPrice()`): the last
+  hour, or the window of the price change filter while it is on, and the
   arrow opens the trade details like the ℹ button. Failures leave the rows
   without arrows.
+- **Price change filter** (ADR-023 §7): `search-sort` keeps the trades whose
+  pair moved the chosen way over the chosen window (`trendStore.forTrade()`);
+  the Buying menu's *Price change ›* submenu (`quick-search/price-change-menu.ts`)
+  counts each choice, and new trends run the search again while it is on.
+- **New trades:** the same chunk fetches `/new-trades` on the same schedule
+  (`history/new-trades-client.ts`) and hands the keys to the data loader's
+  new trades (see the dashboard above); an answer more than 6 hours old is
+  dropped, back to the browser's own comparison (ADR-034).
 
 ## Progressive Web App
 
@@ -333,6 +357,8 @@ everything else loads on demand (ADR-021):
 | `exchange-rates-dialog` (matrix, flips) | Prefetched after the first load |
 | `trade-details`, `favorites-dialog`, `trade-context-menu-view` | Prefetched after the first load |
 | `price-history-view` | With the trade details, when `historyUrl` is set |
+| `history-lazy` (trend arrows, new trades) | After the first load, when `historyUrl` is set |
+| `dashboard-setup` (dashboard, snapshot store) | When the start of the visit has current data |
 | `toast-view` | First toast |
 | `player-feed` | With a map |
 | `share-lazy` (codec, resolver, import dialog, share) | First share, or a cart link in the address |

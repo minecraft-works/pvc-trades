@@ -4,7 +4,8 @@
  * the grid of biomes (one per field, on top of the category), each tile with
  * the number of results picking it would show for the current search.
  * Buying also offers shops and owners and the trade filters, which narrow
- * the whole trade; Paying only has lenses and biomes on the cost items. The
+ * the whole trade, with the price change (dropped or rose over the last
+ * hour, 24 hours or 7 days) one step down; Paying only has lenses and biomes on the cost items. The
  * menu stays while typing: the counts follow the search and shops whose
  * name matches the text join "Sold by". Builds the rows the autocomplete
  * shows; the choices go to the search scope (see ADR-023).
@@ -14,12 +15,14 @@
 
 import { type Biome, type BiomeId, BIOMES, paysWithBiome, receivesFromBiome } from '../search/biomes.js';
 import { type Lens, LENSES, type LensId, paysWithLens, receivesFromLens } from '../search/lenses.js';
+import { priceChangeShortLabel } from '../search/price-change.js';
 import {
     biomePart, getScopeBiome, getScopeLens, type ScopePart, type SearchScope, type SearchSide, TRADE_FILTERS, type TradeFilterSpec,
 } from '../search/scope.js';
 import { ADMIN_SHOPS_FILTER, ADMIN_SHOPS_LABEL, formatShopFilter, isAdminFilter, isAdminShop, rankShopSuggestions, type ShopSuggestion } from '../search/shop-filter.js';
-import type { FilterResult, QuickFilters, ShopFilter, Trade } from '../types.js';
+import type { FilterResult, PriceChange, PriceWindow, QuickFilters, RowTrend, ShopFilter, Trade } from '../types.js';
 import type { ActionSuggestion, FieldMenu, MenuEntry, Submenu } from './menu-model.js';
+import { createPriceChangeSubmenu } from './price-change-menu.js';
 
 /** ID of the shop submenu, e.g. to open it from a shop pill */
 export const SHOP_SUBMENU_ID = 'shops';
@@ -54,6 +57,9 @@ export interface FieldMenuDeps {
     loadBiomes: () => void;
     setShop: (shop: ShopFilter | undefined) => void;
     toggleFilter: (key: keyof QuickFilters) => void;
+    setPriceChange: (change: PriceChange | undefined) => void;
+    /** A trade's price trend over a window (the trend store), for the price change counts */
+    getTrend: (trade: Trade, window: PriceWindow) => RowTrend | undefined;
     /** Remove the last pill of a field; true if one was removed */
     removeLast: (side: SearchSide) => boolean;
 }
@@ -328,6 +334,15 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
         },
     };
 
+    /** Dropped or rose, over the last hour, 24 hours or 7 days (price-change-menu.ts) */
+    const priceChangeSubmenu = createPriceChangeSubmenu({
+        getTrades: deps.getTrades,
+        getScope: deps.getScope,
+        setPriceChange: deps.setPriceChange,
+        getTrend: deps.getTrend,
+        createSearchMatcher: () => deps.createSearchMatcher('priceChange'),
+    });
+
     /**
      * The field's menu: its categories and (Buying) shops and filters
      * @param typed - Text typed in the field; shops whose name matches it join "Sold by"
@@ -352,6 +367,11 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
             ...getSoldBy(typed, countSellers({ trades: deps.getTrades(), match: deps.createSearchMatcher('shop'), perItem: scope.filters.bestPerItem })),
             { kind: 'heading', label: 'Filters', section: 'filters' },
             ...TRADE_FILTERS.map(spec => filterToggle(spec)),
+            {
+                kind: 'submenu', label: 'Price change',
+                detail: scope.priceChange ? priceChangeShortLabel(scope.priceChange) : '1 h · 24 h · 7 d',
+                tone: 'how', submenu: priceChangeSubmenu,
+            },
         ];
     }
 

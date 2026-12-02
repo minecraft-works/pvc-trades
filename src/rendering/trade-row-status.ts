@@ -10,8 +10,7 @@ import type { DeviationResult } from '../search/index.js';
 import { favoritesStore } from '../stores/index.js';
 import { trendStore } from '../stores/trend-store.js';
 import { formatTradeCostNames } from '../trade-cost.js';
-import type { RowTrend, Trade } from '../types.js';
-import { getPairKey, getPairPrice } from '../valuation/item-identity.js';
+import type { PriceWindow, RowTrend, Trade } from '../types.js';
 import type { DealDisplay } from './trade-cells.js';
 
 /** Watchlist state of a row's item */
@@ -51,14 +50,13 @@ export function getDealDisplay(t: Trade, deviation: DeviationResult | undefined)
 }
 
 /**
- * The hourly price trend of a trade's pair, the same pair the trade details chart (ADR-029)
+ * The price trend of a trade's pair, the same pair the trade details chart (ADR-029)
  * @param t - Trade
+ * @param window - The last hour, or the price change filter's window while it is on
  * @returns The trend, or undefined for multi-cost trades and pairs without one
  */
-export function getRowTrend(t: Trade): RowTrend | undefined {
-    if (trendStore.isEmpty) { return undefined; }
-    const pair = getPairPrice(t);
-    return pair && trendStore.get(getPairKey(pair.resultName, pair.costName));
+export function getRowTrend(t: Trade, window: PriceWindow): RowTrend | undefined {
+    return trendStore.forTrade(t, window);
 }
 
 /**

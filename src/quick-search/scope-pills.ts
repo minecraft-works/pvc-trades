@@ -11,11 +11,13 @@ import { html, nothing, render, type TemplateResult } from 'lit-html';
 
 import { findBiome } from '../search/biomes.js';
 import { findLens } from '../search/lenses.js';
+import { describePriceChange, priceChangePillLabel } from '../search/price-change.js';
 import { getScopeBiome, isScopeActive, type SearchScope, type SearchSide, TRADE_FILTERS } from '../search/scope.js';
 import { ADMIN_SHOPS_LABEL, formatShopFilter, isAdminFilter } from '../search/shop-filter.js';
 import type { QuickFilters, ShopFilter } from '../types.js';
 import { SHOP_SUBMENU_ID } from './field-menu.js';
 import type { ScopeTone } from './menu-model.js';
+import { PRICE_CHANGE_SUBMENU_ID } from './price-change-menu.js';
 
 /** Dependencies from the host module */
 export interface ScopePillsDeps {
@@ -132,6 +134,18 @@ export function createScopePills(container: HTMLElement, deps: ScopePillsDeps): 
                 description: `Filter ${spec.menuLabel}`,
                 edit: () => { deps.openMenu('buy'); },
                 remove: () => { deps.setScope({ ...deps.getScope(), filters: { ...deps.getScope().filters, [spec.key]: false } }); },
+            });
+        }
+        if (scope.priceChange) {
+            pills.push({
+                side: 'buy',
+                id: 'price-change',
+                tone: 'how',
+                prefix: undefined,
+                label: priceChangePillLabel(scope.priceChange),
+                description: `Filter ${describePriceChange(scope.priceChange)}`,
+                edit: () => { deps.openMenu('buy', PRICE_CHANGE_SUBMENU_ID); },
+                remove: () => { deps.setScope({ ...deps.getScope(), priceChange: undefined }); },
             });
         }
         return pills;

@@ -102,6 +102,13 @@ Given('I have a previous snapshot with higher deviations', async ({ page }) => {
     await storeSnapshotHistory(page, snapshot);
 });
 
+Given('I have a previous snapshot with higher deviations, missing some trades', async ({ page }) => {
+    // A price drop for cheapDiamonds, and ironWorks new since then
+    const snapshot = buildFullSnapshot({ [MOCK_TRADE_KEYS.cheapDiamonds]: { deviationPercent: 10, stock: 10 } }) as { trades: Record<string, unknown> };
+    const trades = Object.fromEntries(Object.entries(snapshot.trades).filter(([tradeKey]) => tradeKey !== MOCK_TRADE_KEYS.ironWorks));
+    await storeSnapshotHistory(page, { ...snapshot, trades });
+});
+
 Given('I have a previous snapshot with slightly better deviations', async ({ page }) => {
     // Capture real snapshot, then nudge each deviation up by +2pp (below 5pp threshold).
     // No price drop should be detected.
@@ -168,15 +175,6 @@ When('I click the dashboard toggle button', async ({ page }) => {
     await page.locator(DASHBOARD_TOGGLE_SELECTOR).click();
 });
 
-When('I click {string} on the dashboard', async ({ page }, label: string) => {
-    await page.locator(DASHBOARD_SECTIONS_SELECTOR).getByRole('button', { name: label }).click();
-});
-
-Then('the new trades section should list {string} and {string}', async ({ page }, first: string, second: string) => {
-    const links = page.locator(`${DASHBOARD_SECTIONS_SELECTOR} .dashboard-new-items .dashboard-item-link`);
-    await expect(links).toHaveText([first, second]);
-});
-
 Then('only the 2 trades missing from the previous snapshot should be listed', async ({ page }) => {
     const rows = page.locator(TRADE_ROW_SELECTOR);
     await expect(rows).toHaveCount(2);
@@ -220,9 +218,10 @@ Then('the dashboard should show the time since last visit', async ({ page }) => 
 // THEN Steps — Dashboard Sections
 // ============================================================================
 
-Then('the dashboard should show a new trades section', async ({ page }) => {
-    const sections = page.locator(DASHBOARD_SECTIONS_SELECTOR);
-    await expect(sections).toContainText('New Trades');
+Then('the dashboard should not mention new trades', async ({ page }) => {
+    const dashboard = page.locator(DASHBOARD_SELECTOR);
+    await expect(dashboard).not.toContainText(/new/i);
+    await expect(dashboard.getByRole('button', { name: /new trades/i })).toHaveCount(0);
 });
 
 Then('the dashboard should show a price drops section', async ({ page }) => {
@@ -273,14 +272,13 @@ Then('the snapshot should contain trade entries', async ({ page }) => {
 });
 
 Then('the snapshot timestamp should be recent', async ({ page }) => {
-    const raw = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY_SNAPSHOT);
-    expect(raw).not.toBeNull();
-    const parsed = JSON.parse(raw!);
-    const snapshots = extractSnapshots(parsed);
-    const snapshot = snapshots.at(-1)!;
-    const now = Date.now();
-    // Timestamp should be within last 30 seconds
-    expect(now - snapshot.timestamp).toBeLessThan(30_000);
+    // The dashboard appends it once its code has loaded
+    await expect.poll(async () => {
+        const raw = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY_SNAPSHOT);
+        const snapshot = raw === null ? undefined : extractSnapshots(JSON.parse(raw)).at(-1);
+        // Within the last 30 seconds
+        return snapshot !== undefined && Date.now() - snapshot.timestamp < 30_000;
+    }, { message: 'a recent snapshot' }).toBe(true);
 });
 
 Then('the snapshot timestamp should not have changed', async ({ page }) => {

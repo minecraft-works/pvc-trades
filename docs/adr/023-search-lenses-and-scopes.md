@@ -1,7 +1,7 @@
 # ADR-023: Lenses, Shops and Filters in the Search Field Menus
 
 ## Status
-**Implemented** - 2026-11
+**Implemented** - 2026-11 (price change filter, §7: 2026-12)
 
 ## Context
 
@@ -26,6 +26,7 @@ scope* (`src/search/scope.ts`, held by `searchScopeStore`):
 | **WHAT** — biome | Where does it come from? | 29 biomes (section 6) | one per side, on top of the lens |
 | **WHO** — shop | Who sells it? | an owner, or one of their shops (the admin shops are one owner, ADR-024) | one |
 | **HOW** — trade filters | Which trades are good? | Deals, Best per item, Shulkers, New | any |
+| **HOW** — price change | Which prices are moving? | dropped or rose, over 1 h, 24 h or 7 d (section 7) | one |
 
 All three intersect. "Redstone + ValeriaShares + Best per item" is the
 cheapest offer for each redstone item in ValeriaShares' shops.
@@ -176,7 +177,8 @@ The fixed toggle row is gone. Below the fields, one pill per active scope:
 
 - Order WHAT → WHO → HOW, and colour by kind: violet lens, blue shop, neutral
   filter. The prefix word ("buying", "paying with", "by", "at") carries the
-  meaning too, so colour is not the only cue.
+  meaning too, so colour is not the only cue. The price change pill
+  ("Price ▼ 24 h") comes last.
 - Clicking a pill opens the menu to change it; ✕ removes it; Backspace in an
   empty field removes that field's last pill.
 - With nothing active the row is hidden.
@@ -185,7 +187,7 @@ The fixed toggle row is gone. Below the fields, one pill per active scope:
 ### 5. URL and swap
 
 The scope is part of the URL (`lens`, `paylens`, `biome`, `paybiome`,
-`owner`, `shop`, `filters`), so searches stay shareable and Back/Forward
+`owner`, `shop`, `filters`, `change`), so searches stay shareable and Back/Forward
 restore them. Swap (⇄) also swaps the Buying and Paying lenses and biomes.
 
 When a lens or biome hides every match, the empty result says so and offers
@@ -240,6 +242,44 @@ section 2. A broad "nature" lens was left out; per-biome sets are narrow.
   when the browser is idle after the first data load, when a field menu
   opens, or when the scope has a biome. Until then no item is in a biome;
   once they load, the search and the open menus run again.
+
+### 7. Price change: a HOW that reads the price history
+
+"What is getting cheaper right now?" is a question no other filter answers.
+The price change filter keeps the trades whose pair (`getPairPrice()`, the
+pair of the row arrows) moved at least 3 % (`PRICE_TRENDS.FLAT_PCT`) in one
+direction over a window: **dropped or rose**, over **the last hour, 24
+hours or 7 days**. The changes come from the history Worker's `/trends`
+(ADR-029), which sends all three windows; the trade details compute the same
+24-hour and 7-day changes from the chart's points.
+
+- One scope field, `priceChange: { direction, window } | undefined`
+  (`src/search/price-change.ts`): six choices, one at a time, as a direction
+  and window are one question ("dropped in the last 24 hours"). Combining it
+  with the trade filters works as usual.
+- In the Buying menu it is the last row under Filters, *Price change ›*
+  (its detail shows the choice, e.g. "▼ 24 h"), opening a submenu
+  (`quick-search/price-change-menu.ts`) with two headed groups, "Price
+  dropped" and "Price rose", each listing the last hour, 24 hours and 7 days
+  with their result counts (the current search without the price change,
+  like the category counts). A two-step submenu fits the menu code and its
+  keyboard and touch behaviour as it is (the shop list works the same way)
+  and keeps the Filters section short; picking closes the menu like a shop.
+  Picking the active choice clears it.
+- The pill reads "Price ▼ 24 h" (accessible name "Price dropped in the last
+  24 hours"), reopens the submenu, and is the first pill Backspace removes
+  in the Buying field. URL: `change=drop-24h` (`drop`/`rise`, `1h`/`24h`/`7d`).
+- While it is on, the row arrows show the change over the chosen window, so
+  the number in the row says why the row is listed; otherwise the last hour.
+- Trends arrive after the first data load (a lazy chunk); a filter restored
+  from the URL lists nothing until then and says "Loading price changes…"
+  (no "Remove filter", which would drop the filter from a shared link). The
+  search runs again when the trends arrive, or when the first `/trends`
+  fetch fails or brings nothing (`trendStore.settled`). When the chosen
+  window then has no trends (no history Worker, a failed fetch, a history
+  younger than the window, or a Worker that only sends the last hour), the
+  empty result says "No price changes recorded for this period yet · Remove
+  filter".
 
 ## Alternatives considered
 

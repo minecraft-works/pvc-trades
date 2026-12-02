@@ -1,25 +1,34 @@
 /**
  * `GET /trends` of the history Worker (ADR-029): the change of every
  * (item, currency) pair over the last hour, for the trend arrows in the
- * trade rows. Only real moves are sent: pairs whose median moved at least
- * {@link TREND_FLAT_PCT} %, either way.
+ * trade rows, and over the last 24 hours and 7 days, for the price change
+ * filter (ADR-023). Only real moves are sent: pairs whose median moved at
+ * least {@link TREND_FLAT_PCT} %, either way.
  *
- * The change is from the median that held at the snapshot before the latest
- * one to the median at the latest snapshot. Snapshots are hourly, but a run
- * can be late or skipped, so the window ends at the previous snapshot's time
- * (from the `snapshot` table) rather than at `to` − 1 hour; points are only
- * written at snapshot times, so the step that holds at `to` − 1 hour is the
- * same. When that snapshot is more than {@link MAX_GAP_SECONDS} older than
- * the latest (the job did not run for a while), or there is none in the
- * current model, the answer has no trends: a change over a longer gap would
- * read as an hourly one. A pair needs medians at both snapshots and at least
- * {@link TREND_MIN_SHOPS} independent shops at the latest. With the step model
- * (only changed rows are written), only pairs with a point after the previous
- * snapshot can have moved.
+ * **The last hour** (`trends`): from the median that held at the snapshot
+ * before the latest one to the median at the latest snapshot. Snapshots are
+ * hourly, but a run can be late or skipped, so the window ends at the
+ * previous snapshot's time (from the `snapshot` table) rather than at `to` −
+ * 1 hour; points are only written at snapshot times, so the step that holds at
+ * `to` − 1 hour is the same. When that snapshot is more than
+ * {@link MAX_GAP_SECONDS} older than the latest (the job did not run for a
+ * while), or there is none in the current model, the hour has no trends: a
+ * change over a longer gap would read as an hourly one.
  *
- * → `{ from, to, trends: { "<item>|<currency>": <change in percent> } }`: `from`
- * is the previous snapshot (0 without one), `to` the latest; names as in
- * `/history` (lowercase valuation names, the client's `getPairKey()`).
+ * **24 hours and 7 days** (`windows`, since shape 2): `trendOf()` of the
+ * trade details over the same points: from the median that held at `to` −
+ * the window to the median at `to`. A pair needs a point at or before the
+ * window's start in the current model, so until the history is that old the
+ * window is empty.
+ *
+ * Every window needs medians at both ends and at least {@link TREND_MIN_SHOPS}
+ * independent shops at the latest. With the step model (only changed rows
+ * are written), only pairs with a point after the window's start can have moved.
+ *
+ * → `{ from, to, trends: { "<item>|<currency>": <change in percent> }, windows: { "24h": {…}, "7d": {…} } }`:
+ * `from` is the previous snapshot (0 without one), `to` the latest; names as in
+ * `/history` (lowercase valuation names, the client's `getPairKey()`). `trends`
+ * keeps the shape clients before `windows` read.
  */
 
 /** The part of a D1 database binding used here (see `D1Database` in index.ts) */
@@ -46,6 +55,13 @@ const TREND_MIN_SHOPS = 2;
 /** Longest time between the two snapshots compared: one skipped hourly run */
 const MAX_GAP_SECONDS = 7200;
 
+/** The longer windows, in seconds */
+const DAY_SECONDS = 86_400;
+const WEEK_SECONDS = 7 * DAY_SECONDS;
+
+/** Version of the answer's shape (in its ETag): 2 added `windows` */
+export const TRENDS_SHAPE = 2;
+
 /**
  * Cache lifetime of `/trends`: shorter than the other answers, so a new
  * snapshot reaches the rows within minutes (the client fetches again soon after
@@ -61,13 +77,19 @@ export interface TrendWindow {
     readonly start: number;
 }
 
+/** Change in percent per pair key */
+type Moves = Readonly<Record<string, number>>;
+
 /** Body of a `/trends` answer */
 export interface TrendsBody {
     /** The previous snapshot, unix seconds; 0 without one */
     readonly from: number;
     /** The latest snapshot, unix seconds */
     readonly to: number;
-    readonly trends: Readonly<Record<string, number>>;
+    /** The last hour */
+    readonly trends: Moves;
+    /** The longer windows */
+    readonly windows: { readonly '24h': Moves; readonly '7d': Moves };
 }
 
 /** The snapshot before the latest one: a seek in the primary key (one bound, so no range walk) */
@@ -76,11 +98,11 @@ const PREVIOUS_SNAPSHOT_QUERY = 'SELECT max(ts) AS previous FROM snapshot WHERE 
 /**
  * Per pair (walking `pair`; CROSS JOIN keeps SQLite from scanning
  * `price_point` instead, see ADR-029 §3), with primary-key lookups only:
- * the latest point (`cur`), only when it is newer than the previous snapshot,
- * and the median that held at the previous snapshot (`past`). Every `ts`
+ * the latest point (`cur`), only when it is newer than the window's start,
+ * and the median that held at the start (`past`). Every `ts`
  * range has a single lower bound: given two, SQLite seeks to only one and
  * filters on the other, which walked every point since the model start.
- * ?1 model start, ?2 previous snapshot, ?3 latest snapshot, ?4 shops.
+ * ?1 model start, ?2 window start, ?3 latest snapshot, ?4 shops.
  */
 const TRENDS_QUERY = `SELECT p.item AS item, p.currency AS currency, cur.median AS latest,
     (SELECT median FROM price_point WHERE pair_id = p.id AND ts >= ?1 AND ts <= ?2 ORDER BY ts DESC LIMIT 1) AS past
@@ -95,7 +117,7 @@ let cachedTrends: { readonly key: string; readonly body: TrendsBody } | undefine
  * A change in percent as sent: truncated toward zero to one decimal. Unlike
  * rounding, this keeps the client's decisions on the exact value: `|x| < 3`
  * (steady) and `Math.round(|x|)` (the label) come out the same.
- * @param past - Median at the previous snapshot, positive
+ * @param past - Median at the window's start, positive
  * @param latest - Median now
  * @returns Change in percent, e.g. -12.3
  */
@@ -124,26 +146,42 @@ function toEntry(row: Readonly<Record<string, unknown>>): [string, number][] {
 }
 
 /**
- * The pairs that moved between two snapshots
+ * The pairs that moved since a time
  * @param database - Database
  * @param window - Latest snapshot and model start
- * @param from - Previous snapshot
+ * @param from - Start of the window: the median that held then is compared
  * @returns Change in percent per pair key
  */
-async function loadMoves(database: TrendsDatabase, window: TrendWindow, from: number): Promise<Record<string, number>> {
+async function loadMoves(database: TrendsDatabase, window: TrendWindow, from: number): Promise<Moves> {
     const { results } = await database.prepare(TRENDS_QUERY).bind(window.start, from, window.to, TREND_MIN_SHOPS).all();
     return Object.fromEntries(results.flatMap(row => toEntry(row)));
 }
 
 /**
- * The hourly change of every pair that moved, read with one query after the
- * previous snapshot's time
+ * The 24-hour and 7-day changes; empty for a window that starts before the
+ * model's first snapshot (no point that old)
+ * @param database - Database
+ * @param window - Latest snapshot and model start
+ * @returns Changes per window
+ */
+async function loadLongWindows(database: TrendsDatabase, window: TrendWindow): Promise<TrendsBody['windows']> {
+    const moves = async (seconds: number): Promise<Moves> => {
+        const from = window.to - seconds;
+        return from >= window.start ? loadMoves(database, window, from) : {};
+    };
+    const [day, week] = await Promise.all([moves(DAY_SECONDS), moves(WEEK_SECONDS)]);
+    return { '24h': day, '7d': week };
+}
+
+/**
+ * The change of every pair that moved over the last hour, 24 hours and 7
+ * days, read with one query per window
  * @param database - Database
  * @param window - Latest snapshot and model start
  * @returns The answer's body
  */
 export async function loadTrends(database: TrendsDatabase, window: TrendWindow): Promise<TrendsBody> {
-    if (window.to === 0) { return { from: 0, to: 0, trends: {} }; }
+    if (window.to === 0) { return { from: 0, to: 0, trends: {}, windows: { '24h': {}, '7d': {} } }; }
     const key = `${String(window.to)}-${String(window.start)}`;
     if (cachedTrends?.key === key) { return cachedTrends.body; }
 
@@ -153,7 +191,7 @@ export async function loadTrends(database: TrendsDatabase, window: TrendWindow):
     const from = previous >= window.start ? previous : 0;
     const comparable = from > 0 && window.to - from <= MAX_GAP_SECONDS;
     const trends = comparable ? await loadMoves(database, window, from) : {};
-    const body = { to: window.to, from, trends };
+    const body = { from, trends, to: window.to, windows: await loadLongWindows(database, window) };
     cachedTrends = { key, body };
     return body;
 }
