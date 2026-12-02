@@ -147,8 +147,9 @@ Rules:
   palette is the Pale Garden, sampled from Minecraft's pale oak blocks:
   surfaces in the log's mauve-brown bark, text in its pale top, the accent
   (`--color-accent`) in leaf sage, bad deals in eyeblossom orange; tints are `color-mix()` of a token. Colour only carries meaning: deals
-  (`--color-good-deal`/`--color-bad-deal`), no stock, the Nether
-  (`--color-nether`), stale data (`--color-warning`). Overlays on map tiles
+  (`--color-good-deal`/`--color-bad-deal`), no stock, overworld and Nether
+  coordinates (`--color-overworld` leaf green, `--color-nether` eyeblossom
+  orange), stale data (`--color-warning`). Overlays on map tiles
   use `--color-map-marker` so they stand out on terrain.
 - A lint rule lives in exactly one linter: `.oxlintrc.json` if oxlint gives the
   same result on this code base, otherwise `eslint.config.js` (ADR-025).
