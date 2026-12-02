@@ -150,10 +150,11 @@
 
 .search-suggestion-heading {
     margin-top: 4px;
-    padding: 6px 10px 2px;
+    padding: 8px 10px 4px;
     border-top: 1px solid var(--color-border);
-    color: var(--color-text-muted);
-    font-size: 0.68rem;
+    color: var(--color-text-subtle);
+    font-size: 0.65rem;
+    font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
 }
@@ -234,8 +235,9 @@
 .suggestion-detail {
     flex-shrink: 0;
     margin-left: auto;
-    font-size: 0.7rem;
-    color: var(--color-text-muted);
+    font-size: 0.68rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-subtle);
 }
 
 .search-suggestions li:hover .suggestion-detail,
@@ -257,16 +259,16 @@
     align-content: start;
 }
 
-.search-suggestions--grid li.search-suggestion-action {
+.search-suggestions--grid li:is(.search-suggestion-action, .search-suggestion-submenu) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     column-gap: 6px;
-    padding: 6px 10px;
 }
 
-.search-suggestions--grid li.search-suggestion-toggle {
-    padding: 6px 10px;
+.search-suggestions--grid li:is(.search-suggestion-action, .search-suggestion-submenu, .search-suggestion-toggle) {
+    padding: 5px 10px;
+    font-size: 0.8rem;
 }
 
 .search-suggestions--grid li.search-suggestion--who {
@@ -280,10 +282,10 @@
     grid-template-rows: repeat(var(--rows-2, 1), auto);
 }
 
-/* Wider screens: the menu hangs from the whole search bar (the sticky
-   .search-container) instead of its field, so it spans from the Buying field
-   to the last action button, just below the fields; its sections sit side by
-   side. Paying has no sellers or filters, so its two sections share the width. */
+/* Wider screens: the menu hangs from the search bar (the sticky
+   .search-container) instead of its field, just below the fields, and is no
+   wider than its content needs: Categories beside Sold by over Filters.
+   Paying has only its categories; the Biomes list fills three columns. */
 @media (width > 600px) {
     .search-box > .search-input-wrapper:has(> .search-suggestions--grid:not(.hidden)) {
         position: static;
@@ -292,58 +294,40 @@
     .search-suggestions--grid {
         top: calc(var(--spacing-sm) + var(--search-field-height) + 2px + 4px);
         left: var(--spacing-sm);
-        right: var(--spacing-sm);
+        right: auto;
+        width: min(680px, calc(100% - 2 * var(--spacing-sm)));
         display: grid;
         grid-template:
             "top top" auto
-            "categories biomes" auto
-            "sellers filters" auto / minmax(0, 1fr) minmax(0, 1fr);
+            "categories sellers" auto
+            "categories filters" 1fr / minmax(0, 3fr) minmax(0, 2fr);
         align-items: start;
+    }
+
+    .search-suggestions--grid:not(:has(> [data-section="sellers"])) {
+        width: min(420px, calc(100% - 2 * var(--spacing-sm)));
+        grid-template: "top" auto "categories" auto / minmax(0, 1fr);
+    }
+
+    .search-suggestions--grid:has(> [data-section="biomes"]) {
+        width: min(560px, calc(100% - 2 * var(--spacing-sm)));
+        grid-template: "top" auto "biomes" auto / minmax(0, 1fr);
     }
 
     .search-suggestions--grid > .search-suggestion-section:not([data-section]) {
         grid-area: top;
+    }
+
+    .search-suggestions--grid > .search-suggestion-section:not([data-section]):has(+ .search-suggestion-section) {
         border-bottom: 1px solid var(--color-border);
     }
     .search-suggestions--grid > [data-section="categories"] { grid-area: categories; }
     .search-suggestions--grid > [data-section="biomes"] { grid-area: biomes; }
     .search-suggestions--grid > [data-section="sellers"] { grid-area: sellers; }
-    .search-suggestions--grid > [data-section="filters"] { grid-area: filters; }
 
-    /* Side by side, the sections are divided by a line between them, not above */
-    .search-suggestions--grid > :is([data-section="categories"], [data-section="biomes"]) > .search-suggestion-heading {
-        margin-top: 0;
-        border-top: none;
-    }
-
-    .search-suggestions--grid > :is([data-section="biomes"], [data-section="filters"]) {
+    .search-suggestions--grid > [data-section="filters"] {
+        grid-area: filters;
         align-self: stretch;
-        border-left: 1px solid var(--color-border);
-    }
-
-    .search-suggestions--grid > :is([data-section="sellers"], [data-section="filters"]) {
-        border-top: 1px solid var(--color-border);
-    }
-
-    .search-suggestions--grid > :is([data-section="sellers"], [data-section="filters"]) > .search-suggestion-heading {
-        border-top: none;
-    }
-}
-
-/* Wide screens: one row of sections, Categories | Biomes | Sold by over Filters,
-   with three columns of biomes so the menu stays short */
-@media (width >= 1024px) {
-    .search-suggestions--grid {
-        grid-template:
-            "top top top" auto
-            "categories biomes sellers" auto
-            "categories biomes filters" 1fr / minmax(0, 2fr) minmax(0, 3fr) minmax(0, 1.2fr);
-    }
-
-    .search-suggestions--grid:not(:has(> [data-section="sellers"])) {
-        grid-template:
-            "top top" auto
-            "categories biomes" auto / minmax(0, 2fr) minmax(0, 3fr);
     }
 
     .search-suggestions--grid > [data-section="biomes"] > .search-suggestion-group {
@@ -355,8 +339,14 @@
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .search-suggestions--grid > [data-section="sellers"] {
+    /* Side by side, the sections are divided by a line between them, not above */
+    .search-suggestions--grid > [data-section="categories"] > .search-suggestion-heading,
+    .search-suggestions--grid > [data-section="sellers"] > .search-suggestion-heading {
+        margin-top: 0;
         border-top: none;
+    }
+
+    .search-suggestions--grid > :is([data-section="sellers"], [data-section="filters"]) {
         border-left: 1px solid var(--color-border);
     }
 }

@@ -15,7 +15,7 @@ import { describePriceChange, priceChangePillLabel } from '../search/price-chang
 import { getScopeBiome, isScopeActive, type SearchScope, type SearchSide, TRADE_FILTERS } from '../search/scope.js';
 import { ADMIN_SHOPS_LABEL, formatShopFilter, isAdminFilter } from '../search/shop-filter.js';
 import type { QuickFilters, ShopFilter } from '../types.js';
-import { SHOP_SUBMENU_ID } from './field-menu.js';
+import { BIOME_SUBMENU_ID, SHOP_SUBMENU_ID } from './field-menu.js';
 import type { ScopeTone } from './menu-model.js';
 import { PRICE_CHANGE_SUBMENU_ID } from './price-change-menu.js';
 
@@ -94,8 +94,8 @@ export function createScopePills(container: HTMLElement, deps: ScopePillsDeps): 
             prefix: BIOME_PREFIX[side],
             label: biome.label,
             description: `Biome ${BIOME_PREFIX[side]} ${biome.label}`,
-            // The field's menu opens on its categories and biomes
-            edit: () => { deps.openMenu(side); },
+            // The field's menu opens on the biomes
+            edit: () => { deps.openMenu(side, BIOME_SUBMENU_ID); },
             remove: () => { deps.setScope(side === 'buy' ? { ...deps.getScope(), buyBiome: undefined } : { ...deps.getScope(), payBiome: undefined }); },
         };
     }
