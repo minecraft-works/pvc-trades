@@ -15,8 +15,8 @@
  * (302, uncached) to the latest's URL.
  * `GET /history?item=<name>` → `{ item, from, to, series: [{ currency, points }] }` for the
  * currencies with the most offers.
- * `GET /trends` → `{ from, to, trends: { "<item>|<currency>": <change in percent> } }`: the
- * change since the previous snapshot of every pair that moved (trends.ts).
+ * `GET /trends` → `{ from, to, trends: { "<item>|<currency>": <change in percent> }, windows: { "24h": {…}, "7d": {…} } }`:
+ * the change since the previous snapshot of every pair that moved, and over the last 24 hours and 7 days (trends.ts).
  * `GET /new-trades` → `{ since, to, keys: [<trade key>, …] }`: the trades in stock that
  * appeared in the 24 hours up to the latest snapshot (new-trades.ts, ADR-034).
  *
@@ -31,7 +31,7 @@
 
 import { type KeepAliveOutcome, keepSnapshotsRunning } from './keep-alive.js';
 import { deleteGoneTrades, loadNewTrades, NEW_TRADES_CACHE_CONTROL } from './new-trades.js';
-import { loadTrends, TRENDS_CACHE_CONTROL } from './trends.js';
+import { loadTrends, TRENDS_CACHE_CONTROL, TRENDS_SHAPE } from './trends.js';
 
 /** The part of a D1 prepared statement used here */
 export interface D1PreparedStatement {
@@ -109,6 +109,8 @@ interface Answer {
     readonly cacheControl?: string;
     /** The snapshot the URL names; another one than the latest is redirected to the latest */
     readonly at?: number | undefined;
+    /** Version of the body's shape, in the ETag, so a cached copy of an older shape is not revalidated as current */
+    readonly shape?: number;
     /** Reads the body for the window */
     readonly load: (window: Window) => Promise<unknown>;
 }
@@ -307,7 +309,8 @@ async function buildResponse(request: Request, env: Env, answer: Answer): Promis
         latest.searchParams.set('at', String(window.to));
         return new Response(undefined, { status: 302, headers: { Location: latest.href, 'Cache-Control': 'no-store' } });
     }
-    const etag = `"${String(window.to)}-${String(MODEL_VERSION)}"`;
+    const shape = answer.shape === undefined ? '' : `-s${String(answer.shape)}`;
+    const etag = `"${String(window.to)}-${String(MODEL_VERSION)}${shape}"`;
     const headers = { 'Content-Type': 'application/json', 'Cache-Control': answer.cacheControl ?? CACHE_CONTROL, ETag: etag };
     // Nothing to read when the client copy is current
     if (matchesEtag(request, etag)) { return new Response(undefined, { status: 304, headers }); }
@@ -326,7 +329,7 @@ function route(request: Request, env: Env): (() => Promise<Response>) | { readon
         // One URL only, so every request can come from the edge cache
         if (url.search !== '') { return { status: 400, message: 'trends takes no query' }; }
         // Reads only the latest snapshots, not a window of days
-        return () => buildResponse(request, env, { days: 0, cacheControl: TRENDS_CACHE_CONTROL, load: window => loadTrends(env.DB, window) });
+        return () => buildResponse(request, env, { days: 0, cacheControl: TRENDS_CACHE_CONTROL, shape: TRENDS_SHAPE, load: window => loadTrends(env.DB, window) });
     }
     if (url.pathname === '/new-trades') {
         if (url.search !== '') { return { status: 400, message: 'new-trades takes no query' }; }
