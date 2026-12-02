@@ -81,8 +81,6 @@ export const STORAGE_KEYS = {
     ALERT_PRICES: 'shop-trades-alert-prices',
     /** Whether price alerts may show system notifications */
     ALERT_NOTIFY: 'shop-trades-alert-notify',
-    /** Real-user monitoring opt-out: the value 'off' disables telemetry */
-    TELEMETRY: 'shop-trades-telemetry',
 } as const;
 
 /**
@@ -96,6 +94,7 @@ export const OBSOLETE_STORAGE_KEYS = [
     'shop-trades-snapshot-dev3',
     'shop-trades-snapshot-dev4',
     'shop-trades-alerts-seen',
+    'shop-trades-telemetry',
 ] as const;
 
 // =====================================================================

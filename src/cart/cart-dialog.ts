@@ -13,6 +13,7 @@ import { html, nothing, render } from 'lit-html';
 import { CSS_CLASSES, DIALOG_IDS } from '../constants.js';
 import { formatQuantity } from '../formatting.js';
 import { getElement } from '../rendering/dom.js';
+import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
 import { aggregateShoppingList } from '../routing/navigation-helpers.js';
 import { cartStore, navigationStore } from '../stores/index.js';
@@ -86,7 +87,7 @@ export function createCartDialogHandler(deps: CartDialogDeps): CartDialogHandler
 
     function createCartItemElement(trade: Trade, quantity: number): HTMLElement {
         const itemElement = document.createElement('div');
-        itemElement.className = 'cart-item';
+        itemElement.className = 'dialog-row cart-item';
 
         if (quantity === 0) {
             itemElement.classList.add('zero-quantity');
@@ -112,13 +113,13 @@ export function createCartDialogHandler(deps: CartDialogDeps): CartDialogHandler
             <span class="cart-item-info">
                 <strong>${formatQuantity(trade.resultAmount, trade.resultName)}</strong>
                 <span class="cart-item-cost">← ${formatTradeCost(trade)}</span>
-                ${shopName ? html`<span class="cart-item-shop">🏪 ${shopName}</span>` : nothing}
+                ${shopName ? html`<span class="cart-item-shop">${shopName}</span>` : nothing}
             </span>
             <span class="cart-item-controls">
-                <button class="qty-btn qty-minus" aria-label="Decrease quantity" @click=${onMinus}>−</button>
+                <button type="button" class="qty-btn qty-minus" aria-label="Decrease quantity" @click=${onMinus}>−</button>
                 <span class="qty-display">${quantity}</span>
-                <button class="qty-btn qty-plus" aria-label="Increase quantity" @click=${onPlus}>+</button>
-                <button class="remove-btn" aria-label="Remove from cart" @click=${onRemove}>×</button>
+                <button type="button" class="qty-btn qty-plus" aria-label="Increase quantity" @click=${onPlus}>+</button>
+                <button type="button" class="icon-button remove-btn" aria-label="Remove from cart" title="Remove" @click=${onRemove}>${icon('close')}</button>
             </span>
         `, itemElement);
 

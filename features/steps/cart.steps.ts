@@ -132,3 +132,7 @@ Then('reopening the cart should show empty message', async ({ page }) => {
     const emptyMessage = page.locator('.cart-empty');
     await expect(emptyMessage).toBeVisible();
 });
+
+Then('the clear cart button should be hidden', async ({ page }) => {
+    await expect(page.locator('#clear-cart')).toBeHidden();
+});

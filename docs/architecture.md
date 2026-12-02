@@ -299,9 +299,9 @@ refreshes at once. A new version waits until the user accepts the
 
 Anonymous real-user monitoring (ADR-028). Only `telemetry/error-buffer.ts` is
 in the initial bundle: it keeps up to 10 errors in memory. After the first
-data load, with `telemetryUrl` set, the lazy `session` chunk shows the
-Privacy link and decides with `consent.ts`: nothing with the opt-out, Do Not
-Track or Global Privacy Control; errors on every view, Core Web Vitals on a
+data load, with `telemetryUrl` set, the lazy `session` chunk decides with
+`consent.ts`: nothing with Do Not Track or Global Privacy Control; errors on
+every view, Core Web Vitals on a
 25 % sample. The `rum` chunk (and `web-vitals`) then sends one
 `sendBeacon` per page view to `/collect` when the page is hidden; `batch.ts`
 scrubs messages and keeps only fields from short lists. The build id is the
@@ -356,7 +356,7 @@ everything else loads on demand (ADR-021):
 | `share-lazy` (codec, resolver, import dialog, share) | First share, or a cart link in the address |
 | `alert-notifier` | Once an item has alerts on |
 | `register` | After the first load (production builds) |
-| `session`, `privacy-dialog`, `rum`, `web-vitals` | Telemetry, see above |
+| `session`, `rum`, `web-vitals` | Telemetry, see above |
 | `shop-data.worker` (+ `shop-pipeline` fallback) | Worker started with the data loader; fallback only without a worker |
 
 ## Build and deploy

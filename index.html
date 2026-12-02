@@ -63,11 +63,7 @@
         <p id="results-status" class="visually-hidden" role="status"></p>
     </main>
 
-    <footer id="privacy-footer" class="site-footer" hidden>
-        <button id="open-privacy" type="button" class="link-button">Privacy</button>
-    </footer>
-
-    <dialog id="matrix-dialog">
+    <dialog id="matrix-dialog" class="app-dialog" aria-labelledby="matrix-title">
         <div id="matrix-container"></div>
     </dialog>
 
@@ -90,105 +86,78 @@
         <button id="close-nav" aria-label="Stop navigation">&times;</button>
     </dialog>
 
-    <dialog id="cart-dialog">
-        <div class="cart-header">
-            <h2>🛒 Shopping Cart</h2>
-            <div class="cart-header-actions">
-                <button id="share-cart" type="button" class="share-cart-btn" title="Share this cart as a link" aria-label="Share cart">🔗 Share</button>
-                <button id="close-cart" aria-label="Close">&times;</button>
-            </div>
+    <dialog id="cart-dialog" class="app-dialog" aria-labelledby="cart-title">
+        <header class="dialog-header">
+            <h2 id="cart-title" class="dialog-title">Shopping Cart</h2>
+            <button id="share-cart" type="button" class="dialog-button share-cart-btn" title="Share this cart as a link" aria-label="Share cart"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5l3-3M7.5 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M8.5 11.5l-1 1A2.5 2.5 0 0 1 4 9l1-1"/></svg>Share</button>
+            <button id="close-cart" type="button" class="dialog-close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+        </header>
+        <input id="share-cart-url" class="dialog-input share-cart-url" type="text" readonly hidden aria-label="Cart link, copy it to share">
+        <div class="dialog-tabs cart-tabs" role="tablist" aria-label="Cart view">
+            <button id="tab-cart" type="button" class="dialog-tab cart-tab active" data-tab="cart" role="tab" aria-selected="true" aria-controls="tab-content-cart">Cart</button>
+            <button id="tab-navigate" type="button" class="dialog-tab cart-tab" data-tab="navigate" role="tab" aria-selected="false" aria-controls="tab-content-navigate" tabindex="-1">Route</button>
         </div>
-        <input id="share-cart-url" class="share-cart-url" type="text" readonly hidden aria-label="Cart link, copy it to share">
-        <div class="cart-content">
-            <!-- Tab Bar -->
-            <div class="cart-tabs" role="tablist" aria-label="Cart view">
-                <button id="tab-cart" class="cart-tab active" data-tab="cart" role="tab" aria-selected="true" aria-controls="tab-content-cart">Cart</button>
-                <button id="tab-navigate" class="cart-tab" data-tab="navigate" role="tab" aria-selected="false" aria-controls="tab-content-navigate" tabindex="-1">Route</button>
-            </div>
-            
-            <!-- Cart Tab Content -->
+        <div class="dialog-body cart-content" tabindex="-1" autofocus>
             <div id="tab-content-cart" class="tab-content active" role="tabpanel" aria-labelledby="tab-cart">
-                <div id="cart-items" class="cart-items"></div>
+                <div id="cart-items" class="dialog-rows cart-items"></div>
                 <div class="cart-lists">
-                    <div class="cart-list-section">
-                        <h3>📦 Items</h3>
+                    <section class="cart-list-section">
+                        <h3 class="dialog-section-title">Items</h3>
                         <ul id="cart-gains"></ul>
-                    </div>
-                    <div class="cart-list-section">
-                        <h3>💰 Total Cost</h3>
+                    </section>
+                    <section class="cart-list-section">
+                        <h3 class="dialog-section-title">Total cost</h3>
                         <ul id="cart-costs"></ul>
-                    </div>
+                    </section>
                 </div>
             </div>
-            
-            <!-- Navigate Tab Content -->
+
             <div id="tab-content-navigate" class="tab-content" role="tabpanel" aria-labelledby="tab-navigate">
                 <div class="navigate-setup">
-                    <p class="navigate-hint">Enter your player name to start live navigation with the route map.</p>
-                    <div class="navigate-controls">
-                        <input type="text" id="player-name-input" class="player-name-input" placeholder="Player name..." aria-label="Minecraft player name">
-                    </div>
+                    <p class="dialog-hint">Enter your player name to start live navigation with the route map.</p>
+                    <input type="text" id="player-name-input" class="dialog-input player-name-input" placeholder="Player name…" aria-label="Minecraft player name">
                 </div>
-                <div class="cart-route-section">
-                    <h3>📍 Route Preview</h3>
+                <section class="cart-route-section">
+                    <h3 class="dialog-section-title">Route</h3>
                     <div id="nav-timeline" class="route-timeline"></div>
                     <p id="nav-distance" class="route-distance"></p>
-                </div>
+                </section>
             </div>
         </div>
-        <div class="cart-footer">
-            <button id="clear-cart" class="clear-cart-btn hidden">Clear Cart</button>
-            <button type="button" id="start-navigation" class="start-nav-btn hidden">Start Navigation</button>
+        <div class="dialog-footer cart-footer">
+            <button id="clear-cart" type="button" class="dialog-button dialog-button--danger clear-cart-btn hidden">Clear Cart</button>
+            <button id="start-navigation" type="button" class="dialog-button dialog-button--primary start-nav-btn hidden">Start Navigation</button>
         </div>
     </dialog>
 
-    <dialog id="cart-import-dialog" aria-labelledby="cart-import-title">
-        <div class="cart-header">
-            <h2 id="cart-import-title">🔗 Shared cart</h2>
-        </div>
-        <div id="cart-import-content" class="cart-import-content"></div>
+    <dialog id="cart-import-dialog" class="app-dialog" aria-labelledby="cart-import-title">
+        <header class="dialog-header">
+            <h2 id="cart-import-title" class="dialog-title">Shared Cart</h2>
+        </header>
+        <div id="cart-import-content" class="dialog-body cart-import-content"></div>
     </dialog>
 
-    <dialog id="trade-details-dialog">
-        <div class="trade-details-header">
-            <h3 id="trade-details-title">Item Details</h3>
-            <button id="close-trade-details" aria-label="Close">&times;</button>
-        </div>
-        <div id="trade-details-content" class="trade-details-content"></div>
+    <dialog id="trade-details-dialog" class="app-dialog" aria-labelledby="trade-details-title">
+        <header class="dialog-header">
+            <h2 id="trade-details-title" class="dialog-title">Item Details</h2>
+            <button id="close-trade-details" type="button" class="dialog-close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+        </header>
+        <div id="trade-details-content" class="dialog-body trade-details-content" tabindex="-1" autofocus></div>
     </dialog>
 
-    <dialog id="favorites-dialog">
-        <div class="favorites-header">
-            <h2>⭐ Watchlist</h2>
-            <button id="close-favorites" aria-label="Close">&times;</button>
-        </div>
-        <div class="favorites-content">
-            <div id="favorites-list" class="favorites-list"></div>
+    <dialog id="favorites-dialog" class="app-dialog" aria-labelledby="favorites-title">
+        <header class="dialog-header">
+            <h2 id="favorites-title" class="dialog-title">Watchlist</h2>
+            <button id="close-favorites" type="button" class="dialog-close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+        </header>
+        <div class="dialog-body favorites-content" tabindex="-1" autofocus>
+            <div id="favorites-list" class="dialog-rows favorites-list"></div>
             <div id="favorites-empty" class="favorites-empty hidden">
                 <p>No items in watchlist</p>
-                <p class="favorites-hint">Click ★ on any trade to watch it, or add an item by name below</p>
+                <p class="favorites-hint">Click ★ on any trade to watch it, or add an item by name above</p>
             </div>
         </div>
-        <div id="favorites-alerts-bar" class="favorites-alerts-bar hidden"></div>
-    </dialog>
-
-    <dialog id="privacy-dialog" aria-labelledby="privacy-title">
-        <div class="privacy-header">
-            <h2 id="privacy-title">Privacy</h2>
-            <button id="close-privacy" type="button" aria-label="Close">&times;</button>
-        </div>
-        <div class="privacy-content">
-            <p>This site sends an anonymous report to its maintainer on some visits, to find slow pages and bugs.
-                It contains page load timings (Core Web Vitals), the kind of device (touch or not) and connection,
-                the app version, and the text and position of JavaScript errors.</p>
-            <p>It never contains what you search for, your cart, your watchlist, player or item names, the page
-                address, cookies or any identifier. Your IP address is not stored. The Do Not Track and Global
-                Privacy Control settings of your browser turn the reports off.</p>
-            <label class="privacy-option">
-                <input type="checkbox" id="privacy-reports" checked>
-                Send anonymous performance and error reports
-            </label>
-        </div>
+        <div id="favorites-alerts-bar" class="dialog-footer favorites-alerts-bar hidden"></div>
     </dialog>
 
     <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>

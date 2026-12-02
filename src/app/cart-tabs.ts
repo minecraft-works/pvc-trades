@@ -5,6 +5,7 @@
  */
 
 import { SELECTORS, STORAGE_KEYS } from '../constants.js';
+import { cartStore } from '../stores/index.js';
 import type { App } from './app.js';
 
 const TAB_CART_SELECTOR = '#tab-cart';
@@ -82,7 +83,7 @@ export function switchTab(app: App, tab: CartTab): void {
     setTabSelected(TAB_NAVIGATE_SELECTOR, !isCart);
     setActive('#tab-content-cart', isCart);
     setActive('#tab-content-navigate', !isCart);
-    setHidden('#clear-cart', !isCart);
+    setHidden('#clear-cart', !isCart || cartStore.isEmpty);
     setHidden('#start-navigation', isCart);
 
     if (!isCart) {
