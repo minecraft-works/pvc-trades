@@ -13,7 +13,7 @@
  * - `app/dialogs-setup.ts`      — watchlist, dashboard, shop map, header dialogs
  * - `app/exchange-rates.ts`     — exchange rates dialog (loaded on demand)
  * - `app/trade-details-loader.ts` — trade details dialog (loaded on demand)
- * - `app/price-trends.ts`       — trend arrows in the rows (fetched on demand)
+ * - `app/history-updates.ts`   — trend arrows and new trades from the history Worker (fetched on demand)
  * - `app/pwa-setup.ts`          — service worker registration (production builds)
  *
  * @module main
@@ -25,9 +25,9 @@ import { setupCartTabs, setupPlayerNameInput } from './app/cart-tabs.js';
 import { createDashboard, createFavorites, createShopMap, setupDialogs } from './app/dialogs-setup.js';
 import { getElement } from './app/dom.js';
 import { createExchangeRates } from './app/exchange-rates.js';
+import { createHistoryUpdates } from './app/history-updates.js';
 import { setupKeyboardShortcuts } from './app/keyboard.js';
 import { createNavigation } from './app/navigation-setup.js';
-import { createPriceTrends } from './app/price-trends.js';
 import { setupPwa } from './app/pwa-setup.js';
 import { createQuickSearch } from './app/quick-search-setup.js';
 import { createRenderer, createSearch, setupSearchInputs } from './app/search-setup.js';
@@ -103,18 +103,18 @@ document.addEventListener('DOMContentLoaded', () => {
         getElement,
         renderHeader: () => renderer.renderHeader(),
         // After the first load and each refresh that brought new data: also the moment to check the price alerts
-        // and to start the price trend updates (once; they follow the hourly snapshots themselves)
+        // and to start the history updates (once; they follow the hourly snapshots)
         search: () => {
             search.search();
             favoritesUI.checkAlerts();
-            startPriceTrends();
+            startHistoryUpdates();
         },
-        showDashboard: (options) => dashboardUI.showDashboard(options),
+        showDashboard: (options) => { dashboardUI.show(options); },
     });
     const quickSearch = createQuickSearch(app);
     const exchangeRates = createExchangeRates(app);
     const tradeDetails = createTradeDetailsLoader(app);
-    const startPriceTrends = createPriceTrends(app);
+    const startHistoryUpdates = createHistoryUpdates(app);
     void dataLoader.loadShops().then(() => {
         prefetchAfterLoad(app);
         telemetry.start();

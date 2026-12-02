@@ -202,7 +202,7 @@ export interface QuickFilters {
     readonly bestPerItem: boolean;
     /** Only trades that buy or sell a filled shulker box */
     readonly shulkersOnly: boolean;
-    /** Only trades that are new since the last visit */
+    /** Only the new trades: those that appeared in the last 24 hours (ADR-034) */
     readonly newOnly: boolean;
 }
 
@@ -217,8 +217,8 @@ export interface ShopFilter {
 /** Explains an empty result list and offers a way out, e.g. "4 matching trades outside Redstone" */
 export interface EmptyResultsHint {
     readonly message: string;
-    readonly actionLabel: string;
-    readonly onAction: () => void;
+    /** The way out, e.g. "Show all"; none while the reason may still go away by itself (data loading) */
+    readonly action?: { readonly label: string; readonly run: () => void };
 }
 
 // ============================================================================
@@ -333,9 +333,9 @@ export type ItemValues = ReadonlyMap<string, ItemValueEntry>;
 export type PairPrices = ReadonlyMap<string, readonly PriceEntry[]>;
 
 /**
- * How a pair's median moved since the previous hourly snapshot, as the trend
- * arrow in a trade row shows it (ADR-029); only for real moves (at least
- * `PRICE_TRENDS.FLAT_PCT`). Built by src/history/trends-client.ts.
+ * How a pair's median moved over a window (the last hour, 24 hours or 7
+ * days), as the trend arrow in a trade row shows it (ADR-029); only for real
+ * moves (at least `PRICE_TRENDS.FLAT_PCT`). Built by src/history/trends-client.ts.
  */
 export interface RowTrend {
     readonly direction: 'up' | 'down';
@@ -345,6 +345,15 @@ export interface RowTrend {
     readonly text: string;
     /** Tooltip and accessible name, e.g. "Price down 12 % in the last hour – show price history" */
     readonly label: string;
+}
+
+/** A window the price trends are read over: the last hour, 24 hours or 7 days */
+export type PriceWindow = '1h' | '24h' | '7d';
+
+/** The price change filter (ADR-023): pairs that moved this way over this window */
+export interface PriceChange {
+    readonly direction: RowTrend['direction'];
+    readonly window: PriceWindow;
 }
 
 // ============================================================================

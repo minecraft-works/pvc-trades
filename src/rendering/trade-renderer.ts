@@ -18,6 +18,7 @@ import { getTradeKey } from '../trade-key.js';
 import type {
     EmptyResultsHint,
     FilterResult,
+    PriceWindow,
     SortColumn,
     SortDirection,
     Trade,
@@ -42,6 +43,8 @@ export interface TradeRendererDeps {
     getActiveSorts: () => ReadonlyMap<SortColumn, SortDirection>;
     /** Return set of new trade keys for highlighting */
     getNewTradeKeys: () => ReadonlySet<string>;
+    /** The window the row arrows show: the last hour, or the price change filter's while it is on */
+    getTrendWindow: () => PriceWindow;
     /** Trigger a search refresh */
     search: () => void;
     /** Sort by a column (handles toggle logic) */
@@ -92,8 +95,10 @@ function setRowSelected(row: HTMLElement, selected: boolean): void {
  * @returns The message row
  */
 function noResultsTemplate(emptyHint: EmptyResultsHint | undefined): TemplateResult {
+    const action = emptyHint?.action;
+    const button = action && html` · <button type="button" class="no-results-action" @click=${action.run}>${action.label}</button>`;
     const hint = emptyHint
-        ? html`<p class="no-results-hint">${emptyHint.message} · <button type="button" class="no-results-action" @click=${emptyHint.onAction}>${emptyHint.actionLabel}</button></p>`
+        ? html`<p class="no-results-hint">${emptyHint.message}${button}</p>`
         : html`<p>Try a different search term</p>`;
     return html`<div class="no-results" role="row"><div role="gridcell"><h2>No trades found</h2>${hint}</div></div>`;
 }
@@ -212,7 +217,7 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
             wantRegex: currentWantRegex,
             giveRegex: currentGiveRegex,
             deal: getDealDisplay(t, deps.getDeviation()(t)),
-            trend: getRowTrend(t),
+            trend: getRowTrend(t, deps.getTrendWindow()),
             isFavorite: favorite.isFavorite,
             starClass: favorite.starClass,
             inCartClass: cartStore.has(t) ? ' in-cart' : '',

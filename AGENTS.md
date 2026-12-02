@@ -17,7 +17,7 @@ Cloudflare Workers (`workers/`) and the map server:
 |------|--------|--------|
 | Shop trades | `workers/shops` (`pvc-shops`): proxies `…/shops/data.json` with CORS, ETag/304, and appends the admin shops from the mapper (ADR-024) | `dataUrl`, `dataRefreshMs` |
 | Live players | `workers/players` (`pvc-players`): `…/maps/tiles/players.json`; `GET /stream` pushes changes as SSE (ADR-027) | `VITE_PLAYERS_URL` (default in `src/map/players.ts`), `squaremap.playerRefreshMs` |
-| Price history | `workers/history` (`pvc-history`): read-only D1 API, written hourly by `scripts/history-snapshot.ts` (ADR-029) | `historyUrl` (optional: unset hides it) |
+| Price history, new trades | `workers/history` (`pvc-history`): read-only D1 API, written hourly by `scripts/history-snapshot.ts` (ADR-029, ADR-034) | `historyUrl` (optional: unset hides it) |
 | Telemetry | `workers/telemetry` (`pvc-telemetry`): `POST /collect` into Analytics Engine (ADR-028) | `telemetryUrl` (optional: unset sends nothing) |
 | Map tiles | Loaded by the browser straight from the map server as `<img>` | `squaremap.baseUrl` |
 
@@ -84,16 +84,16 @@ src/
 ├── routing/             Pure: route optimisation (nearest neighbour + 2-opt), navigation helpers
 ├── interpolation/       Pure: player position spring-damper maths
 ├── polling/             Pure: createVisibilityPoller()
-├── search/              Pure: query, text-match, trade-filter, sort-results, deviation, shop-filter, lenses, biomes, scope; search-sort.ts (DOM)
-├── dashboard/           dashboard-data.ts (pure), dashboard-ui.ts (DOM)
+├── search/              Pure: query, text-match, trade-filter, sort-results, deviation, shop-filter, lenses, biomes, scope, price-change; search-sort.ts (DOM)
+├── dashboard/           dashboard-data.ts (pure), dashboard-ui.ts (DOM); lazy (app/dashboard-setup.ts) with the snapshot store
 ├── stores/              Class-based state stores with localStorage persistence (ADR-005)
-├── data-loader/         Fetches and refreshes shop data; processes it in a module worker (shop-data.worker.ts, ADR-032)
+├── data-loader/         Fetches and refreshes shop data; processes it in a module worker (shop-data.worker.ts, ADR-032); new-trade-keys.ts (pure, ADR-034)
 ├── rendering/           render.ts (lit helpers, Trusted Types default policy), trade table, virtual-list.ts, toast, context menu
-├── quick-search/        Field menus (menu-model.ts pure, menu-list, menu-keys, autocomplete), scope pills, URL sync
+├── quick-search/        Field menus (menu-model.ts pure, menu-list, menu-keys, autocomplete, price-change-menu), scope pills, URL sync
 ├── dialogs/             openDialog(), exchange-rate matrix, flips panel, trade details
 ├── cart/                Cart dialog, route and timeline, share links (share-*.ts, cart-share, import dialog)
 ├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy)
-├── history/             Price history: client, pure trend and sparkline maths, lazy view, lazy trends client (row arrows)
+├── history/             Price history: client, pure trend and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)
 ├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, shop tooltip
 ├── map/                 leaflet.ts, shop map dialog (+tiles, markers, players, info), tile pyramid, player feed (ADR-027)
 ├── pwa/                 Service worker (own tsconfig), pure sw-routes/sw-cache, lazy register.ts (ADR-026)
@@ -222,7 +222,7 @@ Rules:
   them from the mapper (`workers/shops/admin-shops.ts`: weekly, cached in KV,
   mapper URL is the `ADMIN_SHOPS_URL` secret); tests use
   `tests/helpers/admin-shop-mocks.ts`.
-- **Bundle budget:** initial JS ~67 kB gzip (~57.3 kB brotli); `size-limit`
+- **Bundle budget:** initial JS ~66 kB gzip (~57.0 kB brotli); `size-limit`
   fails CI above 58 kB brotli, and above 3 kB for `sw.js` (~2 kB). Prefer
   small in-house code over new runtime dependencies, and load features on
   demand (ADR-021).
@@ -246,10 +246,12 @@ Rules:
 - Specs import `test` from `tests/helpers/global-setup.ts`; step files import
   `Given/When/Then` from `features/steps/fixtures.ts`. Both disable animations
   (`tests/helpers/disable-animations.ts`) and mock the optional Workers
-  (`default-endpoint-mocks.ts`: player stream 404, empty history, telemetry
+  (`default-endpoint-mocks.ts`: player stream 404, empty history (no points,
+  trends or new trades), telemetry
   204 recorded in the `telemetryBeacons` fixture); a route a test registers
   later wins. App setup: `tests/helpers/app.ts` (`mockShopData`, `openApp`,
-  `waitForTrades`).
+  `waitForTrades`). The dashboard loads on demand after the rows show: wait
+  for its effects (the saved snapshot, the 📊 button), never assume them at once.
 - Never hit real endpoints. Mock with `page.route` using the patterns in
   `tests/helpers/endpoints.ts`; config via `mockConfigRoute()` in
   `tests/helpers/test-config.ts` (pass `historyUrl`/`telemetryUrl` to enable
@@ -302,7 +304,7 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
   pattern, and add an ADR (next free number) for a new one:
   - Data and prices: 001 price aggregation, 018 deviation model, 019 exchange
     rates, 024 admin shops, 029 price history, 030 watchlist alerts, 032 shop
-    data worker
+    data worker, 034 new trades in the last 24 hours
   - Search and UI: 007 virtual scrolling, 023 lenses and scopes, 031 share links
   - Maps and navigation: 004 route optimisation, 008 nether coordinates,
     009 tiles from the map server, 010 map server requests, 011 player

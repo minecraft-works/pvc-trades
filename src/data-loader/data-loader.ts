@@ -28,6 +28,7 @@ import type {
 import { MappingRuleSchema } from '../types.js';
 import { restoreValuation, type Valuation } from '../valuation/valuation-model.js';
 import { formatDataTime, type FreshnessState, freshnessText } from './data-source.js';
+import { createNewTradeKeys, type NewTradeKeys } from './new-trade-keys.js';
 import { fetchInitialShopData, fetchShopPayload, type InitialShopData, reuseInFlight } from './shop-fetch.js';
 import { createShopProcessor } from './shop-processor.js';
 import type { ProcessedShopData } from './shop-worker-protocol.js';
@@ -52,12 +53,12 @@ export interface DataLoaderDeps {
     /** Execute a full search (lazy: bound after searchHandler init) */
     search: () => void;
     /**
-     * Show the daily-deals dashboard (lazy: bound after dashboardUI init)
+     * Show the daily-deals dashboard (lazy: bound after dashboardUI init); it
+     * loads on demand and then sets the local new trades (see {@link NewTradeKeys})
      * @param options - What else to do
      * @param options.saveSnapshot - Also save the trades as a baseline for later visits
-     * @returns Keys of trades that are new since the previous visit
      */
-    showDashboard: (options: { readonly saveSnapshot: boolean }) => readonly string[];
+    showDashboard: (options: { readonly saveSnapshot: boolean }) => void;
 }
 
 /**
@@ -76,8 +77,8 @@ export interface DataLoaderHandler {
     getDeviation: () => (t: Trade) => DeviationResult | undefined;
     /** Return current prices: pair prices, exchange rates, item values (undefined before load) */
     getValuation: () => Valuation | undefined;
-    /** Return set of new trade keys for highlighting */
-    getNewTradeKeys: () => ReadonlySet<string>;
+    /** The new trades: 🆕 highlight, filter and dashboard (ADR-034) */
+    readonly newTrades: NewTradeKeys;
     /**
      * Settles once the data shown is current: at once after a load with fresh data; after a load
      * with the service worker's stored copy, once the refresh that follows has settled (fresh data,
@@ -106,7 +107,9 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
     let mappingRules: MappingRule[] = [];
     let valuation: Valuation | undefined;
     let getDeviation = createDeviationCalculator(valuation);
-    const newTradeKeys = new Set<string>();
+    const newTrades = createNewTradeKeys();
+    /** Whether the trades shown are current data, so trades a refresh adds are new (not just newer than a stored copy) */
+    let currentShown = false;
     let refreshPoller: VisibilityPoller | undefined;
     let lastUpdated: Readonly<Date> | undefined;
     /** Raw body of the last processed shop data, to skip refreshes that bring no changes */
@@ -122,17 +125,10 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
      * Do what the start of the visit still waits for (see {@link createStartupTracker})
      * @param source - Where the data now shown came from
      * @param initial - True for the initial load
-     * @returns Whether trades were marked new, so the results need a new search
      */
-    function advanceStartup(source: DataSource, initial: boolean): boolean {
+    function advanceStartup(source: DataSource, initial: boolean): void {
         const step = startup.advance(source, initial);
-        let marked = false;
-        // Compare with the previous visit; those trades count as new for the 🆕 filter
-        for (const key of step ? deps.showDashboard(step) : []) {
-            newTradeKeys.add(key);
-            marked = true;
-        }
-        return marked;
+        if (step) { deps.showDashboard(step); }
     }
 
     /**
@@ -199,6 +195,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             const source = result.storedAt ? 'stored' : 'fresh';
             if (result.kind === 'unchanged') {
                 lastValidator = result.validator;
+                currentShown ||= source === 'fresh';
                 markLoaded(result.storedAt);
                 return { source, changed: false };
             }
@@ -218,12 +215,9 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
 
             applyData(processed.data);
 
-            // Identify new trades and add them to the highlight set
-            for (const key of processed.data.keys) {
-                if (!existingTradeKeys.has(key)) {
-                    newTradeKeys.add(key);
-                }
-            }
+            // Trades that appeared since the last refresh are new, unless what was shown was an old stored copy
+            if (currentShown) { newTrades.addAppeared(processed.data.keys.filter(key => !existingTradeKeys.has(key)), Date.now()); }
+            currentShown = source === 'fresh';
             markLoaded(result.storedAt);
             return { source, changed: true };
         } catch (error) {
@@ -234,23 +228,18 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
     }
 
     /**
-     * Refresh shop data from remote API.
-     * Returns the number of new trades detected and marks them for highlighting.
+     * Refresh shop data from remote API; trades it adds are marked new, and
+     * those that appeared in this visit more than a day ago are new no longer.
      * @param signal - Aborts the refresh (the poller's, or a timeout when called directly)
-     * @returns Number of new trades detected since the last load
+     * @returns Number of trades shown as new
      */
     async function refreshOnce(signal: AbortSignal = AbortSignal.timeout(DATA_REFRESH.FETCH_TIMEOUT_MS)): Promise<number> {
         const { source, changed } = await fetchAndApply(signal);
-        const marked = advanceStartup(source, false);
-        // Refresh the search results
-        if (changed || marked) { deps.search(); }
-        if (source === 'failed') { return 0; }
-
-        const newTradeCount = newTradeKeys.size;
-        if (changed && newTradeCount > 0) {
-            console.log(`Shop data refreshed: ${newTradeCount} new trades`);
-        }
-        return newTradeCount;
+        advanceStartup(source, false);
+        // Every refresh (also an unchanged one) drops the expired; the results and dashboard then render again
+        const expired = newTrades.expire(Date.now());
+        if (changed || expired) { deps.search(); }
+        return source === 'failed' ? 0 : newTrades.get().size;
     }
 
     /** Overlapping calls (poller, tests) share one refresh, so an older response never lands last */
@@ -333,6 +322,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             lastValidator = initial.validator;
             mappingRules = initial.rules;
             applyData(initial.data);
+            currentShown = !initial.storedAt;
 
             deps.renderHeader();
 
@@ -363,11 +353,11 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
     return {
         loadShops,
         refreshShopData,
+        newTrades,
         getAllTrades: (): readonly Trade[] => allTrades,
         getTradeByKey: (key) => tradesByKey.get(key),
         getDeviation: () => getDeviation,
         getValuation: () => valuation,
-        getNewTradeKeys: (): ReadonlySet<string> => newTradeKeys,
         whenFresh: () => startup.whenFresh(),
         // Before the first load there is no poller yet; the alerts set this again on every check, also after that load
         setHiddenRefreshMs: (ms) => { refreshPoller?.setHiddenIntervalMs(ms); },

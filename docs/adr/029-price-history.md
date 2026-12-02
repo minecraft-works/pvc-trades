@@ -38,8 +38,8 @@ the account:
   `::notice::` instead of failing every hour.
   `concurrency: history-snapshot` keeps runs from overlapping, and the first
   complete run of an hour wins: a later run in the same hour finds the hour's
-  `snapshot` row (one primary-key read) and writes nothing, so a snapshot
-  never changes after it was served. `--dry-run`
+  `snapshot` row (one primary-key read) and writes nothing (the new trades of
+  ADR-034 included), so a snapshot never changes after it was served. `--dry-run`
   computes the summary without credentials and writes nothing.
 - **Worker** `workers/history` (`pvc-history`): read-only API plus an hourly
   Cron (daily retention, and the snapshot trigger below). It never parses
@@ -60,7 +60,9 @@ independent shops have no trusted median and are not recorded. Names are the
 lowercase valuation names (e.g. `elytra`, `diamond sword [sharpness 5]`), at
 most 128 characters.
 
-Aggregated public prices only: no owners, shop names or coordinates.
+Aggregated public prices only: no owners, shop names or coordinates. (The
+new trades of ADR-034 record trade keys, which hold the shop's coordinates
+and item names as the public feed does; still no owners.)
 
 ### 3. Data model: change-only step series
 
@@ -70,6 +72,8 @@ primary key `(pair_id, ts)`, no other index) and `snapshot(ts, model, trades,
 pairs, changed)`. `0002_snapshot_model_index.sql` adds `snapshot(model, ts)`,
 so the Worker finds the first and latest snapshot of a model with two index
 lookups instead of scanning the snapshots on every uncached request.
+`0003_trade_seen.sql` adds the new trades' table (ADR-034), which the job
+writes before the snapshot row.
 
 - A point holds from its `ts` (hour-aligned unix seconds) until the next point
   of the same pair. Missed runs only lower the resolution.
@@ -99,6 +103,8 @@ with every snapshot. When the base units or the valuation change, bump it
 together with `STORAGE_KEYS.SNAPSHOT` (ADR-018): the next run writes every pair
 (a keyframe) and the API only returns points from the first snapshot of the
 current model on. The history restarts; older medians are not comparable.
+Bump it too when `getTradeKey()` changes: the next run records every trade
+under its new key as baseline, not as new (ADR-034).
 
 ### 5. API
 
@@ -137,13 +143,22 @@ with the most offers now (for a later watchlist trend).
 
 ### 5b. Trends of all pairs
 
-`GET /trends` → `{ from, to, trends: { "<item>|<currency>": <change in percent> } }`
+`GET /trends` → `{ from, to, trends: { "<item>|<currency>": <change in percent> }, windows: { "24h": {…}, "7d": {…} } }`
 (`workers/history/trends.ts`): every pair whose median moved since the
-previous snapshot, for the trend arrows in the trade rows. `to` is the latest
+previous snapshot, for the trend arrows in the trade rows, and (since
+2026-12, shape 2) over the last 24 hours and 7 days, for the price change
+filter (ADR-023 §7). `to` is the latest
 snapshot, `from` the one before (0 without one). Keys are the lowercase
 valuation names joined like the client's `getPairKey()`, so a row finds its
 pair with one map lookup; a flat object is the compact shape (gzip and brotli
 take out the repeated currency names, and it needs no nesting to look up).
+
+- **Shape versions.** `trends` stays the last hour, so clients from before
+  `windows` keep working against the new Worker (zod `looseObject` ignores
+  the extra key), and the client takes an answer without `windows` (a Worker
+  before shape 2) as the last hour only: the longer windows are then empty.
+  The shape is part of the ETag (`"<to>-<model>-s2"`), so a copy cached before
+  the Worker changed is not revalidated as current for the same snapshot.
 
 - **The last hour** (2026-12; first 7 days, briefly 24 hours): the median at
   the latest snapshot (with at least 2 independent shops, the default
@@ -157,6 +172,15 @@ take out the repeated currency names, and it needs no nesting to look up).
   snapshot times, so the result equals `trendOf()` over `/history?days=30`
   with a one-hour window whenever there is no gap; a unit test checks the two
   agree pair by pair.
+- **24 hours and 7 days** (`windows`): `trendOf()` with `windowDays` 1 and 7
+  and `now` = `to`, as the trade details read them from the chart's points:
+  the median that held at `to` − the window against the median at `to`, the
+  same minimum shops and threshold, in the current model. A window needs a
+  point at or before its start in the current model, so it stays empty
+  until the history is that old (no gap rule: a late snapshot only delays
+  `to`). The same unit test compares all three windows with `trendOf()`
+  pair by pair, so the row's 24-hour value and the details' line agree for
+  the same snapshot.
 - **Only real moves:** with the step model most pairs did not change within
   an hour (0 %), and a steady arrow on thousands of rows is clutter. Only
   changes of at least 3 % either way are sent (`PRICE_TRENDS.FLAT_PCT`, a
@@ -166,12 +190,13 @@ take out the repeated currency names, and it needs no nesting to look up).
   3 % threshold and `Math.round(|x|)` for the label; truncation keeps both
   decisions equal to the exact value, rounding would not (2.96 would become
   3.0).
-- **Two small queries.** The previous snapshot is one primary-key seek
-  (`max(ts)` below the latest, a single bound). The trends query walks `pair`
+- **One small query per window.** The previous snapshot is one primary-key seek
+  (`max(ts)` below the latest, a single bound). The trends query (run for
+  the last hour, 24 hours and 7 days, each with its own start) walks `pair`
   with a `CROSS JOIN` on the latest point (as in §3) and only primary-key
   lookups per pair: the latest point, kept only when it is newer than the
-  previous snapshot (with the step model no other pair can have moved), and
-  the median at the previous snapshot. A unit test checks the plans have no
+  window's start (with the step model no other pair can have moved), and
+  the median at the start. A unit test checks the plans have no
   scan of `price_point` or `snapshot`. Every `ts` range has a single lower
   bound (`/history` likewise): given two, SQLite seeks to one and filters on
   the other, and seeking to the model start walked the whole history before
@@ -185,12 +210,14 @@ take out the repeated currency names, and it needs no nesting to look up).
   (400), so cache-busting parameters can't force D1 reads, and the isolate
   keeps the latest answer in memory, so a cache miss (another origin, a new
   isolate) reads D1 at most once per snapshot per isolate.
-- Size: ~30 bytes per pair that moved, before compression.
+- Size: ~30 bytes per pair that moved and window, before compression.
 
-The client (`app/price-trends.ts`) loads the on-demand chunk `trends-client`
-(fetch, zod/mini validation, arrows, schedule; ~0.9 kB gzip) after the first
+The client (`app/history-updates.ts`, formerly `app/price-trends.ts`) loads
+the on-demand chunk `history-lazy` (fetch, zod/mini validation, arrows,
+schedule; with the new trades' client of ADR-034 since 2026-12) after the first
 data load and starts the updates once. They run on the page's visibility
-poller (`polling/visibility-poller.ts`, a check a minute, none while hidden):
+poller (`polling/visibility-poller.ts`, a check a minute, none while hidden),
+through `history/snapshot-updates.ts`, which `/new-trades` shares:
 
 - The first fetch is at once; the next at the expected time of the next
   snapshot, `to` + 1 hour + 22 minutes (snapshots are stamped with their hour
@@ -210,10 +237,20 @@ poller (`polling/visibility-poller.ts`, a check a minute, none while hidden):
   late; showing the page checks this at once.
 - An answer without `from` (the 7-day answer of an older Worker) is rejected.
 
-The rows only read a `Map` (`stores/trend-store.ts`); the initial bundle grew
+The rows read a `Map` per window (`stores/trend-store.ts`): the last hour,
+or the price change filter's window while it is on (then a new snapshot's
+trends run the search again, as they decide which rows are listed); the
+initial bundle grew
 by 0.19 kB brotli for the first arrows and stays within the budget (ADR-021).
 A failed fetch or an invalid answer leaves the rows without arrows until the
 next try.
+
+### 5c. New trades
+
+`GET /new-trades` → `{ since, to, keys }`: the trades in stock that appeared
+in the 24 hours up to the latest snapshot, keyed like the rows; cached like
+`/trends`. The job records them in `trade_seen`, writing only the trades
+that appeared or went. See ADR-034.
 
 ### 6. Retention
 
@@ -226,7 +263,8 @@ the model starts). `price_point` has no index on `ts`, so a full scan would
 read every row; each run handles one seventh of the pairs (the `pair_id` range
 `(n × size, (n + 1) × size]`, ids start at 1; a primary-key range scan) and
 the run does nothing until the oldest snapshot is older than the retention
-period.
+period. The same run deletes the new trades' rows of trades gone for more
+than 30 days (ADR-034).
 
 ### 6b. Snapshot trigger
 

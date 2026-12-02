@@ -1,17 +1,17 @@
 /**
  * Trends Schedule
  *
- * When the trend arrows fetch `/trends` again (ADR-029): soon after the next
- * hourly snapshot should be in, backing off while it isn't, and when the
- * arrows shown are too old to stand for the last hour. All times are the
- * server's (the client's clock corrected by the offset the trends client
- * measures), as snapshot times are. Pure; loaded with
- * history/trends-client.ts, so its constants stay out of the initial bundle.
+ * When the trend arrows fetch `/trends` again (ADR-029), and the new trades
+ * `/new-trades` (ADR-034): soon after the next hourly snapshot should be in,
+ * backing off while it isn't, and when the answers shown are too old. All
+ * times are the server's (the client's clock corrected by the offset
+ * snapshot-updates.ts measures), as snapshot times are. Pure; loaded with
+ * the history clients, so its constants stay out of the initial bundle.
  *
  * @module history/trends-schedule
  */
 
-/** Timing of the `/trends` fetches */
+/** Timing of the `/trends` and `/new-trades` fetches */
 export const TRENDS_SCHEDULE = {
     /** Snapshots are hourly: the next one has the latest's time plus this */
     SNAPSHOT_INTERVAL_MS: 3_600_000,
@@ -30,6 +30,11 @@ export const TRENDS_SCHEDULE = {
     CHECK_MS: 60_000,
     /** Trends of an older snapshot are dropped: the change they show is no longer the last hour's */
     MAX_AGE_MS: 7_200_000,
+    /**
+     * New trades of an older snapshot are dropped, back to the browser's own
+     * comparison (ADR-034): the snapshot job has stopped, so they miss what is new since
+     */
+    NEW_TRADES_MAX_AGE_MS: 21_600_000,
 } as const;
 
 /** Input of {@link nextTrendsFetchAt} */
@@ -62,12 +67,13 @@ export function nextTrendsFetchAt(state: TrendsFetchState): number {
 }
 
 /**
- * Whether trends are too old to show as the last hour's change, e.g. after
- * the tab was hidden or while the snapshot job is late
- * @param to - Their snapshot time, unix seconds
+ * Whether an answer is too old to show, e.g. after the tab was hidden or
+ * while the snapshot job is late
+ * @param to - Its snapshot time, unix seconds
  * @param now - Current server time in milliseconds
- * @returns True when older than {@link TRENDS_SCHEDULE.MAX_AGE_MS}
+ * @param maxAgeMs - Oldest snapshot shown; defaults to {@link TRENDS_SCHEDULE.MAX_AGE_MS}, for the trends
+ * @returns True when older than `maxAgeMs`
  */
-export function isStaleTrend(to: number, now: number): boolean {
-    return now - to * 1000 > TRENDS_SCHEDULE.MAX_AGE_MS;
+export function isStaleTrend(to: number, now: number, maxAgeMs: number = TRENDS_SCHEDULE.MAX_AGE_MS): boolean {
+    return now - to * 1000 > maxAgeMs;
 }
