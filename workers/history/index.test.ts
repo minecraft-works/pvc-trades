@@ -271,7 +271,7 @@ function pairWithShops(database: D1Stub, id: number, item: string, points: reado
     }
 }
 
-interface TrendsAnswer { from: number; to: number; trends: Record<string, number>; windows: Record<'24h' | '7d', Record<string, number>> }
+interface TrendsAnswer { from: number; to: number; since: number; trends: Record<string, number>; windows: Record<'24h' | '7d', Record<string, number>> }
 
 /**
  * The last hour of an answer of `/trends`
@@ -321,6 +321,7 @@ describe('trends', () => {
         const body = await response.json() as TrendsAnswer;
 
         expect(response.status).toBe(200);
+        expect(body.since).toBe(now - 50 * DAY);
         expect(lastHour(body)).toEqual({ from: now - HOUR, to: now, trends: { 'falling|diamond': -5.7, 'rising|diamond': 4 } });
         expect(body.windows).toEqual({
             '24h': { 'falling|diamond': -5.7, 'rising|diamond': 4, 'moved the hour before|diamond': 20, 'back after vanishing|diamond': 20 },
@@ -350,6 +351,19 @@ describe('trends', () => {
         const body = await response.json() as TrendsAnswer;
 
         expect(body.windows).toEqual({ '24h': { 'elytra|diamond': 20 }, '7d': {} });
+    });
+
+    test('says when the current model\'s history starts, so the client knows from when a window has data', async () => {
+        const { database, env } = setup();
+        const now = nextSnapshot();
+        snapshots(database, 0, now - 9 * DAY);
+        snapshots(database, 1, now - 5 * HOUR, now - HOUR, now);
+
+        const response = await worker.fetch(trendsRequest(), env);
+        const body = await response.json() as TrendsAnswer;
+
+        expect(body.since).toBe(now - 5 * HOUR);
+        expect(body.windows).toEqual({ '24h': {}, '7d': {} });
     });
 
     test('compares with the snapshot before a skipped one', async () => {
@@ -392,6 +406,9 @@ describe('trends', () => {
         const { env } = setup();
 
         expect(await trendsOf(env)).toEqual({ from: 0, to: 0, trends: {} });
+        const response = await worker.fetch(trendsRequest(), env);
+        const body = await response.json() as TrendsAnswer;
+        expect(body.since).toBe(0);
     });
 
     test('is cacheable per snapshot for a few minutes and answers 304 to a current validator without reading the points', async () => {
@@ -407,7 +424,7 @@ describe('trends', () => {
         expect(first.headers.get('Cache-Control')).toBe('public, max-age=300, stale-while-revalidate=60');
         expect(first.headers.get('Access-Control-Allow-Origin')).toBe(SITE);
         expect(first.headers.get('Vary')).toBe('Origin');
-        expect(etag).toBe(`"${String(now)}-1-s2"`);
+        expect(etag).toBe(`"${String(now)}-1-s3"`);
         expect(second.status).toBe(304);
         expect(database.executed).toHaveLength(1);
     });
@@ -465,7 +482,9 @@ describe('trends', () => {
 
         const times = await compareModelStarts(database, early, () => worker.fetch(trendsRequest(), env));
 
-        expect(times.bodies[0]).toEqual(times.bodies[1]);
+        // The model start differs between the two bodies, and so does `since`: only the changes must not
+        const [long, short] = (times.bodies as TrendsAnswer[]).map(({ since: _since, ...rest }) => rest);
+        expect(long).toEqual(short);
         expect(Object.keys((times.bodies[0] as TrendsAnswer).trends)).toHaveLength(20);
         // 24 hours back the median was 10 + 24 % 7; 7 days back it was 10 again (flat)
         expect(Object.keys((times.bodies[0] as TrendsAnswer).windows['24h'])).toHaveLength(20);
