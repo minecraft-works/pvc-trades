@@ -1,7 +1,7 @@
 Feature: Favorites Watchlist
   As a player shopping for items
   I want to watch items I'm interested in buying
-  So that I can quickly find good deals and be notified when they appear
+  So that I can quickly find them and be told when their price drops
 
   Background:
     Given the app is loaded with mock shop data
@@ -18,20 +18,12 @@ Feature: Favorites Watchlist
     And the add input should be focused
 
   @favorites @add
-  Scenario: Add item with no threshold filter
+  Scenario: Add item from a trade row star, with price drop alerts on
     When I click the star on a trade row for a new item
-    And the threshold dropdown shows "Deal"
     And I click the save button in the add row
     Then the star should be filled
     And the item should be in my favorites
-    And the item should have no threshold filter
-
-  @favorites @add
-  Scenario: Add item with threshold filter
-    When I click the star on a trade row for a new item
-    And I select "≤-25%" in the add row dropdown
-    And I click the save button in the add row
-    Then the item should be in my favorites with threshold -25
+    And the item should have price drop alerts on
 
   @favorites @add
   Scenario: Close dialog without saving does not add item
@@ -72,20 +64,13 @@ Feature: Favorites Watchlist
     And the edit input should contain the item name
 
   @favorites @edit
-  Scenario: Save edited threshold from trade row star
-    Given I have "Diamond" in my favorites with threshold -25
-    When I click the filled star on a "Diamond" trade row
-    And I select "≤-50%" in the edit dropdown
-    And I click the save button in the row
-    Then the item should have threshold -50
-
-  @favorites @edit
   Scenario: Cancel edit mode reverts changes
-    Given I have "Diamond" in my favorites with threshold -25
+    Given I have "Diamond" in my favorites
     When I click the filled star on a "Diamond" trade row
-    And I select "≤-75%" in the edit dropdown
+    And I type "Mending Book" in the edit input
     And I close the favorites dialog
-    Then the item should still have threshold -25
+    Then the starred item should still be in my favorites
+    And "Mending Book" should not be in my favorites
 
   # ============================================================================
   # Editing Favorites via Edit Button
@@ -101,13 +86,15 @@ Feature: Favorites Watchlist
     And the edit button should be hidden
 
   @favorites @edit
-  Scenario: Save inline edit
-    Given I have "Diamond" in my favorites without threshold
+  Scenario: Rename an item inline, keeping its alert setting
+    Given I have "Elytra" in my favorites with price drop alerts off
     When I open the favorites dialog
     And I click the edit button for the item
-    And I select "≤-50%" in the edit dropdown
+    And I type "Mending Book" in the edit input
     And I click the save button in the row
-    Then the item should have threshold -50
+    Then "Mending Book" should be in my favorites
+    And "Elytra" should not be in my favorites
+    And "Mending Book" should have price drop alerts off
 
   # ============================================================================
   # Removing Favorites
@@ -152,18 +139,6 @@ Feature: Favorites Watchlist
     Then I should see "Diamond Pickaxe" in the favorites list
     And I should see "Mending Book" in the favorites list
 
-  @favorites @dialog
-  Scenario: Favorites dialog shows threshold for each item
-    Given I have "Diamond" in my favorites with threshold -25
-    When I open the favorites dialog
-    Then I should see "≤-25%" displayed for the item
-
-  @favorites @dialog
-  Scenario: Items without threshold show no filter indicator
-    Given I have "Diamond" in my favorites without threshold
-    When I open the favorites dialog
-    Then no threshold should be displayed for the item
-
   # ============================================================================
   # Adding New Items via Dialog Inline Form
   # ============================================================================
@@ -174,7 +149,6 @@ Feature: Favorites Watchlist
     When I open the favorites dialog
     Then I should see the add row at the bottom
     And the add row should have an input field
-    And the add row should have a threshold dropdown
 
   @favorites @add-new
   Scenario: Add new item from dialog
@@ -183,38 +157,6 @@ Feature: Favorites Watchlist
     And I click the save button in the add row
     Then "Mending Book" should be in my favorites
     And the add input should be cleared
-
-  @favorites @add-new
-  Scenario: Add new item with threshold from dialog
-    When I open the favorites dialog
-    And I type "Mending Book" in the add input
-    And I select "≤-50%" in the add row dropdown
-    And I click the save button in the add row
-    Then "Mending Book" should be in my favorites with threshold -50
-
-  # ============================================================================
-  # Threshold Dropdown Options
-  # ============================================================================
-
-  @favorites @threshold
-  Scenario: Threshold dropdown has correct options
-    When I open the favorites dialog
-    Then the add row dropdown should have options:
-      | Deal   |
-      | ≤-25%  |
-      | ≤-50%  |
-      | ≤-75%  |
-      | ≤-100% |
-
-  @favorites @threshold
-  Scenario: Default threshold is Deal (no filter)
-    When I click the star on a trade row for a new item
-    Then the add row threshold should be "Deal"
-
-  @favorites @threshold
-  Scenario: Dropdown has tooltip explaining purpose
-    When I open the favorites dialog
-    Then the add row dropdown should have title "Only show trades with deviation at or below this value"
 
   # ============================================================================
   # Filtering by Favorites
@@ -250,20 +192,19 @@ Feature: Favorites Watchlist
     Then all trade rows should show hollow stars
 
   # ============================================================================
-  # Badge Count (Shows Deals Meeting Thresholds)
-  # Note: These tests verify badge infrastructure. Deal matching depends on 
-  # market data which requires multiple trades per item (not in mock data).
+  # Badge Count (Number of Watched Items)
   # ============================================================================
 
   @favorites @badge
-  Scenario: Badge hidden when no deals meet thresholds
-    Given I have "Diamond" in my favorites without threshold
-    Then the favorites badge should be hidden
+  Scenario: Badge counts the watched items
+    Given I have "Elytra" in my favorites
+    And I have "Blaze rod" in my favorites
+    Then the favorites badge should show 2
 
   @favorites @badge
-  Scenario: Badge not shown for favorites without thresholds
-    Given I have "Diamond" in my favorites without threshold
-    Then the favorites badge should be hidden or not yellow
+  Scenario: Badge hidden without watched items
+    Given I have no favorites
+    Then the favorites badge should be hidden
 
   # ============================================================================
   # Persistence
@@ -275,9 +216,3 @@ Feature: Favorites Watchlist
     When I refresh the page
     Then I should still have "Diamond Pickaxe" in my favorites
     And "Diamond Pickaxe" trade rows should show filled stars
-
-  @favorites @persistence
-  Scenario: Threshold persists across page refresh
-    Given I have "Diamond Pickaxe" in my favorites with threshold -50
-    When I refresh the page
-    Then the item should still have threshold -50

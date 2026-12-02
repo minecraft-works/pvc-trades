@@ -16,7 +16,6 @@ import type { DealDisplay } from './trade-cells.js';
 /** Watchlist state of a row's item */
 export interface FavoriteInfo {
     readonly isFavorite: boolean;
-    readonly isDealAlert: boolean;
     readonly starClass: string;
 }
 
@@ -60,30 +59,11 @@ export function getRowTrend(t: Trade, window: PriceWindow): RowTrend | undefined
 }
 
 /**
- * Get favorite status info for a trade's result item
- *
- * Star is filled (active) when:
- * - Item is in favorites with NO threshold (watching at any price)
- * - Item is in favorites WITH threshold AND deviation meets threshold
+ * Get favorite status info for a trade's result item: the star is filled for watched items
  * @param t - Trade to evaluate favorite status for
- * @param getDeviation - Its price compared with other shops, only computed for watched items
- * @returns Favorite status flags and star CSS class for the trade
+ * @returns Favorite status flag and star CSS class for the trade
  */
-export function getFavoriteInfo(t: Trade, getDeviation: () => DeviationResult | undefined): FavoriteInfo {
-    const favorite = favoritesStore.get(t.resultName.toLowerCase());
-    if (!favorite) {
-        return { isFavorite: false, isDealAlert: false, starClass: 'favorite-star' };
-    }
-
-    const deviationResult = getDeviation();
-    // Estimates across currencies never trigger a watchlist alert
-    const deviationPercent = deviationResult && !isEstimate(deviationResult) ? deviationResult.percent : undefined;
-
-    const threshold = favorite.maxDeviation;
-    const isDealAlert = threshold !== undefined
-        && deviationPercent !== undefined
-        && deviationPercent <= threshold;
-
-    const starActive = threshold === undefined || isDealAlert;
-    return { isDealAlert, isFavorite: true, starClass: starActive ? 'favorite-star active' : 'favorite-star' };
+export function getFavoriteInfo(t: Trade): FavoriteInfo {
+    const isFavorite = favoritesStore.has(t.resultName);
+    return { isFavorite, starClass: isFavorite ? 'favorite-star active' : 'favorite-star' };
 }

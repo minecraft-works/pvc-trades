@@ -2,18 +2,17 @@ import { beforeAll, describe, expect, test } from 'vitest';
 
 import { ADMIN_SHOP_OWNER, ALERTS } from '../constants.js';
 import { processTrade } from '../library.js';
-import type { AlertSeenState } from '../stores/alert-seen-store.js';
+import type { AlertPriceState } from '../stores/alert-price-store.js';
 import { blockConversionsStore } from '../stores/index.js';
-import type { DeviationResult, FavoriteItem, Trade } from '../types.js';
+import type { FavoriteItem, Trade } from '../types.js';
 import {
-    type AlertMatch,
-    collectAlertCurrencies,
-    describeAlerts,
-    findAlertMatches,
+    type CheapestOffer,
+    describeDrops,
+    findCheapestOffers,
     formatAlertPrice,
-    isAlerting,
+    type PriceDrop,
     readOpenSearchUrl,
-    selectNewAlerts,
+    selectPriceDrops,
 } from './price-alerts.js';
 
 interface Offer {
@@ -41,217 +40,167 @@ function makeTrade({ gives = [1, 'ELYTRA'], takes, takes2, stock = 5, owner = 'A
     );
 }
 
-const elytraAlert = (fields: Partial<FavoriteItem> = {}): FavoriteItem => ({
-    itemName: 'elytra',
-    addedAt: 1,
-    alert: true,
-    targetPrice: { amount: 12, currency: 'diamond' },
-    ...fields,
-});
-
-const diamondBlockAlert = (amount: number): FavoriteItem[] => [elytraAlert({ itemName: 'diamond block', targetPrice: { amount, currency: 'emerald' } })];
-
-const noDeviation = (): undefined => undefined;
-
-function deviationOf(percent: number, basis: DeviationResult['basis'] = 'same-currency'): () => DeviationResult {
-    const text = `${basis === 'cross-currency' ? '≈' : ''}−${Math.abs(percent)}%`;
-    return () => ({ percent, basis, text, ratio: 1 + percent / 100, isGood: percent < 0 });
-}
+const watch = (itemName = 'elytra', fields: Partial<FavoriteItem> = {}): FavoriteItem => ({ itemName, addedAt: 1, ...fields });
 
 beforeAll(() => {
     blockConversionsStore.set({ 'diamond block': { base: 'diamond', multiplier: 9 } });
 });
 
-describe('findAlertMatches', () => {
-    test('an offer at or below the target price matches', () => {
-        const trades = [makeTrade({ takes: [11, 'DIAMOND'], shopName: 'Sky Shop' }), makeTrade({ takes: [12, 'DIAMOND'], x: 30 })];
-        const matches = findAlertMatches({ trades, favorites: [elytraAlert()], getDeviation: noDeviation });
-        expect(matches).toHaveLength(2);
-        expect(matches[0]).toMatchObject({ itemName: 'Elytra', reason: 'target', price: 11, currency: 'Diamond', shopName: 'Sky Shop', owner: 'Ann', x: 10, z: 20, world: 'World' });
-        expect(matches[0]?.key).toMatch(/\|target$/);
+describe('findCheapestOffers', () => {
+    test('finds the cheapest offer of a watched item per currency', () => {
+        const trades = [
+            makeTrade({ takes: [13, 'DIAMOND'] }),
+            makeTrade({ takes: [11, 'DIAMOND'], shopName: 'Sky Shop', x: 30 }),
+            makeTrade({ takes: [20, 'EMERALD'] }),
+        ];
+        const offers = findCheapestOffers(trades, [watch()]);
+        expect(offers).toHaveLength(2);
+        expect(offers[0]).toMatchObject({ key: 'elytra|diamond', itemName: 'Elytra', price: 11, currency: 'Diamond', shopName: 'Sky Shop', owner: 'Ann', x: 30, z: 20, world: 'World' });
+        expect(offers[1]).toMatchObject({ key: 'elytra|emerald', price: 20 });
     });
 
-    test('an offer above the target price does not match', () => {
-        const trades = [makeTrade({ takes: [13, 'DIAMOND'] })];
-        expect(findAlertMatches({ trades, favorites: [elytraAlert()], getDeviation: noDeviation })).toEqual([]);
+    test('a tie goes to the first offer', () => {
+        const trades = [makeTrade({ takes: [11, 'DIAMOND'], x: 1 }), makeTrade({ takes: [11, 'DIAMOND'], x: 2 })];
+        expect(findCheapestOffers(trades, [watch()])[0]?.x).toBe(1);
     });
 
     test('prices count in base units: 1 Diamond block for an Elytra is 9 Diamond', () => {
-        const trades = [makeTrade({ takes: [1, 'DIAMOND_BLOCK'] })];
-        expect(findAlertMatches({ trades, favorites: [elytraAlert()], getDeviation: noDeviation })[0]).toMatchObject({ price: 9, currency: 'Diamond' });
+        const trades = [makeTrade({ takes: [10, 'DIAMOND'] }), makeTrade({ takes: [1, 'DIAMOND_BLOCK'] })];
+        expect(findCheapestOffers(trades, [watch()])).toEqual([expect.objectContaining({ price: 9, currency: 'Diamond' })]);
     });
 
     test('the price is per unit of the item', () => {
         const trades = [makeTrade({ gives: [4, 'ELYTRA'], takes: [44, 'DIAMOND'] })];
-        expect(findAlertMatches({ trades, favorites: [elytraAlert()], getDeviation: noDeviation })[0]?.price).toBe(11);
+        expect(findCheapestOffers(trades, [watch()])[0]?.price).toBe(11);
     });
 
     test('a block is priced per block, not per base unit: 1 Diamond block for 54 Emerald is 54', () => {
         const trades = [makeTrade({ gives: [1, 'DIAMOND_BLOCK'], takes: [54, 'EMERALD'] })];
-        expect(findAlertMatches({ trades, favorites: diamondBlockAlert(50), getDeviation: noDeviation })).toEqual([]);
-        expect(findAlertMatches({ trades, favorites: diamondBlockAlert(54), getDeviation: noDeviation })[0]).toMatchObject({ itemName: 'Diamond block', price: 54, currency: 'Emerald' });
+        expect(findCheapestOffers(trades, [watch('diamond block')])[0]).toMatchObject({ itemName: 'Diamond block', price: 54, currency: 'Emerald' });
     });
 
     test('a filled shulker box of blocks is priced per block, also for several boxes', () => {
-        const blockAlert = diamondBlockAlert(10);
         const oneBox = makeTrade({ gives: [1, 'SHULKER_BOX'], lore: ['- 27x DIAMOND_BLOCK'], takes: [270, 'EMERALD'] });
         const twoBoxes = makeTrade({ gives: [2, 'SHULKER_BOX'], lore: ['- 27x DIAMOND_BLOCK'], takes: [270, 'EMERALD'], x: 30 });
-        expect(findAlertMatches({ trades: [oneBox, twoBoxes], favorites: blockAlert, getDeviation: noDeviation }).map(match => match.price)).toEqual([10, 5]);
-    });
-
-    test('nothing matches with alerts on but neither a target price nor a threshold', () => {
-        const trades = [makeTrade({ takes: [1, 'DIAMOND'] })];
-        expect(findAlertMatches({ trades, favorites: [elytraAlert({ targetPrice: undefined })], getDeviation: deviationOf(-90) })).toEqual([]);
-        expect(isAlerting(elytraAlert({ targetPrice: undefined }))).toBe(false);
-        expect(isAlerting(elytraAlert({ targetPrice: undefined, maxDeviation: -25 }))).toBe(true);
-        expect(isAlerting(elytraAlert({ alert: false }))).toBe(false);
-        expect(isAlerting(elytraAlert())).toBe(true);
-    });
-
-    test('an offer in another currency is ignored', () => {
-        const trades = [makeTrade({ takes: [1, 'EMERALD'] })];
-        expect(findAlertMatches({ trades, favorites: [elytraAlert()], getDeviation: noDeviation })).toEqual([]);
+        expect(findCheapestOffers([oneBox], [watch('diamond block')])[0]?.price).toBe(10);
+        expect(findCheapestOffers([oneBox, twoBoxes], [watch('diamond block')])[0]?.price).toBe(5);
     });
 
     test('an offer with a two-item cost has no price per unit and is ignored', () => {
         const trades = [makeTrade({ takes: [1, 'DIAMOND'], takes2: [1, 'EMERALD'] })];
-        expect(findAlertMatches({ trades, favorites: [elytraAlert()], getDeviation: deviationOf(-90) })).toEqual([]);
+        expect(findCheapestOffers(trades, [watch()])).toEqual([]);
     });
 
     test('a sold-out offer is ignored; an admin shop is always in stock', () => {
         const soldOut = makeTrade({ takes: [5, 'DIAMOND'], stock: 0 });
-        const admin = makeTrade({ takes: [5, 'DIAMOND'], stock: 0, owner: ADMIN_SHOP_OWNER, x: 99 });
-        const matches = findAlertMatches({ trades: [soldOut, admin], favorites: [elytraAlert()], getDeviation: noDeviation });
-        expect(matches.map(match => match.owner)).toEqual([ADMIN_SHOP_OWNER]);
+        const admin = makeTrade({ takes: [6, 'DIAMOND'], stock: 0, owner: ADMIN_SHOP_OWNER, x: 99 });
+        expect(findCheapestOffers([soldOut, admin], [watch()]).map(offer => offer.owner)).toEqual([ADMIN_SHOP_OWNER]);
     });
 
-    test('nothing matches while alerts are off, even with a target or threshold set', () => {
-        const trades = [makeTrade({ takes: [1, 'DIAMOND'] })];
-        const favorites = [elytraAlert({ alert: undefined, maxDeviation: -10 }), elytraAlert({ itemName: 'beacon', alert: false })];
-        expect(findAlertMatches({ trades, favorites, getDeviation: deviationOf(-50) })).toEqual([]);
-    });
-
-    test('other items do not match', () => {
-        const trades = [makeTrade({ gives: [1, 'BEACON'], takes: [1, 'DIAMOND'] })];
-        expect(findAlertMatches({ trades, favorites: [elytraAlert()], getDeviation: noDeviation })).toEqual([]);
-    });
-
-    test('a deal threshold matches same-currency deviations at or below it', () => {
-        const trades = [makeTrade({ takes: [20, 'EMERALD'] })];
-        const favorites = [elytraAlert({ targetPrice: undefined, maxDeviation: -25 })];
-        expect(findAlertMatches({ trades, favorites, getDeviation: deviationOf(-25) })[0]).toMatchObject({ reason: 'deal', deviationText: '−25%', price: 20, currency: 'Emerald' });
-        expect(findAlertMatches({ trades, favorites, getDeviation: deviationOf(-24) })).toEqual([]);
-    });
-
-    test('estimates across currencies never trigger a deal alert', () => {
-        const trades = [makeTrade({ takes: [20, 'EMERALD'] })];
-        const favorites = [elytraAlert({ targetPrice: undefined, maxDeviation: -25 })];
-        expect(findAlertMatches({ trades, favorites, getDeviation: deviationOf(-90, 'cross-currency') })).toEqual([]);
-    });
-
-    test('an offer meeting both the target and the threshold matches once, by target', () => {
-        const trades = [makeTrade({ takes: [5, 'DIAMOND'] })];
-        const matches = findAlertMatches({ trades, favorites: [elytraAlert({ maxDeviation: -25 })], getDeviation: deviationOf(-60) });
-        expect(matches.map(match => match.reason)).toEqual(['target']);
-        expect(matches[0]?.deviationText).toBe('−60%');
-    });
-
-    test('offers at different prices have different keys', () => {
-        const trades = [makeTrade({ takes: [5, 'DIAMOND'] }), makeTrade({ takes: [6, 'DIAMOND'] })];
-        const [first, second] = findAlertMatches({ trades, favorites: [elytraAlert()], getDeviation: noDeviation });
-        expect(first?.key).not.toBe(second?.key);
+    test('items with alerts turned off and items not watched are ignored; alerts are on unless turned off', () => {
+        const trades = [makeTrade({ takes: [1, 'DIAMOND'] }), makeTrade({ gives: [1, 'BEACON'], takes: [1, 'DIAMOND'] })];
+        expect(findCheapestOffers(trades, [watch('elytra', { alert: false })])).toEqual([]);
+        expect(findCheapestOffers(trades, [watch('elytra', { alert: true })])).toHaveLength(1);
+        expect(findCheapestOffers(trades, [watch()]).map(offer => offer.itemName)).toEqual(['Elytra']);
     });
 });
-
-function match(key: string): AlertMatch {
-    return { key, itemName: 'Elytra', reason: 'target', price: 11, currency: 'Diamond', x: 0, z: 0, world: 'World' };
-}
 
 const HOUR = 3_600_000;
 const T0 = 1_800_000_000_000;
 
+function offer(price: number, fields: Partial<CheapestOffer> = {}): CheapestOffer {
+    return { key: 'elytra|diamond', itemName: 'Elytra', price, currency: 'Diamond', shopName: 'Sky Shop', x: 0, z: 0, world: 'World', ...fields };
+}
+
 /**
- * Run checks in a row, each with the given keys matching
- * @param checks - Time and matching keys of each check
- * @returns Keys announced by each check
+ * Run checks in a row, each with the given cheapest Elytra price (undefined: no offer)
+ * @param checks - Time and cheapest price of each check
+ * @returns The drops of each check, as [from, to]
  */
-function runChecks(checks: readonly (readonly [number, readonly string[]])[]): string[][] {
-    let state: AlertSeenState = { seen: new Map() };
-    const announced: string[][] = [];
-    for (const [at, keys] of checks) {
-        const { fresh, next } = selectNewAlerts(keys.map(key => match(key)), state, at);
-        announced.push(fresh.map(alert => alert.key));
+function runChecks(checks: readonly (readonly [number, number | undefined])[]): (readonly [number, number])[][] {
+    let state: AlertPriceState = { prices: new Map() };
+    const announced: (readonly [number, number])[][] = [];
+    for (const [at, price] of checks) {
+        const { drops, next } = selectPriceDrops(price === undefined ? [] : [offer(price)], state, at);
+        announced.push(drops.map(drop => [drop.previousPrice, drop.price] as const));
         state = next;
     }
     return announced;
 }
 
-describe('selectNewAlerts', () => {
-    test('a new match is announced once while it keeps matching', () => {
-        expect(runChecks([[T0, ['a']], [T0 + HOUR, ['a']], [T0 + 10 * HOUR, ['a']]])).toEqual([['a'], [], []]);
+describe('selectPriceDrops', () => {
+    test('the first price seen only sets the reference', () => {
+        expect(runChecks([[T0, 13]])).toEqual([[]]);
     });
 
-    test('a match the previous check announced stays quiet after a long gap without checks', () => {
-        expect(runChecks([[T0, ['a']], [T0 + 30 * HOUR, ['a']]])).toEqual([['a'], []]);
+    test(`a drop of at least ${ALERTS.MIN_DROP_PCT}% alerts once, from the reference to the new price`, () => {
+        expect(runChecks([[T0, 13], [T0 + HOUR, 11], [T0 + 2 * HOUR, 11]])).toEqual([[], [[13, 11]], []]);
+        const { drops } = selectPriceDrops([offer(11)], { prices: new Map([['elytra|diamond', { price: 13, seenAt: T0 }]]) }, T0 + HOUR);
+        expect(drops[0]?.dropPercent).toBeCloseTo(15.38, 2);
     });
 
-    test('sold out and restocked within the re-arm time does not alert again', () => {
-        expect(runChecks([[T0, ['a']], [T0 + HOUR, []], [T0 + 2 * HOUR, ['a']]])).toEqual([['a'], [], []]);
+    test('a smaller drop stays quiet, but small drops add up', () => {
+        expect(runChecks([[T0, 100], [T0 + HOUR, 96], [T0 + 2 * HOUR, 95]])).toEqual([[], [], [[100, 95]]]);
     });
 
-    test('an offer that went away and comes back after the re-arm time alerts again', () => {
-        expect(runChecks([[T0, ['a']], [T0 + HOUR, []], [T0 + ALERTS.REARM_MS, ['a']]])).toEqual([['a'], [], ['a']]);
+    test('a sell-out and restock within a day does not alert again', () => {
+        expect(runChecks([[T0, 13], [T0 + HOUR, 11], [T0 + 2 * HOUR, 15], [T0 + 3 * HOUR, undefined], [T0 + 5 * HOUR, 11]])).toEqual([[], [[13, 11]], [], [], []]);
     });
 
-    test('a key gone longer than the re-arm time is forgotten', () => {
-        const first = selectNewAlerts([match('a')], { seen: new Map() }, T0);
-        const later = selectNewAlerts([], first.next, T0 + ALERTS.REARM_MS);
-        expect([...later.next.seen.keys()]).toEqual([]);
-        const sooner = selectNewAlerts([], first.next, T0 + ALERTS.REARM_MS - 1);
-        expect([...sooner.next.seen]).toEqual([['a', T0]]);
+    test('a dearer price becomes the reference after a day without the lower one', () => {
+        const rebased = T0 + ALERTS.REBASE_MS;
+        expect(runChecks([[T0, 11], [T0 + HOUR, 15], [rebased - 1, 15], [rebased, 15], [rebased + HOUR, 11]])).toEqual([[], [], [], [], [[15, 11]]]);
+        expect(runChecks([[T0, 11], [T0 + HOUR, 15], [rebased - 1, 15], [rebased - 1 + HOUR, 11]])).toEqual([[], [], [], []]);
     });
 
-    test('duplicate matches in one check are announced once', () => {
-        expect(runChecks([[T0, ['a', 'a', 'b']]])).toEqual([['a', 'b']]);
+    test('a drop while no tab was open alerts at the next check', () => {
+        expect(runChecks([[T0, 13], [T0 + 72 * HOUR, 11]])).toEqual([[], [[13, 11]]]);
+    });
+
+    test('a pair without offers is forgotten after a day', () => {
+        const first = selectPriceDrops([offer(13)], { prices: new Map() }, T0);
+        expect(selectPriceDrops([], first.next, T0 + ALERTS.REBASE_MS - 1).next.prices.has('elytra|diamond')).toBe(true);
+        expect(selectPriceDrops([], first.next, T0 + ALERTS.REBASE_MS).next.prices.size).toBe(0);
+    });
+
+    test('each currency has its own reference; the biggest drop comes first', () => {
+        const emerald = (price: number): CheapestOffer => offer(price, { key: 'elytra|emerald', currency: 'Emerald' });
+        const first = selectPriceDrops([offer(13), emerald(100)], { prices: new Map() }, T0);
+        const { drops } = selectPriceDrops([offer(12), emerald(50)], first.next, T0 + HOUR);
+        expect(drops.map(drop => [drop.currency, drop.previousPrice, drop.price])).toEqual([['Emerald', 100, 50], ['Diamond', 13, 12]]);
     });
 
     test('records the check time', () => {
-        expect(selectNewAlerts([], { seen: new Map() }, T0).next.checkedAt).toBe(T0);
-    });
-
-    test(`keeps at most ${ALERTS.MAX_SEEN} keys, dropping the oldest`, () => {
-        const old = new Map(Array.from({ length: ALERTS.MAX_SEEN }, (_, index) => [`old-${index}`, T0 + index] as const));
-        const { next } = selectNewAlerts([match('new')], { checkedAt: T0 + ALERTS.MAX_SEEN, seen: old }, T0 + HOUR);
-        expect(next.seen.size).toBe(ALERTS.MAX_SEEN);
-        expect(next.seen.has('new')).toBe(true);
-        expect(next.seen.has('old-0')).toBe(false);
-        expect(next.seen.has(`old-${ALERTS.MAX_SEEN - 1}`)).toBe(true);
+        expect(selectPriceDrops([], { prices: new Map() }, T0).next.checkedAt).toBe(T0);
     });
 });
 
-describe('describeAlerts', () => {
-    test('one alert names the item, price, shop and deviation', () => {
-        const text = describeAlerts([{ ...match('a'), shopName: 'Sky Shop', deviationText: '−20%' }]);
-        expect(text).toEqual({
-            message: '🔔 Elytra for 11 Diamond at Sky Shop (−20%)',
-            title: 'Price alert: Elytra',
-            body: '11 Diamond at Sky Shop (−20%)',
+function drop(fields: Partial<PriceDrop> = {}): PriceDrop {
+    return { ...offer(11), previousPrice: 13, dropPercent: 15.38, ...fields };
+}
+
+describe('describeDrops', () => {
+    test('one drop names the item, the percentage, both prices and the shop', () => {
+        expect(describeDrops([drop()])).toEqual({
+            message: '🔔 Elytra dropped 15% from 13 to 11 Diamond at Sky Shop',
+            title: 'Elytra dropped 15%',
+            body: 'From 13 to 11 Diamond at Sky Shop',
         });
     });
 
     test('without a shop name it names the owner, else the coordinates', () => {
-        expect(describeAlerts([{ ...match('a'), owner: 'Ann' }]).body).toBe("11 Diamond at Ann's shop");
-        expect(describeAlerts([{ ...match('a'), x: -5, z: 7 }]).body).toBe('11 Diamond at -5, 7');
+        expect(describeDrops([drop({ shopName: undefined, owner: 'Ann' })]).body).toBe("From 13 to 11 Diamond at Ann's shop");
+        expect(describeDrops([drop({ shopName: undefined, x: -5, z: 7 })]).body).toBe('From 13 to 11 Diamond at -5, 7');
     });
 
-    test('several alerts are counted, with the item names in the body', () => {
-        const text = describeAlerts([match('a'), match('b'), { ...match('c'), itemName: 'Beacon' }]);
-        expect(text.message).toBe('🔔 3 watchlist deals');
+    test('several drops are counted, with the item names in the body', () => {
+        const text = describeDrops([drop(), drop({ currency: 'Emerald' }), drop({ itemName: 'Beacon' })]);
+        expect(text.message).toBe('🔔 3 watchlist price drops');
         expect(text.body).toBe('Elytra, Beacon');
     });
 
     test('long names are cut to the maximum length', () => {
-        const text = describeAlerts([{ ...match('a'), shopName: 'S'.repeat(500) }]);
+        const text = describeDrops([drop({ shopName: 'S'.repeat(500) })]);
         for (const part of [text.message, text.title, text.body]) {
             expect(part.length).toBeLessThanOrEqual(ALERTS.MAX_TEXT_CHARS);
         }
@@ -262,19 +211,6 @@ describe('describeAlerts', () => {
 describe('formatAlertPrice', () => {
     test.each([[11, '11'], [0.25, '0.25'], [1 / 3, '0.33'], [0.00125, '0.0013'], [1234.5, '1234.5']])('%d → %s', (price, text) => {
         expect(formatAlertPrice(price)).toBe(text);
-    });
-});
-
-describe('collectAlertCurrencies', () => {
-    test('lists the currencies an item is sold for, most offers first, in base units', () => {
-        const trades = [
-            makeTrade({ takes: [1, 'EMERALD'] }),
-            makeTrade({ takes: [1, 'DIAMOND'] }),
-            makeTrade({ takes: [1, 'DIAMOND_BLOCK'] }),
-            makeTrade({ gives: [1, 'BEACON'], takes: [1, 'GOLD_INGOT'] }),
-            makeTrade({ takes: [1, 'DIAMOND'], takes2: [1, 'EMERALD'] }),
-        ];
-        expect(collectAlertCurrencies(trades, 'elytra')).toEqual(['diamond', 'emerald']);
     });
 });
 

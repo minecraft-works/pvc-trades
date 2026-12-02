@@ -46,7 +46,6 @@ export function createFavoritesDialog(deps: FavoritesDialogDeps): FavoritesDialo
     });
     const listInput = createFavoritesListInput({
         ...deps,
-        getTrades: () => deps.dataLoader.getAllTrades(),
         onAlertSettingsChange: alerts.check,
     });
     document.querySelector('.favorites-content')?.addEventListener('click', listInput.handleClick);
