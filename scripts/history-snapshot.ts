@@ -21,7 +21,7 @@ import { coreBlocksStore } from '../src/stores/core-blocks-store';
 import { AppConfigSchema, BlockConversionsSchema, MappingRuleSchema } from '../src/types';
 import { summarizeMarket } from '../src/valuation/market-summary';
 import { createD1Client } from './history/d1-client';
-import { missingTables, runSnapshot } from './history/snapshot-job';
+import { missingTables, runSnapshot, type SnapshotResult } from './history/snapshot-job';
 import { inStockKeys, type RecordTradesResult, TRADE_SEEN_TABLE } from './history/trade-seen';
 
 const DEFAULT_MIN_ITEM_SHOPS = 2;
@@ -33,6 +33,16 @@ function describeTrades(result: RecordTradesResult): string {
     }
     const kind = result.baseline ? ' (as baseline, not new)' : '';
     return `Trades: ${String(result.appeared)} appeared${kind}, ${String(result.gone)} went`;
+}
+
+function describeRun(result: SnapshotResult): string[] {
+    if (result.skipped) {
+        // The schedule and a dispatch by the history Worker can both run in one hour (ADR-029); the new trades wait too
+        return [`Snapshot ${String(result.ts)} was already recorded this hour; nothing written`];
+    }
+    const kind = result.keyframe ? ' (keyframe)' : '';
+    const lines = [`Snapshot ${String(result.ts)}${kind}: ${String(result.pairs)} pairs, ${String(result.changed)} rows written`];
+    return result.trades ? [...lines, describeTrades(result.trades)] : lines;
 }
 
 function readJson<T>(path: string, schema: z.ZodMiniType<T>): T {
@@ -90,8 +100,6 @@ if (process.argv.includes('--dry-run')) {
             console.log(`::notice::The history database has no ${TRADE_SEEN_TABLE} table yet; recording prices only.`);
         }
         const result = await runSnapshot({ client, trades, minShops, trackTrades, now: Date.now(), model: HISTORY_MODEL_VERSION });
-        const kind = result.keyframe ? ' (keyframe)' : '';
-        console.log(`Snapshot ${String(result.ts)}${kind}: ${String(result.pairs)} pairs, ${String(result.changed)} rows written`);
-        if (result.trades) { console.log(describeTrades(result.trades)); }
+        for (const line of describeRun(result)) { console.log(line); }
     }
 }

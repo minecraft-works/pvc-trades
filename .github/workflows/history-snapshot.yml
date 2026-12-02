@@ -3,9 +3,16 @@ name: History Snapshot
 # Records the price history (ADR-029): every hour, compute the median unit
 # price of every item per currency from the live shop data and write the
 # changed rows to the pvc-history D1 database. Skipped (not failed) while the
-# Cloudflare credentials are not configured. GitHub turns this schedule off
-# after 60 days without repository activity; the history Worker's hourly Cron
-# then turns it on again and starts a run (keep-alive, ADR-029).
+# Cloudflare credentials are not configured.
+#
+# GitHub's schedule is best effort: runs come late or not at all, sometimes
+# for hours, and it is turned off after 60 days without repository activity.
+# The history Worker's hourly Cron (:40) is the reliable trigger: when the
+# hour has no snapshot yet and no run is on its way or ran this hour, it
+# dispatches this workflow on main (turning it on first when GitHub turned it
+# off for inactivity). A second run in the same hour writes nothing. The
+# Worker needs its GITHUB_DISPATCH_TOKEN secret (a fine-grained token that
+# expires, ~Dec 2027); without a valid token only this schedule remains.
 on:
   schedule:
     - cron: '17 * * * *'
@@ -15,6 +22,7 @@ permissions:
   contents: read
 
 concurrency:
+  # Runs never overlap; a pending run waits for the running one and then finds the hour recorded
   group: history-snapshot
   cancel-in-progress: false
 

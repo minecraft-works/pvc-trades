@@ -56,7 +56,15 @@ keys as one JSON parameter:
   sighting after a shorter gap (a brief sell-out or a feed hiccup).
 - **Went**: `gone_at` = the snapshot time.
 
-A rerun in the same hour finds nothing to write.
+**One run per hour.** The job follows the price history's rule (ADR-029 §1):
+the first complete run of an hour wins, and a later run in that hour finds the
+`snapshot` row and records nothing, the trades included, so `/new-trades` of a
+served snapshot never changes. The trades are recorded before that row, so a
+run that fails while recording them is completed by the next run, in the same
+hour (the Worker's trigger at :40) or the next: appeared and went are computed
+against the keys recorded as present, so whatever the failed run wrote counts
+as present and the rest is written then (a trade it missed gets the hour of
+the completing run as its first sighting).
 
 **Seeding and re-keying.** When more than half of the in-stock trades appear
 at once (`HISTORY_SNAPSHOT.MAX_NEW_SHARE`), or the model changed

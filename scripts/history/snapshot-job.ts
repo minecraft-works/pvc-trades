@@ -57,6 +57,8 @@ export interface SnapshotResult {
     readonly changed: number;
     /** True when every pair was written because the model changed (or nothing was recorded yet) */
     readonly keyframe: boolean;
+    /** True when an earlier run already recorded this hour; nothing was written */
+    readonly skipped: boolean;
     /** What the new trades tracking wrote, undefined when it did not run */
     readonly trades: RecordTradesResult | undefined;
 }
@@ -104,7 +106,7 @@ async function writeRows(client: D1Client, ts: number, rows: readonly MarketRow[
         const json = JSON.stringify(rows.slice(start, start + HISTORY_SNAPSHOT.ROWS_PER_STATEMENT)
             .map(row => [row.item, row.currency, row.median, row.min, row.offers, row.shops]));
         await client.query('INSERT OR IGNORE INTO pair(item, currency) SELECT value->>0, value->>1 FROM json_each(?1)', [json]);
-        // OR IGNORE: a rerun within the same hour keeps the first run's points
+        // OR IGNORE: a run completing one that failed halfway in the same hour keeps its points
         await client.query(`INSERT OR IGNORE INTO price_point(pair_id, ts, median, min, offers, shops)
             SELECT p.id, ?2, j.value->>2, j.value->>3, j.value->>4, j.value->>5
             FROM json_each(?1) j JOIN pair p ON p.item = j.value->>0 AND p.currency = j.value->>1`, [json, ts]);
@@ -114,12 +116,20 @@ async function writeRows(client: D1Client, ts: number, rows: readonly MarketRow[
 /**
  * Record one snapshot. Fails without writing when more rows changed than
  * {@link HISTORY_SNAPSHOT.MAX_ROWS_PER_RUN}, to protect the D1 write quota.
+ * The first complete run of an hour wins: a later run in the same hour (the
+ * schedule and a dispatch by the history Worker) writes nothing, so a
+ * snapshot never changes after it was served. The snapshot row is written
+ * last, so a run that failed halfway is completed by the next one.
  * @param options - Client, trades, time, model and evidence threshold
  * @returns What was written
  */
 export async function runSnapshot(options: SnapshotOptions): Promise<SnapshotResult> {
     const { client, trades, model, minShops, maxRows = HISTORY_SNAPSHOT.MAX_ROWS_PER_RUN } = options;
     const ts = Math.floor(options.now / 1000 / SECONDS_PER_HOUR) * SECONDS_PER_HOUR;
+    const [recorded] = await client.query('SELECT pairs FROM snapshot WHERE ts = ?1', [ts]);
+    if (recorded) {
+        return { ts, pairs: numberOrUndefined(recorded['pairs']) ?? 0, changed: 0, keyframe: false, skipped: true, trades: undefined };
+    }
     const rows = summarizeMarket(trades, { minShops, maxNameLength: HISTORY_SNAPSHOT.MAX_NAME_LENGTH });
     const { previous, keyframe } = await readPrevious(client, model);
     const changed = diffSnapshot(previous, rows);
@@ -127,10 +137,11 @@ export async function runSnapshot(options: SnapshotOptions): Promise<SnapshotRes
         throw new Error(`${String(changed.length)} changed rows exceed the limit of ${String(maxRows)}; nothing written`);
     }
     await writeRows(client, ts, changed);
-    // Before the snapshot row, which the Worker takes as the latest complete snapshot
+    // Before the snapshot row, which the Worker takes as the latest complete snapshot: a run that fails in
+    // here is completed by the next run of the hour, which finds the trades written so far as present
     const tradesResult = options.trackTrades === false ? undefined : await recordTrades({ client, trades, ts, keyframe });
     const inStock = trades.filter(trade => trade.stock > 0).length;
     await client.query('INSERT OR IGNORE INTO snapshot(ts, model, trades, pairs, changed) VALUES (?1, ?2, ?3, ?4, ?5)',
         [ts, model, inStock, rows.length, changed.length]);
-    return { ts, keyframe, pairs: rows.length, changed: changed.length, trades: tradesResult };
+    return { ts, keyframe, pairs: rows.length, changed: changed.length, skipped: false, trades: tradesResult };
 }

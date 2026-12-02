@@ -245,17 +245,19 @@ worker post `open-search` to the page (ADR-030).
   each (item, currency) pair (`valuation/market-summary.ts`) and writes only
   changed rows (`valuation/history-diff.ts`) to D1 over its HTTP API. It also
   records the in-stock trades that appeared or went, keyed like the rows
-  (`scripts/history/trade-seen.ts`, ADR-034). Before the migrations ran it
-  ends with a notice instead of failing.
+  (`scripts/history/trade-seen.ts`, ADR-034), before the snapshot row. Before
+  the migrations ran it ends with a notice instead of failing.
 - **Worker** `workers/history`: read-only `GET /history?item=&currency=&days=`,
   `GET /trends` (every pair that moved at least 3 % since the previous
   hourly snapshot, `trends.ts`) and `GET /new-trades` (trades that appeared
   in the 24 hours up to the latest snapshot, `new-trades.ts`), cached at the edge (Workers Caching) and in the browser (ETag per
-  snapshot); an hourly Cron prunes points older than two years and trades
+  snapshot); an hourly Cron (:40) prunes points older than two years and trades
   gone for 30 days (in its 03:xx
-  UTC run) and, with the `GITHUB_DISPATCH_TOKEN` secret, turns the snapshot
-  workflow on again and runs it when GitHub turned it off for inactivity
-  (`keep-alive.ts`).
+  UTC run) and, with the `GITHUB_DISPATCH_TOKEN` secret, starts the snapshot
+  workflow when GitHub's schedule left the current hour without a snapshot
+  (turning it on first when GitHub turned it off for inactivity;
+  `keep-alive.ts`). A second run in an hour writes nothing, new trades included;
+  a run that failed before its snapshot row is completed by the next one.
 - **UI:** with `historyUrl` set, the trade details dialog loads the
   `price-history-view` chunk and draws the 30-day median, low/high, the
   row's 1-hour change and the 24-hour and 7-day changes
@@ -375,5 +377,6 @@ everything else loads on demand (ADR-021):
   on `main`, without rebuilding.
 - `deploy-workers.yml` type-checks, tests and deploys the Workers when
   `workers/**` changes on `main` (the history Worker also applies its D1
-  migrations); `history-snapshot.yml` runs the hourly snapshot job. Both are
+  migrations); `history-snapshot.yml` runs the hourly snapshot job (GitHub's
+  schedule, backed by the history Worker's Cron, ADR-029). Both are
   skipped without the Cloudflare secrets (README, Operations).
