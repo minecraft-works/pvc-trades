@@ -12,10 +12,11 @@ database_name = "pvc-history"
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
 
-# Hourly, uses 1 of the account's 5 Cron Triggers: the snapshot workflow keep-alive every
-# hour (one indexed D1 read), retention only in the 03:xx UTC run
+# Hourly, uses 1 of the account's 5 Cron Triggers: the snapshot trigger every hour (one
+# indexed D1 read; it starts the snapshot workflow when GitHub's :17 schedule left the hour
+# without a snapshot), retention only in the 03:xx UTC run
 [triggers]
-crons = ["20 * * * *"]
+crons = ["40 * * * *"]
 
 # Workers Caching (Wrangler 4.69+): repeat requests are answered from the edge per
 # Cache-Control and Vary: Origin, without running the Worker or reading D1
@@ -24,6 +25,6 @@ enabled = true
 
 [vars]
 ALLOWED_ORIGINS = "https://minecraft-works.github.io,http://localhost:5173,http://localhost:4173"
-# Repository of the snapshot workflow. The keep-alive also needs the GITHUB_DISPATCH_TOKEN
+# Repository of the snapshot workflow. The snapshot trigger also needs the GITHUB_DISPATCH_TOKEN
 # secret (`npx wrangler secret put GITHUB_DISPATCH_TOKEN`); without it, it does nothing.
 GITHUB_REPOSITORY = "minecraft-works/pvc-trades"

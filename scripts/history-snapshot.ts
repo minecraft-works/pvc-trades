@@ -72,7 +72,12 @@ if (process.argv.includes('--dry-run')) {
         console.log(`::notice::The history database has no ${missing.join(', ')} table yet. Run the "Deploy Workers" workflow first (it applies the migrations); skipping.`);
     } else {
         const result = await runSnapshot({ client, trades, minShops, now: Date.now(), model: HISTORY_MODEL_VERSION });
-        const kind = result.keyframe ? ' (keyframe)' : '';
-        console.log(`Snapshot ${String(result.ts)}${kind}: ${String(result.pairs)} pairs, ${String(result.changed)} rows written`);
+        if (result.skipped) {
+            // The schedule and a dispatch by the history Worker can both run in one hour (ADR-029)
+            console.log(`Snapshot ${String(result.ts)} was already recorded this hour; nothing written`);
+        } else {
+            const kind = result.keyframe ? ' (keyframe)' : '';
+            console.log(`Snapshot ${String(result.ts)}${kind}: ${String(result.pairs)} pairs, ${String(result.changed)} rows written`);
+        }
     }
 }

@@ -238,10 +238,11 @@ worker post `open-search` to the page (ADR-030).
 - **Worker** `workers/history`: read-only `GET /history?item=&currency=&days=`
   and `GET /trends` (every pair that moved at least 3 % since the previous
   hourly snapshot, `trends.ts`), cached at the edge (Workers Caching) and in the browser (ETag per
-  snapshot); an hourly Cron prunes points older than two years (in its 03:xx
-  UTC run) and, with the `GITHUB_DISPATCH_TOKEN` secret, turns the snapshot
-  workflow on again and runs it when GitHub turned it off for inactivity
-  (`keep-alive.ts`).
+  snapshot; an hourly Cron (:40) prunes points older than two years (in its 03:xx
+  UTC run) and, with the `GITHUB_DISPATCH_TOKEN` secret, starts the snapshot
+  workflow when GitHub's schedule left the current hour without a snapshot
+  (turning it on first when GitHub turned it off for inactivity;
+  `keep-alive.ts`). A second run in an hour writes nothing.
 - **UI:** with `historyUrl` set, the trade details dialog loads the
   `price-history-view` chunk and draws the 30-day median, low/high, the
   row's 1-hour change and the 24-hour and 7-day changes
@@ -354,5 +355,6 @@ everything else loads on demand (ADR-021):
   on `main`, without rebuilding.
 - `deploy-workers.yml` type-checks, tests and deploys the Workers when
   `workers/**` changes on `main` (the history Worker also applies its D1
-  migrations); `history-snapshot.yml` runs the hourly snapshot job. Both are
+  migrations); `history-snapshot.yml` runs the hourly snapshot job (GitHub's
+  schedule, backed by the history Worker's Cron, ADR-029). Both are
   skipped without the Cloudflare secrets (README, Operations).
