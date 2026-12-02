@@ -102,12 +102,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const dataLoader = createDataLoaderHandler({
         getElement,
         renderHeader: () => renderer.renderHeader(),
-        // After the first load and each refresh that brought new data: also the moment to check the price alerts,
-        // update the dashboard's new trades, and start the history updates (once; they follow the hourly snapshots)
+        // After the first load and each refresh that brought new data: also the moment to check the price alerts
+        // and to start the history updates (once; they follow the hourly snapshots)
         search: () => {
             search.search();
             favoritesUI.checkAlerts();
-            dashboardUI.update();
             startHistoryUpdates();
         },
         showDashboard: (options) => { dashboardUI.show(options); },

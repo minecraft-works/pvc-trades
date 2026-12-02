@@ -41,7 +41,7 @@ export function createFavorites(app: App): FavoritesUIHandler {
  * Create the daily deals dashboard: its code and the snapshot store load on
  * demand (app/dashboard-setup.ts) when it is first shown
  * @param app - The app's handlers
- * @returns Shows and updates the dashboard
+ * @returns Shows the dashboard
  */
 export function createDashboard(app: App): Dashboard {
     let ui: DashboardUIHandler | undefined;
@@ -55,7 +55,6 @@ export function createDashboard(app: App): Dashboard {
                 ui.showDashboard(start);
             }).catch((error: unknown) => { console.warn('Failed to load the dashboard:', error); });
         },
-        update: () => { ui?.update(); },
     };
 }
 

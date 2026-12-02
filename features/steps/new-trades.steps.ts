@@ -47,6 +47,3 @@ Then('the {string} trade should not be highlighted as new', async ({ page }, ite
     await expect(row).not.toHaveClass(/\bnew-item\b/);
 });
 
-Then('the new trades section should list {string}', async ({ page }, itemName: string) => {
-    await expect(page.locator('#dashboard-sections .dashboard-new-items .dashboard-item-link')).toHaveText([itemName]);
-});
