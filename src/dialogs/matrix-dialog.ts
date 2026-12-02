@@ -14,6 +14,7 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { DIALOG_IDS, SELECTORS } from '../constants.js';
+import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
 import type { CurrencyGraph } from '../valuation/currency-graph.js';
 import { currencyDisplayName, type DisplayRate, formatAmount, getBlockOf, presentRate } from '../valuation/rate-presentation.js';
@@ -48,9 +49,9 @@ const KEY_PAIRS: readonly (readonly [string, string])[] = [
 /** Core currencies other currencies are quoted in, in order of preference */
 const QUOTE_CURRENCIES = ['Diamond', 'Emerald'];
 
-const DIALOG_HEADER = html`<header><h2>Exchange Rates</h2><button id="close-matrix" aria-label="Close">&times;</button></header>`;
+const DIALOG_HEADER = html`<header class="dialog-header"><h2 id="matrix-title" class="dialog-title">Exchange Rates</h2><button id="close-matrix" type="button" class="dialog-close" aria-label="Close">${icon('close')}</button></header>`;
 
-const RATES_HINT = html`<p class="rates-hint"><strong>Buy</strong> is what one item costs at a shop, <strong>Sell</strong> what a shop pays you for it. <strong>≈</strong> means there is no direct market, so the rate goes through other currencies.</p>`;
+const RATES_HINT = html`<p class="dialog-hint rates-hint"><strong>Buy</strong> is what one costs at a shop, <strong>Sell</strong> what a shop pays for it. <strong>≈</strong> no direct market: the rate goes through other currencies.</p>`;
 
 // ============================================================================
 // Helper Functions
@@ -106,7 +107,7 @@ function buildRateRow(rate: DisplayRate | undefined, pair: readonly [string, str
  */
 function buildRatesSection(title: string, rows: readonly TemplateResult[]): TemplateResult {
     return html`<section class="converter-section">
-        <h3 class="converter-section-title">${title}</h3>
+        <h3 class="dialog-section-title">${title}</h3>
         <div class="rate-table" role="table" aria-label="${title}">
             <div class="rate-table-row rate-table-head" role="row">
                 <span role="columnheader">1 ×</span>
@@ -184,21 +185,17 @@ function buildConverter(options: readonly string[]): TemplateResult {
     const from = options.find(name => name === 'Netherite ingot') ?? options[0] ?? '';
     const to = options.find(name => name === 'Diamond block') ?? options[1] ?? '';
     return html`<section class="converter-section">
-        <h3 class="converter-section-title">Convert</h3>
+        <h3 class="dialog-section-title">Convert</h3>
         <div class="converter-custom">
-            <div class="converter-row">
-                <input type="number" id="converter-from-amount" class="converter-input"
-                       inputmode="decimal" min="0" step="any" value="1" aria-label="Amount to convert">
-                <select id="converter-from-select" class="converter-select" aria-label="Convert from">${buildCurrencyOptions(options, from)}</select>
-            </div>
-            <div class="converter-row">
-                <button type="button" id="converter-swap" class="converter-swap-btn" aria-label="Swap currencies" title="Swap currencies">\u21C5</button>
-                <select id="converter-to-select" class="converter-select" aria-label="Convert to">${buildCurrencyOptions(options, to)}</select>
-            </div>
-            <div class="converter-results">
-                <div class="converter-result"><span class="converter-result-label">Buy</span><strong id="converter-buy">\u2014</strong></div>
-                <div class="converter-result"><span class="converter-result-label">Sell</span><strong id="converter-sell">\u2014</strong></div>
-            </div>
+            <input type="number" id="converter-from-amount" class="dialog-input converter-input"
+                   inputmode="decimal" min="0" step="any" value="1" aria-label="Amount to convert">
+            <select id="converter-from-select" class="dialog-input converter-select" aria-label="Convert from">${buildCurrencyOptions(options, from)}</select>
+            <button type="button" id="converter-swap" class="icon-button converter-swap-btn" aria-label="Swap currencies" title="Swap currencies">\u21C4</button>
+            <select id="converter-to-select" class="dialog-input converter-select" aria-label="Convert to">${buildCurrencyOptions(options, to)}</select>
+            <dl class="converter-results">
+                <div class="converter-result"><dt>Buy</dt><dd id="converter-buy">\u2014</dd></div>
+                <div class="converter-result"><dt>Sell</dt><dd id="converter-sell">\u2014</dd></div>
+            </dl>
         </div>
     </section>`;
 }
@@ -259,6 +256,35 @@ function wireConverter(container: HTMLElement, graph: CurrencyGraph): void {
 // ============================================================================
 
 /**
+ * Wire the Rates/Flips tabs: a click or the arrow keys select a tab
+ * (WAI-ARIA tabs pattern)
+ * @param container - Dialog content
+ * @param onSelect - Called with the selected tab's name
+ */
+function wireTabs(container: HTMLElement, onSelect: (tab: string | undefined) => void): void {
+    const tabs = [...container.querySelectorAll<HTMLButtonElement>('.matrix-tab')];
+    const select = (selected: HTMLButtonElement): void => {
+        for (const tab of tabs) {
+            tab.setAttribute('aria-selected', String(tab === selected));
+            tab.tabIndex = tab === selected ? 0 : -1;
+        }
+        onSelect(selected.dataset['tab']);
+    };
+    for (const [index, tab] of tabs.entries()) {
+        tab.addEventListener('click', () => { select(tab); });
+        tab.addEventListener('keydown', (event) => {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') { return; }
+            event.preventDefault();
+            const next = tabs[(index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+            if (next) {
+                select(next);
+                next.focus();
+            }
+        });
+    }
+}
+
+/**
  * Render the exchange rates dialog: Rates (key rates, other currencies and
  * converter) and Flips.
  *
@@ -275,7 +301,7 @@ export function renderExchangeMatrix(
 ): void {
     const closeDialog = (): void => { getElement<HTMLDialogElement>(DIALOG_IDS.MATRIX).close(); };
     if (!graph) {
-        replaceContent(container, html`${DIALOG_HEADER}<p class="muted">No price data available</p>`);
+        replaceContent(container, html`${DIALOG_HEADER}<div class="dialog-body" tabindex="-1" autofocus><p class="dialog-hint">No price data available</p></div>`);
         container.querySelector(SELECTORS.CLOSE_MATRIX)?.addEventListener('click', closeDialog);
         return;
     }
@@ -283,41 +309,38 @@ export function renderExchangeMatrix(
     // Flips do not depend on exchange rates, so the tabs stay even without any rate
     const hasRates = graph.currencies.length > 0;
     const ratesContent = hasRates
-        ? html`${RATES_HINT}
-            ${buildKeyRates(graph)}
+        ? html`${buildKeyRates(graph)}
             ${buildOtherRates(graph)}
-            ${buildConverter(getConverterOptions(graph))}`
-        : html`<p class="muted">No exchange rates yet: too few shops trade currencies with each other.</p>`;
-    const flipsTab = flips ? html`<button class="matrix-tab" data-tab="flips" title="Buy at one shop, sell to another for profit">Flips</button>` : nothing;
+            ${buildConverter(getConverterOptions(graph))}
+            ${RATES_HINT}`
+        : html`<p class="dialog-hint">No exchange rates yet: too few shops trade currencies with each other.</p>`;
+    const flipsTab = flips
+        ? html`<button type="button" id="matrix-tab-flips" class="dialog-tab matrix-tab" data-tab="flips" role="tab" aria-selected="false" aria-controls="matrix-flips" tabindex="-1" title="Buy at one shop, sell to another for profit">Flips</button>`
+        : nothing;
     replaceContent(container, html`${DIALOG_HEADER}
-        <div class="matrix-tabs">
-            <button class="matrix-tab matrix-tab--active" data-tab="rates">Rates</button>
+        <div class="dialog-tabs matrix-tabs" role="tablist" aria-label="Exchange rates view">
+            <button type="button" id="matrix-tab-rates" class="dialog-tab matrix-tab" data-tab="rates" role="tab" aria-selected="true" aria-controls="matrix-rates">Rates</button>
             ${flipsTab}
         </div>
-        <div class="matrix-rates">
+        <div id="matrix-rates" class="dialog-body matrix-rates" role="tabpanel" aria-labelledby="matrix-tab-rates" tabindex="-1" autofocus>
             ${ratesContent}
         </div>
-        <div class="matrix-flips hidden"></div>`);
+        <div id="matrix-flips" class="dialog-body matrix-flips hidden" role="tabpanel" aria-labelledby="matrix-tab-flips" tabindex="-1"></div>`);
 
     if (hasRates) { wireConverter(container, graph); }
 
     const ratesPanel = container.querySelector<HTMLElement>('.matrix-rates');
     const flipsPanel = container.querySelector<HTMLElement>('.matrix-flips');
     let flipsRendered = false;
-    for (const tab of container.querySelectorAll<HTMLButtonElement>('.matrix-tab')) {
-        tab.addEventListener('click', () => {
-            for (const element of container.querySelectorAll('.matrix-tab')) {
-                element.classList.toggle('matrix-tab--active', element === tab);
-            }
-            const showFlips = tab.dataset['tab'] === 'flips';
-            ratesPanel?.classList.toggle('hidden', showFlips);
-            flipsPanel?.classList.toggle('hidden', !showFlips);
-            if (showFlips && flips && flipsPanel && !flipsRendered) {
-                flipsRendered = true;
-                renderFlipsPanel(flipsPanel, flips);
-            }
-        });
-    }
+    wireTabs(container, (tab) => {
+        const showFlips = tab === 'flips';
+        ratesPanel?.classList.toggle('hidden', showFlips);
+        flipsPanel?.classList.toggle('hidden', !showFlips);
+        if (showFlips && flips && flipsPanel && !flipsRendered) {
+            flipsRendered = true;
+            renderFlipsPanel(flipsPanel, flips);
+        }
+    });
 
     container.querySelector(SELECTORS.CLOSE_MATRIX)?.addEventListener('click', closeDialog);
 }

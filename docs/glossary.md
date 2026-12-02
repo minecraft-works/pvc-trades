@@ -225,7 +225,7 @@ A unique identifier for a trade (`getTradeKey()`, `src/trade-key.ts`): `x,y,z,wo
 The last shop data the service worker kept (Cache Storage `pvc-data-v1`, header `X-PVC-Stored-At`). The app opens with it at once and refreshes; when the network fails it shows "Offline · shop data from …". The daily-deals dashboard is gone; opened cart links wait for that refresh ([ADR-026](adr/026-progressive-web-app.md)).
 
 ### RUM (Real-User Monitoring)
-Anonymous performance and error reports from real page views (`src/telemetry/`, [ADR-028](adr/028-real-user-monitoring.md)). Off with the Privacy opt-out, Do Not Track or Global Privacy Control.
+Anonymous performance and error reports from real page views (`src/telemetry/`, [ADR-028](adr/028-real-user-monitoring.md)). Off with Do Not Track or Global Privacy Control.
 
 ### Core Web Vitals
 The page load and responsiveness measurements RUM reports: LCP, INP, CLS, plus FCP and TTFB (measured with `web-vitals`).

@@ -8,6 +8,7 @@
 import { html, nothing, render, type TemplateResult } from 'lit-html';
 
 import { ALERTS } from '../constants.js';
+import { icon } from '../rendering/icons.js';
 import type { FavoriteItem } from '../types.js';
 import { disableNotifications, enableNotifications, getNotificationState } from './alert-notifications.js';
 import { isAlerting } from './price-alerts.js';
@@ -24,8 +25,8 @@ const ALERT_TITLES = {
  */
 export function alertToggleTemplate(fav: FavoriteItem): TemplateResult {
     const on = isAlerting(fav);
-    return html`<button type="button" class="alert-favorite ${on ? 'active' : ''}" data-item="${fav.itemName}"
-        aria-pressed="${on}" aria-label="Price drop alert for ${fav.itemName}" title="${on ? ALERT_TITLES.on : ALERT_TITLES.off}">${on ? '🔔' : '🔕'}</button>`;
+    return html`<button type="button" class="icon-button alert-favorite ${on ? 'active' : ''}" data-item="${fav.itemName}"
+        aria-pressed="${on}" aria-label="Price drop alert for ${fav.itemName}" title="${on ? ALERT_TITLES.on : ALERT_TITLES.off}">${icon(on ? 'bell' : 'bellOff')}</button>`;
 }
 
 /** What the notifications bar needs */
@@ -62,17 +63,18 @@ export function renderAlertsBar(container: HTMLElement, deps: AlertsBarDeps): vo
 }
 
 function alertsBarTemplate(state: ReturnType<typeof getNotificationState>, enable: () => void, disable: () => void): TemplateResult {
-    const rule = html`<p class="favorites-alerts-note">🔔 You get an alert when the cheapest price of a watched item drops by ${ALERTS.MIN_DROP_PCT}% or more.</p>`;
+    const rule = `Alerts when a watched item's cheapest price drops by ${ALERTS.MIN_DROP_PCT}% or more.`;
+    const text = (detail?: string): TemplateResult => html`<p class="favorites-alerts-note">${[rule, detail].filter(Boolean).join(' ')}</p>`;
     if (state === 'unsupported') {
-        return rule;
+        return text();
     }
     if (state === 'blocked') {
-        return html`${rule}<p class="favorites-alerts-note">Notifications are blocked in browser settings. Alerts still show on this page.</p>`;
+        return text('Notifications are blocked in the browser, so they show on this page only.');
     }
     if (state === 'on') {
-        return html`${rule}<p class="favorites-alerts-note">Notifications on: alerts also show while this tab is in the background.</p>
-            <button type="button" class="favorites-notify-btn" @click=${disable}>Turn off notifications</button>`;
+        return html`${text('Notifications on: also while this tab is in the background.')}
+            <button type="button" class="dialog-button favorites-notify-btn" @click=${disable}>Turn off notifications</button>`;
     }
-    return html`${rule}<p class="favorites-alerts-note">Alerts show on this page. Get them while this tab is in the background too:</p>
-        <button type="button" class="favorites-notify-btn" @click=${enable}>Enable notifications</button>`;
+    return html`${text('They show on this page only.')}
+        <button type="button" class="dialog-button favorites-notify-btn" @click=${enable}>Enable notifications</button>`;
 }

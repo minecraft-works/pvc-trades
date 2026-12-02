@@ -39,18 +39,24 @@ Given('there are no players in the nether', async ({ multiPlayerMock }) => {
     }
 });
 
+/** Rows of overworld and Nether shops, by the world on the row */
+const WORLD_ROW_SELECTORS = {
+    overworld: `${SELECTOR_TRADE_ROW}:not([data-world*="nether" i], [data-world*="end" i])`,
+    nether: `${SELECTOR_TRADE_ROW}[data-world*="nether" i]`,
+} as const;
+
 /**
  * Open the shop map from the distance cell of the first shop in a world,
  * and wait until the player positions it fetched have been drawn.
  * @param page
  * @param multiPlayerMock
- * @param worldLetter - "O" for overworld, "N" for nether (the world column)
+ * @param world - The world of the shop
  */
-async function openShopMapForWorld(page: Page, multiPlayerMock: MultiPlayerMock, worldLetter: 'O' | 'N'): Promise<void> {
+async function openShopMapForWorld(page: Page, multiPlayerMock: MultiPlayerMock, world: keyof typeof WORLD_ROW_SELECTORS): Promise<void> {
     await setupMultiPlayerApiMock(page, multiPlayerMock);
     const playersAnswered = page.waitForResponse(PLAYERS_ROUTE_PATTERN);
 
-    const row = page.locator(SELECTOR_TRADE_ROW).filter({ has: page.locator(`.world:has-text("${worldLetter}")`) }).first();
+    const row = page.locator(WORLD_ROW_SELECTORS[world]).first();
     await row.locator('.distance').click();
     await expect(page.locator(SELECTOR_MAP_DIALOG)).toBeVisible();
 
@@ -59,15 +65,15 @@ async function openShopMapForWorld(page: Page, multiPlayerMock: MultiPlayerMock,
 }
 
 When('I click on the distance cell of an overworld shop', async ({ page, multiPlayerMock }) => {
-    await openShopMapForWorld(page, multiPlayerMock, 'O');
+    await openShopMapForWorld(page, multiPlayerMock, 'overworld');
 });
 
 When('I click on the distance cell of a nether shop', async ({ page, multiPlayerMock }) => {
-    await openShopMapForWorld(page, multiPlayerMock, 'N');
+    await openShopMapForWorld(page, multiPlayerMock, 'nether');
 });
 
 When(String.raw`I click on the distance cell of an overworld shop at \({int}, {int}\)`, async ({ page, multiPlayerMock }, _x: number, _z: number) => {
-    await openShopMapForWorld(page, multiPlayerMock, 'O');
+    await openShopMapForWorld(page, multiPlayerMock, 'overworld');
 });
 
 Then('the map should show player marker for {string}', async ({ page }, playerName: string) => {

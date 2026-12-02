@@ -125,8 +125,10 @@ export function createFavoritesListInput(deps: FavoritesListInputDeps): Favorite
     }
 
     function handleClick(event: Event): void {
-        if (!(event.target instanceof HTMLElement)) { return; }
-        const target = event.target;
+        // The button, also when the click landed on its icon
+        if (!(event.target instanceof Element)) { return; }
+        const target = event.target.closest<HTMLElement>('button');
+        if (!target) { return; }
         const itemRow = target.closest('.favorites-item');
         const itemName = target.dataset['item'];
 

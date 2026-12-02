@@ -1,81 +1,24 @@
-/* Cart dialog */
+/* Cart dialog (frame, header, tabs and footer in dialog.css): the cart's
+   trades, the shopping list and the route */
 #cart-dialog {
-    background: var(--color-bg-secondary);
-    color: var(--color-text);
-    border: 1px solid var(--color-border);
-    border-radius: var(--border-radius-lg);
-    padding: 0;
-    max-width: 90vw;
-    max-height: 90vh;
-    width: 600px;
-    position: fixed;
-    inset: 0;
-    margin: auto;
-    overflow: hidden;
-}
-
-#cart-dialog[open] {
-    display: flex;
-    flex-direction: column;
-}
-
-#cart-dialog::backdrop {
-    background: rgb(0 0 0 / 70%);
-}
-
-.cart-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--color-border);
-}
-
-.cart-header h2 {
-    margin: 0;
-    font-size: 1.2rem;
-    font-weight: 500;
-}
-
-#close-cart {
-    background: none;
-    border: none;
-    color: var(--color-text-muted);
-    font-size: 1.5rem;
-    cursor: pointer;
-    padding: 4px 8px;
-}
-
-#close-cart:hover {
-    color: var(--color-text);
-}
-
-.cart-content {
-    flex: 1;
-    overflow-y: auto;
-    padding: 16px 20px;
+    --dialog-width: 600px;
 }
 
 .cart-empty {
+    padding: 16px;
     text-align: center;
     color: var(--color-text-muted);
-    padding: 20px;
-    font-size: 0.85rem;
 }
 
-.cart-items {
-    margin-bottom: 12px;
+/* Nothing to list or share while the cart is empty */
+#cart-dialog:has(.cart-empty) :is(.cart-lists, .share-cart-btn, .share-cart-url) {
+    display: none;
 }
 
+/* A trade: what you get, what it costs and where, then its quantity. On a
+   narrow screen the text wraps and the controls stay on the right. */
 .cart-item {
-    display: flex;
     justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 8px;
-    background: var(--color-bg);
-    border-radius: var(--border-radius);
-    margin-bottom: 2px;
 }
 
 .cart-item.zero-quantity {
@@ -84,9 +27,9 @@
 
 .cart-item-info {
     display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 6px;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 6px;
     flex: 1;
     min-width: 0;
     font-size: 0.8rem;
@@ -97,25 +40,37 @@
 }
 
 .cart-item-cost {
-    font-size: 0.75rem;
     color: var(--color-text-muted);
+}
+
+.cart-item-shop {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-text-subtle);
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .cart-item-controls {
     display: flex;
     align-items: center;
     gap: 4px;
+    flex-shrink: 0;
 }
 
 .qty-btn {
-    width: 22px;
-    height: 22px;
-    font-size: 0.85rem;
-    font-weight: 700;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
     border: 1px solid var(--color-border);
-    border-radius: 4px;
+    border-radius: 6px;
     background: var(--color-bg-secondary);
     color: var(--color-text);
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1;
     cursor: pointer;
 }
 
@@ -125,95 +80,45 @@
 }
 
 .qty-display {
-    min-width: 20px;
-    text-align: center;
-    font-weight: 600;
+    min-width: 22px;
     font-size: 0.8rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
 }
 
-.remove-btn {
-    background: none;
-    border: none;
-    font-size: 0.85rem;
-    cursor: pointer;
-    padding: 2px;
-    opacity: 0.6;
+.remove-btn .icon {
+    width: 14px;
+    height: 14px;
 }
 
-.remove-btn:hover {
-    opacity: 1;
-}
-
+/* The shopping list: what you get and what you pay, side by side */
 .cart-lists {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-    margin-bottom: 12px;
+    margin-top: 12px;
 }
 
-.cart-list-section {
+.cart-list-section,
+.cart-route-section {
+    padding: 8px 10px;
     background: var(--color-bg);
-    border-radius: var(--border-radius);
-    padding: 8px;
-}
-
-.cart-list-section h3 {
-    font-size: 0.75rem;
-    font-weight: 500;
-    margin-bottom: 4px;
-    color: var(--color-text-muted);
+    border-radius: 6px;
 }
 
 .cart-list-section ul {
-    list-style: none;
-    padding: 0;
     margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
 .cart-list-section li {
-    padding: 2px 0;
-    font-size: 0.75rem;
-    border-bottom: 1px solid var(--color-border);
-}
-
-.cart-list-section li:last-child {
-    border-bottom: none;
-}
-
-/* Cart Tabs */
-.cart-tabs {
-    display: flex;
-    gap: 4px;
-    margin-bottom: 8px;
-    border-bottom: 1px solid var(--color-border);
-    padding-bottom: 8px;
-}
-
-.cart-tab {
-    flex: 1;
-    padding: 6px 12px;
+    padding: 1px 0;
     font-size: 0.8rem;
-    font-weight: 500;
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--border-radius);
-    cursor: pointer;
-    color: var(--color-text-muted);
-    transition: all 0.15s ease;
 }
 
-.cart-tab:hover {
-    background: var(--color-bg-secondary);
-    color: var(--color-text);
-}
-
-.cart-tab.active {
-    background: var(--color-accent);
-    border-color: var(--color-accent);
-    color: var(--color-bg);
-}
-
-/* Tab Content */
+/* Tab panels; the tabs are .dialog-tab */
 .tab-content {
     display: none;
 }
@@ -222,61 +127,18 @@
     display: block;
 }
 
-/* Navigate Tab */
+/* Route tab */
 .navigate-setup {
-    background: var(--color-bg);
-    border-radius: var(--border-radius);
-    padding: 12px;
-    margin-bottom: 12px;
-}
-
-.navigate-hint {
-    font-size: 0.8rem;
-    color: var(--color-text-muted);
-    margin-bottom: 12px;
-}
-
-.navigate-controls {
-    display: flex;
+    display: grid;
     gap: 8px;
-}
-
-.player-name-input {
-    flex: 1;
-    padding: 8px 12px;
-    font-size: 0.85rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--border-radius);
-    background: var(--color-bg-secondary);
-    color: var(--color-text);
-}
-
-.player-name-input:focus {
-    outline: none;
-    border-color: var(--color-accent);
+    margin-bottom: 12px;
+    padding: 10px;
+    background: var(--color-bg);
+    border-radius: 6px;
 }
 
 .start-nav-btn {
-    padding: 8px 20px;
-    font-size: 0.85rem;
-    font-weight: 500;
-    background: var(--color-accent);
-    border: none;
-    border-radius: var(--border-radius);
-    color: var(--color-bg);
-    cursor: pointer;
-    transition: opacity 0.15s ease;
-    white-space: nowrap;
     margin-left: auto;
-}
-
-.start-nav-btn:hover {
-    opacity: 0.9;
-}
-
-.start-nav-btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
 }
 
 .nav-live-distance {
@@ -344,7 +206,7 @@
     justify-content: center;
     width: 36px;
     height: 36px;
-    background: var(--color-accent);
+    background: var(--color-map-marker);
     color: white;
     font-size: 1rem;
     font-weight: 700;
@@ -408,19 +270,6 @@
     border-bottom-color: rgb(220 38 38 / 60%);
 }
 
-.cart-route-section {
-    background: var(--color-bg);
-    border-radius: var(--border-radius);
-    padding: 8px;
-}
-
-.cart-route-section h3 {
-    font-size: 0.75rem;
-    font-weight: 500;
-    margin-bottom: 4px;
-    color: var(--color-text-muted);
-}
-
 .route-distance {
     display: grid;
     grid-template-columns: 1fr auto auto;
@@ -444,12 +293,13 @@
     min-width: 10ch;
 }
 
+/* Overworld coordinates in leaf green, Nether ones in eyeblossom orange */
 .dist-ow {
-    color: var(--color-good-deal);
+    color: var(--color-overworld);
 }
 
 .dist-nether {
-    color: var(--color-bad-deal);
+    color: var(--color-nether);
 }
 
 /* Route Timeline - Compact style */
@@ -534,6 +384,7 @@
 /* During active navigation, current stop is filled accent */
 .route-timeline.navigating .timeline-status-current .timeline-dot {
     background: var(--color-accent);
+    color: var(--color-bg);
 }
 
 /* Pending: muted background */
@@ -578,154 +429,43 @@
 }
 
 .coord-ow {
-    color: var(--color-good-deal);
+    color: var(--color-overworld);
 }
 
 .coord-nether {
-    color: var(--color-bad-deal);
+    color: var(--color-nether);
 }
 
-
-/* Overworld shops are green */
-.timeline-stop-shop .timeline-content {
-    color: var(--color-good-deal);
-}
-
-/* Nether shops are red */
+/* Nether shops in the Nether's colour; overworld shops keep the text colour */
 .timeline-stop-nether .timeline-content {
-    color: var(--color-bad-deal);
+    color: var(--color-nether);
 }
 
 .timeline-stop-nether.timeline-status-completed .timeline-dot {
-    color: var(--color-bad-deal);
+    color: var(--color-nether);
 }
 
 .route-timeline.navigating .timeline-stop-nether.timeline-status-current .timeline-dot {
-    background: var(--color-bad-deal);
+    background: var(--color-nether);
 }
 
-.cart-footer {
-    padding: 12px 20px;
-    border-top: 1px solid var(--color-border);
-    display: flex;
-    justify-content: space-between;
-}
 
-.clear-cart-btn {
-    padding: 8px 16px;
-    font-size: 0.9rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--border-radius);
-    background: none;
-    color: var(--color-bad-deal);
-    cursor: pointer;
-}
-
-.clear-cart-btn:hover,
-.clear-cart-btn.confirming {
-    background: var(--color-bad-deal);
-    border-color: var(--color-bad-deal);
-    color: var(--color-bg);
-}
-
-.clear-cart-btn.hidden,
-.start-nav-btn.hidden {
-    display: none;
-}
-
-/* Sharing the cart as a link, and opening one (src/cart/cart-share.ts, cart-import-dialog.ts) */
-.cart-header-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.share-cart-btn {
-    min-height: 32px;
-    padding: 4px 12px;
-    font-size: 0.85rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--border-radius);
-    background: none;
-    color: var(--color-text);
-    cursor: pointer;
-}
-
-.share-cart-btn:hover {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
-}
-
+/* Sharing the cart as a link (src/cart/cart-share.ts): the field shows the
+   link when nothing can copy it */
 .share-cart-url {
-    margin: 8px 20px 0;
-    padding: 6px 8px;
+    flex-shrink: 0;
+    margin: 10px 16px 0;
     font-size: 0.8rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--border-radius);
-    background: var(--color-input-bg);
-    color: var(--color-text);
 }
 
-/* Nothing to share while the cart is empty */
-#cart-dialog:has(.cart-empty) :is(.share-cart-btn, .share-cart-url) {
-    display: none;
-}
-
+/* Opening a shared cart (src/cart/cart-import-dialog.ts) */
 #cart-import-dialog {
-    background: var(--color-bg-secondary);
-    color: var(--color-text);
-    border: 1px solid var(--color-border);
-    border-radius: var(--border-radius-lg);
-    padding: 0;
-    max-width: 90vw;
-    max-height: 90vh;
-    width: 520px;
-    position: fixed;
-    inset: 0;
-    margin: auto;
-    overflow: hidden;
-}
-
-#cart-import-dialog[open] {
-    display: flex;
-    flex-direction: column;
-}
-
-#cart-import-dialog::backdrop {
-    background: rgb(0 0 0 / 70%);
-}
-
-.cart-import-content {
-    flex: 1;
-    overflow-y: auto;
-    padding: 16px 20px;
+    --dialog-width: 520px;
 }
 
 .cart-import-summary {
-    margin: 0 0 12px;
-    font-size: 0.9rem;
+    margin: 0 0 10px;
     color: var(--color-text-muted);
-}
-
-.cart-import-list {
-    list-style: none;
-    margin: 0 0 12px;
-    padding: 0;
-}
-
-.cart-import-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 8px;
-    margin-bottom: 2px;
-    background: var(--color-bg);
-    border-radius: var(--border-radius);
-}
-
-.cart-import-item .cart-item-info {
-    flex-wrap: wrap;
 }
 
 .cart-import-item.missing {
@@ -733,8 +473,10 @@
 }
 
 .cart-import-qty {
-    font-weight: 600;
+    flex-shrink: 0;
+    padding-right: 6px;
     font-size: 0.8rem;
+    font-weight: 600;
 }
 
 .cart-import-note {
@@ -750,8 +492,8 @@
 }
 
 .cart-import-warning {
-    margin: 0 0 12px;
-    font-size: 0.85rem;
+    margin: 10px 0 0;
+    font-size: 0.8rem;
     color: var(--color-bad-deal);
 }
 
@@ -760,27 +502,5 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 8px;
-}
-
-.cart-import-actions button {
-    min-height: 32px;
-    padding: 6px 16px;
-    font-size: 0.9rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--border-radius);
-    background: none;
-    color: var(--color-text);
-    cursor: pointer;
-}
-
-.cart-import-actions .cart-import-primary {
-    background: var(--color-accent);
-    border-color: var(--color-accent);
-    color: var(--color-bg);
-}
-
-@media (width <= 600px) {
-    #cart-import-dialog {
-        width: calc(100vw - 20px);
-    }
+    margin-top: 12px;
 }

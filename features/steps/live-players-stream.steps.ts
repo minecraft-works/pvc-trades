@@ -71,7 +71,7 @@ Given('the live stream is unavailable', async ({ page }) => {
 });
 
 When('I open the map of an overworld shop', async ({ page }) => {
-    const row = page.locator('.trade-row').filter({ has: page.locator('.world:has-text("O")') }).first();
+    const row = page.locator('.trade-row:not([data-world*="nether" i], [data-world*="end" i])').first();
     await row.locator('.distance').click();
     await expect(page.locator('#map-dialog')).toBeVisible();
 });

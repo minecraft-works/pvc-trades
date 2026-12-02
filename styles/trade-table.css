@@ -1,6 +1,6 @@
 /*
  * Table
- * 10 columns on desktop: amt, name, amt, name, deal, stock, world, x, y, z
+ * 9 columns on desktop: star, #, item, #, cost, deal, stock, distance, cart
  */
 #table-container {
     max-width: 1200px;
@@ -11,8 +11,8 @@
 #table-header {
     display: grid;
 
-    /* Match trade-row: star, #, name, #, name, deal, stock, dist, world, new, cart */
-    grid-template-columns: 28px 45px minmax(100px, 1fr) 50px minmax(100px, 1fr) 70px 50px 80px 40px 36px;
+    /* Match trade-row: star, #, name, #, name, deal, stock, dist, cart */
+    grid-template-columns: 28px 45px minmax(100px, 1fr) 50px minmax(100px, 1fr) 70px 84px 76px 36px;
     gap: 2px 0;
 }
 
@@ -26,8 +26,8 @@
     display: grid;
     margin-top: 2px; /* Gap between rows (was grid gap before) */
 
-    /* Match header's column definition exactly: star, #, name, #, name, deal, stock, dist, world, new, cart */
-    grid-template-columns: 28px 45px minmax(100px, 1fr) 50px minmax(100px, 1fr) 70px 50px 80px 40px 36px;
+    /* Match header's column definition exactly: star, #, name, #, name, deal, stock, dist, cart */
+    grid-template-columns: 28px 45px minmax(100px, 1fr) 50px minmax(100px, 1fr) 70px 84px 76px 36px;
     cursor: pointer;
     position: relative; /* For ::before indicator */
 }
@@ -54,7 +54,7 @@
 }
 
 #table-header .header.active-sort {
-    color: #4a9eff;
+    color: var(--color-accent);
 }
 
 #table-header .amt, #table-header .stock-header, #table-header .dev-header {
@@ -62,10 +62,6 @@
 }
 
 #table-header .coord {
-    justify-content: flex-end;
-}
-
-#table-header .world-header {
     justify-content: flex-end;
 }
 
@@ -93,12 +89,12 @@
 }
 
 .trade-row:hover > .col:not(.add-to-cart-btn) {
-    background: #333;
+    background: var(--color-bg-hover);
 }
 
 /* Rows picked with Ctrl/Shift+click or the keyboard, for copying */
 .trade-row.selected > .col:not(.add-to-cart-btn) {
-    background: rgb(79 195 247 / 18%);
+    background: color-mix(in srgb, var(--color-accent) 16%, var(--color-bg-secondary));
 }
 
 .trade-row.selected::after {
@@ -110,25 +106,15 @@
     pointer-events: none;
 }
 
-/* New item highlight - applied to trades added since last refresh */
+/* Trades that are new in the last 24 hours (ADR-034): a faint tint, so a day's
+   worth of them stays calm; the bar is for watched rows (favorites.css) */
 .trade-row.new-item {
     animation: new-item-pulse 1.5s ease-in-out;
     position: relative;
 }
 
-.trade-row.new-item::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 3px;
-    background: var(--color-accent);
-    border-radius: 3px 0 0 3px;
-}
-
 .trade-row.new-item > .col {
-    background: rgb(79 195 247 / 10%);
+    background: color-mix(in srgb, var(--color-accent) 6%, var(--color-bg-secondary));
 }
 
 @keyframes new-item-pulse {
@@ -137,7 +123,7 @@
     }
 
     50% {
-        box-shadow: 0 0 8px rgb(79 195 247 / 40%);
+        box-shadow: 0 0 8px color-mix(in srgb, var(--color-accent) 40%, transparent);
     }
 }
 
@@ -151,12 +137,14 @@
     text-align: right;
 }
 
+/* The item you get in the text colour, what you pay in the muted one: told
+   apart by brightness, so colour stays free for what it means */
 .col.cost-amt, .col.cost-name {
-    color: #ffd54f;
+    color: var(--color-text-muted);
 }
 
 .col.result-amt, .col.result-name {
-    color: #81c784;
+    color: var(--color-text);
 }
 
 .col.cost-name, .col.result-name {
@@ -216,10 +204,6 @@
     justify-content: flex-end;
 }
 
-.trade-row > .col.coord.world {
-    justify-content: flex-end;
-}
-
 .col.stock {
     font-size: 0.8rem;
     text-align: right;
@@ -229,15 +213,15 @@
     font-size: 0.75rem;
     text-align: right;
     font-weight: 600;
-    color: #888;
+    color: var(--color-text-subtle);
 }
 
 .col.dev.good-deal {
-    color: #81c784;
+    color: var(--color-good-deal);
 }
 
 .col.dev.bad-deal {
-    color: #e57373;
+    color: var(--color-bad-deal);
 }
 
 .col.dev.no-data {
@@ -258,7 +242,7 @@
 
 .col.coord {
     font-size: 0.75rem;
-    color: #888;
+    color: var(--color-text-subtle);
     font-family: monospace;
     text-align: right;
 }
@@ -273,18 +257,17 @@
     text-transform: uppercase;
 }
 
-.col.world-header,
-.col.world {
-    justify-content: flex-end;
-    text-align: right;
+/* No world column: a Nether shop's distance is in the Nether's colour (the tooltip names the world) */
+.trade-row[data-world*="nether" i] > .col.distance {
+    color: var(--color-nether);
 }
 
 .stock.in-stock {
-    color: #81c784;
+    color: var(--color-text-muted);
 }
 
 .stock.no-stock {
-    color: #e57373;
+    color: var(--color-bad-deal);
 }
 
 mark {
@@ -298,9 +281,7 @@ mark {
     grid-column: 1 / -1;
     text-align: center;
     padding: 60px 20px;
-
-    /* #888 on the page background: 5.3:1, readable for body text */
-    color: #888;
+    color: var(--color-text-subtle);
 }
 
 .no-results h2 {
@@ -341,16 +322,18 @@ mark {
 
 
 
-/* Exchange rates, watchlist and cart buttons */
+/* Exchange rates, watchlist and cart buttons: grey emoji, brighter on hover */
 #open-matrix,
-#open-watchlist {
+#open-watchlist,
+#open-cart {
     filter: grayscale(100%);
     opacity: 0.6;
 }
 
 #open-matrix:hover,
-#open-watchlist:hover {
-    filter: none;
+#open-watchlist:hover,
+#open-cart:hover {
+    filter: grayscale(100%) brightness(1.3);
     opacity: 1;
 }
 
@@ -358,16 +341,6 @@ mark {
 #open-watchlist,
 #open-cart {
     position: relative;
-}
-
-#open-cart {
-    filter: grayscale(100%);
-    opacity: 0.6;
-}
-
-#open-cart:hover {
-    filter: none;
-    opacity: 1;
 }
 
 .cart-badge {
@@ -413,12 +386,12 @@ mark {
 }
 
 .add-to-cart-btn.in-cart {
-    background: rgb(79 195 247 / 15%);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
     color: var(--color-accent);
 }
 
 .add-to-cart-btn.in-cart:hover {
-    background: rgb(79 195 247 / 25%);
+    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
 }
 
 .add-to-cart-btn.added {
@@ -431,19 +404,22 @@ mark {
     100% { transform: scale(1); }
 }
 
+/* Cart filter: a line icon in the header's text colour, like the ★ filter */
 .cart-col-header {
     width: 36px;
+    justify-content: center;
     cursor: pointer;
-    filter: grayscale(100%);
-    transition: filter 0.2s;
+    transition: color 0.2s;
 }
 
-.cart-col-header:hover {
-    filter: grayscale(50%);
+.cart-col-header .icon {
+    width: 14px;
+    height: 14px;
 }
 
+.cart-col-header:hover,
 .cart-col-header.active {
-    filter: none;
+    color: var(--color-accent);
 }
 
 /* Right-click menu on a trade row */

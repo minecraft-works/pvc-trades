@@ -232,7 +232,6 @@ export type SortColumn =
     | 'cost-name' 
     | 'stock' 
     | 'dev'
-    | 'world'
     | 'distance';
 
 export type SortDirection = 'asc' | 'desc';

@@ -1,7 +1,7 @@
 /**
  * Anonymous performance and error reports (ADR-028). Only a tiny error buffer
- * is in the initial bundle; everything else (the privacy link, the consent
- * check, the reporter) loads on demand.
+ * is in the initial bundle; everything else (the consent check, the reporter)
+ * loads on demand.
  *
  * @module app/telemetry-setup
  */

@@ -87,7 +87,7 @@ src/
 ├── search/              Pure: query, text-match, trade-filter, sort-results, deviation, shop-filter, lenses, biomes, scope, price-change; search-sort.ts (DOM)
 ├── stores/              Class-based state stores with localStorage persistence (ADR-005); obsolete-storage.ts deletes the keys of removed features on load
 ├── data-loader/         Fetches and refreshes shop data; processes it in a module worker (shop-data.worker.ts, ADR-032); new-trade-keys.ts (pure, ADR-034)
-├── rendering/           render.ts (lit helpers, Trusted Types default policy), trade table, virtual-list.ts, toast, context menu
+├── rendering/           render.ts (lit helpers, Trusted Types default policy), icons.ts (line icons), trade table, virtual-list.ts, toast, context menu
 ├── quick-search/        Field menus (menu-model.ts pure, menu-list, menu-keys, autocomplete, price-change-menu), scope pills, URL sync
 ├── dialogs/             openDialog(), exchange-rate matrix, flips panel, trade details
 ├── cart/                Cart dialog, route and timeline, share links (share-*.ts, cart-share, import dialog)
@@ -96,7 +96,7 @@ src/
 ├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, shop tooltip
 ├── map/                 leaflet.ts, shop map dialog (+tiles, markers, players, info), tile pyramid, player feed (ADR-027)
 ├── pwa/                 Service worker (own tsconfig), pure sw-routes/sw-cache, lazy register.ts (ADR-026)
-└── telemetry/           Error buffer (initial), pure consent/batch/vitals-queue, lazy session/rum/privacy dialog
+└── telemetry/           Error buffer (initial), pure consent/batch/vitals-queue, lazy session/rum
 tools/chatlog/           Offline chat log parser (CLI)
 workers/                 Cloudflare Workers shops, players, history (D1 migrations), telemetry; each with wrangler.toml
 scripts/                 Node scripts: fetch-data, history snapshot job, telemetry report, run-oxlint, PWA Vite plugin, checks
@@ -125,6 +125,15 @@ Rules:
   (`navigation/nav-state.ts`).
 - Open a modal dialog only with `openDialog()` (`dialogs/dialog-utilities.ts`):
   initial focus, backdrop close and focus restore. Never call `showModal()`.
+- Build a dialog (other than the map dialogs) from the shared shell in
+  `styles/dialog.css` (ADR-036), so all dialogs look alike: `<dialog class="app-dialog">`
+  with `--dialog-width`, a `.dialog-header` (`.dialog-title`, `.dialog-close`),
+  `.dialog-tabs`/`.dialog-tab` (`aria-selected`), a scrolling `.dialog-body`
+  with `tabindex="-1" autofocus` (it takes the focus on opening, not the ✕),
+  `.dialog-footer`, `.dialog-rows`/`.dialog-row`, `.dialog-button`
+  (`--primary`, `--danger`), `.icon-button` and `.dialog-input`. Text is
+  0.85rem, secondary text 0.75–0.8rem. Controls get line icons from
+  `icon()` (`rendering/icons.ts`), not emoji.
 - Tell the user something with `showToast()` (`rendering/toast.ts`).
 - Poll with `createVisibilityPoller()`: it pauses while the page is hidden,
   never overlaps polls and aborts slow ones. No `setInterval` for network.
@@ -133,7 +142,15 @@ Rules:
   data load if it is likely needed, and only `import type` it elsewhere (a
   static import pulls it back into the initial bundle).
 - CSS goes in the matching `styles/*.css` file (see Cascade layers below); use
-  the custom properties in `styles/base.css` for colours.
+  the custom properties in `styles/base.css` for colours rather than a new
+  literal. The
+  palette is the Pale Garden, sampled from Minecraft's pale oak blocks:
+  surfaces in the log's mauve-brown bark, text in its pale top, the accent
+  (`--color-accent`) in leaf sage, bad deals in eyeblossom orange; tints are `color-mix()` of a token. Colour only carries meaning: deals
+  (`--color-good-deal`/`--color-bad-deal`), no stock, overworld and Nether
+  coordinates (`--color-overworld` leaf green, `--color-nether` eyeblossom
+  orange), stale data (`--color-warning`). Overlays on map tiles
+  use `--color-map-marker` so they stand out on terrain.
 - A lint rule lives in exactly one linter: `.oxlintrc.json` if oxlint gives the
   same result on this code base, otherwise `eslint.config.js` (ADR-025).
 - Keep files under ~400 lines and functions under ~75; split by sub-feature.
@@ -221,7 +238,7 @@ Rules:
   them from the mapper (`workers/shops/admin-shops.ts`: weekly, cached in KV,
   mapper URL is the `ADMIN_SHOPS_URL` secret); tests use
   `tests/helpers/admin-shop-mocks.ts`.
-- **Bundle budget:** initial JS ~66 kB gzip (~56.8 kB brotli); `size-limit`
+- **Bundle budget:** initial JS ~67 kB gzip (~57.3 kB brotli); `size-limit`
   fails CI above 58 kB brotli, and above 3 kB for `sw.js` (~2 kB). Prefer
   small in-house code over new runtime dependencies, and load features on
   demand (ADR-021).
@@ -305,7 +322,8 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
   - Data and prices: 001 price aggregation, 018 deviation model, 019 exchange
     rates, 024 admin shops, 029 price history, 030 watchlist alerts, 032 shop
     data worker, 034 new trades in the last 24 hours
-  - Search and UI: 007 virtual scrolling, 023 lenses and scopes, 031 share links
+  - Search and UI: 007 virtual scrolling, 023 lenses and scopes, 031 share links,
+    036 dialog shell
   - Maps and navigation: 004 route optimisation, 008 nether coordinates,
     009 tiles from the map server, 010 map server requests, 011 player
     interpolation, 027 player stream

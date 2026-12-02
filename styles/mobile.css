@@ -96,26 +96,14 @@
         display: none;
     }
 
-    /* Compact 10-column layout: star, #, name, #, name, deal, stock, dist, world, cart.
-       The world track collapses to 0 so the names get the space; Nether rows tint the distance instead.
+    /* Compact 9-column layout: star, #, name, #, name, deal, stock, dist, cart.
        Item names run longer than cost names (mostly Diamond or Emerald), so the item gets more room. */
     #table-header {
-        grid-template-columns: 22px 28px 1.5fr 28px 1fr 40px 34px 42px 0 24px;
+        grid-template-columns: 22px 28px 1.5fr 28px 1fr 40px 34px 42px 24px;
     }
 
     .trade-row {
-        grid-template-columns: 22px 28px 1.5fr 28px 1fr 40px 34px 42px 0 24px;
-    }
-
-    #table-header .col.world-header,
-    .trade-row > .col.world {
-        overflow: hidden;
-        padding: 0 !important;
-        visibility: hidden;
-    }
-
-    .trade-row[data-world*="nether" i] > .col.distance {
-        color: var(--color-nether);
+        grid-template-columns: 22px 28px 1.5fr 28px 1fr 40px 34px 42px 24px;
     }
 
     /* No room for per-item prices */
@@ -288,28 +276,6 @@
         bottom: auto;
         top: calc(100% + 24px);
         font-size: 0.8rem;
-    }
-
-    /* Cart dialog mobile */
-    #cart-dialog {
-        width: calc(100vw - 20px);
-        max-height: 90vh;
-    }
-
-    .cart-lists {
-        grid-template-columns: 1fr;
-    }
-
-    .cart-item {
-        flex-wrap: wrap;
-    }
-
-    .cart-item-controls {
-        width: 100%;
-        justify-content: flex-end;
-        padding-top: 8px;
-        border-top: 1px solid var(--color-border);
-        margin-top: 8px;
     }
 
     /* Navigation dialog mobile responsive */

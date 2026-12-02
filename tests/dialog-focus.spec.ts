@@ -38,14 +38,14 @@ test.describe('Dialog focus and backdrop', () => {
         await waitForAppReady(page);
     });
 
-    test('the cart dialog takes the focus and gives it back to its button on Escape', async ({ page }) => {
+    test('the cart dialog focuses its content and gives the focus back to its button on Escape', async ({ page }) => {
         const button = page.locator('#open-cart');
         const dialog = page.locator('#cart-dialog');
         await button.focus();
         await page.keyboard.press('Enter');
         await expect(dialog).toBeVisible();
-        await expect.poll(() => dialog.evaluate(element =>
-            element !== document.activeElement && element.contains(document.activeElement))).toBe(true);
+        // The scrolling content, not the ✕ or Share button, so no control lights up on opening
+        await expect(dialog.locator('.dialog-body')).toBeFocused();
 
         await page.keyboard.press('Escape');
         await expect(dialog).not.toBeVisible();

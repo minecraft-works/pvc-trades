@@ -87,7 +87,7 @@ Keep the initial bundle small and load heavy features on demand.
     | `history-lazy` | Fetches the row trend arrows (ADR-029) and the new trades (ADR-034) | After the first load, when `historyUrl` is set |
     | `alert-notifier` | Price alert matching and delivery (ADR-030) | Once an item has alerts on |
     | `register` | Service worker registration (ADR-026) | After the first load, production builds |
-    | `session`, `privacy-dialog`, `rum`, `web-vitals` | Telemetry (ADR-028) | After the first load with `telemetryUrl`; `rum` and `web-vitals` only for sampled or failing views |
+    | `session`, `rum`, `web-vitals` | Telemetry (ADR-028) | After the first load with `telemetryUrl`; `rum` and `web-vitals` only for sampled or failing views |
     | `shop-data.worker` | Shop data pipeline in a worker (ADR-032) | Started with the data loader |
     | `shop-pipeline` | The same pipeline on the main thread | Only when the worker fails |
 
