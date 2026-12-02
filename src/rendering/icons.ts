@@ -16,6 +16,7 @@ const ICON_PATHS = {
     bell: 'M4 11V7a4 4 0 0 1 8 0v4l1.5 1.5h-11zM6.5 14h3',
     bellOff: 'M4 11V7a4 4 0 0 1 8 0v4l1.5 1.5h-11zM6.5 14h3M2 2l12 12',
     link: 'M6.5 9.5l3-3M7.5 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M8.5 11.5l-1 1A2.5 2.5 0 0 1 4 9l1-1',
+    cart: 'M1.5 2.5h2l1.5 7.5h7.5l1.5-5.5H4.2M6.5 13h.01M11.5 13h.01',
 } as const;
 
 /** Name of an icon */

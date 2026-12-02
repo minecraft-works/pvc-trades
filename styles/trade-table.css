@@ -404,22 +404,22 @@ mark {
     100% { transform: scale(1); }
 }
 
-/* The 🛒 emoji stays grey like the header's buttons; on means full brightness */
+/* Cart filter: a line icon in the header's text colour, like the ★ filter */
 .cart-col-header {
     width: 36px;
+    justify-content: center;
     cursor: pointer;
-    filter: grayscale(100%);
-    opacity: 0.6;
-    transition: opacity 0.2s;
+    transition: color 0.2s;
+}
+
+.cart-col-header .icon {
+    width: 14px;
+    height: 14px;
 }
 
 .cart-col-header:hover,
 .cart-col-header.active {
-    opacity: 1;
-}
-
-.cart-col-header.active {
-    filter: grayscale(100%) brightness(1.5);
+    color: var(--color-accent);
 }
 
 /* Right-click menu on a trade row */
