@@ -207,19 +207,20 @@ it fails, only the latter are new. The browser keeps no snapshot of earlier
 visits: the daily deals dashboard that compared with one is removed, and
 `stores/obsolete-storage.ts` deletes its localStorage keys on load. Its jobs
 are done by the "Price change › dropped" filter (price drops), the watchlist
-with its badge and price alerts (watchlist deals) and the "New (24 h)" filter.
+with its price drop alerts (watchlist deals) and the "New (24 h)" filter.
 
-## Watchlist and price alerts
+## Watchlist and price drop alerts
 
-The watchlist (`favoritesStore`) holds items with an optional deviation
-threshold, target price and alert flag; its dialog is a lazy chunk. After the
-first load, every changed refresh and every watchlist change,
+The watchlist (`favoritesStore`) holds items, each with an alert flag that is
+on unless turned off; its dialog is a lazy chunk and its badge counts the
+items. After the first load, every changed refresh and every watchlist change,
 `favorites/alert-trigger.ts` loads the notifier (lazy, only once an item has
-alerts on), which matches trades with `price-alerts.ts` (pure), remembers
-announced keys in `alertSeenStore` and shows a toast, plus a system
+alerts on), which finds the cheapest offer per watched item and currency with
+`price-alerts.ts` (pure), compares it with the reference prices in
+`alertPriceStore` (an alert from 5 % cheaper) and shows a toast, plus a system
 notification while the tab is hidden if the user enabled them (through the
 service worker when there is one). A notification click makes the service
-worker post `open-search` to the page (ADR-030).
+worker post `open-search` to the page (ADR-030, ADR-035).
 
 ## Price history
 
@@ -314,16 +315,17 @@ empty state):
 | Key | Content |
 |-----|---------|
 | `shop-trades-cart` | Cart items and quantities |
-| `shop-trades-favorites` | Watchlist: per item an optional deviation threshold, target price and alert flag (loaded entry by entry; unknown keys kept) |
+| `shop-trades-favorites` | Watchlist: per item its alert flag (loaded entry by entry; unknown keys kept, such as the thresholds and target prices of ADR-030) |
 | `shop-trades-nav-progress` | Completed route stops |
 | `shop-trades-nav-player`, `-nav-tab`, `-nav-mode` | Player name, cart dialog tab, follow/manual mode |
 | `shop-trades-nav-view-world`, `-nav-view-world-mode` | World the nav map shows, and whether it was chosen manually |
-| `shop-trades-alerts-seen` | Price alerts already shown (at most 500) |
+| `shop-trades-alert-prices` | Reference price per watched item and currency, for the drop alerts |
 | `shop-trades-alert-notify` | System notifications for price alerts enabled |
 | `shop-trades-telemetry` | `off` when the visitor opted out of reports |
 | `debug` | Debug log namespaces (see AGENTS.md) |
 
-The `shop-trades-snapshot*` keys of the removed dashboard are deleted on every
+The `shop-trades-snapshot*` keys of the removed dashboard and the
+`shop-trades-alerts-seen` key of the target price alerts are deleted on every
 load (`stores/obsolete-storage.ts`, `OBSOLETE_STORAGE_KEYS`).
 
 Cache Storage (service worker only):

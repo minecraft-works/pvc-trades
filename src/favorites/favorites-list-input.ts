@@ -7,10 +7,9 @@
 
 import { createAutocomplete } from '../quick-search/autocomplete.js';
 import type { FavoritesStore } from '../stores/favorites-store.js';
-import type { Trade } from '../types.js';
-import { readTargetFields, renderAlertsBar } from './favorites-alert-fields.js';
+import { renderAlertsBar } from './favorites-alert-fields.js';
 import { enterEditMode, NEW_ITEM_INPUT_ID, readFavoriteRow, renderFavoritesList } from './favorites-list.js';
-import { collectAlertCurrencies, isAlerting } from './price-alerts.js';
+import { isAlerting } from './price-alerts.js';
 
 /** What the list input needs */
 export interface FavoritesListInputDeps {
@@ -19,8 +18,6 @@ export interface FavoritesListInputDeps {
     readonly getItemNames: () => readonly string[];
     /** Called after the watchlist changed (badge and search refresh) */
     readonly onChange: () => void;
-    /** All trades, for the currencies an item's target price can be in */
-    readonly getTrades: () => readonly Trade[];
     /** Called after system notifications for price alerts were turned on or off */
     readonly onAlertSettingsChange: () => void;
 }
@@ -42,7 +39,7 @@ export function createFavoritesListInput(deps: FavoritesListInputDeps): Favorite
     const { favoritesStore } = deps;
 
     function render(): void {
-        renderFavoritesList(favoritesStore, itemName => collectAlertCurrencies(deps.getTrades(), itemName));
+        renderFavoritesList(favoritesStore);
         setupAddRowAutocomplete();
         const alertsBar = document.querySelector('#favorites-alerts-bar');
         if (alertsBar instanceof HTMLElement) {
@@ -87,49 +84,43 @@ export function createFavoritesListInput(deps: FavoritesListInputDeps): Favorite
     }
 
     /**
-     * Save inline edits for a favorites row
-     * @param itemRow - The favorites row element containing the renamed item and threshold inputs
+     * Save a renamed favorites row; the alert setting moves with it
+     * @param itemRow - The favorites row element containing the renamed item
      */
     function saveEdit(itemRow: HTMLElement): void {
         const originalName = itemRow.dataset['item'];
         if (!originalName) { return; }
-        const { itemName, maxDeviation } = readFavoriteRow(itemRow);
-        const targetFields = readTargetFields(itemRow);
-        if (!itemName || !targetFields.valid) { return; }
-        const previous = favoritesStore.get(originalName);
-
-        // Remove old and add new (handles rename)
+        const itemName = readFavoriteRow(itemRow);
+        if (!itemName) { return; }
         if (itemName !== originalName) {
+            const alert = favoritesStore.get(originalName)?.alert;
             favoritesStore.remove(originalName);
+            favoritesStore.add(itemName);
+            if (alert !== undefined) { favoritesStore.update(itemName, { alert }); }
         }
-        favoritesStore.add(itemName, maxDeviation);
-        const { target } = targetFields;
-        // A new target price is what the user wants alerts for; otherwise the toggle stays as it was
-        // Without a target price or threshold there is nothing to alert on, so the alert goes off
-        const isNewTarget = target !== undefined && previous?.targetPrice === undefined;
-        const canAlert = target !== undefined || maxDeviation !== undefined;
-        favoritesStore.update(itemName, { targetPrice: target, alert: canAlert && (isNewTarget || previous?.alert === true) });
         afterChange();
     }
 
     /**
-     * Turn a watched item's price alert on or off
+     * Turn a watched item's drop alert on or off
      * @param itemName - The watched item
      */
     function toggleAlert(itemName: string): void {
-        favoritesStore.update(itemName, { alert: favoritesStore.get(itemName)?.alert !== true });
+        const favorite = favoritesStore.get(itemName);
+        if (!favorite) { return; }
+        favoritesStore.update(itemName, { alert: !isAlerting(favorite) });
         afterChange();
         document.querySelector<HTMLElement>(`.alert-favorite[data-item="${CSS.escape(itemName)}"]`)?.focus();
     }
 
     /**
      * Add new item from the inline add row
-     * @param itemRow - The add-row element containing the new item name and threshold inputs
+     * @param itemRow - The add-row element containing the new item name
      */
     function addFromRow(itemRow: HTMLElement): void {
-        const { itemName, maxDeviation } = readFavoriteRow(itemRow);
+        const itemName = readFavoriteRow(itemRow);
         if (!itemName) { return; }
-        favoritesStore.add(itemName, maxDeviation);
+        favoritesStore.add(itemName);
         afterChange();
     }
 

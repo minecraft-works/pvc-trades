@@ -3,7 +3,7 @@
  */
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { DEVIATION,STORAGE_KEYS } from '../constants.js';
+import { STORAGE_KEYS } from '../constants.js';
 import type { FavoriteItem } from '../types.js';
 import { FavoritesStore } from './favorites-store.js';
 
@@ -37,25 +37,6 @@ describe('FavoritesStore', () => {
         test('normalizes item name to lowercase', () => {
             store.add('EMERALD Block');
             expect(store.has('emerald block')).toBe(true);
-        });
-
-        test('sets maxDeviation when provided', () => {
-            store.add('Diamond', -30);
-            const fav = store.get('diamond');
-            expect(fav?.maxDeviation).toBe(-30);
-        });
-
-        test('clamps maxDeviation to valid range', () => {
-            store.add('Diamond', -150);
-            const fav = store.get('diamond');
-            expect(fav?.maxDeviation).toBe(DEVIATION.MIN_PERCENT);
-        });
-
-        test('updates existing favorite threshold', () => {
-            store.add('Diamond', -20);
-            store.add('Diamond', -50);
-            const fav = store.get('diamond');
-            expect(fav?.maxDeviation).toBe(-50);
         });
 
         test('sets addedAt timestamp', () => {
@@ -114,10 +95,9 @@ describe('FavoritesStore', () => {
 
     describe('get', () => {
         test('returns favorite item', () => {
-            store.add('Diamond', -25);
+            store.add('Diamond');
             const fav = store.get('diamond');
             expect(fav?.itemName).toBe('diamond');
-            expect(fav?.maxDeviation).toBe(-25);
         });
 
         test('returns undefined for non-existent item', () => {
@@ -138,37 +118,14 @@ describe('FavoritesStore', () => {
         });
     });
 
-    describe('meetsThreshold', () => {
-        test('returns true when deviation is at or below threshold', () => {
-            store.add('Diamond', -20);
-            expect(store.meetsThreshold('diamond', -25)).toBe(true);
-            expect(store.meetsThreshold('diamond', -20)).toBe(true);
-        });
-
-        test('returns false when deviation is above threshold', () => {
-            store.add('Diamond', -20);
-            expect(store.meetsThreshold('diamond', -15)).toBe(false);
-            expect(store.meetsThreshold('diamond', 10)).toBe(false);
-        });
-
-        test('returns false when no threshold set', () => {
-            store.add('Diamond');
-            expect(store.meetsThreshold('diamond', -50)).toBe(false);
-        });
-
-        test('returns false for non-favorite item', () => {
-            expect(store.meetsThreshold('diamond', -50)).toBe(false);
-        });
-    });
-
     describe('load', () => {
         test('loads favorites from localStorage', () => {
-            const data = [{ itemName: 'diamond', maxDeviation: -30, addedAt: 123_456 }];
+            const data = [{ itemName: 'diamond', addedAt: 123_456, alert: false }];
             mockLocalStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(data));
             
             store.load();
             expect(store.has('diamond')).toBe(true);
-            expect(store.get('diamond')?.maxDeviation).toBe(-30);
+            expect(store.get('diamond')?.alert).toBe(false);
         });
 
         test('handles invalid localStorage data gracefully', () => {
@@ -182,16 +139,16 @@ describe('FavoritesStore', () => {
             expect(store.getAll()).toHaveLength(0);
         });
 
-        test('loads a watchlist saved before target prices existed', () => {
+        test('loads a watchlist with the thresholds and target prices of earlier versions, keeping them', () => {
             const legacy = [
                 { itemName: 'elytra', maxDeviation: -25, addedAt: 1_700_000_000_000 },
-                { itemName: 'diamond', addedAt: 1_700_000_000_001 },
+                { itemName: 'beacon', addedAt: 1_700_000_000_001, targetPrice: { amount: -1, currency: 'diamond' }, alert: true },
             ];
             mockLocalStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(legacy));
             store.load();
             expect(store.getAll()).toHaveLength(2);
             expect(store.get('elytra')).toEqual(legacy[0]);
-            expect(store.get('elytra')?.alert).toBeUndefined();
+            expect(store.get('beacon')).toEqual(legacy[1]);
         });
 
         test('skips an invalid entry instead of wiping the others', () => {
@@ -200,14 +157,13 @@ describe('FavoritesStore', () => {
                 { itemName: '', addedAt: 2 },
                 { itemName: 'beacon', addedAt: 'yesterday' },
                 'not an entry',
-                { itemName: 'trident', addedAt: 3, targetPrice: { amount: -1, currency: 'diamond' } },
-                { itemName: 'diamond', addedAt: 4, targetPrice: { amount: 12, currency: 'diamond' }, alert: true },
+                { itemName: 'trident', addedAt: 3, alert: 'yes' },
+                { itemName: 'diamond', addedAt: 4, alert: false },
             ];
             mockLocalStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(data));
             store.load();
             expect(store.getAll().map(fav => fav.itemName)).toEqual(['diamond', 'elytra']);
-            expect(store.get('diamond')?.targetPrice).toEqual({ amount: 12, currency: 'diamond' });
-            expect(store.get('diamond')?.alert).toBe(true);
+            expect(store.get('diamond')?.alert).toBe(false);
         });
 
         test('keeps keys it does not know, so settings of a newer version survive a save', () => {
@@ -228,53 +184,30 @@ describe('FavoritesStore', () => {
         });
     });
 
-    describe('update (price alerts)', () => {
-        const target = { amount: 12, currency: 'diamond' };
-
-        test('sets the target price and persists it', () => {
-            store.add('Elytra');
-            store.update('elytra', { targetPrice: target });
-            expect(store.get('elytra')?.targetPrice).toEqual(target);
-            const stored = JSON.parse(mockLocalStorage.getItem(STORAGE_KEYS.FAVORITES) ?? '[]') as FavoriteItem[];
-            expect(stored[0]?.targetPrice).toEqual(target);
-        });
-
-        test('undefined clears the target price', () => {
-            store.add('Elytra');
-            store.update('elytra', { targetPrice: target });
-            store.update('elytra', { targetPrice: undefined });
-            expect(store.get('elytra')?.targetPrice).toBeUndefined();
-        });
-
-        test('turns alerts on and off and notifies', () => {
+    describe('update (drop alerts)', () => {
+        test('turns alerts on and off, persists and notifies', () => {
             store.add('Elytra');
             const callback = vi.fn();
             store.onChange(callback);
-            store.update('ELYTRA', { alert: true });
-            expect(store.get('elytra')?.alert).toBe(true);
-            store.update('elytra', { alert: false });
+            store.update('ELYTRA', { alert: false });
             expect(store.get('elytra')?.alert).toBe(false);
+            const stored = JSON.parse(mockLocalStorage.getItem(STORAGE_KEYS.FAVORITES) ?? '[]') as FavoriteItem[];
+            expect(stored[0]?.alert).toBe(false);
+            store.update('elytra', { alert: true });
+            expect(store.get('elytra')?.alert).toBe(true);
             expect(callback).toHaveBeenCalledTimes(2);
         });
 
         test('ignores an item not watched', () => {
-            store.update('elytra', { targetPrice: target, alert: true });
+            store.update('elytra', { alert: true });
             expect(store.has('elytra')).toBe(false);
         });
 
-        test('re-adding an item keeps its target price and alert', () => {
-            store.add('Elytra', -25);
-            store.update('elytra', { targetPrice: target, alert: true });
-            store.add('Elytra', -50);
-            expect(store.get('elytra')).toMatchObject({ maxDeviation: -50, targetPrice: target, alert: true });
-        });
-
-        test('settings survive a reload', () => {
+        test('re-adding an item keeps its alert setting', () => {
             store.add('Elytra');
-            store.update('elytra', { targetPrice: target, alert: true });
-            const reloaded = new FavoritesStore();
-            reloaded.load();
-            expect(reloaded.get('elytra')).toMatchObject({ targetPrice: target, alert: true });
+            store.update('elytra', { alert: false });
+            store.add('Elytra');
+            expect(store.get('elytra')?.alert).toBe(false);
         });
     });
 
@@ -294,18 +227,10 @@ describe('FavoritesStore', () => {
             expect(callback).toHaveBeenCalled();
         });
 
-        test('calls callback when threshold is updated', () => {
-            const callback = vi.fn();
-            store.add('Diamond', -20);
-            store.onChange(callback);
-            store.update('Diamond', { maxDeviation: -40 });
-            expect(callback).toHaveBeenCalled();
-        });
-
         test('unsubscribe stops callback from being called', () => {
             const callback = vi.fn();
             const unsubscribe = store.onChange(callback);
-            store.add('Diamond', -20);
+            store.add('Diamond');
             expect(callback).toHaveBeenCalledTimes(1);
             
             unsubscribe();
@@ -316,17 +241,17 @@ describe('FavoritesStore', () => {
 
     describe('internal testing methods', () => {
         test('_getItemsRef returns the internal map reference', () => {
-            store.add('Diamond', -20);
+            store.add('Diamond');
             const itemsReference = store._getItemsRef();
             expect(itemsReference instanceof Map).toBe(true);
             expect(itemsReference.size).toBe(1);
         });
 
         test('_setItems replaces all items', () => {
-            store.add('Diamond', -20);
+            store.add('Diamond');
             store._setItems([
                 { itemName: 'emerald', addedAt: Date.now() },
-                { itemName: 'gold ingot', maxDeviation: -10, addedAt: Date.now() }
+                { itemName: 'gold ingot', addedAt: Date.now() }
             ]);
             expect(store.getAll().length).toBe(2);
             expect(store.has('Diamond')).toBe(false);
@@ -337,7 +262,7 @@ describe('FavoritesStore', () => {
         test('_reset clears all items and callbacks', () => {
             const callback = vi.fn();
             store.onChange(callback);
-            store.add('Diamond', -20);
+            store.add('Diamond');
             expect(callback).toHaveBeenCalledTimes(1); // Called from add
             
             store._reset();

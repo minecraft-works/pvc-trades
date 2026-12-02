@@ -12,6 +12,7 @@ import {
     FAVORITE_STAR_SELECTOR,
     FAVORITES_BADGE_SELECTOR,
     FILTER_FAVORITES_BTN_SELECTOR,
+    rememberedItemName,
     rememberItemName,
     TRADE_ROW_SELECTOR,
 } from './helpers/favorites';
@@ -69,39 +70,11 @@ Given('I have {string} in my favorites', async ({ page }, itemName: string) => {
     await page.waitForSelector(TRADE_ROW_SELECTOR, { state: 'visible' });
 });
 
-Given('I have {string} in my favorites with threshold {int}', async ({ page }, itemName: string, threshold: number) => {
-    let actualItemName = itemName;
-    const placeholders = ['Diamond', 'TestItem', 'Diamond Pickaxe'];
-    
-    if (placeholders.includes(itemName)) {
-        actualItemName = await getFirstTradeItemName(page);
-    }
-    
-    await page.evaluate(({ name, thresh }) => {
-        const favorites = [{ itemName: name, maxDeviation: thresh, addedAt: Date.now() }];
-        localStorage.setItem('shop-trades-favorites', JSON.stringify(favorites));
-    }, { name: actualItemName.toLowerCase(), thresh: threshold });
-    
-    // Re-apply mocks before reload
-    await setupColoredTileMocks(page);
-    await setupMultiWorldDataMock(page);
-    await page.reload();
-    await page.waitForSelector(TRADE_ROW_SELECTOR, { state: 'visible' });
-});
-
-Given('I have {string} in my favorites without threshold', async ({ page }, itemName: string) => {
-    let actualItemName = itemName;
-    const placeholders = ['Diamond', 'TestItem', 'Diamond Pickaxe'];
-    
-    if (placeholders.includes(itemName)) {
-        actualItemName = await getFirstTradeItemName(page);
-    }
-    
+Given('I have {string} in my favorites with price drop alerts off', async ({ page }, itemName: string) => {
     await page.evaluate((name) => {
-        const favorites = [{ itemName: name, addedAt: Date.now() }];
-        localStorage.setItem('shop-trades-favorites', JSON.stringify(favorites));
-    }, actualItemName.toLowerCase());
-    
+        localStorage.setItem('shop-trades-favorites', JSON.stringify([{ itemName: name, addedAt: Date.now(), alert: false }]));
+    }, itemName.toLowerCase());
+
     // Re-apply mocks before reload
     await setupColoredTileMocks(page);
     await setupMultiWorldDataMock(page);
@@ -130,7 +103,6 @@ When('I click the star on a trade row for a new item', async ({ page }) => {
 
 When('I click the filled star on a {string} trade row', async ({ page }, itemName: string) => {
     // Find any star for this item (filled or hollow - star is clickable regardless)
-    // With threshold behavior, starred items may not have .active class if threshold isn't met
     let actualItemName = itemName;
     const placeholders = ['Diamond', 'TestItem', 'Diamond Pickaxe'];
     
@@ -210,44 +182,36 @@ Then('the item should not be in my favorites', async ({ page }) => {
     expect(isEmpty).toBe(true);
 });
 
-Then('the item should have no threshold filter', async ({ page }) => {
-    const hasNoThreshold = await page.evaluate(() => {
-        const data = localStorage.getItem('shop-trades-favorites');
-        if (!data) { return false; }
-        const favorites = JSON.parse(data);
-        return favorites.some((f: { maxDeviation?: number }) => f.maxDeviation === undefined);
-    });
-    expect(hasNoThreshold).toBe(true);
+/**
+ * The saved watchlist entries
+ * @param page
+ */
+async function savedFavorites(page: Page): Promise<{ itemName: string; alert?: boolean }[]> {
+    return page.evaluate(() => JSON.parse(localStorage.getItem('shop-trades-favorites') ?? '[]') as { itemName: string; alert?: boolean }[]);
+}
+
+Then('the item should have price drop alerts on', async ({ page }) => {
+    const favorites = await savedFavorites(page);
+    expect(favorites).toHaveLength(1);
+    expect(favorites[0]?.alert).not.toBe(false);
 });
 
-Then('the item should be in my favorites with threshold {int}', async ({ page }, threshold: number) => {
-    const hasThreshold = await page.evaluate((thresh) => {
-        const data = localStorage.getItem('shop-trades-favorites');
-        if (!data) { return false; }
-        const favorites = JSON.parse(data);
-        return favorites.some((f: { maxDeviation?: number }) => f.maxDeviation === thresh);
-    }, threshold);
-    expect(hasThreshold).toBe(true);
+Then('{string} should have price drop alerts off', async ({ page }, itemName: string) => {
+    const favorites = await savedFavorites(page);
+    const favorite = favorites.find(fav => fav.itemName === itemName.toLowerCase());
+    expect(favorite?.alert).toBe(false);
 });
 
-Then('the item should have threshold {int}', async ({ page }, threshold: number) => {
-    const hasThreshold = await page.evaluate((thresh) => {
-        const data = localStorage.getItem('shop-trades-favorites');
-        if (!data) { return false; }
-        const favorites = JSON.parse(data);
-        return favorites.some((f: { maxDeviation?: number }) => f.maxDeviation === thresh);
-    }, threshold);
-    expect(hasThreshold).toBe(true);
+Then('the starred item should still be in my favorites', async ({ page }) => {
+    const favorites = await savedFavorites(page);
+    const names = favorites.map(fav => fav.itemName);
+    expect(names).toContain(rememberedItemName(page).toLowerCase());
 });
 
-Then('the item should still have threshold {int}', async ({ page }, threshold: number) => {
-    const hasThreshold = await page.evaluate((thresh) => {
-        const data = localStorage.getItem('shop-trades-favorites');
-        if (!data) { return false; }
-        const favorites = JSON.parse(data);
-        return favorites.some((f: { maxDeviation?: number }) => f.maxDeviation === thresh);
-    }, threshold);
-    expect(hasThreshold).toBe(true);
+Then('{string} should not be in my favorites', async ({ page }, itemName: string) => {
+    const favorites = await savedFavorites(page);
+    const names = favorites.map(fav => fav.itemName);
+    expect(names).not.toContain(itemName.toLowerCase());
 });
 
 Then('{string} should be in my favorites', async ({ page }, itemName: string) => {
@@ -260,18 +224,6 @@ Then('{string} should be in my favorites', async ({ page }, itemName: string) =>
         );
     }, itemName);
     expect(hasFavorite).toBe(true);
-});
-
-Then('{string} should be in my favorites with threshold {int}', async ({ page }, itemName: string, threshold: number) => {
-    const hasItem = await page.evaluate(({ name, thresh }) => {
-        const data = localStorage.getItem('shop-trades-favorites');
-        if (!data) { return false; }
-        const favorites = JSON.parse(data);
-        return favorites.some((f: { itemName: string; maxDeviation?: number }) => 
-            f.itemName.toLowerCase() === name.toLowerCase() && f.maxDeviation === thresh
-        );
-    }, { name: itemName, thresh: threshold });
-    expect(hasItem).toBe(true);
 });
 
 Then('I should still have {string} in my favorites', async ({ page }, _itemName: string) => {
@@ -292,12 +244,9 @@ Then('the favorites badge should be hidden', async ({ page }) => {
     await expect(page.locator(FAVORITES_BADGE_SELECTOR)).toHaveClass(/hidden/);
 });
 
-Then('the favorites badge should be hidden or not yellow', async ({ page }) => {
-    const badge = page.locator(FAVORITES_BADGE_SELECTOR);
-    // Either hidden or doesn't have has-deals class
-    const isHidden = await badge.evaluate(element => element.classList.contains('hidden'));
-    const hasDeals = await badge.evaluate(element => element.classList.contains('has-deals'));
-    expect(isHidden || !hasDeals).toBe(true);
+Then('the favorites badge should show {int}', async ({ page }, count: number) => {
+    await expect(page.locator(FAVORITES_BADGE_SELECTOR)).toHaveText(String(count));
+    await expect(page.locator(FAVORITES_BADGE_SELECTOR)).not.toHaveClass(/hidden/);
 });
 
 // ============================================================================

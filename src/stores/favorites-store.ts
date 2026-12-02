@@ -7,22 +7,13 @@
  * @module stores/favorites-store
  */
 
-import { DEVIATION,STORAGE_KEYS } from '../constants.js';
+import { STORAGE_KEYS } from '../constants.js';
 import type { FavoriteItem } from '../types.js';
 import { FavoriteItemSchema } from '../types.js';
 
 // ============================================================================
 // Constants
 // ============================================================================
-
-/**
- * Clamp threshold to valid range
- * @param value - Threshold value to clamp
- * @returns Value clamped and rounded to the valid deviation range
- */
-function clampThreshold(value: number): number {
-    return Math.max(DEVIATION.MIN_PERCENT, Math.min(DEVIATION.MAX_PERCENT, Math.round(value)));
-}
 
 /**
  * Normalize item name for consistent lookups
@@ -41,15 +32,14 @@ function normalizeItemName(name: string): string {
  * Centralized store for favorites watchlist state.
  * 
  * Manages:
- * - Watched items with optional deal thresholds
+ * - Watched items and whether their price drops alert (ADR-035)
  * - Persistence to localStorage
- * - Threshold matching for deal alerts
  * 
  * @example
  * ```typescript
- * favoritesStore.add('Diamond Pickaxe', -20);
+ * favoritesStore.add('Diamond Pickaxe');
  * favoritesStore.has('diamond pickaxe');  // true (normalized)
- * favoritesStore.meetsThreshold('diamond pickaxe', -25);  // true
+ * favoritesStore.update('diamond pickaxe', { alert: false });
  * favoritesStore.remove('Diamond Pickaxe');
  * ```
  */
@@ -92,20 +82,15 @@ export class FavoritesStore {
     }
 
     /**
-     * Add or update an item in favorites; re-adding keeps its target price and alert setting
+     * Add an item to favorites, with drop alerts on; re-adding keeps its alert setting
      * @param itemName Item name (case-insensitive)
-     * @param maxDeviation Optional deal threshold (e.g., -20 for 20% below market)
      */
-    add(itemName: string, maxDeviation?: number): void {
+    add(itemName: string): void {
         const normalized = normalizeItemName(itemName);
-        const clampedThreshold = maxDeviation === undefined 
-            ? undefined
-            : clampThreshold(maxDeviation);
 
         this._items.set(normalized, {
             ...this._items.get(normalized),
             itemName: normalized,
-            maxDeviation: clampedThreshold,
             addedAt: Date.now()
         });
 
@@ -126,15 +111,14 @@ export class FavoritesStore {
     }
 
     /**
-     * Change the alert settings (or threshold) of an existing favorite, then save and notify (ADR-030).
-     * Values are not validated here: the watchlist validates what the user enters.
+     * Change the alert setting of an existing favorite, then save and notify (ADR-035)
      * @param itemName Item name (case-insensitive); an item not watched is ignored
-     * @param changes Fields to change: `targetPrice` (price per unit and currency, undefined clears it), `alert` on/off
+     * @param changes Fields to change: `alert` on/off
      *
      * @example
-     * favoritesStore.update('Elytra', { targetPrice: { amount: 12, currency: 'diamond' }, alert: true });
+     * favoritesStore.update('Elytra', { alert: false });
      */
-    update(itemName: string, changes: Partial<Pick<FavoriteItem, 'maxDeviation' | 'targetPrice' | 'alert'>>): void {
+    update(itemName: string, changes: Partial<Pick<FavoriteItem, 'alert'>>): void {
         const normalized = normalizeItemName(itemName);
         const existing = this._items.get(normalized);
         if (existing) {
@@ -142,25 +126,6 @@ export class FavoritesStore {
             this._save();
             this._notifyChange();
         }
-    }
-
-    /**
-     * Check if a trade deviation meets the threshold for a favorited item
-     * @param itemName Item name (case-insensitive)
-     * @param deviation Current trade deviation (e.g., -25 for 25% below market)
-     * @returns true if item is favorited and deviation meets threshold (or no threshold set)
-     */
-    meetsThreshold(itemName: string, deviation: number): boolean {
-        const favorite = this.get(itemName);
-        if (!favorite) {
-            return false;
-        }
-        // If no threshold set, no deal alert (user didn't define what's a "deal")
-        if (favorite.maxDeviation === undefined) {
-            return false;
-        }
-        // Deviation must be <= threshold (lower is better)
-        return deviation <= favorite.maxDeviation;
     }
 
     // ========================================================================

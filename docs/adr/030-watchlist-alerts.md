@@ -1,7 +1,10 @@
 # ADR-030: Watchlist Price Alerts
 
 ## Status
-**Implemented** - 2026-11
+**Implemented** - 2026-11. **Partly superseded** - 2026-12 by
+[ADR-035](035-watchlist-drop-alerts.md): target prices and deviation
+thresholds (points 1–3) are replaced by alerts on price drops; delivery,
+permission, hidden polling and bundle (points 4–7) still hold.
 
 ## Context
 
