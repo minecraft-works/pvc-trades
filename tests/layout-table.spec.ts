@@ -421,14 +421,23 @@ test.describe('CSS Layout - Visual Invariants', () => {
         expect(headerText?.trim()).toBe('↑Deal');
     });
 
-    test('active sort column header has blue color', async ({ page }) => {
-        // The Deal header should have active-sort class and blue color
+    test('active sort column header has the accent color', async ({ page }) => {
+        // The Deal header should have active-sort class and stand out from the other headers
         const developmentHeader = page.locator('#table-header .col.dev-header');
         await expect(developmentHeader).toHaveClass(/active-sort/);
-        
+
         const color = await developmentHeader.evaluate(element => getComputedStyle(element).color);
-        // Should be blue (#4a9eff = rgb(74, 158, 255))
-        expect(color).toBe('rgb(74, 158, 255)');
+        const accent = await developmentHeader.evaluate((element) => {
+            const probe = document.createElement('span');
+            probe.style.color = 'var(--color-accent)';
+            element.append(probe);
+            const value = getComputedStyle(probe).color;
+            probe.remove();
+            return value;
+        });
+        const otherColor = await page.locator('#table-header .col.stock-header').evaluate(element => getComputedStyle(element).color);
+        expect(color).toBe(accent);
+        expect(color).not.toBe(otherColor);
     });
 
     test('all three worlds are represented in world column', async ({ page }) => {

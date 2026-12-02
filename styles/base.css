@@ -3,17 +3,24 @@
     --color-bg-secondary: #2a2a2a;
     --color-bg-tertiary: #3a3a3a;
     --color-bg-nether: #3a2020;
-    --color-text: #e0e0e0;
-    --color-text-muted: #aaa;
-    --color-text-dimmed: #666;
-    --color-accent: #4fc3f7;
-    --color-scope-what: #b39ddb;
-    --color-scope-who: var(--color-accent);
-    --color-good-deal: #4caf50;
-    --color-bad-deal: #ff6b6b;
-    --color-nether: #ff6b4a;
+
+    /* Dark grey and pale oak: the text and the accent are pale oak, and colour
+       is kept for what it means (a good or bad deal, no stock, the Nether) */
+    --color-text: #e6dfd9;
+    --color-text-muted: #aba39c;
+    --color-text-dimmed: #69635e;
+    --color-accent: #d9cfc7;
+    --color-scope-what: var(--color-accent);
+    --color-scope-who: #c4b39f;
+    --color-good-deal: #8fc49a;
+    --color-bad-deal: #e08e8e;
+    --color-nether: #e39a7e;
+    --color-warning: #e3b778;
     --color-border: #444;
     --color-input-bg: #1a1a1a;
+
+    /* Overlays on the map tiles keep a strong colour, to stand out on any terrain */
+    --color-map-marker: #4fc3f7;
     --spacing-sm: 8px;
     --spacing-md: 16px;
     --spacing-lg: 20px;

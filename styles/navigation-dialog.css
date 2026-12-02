@@ -522,8 +522,8 @@
 #map-dialog .player-edge-marker:hover .player-name,
 #map-dialog .leaflet-player-marker:hover .player-name,
 #map-dialog .is-selected .player-name {
-    background: var(--color-accent);
-    color: #0d1b24;
+    background: var(--color-map-marker);
+    color: var(--color-bg);
 }
 
 /* The selected player gets the same blue ring as a selected shop */
@@ -531,7 +531,7 @@
 #map-dialog .player-edge-marker.is-selected {
     border-color: #fff;
     box-shadow:
-        0 0 0 4px rgb(79 195 247 / 60%),
+        0 0 0 4px color-mix(in srgb, var(--color-map-marker) 60%, transparent),
         0 2px 6px rgb(0 0 0 / 70%);
     opacity: 1;
 }

@@ -10,12 +10,9 @@
     transition: color 0.2s, opacity 0.2s;
 }
 
-.fav-col-header:hover {
-    color: #ffd700;
-}
-
+.fav-col-header:hover,
 .fav-col-header.active {
-    color: #ffd700 !important;
+    color: var(--color-accent) !important;
 }
 
 /* Count of watched items on the ⭐ header button */
@@ -23,7 +20,7 @@
     position: absolute;
     top: -4px;
     right: -4px;
-    background: #ffd700;
+    background: var(--color-accent);
     color: var(--color-bg);
     font-size: 0.6rem;
     font-weight: 700;
@@ -54,17 +51,17 @@
 }
 
 .favorite-star:hover {
-    color: #ffd700;
+    color: var(--color-text);
     transform: scale(1.1);
 }
 
 .favorite-star.active {
-    color: #ffd700;
+    color: var(--color-accent);
 }
 
-/* Trade row favorite indicator */
+/* A watched row: a pale oak bar on a slightly raised grey */
 .trade-row.favorite > .col {
-    background: rgb(255 215 0 / 5%);
+    background: color-mix(in srgb, var(--color-accent) 4%, var(--color-bg-secondary));
 }
 
 .trade-row.favorite::before {
@@ -73,8 +70,8 @@
     left: 0;
     top: 0;
     bottom: 0;
-    width: 3px;
-    background: #ffd700;
+    width: 2px;
+    background: var(--color-accent);
     border-radius: 3px 0 0 3px;
 }
 
@@ -100,8 +97,8 @@
 
 @keyframes highlight-pulse {
     0% {
-        background: #ffd70040;
-        box-shadow: 0 0 8px #ffd70060;
+        background: color-mix(in srgb, var(--color-accent) 25%, var(--color-bg));
+        box-shadow: 0 0 8px color-mix(in srgb, var(--color-accent) 40%, transparent);
     }
 
     100% {
@@ -119,9 +116,9 @@
     min-width: 0;
 }
 
-/* The ★ that stops watching: gold, like a watched item's star on the trade rows */
+/* The ★ that stops watching, like a watched item's star on the trade rows */
 .remove-favorite {
-    color: #ffd700;
+    color: var(--color-accent);
     font-size: 0.9rem;
 }
 
