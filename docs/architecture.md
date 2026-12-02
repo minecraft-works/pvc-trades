@@ -25,7 +25,7 @@ day, 10 ms CPU per request), so none of them parses the shop data.
 ## Composition
 
 `main.ts` is the composition root. On `DOMContentLoaded` it creates the
-handlers in order (data loader, quick search, search, watchlist, dashboard,
+handlers in order (data loader, quick search, search, watchlist,
 shop map, renderer, cart, navigation) and calls the `src/app/*` setup
 functions that wire the DOM. Handlers share one `App` object
 (`app/app.ts`) whose getters return the handlers; a handler only uses another
@@ -79,12 +79,10 @@ Before anything else, `setupTelemetry()` installs the error buffer and
 5. **First render.** `search-sort` filters and sorts, and `trade-renderer` renders
    the rows into the virtual list (ADR-007; an ARIA grid with
    `aria-rowcount`/`aria-rowindex`, the header is row 1). The search callback
-   also runs the watchlist's price alert check. The dashboard (below) loads on
-   demand and compares the trades with the stored snapshot. When the data is the service
-   worker's stored copy, the dashboard and its snapshot wait for the refresh
-   that follows at once (`data-loader/startup-tracker.ts`, ADR-026): fresh
-   data shows the dashboard and saves the snapshot; a failed refresh shows the
-   dashboard without saving one.
+   also runs the watchlist's price alert check. When the data is the service
+   worker's stored copy, whatever needs current data (an opened cart link)
+   waits for the refresh that follows at once
+   (`data-loader/startup-tracker.ts`, ADR-026).
 6. **After the first load** the app prefetches Leaflet, the biome rules, the
    exchange rates, trade details, watchlist and context menu chunks when idle,
    registers the service worker (production builds), starts telemetry, and
@@ -95,8 +93,8 @@ a refresh every `dataRefreshMs` while the page is visible, never two at once,
 each aborted after `DATA_REFRESH.FETCH_TIMEOUT_MS` (30 s); `refreshShopData()`
 shares an in-flight refresh. The loader fetches with `cache: 'no-cache'`; the
 Worker answers 304 when unchanged, and the loader skips everything when the
-validator or the body equals the last one. Otherwise steps 3–5 run again
-(without the dashboard), trades the refresh added join the new trades
+validator or the body equals the last one. Otherwise steps 3–5 run again,
+trades the refresh added join the new trades
 (below) and the price alerts
 are checked. While hidden the poller pauses, or polls every 5 min when an
 item has alerts on and notifications are enabled (ADR-030). Coming back
@@ -200,30 +198,16 @@ after 10 s without an event, and ends after 30 s (the browser reconnects with
 retries the stream after a minute. It closes while the page is hidden. Each
 update goes to `playerPositionService.pushSample()` (ADR-011).
 
-## Daily deals dashboard
+## New trades
 
-Compares current trades with a baseline about a day old to show price drops
-(≥ `DASHBOARD.PRICE_DROP_THRESHOLD` percentage points) and watchlist hits
-(`dashboard/dashboard-data.ts`, pure; `dashboard-ui.ts`, DOM). Its code and
-the snapshot store load on demand (`app/dashboard-setup.ts`) once the start
-of the visit has current data; it compares the trades of that moment.
-
-- **Rolling snapshots** (`snapshotStore`): on each load with fresh data (not
-  the service worker's stored copy) a snapshot of every
-  trade's deviation and stock is appended if the last one is older than
-  `DASHBOARD.SNAPSHOT_INTERVAL_MS` (1 h); snapshots older than
-  `SNAPSHOT_MAX_AGE_MS` (30 h) are pruned.
-- **Baseline:** the snapshot closest to `BASELINE_TARGET_AGE_MS` (24 h) old.
-  Without one (first visit) nothing is shown.
-- **New trades** (ADR-034) are not a dashboard section: one set
-  (`data-loader/new-trade-keys.ts`) drives the 🆕 rows and the "New (24 h)"
-  filter: the history Worker's `/new-trades` (or, without it or while it
-  fails, the trades missing from the baseline, which the dashboard hands
-  over), plus trades a refresh added during the visit.
-- The banner can be dismissed and re-opened with the 📊 button, shown while
-  the dashboard has something to show.
-- Storage is compact (keys stored once, values in parallel arrays) and
-  versioned with the deviation model, so old baselines are discarded.
+One set (`data-loader/new-trade-keys.ts`, pure, ADR-034) drives the 🆕 rows
+and the "New (24 h)" filter: the history Worker's `/new-trades`, plus the
+trades a refresh added during the visit. Without a history Worker, or while
+it fails, only the latter are new. The browser keeps no snapshot of earlier
+visits: the daily deals dashboard that compared with one is removed, and
+`stores/obsolete-storage.ts` deletes its localStorage keys on load. Its jobs
+are done by the "Price change › dropped" filter (price drops), the watchlist
+with its badge and price alerts (watchlist deals) and the "New (24 h)" filter.
 
 ## Watchlist and price alerts
 
@@ -283,8 +267,8 @@ worker post `open-search` to the page (ADR-030).
   counts each choice, and new trends run the search again while it is on.
 - **New trades:** the same chunk fetches `/new-trades` on the same schedule
   (`history/new-trades-client.ts`) and hands the keys to the data loader's
-  new trades (see the dashboard above); an answer more than 6 hours old is
-  dropped, back to the browser's own comparison (ADR-034).
+  new trades (see New trades above); an answer more than 6 hours old is
+  dropped, leaving only the trades that appeared during the visit (ADR-034).
 
 ## Progressive Web App
 
@@ -329,7 +313,6 @@ empty state):
 |-----|---------|
 | `shop-trades-cart` | Cart items and quantities |
 | `shop-trades-favorites` | Watchlist: per item an optional deviation threshold, target price and alert flag (loaded entry by entry; unknown keys kept) |
-| `shop-trades-snapshot-dev4` | Dashboard baseline (older `-snapshot*` keys are removed on load) |
 | `shop-trades-nav-progress` | Completed route stops |
 | `shop-trades-nav-player`, `-nav-tab`, `-nav-mode` | Player name, cart dialog tab, follow/manual mode |
 | `shop-trades-nav-view-world`, `-nav-view-world-mode` | World the nav map shows, and whether it was chosen manually |
@@ -337,6 +320,9 @@ empty state):
 | `shop-trades-alert-notify` | System notifications for price alerts enabled |
 | `shop-trades-telemetry` | `off` when the visitor opted out of reports |
 | `debug` | Debug log namespaces (see AGENTS.md) |
+
+The `shop-trades-snapshot*` keys of the removed dashboard are deleted on every
+load (`stores/obsolete-storage.ts`, `OBSOLETE_STORAGE_KEYS`).
 
 Cache Storage (service worker only):
 
@@ -358,7 +344,6 @@ everything else loads on demand (ADR-021):
 | `trade-details`, `favorites-dialog`, `trade-context-menu-view` | Prefetched after the first load |
 | `price-history-view` | With the trade details, when `historyUrl` is set |
 | `history-lazy` (trend arrows, new trades) | After the first load, when `historyUrl` is set |
-| `dashboard-setup` (dashboard, snapshot store) | When the start of the visit has current data |
 | `toast-view` | First toast |
 | `player-feed` | With a map |
 | `share-lazy` (codec, resolver, import dialog, share) | First share, or a cart link in the address |

@@ -74,7 +74,7 @@ src/
 ├── trade-key.ts         Pure: getTradeKey(), the stable identity of a trade
 ├── trade-cost.ts        Pure: cost parts and text, price per item
 ├── trade-share.ts       Pure: coordinates, chat sentence, advert text for selected trades
-├── types.ts             Types and zod schemas (snapshot-types.ts for snapshots)
+├── types.ts             Types and zod schemas
 ├── constants.ts         Storage keys, CSS classes, selectors, thresholds (all in the initial bundle)
 ├── debug.ts             Namespaced debug loggers (see Debugging)
 ├── formatting.ts        Pure: formatName(), formatQuantity()
@@ -85,8 +85,7 @@ src/
 ├── interpolation/       Pure: player position spring-damper maths
 ├── polling/             Pure: createVisibilityPoller()
 ├── search/              Pure: query, text-match, trade-filter, sort-results, deviation, shop-filter, lenses, biomes, scope, price-change; search-sort.ts (DOM)
-├── dashboard/           dashboard-data.ts (pure), dashboard-ui.ts (DOM); lazy (app/dashboard-setup.ts) with the snapshot store
-├── stores/              Class-based state stores with localStorage persistence (ADR-005)
+├── stores/              Class-based state stores with localStorage persistence (ADR-005); obsolete-storage.ts deletes the keys of removed features on load
 ├── data-loader/         Fetches and refreshes shop data; processes it in a module worker (shop-data.worker.ts, ADR-032); new-trade-keys.ts (pure, ADR-034)
 ├── rendering/           render.ts (lit helpers, Trusted Types default policy), trade table, virtual-list.ts, toast, context menu
 ├── quick-search/        Field menus (menu-model.ts pure, menu-list, menu-keys, autocomplete, price-change-menu), scope pills, URL sync
@@ -203,7 +202,7 @@ Rules:
   endpoint in `sw-routes.test.ts`. Its version is the content hash of what it
   precaches, so nothing in the bundle may depend on the commit. A page's first
   shop data request gets its stored copy at once: code that must not act on
-  old data (the dashboard snapshot, cart links) waits for
+  old data (cart links) waits for
   `dataLoader.whenFresh()` / the startup tracker, not the first render.
 - **Coordinates:** nether × 8 = overworld. Normalise to overworld before any
   distance (`calculateRouteDistance`, ADR-008). Worlds:
@@ -222,7 +221,7 @@ Rules:
   them from the mapper (`workers/shops/admin-shops.ts`: weekly, cached in KV,
   mapper URL is the `ADMIN_SHOPS_URL` secret); tests use
   `tests/helpers/admin-shop-mocks.ts`.
-- **Bundle budget:** initial JS ~66 kB gzip (~57.0 kB brotli); `size-limit`
+- **Bundle budget:** initial JS ~66 kB gzip (~56.8 kB brotli); `size-limit`
   fails CI above 58 kB brotli, and above 3 kB for `sw.js` (~2 kB). Prefer
   small in-house code over new runtime dependencies, and load features on
   demand (ADR-021).
@@ -250,8 +249,9 @@ Rules:
   trends or new trades), telemetry
   204 recorded in the `telemetryBeacons` fixture); a route a test registers
   later wins. App setup: `tests/helpers/app.ts` (`mockShopData`, `openApp`,
-  `waitForTrades`). The dashboard loads on demand after the rows show: wait
-  for its effects (the saved snapshot, the 📊 button), never assume them at once.
+  `waitForTrades`). Features that load on demand after the rows show (the
+  history updates, maps) take a moment: wait for their effects, never assume
+  them at once.
 - Never hit real endpoints. Mock with `page.route` using the patterns in
   `tests/helpers/endpoints.ts`; config via `mockConfigRoute()` in
   `tests/helpers/test-config.ts` (pass `historyUrl`/`telemetryUrl` to enable
@@ -298,7 +298,7 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
 ## Documentation
 
 - `docs/architecture.md`: module map, data flow, PWA, players stream, price
-  history, telemetry, maps and tiles, dashboard, persistence, lazy chunks.
+  history, telemetry, maps and tiles, persistence, lazy chunks.
 - `docs/glossary.md`: domain terms (deviation, independent shops, stored copy, …).
 - `docs/adr/`: decisions. Read the relevant ADR before changing an established
   pattern, and add an ADR (next free number) for a new one:

@@ -157,7 +157,7 @@ A square 512×512 px map image at a specific zoom and coordinate. URL: `{baseUrl
 Performance optimization that only renders the trade rows in and around the viewport; padding stands in for the rest (`src/rendering/virtual-list.ts`, ADR-007).
 
 ### Favorites / Watchlist
-A user-curated list of items they want to track. Each favorite can have an optional **threshold** filter, a **target price** and an **alert** flag. When the dashboard detects trades for favorited items, they appear in the **Watchlist Deals** section.
+A user-curated list of items they want to track. Each favorite can have an optional **threshold** filter, a **target price** and an **alert** flag. The ★ button next to the search adds the current search to the list; alerts announce good offers.
 
 ### Price Alert
 A message that a watched item is offered at or below its **target price** (per item, in one currency) or its deviation **threshold**. Only for favorites with the alert bell on; each offer alerts once (it alerts again if it comes back after 6 hours). Shown as a toast, and as a system notification while the tab is hidden if the user enabled them. Alerts only arrive while a tab is open ([ADR-030](adr/030-watchlist-alerts.md)).
@@ -184,26 +184,16 @@ Where an item comes from (Jungle, Ocean, Deep Dark, …): a second way to narrow
 Everything besides the typed text that narrows the results: a **lens** and a **biome** per side (what), a **shop or owner** (who, including the admin shops as a group) and **trade filters** such as Deals or Best per item, plus the **price change filter** (how). Picked from a search field's menu, shown as pills under the fields, and kept in the URL.
 
 ### Threshold
-A per-favorite deviation filter (e.g., ≤−25%). Only trades at or below this deviation level trigger a watchlist hit in the dashboard. Items with no threshold show all matching trades.
-
-### Dashboard / Daily Deals
-A collapsible banner at the top of the page that shows what changed since the user's last visit (the baseline snapshot):
-- **Price Drops**: Trades whose deviation improved by ≥5 percentage points
-- **Watchlist Deals**: Favorited items with matching trades, sorted by most decreased deviation
-
-The new trades are not on the dashboard: the "New (24 h)" filter lists them.
+A per-favorite deviation filter (e.g., ≤−25%). Only trades at or below this deviation level trigger a price alert. Items with no threshold alert by their target price only.
 
 ### New Trades
-Trades in stock that appeared in the last 24 hours, marked 🆕 in the rows and listed by the "New (24 h)" filter. The history Worker's `/new-trades` provides them, the same on every device and after a reload: the hourly snapshot job records when each trade (by its **trade key**) was first seen; a trade back after being gone for 24 hours or more counts as new again, and the trades of the first run are a **baseline** that is never new. Trades a refresh adds during the visit are new at once. Without a history Worker, or while it fails, the app falls back to the trades missing from its baseline snapshot ([ADR-034](adr/034-new-trades-24h.md)).
+Trades in stock that appeared in the last 24 hours, marked 🆕 in the rows and listed by the "New (24 h)" filter. The history Worker's `/new-trades` provides them, the same on every device and after a reload: the hourly snapshot job records when each trade (by its **trade key**) was first seen; a trade back after being gone for 24 hours or more counts as new again, and the trades of the first run are a **baseline** that is never new. Trades a refresh adds during the visit are new at once; without a history Worker, or while it fails, those are the only new trades ([ADR-034](adr/034-new-trades-24h.md)).
 
 ### Price Change Filter
 A filter in the Buying menu (*Price change ›*) that keeps the trades whose pair's median moved at least 3 % one way over a chosen window: **dropped** or **rose**, over the last hour, 24 hours or 7 days. Its pill reads "Price ▼ 24 h", the URL `change=drop-24h`. While it is on, the trend arrows in the rows show the change over that window. The changes come from the history Worker's `/trends`; a window with no changes recorded yet (a young history) lists nothing and says so ([ADR-023](adr/023-search-lenses-and-scopes.md)).
 
 ### Snapshot
-A localStorage record of all trade deviations at a point in time. Used as a baseline for dashboard comparison.
-
-### Rolling Snapshot
-A compact history of snapshots stored with key deduplication. Format: `{ keys: string[], snapshots: [{ t: number, v: [dev|null, stock][] }] }`. Snapshots are appended at intervals (minimum 1h) and pruned to keep the most useful baselines.
+The hourly record the history snapshot job writes to the history Worker's database: the price medians per pair and when each trade was first seen ([ADR-029](adr/029-price-history.md), [ADR-034](adr/034-new-trades-24h.md)). The browser keeps none: the daily deals dashboard's local snapshots are gone.
 
 ### Player Interpolation
 Smooth marker movement between polled player positions using velocity extrapolation. Avoids jerky jumps by blending corrections over a correction phase before switching to pure extrapolation.
@@ -232,10 +222,10 @@ A transformation applied to trade display:
 What an item's lore says about itself (`src/item-facts.ts`): the area a protection block covers (`32x32`, `Chunk`) and whether it only works in the Nether. Shown as a badge next to the name and matched by search (`32x32`, `nether`). Enchantments that only make an item glow (Lure on a protection block) are cosmetic: they are shown as "Glint effect" and do not split price keys.
 
 ### Trade Key
-A unique identifier for a trade (`getTradeKey()`, `src/trade-key.ts`): `x,y,z,world,result,cost`, followed by the amounts and a hash of lore and enchantments when known, e.g. `100,64,-200,overworld,Diamond,Shulker box|3:1#k2x9f1`. Used by the cart, navigation progress, snapshots, alerts, cart links and the new trades of the history Worker (a change needs a `HISTORY_MODEL_VERSION` bump).
+A unique identifier for a trade (`getTradeKey()`, `src/trade-key.ts`): `x,y,z,world,result,cost`, followed by the amounts and a hash of lore and enchantments when known, e.g. `100,64,-200,overworld,Diamond,Shulker box|3:1#k2x9f1`. Used by the cart, navigation progress, alerts, cart links and the new trades of the history Worker (a change needs a `HISTORY_MODEL_VERSION` bump).
 
 ### Stored Copy
-The last shop data the service worker kept (Cache Storage `pvc-data-v1`, header `X-PVC-Stored-At`). The app opens with it at once and refreshes; when the network fails it shows "Offline · shop data from …". The daily-deals dashboard, its snapshot and opened cart links wait for that refresh ([ADR-026](adr/026-progressive-web-app.md)).
+The last shop data the service worker kept (Cache Storage `pvc-data-v1`, header `X-PVC-Stored-At`). The app opens with it at once and refreshes; when the network fails it shows "Offline · shop data from …". The daily-deals dashboard is gone; opened cart links wait for that refresh ([ADR-026](adr/026-progressive-web-app.md)).
 
 ### RUM (Real-User Monitoring)
 Anonymous performance and error reports from real page views (`src/telemetry/`, [ADR-028](adr/028-real-user-monitoring.md)). Off with the Privacy opt-out, Do Not Track or Global Privacy Control.

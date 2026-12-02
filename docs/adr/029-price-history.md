@@ -6,8 +6,8 @@
 ## Context
 
 The shop feed is a snapshot: it has no timestamps and no history. The
-dashboard keeps about 30 hours of snapshots in the browser (`STORAGE_KEYS.SNAPSHOT`),
-which is per device and too short to say whether a price is high for the
+dashboard kept about 30 hours of snapshots in the browser (since removed,
+ADR-034), which was per device and too short to say whether a price is high for the
 item. Players asked "is 14 diamonds for an Elytra a lot right now, or should
 I wait?".
 
@@ -100,7 +100,8 @@ writes before the snapshot row.
 
 `HISTORY_MODEL_VERSION` (`src/constants.ts`, a copy in the Worker) is stored
 with every snapshot. When the base units or the valuation change, bump it
-together with `STORAGE_KEYS.SNAPSHOT` (ADR-018): the next run writes every pair
+(ADR-018; it was bumped together with the browser snapshot key until that
+went away, ADR-034): the next run writes every pair
 (a keyframe) and the API only returns points from the first snapshot of the
 current model on. The history restarts; older medians are not comparable.
 Bump it too when `getTradeKey()` changes: the next run records every trade
@@ -362,7 +363,8 @@ No arrows appear until `/trends` has answered, and none without `historyUrl`.
 - **KV or R2 blobs per hour.** One blob per snapshot is cheap to write, but
   reading one item over 30 days means 720 reads; per-item files would mean
   ~2M writes a month.
-- **Browser-only history** (extend the dashboard snapshots). Per device, only
+- **Browser-only history** (extend the dashboard snapshots, which are gone
+  now). Per device, only
   while a tab is open, and limited by `localStorage`.
 - **A trend column in the table.** Takes a column on phones for a number most
   rows don't need; the arrow after the name (§7) shows the direction and opens

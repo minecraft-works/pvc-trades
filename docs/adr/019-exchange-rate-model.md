@@ -79,7 +79,7 @@ One model in `src/valuation/`, built once per data refresh by `buildValuation()`
 |---------|-------|
 | Rates tab and converter | `presentRate()`: Buy and Sell from the currency graph; custom currencies in their own table; the converter offers every currency and its block |
 | Deal % | Same item in the same currency (base units) first. Otherwise an **estimate**: both sides in emeralds at graph rates, shown as "≈−40%" in lighter italics with a tooltip saying so |
-| Deals filter, watchlist alerts, deals badge, dashboard and snapshot baseline | Same-currency judgements only (`confidentOnly()`); estimates never trigger them |
+| Deals filter, watchlist alerts, deals badge | Same-currency judgements only (`confidentOnly()`); estimates never trigger them (the dashboard and its snapshot baseline did too, until they were removed, ADR-034) |
 | Sort by Deal | Estimates come after same-currency judgements, in either direction |
 | Flips | Pairs in base units, so "buy for 1 Diamond block, sell for 12 Diamond" pairs up. Profit is counted in a currency rather than a good, in blocks when that reads better. Each leg is shown as its shop lists it. |
 
@@ -136,5 +136,5 @@ Gunpowder: 1,728 for 9 Diamond goes from −10% to **0%**, the same as 1,728 for
 
 **Negative**
 - 126 in-stock trades lose their Deal % because their market existed only in sold-out trades.
-- The snapshot baseline key moved to `shop-trades-snapshot-dev4`, so the dashboard starts a new baseline once.
+- The snapshot baseline key moved to `shop-trades-snapshot-dev4`, so the dashboard starts a new baseline once (the dashboard and its snapshot are gone since, ADR-034).
 - `ratio-graph.ts` (`buildRatioGraph`, `buildExchangeMatrix`) and `hasEnoughIndependentData` were removed.
