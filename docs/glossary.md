@@ -157,7 +157,7 @@ A square 512×512 px map image at a specific zoom and coordinate. URL: `{baseUrl
 Performance optimization that only renders the trade rows in and around the viewport; padding stands in for the rest (`src/rendering/virtual-list.ts`, ADR-007).
 
 ### Favorites / Watchlist
-A user-curated list of items they want to track. Each favorite has an **alert** bell, on unless turned off. The ★ button next to the search adds the current search to the list; alerts announce price drops. The ★ badge counts the watched items.
+A user-curated list of items they want to track. Each favorite has an **alert** bell, on unless turned off. The ★ in a trade row watches its item, or stops watching it, at once; the ⭐ button next to the cart opens the list, where items can also be added by name and renamed. Its badge counts the watched items; alerts announce price drops.
 
 ### Price Alert
 A message that the cheapest offer of a watched item got at least 5 % cheaper in one currency, e.g. "Elytra dropped 15% from 13 to 11 Diamond at Sky Shop". It compares with the item's **reference price** per currency, the lowest cheapest price seen: the first price seen only sets it, and a dearer price replaces it only after a day without the lower one, so a sell-out and restock does not alert again. Shown as a toast, and as a system notification while the tab is hidden if the user enabled them. Alerts only arrive while a tab is open ([ADR-035](adr/035-watchlist-drop-alerts.md), [ADR-030](adr/030-watchlist-alerts.md)).

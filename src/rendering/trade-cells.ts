@@ -194,7 +194,7 @@ export function buildTradeRowTemplate(result: FilterResult, view: TradeRowView):
     // Admin shops report a placeholder: their stock is unlimited
     const realStock = getRealStock(t);
     const stockTitle = realStock === undefined ? 'Admin shop: unlimited stock' : nothing;
-    const starTitle = view.isFavorite ? 'Edit favorite' : 'Add to favorites';
+    const starTitle = view.isFavorite ? 'Stop watching' : 'Watch: alert when its price drops';
 
     return html`
         <button class="col ${view.starClass}" role="gridcell" data-item="${t.resultName}" title="${starTitle}" aria-label="${starTitle}: ${t.resultName}" @click=${view.onStarClick}>★</button>

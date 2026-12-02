@@ -212,8 +212,11 @@ with its price drop alerts (watchlist deals) and the "New (24 h)" filter.
 ## Watchlist and price drop alerts
 
 The watchlist (`favoritesStore`) holds items, each with an alert flag that is
-on unless turned off; its dialog is a lazy chunk and its badge counts the
-items. After the first load, every changed refresh and every watchlist change,
+on unless turned off. A trade row's ★ watches its item or stops watching it at
+once (`favoritesUI.toggleFavorite`); the ⭐ header button next to the cart opens
+the dialog (a lazy chunk) to add items by name, rename, remove and turn bells
+off, and its badge counts the items. After the first load, every changed
+refresh and every watchlist change,
 `favorites/alert-trigger.ts` loads the notifier (lazy, only once an item has
 alerts on), which finds the cheapest offer per watched item and currency with
 `price-alerts.ts` (pure), compares it with the reference prices in

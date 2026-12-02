@@ -7,7 +7,7 @@ export const TRADE_ROW_SELECTOR = '.trade-row';
 export const FAVORITE_STAR_SELECTOR = '.favorite-star';
 export const FAVORITES_DIALOG_SELECTOR = '#favorites-dialog';
 export const FILTER_FAVORITES_BTN_SELECTOR = '.fav-col-header';  // Header star for filter
-export const ADD_TO_WATCHLIST_SELECTOR = '#add-to-watchlist';    // Star in search input
+export const OPEN_WATCHLIST_SELECTOR = '#open-watchlist';        // ⭐ button next to the cart
 export const CLOSE_FAVORITES_SELECTOR = '#close-favorites';
 export const FAVORITES_BADGE_SELECTOR = '.favorites-badge';
 
