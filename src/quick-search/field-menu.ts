@@ -1,8 +1,9 @@
 /**
  * What the Buying and Paying field menus offer. Both open on the same grid
- * of lenses (shown as "Categories"; one per field, picked in place), then
- * the grid of biomes (one per field, on top of the category), each tile with
- * the number of results picking it would show for the current search.
+ * of lenses (shown as "Categories"; one per field, picked in place), each
+ * tile with the number of results picking it would show for the current
+ * search, and a Biomes tile that opens the grid of biomes (one per field, on
+ * top of the category).
  * Buying also offers shops and owners and the trade filters, which narrow
  * the whole trade, with the price change (dropped or rose over the last
  * hour, 24 hours or 7 days) one step down; Paying only has lenses and biomes on the cost items. The
@@ -28,8 +29,17 @@ import { createPriceChangeSubmenu } from './price-change-menu.js';
 /** ID of the shop submenu, e.g. to open it from a shop pill */
 export const SHOP_SUBMENU_ID = 'shops';
 
+/** ID of a field's Biomes submenu, e.g. to open it from a biome pill */
+export const BIOME_SUBMENU_ID = 'biomes';
+
 /** Shops and owners whose name matches the typed text, listed under "Sold by" */
 const MAX_TYPED_SHOPS = 3;
+
+/** Biomes whose name matches the typed text, listed after the Biomes tile */
+const MAX_TYPED_BIOMES = 3;
+
+/** Letters to type before biomes are offered by name */
+const MIN_TYPED_BIOME_CHARS = 3;
 
 /** Whether the current search lists a trade, see SearchSortHandler.createSearchMatcher */
 type SearchMatcher = (trade: Trade) => FilterResult | undefined;
@@ -139,6 +149,16 @@ const MENU_LENSES: readonly Lens[] = LENSES.toSorted(byLabel);
 const MENU_BIOMES: readonly Biome[] = BIOMES.toSorted(byLabel);
 
 /**
+ * Biomes whose name contains the text
+ * @param text - Typed text
+ * @returns Biomes, by name; all of them for no text
+ */
+function matchBiomes(text: string): readonly Biome[] {
+    const typed = text.trim().toLowerCase();
+    return typed ? MENU_BIOMES.filter(biome => biome.label.toLowerCase().includes(typed)) : MENU_BIOMES;
+}
+
+/**
  * Whether a trade is in a lens on one field's side
  * @param side - Buying (received item) or Paying (cost items)
  * @returns Check for a trade and a lens ID
@@ -215,7 +235,7 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
     }
 
     /**
-     * A biome tile in the Biomes section, picked in place like a category
+     * A biome tile in the Biomes submenu; picking it closes the menu, like a shop
      * @param biome - Biome
      * @param count - Results picking it would show
      * @returns Menu row
@@ -230,26 +250,62 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
             actionLabel: side === 'buy' ? 'Only buy items from this biome' : 'Only pay with items from this biome',
             tone: 'what',
             empty: count === 0,
-            keepOpen: true,
             accept: () => { deps.setBiome(side, current ? undefined : biome.id); },
         };
         return { kind: 'action', action };
     }
 
     /**
-     * The Biomes section: every biome with the number of results picking it would show
-     * @returns Menu rows
+     * Results each biome would show with the current search
+     * @returns Count per biome
      */
-    function getBiomeRows(): readonly MenuEntry[] {
+    function countBiomes(): ReadonlyMap<BiomeId, number> {
         deps.loadBiomes();
-        const counts = countPerOption({
+        return countPerOption({
             trades: deps.getTrades(), match: deps.createSearchMatcher(biomePart(side)), perItem: deps.getScope().filters.bestPerItem,
             ids: BIOMES.map(biome => biome.id), isIn: biomeCheck(side),
         });
+    }
+
+    /**
+     * The Biomes submenu: every biome with the number of results picking it
+     * would show, filtered by the text typed since opening it
+     * @param query - Text typed in the submenu
+     * @returns Menu rows
+     */
+    function getBiomeEntries(query: string): readonly MenuEntry[] {
+        const counts = countBiomes();
+        // An unlabelled section, so the grid lays the biomes out (the back row names the list)
         return [
-            { kind: 'heading', label: 'Biomes', section: 'biomes' },
-            ...MENU_BIOMES.map(biome => biomeAction(biome, counts.get(biome.id) ?? 0)),
+            { kind: 'heading', label: '', section: 'biomes' },
+            ...matchBiomes(query).map(biome => biomeAction(biome, counts.get(biome.id) ?? 0)),
         ];
+    }
+
+    const biomeSubmenu: Submenu = { id: BIOME_SUBMENU_ID, title: 'Biomes', layout: 'grid', getEntries: getBiomeEntries };
+
+    /**
+     * Biomes named by the typed text, offered after the Biomes tile, so
+     * "jungle" finds the biome without opening its list
+     * @param typed - Text typed in the field
+     * @returns Menu rows; none for fewer than three letters
+     */
+    function getTypedBiomes(typed: string): readonly MenuEntry[] {
+        if (typed.trim().length < MIN_TYPED_BIOME_CHARS) { return []; }
+        const found = matchBiomes(typed).slice(0, MAX_TYPED_BIOMES);
+        if (found.length === 0) { return []; }
+        const counts = countBiomes();
+        return found.map(biome => biomeAction(biome, counts.get(biome.id) ?? 0));
+    }
+
+    /**
+     * The Biomes tile at the end of the categories: the picked biome, if any
+     * @returns Menu row
+     */
+    function biomeTile(): MenuEntry {
+        const id = getScopeBiome(deps.getScope(), side);
+        const picked = id === undefined ? undefined : BIOME_BY_ID.get(id);
+        return { kind: 'submenu', label: 'Biomes', detail: picked?.label ?? '', tone: 'what', submenu: biomeSubmenu };
     }
 
     function shopAction(suggestion: ShopSuggestion): MenuEntry {
@@ -362,7 +418,8 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
         const lenses: readonly MenuEntry[] = [
             { kind: 'heading', label: 'Categories', section: 'categories' },
             ...MENU_LENSES.map(lens => lensAction(lens, counts.get(lens.id) ?? 0)),
-            ...getBiomeRows(),
+            biomeTile(),
+            ...getTypedBiomes(typed),
         ];
         if (side === 'pay') { return lenses; }
         return [

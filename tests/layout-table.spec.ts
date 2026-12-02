@@ -20,15 +20,15 @@ test.describe('CSS Layout - Table Structure', () => {
         expect(display).toBe('block');
     });
 
-    test('table header uses CSS grid with 10 visible columns', async ({ page }) => {
+    test('table header uses CSS grid with 9 visible columns', async ({ page }) => {
         const header = page.locator('#table-header');
         const display = await header.evaluate(element => getComputedStyle(element).display);
         expect(display).toBe('grid');
         
         const gridCols = await header.evaluate(element => getComputedStyle(element).gridTemplateColumns);
-        // Should have 10 column values (fav, amt, name, amt, name, deal, stock, distance, world, cart)
+        // Should have 9 column values (fav, amt, name, amt, name, deal, stock, distance, cart)
         const columnCount = gridCols.split(/\s+/).filter(v => v && v !== 'none').length;
-        expect(columnCount).toBe(10);
+        expect(columnCount).toBe(9);
     });
 
     test('header row exists and is visible', async ({ page }) => {
@@ -57,7 +57,7 @@ test.describe('CSS Layout - Trade Rows', () => {
         expect(count).toBeGreaterThan(0);
     });
 
-    test('each trade row has exactly 10 columns in DOM', async ({ page }) => {
+    test('each trade row has exactly 9 columns in DOM', async ({ page }) => {
         const rows = page.locator('.trade-row');
         const rowCount = await rows.count();
         
@@ -65,13 +65,13 @@ test.describe('CSS Layout - Trade Rows', () => {
             const row = rows.nth(index);
             const columns = row.locator('.col, .add-to-cart-btn');
             const colCount = await columns.count();
-            // 10 columns: fav, amt, name, amt, name, deal, stock, distance, world, cart button
-            expect(colCount, `Row ${index} should have exactly 10 columns in DOM`).toBe(10);
+            // 9 columns: fav, amt, name, amt, name, deal, stock, distance, cart button
+            expect(colCount, `Row ${index} should have exactly 9 columns in DOM`).toBe(9);
         }
     });
 
     test('header columns align with trade row columns', async ({ page }) => {
-        // Header has 10 cols, row has 10
+        // Header has 9 cols, row has 9
         // Only visible columns should align
         const headerCols = page.locator('#table-header .col:not(.mobile-only)');
         const firstRowCols = page.locator('.trade-row').first().locator('.col, .add-to-cart-btn');
@@ -79,9 +79,9 @@ test.describe('CSS Layout - Trade Rows', () => {
         const headerCount = await headerCols.count();
         const rowCount = await firstRowCols.count();
         
-        // Header and row should both have 10 columns
-        expect(headerCount, 'Header should have 10 visible columns on desktop').toBe(10);
-        expect(rowCount, 'Row should have 10 columns').toBe(10);
+        // Header and row should both have 9 columns
+        expect(headerCount, 'Header should have 9 visible columns on desktop').toBe(9);
+        expect(rowCount, 'Row should have 9 columns').toBe(9);
         
         // Check each column's left edge alignment
         for (let index = 0; index < headerCount; index++) {
@@ -384,30 +384,13 @@ test.describe('CSS Layout - Visual Invariants', () => {
         }
     });
 
-    test('world column header is sortable', async ({ page }) => {
-        const worldHeader = page.locator('#table-header .col.world-header');
-        await expect(worldHeader).toBeVisible();
-        
-        // Should have data-col attribute for sorting
-        const dataCol = await worldHeader.getAttribute('data-col');
-        expect(dataCol).toBe('world');
-        
-        // Should have header class for clickability
-        const classes = await worldHeader.getAttribute('class');
-        expect(classes).toContain('header');
-    });
-
-    test('world column displays abbreviated world names', async ({ page }) => {
-        const worldCells = page.locator('.trade-row .col.world');
-        const count = await worldCells.count();
-        
-        if (count > 0) {
-            // Check that world cells contain single-letter abbreviations
-            for (let index = 0; index < Math.min(count, 5); index++) {
-                const text = await worldCells.nth(index).textContent();
-                expect(['O', 'N', 'E']).toContain(text?.trim());
-            }
-        }
+    test('there is no world column; Nether distances are marked in their own colour', async ({ page }) => {
+        await expect(page.locator('#table-header [data-col="world"], .trade-row .col.world')).toHaveCount(0);
+        const colorOf = (world: string) => page.locator(`.trade-row[data-world="${world}"] .col.distance`).first()
+            .evaluate(element => getComputedStyle(element).color);
+        const nether = await colorOf('world_nether');
+        expect(nether).not.toBe(await colorOf('world'));
+        expect(await page.locator('.trade-row[data-world="world_nether"] .col.distance').first().getAttribute('title')).toContain('Nether');
     });
 
     test('deal column is sorted by default on page load', async ({ page }) => {
@@ -421,30 +404,23 @@ test.describe('CSS Layout - Visual Invariants', () => {
         expect(headerText?.trim()).toBe('↑Deal');
     });
 
-    test('active sort column header has blue color', async ({ page }) => {
-        // The Deal header should have active-sort class and blue color
+    test('active sort column header has the accent color', async ({ page }) => {
+        // The Deal header should have active-sort class and stand out from the other headers
         const developmentHeader = page.locator('#table-header .col.dev-header');
         await expect(developmentHeader).toHaveClass(/active-sort/);
-        
-        const color = await developmentHeader.evaluate(element => getComputedStyle(element).color);
-        // Should be blue (#4a9eff = rgb(74, 158, 255))
-        expect(color).toBe('rgb(74, 158, 255)');
-    });
 
-    test('all three worlds are represented in world column', async ({ page }) => {
-        const worldCells = page.locator('.trade-row .col.world');
-        const allText: string[] = [];
-        
-        const count = await worldCells.count();
-        for (let index = 0; index < count; index++) {
-            const text = await worldCells.nth(index).textContent();
-            if (text) {allText.push(text.trim());}
-        }
-        
-        // Should have all three world abbreviations
-        expect(allText).toContain('O'); // Overworld
-        expect(allText).toContain('N'); // The Nether
-        expect(allText).toContain('E'); // The End
+        const color = await developmentHeader.evaluate(element => getComputedStyle(element).color);
+        const accent = await developmentHeader.evaluate((element) => {
+            const probe = document.createElement('span');
+            probe.style.color = 'var(--color-accent)';
+            element.append(probe);
+            const value = getComputedStyle(probe).color;
+            probe.remove();
+            return value;
+        });
+        const otherColor = await page.locator('#table-header .col.stock-header').evaluate(element => getComputedStyle(element).color);
+        expect(color).toBe(accent);
+        expect(color).not.toBe(otherColor);
     });
 });
 
@@ -680,22 +656,6 @@ test.describe('CSS Layout - Header Alignment', () => {
         await page.goto('./');
         await waitForAppReady(page);
         await showAllTrades(page);
-    });
-
-    test('world column header is right-aligned', async ({ page }) => {
-        const worldHeader = page.locator('#table-header .col.world-header');
-        const justifyContent = await worldHeader.evaluate(element => getComputedStyle(element).justifyContent);
-        expect(['flex-end', 'flow-end']).toContain(justifyContent);
-    });
-
-    test('world column cells are right-aligned', async ({ page }) => {
-        const worldCells = page.locator('.trade-row .col.world');
-        const count = await worldCells.count();
-        
-        if (count > 0) {
-            const justifyContent = await worldCells.first().evaluate(element => getComputedStyle(element).justifyContent);
-            expect(['flex-end', 'flow-end']).toContain(justifyContent);
-        }
     });
 
     test('distance column cells are right-aligned', async ({ page }) => {

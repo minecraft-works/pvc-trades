@@ -4,24 +4,8 @@
  * @module telemetry/consent
  */
 
-import { STORAGE_KEYS } from '../constants.js';
-
-/**
- * Whether the visitor turned reports off (the privacy dialog stores `off`).
- * @returns True if reports are off; false if on or if storage is unavailable
- */
-export function isOptedOut(): boolean {
-    try {
-        return localStorage.getItem(STORAGE_KEYS.TELEMETRY) === 'off';
-    } catch {
-        return false;
-    }
-}
-
 /** What decides whether a page view reports */
 export interface ConsentSignals {
-    /** The visitor turned reports off in the privacy dialog */
-    readonly optOut: boolean;
     /** The browser's Do Not Track setting is on */
     readonly doNotTrack: boolean;
     /** The browser's Global Privacy Control setting is on */
@@ -47,10 +31,10 @@ export interface Consent {
  * @returns What to report
  *
  * @example
- * shouldCollect({ optOut: false, doNotTrack: false, globalPrivacyControl: true, random: 0, sampleRate: 1 })
+ * shouldCollect({ doNotTrack: false, globalPrivacyControl: true, random: 0, sampleRate: 1 })
  * // { vitals: false, errors: false }
  */
 export function shouldCollect(signals: ConsentSignals): Consent {
-    const allowed = !signals.optOut && !signals.doNotTrack && !signals.globalPrivacyControl;
+    const allowed = !signals.doNotTrack && !signals.globalPrivacyControl;
     return { errors: allowed, vitals: allowed && signals.random < signals.sampleRate };
 }

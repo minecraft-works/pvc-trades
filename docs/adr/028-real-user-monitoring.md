@@ -1,7 +1,10 @@
 # ADR-028: Real-user monitoring
 
 ## Status
-**Implemented** - 2026-11
+**Implemented** - 2026-11. **Amended** 2026-12: the Privacy link, its dialog and
+the opt-out were removed. The site is for its maintainer's own use, so there is
+no visitor to inform; Do Not Track and Global Privacy Control still turn the
+reports off.
 
 ## Context
 
@@ -24,9 +27,9 @@ has 100k requests per day for the whole account.
   privacy signals are read later); what it holds never leaves the page unless the
   session below allows it, and is dropped when it does not.
 - **Session** (`session.ts`, lazy chunk, loaded after the first data load when
-  the config has a `telemetryUrl`): shows the Privacy link, then decides with the
-  pure `shouldCollect()` (`consent.ts`): no reports with the opt-out
-  (`STORAGE_KEYS.TELEMETRY` = `off`), `navigator.doNotTrack === '1'` or
+  the config has a `telemetryUrl`): decides with the
+  pure `shouldCollect()` (`consent.ts`): no reports with
+  `navigator.doNotTrack === '1'` or
   `navigator.globalPrivacyControl === true`. Otherwise errors are reported on
   every view and Core Web Vitals on a random 25 % of views (`RUM.VITALS_SAMPLE_RATE`).
   The reporter loads 2 s after the first data load if the view is sampled or
@@ -41,8 +44,7 @@ has 100k requests per day for the whole account.
   `vitals-queue.ts` hands each vital out once; a restore from the back/forward
   cache is a new page view and reports again. Later hides only send new errors.
   The body is a `text/plain` Blob (CORS-safelisted: no preflight). Fallback:
-  `fetch` with `keepalive`. Nothing is sent if there are no events, or if the
-  visitor opted out meanwhile (checked again when sending). The reporter never
+  `fetch` with `keepalive`. Nothing is sent if there are no events. The reporter never
   reads `location.hash` or the search params (they hold the search, the cart
   and shared routes); it only reads `location.origin`, to tell the app's own stack
   frames from others.
@@ -59,9 +61,6 @@ has 100k requests per day for the whole account.
   `non-Error rejection (<typeof>)`).
   Unquoted text cannot be scrubbed, so `throw new Error(...)` must not
   interpolate names unquoted (shop, item, owner or player names).
-- **Opt-out**: a "Privacy" link in the footer (shown only when reporting is
-  configured) opens a dialog (`privacy-dialog.ts`, lazy; the text is in
-  `index.html`) with the checkbox "Send anonymous performance and error reports".
 
 ### Worker (`workers/telemetry`)
 
@@ -90,7 +89,7 @@ must match the client are duplicated with a comment.
 Not sent: URL, hash, query, search or cart contents, shop, item, owner and player
 names, user agent, language, screen size, cookies, any identifier or session id,
 timestamps (the server's time of arrival is stored). No cookies or local storage
-are written, except the opt-out. The IP address is not stored.
+are written. The IP address is not stored.
 
 ### Storage and viewing
 
@@ -136,7 +135,7 @@ errors), against the account's 100k requests per day shared by all Workers.
 
 - Initial bundle +0.3 kB brotli; the session chunk (0.7 kB) loads for every
   view with a `telemetryUrl`, the reporter (1.6 kB) and `web-vitals` (3.2 kB) only
-  for sampled or failing views of consenting visitors.
+  for sampled or failing views without Do Not Track or Global Privacy Control.
 - Ad blockers that block the Worker's host silently drop the reports; the data
   is advisory.
 - The Origin check and CORS only stop other *sites*; anything can still `curl` the

@@ -51,8 +51,8 @@ async function dragNavMap(page: Page): Promise<void> {
 // ============================================================================
 
 Given('I have items from multiple shops in my cart', async ({ page }) => {
-    // The world column shows "O" for Overworld and "N" for Nether
-    const rows = page.locator(SELECTOR_TRADE_ROW).filter({ has: page.locator('.world:has-text("O")') });
+    // Overworld shops: rows whose world is not the Nether or the End
+    const rows = page.locator(`${SELECTOR_TRADE_ROW}:not([data-world*="nether" i], [data-world*="end" i])`);
     await expect(rows.first()).toBeVisible();
     const count = Math.min(2, await rows.count());
     for (let index = 0; index < count; index++) {

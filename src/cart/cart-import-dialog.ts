@@ -46,7 +46,7 @@ function summaryOf(options: CartImportOptions): string {
 function tradeLine(item: SharedTrade, note: TemplateResult | typeof nothing): TemplateResult {
     const { trade, quantity } = item;
     return html`
-        <li class="cart-import-item">
+        <li class="dialog-row cart-import-item">
             <span class="cart-item-info">
                 <strong>${formatQuantity(trade.resultAmount, trade.resultName)}</strong>
                 <span class="cart-item-cost">← ${formatTradeCost(trade)}</span>
@@ -65,7 +65,7 @@ function changedLine(item: ChangedTrade): TemplateResult {
 
 function missingLine(key: string): TemplateResult {
     return html`
-        <li class="cart-import-item missing">
+        <li class="dialog-row cart-import-item missing">
             <span class="cart-item-info">
                 <span>${describeKey(key)}</span>
                 <span class="cart-import-note gone">No longer available</span>
@@ -80,14 +80,14 @@ function actionsOf(options: CartImportOptions, dialog: HTMLDialogElement): Templ
         dialog.close();
         action();
     };
-    const cancel = html`<button type="button" class="cart-import-cancel" @click=${(): void => { dialog.close(); }}>Cancel</button>`;
+    const cancel = html`<button type="button" class="dialog-button cart-import-cancel" @click=${(): void => { dialog.close(); }}>Cancel</button>`;
     if (resolved.items.length === 0) { return cancel; }
     if (cartCount === 0) {
-        return html`<button type="button" class="cart-import-primary" autofocus @click=${choose(options.onReplace)}>Import</button>${cancel}`;
+        return html`<button type="button" class="dialog-button dialog-button--primary cart-import-primary" autofocus @click=${choose(options.onReplace)}>Import</button>${cancel}`;
     }
     return html`
-        <button type="button" class="cart-import-primary" autofocus @click=${choose(options.onReplace)}>Replace cart (${cartCount})</button>
-        <button type="button" class="cart-import-add" @click=${choose(options.onAdd)}>Add to cart</button>
+        <button type="button" class="dialog-button dialog-button--primary cart-import-primary" autofocus @click=${choose(options.onReplace)}>Replace cart (${cartCount})</button>
+        <button type="button" class="dialog-button cart-import-add" @click=${choose(options.onAdd)}>Add to cart</button>
         ${cancel}
     `;
 }
@@ -98,7 +98,7 @@ function templateOf(options: CartImportOptions, dialog: HTMLDialogElement): Temp
     return html`
         <p class="cart-import-summary">${summaryOf(options)}</p>
         ${empty ? html`<p>None of these trades are sold any more.</p>` : nothing}
-        <ul class="cart-import-list">
+        <ul class="dialog-rows cart-import-list">
             ${resolved.found.map(item => tradeLine(item, nothing))}
             ${resolved.changed.map(item => changedLine(item))}
             ${resolved.missing.map(key => missingLine(key))}

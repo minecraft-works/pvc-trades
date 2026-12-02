@@ -7,6 +7,7 @@
 
 import { html, render } from 'lit-html';
 
+import { icon } from '../rendering/icons.js';
 import type { FavoritesStore } from '../stores/favorites-store.js';
 import type { FavoriteItem } from '../types.js';
 import { alertToggleTemplate } from './favorites-alert-fields.js';
@@ -27,23 +28,24 @@ export const NEW_ITEM_INPUT_ID = 'favorites-new-item-input';
  */
 function createFavoriteItemElement(fav: FavoriteItem): HTMLDivElement {
     const item = document.createElement('div');
-    item.className = 'favorites-item';
+    item.className = 'dialog-row favorites-item';
     item.dataset['item'] = fav.itemName;
 
+    // The ★ stops watching, as it does on the trade rows
     render(html`
+        <button type="button" class="icon-button remove-favorite" data-item="${fav.itemName}" title="Stop watching" aria-label="Stop watching ${fav.itemName}">★</button>
         <div class="favorites-item-content">
             <div class="favorites-item-display">
                 <span class="favorites-item-name">${fav.itemName}</span>
             </div>
             <div class="favorites-item-edit hidden">
-                <input type="text" class="favorites-item-name-input" value="${fav.itemName}" aria-label="Rename ${fav.itemName}">
+                <input type="text" class="dialog-input favorites-item-name-input" value="${fav.itemName}" aria-label="Rename ${fav.itemName}">
             </div>
         </div>
         <div class="favorites-item-actions">
             ${alertToggleTemplate(fav)}
-            <button class="remove-favorite" data-item="${fav.itemName}" title="Remove">🗑️</button>
-            <button class="save-favorite hidden" data-item="${fav.itemName}" title="Save">💾</button>
-            <button class="edit-favorite" data-item="${fav.itemName}" title="Edit">✏️</button>
+            <button type="button" class="icon-button edit-favorite" data-item="${fav.itemName}" title="Rename" aria-label="Rename ${fav.itemName}">${icon('pencil')}</button>
+            <button type="button" class="icon-button save-favorite hidden" data-item="${fav.itemName}" title="Save" aria-label="Save ${fav.itemName}">${icon('check')}</button>
         </div>
     `, item);
 
@@ -52,7 +54,7 @@ function createFavoriteItemElement(fav: FavoriteItem): HTMLDivElement {
 
 /**
  * Create the "add new item" row
- * @returns A new HTMLDivElement for adding favorites at the bottom of the list
+ * @returns A new HTMLDivElement for adding favorites at the top of the list
  */
 function createAddRow(): HTMLDivElement {
     const addRow = document.createElement('div');
@@ -60,18 +62,18 @@ function createAddRow(): HTMLDivElement {
     render(html`
         <div class="favorites-item-content">
             <div class="favorites-name-field">
-                <input type="text" class="favorites-item-name-input" id="${NEW_ITEM_INPUT_ID}" placeholder="Enter item name..." aria-label="Item to watch">
+                <input type="text" class="dialog-input favorites-item-name-input" id="${NEW_ITEM_INPUT_ID}" placeholder="Add an item to watch…" aria-label="Item to watch">
             </div>
         </div>
         <div class="favorites-item-actions">
-            <button class="add-favorite-btn" title="Add to watchlist">💾</button>
+            <button type="button" class="icon-button add-favorite-btn" title="Add to watchlist" aria-label="Add to watchlist">${icon('plus')}</button>
         </div>
     `, addRow);
     return addRow;
 }
 
 /**
- * Render the favorites dialog list: the watched items, then the add row
+ * Render the favorites dialog list: the row that adds an item, then the watched items
  * @param favoritesStore - Store providing the current list of favorites to render
  */
 export function renderFavoritesList(favoritesStore: FavoritesStore): void {
@@ -88,7 +90,7 @@ export function renderFavoritesList(favoritesStore: FavoritesStore): void {
     list.classList.remove(HIDDEN_CLASS);
     empty.classList.toggle(HIDDEN_CLASS, favorites.length > 0);
 
-    list.replaceChildren(...favorites.map(fav => createFavoriteItemElement(fav)), createAddRow());
+    list.replaceChildren(createAddRow(), ...favorites.map(fav => createFavoriteItemElement(fav)));
 }
 
 /**
