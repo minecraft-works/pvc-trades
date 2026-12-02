@@ -27,8 +27,6 @@ export interface QuickSearch {
     readonly getShopLocations: () => readonly ShopLocation[];
     /** Show all trades of one shop or owner */
     readonly showShopTrades: (filter: ShopFilter) => void;
-    /** Show every new trade */
-    readonly showNewTrades: () => void;
     /** Load the biome item rules (once) */
     readonly loadBiomes: () => void;
     /** The suggestion list of a search field */
@@ -68,8 +66,6 @@ export interface Dashboard {
      * @param options.saveSnapshot - Also save the trades as a baseline for later visits
      */
     readonly show: (options: { readonly saveSnapshot: boolean }) => void;
-    /** Render it again after the new trades changed; nothing before it was shown */
-    readonly update: () => void;
 }
 
 /** All handlers of the app, plus the little state they share */

@@ -21,10 +21,7 @@ export function createDashboardUI(app: App): DashboardUIHandler {
         updateClearButtonVisibility,
         snapshotStore,
         favoritesStore,
-        getAllTrades: () => app.dataLoader.getAllTrades(),
         search: () => app.search.search(),
-        showNewTrades: () => { app.quickSearch.showNewTrades(); },
-        getNewTradeKeys: () => app.dataLoader.newTrades.get(),
         setLocalNewTrades: (keys) => {
             // The rows and the "New" filter read the set: render them again only when it changed
             if (app.dataLoader.newTrades.setLocal(keys)) { app.search.search(); }

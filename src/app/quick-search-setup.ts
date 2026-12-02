@@ -90,11 +90,6 @@ export function createQuickSearch(app: App): QuickSearch {
         applySearchState({ buy: '', pay: '', scope: { ...EMPTY_SCOPE, shop: filter } }, true);
     }
 
-    /** Show every new trade: clears the search terms, lenses, shop and other filters and turns on the "New" filter */
-    function showNewTrades(): void {
-        applySearchState({ buy: '', pay: '', scope: { ...EMPTY_SCOPE, filters: { ...EMPTY_SCOPE.filters, newOnly: true } } }, true);
-    }
-
     /**
      * Put search terms and the search scope into the search UI, e.g. from the URL
      * @param state - Buying/Paying terms and scope
@@ -188,7 +183,6 @@ export function createQuickSearch(app: App): QuickSearch {
         getSuggestionNames,
         getShopLocations,
         showShopTrades,
-        showNewTrades,
         loadBiomes,
         setup: setupQuickSearch,
         getAutocomplete: kind => kind === 'want' ? wantAutocomplete : giveAutocomplete,

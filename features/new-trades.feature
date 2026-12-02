@@ -22,14 +22,6 @@ Feature: New trades in the last 24 hours
     Then I should see only 1 trades
     And the "Iron Ingot" trade should be highlighted as new
 
-  @new-trades @dashboard
-  Scenario: The dashboard lists the new trades, also on a first visit
-    Given the history Worker reports the "Iron Ingot" trade as new
-    And the app is loaded with dynamic mock data and price history
-    When I click the dashboard toggle button
-    Then the deals dashboard should be visible
-    And the new trades section should list "Iron ingot"
-
   @new-trades @refresh
   Scenario: A trade that appears in a refresh is highlighted at once
     Given the history Worker reports the "Iron Ingot" trade as new
