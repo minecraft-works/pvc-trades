@@ -31,4 +31,15 @@ describe('trendStore', () => {
         trendStore.set(NO_TRENDS, undefined);
         expect(trendStore.isEmpty).toBe(true);
     });
+
+    test('knows how long the history is only when the Worker said when it started', () => {
+        trendStore.set(NO_TRENDS, 1_800_000_000, 1_799_990_000);
+        expect(trendStore.history).toEqual({ since: 1_799_990_000, to: 1_800_000_000 });
+
+        trendStore.set(NO_TRENDS, 1_800_000_000);
+        expect(trendStore.history).toBeUndefined();
+
+        trendStore.set(NO_TRENDS, undefined);
+        expect(trendStore.history).toBeUndefined();
+    });
 });

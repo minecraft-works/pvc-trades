@@ -54,3 +54,53 @@ Feature: Price change filter
     When I open the app with "?change=drop-24h"
     Then no trades are found, with the hint "No price changes recorded for this period yet"
     And the "Price ▼ 24 h" pill is shown
+
+  # The history Worker says when its history started, so the menu can tell which windows have data yet (ADR-023 §7)
+
+  @price-change
+  Scenario: Windows the price history is too young for are greyed out with the time they open
+    Given the price history started 3 hours ago
+    When I open the Price change menu of the Buying field
+    Then the "Last hour" window under "Price dropped" shows a count
+    And the "Last 24 hours" window under "Price dropped" is greyed out with the time it opens
+    And the "Last 7 days" window under "Price dropped" is greyed out with the time it opens
+    And the "Last 24 hours" window under "Price rose" is greyed out with the time it opens
+    When I click "Last 24 hours" under "Price dropped" in the open menu
+    Then the Price change menu is still open
+    And no pill is shown
+
+  @price-change
+  Scenario: The last hour can be picked while the longer windows are not open yet
+    Given the price history started 3 hours ago
+    When I pick "Last hour" under "Price rose" in the Buying menu
+    Then the "Price ▲ 1 h" pill is shown
+    And no trades are found, with the hint "No price changes in the last hour"
+
+  @price-change
+  Scenario: A shared link to a window that is not open yet says when it is
+    Given the price history started 3 hours ago
+    When I open the app with "?change=drop-24h"
+    Then no trades are found, with the hint "24-hour price changes are available from "
+    And the "Price ▼ 24 h" pill is shown
+    When I remove the price change filter from the hint
+    Then no pill is shown
+    And every trade is listed again
+
+  @price-change
+  Scenario: Nothing is greyed out while the trends load
+    Given the price history started 3 hours ago
+    And the price trends are slow to answer
+    When I open the app with "?change=drop-24h"
+    And I open the Price change menu of the Buying field
+    Then the "Last 24 hours" window under "Price dropped" shows a count
+    And the results say "Loading price changes…" without offering to remove the filter
+    When the price trends arrive
+    Then no trades are found, with the hint "24-hour price changes are available from "
+
+  @price-change
+  Scenario: Every window can be picked once the price history is a week old
+    Given the price history started 8 days ago
+    When I open the Price change menu of the Buying field
+    Then the "Last hour" window under "Price dropped" shows a count
+    And the "Last 24 hours" window under "Price dropped" shows a count
+    And the "Last 7 days" window under "Price rose" shows a count

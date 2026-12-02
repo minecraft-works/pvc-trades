@@ -1,7 +1,7 @@
 /**
  * Step definitions for the price change filter in the Buying menu (ADR-023)
  */
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { HISTORY_TRENDS_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
 import { Given, Then, When } from './fixtures';
@@ -17,31 +17,55 @@ const TREND_ICON = '.result-name .trend-icon';
 const allRows = new WeakMap<Page, number>();
 /** Lets a held /trends answer through, per page */
 const trendReleases = new WeakMap<Page, () => void>();
+/** How many seconds before the latest snapshot the mocked history started, per page; unset: the Worker does not say */
+const historyAges = new WeakMap<Page, number>();
+
+const SECONDS_PER_UNIT = { hours: 3600, days: 86_400 } as const;
 
 /**
- * The /trends answer of the Background: the diamond sword fell 6 % in 24 hours, the emerald rose 30 % in 7 days
+ * The /trends answer of the Background: the diamond sword fell 6 % in 24 hours, the emerald rose 30 % in 7 days.
+ * Like the Worker, it has no changes for a window the history is too young for.
+ * @param page - Page, for how old its history is
  * @returns Response body
  */
-function trendsBody(): string {
+function trendsBody(page: Page): string {
     const to = Math.floor(Date.now() / 1000 / 3600) * 3600;
+    const age = historyAges.get(page);
+    const covers = (seconds: number): boolean => age === undefined || age >= seconds;
     return JSON.stringify({
-        to, from: to - 3600, trends: {},
-        windows: { '24h': { 'diamond sword [sharpness 5, unbreaking 3]|diamond': -6.4 }, '7d': { 'emerald|diamond': 30.2 } },
+        to, from: to - 3600, trends: {}, ...(age !== undefined && { since: to - age }),
+        windows: {
+            '24h': covers(SECONDS_PER_UNIT.days) ? { 'diamond sword [sharpness 5, unbreaking 3]|diamond': -6.4 } : {},
+            '7d': covers(7 * SECONDS_PER_UNIT.days) ? { 'emerald|diamond': 30.2 } : {},
+        },
     });
 }
 
-Given('the price trends report that the diamond sword fell 6 % in 24 hours and the emerald rose 30 % in 7 days', async ({ page }) => {
-    await page.route(HISTORY_TRENDS_ROUTE_PATTERN, route => route.fulfill({ headers: CORS_HEADERS, contentType: 'application/json', body: trendsBody() }));
+/**
+ * Answer /trends for the page from now on and load the app again to fetch them
+ * @param page - Page
+ */
+async function mockTrendsAndReload(page: Page): Promise<void> {
+    await page.route(HISTORY_TRENDS_ROUTE_PATTERN, route => route.fulfill({ headers: CORS_HEADERS, contentType: 'application/json', body: trendsBody(page) }));
     await page.reload();
     await expect(page.locator(ROW).first()).toBeVisible();
     allRows.set(page, await page.locator(ROW).count());
+}
+
+Given('the price trends report that the diamond sword fell 6 % in 24 hours and the emerald rose 30 % in 7 days', async ({ page }) => {
+    await mockTrendsAndReload(page);
+});
+
+Given('the price history started {int} {word} ago', async ({ page }, amount: number, unit: string) => {
+    historyAges.set(page, amount * (SECONDS_PER_UNIT[unit as keyof typeof SECONDS_PER_UNIT] ?? 0));
+    await mockTrendsAndReload(page);
 });
 
 Given('the price trends are slow to answer', async ({ page }) => {
     const held = new Promise<void>((resolve) => { trendReleases.set(page, resolve); });
     await page.route(HISTORY_TRENDS_ROUTE_PATTERN, async (route) => {
         await held;
-        await route.fulfill({ headers: CORS_HEADERS, contentType: 'application/json', body: trendsBody() });
+        await route.fulfill({ headers: CORS_HEADERS, contentType: 'application/json', body: trendsBody(page) });
     });
 });
 
@@ -49,11 +73,32 @@ When('the price trends arrive', ({ page }) => {
     trendReleases.get(page)?.();
 });
 
+/**
+ * The option of a window under a direction in the open Price change menu
+ * @param page - Page
+ * @param window - E.g. "Last 24 hours"
+ * @param heading - E.g. "Price dropped"
+ * @returns Its locator
+ */
+function windowOption(page: Page, window: string, heading: string): Locator {
+    const verb = heading.replace('Price ', '');
+    return page.locator(`${WANT_MENU} .search-suggestion-action[aria-label^="Only trades whose price ${verb}: ${window},"]`);
+}
+
+When('I open the Price change menu of the Buying field', async ({ page }) => {
+    await page.locator(WANT).click();
+    await page.locator(`${WANT_MENU} .search-suggestion-submenu`, { hasText: 'Price change' }).click();
+    await expect(page.locator(`${WANT_MENU} .search-suggestion-back`)).toBeVisible();
+});
+
+When('I click {string} under {string} in the open menu', async ({ page }, window: string, heading: string) => {
+    await windowOption(page, window, heading).click({ force: true });
+});
+
 When('I pick {string} under {string} in the Buying menu', async ({ page }, window: string, heading: string) => {
     await page.locator(WANT).click();
     await page.locator(`${WANT_MENU} .search-suggestion-submenu`, { hasText: 'Price change' }).click();
-    const verb = heading.replace('Price ', '');
-    await page.locator(`${WANT_MENU} .search-suggestion-action[aria-label^="Only trades whose price ${verb}: ${window},"]`).click();
+    await windowOption(page, window, heading).click();
 });
 
 When('I press Backspace in the empty Buying field', async ({ page }) => {
@@ -119,6 +164,24 @@ Then('no trades are found, with the hint {string}', async ({ page }, hint: strin
     await expect(page.locator(ROW)).toHaveCount(0);
     await expect(page.locator('.no-results')).toContainText('No trades found');
     await expect(page.locator('.no-results-hint')).toContainText(hint);
+});
+
+Then('the {string} window under {string} shows a count', async ({ page }, window: string, heading: string) => {
+    const option = windowOption(page, window, heading);
+    await expect(option).toBeVisible();
+    await expect(option).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(option.locator('.suggestion-detail')).toHaveText(/^\d/);
+});
+
+Then('the {string} window under {string} is greyed out with the time it opens', async ({ page }, window: string, heading: string) => {
+    const option = windowOption(page, window, heading);
+    await expect(option).toHaveAttribute('aria-disabled', 'true');
+    await expect(option.locator('.suggestion-detail')).toHaveText(/^from (?:today |tomorrow )?\S+/);
+    await expect(option).toHaveAccessibleName(/, available from /);
+});
+
+Then('the Price change menu is still open', async ({ page }) => {
+    await expect(page.locator(`${WANT_MENU} .search-suggestion-back`)).toBeVisible();
 });
 
 Then('the results say {string} without offering to remove the filter', async ({ page }, message: string) => {

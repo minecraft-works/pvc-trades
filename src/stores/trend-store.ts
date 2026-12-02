@@ -11,6 +11,7 @@
  * @module stores/trend-store
  */
 
+import type { TrendHistory } from '../search/price-window-availability.js';
 import type { PriceWindow, RowTrend, Trade } from '../types.js';
 import { getPairKey, getPairPrice } from '../valuation/item-identity.js';
 
@@ -26,6 +27,9 @@ class TrendStore {
 
     /** Snapshot time of the trends (unix seconds), undefined without any */
     snapshot: number | undefined;
+
+    /** First snapshot of the history (unix seconds), undefined without trends or from a Worker that does not say */
+    since: number | undefined;
 
     /** Whether the history Worker answered `/trends` (or failed to) at least once in this visit */
     settled = false;
@@ -76,13 +80,23 @@ class TrendStore {
     }
 
     /**
+     * How long the history is, to tell which windows have data yet
+     * @returns Its start and latest snapshot, or undefined while not known
+     */
+    get history(): TrendHistory | undefined {
+        return this.snapshot !== undefined && this.since !== undefined ? { since: this.since, to: this.snapshot } : undefined;
+    }
+
+    /**
      * Replace all trends
      * @param trends - Trend per pair key, per window
      * @param snapshot - Their snapshot time, unix seconds; undefined when clearing
+     * @param since - First snapshot of the history, unix seconds, if the Worker said
      */
-    set(trends: WindowTrends, snapshot: number | undefined): void {
+    set(trends: WindowTrends, snapshot: number | undefined, since?: number): void {
         this.trends = trends;
         this.snapshot = snapshot;
+        this.since = since;
         this.settled = true;
     }
 }

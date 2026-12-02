@@ -27,11 +27,13 @@ const MovesSchema = z.record(z.string(), z.number());
  * snapshot `to` (the last hour) and, since shape 2, over the last 24 hours
  * and 7 days (`windows`). `from` is required: an answer without it is from an
  * older Worker that sent other changes. Without `windows` (a Worker before
- * shape 2) only the last hour has trends.
+ * shape 2) only the last hour has trends; without `since` (before shape 3)
+ * it is not known from when the longer windows have data.
  */
 const TrendsSchema = z.looseObject({
     from: z.number(),
     to: z.number(),
+    since: z.optional(z.number()),
     trends: MovesSchema,
     windows: z.optional(z.looseObject({ '24h': z.optional(MovesSchema), '7d': z.optional(MovesSchema) })),
 });
@@ -45,6 +47,8 @@ const WINDOW_WORDS: Readonly<Record<PriceWindow, string>> = { '1h': 'the last ho
 export interface TrendsUpdate {
     /** Snapshot time, unix seconds */
     readonly to: number;
+    /** First snapshot of the history, unix seconds; undefined from a Worker that does not say, or without any snapshot */
+    readonly since?: number;
     /** Arrow per pair key (`getPairKey()`) per window, only for pairs that moved */
     readonly trends: WindowTrends;
 }
@@ -101,9 +105,9 @@ export async function fetchTrends(baseUrl: string, send: typeof fetch = fetch): 
         if (!response.ok) { return undefined; }
         const parsed = TrendsSchema.safeParse(await response.json());
         if (!parsed.success) { return undefined; }
-        const { trends: hour, windows, to } = parsed.data;
+        const { trends: hour, windows, to, since } = parsed.data;
         const trends = { '1h': toArrows(hour, '1h'), '24h': toArrows(windows?.['24h'], '24h'), '7d': toArrows(windows?.['7d'], '7d') };
-        return { trends, to, serverTime: serverTimeOf(response) };
+        return { trends, to, ...(since !== undefined && since > 0 && { since }), serverTime: serverTimeOf(response) };
     } catch {
         return undefined;
     }
@@ -135,7 +139,7 @@ export function startTrendUpdates(options: TrendUpdatesOptions): VisibilityPolle
     return followSnapshots({
         load: () => fetchTrends(options.baseUrl, options.fetch),
         maxAgeMs: TRENDS_SCHEDULE.MAX_AGE_MS,
-        onChange: (answer) => { options.onChange(answer && { to: answer.to, trends: answer.trends }); },
+        onChange: (answer) => { options.onChange(answer && { to: answer.to, trends: answer.trends, ...(answer.since !== undefined && { since: answer.since }) }); },
         ...(options.onMiss && { onMiss: options.onMiss }),
         ...(options.document && { document: options.document }),
         ...(options.now && { now: options.now }),

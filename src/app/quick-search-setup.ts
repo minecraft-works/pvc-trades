@@ -154,6 +154,7 @@ export function createQuickSearch(app: App): QuickSearch {
             toggleFilter: (key) => { searchScopeStore.toggleFilter(key); },
             setPriceChange: (change) => { searchScopeStore.setPriceChange(change); },
             getTrend: (trade, window) => trendStore.forTrade(trade, window),
+            getHistory: () => trendStore.history,
             removeLast: (side) => {
                 const next = removeLastPill(searchScopeStore.get(), side);
                 if (next) { searchScopeStore.set(next); }
