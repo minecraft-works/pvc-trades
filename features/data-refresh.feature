@@ -27,13 +27,6 @@ Feature: Data Refresh and New Items
     And 5 seconds pass
     Then the new trades should still be highlighted
 
-  @refresh @new-items
-  Scenario: Trades new since the last visit stay highlighted after a page refresh
-    Given there are 5 trades initially
-    When the shop data refreshes with 1 new trade(s)
-    And I refresh the page
-    Then the new trades should still be highlighted
-
   @refresh @filter
   Scenario: New trades respect current search filter
     Given there are 5 trades initially

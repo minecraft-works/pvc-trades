@@ -147,18 +147,6 @@ async function storeShopData(page: Page): Promise<void> {
     }).toBe(1);
 }
 
-/**
- * Number of trades in the saved dashboard snapshots (the baseline of later visits)
- * @param page - Page
- * @returns Trade count, 0 without a snapshot
- */
-function snapshotTradeCount(page: Page): Promise<number> {
-    return page.evaluate((key) => {
-        const stored = JSON.parse(localStorage.getItem(key) ?? '{"keys":[]}') as { keys: unknown[] };
-        return stored.keys.length;
-    }, STORAGE_KEYS.SNAPSHOT);
-}
-
 test.describe('Progressive Web App', () => {
     const network: Network = { ...FIRST_VERSION };
 
@@ -234,18 +222,6 @@ test.describe('Progressive Web App', () => {
         await page.evaluate(() => { globalThis.dispatchEvent(new Event('online')); });
         await expect(freshness).toHaveText(/^Shop data updated/);
         await expect(freshness).not.toHaveClass(/\boffline\b/);
-    });
-
-    test('saves the dashboard snapshot from the current data, not from the stored copy', async ({ page }) => {
-        await storeShopData(page);
-        await page.evaluate((key) => { localStorage.removeItem(key); }, STORAGE_KEYS.SNAPSHOT);
-
-        // The visit starts with the stored copy; the refresh that follows brings a new trade
-        startWithStoredCopy(network);
-        await page.reload();
-        await expect(page.locator('.trade-row')).toHaveCount(2);
-        await expect(page.locator('.trade-row')).toHaveCount(3);
-        await expect.poll(() => snapshotTradeCount(page)).toBe(3);
     });
 
     test('opens a cart link with the current trades, not with the stored copy', async ({ page }) => {

@@ -12,7 +12,6 @@ on:
       - 'src/valuation/**'
       - 'src/routing/**'
       - 'src/interpolation/**'
-      - 'src/dashboard/dashboard-data.ts'
       - 'src/search/deviation.ts'
       - 'src/search/query.ts'
       - 'src/search/shop-filter.ts'

@@ -41,7 +41,6 @@
             </div>
         </div>
         <div class="search-actions">
-            <button id="open-dashboard" type="button" title="Daily deals" aria-label="Toggle daily deals dashboard" class="hidden">📊</button>
             <button id="open-matrix" type="button" title="Exchange rates and flips" aria-label="Open exchange rates and flips">💱</button>
             <button id="open-cart" type="button" title="Shopping cart" aria-label="Open shopping cart">
                 🛒<span id="cart-badge" class="cart-badge hidden"></span>
@@ -54,14 +53,6 @@
     </header>
 
     <main>
-        <div id="deals-dashboard" class="deals-dashboard hidden" role="status" aria-label="Daily deals summary">
-            <div class="dashboard-header">
-                <span class="dashboard-title">📊 Since <span id="dashboard-time-ago"></span></span>
-                <button id="dismiss-dashboard" type="button" class="dashboard-dismiss" aria-label="Dismiss">✕</button>
-            </div>
-            <div id="dashboard-sections" class="dashboard-sections"></div>
-        </div>
-
         <!-- aria-rowcount and each row's aria-rowindex are kept by the virtual list; the header is row 1 -->
         <div id="table-container" role="grid" aria-label="Trade listings">
             <div id="table-header" aria-rowindex="1"></div>

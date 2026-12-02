@@ -1,7 +1,7 @@
 /**
  * `GET /new-trades` of the history Worker (ADR-034): the trades that appeared
  * in the 24 hours up to the latest snapshot and are still in stock, for the 🆕
- * highlight, the "New (24 h)" filter and the dashboard. The snapshot job
+ * highlight and the "New (24 h)" filter. The snapshot job
  * records when each trade was first seen (`trade_seen`, written only for the
  * trades that appeared or went; scripts/history/trade-seen.ts).
  *

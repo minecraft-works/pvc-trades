@@ -10,7 +10,7 @@
  * - `app/trade-rows.ts`         — clicks and keys on trade rows
  * - `app/cart-setup.ts`, `app/cart-tabs.ts` — cart dialog and its tabs
  * - `app/navigation-setup.ts`   — live navigation handlers
- * - `app/dialogs-setup.ts`      — watchlist, dashboard, shop map, header dialogs
+ * - `app/dialogs-setup.ts`      — watchlist, shop map, header dialogs
  * - `app/exchange-rates.ts`     — exchange rates dialog (loaded on demand)
  * - `app/trade-details-loader.ts` — trade details dialog (loaded on demand)
  * - `app/history-updates.ts`   — trend arrows and new trades from the history Worker (fetched on demand)
@@ -22,7 +22,7 @@
 import type { App } from './app/app.js';
 import { createCart, setupCartDialog } from './app/cart-setup.js';
 import { setupCartTabs, setupPlayerNameInput } from './app/cart-tabs.js';
-import { createDashboard, createFavorites, createShopMap, setupDialogs } from './app/dialogs-setup.js';
+import { createFavorites, createShopMap, setupDialogs } from './app/dialogs-setup.js';
 import { getElement } from './app/dom.js';
 import { createExchangeRates } from './app/exchange-rates.js';
 import { createHistoryUpdates } from './app/history-updates.js';
@@ -43,6 +43,7 @@ import { prefetchLeaflet } from './map/leaflet.js';
 import { showToast } from './rendering/toast.js';
 import { loadTradeContextMenu } from './rendering/trade-context-menu.js';
 import { cartStore, navigationStore } from './stores/index.js';
+import { removeObsoleteStorage } from './stores/obsolete-storage.js';
 
 // Collect errors from the very start; reporting starts after the first data load
 const telemetry = setupTelemetry();
@@ -79,6 +80,9 @@ function prefetchAfterLoad(app: App): void {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    // The daily deals dashboard is gone: drop the snapshots it left in localStorage
+    removeObsoleteStorage();
+
     // Handlers are created below in order; these getters are only called once they exist
     const app: App = {
         get dataLoader() { return dataLoader; },
@@ -86,7 +90,6 @@ document.addEventListener('DOMContentLoaded', () => {
         get quickSearch() { return quickSearch; },
         get renderer() { return renderer; },
         get favoritesUI() { return favoritesUI; },
-        get dashboardUI() { return dashboardUI; },
         get shopMapDialog() { return shopMapDialog; },
         get exchangeRates() { return exchangeRates; },
         get tradeDetails() { return tradeDetails; },
@@ -109,7 +112,6 @@ document.addEventListener('DOMContentLoaded', () => {
             favoritesUI.checkAlerts();
             startHistoryUpdates();
         },
-        showDashboard: (options) => { dashboardUI.show(options); },
     });
     const quickSearch = createQuickSearch(app);
     const exchangeRates = createExchangeRates(app);
@@ -130,7 +132,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // Search first: the modules below depend on it
     const search = createSearch(app);
     const favoritesUI = createFavorites(app);
-    const dashboardUI = createDashboard(app);
     const shopMapDialog = createShopMap(app);
     const renderer = createRenderer(app);
     const cart = createCart(app);
