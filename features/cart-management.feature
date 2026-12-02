@@ -46,6 +46,7 @@ Feature: Cart Management
     And I close the cart dialog
     Then the cart badge should be hidden
     And reopening the cart should show empty message
+    And the clear cart button should be hidden
 
   @cart @clear
   Scenario: Clearing the cart asks for confirmation first

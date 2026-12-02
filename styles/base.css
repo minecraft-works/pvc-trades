@@ -83,6 +83,21 @@ body {
     display: none !important;
 }
 
+/* Line icon (src/rendering/icons.ts): drawn in the text colour at any font size.
+   Clicks go to the button around it. */
+.icon {
+    display: block;
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+}
+
 /* Users who prefer reduced motion get no animations, transitions or smooth scrolling */
 @media (prefers-reduced-motion: reduce) {
     *,
@@ -104,8 +119,7 @@ body {
 }
 
 .search-input-wrapper > button:focus-visible,
-.trade-row > .col:focus-visible,
-.cart-tab:focus-visible {
+.trade-row > .col:focus-visible {
     outline-offset: -2px;
 }
 

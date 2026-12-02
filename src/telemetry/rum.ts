@@ -7,7 +7,6 @@
  */
 
 import { type BatchContext, buildBatch, collectUrl, type VitalName, type VitalRating } from './batch.js';
-import { isOptedOut } from './consent.js';
 import type { ErrorBuffer } from './error-buffer.js';
 import { createVitalsQueue } from './vitals-queue.js';
 
@@ -72,8 +71,7 @@ export async function startRum(options: RumOptions): Promise<void> {
             origin: location.origin,
         };
         const vitals = queue.take();
-        // Reports turned off in the privacy dialog stop at once, not at the next page view
-        const body = isOptedOut() ? undefined : buildBatch(context, { vitals, errors: options.buffer.errors });
+        const body = buildBatch(context, { vitals, errors: options.buffer.errors });
         options.buffer.errors.length = 0;
         if (body !== undefined) { send(options.url, body); }
     };

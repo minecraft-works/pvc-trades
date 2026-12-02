@@ -290,28 +290,6 @@
         font-size: 0.8rem;
     }
 
-    /* Cart dialog mobile */
-    #cart-dialog {
-        width: calc(100vw - 20px);
-        max-height: 90vh;
-    }
-
-    .cart-lists {
-        grid-template-columns: 1fr;
-    }
-
-    .cart-item {
-        flex-wrap: wrap;
-    }
-
-    .cart-item-controls {
-        width: 100%;
-        justify-content: flex-end;
-        padding-top: 8px;
-        border-top: 1px solid var(--color-border);
-        margin-top: 8px;
-    }
-
     /* Navigation dialog mobile responsive */
     #nav-dialog {
         width: calc(100vw - 20px);

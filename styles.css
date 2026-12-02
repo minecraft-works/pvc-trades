@@ -9,6 +9,7 @@
 @import url("leaflet/dist/leaflet.css") layer(leaflet);
 @import url("./styles/search.css") layer(layout);
 @import url("./styles/trade-table.css") layer(layout);
+@import url("./styles/dialog.css") layer(dialogs);
 @import url("./styles/cart-and-route.css") layer(dialogs);
 @import url("./styles/matrix-dialog.css") layer(dialogs);
 @import url("./styles/map-dialog.css") layer(dialogs);
@@ -19,5 +20,4 @@
 @import url("./styles/trade-details.css") layer(overlays);
 @import url("./styles/favorites.css") layer(overlays);
 @import url("./styles/toast.css") layer(overlays);
-@import url("./styles/privacy.css") layer(overlays);
 @import url("./styles/test-mode.css") layer(test);

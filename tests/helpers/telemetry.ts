@@ -13,9 +13,6 @@ import { mockConfigRoute } from './test-config.js';
 /** `telemetryUrl` of the test config: the host the default telemetry mock answers */
 export const TELEMETRY_URL = 'https://pvc-telemetry.minecraft-works.workers.dev/';
 
-/** The localStorage key and value that turn reports off (STORAGE_KEYS.TELEMETRY) */
-export const OPT_OUT = { key: 'shop-trades-telemetry', value: 'off' };
-
 /** The reporter chunk: `src/telemetry/rum.ts` on the dev server, `assets/rum-<hash>.js` in a build */
 const REPORTER_CHUNK = /\/rum[.-][^/]*$/;
 

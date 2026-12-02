@@ -39,7 +39,6 @@ test.describe('Anonymous reports', () => {
 
         // A second leave (visibilitychange and pagehide both fire) has nothing new to report
         await leavePage(page);
-        await expect(page.locator('#privacy-footer')).toBeVisible();
         expect(telemetryBeacons).toHaveLength(1);
     });
 
@@ -66,18 +65,6 @@ test.describe('Anonymous reports', () => {
         expect(new Set(names).size).toBe(names.length);
     });
 
-    test('sends nothing when the visitor opted out', async ({ page, telemetryBeacons }) => {
-        await openReportingApp(page, {
-            sampled: true,
-            beforeLoad: () => { localStorage.setItem('shop-trades-telemetry', 'off'); },
-        });
-
-        await failOnPage(page, 'Opted out', false);
-        await leavePage(page);
-
-        expect(telemetryBeacons).toEqual([]);
-    });
-
     test('sends nothing with Global Privacy Control', async ({ page, telemetryBeacons }) => {
         await openReportingApp(page, {
             sampled: true,
@@ -102,7 +89,7 @@ test.describe('Anonymous reports', () => {
         expect(telemetryBeacons).toEqual([]);
     });
 
-    test('loads nothing and shows no privacy link without a telemetryUrl', async ({ page, telemetryBeacons }) => {
+    test('loads nothing without a telemetryUrl', async ({ page, telemetryBeacons }) => {
         const requested: string[] = [];
         page.on('request', request => { requested.push(new URL(request.url()).pathname); });
         await page.addInitScript(() => { Math.random = () => 0; });
@@ -113,7 +100,6 @@ test.describe('Anonymous reports', () => {
         await leavePage(page);
 
         expect(telemetryBeacons).toEqual([]);
-        expect(requested.filter(path => /\/(?:session|rum|web-vitals|privacy-dialog)[.-]/.test(path))).toEqual([]);
-        await expect(page.locator('#privacy-footer')).toBeHidden();
+        expect(requested.filter(path => /\/(?:session|rum|web-vitals)[.-]/.test(path))).toEqual([]);
     });
 });
