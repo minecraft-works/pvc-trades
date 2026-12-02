@@ -93,7 +93,7 @@
 }
 
 .trade-row:hover > .col:not(.add-to-cart-btn) {
-    background: #333;
+    background: var(--color-bg-hover);
 }
 
 /* Rows picked with Ctrl/Shift+click or the keyboard, for copying */
@@ -221,7 +221,7 @@
     font-size: 0.75rem;
     text-align: right;
     font-weight: 600;
-    color: #888;
+    color: var(--color-text-subtle);
 }
 
 .col.dev.good-deal {
@@ -250,7 +250,7 @@
 
 .col.coord {
     font-size: 0.75rem;
-    color: #888;
+    color: var(--color-text-subtle);
     font-family: monospace;
     text-align: right;
 }
@@ -290,9 +290,7 @@ mark {
     grid-column: 1 / -1;
     text-align: center;
     padding: 60px 20px;
-
-    /* #888 on the page background: 5.3:1, readable for body text */
-    color: #888;
+    color: var(--color-text-subtle);
 }
 
 .no-results h2 {
