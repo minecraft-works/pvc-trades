@@ -6,7 +6,6 @@
  */
 
 import { formatQuantity } from './formatting.js';
-import { formatUnitPrice } from './search/query.js';
 import type { Trade } from './types.js';
 import { describeItemStack } from './valuation/item-identity.js';
 
@@ -71,19 +70,4 @@ export function getCostDisplayInfo(trade: Readonly<Pick<Trade, 'item1' | 'item2'
         costName: [first.name, ...remainingNames].join(' + '),
         costTitle: formatTradeCost(trade),
     };
-}
-
-/**
- * Per-item price for the cost cell's badge. Only given for single-item costs
- * (a shulker of one kind counts as its contents) when more than one item is
- * received; otherwise the cost column already is the per-item price.
- * @param trade - Trade
- * @param displayAmount - Number of items received (shulker contents counted)
- * @returns The price text, e.g. "2 each", or an empty string for no badge
- */
-export function getUnitPriceText(trade: Readonly<Pick<Trade, 'item1' | 'item2'>>, displayAmount: number): string {
-    const [cost, ...rest] = getCostParts(trade);
-    // Mixed shulkers keep their own name, so the badge would be meaningless
-    if (!cost || rest.length > 0 || displayAmount <= 1 || cost.name.includes('(')) { return ''; }
-    return formatUnitPrice(cost.amount, displayAmount);
 }

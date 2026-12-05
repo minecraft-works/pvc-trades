@@ -7,7 +7,6 @@ import type { Trade } from '../types.js';
 import {
     buildSearchHref,
     collectItemNames,
-    formatUnitPrice,
     parseExactQuery,
     pickBestPerItem,
     rankSuggestions,
@@ -64,23 +63,6 @@ describe('rankSuggestions', () => {
     test('respects the limit and ignores empty queries', () => {
         expect(rankSuggestions(names, 'd', 2)).toHaveLength(2);
         expect(rankSuggestions(names, '  ', 5)).toEqual([]);
-    });
-});
-
-describe('formatUnitPrice', () => {
-    test('shows cost per item when one item costs at least one unit', () => {
-        expect(formatUnitPrice(5, 2)).toBe('2.5 each');
-        expect(formatUnitPrice(1000, 3)).toBe('333 each');
-    });
-
-    test('shows items per cost unit when items are cheaper than one unit', () => {
-        expect(formatUnitPrice(1, 16)).toBe('16 for 1');
-        expect(formatUnitPrice(3, 64)).toBe('21.33 for 1');
-    });
-
-    test('is empty for invalid amounts', () => {
-        expect(formatUnitPrice(0, 5)).toBe('');
-        expect(formatUnitPrice(5, 0)).toBe('');
     });
 });
 

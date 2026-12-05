@@ -35,7 +35,7 @@ import { setupShare } from './app/share-setup.js';
 import { setupTelemetry } from './app/telemetry-setup.js';
 import { createTradeDetailsLoader } from './app/trade-details-loader.js';
 import { setupTradeRows } from './app/trade-rows.js';
-import { updateCartBadge } from './cart/index.js';
+import { refreshCartButtonStates, updateCartBadge } from './cart/index.js';
 import { QUICK_SEARCH } from './constants.js';
 import { createDataLoaderHandler } from './data-loader/index.js';
 import { debugNavigation } from './debug.js';
@@ -126,6 +126,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Register cart change listener before loading
     cartStore.onChange(updateCartBadge);
+    cartStore.onChange(refreshCartButtonStates);
     cartStore.load();
     navigationStore.loadProgress();
     navigationStore.loadMode();

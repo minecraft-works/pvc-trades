@@ -197,15 +197,13 @@ test.describe('CSS Layout - Mobile Responsiveness', () => {
             return {
                 display: style.display,
                 justifyContent: style.justifyContent,
-                fontFamily: style.fontFamily,
                 textAlign: style.textAlign
             };
         });
 
-        // Should be right-aligned with flex layout and monospace font
+        // Should be right-aligned with flex layout
         expect(styles.display).toBe('flex');
         expect(['flex-end', 'flow-end']).toContain(styles.justifyContent);
-        expect(styles.fontFamily).toContain('monospace');
         expect(styles.textAlign).toBe('right');
     });
 

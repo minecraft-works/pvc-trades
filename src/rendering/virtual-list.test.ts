@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { getVisibleRange } from './virtual-list.js';
+import { alignToDevicePixels, getVisibleRange, snapToDevicePixels } from './virtual-list.js';
 
 const base = { viewportHeight: 640, rowHeight: 32, count: 1000, overscan: 10 };
 
@@ -19,5 +19,29 @@ describe('getVisibleRange', () => {
 
     test('scrolled past a list that shrank renders nothing', () => {
         expect(getVisibleRange({ ...base, count: 5, offset: 3200 })).toEqual({ start: 5, end: 5 });
+    });
+});
+
+describe('snapToDevicePixels', () => {
+    test('rounds up to a whole number of device pixels', () => {
+        expect(snapToDevicePixels(32, 1.1) * 1.1).toBeCloseTo(36, 9);
+        expect(snapToDevicePixels(32, 1)).toBe(32);
+        expect(snapToDevicePixels(32, 1.25)).toBe(32);
+    });
+
+    test('leaves an unusable height or scale alone', () => {
+        expect(snapToDevicePixels(32, 0)).toBe(32);
+        expect(snapToDevicePixels(0, 2)).toBe(0);
+    });
+});
+
+describe('alignToDevicePixels', () => {
+    test('moves an edge between two device pixels down onto the next one', () => {
+        expect((181.5 / 1.1 + alignToDevicePixels(181.5 / 1.1, 1.1)) * 1.1).toBeCloseTo(182, 9);
+    });
+
+    test('leaves an edge that is on a device pixel', () => {
+        expect(alignToDevicePixels(100, 1)).toBe(0);
+        expect(alignToDevicePixels(40 / 1.25, 1.25)).toBe(0);
     });
 });

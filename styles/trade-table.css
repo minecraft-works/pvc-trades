@@ -16,15 +16,19 @@
     gap: 2px 0;
 }
 
-/* Results container for virtual scroller */
+/* Results container for virtual scroller; the margin is the gap under the header */
 #results {
     display: block;
+    position: relative; /* The virtual list moves it onto a whole device pixel with `top` */
+    margin-top: 2px;
 }
 
 /* Each trade row is its own grid with matching columns */
 .trade-row {
     display: grid;
-    margin-top: 2px; /* Gap between rows (was grid gap before) */
+
+    /* Set by the virtual list: the natural height, in whole device pixels */
+    height: var(--row-height, auto);
 
     /* Match header's column definition exactly: star, #, name, #, name, deal, stock, dist, cart */
     grid-template-columns: 28px 45px minmax(100px, 1fr) 50px minmax(100px, 1fr) 70px 84px 76px 36px;
@@ -85,6 +89,11 @@
     /* A whole number of pixels: with `normal` the row is 29.6px tall, which lands
        between device pixels at 125% scaling and makes the gaps uneven */
     line-height: 22px;
+
+    /* The gap between rows is a transparent border inside the row: a margin between
+       two rows alternates between two sizes at some zoom levels */
+    border-bottom: 2px solid transparent;
+    background-clip: padding-box;
 }
 
 .trade-row > .col:first-child {
@@ -93,18 +102,18 @@
 }
 
 .trade-row:hover > .col:not(.add-to-cart-btn) {
-    background: var(--color-bg-hover);
+    background-color: var(--color-bg-hover);
 }
 
 /* Rows picked with Ctrl/Shift+click or the keyboard, for copying */
 .trade-row.selected > .col:not(.add-to-cart-btn) {
-    background: color-mix(in srgb, var(--color-accent) 16%, var(--color-bg-secondary));
+    background-color: color-mix(in srgb, var(--color-accent) 16%, var(--color-bg-secondary));
 }
 
 .trade-row.selected::after {
     content: '';
     position: absolute;
-    inset: 0;
+    inset: 0 0 2px;
     border: 1px solid var(--color-accent);
     border-radius: 4px;
     pointer-events: none;
@@ -118,7 +127,7 @@
 }
 
 .trade-row.new-item > .col {
-    background: color-mix(in srgb, var(--color-accent) 6%, var(--color-bg-secondary));
+    background-color: color-mix(in srgb, var(--color-accent) 6%, var(--color-bg-secondary));
 }
 
 @keyframes new-item-pulse {
@@ -133,11 +142,12 @@
 
 .col {
     font-size: 0.9rem;
+
+    /* Digits all the same width, so the numbers line up in their columns */
+    font-variant-numeric: tabular-nums;
 }
 
 .col.cost-amt, .col.result-amt {
-    font-weight: 600;
-    font-family: monospace;
     text-align: right;
 }
 
@@ -209,14 +219,11 @@
 }
 
 .col.stock {
-    font-size: 0.8rem;
     text-align: right;
 }
 
 .col.dev {
-    font-size: 0.75rem;
     text-align: right;
-    font-weight: 600;
     color: var(--color-text-subtle);
 }
 
@@ -235,7 +242,6 @@
 
 /* Cross-currency estimate (ADR-019): shown, but visibly less certain */
 .col.dev.deal-estimate {
-    font-weight: 400;
     font-style: italic;
 }
 
@@ -246,25 +252,17 @@
 }
 
 .col.coord {
-    font-size: 0.75rem;
-    color: var(--color-text-subtle);
-    font-family: monospace;
+    color: var(--color-text-muted);
     text-align: right;
 }
 
 .col.distance {
-    font-size: 0.7rem;
     justify-content: flex-end;
 }
 
 .col.distance-header {
     justify-content: flex-end;
     text-transform: uppercase;
-}
-
-/* No world column: a Nether shop's distance is in the Nether's colour (the tooltip names the world) */
-.trade-row[data-world*="nether" i] > .col.distance {
-    color: var(--color-nether);
 }
 
 .stock.in-stock {
@@ -391,33 +389,56 @@ mark {
     font-weight: 600;
     border: none;
     border-radius: 0 4px 4px 0;
-    background: transparent;
+
+    /* Background colours only, so the row's `background-clip` keeps the gap under it clear */
+    background-color: transparent;
     color: var(--color-text-dimmed);
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s, color 0.15s;
 }
 
 .add-to-cart-btn:hover {
-    background: rgb(255 255 255 / 10%);
+    background-color: rgb(255 255 255 / 10%);
     color: var(--color-text-muted);
 }
 
 .add-to-cart-btn.in-cart {
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    background-color: color-mix(in srgb, var(--color-accent) 12%, transparent);
     color: var(--color-accent);
 }
 
 .add-to-cart-btn.in-cart:hover {
-    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+    background-color: color-mix(in srgb, var(--color-accent) 22%, transparent);
 }
 
-.add-to-cart-btn.added {
-    animation: cart-pop 0.2s ease-out;
+/* How many are in the cart: a count beside the +, like the cart button's badge */
+.add-to-cart-btn[data-qty] {
+    gap: 3px;
 }
 
-@keyframes cart-pop {
+.add-to-cart-btn[data-qty]::before {
+    content: attr(data-qty);
+    min-width: 14px;
+    height: 14px;
+    padding: 0 3px;
+    border-radius: 7px;
+    background: var(--color-accent);
+    color: var(--color-bg);
+    font-size: 0.6rem;
+    font-weight: 700;
+    line-height: 14px;
+    text-align: center;
+    box-sizing: border-box;
+}
+
+/* The ★ and + at the ends of a row pop their glyph when clicked (flashRowButton) */
+.col.added .row-glyph {
+    animation: glyph-pop 0.2s ease-out;
+}
+
+@keyframes glyph-pop {
     0% { transform: scale(1); }
-    50% { transform: scale(1.2); }
+    50% { transform: scale(1.4); }
     100% { transform: scale(1); }
 }
 

@@ -44,15 +44,19 @@
     width: 100%;
     height: 100%;
     font-size: 0.9rem;
-    border: none;
+
+    /* Only the gap under the row is a border (see .trade-row > .col); this layer wins over it */
+    border: 0 solid transparent;
+    border-bottom-width: 2px;
     color: var(--color-text-dimmed);
     cursor: pointer;
-    transition: color 0.15s, transform 0.15s;
+    transition: background-color 0.15s, color 0.15s;
 }
 
+/* Hover like the cart button at the other end of the row */
 .favorite-star:hover {
-    color: var(--color-text);
-    transform: scale(1.1);
+    background-color: rgb(255 255 255 / 10%);
+    color: var(--color-text-muted);
 }
 
 .favorite-star.active {
@@ -61,7 +65,7 @@
 
 /* A watched row: a pale oak bar on a slightly raised grey */
 .trade-row.favorite > .col {
-    background: color-mix(in srgb, var(--color-accent) 4%, var(--color-bg-secondary));
+    background-color: color-mix(in srgb, var(--color-accent) 4%, var(--color-bg-secondary));
 }
 
 .trade-row.favorite::before {
@@ -69,7 +73,7 @@
     position: absolute;
     left: 0;
     top: 0;
-    bottom: 0;
+    bottom: 2px;
     width: 2px;
     background: var(--color-accent);
     border-radius: 3px 0 0 3px;
