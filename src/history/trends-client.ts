@@ -65,7 +65,7 @@ export interface TrendsAnswer extends TrendsUpdate, SnapshotAnswer {}
  * @returns Direction, text and label, or undefined while steady
  *
  * @example
- * toRowTrend(-12.3) // { direction: 'down', percent: 12, text: '▼12%', label: 'Price down 12 % in the last hour – show price history' }
+ * toRowTrend(-12.3) // { direction: 'down', percent: 12, text: '▼12%', label: 'Cheapest price down 12 % in the last hour – show price history' }
  */
 export function toRowTrend(changePct: number, window: PriceWindow = '1h'): RowTrend | undefined {
     if (Math.abs(changePct) < PRICE_TRENDS.FLAT_PCT) { return undefined; }
@@ -75,7 +75,7 @@ export function toRowTrend(changePct: number, window: PriceWindow = '1h'): RowTr
         direction,
         percent,
         text: `${ARROWS[direction]}${String(percent)}%`,
-        label: `Price ${direction} ${String(percent)} % in ${WINDOW_WORDS[window]} – show price history`,
+        label: `Cheapest price ${direction} ${String(percent)} % in ${WINDOW_WORDS[window]} – show price history`,
     };
 }
 

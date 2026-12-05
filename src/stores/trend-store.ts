@@ -11,8 +11,9 @@
  * @module stores/trend-store
  */
 
+import { PRICE_TRENDS } from '../constants.js';
 import type { TrendHistory } from '../search/price-window-availability.js';
-import type { PriceWindow, RowTrend, Trade } from '../types.js';
+import type { PairPrices, PriceWindow, RowTrend, Trade } from '../types.js';
 import { getPairKey, getPairPrice } from '../valuation/item-identity.js';
 
 /** Trend per pair key (`getPairKey()`), per window */
@@ -24,6 +25,10 @@ export const NO_TRENDS: WindowTrends = { '1h': new Map(), '24h': new Map(), '7d'
 /** Holds the trend arrows per window and pair key */
 class TrendStore {
     private trends: WindowTrends = NO_TRENDS;
+
+    /** In-stock prices per pair of the current shop data, and each pair's cheapest price once asked for */
+    private market: PairPrices = new Map();
+    private readonly cheapest = new Map<string, number>();
 
     /** Snapshot time of the trends (unix seconds), undefined without any */
     snapshot: number | undefined;
@@ -68,15 +73,53 @@ class TrendStore {
     }
 
     /**
-     * The trend of a trade's pair, the same pair the trade details chart
+     * The trend of a trade's pair, whichever offer of the pair it is: what
+     * the trade details show, since they are about the pair
      * @param trade - Trade
      * @param window - Window
      * @returns The trend, or undefined for multi-cost trades and pairs without one
      */
-    forTrade(trade: Trade, window: PriceWindow): RowTrend | undefined {
+    forPair(trade: Trade, window: PriceWindow): RowTrend | undefined {
         if (!this.has(window)) { return undefined; }
         const pair = getPairPrice(trade);
         return pair && this.get(getPairKey(pair.resultName, pair.costName), window);
+    }
+
+    /**
+     * The trend a trade's row shows: the pair's cheapest price moved, so only
+     * the offers at that price carry it (a dearer offer of the pair did not
+     * get cheaper or dearer, so it shows nothing and the price change filter
+     * leaves it out)
+     * @param trade - Trade
+     * @param window - Window
+     * @returns The trend, or undefined for dearer offers, multi-cost trades and pairs without one
+     */
+    forTrade(trade: Trade, window: PriceWindow): RowTrend | undefined {
+        const trend = this.forPair(trade, window);
+        const pair = trend && getPairPrice(trade);
+        if (!trend || !pair) { return undefined; }
+        const cheapest = this.cheapestOf(getPairKey(pair.resultName, pair.costName));
+        return cheapest !== undefined && pair.price <= cheapest * (1 + PRICE_TRENDS.SAME_PRICE_TOLERANCE) ? trend : undefined;
+    }
+
+    /**
+     * Tell the store the in-stock prices of the current shop data, to know each pair's cheapest price
+     * @param pairPrices - Prices per pair, in base units
+     */
+    setMarket(pairPrices: PairPrices): void {
+        this.market = pairPrices;
+        this.cheapest.clear();
+    }
+
+    private cheapestOf(pairKey: string): number | undefined {
+        let cheapest = this.cheapest.get(pairKey);
+        if (cheapest === undefined) {
+            const prices = this.market.get(pairKey)?.map(entry => entry.price) ?? [];
+            if (prices.length === 0) { return undefined; }
+            cheapest = Math.min(...prices);
+            this.cheapest.set(pairKey, cheapest);
+        }
+        return cheapest;
     }
 
     /**

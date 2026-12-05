@@ -73,7 +73,7 @@ export function createPriceChangeSubmenu(deps: PriceChangeMenuDeps): Submenu {
             spokenDetail,
             label: window?.label ?? change.window,
             detail: note ?? count.toLocaleString(),
-            actionLabel: `Only trades whose price ${direction?.verb ?? ''}`,
+            actionLabel: `Only the cheapest offers, whose price ${direction?.verb ?? ''}`,
             tone: 'how',
             empty: note === undefined && count === 0,
             disabled: note !== undefined,
