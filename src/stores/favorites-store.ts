@@ -111,6 +111,16 @@ export class FavoritesStore {
     }
 
     /**
+     * Remove every item from favorites
+     */
+    clear(): void {
+        if (this._items.size === 0) { return; }
+        this._items.clear();
+        this._save();
+        this._notifyChange();
+    }
+
+    /**
      * Change the alert setting of an existing favorite, then save and notify (ADR-035)
      * @param itemName Item name (case-insensitive); an item not watched is ignored
      * @param changes Fields to change: `alert` on/off

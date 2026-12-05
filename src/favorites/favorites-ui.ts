@@ -16,13 +16,28 @@ import { loadOnce } from '../app/load-once.js';
 import type { FavoritesStore } from '../stores/favorites-store.js';
 import type { AlertDataSource } from './alert-notifier.js';
 
+/** Items of a watchlist opened from a link; it stands in for the user's own while the filter is on */
+let sharedWatchlist: ReadonlySet<string> | undefined;
+
 /**
- * Check if favorites filter is active (standalone utility - no dependencies)
+ * Check if favorites filter is active (standalone utility - no dependencies).
+ * A shared watchlist only lives while the filter is on, so turning the filter
+ * off drops it.
  * @returns True if the favorites column header is active (filter is on)
  */
 export function isFavoritesFilterActive(): boolean {
     const headerStar = document.querySelector('.fav-col-header');
-    return headerStar?.classList.contains('active') ?? false;
+    const active = headerStar?.classList.contains('active') ?? false;
+    if (!active) { sharedWatchlist = undefined; }
+    return active;
+}
+
+/**
+ * The shared watchlist the filter shows, if one was opened from a link
+ * @returns The lower-case item names, or undefined for the user's own watchlist
+ */
+export function getSharedWatchlist(): ReadonlySet<string> | undefined {
+    return sharedWatchlist;
 }
 
 /**
@@ -55,6 +70,14 @@ export interface FavoritesUIHandler {
     loadDialog: () => Promise<unknown>;
     /** Check the watchlist price alerts after the shop data changed (loads the dialog's code first) */
     checkAlerts: () => void;
+    /** How many items are watched */
+    count: () => number;
+    /** Stop watching every item */
+    clearAll: () => void;
+    /** Show only the items of a watchlist opened from a link, in place of the user's own */
+    showSharedWatchlist: (names: readonly string[]) => void;
+    /** Watch all these items too */
+    addAll: (names: readonly string[]) => void;
 }
 
 /**
@@ -125,12 +148,38 @@ export function createFavoritesUIHandler(dependencies: FavoritesUIDependencies):
         });
     }
 
+    function setFilter(on: boolean): void {
+        document.querySelector('.fav-col-header')?.classList.toggle('active', on);
+        triggerSearch();
+    }
+
+    function clearAll(): void {
+        favoritesStore.clear();
+        afterChange();
+    }
+
+    function showSharedWatchlist(names: readonly string[]): void {
+        sharedWatchlist = new Set(names);
+        setFilter(true);
+    }
+
+    function addAll(names: readonly string[]): void {
+        // The user's own list takes over from the shared one
+        sharedWatchlist = undefined;
+        for (const name of names) { favoritesStore.add(name); }
+        afterChange();
+    }
+
     return {
         updateFavoritesBadge,
         setupFavoritesDialog,
         toggleFavorite,
         openWatchlist,
         loadDialog,
+        clearAll,
+        showSharedWatchlist,
+        addAll,
+        count: () => favoritesStore.getAll().length,
         // A failed load is retried at the next data change
         checkAlerts: () => void loadDialog().then(dialog => { dialog.checkAlerts(); }).catch(() => { /* see above */ }),
     };
