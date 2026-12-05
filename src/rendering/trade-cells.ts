@@ -15,6 +15,7 @@ import { getRealStock, isAdminShop } from '../search/shop-filter.js';
 import { highlightSegments } from '../search/text-match.js';
 import { getCostDisplayInfo, getUnitPriceText } from '../trade-cost.js';
 import type { FilterResult, Item, RowTrend, Trade } from '../types.js';
+import { icon } from './icons.js';
 
 /** How the deal column shows a trade's price compared with other shops */
 export interface DealDisplay {
@@ -130,7 +131,7 @@ function itemHasDetails(item: Item): boolean {
  */
 function infoButton(items: readonly (Item | undefined)[], side: 'result' | 'cost'): TemplateResult | typeof nothing {
     return items.some(item => item !== undefined && itemHasDetails(item))
-        ? html`<button class="info-icon" data-info="${side}" title="View details">ℹ</button>`
+        ? html`<button class="info-icon" data-info="${side}" title="View details" aria-label="View details">${icon('info')}</button>`
         : nothing;
 }
 

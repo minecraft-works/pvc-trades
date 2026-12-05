@@ -32,7 +32,7 @@
                 <input type="text" id="searchWant" placeholder="Buying..." autofocus aria-keyshortcuts="/ Control+F Alt+ArrowDown" title="Click or Alt+↓: categories, shops and filters · Tab: go to Paying · Esc: clear · ↓: suggestions or results · / or Ctrl+F: jump here · Alt+1…4: filters">
                 <button id="clear-search-want" type="button" class="clear-search-btn hidden" title="Clear search" aria-label="Clear buying search"><svg class="field-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
             </div>
-            <button id="swap-search" type="button" title="Swap search terms and categories" aria-label="Swap search terms and categories">⇄</button>
+            <button id="swap-search" type="button" title="Swap search terms and categories" aria-label="Swap search terms and categories"><span data-icon="swap"></span></button>
             <div class="search-input-wrapper">
                 <label for="searchGive" class="visually-hidden">Search by cost item</label>
                 <input type="text" id="searchGive" placeholder="Paying..." aria-keyshortcuts="Alt+ArrowDown" title="Click or Alt+↓: categories · Esc: clear · ↓: suggestions or results · Quote a name (&quot;emerald&quot;) for an exact match">
@@ -40,12 +40,12 @@
             </div>
         </div>
         <div class="search-actions">
-            <button id="open-matrix" type="button" title="Exchange rates and flips" aria-label="Open exchange rates and flips">💱</button>
+            <button id="open-matrix" type="button" title="Exchange rates and flips" aria-label="Open exchange rates and flips"><span data-icon="trend"></span></button>
             <button id="open-watchlist" type="button" title="Watchlist: price drop alerts for the items you watch" aria-label="Open watchlist">
-                ⭐<span id="favorites-badge" class="favorites-badge hidden"></span>
+                <span data-icon="star"></span><span id="favorites-badge" class="favorites-badge hidden"></span>
             </button>
             <button id="open-cart" type="button" title="Shopping cart" aria-label="Open shopping cart">
-                🛒<span id="cart-badge" class="cart-badge hidden"></span>
+                <span data-icon="cart"></span><span id="cart-badge" class="cart-badge hidden"></span>
             </button>
         </div>
         <div class="search-meta">
@@ -78,10 +78,10 @@
         <div id="nav-dialog-map-container"></div>
         <div id="nav-shop-tooltip" class="nav-shop-tooltip hidden"></div>
         <div id="nav-dialog-distance" class="nav-dialog-distance"></div>
-        <button id="nav-follow-toggle" class="nav-follow-toggle" aria-label="Toggle auto-follow" title="Auto-follow enabled">🎯</button>
+        <button id="nav-follow-toggle" class="nav-follow-toggle" aria-label="Toggle auto-follow" title="Auto-follow enabled"><span data-icon="target"></span></button>
         <div id="nav-view-controls" class="nav-view-controls">
-            <button id="nav-view-mode-toggle" class="nav-view-mode-toggle" aria-label="Toggle auto/manual view world" title="Auto view: follows player world">🔄</button>
-            <button id="nav-world-toggle" class="nav-world-toggle" aria-label="Toggle overworld/nether view" title="View: Overworld">🌍</button>
+            <button id="nav-view-mode-toggle" class="nav-view-mode-toggle" aria-label="Toggle auto/manual view world" title="Auto view: follows player world"><span data-icon="refresh"></span></button>
+            <button id="nav-world-toggle" class="nav-world-toggle" aria-label="Toggle overworld/nether view" title="View: Overworld"><span data-icon="globe"></span></button>
         </div>
         <button id="close-nav" aria-label="Stop navigation">&times;</button>
     </dialog>

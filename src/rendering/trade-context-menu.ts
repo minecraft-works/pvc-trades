@@ -1,7 +1,8 @@
 /**
  * Right-click menu on a trade row: copy the shop's coordinates, a sentence
- * about the trade that can be pasted in chat, or an advertisement. On a
- * selected row the menu acts on every selected trade. The menu itself
+ * about the trade that can be pasted in chat, or an advertisement, and open
+ * the Minecraft Wiki page of its items. On a selected row the menu acts on
+ * every selected trade. The menu itself
  * (trade-context-menu-view.ts) loads on first use or when prefetched.
  *
  * @module rendering/trade-context-menu

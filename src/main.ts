@@ -40,6 +40,7 @@ import { QUICK_SEARCH } from './constants.js';
 import { createDataLoaderHandler } from './data-loader/index.js';
 import { debugNavigation } from './debug.js';
 import { prefetchLeaflet } from './map/leaflet.js';
+import { hydrateIcons } from './rendering/icons.js';
 import { showToast } from './rendering/toast.js';
 import { loadTradeContextMenu } from './rendering/trade-context-menu.js';
 import { cartStore, navigationStore } from './stores/index.js';
@@ -82,6 +83,7 @@ function prefetchAfterLoad(app: App): void {
 document.addEventListener('DOMContentLoaded', () => {
     // The daily deals dashboard is gone: drop the snapshots it left in localStorage
     removeObsoleteStorage();
+    hydrateIcons();
 
     // Handlers are created below in order; these getters are only called once they exist
     const app: App = {

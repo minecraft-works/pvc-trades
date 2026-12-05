@@ -248,7 +248,6 @@ Then('the view should switch to overworld', async ({ page }) => {
 Then('the world toggle button should show nether active', async ({ page }) => {
     const toggle = page.locator(SELECTOR_WORLD_TOGGLE);
     await expect(toggle).toHaveAttribute('data-world', 'the_nether');
-    await expect(toggle).toHaveText('🔥');
 });
 
 Then('the view should remain on overworld', async ({ page }) => {

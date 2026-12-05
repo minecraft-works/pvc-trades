@@ -75,6 +75,7 @@ src/
 ├── trade-key.ts         Pure: getTradeKey(), the stable identity of a trade
 ├── trade-cost.ts        Pure: cost parts and text, price per item
 ├── trade-share.ts       Pure: coordinates, chat sentence, advert text for selected trades
+├── wiki-link.ts         Pure: Minecraft Wiki links for a trade's items
 ├── types.ts             Types and zod schemas
 ├── constants.ts         Storage keys, CSS classes, selectors, thresholds (all in the initial bundle)
 ├── debug.ts             Namespaced debug loggers (see Debugging)
