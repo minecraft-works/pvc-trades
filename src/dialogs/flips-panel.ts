@@ -7,11 +7,12 @@
 
 import { html, type TemplateResult } from 'lit-html';
 
+import { currencyDisplayName, formatAmount } from '../formatting.js';
 import { replaceContent } from '../rendering/render.js';
 import { getCostParts } from '../trade-cost.js';
 import type { Trade } from '../types.js';
 import type { Flip, FlipLeg } from '../valuation/flips.js';
-import { currencyDisplayName, formatAmount, presentAmount } from '../valuation/rate-presentation.js';
+import { presentAmount } from '../valuation/rate-presentation.js';
 
 /** Most flips listed; the rest are rarely worth a trip */
 const MAX_FLIPS_SHOWN = 50;

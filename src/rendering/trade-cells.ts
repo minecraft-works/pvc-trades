@@ -160,6 +160,9 @@ function getDistanceTitle(t: Trade): string {
     return `X: ${t.x}, Y: ${t.y}, Z: ${t.z}${WORLD_NOTES[getWorldId(t.world)] ?? ''}${getShopTitle(t)}`;
 }
 
+/** Tooltip of a full chest's stock and deal cells (ADR-038) */
+export const CHEST_FULL_TITLE = 'Chest full: the shop can\'t take your payment. Not counted in prices.';
+
 /**
  * Build the content of a trade row
  * @param result - Filter result containing trade and match data
@@ -175,10 +178,13 @@ export function buildTradeRowTemplate(result: FilterResult, view: TradeRowView):
     const costDisplay = highlight(withoutLeadingSize(costName, getItemFacts(t.item1).size), matchCost ? view.giveRegex : undefined);
     const costItems = [t.item1, t.item2];
     const { devClass, devText, dealTitle } = view.deal;
-    const stockClass = t.displayStock === 0 ? 'no-stock' : 'in-stock';
+    // A full chest (ADR-038) shows "Full" in the sold-out colour
+    const full = t.chestFull === true;
+    const stockClass = t.displayStock === 0 || full ? 'no-stock' : 'in-stock';
     // Admin shops report a placeholder: their stock is unlimited
     const realStock = getRealStock(t);
-    const stockTitle = realStock === undefined ? 'Admin shop: unlimited stock' : nothing;
+    let stockTitle: string | typeof nothing = realStock === undefined ? 'Admin shop: unlimited stock' : nothing;
+    if (full) { stockTitle = CHEST_FULL_TITLE; }
     const starTitle = view.isFavorite ? 'Stop watching' : 'Watch: alert when its price drops';
 
     return html`
@@ -188,7 +194,7 @@ export function buildTradeRowTemplate(result: FilterResult, view: TradeRowView):
         <span class="col cost-amt" role="gridcell">${costAmt}</span>
         <span class="col cost-name" role="gridcell" title="${costTitle}">${getFactBadge(costItems, 'size')}<span class="name-text">${costDisplay}</span>${getFactBadge(costItems, 'restriction')}${infoButton(costItems, 'cost')}${getUnitPrice(t, displayAmount)}</span>
         <span class="col dev ${devClass}" role="gridcell" title="${dealTitle}">${devText}</span>
-        <span class="col stock ${stockClass}" role="gridcell" title=${stockTitle}>${realStock ?? '∞'}</span>
+        <span class="col stock ${stockClass}" role="gridcell" title=${stockTitle}>${full ? 'Full' : realStock ?? '∞'}</span>
         <span class="col coord distance" role="gridcell" title="${getDistanceTitle(t)}">${Math.round(getOverworldDistanceFromOrigin(t))}</span>
         <button class="col add-to-cart-btn${view.inCartClass}" role="gridcell" data-trade-key="${view.tradeKey}" title="Add to cart (+ on a focused row)" aria-label="Add ${t.resultName} to cart" @click=${view.onCartClick}>+</button>
     `;

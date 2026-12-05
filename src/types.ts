@@ -184,6 +184,11 @@ export interface Trade {
     readonly shopName?: string | undefined;
     /** Player who owns the shop, if known */
     readonly shopOwner?: string | undefined;
+    /**
+     * The shop's chest is full: what it sells fills every slot, so the game
+     * refuses payment. Shown, but left out of prices, deals and alerts (ADR-038)
+     */
+    readonly chestFull?: boolean | undefined;
 }
 
 export interface FilterResult {
@@ -416,6 +421,21 @@ export const FavoriteItemSchema = z.looseObject({
 });
 
 /**
+ * The cheaper currency an offer was compared with, when another currency is
+ * the yardstick of its Deal % (ADR-037)
+ */
+export interface DealYardstick {
+    /** Lowercase valuation name of the currency */
+    readonly currency: string;
+    /** What one unit usually costs in that currency, in emeralds at the exchange rate */
+    readonly value: number;
+    /** What one unit costs in this offer, in emeralds at the exchange rate */
+    readonly offerValue: number;
+    /** How much dearer the item usually is in the offer's own currency (at least `PRICE_GRAPH.MIN_SWITCH_GAP`) */
+    readonly gap: number;
+}
+
+/**
  * Result of a deviation calculation.
  * Lives in types.ts to avoid a circular dependency between stores and search.
  */
@@ -428,8 +448,14 @@ export interface DeviationResult {
     readonly text: string;
     /** True if good deal (negative deviation), false if bad, undefined if neutral */
     readonly isGood: boolean | undefined;
-    /** What the price was compared with: same-currency listings, or an estimate across currencies (ADR-019) */
-    readonly basis?: 'same-currency' | 'cross-currency';
+    /**
+     * `market`: backed by enough independent shops of the offer's own market
+     * (and of the yardstick's); `estimate`: a thin market leaning on the price
+     * graph or on emerald values, shown as "≈" and never a deal (ADR-019, ADR-037)
+     */
+    readonly basis?: 'market' | 'estimate';
+    /** The cheaper currency the offer was compared with, if not its own */
+    readonly yardstick?: DealYardstick;
 }
 
 // ============================================================================

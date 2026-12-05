@@ -1,0 +1,15 @@
+Feature: Deal % across currencies
+  As a buyer
+  I want an offer judged against the cheapest currency for its item
+  So that an offer that is only cheap among diamond shops does not look like a deal
+
+  Background:
+    Given golden carrots cost much less in emerald shops than in diamond shops
+    When I search for "Golden carrot" in the want field
+
+  Scenario: A diamond offer is judged against the cheaper emerald shops
+    Then the offer "64 Golden carrot for 1 Diamond" is a bad deal
+    And the deal tooltip of "64 Golden carrot for 1 Diamond" reads "Golden carrot is much cheaper in Emerald shops"
+
+  Scenario: An offer in the cheapest currency is compared with its own shops
+    Then the deal tooltip of "16 Golden carrot for 1 Emerald block" reads "Compared with other shops selling Golden carrot for Emerald block"

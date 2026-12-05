@@ -224,7 +224,8 @@
     color: var(--color-bad-deal);
 }
 
-.col.dev.no-data {
+.col.dev.no-data,
+.col.dev.chest-full {
     color: var(--color-text-muted);
 }
 

@@ -54,13 +54,13 @@ export function isAlerting(favorite: FavoriteItem): boolean {
 /**
  * A trade as a candidate cheapest offer
  * @param trade - Trade selling a watched item
- * @returns The offer, or undefined when sold out or without a price per unit
+ * @returns The offer, or undefined when sold out, its chest is full (ADR-038) or without a price per unit
  */
 function toOffer(trade: Readonly<Trade>): CheapestOffer | undefined {
     const stock = getRealStock(trade);
     // Two-item costs and mixed shulker boxes have no price per unit
     const pair = getPairPrice(trade);
-    if (!pair || (stock !== undefined && stock <= 0)) { return undefined; }
+    if (!pair || trade.chestFull === true || (stock !== undefined && stock <= 0)) { return undefined; }
     return {
         key: getPairKey(trade.resultName, pair.costName),
         itemName: trade.resultName,

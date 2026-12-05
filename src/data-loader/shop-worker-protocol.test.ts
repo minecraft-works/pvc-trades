@@ -13,8 +13,8 @@ const RESULT: PipelineResult = {
     data: {
         trades,
         keys: trades.map(trade => `key ${trade.x}`),
-        deviations: trades.map((_, index) => (index === 2 ? undefined : { ratio: 1, percent: 0, text: '0%', isGood: undefined, basis: 'same-currency' })),
-        prices: { pairPrices: new Map(), itemValues: new Map() },
+        deviations: trades.map((_, index) => (index === 2 ? undefined : { ratio: 1, percent: 0, text: '0%', isGood: undefined, basis: 'market' })),
+        prices: { pairPrices: new Map(), itemValues: new Map(), marketReferences: new Map(), tightRates: new Map(), yardsticks: new Map() },
     },
 };
 
@@ -31,7 +31,7 @@ describe('shop worker messages', () => {
     });
 
     test('carry no trades when there are none', () => {
-        const empty: PipelineResult = { kind: 'processed', data: { trades: [], keys: [], deviations: [], prices: { pairPrices: new Map(), itemValues: new Map() } } };
+        const empty: PipelineResult = { kind: 'processed', data: { trades: [], keys: [], deviations: [], prices: { pairPrices: new Map(), itemValues: new Map(), marketReferences: new Map(), tightRates: new Map(), yardsticks: new Map() } } };
         const messages = toWorkerMessages(1, empty, 1000);
         expect(messages.map(message => message.kind)).toEqual(['done']);
         expect(createResultCollector()(messages[0] ?? { id: 1, kind: 'invalid' })).toEqual(empty);

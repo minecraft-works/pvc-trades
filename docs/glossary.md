@@ -43,6 +43,9 @@ The items a player receives from completing a trade.
 ### Stock
 The number of times a trade can be completed. `0` means out of stock (displayed with special styling).
 
+### Full Chest
+A shop whose sold items, counted from their stock, fill every slot of a double chest (54): there is no room for the payment, so the game refuses the trade. Its trades stay listed with "Full" in the Stock column, but count nowhere: no prices, deals, best offers, alerts, flips or history ([ADR-038](adr/038-full-chests.md)).
+
 ### Shop
 A shopkeeper at specific coordinates that offers trades. The shop data gives most shops a **name** (the shopkeeper's name tag, e.g. "End Item Vendor") and an **owner** (the player). Both are kept out of the trade table and shown where a player looks for the shop: the map dialog, route stops, the cart, the navigation tooltip, and the distance cell's tooltip.
 
@@ -61,10 +64,19 @@ A profitable round trip between two shops of different owners: buy an item at on
 ## Economic Concepts
 
 ### Deviation
-How much a trade's effective price differs from the market median. Calculated as a percentage:
+The **Deal %**: how much a trade's price per unit differs from the market's reference price.
 - **Negative deviation** (green): Good deal, below market price
 - **Positive deviation** (red): Bad deal, above market price
 - **No deviation data**: Gray, insufficient market data
+- **Estimate** ("≈", italics): the offer's market (or its yardstick) has fewer independent shops than required; shown, but never counted as a deal or an alert
+
+The reference is the median of the same item paid in the same currency, nudged towards the **price graph** when that market has few shops. When another currency is clearly cheaper for the item, that currency is the **yardstick** instead ([ADR-037](adr/037-price-index.md)).
+
+### Price Graph
+One weighted least-squares fit over every in-stock market (a Country-Product-Dummy regression with a random effect per market): every item gets a value and every market a **reference price**, its own median nudged towards the rest of the economy by shops / (shops + 0.2). With many shops a market keeps its median; a market with one shop mostly keeps its shop's price; the graph fills in what the shops don't show ([ADR-037](adr/037-price-index.md)).
+
+### Yardstick (currency)
+The currency an offer's Deal % is measured against. Normally the offer's own currency. When the item's market in another currency is at least ×1.5 cheaper in cash (converted at the exchange rate; only currencies with a tight rate: Emerald, Diamond, Bb coin), that market is the yardstick, so "64 golden carrots for 1 Diamond" shows +389% because emerald shops sell carrots for about 0.5 em each. It works both ways (paper is cheaper in diamond shops). The deal tooltip then says which currency is cheaper for the item ([ADR-037](adr/037-price-index.md)).
 
 ### Core Blocks / Core Currencies
 The base value items used for price comparison (`public/core_currencies.json`):
@@ -86,7 +98,7 @@ Only in-stock trades count (ADR-019).
 ### Currency Graph
 Exchange rates between currencies (ADR-019): the core currencies plus any item used to pay for at least 5 different goods at 3 or more independent shops (coins, certificates). Buy and Sell come from the direct market between two currencies when it is trusted; otherwise they are composed through other currencies (buy along buy rates, sell along sell rates). Sell is never above Buy: a crossed market shows the mid rate.
 
-Used by `buildCurrencyGraph()` for the 💱 Rates tab and converter, and to value currencies in emeralds for Deal % estimates and flips.
+Used by `buildCurrencyGraph()` for the 💱 Rates tab and converter, to value currencies in emeralds for flips, and to compare the Deal % across currencies (see **Yardstick**).
 
 ### Trusted Value
 A price value with high confidence, derived from independent shops with sufficient data points. For core currencies, requires ≥3 independent shops (>16 blocks apart, different owners). Values can come from direct trades, block conversions (ingot × 9), or transitive derivation through known intermediaries.

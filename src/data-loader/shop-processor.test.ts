@@ -31,7 +31,7 @@ class FakeWorker {
     postMessage(request: ShopWorkerRequest): void {
         this.requests.push(request);
         if (!fakeWorkers.answers) { return; }
-        const result = { kind: 'processed', data: { trades: [], keys: [], deviations: [], prices: { pairPrices: new Map(), itemValues: new Map() } } } as const;
+        const result = { kind: 'processed', data: { trades: [], keys: [], deviations: [], prices: { pairPrices: new Map(), itemValues: new Map(), marketReferences: new Map(), tightRates: new Map(), yardsticks: new Map() } } } as const;
         for (const message of toWorkerMessages(request.id, result, 1000)) {
             queueMicrotask(() => { for (const listener of this.listeners) { listener({ data: message }); } });
         }

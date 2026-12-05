@@ -17,7 +17,7 @@ import { z } from 'zod/mini';
 import { DATA_REFRESH } from '../constants.js';
 import { createVisibilityPoller, type VisibilityPoller } from '../polling/visibility-poller.js';
 import { replaceContent } from '../rendering/render.js';
-import { createDeviationCalculator } from '../search/index.js';
+import { createDeviationLookup } from '../search/index.js';
 import { getConfig, loadBaseItems, loadConfig, loadFixedRatios } from '../stores/index.js';
 import { trendStore } from '../stores/trend-store.js';
 import { rememberTradeKeys } from '../trade-key.js';
@@ -100,7 +100,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
     const tradesByKey = new Map<string, Trade>();
     let mappingRules: MappingRule[] = [];
     let valuation: Valuation | undefined;
-    let getDeviation = createDeviationCalculator(valuation);
+    let getDeviation = createDeviationLookup(undefined);
     const newTrades = createNewTradeKeys();
     /** Whether the trades shown are current data, so trades a refresh adds are new (not just newer than a stored copy) */
     let currentShown = false;
@@ -130,7 +130,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
         }
         valuation = restoreValuation(data.prices);
         trendStore.setMarket(data.prices.pairPrices);
-        getDeviation = createDeviationCalculator(valuation, data);
+        getDeviation = createDeviationLookup(data);
     }
 
     /**

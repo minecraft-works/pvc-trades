@@ -97,6 +97,12 @@ describe('findCheapestOffers', () => {
         expect(findCheapestOffers([soldOut, admin], [watch()]).map(offer => offer.owner)).toEqual([ADMIN_SHOP_OWNER]);
     });
 
+    test('an offer whose chest is full is ignored: it refuses payment (ADR-038)', () => {
+        const full = { ...makeTrade({ takes: [5, 'DIAMOND'], owner: 'Larryy' }), chestFull: true };
+        const open = makeTrade({ takes: [6, 'DIAMOND'], x: 99 });
+        expect(findCheapestOffers([full, open], [watch()]).map(offer => offer.price)).toEqual([6]);
+    });
+
     test('items with alerts turned off and items not watched are ignored; alerts are on unless turned off', () => {
         const trades = [makeTrade({ takes: [1, 'DIAMOND'] }), makeTrade({ gives: [1, 'BEACON'], takes: [1, 'DIAMOND'] })];
         expect(findCheapestOffers(trades, [watch('elytra', { alert: false })])).toEqual([]);
