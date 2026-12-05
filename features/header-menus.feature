@@ -7,6 +7,13 @@ Feature: Cart and watchlist menus
     Given the app is loaded with mock shop data
 
   @header-menu
+  Scenario: A long press on the cart button opens its menu instead of the cart
+    Given I add a trade to the cart
+    When I long-press the cart button
+    Then the header menu should offer "Clear"
+    And the cart dialog should be closed
+
+  @header-menu
   Scenario: Clearing the cart needs a second click
     Given I add a trade to the cart
     When I right-click the cart button
