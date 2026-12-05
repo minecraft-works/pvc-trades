@@ -396,6 +396,7 @@ export default tseslint.config(
     {
         files: [
             'src/library.ts',
+            'src/chest-space.ts',
             'src/routing/**/*.ts',
             'src/valuation/**/*.ts',
             'src/search/**/*.ts',

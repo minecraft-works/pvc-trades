@@ -14,10 +14,11 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { DIALOG_IDS, SELECTORS } from '../constants.js';
+import { currencyDisplayName, formatAmount } from '../formatting.js';
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
 import type { CurrencyGraph } from '../valuation/currency-graph.js';
-import { currencyDisplayName, type DisplayRate, formatAmount, getBlockOf, presentRate } from '../valuation/rate-presentation.js';
+import { type DisplayRate, getBlockOf, presentRate } from '../valuation/rate-presentation.js';
 import { type FlipsPanelDeps, renderFlipsPanel } from './flips-panel.js';
 
 // ============================================================================

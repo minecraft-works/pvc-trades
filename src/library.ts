@@ -179,3 +179,16 @@ function getShopIdentity(shop: Readonly<Shop>): Pick<Trade, 'shopName' | 'shopOw
     const shopOwner = shop.shopOwner?.trim();
     return { shopName: shopName === '' ? undefined : shopName, shopOwner: shopOwner === '' ? undefined : shopOwner };
 }
+
+/**
+ * Whether a trade can be made now, so that it counts in prices: in stock and
+ * with room in the chest for the payment (ADR-038, `chest-space.ts`)
+ * @param trade - Processed trade
+ * @returns True when it counts
+ *
+ * @example
+ * isTradable({ stock: 3, chestFull: true }); // false
+ */
+export function isTradable(trade: Readonly<Pick<Trade, 'stock' | 'chestFull'>>): boolean {
+    return trade.stock > 0 && trade.chestFull !== true;
+}

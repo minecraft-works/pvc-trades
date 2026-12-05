@@ -5,13 +5,15 @@
  * @module rendering/trade-row-status
  */
 
+import { PRICE_GRAPH } from '../constants.js';
+import { currencyDisplayName, formatAmount } from '../formatting.js';
 import { isEstimate } from '../search/deviation.js';
 import type { DeviationResult } from '../search/index.js';
 import { favoritesStore } from '../stores/index.js';
 import { trendStore } from '../stores/trend-store.js';
 import { formatTradeCostNames } from '../trade-cost.js';
-import type { PriceWindow, RowTrend, Trade } from '../types.js';
-import type { DealDisplay } from './trade-cells.js';
+import type { DealYardstick, PriceWindow, RowTrend, Trade } from '../types.js';
+import { CHEST_FULL_TITLE, type DealDisplay } from './trade-cells.js';
 
 /** Watchlist state of a row's item */
 export interface FavoriteInfo {
@@ -32,19 +34,46 @@ function getDeviationClass(isGood?: boolean): string {
 }
 
 /**
- * How the deal column shows a trade
+ * The sentence for an offer judged against a cheaper currency (ADR-037)
+ * @param t - Trade
+ * @param yardstick - The cheaper currency and both prices in emeralds
+ * @returns E.g. "Golden carrot is much cheaper in Emerald shops: about 0.49 em each. This offer: 2.5 em each."
+ */
+function getYardstickTitle(t: Trade, yardstick: DealYardstick): string {
+    const cheaper = yardstick.gap >= PRICE_GRAPH.MUCH_CHEAPER_GAP ? 'much cheaper' : 'cheaper';
+    return `${t.resultName} is ${cheaper} in ${currencyDisplayName(yardstick.currency)} shops: about ${formatAmount(yardstick.value)} em each. This offer: ${formatAmount(yardstick.offerValue)} em each.`;
+}
+
+/**
+ * How the deal column shows a trade. A full chest (ADR-038) keeps its % but
+ * without a colour: it can't be bought, so it is neither a deal nor a warning.
  * @param t - Trade
  * @param deviation - Its price compared with other shops, if known
  * @returns Class, text and tooltip of the deal cell
  */
 export function getDealDisplay(t: Trade, deviation: DeviationResult | undefined): DealDisplay {
+    const display = getPriceDisplay(t, deviation);
+    return t.chestFull === true ? { ...display, devClass: 'chest-full', dealTitle: CHEST_FULL_TITLE } : display;
+}
+
+/**
+ * How the deal column shows a trade's price
+ * @param t - Trade
+ * @param deviation - Its price compared with other shops, if known
+ * @returns Class, text and tooltip of the deal cell
+ */
+function getPriceDisplay(t: Trade, deviation: DeviationResult | undefined): DealDisplay {
     if (!deviation) {
         return { devClass: 'no-data', devText: '—', dealTitle: 'Not enough independent shops to judge this price' };
     }
-    const dealTitle = deviation.basis === 'same-currency'
-        ? `Compared with other shops selling ${t.resultName} for ${formatTradeCostNames(t)}`
-        : `Estimate: too few shops sell ${t.resultName} for ${formatTradeCostNames(t)}, so this is converted from prices in other currencies. Not used for deals or alerts.`;
-    const estimateClass = isEstimate(deviation) ? ' deal-estimate' : '';
+    const estimate = isEstimate(deviation);
+    let dealTitle = `Compared with other shops selling ${t.resultName} for ${formatTradeCostNames(t)}`;
+    if (deviation.yardstick) {
+        dealTitle = `${getYardstickTitle(t, deviation.yardstick)}${estimate ? ' Estimate: few shops, so not used for deals or alerts.' : ''}`;
+    } else if (estimate) {
+        dealTitle = `Estimate: few shops sell ${t.resultName} for ${formatTradeCostNames(t)}, so this also uses prices in related markets. Not used for deals or alerts.`;
+    }
+    const estimateClass = estimate ? ' deal-estimate' : '';
     return { devClass: `${getDeviationClass(deviation.isGood)}${estimateClass}`, devText: deviation.text, dealTitle };
 }
 

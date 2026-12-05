@@ -13,7 +13,9 @@
 import type { ItemValues, PairPrices } from '../types.js';
 import { buildCurrencyGraph, type CurrencyGraph, findCurrencies } from './currency-graph.js';
 import { toBaseUnit } from './item-identity.js';
+import type { MarketReferences } from './price-graph.js';
 import { getTrustedItemValue } from './statistics.js';
+import type { TightRates, Yardsticks } from './yardstick.js';
 
 /** Everything derived from one set of trades */
 export interface Valuation {
@@ -23,6 +25,12 @@ export interface Valuation {
     readonly currencies: CurrencyGraph;
     /** Emerald values derived from trades (anchored to the currency graph) */
     readonly itemValues: ItemValues;
+    /** Reference price per market from the price graph (ADR-037) */
+    readonly marketReferences: MarketReferences;
+    /** Emerald rate of the currencies that can be compared across (ADR-037) */
+    readonly tightRates: TightRates;
+    /** Each good's cheapest market in a tight currency (ADR-037) */
+    readonly yardsticks: Yardsticks;
     /**
      * Emerald value of one unit of an item
      * @param name - Valuation name
@@ -33,9 +41,10 @@ export interface Valuation {
 
 /**
  * The data part of a {@link Valuation}: plain maps that can be posted between
- * threads (the shop data worker builds them, ADR-032)
+ * threads (the shop data worker builds them, ADR-032). The price graph and the
+ * yardsticks are only calculated there, so the page never loads that code.
  */
-export type PriceTables = Pick<Valuation, 'pairPrices' | 'itemValues'>;
+export type PriceTables = Pick<Valuation, 'pairPrices' | 'itemValues' | 'marketReferences' | 'tightRates' | 'yardsticks'>;
 
 /** Currency that item values are expressed in */
 export const BASE_CURRENCY = 'Emerald';
@@ -68,12 +77,11 @@ export function buildRates(pairPrices: PairPrices): Rates {
  * @returns Valuation
  */
 export function assembleValuation(tables: PriceTables, rates: Rates): Valuation {
-    const { pairPrices, itemValues } = tables;
+    const { itemValues } = tables;
     const { currencies, anchors } = rates;
     return {
-        pairPrices,
+        ...tables,
         currencies,
-        itemValues,
         getValue(name: string): number | undefined {
             const base = toBaseUnit(name, 1);
             const anchor = anchors.get(base.name.toLowerCase());
@@ -86,13 +94,22 @@ export function assembleValuation(tables: PriceTables, rates: Rates): Valuation 
  * Rebuild a valuation from the tables of `buildValuation()` (e.g. posted by
  * a worker): only the currency graph is derived again, which is cheap
  *
- * @param tables - Pair prices and item values of a valuation
+ * @param tables - Price tables of a valuation, see {@link toPriceTables}
  * @returns The same valuation as the one the tables came from
  *
  * @example
- * const { pairPrices, itemValues } = buildValuation(trades);
- * restoreValuation({ pairPrices, itemValues }).getValue('Sand'); // 0.03
+ * restoreValuation(toPriceTables(buildValuation(trades))).getValue('Sand'); // 0.03
  */
 export function restoreValuation(tables: PriceTables): Valuation {
     return assembleValuation(tables, buildRates(tables.pairPrices));
+}
+
+/**
+ * The plain tables of a valuation, to post between threads
+ * @param valuation - Valuation
+ * @returns Its price tables
+ */
+export function toPriceTables(valuation: Valuation): PriceTables {
+    const { pairPrices, itemValues, marketReferences, tightRates, yardsticks } = valuation;
+    return { pairPrices, itemValues, marketReferences, tightRates, yardsticks };
 }

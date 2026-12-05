@@ -10,17 +10,20 @@
  * @module data-loader/shop-pipeline
  */
 
+import { isChestFull } from '../chest-space.js';
 import { processTrade } from '../library.js';
-import { createDeviationCalculator } from '../search/deviation.js';
+import { createDeviationCalculator } from '../search/deviation-calculator.js';
 import { getTradeKey } from '../trade-key.js';
 import type { MappingRule, Trade } from '../types.js';
 import { ShopDataSchema } from '../types.js';
 import { buildValuation } from '../valuation/valuation.js';
+import { toPriceTables } from '../valuation/valuation-model.js';
 import type { PipelineResult } from './shop-worker-protocol.js';
 
 /**
  * Parse, validate and process the shop data, then price it: trades with
  * their keys, the valuation's price tables and every trade's deviation.
+ * Trades of a shop whose chest is full are marked (ADR-038).
  * Reads the config, core block and block conversion stores, which must be loaded.
  * @param payload - Body of the shop data response (JSON)
  * @param rules - Mapping rules (trade_conversions.json)
@@ -39,8 +42,10 @@ export function processShopPayload(payload: string, rules: readonly MappingRule[
     const trades: Trade[] = [];
     const keys: string[] = [];
     for (const shop of parsed.data.data) {
+        const chestFull = isChestFull(shop);
         for (const recipe of shop.recipes) {
-            const trade = processTrade(recipe, shop, rules);
+            const processed = processTrade(recipe, shop, rules);
+            const trade = chestFull ? { ...processed, chestFull } : processed;
             trades.push(trade);
             keys.push(getTradeKey(trade));
         }
@@ -53,7 +58,7 @@ export function processShopPayload(payload: string, rules: readonly MappingRule[
         data: {
             trades,
             keys,
-            prices: { pairPrices: valuation.pairPrices, itemValues: valuation.itemValues },
+            prices: toPriceTables(valuation),
             deviations: trades.map(trade => getDeviation(trade)),
         },
     };
