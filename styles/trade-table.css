@@ -530,6 +530,27 @@ mark {
     color: var(--color-text-muted);
 }
 
+/* The cart and watchlist menus: one action per line; Clear is the orange one (a second click confirms) */
+.context-menu .context-menu-row--danger {
+    color: var(--color-bad-deal);
+}
+
+.context-menu .context-menu-row--danger.confirming,
+.context-menu .context-menu-row--danger.confirming:hover,
+.context-menu .context-menu-row--danger.confirming:focus-visible {
+    background: var(--color-bad-deal);
+    color: var(--color-bg);
+}
+
+.context-menu button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.context-menu button:disabled:hover {
+    background: none;
+}
+
 .context-menu button:hover,
 .context-menu button:focus-visible,
 .context-menu a:hover,
