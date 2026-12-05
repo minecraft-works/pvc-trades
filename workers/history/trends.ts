@@ -2,11 +2,13 @@
  * `GET /trends` of the history Worker (ADR-029): the change of every
  * (item, currency) pair over the last hour, for the trend arrows in the
  * trade rows, and over the last 24 hours and 7 days, for the price change
- * filter (ADR-023). Only real moves are sent: pairs whose median moved at
- * least {@link TREND_FLAT_PCT} %, either way.
+ * filter (ADR-023). Only real moves are sent: pairs whose cheapest price
+ * (the minimum, since shape 4; before it the median) moved at least
+ * {@link TREND_FLAT_PCT} %, either way. The cheapest price is what a buyer
+ * pays: a dear shop closing moves the median but not the cheapest offer.
  *
- * **The last hour** (`trends`): from the median that held at the snapshot
- * before the latest one to the median at the latest snapshot. Snapshots are
+ * **The last hour** (`trends`): from the cheapest price that held at the snapshot
+ * before the latest one to the cheapest price at the latest snapshot. Snapshots are
  * hourly, but a run can be late or skipped, so the window ends at the
  * previous snapshot's time (from the `snapshot` table) rather than at `to` −
  * 1 hour; points are only written at snapshot times, so the step that holds at
@@ -16,12 +18,12 @@
  * change over a longer gap would read as an hourly one.
  *
  * **24 hours and 7 days** (`windows`, since shape 2): `trendOf()` of the
- * trade details over the same points: from the median that held at `to` −
- * the window to the median at `to`. A pair needs a point at or before the
- * window's start in the current model, so until the history is that old the
- * window is empty.
+ * trade details over the same points (its `min` metric): from the cheapest
+ * price that held at `to` − the window to the one at `to`. A pair needs a
+ * point at or before the window's start in the current model, so until the
+ * history is that old the window is empty.
  *
- * Every window needs medians at both ends and at least {@link TREND_MIN_SHOPS}
+ * Every window needs prices at both ends and at least {@link TREND_MIN_SHOPS}
  * independent shops at the latest. With the step model (only changed rows
  * are written), only pairs with a point after the window's start can have moved.
  *
@@ -61,8 +63,8 @@ const MAX_GAP_SECONDS = 7200;
 const DAY_SECONDS = 86_400;
 const WEEK_SECONDS = 7 * DAY_SECONDS;
 
-/** Version of the answer's shape (in its ETag): 2 added `windows`, 3 added `since` */
-export const TRENDS_SHAPE = 3;
+/** Version of the answer's shape (in its ETag): 2 added `windows`, 3 added `since`, 4 moved from the median to the cheapest price */
+export const TRENDS_SHAPE = 4;
 
 /**
  * Cache lifetime of `/trends`: shorter than the other answers, so a new
@@ -103,16 +105,16 @@ const PREVIOUS_SNAPSHOT_QUERY = 'SELECT max(ts) AS previous FROM snapshot WHERE 
  * Per pair (walking `pair`; CROSS JOIN keeps SQLite from scanning
  * `price_point` instead, see ADR-029 §3), with primary-key lookups only:
  * the latest point (`cur`), only when it is newer than the window's start,
- * and the median that held at the start (`past`). Every `ts`
+ * and the cheapest price that held at the start (`past`). Every `ts`
  * range has a single lower bound: given two, SQLite seeks to only one and
  * filters on the other, which walked every point since the model start.
  * ?1 model start, ?2 window start, ?3 latest snapshot, ?4 shops.
  */
-const TRENDS_QUERY = `SELECT p.item AS item, p.currency AS currency, cur.median AS latest,
-    (SELECT median FROM price_point WHERE pair_id = p.id AND ts >= ?1 AND ts <= ?2 ORDER BY ts DESC LIMIT 1) AS past
+const TRENDS_QUERY = `SELECT p.item AS item, p.currency AS currency, cur.min AS latest,
+    (SELECT min FROM price_point WHERE pair_id = p.id AND ts >= ?1 AND ts <= ?2 ORDER BY ts DESC LIMIT 1) AS past
     FROM pair p CROSS JOIN price_point cur ON cur.pair_id = p.id
         AND cur.ts = (SELECT max(ts) FROM price_point WHERE pair_id = p.id AND ts <= ?3)
-    WHERE cur.ts > ?2 AND cur.median IS NOT NULL AND cur.shops >= ?4`;
+    WHERE cur.ts > ?2 AND cur.min IS NOT NULL AND cur.shops >= ?4`;
 
 /** The latest answer: an isolate answers repeats for the same snapshot without reading D1 again */
 let cachedTrends: { readonly key: string; readonly body: TrendsBody } | undefined;
@@ -121,8 +123,8 @@ let cachedTrends: { readonly key: string; readonly body: TrendsBody } | undefine
  * A change in percent as sent: truncated toward zero to one decimal. Unlike
  * rounding, this keeps the client's decisions on the exact value: `|x| < 3`
  * (steady) and `Math.round(|x|)` (the label) come out the same.
- * @param past - Median at the window's start, positive
- * @param latest - Median now
+ * @param past - Cheapest price at the window's start, positive
+ * @param latest - Cheapest price now
  * @returns Change in percent, e.g. -12.3
  */
 export function trendPercent(past: number, latest: number): number {
@@ -138,7 +140,7 @@ function finiteNumber(value: unknown): number | undefined {
 /**
  * A row of {@link TRENDS_QUERY} as an entry of the answer
  * @param row - Row
- * @returns `[pair key, change]`, or nothing without a positive past median or a real move
+ * @returns `[pair key, change]`, or nothing without a positive past price or a real move
  */
 function toEntry(row: Readonly<Record<string, unknown>>): [string, number][] {
     const past = finiteNumber(row['past']);
@@ -153,7 +155,7 @@ function toEntry(row: Readonly<Record<string, unknown>>): [string, number][] {
  * The pairs that moved since a time
  * @param database - Database
  * @param window - Latest snapshot and model start
- * @param from - Start of the window: the median that held then is compared
+ * @param from - Start of the window: the cheapest price that held then is compared
  * @returns Change in percent per pair key
  */
 async function loadMoves(database: TrendsDatabase, window: TrendWindow, from: number): Promise<Moves> {

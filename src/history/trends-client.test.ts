@@ -15,8 +15,8 @@ function answer(body: unknown, status = 200): Promise<Response> {
 
 describe('toRowTrend', () => {
     test('shows only real moves, as a whole percentage like the trade details', () => {
-        expect(toRowTrend(-12.3)).toEqual({ direction: 'down', percent: 12, text: '▼12%', label: 'Price down 12 % in the last hour – show price history' });
-        expect(toRowTrend(3)).toEqual({ direction: 'up', percent: 3, text: '▲3%', label: 'Price up 3 % in the last hour – show price history' });
+        expect(toRowTrend(-12.3)).toEqual({ direction: 'down', percent: 12, text: '▼12%', label: 'Cheapest price down 12 % in the last hour – show price history' });
+        expect(toRowTrend(3)).toEqual({ direction: 'up', percent: 3, text: '▲3%', label: 'Cheapest price up 3 % in the last hour – show price history' });
         expect(toRowTrend(12.5)?.text).toBe('▲13%');
         expect(toRowTrend(-2.9)).toBeUndefined();
         expect(toRowTrend(0)).toBeUndefined();
@@ -36,9 +36,9 @@ describe('fetchTrends', () => {
         expect(update?.to).toBe(SNAPSHOT);
         expect(update?.trends['1h'].get('elytra|diamond')?.text).toBe('▼12%');
         expect(update?.trends['1h'].size).toBe(1);
-        expect(update?.trends['24h'].get('elytra|diamond')).toEqual({ direction: 'up', percent: 20, text: '▲20%', label: 'Price up 20 % in the last 24 hours – show price history' });
+        expect(update?.trends['24h'].get('elytra|diamond')).toEqual({ direction: 'up', percent: 20, text: '▲20%', label: 'Cheapest price up 20 % in the last 24 hours – show price history' });
         expect(update?.trends['24h'].size).toBe(1);
-        expect(update?.trends['7d'].get('sand|emerald')?.label).toBe('Price down 30 % in the last 7 days – show price history');
+        expect(update?.trends['7d'].get('sand|emerald')?.label).toBe('Cheapest price down 30 % in the last 7 days – show price history');
     });
 
     test('takes the last hour alone from a Worker without the longer windows', async () => {

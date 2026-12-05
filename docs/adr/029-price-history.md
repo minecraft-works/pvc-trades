@@ -145,7 +145,8 @@ with the most offers now (for a later watchlist trend).
 ### 5b. Trends of all pairs
 
 `GET /trends` → `{ from, to, since, trends: { "<item>|<currency>": <change in percent> }, windows: { "24h": {…}, "7d": {…} } }`
-(`workers/history/trends.ts`): every pair whose median moved since the
+(`workers/history/trends.ts`): every pair whose **cheapest price** (`min`; the
+median until shape 4, see "Cheapest, not median" below) moved since the
 previous snapshot, for the trend arrows in the trade rows, and (since
 2026-12, shape 2) over the last 24 hours and 7 days, for the price change
 filter (ADR-023 §7). `to` is the latest
@@ -166,13 +167,32 @@ take out the repeated currency names, and it needs no nesting to look up).
   Shape 3 added `since`: it is optional in the client (zod), so the new client
   works against a Worker that does not send it yet, and then every window
   counts as available; older clients ignore it. The shape is part of the ETag
-  (`"<to>-<model>-s3"`), so a copy cached before
+  (`"<to>-<model>-s4"`), so a copy cached before
   the Worker changed is not revalidated as current for the same snapshot.
+  Shape 4 changed what the numbers measure (below), not their form, so
+  clients before it keep working and read cheapest-price changes.
 
-- **The last hour** (2026-12; first 7 days, briefly 24 hours): the median at
+- **Cheapest, not median** (2026-12, shape 4). The change was first the
+  median's, which answers "did the market move", not "can I buy cheaper
+  now": a dear shop closing moved the median down though no price had
+  dropped, and the percentage was printed on every offer of the pair, though
+  only some offers had anything to do with it. Now the change is the
+  cheapest price's (`min`, already recorded in every point, so there is no
+  model bump and the history stays): what a buyer pays, and what the
+  watchlist alerts follow. A dear shop closing changes nothing; the
+  cheapest shop closing shows as dearer. Only the offers at the pair's
+  cheapest price carry the change in the rows and the price change filter
+  (`trendStore.forTrade()`, from the in-stock prices of the shop data; the
+  trade details, which are about the pair, use `forPair()`); a dearer offer
+  shows no arrow and the filter leaves it out. The aggregates cannot tell a
+  shop lowering its price from a new cheaper shop opening; both really made
+  the cheapest price drop. `trendOf()` takes a `metric` (`'min'` here, the
+  median by default).
+
+- **The last hour** (2026-12; first 7 days, briefly 24 hours): the cheapest price at
   the latest snapshot (with at least 2 independent shops, the default
   `analysis.minIndependentShopsPerItem`, a constant in the Worker) against the
-  median that held at the previous snapshot, both in the current model. The
+  one that held at the previous snapshot, both in the current model. The
   previous snapshot's time comes from the `snapshot` table, not `to` − 1 h,
   so a late or skipped run compares with the snapshot actually before it.
   When that one is more than 2 hours older than the latest (the job did not
@@ -181,9 +201,9 @@ take out the repeated currency names, and it needs no nesting to look up).
   snapshot times, so the result equals `trendOf()` over `/history?days=30`
   with a one-hour window whenever there is no gap; a unit test checks the two
   agree pair by pair.
-- **24 hours and 7 days** (`windows`): `trendOf()` with `windowDays` 1 and 7
+- **24 hours and 7 days** (`windows`): `trendOf()` (metric `min`) with `windowDays` 1 and 7
   and `now` = `to`, as the trade details read them from the chart's points:
-  the median that held at `to` − the window against the median at `to`, the
+  the cheapest price that held at `to` − the window against the one at `to`, the
   same minimum shops and threshold, in the current model. A window needs a
   point at or before its start in the current model, so it stays empty
   until the history is that old (no gap rule: a late snapshot only delays
@@ -349,12 +369,14 @@ button right after the result name with the change: ▼12% (green,
 it rose; steady pairs show nothing. The percentage is rounded like the
 dialog's (tabular figures, no wrapping); on a phone it narrows the name,
 which is cut off with an ellipsis, and the columns stay aligned. Its title
-and accessible name say it in words ("Price down 12 % in the last hour –
+and accessible name say it in words ("Cheapest price down 12 % in the last hour –
 show price history"); it is a real `<button>`, so it is focusable and works
 with Enter. A click opens the trade details of the result side, like the ℹ
-button (`app/trade-rows.ts`), never the map. The details show the chart with
-the same 1-hour change in the heading ("▼ 12 % in 1 hour", taken from the
-row's trend) and a smaller line with the 24-hour and 7-day changes, computed
+button (`app/trade-rows.ts`), never the map. The arrow sits only on the
+offers at the pair's cheapest price (2026-12, "Cheapest, not median", §5b).
+The details show the chart with
+the same 1-hour change of the cheapest price beside the heading ("cheapest ▼ 12 % in 1 hour", taken from the
+pair's trend) and a smaller line "Cheapest price: ▼ 6 % in 24 hours · …" with the 24-hour and 7-day changes, computed
 in the chunk from the `/history` points (`trendOf()`). The history is fetched
 with `at=<the row's snapshot>` (§5), so it is never behind the arrow, and the
 heading never mixes snapshots (`hourChange()`): it shows the row's change

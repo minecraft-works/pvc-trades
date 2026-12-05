@@ -19,6 +19,7 @@ import { createVisibilityPoller, type VisibilityPoller } from '../polling/visibi
 import { replaceContent } from '../rendering/render.js';
 import { createDeviationCalculator } from '../search/index.js';
 import { getConfig, loadBaseItems, loadConfig, loadFixedRatios } from '../stores/index.js';
+import { trendStore } from '../stores/trend-store.js';
 import { rememberTradeKeys } from '../trade-key.js';
 import type {
     DeviationResult,
@@ -128,6 +129,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             if (trade) { tradesByKey.set(key, trade); }
         }
         valuation = restoreValuation(data.prices);
+        trendStore.setMarket(data.prices.pairPrices);
         getDeviation = createDeviationCalculator(valuation, data);
     }
 

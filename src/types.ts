@@ -332,9 +332,10 @@ export type ItemValues = ReadonlyMap<string, ItemValueEntry>;
 export type PairPrices = ReadonlyMap<string, readonly PriceEntry[]>;
 
 /**
- * How a pair's median moved over a window (the last hour, 24 hours or 7
- * days), as the trend arrow in a trade row shows it (ADR-029); only for real
- * moves (at least `PRICE_TRENDS.FLAT_PCT`). Built by src/history/trends-client.ts.
+ * How a pair's cheapest price moved over a window (the last hour, 24 hours or 7
+ * days), as the trend arrow in a trade row shows it (ADR-029): on the offers
+ * at that price only, and only for real moves (at least
+ * `PRICE_TRENDS.FLAT_PCT`). Built by src/history/trends-client.ts.
  */
 export interface RowTrend {
     readonly direction: 'up' | 'down';
@@ -342,7 +343,7 @@ export interface RowTrend {
     readonly percent: number;
     /** As shown: the arrow and the change, e.g. "▼12%" */
     readonly text: string;
-    /** Tooltip and accessible name, e.g. "Price down 12 % in the last hour – show price history" */
+    /** Tooltip and accessible name, e.g. "Cheapest price down 12 % in the last hour – show price history" */
     readonly label: string;
 }
 
