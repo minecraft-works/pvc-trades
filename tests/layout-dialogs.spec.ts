@@ -211,20 +211,6 @@ test.describe('Map Dialog - Leaflet Integration', () => {
         await expect(page.locator('#map-container.leaflet-container')).toBeVisible({ timeout: 5000 });
     });
 
-    test('Leaflet map has zoom controls', async ({ page }) => {
-        const firstRow = page.locator('.trade-row').first();
-        await firstRow.locator('.distance').click();
-
-        // Wait for Leaflet container
-        await expect(page.locator('#map-container.leaflet-container')).toBeVisible({ timeout: 5000 });
-
-        const zoomIn = page.locator('.leaflet-control-zoom-in');
-        const zoomOut = page.locator('.leaflet-control-zoom-out');
-
-        await expect(zoomIn).toBeVisible();
-        await expect(zoomOut).toBeVisible();
-    });
-
     test('shop pin marker is displayed on map', async ({ page }) => {
         const firstRow = page.locator('.trade-row').first();
         await firstRow.locator('.distance').click();
@@ -232,23 +218,6 @@ test.describe('Map Dialog - Leaflet Integration', () => {
         // Shop marker uses leaflet-pin-marker class
         const shopMarker = page.locator('.leaflet-pin-marker');
         await expect(shopMarker).toBeVisible({ timeout: 5000 });
-    });
-
-    test('zoom controls are functional', async ({ page }) => {
-        const firstRow = page.locator('.trade-row').first();
-        await firstRow.locator('.distance').click();
-
-        await expect(page.locator('#map-container.leaflet-container')).toBeVisible({ timeout: 5000 });
-
-        // Verify both zoom controls exist and are enabled
-        const zoomIn = page.locator('.leaflet-control-zoom-in');
-        const zoomOut = page.locator('.leaflet-control-zoom-out');
-
-        await expect(zoomIn).toBeVisible();
-        await expect(zoomOut).toBeVisible();
-
-        // Verify zoom controls are not disabled
-        await expect(zoomIn).not.toHaveAttribute('aria-disabled', 'true');
     });
 });
 

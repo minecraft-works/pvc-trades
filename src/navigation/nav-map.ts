@@ -96,7 +96,6 @@ function createNavLeafletMap(container: HTMLElement, onMapDrag: () => void): L.M
 
     map.createPane('tilesOverview').style.zIndex = '350';
     map.createPane('tilesDetail').style.zIndex = '360';
-    leaflet().control.zoom({ position: 'bottomleft' }).addTo(map);
 
     map.on('dragstart', onMapDrag);
 
