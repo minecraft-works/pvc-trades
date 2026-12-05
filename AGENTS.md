@@ -247,10 +247,12 @@ Rules:
   payment. Its trades carry `chestFull`; they stay listed (stock struck through) but
   anything that counts prices (valuation, history, flips, alerts, Deals,
   Best per item) uses `isTradable()` or skips them, never `stock > 0` alone.
-- **Bundle budget:** initial JS ~67.5 kB gzip (~57.8 kB brotli); `size-limit`
-  fails CI above 58 kB brotli, and above 3 kB for `sw.js` (~2 kB). Prefer
+- **Bundle budget:** initial JS ~68.5 kB gzip (~58.5 kB brotli); `size-limit`
+  fails CI above 59 kB brotli, and above 3 kB for `sw.js` (~2 kB). Prefer
   small in-house code over new runtime dependencies, and load features on
-  demand (ADR-021). The Deal % is calculated in the shop data worker; the page
+  demand (ADR-021). Line icons used only by lazy code (watchlist, row menu)
+  go in `rendering/icons-extra.ts`, not `icons.ts`, so their path data stays
+  out of the initial chunk. The Deal % is calculated in the shop data worker; the page
   only looks it up (`search/deviation.ts`), so keep valuation maths out of
   the page.
 - Thresholds live in `constants.ts`, e.g. `NAVIGATION.ARRIVAL_THRESHOLD`

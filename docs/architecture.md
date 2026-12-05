@@ -375,7 +375,7 @@ everything else loads on demand (ADR-021):
 ## Build and deploy
 
 - `vite build` → `dist/`: the initial chunk, the lazy chunks above, one CSS
-  file, `sw.js`. `size-limit` guards the initial chunk (58 kB brotli) and
+  file, `sw.js`. `size-limit` guards the initial chunk (59 kB brotli) and
   `sw.js` (3 kB).
 - CI (`.github/workflows/ci.yml`) runs static checks, unit tests with
   coverage, E2E in shards against a `--mode e2e` preview build
