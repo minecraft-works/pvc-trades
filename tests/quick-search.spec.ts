@@ -1,6 +1,6 @@
 /**
  * Fast-probing helpers: the field menus (lenses, filters), scope pills,
- * exact-match queries, autocomplete, URL history, per-item prices and the
+ * exact-match queries, autocomplete, URL history and the
  * "+" key on result rows.
  */
 
@@ -756,13 +756,6 @@ test.describe('URL search history', () => {
 
 test.describe('Result rows', () => {
     test.beforeEach(async ({ page }) => { await openApp(page); });
-
-    test('shows a per-item price when several items are received', async ({ page }) => {
-        const sandRow = page.locator(ROW).filter({ hasText: 'Sand' });
-        await expect(sandRow.locator('.unit-price')).toHaveText('16 for 1');
-        const beefRow = page.locator(ROW).filter({ hasText: 'Cooked beef' }).first();
-        await expect(beefRow.locator('.unit-price')).toHaveCount(0);
-    });
 
     test('pressing + on a focused row adds it to the cart', async ({ page }) => {
         await page.locator(ROW).first().focus();

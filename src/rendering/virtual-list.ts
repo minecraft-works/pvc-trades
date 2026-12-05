@@ -14,6 +14,51 @@ const OVERSCAN_ROWS = 10;
 /** Row height used until a rendered row can be measured */
 const ESTIMATED_ROW_HEIGHT = 32;
 
+/** Custom property on the container that fixes each row's height (see the trade rows' CSS) */
+const ROW_HEIGHT_PROPERTY = '--row-height';
+
+/** Device pixels of rounding error ignored when snapping a height up */
+const SNAP_TOLERANCE_PX = 0.01;
+
+/**
+ * Whether a size or scale can be computed with: a positive, finite number
+ * @param value - Number to check
+ * @returns True when usable
+ */
+function isUsable(value: number): boolean {
+    return Number.isFinite(value) && value > 0;
+}
+
+/**
+ * Round a height up to a whole number of device pixels. Rows of a fractional
+ * number of device pixels (32 px at 110% zoom is 35.2) are drawn 35 or 36
+ * pixels tall, so their gaps and heights alternate. Rounding up, so that the
+ * row never ends up shorter than its content.
+ * @param cssPixels - Height in CSS px
+ * @param scale - Device pixels per CSS px
+ * @returns The height in CSS px that is a whole number of device pixels
+ */
+export function snapToDevicePixels(cssPixels: number, scale: number): number {
+    if (!isUsable(scale) || !isUsable(cssPixels)) { return cssPixels; }
+    // The tolerance keeps 32 px at 125% (exactly 40 device px) from creeping up to 41
+    return Math.max(1, Math.ceil(cssPixels * scale - SNAP_TOLERANCE_PX)) / scale;
+}
+
+/**
+ * How far to move something down to put its top edge on a whole device pixel.
+ * Rows that start halfway between two device pixels are rounded up or down
+ * one by one, so their gaps alternate.
+ * @param position - Top edge in CSS px
+ * @param scale - Device pixels per CSS px
+ * @returns Distance in CSS px, less than one device pixel
+ */
+export function alignToDevicePixels(position: number, scale: number): number {
+    if (!isUsable(scale)) { return 0; }
+    const device = position * scale;
+    const fraction = device - Math.floor(device);
+    return fraction < SNAP_TOLERANCE_PX || 1 - fraction < SNAP_TOLERANCE_PX ? 0 : (1 - fraction) / scale;
+}
+
 export interface VisibleRangeInput {
     /** Viewport top relative to the first row, in px (negative when the list starts below it) */
     readonly offset: number;
@@ -70,8 +115,16 @@ export function createVirtualList<T>(container: HTMLElement, renderItem: (item: 
     function measureRowHeight(): void {
         const row = container.firstElementChild;
         if (!(row instanceof HTMLElement)) { return; }
-        const height = row.getBoundingClientRect().height + Number.parseFloat(getComputedStyle(row).marginTop);
-        if (height > 0) { rowHeight = height; }
+        const scale = globalThis.devicePixelRatio;
+        // The natural height, fixed to whole device pixels, with the list starting on one
+        container.style.removeProperty(ROW_HEIGHT_PROPERTY);
+        container.style.removeProperty('top');
+        const natural = row.getBoundingClientRect().height;
+        if (natural <= 0) { return; }
+        rowHeight = snapToDevicePixels(natural, scale);
+        container.style.setProperty(ROW_HEIGHT_PROPERTY, `${String(rowHeight)}px`);
+        const documentTop = container.getBoundingClientRect().top + globalThis.scrollY;
+        container.style.setProperty('top', `${String(alignToDevicePixels(documentTop, scale))}px`);
     }
 
     function currentRange(): { start: number; end: number } {
@@ -152,6 +205,8 @@ export function createVirtualList<T>(container: HTMLElement, renderItem: (item: 
             grid?.removeAttribute('aria-rowcount');
             container.style.removeProperty('padding-top');
             container.style.removeProperty('padding-bottom');
+            container.style.removeProperty(ROW_HEIGHT_PROPERTY);
+            container.style.removeProperty('top');
         },
     };
 }
