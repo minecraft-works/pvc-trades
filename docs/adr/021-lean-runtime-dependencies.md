@@ -91,8 +91,10 @@ Keep the initial bundle small and load heavy features on demand.
     | `shop-data.worker` | Shop data pipeline in a worker (ADR-032) | Started with the data loader |
     | `shop-pipeline` | The same pipeline on the main thread | Only when the worker fails |
 
-`size-limit` (package.json) enforces the budget in CI: 58 kB brotli for the
-initial chunk, 3 kB for the service worker.
+`size-limit` (package.json) enforces the budget in CI: 59 kB brotli for the
+initial chunk (raised from 58 kB in 2026-12: the flat line icons that replaced
+the emoji controls and the row cart badge cost about 0.5 kB, and the initial
+chunk had only 20 B of headroom), 3 kB for the service worker.
 
 ## Consequences
 
