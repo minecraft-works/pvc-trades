@@ -1,8 +1,8 @@
 /**
  * Exchange Rates Dialog Module
  *
- * Rates tab: key currency pairs in a small table (the more valuable item
- * first, with names and icons), other currencies found in the market, and a
+ * Rates tab: key currency pairs as tiles (the more valuable item
+ * first), other currencies found in the market as plain lines, and a
  * converter for any two currencies. Each rate shows both sides of the
  * market at once: Buy is what an item costs at a shop, Sell is what a shop
  * pays for it. Rates come from the currency graph (ADR-019), so Sell never
@@ -25,20 +25,6 @@ import { type FlipsPanelDeps, renderFlipsPanel } from './flips-panel.js';
 // Constants
 // ============================================================================
 
-/** Icon URLs for core currency items, by lowercase name */
-const ITEM_ICONS: Readonly<Record<string, string>> = {
-    'netherite ingot': 'icons/netherite_ingot.png',
-    'netherite block': 'icons/netherite_block.png',
-    'diamond block': 'icons/diamond_block.png',
-    'diamond': 'icons/diamond.png',
-    'emerald block': 'icons/emerald_block.png',
-    'emerald': 'icons/emerald.png',
-    'gold block': 'icons/gold_block.png',
-    'gold ingot': 'icons/gold_ingot.png',
-    'iron block': 'icons/iron_block.png',
-    'iron ingot': 'icons/iron_ingot.png',
-};
-
 /** Key currency pairs, in base units; each is shown with its more valuable item first */
 const KEY_PAIRS: readonly (readonly [string, string])[] = [
     ['Netherite ingot', 'Diamond'],
@@ -52,22 +38,11 @@ const QUOTE_CURRENCIES = ['Diamond', 'Emerald'];
 
 const DIALOG_HEADER = html`<header class="dialog-header"><h2 id="matrix-title" class="dialog-title">Exchange Rates</h2><button id="close-matrix" type="button" class="dialog-close" aria-label="Close">${icon('close')}</button></header>`;
 
-const RATES_HINT = html`<p class="dialog-hint rates-hint"><strong>Buy</strong> is what one costs at a shop, <strong>Sell</strong> what a shop pays for it. <strong>≈</strong> no direct market: the rate goes through other currencies.</p>`;
+const ESTIMATE_NOTE = html`<p class="dialog-hint rates-note" hidden><strong>≈</strong> is an estimate: no shop trades these two directly, so the rate goes through other currencies.</p>`;
 
 // ============================================================================
 // Helper Functions
 // ============================================================================
-
-/**
- * Icon and name of a currency
- * @param name - Currency name
- * @returns Template with an icon (when known) and the display name
- */
-function itemWithIcon(name: string): TemplateResult {
-    const url = ITEM_ICONS[name.toLowerCase()];
-    const icon = url ? html`<img src="${url}" alt="" class="matrix-icon" aria-hidden="true">` : nothing;
-    return html`${icon}<span>${currencyDisplayName(name)}</span>`;
-}
 
 /**
  * Explain where a rate comes from
@@ -82,74 +57,98 @@ function describeSource(rate: DisplayRate): string {
 }
 
 /**
- * One row of a rates table
+ * What a row or tile shows about one rate
  * @param rate - Display rate, or undefined when there is no data
- * @param pair - Currencies of the row, used when there is no rate
- * @returns Row template
+ * @param pair - Currencies of the rate, used when there is no data
+ * @returns The item, its currency, both prices as text and whether they are estimates
  */
-function buildRateRow(rate: DisplayRate | undefined, pair: readonly [string, string]): TemplateResult {
+function describeRate(rate: DisplayRate | undefined, pair: readonly [string, string]): {
+    readonly item: string;
+    readonly unit: string;
+    readonly buy: string;
+    readonly sell: string;
+    readonly estimate: boolean;
+    readonly title: string;
+} {
     const [item, unit] = rate ? [rate.item, rate.unit] : pair;
-    const prefix = rate && rate.via.length > 0 ? '≈' : '';
-    const amount = (value: number | undefined): string => (value === undefined ? '\u2014' : `${prefix}${formatAmount(value)}`);
-    const title = rate ? describeSource(rate) : '';
-    return html`<div class="rate-table-row" role="row" title=${title || nothing}>
-            <span class="rate-item" role="cell">${itemWithIcon(item)}</span>
-            <span class="rate-num" role="cell">${amount(rate?.buy)}</span>
-            <span class="rate-num" role="cell">${amount(rate?.sell)}</span>
-            <span class="rate-unit" role="cell">${itemWithIcon(unit)}</span>
-        </div>`;
+    const estimate = rate !== undefined && rate.via.length > 0;
+    const amount = (value: number | undefined): string => {
+        if (value === undefined) { return '\u2014'; }
+        return `${estimate ? '≈' : ''}${formatAmount(value)}`;
+    };
+    return {
+        estimate,
+        item: currencyDisplayName(item),
+        unit: currencyDisplayName(unit),
+        buy: amount(rate?.buy),
+        sell: amount(rate?.sell),
+        title: rate ? describeSource(rate) : '',
+    };
 }
 
 /**
- * A rates table with its heading
- * @param title - Section title
- * @param rows - Row templates
- * @returns Section template
+ * A key rate as a tile: the item, what it costs, what a shop pays for it
+ * @param rate - Display rate, or undefined when there is no data
+ * @param pair - Currencies of the tile, used when there is no rate
+ * @returns Tile template
  */
-function buildRatesSection(title: string, rows: readonly TemplateResult[]): TemplateResult {
-    return html`<section class="converter-section">
-        <h3 class="dialog-section-title">${title}</h3>
-        <div class="rate-table" role="table" aria-label="${title}">
-            <div class="rate-table-row rate-table-head" role="row">
-                <span role="columnheader">1 ×</span>
-                <span class="rate-num" role="columnheader">Buy</span>
-                <span class="rate-num" role="columnheader">Sell</span>
-                <span role="columnheader">in</span>
-            </div>
-            ${rows}
-        </div>
-    </section>`;
+function buildRateTile(rate: DisplayRate | undefined, pair: readonly [string, string]): TemplateResult {
+    const { item, unit, buy, sell, estimate, title } = describeRate(rate, pair);
+    return html`<div class="rate-tile" role="group" aria-label="1 ${item} costs ${buy} ${unit}, sells for ${sell}" title=${title || nothing} ?data-estimate=${estimate}>
+        <span class="rate-tile-item">${item}</span>
+        <span class="rate-tile-cost"><strong>${buy}</strong> ${unit}</span>
+        <span class="rate-tile-sell">Sells for ${sell}</span>
+    </div>`;
 }
 
 /**
- * Key rates between the core currencies
+ * A rate of another currency as a plain line: the name, then cost and sell price
+ * @param rate - Display rate
+ * @param pair - Currencies of the line
+ * @returns Line template
+ */
+function buildRateLine(rate: DisplayRate, pair: readonly [string, string]): TemplateResult {
+    const { item, unit, buy, sell, estimate, title } = describeRate(rate, pair);
+    return html`<div class="rate-line" role="group" aria-label="1 ${item} costs ${buy} ${unit}, sells for ${sell}" title=${title || nothing} ?data-estimate=${estimate}>
+        <span class="rate-line-item">${item}</span>
+        <span class="rate-line-price"><strong>${buy}</strong> ${unit}<span class="rate-line-sell">sells for ${sell}</span></span>
+    </div>`;
+}
+
+/**
+ * The key rates between the core currencies, as tiles
  * @param graph - Currency graph
  * @returns Section template
  */
 function buildKeyRates(graph: CurrencyGraph): TemplateResult {
-    const rows = KEY_PAIRS.map(pair => buildRateRow(presentRate(graph, pair[0], pair[1]), pair));
-    return buildRatesSection('Key rates', rows);
+    return html`<section class="converter-section">
+        <h3 class="dialog-section-title">Key rates</h3>
+        <div class="rate-tiles">${KEY_PAIRS.map(pair => buildRateTile(presentRate(graph, pair[0], pair[1]), pair))}</div>
+    </section>`;
 }
 
 /**
- * Rates of other currencies (coins, certificates) found in the market
+ * Rates of other currencies (coins, certificates) found in the market, as plain lines
  * @param graph - Currency graph
  * @returns Section template, or nothing when there are none
  */
 function buildOtherRates(graph: CurrencyGraph): TemplateResult | typeof nothing {
     const core = new Set(KEY_PAIRS.flat().map(name => name.toLowerCase()));
-    const rows: TemplateResult[] = [];
+    const lines: TemplateResult[] = [];
     for (const currency of graph.currencies) {
         if (core.has(currency.toLowerCase())) { continue; }
         for (const quoteCurrency of QUOTE_CURRENCIES) {
             const rate = presentRate(graph, currency, quoteCurrency);
             if (rate) {
-                rows.push(buildRateRow(rate, [currency, quoteCurrency]));
+                lines.push(buildRateLine(rate, [currency, quoteCurrency]));
                 break;
             }
         }
     }
-    return rows.length > 0 ? buildRatesSection('Other currencies', rows) : nothing;
+    return lines.length > 0 ? html`<section class="converter-section">
+        <h3 class="dialog-section-title">Other currencies</h3>
+        <div class="rate-lines">${lines}</div>
+    </section>` : nothing;
 }
 
 /**
@@ -194,8 +193,8 @@ function buildConverter(options: readonly string[]): TemplateResult {
             <button type="button" id="converter-swap" class="icon-button converter-swap-btn" aria-label="Swap currencies" title="Swap currencies">\u21C4</button>
             <select id="converter-to-select" class="dialog-input converter-select" aria-label="Convert to">${buildCurrencyOptions(options, to)}</select>
             <dl class="converter-results">
-                <div class="converter-result"><dt>Buy</dt><dd id="converter-buy">\u2014</dd></div>
-                <div class="converter-result"><dt>Sell</dt><dd id="converter-sell">\u2014</dd></div>
+                <div class="converter-result"><dt>Costs</dt><dd id="converter-buy">\u2014</dd></div>
+                <div class="converter-result"><dt>Sells for</dt><dd id="converter-sell">\u2014</dd></div>
             </dl>
         </div>
     </section>`;
@@ -222,8 +221,9 @@ function updateConverter(container: HTMLElement, graph: CurrencyGraph): void {
     const { amount, from, to } = readConverter(container);
     const quote = graph.quote(from, to);
     const prefix = quote && quote.via.length > 0 ? '≈' : '';
+    // Each result names the currency it is in, so it reads as a sentence: "16 Diamond block"
     const convert = (rate: number | undefined): string =>
-        (rate === undefined ? '\u2014' : `${prefix}${formatAmount(amount * rate)}`);
+        (rate === undefined ? '\u2014' : `${prefix}${formatAmount(amount * rate)} ${currencyDisplayName(to)}`);
     const buy = container.querySelector('#converter-buy');
     const sell = container.querySelector('#converter-sell');
     if (buy) { buy.textContent = convert(quote?.buy); }
@@ -313,7 +313,7 @@ export function renderExchangeMatrix(
         ? html`${buildKeyRates(graph)}
             ${buildOtherRates(graph)}
             ${buildConverter(getConverterOptions(graph))}
-            ${RATES_HINT}`
+            ${ESTIMATE_NOTE}`
         : html`<p class="dialog-hint">No exchange rates yet: too few shops trade currencies with each other.</p>`;
     const flipsTab = flips
         ? html`<button type="button" id="matrix-tab-flips" class="dialog-tab matrix-tab" data-tab="flips" role="tab" aria-selected="false" aria-controls="matrix-flips" tabindex="-1" title="Buy at one shop, sell to another for profit">Flips</button>`
@@ -328,7 +328,12 @@ export function renderExchangeMatrix(
         </div>
         <div id="matrix-flips" class="dialog-body matrix-flips hidden" role="tabpanel" aria-labelledby="matrix-tab-flips" tabindex="-1"></div>`);
 
-    if (hasRates) { wireConverter(container, graph); }
+    if (hasRates) {
+        wireConverter(container, graph);
+        // The note only matters when a rate in the tables is an estimate
+        const note = container.querySelector<HTMLElement>('.rates-note');
+        if (note) { note.hidden = !container.querySelector('[data-estimate]'); }
+    }
 
     const ratesPanel = container.querySelector<HTMLElement>('.matrix-rates');
     const flipsPanel = container.querySelector<HTMLElement>('.matrix-flips');
