@@ -271,6 +271,11 @@
     color: var(--color-bad-deal);
 }
 
+/* A full chest refuses payment (ADR-038): its stock is there but can't be bought */
+.stock[data-full] {
+    text-decoration: line-through;
+}
+
 mark {
     background: rgb(255 255 255 / 15%);
     color: inherit;

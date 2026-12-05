@@ -42,7 +42,7 @@ The pipeline (`processShopPayload()`) marks every trade of such a shop
 
 | Part | Full chest |
 |------|------------|
-| Search results | Listed. Stock column "Full" in the sold-out colour; its tooltip explains and gives the stock |
+| Search results | Listed. Stock number struck through in the sold-out colour; its tooltip starts with "Chest full". A word did not work: "Full" read as fully stocked, and "Chest full" wraps in the phone column |
 | Deal % | Still shown, judged against the other shops, but without colour; the tooltip starts with "Chest full: …" |
 | Valuation: pair prices, item values, rates, price graph, yardsticks | Left out (`buildValuation()`) |
 | Deals filter | Left out |
