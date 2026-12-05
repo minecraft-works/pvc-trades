@@ -6,4 +6,5 @@
 export {
     createFavoritesUIHandler,
     type FavoritesUIHandler,
+    getSharedWatchlist,
     isFavoritesFilterActive} from './favorites-ui.js';

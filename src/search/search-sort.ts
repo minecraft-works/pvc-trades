@@ -14,7 +14,7 @@ import {
     QUICK_SEARCH,
     SORT,
 } from '../constants.js';
-import { isFavoritesFilterActive } from '../favorites/index.js';
+import { getSharedWatchlist, isFavoritesFilterActive } from '../favorites/index.js';
 import { configStore } from '../stores/config-store.js';
 import { cartStore, favoritesStore } from '../stores/index.js';
 import { trendStore } from '../stores/trend-store.js';
@@ -180,7 +180,8 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
     function isExcludedByFilters(trade: Trade, scope: SearchScope): boolean {
         if (scope.shop && !matchesShopFilter(trade, scope.shop)) { return true; }
         if (deps.isFilterCartOnly() && !cartStore.has(trade)) { return true; }
-        if (isFavoritesFilterActive() && !favoritesStore.has(trade.resultName.toLowerCase())) { return true; }
+        // A shared watchlist (opened from a link) stands in for the user's own while the filter is on
+        if (isFavoritesFilterActive() && !(getSharedWatchlist() ?? favoritesStore).has(trade.resultName.toLowerCase())) { return true; }
         if (scope.priceChange && trendStore.forTrade(trade, scope.priceChange.window)?.direction !== scope.priceChange.direction) { return true; }
         return isExcludedByQuickFilters(trade, scope.filters);
     }

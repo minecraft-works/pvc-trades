@@ -76,6 +76,26 @@ describe('FavoritesStore', () => {
         });
     });
 
+    describe('clear', () => {
+        test('removes every item, saves and notifies once', () => {
+            store.add('Diamond');
+            store.add('Emerald');
+            const callback = vi.fn();
+            store.onChange(callback);
+            store.clear();
+            expect(store.getAll()).toEqual([]);
+            expect(callback).toHaveBeenCalledTimes(1);
+            expect(localStorage.getItem(STORAGE_KEYS.FAVORITES)).toBe('[]');
+        });
+
+        test('stays quiet for an empty watchlist', () => {
+            const callback = vi.fn();
+            store.onChange(callback);
+            store.clear();
+            expect(callback).not.toHaveBeenCalled();
+        });
+    });
+
     describe('has', () => {
         test('returns true for existing favorite', () => {
             store.add('Diamond');
