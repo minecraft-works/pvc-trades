@@ -565,7 +565,9 @@ mark {
 
 /* Touch opens the menu with a long press, which must not select text or show the browser's own menu */
 @media (pointer: coarse) {
-    .trade-row {
+    .trade-row,
+    #open-cart,
+    #open-watchlist {
         -webkit-touch-callout: none;
         user-select: none;
     }

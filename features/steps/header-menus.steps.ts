@@ -47,6 +47,19 @@ When('I right-click the cart button', async ({ page }) => {
     await expect(page.locator(MENU)).toBeVisible();
 });
 
+When('I long-press the cart button', async ({ page }) => {
+    const button = page.locator('#open-cart');
+    const box = await button.boundingBox();
+    if (!box) { throw new Error('The cart button has no box'); }
+    const point = { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
+    const touch = { ...point, pointerType: 'touch', pointerId: 7, isPrimary: true, bubbles: true };
+    await button.dispatchEvent('pointerdown', touch);
+    await expect(page.locator(MENU)).toBeVisible();
+    // Lifting the finger ends with a click, as on a real device
+    await button.dispatchEvent('pointerup', touch);
+    await button.dispatchEvent('click', point);
+});
+
 When('I right-click the watchlist button', async ({ page }) => {
     await page.locator('#open-watchlist').click({ button: 'right' });
     await expect(page.locator(MENU)).toBeVisible();
@@ -65,6 +78,10 @@ When('I open the copied watchlist link without a watchlist of my own', async ({ 
 
 When('I open a watchlist link with the text {string}', async ({ page }, text: string) => {
     await openWatchlistFragment(page, text);
+});
+
+Then('the cart dialog should be closed', async ({ page }) => {
+    await expect(page.locator('#cart-dialog')).toBeHidden();
 });
 
 Then('the header menu should offer {string}', async ({ page }, label: string) => {
