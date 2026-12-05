@@ -13,8 +13,11 @@
     width: min(var(--dialog-width), calc(100vw - 20px));
     max-width: none;
     height: fit-content;
-    max-height: min(90dvh, 760px);
-    margin: auto;
+    max-height: min(84dvh, 760px);
+
+    /* Anchored near the top, so a dialog whose content changes height (deleting
+       watchlist rows) grows and shrinks downwards instead of jumping */
+    margin: 8dvh auto auto;
     padding: 0;
     overflow: hidden;
     background: var(--color-bg-secondary);

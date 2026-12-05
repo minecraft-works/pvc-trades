@@ -333,11 +333,31 @@ describe('trends', () => {
             const history = await fetchJson(`item=${encodeURIComponent(item)}&currency=diamond&days=30`, env) as { to: number; points: [number, number | null, number | null, number, number][] };
             const points = history.points.map(([ts, median, min, offers, shops]) => ({ ts, offers, shops, median: median ?? undefined, min: min ?? undefined }));
             for (const [moves, windowDays] of windows) {
-                const trend = trendOf(points, { now: history.to, minShops: 2, windowDays });
+                const trend = trendOf(points, { metric: 'min', now: history.to, minShops: 2, windowDays });
                 const change = trend === undefined ? undefined : Math.trunc(trend.changePct * 10) / 10 + 0;
                 expect(moves[`${item}|diamond`], `${item} over ${String(windowDays)} days`).toBe(change !== undefined && Math.abs(change) >= 3 ? change : undefined);
             }
         }
+    });
+
+    test('follows the cheapest price, not the median: a dear shop closing is no drop', async () => {
+        const { database, env } = setup();
+        const now = nextSnapshot();
+        snapshots(database, 1, now - 2 * HOUR, now - HOUR, now);
+        const cases: readonly (readonly [string, number, number, number, number])[] = [
+            // item, median before, median now, cheapest before, cheapest now
+            ['dear shop closed', 10, 8, 5, 5],
+            ['cheapest fell', 10, 10, 6, 4],
+            ['cheapest shop closed', 10, 10, 5, 8],
+        ];
+        for (const [index, [item, medianBefore, medianNow, minBefore, minNow]] of cases.entries()) {
+            const id = index + 1;
+            database.exec(`INSERT INTO pair(id, item, currency) VALUES (${String(id)}, '${item}', 'diamond')`);
+            database.exec(`INSERT INTO price_point VALUES (${String(id)}, ${String(now - 2 * HOUR)}, ${String(medianBefore)}, ${String(minBefore)}, 3, 3)`);
+            database.exec(`INSERT INTO price_point VALUES (${String(id)}, ${String(now)}, ${String(medianNow)}, ${String(minNow)}, 3, 3)`);
+        }
+
+        expect(await trendsOf(env)).toEqual({ from: now - HOUR, to: now, trends: { 'cheapest fell|diamond': -33.3, 'cheapest shop closed|diamond': 60 } });
     });
 
     test('has no 24-hour or 7-day changes until the history is that old', async () => {
@@ -424,7 +444,7 @@ describe('trends', () => {
         expect(first.headers.get('Cache-Control')).toBe('public, max-age=300, stale-while-revalidate=60');
         expect(first.headers.get('Access-Control-Allow-Origin')).toBe(SITE);
         expect(first.headers.get('Vary')).toBe('Origin');
-        expect(etag).toBe(`"${String(now)}-1-s3"`);
+        expect(etag).toBe(`"${String(now)}-1-s4"`);
         expect(second.status).toBe(304);
         expect(database.executed).toHaveLength(1);
     });
@@ -519,7 +539,7 @@ function hourlyHistory(database: D1Stub, options: { pairs: number; points: numbe
     database.exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${String(pairs)})
         INSERT INTO pair(id, item, currency) SELECT i, 'item ' || i, 'diamond' FROM n`);
     database.exec(`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ${String(points - 1)})
-        INSERT INTO price_point SELECT p.id, ${String(until)} - i * 3600, 10 + i % 7, 10, 3, 3 FROM pair p CROSS JOIN n`);
+        INSERT INTO price_point SELECT p.id, ${String(until)} - i * 3600, 10 + i % 7, 10 + i % 7, 3, 3 FROM pair p CROSS JOIN n`);
     return until - (points - 1) * 3600;
 }
 

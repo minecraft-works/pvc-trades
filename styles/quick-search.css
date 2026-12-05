@@ -180,7 +180,7 @@
 }
 
 .search-suggestions li.is-current .suggestion-label::after {
-    content: " ✓";
+    content: " \2713";
 }
 
 /* A picked category, seller or filter: bold, a check, and a neutral tint (one look for all) */
@@ -277,85 +277,128 @@
 
 /* Categories and biomes are listed by name: fill each column top to bottom
    (--rows-2/--rows-3 are set by autocomplete.ts), so ↓ moves down a column */
-.search-suggestions--grid :is([data-section="categories"], [data-section="biomes"]) > .search-suggestion-group {
+.search-suggestions--grid :is([data-section="categories"], [data-section="more"], [data-section="biomes"]) > .search-suggestion-group {
     grid-auto-flow: column;
     grid-template-rows: repeat(var(--rows-2, 1), auto);
 }
 
+/* The Buying menu has tiers, most important first: filters as pills, the busiest
+   categories as tiles, the other categories as a compact list, and what opens a
+   list or narrows to a seller under "Browse by" */
+.search-suggestions--grid > [data-section="filters"] > .search-suggestion-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 2px 10px 10px;
+}
+
+.search-suggestions--grid > [data-section="filters"] li {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+}
+
+/* Resting tint */
+.search-suggestions--grid > :is([data-section="filters"], [data-section="featured"], [data-section="categories"], [data-section="biomes"]) li {
+    background: color-mix(in srgb, var(--color-text) 7%, transparent);
+}
+
+/* The Paying categories and the biomes are compact tiles, in the look of the Buying menu */
+.search-suggestions--grid > :is([data-section="categories"], [data-section="biomes"]) > .search-suggestion-group {
+    gap: 6px;
+    padding: 2px 10px 10px;
+}
+
+.search-suggestions--grid > :is([data-section="categories"], [data-section="biomes"]) li {
+    padding: 6px 10px;
+    border-radius: var(--border-radius);
+}
+
+/* Under the back row */
+.search-suggestions--grid > [data-section="biomes"] > .search-suggestion-group {
+    padding-top: 8px;
+}
+
+/* The shortcut is in the tooltip; in a pill it only adds noise */
+.search-suggestions--grid > [data-section="filters"] .search-suggestion-toggle .suggestion-detail {
+    display: none;
+}
+
+.search-suggestions--grid > [data-section="featured"] > .search-suggestion-group {
+    gap: 6px;
+    padding: 2px 10px 8px;
+}
+
+.search-suggestions--grid > [data-section="featured"] li {
+    padding: 8px 12px;
+    border-radius: var(--border-radius);
+    font-size: 0.85rem;
+}
+
+.search-suggestions--grid > [data-section="more"] > .search-suggestion-group {
+    padding: 0 0 6px;
+}
+
+.search-suggestions--grid > [data-section="more"] li {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+}
+
+/* This layer's resting tint and muted colour would beat the base hover and
+   keyboard highlight (an earlier layer), so the highlight is set here too */
+.search-suggestions--grid > :is([data-section="filters"], [data-section="featured"], [data-section="more"], [data-section="categories"], [data-section="biomes"]) li[aria-selected="true"] {
+    background: var(--color-accent);
+    color: var(--color-bg);
+}
+
+@media (hover: hover) {
+    .search-suggestions--grid > :is([data-section="filters"], [data-section="featured"], [data-section="more"], [data-section="categories"], [data-section="biomes"]) li:hover {
+        background: var(--color-accent);
+        color: var(--color-bg);
+    }
+}
+
+/* What opens a list stands apart from the toggles: one row each, with a › */
+.search-suggestions--grid > [data-section="browse"] > .search-suggestion-group {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 4px;
+}
+
 /* Wider screens: the menu hangs from the search bar (the sticky
-   .search-container) instead of its field, just below the fields, and is no
-   wider than its content needs: Categories beside Sold by over Filters.
-   Paying has only its categories; the Biomes list fills three columns. */
+   .search-container) instead of its field, just below the fields, in one
+   column. Paying has only its categories and biomes; the Biomes list fills
+   three columns. */
 @media (width > 600px) {
     /* The Buying menu hangs from the search bar; the Paying menu stays under its own field */
     .search-box > .search-input-wrapper:has(> #searchWant-suggestions.search-suggestions--grid:not(.hidden)) {
         position: static;
     }
 
+    /* Both menus are as wide as the filter pills need; Paying's hangs from its own field, on its right edge */
     #searchGive-suggestions.search-suggestions--grid {
         top: calc(100% + 4px);
         right: 0;
         left: auto;
-        width: max(100%, 360px);
+        width: min(var(--menu-width), calc(100vw - 40px));
     }
 
     .search-suggestions--grid {
+        --menu-width: 620px;
+
         top: calc(var(--spacing-sm) + var(--search-field-height) + 2px + 4px);
         left: var(--spacing-sm);
         right: auto;
-        width: min(680px, calc(100% - 2 * var(--spacing-sm)));
-        display: grid;
-        grid-template:
-            "top top" auto
-            "categories sellers" auto
-            "categories filters" 1fr / minmax(0, 3fr) minmax(0, 2fr);
-        align-items: start;
-    }
-
-    .search-suggestions--grid:not(:has(> [data-section="sellers"])) {
-        width: min(420px, calc(100% - 2 * var(--spacing-sm)));
-        grid-template: "top" auto "categories" auto / minmax(0, 1fr);
-    }
-
-    .search-suggestions--grid:has(> [data-section="biomes"]) {
-        width: min(560px, calc(100% - 2 * var(--spacing-sm)));
-        grid-template: "top" auto "biomes" auto / minmax(0, 1fr);
-    }
-
-    .search-suggestions--grid > .search-suggestion-section:not([data-section]) {
-        grid-area: top;
+        width: min(var(--menu-width), calc(100% - 2 * var(--spacing-sm)));
     }
 
     .search-suggestions--grid > .search-suggestion-section:not([data-section]):has(+ .search-suggestion-section) {
         border-bottom: 1px solid var(--color-border);
     }
-    .search-suggestions--grid > [data-section="categories"] { grid-area: categories; }
-    .search-suggestions--grid > [data-section="biomes"] { grid-area: biomes; }
-    .search-suggestions--grid > [data-section="sellers"] { grid-area: sellers; }
 
-    .search-suggestions--grid > [data-section="filters"] {
-        grid-area: filters;
-        align-self: stretch;
-    }
-
-    .search-suggestions--grid > [data-section="biomes"] > .search-suggestion-group {
+    .search-suggestions--grid > [data-section="biomes"] > .search-suggestion-group,
+    .search-suggestions--grid > [data-section="more"] > .search-suggestion-group {
         grid-template-rows: repeat(var(--rows-3, 1), auto);
         grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
-    .search-suggestions--grid > :is([data-section="sellers"], [data-section="filters"]) > .search-suggestion-group {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    /* Side by side, the sections are divided by a line between them, not above */
-    .search-suggestions--grid > [data-section="categories"] > .search-suggestion-heading,
-    .search-suggestions--grid > [data-section="sellers"] > .search-suggestion-heading {
-        margin-top: 0;
-        border-top: none;
-    }
-
-    .search-suggestions--grid > :is([data-section="sellers"], [data-section="filters"]) {
-        border-left: 1px solid var(--color-border);
     }
 }
 

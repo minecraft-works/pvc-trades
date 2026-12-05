@@ -134,6 +134,11 @@ body {
     outline-offset: -2px;
 }
 
+/* The focus a closing dialog gives back to its button is not a keyboard move: no ring */
+button.focus-restored:focus-visible {
+    outline: none;
+}
+
 /* Buttons inside a search field fill its full height, so their ring hugs the field's edges */
 .search-input-wrapper > button {
     align-self: stretch;

@@ -1,15 +1,17 @@
 /**
- * What the Buying and Paying field menus offer. Both open on the same grid
- * of lenses (shown as "Categories"; one per field, picked in place), each
- * tile with the number of results picking it would show for the current
- * search, and a Biomes tile that opens the grid of biomes (one per field, on
- * top of the category).
- * Buying also offers shops and owners and the trade filters, which narrow
- * the whole trade, with the price change (dropped or rose over the last
- * hour, 24 hours or 7 days) one step down; Paying only has lenses and biomes on the cost items. The
- * menu stays while typing: the counts follow the search and shops whose
- * name matches the text join "Sold by". Builds the rows the autocomplete
- * shows; the choices go to the search scope (see ADR-023).
+ * What the Buying and Paying field menus offer. Both open on the same
+ * lenses (shown as "Categories"; one per field, picked in place), each with
+ * the number of results picking it would show for the current search, and a
+ * Biomes row under "Browse by" that opens the list of biomes (one per field,
+ * on top of the category).
+ * Buying lists its filters first (new trades, the price change (dropped or
+ * rose over the last hour, 24 hours or 7 days) one step down, and the
+ * rest), shows the busiest categories as large tiles, and puts what opens a
+ * list or narrows to a seller (biomes, admin shops, shops and owners) under
+ * "Browse by"; Paying only has lenses and biomes on the cost items. The
+ * menu stays while typing: the counts follow the search and shops and biomes
+ * whose name matches the text join "Browse by". Builds the rows the
+ * autocomplete shows; the choices go to the search scope (see ADR-023).
  *
  * @module quick-search/field-menu
  */
@@ -32,10 +34,10 @@ export const SHOP_SUBMENU_ID = 'shops';
 /** ID of a field's Biomes submenu, e.g. to open it from a biome pill */
 export const BIOME_SUBMENU_ID = 'biomes';
 
-/** Shops and owners whose name matches the typed text, listed under "Sold by" */
+/** Shops and owners whose name matches the typed text, listed under "Browse by" */
 const MAX_TYPED_SHOPS = 3;
 
-/** Biomes whose name matches the typed text, listed after the Biomes tile */
+/** Biomes whose name matches the typed text, listed after the Biomes row */
 const MAX_TYPED_BIOMES = 3;
 
 /** Letters to type before biomes are offered by name */
@@ -44,7 +46,7 @@ const MIN_TYPED_BIOME_CHARS = 3;
 /** Whether the current search lists a trade, see SearchSortHandler.createSearchMatcher */
 type SearchMatcher = (trade: Trade) => FilterResult | undefined;
 
-/** What the sellers under "Sold by" would show with the current search */
+/** What the sellers under "Browse by" would show with the current search */
 interface SellerCounts {
     /** Owners with at least one result */
     readonly owners: number;
@@ -148,6 +150,15 @@ function byLabel(a: { readonly label: string }, b: { readonly label: string }): 
 const MENU_LENSES: readonly Lens[] = LENSES.toSorted(byLabel);
 const MENU_BIOMES: readonly Biome[] = BIOMES.toSorted(byLabel);
 
+/** Categories shown as large tiles in the Buying menu; the others follow in a compact list */
+const FEATURED_LENSES: ReadonlySet<LensId> = new Set<LensId>(['currency', 'claims', 'collectibles', 'mapart']);
+
+/** Filters in the order the Buying menu lists them (Alt+1…4 keep the order of TRADE_FILTERS) */
+const FILTER_MENU_ORDER: readonly (keyof QuickFilters)[] = ['newOnly', 'dealsOnly', 'bestPerItem', 'shulkersOnly'];
+const MENU_FILTERS: readonly TradeFilterSpec[] = TRADE_FILTERS.toSorted(
+    (a, b) => FILTER_MENU_ORDER.indexOf(a.key) - FILTER_MENU_ORDER.indexOf(b.key),
+);
+
 /**
  * Biomes whose name contains the text
  * @param text - Typed text
@@ -185,7 +196,7 @@ function biomeCheck(side: SearchSide): (trade: Trade, id: BiomeId) => boolean {
 }
 
 /**
- * How many results the sellers under "Sold by" would show with the current
+ * How many results the sellers under "Browse by" would show with the current
  * search (shop filter left out): owners with results, and the admin shops.
  * Best per item counts items, like the lens counts.
  * @param options - What to count
@@ -285,7 +296,7 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
     const biomeSubmenu: Submenu = { id: BIOME_SUBMENU_ID, title: 'Biomes', layout: 'grid', getEntries: getBiomeEntries };
 
     /**
-     * Biomes named by the typed text, offered after the Biomes tile, so
+     * Biomes named by the typed text, offered after the Biomes row, so
      * "jungle" finds the biome without opening its list
      * @param typed - Text typed in the field
      * @returns Menu rows; none for fewer than three letters
@@ -299,7 +310,7 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
     }
 
     /**
-     * The Biomes tile at the end of the categories: the picked biome, if any
+     * The Biomes row under "Browse by": the picked biome, if any
      * @returns Menu row
      */
     function biomeTile(): MenuEntry {
@@ -327,7 +338,7 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
             kind: 'toggle',
             label: spec.menuLabel,
             detail: `Alt+${shortcut}`,
-            title: spec.title,
+            title: `${spec.title} (Alt+${shortcut})`,
             checked: deps.getScope().filters[spec.key],
             toggle: () => { deps.toggleFilter(spec.key); },
         };
@@ -357,12 +368,12 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
     }
 
     /**
-     * The "Sold by" rows: Admin shops (when the data has them), shops whose
+     * The "Browse by" rows after the biomes: Admin shops (when the data has them), shops whose
      * name matches the typed text, and the list of all shops and owners.
      * The counts follow the current search, like the category counts.
      * @param typed - Text typed in the field
      * @param counts - What the sellers would show with the current search
-     * @returns Menu rows under "Sold by"
+     * @returns Menu rows under "Browse by"
      */
     function getSoldBy(typed: string, counts: SellerCounts): readonly MenuEntry[] {
         const { shop } = deps.getScope();
@@ -404,8 +415,23 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
     });
 
     /**
-     * The field's menu: its categories and (Buying) shops and filters
-     * @param typed - Text typed in the field; shops whose name matches it join "Sold by"
+     * The Price change row: the active change, or the windows it offers
+     * @returns Menu row
+     */
+    function priceChangeEntry(): MenuEntry {
+        const { priceChange } = deps.getScope();
+        return {
+            kind: 'submenu', label: 'Price change',
+            detail: priceChange ? priceChangeShortLabel(priceChange) : '',
+            tone: 'how', submenu: priceChangeSubmenu,
+        };
+    }
+
+    /**
+     * The field's menu. Buying: filters first (the ones to reach in one click),
+     * then the categories (the busiest ones as tiles, the rest compact) and
+     * what opens a list or narrows to a seller. Paying: categories and biomes.
+     * @param typed - Text typed in the field; shops and biomes whose name matches it join "Browse by"
      * @returns Menu rows
      */
     function getMenu(typed: string): readonly MenuEntry[] {
@@ -414,25 +440,29 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
             trades: deps.getTrades(), match: deps.createSearchMatcher(side), perItem: scope.filters.bestPerItem,
             ids: LENSES.map(lens => lens.id), isIn: lensCheck(side),
         });
-        // Both fields open on their categories, so the two menus start the same way
-        const lenses: readonly MenuEntry[] = [
-            { kind: 'heading', label: 'Categories', section: 'categories' },
-            ...MENU_LENSES.map(lens => lensAction(lens, counts.get(lens.id) ?? 0)),
-            biomeTile(),
-            ...getTypedBiomes(typed),
-        ];
-        if (side === 'pay') { return lenses; }
+        const lensRows = (lenses: readonly Lens[]): readonly MenuEntry[] => lenses.map(lens => lensAction(lens, counts.get(lens.id) ?? 0));
+        const biomes: readonly MenuEntry[] = [biomeTile(), ...getTypedBiomes(typed)];
+        if (side === 'pay') {
+            return [
+                { kind: 'heading', label: 'Categories', section: 'categories' },
+                ...lensRows(MENU_LENSES),
+                { kind: 'heading', label: 'Browse by', section: 'browse' },
+                ...biomes,
+            ];
+        }
+        const [firstFilter, ...otherFilters] = MENU_FILTERS;
         return [
-            ...lenses,
-            { kind: 'heading', label: 'Sold by', section: 'sellers' },
-            ...getSoldBy(typed, countSellers({ trades: deps.getTrades(), match: deps.createSearchMatcher('shop'), perItem: scope.filters.bestPerItem })),
             { kind: 'heading', label: 'Filters', section: 'filters' },
-            ...TRADE_FILTERS.map(spec => filterToggle(spec)),
-            {
-                kind: 'submenu', label: 'Price change',
-                detail: scope.priceChange ? priceChangeShortLabel(scope.priceChange) : '1 h · 24 h · 7 d',
-                tone: 'how', submenu: priceChangeSubmenu,
-            },
+            ...(firstFilter ? [filterToggle(firstFilter)] : []),
+            priceChangeEntry(),
+            ...otherFilters.map(spec => filterToggle(spec)),
+            { kind: 'heading', label: 'Categories', section: 'featured' },
+            ...lensRows(MENU_LENSES.filter(lens => FEATURED_LENSES.has(lens.id))),
+            { kind: 'heading', label: '', section: 'more' },
+            ...lensRows(MENU_LENSES.filter(lens => !FEATURED_LENSES.has(lens.id))),
+            { kind: 'heading', label: 'Browse by', section: 'browse' },
+            ...biomes,
+            ...getSoldBy(typed, countSellers({ trades: deps.getTrades(), match: deps.createSearchMatcher('shop'), perItem: scope.filters.bestPerItem })),
         ];
     }
 

@@ -49,10 +49,11 @@ export function getDealDisplay(t: Trade, deviation: DeviationResult | undefined)
 }
 
 /**
- * The price trend of a trade's pair, the same pair the trade details chart (ADR-029)
+ * The price trend a trade's row shows: only the offers at the pair's cheapest
+ * price carry the change of that price (ADR-029)
  * @param t - Trade
  * @param window - The last hour, or the price change filter's window while it is on
- * @returns The trend, or undefined for multi-cost trades and pairs without one
+ * @returns The trend, or undefined for dearer offers, multi-cost trades and pairs without one
  */
 export function getRowTrend(t: Trade, window: PriceWindow): RowTrend | undefined {
     return trendStore.forTrade(t, window);

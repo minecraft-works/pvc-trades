@@ -45,6 +45,17 @@ describe('trendOf', () => {
         expect(trendOf([point(NOW - 6 * DAY, 10), point(NOW - DAY, 12)], { now: NOW })).toBeUndefined();
         expect(trendOf([point(NOW - 8 * DAY, 10), point(NOW - DAY, 12, 1)], { now: NOW, minShops: 2 })).toBeUndefined();
     });
+    test('follows the cheapest price when asked: a dear shop closing moves the median, not the cheapest offer', () => {
+        const closing = [
+            { ...point(NOW - 8 * DAY, 10), min: 5 },
+            { ...point(NOW - DAY, 8), min: 5 },
+        ];
+        expect(trendOf(closing, { now: NOW })?.direction).toBe('down');
+        expect(trendOf(closing, { now: NOW, metric: 'min' })?.direction).toBe('flat');
+
+        const cheaper = [{ ...point(NOW - 8 * DAY, 10), min: 6 }, { ...point(NOW - DAY, 10), min: 4 }];
+        expect(trendOf(cheaper, { now: NOW, metric: 'min' })).toMatchObject({ direction: 'down', latest: 4, low: 4, high: 6 });
+    });
 });
 
 describe('hourChange', () => {

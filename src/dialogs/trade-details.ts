@@ -15,7 +15,6 @@ import { formatName } from '../formatting.js';
 import { formatQuantity } from '../formatting.js';
 import { cleanLoreLine, isCosmeticEnchant } from '../item-facts.js';
 import { replaceContent } from '../rendering/render.js';
-import { getRowTrend } from '../rendering/trade-row-status.js';
 import { configStore } from '../stores/config-store.js';
 import { trendStore } from '../stores/trend-store.js';
 import type { Item,Trade } from '../types.js';
@@ -126,8 +125,8 @@ async function showPriceHistory(slot: HTMLElement, trade: Trade, historyUrl: str
     try {
         const { renderPriceHistory } = await import('../history/price-history-view.js');
         const minShops = configStore.get().analysis.minIndependentShopsPerItem ?? DEFAULT_MIN_ITEM_SHOPS;
-        // The row's hourly trend, so the details say the same as the arrow that may have opened them
-        await renderPriceHistory(slot, { trade, historyUrl, minShops, hourTrend: getRowTrend(trade, '1h'), snapshot: trendStore.snapshot });
+        // The pair's hourly change (of its cheapest price), so the details say the same as the arrow that may have opened them
+        await renderPriceHistory(slot, { trade, historyUrl, minShops, hourTrend: trendStore.forPair(trade, '1h'), snapshot: trendStore.snapshot });
     } catch (error) {
         console.warn('Failed to show the price history:', error);
         slot.hidden = true;

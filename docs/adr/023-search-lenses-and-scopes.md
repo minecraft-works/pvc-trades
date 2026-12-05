@@ -99,11 +99,15 @@ Rarities.
 
 There are no new buttons. Each search field is the picker for its side:
 
-- **Click Buying or press Alt+↓** to open its menu. It starts with the
-  lens grid under "Categories", then *Shops & owners ›* under "Sold by" (a
-  browsable list of all owners and shops), then the filters.
-- **Click Paying** to open its menu: the same "Categories" grid, and nothing
-  else.
+- **Click Buying or press Alt+↓** to open its menu. It lists, most important
+  first: the filters as pills (new trades, *Price change ›*, deals, best per
+  item, shulkers), the categories (four busy ones as large tiles, the rest as
+  a compact list), then "Browse by": *Biomes ›*, Admin shops and *Shops &
+  owners ›*, everything that opens a list or narrows to a seller. Rows that
+  open a list end in › and share one section, so they are easy to tell from
+  the toggles; Biomes no longer hides among the categories.
+- **Click Paying** to open its menu: the "Categories" list and "Browse by"
+  with the Biomes row, and nothing else.
 - Categories and filters are picked in place: the menu stays open, so a
   category and a filter (Food + Deals) take one menu visit. A field has one
   category at most, so picking another replaces it and picking the active
@@ -116,25 +120,27 @@ There are no new buttons. Each search field is the picker for its side:
   filters, the header toggles and the other field's category
   (`SearchSortHandler.createSearchMatcher`, so the count always equals the
   result count). With Best per item it counts items.
-- Both menus open on the same grid, so they look alike and a lens is one tap
-  away on either side. In the UI a lens is called a *category*: the menu
+- Both menus use the same category list, so they look alike and a lens is one
+  tap away on either side. In the UI a lens is called a *category*: the menu
   heading says "Categories" and the pills ("buying Redstone") say what it
   does. "Lens" stays the term in code and docs.
-- The grid uses one-line tiles (name and result count) in two columns,
-  filters included, to keep the Buying menu short. Categories and biomes
-  are listed by name, filling each column top to bottom, so a long grid is
-  easy to scan and ↓ moves down a column (filters keep their Alt+1…4
-  order, sellers their trade count). The 29 biomes sit behind a *Biomes ›*
-  tile (section 6): shown with the categories they made the menu three
-  times as tall and hard to take in. Each section (Categories, Sold by,
-  Filters) is its own group in the list, so on wider screens the menu
-  hangs from the search bar, no wider than it needs (680 px), with
-  Categories beside Sold by over Filters, and the whole menu shows without
-  scrolling. Counts, shortcuts and headings are a step dimmer than the
-  names, so the names carry the menu. Menu rows have no icons:
-  the names are short and clear, emoji look different on every platform and
-  nothing like Minecraft, and the space is better spent on the name. Only
-  the back arrow (‹) stays. Alt+1…4 hints are hidden on touch screens.
+- The Buying menu has tiers, because its options are not equally important:
+  the filters come first as pills (their Alt+1…4 shortcuts keep the order of
+  `TRADE_FILTERS`, shown in the tooltip), four categories (Admin Currency,
+  Claim Blocks, Collectibles & Rarities, Map Art; `FEATURED_LENSES`) are
+  large two-column tiles, and the other categories are a muted three-column
+  list. Categories and biomes are listed by name, filling each column top to
+  bottom, so a long list is easy to scan and ↓ moves down a column (sellers
+  by their trade count). The 29 biomes sit behind a *Biomes ›* row (section
+  6): shown with the categories they made the menu three times as tall and
+  hard to take in. Each tier is its own section in the list (`data-section`:
+  filters, featured, more, browse), so the menu hangs from the search bar in
+  one column (620 px) and shows without scrolling. Counts, shortcuts and
+  headings are a step dimmer than the names, so the names carry the menu.
+  Menu rows have no icons: the names are short and clear, emoji look
+  different on every platform and nothing like Minecraft, and the space is
+  better spent on the name. Only the back arrow (‹) stays. Alt+1…4 hints
+  are hidden on touch screens.
 - On phones the menus span the whole search card instead of their field, and
   their height follows the room the on-screen keyboard leaves (the keyboard
   only shrinks the visual viewport, so `autocomplete.ts` measures it and sets
@@ -145,8 +151,8 @@ There are no new buttons. Each search field is the picker for its side:
   closes it, or the other field. Tapping the field brings the keyboard back.
   Typing stays one tap; browsing doesn't fight the keyboard.
 - **Typing** keeps the menu: up to five matching item names on top, then the
-  same menu with counts for the new text, and under "Sold by" the shops and
-  owners whose name matches it. Picking a category or filter keeps the text;
+  same menu with counts for the new text, and under "Browse by" the shops,
+  owners and biomes whose name matches it. Picking a category or filter keeps the text;
   picking a shop found by its name clears it. The counts replace the earlier
   keyword lookup ("piston" → Redstone): typing "piston" leaves Redstone as
   the category with results.
@@ -161,8 +167,9 @@ There are no new buttons. Each search field is the picker for its side:
   and so does Back: an open menu takes a history entry of its own, which Back
   removes while keeping the picks. A menu that changed nothing leaves its
   entry for the next search to reuse.
-- Esc on a menu opened by a click closes it and keeps the search; while
-  typing, Esc clears the field as before. Enter always closes the menu: it
+- Esc goes back one step: out of a submenu to the menu (the search typed
+  before it is put back), then it closes the menu or the suggestions and
+  keeps the search, and the next Esc clears the field. Enter always closes the menu: it
   picks the highlighted row, if any (a category or filter too, which a click
   picks in place), and otherwise just keeps the typed search. ↓ in a field moves into the menu,
   or into the results when there is no item name to complete. `/` and
@@ -231,11 +238,11 @@ section 2. A broad "nature" lens was left out; per-biome sets are narrow.
   biome, and they intersect: Food + Ocean is fish, Gear + The End is elytra.
   Folding biomes into the lens list would have made that impossible and
   doubled the category grid.
-- In the menu, a *Biomes ›* tile ends the category grid of both fields,
+- In the menu, a *Biomes ›* row opens "Browse by" in both fields,
   showing the picked biome. Its submenu lists the biomes by name in three
   columns, each with its result count (like the categories), and typing
   filters it. Typing three or more letters of a biome name in the field
-  offers up to three biomes after the categories; picking one clears the
+  offers up to three biomes under "Browse by"; picking one clears the
   text, like a shop found by name. A biome picked from the submenu closes
   the menu, like a shop.
 - The pill says "buying from Jungle" or "paying from Ocean" and reopens the
@@ -250,10 +257,12 @@ section 2. A broad "nature" lens was left out; per-biome sets are narrow.
 ### 7. Price change: a HOW that reads the price history
 
 "What is getting cheaper right now?" is a question no other filter answers.
-The price change filter keeps the trades whose pair (`getPairPrice()`, the
-pair of the row arrows) moved at least 3 % (`PRICE_TRENDS.FLAT_PCT`) in one
+The price change filter keeps the offers at a pair's cheapest price
+(`getPairPrice()`, the pair of the row arrows) when that price moved at least 3 % (`PRICE_TRENDS.FLAT_PCT`) in one
 direction over a window: **dropped or rose**, over **the last hour, 24
-hours or 7 days**. The changes come from the history Worker's `/trends`
+hours or 7 days**. It follows the cheapest price, not the market median
+(ADR-029 §5b): a dear shop closing is no drop, and a row's percentage is
+true for that row, so dearer offers of the pair are left out. The changes come from the history Worker's `/trends`
 (ADR-029), which sends all three windows; the trade details compute the same
 24-hour and 7-day changes from the chart's points.
 
@@ -270,7 +279,7 @@ hours or 7 days**. The changes come from the history Worker's `/trends`
   keyboard and touch behaviour as it is (the shop list works the same way)
   and keeps the Filters section short; picking closes the menu like a shop.
   Picking the active choice clears it.
-- The pill reads "Price ▼ 24 h" (accessible name "Price dropped in the last
+- The pill reads "Cheapest ▼ 24 h" (accessible name "Cheapest price dropped in the last
   24 hours"), reopens the submenu, and is the first pill Backspace removes
   in the Buying field. URL: `change=drop-24h` (`drop`/`rise`, `1h`/`24h`/`7d`).
 - While it is on, the row arrows show the change over the chosen window, so

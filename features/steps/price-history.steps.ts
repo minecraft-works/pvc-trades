@@ -77,7 +77,7 @@ function trendsAnswer(trends: Record<string, number>): unknown {
     return { from: to - 3600, to, trends };
 }
 
-/** A history whose median fell from 15 to 13.2 diamonds in the last week, and from 14 in the last day */
+/** A history whose cheapest price fell from 15 to 13.2 diamonds in the last week, and from 14 in the last day */
 function fallingHistory(): unknown {
     const now = currentSnapshot();
     return {
@@ -86,9 +86,9 @@ function fallingHistory(): unknown {
         from: now - 30 * DAY,
         to: now,
         points: [
-            [now - 40 * DAY, 15, 14, 4, 3],
-            [now - 3 * DAY, 14, 13, 5, 3],
-            [now - 3600, 13.2, 12, 5, 3],
+            [now - 40 * DAY, 16, 15, 4, 3],
+            [now - 3 * DAY, 15, 14, 5, 3],
+            [now - 3600, 14, 13.2, 5, 3],
         ],
     };
 }
@@ -160,7 +160,7 @@ Then('the price changes read {string} and {string} going down', async ({ page },
     await expect(changes).toHaveText([new RegExp(day), new RegExp(week)]);
     // The chart's text alternative says the same in words
     const chart = slot.locator('svg.trade-detail-sparkline');
-    await expect(chart).toHaveAttribute('aria-label', new RegExp(`down ${day}; down ${week}`));
+    await expect(chart).toHaveAttribute('aria-label', new RegExp(`down ${day}, down ${week}`));
     await expect(chart).toHaveAttribute('role', 'img');
 });
 
@@ -216,7 +216,7 @@ async function expectTrendArrow(row: Locator, expected: { text: string; directio
     const arrow = row.locator(TREND_ICON);
     await expect(arrow).toHaveText(expected.text);
     await expect(arrow).toHaveClass(new RegExp(`trend-${expected.direction}`));
-    await expect(arrow).toHaveAccessibleName(`Price ${expected.direction} ${String(expected.percent)} % in the last hour – show price history`);
+    await expect(arrow).toHaveAccessibleName(`Cheapest price ${expected.direction} ${String(expected.percent)} % in the last hour – show price history`);
 }
 
 Given('the price trends report that the diamond sword fell 12 % in the last hour', async ({ page }) => {
