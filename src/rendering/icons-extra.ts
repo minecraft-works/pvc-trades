@@ -1,0 +1,35 @@
+/**
+ * Line icons for the lazily loaded parts (the watchlist, the row menu), kept
+ * out of icons.ts so their path data is not in the initial bundle (ADR-021).
+ * Only import this from code that is itself loaded on demand.
+ *
+ * @module rendering/icons-extra
+ */
+
+import type { TemplateResult } from 'lit-html';
+
+import { svgIcon } from './icons.js';
+
+/** Path data of each icon, on a 16×16 grid */
+const EXTRA_ICON_PATHS = {
+    plus: 'M8 3v10M3 8h10',
+    check: 'M3 8.5l3 3 7-7',
+    pencil: 'M10.5 2.5l3 3-8 8h-3v-3zM9 4l3 3',
+    bell: 'M4 11V7a4 4 0 0 1 8 0v4l1.5 1.5h-11zM6.5 14h3',
+    bellOff: 'M4 11V7a4 4 0 0 1 8 0v4l1.5 1.5h-11zM6.5 14h3M2 2l12 12',
+    chat: 'M2.5 3h11v7.5h-6l-3 2.5v-2.5h-2z',
+    megaphone: 'M2.5 6.5h3l6-3v9l-6-3h-3zM5.5 9.5l1 3.5h2',
+    book: 'M2.5 3h4a1.5 1.5 0 0 1 1.5 1.5V13a1.5 1.5 0 0 0-1.5-1.5h-4zM13.5 3h-4A1.5 1.5 0 0 0 8 4.5V13a1.5 1.5 0 0 1 1.5-1.5h4z',
+} as const;
+
+/** Name of an icon in this file */
+export type ExtraIconName = keyof typeof EXTRA_ICON_PATHS;
+
+/**
+ * One of the icons for lazily loaded code
+ * @param name - Which icon
+ * @returns SVG template
+ */
+export function extraIcon(name: ExtraIconName): TemplateResult {
+    return svgIcon(EXTRA_ICON_PATHS[name]);
+}

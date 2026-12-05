@@ -8,7 +8,7 @@
 import { html, nothing, render, type TemplateResult } from 'lit-html';
 
 import { ALERTS } from '../constants.js';
-import { icon } from '../rendering/icons.js';
+import { extraIcon } from '../rendering/icons-extra.js';
 import type { FavoriteItem } from '../types.js';
 import { disableNotifications, enableNotifications, getNotificationState } from './alert-notifications.js';
 import { isAlerting } from './price-alerts.js';
@@ -26,7 +26,7 @@ const ALERT_TITLES = {
 export function alertToggleTemplate(fav: FavoriteItem): TemplateResult {
     const on = isAlerting(fav);
     return html`<button type="button" class="icon-button alert-favorite ${on ? 'active' : ''}" data-item="${fav.itemName}"
-        aria-pressed="${on}" aria-label="Price drop alert for ${fav.itemName}" title="${on ? ALERT_TITLES.on : ALERT_TITLES.off}">${icon(on ? 'bell' : 'bellOff')}</button>`;
+        aria-pressed="${on}" aria-label="Price drop alert for ${fav.itemName}" title="${on ? ALERT_TITLES.on : ALERT_TITLES.off}">${extraIcon(on ? 'bell' : 'bellOff')}</button>`;
 }
 
 /** What the notifications bar needs */

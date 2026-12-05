@@ -7,7 +7,7 @@
 
 import { html, render } from 'lit-html';
 
-import { icon } from '../rendering/icons.js';
+import { extraIcon } from '../rendering/icons-extra.js';
 import type { FavoritesStore } from '../stores/favorites-store.js';
 import type { FavoriteItem } from '../types.js';
 import { alertToggleTemplate } from './favorites-alert-fields.js';
@@ -44,8 +44,8 @@ function createFavoriteItemElement(fav: FavoriteItem): HTMLDivElement {
         </div>
         <div class="favorites-item-actions">
             ${alertToggleTemplate(fav)}
-            <button type="button" class="icon-button edit-favorite" data-item="${fav.itemName}" title="Rename" aria-label="Rename ${fav.itemName}">${icon('pencil')}</button>
-            <button type="button" class="icon-button save-favorite hidden" data-item="${fav.itemName}" title="Save" aria-label="Save ${fav.itemName}">${icon('check')}</button>
+            <button type="button" class="icon-button edit-favorite" data-item="${fav.itemName}" title="Rename" aria-label="Rename ${fav.itemName}">${extraIcon('pencil')}</button>
+            <button type="button" class="icon-button save-favorite hidden" data-item="${fav.itemName}" title="Save" aria-label="Save ${fav.itemName}">${extraIcon('check')}</button>
         </div>
     `, item);
 
@@ -66,7 +66,7 @@ function createAddRow(): HTMLDivElement {
             </div>
         </div>
         <div class="favorites-item-actions">
-            <button type="button" class="icon-button add-favorite-btn" title="Add to watchlist" aria-label="Add to watchlist">${icon('plus')}</button>
+            <button type="button" class="icon-button add-favorite-btn" title="Add to watchlist" aria-label="Add to watchlist">${extraIcon('plus')}</button>
         </div>
     `, addRow);
     return addRow;
