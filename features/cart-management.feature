@@ -38,6 +38,27 @@ Feature: Cart Management
     When I remove the trade from the cart
     Then the add button should show default styling
 
+  @cart @button-state
+  Scenario: Add button shows how many are in the cart
+    When I click the add button for a trade
+    And I click the add button for a trade
+    Then the add button should show the quantity 2
+    When I right-click the add button for a trade
+    Then the add button should show the quantity 1
+    When I right-click the add button for a trade
+    Then the add button should show no quantity
+
+  @cart @button-state
+  Scenario: Right-clicking the add button takes one off the cart
+    Given I add a trade to the cart
+    And I click the add button for a trade
+    When I right-click the add button for a trade
+    Then the cart badge should show 1
+    And the context menu should be closed
+    When I right-click the add button for a trade
+    Then the cart badge should be hidden
+    And the add button should show default styling
+
   @cart @cleanup
   Scenario: Zero-quantity items removed on dialog close
     Given I add a trade to the cart

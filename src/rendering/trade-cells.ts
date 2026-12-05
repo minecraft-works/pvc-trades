@@ -13,7 +13,7 @@ import { getWorldId } from '../map/map-math.js';
 import { getOverworldDistanceFromOrigin } from '../routing/route-optimizer.js';
 import { getRealStock, isAdminShop } from '../search/shop-filter.js';
 import { highlightSegments } from '../search/text-match.js';
-import { getCostDisplayInfo, getUnitPriceText } from '../trade-cost.js';
+import { getCostDisplayInfo } from '../trade-cost.js';
 import type { FilterResult, Item, RowTrend, Trade } from '../types.js';
 import { icon } from './icons.js';
 
@@ -36,19 +36,12 @@ export interface TradeRowView {
     readonly starClass: string;
     /** ' in-cart' when the trade is in the cart, else '' */
     readonly inCartClass: string;
+    /** How many of the trade are in the cart (0: none), shown as a badge on the button */
+    readonly cartQuantity: number;
     readonly onStarClick: (event: Event) => void;
     readonly onCartClick: (event: Event) => void;
-}
-
-/**
- * Per-item price badge for the cost cell
- * @param t - Trade
- * @param displayAmount - Number of items received (shulker contents counted)
- * @returns The badge, or nothing
- */
-function getUnitPrice(t: Trade, displayAmount: number): TemplateResult | typeof nothing {
-    const text = getUnitPriceText(t, displayAmount);
-    return text ? html`<span class="unit-price" title="Price per item">${text}</span>` : nothing;
+    /** Right-click on the cart button: one less in the cart */
+    readonly onCartContextMenu: (event: MouseEvent) => void;
 }
 
 /**
@@ -190,14 +183,14 @@ export function buildTradeRowTemplate(result: FilterResult, view: TradeRowView):
     const starTitle = view.isFavorite ? 'Stop watching' : 'Watch: alert when its price drops';
 
     return html`
-        <button class="col ${view.starClass}" role="gridcell" data-item="${t.resultName}" title="${starTitle}" aria-label="${starTitle}: ${t.resultName}" @click=${view.onStarClick}>★</button>
+        <button class="col ${view.starClass}" role="gridcell" data-item="${t.resultName}" title="${starTitle}" aria-label="${starTitle}: ${t.resultName}" @click=${view.onStarClick}><span class="row-glyph">★</span></button>
         <span class="col result-amt" role="gridcell">${displayAmount}</span>
         <span class="col result-name" role="gridcell" title="${resultLabel.title}">${getFactBadge([t.resultItem], 'size')}<span class="name-text">${resultName}</span>${resultLabel.content}${trendButton(view.trend)}${getFactBadge([t.resultItem], 'restriction')}${infoButton([t.resultItem], 'result')}</span>
         <span class="col cost-amt" role="gridcell">${costAmt}</span>
-        <span class="col cost-name" role="gridcell" title="${costTitle}">${getFactBadge(costItems, 'size')}<span class="name-text">${costDisplay}</span>${getFactBadge(costItems, 'restriction')}${infoButton(costItems, 'cost')}${getUnitPrice(t, displayAmount)}</span>
+        <span class="col cost-name" role="gridcell" title="${costTitle}">${getFactBadge(costItems, 'size')}<span class="name-text">${costDisplay}</span>${getFactBadge(costItems, 'restriction')}${infoButton(costItems, 'cost')}</span>
         <span class="col dev ${devClass}" role="gridcell" title="${dealTitle}">${devText}</span>
         <span class="col stock ${stockClass}" ?data-full=${full} role="gridcell" title=${stockTitle}>${realStock ?? '∞'}</span>
         <span class="col coord distance" role="gridcell" title="${getDistanceTitle(t)}">${Math.round(getOverworldDistanceFromOrigin(t))}</span>
-        <button class="col add-to-cart-btn${view.inCartClass}" role="gridcell" data-trade-key="${view.tradeKey}" title="Add to cart (+ on a focused row)" aria-label="Add ${t.resultName} to cart" @click=${view.onCartClick}>+</button>
+        <button class="col add-to-cart-btn${view.inCartClass}" role="gridcell" data-trade-key="${view.tradeKey}" data-qty=${view.cartQuantity > 0 ? String(view.cartQuantity) : nothing} title="Add to cart (+ on a focused row); right-click removes one" aria-label="Add ${t.resultName} to cart" @click=${view.onCartClick} @contextmenu=${view.onCartContextMenu}><span class="row-glyph">+</span></button>
     `;
 }

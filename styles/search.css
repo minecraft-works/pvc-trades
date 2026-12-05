@@ -109,15 +109,6 @@
     color: var(--color-bg);
 }
 
-.unit-price {
-    margin-left: auto;
-    padding-left: 6px;
-    flex-shrink: 0;
-    font-family: monospace;
-    font-size: 0.7rem;
-    color: var(--color-text-muted);
-}
-
 .data-freshness:empty {
     display: none;
 }

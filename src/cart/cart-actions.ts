@@ -19,18 +19,31 @@ export function updateCartBadge(): void {
 }
 
 /**
- * Refresh the in-cart state of all visible cart buttons.
- * Call this after cart modifications (remove, clear) to update button styling.
+ * Refresh the in-cart state and the quantity badge of all visible cart buttons.
+ * Runs on every cart change, so the rows always show what the cart holds.
  */
 export function refreshCartButtonStates(): void {
     const buttons = document.querySelectorAll<HTMLElement>('.add-to-cart-btn[data-trade-key]');
-    const cartKeys = new Set(cartStore.items.map(item => getTradeKey(item.trade)));
+    const quantities = new Map(cartStore.items.map(item => [getTradeKey(item.trade), item.quantity]));
 
     for (const button of buttons) {
         const key = button.dataset['tradeKey'];
-        if (key) {
-            button.classList.toggle('in-cart', cartKeys.has(key));
-        }
+        if (!key) { continue; }
+        button.classList.toggle('in-cart', quantities.has(key));
+        setCartQuantityBadge(button, quantities.get(key) ?? 0);
+    }
+}
+
+/**
+ * Show how many of a row's trade are in the cart on its button (the `data-qty` badge)
+ * @param button - The row's cart button
+ * @param quantity - Quantity in the cart; no badge for zero
+ */
+function setCartQuantityBadge(button: HTMLElement, quantity: number): void {
+    if (quantity > 0) {
+        button.dataset['qty'] = String(quantity);
+    } else {
+        Reflect.deleteProperty(button.dataset, 'qty');
     }
 }
 

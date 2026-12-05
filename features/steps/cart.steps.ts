@@ -56,6 +56,18 @@ When('I click the add button for a trade', async ({ page }) => {
     await addButton.click();
 });
 
+When('I right-click the add button for a trade', async ({ page }) => {
+    await page.locator(EMERALD_DIAMOND_TRADE_SELECTOR).click({ button: 'right' });
+});
+
+Then('the add button should show the quantity {int}', async ({ page }, quantity: number) => {
+    await expect(page.locator(EMERALD_DIAMOND_TRADE_SELECTOR)).toHaveAttribute('data-qty', String(quantity));
+});
+
+Then('the add button should show no quantity', async ({ page }) => {
+    await expect(page.locator(EMERALD_DIAMOND_TRADE_SELECTOR)).not.toHaveAttribute('data-qty');
+});
+
 When('I remove the trade from the cart', async ({ page }) => {
     await page.locator(OPEN_CART_SELECTOR).click();
     await page.waitForSelector(CART_DIALOG_SELECTOR, { state: 'visible' });

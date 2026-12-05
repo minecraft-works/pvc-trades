@@ -1,6 +1,6 @@
 /**
  * Pure helpers for fast searching: exact-match queries, URL state,
- * name suggestions, per-item prices and best-offer selection.
+ * name suggestions and best-offer selection.
  *
  * @module search/query
  */
@@ -126,10 +126,6 @@ export function rankSuggestions(names: readonly string[], query: string, limit: 
     return rankByText(names, name => name, query, limit);
 }
 
-function formatAmount(value: number): string {
-    return value >= 100 ? String(Math.round(value)) : String(Number(value.toFixed(2)));
-}
-
 /**
  * Collect unique item names for autocomplete (case-insensitive, first spelling wins).
  *
@@ -150,24 +146,6 @@ export function collectItemNames(trades: readonly Trade[]): { readonly want: rea
         if (trade.item2) { add(give, formatName(trade.item2)); }
     }
     return { want: [...want.values()], give: [...give.values()] };
-}
-
-/**
- * Format how much one item costs (or how many items one cost unit buys),
- * so offers with different amounts can be compared at a glance.
- *
- * @param costAmount - Amount of the cost item paid
- * @param resultAmount - Amount of items received
- * @returns e.g. "2.5 each" or "16 for 1"; empty when the amounts are invalid
- *
- * @example
- * formatUnitPrice(5, 2)   // '2.5 each'
- * formatUnitPrice(1, 16)  // '16 for 1'
- */
-export function formatUnitPrice(costAmount: number, resultAmount: number): string {
-    if (costAmount <= 0 || resultAmount <= 0) { return ''; }
-    const unit = costAmount / resultAmount;
-    return unit >= 1 ? `${formatAmount(unit)} each` : `${formatAmount(1 / unit)} for 1`;
 }
 
 /**
