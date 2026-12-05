@@ -132,8 +132,8 @@ export function createAutocomplete(
         highlighted = index;
         accept(suggestion);
         // A pick by pointer leaves no keyboard highlight behind: on the
-        // menu it would look like a second kind of "selected"
-        if (mode.kind === 'root' || mode.kind === 'typing') {
+        // menu (or the submenu it opened) it would look like a second kind of "selected"
+        if (mode.kind !== 'closed') {
             highlighted = -1;
             renderHighlight();
         }

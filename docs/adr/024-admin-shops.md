@@ -32,7 +32,7 @@ new lens. The owner name is `ADMIN_SHOP_OWNER` in `src/constants.ts`. The
 Worker keeps its own copy, because it can't import from `src`, and a comment
 there says the two must match.
 
-- **Show them**: a pinned **Admin shops** row under "Sold by" in the Buying
+- **Show them**: a pinned **Admin shops** row under "Browse by" in the Buying
   menu. It is picked in place like a category, its pill reads "Admin shops",
   and it uses the URL, Back/Forward and Backspace like any shop filter. Typing
   "admin" also finds the owner.

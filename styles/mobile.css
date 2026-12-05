@@ -151,11 +151,6 @@
         text-align: left;
     }
 
-    /* Only worth the space when a refresh failed or the app is offline */
-    .data-freshness:not(.stale, .offline) {
-        display: none;
-    }
-
     /* Add button fills the end of the row, like on desktop */
     .trade-row > .add-to-cart-btn {
         font-size: 0.9rem;
