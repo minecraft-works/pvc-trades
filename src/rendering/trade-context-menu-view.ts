@@ -6,11 +6,13 @@
  * @module rendering/trade-context-menu-view
  */
 
-import { html } from 'lit-html';
+import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { CONTEXT_MENU } from '../constants.js';
 import { formatAdvertisement, formatChatMessages, formatCoordinatesList } from '../trade-share.js';
 import type { FilterResult } from '../types.js';
+import { getTradeWikiLinks } from '../wiki-link.js';
+import { icon,type IconName } from './icons.js';
 import { replaceContent } from './render.js';
 
 /** Where the menu opens, in viewport pixels */
@@ -38,7 +40,7 @@ export function createContextMenuView(): ContextMenuView {
         menu = document.createElement('div');
         menu.className = 'context-menu hidden';
         menu.setAttribute('role', 'menu');
-        menu.setAttribute('aria-label', 'Copy trade');
+        menu.setAttribute('aria-label', 'Trade actions');
         document.body.append(menu);
         return menu;
     }
@@ -68,9 +70,9 @@ export function createContextMenuView(): ContextMenuView {
         const copy = async (text: string, button: HTMLElement): Promise<void> => {
             try {
                 await navigator.clipboard.writeText(text);
-                button.textContent = 'Copied ✓';
+                replaceContent(button, html`${icon('check')}<span>Copied</span>`);
             } catch {
-                button.textContent = 'Copy failed';
+                replaceContent(button, html`${icon('close')}<span>Failed</span>`);
             }
             setTimeout(() => { if (!signal.aborted) { close(true); } }, CONTEXT_MENU.COPY_FEEDBACK_MS);
         };
@@ -80,10 +82,24 @@ export function createContextMenuView(): ContextMenuView {
 
         const trades = results.map(result => result.trade);
         const suffix = results.length > 1 ? ` (${results.length} trades)` : '';
+        // With several trades selected it is unclear which items to look up
+        const wikiLinks = trades.length === 1 && trades[0] ? getTradeWikiLinks(trades[0]) : [];
+        const copyButton = (kind: string, glyph: IconName, caption: string, text: string): TemplateResult => {
+            const label = `Copy ${kind}${suffix}`;
+            return html`<button type="button" role="menuitem" class="context-menu-icon" data-copy=${kind} title=${label} aria-label=${label} @click=${onCopy(text)}>${icon(glyph)}<span>${caption}</span></button>`;
+        };
         replaceContent(element, html`
-            <button type="button" role="menuitem" data-copy="coordinates" @click=${onCopy(formatCoordinatesList(trades))}>Copy coordinates${suffix}</button>
-            <button type="button" role="menuitem" data-copy="message" @click=${onCopy(formatChatMessages(results))}>Copy chat message${suffix}</button>
-            <button type="button" role="menuitem" data-copy="advertisement" @click=${onCopy(formatAdvertisement(results))}>Copy advertisement${suffix}</button>
+            <div class="context-menu-heading" aria-hidden="true">Copy</div>
+            <div class="context-menu-actions" role="none">
+                ${copyButton('coordinates', 'pin', 'Location', formatCoordinatesList(trades))}
+                ${copyButton('chat message', 'chat', 'Chat', formatChatMessages(results))}
+                ${copyButton('advertisement', 'megaphone', 'Advert', formatAdvertisement(results))}
+            </div>
+            ${wikiLinks.length > 0 ? html`<div class="context-menu-heading" aria-hidden="true">Minecraft Wiki</div>` : nothing}
+            ${wikiLinks.map((link) => {
+                const label = `Open wiki: ${link.name}`;
+                return html`<a role="menuitem" data-wiki href=${link.url} target="_blank" rel="noopener noreferrer" title=${label} aria-label=${label} @click=${() => { close(false); }}>${icon('book')}<span>${link.name}</span></a>`;
+            })}
         `);
         element.classList.remove('hidden');
         // A text selection left by the press would show the browser's own toolbar over the menu
@@ -102,8 +118,10 @@ export function createContextMenuView(): ContextMenuView {
                 close(true);
                 return;
             }
-            if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') { return; }
-            const step = event.key === 'ArrowDown' ? 1 : -1;
+            const forward = event.key === 'ArrowDown' || event.key === 'ArrowRight';
+            const backward = event.key === 'ArrowUp' || event.key === 'ArrowLeft';
+            if (!forward && !backward) { return; }
+            const step = forward ? 1 : -1;
             event.preventDefault();
             const current = items.findIndex(item => item === document.activeElement);
             items[(current + step + items.length) % items.length]?.focus();

@@ -11,7 +11,7 @@ A web application for viewing and analyzing Minecraft shop trades with exchange 
 - **Route Optimization**: Compute optimal visiting order using nearest-neighbor + 2-opt
 - **Live Navigation**: Track your position on the server map and navigate to shops
 - **Price Intelligence**: Automatic clustering of nearby shops and of one owner's shops to prevent price manipulation
-- **Fast Probing**: Item-name autocomplete, per-item prices, and searches kept in the URL (bookmarkable, Back/Forward between probes)
+- **Fast Probing**: Item-name autocomplete and searches kept in the URL (bookmarkable, Back/Forward between probes)
 - **Categories, Shops and Filters**: Click the Buying field (or press `Alt+↓`) for its menu:
   - **Categories** (*lenses* in the docs) narrow a side to a theme, one per field. Picking one keeps the menu open, so you can tick a filter too. There are 13: Armor, Weapons, Tools, Redstone, Flowers, Ores & Minerals, Food, Potions, Enchanted Books, Transportation, Music & Discs, Map Art, Collectibles & Rarities. "Redstone" on Buying finds hoppers, pistons and observers too; "Map Art" finds single maps and the map art sets sellers sell as named bundles; a shulker box counts by its contents.
   - **Shops & owners** lists every owner and shop.

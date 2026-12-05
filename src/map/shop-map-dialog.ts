@@ -106,7 +106,7 @@ function createMapConfig(): L.MapOptions {
         crs: leaflet().CRS.Simple,
         minZoom: -5,
         maxZoom: 6,
-        zoomControl: true,
+        zoomControl: false,
         attributionControl: false,
         zoomSnap: 0,
         zoomDelta: 0.5,

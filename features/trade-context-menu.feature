@@ -64,3 +64,15 @@ Feature: Trade row context menu
     When I right-click the first trade
     And I press "Escape"
     Then the context menu should be closed
+
+  @context-menu
+  Scenario: Look up the sold item on the Minecraft Wiki
+    When I right-click the first trade
+    Then the context menu should offer a Minecraft Wiki link opening in a new tab
+
+  @context-menu @selection
+  Scenario: No wiki links when several trades are selected
+    When I Ctrl+click the first trade
+    And I Shift+click the third trade
+    And I right-click the first trade
+    Then the context menu should offer no Minecraft Wiki link

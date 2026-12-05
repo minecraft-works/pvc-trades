@@ -14,6 +14,7 @@ import { html, type TemplateResult } from 'lit-html';
 import { NAVIGATION } from '../constants.js';
 import { formatQuantity } from '../formatting.js';
 import { getWorldId } from '../map/map-math.js';
+import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
 import { calculateRouteDistance } from '../routing/route-optimizer.js';
 import { getTradeKey } from '../trade-key.js';
@@ -75,15 +76,15 @@ function buildStopDistance(
     const buyText = formatQuantity(quantity, itemName);
     const dialog = html`
         <div class="nav-info-row">
-            <span class="nav-info-label">📍</span>
+            <span class="nav-info-label">${icon('pin')}</span>
             <span class="nav-info-coords">${coordsText}</span>
         </div>
         <div class="nav-info-row">
-            <span class="nav-info-label">🛒</span>
+            <span class="nav-info-label">${icon('cart')}</span>
             <span class="nav-info-item">${worldIndicator}${buyText}</span>
         </div>
         <div class="nav-info-row">
-            <span class="nav-info-label">↗</span>
+            <span class="nav-info-label">${icon('arrowUpRight')}</span>
             <span class="nav-info-distance">${distanceText} blocks</span>
         </div>
     `;

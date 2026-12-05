@@ -98,3 +98,15 @@ Then('the context menu should be visible', async ({ page }) => {
 Then('the context menu should be closed', async ({ page }) => {
     await expect(page.locator(MENU)).toBeHidden();
 });
+
+Then('the context menu should offer a Minecraft Wiki link opening in a new tab', async ({ page }) => {
+    const link = page.locator(`${MENU} a[data-wiki]`).first();
+    await expect(link).toHaveAttribute('aria-label', /^Open wiki: .+/);
+    await expect(link).toHaveAttribute('href', /^https:\/\/minecraft\.wiki\/w\/Special:Search\?search=.+/);
+    await expect(link).toHaveAttribute('target', '_blank');
+});
+
+Then('the context menu should offer no Minecraft Wiki link', async ({ page }) => {
+    await expect(page.locator(MENU)).toBeVisible();
+    await expect(page.locator(`${MENU} a[data-wiki]`)).toHaveCount(0);
+});

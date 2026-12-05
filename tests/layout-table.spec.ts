@@ -304,12 +304,10 @@ test.describe('CSS Layout - Trade Rows', () => {
         }
     });
 
-    test('numeric columns use monospace font', async ({ page }) => {
-        const amtCols = page.locator('.col.cost-amt').first();
-        const fontFamily = await amtCols.evaluate(element => getComputedStyle(element).fontFamily);
-        
-        // Should contain 'monospace' in font stack
-        expect(fontFamily.toLowerCase()).toContain('monospace');
+    test('numeric columns use tabular figures so digits line up', async ({ page }) => {
+        const amtCol = page.locator('.col.cost-amt').first();
+        const numeric = await amtCol.evaluate(element => getComputedStyle(element).fontVariantNumeric);
+        expect(numeric).toContain('tabular-nums');
     });
 
     test('trade rows use virtual scrolling (no content-visibility needed)', async ({ page }) => {
@@ -384,12 +382,11 @@ test.describe('CSS Layout - Visual Invariants', () => {
         }
     });
 
-    test('there is no world column; Nether distances are marked in their own colour', async ({ page }) => {
+    test('there is no world column; Nether distances look like the others and their tooltip names the world', async ({ page }) => {
         await expect(page.locator('#table-header [data-col="world"], .trade-row .col.world')).toHaveCount(0);
         const colorOf = (world: string) => page.locator(`.trade-row[data-world="${world}"] .col.distance`).first()
             .evaluate(element => getComputedStyle(element).color);
-        const nether = await colorOf('world_nether');
-        expect(nether).not.toBe(await colorOf('world'));
+        expect(await colorOf('world_nether')).toBe(await colorOf('world'));
         expect(await page.locator('.trade-row[data-world="world_nether"] .col.distance').first().getAttribute('title')).toContain('Nether');
     });
 

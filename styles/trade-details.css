@@ -132,6 +132,7 @@
 }
 
 .trade-row .info-icon {
+    display: inline-flex;
     background: none;
     border: none;
     color: var(--color-accent);
@@ -145,6 +146,11 @@
 
 .trade-row .info-icon:hover {
     opacity: 1;
+}
+
+.trade-row .info-icon .icon {
+    width: 12px;
+    height: 12px;
 }
 
 /* Trend arrow after the result name (ADR-029): a falling price is good for the buyer */

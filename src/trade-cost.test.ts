@@ -5,10 +5,9 @@
 import { describe, expect, test } from 'vitest';
 
 import { aggregateShoppingList } from './routing/navigation-helpers.js';
-import { formatUnitPrice } from './search/query.js';
 import { filterTrade } from './search/trade-filter.js';
 import { createTrade, plainItem } from './test-fixtures.js';
-import { formatTradeCost, formatTradeCostNames, getCostDisplayInfo, getCostParts, getUnitPriceText } from './trade-cost.js';
+import { formatTradeCost, formatTradeCostNames, getCostDisplayInfo, getCostParts } from './trade-cost.js';
 import type { Trade } from './types.js';
 
 const EMERALD = 'EMERALD';
@@ -75,18 +74,5 @@ describe('getCostDisplayInfo', () => {
             costName: 'Emerald',
             costTitle: '3× Emerald',
         });
-    });
-});
-
-describe('getUnitPriceText', () => {
-    test('gives the price per item when several items are received for one cost item', () => {
-        expect(getUnitPriceText({ item1: plainItem('EMERALD', 4) }, 2)).toBe(formatUnitPrice(4, 2));
-    });
-
-    test('gives no price for a single item, a two-item cost or a mixed shulker', () => {
-        expect(getUnitPriceText({ item1: plainItem('EMERALD', 4) }, 1)).toBe('');
-        expect(getUnitPriceText({ item1: plainItem('EMERALD', 4), item2: plainItem('DIAMOND', 1) }, 2)).toBe('');
-        const mixed = { type: 'SHULKER_BOX', name: '', amount: 1, lore: ['- 64x COBBLESTONE', '- 10x SAND'] };
-        expect(getUnitPriceText({ item1: mixed }, 2)).toBe('');
     });
 });

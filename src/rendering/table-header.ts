@@ -126,7 +126,7 @@ export function createTableHeader(deps: TableHeaderDeps): TableHeader {
             <span class="col header" role="columnheader" tabindex="0" data-col="cost-name" data-label="Cost">Cost</span>
             <span class="col header dev-header" role="columnheader" tabindex="0" data-col="dev" data-label="Deal" title="Price compared with other shops (negative is cheaper)">Deal</span>
             <span class="col header stock-header" role="columnheader" tabindex="0" data-col="stock" data-label="Stock">Stock</span>
-            <span class="col header distance-header" role="columnheader" tabindex="0" data-col="distance" data-label="Dist" title="Overworld distance from 0, 0 (Nether shops in orange, their coordinates ×8)">Dist</span>
+            <span class="col header distance-header" role="columnheader" tabindex="0" data-col="distance" data-label="Dist" title="Overworld distance from 0, 0 (Nether shops: their coordinates ×8)">Dist</span>
             <span class="col cart-col-header" role="columnheader" tabindex="0" title="Show only trades in cart" aria-label="Show only trades in cart">${icon('cart')}</span>
         `);
         bindToggles(header);

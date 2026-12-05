@@ -6,6 +6,8 @@
  */
 
 import { SELECTORS, WORLDS } from '../constants.js';
+import { icon } from '../rendering/icons.js';
+import { replaceContent } from '../rendering/render.js';
 import type { RouteStop } from '../types.js';
 import type { NavState } from './nav-state.js';
 
@@ -88,7 +90,7 @@ export function createNavControls(state: NavState, deps: NavControlsDeps): NavCo
             worldToggleButton.dataset['world'] = world;
             worldToggleButton.disabled = mode === 'auto';
             worldToggleButton.title = mode === 'auto' ? 'World toggle disabled in auto mode' : `Viewing: ${worldName}`;
-            worldToggleButton.textContent = isOverworld ? '🌍' : '🔥';
+            replaceContent(worldToggleButton, icon(isOverworld ? 'globe' : 'flame'));
         }
     }
 

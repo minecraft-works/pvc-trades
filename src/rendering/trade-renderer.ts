@@ -23,7 +23,7 @@ import type {
     SortDirection,
     Trade,
 } from '../types.js';
-import { createAddToCartHandler } from './cart-button.js';
+import { createAddToCartHandler, createRemoveFromCartHandler, flashRowButton } from './cart-button.js';
 import { getElement } from './dom.js';
 import { replaceContent } from './render.js';
 import { createTableHeader } from './table-header.js';
@@ -220,16 +220,18 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
             isFavorite: favorite.isFavorite,
             starClass: favorite.starClass,
             inCartClass: cartStore.has(t) ? ' in-cart' : '',
+            cartQuantity: cartStore.find(t)?.quantity ?? 0,
             onStarClick: (event: Event): void => {
                 event.stopPropagation();
                 const hadFocus = event.currentTarget === document.activeElement;
                 deps.toggleFavorite(t.resultName);
-                // The search re-rendered the row: give the focus to its new star
-                if (hadFocus) {
-                    getElement('results').querySelector<HTMLElement>(`[data-trade-key="${CSS.escape(tradeKey)}"] .favorite-star`)?.focus();
-                }
+                // The search re-rendered the row: the new star takes over the focus and shows the click
+                const newStar = getElement('results').querySelector<HTMLElement>(`[data-trade-key="${CSS.escape(tradeKey)}"] .favorite-star`);
+                if (hadFocus) { newStar?.focus(); }
+                if (newStar) { flashRowButton(newStar); }
             },
             onCartClick: createAddToCartHandler(t),
+            onCartContextMenu: createRemoveFromCartHandler(t),
         }), row);
 
         return row;

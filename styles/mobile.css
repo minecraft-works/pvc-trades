@@ -106,11 +106,6 @@
         grid-template-columns: 22px 28px 1.5fr 28px 1fr 40px 34px 42px 24px;
     }
 
-    /* No room for per-item prices */
-    .unit-price {
-        display: none;
-    }
-
     /* The pills and freshness note become rows of the search grid,
        so the actions always line up with the pills */
     .search-meta {
@@ -153,8 +148,22 @@
 
     /* Add button fills the end of the row, like on desktop */
     .trade-row > .add-to-cart-btn {
+        position: relative;
         font-size: 0.9rem;
         padding: 0 !important;
+    }
+
+    /* No room beside the + in the narrow button: the count sits in its corner */
+    .add-to-cart-btn[data-qty]::before {
+        position: absolute;
+        top: 1px;
+        right: 0;
+        min-width: 11px;
+        height: 11px;
+        padding: 0 2px;
+        border-radius: 6px;
+        font-size: 0.5rem;
+        line-height: 11px;
     }
 
     .cart-col-header {
