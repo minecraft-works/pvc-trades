@@ -3,7 +3,7 @@
  * @module search
  */
 
-export { createDeviationCalculator, type DeviationResult } from './deviation.js';
+export { createDeviationLookup, type DeviationResult } from './deviation.js';
 export type {
     SearchSortHandler,
 } from './search-sort.js';

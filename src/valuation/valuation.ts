@@ -4,22 +4,29 @@
  * Single entry point that turns trades into prices (ADR-019): in-stock trades
  * in base units feed one market (pair prices), the currency graph derives
  * exchange rates from it, and item values in emeralds are anchored to those
- * rates. Deal %, the Rates tab and flips all read from the result.
+ * rates. The price graph gives every market a reference price and every good
+ * a yardstick across currencies (ADR-037). Deal %, the Rates tab and flips
+ * all read from the result.
  *
  * @module valuation/valuation
  */
 
+import { isTradable } from '../library.js';
 import type { Trade, TradeInput } from '../types.js';
 import { toValuationInput } from './item-identity.js';
 import { calculateItemValues, calculatePairPrices } from './item-values.js';
+import { buildMarketReferences } from './price-graph.js';
 import { assembleValuation, BASE_CURRENCY, buildRates, type Valuation } from './valuation-model.js';
+import { buildYardsticks, getTightRates } from './yardstick.js';
 
 /**
- * Build all prices from the current trades. Only in-stock trades count:
- * sold-out offers cannot be used and the feed has no timestamps to age them.
+ * Build all prices from the current trades. Only trades that can be made
+ * count: sold-out offers and shops with a full chest (ADR-038) cannot be
+ * used, and the feed has no timestamps to age them.
+ * Fits the price graph too (ADR-037), so this runs in the shop data worker.
  *
  * @param trades - All processed trades
- * @returns Pair prices, currency graph and item values
+ * @returns Pair prices, currency graph, item values, market references and yardsticks
  *
  * @example
  * const valuation = buildValuation(trades);
@@ -29,7 +36,7 @@ import { assembleValuation, BASE_CURRENCY, buildRates, type Valuation } from './
 export function buildValuation(trades: readonly Trade[]): Valuation {
     const inputs: TradeInput[] = [];
     for (const trade of trades) {
-        if (trade.stock <= 0) { continue; }
+        if (!isTradable(trade)) { continue; }
         const input = toValuationInput(trade);
         if (input) { inputs.push(input); }
     }
@@ -37,5 +44,8 @@ export function buildValuation(trades: readonly Trade[]): Valuation {
     const pairPrices = calculatePairPrices(inputs);
     const rates = buildRates(pairPrices);
     const itemValues = calculateItemValues(inputs, BASE_CURRENCY, rates.anchors);
-    return assembleValuation({ pairPrices, itemValues }, rates);
+    const marketReferences = buildMarketReferences(pairPrices, { anchor: BASE_CURRENCY.toLowerCase() });
+    const tightRates = getTightRates(rates.currencies);
+    const yardsticks = buildYardsticks(marketReferences, tightRates, rates.currencies.currencies);
+    return assembleValuation({ pairPrices, itemValues, marketReferences, tightRates, yardsticks }, rates);
 }

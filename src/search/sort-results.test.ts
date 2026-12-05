@@ -133,9 +133,9 @@ describe('sortResults with several columns', () => {
 
     test('sorts deals with unknown deals and estimates last, whatever the direction', () => {
         const deviations = new Map<string, DeviationResult>([
-            ['Cheap', { ratio: 0.5, percent: -50, text: '-50%', isGood: true, basis: 'same-currency' }],
-            ['Dear', { ratio: 2, percent: 100, text: '+100%', isGood: false, basis: 'same-currency' }],
-            ['Guess', { ratio: 0.1, percent: -90, text: '-90%', isGood: true, basis: 'cross-currency' }],
+            ['Cheap', { ratio: 0.5, percent: -50, text: '-50%', isGood: true, basis: 'market' }],
+            ['Dear', { ratio: 2, percent: 100, text: '+100%', isGood: false, basis: 'market' }],
+            ['Guess', { ratio: 0.1, percent: -90, text: '-90%', isGood: true, basis: 'estimate' }],
         ]);
         const results = ['Unknown', 'Guess', 'Dear', 'Cheap'].map(name => resultOf(createTrade(1, 1, name, 1)));
         const getDeviation = (trade: Trade): DeviationResult | undefined => deviations.get(trade.resultName);

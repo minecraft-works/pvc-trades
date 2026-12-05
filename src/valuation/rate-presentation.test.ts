@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 
 import { blockConversionsStore } from '../stores/index.js';
 import type { CurrencyGraph, Quote } from './currency-graph.js';
-import { formatAmount, presentAmount, presentRate } from './rate-presentation.js';
+import { presentAmount, presentRate } from './rate-presentation.js';
 
 const direct = (buy: number, sell: number): Quote => ({ buy, sell, mid: Math.sqrt(buy * sell), via: [], crossed: false });
 
@@ -32,13 +32,5 @@ describe('rate presentation', () => {
         expect(presentRate(graph, 'Emerald', 'Gold ingot')).toMatchObject({ item: 'Gold ingot', unit: 'Emerald', buy: 5.2, sell: 1.3 });
         expect(presentAmount(144, 'Emerald')).toEqual({ amount: 16, unit: 'Emerald block' });
         expect(presentAmount(13, 'Emerald')).toEqual({ amount: 13, unit: 'Emerald' });
-    });
-
-    test('rounds to what matters', () => {
-        expect(formatAmount(17.2)).toBe('17');
-        expect(formatAmount(5.22)).toBe('5.2');
-        expect(formatAmount(7.95)).toBe('8');
-        expect(formatAmount(1728)).toBe('1,728');
-        expect(formatAmount(undefined)).toBe('\u2014');
     });
 });

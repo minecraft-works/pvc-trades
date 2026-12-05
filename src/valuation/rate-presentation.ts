@@ -10,6 +10,7 @@
  * @module valuation/rate-presentation
  */
 
+import { SNAP_TOLERANCE } from '../formatting.js';
 import { blockConversionsStore } from '../stores/block-conversions-store.js';
 import type { CurrencyGraph } from './currency-graph.js';
 
@@ -29,8 +30,6 @@ export interface DisplayRate {
 
 /** From this many base units, a price reads better in blocks */
 const BLOCK_DISPLAY_THRESHOLD = 64;
-/** Relative distance to a whole number that still counts as that whole number */
-const SNAP_TOLERANCE = 0.02;
 
 const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
 
@@ -118,37 +117,4 @@ export function presentRate(graph: CurrencyGraph, a: string, b: string): Display
         via: quote.via,
         crossed: quote.crossed,
     };
-}
-
-/**
- * Format an amount for display: whole numbers from 10, two significant
- * digits below, and values within 2% of a whole number shown as that number.
- *
- * @param value - Amount, or undefined when unknown
- * @returns Formatted amount, or a dash
- *
- * @example
- * formatAmount(17.2)   // '17'
- * formatAmount(5.22)   // '5.2'
- * formatAmount(7.95)   // '8'
- * formatAmount(1728)   // '1,728'
- */
-export function formatAmount(value: number | undefined): string {
-    if (value === undefined || !Number.isFinite(value)) { return '\u2014'; }
-    const whole = Math.round(value);
-    if (value >= 10 || (whole > 0 && Math.abs(value - whole) <= SNAP_TOLERANCE * value)) {
-        return whole.toLocaleString('en-US');
-    }
-    return value.toLocaleString('en-US', { maximumSignificantDigits: 2 });
-}
-
-/**
- * Display name of a currency: first letter capitalised, without the
- * enchantment signature that only serves to tell items apart
- * @param name - Valuation name, e.g. "Bb coin [loyalty 10]"
- * @returns Name as shown, e.g. "Bb coin"
- */
-export function currencyDisplayName(name: string): string {
-    const signatureStart = name.indexOf(' [');
-    return capitalize(signatureStart === -1 ? name : name.slice(0, signatureStart));
 }

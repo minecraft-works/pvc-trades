@@ -71,6 +71,7 @@ src/
 ├── main.ts              Composition root: creates the handlers in order, calls the app/ setup
 ├── app/                 Feature wiring sharing one App object (app.ts): *-setup.ts, lazy loaders, load-once.ts
 ├── library.ts           Pure: trade processing (mapping rules, shulker contents, location)
+├── chest-space.ts       Pure: full chests deduced from stock, isTradable() (ADR-038)
 ├── trade-key.ts         Pure: getTradeKey(), the stable identity of a trade
 ├── trade-cost.ts        Pure: cost parts and text, price per item
 ├── trade-share.ts       Pure: coordinates, chat sentence, advert text for selected trades
@@ -80,11 +81,11 @@ src/
 ├── formatting.ts        Pure: formatName(), formatQuantity()
 ├── item-facts.ts        Pure: size/world facts from lore, lore cleaning, cosmetic enchantments
 ├── tile-coords.ts       Pure tile coordinate maths (single source of truth)
-├── valuation/           Pure: buildValuation, valuation-model.ts (restoreValuation), rates, flips, item identity, market summary
+├── valuation/           Pure: buildValuation, valuation-model.ts (restoreValuation), rates, price graph and yardsticks (ADR-037), flips, item identity, market summary
 ├── routing/             Pure: route optimisation (nearest neighbour + 2-opt), navigation helpers
 ├── interpolation/       Pure: player position spring-damper maths
 ├── polling/             Pure: createVisibilityPoller()
-├── search/              Pure: query, text-match, trade-filter, sort-results, deviation, shop-filter, lenses, biomes, scope, price-change; search-sort.ts (DOM)
+├── search/              Pure: query, text-match, trade-filter, sort-results, deviation (page lookup) and deviation-calculator (worker), shop-filter, lenses, biomes, scope, price-change; search-sort.ts (DOM)
 ├── stores/              Class-based state stores with localStorage persistence (ADR-005); obsolete-storage.ts deletes the keys of removed features on load
 ├── data-loader/         Fetches and refreshes shop data; processes it in a module worker (shop-data.worker.ts, ADR-032); new-trade-keys.ts (pure, ADR-034)
 ├── rendering/           render.ts (lit helpers, Trusted Types default policy), icons.ts (line icons), trade table, virtual-list.ts, toast, context menu
@@ -241,10 +242,16 @@ Rules:
   them from the mapper (`workers/shops/admin-shops.ts`: weekly, cached in KV,
   mapper URL is the `ADMIN_SHOPS_URL` secret); tests use
   `tests/helpers/admin-shop-mocks.ts`.
-- **Bundle budget:** initial JS ~67 kB gzip (~57.3 kB brotli); `size-limit`
+- **Full chests** (ADR-038): a shop whose sold items fill 54 slots refuses
+  payment. Its trades carry `chestFull`; they stay listed ("Full") but
+  anything that counts prices (valuation, history, flips, alerts, Deals,
+  Best per item) uses `isTradable()` or skips them, never `stock > 0` alone.
+- **Bundle budget:** initial JS ~67.5 kB gzip (~57.8 kB brotli); `size-limit`
   fails CI above 58 kB brotli, and above 3 kB for `sw.js` (~2 kB). Prefer
   small in-house code over new runtime dependencies, and load features on
-  demand (ADR-021).
+  demand (ADR-021). The Deal % is calculated in the shop data worker; the page
+  only looks it up (`search/deviation.ts`), so keep valuation maths out of
+  the page.
 - Thresholds live in `constants.ts`, e.g. `NAVIGATION.ARRIVAL_THRESHOLD`
   (auto-advance at 8 blocks). Search input is debounced to one search per
   animation frame. Player positions come from the stream, with polling every
@@ -324,7 +331,8 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
   pattern, and add an ADR (next free number) for a new one:
   - Data and prices: 001 price aggregation, 018 deviation model, 019 exchange
     rates, 024 admin shops, 029 price history, 030 watchlist alerts, 032 shop
-    data worker, 034 new trades in the last 24 hours
+    data worker, 034 new trades in the last 24 hours, 035 watchlist drop
+    alerts, 037 price graph and Deal % across currencies, 038 full chests
   - Search and UI: 007 virtual scrolling, 023 lenses and scopes, 031 share links,
     036 dialog shell
   - Maps and navigation: 004 route optimisation, 008 nether coordinates,

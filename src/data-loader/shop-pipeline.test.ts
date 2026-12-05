@@ -55,4 +55,16 @@ describe('shop data pipeline', () => {
         expect(processShopPayload(JSON.stringify({ data: [{ recipes: 'none' }] }), [])).toEqual({ kind: 'invalid' });
         expect(() => processShopPayload('<html>', [])).toThrow(SyntaxError);
     });
+
+    test('marks the trades of a full chest and leaves them out of the prices (ADR-038)', () => {
+        // 54 stacks of diamonds at 1 emerald: a bargain nobody can buy
+        const full = { ...diamondShop(5, 1), recipes: [{ resultItem: { type: 'DIAMOND', name: 'Diamond', amount: 64 }, item1: { type: 'EMERALD', name: 'Emerald', amount: 64 }, stock: 54 }] };
+        const result = processShopPayload(JSON.stringify({ data: [diamondShop(1, 8), diamondShop(2, 8), diamondShop(3, 16), diamondShop(4, 16), full] }), []);
+        if (result.kind !== 'processed') { throw new Error('expected processed data'); }
+        const { trades, deviations } = result.data;
+
+        expect(trades.map(trade => trade.chestFull === true)).toEqual([false, false, false, false, true]);
+        // The median stays 12 emeralds (8 with the full shop), and the full shop is still judged against it
+        expect(deviations.map(deviation => deviation?.percent)).toEqual([-33, -33, 33, 33, -92]);
+    });
 });

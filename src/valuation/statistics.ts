@@ -15,11 +15,10 @@ import {
     type Coordinates,
     type ItemValueEntry,
     type ItemValues,
-    type PairPrices,
     type PriceEntry,
     type TrustedValueOptions,
 } from '../types.js';
-import { getPairKey, toBaseUnit } from './item-identity.js';
+import { toBaseUnit } from './item-identity.js';
 
 /** Default independent shops required for non-core items */
 const DEFAULT_MIN_ITEM_SHOPS = 2;
@@ -171,36 +170,20 @@ export function getTrustedItemValue(
 }
 
 /**
- * Get the trusted median per-unit price of an item in a specific currency,
- * e.g. how many diamonds one hanging root usually costs.
- * Requires the same independent-shop evidence as {@link getTrustedItemValue}.
+ * Independent shops a market for an item needs before its median counts as
+ * the market price: `minIndependentShops` for core currencies (in base units
+ * too), `minIndependentShopsPerItem` for anything else (ADR-001, ADR-018)
  *
- * @param pairPrices - Prices from calculatePairPrices
- * @param resultName - Valuation name of the item received
- * @param costName - Valuation name of the item paid
- * @param options - Optional evidence thresholds
- * @returns Median cost units per result unit, or undefined if untrusted
+ * @param resultName - Valuation name of the item bought
+ * @returns Required independent shops
  *
  * @example
- * getTrustedPairPrice(pairs, 'Hanging roots', 'Diamond') // 0.0156
+ * getRequiredShops('Hanging roots') // 2
+ * getRequiredShops('Diamond')       // 3
  */
-export function getTrustedPairPrice(
-    pairPrices: PairPrices,
-    resultName: string,
-    costName: string,
-    options: TrustedValueOptions = {}
-): number | undefined {
-    const {
-        minShops = 3,
-        minItemShops = configStore.get().analysis.minIndependentShopsPerItem ?? DEFAULT_MIN_ITEM_SHOPS,
-    } = options;
-    const prices = pairPrices.get(getPairKey(resultName, costName));
-    if (!prices) { return undefined; }
-
-    const isCoreBlock = isCoreCurrency(resultName.toLowerCase());
-    const required = isCoreBlock ? minShops : minItemShops;
-    if (countIndependentShops(prices) < required) { return undefined; }
-    return median(prices);
+export function getRequiredShops(resultName: string): number {
+    const { minIndependentShops, minIndependentShopsPerItem = DEFAULT_MIN_ITEM_SHOPS } = configStore.get().analysis;
+    return isCoreCurrency(resultName.toLowerCase()) ? minIndependentShops : minIndependentShopsPerItem;
 }
 
 // ============================================================================

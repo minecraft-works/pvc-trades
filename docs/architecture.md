@@ -52,7 +52,8 @@ Before anything else, `setupTelemetry()` installs the error buffer and
 3. **Worker pipeline** (ADR-032). The response body goes to a module worker
    (`data-loader/shop-data.worker.ts`, started when the loader is created).
    `shop-pipeline.ts` parses and validates the payload, turns each recipe into
-   a `Trade` (`processTrade()`, `library.ts`), computes its key
+   a `Trade` (`processTrade()`, `library.ts`), marks the trades of a shop
+   whose chest is full (`isChestFull()`, `chest-space.ts`, ADR-038), computes its key
    (`getTradeKey()`), builds the valuation and every trade's deviation. The
    settings the pipeline needs (config, core blocks, block conversions,
    mapping rules) are sent with each request (`PipelineSettings`). Trades come
@@ -61,21 +62,31 @@ Before anything else, `setupTelemetry()` installs the error buffer and
    `SHOP_WORKER.PROCESS_TIMEOUT_MS`, 15 s: the worker's own limit, apart from
    the refresh's abort signal) the same
    pipeline runs on the main thread from the lazy `shop-pipeline` chunk.
-4. **Valuation** (`src/valuation/`, ADR-019), computed in the worker:
+4. **Valuation** (`src/valuation/`, ADR-019), computed in the worker from
+   the tradable trades (in stock, chest not full: `isTradable()`; the same
+   rule holds for the flips, alerts and price history):
    - trades are converted to **base units** (a block that crafts back into
      its base counts as that base, 1 Diamond block = 9 Diamond);
    - `calculatePairPrices()` collects per-unit prices per (item, currency);
    - `buildCurrencyGraph()` derives Buy/Sell exchange rates between
      currencies from direct markets, or composed through other currencies
      (Sell never above Buy);
-   - `calculateItemValues()` derives emerald values anchored to those rates.
+   - `calculateItemValues()` derives emerald values anchored to those rates;
+   - `buildMarketReferences()` (`valuation/price-graph.ts`, ADR-037) fits the
+     price graph over all markets and gives each a reference price;
+     `buildYardsticks()` (`valuation/yardstick.ts`) picks each good's cheapest
+     market in a currency with a tight exchange rate.
+   `createDeviationCalculator()` (`search/deviation-calculator.ts`) then
+   judges every trade, also in the worker: against its market's reference,
+   or against the item's yardstick when another currency is at least ×1.5
+   cheaper in cash (ADR-037). Thin markets give an estimate, shown as "≈"
+   and never counted as a deal; offers that fit no market (two-item costs)
+   are estimated in emerald values (ADR-019). Trust requires enough
+   **independent shops** (clustered by distance and owner).
    On the page, `restoreValuation()` (`valuation/valuation-model.ts`) rebuilds
-   the currency graph from the tables, and `createDeviationCalculator()`
-   (`search/deviation.ts`) starts with the worker's deviations. A deviation
-   compares a trade with the median of the same item in the same currency
-   (ADR-018); without enough data it estimates across currencies, shown as
-   "≈" and never counted as a deal. Trust requires enough **independent
-   shops** (clustered by distance and owner).
+   the currency graph from the posted tables, and `createDeviationLookup()`
+   (`search/deviation.ts`) only looks up the worker's deviations, so the
+   price graph and the calculator never load in the initial bundle.
 5. **First render.** `search-sort` filters and sorts, and `trade-renderer` renders
    the rows into the virtual list (ADR-007; an ARIA grid with
    `aria-rowcount`/`aria-rowindex`, the header is row 1). The search callback

@@ -195,6 +195,8 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
         if (filters.newOnly && !deps.getNewTradeKeys().has(getTradeKey(trade))) { return true; }
         if (filters.shulkersOnly && !involvesFilledShulker(trade)) { return true; }
         if (!filters.dealsOnly) { return false; }
+        // A full chest refuses payment, so it is no deal (ADR-038)
+        if (trade.chestFull === true) { return true; }
         // Cross-currency estimates are too uncertain to count as deals (ADR-019)
         const deviation = confidentOnly(deps.getDeviation())(trade);
         return deviation === undefined || deviation.percent > DEALS_ONLY_MAX_PERCENT;
@@ -300,7 +302,8 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
             results = [...pickBestPerItem(
                 results,
                 r => r.displayName.toLowerCase(),
-                r => deviationCalc(r.trade)?.percent,
+                // A full chest (ADR-038) loses to any offer that can be bought
+                r => (r.trade.chestFull === true ? undefined : deviationCalc(r.trade)?.percent),
                 r => getRealStock(r.trade)
             )];
         }
