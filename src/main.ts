@@ -25,6 +25,7 @@ import { setupCartTabs, setupPlayerNameInput } from './app/cart-tabs.js';
 import { createFavorites, createShopMap, setupDialogs } from './app/dialogs-setup.js';
 import { getElement } from './app/dom.js';
 import { createExchangeRates } from './app/exchange-rates.js';
+import { loadHeaderMenu, setupHeaderMenus } from './app/header-menu-setup.js';
 import { createHistoryUpdates } from './app/history-updates.js';
 import { setupKeyboardShortcuts } from './app/keyboard.js';
 import { createNavigation } from './app/navigation-setup.js';
@@ -77,6 +78,7 @@ function prefetchAfterLoad(app: App): void {
     app.tradeDetails.load().catch(() => { /* see above */ });
     app.favoritesUI.loadDialog().catch(() => { /* retried when the watchlist opens */ });
     loadTradeContextMenu().catch(() => { /* retried when the menu opens */ });
+    loadHeaderMenu().catch(() => { /* retried when the menu opens */ });
     setupPwa();
 }
 
@@ -145,6 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupKeyboardShortcuts();
     setupDialogs(app);
     setupCartDialog(app);
+    setupHeaderMenus(app);
     setupCartTabs(app);
     setupPlayerNameInput();
     navigation.liveNav.setupNavigationControls();

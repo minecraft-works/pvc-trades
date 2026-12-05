@@ -273,8 +273,7 @@ Then('I should only see trades for favorited items', async ({ page }) => {
 });
 
 Then('I should see all trades', async ({ page }) => {
-    const count = await page.locator(TRADE_ROW_SELECTOR).count();
-    expect(count).toBeGreaterThan(1);
+    await expect.poll(() => page.locator(TRADE_ROW_SELECTOR).count()).toBeGreaterThan(1);
 });
 
 Then('the favorites button should show active state', async ({ page }) => {

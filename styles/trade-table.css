@@ -120,7 +120,7 @@
 }
 
 /* Trades that are new in the last 24 hours (ADR-034): a faint tint, so a day's
-   worth of them stays calm; the bar is for watched rows (favorites.css) */
+   worth of them stays calm */
 .trade-row.new-item {
     animation: new-item-pulse 1.5s ease-in-out;
     position: relative;
@@ -362,16 +362,20 @@ mark {
     position: absolute;
     top: -4px;
     right: -4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
     background: var(--color-accent);
     color: var(--color-bg);
     font-size: 0.6rem;
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
     min-width: 14px;
     height: 14px;
-    line-height: 14px;
-    text-align: center;
-    border-radius: 50%;
-    padding: 0 2px;
+    line-height: 1;
+    border-radius: 7px;
+    padding: 0 3px;
 }
 
 .cart-badge.hidden {
@@ -403,21 +407,24 @@ mark {
 }
 
 .add-to-cart-btn.in-cart {
-    background-color: color-mix(in srgb, var(--color-accent) 12%, transparent);
     color: var(--color-accent);
 }
 
 .add-to-cart-btn.in-cart:hover {
-    background-color: color-mix(in srgb, var(--color-accent) 22%, transparent);
+    background-color: rgb(255 255 255 / 10%);
 }
 
-/* How many are in the cart: a count beside the +, like the cart button's badge */
-.add-to-cart-btn[data-qty] {
-    gap: 3px;
+/* How many are in the cart: a count that replaces the + (the whole button still adds) */
+.add-to-cart-btn[data-qty] .row-glyph {
+    display: none;
 }
 
 .add-to-cart-btn[data-qty]::before {
     content: attr(data-qty);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
     min-width: 14px;
     height: 14px;
     padding: 0 3px;
@@ -426,13 +433,14 @@ mark {
     color: var(--color-bg);
     font-size: 0.6rem;
     font-weight: 700;
-    line-height: 14px;
-    text-align: center;
-    box-sizing: border-box;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
 }
 
-/* The ★ and + at the ends of a row pop their glyph when clicked (flashRowButton) */
-.col.added .row-glyph {
+/* The ★ and + at the ends of a row pop their glyph when clicked (flashRowButton);
+   a cart button showing its count pops the count */
+.col.added .row-glyph,
+.add-to-cart-btn[data-qty].added::before {
     animation: glyph-pop 0.2s ease-out;
 }
 
@@ -522,6 +530,27 @@ mark {
     color: var(--color-text-muted);
 }
 
+/* The cart and watchlist menus: one action per line; Clear is the orange one (a second click confirms) */
+.context-menu .context-menu-row--danger {
+    color: var(--color-bad-deal);
+}
+
+.context-menu .context-menu-row--danger.confirming,
+.context-menu .context-menu-row--danger.confirming:hover,
+.context-menu .context-menu-row--danger.confirming:focus-visible {
+    background: var(--color-bad-deal);
+    color: var(--color-bg);
+}
+
+.context-menu button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.context-menu button:disabled:hover {
+    background: none;
+}
+
 .context-menu button:hover,
 .context-menu button:focus-visible,
 .context-menu a:hover,
@@ -536,7 +565,9 @@ mark {
 
 /* Touch opens the menu with a long press, which must not select text or show the browser's own menu */
 @media (pointer: coarse) {
-    .trade-row {
+    .trade-row,
+    #open-cart,
+    #open-watchlist {
         -webkit-touch-callout: none;
         user-select: none;
     }

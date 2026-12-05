@@ -20,6 +20,8 @@ const EXTRA_ICON_PATHS = {
     chat: 'M2.5 3h11v7.5h-6l-3 2.5v-2.5h-2z',
     megaphone: 'M2.5 6.5h3l6-3v9l-6-3h-3zM5.5 9.5l1 3.5h2',
     book: 'M2.5 3h4a1.5 1.5 0 0 1 1.5 1.5V13a1.5 1.5 0 0 0-1.5-1.5h-4zM13.5 3h-4A1.5 1.5 0 0 0 8 4.5V13a1.5 1.5 0 0 1 1.5-1.5h4z',
+    share: 'M8 10V2.5M5 5.5l3-3 3 3M3.5 8.5v5h9v-5',
+    trash: 'M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.5 9h6l.5-9M7 7v4M9 7v4',
 } as const;
 
 /** Name of an icon in this file */

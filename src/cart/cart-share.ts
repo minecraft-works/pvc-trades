@@ -29,12 +29,13 @@ async function buildCartLink(): Promise<string | undefined> {
 /**
  * Offer the link to the system share sheet
  * @param url - The link
+ * @param title - Title the share sheet shows
  * @returns True when the user shared it or dismissed the sheet; false when there is no share sheet
  */
-async function shareWithSystem(url: string): Promise<boolean> {
+export async function shareWithSystem(url: string, title: string = SHARE_TITLE): Promise<boolean> {
     if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function' || !navigator.canShare({ url })) { return false; }
     try {
-        await navigator.share({ title: SHARE_TITLE, url });
+        await navigator.share({ title, url });
         return true;
     } catch (error) {
         return error instanceof DOMException && error.name === 'AbortError';
