@@ -193,7 +193,7 @@ test.describe('Closing a map right after a drag', () => {
             const errors: string[] = [];
             page.on('pageerror', error => { errors.push(error.message); });
             await map.open(page);
-            await expect(page.locator(`${map.container} .leaflet-control-zoom`)).toBeVisible();
+            await expect(page.locator(`${map.container}.leaflet-container`)).toBeVisible();
 
             // A quick drag: Leaflet keeps the map moving a little (inertia), starting next frame
             const box = await page.locator(map.container).boundingBox();

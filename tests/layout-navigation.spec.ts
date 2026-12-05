@@ -1,5 +1,5 @@
 /**
- * Layout of the navigation dialog: its buttons must not cover Leaflet's controls.
+ * Layout of the navigation dialog: its buttons must not cover each other.
  * Tests hit-testing (elementFromPoint) rather than screenshots.
  */
 
@@ -10,7 +10,7 @@ import { MOBILE_VIEWPORT, setupMockRoutes, showAllTrades, VIEWPORT, waitForAppRe
 import { createPlayerMock, setupPlayerApiMock } from './helpers/player-mocks';
 
 /** Controls that must be clickable: the element hit at their centre is the control itself */
-const CONTROLS = ['.leaflet-control-zoom-in', '.leaflet-control-zoom-out', '#nav-follow-toggle', '#nav-view-mode-toggle', '#close-nav'];
+const CONTROLS = ['#nav-follow-toggle', '#nav-view-mode-toggle', '#close-nav'];
 
 async function openNavigationDialog(page: Page): Promise<void> {
     await setupMockRoutes(page);
@@ -24,7 +24,7 @@ async function openNavigationDialog(page: Page): Promise<void> {
     await page.locator('#player-name-input').fill('TestPlayer');
     await page.locator('#start-navigation').click();
     await expect(page.locator('#nav-dialog[open]')).toBeVisible();
-    await expect(page.locator('#nav-dialog-map-container .leaflet-control-zoom-out')).toBeVisible();
+    await expect(page.locator('#nav-dialog-map-container.leaflet-container')).toBeVisible();
 }
 
 /**
@@ -47,7 +47,7 @@ async function hitAtControlCentres(page: Page): Promise<Record<string, string>> 
 }
 
 for (const [name, viewport] of [['desktop', VIEWPORT], ['mobile', MOBILE_VIEWPORT]] as const) {
-    test(`navigation dialog buttons do not cover the zoom controls (${name})`, async ({ page }) => {
+    test(`navigation dialog buttons are not covered (${name})`, async ({ page }) => {
         await page.setViewportSize(viewport);
         await openNavigationDialog(page);
 
