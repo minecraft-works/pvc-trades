@@ -21,7 +21,8 @@ highlighted button that looked like a bug and depended on the dialog.
 ## Decision
 
 - **One shell** in `styles/dialog.css` (layer `dialogs`): `.app-dialog` (frame,
-  backdrop, width from `--dialog-width`, height up to 90dvh), `.dialog-header`
+  backdrop, width from `--dialog-width`, anchored 8dvh from the top so a
+  changing height never moves its top edge, height up to 84dvh), `.dialog-header`
   with `.dialog-title` and `.dialog-close`, `.dialog-tabs`/`.dialog-tab`
   (underlined, selected by `aria-selected`), a scrolling `.dialog-body`,
   `.dialog-footer` (hidden while all its buttons are), `.dialog-rows` and

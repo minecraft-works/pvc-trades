@@ -169,6 +169,9 @@ Rules:
   `SCREAMING_SNAKE_CASE` constants, `_prefix` for unused parameters.
 - JSDoc on every exported function. Max 5 parameters; use an options object.
 - Magic numbers go in `constants.ts`.
+- Non-ASCII characters in a CSS `content` string are written as escapes
+  (`content: " \2713"`, not `" ✓"`): the dev server's hot reload serves
+  `text/css` without a charset, which turns a raw ✓ into `âœ“`.
 - **External data is `unknown` until validated** with zod **mini**
   (`import { z } from 'zod/mini'`), always via `.safeParse()` with a fallback,
   never `.parse()` (`npm run lint:parse-safety`). zod/mini uses functions

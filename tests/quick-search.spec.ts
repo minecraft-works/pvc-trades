@@ -145,7 +145,7 @@ test.describe('Trade filters', () => {
     test('the Paying menu only offers categories and biomes, straight away', async ({ page }) => {
         await page.locator(GIVE).click();
         const menu = page.locator('#searchGive-suggestions');
-        await expect(menu.locator('.search-suggestion-heading')).toHaveText(['Categories']);
+        await expect(menu.locator('.search-suggestion-heading')).toHaveText(['Categories', 'Browse by']);
         await expect(menu.locator('.search-suggestion-toggle')).toHaveCount(0);
         await expect(menu.locator('.search-suggestion-submenu')).toHaveText([/^Biomes/]);
 
@@ -240,9 +240,9 @@ test('pairs each amount with its item in a two-item cost', async ({ page }) => {
 test.describe('Lenses', () => {
     test.beforeEach(async ({ page }) => { await openApp(page); });
 
-    test('clicking Buying opens on its categories; one is picked in place and a filter can follow', async ({ page }) => {
+    test('clicking Buying opens on its filters and categories; one is picked in place and a filter can follow', async ({ page }) => {
         await page.locator(WANT).click();
-        await expect(page.locator(`${WANT_MENU} .search-suggestion-heading`).first()).toHaveText('Categories');
+        await expect(page.locator(`${WANT_MENU} .search-suggestion-heading`).first()).toHaveText('Filters');
         const category = (name: string) => page.locator(`${WANT_MENU} .search-suggestion-action`, { hasText: name });
         await category('Food').click();
 
@@ -337,6 +337,19 @@ test.describe('Lenses', () => {
         await expect(page.locator(ROW)).toHaveCount(2);
     });
 
+    test('Esc in a submenu goes back to the menu, and Esc there closes it', async ({ page }) => {
+        await page.locator(WANT).click();
+        await page.locator(`${WANT_MENU} .search-suggestion-submenu`, { hasText: 'Biomes' }).click();
+        await expect(page.locator(`${WANT_MENU} .search-suggestion-back`)).toBeVisible();
+
+        await page.keyboard.press('Escape');
+        await expect(page.locator(`${WANT_MENU} .search-suggestion-back`)).toHaveCount(0);
+        await expect(page.locator(`${WANT_MENU} .search-suggestion-heading`).first()).toHaveText('Filters');
+
+        await page.keyboard.press('Escape');
+        await expect(page.locator(WANT_MENU)).toBeHidden();
+    });
+
     test('removing a pill moves focus to the next pill, then back to the field', async ({ page }) => {
         await openApp(page, '?lens=food&filters=best');
         await page.locator(`${pill('lens-buy')} .scope-pill-clear`).click();
@@ -350,9 +363,9 @@ test.describe('Lenses', () => {
 test.describe('Biomes', () => {
     test.beforeEach(async ({ page }) => { await openApp(page); });
 
-    test('the Biomes tile follows the categories and opens the biomes; a pick closes it, and its pill reopens the biomes', async ({ page }) => {
+    test('the Biomes row sits under Browse by and opens the biomes; a pick closes it, and its pill reopens the biomes', async ({ page }) => {
         await page.locator(WANT).click();
-        await expect(page.locator(`${WANT_MENU} .search-suggestion-heading`)).toHaveText(['Categories', 'Sold by', 'Filters']);
+        await expect(page.locator(`${WANT_MENU} .search-suggestion-heading`)).toHaveText(['Filters', 'Categories', 'Browse by']);
         const biomesTile = page.locator(`${WANT_MENU} .search-suggestion-submenu`, { hasText: 'Biomes' });
         await biomesTile.click();
         const desert = page.locator(`${WANT_MENU} .search-suggestion-action`, { hasText: 'Desert' });
@@ -656,7 +669,8 @@ test.describe('Autocomplete', () => {
         // A category picked with Enter closes the menu too (a click keeps it open for a filter)
         await page.locator(WANT).fill('');
         await page.locator(WANT).click();
-        await page.keyboard.press('ArrowDown');
+        // The five filters come first, then the categories
+        for (let step = 0; step < 6; step++) { await page.keyboard.press('ArrowDown'); }
         await expect(page.locator(`${WANT_MENU} [aria-selected="true"]`)).toContainText('Admin Currency');
         await page.keyboard.press('Enter');
         await expect(page.locator(WANT_MENU)).toBeHidden();
@@ -678,18 +692,35 @@ test.describe('Autocomplete', () => {
         await expect(page.locator(WANT)).toBeFocused();
     });
 
-    test('Escape closes suggestions and clears the field', async ({ page }) => {
+    test('Escape closes the suggestions, then clears the field', async ({ page }) => {
         await page.locator(WANT).fill('be');
         await expect(page.locator('#searchWant-suggestions')).toBeVisible();
         await page.keyboard.press('Escape');
 
         await expect(page.locator('#searchWant-suggestions')).toBeHidden();
+        await expect(page.locator(WANT)).toHaveValue('be');
+        await page.keyboard.press('Escape');
+        await expect(page.locator(WANT)).toHaveValue('');
+    });
+
+    test('with text typed, Escape in the Biomes list goes back, closes, then clears', async ({ page }) => {
+        await page.locator(WANT).fill('dsada');
+        await page.locator(`${WANT_MENU} .search-suggestion-submenu`, { hasText: 'Biomes' }).click();
+        await expect(page.locator(`${WANT_MENU} .search-suggestion-back`)).toBeVisible();
+
+        await page.keyboard.press('Escape');
+        await expect(page.locator(`${WANT_MENU} .search-suggestion-back`)).toHaveCount(0);
+        await expect(page.locator(WANT_MENU)).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(page.locator(WANT_MENU)).toBeHidden();
+        await expect(page.locator(WANT)).toHaveValue('dsada');
+        await page.keyboard.press('Escape');
         await expect(page.locator(WANT)).toHaveValue('');
     });
 
     test('with no item name to complete, arrow down still moves into the results', async ({ page }) => {
         await page.locator(WANT).fill('Sand');
-        await expect(page.locator('#searchWant-suggestions .search-suggestion-heading').first()).toHaveText('Categories');
+        await expect(page.locator('#searchWant-suggestions .search-suggestion-heading').first()).toHaveText('Filters');
         await page.keyboard.press('ArrowDown');
         await expect(page.locator(ROW).first()).toBeFocused();
     });
