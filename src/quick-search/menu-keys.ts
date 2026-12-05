@@ -140,16 +140,22 @@ export function createMenuKeyHandler(context: MenuKeyContext): (event: KeyboardE
     }
 
     /**
-     * Esc closes a menu opened by a click but keeps the search; while typing it also lets the field clear
+     * Esc goes back one step: out of a submenu to the menu, then it closes
+     * the menu or the suggestions and keeps the search; the next Esc clears the field
      * @param event - Keydown in the field
      * @returns True if the field should not handle Esc itself
      */
     function closeOnEscape(event: KeyboardEvent): boolean {
         const kind = getMode().kind;
-        const isMenu = kind === 'root' || kind === 'submenu';
+        if (kind === 'submenu') {
+            event.preventDefault();
+            goBack();
+            return true;
+        }
         close();
-        if (isMenu) { event.preventDefault(); }
-        return isMenu;
+        const wasOpen = kind !== 'closed';
+        if (wasOpen) { event.preventDefault(); }
+        return wasOpen;
     }
 
     function handleListKey(event: KeyboardEvent): boolean {

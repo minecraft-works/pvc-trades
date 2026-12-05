@@ -129,7 +129,7 @@ export function createMenuListRenderer(list: HTMLUListElement, idPrefix: string,
 
     /**
      * Start a section of the list: a heading (if any) and a group for its rows.
-     * Sections let wide screens put Categories, Sold by and Filters side by side.
+     * Sections let the menu style its tiers differently (filters as pills, categories as tiles).
      * @param heading - Heading that starts the section; none for rows above the first heading
      * @returns The section element and the group its rows go in
      */

@@ -98,9 +98,9 @@ trades the refresh added join the new trades
 (below) and the price alerts
 are checked. While hidden the poller pauses, or polls every 5 min when an
 item has alerts on and notifications are enabled (ADR-030). Coming back
-online refreshes at once. The freshness line shows the data's time, "stale"
-after a failed refresh, and "Offline · shop data from …" for the service
-worker's stored copy (`data-loader/data-source.ts`).
+online refreshes at once. The freshness line is only shown when it matters: "refresh failed" (stale) after a failed refresh, and
+"Offline · shop data from …" for the service worker's stored copy
+(`data-loader/data-source.ts`); otherwise it is hidden (the text stays in the DOM).
 
 ## Search
 
@@ -117,7 +117,7 @@ worker's stored copy (`data-loader/data-source.ts`).
   are a lazy chunk) and intersect (`createItemScopeMatcher`); the whole
   search state is mirrored in the URL (`url-sync.ts`, `search/scope.ts`).
 - Admin shops (owner `ADMIN_SHOP_OWNER`) are the owner filter "Admin shops",
-  pinned under "Sold by" with counts that follow the search
+  pinned under "Browse by" with counts that follow the search
   (`createSearchMatcher('shop')`). Their stock is unlimited, so ranking uses
   `getRealStock()` (`search/shop-filter.ts`, ADR-024).
 - Sorting supports several columns at once (`search/sort-results.ts`, pure).

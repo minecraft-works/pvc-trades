@@ -98,8 +98,10 @@ Feature: Search and Filter
     Then the give field should be focused
 
   @search @keyboard
-  Scenario: Escape clears the want field immediately
+  Scenario: Escape closes the suggestions, then clears the want field
     Given I search for "emerald" in the want field
+    When I press "Escape"
+    Then the want field should contain "emerald"
     When I press "Escape"
     Then the want field should contain ""
     And the want field clear button should not be visible
@@ -107,8 +109,10 @@ Feature: Search and Filter
     And trades other than "emerald" should be displayed
 
   @search @keyboard
-  Scenario: Escape clears the give field immediately
+  Scenario: Escape closes the suggestions, then clears the give field
     Given I search for "diamond" in the give field
+    When I press "Escape"
+    Then the give field should contain "diamond"
     When I press "Escape"
     Then the give field should contain ""
     And the give field should be focused

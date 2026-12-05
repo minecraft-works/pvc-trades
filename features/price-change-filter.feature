@@ -13,7 +13,7 @@ Feature: Price change filter
   Scenario: Picking "Price dropped · Last 24 hours" lists only the trades whose price dropped over a day
     When I pick "Last 24 hours" under "Price dropped" in the Buying menu
     Then only diamond sword trades are listed
-    And the "Price ▼ 24 h" pill is shown
+    And the "Cheapest ▼ 24 h" pill is shown
     And the diamond sword row shows "▼6%" falling 6 % in the last 24 hours
     And the address has the price change "drop-24h"
 
@@ -27,7 +27,7 @@ Feature: Price change filter
   @price-change
   Scenario: The price change filter comes back from the address
     When I open the app with "?change=rise-7d"
-    Then the "Price ▲ 7 d" pill is shown
+    Then the "Cheapest ▲ 7 d" pill is shown
     And only emerald trades are listed
     And the emerald row shows "▲30%" rising 30 % in the last 7 days
 
@@ -46,14 +46,14 @@ Feature: Price change filter
     Then the results say "Loading price changes…" without offering to remove the filter
     When the price trends arrive
     Then only diamond sword trades are listed
-    And the "Price ▼ 24 h" pill is shown
+    And the "Cheapest ▼ 24 h" pill is shown
 
   @price-change
   Scenario: When the price history fails the empty results say there are no changes
     Given the price trends are unavailable
     When I open the app with "?change=drop-24h"
     Then no trades are found, with the hint "No price changes recorded for this period yet"
-    And the "Price ▼ 24 h" pill is shown
+    And the "Cheapest ▼ 24 h" pill is shown
 
   # The history Worker says when its history started, so the menu can tell which windows have data yet (ADR-023 §7)
 
@@ -73,7 +73,7 @@ Feature: Price change filter
   Scenario: The last hour can be picked while the longer windows are not open yet
     Given the price history started 3 hours ago
     When I pick "Last hour" under "Price rose" in the Buying menu
-    Then the "Price ▲ 1 h" pill is shown
+    Then the "Cheapest ▲ 1 h" pill is shown
     And no trades are found, with the hint "No price changes in the last hour"
 
   @price-change
@@ -81,7 +81,7 @@ Feature: Price change filter
     Given the price history started 3 hours ago
     When I open the app with "?change=drop-24h"
     Then no trades are found, with the hint "24-hour price changes are available from "
-    And the "Price ▼ 24 h" pill is shown
+    And the "Cheapest ▼ 24 h" pill is shown
     When I remove the price change filter from the hint
     Then no pill is shown
     And every trade is listed again

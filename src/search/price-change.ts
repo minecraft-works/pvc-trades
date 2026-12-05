@@ -1,8 +1,8 @@
 /**
- * The price change filter (ADR-023): trades whose pair moved at least
- * `PRICE_TRENDS.FLAT_PCT` % in one direction over the last hour, 24 hours or
- * 7 days, read from the history Worker's `/trends` (ADR-029). Pure helpers for
- * its options, labels and URL value.
+ * The price change filter (ADR-023): the offers at a pair's cheapest price,
+ * when that price moved at least `PRICE_TRENDS.FLAT_PCT` % in one direction
+ * over the last hour, 24 hours or 7 days, read from the history Worker's
+ * `/trends` (ADR-029). Pure helpers for its options, labels and URL value.
  *
  * @module search/price-change
  */
@@ -82,19 +82,19 @@ export function priceChangeShortLabel(change: PriceChange): string {
 /**
  * The pill text
  * @param change - Filter
- * @returns E.g. "Price ▼ 24 h"
+ * @returns E.g. "Cheapest ▼ 24 h"
  */
 export function priceChangePillLabel(change: PriceChange): string {
-    return `Price ${priceChangeShortLabel(change)}`;
+    return `Cheapest ${priceChangeShortLabel(change)}`;
 }
 
 /**
  * The filter in words
  * @param change - Filter
- * @returns E.g. "Price dropped in the last 24 hours"
+ * @returns E.g. "Cheapest price dropped in the last 24 hours"
  */
 export function describePriceChange(change: PriceChange): string {
-    return `Price ${directionOf(change.direction).verb} in ${windowOf(change.window).long}`;
+    return `Cheapest price ${directionOf(change.direction).verb} in ${windowOf(change.window).long}`;
 }
 
 /**

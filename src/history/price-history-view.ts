@@ -86,14 +86,14 @@ function describeChange(change: Change | undefined, period: string): { readonly 
 }
 
 /**
- * The 24-hour and 7-day changes, from the points like the chart
- * @param history - Recorded medians
+ * The 24-hour and 7-day changes of the cheapest price, from the points like the chart
+ * @param history - Recorded prices
  * @param minShops - Independent shops needed for a trend
  * @returns The changes there is enough history for
  */
 function recentChanges(history: PriceHistory, minShops: number): ReturnType<typeof describeChange>[] {
     return CHANGE_WINDOWS.flatMap(([windowDays, period]) => {
-        const trend = trendOf(history.points, { now: history.to, minShops, windowDays });
+        const trend = trendOf(history.points, { metric: 'min', now: history.to, minShops, windowDays });
         return trend ? [describeChange({ direction: trend.direction, percent: Math.round(Math.abs(trend.changePct)) }, period)] : [];
     });
 }
@@ -106,7 +106,7 @@ function recentChanges(history: PriceHistory, minShops: number): ReturnType<type
 function changesLine(changes: readonly ReturnType<typeof describeChange>[]): TemplateResult | typeof nothing {
     if (changes.length === 0) { return nothing; }
     const parts = changes.map((change, index) => (index === 0 ? change.template : html` · ${change.template}`));
-    return html`<span class="trade-detail-history-changes">${parts}</span>`;
+    return html`<span class="trade-detail-history-changes">Cheapest price: ${parts}</span>`;
 }
 
 /**
@@ -124,10 +124,11 @@ function historyTemplate(history: PriceHistory, pair: PairLot, options: PriceHis
     const heading = `${String(HISTORY.DEFAULT_DAYS)}-day median ${formatAmount(latest)} ${unit}`;
     const hourly = hourChange(history.points, { to: history.to, snapshot: options.snapshot, row: options.hourTrend, minShops: options.minShops });
     const hour = describeChange(hourly, '1 hour');
-    const hourPart = hourly ? html` · ${hour.template}` : nothing;
+    const hourPart = hourly ? html` · cheapest ${hour.template}` : nothing;
     const changes = recentChanges(history, options.minShops);
     const range = `low ${formatAmount(chart.low)}, high ${formatAmount(chart.high)}, this offer ${formatAmount(pair.price)} ${unit} each`;
-    const label = [`Price history of ${currencyDisplayName(pair.resultName)} in ${unit}: ${heading}`, hour.text, ...changes.map(change => change.text), range].filter(Boolean).join('; ');
+    const cheapestChanges = [hour, ...changes].filter(change => change.text !== '').map(change => change.text).join(', ');
+    const label = [`Price history of ${currencyDisplayName(pair.resultName)} in ${unit}: ${heading}`, cheapestChanges && `cheapest price ${cheapestChanges}`, range].filter(Boolean).join('; ');
     const updated = new Date(history.to * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     // Always defined here (a reference was given and there is a scale)
     const referenceY = chart.referenceY ?? HEIGHT;

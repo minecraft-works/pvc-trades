@@ -23,18 +23,21 @@ export interface HistoryPoint {
     readonly shops: number;
 }
 
-/** How the median moved over a window */
+/** How the price moved over a window */
 export interface Trend {
     /** Change in percent, positive when the price went up */
     readonly changePct: number;
     readonly direction: 'up' | 'down' | 'flat';
-    /** Median now */
+    /** Price now */
     readonly latest: number;
-    /** Lowest median in the window */
+    /** Lowest price in the window */
     readonly low: number;
-    /** Highest median in the window */
+    /** Highest price in the window */
     readonly high: number;
 }
+
+/** Which recorded price a trend follows: the market's median, or the cheapest offer (what a buyer pays) */
+export type TrendMetric = 'median' | 'min';
 
 /** Options for {@link trendOf} */
 export interface TrendOptions {
@@ -44,6 +47,8 @@ export interface TrendOptions {
     readonly windowDays?: number;
     /** Independent shops the latest point needs for a trend (default 1) */
     readonly minShops?: number;
+    /** The price to follow (default the median) */
+    readonly metric?: TrendMetric;
 }
 
 const SECONDS_PER_DAY = 86_400;
@@ -77,28 +82,32 @@ export function valueAt(points: readonly HistoryPoint[], ts: number): number | u
 }
 
 /**
- * How the median moved over the last days: the change from the median that
+ * How a price moved over the last days: the change from the price that
  * held at the window's start to the one that holds now. Used by the trade
  * details and, later, the watchlist.
  *
  * @param points - Points sorted by time
- * @param options - Time, window and evidence threshold
- * @returns The trend, or undefined with fewer than two medians, without a median at
+ * @param options - Time, window, evidence threshold and the price to follow
+ * @returns The trend, or undefined with fewer than two prices, without a price at
  *          both ends of the window, or with too few independent shops now
  *
  * @example
  * trendOf(points, { now, windowDays: 7 }) // { changePct: -12, direction: 'down', latest: 13.2, low: 13.2, high: 15 }
  */
 export function trendOf(points: readonly HistoryPoint[], options: TrendOptions = {}): Trend | undefined {
-    const medians = points.flatMap(point => (point.median === undefined ? [] : [{ ts: point.ts, median: point.median }]));
+    const { metric = 'median' } = options;
+    const series = points.flatMap((point) => {
+        const value = point[metric];
+        return value === undefined ? [] : [{ ts: point.ts, value }];
+    });
     const last = points.at(-1);
-    if (medians.length < 2 || !last) { return undefined; }
+    if (series.length < 2 || !last) { return undefined; }
     const { now = last.ts, windowDays = HISTORY.TREND_DAYS, minShops = 1 } = options;
     const start = now - windowDays * SECONDS_PER_DAY;
-    const ends = windowEnds(points, { start, now, minShops });
+    const ends = windowEnds(points, { start, now, minShops, metric });
     if (!ends) { return undefined; }
 
-    const inWindow = [ends.past, ...medians.filter(point => point.ts > start && point.ts <= now).map(point => point.median)];
+    const inWindow = [ends.past, ...series.filter(point => point.ts > start && point.ts <= now).map(point => point.value)];
     const changePct = (ends.latest - ends.past) / ends.past * 100;
     return { changePct, direction: directionOf(changePct), latest: ends.latest, low: Math.min(...inWindow), high: Math.max(...inWindow) };
 }
@@ -111,19 +120,21 @@ interface TrendWindow {
     readonly now: number;
     /** Independent shops needed at the end */
     readonly minShops: number;
+    readonly metric: TrendMetric;
 }
 
 /**
- * The medians at both ends of a window
+ * The prices at both ends of a window
  * @param points - Points sorted by time
- * @param window - Start, end and the shops needed at the end
- * @returns Both medians, or undefined when either is missing or the end has too few shops
+ * @param window - Start, end, the shops needed at the end and the price to follow
+ * @returns Both prices, or undefined when either is missing or the end has too few shops
  */
 function windowEnds(points: readonly HistoryPoint[], window: TrendWindow): { readonly past: number; readonly latest: number } | undefined {
-    const current = pointAt(points, window.now);
-    const past = valueAt(points, window.start);
-    if (current?.median === undefined || current.shops < window.minShops || past === undefined || past <= 0) { return undefined; }
-    return { past, latest: current.median };
+    const latest = pointAt(points, window.now);
+    const past = pointAt(points, window.start)?.[window.metric];
+    const now = latest?.[window.metric];
+    if (latest === undefined || now === undefined || latest.shops < window.minShops || past === undefined || past <= 0) { return undefined; }
+    return { past, latest: now };
 }
 
 /** A change over the last hour as shown: direction and whole percent */
@@ -161,7 +172,7 @@ export function hourChange(points: readonly HistoryPoint[], options: HourChangeO
     const { to, snapshot } = options;
     if (snapshot === undefined || to < snapshot || to - snapshot > HISTORY.MAX_SNAPSHOT_GAP_S) { return undefined; }
     if (to === snapshot) { return options.row; }
-    const trend = trendOf(points, { now: to, minShops: options.minShops, windowDays: HISTORY.HOUR_WINDOW_DAYS });
+    const trend = trendOf(points, { now: to, minShops: options.minShops, windowDays: HISTORY.HOUR_WINDOW_DAYS, metric: 'min' });
     return trend && trend.direction !== 'flat' ? { direction: trend.direction, percent: Math.round(Math.abs(trend.changePct)) } : undefined;
 }
 

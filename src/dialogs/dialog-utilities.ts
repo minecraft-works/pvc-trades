@@ -18,12 +18,21 @@ const backdropCloseDialogs = new WeakSet<HTMLDialogElement>();
  * Only closes if both mousedown and mouseup happen outside the dialog,
  * preventing accidental closes when panning a map and releasing outside.
  * Safe to call more than once: a dialog is only set up the first time.
+ * Also closes the dialog on Escape unless something already handled the key
+ * (open suggestions, a toast): not every browser closes a modal dialog itself.
  * @param dialog - The dialog element to configure for backdrop-close behavior
  */
 export function setupDialogBackdropClose(dialog: HTMLDialogElement): void {
     if (backdropCloseDialogs.has(dialog)) { return; }
     backdropCloseDialogs.add(dialog);
     let mouseDownOutside = false;
+
+    dialog.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) {
+            event.preventDefault();
+            dialog.close();
+        }
+    });
     
     // Only the backdrop itself counts: content that sticks out of the dialog
     // box (like player markers around the round map) does not close it
@@ -99,6 +108,12 @@ function restoreFocus(dialog: HTMLDialogElement, opener: Element | null, tradeKe
     const focusLost = active === null || active === document.body || dialog.contains(active);
     if (focusLost) {
         findFocusTarget(opener, tradeKey)?.focus();
+    }
+    // A button that gets its focus back is not drawn with a ring (see base.css) until the focus moves on
+    const focused = document.activeElement;
+    if (focused instanceof HTMLButtonElement && (focusLost || focused === opener)) {
+        focused.classList.add('focus-restored');
+        focused.addEventListener('blur', () => { focused.classList.remove('focus-restored'); }, { once: true });
     }
 }
 

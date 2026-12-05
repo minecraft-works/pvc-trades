@@ -82,7 +82,7 @@ When('the price trends arrive', ({ page }) => {
  */
 function windowOption(page: Page, window: string, heading: string): Locator {
     const verb = heading.replace('Price ', '');
-    return page.locator(`${WANT_MENU} .search-suggestion-action[aria-label^="Only trades whose price ${verb}: ${window},"]`);
+    return page.locator(`${WANT_MENU} .search-suggestion-action[aria-label^="Only the cheapest offers, whose price ${verb}: ${window},"]`);
 }
 
 When('I open the Price change menu of the Buying field', async ({ page }) => {
@@ -150,14 +150,14 @@ Then('the diamond sword row shows {string} falling {int} % in the last {int} hou
     const row = page.locator(ROW).filter({ has: page.locator(RESULT_NAME, { hasText: /diamond sword/i }) }).first();
     const arrow = row.locator(TREND_ICON);
     await expect(arrow).toHaveText(text);
-    await expect(arrow).toHaveAccessibleName(`Price down ${String(percent)} % in the last ${String(hours)} hours – show price history`);
+    await expect(arrow).toHaveAccessibleName(`Cheapest price down ${String(percent)} % in the last ${String(hours)} hours – show price history`);
 });
 
 Then('the emerald row shows {string} rising {int} % in the last {int} days', async ({ page }, text: string, percent: number, days: number) => {
     const row = page.locator(ROW).filter({ has: page.locator(RESULT_NAME, { hasText: /^Emerald$/ }) }).first();
     const arrow = row.locator(TREND_ICON);
     await expect(arrow).toHaveText(text);
-    await expect(arrow).toHaveAccessibleName(`Price up ${String(percent)} % in the last ${String(days)} days – show price history`);
+    await expect(arrow).toHaveAccessibleName(`Cheapest price up ${String(percent)} % in the last ${String(days)} days – show price history`);
 });
 
 Then('no trades are found, with the hint {string}', async ({ page }, hint: string) => {
