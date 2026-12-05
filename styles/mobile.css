@@ -148,22 +148,17 @@
 
     /* Add button fills the end of the row, like on desktop */
     .trade-row > .add-to-cart-btn {
-        position: relative;
         font-size: 0.9rem;
         padding: 0 !important;
     }
 
-    /* No room beside the + in the narrow button: the count sits in its corner */
+    /* The count fits the narrow button */
     .add-to-cart-btn[data-qty]::before {
-        position: absolute;
-        top: 1px;
-        right: 0;
-        min-width: 11px;
-        height: 11px;
+        min-width: 13px;
+        height: 13px;
         padding: 0 2px;
-        border-radius: 6px;
-        font-size: 0.5rem;
-        line-height: 11px;
+        border-radius: 7px;
+        font-size: 0.55rem;
     }
 
     .cart-col-header {
