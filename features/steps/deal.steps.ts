@@ -124,7 +124,9 @@ async function openWithShops(page: Page, data: ShopData): Promise<void> {
 
 Then('the offer {string} shows a full chest', async ({ page }, description: string) => {
     const row = offerRow(page, description);
-    await expect(row.locator('.col.stock')).toHaveText('Full');
+    await expect(row.locator('.col.stock')).toHaveText('54');
+    await expect(row.locator('.col.stock')).toHaveCSS('text-decoration-line', 'line-through');
+    await expect(row.locator('.col.stock')).toHaveAttribute('title', /^Chest full/);
     await expect(row.locator('.col.dev')).toHaveClass(/\bchest-full\b/);
 });
 

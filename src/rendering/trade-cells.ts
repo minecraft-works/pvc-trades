@@ -178,7 +178,8 @@ export function buildTradeRowTemplate(result: FilterResult, view: TradeRowView):
     const costDisplay = highlight(withoutLeadingSize(costName, getItemFacts(t.item1).size), matchCost ? view.giveRegex : undefined);
     const costItems = [t.item1, t.item2];
     const { devClass, devText, dealTitle } = view.deal;
-    // A full chest (ADR-038) shows "Full" in the sold-out colour
+    // A full chest (ADR-038) strikes its stock through in the sold-out colour: a word ("Full")
+    // read as fully stocked, and "Chest full" doesn't fit the phone column
     const full = t.chestFull === true;
     const stockClass = t.displayStock === 0 || full ? 'no-stock' : 'in-stock';
     // Admin shops report a placeholder: their stock is unlimited
@@ -194,7 +195,7 @@ export function buildTradeRowTemplate(result: FilterResult, view: TradeRowView):
         <span class="col cost-amt" role="gridcell">${costAmt}</span>
         <span class="col cost-name" role="gridcell" title="${costTitle}">${getFactBadge(costItems, 'size')}<span class="name-text">${costDisplay}</span>${getFactBadge(costItems, 'restriction')}${infoButton(costItems, 'cost')}${getUnitPrice(t, displayAmount)}</span>
         <span class="col dev ${devClass}" role="gridcell" title="${dealTitle}">${devText}</span>
-        <span class="col stock ${stockClass}" role="gridcell" title=${stockTitle}>${full ? 'Full' : realStock ?? '∞'}</span>
+        <span class="col stock ${stockClass}" ?data-full=${full} role="gridcell" title=${stockTitle}>${realStock ?? '∞'}</span>
         <span class="col coord distance" role="gridcell" title="${getDistanceTitle(t)}">${Math.round(getOverworldDistanceFromOrigin(t))}</span>
         <button class="col add-to-cart-btn${view.inCartClass}" role="gridcell" data-trade-key="${view.tradeKey}" title="Add to cart (+ on a focused row)" aria-label="Add ${t.resultName} to cart" @click=${view.onCartClick}>+</button>
     `;
