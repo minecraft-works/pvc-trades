@@ -9,6 +9,7 @@
  * @module valuation/market-summary
  */
 
+import { isTradable } from '../library.js';
 import type { Trade, TradeInput } from '../types.js';
 import { getPairKey, toValuationInput } from './item-identity.js';
 import { calculatePairPrices } from './item-values.js';
@@ -39,8 +40,8 @@ export interface MarketSummaryOptions {
 }
 
 /**
- * Summarise the market: one row per (item, currency) pair of in-stock,
- * single-cost trades with enough independent shops. Trades with a second
+ * Summarise the market: one row per (item, currency) pair of tradable
+ * (in stock, chest not full), single-cost trades with enough independent shops. Trades with a second
  * cost item, mixed shulker boxes and unidentifiable items are left out, as
  * in the deviation model.
  *
@@ -53,7 +54,7 @@ export interface MarketSummaryOptions {
  * // [{ item: 'elytra', currency: 'diamond', median: 14.5, min: 12, offers: 6, shops: 4 }, ...]
  */
 export function summarizeMarket(trades: readonly Trade[], options: MarketSummaryOptions): readonly MarketRow[] {
-    const inputs = trades.flatMap(trade => (trade.stock > 0 ? [toValuationInput(trade)] : []))
+    const inputs = trades.flatMap(trade => (isTradable(trade) ? [toValuationInput(trade)] : []))
         .filter((input): input is TradeInput => input !== undefined);
     const names = new Map<string, { readonly item: string; readonly currency: string }>();
     for (const input of inputs) {

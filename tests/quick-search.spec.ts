@@ -75,7 +75,8 @@ function artBundle(name: string, diamonds: number) {
 
 /**
  * Three shops far apart. Cooked beef for emeralds is sold at 2, 4 and 3
- * emeralds, so the median is 3 and the cheapest offer is −33%.
+ * emeralds: the median is 3, nudged a little towards the price graph (which
+ * also sees the beef for diamonds), so the cheapest offer is −38% (ADR-037).
  */
 const SHOP_DATA = {
     data: [
@@ -139,7 +140,7 @@ test.describe('Trade filters', () => {
         expect(names).toHaveLength(4);
         expect(new Set(names).size).toBe(4);
         const beefRow = page.locator(ROW).filter({ hasText: 'Cooked beef' });
-        await expect(beefRow.locator('.dev')).toHaveText('−33%');
+        await expect(beefRow.locator('.dev')).toHaveText('−38%');
     });
 
     test('the Paying menu only offers categories and biomes, straight away', async ({ page }) => {

@@ -8,6 +8,7 @@
  * @module valuation/flips
  */
 
+import { isTradable } from '../library.js';
 import { calculateRouteDistance } from '../routing/route-optimizer.js';
 import { getTradeKey } from '../trade-key.js';
 import type { Trade } from '../types.js';
@@ -157,7 +158,7 @@ function compareFlips(a: Flip, b: Flip): number {
 function collectOffers(trades: readonly Trade[]): readonly Offer[] {
     const offers: Offer[] = [];
     for (const trade of trades) {
-        if (trade.stock <= 0) { continue; }
+        if (!isTradable(trade)) { continue; }
         const lot = getPairPrice(trade);
         if (lot && lot.costAmount > 0 && lot.resultName.toLowerCase() !== lot.costName.toLowerCase()) {
             offers.push({ trade, lot });
@@ -168,7 +169,7 @@ function collectOffers(trades: readonly Trade[]): readonly Offer[] {
 
 /**
  * Find profitable round trips between two shops owned by different players.
- * Only in-stock, single-cost trades of identifiable items are used; each pair
+ * Only tradable (in stock, chest not full), single-cost trades of identifiable items are used; each pair
  * of trades appears once, ranked by emerald value of the profit (flips in
  * currencies without a trusted value come last, by margin).
  *

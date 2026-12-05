@@ -49,6 +49,26 @@ export const DEVIATION = {
     MAX_PERCENT: 999,
 } as const;
 
+/** The price graph and the cross-currency yardstick of the Deal % (ADR-037) */
+export const PRICE_GRAPH = {
+    /**
+     * Independent shops at which a market's own median and the price graph count
+     * equally: σ² (a shop around its market) / τ² (a market around the graph),
+     * estimated from the data with scripts/price-graph-main.ts
+     */
+    SHRINKAGE_SHOPS: 0.2,
+    /** A currency takes part in cross-currency comparison only when its emerald buy rate is at most this much above its sell rate */
+    MAX_RATE_SPREAD: 1.5,
+    /** Another currency is the yardstick only when the item's market there is at least this much cheaper (exchange margin and the walk) */
+    MIN_SWITCH_GAP: 1.5,
+    /** From this gap the deal tooltip says "much cheaper" */
+    MUCH_CHEAPER_GAP: 3,
+    /** Most Gauss-Seidel sweeps of the price graph fit */
+    MAX_SWEEPS: 1000,
+    /** The fit stops when no log value moves more than this in a sweep */
+    TOLERANCE: 1e-7,
+} as const;
+
 // =====================================================================
 // ============================================================================
 // Sort Constants

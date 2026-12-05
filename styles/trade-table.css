@@ -224,7 +224,8 @@
     color: var(--color-bad-deal);
 }
 
-.col.dev.no-data {
+.col.dev.no-data,
+.col.dev.chest-full {
     color: var(--color-text-muted);
 }
 
@@ -268,6 +269,11 @@
 
 .stock.no-stock {
     color: var(--color-bad-deal);
+}
+
+/* A full chest refuses payment (ADR-038): its stock is there but can't be bought */
+.stock[data-full] {
+    text-decoration: line-through;
 }
 
 mark {

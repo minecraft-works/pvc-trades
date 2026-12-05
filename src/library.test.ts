@@ -4,7 +4,7 @@
 
 import { describe, expect, test } from 'vitest';
 
-import { applyMapping, enchantsMatch, parseLocation, processTrade } from './library.js';
+import { applyMapping, enchantsMatch, isTradable, parseLocation, processTrade } from './library.js';
 import { filterTrade } from './search/trade-filter.js';
 import { bundleRecipe, createTrade, namedBoxRecipe } from './test-fixtures.js';
 import { formatTradeCost } from './trade-cost.js';
@@ -117,6 +117,14 @@ describe('parseLocation', () => {
         expect(result.x).toBe(100);
         expect(result.y).toBe(0);
         expect(result.z).toBe(0);
+    });
+});
+
+describe('isTradable', () => {
+    test('needs stock and room in the chest (ADR-038)', () => {
+        expect(isTradable({ stock: 3 })).toBe(true);
+        expect(isTradable({ stock: 0 })).toBe(false);
+        expect(isTradable({ stock: 3, chestFull: true })).toBe(false);
     });
 });
 

@@ -1,7 +1,7 @@
 # ADR-019: One Exchange-Rate Model
 
 ## Status
-**Implemented** - 2026-11. Supersedes [ADR-001](001-price-aggregation-design.md) decision 4 ("market prices vs fixed ratios") and amends [ADR-018](018-trade-deviation-model.md) decision 3 (same-currency comparison).
+**Implemented** - 2026-11. Supersedes [ADR-001](001-price-aggregation-design.md) decision 4 ("market prices vs fixed ratios") and amends [ADR-018](018-trade-deviation-model.md) decision 3 (same-currency comparison). Amended by [ADR-037](037-price-index.md) for the Deal % (decision 4): thin markets are estimated with a price graph instead of emerald values, and offers are compared across currencies at the exchange rate when another currency is clearly cheaper. The emerald-value estimate remains for offers that fit no single market.
 
 ## Context (before this ADR)
 
