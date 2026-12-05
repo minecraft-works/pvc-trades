@@ -9,6 +9,7 @@
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
+import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
 import { calculateRouteDistance } from '../routing/route-optimizer.js';
 import type { PlayerPosition } from '../stores/navigation-store.js';
@@ -105,10 +106,10 @@ function renderTooltipContent(items: CartItem[]): TemplateResult {
     // All items are at the same location, so they share the shop
     const shop = items[0]?.trade;
     const shopLabel = shop?.shopName ?? shop?.shopOwner;
-    const shopLine = shopLabel ? html`<p class="tooltip-shop">🏪 ${shopLabel}</p>` : nothing;
+    const shopLine = shopLabel ? html`<p class="tooltip-shop">${icon('store')}${shopLabel}</p>` : nothing;
 
     return html`
-        <h4>🛒 Shopping List</h4>
+        <h4>${icon('cart')}Shopping List</h4>
         ${shopLine}
         <ul>${itemRows}</ul>
     `;
