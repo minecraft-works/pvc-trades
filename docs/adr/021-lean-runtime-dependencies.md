@@ -127,8 +127,10 @@ Keep the initial bundle small and load heavy features on demand.
     (`menu-list.ts`, 42.19 kB); the bulk planner's wiring
     (`app/bulk-buy-dialog.ts`) with one shared `toastLoadFailure()`
     (42.06 kB); and the route timeline, which only navigation draws, into
-    `maps-lazy` (41.6 kB brotli, 48 kB gzip). All are prefetched after the
-    first data load or load with the dialog that uses them.
+    `maps-lazy` (41.6 kB brotli, 48 kB gzip). The menus, the list renderer
+    and the pills start loading as the search fields are set up, beside the
+    first data load, so they are in before the first menu opens; the rest
+    loads with the dialog that uses it.
 
 `size-limit` (package.json) enforces the budget in CI: 42 kB brotli for the
 initial chunk (lowered from 59 kB in 2026-12 when Valibot replaced zod/mini

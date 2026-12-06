@@ -17,8 +17,8 @@
  *   and put back on leaving); Backspace or ← with nothing typed goes back.
  *
  * The keys are handled in menu-keys.ts, the rows are rendered by
- * menu-list.ts (loaded on demand, ADR-021: nothing is listed in the first
- * render) and the pure rules (typed suggestions, highlight) live in
+ * menu-list.ts (its own chunk, ADR-021: nothing is listed in the first
+ * render; it starts loading as the field is set up) and the pure rules (typed suggestions, highlight) live in
  * menu-model.ts.
  *
  * @module quick-search/autocomplete
@@ -68,10 +68,10 @@ let menuList: typeof MenuList | undefined;
 let menuListLoading: Promise<typeof MenuList> | undefined;
 
 /**
- * Load the code that renders the lists (once), e.g. to prefetch it; a failed load is tried again on the next call
+ * Load the code that renders the lists (once); a failed load is tried again on the next call
  * @returns The module
  */
-export function loadMenuList(): Promise<typeof MenuList> {
+function loadMenuList(): Promise<typeof MenuList> {
     menuListLoading ??= import('./menu-list.js').then((module) => {
         menuList = module;
         return module;
@@ -152,6 +152,8 @@ export function createAutocomplete(
 
     const idPrefix = `${list.id}-${instanceCount}`;
     let renderer: MenuList.MenuListRenderer | undefined;
+    // Not needed for the first render, but ready long before the first list
+    loadMenuList().catch(() => { /* tried again when a list shows */ });
 
     function pick(suggestion: Selectable, index: number): void {
         highlighted = index;

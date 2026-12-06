@@ -479,9 +479,9 @@ everything else loads on demand (ADR-021):
 | `leaflet-src` | Idle after the first load, or when a map opens |
 | `maps-lazy` (shop map dialog and results map, live navigation with the route timeline) | Prefetched after the first load; a map, navigation or the Route tab |
 | `biome-rules` | Idle after the first load, a field menu or a biome in the URL |
-| `field-menu` (the field menus' rows, price change submenu) | Prefetched after the first load; a field menu opening, or typing in a field |
-| `menu-list` (renders the field menus and the watchlist's suggestions) | Prefetched after the first load; the first list shown |
-| `scope-pills` | Prefetched after the first load; a scope that narrows the results (also from the URL) |
+| `field-menu` (the field menus' rows, price change submenu) | Starts loading as the search fields are set up, beside the first data load |
+| `menu-list` (renders the field menus and the watchlist's suggestions) | Starts loading as a search field is set up |
+| `scope-pills` | Starts loading with the field menus; drawn once a scope narrows the results (also from the URL) |
 | `recent-menu` (recent searches, their store and rules) | First search, or a field menu |
 | `exclude-menu` (Exclude categories, hidden shops, their Undo toasts) | First Buying menu, a "not" pill or the hidden-shops hint (ADR-042) |
 | `hidden-shops-store` | At startup when something is hidden, or when a shop is first hidden (ADR-042) |

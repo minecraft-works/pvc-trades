@@ -398,7 +398,8 @@ test.describe('Biomes', () => {
 
         await expect(page.locator(WANT)).toHaveValue('');
         await expect(page.locator(pill('biome-buy'))).toContainText('buying from Desert');
-        expect(await resultNames(page)).toEqual(['Sand']);
+        // The biome item rules load on demand: the search runs again when they arrive
+        await expect.poll(() => resultNames(page)).toEqual(['Sand']);
     });
 
     test('a biome intersects the category; the empty-results hint removes both', async ({ page }) => {
