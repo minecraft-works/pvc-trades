@@ -96,7 +96,7 @@ src/
 ├── quick-search/        Field menus (menu-model.ts pure, menu-keys, autocomplete; lazy: field-menu + price-change-menu via lazy-field-menu.ts, menu-list, recent-menu, exclude-menu), scope pills (lazy, IDs in submenu-ids.ts), URL sync
 ├── dialogs/             openDialog(), exchange-rate matrix, flips panel, trade details, help (lazy; its legend is data in help-content.ts)
 ├── cart/                Cart dialog, route and timeline, route copy (route-text.ts pure), share links (share-*.ts, cart-share, import dialog)
-├── bulk/                Bulk buy planner (ADR-041): pure bulk-item, bulk-rates, bulk-plan (list of needs → plan), cheaper-cart (cart → cheaper swaps); lazy dialog and plan view
+├── bulk/                Bulk buy planner (ADR-041): pure bulk-item, bulk-rates, bulk-plan (list of needs → plan), bulk-summary (the dialog's texts), cheaper-cart (cart → cheaper swaps); lazy dialog, amount controls and plan view
 ├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy)
 ├── history/             Price history: client, pure trend and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)
 ├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, shop tooltip
