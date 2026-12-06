@@ -103,9 +103,28 @@ describe('getCartNeeds', () => {
         const needs = getCartNeeds([line(blocks, 3), line(carrots, 2), line(diamonds, 1), line(box, 1), line(mixed, 1), line(removed, 0)]);
         expect(needs.map(need => [need.item, need.amount, need.lines.length])).toEqual([['Diamond', 54 + 10 + 64, 3], ['Golden carrot', 64, 1]]);
     });
+
+    test('given what counts as money, leaves out sales: goods handed over for money', () => {
+        const isCurrency = createCurrencyTest(['Diamond', 'Emerald']);
+        const sale = offer({ gives: [1, 'DIAMOND'], takes: [64, CARROT], stock: 5 });
+        const exchange = offer({ gives: [1, 'DIAMOND'], takes: [150, 'EMERALD'], stock: 5 });
+        const purchase = offer({ gives: [64, CARROT], takes: [1, 'EMERALD'], stock: 5 });
+        const cart = [line(sale, 2), line(exchange, 1), line(purchase, 1)];
+        expect(getCartNeeds(cart, isCurrency).map(need => [need.item, need.amount])).toEqual([['Diamond', 1], ['Golden carrot', 64]]);
+        expect(getCartNeeds(cart).map(need => [need.item, need.amount])).toEqual([['Diamond', 3], ['Golden carrot', 64]]);
+    });
 });
 
 describe('findCheaperCart', () => {
+    test('never suggests a cheaper way to get the money a sale brings in', () => {
+        const isCurrency = createCurrencyTest(['Diamond', 'Emerald']);
+        const sale = offer({ gives: [1, 'DIAMOND'], takes: [64, CARROT], stock: 5 });
+        const cheapDiamonds = offer({ gives: [1, 'DIAMOND'], takes: [10, 'EMERALD'], stock: 100 });
+        // Sold out now: a purchase like it would be swapped to fix it
+        expect(compare([line(sale, 3)], [{ ...sale, stock: 0 }, cheapDiamonds])?.swaps).toHaveLength(1);
+        expect(compare([line(sale, 3)], [{ ...sale, stock: 0 }, cheapDiamonds], { isCurrency })).toBeUndefined();
+    });
+
     test('suggests the cheaper shop for an item the cart buys dearly', () => {
         const dear = offer({ gives: [64, CARROT], takes: [64, 'EMERALD'], stock: 10 });
         const cheap = offer({ gives: [64, CARROT], takes: [40, 'EMERALD'], stock: 10 });
