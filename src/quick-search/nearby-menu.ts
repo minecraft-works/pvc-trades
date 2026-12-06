@@ -12,7 +12,7 @@
 
 import { NEARBY } from '../constants.js';
 import {
-    distanceFrom, type DistanceOrigin, formatRadius, type MyPosition, type NearbyFilter, type NearbyOrigin,
+    distanceFrom, type DistanceOrigin, formatRadius, isEndWorld, type MyPosition, type NearbyFilter, type NearbyOrigin,
 } from '../search/nearby.js';
 import { resolveDistanceOrigin } from '../search/nearby-origin.js';
 import type { SearchScope } from '../search/scope.js';
@@ -45,7 +45,8 @@ function countRadii(deps: NearbyMenuDeps, origin: DistanceOrigin): ReadonlyMap<n
     const found = new Map<number, Set<string>>(NEARBY.RADII.map(radius => [radius, new Set<string>()]));
     for (const [index, trade] of deps.getTrades().entries()) {
         const result = match(trade);
-        if (!result) { continue; }
+        // End shops are never nearby (search/nearby.ts)
+        if (!result || isEndWorld(trade.world)) { continue; }
         const key = perItem ? result.displayName.toLowerCase() : String(index);
         const distance = distanceFrom(origin, trade);
         for (const [radius, keys] of found) {
@@ -62,6 +63,7 @@ function countRadii(deps: NearbyMenuDeps, origin: DistanceOrigin): ReadonlyMap<n
  */
 function describeMe(me: MyPosition): string {
     if (me.status === 'online') { return 'live'; }
+    if (me.status === 'in-end') { return me.last ? 'in the End, last seen' : 'in the End'; }
     if (me.status === 'offline') { return me.last ? 'offline, last seen' : 'not online'; }
     return me.last ? 'last seen' : '';
 }

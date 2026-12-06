@@ -44,10 +44,10 @@ interface Circle {
  * The Nearby circle as the viewed world sees it (Nether: coordinates and radius ÷8)
  * @param view - Results map view
  * @param worldId - Viewed world
- * @returns The circle, or undefined without Nearby
+ * @returns The circle, or undefined without Nearby and in the End (no portal links it to the origin)
  */
 function circleIn(view: ResultsMapView, worldId: string): Circle | undefined {
-    if (!view.nearby) { return undefined; }
+    if (!view.nearby || worldId === WORLDS.END) { return undefined; }
     const { origin, radius } = view.nearby;
     const { x, z } = toViewCoords(origin.x, origin.z, origin.world, worldId);
     return { x, z, radius: isNether(worldId) ? radius / WORLDS.NETHER_RATIO : radius };

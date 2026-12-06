@@ -208,7 +208,7 @@ A filter in the Buying menu (*Price change ›*) that keeps the offers at a pair
 A filter in the Buying menu (*Nearby ›*) that keeps the shops within 250, 500, 1k, 2k or 5k overworld blocks of the **distance origin**: spawn, or **me**. Its pill reads "within 1k of me", the URL `near=me-1000` ([ADR-041](adr/041-nearby-and-results-map.md)).
 
 ### Me / Distance Origin
-The point the Dist column and the distance sort measure from: spawn (0, 0), or while Nearby measures from "me" the live position of the player named for live navigation (the Route tab's name, which the Nearby menu can also set). When that player is offline it is where they were last seen (kept across visits), and without that spawn; the pill ("1k of me (offline)", "1k of spawn") and the tooltips say which. Nether coordinates count ×8.
+The point the Dist column and the distance sort measure from: spawn (0, 0), or while Nearby measures from "me" the live position of the player named for live navigation (the Route tab's name, which the Nearby menu can also set). When that player is offline it is where they were last seen (kept across visits), and without that spawn; the pill ("1k of me (offline)", "1k of spawn") and the tooltips say which. Nether coordinates count ×8. The End is never an origin: in the End "me" is where the player was last seen in the overworld or the Nether ("1k of me (in the End)"); End shops are never nearby and their Dist is from the End's own 0, 0.
 
 ### Snapshot
 The hourly record the history snapshot job writes to the history Worker's database: the price medians per pair and when each trade was first seen ([ADR-029](adr/029-price-history.md), [ADR-034](adr/034-new-trades-24h.md)). The browser keeps none: the daily deals dashboard's local snapshots are gone.

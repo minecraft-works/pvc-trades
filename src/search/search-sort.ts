@@ -30,7 +30,7 @@ import type {
 } from '../types.js';
 import { isFilledShulker } from '../valuation/item-identity.js';
 import { confidentOnly } from './deviation.js';
-import { distanceFrom, type DistanceOrigin } from './nearby.js';
+import { type DistanceOrigin, isWithinRadius } from './nearby.js';
 import { describeNoPriceChanges, explainNoPriceChanges } from './price-change.js';
 import { formatAvailableFrom, windowAvailableFrom } from './price-window-availability.js';
 import { parseExactQuery, pickBestPerItem } from './query.js';
@@ -61,7 +61,7 @@ function involvesFilledShulker(trade: Readonly<Trade>): boolean {
  */
 function isOutsidePlace(trade: Trade, scope: SearchScope, origin: DistanceOrigin): boolean {
     if (scope.shop && !matchesShopFilter(trade, scope.shop)) { return true; }
-    return scope.nearby !== undefined && distanceFrom(origin, trade) > scope.nearby.radius;
+    return scope.nearby !== undefined && !isWithinRadius(scope.nearby, origin, trade);
 }
 
 // ============================================================================

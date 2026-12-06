@@ -3,7 +3,7 @@
  */
 import { describe, expect, test } from 'vitest';
 
-import { distanceFrom, formatRadius, type NearbyFilter, readNearbyValue, SPAWN_ORIGIN, toNearbyValue } from './nearby.js';
+import { distanceFrom, formatRadius, isWithinRadius, type NearbyFilter, readNearbyValue, SPAWN_ORIGIN, toNearbyValue } from './nearby.js';
 
 const NEAR_ME: NearbyFilter = { radius: 1000, origin: 'me' };
 
@@ -14,6 +14,13 @@ describe('distances and the radius', () => {
         expect(distanceFrom(SPAWN_ORIGIN, { x: 30, z: 40, world: 'world_nether' })).toBe(400);
     });
 
+    test('End shops count from the End\'s 0, 0 and are never nearby', () => {
+        const live = { x: 3000, z: 4000, world: 'overworld', kind: 'live' } as const;
+        expect(distanceFrom(live, { x: 30, z: 40, world: 'world_the_end' })).toBe(50);
+        expect(isWithinRadius({ radius: 5000, origin: 'me' }, live, { x: 30, z: 40, world: 'world_the_end' })).toBe(false);
+        expect(isWithinRadius({ radius: 5000, origin: 'me' }, live, { x: 3000, z: 4000, world: 'world' })).toBe(true);
+        expect(isWithinRadius({ radius: 499, origin: 'spawn' }, SPAWN_ORIGIN, { x: 300, z: 400, world: 'world' })).toBe(false);
+    });
 });
 
 describe('URL value', () => {

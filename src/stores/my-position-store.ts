@@ -11,7 +11,7 @@
 import * as v from 'valibot';
 
 import { STORAGE_KEYS } from '../constants.js';
-import type { KnownPosition, MyPosition, PositionStatus } from '../search/nearby.js';
+import { isEndWorld, type KnownPosition, type MyPosition, type PositionStatus } from '../search/nearby.js';
 
 const LastPositionSchema = v.object({
     name: v.string(),
@@ -117,13 +117,23 @@ export class MyPositionStore {
     }
 
     /**
-     * The player is on the server here; also remembered as where they were last seen
+     * The player is on the server here; also remembered as where they were
+     * last seen. An End position is neither: it only says the player is in the End.
      * @param position - Live position
      */
     setOnline(position: KnownPosition): void {
+        if (isEndWorld(position.world)) {
+            this.setInEnd();
+            return;
+        }
         const name = this.playerName;
         if (name) { writeStorage(STORAGE_KEYS.MY_LAST_POSITION, JSON.stringify({ name, ...position })); }
         this.setStatus('online', position);
+    }
+
+    /** The player is in the End: their last overworld or Nether position stays the origin */
+    setInEnd(): void {
+        this.setStatus('in-end', undefined);
     }
 
     /** The player is not on the server */
@@ -158,7 +168,9 @@ export class MyPositionStore {
         if (!name || stored === undefined) { return undefined; }
         if (this.lastCache?.raw !== stored) { this.lastCache = { raw: stored, value: parseLast(stored) }; }
         const last = this.lastCache.value;
-        return last?.name.toLowerCase() === name.toLowerCase() ? last.position : undefined;
+        // Stored before End positions were left out
+        if (!last || isEndWorld(last.position.world)) { return undefined; }
+        return last.name.toLowerCase() === name.toLowerCase() ? last.position : undefined;
     }
 
     private notify(): void {

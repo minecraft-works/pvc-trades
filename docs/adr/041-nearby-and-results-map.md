@@ -48,6 +48,15 @@ is visible: the pill reads "within 1k of me", "1k of me (offline)" or "1k of
 spawn", and the pill and Dist header tooltips say why ("spawn (0, 0):
 TestPlayer is not online").
 
+**The End is never an origin.** No portal maps End coordinates to the
+overworld, so a player in the End counts as having no live position: "me"
+is where they were last seen in the overworld or the Nether ("1k of me (in
+the End)", tooltip "…; TestPlayer is in the End"), else spawn. End positions
+are not saved as the last position either. End shops are never inside the
+Nearby radius (the origin is in the overworld or the Nether, and the End is
+no walk from there), and their Dist stays what it was: the distance from the
+End's own 0, 0. The results map draws no Nearby circle in the End.
+
 The name is the one live navigation uses. The Nearby menu can set it too:
 text typed in the open Nearby submenu becomes a "Me: <name>" row, which
 saves the name for both and fills the Route tab's field (no second name

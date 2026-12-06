@@ -9,6 +9,7 @@
  */
 
 import { NEARBY } from '../constants.js';
+import { getWorldId } from '../map/map-math.js';
 import { calculateRouteDistance } from '../routing/route-optimizer.js';
 
 /** Where Nearby measures from: spawn (0, 0) or the player's own position */
@@ -29,17 +30,20 @@ export interface KnownPosition {
     readonly at: number;
 }
 
-/** Whether the player's live position is known: not looked for, looking, on the server, or not */
-export type PositionStatus = 'idle' | 'locating' | 'online' | 'offline';
+/**
+ * Whether the player's live position is known: not looked for, looking, on
+ * the server (overworld or Nether), in the End (no use as an origin), or not on the server
+ */
+export type PositionStatus = 'idle' | 'locating' | 'online' | 'in-end' | 'offline';
 
 /** What is known about the player whose position "me" is */
 export interface MyPosition {
     /** Name entered for live navigation; empty when none */
     readonly name: string;
     readonly status: PositionStatus;
-    /** Live position while online */
+    /** Live position while online, never in the End */
     readonly live: KnownPosition | undefined;
-    /** Where they were last seen, from an earlier visit too */
+    /** Where they were last seen in the overworld or the Nether, from an earlier visit too */
     readonly last: KnownPosition | undefined;
 }
 
@@ -52,15 +56,30 @@ export interface DistanceOrigin {
     readonly z: number;
     readonly world: string;
     readonly kind: 'spawn' | 'live' | 'last';
-    /** Why "me" fell back: no name entered, not found yet, or not on the server */
-    readonly fallback?: 'no-name' | 'locating' | 'offline';
+    /** Why "me" fell back: no name entered, not found yet, in the End, or not on the server */
+    readonly fallback?: OriginFallback;
 }
+
+/** Why "me" has no live origin */
+export type OriginFallback = 'no-name' | 'locating' | 'in-end' | 'offline';
 
 /** Spawn: the overworld's 0, 0 */
 export const SPAWN_ORIGIN: DistanceOrigin = { x: 0, z: 0, world: 'overworld', kind: 'spawn' };
 
 /**
- * Distance from the origin, in overworld blocks (Nether coordinates ×8, ADR-008)
+ * Whether a world is the End, which no portal links to overworld coordinates
+ * @param world - World name or id
+ * @returns True for the End
+ */
+export function isEndWorld(world: string): boolean {
+    return getWorldId(world) === 'the_end';
+}
+
+/**
+ * Distance from the origin, in overworld blocks (Nether coordinates ×8,
+ * ADR-008). The origin is never in the End; an End shop is measured from the
+ * End's own 0, 0 (its main island), as before, since a distance from the
+ * overworld means nothing there.
  * @param origin - Where to measure from
  * @param location - A shop or player
  * @param location.x - X coordinate
@@ -69,7 +88,23 @@ export const SPAWN_ORIGIN: DistanceOrigin = { x: 0, z: 0, world: 'overworld', ki
  * @returns Horizontal distance
  */
 export function distanceFrom(origin: Readonly<DistanceOrigin>, location: Readonly<{ x: number; z: number; world: string }>): number {
+    if (isEndWorld(location.world)) { return Math.hypot(location.x, location.z); }
     return calculateRouteDistance(origin.x, origin.z, origin.world, location.x, location.z, location.world);
+}
+
+/**
+ * Whether a shop is inside the Nearby radius. End shops never are: the
+ * origin is in the overworld or the Nether, from where the End is no walk.
+ * @param filter - Nearby filter
+ * @param origin - Where to measure from
+ * @param location - Shop location
+ * @param location.x - X coordinate
+ * @param location.z - Z coordinate
+ * @param location.world - World name
+ * @returns True within the radius (on the circle counts)
+ */
+export function isWithinRadius(filter: NearbyFilter, origin: Readonly<DistanceOrigin>, location: Readonly<{ x: number; z: number; world: string }>): boolean {
+    return !isEndWorld(location.world) && distanceFrom(origin, location) <= filter.radius;
 }
 
 /**

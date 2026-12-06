@@ -59,6 +59,7 @@ function createTrackerSwitch(): () => void {
                 throttle: { updateMs: NEARBY.UPDATE_MS, minMoveBlocks: NEARBY.MIN_MOVE_BLOCKS },
                 sink: {
                     online: (position) => { myPositionStore.setOnline(position); },
+                    inEnd: () => { myPositionStore.setInEnd(); },
                     offline: () => { myPositionStore.setOffline(); },
                 },
             });

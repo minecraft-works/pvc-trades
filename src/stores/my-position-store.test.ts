@@ -41,6 +41,18 @@ describe('MyPositionStore', () => {
         expect(store.get()).toMatchObject({ name: 'Alex', status: 'locating', last: undefined });
     });
 
+    test('an End position is neither the live position nor remembered', () => {
+        storage.set(STORAGE_KEYS.NAV_PLAYER, 'Steve');
+        const store = new MyPositionStore();
+        store.setOnline(HERE);
+        store.setOnline({ x: 100, z: 0, world: 'the_end', at: 6 });
+        expect(store.get()).toEqual({ name: 'Steve', status: 'in-end', live: undefined, last: HERE });
+        expect(JSON.parse(storage.get(STORAGE_KEYS.MY_LAST_POSITION) ?? '')).toMatchObject({ world: 'overworld' });
+        // One saved by an older version is ignored
+        storage.set(STORAGE_KEYS.MY_LAST_POSITION, JSON.stringify({ name: 'Steve', x: 1, z: 2, world: 'the_end', at: 1 }));
+        expect(new MyPositionStore().get().last).toBeUndefined();
+    });
+
     test('ignores a broken stored position', () => {
         storage.set(STORAGE_KEYS.NAV_PLAYER, 'Steve');
         storage.set(STORAGE_KEYS.MY_LAST_POSITION, '{');
