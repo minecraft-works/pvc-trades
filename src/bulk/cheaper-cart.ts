@@ -20,7 +20,7 @@
 import { isTradable } from '../library.js';
 import { isAdminShop } from '../search/shop-filter.js';
 import { getTradeKey } from '../trade-key.js';
-import type { CartItem, Trade } from '../types.js';
+import type { CartItem, Item, Trade } from '../types.js';
 import type { ItemComponent } from '../valuation/item-identity.js';
 import { BASE_CURRENCY } from '../valuation/valuation-model.js';
 import { getSoldStack } from './bulk-item.js';
@@ -106,6 +106,12 @@ export interface CheaperCartInput {
     readonly rates: RateSource;
     /** Trades never to suggest, e.g. of shops the user hid */
     readonly isExcluded?: ((trade: Trade) => boolean) | undefined;
+    /**
+     * What counts as money in a cost (`createCurrencyTest`), as in the bulk
+     * buy planner: suggestions only use offers paid in money, unless no
+     * offer of the item is. Without it every offer counts.
+     */
+    readonly isCurrency?: ((item: Readonly<Item>) => boolean) | undefined;
 }
 
 /**
@@ -305,7 +311,7 @@ export function findCheaperCart(input: CheaperCartInput): CheaperCart | undefine
     const cartTrades = needs.flatMap(need => need.lines.map(line => input.getTrade(getTradeKey(line.trade)) ?? line.trade));
     const reference = rankReferenceCurrencies(cartTrades, input.rates)[0] ?? BASE_CURRENCY;
     const converter = createCurrencyConverter(input.rates, reference);
-    const plan = planBulkPurchase(needs, findTradesSelling(input.trades, needs), converter, { isHidden: input.isExcluded });
+    const plan = planBulkPurchase(needs, findTradesSelling(input.trades, needs), converter, { isHidden: input.isExcluded, isCurrency: input.isCurrency });
     const context: SwapContext = { converter, input, stops: countStops(input.items) };
     const swaps = needs.flatMap((need, index) => {
         const planned = plan.needs[index];

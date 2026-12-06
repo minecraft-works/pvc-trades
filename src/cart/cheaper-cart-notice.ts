@@ -20,7 +20,7 @@ import { currencyDisplayName, formatAmount, formatQuantity } from '../formatting
 import { showToast } from '../rendering/toast.js';
 import { cartStore } from '../stores/index.js';
 import { getTradeKey } from '../trade-key.js';
-import type { CartItem, Trade } from '../types.js';
+import type { CartItem, Item, Trade } from '../types.js';
 
 const CONTAINER_ID = 'cheaper-cart';
 const SWAPS_ID = 'cheaper-cart-swaps';
@@ -39,6 +39,8 @@ export interface CheaperCartNoticeDeps {
     readonly renderCart: () => void;
     /** Trades never to suggest (hidden shops) */
     readonly isExcluded?: (trade: Trade) => boolean;
+    /** What counts as money in a cost, as in the bulk buy planner */
+    readonly isCurrency?: (item: Readonly<Item>) => boolean;
 }
 
 /** The notice */
@@ -244,7 +246,7 @@ export function createCheaperCartNotice(deps: CheaperCartNoticeDeps): CheaperCar
         const signature = items.map(item => `${getTradeKey(item.trade)}*${String(item.quantity)}`).join('\n');
         if (inputs?.signature !== signature || inputs.trades !== trades || inputs.rates !== rates) {
             inputs = { signature, trades, rates };
-            cheaper = findCheaperCart({ items, trades, rates, getTrade: deps.getTrade, isExcluded: deps.isExcluded });
+            cheaper = findCheaperCart({ items, trades, rates, getTrade: deps.getTrade, isExcluded: deps.isExcluded, isCurrency: deps.isCurrency });
         }
         draw();
     }
