@@ -60,3 +60,25 @@ Feature: Recent searches
     And the recent search "diamond" should be highlighted
     When I press "Enter"
     Then the want field should contain "diamond"
+
+  @search @accessibility
+  Scenario: A search kept while the menu is open does not move its rows
+    Given the app is loaded with mock shop data, the recent search "sword" and a controllable clock
+    Then the Buying menu should list the recent searches "sword"
+    When I press "Escape"
+    And I search for "diamond" in the want field
+    Then the address should contain "buy=diamond"
+    When the clock is paused
+    And I press "Escape"
+    And I open the Buying menu
+    And I move the highlight down 8 rows
+    Then the highlighted option in the Buying menu should be "Claim Blocks"
+    When 5 seconds pass
+    Then "diamond" should be kept as a recent search
+    And the highlighted option in the Buying menu should be "Claim Blocks"
+    And the Buying menu should list the recent searches "sword"
+    When I press "Enter"
+    Then the Buying category pill should read "buying Claim Blocks"
+    When 100 milliseconds pass
+    And I open the Buying menu
+    Then the Buying menu should list the recent searches "diamond · Claim Blocks, diamond, sword"

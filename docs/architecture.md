@@ -146,7 +146,9 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   search that soon adds letters to the newest replaces it, a cap) are pure in
   `search/recent-searches.ts`; `recentSearchesStore` keeps them as URL
   queries; the menu rows and timer are the lazy `recent-menu.ts`, wired by
-  `app/recent-searches-setup.ts`.
+  `app/recent-searches-setup.ts`. An open menu keeps the rows it opened with
+  (a search kept meanwhile shows next time); a redraw keeps the highlight on
+  the same row (`keepHighlight()`), or a forgotten row's neighbour.
 - Admin shops (owner `ADMIN_SHOP_OWNER`) are the owner filter "Admin shops",
   pinned under "Browse by" with counts that follow the search
   (`createSearchMatcher('shop')`). Their stock is unlimited, so ranking uses

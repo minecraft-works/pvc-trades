@@ -2,8 +2,9 @@
  * Recent searches in the search field menus: a "Recent" row of pills at the
  * top of the Buying and Paying menus, each restoring a search made earlier
  * (its terms and pills); Delete or its ✕ forgets it, and the row is left out
- * while there is none. Loaded on demand (ADR-021) by app/quick-search-setup.ts,
- * which also tells it when a search was made.
+ * while there is none. Loaded on demand (ADR-021) by
+ * app/recent-searches-setup.ts, which also tells it when a search was made
+ * and keeps the rows of an open menu as they were when it opened.
  *
  * Typing is not searching, so a search is only kept once it was made:
  * - Enter in a search field;
@@ -21,7 +22,7 @@
 import { RECENT_SEARCHES } from '../constants.js';
 import { describeRecentSearch, isEmptySearch, readRecentQuery, type SearchState, toRecentQuery } from '../search/recent-searches.js';
 import { recentSearchesStore } from '../stores/recent-searches-store.js';
-import type { MenuEntry } from './menu-model.js';
+import type { RecentRow } from './menu-model.js';
 
 /** Dependencies from the host module */
 export interface RecentMenuDeps {
@@ -29,14 +30,12 @@ export interface RecentMenuDeps {
     readonly getState: () => SearchState;
     /** Put a search into the fields and pills, and run it */
     readonly restore: (state: SearchState) => void;
-    /** Redraw the open field menus, after the recent searches changed */
-    readonly refreshMenus: () => void;
 }
 
 /** Public API */
 export interface RecentMenu {
-    /** The "Recent" heading and a row per recent search; none while there is none */
-    readonly getEntries: () => readonly MenuEntry[];
+    /** A row per recent search, newest first */
+    readonly getRows: () => readonly RecentRow[];
     /** Keep a search that was made */
     readonly record: (state: SearchState) => void;
     /** A search ran (after each search): one that shows results and stays is kept after a few seconds */
@@ -53,26 +52,20 @@ export function createRecentMenu(deps: RecentMenuDeps): RecentMenu {
     // The search the settle timer waits on (or kept); undefined while the search shows nothing
     let settlingQuery: string | undefined;
 
-    recentSearchesStore.onChange(deps.refreshMenus);
-
-    function record(state: SearchState): void {
-        recentSearchesStore.record(state);
-    }
-
-    function getEntries(): readonly MenuEntry[] {
-        const entries: MenuEntry[] = [];
+    function getRows(): readonly RecentRow[] {
+        const rows: RecentRow[] = [];
         for (const { query } of recentSearchesStore.get()) {
             const state = readRecentQuery(query);
             // A category or filter that no longer exists leaves nothing to restore
             if (isEmptySearch(state)) { continue; }
             const { label, spoken } = describeRecentSearch(state);
-            entries.push({
-                label, spoken, kind: 'recent',
+            rows.push({
+                label, spoken, kind: 'recent', id: query,
                 restore: () => { deps.restore(state); },
                 forget: () => { recentSearchesStore.forget(query); },
             });
         }
-        return entries.length > 0 ? [{ kind: 'heading', label: 'Recent', section: 'recent' }, ...entries] : [];
+        return rows;
     }
 
     function searched(state: SearchState, resultCount: number): void {
@@ -84,9 +77,13 @@ export function createRecentMenu(deps: RecentMenuDeps): RecentMenu {
         if (query === undefined) { return; }
         settleTimer = setTimeout(() => {
             const settled = deps.getState();
-            if (toRecentQuery(settled) === query) { record(settled); }
+            if (toRecentQuery(settled) === query) { recentSearchesStore.record(settled); }
         }, RECENT_SEARCHES.SETTLE_MS);
     }
 
-    return { getEntries, record, searched };
+    return {
+        getRows,
+        searched,
+        record: (state) => { recentSearchesStore.record(state); },
+    };
 }
