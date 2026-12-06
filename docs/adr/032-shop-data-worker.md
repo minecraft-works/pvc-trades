@@ -69,7 +69,8 @@ Everything posted is structured-cloneable: trades, their keys, the
 valuation's price tables (`PriceTables`: pair prices and item values, both
 `Map`s) and the deviations. `restoreValuation()`
 (`src/valuation/valuation-model.ts`) rebuilds the currency graph and
-`getValue()` from the tables (≈ 10–25 ms at 4×); `buildValuation()`
+`getValue()` from the tables (≈ 10–25 ms at 4×; since 2026-12 only when the
+exchange rates dialog opens, ADR-021 item 11); `buildValuation()`
 (`src/valuation/valuation.ts`) and the code it needs are no longer in the
 initial bundle. The deviation calculator starts with the worker's results
 (`createDeviationCalculator(valuation, known)`), and `rememberTradeKeys()`

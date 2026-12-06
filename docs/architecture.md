@@ -83,10 +83,12 @@ Before anything else, `setupTelemetry()` installs the error buffer and
    and never counted as a deal; offers that fit no market (two-item costs)
    are estimated in emerald values (ADR-019). Trust requires enough
    **independent shops** (clustered by distance and owner).
-   On the page, `restoreValuation()` (`valuation/valuation-model.ts`) rebuilds
-   the currency graph from the posted tables, and `createDeviationLookup()`
-   (`search/deviation.ts`) only looks up the worker's deviations, so the
-   price graph and the calculator never load in the initial bundle.
+   On the page, `createDeviationLookup()` (`search/deviation.ts`) only looks
+   up the worker's deviations, and the data loader keeps the posted price
+   tables; the exchange rates dialog (a lazy chunk) rebuilds the currency
+   graph from them with `restoreValuation()` (`valuation/valuation-model.ts`)
+   when it opens. So the price graph, the calculator and the currency graph
+   never load in the initial bundle.
 5. **First render.** `search-sort` filters and sorts, and `trade-renderer` renders
    the rows into the virtual list (ADR-007; an ARIA grid with
    `aria-rowcount`/`aria-rowindex`, the header is row 1). The search callback
@@ -94,8 +96,9 @@ Before anything else, `setupTelemetry()` installs the error buffer and
    worker's stored copy, whatever needs current data (an opened cart link)
    waits for the refresh that follows at once
    (`data-loader/startup-tracker.ts`, ADR-026).
-6. **After the first load** the app prefetches Leaflet, the biome rules, the
-   exchange rates, trade details, watchlist and context menu chunks when idle,
+6. **After the first load** the app prefetches Leaflet, the maps, the biome
+   rules, the exchange rates, trade details, watchlist and context menu
+   chunks when idle,
    registers the service worker (production builds), starts telemetry, and
    (with `historyUrl`) the history updates: trend arrows and new trades.
 
@@ -168,7 +171,11 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
 
 ## Maps and tiles
 
-Leaflet is loaded on demand (`src/map/leaflet.ts`). Two maps exist: the shop
+Leaflet is loaded on demand (`src/map/leaflet.ts`), and so is the code of
+both maps: one `maps-lazy` chunk (`app/maps-lazy.ts`), prefetched after the
+first load and otherwise loaded when a map opens, navigation starts or the
+cart's Route tab shows (`createShopMap()` in `app/dialogs-setup.ts`,
+`createNavigation()` in `app/navigation-setup.ts`). Two maps exist: the shop
 map dialog (`map/shop-map-dialog.ts` with `-tiles`, `-markers`, `-players`,
 `-info`) and the navigation map (`navigation/nav-map.ts` with
 `nav-map-tiles`, `nav-route-layers`, `nav-player-marker`). Both use
@@ -359,8 +366,10 @@ everything else loads on demand (ADR-021):
 | Chunk | Loaded |
 |-------|--------|
 | `leaflet-src` | Idle after the first load, or when a map opens |
+| `maps-lazy` (shop map dialog, live navigation) | Prefetched after the first load; a map, navigation or the Route tab |
 | `biome-rules` | Idle after the first load, a field menu or a biome in the URL |
 | `exchange-rates-dialog` (matrix, flips) | Prefetched after the first load |
+| `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, or the `shop-pipeline` fallback |
 | `trade-details`, `favorites-dialog`, `trade-context-menu-view` | Prefetched after the first load |
 | `price-history-view` | With the trade details, when `historyUrl` is set |
 | `history-lazy` (trend arrows, new trades) | After the first load, when `historyUrl` is set |
@@ -375,7 +384,7 @@ everything else loads on demand (ADR-021):
 ## Build and deploy
 
 - `vite build` → `dist/`: the initial chunk, the lazy chunks above, one CSS
-  file, `sw.js`. `size-limit` guards the initial chunk (59 kB brotli) and
+  file, `sw.js`. `size-limit` guards the initial chunk (47 kB brotli) and
   `sw.js` (3 kB).
 - CI (`.github/workflows/ci.yml`) runs static checks, unit tests with
   coverage, E2E in shards against a `--mode e2e` preview build

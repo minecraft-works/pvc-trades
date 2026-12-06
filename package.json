@@ -44,7 +44,7 @@
   "size-limit": [
     {
       "path": "dist/assets/index-*.js",
-      "limit": "59 kB"
+      "limit": "47 kB"
     },
     {
       "name": "service worker",
