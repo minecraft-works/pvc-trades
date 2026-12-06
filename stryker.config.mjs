@@ -21,6 +21,7 @@ export default {
         'src/routing/*.ts',
         'src/interpolation/interpolation.ts',
         'src/polling/visibility-poller.ts',
+        'src/map/dot-groups.ts',
         'src/map/gesture-math.ts',
         'src/map/player-labels.ts',
         'src/map/tile-pyramid.ts',

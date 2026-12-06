@@ -6,7 +6,7 @@ import { describe, expect, test } from 'vitest';
 import { createTrade } from '../test-fixtures.js';
 import type { DeviationResult } from '../types.js';
 import type { ResultShop } from './result-shops.js';
-import { describeResults, getResultsCenter, type ResultsMapView } from './results-map.js';
+import { describeResults, describeResultsTitle, getResultsCenter, type ResultsMapView } from './results-map.js';
 
 const shop = (x: number, z: number, world: string): ResultShop => ({
     x, z, world, y: 64, shopName: undefined, shopOwner: undefined, best: undefined, tone: 'none',
@@ -18,7 +18,7 @@ function noDeviation(): DeviationResult | undefined {
 }
 
 const view = (shops: readonly ResultShop[], overrides: Partial<ResultsMapView> = {}): ResultsMapView => ({
-    shops, total: shops.length, getDeviation: noDeviation, nearby: undefined, ...overrides,
+    search: '', shops, total: shops.length, getDeviation: noDeviation, nearby: undefined, ...overrides,
 });
 
 describe('getResultsCenter', () => {
@@ -40,9 +40,21 @@ describe('getResultsCenter', () => {
 });
 
 describe('describeResults', () => {
-    test('counts the world\'s shops and says when the list was capped', () => {
-        const shops = [shop(0, 0, 'world'), shop(5, 5, 'world_nether')];
+    test('counts the world\'s shops', () => {
+        const shops = [shop(0, 0, 'world'), shop(5, 5, 'world_nether'), shop(9, 9, 'world_nether')];
         expect(describeResults(view(shops), 'overworld')).toBe('Overworld: 1 shop');
-        expect(describeResults(view(shops, { total: 400 }), 'the_nether')).toBe('Nether: 1 shop (the first 2 of 400)');
+        expect(describeResults(view(shops, { total: 400 }), 'the_nether')).toBe('Nether: 2 shops');
+    });
+});
+
+describe('describeResultsTitle', () => {
+    test('names the search and counts its shops in all worlds', () => {
+        const shops = [shop(0, 0, 'world'), shop(5, 5, 'world_nether')];
+        expect(describeResultsTitle(view(shops, { search: 'elytra ← diamond' }))).toBe('Elytra ← diamond: 2 shops');
+        expect(describeResultsTitle(view(shops.slice(1), { search: 'by ValeriaShares' }))).toBe('By ValeriaShares: 1 shop');
+    });
+
+    test('says when there is no search, and when the map shows only the first shops', () => {
+        expect(describeResultsTitle(view([shop(0, 0, 'world')], { total: 812 }))).toBe('All results: the first 1 of 812 shops');
     });
 });

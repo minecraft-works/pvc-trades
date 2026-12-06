@@ -71,6 +71,22 @@ function toneOf(best: DeviationResult | undefined): DealTone {
 }
 
 /**
+ * The colour of a grouped dot: the best deal among its shops
+ * @param shops - Shops drawn as one dot
+ * @returns The tone of the lowest Deal % among them
+ *
+ * @example
+ * groupTone([pricey, cheap]) // 'good'
+ */
+export function groupTone(shops: readonly ResultShop[]): DealTone {
+    let best: DeviationResult | undefined;
+    for (const shop of shops) {
+        if (shop.best && (!best || shop.best.percent < best.percent)) { best = shop.best; }
+    }
+    return toneOf(best);
+}
+
+/**
  * The lowest Deal % of a shop's trades. Full chests can't be bought and
  * estimates are no deals (ADR-038, ADR-019), so they don't count.
  * @param results - The shop's results

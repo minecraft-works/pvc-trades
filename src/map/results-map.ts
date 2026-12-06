@@ -16,6 +16,7 @@ import type { DeviationResult, Trade } from '../types.js';
 import { leaflet } from './leaflet.js';
 import { getWorldDisplayName, getWorldId, isNether, toLeafletCoordsRelative } from './map-math.js';
 import type { ResultShop } from './result-shops.js';
+import { Z_BELOW_SHOP_DOTS } from './shop-map-markers.js';
 import { TILE_CONFIG } from './tile-loader.js';
 import type { CenterTile } from './tile-pyramid.js';
 
@@ -24,6 +25,8 @@ const FIT_PADDING = 0.18;
 
 /** What the results map shows: the shops of the current results */
 export interface ResultsMapView {
+    /** The search, as its recent-search pill reads ("elytra · by ValeriaShares"); empty without one */
+    readonly search: string;
     /** The first shops in the results' order (`RESULTS_MAP.MAX_SHOPS`) */
     readonly shops: readonly ResultShop[];
     /** All shops in the results */
@@ -97,6 +100,8 @@ function addNearbyCircle(map: L.Map, view: ResultsMapView, worldId: string, cent
         icon: leaflet().divIcon({ className: `results-map-origin${isMe ? ' results-map-origin--me' : ''}`, iconSize: [14, 14], iconAnchor: [7, 7] }),
         interactive: false,
         keyboard: false,
+        // Spawn has the admin shops: their dots stay on top
+        zIndexOffset: Z_BELOW_SHOP_DOTS,
     }).addTo(map);
 }
 
@@ -126,10 +131,22 @@ export function fitResults(map: L.Map, view: ResultsMapView, worldId: string, ce
  * The label under the results map
  * @param view - Results map view
  * @param worldId - Viewed world
- * @returns E.g. "Overworld: 12 shops" or "Overworld: 300 shops (the first 300 of 812)"
+ * @returns E.g. "Overworld: 12 shops"
  */
 export function describeResults(view: ResultsMapView, worldId: string): string {
     const count = view.shops.filter(shop => getWorldId(shop.world) === worldId).length;
-    const capped = view.total > view.shops.length ? ` (the first ${String(view.shops.length)} of ${String(view.total)})` : '';
-    return `${getWorldDisplayName(worldId)}: ${String(count)} shop${count === 1 ? '' : 's'}${capped}`;
+    return `${getWorldDisplayName(worldId)}: ${String(count)} shop${count === 1 ? '' : 's'}`;
+}
+
+/**
+ * The results map's title: what was searched and how many shops it marks
+ * @param view - Results map view
+ * @returns E.g. "Elytra: 15 shops", or "All results: the first 300 of 812 shops"
+ */
+export function describeResultsTitle(view: ResultsMapView): string {
+    const search = view.search ? `${view.search.charAt(0).toUpperCase()}${view.search.slice(1)}` : 'All results';
+    const { total } = view;
+    const shown = view.shops.length;
+    if (total > shown) { return `${search}: the first ${String(shown)} of ${String(total)} shops`; }
+    return `${search}: ${String(total)} shop${total === 1 ? '' : 's'}`;
 }

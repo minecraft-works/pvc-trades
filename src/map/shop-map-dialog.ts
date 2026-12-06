@@ -26,10 +26,10 @@ import { calculateFitZoom, getWorldDisplayName, getWorldId, toLeafletCoordsRelat
 import { setupOutsideGestures } from './outside-gestures.js';
 import type { PlayerFeed } from './player-feed.js';
 import { loadPlayerFeed } from './player-feed-loader.js';
-import { countShopsPerWorld, pickStartWorld, type ResultShop } from './result-shops.js';
-import { describeResults, fitResults, getResultsCenter, type ResultsMapView } from './results-map.js';
+import { countShopsPerWorld, groupTone, pickStartWorld, type ResultShop } from './result-shops.js';
+import { describeResults, describeResultsTitle, fitResults, getResultsCenter, type ResultsMapView } from './results-map.js';
 import { renderPlayerInfo, renderResultShopInfo, renderShopInfo } from './shop-map-info.js';
-import { createShopMapMarkers, type ShopMapMarkers } from './shop-map-markers.js';
+import { createShopMapMarkers, type ShopMapMarkers, Z_BELOW_SHOP_DOTS } from './shop-map-markers.js';
 import { createShopMapPlayers, type ShopMapPlayers } from './shop-map-players.js';
 import { createShopMapTiles } from './shop-map-tiles.js';
 import { TILE_CONFIG } from './tile-loader.js';
@@ -37,6 +37,10 @@ import type { CenterTile } from './tile-pyramid.js';
 
 /** Player markers stack above shop dots and below the selected shop */
 const Z_PLAYER = 5000;
+/** Results map: the shop dots' click area, larger than the shop map's 16 px */
+const RESULT_DOT_SIZE = 22;
+/** Marks the dialog as the results map: its CSS puts the shops first */
+const RESULTS_CLASS = 'map-dialog--results';
 /** Tiles that fit across the map when it opens */
 const INITIAL_VISIBLE_TILES = 3;
 
@@ -80,6 +84,8 @@ interface MapElements {
     readonly shopInfo: HTMLElement | null;
     /** Switches the results map to another world */
     readonly worldToggle: HTMLButtonElement | null;
+    /** The results map's title */
+    readonly title: HTMLElement | null;
 }
 
 /** What a map session shows */
@@ -91,6 +97,10 @@ interface SessionContent<S extends ShopLocation> {
     readonly shops: readonly S[];
     /** A modifier for a shop's dot (`shop-dot-marker--good`) */
     readonly dotModifier?: (shop: S) => string;
+    /** Overlapping dots are drawn as one, with this modifier (`shop-dot-marker--good`) */
+    readonly groupModifier?: (shops: readonly S[]) => string;
+    /** The results map: bigger shop dots, players beneath them */
+    readonly results?: boolean;
     /** Show a clicked shop's details */
     readonly showShop: (shop: S) => void;
     /** Where the pin starts, and whether it shows before a shop is picked */
@@ -143,6 +153,7 @@ function findMapElements(): MapElements | undefined {
         dialog, container, coords,
         shopInfo: document.querySelector<HTMLElement>('#map-shop-info'),
         worldToggle: document.querySelector<HTMLButtonElement>('#map-world-toggle'),
+        title: document.querySelector<HTMLElement>('#map-title'),
     };
 }
 
@@ -227,6 +238,8 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
             pin: content.pin,
             shops: content.shops,
             ...(content.dotModifier && { dotModifier: content.dotModifier }),
+            ...(content.groupModifier && { groupModifier: content.groupModifier }),
+            ...(content.results && { dotSize: RESULT_DOT_SIZE }),
             onSelectShop: shop => { selectShop(center, shop, () => { content.showShop(shop); }); },
         });
         if (!content.pinVisible) { markers.pin.setOpacity(0); }
@@ -239,7 +252,8 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
             feed,
             dialog: elements.dialog,
             coordsElement: elements.coords,
-            zIndexOffset: Z_PLAYER,
+            // On the results map the shops are the point: players go beneath them
+            zIndexOffset: content.results ? Z_BELOW_SHOP_DOTS : Z_PLAYER,
             onPlayerClick: name => { selectPlayer(elements, name); },
         });
 
@@ -267,6 +281,7 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
      */
     function openSession<S extends ShopLocation>(elements: MapElements, content: SessionContent<S>): void {
         const { dialog } = elements;
+        dialog.classList.toggle(RESULTS_CLASS, content.results === true);
 
         // A map that is still open (or still loading) ends before the new one starts
         sessionController?.abort();
@@ -333,6 +348,7 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
             toggle.title = next ? `Show the results in the ${getWorldDisplayName(next.world)}` : '';
         }
         elements.coords.textContent = describeResults(view, worldId);
+        if (elements.title) { elements.title.textContent = describeResultsTitle(view); }
         elements.shopInfo?.classList.add('hidden');
         const center = getResultsCenter(view, worldId);
         openSession<ResultShop>(elements, {
@@ -341,7 +357,9 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
             shops: view.shops,
             pin: { lat: 0, lng: 0 },
             pinVisible: false,
+            results: true,
             dotModifier: shop => shop.tone,
+            groupModifier: shops => groupTone(shops),
             showShop: (shop) => {
                 elements.coords.textContent = `${getWorldDisplayName(shop.world)}: ${shop.x}, ${shop.y}, ${shop.z}`;
                 if (elements.shopInfo) {

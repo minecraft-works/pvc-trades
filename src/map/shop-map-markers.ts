@@ -12,6 +12,7 @@ import { renderToElement } from '../rendering/render.js';
 import { isAdminShop, type ShopLocation } from '../search/shop-filter.js';
 import { leaflet } from './leaflet.js';
 import { getMarkerScale, getWorldId, toLeafletCoordsRelative } from './map-math.js';
+import { createShopDotGroups, type ShopDot } from './shop-map-groups.js';
 import { TILE_CONFIG } from './tile-loader.js';
 import type { CenterTile } from './tile-pyramid.js';
 
@@ -19,6 +20,10 @@ import type { CenterTile } from './tile-pyramid.js';
 const SHOP_DOT_ICON_SIZE = 16;
 /** Stacking: shop dots below players, the selected shop above everything */
 const Z_SHOP_DOT = -10_000;
+/** Results map: a grouped dot (with its count) above the single dots, still below the selected shop */
+const Z_GROUP_DOT = Z_SHOP_DOT / 2;
+/** Stacking for what the results map puts under its shop dots (players, the Nearby origin) */
+export const Z_BELOW_SHOP_DOTS = 2 * Z_SHOP_DOT;
 const Z_SELECTED_SHOP = 10_000;
 /** Smallest marker size change worth restyling all markers for */
 const MARKER_SCALE_STEP = 0.04;
@@ -42,6 +47,10 @@ export interface ShopMapMarkersOptions<S extends ShopLocation = ShopLocation> {
     readonly shops: readonly S[];
     /** A modifier for a shop's dot, e.g. its deal on the results map (`shop-dot-marker--good`) */
     readonly dotModifier?: (shop: S) => string;
+    /** Size of a shop dot's click area in pixels (default 16); the dot is drawn inside it */
+    readonly dotSize?: number;
+    /** Draw dots that would overlap as one with a count (the results map), with this modifier */
+    readonly groupModifier?: (shops: readonly S[]) => string;
     /** Called when a shop dot is clicked */
     readonly onSelectShop: (shop: S) => void;
 }
@@ -62,14 +71,16 @@ export interface ShopMapMarkers {
  * they move with the zoom animation and scale with `--marker-scale`.
  * Only the dots in and around the view are on the map; the returned function
  * updates that set (call it after every pan and zoom), which keeps pans and
- * zoom animations light.
+ * zoom animations light. With `groupModifier` (the results map, at most a
+ * few hundred shops) all dots are on the map instead, overlapping ones
+ * grouped (shop-map-groups.ts).
  * @param map - Shop map
  * @param options - Shops, world and click handler
  * @returns Function that adds and removes dots for the current view
  */
 function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkersOptions<S>): () => void {
-    const { shops, worldId, center, onSelectShop } = options;
-    const half = SHOP_DOT_ICON_SIZE / 2;
+    const { shops, worldId, center, onSelectShop, dotSize = SHOP_DOT_ICON_SIZE } = options;
+    const half = dotSize / 2;
     const icons = new Map<string, L.DivIcon>();
     const iconFor = (shop: S): L.DivIcon => {
         const modifier = options.dotModifier?.(shop) ?? '';
@@ -78,7 +89,7 @@ function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkers
             icon = leaflet().divIcon({
                 className: modifier ? `shop-dot-marker shop-dot-marker--${modifier}` : 'shop-dot-marker',
                 html: '<span class="shop-dot"></span>',
-                iconSize: [SHOP_DOT_ICON_SIZE, SHOP_DOT_ICON_SIZE],
+                iconSize: [dotSize, dotSize],
                 iconAnchor: [half, half],
             });
             icons.set(modifier, icon);
@@ -86,26 +97,31 @@ function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkers
         return icon;
     };
     const layer = leaflet().layerGroup().addTo(map);
-    const markers: L.Marker[] = [];
+    const dots: ShopDot<S>[] = [];
     for (const shop of shops) {
         if (getWorldId(shop.world) !== worldId) { continue; }
         const { lat, lng } = toLeafletCoordsRelative(shop.x, shop.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
         const name = shop.shopName ?? shop.shopOwner ?? 'Shop';
         const ownerName = isAdminShop(shop) ? 'admin shop' : shop.shopOwner;
         const owner = shop.shopName && shop.shopOwner ? ` · ${ownerName}` : '';
-        markers.push(leaflet().marker([lat, lng], { icon: iconFor(shop), keyboard: false, zIndexOffset: Z_SHOP_DOT })
+        const marker = leaflet().marker([lat, lng], { icon: iconFor(shop), keyboard: false, zIndexOffset: Z_SHOP_DOT })
             // No trade count here: the pill's "All N trades" counts every shop with this name
             .bindTooltip(() => renderToElement(html`<strong>${name}</strong>${owner}`), {
                 className: 'map-shop-tooltip',
                 direction: 'top',
                 offset: [0, -half],
             })
-            .on('click', () => { onSelectShop(shop); }));
+            .on('click', () => { onSelectShop(shop); });
+        dots.push({ shop, marker });
+    }
+    if (options.groupModifier) {
+        // Grouped dots stack above single ones, so their count stays readable
+        return createShopDotGroups(map, { dots, layer, onSelectShop, size: dotSize, modifier: options.groupModifier, zIndexOffset: Z_GROUP_DOT });
     }
 
     return () => {
         const area = map.getBounds().pad(SHOP_DOT_VIEW_PADDING);
-        for (const marker of markers) {
+        for (const { marker } of dots) {
             const wanted = area.contains(marker.getLatLng());
             if (wanted === layer.hasLayer(marker)) { continue; }
             if (wanted) { layer.addLayer(marker); } else { layer.removeLayer(marker); }

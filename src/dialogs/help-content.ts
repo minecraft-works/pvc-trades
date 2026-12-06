@@ -8,7 +8,7 @@
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
-import { PRICE_GRAPH } from '../constants.js';
+import { PRICE_GRAPH, RESULTS_MAP } from '../constants.js';
 import { icon } from '../rendering/icons.js';
 import { TRADE_FILTERS } from '../search/scope.js';
 
@@ -139,7 +139,7 @@ const SYMBOLS: HelpSection = {
         },
         {
             sample: html`<span class="help-icon">${MAP_ICON}</span>`, name: 'Map button',
-            text: 'By the search: the shops of the results on a map, coloured by their best Deal %, with the Nearby circle while it is on',
+            text: `By the search: a map of the shops in these results (the first ${String(RESULTS_MAP.MAX_SHOPS)}), coloured by their best Deal %: green below market, orange above. Close shops share a dot with their count: click it to zoom in. With Nearby on, its circle shows too.`,
         },
         {
             sample: 'Cheaper cart', name: 'Cheaper cart notice',
