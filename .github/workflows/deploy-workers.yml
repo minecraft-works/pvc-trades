@@ -51,7 +51,10 @@ jobs:
         run: echo "::notice::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID are not configured; skipping the checks and the deploy."
 
   # The deploy jobs install only the runtime dependencies (valibot, which wrangler bundles into
-  # the Workers that import it) and no lifecycle scripts: wrangler-action brings wrangler itself.
+  # the Workers that import it) and no lifecycle scripts. `--omit=optional --omit=peer` also drops
+  # typescript, which valibot declares as an optional peer. Wrangler is installed globally, where
+  # wrangler-action finds it (`npx --no-install wrangler`): left to itself, the action runs
+  # `npm i wrangler` in the repository root, which installs every devDependency as well.
   deploy:
     name: Deploy ${{ matrix.worker }}
     needs: checks
@@ -74,9 +77,11 @@ jobs:
           node-version-file: .nvmrc
           cache: 'npm'
 
-      - name: Install runtime dependencies
+      - name: Install runtime dependencies and wrangler
         if: env.CLOUDFLARE_CONFIGURED == 'true'
-        run: npm ci --omit=dev --ignore-scripts
+        run: |
+          npm ci --omit=dev --omit=optional --omit=peer --ignore-scripts
+          npm install --global --ignore-scripts wrangler@4
 
       - name: Deploy
         if: env.CLOUDFLARE_CONFIGURED == 'true'
@@ -112,9 +117,11 @@ jobs:
           node-version-file: .nvmrc
           cache: 'npm'
 
-      - name: Install runtime dependencies
+      - name: Install runtime dependencies and wrangler
         if: env.HISTORY_CONFIGURED == 'true'
-        run: npm ci --omit=dev --ignore-scripts
+        run: |
+          npm ci --omit=dev --omit=optional --omit=peer --ignore-scripts
+          npm install --global --ignore-scripts wrangler@4
 
       - name: Set the database id
         if: env.HISTORY_CONFIGURED == 'true'
