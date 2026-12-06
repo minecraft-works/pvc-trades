@@ -41,7 +41,8 @@ Keep the initial bundle small and load heavy features on demand.
    price array (keyed on length; arrays only grow), cutting valuation from
    ~0.8 s to ~0.1 s.
 7. **Conditional refresh:** the shops Worker forwards `ETag`/`Last-Modified`
-   with `Cache-Control: no-cache`; the app refreshes with
+   with `Cache-Control: public, max-age=0, s-maxage=…` (browsers revalidate,
+   the edge keeps it up to 15 s, ADR-040); the app refreshes with
    `fetch(url, { cache: 'no-cache' })` and skips processing when the body is
    unchanged.
 8. **Exchange rates dialog on demand** (added 2026-11-28, when the initial

@@ -276,6 +276,7 @@ history stays hidden and telemetry reports are dropped while those Workers answe
 - [ADR-034: New Trades in the Last 24 Hours](docs/adr/034-new-trades-24h.md)
 - [ADR-035: Watchlist Price Drop Alerts](docs/adr/035-watchlist-drop-alerts.md)
 - [ADR-039: Valibot for Runtime Validation](docs/adr/039-valibot-runtime-validation.md)
+- [ADR-040: Workers Edge Caching, Compatibility Date and Logs](docs/adr/040-workers-edge-cache-and-logs.md)
 
 ## Troubleshooting
 
