@@ -29,6 +29,7 @@ import { replaceContent } from './render.js';
 import { createTableHeader } from './table-header.js';
 import { buildTradeRowTemplate } from './trade-cells.js';
 import { createTradeContextMenu, type TradeContextMenu } from './trade-context-menu.js';
+import type { ItemSearch } from './trade-context-menu-view.js';
 import { getDealDisplay, getFavoriteInfo, getRowTrend } from './trade-row-status.js';
 import { TradeSelection } from './trade-selection.js';
 import { createVirtualList, type VirtualList } from './virtual-list.js';
@@ -51,6 +52,8 @@ export interface TradeRendererDeps {
     sortByColumn: (col: SortColumn) => void;
     /** Watch the item, or stop watching it */
     toggleFavorite: (itemName: string) => void;
+    /** Search one item of a trade by its exact name, as what to buy or what to pay with */
+    itemSearch: ItemSearch;
 }
 
 /**
@@ -175,8 +178,10 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
     }
 
     function getContextMenu(): TradeContextMenu {
-        contextMenu ??= createTradeContextMenu(result =>
-            selection.has(getTradeKey(result.trade)) ? getSelectedResults() : [result]);
+        contextMenu ??= createTradeContextMenu({
+            getTargets: result => selection.has(getTradeKey(result.trade)) ? getSelectedResults() : [result],
+            itemSearch: deps.itemSearch,
+        });
         return contextMenu;
     }
 

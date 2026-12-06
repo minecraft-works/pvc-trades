@@ -15,9 +15,10 @@ import type { UrlSearchState, UrlSync } from '../quick-search/url-sync.js';
 import { createUrlSync } from '../quick-search/url-sync.js';
 import { loadBiomeRules } from '../search/biomes.js';
 import { updateClearButtonVisibility } from '../search/index.js';
-import { collectItemNames } from '../search/query.js';
-import { EMPTY_SCOPE, removeLastPill } from '../search/scope.js';
+import { collectItemNames, toExactQuery } from '../search/query.js';
+import { EMPTY_SCOPE, removeLastPill, type SearchSide } from '../search/scope.js';
 import { collectShopLocations, collectShopSuggestions, type ShopLocation, type ShopSuggestion } from '../search/shop-filter.js';
+import { createTradeFilter } from '../search/trade-filter.js';
 import { searchScopeStore } from '../stores/index.js';
 import { trendStore } from '../stores/trend-store.js';
 import type { ShopFilter, Trade } from '../types.js';
@@ -89,6 +90,30 @@ export function createQuickSearch(app: App): QuickSearch {
         document.querySelector<HTMLDialogElement>(SELECTORS.MAP_DIALOG)?.close();
         document.querySelector<HTMLDialogElement>(`#${DIALOG_IDS.MATRIX}`)?.close();
         applySearchState({ buy: '', pay: '', scope: { ...EMPTY_SCOPE, shop: filter } }, true);
+    }
+
+    /**
+     * Search one item by its exact name. Lenses, biomes, the shop and the price
+     * change would hide its other trades, so only the filters stay.
+     * @param side - "buy" to find who sells it, "pay" to find who takes it as payment
+     * @param name - Item name, e.g. "Red wool"
+     */
+    function searchItem(side: SearchSide, name: string): void {
+        const query = toExactQuery(name);
+        const scope = { ...EMPTY_SCOPE, filters: searchScopeStore.get().filters };
+        applySearchState({ buy: side === 'buy' ? query : '', pay: side === 'pay' ? query : '', scope }, true);
+    }
+
+    /**
+     * Whether {@link searchItem} would find a trade (filters aside)
+     * @param side - "buy" or "pay"
+     * @param name - Item name
+     * @returns True when some trade in stock sells it or takes it as payment
+     */
+    function hasItemTrades(side: SearchSide, name: string): boolean {
+        const query = toExactQuery(name);
+        const filter = createTradeFilter(side === 'buy' ? query : '', side === 'pay' ? query : '');
+        return app.dataLoader.getAllTrades().some(trade => filter(trade) !== undefined);
     }
 
     /**
@@ -187,6 +212,8 @@ export function createQuickSearch(app: App): QuickSearch {
         getSuggestionNames,
         getShopLocations,
         showShopTrades,
+        searchItem,
+        hasItemTrades,
         loadBiomes,
         setup: setupQuickSearch,
         getAutocomplete: kind => kind === 'want' ? wantAutocomplete : giveAutocomplete,

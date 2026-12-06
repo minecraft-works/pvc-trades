@@ -1,6 +1,7 @@
 /**
  * The trade row context menu itself, loaded on demand (ADR-021) by
- * trade-context-menu.ts: what is in it (copy actions and wiki links) and
+ * trade-context-menu.ts: what is in it (copy actions, and per item a wiki
+ * link and buy/sell searches) and
  * copying to the clipboard. Placing and closing the menu is the shared popup's job.
  *
  * @module rendering/trade-context-menu-view
@@ -9,13 +10,22 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { CONTEXT_MENU } from '../constants.js';
+import type { SearchSide } from '../search/scope.js';
 import { formatAdvertisement, formatChatMessages, formatCoordinatesList } from '../trade-share.js';
 import type { FilterResult } from '../types.js';
-import { getTradeWikiLinks } from '../wiki-link.js';
+import { getTradeItemLinks, type TradeItemLink } from '../wiki-link.js';
 import { createMenuPopup, type MenuPosition } from './context-menu-popup.js';
 import { icon } from './icons.js';
 import { extraIcon } from './icons-extra.js';
 import { replaceContent } from './render.js';
+
+/** Searching one item of a trade by its exact name, as what to buy or what to pay with */
+export interface ItemSearch {
+    /** Whether the search would find a trade */
+    readonly has: (side: SearchSide, name: string) => boolean;
+    /** Run the search */
+    readonly run: (side: SearchSide, name: string) => void;
+}
 
 /** The menu element and its opening */
 export interface ContextMenuView {
@@ -25,9 +35,10 @@ export interface ContextMenuView {
 
 /**
  * Create the menu. Its element is added to the page on first use.
+ * @param itemSearch - Searches one item by its exact name, as what to buy or what to pay with
  * @returns The menu's opener
  */
-export function createContextMenuView(): ContextMenuView {
+export function createContextMenuView(itemSearch: ItemSearch): ContextMenuView {
     const popup = createMenuPopup();
 
     function open(results: readonly FilterResult[], position: MenuPosition, row: HTMLElement): void {
@@ -52,10 +63,28 @@ export function createContextMenuView(): ContextMenuView {
                 const trades = results.map(result => result.trade);
                 const suffix = results.length > 1 ? ` (${results.length} trades)` : '';
                 // With several trades selected it is unclear which items to look up
-                const wikiLinks = trades.length === 1 && trades[0] ? getTradeWikiLinks(trades[0]) : [];
+                const items = trades.length === 1 && trades[0] ? getTradeItemLinks(trades[0]) : [];
                 const copyButton = (kind: string, glyph: TemplateResult, caption: string, text: string): TemplateResult => {
                     const label = `Copy ${kind}${suffix}`;
                     return html`<button type="button" role="menuitem" class="context-menu-icon" data-copy=${kind} title=${label} aria-label=${label} @click=${onCopy(text)}>${glyph}<span>${caption}</span></button>`;
+                };
+                const searchButton = (side: SearchSide, name: string): TemplateResult => {
+                    const found = itemSearch.has(side, name);
+                    const action = side === 'buy' ? 'selling' : 'buying';
+                    const label = found ? `Find shops ${action} ${name}` : `No shop is ${action} ${name}`;
+                    const onClick = (): void => {
+                        close(false);
+                        itemSearch.run(side, name);
+                    };
+                    return html`<button type="button" role="menuitem" class="context-menu-search" data-search=${side} title=${label} aria-label=${label} ?disabled=${!found} @click=${onClick}>${side === 'buy' ? 'Buy' : 'Sell'}</button>`;
+                };
+                const itemRow = (item: TradeItemLink): TemplateResult => {
+                    const { wiki } = item;
+                    const label = wiki ? `Open wiki: ${wiki.name}` : '';
+                    const name = wiki
+                        ? html`<a role="menuitem" data-wiki href=${wiki.url} target="_blank" rel="noopener noreferrer" title=${label} aria-label=${label} @click=${() => { close(false); }}>${extraIcon('book')}<span>${item.name}</span></a>`
+                        : html`<span class="context-menu-item-name">${item.name}</span>`;
+                    return html`<div class="context-menu-item" role="none">${name}${searchButton('buy', item.name)}${searchButton('pay', item.name)}</div>`;
                 };
                 return html`
                     <div class="context-menu-heading" aria-hidden="true">Copy</div>
@@ -64,11 +93,8 @@ export function createContextMenuView(): ContextMenuView {
                         ${copyButton('chat message', extraIcon('chat'), 'Chat', formatChatMessages(results))}
                         ${copyButton('advertisement', extraIcon('megaphone'), 'Advert', formatAdvertisement(results))}
                     </div>
-                    ${wikiLinks.length > 0 ? html`<div class="context-menu-heading" aria-hidden="true">Minecraft Wiki</div>` : nothing}
-                    ${wikiLinks.map((link) => {
-                        const label = `Open wiki: ${link.name}`;
-                        return html`<a role="menuitem" data-wiki href=${link.url} target="_blank" rel="noopener noreferrer" title=${label} aria-label=${label} @click=${() => { close(false); }}>${extraIcon('book')}<span>${link.name}</span></a>`;
-                    })}
+                    ${items.length > 0 ? html`<div class="context-menu-heading" aria-hidden="true">Items</div>` : nothing}
+                    ${items.map(itemRow)}
                 `;
             },
         });

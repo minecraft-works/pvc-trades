@@ -12,13 +12,13 @@ import type { DirectiveResult } from 'lit-html/directive.js';
 import { keyed } from 'lit-html/directives/keyed.js';
 
 import { formatName } from '../formatting.js';
-import { formatQuantity } from '../formatting.js';
 import { cleanLoreLine, isCosmeticEnchant } from '../item-facts.js';
 import { replaceContent } from '../rendering/render.js';
 import { configStore } from '../stores/config-store.js';
 import { trendStore } from '../stores/trend-store.js';
 import type { Item,Trade } from '../types.js';
-import { getPairPrice, parseShulkerContents } from '../valuation/item-identity.js';
+import { getPairPrice, isFilledShulker, isShulkerContentLine, parseShulkerContents } from '../valuation/item-identity.js';
+import { getShulkerContentWikiLink } from '../wiki-link.js';
 import { openDialog } from './dialog-utilities.js';
 
 /** Independent shops a pair needs for a price trend when config.json doesn't say */
@@ -93,19 +93,35 @@ function renderEnchants(item: Readonly<Item>): TemplateResult | typeof nothing {
 }
 
 /**
+ * What a filled shulker box holds, each item linked to its wiki page when it is a vanilla item
+ * @param item - Item stack
+ * @returns The "Contains …" line, or nothing for anything but a filled shulker box
+ */
+function renderContents(item: Item): TemplateResult | typeof nothing {
+    const contents = isFilledShulker(item) ? parseShulkerContents(item.lore ?? []).items : [];
+    if (contents.length === 0) { return nothing; }
+    const parts = contents.map((content, index) => {
+        const wiki = getShulkerContentWikiLink(content);
+        const name = wiki
+            ? html`<a href=${wiki.url} target="_blank" rel="noopener noreferrer" title="Open wiki: ${wiki.name}">${content.name}</a>`
+            : content.name;
+        return html`${index > 0 ? ', ' : ''}${content.total * item.amount}× ${name}`;
+    });
+    return html`<div class="trade-detail-contents">Contains ${parts}</div>`;
+}
+
+/**
  * Render item details for the trade details dialog
  * @param item - The item to render details for
  * @returns Template with item name, contents summary, lore lines, and enchantments
  */
 function renderItemDetails(item: Item): TemplateResult {
-    const contents = item.type.toUpperCase().includes('SHULKER_BOX') && item.lore ? parseShulkerContents(item.lore).items : [];
-    const summary = contents.map(content => formatQuantity(content.total * item.amount, content.name)).join(', ');
-    const contentsBlock = contents.length > 0 ? html`<div class="trade-detail-contents">Contains ${summary}</div>` : nothing;
-
+    // The contents line already says what a shulker box's lore lists
+    const lore = isFilledShulker(item) ? item.lore?.filter(line => !isShulkerContentLine(line)) : item.lore;
     return html`
         <div class="trade-detail-item">
             <div class="trade-detail-name">${formatName(item)}</div>
-            ${contentsBlock}${renderLore(item.lore)}${renderEnchants(item)}
+            ${renderContents(item)}${renderLore(lore)}${renderEnchants(item)}
         </div>
     `;
 }

@@ -42,6 +42,18 @@
     font-size: 0.8rem;
 }
 
+/* Each content links to its Minecraft Wiki page */
+.trade-detail-contents a {
+    color: inherit;
+    text-decoration: underline dotted;
+    text-underline-offset: 2px;
+}
+
+.trade-detail-contents a:hover,
+.trade-detail-contents a:focus-visible {
+    color: var(--color-accent);
+}
+
 .trade-detail-enchants {
     color: var(--color-accent);
     font-size: 0.8rem;
