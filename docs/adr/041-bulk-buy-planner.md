@@ -1,4 +1,4 @@
-# ADR-041: Bulk Buy Planner and Cheaper Cart
+# ADR-041: Bulk Buy and Sell Planner and Cheaper Cart
 
 ## Status
 **Implemented** - 2026-12
@@ -17,25 +17,59 @@ schematic needs) into the same planner, so the planner has to take many
 items at once and name them the way such a list does: by Minecraft item
 id (`minecraft:oak_log`) or display name.
 
+The other way round is as common: "I have 20 stacks of diamonds, where do
+I get the most for them?" The first version only opened from a trade row's
+menu (right-click, long press), where few found it; the product owner asked
+for it in the search, where the item is typed, and for selling too.
+
 ## Decision
 
-### 1. Entry point and dialog
+### 1. Entry points and dialog
 
-The trade row menu (`rendering/trade-context-menu-view.ts`) lists **Buy in
-bulk…** under the sold item, when that item can be named exactly
-(`getBulkItem()`, `bulk/bulk-item.ts`): a plain item, or the contents of a
-shulker box with one kind of contents. Mixed shulker boxes, named bundles
-and unnamed potions or books cannot (ADR-019's unidentifiable items), so
-they get no entry.
+Each search field has a small line-icon button just before its ✕, drawn in
+`index.html` like the ✕ (same size and style; on a phone its touch area is
+44 px tall, and 44 px wide while its field is in use):
 
-The dialog (`bulk/bulk-dialog.ts`, the shell of ADR-036) is a lazy chunk
-(ADR-021), loaded by `app/bulk-buy.ts` on the first click. It creates its
-`<dialog>` element itself, so `index.html` does not grow. It is built for
-touch and few words:
+- in **Buying**, **Buy in bulk** ("Buy a bulk amount of glass"): buy an
+  amount of an item the results sell;
+- in **Paying**, which holds what you hand over, **Sell in bulk** ("Sell a
+  bulk amount of diamond"): sell an amount of an item the results take
+  (section 7).
 
-- The **title** is the item as the table names it, its enchantments as the
-  table's short muted badge ("Elytra  Mending · Unb III"), never the
-  valuation name ("[mending 1, unbreaking 3]").
+The button shows while its field has text (excluded terms aside) and the
+search has results: `updateBulkButtons()` (`app/search-setup.ts`) only
+reads the result count the search reports, so typing costs nothing more.
+All else loads on the first click (`app/bulk-trade.ts`, `loadOnce`, a
+failed load is told with `toastLoadFailure` and tried again on the next
+click): `app/bulk-trade-dialog.ts` then tells apart the items the field's
+current results show, after all scopes, exclusions and hidden shops
+(`findBulkVariants()`, `bulk/bulk-variants.ts`, pure): the sold items for
+Buying, for Paying the cost items the query names (both when neither does
+alone). Items are told apart by the planner's identity (section 2,
+`getSoldStack()`): a plain item with its block and shulker boxes of it is
+one item, named as the query names it ("diamond block" plans Diamond
+blocks), else as most of its results do; anything named, enchanted or with
+lore is only itself. Mixed shulker boxes, named bundles and unnamed potions
+or books cannot be named exactly (ADR-019's unidentifiable items); when
+nothing else is left, a toast says so. The trade row menu no longer offers
+**Buy in bulk…**.
+
+The dialog (`bulk/bulk-dialog.ts`, the shell of ADR-036) serves both modes
+and is part of that lazy chunk (ADR-021). It creates its `<dialog>` element
+itself. It is built for touch and few words:
+
+- When the search names **several items** ("elytra": a plain Elytra and
+  one with Mending · Unb III; "sword": many), the dialog starts with a
+  compact picker (`bulk/bulk-variant-view.ts`): one chip per item, as the
+  table names it with its enchantments' badge and how many results show it,
+  two rows at most (the rest scrolls), a radio group the arrow keys move.
+  The item named in full comes first and is chosen (a plain one before an
+  enchanted one), else the one most results show. With one item there is
+  no picker.
+- The **title** reads "Buy in bulk" or "Sell in bulk", muted, over the item
+  as the table names it, its enchantments as the table's short muted badge
+  ("Elytra  Mending · Unb III"), never the valuation name ("[mending 1,
+  unbreaking 3]").
 - The **amount** is a stepper (− field +, 44 px targets, a numeric keypad
   on phones, 1 to 9999) and its **unit** a segmented control (a radio
   group: arrow keys move the choice) offering only the units that make
@@ -58,7 +92,8 @@ touch and few words:
   above the rows ("Only 3 for sale right now"); left-out offers one muted
   line ("2 offers skipped", the reasons in its tooltip).
 - The **footer** sums the plan up ("2 Elytra · 2 shops" and the total, see
-  section 3) next to **Add to cart**, full width on a phone. Nothing for
+  section 3; "Sell 128 Diamond · 3 shops" and what it brings in when
+  selling) next to **Add to cart**, full width on a phone. Nothing for
   sale is one line and a disabled button. A polite live region reads the
   new total once the amount has settled.
 
@@ -190,7 +225,11 @@ needs: per item the amount its lines receive, `quantity × resultAmount`,
 lines of one item summed. Items are told apart as in section 2: a plain
 item in base units, anything else as its exact stack, so only the very
 same stack can replace it. Lines that give a mix (a shulker box of several items) or an item
-without a name, and lines of quantity 0, stay out. All needs are planned at
+without a name, and lines of quantity 0, stay out, and so do **sales**:
+lines whose result is money and whose cost is not (`isCurrency`, the
+test of section 2), as Sell in bulk adds them. Their result is what the
+user is paid, not an item to buy, and comparing them would suggest
+"cheaper ways to get" the diamonds a sale brings in. All needs are planned at
 once, so they share the shops' piles (section 4), cheapest only: distance
 is not weighed. The reference currency is the one most of the cart's
 trades are paid in (`rankReferenceCurrencies()`), so the saving reads in
@@ -256,10 +295,93 @@ gone or dearer. After that it compares again only when the cart, the shop
 data or the restored valuation changed, once per burst of cart changes,
 and only while the cart dialog is open on its Cart tab.
 
+### 7. Selling in bulk
+
+"I have N of X: where do I get the most for it?" `planBulkSale(sale,
+trades, converter, { isHidden, isCurrency })` (`bulk/bulk-sell.ts`, pure)
+takes the same item names as a need and follows the same rules, the other
+way round:
+
+- A **buyer** is a tradable trade (in stock, chest not full: a full chest
+  refuses the payment, ADR-038, and is counted) whose cost is the very item
+  (section 2's identity: a plain item also as its block or an unnamed box
+  of it, in base units; anything else only as its exact stack). Each trade
+  takes its cost's amount of it (both cost items when both are the item).
+  A trade that wants another item besides it is left out and counted ("1
+  also want another item"); one that only turns the item into another form
+  of itself (9 Diamond for a Diamond block) is no sale and ignored. Shops
+  the player hid are left out.
+- It pays **currency** (`isCurrency` on its result, the test of section 2).
+  Buyers that pay in goods are only used when nobody pays money for the
+  item, with one muted line ("Nobody pays currency for it: these shops pay
+  in goods"). They are not counted as skipped: for an item that is money
+  itself, they are every shop that sells something for it.
+- It pays in the **payout currency** the player gets paid in, and buyers are
+  ranked by **what they pay per unit of the item, exactly, highest first**;
+  ties go to smaller lots, more stock and the trade key. The dialog offers
+  the payout as a "Get paid in" row of chips (the item picker's style,
+  `bulk/bulk-chips-view.ts`): only the currencies the item's buyers pay in
+  alone (`findPayoutCurrencies()`: a currency with its block and boxes of
+  it, tradable buyers of shops not hidden), each with its number of buyers,
+  most buyers first, a core currency (`core_currencies.json`) before a
+  coin, token or certificate on a tie. The first is the default. The row
+  is one line, never scrolled: the first currencies that fit beside
+  "More (n) ▾" and "Any currency" (four at most, three on a phone, one at
+  least, measured in the open dialog: `fitPayoutRow()`), the chosen one
+  always among them; More (`aria-expanded`) shows the rest inline,
+  wrapping. Diamond on the live data has 15 payout currencies; a scrolled
+  row of chips hid "Any currency" and cut the third row. The item
+  itself and its other forms (Diamond and Diamond block when selling
+  Diamond) are never a payout: those trades are no sale. The row is hidden
+  when the buyers pay in one currency. With a payout, the plan's amounts
+  are in that one currency, so there is no "≈" and no "in total" line.
+
+  Ranking payouts across currencies at the exchange rates is not to be
+  trusted: the first version did so and, for 128 diamonds, recommended 4
+  sponsor tokens and 3,456 iron blocks, "≈ 8,674 Emerald block in total".
+  On paper they won; nobody selling diamonds means "get iron". The rates
+  behind such a comparison are thin estimates, and a payout in a currency
+  the player does not want is no gain.
+- **Any currency**, the last chip, keeps that comparison for those who want
+  the theoretical best: every buyer's payout is converted into the
+  currency most buyers pay in (`rankPayoutCurrencies()`), ranked by that
+  value per unit with firm rates before estimates, shown with "≈", and the
+  footer adds the total in that currency. A payout without a rate is left
+  out and counted. When no buyer pays money, the plan is in any currency
+  with the buyers paying in goods.
+- Item names in the dialog are the table's: the rows, chips and totals use
+  the same display names (`formatName`, `currencyDisplayName`), drawn as
+  text. A name from the feed such as "<<Sponsor Token>>" reads
+  "<<sponsor token>>" there as in the table.
+- Walking that list, each buyer takes as many **whole trades** as fit in
+  what is left to sell, within what the shop can pay: its stock, and its
+  pile of the stack it pays with, shared by its trades that pay the same
+  (`bulk/bulk-piles.ts`, the piles of section 2 seen from the shop's
+  side). Admin shops have no limit (ADR-024). A trade never takes more than
+  is left, so the plan never sells more than offered; what no buyer takes
+  is the **leftover**, one warning line above the rows ("No buyer for 12
+  left"). When every buyer's lot is larger than the amount, the dialog says
+  so ("Buyers take at least 64 at a time").
+
+This is greedy too: a smaller, lower paying lot can be left unused where a
+different mix would sell everything, but the list is walked to its end, so
+small lots take what large ones leave.
+
+Each shop's row shows what you **get** ("+ 14 Diamond block") with the
+trades muted under it ("2 × 7", and "takes 128" when a trade takes a lot);
+the footer shows "Sell 128 Diamond · 3 shops" and what the plan brings in,
+in the payout currency (in any currency: per currency, with one "≈ … in
+total" line when it is two, section 3). **Add to cart** works as when buying: the cart and its route
+plan the visit, and a cart line of a sale shows what is handed over and
+received, as for any trade.
+
 ## Consequences
 
-- "N of X" is two clicks and a number; the cart and route take it from
-  there.
+- "N of X" is a search, a click and a number, to buy or to sell; the cart
+  and route take it from there. Finding which item a search means costs
+  nothing until the button is pressed.
+- The initial bundle only gains the two buttons' markup, their visibility
+  and the lazy loader (about 0.13 kB brotli).
 - The Litematica import only needs a parser that produces `BulkNeed[]` and a
   dialog for many items; matching, currency comparison and stock sharing
   are done.

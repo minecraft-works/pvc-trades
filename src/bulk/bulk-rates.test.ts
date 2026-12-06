@@ -4,7 +4,7 @@ import { processTrade } from '../library.js';
 import { blockConversionsStore } from '../stores/index.js';
 import type { Trade } from '../types.js';
 import type { CurrencyGraph, Quote } from '../valuation/currency-graph.js';
-import { createCurrencyConverter, createCurrencyTest, isPaidInCurrency, rankReferenceCurrencies, type RateSource } from './bulk-rates.js';
+import { createCurrencyConverter, createCurrencyTest, isPaidInCurrency, rankPayoutCurrencies, rankReferenceCurrencies, type RateSource } from './bulk-rates.js';
 
 beforeAll(() => {
     blockConversionsStore.set({
@@ -98,6 +98,19 @@ describe('rankReferenceCurrencies', () => {
     test('ignores goods and two-item costs; ties follow the order of the exchange rates', () => {
         const trades = [paying('SAND', 64), paying('DIAMOND', 1, 'EMERALD'), paying('EMERALD'), paying('DIAMOND')];
         expect(rankReferenceCurrencies(trades, rates())).toEqual(['Diamond', 'Emerald']);
+    });
+});
+
+const buyer = (type: string, amount = 1): Trade => processTrade(
+    { stock: 5, resultItem: { type, amount, name: '' }, item1: { type: 'GOLDEN_CARROT', name: '', amount: 64 } },
+    { location: '0.0, 64.0, 0.0', shopOwner: 'Farmer', world: 'World', recipes: [] },
+    []
+);
+
+describe('rankPayoutCurrencies', () => {
+    test('ranks the currencies the buyers pay out, not what they take', () => {
+        expect(rankPayoutCurrencies([buyer('DIAMOND'), buyer('DIAMOND_BLOCK'), buyer('SAND', 64)], rates())).toEqual(['Diamond', 'Emerald']);
+        expect(rankPayoutCurrencies([], rates())).toEqual(['Emerald']);
     });
 });
 

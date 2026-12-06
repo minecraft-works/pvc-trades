@@ -9,11 +9,12 @@ import { CSS_CLASSES } from '../constants.js';
 import type { Autocomplete } from '../quick-search/autocomplete.js';
 import type { TradeRendererHandler } from '../rendering/index.js';
 import { createTradeRendererHandler } from '../rendering/index.js';
+import { splitExclusions } from '../search/exclusion.js';
 import type { SearchSortHandler } from '../search/index.js';
 import { createSearchSortHandler, updateClearButtonVisibility } from '../search/index.js';
 import { searchScopeStore } from '../stores/index.js';
 import type { App } from './app.js';
-import { CLEAR_SEARCH_GIVE_ID, CLEAR_SEARCH_WANT_ID, focusSearchField, getElement, getInputValue, SEARCH_GIVE_ID, SEARCH_WANT_ID } from './dom.js';
+import { BULK_SEARCH_GIVE_ID, BULK_SEARCH_WANT_ID, CLEAR_SEARCH_GIVE_ID, CLEAR_SEARCH_WANT_ID, focusSearchField, getElement, getInputValue, SEARCH_GIVE_ID, SEARCH_WANT_ID } from './dom.js';
 import { isHiddenTrade } from './hidden-shops-setup.js';
 import { describeDistanceOrigin, getDistanceOrigin } from './nearby-setup.js';
 
@@ -39,9 +40,26 @@ export function createSearch(app: App): SearchSortHandler {
         showHiddenShops: () => { app.quickSearch.showHiddenShops(); },
         isHiddenShop: isHiddenTrade,
         onSearched: (resultCount) => {
+            updateBulkButtons(resultCount);
             app.quickSearch.searched(resultCount);
         },
     });
+}
+
+/**
+ * The search fields' bulk buttons (ADR-041): shown while a field's text
+ * has results, and named after it (the title is their accessible name).
+ * Which items the results show is only worked out on a click
+ * (app/bulk-trade-dialog.ts), so typing stays cheap.
+ * @param resultCount - Results of the search
+ */
+function updateBulkButtons(resultCount: number): void {
+    for (const [inputId, buttonId, verb] of [[SEARCH_WANT_ID, BULK_SEARCH_WANT_ID, 'Buy'], [SEARCH_GIVE_ID, BULK_SEARCH_GIVE_ID, 'Sell']] as const) {
+        const text = splitExclusions(getElement<HTMLInputElement>(inputId).value).include.replaceAll('"', '');
+        const button = getElement(buttonId);
+        button.classList.toggle('hidden', text === '' || resultCount === 0);
+        if (text) { button.title = `${verb} a bulk amount of ${text}`; }
+    }
 }
 
 /**
@@ -64,7 +82,6 @@ export function createRenderer(app: App): TradeRendererHandler {
             has: (side, name) => app.quickSearch.hasItemTrades(side, name),
             run: (side, name) => { app.quickSearch.searchItem(side, name); },
         },
-        buyInBulk: (item) => { app.bulkBuy.open(item); },
     });
 }
 
@@ -139,6 +156,8 @@ export function setupSearchInputs(app: App): void {
     getElement(CLEAR_SEARCH_GIVE_ID).addEventListener('click', () => {
         app.search.clearSearchInput(SEARCH_GIVE_ID, CLEAR_SEARCH_GIVE_ID);
     });
+    getElement(BULK_SEARCH_WANT_ID).addEventListener('click', () => { app.bulk.openFromSearch('buy'); });
+    getElement(BULK_SEARCH_GIVE_ID).addEventListener('click', () => { app.bulk.openFromSearch('pay'); });
     getElement('swap-search').addEventListener('click', swapSearchFields);
     // Pressing a button in a field leaves the focus where it is, so the field in
     // use (wider on phones) doesn't resize under the pointer before the click lands

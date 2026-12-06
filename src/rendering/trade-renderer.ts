@@ -30,7 +30,7 @@ import { replaceContent } from './render.js';
 import { createTableHeader } from './table-header.js';
 import { buildTradeRowTemplate } from './trade-cells.js';
 import { createTradeContextMenu, type TradeContextMenu } from './trade-context-menu.js';
-import type { ContextMenuActions, ItemSearch } from './trade-context-menu-view.js';
+import type { ItemSearch } from './trade-context-menu-view.js';
 import { getDealDisplay, getFavoriteInfo, getRowTrend } from './trade-row-status.js';
 import { TradeSelection } from './trade-selection.js';
 import { createVirtualList, type VirtualList } from './virtual-list.js';
@@ -59,8 +59,6 @@ export interface TradeRendererDeps {
     toggleFavorite: (itemName: string) => void;
     /** Search one item of a trade by its exact name, as what to buy or what to pay with */
     itemSearch: ItemSearch;
-    /** Open the bulk buy planner for the item a trade sells (ADR-041) */
-    buyInBulk: ContextMenuActions['buyInBulk'];
 }
 
 /**
@@ -192,7 +190,6 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
         contextMenu ??= createTradeContextMenu({
             getTargets: result => selection.has(getTradeKey(result.trade)) ? getSelectedResults() : [result],
             itemSearch: deps.itemSearch,
-            buyInBulk: deps.buyInBulk,
         });
         return contextMenu;
     }

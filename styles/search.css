@@ -185,11 +185,14 @@
 }
 
 /* Full opacity while focused, so the focus ring keeps its real color */
-.clear-search-btn:focus-visible {
+.clear-search-btn:focus-visible,
+.field-bulk-btn:focus-visible {
     opacity: 1;
 }
 
-.clear-search-btn {
+/* The bulk button (buy or sell a bulk amount of the item, ADR-041) looks like the ✕ next to it */
+.clear-search-btn,
+.field-bulk-btn {
     background: transparent;
     border: none;
     color: var(--color-text-muted);
@@ -199,12 +202,14 @@
     transition: opacity 0.2s, color 0.2s;
 }
 
-.clear-search-btn:hover {
+.clear-search-btn:hover,
+.field-bulk-btn:hover {
     opacity: 1;
     color: var(--color-text);
 }
 
-.clear-search-btn.hidden {
+.clear-search-btn.hidden,
+.field-bulk-btn.hidden {
     display: none;
 }
 

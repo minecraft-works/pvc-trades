@@ -21,6 +21,9 @@ import { anyOf, cell, type HelpGroup, type HelpTab, keys, menuEntry, muted, pill
 /** The results map button's icon, as in index.html */
 const MAP_ICON = html`<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4l4-1.5 5 2 4-1.5v9l-4 1.5-5-2-4 1.5zM5.5 2.5v9M10.5 4.5v9"/></svg>`;
 
+/** The search fields' bulk button icon, as in index.html */
+const BULK_ICON = html`<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l5.5 2.75L8 8 2.5 5.25zM2.5 8L8 10.75 13.5 8M2.5 10.75L8 13.5l5.5-2.75"/></svg>`;
+
 const DEALS_FILTER = TRADE_FILTERS.find(spec => spec.key === 'dealsOnly');
 const FILTER_SHORTCUTS = TRADE_FILTERS.map((spec, index) => `Alt+${String(index + 1)} ${spec.label}`).join(', ');
 const PRICE_DROP: PriceChange = { direction: 'down', window: '24h' };
@@ -104,10 +107,6 @@ const MENUS_AND_CART: HelpGroup = {
     layout: 'chips',
     items: [
         {
-            sample: menuEntry('Buy in bulk…'), caption: 'Cheapest first',
-            more: 'Plan buying many of the item, the cheapest shops first, and add the plan to the cart',
-        },
-        {
             sample: menuEntry('Hide this shop'), caption: 'Gone from results',
             more: 'Hide a shop, or all shops of its owner, from the results, alerts, flips and bulk plans. Buying menu › Hidden shops & owners shows them again.',
         },
@@ -179,6 +178,14 @@ const BUTTONS: HelpGroup = {
     layout: 'chips',
     items: [
         { sample: muted(icon('swap')), name: 'Swap button', caption: 'Swap Buying, Paying' },
+        {
+            sample: html`${typed('glass')}${muted(BULK_ICON)}`, name: 'Bulk button in Buying', caption: 'Buy in bulk',
+            more: 'In Buying, once it has results: how many you need, in items, stacks or shulker boxes. The cheapest shops first, then Add to cart. Several items found (elytra with and without Mending)? Pick one on top.',
+        },
+        {
+            sample: html`${typed('diamond')}${muted(BULK_ICON)}`, name: 'Bulk button in Paying', caption: 'Sell in bulk',
+            more: 'In Paying: how many you have. The shops that pay the most for it first, in the currency you get paid in (most buyers\' by default), within what each can pay, then Add to cart.',
+        },
         {
             sample: muted(MAP_ICON), name: 'Map button', caption: 'Map of these results',
             more: `By the search: the first ${String(RESULTS_MAP.MAX_SHOPS)} shops, coloured by their best Deal %: green below market, orange above. Close shops share a dot with their count: click it to zoom in. With Nearby on, its circle shows too.`,
