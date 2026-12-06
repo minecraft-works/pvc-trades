@@ -7,14 +7,24 @@ import { Then, When } from './fixtures';
 
 const DIALOG = '#help-dialog';
 const BUTTON = '#open-help';
+const PANEL = `${DIALOG} [role="tabpanel"]:not([hidden])`;
 
 /**
- * The help entry whose description contains a text
+ * The item of the open tab whose caption contains a text
  * @param page
  * @param text
  */
 function entry(page: Page, text: string) {
-    return page.locator(`${DIALOG} .help-entry`).filter({ has: page.locator('dd', { hasText: text }) });
+    return page.locator(PANEL).locator('.help-item, .help-cell').filter({ has: page.locator('dd', { hasText: text }) });
+}
+
+/**
+ * A tab of the help
+ * @param page
+ * @param name
+ */
+function tab(page: Page, name: string) {
+    return page.locator(DIALOG).getByRole('tab', { name, exact: true });
 }
 
 /**
@@ -44,6 +54,11 @@ When('I open the help from the keyboard', async ({ page }) => {
     await expect(page.locator(DIALOG)).toBeVisible();
 });
 
+When('I open the {string} help tab', async ({ page }, name: string) => {
+    await tab(page, name).click();
+    await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true');
+});
+
 When('I press {string} in the want field', async ({ page }, key: string) => {
     await page.locator('#searchWant').focus();
     await page.keyboard.press(key);
@@ -63,14 +78,26 @@ Then('the help dialog should have the heading {string}', async ({ page }, headin
     await expect(page.locator(DIALOG).getByRole('heading', { level: 2 })).toHaveText(heading);
 });
 
-Then('the help should have the sections {string}', async ({ page }, list: string) => {
-    const titles = list.split(',').map(title => title.trim());
-    await expect(page.locator(DIALOG).getByRole('heading', { level: 3 })).toHaveText(titles, { ignoreCase: true });
+Then('the help should have the tabs {string}', async ({ page }, list: string) => {
+    const names = list.split(',').map(name => name.trim());
+    await expect(page.locator(DIALOG).getByRole('tab')).toHaveText(names);
+});
+
+Then('the {string} help tab should be selected', async ({ page }, name: string) => {
+    await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator(PANEL)).toHaveCount(1);
+    await expect(page.locator(PANEL)).toHaveAccessibleName(name);
+    await expect(page.locator(PANEL)).toBeVisible();
+});
+
+Then('the {string} help tab should be focused', async ({ page }, name: string) => {
+    await expect(tab(page, name)).toBeFocused();
 });
 
 Then('the help should explain {string} with {string}', async ({ page }, sample: string, text: string) => {
-    const line = page.locator(`${DIALOG} .help-entry`).filter({ has: page.locator('.help-sample', { hasText: sample }) });
-    await expect(line.locator('dd')).toContainText(text);
+    const item = page.locator(PANEL).locator('.help-item, .help-cell').filter({ has: page.locator('.help-sample', { hasText: sample }) });
+    await expect(item.locator('dd')).toContainText(text);
+    await expect(item).toBeVisible();
 });
 
 Then('the help should explain {string} with a struck-through stock', async ({ page }, text: string) => {
@@ -84,8 +111,16 @@ Then('the help\'s deal samples should have the colours of good and bad deals', a
     await expect(entry(page, 'Dearer than usual').locator('.dev')).toHaveCSS('color', await resolveColour(page, '--color-bad-deal'));
 });
 
+Then('the help should tell more about {string} in a tooltip', async ({ page }, caption: string) => {
+    const item = entry(page, caption);
+    const more = await item.getAttribute('title');
+    expect(more?.split(' ').length).toBeGreaterThan(3);
+    // Screen readers get the same words after the caption
+    await expect(item.locator('dd .visually-hidden')).toContainText(more ?? '');
+});
+
 Then('the help\'s content should be focused', async ({ page }) => {
-    await expect(page.locator(`${DIALOG} .dialog-body`)).toBeFocused();
+    await expect(page.locator(PANEL)).toBeFocused();
 });
 
 Then('the help dialog should be closed', async ({ page }) => {
