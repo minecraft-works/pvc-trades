@@ -101,6 +101,8 @@ export const STORAGE_KEYS = {
     ALERT_PRICES: 'shop-trades-alert-prices',
     /** Whether price alerts may show system notifications */
     ALERT_NOTIFY: 'shop-trades-alert-notify',
+    /** Whether the flip alert is on: a change in the best flips alerts (src/favorites/flip-alerts.ts) */
+    FLIP_ALERTS: 'shop-trades-flip-alerts',
     /** Recent searches offered at the top of the search field menus */
     RECENT_SEARCHES: 'shop-trades-recent-searches',
     /** Shops and owners hidden from the results (stores/hidden-shops-store.ts) */
@@ -256,7 +258,6 @@ export const SELECTORS = {
     MAP_DIALOG: '#map-dialog',
     NAV_DIALOG: '#nav-dialog',
     PLAYER_NAME_INPUT: '#player-name-input',
-    CLOSE_MATRIX: '#close-matrix',
     RECENTER_MAP: '#recenter-map',
     NAV_VIEW_MODE_TOGGLE: '#nav-view-mode-toggle',
     NAV_WORLD_TOGGLE: '#nav-world-toggle',
@@ -271,10 +272,11 @@ export const SELECTORS = {
 /** Dialog element IDs (without #) */
 export const DIALOG_IDS = {
     CART: 'cart-dialog',
+    FLIPS: 'flips-dialog',
     HELP: 'help-dialog',
     MAP: 'map-dialog',
-    MATRIX: 'matrix-dialog',
     NAV: 'nav-dialog',
+    RATES: 'rates-dialog',
 } as const;
 
 // =====================================================================
@@ -444,6 +446,8 @@ export const ALERTS = {
     HIDDEN_REFRESH_MS: 300_000,
     /** Longest alert text; names come from a public feed */
     MAX_TEXT_CHARS: 120,
+    /** The flip alert watches this many best flips (src/favorites/flip-alerts.ts) */
+    FLIP_TOP_COUNT: 3,
 } as const;
 
 // ============================================================================

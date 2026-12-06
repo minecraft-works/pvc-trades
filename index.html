@@ -44,7 +44,8 @@
         <div class="search-actions">
             <button id="open-help" type="button" title="Help (?): what the columns and symbols mean, search and keys" aria-label="Open help"><span data-icon="help"></span></button>
             <button id="open-results-map" type="button" title="Map of these results: their shops, coloured by price" aria-label="Map of these results"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4l4-1.5 5 2 4-1.5v9l-4 1.5-5-2-4 1.5zM5.5 2.5v9M10.5 4.5v9"/></svg></button>
-            <button id="open-matrix" type="button" title="Exchange rates and flips" aria-label="Open exchange rates and flips"><span data-icon="trend"></span></button>
+            <button id="open-rates" type="button" title="Exchange rates: every currency in one unit" aria-label="Exchange rates"><span data-icon="scale"></span></button>
+            <button id="open-flips" type="button" title="Flips: buy low, sell high" aria-label="Flips: buy low, sell high"><span data-icon="trend"></span></button>
             <button id="open-watchlist" type="button" title="Watchlist: price drop alerts for the items you watch" aria-label="Open watchlist">
                 <span data-icon="star"></span><span id="favorites-badge" class="favorites-badge hidden"></span>
             </button>
@@ -67,9 +68,9 @@
         <p id="results-status" class="visually-hidden" role="status"></p>
     </main>
 
-    <dialog id="matrix-dialog" class="app-dialog" aria-labelledby="matrix-title">
-        <div id="matrix-container"></div>
-    </dialog>
+    <!-- Header and body drawn on opening: dialogs/rates-flips-dialogs.ts -->
+    <dialog id="rates-dialog" class="app-dialog" aria-labelledby="rates-title"></dialog>
+    <dialog id="flips-dialog" class="app-dialog" aria-labelledby="flips-title"></dialog>
 
     <dialog id="map-dialog">
         <div id="map-container"></div>

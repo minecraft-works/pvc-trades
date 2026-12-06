@@ -4,9 +4,9 @@ Feature: Flip finder
   So that I can make a profit, planned with the existing cart and route
 
   @flips
-  Scenario: The Flips tab lists a profitable round trip and adds it to the cart
+  Scenario: The Flips dialog lists a profitable round trip and adds it to the cart
     Given the app is loaded with a profitable flip between two players
-    When I open the Flips tab of the exchange rates dialog
+    When I open the Flips dialog
     Then I should see 1 flip
     And the flip should be for "Iron ingot" with a profit of "+10 Emerald"
     And the flip should buy at "Iron Mine" 10 times and sell at "Smithy" 20 times
@@ -20,5 +20,5 @@ Feature: Flip finder
     When I right-click the "Iron ingot" trade
     And I choose "Hide all shops of Ann" from the context menu
     Then I should see the message "Hidden: all shops of Ann"
-    When I open the Flips tab of the exchange rates dialog
+    When I open the Flips dialog
     Then I should see 0 flips

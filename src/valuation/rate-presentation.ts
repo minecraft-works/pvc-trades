@@ -8,8 +8,9 @@
  * @module valuation/rate-presentation
  */
 
-import { SNAP_TOLERANCE } from '../formatting.js';
+import { currencyDisplayName, formatAmount, SNAP_TOLERANCE } from '../formatting.js';
 import { blockConversionsStore } from '../stores/block-conversions-store.js';
+import type { Flip } from './flips.js';
 
 /** From this many base units, a price reads better in blocks */
 const BLOCK_DISPLAY_THRESHOLD = 64;
@@ -65,4 +66,14 @@ export function presentAmount(amount: number, currency: string): { readonly amou
     const block = getBlockOf(currency);
     if (!block || !prefersBlock(amount, block.multiplier)) { return { amount, unit: currency }; }
     return { amount: amount / block.multiplier, unit: block.name };
+}
+
+/**
+ * A flip's profit per trip as the flips list shows it: in blocks when that reads better.
+ * @param flip - Flip
+ * @returns e.g. '+10 Emerald' or '+16 Diamond block'
+ */
+export function formatFlipProfit(flip: Pick<Flip, 'currency' | 'profit'>): string {
+    const shown = presentAmount(flip.profit, flip.currency);
+    return `+${formatAmount(shown.amount)} ${currencyDisplayName(shown.unit)}`;
 }

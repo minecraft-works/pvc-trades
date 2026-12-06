@@ -1,5 +1,5 @@
 /**
- * Flips panel of the exchange-rates dialog: profitable buy-here, sell-there
+ * Body of the Flips dialog: profitable buy-here, sell-there
  * round trips as compact cards, each with a one-click "add both to cart".
  *
  * @module dialogs/flips-panel
@@ -7,12 +7,12 @@
 
 import { html, type TemplateResult } from 'lit-html';
 
-import { currencyDisplayName, formatAmount } from '../formatting.js';
 import { replaceContent } from '../rendering/render.js';
 import { getCostParts } from '../trade-cost.js';
 import type { Trade } from '../types.js';
 import type { Flip, FlipLeg } from '../valuation/flips.js';
-import { presentAmount } from '../valuation/rate-presentation.js';
+import { formatFlipProfit } from '../valuation/rate-presentation.js';
+import { type FlipAlertDeps, renderFlipAlertBar } from './flip-alert-bar.js';
 
 /** Most flips listed; the rest are rarely worth a trip */
 const MAX_FLIPS_SHOWN = 50;
@@ -27,6 +27,8 @@ export interface FlipsPanelDeps {
     isInCart: (flip: Flip) => boolean;
     /** Open a shop on the map */
     openShop: (trade: Trade) => void;
+    /** The flip alert's switch (ADR-044) */
+    alert: FlipAlertDeps;
 }
 
 function formatDistance(blocks: number): string {
@@ -67,9 +69,7 @@ function buildLeg(verb: 'Buy' | 'Sell', leg: FlipLeg, index: number): TemplateRe
 
 function buildCard(flip: Flip, index: number, inCart: boolean): TemplateResult {
     const item = flip.buy.trade.resultName;
-    // Profit is counted in base units; show it in blocks when that reads better
-    const shown = presentAmount(flip.profit, flip.currency);
-    const profit = `+${formatAmount(shown.amount)} ${currencyDisplayName(shown.unit)}`;
+    const profit = formatFlipProfit(flip);
     return html`<li class="flip-card">
         <div class="flip-head">
             <span class="flip-item" title="${item}">${item}</span>
@@ -93,13 +93,14 @@ function buildCard(flip: Flip, index: number, inCart: boolean): TemplateResult {
  */
 export function renderFlipsPanel(panel: HTMLElement, deps: FlipsPanelDeps): void {
     const flips = deps.getFlips().slice(0, MAX_FLIPS_SHOWN);
-    if (flips.length === 0) {
-        replaceContent(panel, html`<p class="muted flips-empty">No flips right now. Check back after the next shop update.</p>`);
-        return;
-    }
-
-    replaceContent(panel, html`<p class="flips-intro">Buy at one shop, sell to another for more. Profit is per trip, within stock.</p>
-        <ul class="flip-list">${flips.map((flip, index) => buildCard(flip, index, deps.isInCart(flip)))}</ul>`);
+    const list = flips.length === 0
+        ? html`<p class="muted flips-empty">No flips right now. Check back after the next shop update.</p>`
+        : html`<p class="flips-intro">Buy at one shop, sell to another for more. Profit is per trip, within stock.</p>
+            <ul class="flip-list">${flips.map((flip, index) => buildCard(flip, index, deps.isInCart(flip)))}</ul>`;
+    replaceContent(panel, html`<div class="flips-alert"></div>${list}`);
+    const alertBar = panel.querySelector<HTMLElement>('.flips-alert');
+    if (alertBar) { renderFlipAlertBar(alertBar, deps.alert); }
+    if (flips.length === 0) { return; }
 
     panel.addEventListener('click', event => {
         if (!(event.target instanceof Element)) { return; }

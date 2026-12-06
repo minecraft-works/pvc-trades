@@ -148,6 +148,34 @@ function isBetterOrientation(candidate: Flip, existing: Flip, options: FlipOptio
     return existingValue === undefined || candidateValue > existingValue;
 }
 
+function joinSorted(a: string, b: string): string {
+    return [a, b].toSorted((x, y) => x.localeCompare(y)).join('\u0000');
+}
+
+function getPairOfTradesKey(a: Trade, b: Trade): string {
+    return joinSorted(getTradeKey(a), getTradeKey(b));
+}
+
+/**
+ * Where a trade is and what it swaps, whatever the price
+ * @param trade - Trade
+ * @returns `x,y,z,world,result,cost`
+ */
+function getTradeSlot(trade: Trade): string {
+    return `${trade.x},${trade.y},${trade.z},${trade.world},${trade.resultName},${trade.costName}`;
+}
+
+/**
+ * The identity of a flip: the two shops and what they swap, whichever way
+ * round. The same shops with another price or stock are still that flip, so a
+ * flip that only got more or less profitable is not a new one.
+ * @param flip - Flip
+ * @returns A key that is equal for the same flip in every data load
+ */
+export function getFlipKey(flip: Flip): string {
+    return joinSorted(getTradeSlot(flip.buy.trade), getTradeSlot(flip.sell.trade));
+}
+
 function compareFlips(a: Flip, b: Flip): number {
     if (a.profitValue !== undefined && b.profitValue !== undefined && a.profitValue !== b.profitValue) {
         return b.profitValue - a.profitValue;
@@ -204,7 +232,7 @@ export function findFlips(trades: readonly Trade[], options: FlipOptions = {}): 
         for (const seller of sellers) {
             const flip = evaluateFlip(seller, buyer, options);
             if (!flip) { continue; }
-            const key = [getTradeKey(seller.trade), getTradeKey(buyer.trade)].toSorted((a, b) => a.localeCompare(b)).join('\u0000');
+            const key = getPairOfTradesKey(seller.trade, buyer.trade);
             const existing = flips.get(key);
             if (!existing || isBetterOrientation(flip, existing, options)) { flips.set(key, flip); }
         }
