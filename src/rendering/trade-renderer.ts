@@ -222,6 +222,7 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
             row.classList.add('new-item');
             row.dataset['new'] = 'true';
         }
+        if (t.chestFull === true) { row.classList.add('chest-full'); }
         setRowSelected(row, selection.has(tradeKey));
 
         // A new element per row: rendered once, never diffed

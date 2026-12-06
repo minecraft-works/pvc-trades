@@ -71,7 +71,8 @@ const SYMBOLS: HelpGroup = {
         },
         { sample: cell('dev no-data', '—'), name: 'Dash', caption: 'Can\'t judge', more: 'Too few independent shops to judge' },
         {
-            sample: cell('stock no-stock', '12', true), name: 'Orange struck-through stock', caption: 'Chest full',
+            sample: html`<span class="help-full-row">${cell('result-name', 'Berries')}${cell('stock no-stock', '54', true)}</span>`,
+            name: 'Struck-through row, orange stock', caption: 'Chest full',
             more: 'The shop can\'t take your payment. Not counted in prices.',
         },
         { sample: cell('stock no-stock', '0'), name: 'Orange 0', caption: 'Sold out' },

@@ -100,10 +100,11 @@ Then('the help should explain {string} with {string}', async ({ page }, sample: 
     await expect(item).toBeVisible();
 });
 
-Then('the help should explain {string} with a struck-through stock', async ({ page }, text: string) => {
+Then('the help should explain {string} with a struck-through row', async ({ page }, text: string) => {
     const stock = entry(page, text).locator('.help-sample .stock[data-full]');
     await expect(stock).toHaveCSS('text-decoration-line', 'line-through');
     await expect(stock).toHaveCSS('color', await resolveColour(page, '--color-bad-deal'));
+    await expect(entry(page, text).locator('.help-sample .result-name')).toHaveCSS('text-decoration-line', 'line-through');
 });
 
 Then('the help\'s deal samples should have the colours of good and bad deals', async ({ page }) => {
