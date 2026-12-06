@@ -33,8 +33,8 @@ export function createSearch(app: App): SearchSortHandler {
         getScope: () => searchScopeStore.get(),
         clearLenses: () => { searchScopeStore.clearItemScopes(); },
         clearPriceChange: () => { searchScopeStore.setPriceChange(undefined); },
-        onSearched: () => {
-            app.quickSearch.recordUrl();
+        onSearched: (resultCount) => {
+            app.quickSearch.searched(resultCount);
         },
     });
 }

@@ -670,8 +670,9 @@ test.describe('Autocomplete', () => {
         // A category picked with Enter closes the menu too (a click keeps it open for a filter)
         await page.locator(WANT).fill('');
         await page.locator(WANT).click();
-        // The five filters come first, then the categories
-        for (let step = 0; step < 6; step++) { await page.keyboard.press('ArrowDown'); }
+        // The recent search ("iron", made by Enter above) and the five filters come first, then the categories
+        await expect(page.locator(`${WANT_MENU} [data-section="recent"] [role="option"]`)).toHaveCount(1);
+        for (let step = 0; step < 7; step++) { await page.keyboard.press('ArrowDown'); }
         await expect(page.locator(`${WANT_MENU} [aria-selected="true"]`)).toContainText('Admin Currency');
         await page.keyboard.press('Enter');
         await expect(page.locator(WANT_MENU)).toBeHidden();

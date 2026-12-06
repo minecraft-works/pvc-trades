@@ -4,7 +4,8 @@
  *
  * - Clicking the field, or Alt+↓, opens its menu: the field's categories,
  *   then (Buying) Shops & owners › and the filters. Categories and filters
- *   are picked in place and keep the menu open.
+ *   are picked in place and keep the menu open. Recent searches, if any,
+ *   come first (recent-menu.ts): picking one restores it, Delete forgets it.
  * - Typing keeps the menu, below up to five matching item names; picks made
  *   there keep the typed text (except a shop found by its name).
  * - On a touch screen the first touch in the open list hides the keyboard
@@ -279,6 +280,7 @@ export function createAutocomplete(
             clearTypedText();
             action.accept();
             dispatchInput();
+            menu.onCommit?.();
             return;
         }
         const restore = mode.kind === 'submenu' && input.value !== submenuBase;
@@ -289,6 +291,7 @@ export function createAutocomplete(
         close();
         action.accept();
         if (restore) { dispatchInput(); }
+        menu.onCommit?.();
     }
 
     function accept(suggestion: Suggestion): void {
@@ -298,6 +301,13 @@ export function createAutocomplete(
                 input.value = suggestion.name;
                 close();
                 dispatchInput();
+                menu.onCommit?.();
+                return;
+            }
+            case 'recent': {
+                close();
+                suggestion.restore();
+                menu.onCommit?.();
                 return;
             }
             case 'action': {

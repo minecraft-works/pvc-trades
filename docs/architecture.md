@@ -138,6 +138,15 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   on item IDs (`search/lenses.ts`, `search/biomes.ts`; the biome item rules
   are a lazy chunk) and intersect (`createItemScopeMatcher`); the whole
   search state is mirrored in the URL (`url-sync.ts`, `search/scope.ts`).
+- Recent searches open both field menus: a "Recent" row of pills, each
+  restoring a search's terms and pills (Delete or its ✕ forgets it). A search
+  counts once it is made, not per keystroke: Enter, a closing pick (item
+  name, shop, biome), a click in the results, or results unchanged for
+  `RECENT_SEARCHES.SETTLE_MS`. The rules (equal searches move to the front, a
+  search that soon adds letters to the newest replaces it, a cap) are pure in
+  `search/recent-searches.ts`; `recentSearchesStore` keeps them as URL
+  queries; the menu rows and timer are the lazy `recent-menu.ts`, wired by
+  `app/recent-searches-setup.ts`.
 - Admin shops (owner `ADMIN_SHOP_OWNER`) are the owner filter "Admin shops",
   pinned under "Browse by" with counts that follow the search
   (`createSearchMatcher('shop')`). Their stock is unlimited, so ranking uses
@@ -362,6 +371,7 @@ empty state):
 | `shop-trades-nav-view-world`, `-nav-view-world-mode` | World the nav map shows, and whether it was chosen manually |
 | `shop-trades-alert-prices` | Reference price per watched item and currency, for the drop alerts |
 | `shop-trades-alert-notify` | System notifications for price alerts enabled |
+| `shop-trades-recent-searches` | Recent searches (URL query and time), newest first |
 | `shop-trades-telemetry` | `off` when the visitor opted out of reports |
 | `debug` | Debug log namespaces (see AGENTS.md) |
 
@@ -386,6 +396,7 @@ everything else loads on demand (ADR-021):
 | `leaflet-src` | Idle after the first load, or when a map opens |
 | `maps-lazy` (shop map dialog, live navigation) | Prefetched after the first load; a map, navigation or the Route tab |
 | `biome-rules` | Idle after the first load, a field menu or a biome in the URL |
+| `recent-menu` (recent searches, their store and rules) | First search, or a field menu |
 | `exchange-rates-dialog` (matrix, flips) | Prefetched after the first load |
 | `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, or the `shop-pipeline` fallback |
 | `trade-details`, `favorites-dialog`, `trade-context-menu-view` | Prefetched after the first load |

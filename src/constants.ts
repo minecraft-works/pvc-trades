@@ -101,6 +101,8 @@ export const STORAGE_KEYS = {
     ALERT_PRICES: 'shop-trades-alert-prices',
     /** Whether price alerts may show system notifications */
     ALERT_NOTIFY: 'shop-trades-alert-notify',
+    /** Recent searches offered at the top of the search field menus */
+    RECENT_SEARCHES: 'shop-trades-recent-searches',
 } as const;
 
 /**
@@ -165,6 +167,16 @@ export const QUICK_SEARCH = {
     MENU_MIN_HEIGHT_PX: 160,
     /** The biome item rules load when the browser is idle after the first data load, at the latest after this */
     BIOME_PREFETCH_TIMEOUT_MS: 5000,
+} as const;
+
+/** Recent searches at the top of the search field menus (search/recent-searches.ts) */
+export const RECENT_SEARCHES = {
+    /** Searches kept and offered */
+    MAX_ENTRIES: 5,
+    /** A search with results left unchanged this long counts as made, without a pick or a click */
+    SETTLE_MS: 4000,
+    /** A search that only adds letters to the newest entry this soon after it replaces it ("ely" → "elytra") */
+    REFINE_WINDOW_MS: 30_000,
 } as const;
 
 /** Trade row context menu */

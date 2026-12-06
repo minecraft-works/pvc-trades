@@ -1,0 +1,62 @@
+Feature: Recent searches
+  As a player who comes back to the same few searches
+  I want the searches I made offered when I open a search field's menu
+  So that I can make one again, with its pills, in one pick
+
+  @search
+  Scenario: A search made with Enter is offered under Recent, and choosing it restores it
+    Given the app is loaded with mock shop data
+    Then the Buying menu should show no recent searches
+    When I search for "diamond" in the want field
+    And I press "Enter"
+    And I click the want field clear button
+    And I open the Buying menu
+    Then the Buying menu should list the recent searches "diamond"
+    When I choose the recent search "diamond"
+    Then the want field should contain "diamond"
+    And the address should contain "buy=diamond"
+
+  @search @shops
+  Scenario: Using the results keeps the search, and choosing it brings back its pills
+    Given the app is opened at "?owner=FarOwner&shop=Far+Overworld+Shop" with mock shop data
+    When I add the first trade to the cart
+    And I remove the shop filter
+    And I open the Buying menu
+    Then the Buying menu should list the recent searches "at Far Overworld Shop"
+    When I choose the recent search "at Far Overworld Shop"
+    Then the shop filter should show "Far Overworld Shop"
+    And 1 trade should be displayed
+
+  @search
+  Scenario: Forgetting recent searches, until Recent is gone
+    Given the app is loaded with mock shop data
+    When I search for "diamond" in the want field
+    And I press "Enter"
+    And I search for "sword" in the want field
+    And I press "Enter"
+    And I click the want field clear button
+    And I open the Buying menu
+    Then the Buying menu should list the recent searches "sword, diamond"
+    When I forget the recent search "sword"
+    Then the Buying menu should list the recent searches "diamond"
+    When I forget the recent search "diamond"
+    Then the Buying menu should show no recent searches
+
+  @search @accessibility
+  Scenario: Recent searches are kept across visits and work from the keyboard
+    Given the app is loaded with mock shop data
+    When I search for "diamond" in the want field
+    And I press "Enter"
+    And I search for "sword" in the want field
+    And I press "Enter"
+    And I reload the page
+    And I empty the want field
+    And I press "Alt+ArrowDown"
+    Then the Buying menu should list the recent searches "sword, diamond"
+    When I press "ArrowDown"
+    Then the recent search "sword" should be highlighted
+    When I press "Delete"
+    Then the Buying menu should list the recent searches "diamond"
+    And the recent search "diamond" should be highlighted
+    When I press "Enter"
+    Then the want field should contain "diamond"

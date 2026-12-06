@@ -364,6 +364,61 @@
     padding-bottom: 4px;
 }
 
+/* Recent searches open the menu: pills like the filters, each with a ✕ that forgets it */
+.search-suggestions--grid > [data-section="recent"] > .search-suggestion-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 2px 10px 10px;
+}
+
+.search-suggestions--grid > [data-section="recent"] li {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    max-width: 100%;
+    padding: 2px 2px 2px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-text) 7%, transparent);
+    font-size: 0.8rem;
+}
+
+.search-suggestions--grid > [data-section="recent"] .suggestion-label {
+    max-width: 18em;
+}
+
+.search-suggestions--grid > [data-section="recent"] li[aria-selected="true"] {
+    background: var(--color-accent);
+    color: var(--color-bg);
+}
+
+@media (hover: hover) {
+    .search-suggestions--grid > [data-section="recent"] li:hover {
+        background: var(--color-accent);
+        color: var(--color-bg);
+    }
+}
+
+.suggestion-forget {
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    color: var(--color-text-muted);
+    font-size: 0.65rem;
+    cursor: pointer;
+}
+
+.search-suggestions li:is(:hover, [aria-selected="true"]) .suggestion-forget {
+    color: inherit;
+}
+
+.search-suggestions .suggestion-forget:hover {
+    background: color-mix(in srgb, var(--color-bg) 25%, transparent);
+}
+
 /* Wider screens: the menu hangs from the search bar (the sticky
    .search-container) instead of its field, just below the fields, in one
    column. Paying has only its categories and biomes; the Biomes list fills
