@@ -218,6 +218,8 @@ interface FilterResult {
     matchCost: boolean;    // Cost matches "give" search
     displayName?: string;  // Modified name for mapping
     displayAmount?: number;// Modified amount for bundles
+    resultEnchantMatches?: string[]; // Enchantments the "want" search named
+    costEnchantMatches?: string[];   // Enchantments the "give" search named
 }
 ```
 
@@ -229,6 +231,9 @@ A transformation applied to trade display:
 
 ### Item Facts
 What an item's lore says about itself (`src/item-facts.ts`): the area a protection block covers (`32x32`, `Chunk`) and whether it only works in the Nether. Shown as a badge next to the name and matched by search (`32x32`, `nether`). Enchantments that only make an item glow (Lure on a protection block) are cosmetic: they are shown as "Glint effect" and do not split price keys.
+
+### Enchantment Badge
+The real enchantments of an item, listed after its name in the trade table, abbreviated ("Mending · Unb III", full list in the tooltip) and matched by both searches ("mending", "unbreaking 3", "elytra mending"; `src/enchantments.ts`). Only gear and enchanted books count: an enchantment on an item that cannot be enchanted (Loyalty X on a BB Coin, Efficiency I on a Playtime Certificate) is just a glint and stays in the details. Enchanted books have none in the shop data, so they show no badge.
 
 ### Trade Key
 A unique identifier for a trade (`getTradeKey()`, `src/trade-key.ts`): `x,y,z,world,result,cost`, followed by the amounts and a hash of lore and enchantments when known, e.g. `100,64,-200,overworld,Diamond,Shulker box|3:1#k2x9f1`. Used by the cart, navigation progress, alerts, cart links and the new trades of the history Worker (a change needs a `HISTORY_MODEL_VERSION` bump).
