@@ -1,52 +1,246 @@
-/* Help dialog (frame, header and body in dialog.css). Its samples use the trade
-   table's own classes, so they look and colour exactly as in the rows. */
+/* Help dialog (frame, header, tabs and body in dialog.css): three tabs of samples
+   drawn with the app's own classes (trade table cells, search pills), so they look
+   and colour exactly as in the app, each with a caption of a few words. A caption
+   with more to say has a dotted underline and a tooltip. */
 
 #help-dialog {
-    --dialog-width: 460px;
+    --dialog-width: 900px;
+
+    /* The same height on every tab, so switching tabs doesn't resize it */
+    height: min(84dvh, 620px);
 }
 
-.help-section + .help-section {
-    margin-top: 14px;
+/* Holds the tabs and the panels: passes the dialog's column on to them */
+.help-content {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
 }
 
-.help-list {
-    margin: 0;
+/* Room for the sample before a caption, and the narrowest item, per tab */
+#help-panel-table {
+    --help-sample-width: 64px;
+    --help-item-min: 200px;
 }
 
-.help-entry {
-    display: grid;
-    grid-template-columns: 104px minmax(0, 1fr);
-    column-gap: 12px;
-    align-items: center;
-    padding: 2px 0;
+#help-panel-search {
+    --help-sample-width: 136px;
+    --help-item-min: 260px;
 }
 
-/* Drawn, not controls: no hover, pointer or click */
+#help-panel-keys {
+    --help-sample-width: 112px;
+    --help-item-min: 250px;
+}
+
+.help-group + .help-group {
+    margin-top: 16px;
+}
+
+.help-group + .help-group--actions:not(:has(h3)) {
+    margin-top: 8px;
+}
+
+/* Samples are drawn, not controls: no hover, pointer or click */
 .help-sample {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 4px;
-    min-height: 22px;
-    font-size: 0.8rem;
+    gap: 6px;
+    min-width: 0;
     pointer-events: none;
 }
 
-.help-entry dd {
+.help-sample > [aria-hidden="true"] {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: inherit;
+    gap: inherit;
+    min-width: 0;
+}
+
+.help-caption {
+    margin: 0;
+    min-width: 0;
+}
+
+.help-caption--more {
+    text-decoration: underline dotted color-mix(in srgb, var(--color-text-dimmed) 80%, transparent);
+    text-underline-offset: 3px;
+}
+
+:is(.help-item, .help-cell, .help-actions li)[title] {
+    cursor: help;
+}
+
+.help-note {
+    margin-top: 16px;
+}
+
+/* --- The sample row: column headers, the row, a caption under each cell --- */
+
+.help-row {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1.4fr) minmax(0, 1fr) 88px 72px 72px 76px;
     margin: 0;
 }
 
-/* Column header as in the table */
-.help-column {
-    font-size: 0.75rem;
+.help-cell {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.help-cell dt {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.help-cell-heading {
+    min-height: 22px;
+    padding: 0 4px;
+    font-size: 0.7rem;
     font-weight: 600;
     text-transform: uppercase;
+    white-space: nowrap;
     color: var(--color-text-muted);
 }
 
+.help-cell-sample {
+    height: 32px;
+    background: var(--color-bg);
+}
+
+.help-cell:first-child .help-cell-sample {
+    border-radius: 6px 0 0 6px;
+}
+
+.help-cell:last-child .help-cell-sample {
+    border-radius: 0 6px 6px 0;
+}
+
+.help-cell-sample .col {
+    display: flex;
+    align-items: center;
+    padding: 0 4px;
+    line-height: 22px;
+}
+
+.help-cell-sample :is(.result-name, .cost-name) {
+    flex: 1;
+    min-width: 0;
+}
+
+.help-cell-sample :is(.result-amt, .cost-amt) {
+    flex-shrink: 0;
+    min-width: 28px;
+    justify-content: flex-end;
+}
+
+/* A short line from the cell down to its caption */
+.help-cell .help-caption {
+    position: relative;
+    padding: 8px 4px 0;
+    font-size: 0.75rem;
+    line-height: 1.3;
+    color: var(--color-text);
+}
+
+.help-cell .help-caption::before {
+    content: "";
+    position: absolute;
+    top: 1px;
+    left: 10px;
+    width: 1px;
+    height: 6px;
+    background: var(--color-text-dimmed);
+}
+
+.help-cell--numeric :is(.help-cell-heading, .help-caption) {
+    text-align: end;
+}
+
+.help-cell--numeric .help-cell-sample {
+    justify-content: flex-end;
+}
+
+.help-cell--numeric .help-caption::before {
+    right: 10px;
+    left: auto;
+}
+
+/* The ★ and + cells: centred, like their buttons in the table */
+.help-cell:has(.help-button-cell) :is(.help-cell-sample, .help-caption) {
+    justify-content: center;
+    text-align: center;
+}
+
+.help-cell:has(.help-button-cell) .help-caption::before {
+    left: 50%;
+}
+
+/* --- Chips: a sample and its caption --- */
+
+.help-chips {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--help-item-min)), 1fr));
+    gap: 4px;
+    margin: 0;
+}
+
+.help-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 34px;
+    padding: 4px 10px 4px 8px;
+    border-radius: 6px;
+    background: var(--color-bg);
+}
+
+.help-item .help-sample {
+    flex: 0 0 auto;
+    min-width: var(--help-sample-width);
+    font-size: 0.8rem;
+}
+
+.help-item .help-caption {
+    font-size: 0.8rem;
+    line-height: 1.3;
+}
+
+/* --- One-line actions: "Click: map · Right-click: menu" --- */
+
+.help-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+}
+
+.help-actions li + li::before {
+    content: "\00B7";
+    margin: 0 10px;
+    color: var(--color-text-dimmed);
+}
+
+.help-action {
+    font-weight: 600;
+    color: var(--color-text);
+}
+
+/* --- The samples --- */
+
 /* The row's ★ and + fill their cell */
-.help-cell {
+.help-button-cell {
     display: inline-flex;
+    flex-shrink: 0;
     width: 24px;
     height: 24px;
 }
@@ -67,18 +261,106 @@
 
 .help-sample kbd {
     display: inline-block;
-    min-width: 1.5em;
-    padding: 0 4px;
+    min-width: 1.6em;
+    padding: 0 5px;
     border: 1px solid var(--color-border);
     border-bottom-width: 2px;
     border-radius: 4px;
-    background: var(--color-bg);
+    background: var(--color-bg-secondary);
     font: inherit;
     font-size: 0.75rem;
-    line-height: 1.4;
+    line-height: 1.5;
     text-align: center;
 }
 
-.help-sample code {
-    font-family: inherit;
+/* Text as typed into a search field */
+.help-typed {
+    padding: 1px 6px;
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    font-family: ui-monospace, monospace;
+    font-size: 0.75rem;
+    white-space: nowrap;
+    color: var(--color-text);
+}
+
+/* An empty search field with its placeholder */
+.help-field {
+    padding: 1px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    color: var(--color-text-subtle);
+}
+
+.help-menu-entry {
+    white-space: nowrap;
+}
+
+.help-menu-arrow {
+    margin-left: 6px;
+    color: var(--color-text-muted);
+}
+
+/* A pill without its ✕ */
+.help-sample .scope-pill-body {
+    padding-right: 10px;
+}
+
+/* A phone: one item per line; the sample row becomes a list of its cells */
+@media (width <= 600px) {
+    #help-panel-search {
+        --help-sample-width: 132px;
+    }
+
+    .help-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px;
+    }
+
+    .help-cell {
+        display: grid;
+        grid-template-columns: 10rem minmax(0, 1fr);
+        align-items: center;
+        gap: 10px;
+    }
+
+    /* The caption says what the column is; the header is still read out */
+    .help-cell-heading {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .help-cell .help-cell-sample,
+    .help-cell:is(:first-child, :last-child) .help-cell-sample {
+        border-radius: 6px;
+    }
+
+    .help-cell--numeric .help-cell-sample,
+    .help-cell:has(.help-button-cell) .help-cell-sample {
+        justify-content: flex-start;
+    }
+
+    .help-cell .help-caption,
+    .help-cell--numeric .help-caption,
+    .help-cell:has(.help-button-cell) .help-caption {
+        padding: 0;
+        font-size: 0.8rem;
+        text-align: start;
+    }
+
+    .help-cell .help-caption::before {
+        content: none;
+    }
+
+    .help-actions {
+        flex-direction: column;
+    }
+
+    .help-actions li + li::before {
+        content: none;
+    }
 }

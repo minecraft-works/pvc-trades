@@ -1,19 +1,51 @@
 Feature: Help and legend
   As a new player
-  I want a short explanation of the table's columns, symbols, search and keys
-  So that I can read the deals without guessing
+  I want a short explanation of the table's symbols, the search and the keys
+  So that I can read the deals at a glance, without reading paragraphs
 
   Background:
     Given the app is loaded with mock shop data
 
   @help
-  Scenario: The help explains the columns and symbols of the table
+  Scenario: The help opens on the table, with its symbols drawn as in the rows
     When I open the help
     Then the help dialog should have the heading "Help"
-    And the help should have the sections "Columns, Deal %, Symbols, Rows, Search, Keys"
+    And the help should have the tabs "Table, Search, Keys"
+    And the "Table" help tab should be selected
     And the help should explain "≈−40%" with "Estimate"
     And the help should explain "Chest full" with a struck-through stock
     And the help's deal samples should have the colours of good and bad deals
+    And the help should tell more about "Estimate" in a tooltip
+
+  @help
+  Scenario: The other tabs explain the search and the keys
+    When I open the help
+    And I open the "Search" help tab
+    Then the help should explain "sword -netherite" with "Swords, no netherite"
+    And the help should explain "within" with "Near you"
+    When I open the "Keys" help tab
+    Then the help should explain "Ctrl+Shift+X" with "Swap Buying, Paying"
+    And the help should explain "Shift+F10" with "Row menu"
+
+  @help
+  Scenario: The arrow keys move between the tabs, and the help opens again on the last one
+    When I open the help from the keyboard
+    And I press "Shift+Tab"
+    Then the "Table" help tab should be focused
+    When I press "ArrowRight"
+    Then the "Search" help tab should be selected
+    And the "Search" help tab should be focused
+    When I press "ArrowLeft"
+    And I press "ArrowLeft"
+    Then the "Keys" help tab should be selected
+    When I press "Home"
+    Then the "Table" help tab should be selected
+    When I press "End"
+    And I press "Escape"
+    Then the help dialog should be closed
+    When I open the help from the keyboard
+    Then the "Keys" help tab should be selected
+    And the help's content should be focused
 
   @help
   Scenario: The help takes the focus and Escape gives it back to its button
@@ -38,6 +70,13 @@ Feature: Help and legend
     Then every column header should have a tooltip
 
   @help @a11y
-  Scenario: The help dialog has no critical accessibility violations
+  Scenario Outline: The help's <tab> tab has no critical accessibility violations
     When I open the help
+    And I open the "<tab>" help tab
     Then the page should have no accessibility violations
+
+    Examples:
+      | tab    |
+      | Table  |
+      | Search |
+      | Keys   |
