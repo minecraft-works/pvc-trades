@@ -12,9 +12,11 @@
  * @module bulk/bulk-rates
  */
 
-import type { Trade } from '../types.js';
+import { isStackInLens, type Lens, LENSES } from '../search/lenses.js';
+import type { Item, Trade } from '../types.js';
 import { getItemComponents, type ItemComponent, toBaseUnit } from '../valuation/item-identity.js';
 import { BASE_CURRENCY, type Valuation } from '../valuation/valuation-model.js';
+import { getSoldStack, toPlainKey } from './bulk-item.js';
 
 /** What a conversion reads from a {@link Valuation} */
 export type RateSource = Pick<Valuation, 'currencies' | 'tightRates' | 'getValue'>;
@@ -128,6 +130,42 @@ export function convertCost(cost: readonly ItemComponent[], converter: CurrencyC
         estimated ||= converted.estimated;
     }
     return { value, estimated };
+}
+
+/** The lenses of money the server or its players issue (search/lenses.ts) */
+const MONEY_LENSES: readonly Lens[] = LENSES.filter(lens => lens.id === 'currency' || lens.id === 'community');
+
+/**
+ * A test of what counts as money in a cost: a core currency
+ * (core_currencies.json, plain, its block or an unnamed shulker box of it)
+ * or an item of the Admin Currency or Community Currency lens (coins,
+ * certificates, tickets). Anything else (logs, cobblestone, hay) is goods.
+ * @param core - Core currencies in base units (`getCoreCurrencies()`)
+ * @returns Whether an item stack is money
+ *
+ * @example
+ * const isCurrency = createCurrencyTest(['Diamond', 'Emerald']);
+ * isCurrency({ type: 'DIAMOND_BLOCK', name: '', amount: 2 });  // true
+ * isCurrency({ type: 'COBBLESTONE', name: '', amount: 64 });   // false
+ * isCurrency({ type: 'PAPER', name: 'Inactivity Ticket', amount: 1 }); // true
+ */
+export function createCurrencyTest(core: readonly string[]): (item: Readonly<Item>) => boolean {
+    const coreKeys = new Set(core.map(name => toPlainKey(name)));
+    return (item) => {
+        if (MONEY_LENSES.some(lens => isStackInLens(item, lens))) { return true; }
+        const sold = getSoldStack(item);
+        return sold?.stack === undefined && sold !== undefined && coreKeys.has(sold.key);
+    };
+}
+
+/**
+ * Whether a trade is paid in money only
+ * @param trade - Trade
+ * @param isCurrency - What counts as money ({@link createCurrencyTest})
+ * @returns True when every cost item is money
+ */
+export function isPaidInCurrency(trade: Readonly<Pick<Trade, 'item1' | 'item2'>>, isCurrency: (item: Readonly<Item>) => boolean): boolean {
+    return isCurrency(trade.item1) && (trade.item2 === undefined || isCurrency(trade.item2));
 }
 
 /**

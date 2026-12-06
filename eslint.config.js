@@ -389,6 +389,7 @@ export default tseslint.config(
             'src/quick-search/**/*.ts',
             'src/history/price-history-view.ts',
             'src/bulk/bulk-dialog.ts',
+            'src/bulk/bulk-amount-view.ts',
             'src/bulk/bulk-plan-view.ts'
         ],
         rules: {
@@ -441,6 +442,7 @@ export default tseslint.config(
             'src/bulk/bulk-item.ts',
             'src/bulk/bulk-plan.ts',
             'src/bulk/bulk-rates.ts',
+            'src/bulk/bulk-summary.ts',
             'src/bulk/cheaper-cart.ts'
         ],
         rules: {

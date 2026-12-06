@@ -6,6 +6,8 @@
  */
 
 import { type BulkDialog, createBulkDialog } from '../bulk/bulk-dialog.js';
+import { createCurrencyTest } from '../bulk/bulk-rates.js';
+import { getCoreCurrencies } from '../valuation/currency-graph.js';
 import type { App } from './app.js';
 import { openCartDialog } from './cart-setup.js';
 import { switchTab } from './cart-tabs.js';
@@ -24,9 +26,13 @@ export async function createAppBulkDialog(app: App): Promise<BulkDialog> {
         isHidden,
         getTrades: () => app.dataLoader.getAllTrades(),
         getRates: () => getRestoredValuation(app.dataLoader.getPriceTables()),
+        // The core currencies are read with the first shop data, before any row menu opens
+        isCurrency: createCurrencyTest(getCoreCurrencies()),
         showRoute: () => {
             openCartDialog(app, false);
             switchTab(app, 'navigate');
         },
+        // The map opens over the dialog, which is still there when it closes
+        openShop: (trade) => { app.shopMapDialog.openShop(trade.x, trade.y, trade.z, trade.world); },
     });
 }
