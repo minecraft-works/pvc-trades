@@ -117,7 +117,7 @@ const MENUS_AND_CART: HelpGroup = {
         },
         {
             sample: menuEntry('Cheaper cart'), caption: 'Swaps to save',
-            more: 'Top of the Cart tab: the same items cost less elsewhere, or a trade can\'t be made any more. Review the swaps, use them (Undo in the toast).',
+            more: 'Top of the Cart tab: "Save 40 % on 1 item" when the same items cost less elsewhere, or when one can\'t be bought in full. Review, then Swap (Undo in the toast).',
         },
         {
             sample: menuEntry('Chat · Coordinates'), caption: 'Copy route',

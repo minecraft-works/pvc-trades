@@ -199,8 +199,11 @@ function formatCost(parts: readonly { readonly amount: number; readonly name: st
  * Amounts per currency as they are paid: whole blocks, then the rest in the base item
  * @param parts - Amount per currency, in base units
  * @returns e.g. "56 Emerald block + 3 Emerald + 1 Diamond"
+ *
+ * @example
+ * formatTotals([{ name: 'Diamond', amount: 63 }]); // '7 Diamond block'
  */
-function formatTotals(parts: readonly ItemComponent[]): string {
+export function formatTotals(parts: readonly ItemComponent[]): string {
     return parts.flatMap((part) => {
         const name = currencyDisplayName(part.name);
         const block = getBlockOf(part.name);
