@@ -374,10 +374,25 @@ refresh and every watchlist change,
 `favorites/alert-trigger.ts` loads the notifier (lazy, only once an item has
 alerts on), which finds the cheapest offer per watched item and currency with
 `price-alerts.ts` (pure), compares it with the reference prices in
-`alertPriceStore` (an alert from 5 % cheaper) and shows a toast, plus a system
-notification while the tab is hidden if the user enabled them (through the
+`alertPriceStore` (an alert from 5 % cheaper) and delivers it
+(`favorites/alert-delivery.ts`, shared with the flip alert): a toast, a short
+sound (`alert-sound.ts`, Web Audio) and, if the user enabled them, a system
+notification, in front or hidden (through the
 service worker when there is one). A notification click makes the service
 worker post `open-search` to the page (ADR-030, ADR-035).
+
+## Flip alert
+
+The Flips dialog has an option at the top, off by default, "Alert me when the top 3 changes"
+(`stores/flip-alert-store.ts`, ADR-044). While it is on, every changed refresh
+(after the fresh data and the hidden shops are known) takes the first three
+flips of `getFlips()` (`app/flips-data.ts`), compares their identities
+(`getFlipKey()`: the two shops and what they swap) with the last check's
+(`favorites/flip-alerts.ts`, pure) and announces what entered or left the same way as a price drop (toast, sound, system notification). The check rides on
+the watchlist chunk's alert check (`favorites-dialog.ts`) and loads
+`app/flip-alert-notifier.ts` only while the option is on. A notification click
+posts `open-search` with a `?flips=1` URL, which opens the Flips dialog
+(`isFlipsAlertUrl()`).
 
 ## Price history
 
@@ -481,7 +496,8 @@ empty state):
 | `shop-trades-my-last-position` | Where that player was last seen, for Nearby while they are offline |
 | `shop-trades-nav-view-world`, `-nav-view-world-mode` | World the nav map shows, and whether it was chosen manually |
 | `shop-trades-alert-prices` | Reference price per watched item and currency, for the drop alerts |
-| `shop-trades-alert-notify` | System notifications for price alerts enabled |
+| `shop-trades-alert-notify` | System notifications for price alerts and the flip alert enabled |
+| `shop-trades-flip-alerts` | `on` when the flip alert is on (ADR-044) |
 | `shop-trades-recent-searches` | Recent searches (URL query and time), newest first |
 | `shop-trades-hidden-shops` | Hidden owners and shops (by place), loaded entry by entry (ADR-042) |
 | `shop-trades-telemetry` | `off` when the visitor opted out of reports |
@@ -514,7 +530,7 @@ everything else loads on demand (ADR-021):
 | `recent-menu` (recent searches, their store and rules) | First search, or a field menu |
 | `exclude-menu` (Exclude categories, hidden shops, their Undo toasts) | First Buying menu, a "not" pill or the hidden-shops hint (ADR-042) |
 | `hidden-shops-store` | At startup when something is hidden, or when a shop is first hidden (ADR-042) |
-| `exchange-rates-dialog` (matrix, rates panel, flips) | Prefetched after the first load |
+| `exchange-rates-dialog` (the Exchange rates and Flips dialogs: rates panel, flips; `app.exchangeRates.open('rates' \| 'flips')`) | Prefetched after the first load |
 | `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, the bulk dialog or the cheaper cart, or the `shop-pipeline` fallback |
 | `bulk-trade-dialog` (bulk planner, buying and selling, its wiring and the items a search names, ADR-041) | The bulk button of the Buying or Paying field |
 | `cheaper-cart` (cheaper cart notice and the planner, ADR-041) | Opening the cart dialog |
@@ -530,6 +546,7 @@ everything else loads on demand (ADR-021):
 | `my-position-tracker` | Nearby measuring from a named player |
 | `share-lazy` (codec, resolver, import dialog, share) | First share, or a cart link in the address |
 | `alert-notifier` | Once an item has alerts on |
+| `flip-alert-notifier` | With the Flips dialog, or after a data change while the flip alert is on (ADR-044) |
 | `register` | After the first load (production builds) |
 | `session`, `rum`, `web-vitals` | Telemetry, see above |
 | `shop-data.worker` (+ `shop-pipeline` fallback) | Worker started with the data loader; fallback only without a worker |

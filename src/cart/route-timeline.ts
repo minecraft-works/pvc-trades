@@ -9,7 +9,7 @@ import { html, nothing, render } from 'lit-html';
 
 import { WORLDS } from '../constants.js';
 import { formatQuantity } from '../formatting.js';
-import { isNether } from '../map/map-math.js';
+import { isNether } from '../map/worlds.js';
 import { toOverworldEquivalent } from '../routing/route-optimizer.js';
 import { navigationStore } from '../stores/index.js';
 import type { RouteStop } from '../types.js';

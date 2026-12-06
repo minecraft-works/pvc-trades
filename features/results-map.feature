@@ -120,7 +120,7 @@ Feature: Results map
   @results-map @map @flips
   Scenario: A flip's shop shows alone on the map, without the results around it
     Given the app is loaded with a profitable flip between two players
-    When I open the Flips tab of the exchange rates dialog
+    When I open the Flips dialog
     And I show the flip's shop "Iron Mine" on the map
     Then the map should show the shop "Iron Mine" by "Ann"
     And the results map is centred on the selected shop

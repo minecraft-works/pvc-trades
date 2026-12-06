@@ -32,6 +32,10 @@ declare global {
     var refreshShopData: () => Promise<number>;
     /** Shows a toast (`showToast` in rendering/toast.ts) */
     var __showToast: (options: ToastOptions) => void;
+    /** How many times the flip alert compared the best flips (app/flip-alert-notifier.ts) */
+    var __flipAlertChecks: number | undefined;
+    /** How many times an alert played its sound (favorites/alert-sound.ts) */
+    var __alertSounds: number | undefined;
 
     // Every build, also for inspection (AGENTS.md, Debugging)
     var __navMap: NavMap;

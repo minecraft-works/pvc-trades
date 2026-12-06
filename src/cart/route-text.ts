@@ -8,7 +8,7 @@
 
 import { MINECRAFT_CHAT_MAX_LENGTH, WORLDS } from '../constants.js';
 import { formatQuantity } from '../formatting.js';
-import { isNether } from '../map/map-math.js';
+import { isNether } from '../map/worlds.js';
 import { describeLocation } from '../trade-share.js';
 import type { Trade } from '../types.js';
 

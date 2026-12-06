@@ -13,6 +13,7 @@ import {
     setupFastRefreshConfig,
 } from '../../tests/helpers/data-refresh-mocks';
 import { Given, Then, When } from './fixtures';
+import { dataMockOf, setDataMock } from './helpers/dynamic-data';
 import { waitForAnimationFrames } from './helpers/page';
 
 const FAVORITES_KEY = 'shop-trades-favorites';
@@ -29,14 +30,6 @@ const HOUR_MS = 3_600_000;
 interface NotificationLog {
     requests: number;
     shown: { title: string; body?: string | undefined; data?: { url?: string } | undefined }[];
-}
-
-const dataMocks = new WeakMap<Page, DynamicDataMock>();
-
-function dataMockOf(page: Page): DynamicDataMock {
-    const mock = dataMocks.get(page);
-    if (!mock) { throw new Error('The dynamic data mock is not set up'); }
-    return mock;
 }
 
 /**
@@ -109,7 +102,7 @@ function rowOf(page: Page, itemName: string) {
 
 Given('the trade viewer runs with changing shop data and a controlled clock', async ({ page }) => {
     const mock = createDynamicDataMock();
-    dataMocks.set(page, mock);
+    setDataMock(page, mock);
     // Refresh timers wait for the clock, so only refreshShopData() refreshes
     await page.clock.install();
     await setupFastRefreshConfig(page, 60_000);
@@ -294,6 +287,10 @@ Then('notification permission has been requested', async ({ page }) => {
 Then('the watchlist says notifications are on', async ({ page }) => {
     await expect(page.locator('#favorites-alerts-bar')).toContainText('Notifications on');
     await expect(page.locator('#favorites-alerts-bar').getByRole('button', { name: 'Turn off notifications' })).toBeVisible();
+});
+
+Then('the alert sound played once', async ({ page }) => {
+    await expect.poll(() => page.evaluate(() => globalThis.__alertSounds)).toBe(1);
 });
 
 Then('a system notification {string} opens the {string} search', async ({ page }, title: string, query: string) => {

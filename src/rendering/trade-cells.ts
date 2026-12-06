@@ -9,7 +9,7 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { getItemFacts, withoutLeadingSize } from '../item-facts.js';
-import { getWorldId } from '../map/map-math.js';
+import { getWorldId } from '../map/worlds.js';
 import { getRealStock, isAdminShop } from '../search/shop-filter.js';
 import { highlightSegments } from '../search/text-match.js';
 import { getCostDisplayInfo } from '../trade-cost.js';

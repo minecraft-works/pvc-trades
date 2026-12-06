@@ -191,6 +191,14 @@ const BUTTONS: HelpGroup = {
             sample: muted(MAP_ICON), name: 'Map button', caption: 'Map of these results',
             more: `By the search: the first ${String(RESULTS_MAP.MAX_SHOPS)} shops, coloured by their best Deal %: green below market, orange above. Close shops share a dot with their count: click it to zoom in. With Nearby on, its circle shows too.`,
         },
+        {
+            sample: muted(icon('scale')), name: 'Scale button', caption: 'Rates',
+            more: 'Exchange rates: every currency priced in one unit you pick, what shops ask and pay, and a converter',
+        },
+        {
+            sample: muted(icon('trend')), name: 'Rising arrow button', caption: 'Flips',
+            more: 'Buy low at one shop, sell high to another: the profit per trip, and + Cart plans the route. Its alert switch tells you when the top 3 change.',
+        },
     ],
 };
 

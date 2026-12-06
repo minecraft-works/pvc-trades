@@ -41,5 +41,5 @@ Feature: Exchange rates
 
   Scenario: On a phone the rates and the converter fit the screen
     When I view the dialog on a phone 390 pixels wide
-    Then nothing in the Rates tab scrolls sideways
+    Then nothing in the exchange rates dialog scrolls sideways
     And the converter's controls are at least 44 pixels tall

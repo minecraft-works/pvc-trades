@@ -77,7 +77,7 @@ One model in `src/valuation/`, built once per data refresh by `buildValuation()`
 
 | Feature | Reads |
 |---------|-------|
-| Rates tab and converter | `buildRateTable()` (`rate-table.ts`): Buy and Sell from the currency graph, every currency in one unit; the converter offers every currency and its block (see 5) |
+| Exchange rates dialog (the Rates tab until 2026-12) and converter | `buildRateTable()` (`rate-table.ts`): Buy and Sell from the currency graph, every currency in one unit; the converter offers every currency and its block (see 5) |
 | Deal % | Same item in the same currency (base units) first. Otherwise an **estimate**: both sides in emeralds at graph rates, shown as "≈−40%" in lighter italics with a tooltip saying so |
 | Deals filter, watchlist alerts, deals badge | Same-currency judgements only (`confidentOnly()`); estimates never trigger them (the dashboard and its snapshot baseline did too, until they were removed, ADR-034) |
 | Sort by Deal | Estimates come after same-currency judgements, in either direction |

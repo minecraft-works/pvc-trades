@@ -108,7 +108,8 @@ export function createQuickSearch(app: App): QuickSearch {
         // Leaving the map for the results, not returning to the cart
         app.mapOpenedFromCart = false;
         document.querySelector<HTMLDialogElement>(SELECTORS.MAP_DIALOG)?.close();
-        document.querySelector<HTMLDialogElement>(`#${DIALOG_IDS.MATRIX}`)?.close();
+        // A flip's shop opens the map over the Flips dialog
+        document.querySelector<HTMLDialogElement>(`#${DIALOG_IDS.FLIPS}`)?.close();
         applySearchState({ buy: '', pay: '', scope: { ...EMPTY_SCOPE, shop: filter } }, true);
     }
 
