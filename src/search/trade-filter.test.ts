@@ -131,4 +131,49 @@ describe('filterTrade', () => {
             expect(filterTrade(protection, '"32x32"', '')).toBeUndefined();
         });
     });
+
+    describe('enchantments', () => {
+        const shop: Shop = { location: '0, 0, 0', world: MINECRAFT_OVERWORLD, recipes: [] };
+        const elytraEnchants = { 'minecraft:mending': 1, 'minecraft:unbreaking': 3 };
+        const elytra = processTrade({
+            resultItem: { type: 'ELYTRA', name: '', amount: 1, enchant: elytraEnchants },
+            item1: { type: 'DIAMOND', name: '', amount: 20 },
+            stock: 2
+        }, shop, []);
+        const paidWithElytra = processTrade({
+            resultItem: { type: 'DIAMOND', name: '', amount: 30 },
+            item1: { type: 'ELYTRA', name: '', amount: 1, enchant: elytraEnchants },
+            stock: 2
+        }, shop, []);
+        const coin = processTrade({
+            resultItem: { type: 'END_CRYSTAL', name: 'BB Coin', amount: 1, enchant: { 'minecraft:loyalty': 10 } },
+            item1: { type: 'DIAMOND', name: '', amount: 1 },
+            stock: 2
+        }, shop, []);
+
+        test.each(['mending', 'unbreaking 3', 'unbreaking iii', 'elytra mending', 'mending elytra'])('finds an enchanted elytra by %j', (query) => {
+            expect(filterTrade(elytra, query, '')?.matchResult).toBe(true);
+        });
+
+        test('does not find a level it lacks, or other items', () => {
+            expect(filterTrade(elytra, 'unbreaking 2', '')).toBeUndefined();
+            expect(filterTrade(elytra, 'diamond mending', '')).toBeUndefined();
+            expect(filterTrade(elytra, '"mending"', '')).toBeUndefined();
+        });
+
+        test('tells which enchantments the query found', () => {
+            expect(filterTrade(elytra, 'elytra unbreaking 3', '')?.resultEnchantMatches).toEqual(['unbreaking']);
+            expect(filterTrade(elytra, 'elytra', '')?.resultEnchantMatches).toBeUndefined();
+        });
+
+        test('the Paying search finds enchantments of what is paid', () => {
+            const result = filterTrade(paidWithElytra, '', 'elytra mending');
+            expect(result?.matchCost).toBe(true);
+            expect(result?.costEnchantMatches).toEqual(['mending']);
+        });
+
+        test('ignores the glint of a custom item', () => {
+            expect(filterTrade(coin, 'loyalty', '')).toBeUndefined();
+        });
+    });
 });

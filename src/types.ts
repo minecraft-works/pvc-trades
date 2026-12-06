@@ -160,6 +160,21 @@ export interface Shop {
 // Trade Types (Processed)
 // ============================================================================
 
+/**
+ * A real enchantment of a trade's item (not a custom item's glint), labelled
+ * by `enchantments.ts` in the shop data worker
+ */
+export interface TradeEnchantment {
+    /** Identifier without `minecraft:`, e.g. `unbreaking` */
+    readonly id: string;
+    /** As the game shows it, e.g. `Unbreaking III` */
+    readonly label: string;
+    /** Abbreviated for the trade table, e.g. `Unb III` */
+    readonly short: string;
+    /** Lowercase text the search matches, e.g. `unbreaking 3 unbreaking iii` */
+    readonly text: string;
+}
+
 export interface Trade {
     readonly x: number;
     readonly y: number;
@@ -174,6 +189,15 @@ export interface Trade {
     readonly costText: string;
     /** Lowercase facts from the result's lore (size, world) that search also matches */
     readonly loreText: string;
+    /**
+     * Lowercase search text of the result's enchantments (`TradeEnchantment.text`
+     * joined); empty or missing when it has none
+     */
+    readonly enchantText?: string | undefined;
+    /** Real enchantments of the result, labelled in the shop data worker */
+    readonly enchantments?: readonly TradeEnchantment[] | undefined;
+    /** Real enchantments of the cost items; their search text is part of `costText` */
+    readonly costEnchantments?: readonly TradeEnchantment[] | undefined;
     readonly shulkerItems: readonly ShulkerItem[] | undefined;
     readonly resultName: string;
     readonly resultAmount: number;
@@ -197,6 +221,10 @@ export interface FilterResult {
     readonly matchCost: boolean;
     readonly displayName: string;
     readonly displayAmount: number;
+    /** Enchantments of the result the Buying query found (identifiers), shown in full */
+    readonly resultEnchantMatches?: readonly string[] | undefined;
+    /** Enchantments of the cost items the Paying query found (identifiers), shown in full */
+    readonly costEnchantMatches?: readonly string[] | undefined;
 }
 
 /** Quick-bar toggles applied on top of the text search */

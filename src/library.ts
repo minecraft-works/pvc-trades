@@ -8,6 +8,7 @@
  * @module library
  */
 
+import { describeEnchantments } from './enchantments.js';
 import { formatName } from './formatting.js';
 import { getItemFacts } from './item-facts.js';
 import {
@@ -147,25 +148,49 @@ export function processTrade(recipe: Readonly<Recipe>, shop: Readonly<Shop>, map
     const costName = formatName(item1) + (item2 ? ' ' + formatName(item2) : '');
     const displayStock = isShulker ? recipe.stock * resultAmount : recipe.stock;
     // Searchable cost text also covers shulker contents ("cobblestone" finds a shulker of it)
+    // and the enchantments of gear paid with ("mending")
     const costNames = [item1, item2].flatMap(item => (item ? getItemStackNames(item) : []));
+    const { costEnchantText, ...enchantments } = getTradeEnchantments(resultItem, [item1, item2]);
     const resultLabel = getItemLabel(resultItem);
 
     return {
         stock: recipe.stock,
         resultText: (resultLabel ? `${resultName} ${resultLabel}` : resultName).toLowerCase(),
-        costText: costNames.join(' ').toLowerCase(),
+        costText: `${costNames.join(' ')}${costEnchantText}`.toLowerCase(),
         item1,
         item2,
         resultItem,
         x, y, z, world,
         displayStock,
         loreText: getItemFacts(resultItem).searchText,
+        ...enchantments,
         shulkerItems,
         resultName,
         resultAmount,
         resultLabel,
         costName,
         ...getShopIdentity(shop)
+    };
+}
+
+/**
+ * The real enchantments of both sides of a trade, labelled for the table and the search
+ * @param resultItem - Item sold
+ * @param costItems - Items paid
+ * @returns The trade's enchantment fields (undefined where there are none) and the
+ *          search text the cost text ends with (each enchantment after a space)
+ */
+function getTradeEnchantments(
+    resultItem: Readonly<Item>,
+    costItems: readonly (Item | undefined)[]
+): Pick<Trade, 'enchantText' | 'enchantments' | 'costEnchantments'> & { readonly costEnchantText: string } {
+    const enchantments = describeEnchantments([resultItem]);
+    const costEnchantments = describeEnchantments(costItems);
+    return {
+        costEnchantText: costEnchantments.map(enchantment => ` ${enchantment.text}`).join(''),
+        enchantText: enchantments.map(enchantment => enchantment.text).join(' '),
+        enchantments: enchantments.length > 0 ? enchantments : undefined,
+        costEnchantments: costEnchantments.length > 0 ? costEnchantments : undefined,
     };
 }
 

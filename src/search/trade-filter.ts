@@ -6,8 +6,9 @@
  * @module search/trade-filter
  */
 
-import type { FilterResult, ShulkerItem, Trade } from '../types.js';
+import type { FilterResult, ShulkerItem, Trade, TradeEnchantment } from '../types.js';
 import { getItemStackNames } from '../valuation/item-identity.js';
+import { createEnchantmentMatcher } from './enchant-match.js';
 import { parseExactQuery } from './query.js';
 import { createQueryMatcher } from './text-match.js';
 
@@ -27,6 +28,8 @@ interface PreparedQuery {
     readonly flexible: (text: string) => boolean;
     /** Match a name: the whole name for an exact query, flexibly otherwise */
     readonly nameMatches: (name: string) => boolean;
+    /** Finds the enchantments a plain query names; undefined for an exact or empty query */
+    readonly enchantmentMatcher: ((enchantments: readonly TradeEnchantment[]) => readonly string[]) | undefined;
 }
 
 /**
@@ -40,9 +43,22 @@ function prepareQuery(query: string): PreparedQuery {
     return {
         isEmpty: !query,
         nameMatches: exact === undefined ? flexible : (name) => name.toLowerCase() === exact,
+        enchantmentMatcher: exact === undefined && query ? createEnchantmentMatcher(query) : undefined,
         exact,
         flexible,
     };
+}
+
+/**
+ * The enchantments of one side of a trade that a query names, to show them in full
+ * @param query - Prepared query
+ * @param enchantments - Enchantments of the result or of the cost items
+ * @returns Identifiers of the enchantments found, undefined when none
+ */
+function findEnchantments(query: Readonly<PreparedQuery>, enchantments: readonly TradeEnchantment[] | undefined): readonly string[] | undefined {
+    if (!query.enchantmentMatcher || !enchantments) { return undefined; }
+    const found = query.enchantmentMatcher(enchantments);
+    return found.length > 0 ? found : undefined;
 }
 
 function costMatches(trade: Readonly<Trade>, query: Readonly<PreparedQuery>): boolean {
@@ -78,6 +94,10 @@ function checkWantQueryMatch(
     }
     // Facts from lore (size, world) are found by plain queries, not by an exact "name"
     if (wantQuery.exact === undefined && trade.loreText && wantQuery.flexible(trade.loreText)) {
+        return { matchResult: true, displayName: trade.resultName, displayAmount: trade.resultAmount };
+    }
+    // Enchantments too, also together with the name ("elytra mending")
+    if (wantQuery.exact === undefined && trade.enchantText && wantQuery.flexible(`${trade.resultText} ${trade.enchantText}`)) {
         return { matchResult: true, displayName: trade.resultName, displayAmount: trade.resultAmount };
     }
     const shulkerMatch = findMatchingShulkerItem(trade.shulkerItems, wantQuery);
@@ -116,9 +136,11 @@ export function createTradeFilter(wantQuery: string, giveQuery: string): (trade:
         return {
             matchResult: !want.isEmpty && matchResult,
             matchCost: !give.isEmpty && matchCost,
+            resultEnchantMatches: matchResult ? findEnchantments(want, trade.enchantments) : undefined,
+            costEnchantMatches: matchCost ? findEnchantments(give, trade.costEnchantments) : undefined,
             trade,
             displayName,
-            displayAmount
+            displayAmount,
         };
     };
 }
