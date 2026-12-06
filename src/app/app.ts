@@ -42,8 +42,8 @@ export interface QuickSearch {
 export interface ExchangeRates {
     /** Load the dialog's code (once) without opening it */
     readonly load: () => Promise<unknown>;
-    /** Open the dialog, loading its code first if needed */
-    readonly open: () => Promise<void>;
+    /** Open the dialog (on the Rates tab unless told otherwise), loading its code first if needed */
+    readonly open: (tab?: 'rates' | 'flips') => Promise<void>;
 }
 
 /** The bulk buy planner, see `createBulkBuy` (app/bulk-buy.ts); its code loads on demand */

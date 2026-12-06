@@ -1,30 +1,27 @@
 /**
  * Delivers watchlist price drop alerts (ADR-030, ADR-035): after each data
  * change, finds the cheapest offer of each watched item per currency and
- * announces the ones that dropped in a toast, and in a system notification
- * while the tab is in the background (if turned on). Its own chunk, loaded by
+ * announces the ones that dropped in a toast with a sound, and in a system
+ * notification (if turned on). Its own chunk, loaded by
  * alert-trigger.ts once an item has alerts on (ADR-021).
  *
  * @module favorites/alert-notifier
  */
 
 import { whenHiddenShopsKnown } from '../app/hidden-shops-setup.js';
-import { ALERTS } from '../constants.js';
-// Already on demand here, so the toast view directly: showToast (toast.ts) would pull its code into the initial bundle
-import { showToastNow } from '../rendering/toast-view.js';
 import { buildSearchHref } from '../search/query.js';
 import { alertPriceStore } from '../stores/alert-price-store.js';
 import type { FavoritesStore } from '../stores/favorites-store.js';
 import type { Trade } from '../types.js';
-import { getNotificationState, showSystemNotification } from './alert-notifications.js';
+import { deliverAlert } from './alert-delivery.js';
+import { isFlipsAlertUrl } from './flip-alerts.js';
+import { type HiddenRefreshTarget, syncHiddenRefresh } from './hidden-refresh.js';
 import { describeDrops, findCheapestOffers, isAlerting, type PriceDrop, readOpenSearchUrl, selectPriceDrops } from './price-alerts.js';
 
 /** The shop data the alerts check, and the refresh they keep going while hidden (the data loader) */
-export interface AlertDataSource {
+export interface AlertDataSource extends HiddenRefreshTarget {
     /** All trades */
     readonly getAllTrades: () => readonly Trade[];
-    /** Shop data refresh while the page is hidden; undefined pauses it */
-    readonly setHiddenRefreshMs: (ms: number | undefined) => void;
 }
 
 /** What the notifier needs */
@@ -70,24 +67,15 @@ function showSearch(url: string): void {
 /**
  * Apply the search a notification click asks for: the PWA service worker
  * focuses this window and posts `{ type: 'open-search', url }`. Inert without
- * a service worker.
+ * a service worker. The flip alert's clicks are for its own listener.
  */
 function listenForNotificationClicks(): void {
     if (!('serviceWorker' in navigator)) { return; }
     const basePath = import.meta.env.BASE_URL;
     navigator.serviceWorker.addEventListener('message', (event) => {
         const url = readOpenSearchUrl(event.data, { origin: globalThis.location.origin, basePath });
-        if (url) { showSearch(url); }
+        if (url && !isFlipsAlertUrl(url)) { showSearch(url); }
     });
-}
-
-/**
- * Refresh while hidden only while an item has alerts on and notifications work
- * @param dataLoader - The refresh to adjust
- * @param alerting - Whether an item has alerts on
- */
-function syncHiddenRefresh(dataLoader: AlertDataSource, alerting: boolean): void {
-    dataLoader.setHiddenRefreshMs(alerting && getNotificationState() === 'on' ? ALERTS.HIDDEN_REFRESH_MS : undefined);
 }
 
 /**
@@ -99,32 +87,25 @@ export function createAlertNotifier(deps: AlertNotifierDeps): AlertNotifier {
     listenForNotificationClicks();
 
     /**
-     * Announce drops: always a toast, plus a system notification while hidden
+     * Announce drops: a toast, a sound and, with notifications on, a system notification
      * @param drops - Drops (at least one)
      */
     function announce(drops: readonly PriceDrop[]): void {
-        const text = describeDrops(drops);
         const only = drops.length === 1 ? drops[0] : undefined;
         const url = alertUrl(only);
-        const show = (): void => {
-            if (!only) {
-                deps.openWatchlist();
-                return;
-            }
-            showSearch(url);
-        };
-        const hidden = document.visibilityState === 'hidden';
-        showToastNow({
-            message: text.message,
-            tone: 'alert',
-            action: { label: 'Show', run: show },
-            // Still there on return to the tab
-            ...(hidden && { timeoutMs: 0 }),
-        });
-        if (hidden && getNotificationState() === 'on') {
+        deliverAlert({
+            url,
+            text: describeDrops(drops),
+            show: () => {
+                if (only) {
+                    showSearch(url);
+                } else {
+                    deps.openWatchlist();
+                }
+            },
             // Where the page cannot show notifications after all, stop refreshing while hidden
-            void showSystemNotification({ url, title: text.title, body: text.body, onClick: show }).then(() => { syncHiddenRefresh(deps.dataLoader, true); });
-        }
+            onSystemNotification: () => { syncHiddenRefresh(deps.dataLoader, true); },
+        });
     }
 
     /**

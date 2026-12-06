@@ -13,6 +13,7 @@
  */
 
 import { loadOnce } from '../app/load-once.js';
+import type { FlipAlertContext } from '../favorites/flip-alerts.js';
 import type { FavoritesStore } from '../stores/favorites-store.js';
 import type { AlertDataSource } from './alert-notifier.js';
 
@@ -52,6 +53,8 @@ export interface FavoritesUIDependencies {
     getItemNames: () => readonly string[];
     /** Trades and prices the price alerts check, and the refresh they keep going while hidden */
     dataLoader: AlertDataSource;
+    /** What the flip alert needs (ADR-044); it is checked with the price alerts, as the watchlist code is loaded after every first data load */
+    flipAlert: FlipAlertContext;
 }
 
 /**
@@ -68,7 +71,7 @@ export interface FavoritesUIHandler {
     openWatchlist: () => void;
     /** Load the dialog's code (once) without opening it; a failed load is retried on the next call */
     loadDialog: () => Promise<unknown>;
-    /** Check the watchlist price alerts after the shop data changed (loads the dialog's code first) */
+    /** Check the watchlist price alerts and the flip alert after the shop data changed (loads the dialog's code first) */
     checkAlerts: () => void;
     /** How many items are watched */
     count: () => number;
@@ -101,7 +104,7 @@ function updateBadge(favoritesStore: FavoritesStore): void {
  * @returns Handler object with favorites UI lifecycle and rendering functions
  */
 export function createFavoritesUIHandler(dependencies: FavoritesUIDependencies): FavoritesUIHandler {
-    const { favoritesStore, triggerSearch, getItemNames, dataLoader } = dependencies;
+    const { favoritesStore, triggerSearch, getItemNames, dataLoader, flipAlert } = dependencies;
 
     const loadDialog = loadOnce(async () => {
         const { createFavoritesDialog } = await import('./favorites-dialog.js');
@@ -109,6 +112,7 @@ export function createFavoritesUIHandler(dependencies: FavoritesUIDependencies):
             favoritesStore,
             getItemNames,
             dataLoader,
+            flipAlert,
             onChange: afterChange,
         });
     });

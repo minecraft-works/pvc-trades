@@ -72,7 +72,7 @@ function alertsBarTemplate(state: ReturnType<typeof getNotificationState>, enabl
         return text('Notifications are blocked in the browser, so they show on this page only.');
     }
     if (state === 'on') {
-        return html`${text('Notifications on: also while this tab is in the background.')}
+        return html`${text('Notifications on: also as a system notification, with a sound, in the background too.')}
             <button type="button" class="dialog-button favorites-notify-btn" @click=${disable}>Turn off notifications</button>`;
     }
     return html`${text('They show on this page only.')}
