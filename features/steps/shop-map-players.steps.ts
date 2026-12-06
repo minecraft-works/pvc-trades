@@ -114,6 +114,11 @@ Then('there should be an edge marker pointing toward {string}', async ({ page },
     await expect(edgeMarker).toBeVisible();
 });
 
+Then('the edge marker of {string} is orange', async ({ page }, playerName: string) => {
+    // The shop map's own rim colour; only the results map makes players neutral
+    await expect(page.locator(`${SELECTOR_EDGE_MARKER}[data-player="${playerName}"]`)).toHaveCSS('background-color', 'rgb(255, 152, 0)');
+});
+
 When('I click the edge marker of {string}', async ({ page }, playerName: string) => {
     await page.locator(`${SELECTOR_EDGE_MARKER}[data-player="${playerName}"]`).click();
 });

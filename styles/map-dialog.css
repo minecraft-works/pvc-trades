@@ -244,7 +244,15 @@
 
 /* On the results map the shops are the point: players shrink to faint dots
    beneath them (stacked lower by shop-map-dialog.ts), named on hover; the
-   rim markers fade too */
+   rim markers fade too. Their colours are neutral, the reverse of a shop dot
+   (grey inside a dark ring), so nobody reads a player as a deal colour of
+   the legend; selecting one still gives it the white ring and blue halo
+   (:where keeps this rule below the selection's specificity). */
+#map-dialog.map-dialog--results :where(.leaflet-player-marker .player-dot, .player-edge-marker) {
+    background: var(--color-text-subtle);
+    border-color: var(--color-bg);
+}
+
 #map-dialog.map-dialog--results .leaflet-player-marker .player-dot {
     inset: 2px;
     border-width: 1px;

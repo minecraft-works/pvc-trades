@@ -286,7 +286,8 @@ circle while that filter is on, one world at a time with a toggle, and the
 selected shop's matching trades with + buttons for the cart
 (`map/results-map.ts`, `renderResultShopInfo()`). A title names the search;
 dots that would overlap are drawn as one with a count (`map/dot-groups.ts`,
-`map/shop-map-groups.ts`), and players sit faintly beneath the shops.
+`map/shop-map-groups.ts`), and players sit faintly beneath the shops, in a
+neutral grey so they never pass for a deal colour.
 
 Tiles come from a Squaremap zoom pyramid:
 
