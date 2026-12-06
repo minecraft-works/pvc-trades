@@ -175,6 +175,8 @@ export const CONTEXT_MENU = {
     LONG_PRESS_MS: 500,
     /** A finger moving further than this is scrolling, not pressing */
     LONG_PRESS_TOLERANCE_PX: 10,
+    /** Wiki links for a mixed shulker box: its most plentiful contents only, so the menu stays short */
+    MAX_SHULKER_WIKI_LINKS: 4,
 } as const;
 
 /** Toast notifications (src/rendering/toast.ts) */
