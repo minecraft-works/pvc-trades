@@ -37,7 +37,7 @@ import { createItemScopeMatcher, getItemScopeLabels, type ScopePart, type Search
 import { getRealStock, matchesShopFilter } from './shop-filter.js';
 import { sortResults } from './sort-results.js';
 import { getRegex } from './text-match.js';
-import { filterTrade } from './trade-filter.js';
+import { createTradeFilter } from './trade-filter.js';
 
 /** "Deals only" shows trades at least this much below market */
 const DEALS_ONLY_MAX_PERCENT = QUICK_SEARCH.DEALS_ONLY_MAX_PERCENT;
@@ -253,10 +253,11 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
      */
     function collectResults(scope: SearchScope, wantQuery: string, giveQuery: string): { readonly results: readonly FilterResult[]; readonly outsideLensCount: number } {
         const isInside = createItemScopeMatcher(scope);
+        const filter = createTradeFilter(wantQuery, giveQuery);
         const results: FilterResult[] = [];
         let outsideLensCount = 0;
         for (const trade of deps.getAllTrades()) {
-            const result = isExcludedByFilters(trade, scope) ? undefined : filterTrade(trade, wantQuery, giveQuery);
+            const result = isExcludedByFilters(trade, scope) ? undefined : filter(trade);
             if (!result) { continue; }
             if (isInside(trade)) {
                 results.push(result);
@@ -281,9 +282,10 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
         const giveQuery = deps.getInputValue('searchGive');
         const filterScope = leaveOut === 'shop' || leaveOut === 'priceChange' ? { ...scope, [leaveOut]: undefined } : scope;
         const isInside = createItemScopeMatcher(scope, leaveOut);
+        const filter = createTradeFilter(wantQuery, giveQuery);
         return (trade) => {
             const passes = !isExcludedByFilters(trade, filterScope) && isInside(trade);
-            return passes ? filterTrade(trade, wantQuery, giveQuery) : undefined;
+            return passes ? filter(trade) : undefined;
         };
     }
 
@@ -300,13 +302,13 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
 
         if (scope.filters.bestPerItem) {
             const deviationCalc = deps.getDeviation();
-            results = [...pickBestPerItem(
+            results = pickBestPerItem(
                 results,
                 r => r.displayName.toLowerCase(),
                 // A full chest (ADR-038) loses to any offer that can be bought
                 r => (r.trade.chestFull === true ? undefined : deviationCalc(r.trade)?.percent),
                 r => getRealStock(r.trade)
-            )];
+            );
         }
 
         const sortedResults = sortResults(results, activeSorts, deps.getDeviation());

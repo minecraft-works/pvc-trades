@@ -29,7 +29,7 @@ export type PipelineResult =
     | { readonly kind: 'processed'; readonly data: ProcessedShopData }
     | { readonly kind: 'invalid' };
 
-/** What the pipeline reads from the page's stores, sent along with each request to the worker */
+/** What the pipeline reads from the page's stores; sent to the worker once, and again when it changes */
 export interface PipelineSettings {
     readonly config: AppConfig;
     readonly coreBlocks: readonly string[];
@@ -37,12 +37,24 @@ export interface PipelineSettings {
     readonly rules: readonly MappingRule[];
 }
 
-/** Message from the page to the shop data worker */
-export interface ShopWorkerRequest {
-    readonly id: number;
-    /** Body of the shop data response */
-    readonly payload: string;
-    readonly settings: PipelineSettings;
+/**
+ * Message from the page to the shop data worker. The worker keeps the latest
+ * settings and uses them for the requests that follow (messages arrive in the
+ * order they were sent), so the page sends them only when they change.
+ */
+export type ShopWorkerRequest =
+    | { readonly kind: 'settings'; readonly settings: PipelineSettings }
+    | { readonly kind: 'process'; readonly id: number; /** Body of the shop data response */ readonly payload: string };
+
+/**
+ * Whether two settings are the same, by the identity of their parts: the stores
+ * and the rules replace their values rather than change them
+ * @param a - Settings
+ * @param b - Settings
+ * @returns True if nothing needs sending to a worker that has `a` when `b` is current
+ */
+export function isSameSettings(a: Readonly<PipelineSettings>, b: Readonly<PipelineSettings>): boolean {
+    return a.config === b.config && a.coreBlocks === b.coreBlocks && a.blockConversions === b.blockConversions && a.rules === b.rules;
 }
 
 /** A message with the result for a request: trades (several), then prices; or that the data was invalid */
@@ -55,25 +67,28 @@ export type ShopWorkerResult =
 export type ShopWorkerResponse = ShopWorkerResult | { readonly id: number; readonly kind: 'error'; readonly error: string };
 
 /**
- * Split a pipeline result into the messages that carry it to the page
+ * Split a pipeline result into the messages that carry it to the page. The
+ * messages are made one at a time, so the sender can post each before the next
+ * is made and never holds the result and all its parts together.
  * @param id - Request id
  * @param result - Pipeline result
  * @param tradesPerMessage - Most trades in one message
- * @returns Messages in sending order: trades, then prices; or a single `invalid`
+ * @yields Messages in sending order: trades, then prices; or a single `invalid`
  *
  * @example
  * for (const message of toWorkerMessages(id, result, 1000)) { postMessage(message); }
  */
-export function toWorkerMessages(id: number, result: PipelineResult, tradesPerMessage: number): readonly ShopWorkerResult[] {
-    if (result.kind === 'invalid') { return [{ id, kind: 'invalid' }]; }
+export function* toWorkerMessages(id: number, result: PipelineResult, tradesPerMessage: number): Generator<ShopWorkerResult, void> {
+    if (result.kind === 'invalid') {
+        yield { id, kind: 'invalid' };
+        return;
+    }
     const { trades, keys, deviations, prices } = result.data;
-    const messages: ShopWorkerResult[] = [];
     for (let start = 0; start < trades.length; start += tradesPerMessage) {
         const end = start + tradesPerMessage;
-        messages.push({ id, kind: 'trades', trades: trades.slice(start, end), keys: keys.slice(start, end), deviations: deviations.slice(start, end) });
+        yield { id, kind: 'trades', trades: trades.slice(start, end), keys: keys.slice(start, end), deviations: deviations.slice(start, end) };
     }
-    messages.push({ id, prices, kind: 'done' });
-    return messages;
+    yield { id, prices, kind: 'done' };
 }
 
 /**
