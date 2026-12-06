@@ -9,14 +9,19 @@
  * converted into one reference currency (bulk-rates.ts) and offers are
  * filled cheapest per unit first, in whole purchases within stock. When the
  * last purchase of an offer would overshoot, it is bought only if that is
- * no dearer than covering the rest with the next offers. Needs are planned
- * in order and share the stock of the trades they draw on.
+ * no dearer than covering the rest with the next offers.
+ *
+ * Trades of one shop that hand out the same stack (lots of 1 and of 64, or
+ * prices in two currencies) draw on one pile: its size is the largest stock
+ * × amount among them, as chest-space.ts counts it, and every purchase takes
+ * its amount from it. Needs are planned in order and share those piles.
  *
  * Travel is not weighed: the plan is the cheapest, wherever the shops are.
  *
  * @module bulk/bulk-plan
  */
 
+import { getStackKey } from '../chest-space.js';
 import { isTradable } from '../library.js';
 import { isAdminShop } from '../search/shop-filter.js';
 import { getTradeKey } from '../trade-key.js';
@@ -89,12 +94,23 @@ export interface BulkPlan {
 interface Offer {
     readonly trade: Trade;
     readonly key: string;
+    /** Base units of the need's item one purchase gives */
     readonly units: number;
+    /** The shop's pile of the stack the trade hands out, shared with its other trades of that stack */
+    readonly pile: string;
+    /** Stacks (`resultItem.amount`) one purchase takes from the pile */
+    readonly draw: number;
+    /** Purchases the trade allows on its own: its stock, unlimited at admin shops */
     readonly limit: number;
+    /** Items in the pile before any purchase: unlimited at admin shops */
+    readonly pileSize: number;
     readonly cost: readonly ItemComponent[];
     readonly value: number;
     readonly estimated: boolean;
 }
+
+/** Items left in each pile, by pile key; a pile not in it is still full */
+type Piles = ReadonlyMap<string, number>;
 
 /** Purchases of each offer in a (partial) plan, and what it costs */
 interface Fill {
@@ -141,15 +157,75 @@ function convertCost(cost: readonly ItemComponent[], converter: CurrencyConverte
 }
 
 /**
+ * Key of an item name, the same for a need and an offer: display or
+ * valuation name or Minecraft id, normalised by {@link toItemKey}, in base
+ * units (a Diamond block is Diamond)
+ * @param name - Item name or id
+ * @returns Normalised base-unit key
+ */
+function toBaseKey(name: string): string {
+    return toItemKey(toBaseUnit(toItemKey(name), 1).name);
+}
+
+/**
  * Base units of an item a trade gives per purchase
  * @param trade - Trade
- * @param key - Lowercase base-unit name of the item
+ * @param key - Base-unit key of the item ({@link toBaseKey})
  * @returns Units, or 0 when the trade sells something else (or a mix)
  */
 function getUnitsOf(trade: Readonly<Trade>, key: string): number {
     const components = getItemComponents(trade.resultItem);
     const [only] = components ?? [];
-    return components?.length === 1 && only?.name.toLowerCase() === key ? only.amount : 0;
+    return components?.length === 1 && only && toItemKey(only.name) === key ? only.amount : 0;
+}
+
+/**
+ * The pile a trade draws on: the stack it hands out, in its shop
+ * @param trade - Trade
+ * @returns Pile key: shop location and stack identity (`getStackKey`)
+ */
+function getPileKey(trade: Readonly<Trade>): string {
+    return `${trade.x},${trade.y},${trade.z},${trade.world}|${getStackKey(trade.resultItem)}`;
+}
+
+/**
+ * How much each shop holds of each stack it hands out: the largest stock ×
+ * amount among the trades drawing on it, as `getMinimumSlots` counts it
+ * (chest-space.ts, ADR-038)
+ * @param trades - Trades
+ * @returns Items per pile key
+ */
+function getPileSizes(trades: readonly Trade[]): ReadonlyMap<string, number> {
+    const sizes = new Map<string, number>();
+    for (const trade of trades) {
+        const key = getPileKey(trade);
+        sizes.set(key, Math.max(sizes.get(key) ?? 0, trade.stock * trade.resultItem.amount));
+    }
+    return sizes;
+}
+
+/**
+ * Purchases an offer still allows: its own stock, and what is left in its pile
+ * @param offer - Offer
+ * @param piles - Items left per pile
+ * @returns Purchases
+ */
+function getAvailable(offer: Offer, piles: Piles): number {
+    const left = piles.get(offer.pile) ?? offer.pileSize;
+    return Math.min(offer.limit, Math.floor(left / offer.draw));
+}
+
+/**
+ * Take purchases of an offer from its pile
+ * @param piles - Items left per pile
+ * @param offer - Offer
+ * @param purchases - Purchases made
+ * @returns The piles after them
+ */
+function drawFrom(piles: Piles, offer: Offer, purchases: number): Piles {
+    if (purchases <= 0) { return piles; }
+    const left = (piles.get(offer.pile) ?? offer.pileSize) - purchases * offer.draw;
+    return new Map([...piles, [offer.pile, left]]);
 }
 
 /** The offers for one item, and the ones left out */
@@ -164,21 +240,30 @@ interface OfferSet {
  * @param trade - Tradable trade
  * @param units - Base units of the item it gives per purchase
  * @param converter - Converter into the reference currency
+ * @param pileSizes - Items each shop holds per stack ({@link getPileSizes})
  * @returns The offer, or undefined when its cost has no rate
  */
-function toOffer(trade: Trade, units: number, converter: CurrencyConverter): Offer | undefined {
+function toOffer(trade: Trade, units: number, converter: CurrencyConverter, pileSizes: ReadonlyMap<string, number>): Offer | undefined {
     const cost = getCostComponents(trade);
     if (!cost) { return undefined; }
     const converted = convertCost(cost, converter);
     if (!converted) { return undefined; }
-    const limit = isAdminShop(trade) ? Number.POSITIVE_INFINITY : trade.stock;
-    return { trade, units, limit, cost, key: getTradeKey(trade), ...converted };
+    const admin = isAdminShop(trade);
+    const pile = getPileKey(trade);
+    return {
+        trade, units, pile, cost,
+        ...converted,
+        key: getTradeKey(trade),
+        draw: Math.max(1, trade.resultItem.amount),
+        limit: admin ? Number.POSITIVE_INFINITY : trade.stock,
+        pileSize: admin ? Number.POSITIVE_INFINITY : pileSizes.get(pile) ?? 0,
+    };
 }
 
 /**
  * The trades that sell an item, priced in the reference currency, cheapest per unit first
  * @param trades - All trades
- * @param key - Lowercase base-unit name of the item
+ * @param key - Base-unit key of the item ({@link toBaseKey})
  * @param converter - Converter into the reference currency
  * @returns Offers and the counts of those left out
  */
@@ -186,12 +271,14 @@ function findOffers(trades: readonly Trade[], key: string, converter: CurrencyCo
     const offers: Offer[] = [];
     let unpriced = 0;
     let chestFull = 0;
-    for (const trade of trades) {
+    const matching = trades.filter(trade => getUnitsOf(trade, key) > 0);
+    const pileSizes = getPileSizes(matching);
+    for (const trade of matching) {
         const units = trade.stock > 0 ? getUnitsOf(trade, key) : 0;
         if (units > 0 && !isTradable(trade)) {
             chestFull++;
         } else if (units > 0) {
-            const offer = toOffer(trade, units, converter);
+            const offer = toOffer(trade, units, converter, pileSizes);
             if (offer) { offers.push(offer); } else { unpriced++; }
         }
     }
@@ -226,18 +313,18 @@ function nearlyEqual(a: number, b: number): boolean {
  * fit, then one overshooting purchase of this offer if that costs no more
  * than covering the rest with the later offers
  * @param offers - Offers, cheapest per unit first
- * @param spare - Purchases left per trade key
+ * @param piles - Items left per pile
  * @param index - First offer to use
  * @param remaining - Base units still needed
  * @returns The fill
  */
-function fill(offers: readonly Offer[], spare: ReadonlyMap<string, number>, index: number, remaining: number): Fill {
+function fill(offers: readonly Offer[], piles: Piles, index: number, remaining: number): Fill {
     const offer = offers[index];
     if (remaining <= 0 || !offer) { return { picks: [], value: 0, remaining }; }
-    const available = spare.get(offer.key) ?? offer.limit;
+    const available = getAvailable(offer, piles);
     const whole = Math.min(available, Math.floor(remaining / offer.units));
     const left = remaining - whole * offer.units;
-    const rest = fill(offers, spare, index + 1, left);
+    const rest = fill(offers, drawFrom(piles, offer, whole), index + 1, left);
     const withRest = prepend(offer, whole, rest);
     if (left <= 0 || whole >= available) { return withRest; }
     const roundedUp = prepend(offer, whole + 1, { picks: [], value: 0, remaining: left - offer.units });
@@ -269,23 +356,23 @@ function isBetter(a: Fill, b: Fill): boolean {
 }
 
 /**
- * Plan one need, taking the purchases it uses from `spare`
+ * Plan one need, drawing the purchases it makes from the shops' piles
  * @param need - The need
  * @param trades - All trades
  * @param converter - Converter into the reference currency
- * @param spare - Purchases left per trade key, updated
- * @returns The need's plan
+ * @param piles - Items left per pile, before this need
+ * @returns The need's plan, and the piles after it
  */
-function planNeed(need: BulkNeed, trades: readonly Trade[], converter: CurrencyConverter, spare: Map<string, number>): BulkNeedPlan {
+function planNeed(need: BulkNeed, trades: readonly Trade[], converter: CurrencyConverter, piles: Piles): { readonly plan: BulkNeedPlan; readonly piles: Piles } {
     const amount = Number.isFinite(need.amount) ? Math.max(0, Math.ceil(need.amount)) : 0;
     const base = toBaseUnit(toItemKey(need.item), 1);
-    const key = base.name.toLowerCase();
     const wanted = amount * base.amount;
-    const { offers, unpriced, chestFull } = findOffers(trades, key, converter);
-    const { picks } = fill(offers, spare, 0, wanted);
+    const { offers, unpriced, chestFull } = findOffers(trades, toBaseKey(need.item), converter);
+    const { picks } = fill(offers, piles, 0, wanted);
 
+    let after = piles;
     const lines = picks.map(([offer, purchases]): BulkPlanLine => {
-        spare.set(offer.key, (spare.get(offer.key) ?? offer.limit) - purchases);
+        after = drawFrom(after, offer, purchases);
         return {
             purchases,
             trade: offer.trade,
@@ -296,12 +383,13 @@ function planNeed(need: BulkNeed, trades: readonly Trade[], converter: CurrencyC
         };
     });
     const received = lines.reduce((sum, line) => sum + line.purchases * line.unitsPerPurchase, 0);
-    return {
+    const plan: BulkNeedPlan = {
         need, lines, wanted, received, unpriced, chestFull,
         name: capitalize(base.name),
         unitSize: base.amount,
         shortfall: Math.max(0, wanted - received),
     };
+    return { plan, piles: after };
 }
 
 const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
@@ -315,7 +403,7 @@ const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text
  * @returns The trades that sell it, alone or as the only contents of a shulker box, in base units
  */
 export function findItemTrades(trades: readonly Trade[], item: string): readonly Trade[] {
-    const key = toBaseUnit(toItemKey(item), 1).name.toLowerCase();
+    const key = toBaseKey(item);
     return trades.filter(trade => getUnitsOf(trade, key) > 0);
 }
 
@@ -331,8 +419,12 @@ export function findItemTrades(trades: readonly Trade[], item: string): readonly
  * plan.needs[0].lines; // [{ trade, purchases: 2, unitsPerPurchase: 64, … }]
  */
 export function planBulkPurchase(needs: readonly BulkNeed[], trades: readonly Trade[], converter: CurrencyConverter): BulkPlan {
-    const spare = new Map<string, number>();
-    const planned = needs.map(need => planNeed(need, trades, converter, spare));
+    let piles: Piles = new Map();
+    const planned = needs.map((need) => {
+        const result = planNeed(need, trades, converter, piles);
+        piles = result.piles;
+        return result.plan;
+    });
 
     const totals = new Map<string, ItemComponent>();
     let referenceTotal = 0;
