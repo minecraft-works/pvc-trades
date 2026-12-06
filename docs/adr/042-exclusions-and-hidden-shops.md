@@ -66,7 +66,8 @@ localStorage (`shop-trades-hidden-shops`); hiding shows a toast with Undo.
   or `whenHiddenShopsKnown()` for work that must not run before the store is
   read; pure code takes such a predicate, built with
   `createHiddenShopMatcher()` (`search/hidden-shops.ts`) in tests. The bulk
-  planner is meant to use the same predicate.
+  buy planner (ADR-041) takes it as `planBulkPurchase(…, { isHidden })` and
+  waits for `whenHiddenShopsKnown()` before its first plan.
 - The cart and the route keep what the player added: hiding is about what
   the app suggests, not about a choice already made.
 - It is not part of the scope and not in the URL: it is this player's

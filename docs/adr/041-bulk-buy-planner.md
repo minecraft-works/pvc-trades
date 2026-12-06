@@ -51,7 +51,10 @@ An offer is a trade that:
 - is tradable (`isTradable()`): in stock and without a full chest
   (ADR-038). Full chests are counted and reported, sold-out trades are not;
 - has a cost that can be priced in the reference currency (section 3).
-  Offers without a rate are counted and reported.
+  Offers without a rate are counted and reported;
+- is not in a shop the player hid (ADR-042): `planBulkPurchase(…, { isHidden })`
+  leaves those out before anything is counted, and the dialog waits for
+  `whenHiddenShopsKnown()` before its first plan.
 
 **Stock is per shop and stack, not per trade.** Trades of one shop that
 hand out the same stack (`getStackKey()`, `chest-space.ts`: type, name,

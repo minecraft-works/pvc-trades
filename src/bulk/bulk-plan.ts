@@ -17,6 +17,7 @@
  * its amount from it. Needs are planned in order and share those piles.
  *
  * Travel is not weighed: the plan is the cheapest, wherever the shops are.
+ * Shops the player hid (ADR-042) are left out, as if they had no trades.
  *
  * @module bulk/bulk-plan
  */
@@ -32,6 +33,12 @@ import type { CurrencyConverter } from './bulk-rates.js';
 
 /** Relative difference below which two costs count as equal */
 const COST_TOLERANCE = 1e-9;
+
+/** How to plan */
+export interface BulkPlanOptions {
+    /** Trades never to use or count, e.g. in shops the player hid (ADR-042) */
+    readonly isHidden?: (trade: Readonly<Trade>) => boolean;
+}
 
 /** Something to buy */
 export interface BulkNeed {
@@ -412,16 +419,19 @@ export function findItemTrades(trades: readonly Trade[], item: string): readonly
  * @param needs - Items and amounts, e.g. a schematic's material list
  * @param trades - All trades
  * @param converter - Converter into the reference currency (bulk-rates.ts)
+ * @param options - Trades to leave out
  * @returns The plan: trades and purchases per need, totals per currency and in the reference currency
  *
  * @example
  * const plan = planBulkPurchase([{ item: 'Diamond', amount: 128 }], trades, createCurrencyConverter(valuation, 'Emerald'));
  * plan.needs[0].lines; // [{ trade, purchases: 2, unitsPerPurchase: 64, … }]
  */
-export function planBulkPurchase(needs: readonly BulkNeed[], trades: readonly Trade[], converter: CurrencyConverter): BulkPlan {
+export function planBulkPurchase(needs: readonly BulkNeed[], trades: readonly Trade[], converter: CurrencyConverter, options: BulkPlanOptions = {}): BulkPlan {
+    const { isHidden } = options;
+    const usable = isHidden ? trades.filter(trade => !isHidden(trade)) : trades;
     let piles: Piles = new Map();
     const planned = needs.map((need) => {
-        const result = planNeed(need, trades, converter, piles);
+        const result = planNeed(need, usable, converter, piles);
         piles = result.piles;
         return result.plan;
     });
