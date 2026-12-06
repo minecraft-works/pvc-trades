@@ -1,9 +1,8 @@
 /**
  * The trade row context menu itself, loaded on demand (ADR-021) by
  * trade-context-menu.ts: what is in it (copy actions, per item a wiki link
- * and buy/sell searches, Buy in bulk for the sold item, and hiding the shop
- * or its owner) and
- * copying to the clipboard. Placing and closing the menu is the shared popup's job.
+ * and buy/sell searches, and hiding the shop or its owner) and copying to
+ * the clipboard. Placing and closing the menu is the shared popup's job.
  *
  * @module rendering/trade-context-menu-view
  */
@@ -11,7 +10,6 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { hideShop } from '../app/hidden-shops.js';
-import { type BulkItem, getBulkItem } from '../bulk/bulk-item.js';
 import { CONTEXT_MENU } from '../constants.js';
 import { type HiddenShop, hiddenShopKey } from '../search/hidden-shops.js';
 import { ownerToHide, shopToHide } from '../search/hide-shop.js';
@@ -81,13 +79,11 @@ export interface ContextMenuView {
 export interface ContextMenuActions {
     /** Searches one item by its exact name, as what to buy or what to pay with */
     readonly itemSearch: ItemSearch;
-    /** Open the bulk buy planner for an item (ADR-041) */
-    readonly buyInBulk: (item: BulkItem) => void;
 }
 
 /**
  * Create the menu. Its element is added to the page on first use.
- * @param actions - Item searches and the bulk buy planner
+ * @param actions - Item searches
  * @returns The menu's opener
  */
 export function createContextMenuView(actions: ContextMenuActions): ContextMenuView {
@@ -118,7 +114,6 @@ export function createContextMenuView(actions: ContextMenuActions): ContextMenuV
                 // With several trades selected it is unclear which items to look up
                 const single = trades.length === 1 ? trades[0] : undefined;
                 const items = single ? getTradeItemLinks(single) : [];
-                const bulkItem = single && getBulkItem(single);
                 const copyButton = (kind: string, glyph: TemplateResult, caption: string, text: string): TemplateResult => {
                     const label = `Copy ${kind}${suffix}`;
                     return html`<button type="button" role="menuitem" class="context-menu-icon" data-copy=${kind} title=${label} aria-label=${label} @click=${onCopy(text)}>${glyph}<span>${caption}</span></button>`;
@@ -141,16 +136,6 @@ export function createContextMenuView(actions: ContextMenuActions): ContextMenuV
                         : html`<span class="context-menu-item-name">${item.name}</span>`;
                     return html`<div class="context-menu-item" role="none">${name}${searchButton('buy', item.name)}${searchButton('pay', item.name)}</div>`;
                 };
-                // Under the sold item, which comes first
-                const bulkRow = (item: BulkItem): TemplateResult => {
-                    // An exact stack's valuation name carries its enchantments ("[mending 1]"): name it as the row does
-                    const name = item.stack === undefined ? item.name : single?.resultName ?? item.name;
-                    const onClick = (): void => {
-                        close(false);
-                        actions.buyInBulk(item);
-                    };
-                    return html`<button type="button" role="menuitem" class="context-menu-bulk" data-bulk title="Plan buying many ${name}: the cheapest shops first" @click=${onClick}>${icon('cart')}<span>Buy in bulk…</span></button>`;
-                };
                 return html`
                     <div class="context-menu-heading" aria-hidden="true">Copy</div>
                     <div class="context-menu-actions" role="none">
@@ -159,7 +144,7 @@ export function createContextMenuView(actions: ContextMenuActions): ContextMenuV
                         ${copyButton('advertisement', extraIcon('megaphone'), 'Advert', formatAdvertisement(results))}
                     </div>
                     ${items.length > 0 ? html`<div class="context-menu-heading" aria-hidden="true">Items</div>` : nothing}
-                    ${items.map((item, index) => (index === 0 && bulkItem ? html`${itemRow(item)}${bulkRow(bulkItem)}` : itemRow(item)))}
+                    ${items.map(item => itemRow(item))}
                     ${hideRows(trades, () => { close(false); })}
                 `;
             },
