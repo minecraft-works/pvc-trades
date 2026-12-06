@@ -45,14 +45,23 @@ An offer is a trade that:
   name, a seller's name and the non-cosmetic enchantments must match, and
   a Diamond block counts as 9 Diamond (reversible block conversions,
   ADR-019), so blocks and their base serve each other's needs. The dialog
-  says so under the item;
+  says so under the item. Names are compared the same way on both sides
+  (`toItemKey()`: case, `minecraft:`, underscores and runs of spaces
+  ignored), so a seller's name with odd spacing still finds its own offers;
 - is tradable (`isTradable()`): in stock and without a full chest
   (ADR-038). Full chests are counted and reported, sold-out trades are not;
 - has a cost that can be priced in the reference currency (section 3).
   Offers without a rate are counted and reported.
 
-Admin shops have unlimited stock (ADR-024): their `stock` is a
-placeholder.
+**Stock is per shop and stack, not per trade.** Trades of one shop that
+hand out the same stack (`getStackKey()`, `chest-space.ts`: type, name,
+enchantments, lore) draw on one pile: lots of 1 and of 64, or one price in
+Emerald and one in Diamond. The pile holds the largest stock × amount among
+those trades, as `getMinimumSlots()` counts it (ADR-038), and each purchase
+takes its `resultItem.amount` from it (a shulker box is its own stack, apart
+from loose items). A shop with "1 Diamond" at stock 640 and "64 Diamond" at
+stock 10 holds 640 diamonds, not 1280. Admin shops have unlimited stock
+(ADR-024): their `stock` is a placeholder.
 
 ### 3. Comparing currencies
 
@@ -81,7 +90,7 @@ bundle.
    firm rates, then smaller lots (less overshoot), more stock and the trade
    key, so the plan never depends on the order of the feed.
 2. Walking that list, each offer gives as many **whole** purchases as fit
-   in what is still needed, within its stock.
+   in what is still needed, within its stock and what is left in its pile.
 3. When a remainder is left that is smaller than the offer's lot, one more
    purchase of this offer (overshooting) is compared with covering the
    remainder from the later, dearer offers by the same rules: the cheaper
@@ -98,7 +107,7 @@ weighed: the plan is the cheapest, and the Route tab plans the trip.
 The API takes a **list** of needs (`{ item, amount }`, item by valuation
 name, display name or Minecraft id) and returns one plan with lines per
 need, totals per currency and the total in the reference currency. Needs
-are planned in order and share the stock of the trades they draw on, so a
+are planned in order and share the shops' piles, so a
 material list asking for Diamond and Diamond blocks never counts the same
 diamonds twice.
 

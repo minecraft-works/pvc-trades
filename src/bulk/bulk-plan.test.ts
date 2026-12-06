@@ -4,6 +4,7 @@ import { ADMIN_SHOP_OWNER } from '../constants.js';
 import { processTrade } from '../library.js';
 import { blockConversionsStore } from '../stores/index.js';
 import type { Item, Trade } from '../types.js';
+import { getBulkItem } from './bulk-item.js';
 import { type BulkNeed, type BulkPlan, findItemTrades, planBulkPurchase } from './bulk-plan.js';
 import type { CurrencyConverter } from './bulk-rates.js';
 
@@ -21,25 +22,29 @@ interface OfferSpec {
     readonly takes: readonly [number, string];
     readonly stock: number;
     readonly owner?: string;
+    /** A trade of the same shop as this one (same location and owner) */
+    readonly besides?: Trade;
 }
 
 let shops = 0;
 
 /**
- * A trade at a shop of its own
+ * A trade at a shop of its own, or of the shop of another trade
  * @param spec - What it gives and takes, and its stock
  * @param spec.gives - Amount and type, or the whole item stack
  * @param spec.takes - Amount and type of the payment
  * @param spec.stock - Times the trade can be made
  * @param spec.owner - Shop owner, a new one by default
+ * @param spec.besides - A trade of the same shop
  * @returns The trade
  */
-function offer({ gives, takes, stock, owner }: OfferSpec): Trade {
+function offer({ gives, takes, stock, owner, besides }: OfferSpec): Trade {
     shops++;
     const resultItem: Item = 'type' in gives ? gives : { type: gives[1], name: '', amount: gives[0] };
+    const location = besides ? `${String(besides.x)}.0, ${String(besides.y)}.0, ${String(besides.z)}.0` : `${String(shops * 100)}.0, 64.0, 0.0`;
     return processTrade(
         { resultItem, stock, item1: { type: takes[1], name: '', amount: takes[0] } },
-        { shopOwner: owner ?? `Owner ${String(shops)}`, location: `${String(shops * 100)}.0, 64.0, 0.0`, world: 'World', recipes: [] },
+        { location, shopOwner: owner ?? besides?.shopOwner ?? `Owner ${String(shops)}`, world: 'World', recipes: [] },
         []
     );
 }
@@ -174,5 +179,79 @@ describe('planBulkPurchase', () => {
         const result = plan([{ item: 'Golden carrot', amount: 0 }], [only]);
         expect(result.needs[0]).toMatchObject({ wanted: 0, received: 0, shortfall: 0, lines: [] });
         expect(result).toMatchObject({ referenceTotal: 0, totals: [], estimated: false, reference: 'Emerald' });
+    });
+});
+
+describe('planBulkPurchase: one pile per shop and stack', () => {
+    test('lots of one item in one shop share its stock', () => {
+        const singles = offer({ gives: [1, 'DIAMOND'], takes: [2, 'EMERALD'], stock: 640 });
+        const stacks = offer({ gives: [64, 'DIAMOND'], takes: [100, 'EMERALD'], stock: 10, besides: singles });
+
+        // The shop holds 640 diamonds, whichever trade hands them out
+        const all = plan([{ item: 'Diamond', amount: 1000 }], [singles, stacks]);
+        expect(purchasesOf(all)).toEqual([[stacks, 10]]);
+        expect(all.needs[0]).toMatchObject({ received: 640, shortfall: 360 });
+
+        const some = plan([{ item: 'Diamond', amount: 100 }], [singles, stacks]);
+        expect(purchasesOf(some)).toEqual([[stacks, 1], [singles, 36]]);
+
+        // Another shop makes up for the rest
+        const elsewhere = offer({ gives: [1, 'DIAMOND'], takes: [3, 'EMERALD'], stock: 500 });
+        const both = plan([{ item: 'Diamond', amount: 1000 }], [singles, stacks, elsewhere]);
+        expect(purchasesOf(both)).toEqual([[stacks, 10], [elsewhere, 360]]);
+    });
+
+    test('prices in two currencies at one shop share its stock', () => {
+        const forEmeralds = offer({ gives: [64, CARROT], takes: [16, 'EMERALD'], stock: 3 });
+        const forDiamonds = offer({ gives: [64, CARROT], takes: [1, 'DIAMOND'], stock: 3, besides: forEmeralds });
+        const result = plan([{ item: 'Golden carrot', amount: 384 }], [forDiamonds, forEmeralds]);
+        expect(purchasesOf(result)).toEqual([[forEmeralds, 3]]);
+        expect(result.needs[0]?.shortfall).toBe(192);
+    });
+
+    test('needs share the piles too', () => {
+        const singles = offer({ gives: [1, 'DIAMOND'], takes: [2, 'EMERALD'], stock: 640 });
+        const stacks = offer({ gives: [64, 'DIAMOND'], takes: [100, 'EMERALD'], stock: 10, besides: singles });
+        const result = plan([{ item: 'Diamond', amount: 640 }, { item: 'Diamond', amount: 1 }], [singles, stacks]);
+        expect(result.needs.map(need => need.shortfall)).toEqual([0, 1]);
+    });
+
+    test('a shulker box and loose items are different piles; admin shops stay unlimited', () => {
+        const box = offer({ gives: { type: 'SHULKER_BOX', name: '', amount: 1, lore: ['- 64x GOLDEN_CARROT'] }, takes: [8, 'EMERALD'], stock: 2 });
+        const loose = offer({ gives: [64, CARROT], takes: [16, 'EMERALD'], stock: 5, besides: box });
+        expect(purchasesOf(plan([{ item: 'Golden carrot', amount: 448 }], [box, loose]))).toEqual([[box, 2], [loose, 5]]);
+
+        const admin = offer({ gives: [64, CARROT], takes: [1, 'EMERALD'], stock: 1, owner: ADMIN_SHOP_OWNER });
+        const adminSingles = offer({ gives: [1, CARROT], takes: [1, 'EMERALD'], stock: 1, besides: admin });
+        // Their placeholder stock (1 × 64) is no limit: a third stack beats two singles
+        expect(purchasesOf(plan([{ item: 'Golden carrot', amount: 130 }], [admin, adminSingles]))).toEqual([[admin, 3]]);
+    });
+});
+
+describe('planBulkPurchase: item names', () => {
+    test('custom names with odd spaces or underscores find their own offers', () => {
+        for (const name of ['Super  pick', ' Lead space', 'Under_score pick', 'Tab\tpick']) {
+            const pick = offer({ gives: { name, type: 'DIAMOND_PICKAXE', amount: 1 }, takes: [5, 'DIAMOND'], stock: 2 });
+            const item = getBulkItem(pick);
+            expect(item).toBeDefined();
+            const result = plan([{ item: item?.name ?? '', amount: 1 }], [pick]);
+            expect(purchasesOf(result), name).toEqual([[pick, 1]]);
+        }
+    });
+
+    test('the item of a tradable row always finds that row\'s trade', () => {
+        const rows = [
+            offer({ gives: [64, CARROT], takes: [16, 'EMERALD'], stock: 1 }),
+            offer({ gives: [3, 'DIAMOND_BLOCK'], takes: [2, 'EMERALD_BLOCK'], stock: 1 }),
+            offer({ gives: { type: 'DIAMOND_SWORD', name: '', amount: 1, enchant: { sharpness: 5, unbreaking: 3 } }, takes: [1, 'DIAMOND'], stock: 1 }),
+            offer({ gives: { type: 'SHULKER_BOX', name: 'Carrots!', amount: 1, lore: ['- 64x GOLDEN_CARROT', '- 64x GOLDEN_CARROT'] }, takes: [1, 'BB_COIN'], stock: 1 }),
+            offer({ gives: { type: 'PAPER', name: '  Vote__Ticket  ', amount: 2 }, takes: [1, 'EMERALD'], stock: 1 }),
+        ];
+        for (const row of rows) {
+            const item = getBulkItem(row);
+            expect(item, row.resultName).toBeDefined();
+            expect(findItemTrades(rows, item?.name ?? ''), row.resultName).toContain(row);
+            expect(purchasesOf(plan([{ item: item?.name ?? '', amount: 1 }], [row])), row.resultName).toEqual([[row, 1]]);
+        }
     });
 });
