@@ -13,3 +13,12 @@ Feature: Flip finder
     When I add the flip to the cart
     Then the cart badge should show 30
     And the cart should list the shops "Iron Mine" and "Smithy"
+
+  @flips @hide
+  Scenario: Flips leave out the shops I hid
+    Given the app is loaded with a profitable flip between two players
+    When I right-click the "Iron ingot" trade
+    And I choose "Hide all shops of Ann" from the context menu
+    Then I should see the message "Hidden: all shops of Ann"
+    When I open the Flips tab of the exchange rates dialog
+    Then I should see 0 flips

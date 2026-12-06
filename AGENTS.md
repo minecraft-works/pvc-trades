@@ -260,9 +260,11 @@ Rules:
   payment. Its trades carry `chestFull`; they stay listed (stock struck through) but
   anything that counts prices (valuation, history, flips, alerts, Deals,
   Best per item) uses `isTradable()` or skips them, never `stock > 0` alone.
-- **Hidden shops** (ADR-041) are a personal view (`hiddenShopsStore`): the
-  search leaves them out, but never send them to the shop data worker or let
-  them change prices, the Deal % or anything shared in a URL.
+- **Hidden shops** (ADR-041) are a personal view (`hiddenShopsStore`, loaded
+  on demand): the search, price alerts and flips leave them out through
+  `isHiddenTrade()` / `whenHiddenShopsKnown()` (`app/hidden-shops-setup.ts`);
+  never send them to the shop data worker or let them change prices, the
+  Deal % or anything shared in a URL.
 - **Bundle budget:** initial JS ~47 kB gzip (~40.8 kB brotli); `size-limit`
   fails CI above 42 kB brotli, and above 3 kB for `sw.js` (~2 kB). Prefer
   small in-house code over new runtime dependencies, and load features on
