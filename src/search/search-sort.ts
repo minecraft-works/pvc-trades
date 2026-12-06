@@ -10,7 +10,6 @@
  */
 
 import {
-    COLUMNS,
     QUICK_SEARCH,
     SORT,
 } from '../constants.js';
@@ -35,7 +34,7 @@ import { formatAvailableFrom, windowAvailableFrom } from './price-window-availab
 import { parseExactQuery, pickBestPerItem } from './query.js';
 import { createItemScopeMatcher, getItemScopeLabels, type ScopePart, type SearchScope } from './scope.js';
 import { getRealStock, matchesShopFilter } from './shop-filter.js';
-import { sortResults } from './sort-results.js';
+import { getNextColumnSort, sortResults } from './sort-results.js';
 import { getRegex } from './text-match.js';
 import { createTradeFilter } from './trade-filter.js';
 
@@ -148,6 +147,8 @@ export function updateClearButtonVisibility(input: Readonly<HTMLInputElement>, c
 export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler {
     // Multi-column sort state (default: sort by deviation ascending)
     const activeSorts = new Map<SortColumn, SortDirection>([['dev', SORT.ASC]]);
+    // Columns a click has reversed: the next click on one stops sorting by it
+    const reversedSorts = new Set<SortColumn>();
 
     // Regex cache
     let cachedRegex: RegExp | undefined;
@@ -332,21 +333,16 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
     }
 
     function sortByColumn(column: SortColumn): void {
-        const startsAsc = column === COLUMNS.COST_NAME || column === COLUMNS.RESULT_NAME;
-        const currentDirection = activeSorts.get(column);
-
-        if (currentDirection === undefined) {
-            // First click: set initial direction based on column type
-            promoteSort(column, startsAsc ? SORT.ASC : SORT.DESC);
-        } else if (startsAsc && currentDirection === SORT.ASC) {
-            // Name columns: asc -> desc -> none
-            promoteSort(column, SORT.DESC);
-        } else if (!startsAsc && currentDirection === SORT.DESC) {
-            // Numeric columns: desc -> asc -> none
-            promoteSort(column, SORT.ASC);
-        } else {
-            // Third click: remove sort
+        const next = getNextColumnSort(column, { direction: activeSorts.get(column), reversed: reversedSorts.has(column) });
+        if (next.direction === undefined) {
             activeSorts.delete(column);
+        } else {
+            promoteSort(column, next.direction);
+        }
+        if (next.reversed) {
+            reversedSorts.add(column);
+        } else {
+            reversedSorts.delete(column);
         }
         deps.updateSortArrows();
         search();

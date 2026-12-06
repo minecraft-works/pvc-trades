@@ -40,6 +40,14 @@ Feature: Search and Filter
     When I click the "result-amt" column header again
     Then results should be sorted by result amount ascending
 
+  @search @sort
+  Scenario: The first click on the Deal header reverses the default sort, the next one stops it
+    Then the "dev" column header should show "↑Deal"
+    When I click the "dev" column header
+    Then the "dev" column header should show "↓Deal"
+    When I click the "dev" column header again
+    Then the "dev" column header should show "Deal"
+
   @search @ui
   Scenario: Swap search terms
     Given I search for "emerald" in the want field

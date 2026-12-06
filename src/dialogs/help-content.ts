@@ -82,7 +82,7 @@ const COLUMNS: HelpSection = {
         },
         { sample: column('Stock'), text: 'How many are left to buy' },
         { sample: column('Dist'), text: 'Overworld blocks from 0, 0. Nether coordinates count ×8.' },
-        { sample: html`↑${column('Deal')}`, name: 'Sort arrow', text: 'Click a header to sort, again to reverse, a third time to stop. Best deals come first.' },
+        { sample: html`↑${column('Deal')}`, name: 'Sort arrow', text: 'Click a header to sort, click it again to reverse, once more to stop. The table starts with the best deals first.' },
     ],
 };
 
