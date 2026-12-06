@@ -286,6 +286,17 @@ function wireTabs(container: HTMLElement, onSelect: (tab: string | undefined) =>
 }
 
 /**
+ * Show the Flips tab as a click on it would, and let it take the focus that
+ * the hidden Rates panel cannot
+ * @param container - Dialog content
+ */
+function selectFlipsTab(container: HTMLElement): void {
+    container.querySelector<HTMLButtonElement>('#matrix-tab-flips')?.click();
+    container.querySelector('.matrix-rates')?.removeAttribute('autofocus');
+    container.querySelector('.matrix-flips')?.setAttribute('autofocus', '');
+}
+
+/**
  * Render the exchange rates dialog: Rates (key rates, other currencies and
  * converter) and Flips.
  *
@@ -293,12 +304,14 @@ function wireTabs(container: HTMLElement, onSelect: (tab: string | undefined) =>
  * @param graph - Exchange rates between currencies, or undefined if not available
  * @param getElement - Helper function to get elements by ID
  * @param flips - Flips tab callbacks; the tab is left out without them
+ * @param initialTab - Tab to show first
  */
 export function renderExchangeMatrix(
     container: HTMLElement,
     graph: CurrencyGraph | undefined,
     getElement: <T extends HTMLElement = HTMLElement>(id: string) => T,
-    flips?: FlipsPanelDeps
+    flips?: FlipsPanelDeps,
+    initialTab: 'rates' | 'flips' = 'rates'
 ): void {
     const closeDialog = (): void => { getElement<HTMLDialogElement>(DIALOG_IDS.MATRIX).close(); };
     if (!graph) {
@@ -347,6 +360,8 @@ export function renderExchangeMatrix(
             renderFlipsPanel(flipsPanel, flips);
         }
     });
+
+    if (initialTab === 'flips') { selectFlipsTab(container); }
 
     container.querySelector(SELECTORS.CLOSE_MATRIX)?.addEventListener('click', closeDialog);
 }

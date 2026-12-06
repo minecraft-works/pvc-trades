@@ -5,7 +5,7 @@ import { createHiddenShopMatcher } from '../search/hidden-shops.js';
 import { shopToHide } from '../search/hide-shop.js';
 import { blockConversionsStore } from '../stores/index.js';
 import type { Trade } from '../types.js';
-import { findFlips } from './flips.js';
+import { findFlips, getFlipKey } from './flips.js';
 
 interface Offer {
     readonly owner: string;
@@ -108,5 +108,25 @@ describe('findFlips', () => {
         const flips = findFlips([annSellsIron(), benBuysIron(), ...diamondFlip], { getValue });
         // 4 diamonds (worth 36) beat 10 emeralds
         expect(flips.map(flip => flip.currency)).toEqual(['Diamond', 'Emerald']);
+    });
+});
+
+describe('getFlipKey', () => {
+    test('stays the same across data loads, also when a trade is repriced or its stock moves', () => {
+        const [flip] = findFlips([annSellsIron(), benBuysIron()], { getValue });
+        const [again] = findFlips([benBuysIron(), annSellsIron()], { getValue });
+        const [moreStock] = findFlips([annSellsIron(), benBuysIron(30)], { getValue });
+        const repriced = makeTrade({ owner: 'Ben', x: 300, gives: [2, 'EMERALD'], takes: [8, 'IRON_INGOT'], stock: 20 });
+        const [dearer] = findFlips([annSellsIron(), repriced], { getValue });
+        for (const same of [again, moreStock, dearer]) {
+            expect(flip && same && getFlipKey(same)).toBe(flip && getFlipKey(flip));
+        }
+    });
+
+    test('differs for another shop', () => {
+        const [flip] = findFlips([annSellsIron(), benBuysIron()], { getValue });
+        const moved = makeTrade({ owner: 'Ben', x: 400, gives: [1, 'EMERALD'], takes: [8, 'IRON_INGOT'], stock: 20 });
+        const [other] = findFlips([annSellsIron(), moved], { getValue });
+        expect(flip && other && getFlipKey(other)).not.toBe(flip && getFlipKey(flip));
     });
 });
