@@ -1,5 +1,6 @@
 /**
- * The cart dialog: its handler, opening and closing it, and clearing the cart.
+ * The cart dialog: its handler, opening and closing it, clearing the cart and
+ * copying the route.
  *
  * @module app/cart-setup
  */
@@ -11,16 +12,21 @@ import {
     createCartDialogHandler,
     refreshCartButtonStates,
 } from '../cart/index.js';
+import type { RouteCopyFormat } from '../cart/route-copy.js';
 import { DIALOG_IDS } from '../constants.js';
 import { openDialog } from '../dialogs/index.js';
+import { showToast } from '../rendering/toast.js';
 import { navigationStore } from '../stores/index.js';
 import type { App } from './app.js';
 import { restoreActiveTab } from './cart-tabs.js';
 import { getElement } from './dom.js';
+import { loadOnce } from './load-once.js';
 import { shareCartClicked } from './share-setup.js';
 
 /** Time the clear-cart button waits for a confirming second click */
 const CLEAR_CART_CONFIRM_MS = 4000;
+
+const loadRouteCopy = loadOnce(() => import('../cart/route-copy.js'));
 
 /**
  * Create the cart dialog handler
@@ -75,7 +81,21 @@ export function setupCartDialog(app: App): void {
     setupClearCartButton(cartDialog);
     // One listener for the buttons that do their work in lazy code
     cartDialog.addEventListener('click', (event) => {
-        if (event.target instanceof Element && event.target.closest('#share-cart')) { shareCartClicked(); }
+        if (!(event.target instanceof Element)) { return; }
+        if (event.target.closest('#share-cart')) { shareCartClicked(); }
+        const format = event.target.closest<HTMLButtonElement>('[data-copy-route]')?.dataset['copyRoute'];
+        if (format === 'chat' || format === 'coordinates') { copyRouteClicked(format); }
+    });
+}
+
+/**
+ * Copy the route's open stops: called when a copy button of the Route tab is clicked
+ * @param format - What to copy the route as
+ */
+function copyRouteClicked(format: RouteCopyFormat): void {
+    loadRouteCopy().then(({ copyRoute }) => copyRoute(format)).catch((error: unknown) => {
+        console.warn('Failed to copy the route:', error);
+        showToast({ message: "Couldn't copy the route", tone: 'alert' });
     });
 }
 

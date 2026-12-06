@@ -160,6 +160,12 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
 - `cartStore` keeps trades and quantities (localStorage). The cart dialog
   aggregates a shopping list and computes a route (`cart/cart-route.ts`,
   `route-timeline.ts`).
+- **Copy route**: the Route tab's Chat and Coordinates buttons copy the stops
+  not yet complete, in route order (lazy `cart/route-copy.ts`; text in the
+  pure `cart/route-text.ts`). Chat is one message within Minecraft's 256
+  characters (`MINECRAFT_CHAT_MAX_LENGTH`), with "+N more" for stops that do
+  not fit; Coordinates lists every stop with its other-world equivalent. The
+  buttons are disabled while no stop is open.
 - **Share links** (ADR-031): the Share button puts the cart in a
   `#cart=1z.<base64url deflate-raw JSON>` fragment (`1j.` without
   `CompressionStream`). Opening one always asks first: the import dialog
@@ -392,6 +398,7 @@ everything else loads on demand (ADR-021):
 | `price-history-view` | With the trade details, when `historyUrl` is set |
 | `history-lazy` (trend arrows, new trades) | After the first load, when `historyUrl` is set |
 | `toast-view` | First toast |
+| `route-copy` | First click on a Route tab copy button |
 | `virtual-list-focus` (grid roving tab stop, Home/End/Page keys, ADR-007) | First focus inside the results |
 | `player-feed` | With a map |
 | `share-lazy` (codec, resolver, import dialog, share) | First share, or a cart link in the address |
