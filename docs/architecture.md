@@ -110,11 +110,12 @@ Before anything else, `setupTelemetry()` installs the error buffer and
 **Refresh.** `createVisibilityPoller()` (`polling/visibility-poller.ts`) runs
 a refresh every `dataRefreshMs` while the page is visible, never two at once,
 each aborted after `DATA_REFRESH.FETCH_TIMEOUT_MS` (30 s); `refreshShopData()`
-shares an in-flight refresh. The loader fetches with `cache: 'no-cache'`; the
-Worker answers 304 when unchanged, and the loader skips everything when the
+shares an in-flight refresh. The loader fetches with `cache: 'no-cache'`, so the browser revalidates with
+the stored `ETag`; an unchanged list is a 304, and the loader skips everything when the
 validator or the body equals the last one. The Worker's answers carry
 `public, max-age=0, s-maxage=…`: the edge answers every tab's polls for up to
-15 s without running it, and data is never older than that (ADR-040). Otherwise steps 3–5 run again,
+15 s without running it, with a 304 when the browser's `If-None-Match` still
+matches (the edge evaluates it itself), and data is never older than that (ADR-040). Otherwise steps 3–5 run again,
 trades the refresh added join the new trades
 (below) and the price alerts
 are checked. While hidden the poller pauses, or polls every 5 min when an
