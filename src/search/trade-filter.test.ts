@@ -7,7 +7,7 @@ import { describe, expect, test } from 'vitest';
 import { processTrade } from '../library.js';
 import { createTrade, plainItem } from '../test-fixtures.js';
 import type { Shop, Trade } from '../types.js';
-import { filterTrade } from './trade-filter.js';
+import { createTradeFilter, filterTrade } from './trade-filter.js';
 
 const EMERALD = 'EMERALD';
 const EMERALD_LOWER = 'emerald';
@@ -15,6 +15,30 @@ const MINECRAFT_OVERWORLD = 'minecraft:overworld';
 const EMERALD_BLOCK = 'emerald block';
 const COOKED_BEEF_TITLE = 'Cooked beef';
 const DIAMOND_TITLE = 'Diamond';
+
+describe('createTradeFilter', () => {
+    const trades: Trade[] = [
+        createTrade(1, 1, DIAMOND_TITLE, 5),
+        createTrade(1, 2, 'Diamond pickaxe', 5),
+        { ...createTrade(1, 3, 'Emerald block', 1), item1: plainItem('EMERALD_BLOCK', 1), costText: EMERALD_BLOCK, costName: 'Emerald block' },
+        { ...createTrade(1, 4, DIAMOND_TITLE, 5), stock: 0 },
+    ];
+
+    test.each([['', ''], ['diamond', ''], ['"diamond"', ''], ['', '"emerald"'], ['pickaxe', 'emerald'], ['zzz', '']])(
+        'one filter for many trades gives what filterTrade gives (%j, %j)',
+        (want, give) => {
+            const filter = createTradeFilter(want, give);
+            expect(trades.map(trade => filter(trade))).toEqual(trades.map(trade => filterTrade(trade, want, give)));
+        }
+    );
+
+    test('can be used again for the next trade', () => {
+        const filter = createTradeFilter('"diamond"', '');
+        expect(filter(trades[0]!)).toBeDefined();
+        expect(filter(trades[1]!)).toBeUndefined();
+        expect(filter(trades[0]!)).toBeDefined();
+    });
+});
 
 describe('filterTrade exact queries', () => {
     const emeraldBlockCost: Trade = { ...createTrade(1, 1, DIAMOND_TITLE, 5), item1: plainItem('EMERALD_BLOCK', 1), costText: EMERALD_BLOCK, costName: 'Emerald block' };

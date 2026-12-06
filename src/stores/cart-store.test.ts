@@ -335,6 +335,27 @@ describe('CartStore', () => {
             expect(cartStore.items[0]!.quantity).toBe(3);
         });
 
+        test('finds loaded items by an equal trade, not the same object', () => {
+            localStorageMock.getItem.mockReturnValueOnce(JSON.stringify([{ trade: createMockTrade(), quantity: 3 }]));
+
+            cartStore.load();
+
+            expect(cartStore.has(createMockTrade())).toBe(true);
+            expect(cartStore.find(createMockTrade())?.quantity).toBe(3);
+            cartStore.add(createMockTrade());
+            expect(cartStore.items).toHaveLength(1);
+            expect(cartStore.items[0]!.quantity).toBe(4);
+        });
+
+        test('forgets the old items when loading fails', () => {
+            cartStore.add(createMockTrade());
+            localStorageMock.getItem.mockReturnValueOnce('invalid json');
+
+            cartStore.load();
+
+            expect(cartStore.has(createMockTrade())).toBe(false);
+        });
+
         test('handles invalid localStorage data gracefully', () => {
             localStorageMock.getItem.mockReturnValueOnce('invalid json');
             
@@ -383,6 +404,38 @@ describe('CartStore', () => {
             cartStore.updateQuantity(given.trade, 2);
 
             expect(given.quantity).toBe(1);
+        });
+
+        test('looks up the new items only', () => {
+            cartStore.add(createMockTrade({ x: 1 }));
+
+            cartStore.replaceAll([{ trade: createMockTrade({ x: 2 }), quantity: 1 }]);
+
+            expect(cartStore.has(createMockTrade({ x: 1 }))).toBe(false);
+            expect(cartStore.has(createMockTrade({ x: 2 }))).toBe(true);
+        });
+    });
+
+    describe('lookups stay in step with changes', () => {
+        test('after remove, clear and cleaning up zero quantities', () => {
+            const [a, b, c] = [1, 2, 3].map(x => createMockTrade({ x }));
+            for (const trade of [a!, b!, c!]) { cartStore.add(trade); }
+
+            cartStore.remove(a!);
+            cartStore.setQuantity(b!, 0);
+            cartStore.cleanupZeroQuantity();
+            expect([a, b, c].map(trade => cartStore.has(trade!))).toEqual([false, false, true]);
+
+            cartStore.clear();
+            expect(cartStore.has(c!)).toBe(false);
+            cartStore.add(a!);
+            expect(cartStore.find(a!)?.quantity).toBe(1);
+        });
+
+        test('after setting items directly', () => {
+            cartStore._setItems([{ trade: createMockTrade(), quantity: 2 }]);
+
+            expect(cartStore.find(createMockTrade())?.quantity).toBe(2);
         });
     });
 });
