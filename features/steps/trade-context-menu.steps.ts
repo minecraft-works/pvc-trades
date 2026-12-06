@@ -45,6 +45,21 @@ When('I long-press the first trade', async ({ page }) => {
     await row.dispatchEvent('click', point);
 });
 
+When('I tap the third trade', async ({ page }) => {
+    const row = page.locator(FIRST_ROW).nth(2);
+    const box = await row.boundingBox();
+    if (!box) { throw new Error('Third trade row has no box'); }
+    const point = { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
+    const touch = { ...point, pointerType: 'touch', pointerId: 8, isPrimary: true, button: 0, bubbles: true };
+    await row.dispatchEvent('pointerdown', touch);
+    await row.dispatchEvent('pointerup', touch);
+    await row.dispatchEvent('click', point);
+});
+
+When('I click the third trade', async ({ page }) => {
+    await page.locator(FIRST_ROW).nth(2).locator('.result-name').click();
+});
+
 When('I focus the first trade', async ({ page }) => {
     await page.locator(FIRST_ROW).first().focus();
 });
