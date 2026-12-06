@@ -95,6 +95,7 @@ src/
 ├── quick-search/        Field menus (menu-model.ts pure, menu-list, menu-keys, autocomplete, price-change-menu), scope pills, URL sync
 ├── dialogs/             openDialog(), exchange-rate matrix, flips panel, trade details
 ├── cart/                Cart dialog, route and timeline, share links (share-*.ts, cart-share, import dialog)
+├── bulk/                Bulk buy planner (ADR-041): pure bulk-item, bulk-rates, bulk-plan (list of needs → plan); lazy dialog and plan view
 ├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy)
 ├── history/             Price history: client, pure trend and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)
 ├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, shop tooltip
@@ -356,7 +357,7 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
     data worker, 034 new trades in the last 24 hours, 035 watchlist drop
     alerts, 037 price graph and Deal % across currencies, 038 full chests
   - Search and UI: 007 virtual scrolling and grid keyboard access, 023 lenses
-    and scopes, 031 share links, 036 dialog shell
+    and scopes, 031 share links, 036 dialog shell, 041 bulk buy planner
   - Maps and navigation: 004 route optimisation, 008 nether coordinates,
     009 tiles from the map server, 010 map server requests, 011 player
     interpolation, 027 player stream

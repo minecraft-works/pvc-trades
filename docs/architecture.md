@@ -90,10 +90,11 @@ Before anything else, `setupTelemetry()` installs the error buffer and
    **independent shops** (clustered by distance and owner).
    On the page, `createDeviationLookup()` (`search/deviation.ts`) only looks
    up the worker's deviations, and the data loader keeps the posted price
-   tables; the exchange rates dialog (a lazy chunk) rebuilds the currency
-   graph from them with `restoreValuation()` (`valuation/valuation-model.ts`)
-   when it opens. So the price graph, the calculator and the currency graph
-   never load in the initial bundle.
+   tables; the exchange rates dialog and the bulk buy planner (lazy chunks)
+   rebuild the currency graph from them with `restoreValuation()`
+   (`valuation/valuation-model.ts`, once per data load:
+   `app/restored-valuation.ts`) when they open. So the price graph, the
+   calculator and the currency graph never load in the initial bundle.
 5. **First render.** `search-sort` filters and sorts, and `trade-renderer` renders
    the rows into the virtual list (ADR-007; an ARIA grid with
    `aria-rowcount`/`aria-rowindex`, the header is row 1). The search callback
@@ -153,7 +154,14 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   that search the item by its exact name in the Buying or Paying field, disabled
   when that search would find nothing
   (`wiki-link.ts`, `quickSearch.searchItem`). The trade details dialog links
-  a shulker box's contents to the wiki the same way.
+  a shulker box's contents to the wiki the same way. Under the sold item the
+  menu offers **Buy in bulk…** (ADR-041): the lazy `bulk-dialog` chunk asks how
+  many (items, stacks, shulker boxes), and the pure planner
+  (`bulk/bulk-plan.ts`) fills the need from the tradable offers, cheapest per
+  unit in one reference currency (`bulk/bulk-rates.ts`, converted at the
+  exchange rates restored by `app/restored-valuation.ts`), in whole purchases
+  within stock. **Add all to cart** sets the cart quantities for the Route tab.
+  The planner takes a list of needs, so a material list can use it too.
 
 ## Cart, route and navigation
 
@@ -387,7 +395,8 @@ everything else loads on demand (ADR-021):
 | `maps-lazy` (shop map dialog, live navigation) | Prefetched after the first load; a map, navigation or the Route tab |
 | `biome-rules` | Idle after the first load, a field menu or a biome in the URL |
 | `exchange-rates-dialog` (matrix, flips) | Prefetched after the first load |
-| `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, or the `shop-pipeline` fallback |
+| `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog or the bulk buy dialog, or the `shop-pipeline` fallback |
+| `bulk-dialog` (bulk buy planner, ADR-041) | **Buy in bulk…** in a trade's row menu |
 | `trade-details`, `favorites-dialog`, `trade-context-menu-view` | Prefetched after the first load |
 | `price-history-view` | With the trade details, when `historyUrl` is set |
 | `history-lazy` (trend arrows, new trades) | After the first load, when `historyUrl` is set |
