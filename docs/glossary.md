@@ -67,6 +67,9 @@ A **need** is an item and how many of it (`{ item, amount }`, the item by displa
 ### Reference Currency
 The one currency the bulk buy planner compares offers in: each offer's cost is converted at the exchange rates. The conversion is firm for the currency itself and between currencies with a tight emerald rate (ADR-037), and an estimate (≈) through a composed rate or emerald values otherwise.
 
+### Cheaper Cart / Swap
+The cart's offer of the same items for less. The cart's lines become needs (per item, `quantity × resultAmount` in base units) and the bulk buy planner plans them together; a **swap** replaces an item's cart lines with its plan when that saves at least 5 % and at least one unit of the reference currency (the currency most of the cart pays in), or when some of its lines **can't be made in full** (gone, sold out, full chest or too little stock) and the plan gets more. Shown as a notice on the Cart tab, with Review, per-item Use, Use cheaper cart and Undo ([ADR-041](adr/041-bulk-buy-planner.md)).
+
 ## Economic Concepts
 
 ### Deviation

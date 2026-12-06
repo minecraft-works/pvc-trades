@@ -1,4 +1,4 @@
-# ADR-041: Bulk Buy Planner
+# ADR-041: Bulk Buy Planner and Cheaper Cart
 
 ## Status
 **Implemented** - 2026-12
@@ -118,6 +118,59 @@ its purchases, adding trades that are not in the cart yet, as "Add both to
 cart" does for flips. A toast confirms it and offers **Show route**, which
 opens the cart on its Route tab.
 
+### 6. Cheaper cart
+
+Most carts are not planned: trades are added one by one, from whichever
+row was in view. The cart therefore offers a **cheaper cart** for the same
+items when the planner finds one.
+
+`findCheaperCart()` (`bulk/cheaper-cart.ts`, pure) turns the cart into
+needs: per item (valuation name in base units, as the planner counts it)
+the amount its lines receive, `quantity × resultAmount`, lines of one item
+summed. Lines that give a mix (a shulker box of several items) or an item
+without a name, and lines of quantity 0, stay out. All needs are planned at
+once, so they share the shops' piles (section 4), cheapest only: distance
+is not weighed. The reference currency is the one most of the cart's
+trades are paid in (`rankReferenceCurrencies()`), so the saving reads in
+the cart's own money.
+
+Each item's plan is compared with what its cart lines cost in that
+currency. A **swap** (the item's lines replaced by its plan) is suggested
+when:
+
+- the plan gets all of it, the lines could too, and it saves at least
+  **5 %** of what the lines cost **and** at least **1 unit** of the
+  reference currency (`CHEAPER_CART`): a smaller saving is noise, and less
+  than one item of the currency saves nothing at the counter; or
+- some lines **cannot be made in full** now and the plan gets more. A
+  cart line keeps the trade as it was added; its current state comes from
+  the data loader by trade key: gone (its price changed or it was removed),
+  sold out, a full chest (ADR-038), or less stock than its quantity (admin
+  shops are unlimited, ADR-024). Such a swap is suggested even when it
+  costs more, since the cart cannot be bought as it is.
+
+Lines whose cost has no rate into the reference currency are not priced,
+so their item is only swapped to fix it. Excluded trades (the hook
+`isExcluded`, for shops the user hides) are never suggested.
+
+The notice is the first thing on the Cart tab, one line: "Cheaper cart:
+save 64 Emerald (−50 %)", with "≈" when a rate behind it is an estimate
+and "replaces 1 trade that can't be made in full" when that applies; the
+saving is net, over all swaps, as a share of the priced cart. **Review**
+lists the swaps: per item, its current shops and cost, the suggested
+shops and cost, the difference and whether stops are added or saved, with
+its own **Use**; **Use cheaper cart** makes them all. A swap puts the plan's
+trades where the item's first line was (`applySwaps()`). The toast offers
+**Undo**, which puts back a copy of the cart as it was, quantities and
+order included.
+
+The notice is a lazy chunk (`cart/cheaper-cart-notice.ts`, wired by
+`app/cheaper-cart.ts`), loaded when the cart dialog opens; the initial
+bundle only gains the `import()` and one hook the data loader's callback
+calls after new data (`App.onShopData`). It compares again only when the
+cart, the shop data or the restored valuation changed, once per burst of
+cart changes, and only while the cart dialog is open.
+
 ## Consequences
 
 - "N of X" is two clicks and a number; the cart and route take it from
@@ -128,5 +181,8 @@ opens the cart on its Route tab.
 - Prices across currencies are only as good as the exchange rates: thin
   currencies are marked "≈", and offers paid in items without any rate are
   left out (and counted) rather than guessed.
+- The cart's cheaper cart reuses the planner, so it shares its limits: a
+  greedy plan, and no weight on distance. A swap can add a stop; the review
+  says so, and the user decides per item.
 - Possibly later: weigh distance (cost per block walked), and a "close
   enough" mode that drops overshoot for a slightly dearer plan.

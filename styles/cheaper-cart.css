@@ -1,0 +1,85 @@
+/* ============================================================================
+   Cheaper cart (ADR-041): a line at the top of the cart dialog's Cart tab and,
+   on Review, the swaps per item. The shell is dialog.css, the cart
+   cart-and-route.css.
+   ============================================================================ */
+
+.cheaper-cart {
+    margin-bottom: 10px;
+}
+
+.cheaper-cart[hidden] {
+    display: none;
+}
+
+.cheaper-cart-notice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 6px 6px 10px;
+    border: 1px solid color-mix(in srgb, var(--color-good-deal) 45%, transparent);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--color-good-deal) 10%, transparent);
+}
+
+.cheaper-cart-summary {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 0.8rem;
+}
+
+.cheaper-cart-review {
+    flex-shrink: 0;
+}
+
+.cheaper-swaps {
+    margin-top: 6px;
+}
+
+.cheaper-swap {
+    align-items: center;
+}
+
+.cheaper-swap-info {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    font-size: 0.8rem;
+}
+
+.cheaper-swap-info strong {
+    font-weight: 500;
+}
+
+.cheaper-swap-now,
+.cheaper-swap-new {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+}
+
+.cheaper-swap-new {
+    color: var(--color-text);
+}
+
+.cheaper-swap-saving {
+    flex-shrink: 0;
+    color: var(--color-good-deal);
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.cheaper-swap-saving--dearer {
+    color: var(--color-bad-deal);
+}
+
+.cheaper-cart-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 6px;
+}
