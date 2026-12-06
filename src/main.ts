@@ -12,6 +12,7 @@
  * - `app/navigation-setup.ts`   — live navigation (loaded on demand)
  * - `app/dialogs-setup.ts`      — watchlist, shop map (loaded on demand), header dialogs
  * - `app/exchange-rates.ts`     — exchange rates dialog (loaded on demand)
+ * - `app/bulk-buy.ts`          — bulk buy planner (loaded on demand)
  * - `app/trade-details-loader.ts` — trade details dialog (loaded on demand)
  * - `app/history-updates.ts`   — trend arrows and new trades from the history Worker (fetched on demand)
  * - `app/pwa-setup.ts`          — service worker registration (production builds)
@@ -20,6 +21,7 @@
  */
 
 import type { App } from './app/app.js';
+import { createBulkBuy } from './app/bulk-buy.js';
 import { createCart, setupCartDialog } from './app/cart-setup.js';
 import { setupCartTabs, setupPlayerNameInput } from './app/cart-tabs.js';
 import { createFavorites, createShopMap, setupDialogs } from './app/dialogs-setup.js';
@@ -99,6 +101,7 @@ document.addEventListener('DOMContentLoaded', () => {
         get favoritesUI() { return favoritesUI; },
         get shopMapDialog() { return shopMapDialog; },
         get exchangeRates() { return exchangeRates; },
+        get bulkBuy() { return bulkBuy; },
         get tradeDetails() { return tradeDetails; },
         get cart() { return cart; },
         get navigation() { return navigation; },
@@ -122,6 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     const quickSearch = createQuickSearch(app);
     const exchangeRates = createExchangeRates(app);
+    const bulkBuy = createBulkBuy(app);
     const tradeDetails = createTradeDetailsLoader(app);
     const startHistoryUpdates = createHistoryUpdates(app);
     void dataLoader.loadShops().then(() => {
