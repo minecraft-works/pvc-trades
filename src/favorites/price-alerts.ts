@@ -6,7 +6,7 @@
  * @module favorites/price-alerts
  */
 
-import { z } from 'zod/mini';
+import * as v from 'valibot';
 
 import { ALERTS } from '../constants.js';
 import { getRealStock } from '../search/shop-filter.js';
@@ -221,7 +221,7 @@ export function describeDrops(drops: readonly PriceDrop[]): AlertText {
     };
 }
 
-const OpenSearchMessageSchema = z.object({ type: z.string(), url: z.string() });
+const OpenSearchMessageSchema = v.object({ type: v.string(), url: v.string() });
 
 /**
  * The search URL in a service worker message after a notification click
@@ -237,8 +237,8 @@ const OpenSearchMessageSchema = z.object({ type: z.string(), url: z.string() });
  * // 'https://a.io/app/?buy=elytra'
  */
 export function readOpenSearchUrl(data: unknown, app: { readonly origin: string; readonly basePath: string }): string | undefined {
-    const message = OpenSearchMessageSchema.safeParse(data);
-    if (!message.success || message.data.type !== 'open-search' || !URL.canParse(message.data.url)) { return undefined; }
-    const url = new URL(message.data.url);
+    const message = v.safeParse(OpenSearchMessageSchema, data);
+    if (!message.success || message.output.type !== 'open-search' || !URL.canParse(message.output.url)) { return undefined; }
+    const url = new URL(message.output.url);
     return url.origin === app.origin && url.pathname.startsWith(app.basePath) ? url.href : undefined;
 }

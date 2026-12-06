@@ -13,6 +13,8 @@
  * @module map/player-feed
  */
 
+import * as v from 'valibot';
+
 import { createVisibilityPoller, type VisibilityPoller, type VisibilitySource } from '../polling/visibility-poller.js';
 import type { Player } from '../types.js';
 import { PlayersDataSchema } from '../types.js';
@@ -80,8 +82,8 @@ export interface PlayerFeed {
 function parsePlayers(data: unknown): Player[] | undefined {
     if (typeof data !== 'string') { return undefined; }
     try {
-        const parsed = PlayersDataSchema.safeParse(JSON.parse(data));
-        return parsed.success ? parsed.data.players : undefined;
+        const parsed = v.safeParse(PlayersDataSchema, JSON.parse(data));
+        return parsed.success ? parsed.output.players : undefined;
     } catch {
         return undefined;
     }

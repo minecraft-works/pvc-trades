@@ -11,7 +11,7 @@
  */
 import { readFileSync } from 'node:fs';
 
-import { z } from 'zod/mini';
+import * as v from 'valibot';
 
 import { HISTORY_MODEL_VERSION, HISTORY_SNAPSHOT } from '../src/constants';
 import { processShopPayload } from '../src/data-loader/shop-pipeline';
@@ -45,12 +45,12 @@ function describeRun(result: SnapshotResult): string[] {
     return result.trades ? [...lines, describeTrades(result.trades)] : lines;
 }
 
-function readJson<T>(path: string, schema: z.ZodMiniType<T>): T {
-    const parsed = schema.safeParse(JSON.parse(readFileSync(path, 'utf8')));
+function readJson<T>(path: string, schema: v.GenericSchema<unknown, T>): T {
+    const parsed = v.safeParse(schema, JSON.parse(readFileSync(path, 'utf8')));
     if (!parsed.success) {
-        throw new Error(`Invalid ${path}: ${parsed.error.message}`);
+        throw new Error(`Invalid ${path}: ${v.summarize(parsed.issues)}`);
     }
-    return parsed.data;
+    return parsed.output;
 }
 
 function requireEnvironment(name: string): string {
@@ -62,9 +62,9 @@ function requireEnvironment(name: string): string {
 }
 
 const config = readJson('public/config.json', AppConfigSchema);
-const rules = readJson('public/trade_conversions.json', z.array(MappingRuleSchema));
+const rules = readJson('public/trade_conversions.json', v.array(MappingRuleSchema));
 configStore.set(config);
-coreBlocksStore.set(readJson('public/core_currencies.json', z.array(z.string())));
+coreBlocksStore.set(readJson('public/core_currencies.json', v.array(v.string())));
 blockConversionsStore.set(readJson('public/block_conversions.json', BlockConversionsSchema));
 
 const response = await fetch(config.dataUrl);

@@ -43,6 +43,33 @@ const STRING_HTML_SELECTORS = [
     }
 ];
 
+// sonarjs/no-wildcard-import takes no options; this copy allows the modules listed in its option,
+// for Valibot's documented `import * as v from 'valibot'` (ADR-039), which bundlers tree-shake
+const local = {
+    rules: {
+        'no-wildcard-import': {
+            meta: {
+                type: 'suggestion',
+                schema: [{ type: 'array', items: { type: 'string' } }],
+                messages: { wildcard: 'Explicitly {{xPort}} the specific member needed.' }
+            },
+            create(context) {
+                const allowed = new Set(context.options[0] ?? []);
+                return {
+                    ImportNamespaceSpecifier(node) {
+                        if (!allowed.has(node.parent.source.value)) {
+                            context.report({ node, messageId: 'wildcard', data: { xPort: 'import' } });
+                        }
+                    },
+                    ExportAllDeclaration(node) {
+                        context.report({ node, messageId: 'wildcard', data: { xPort: 'export' } });
+                    }
+                };
+            }
+        }
+    }
+};
+
 export default tseslint.config(
     // Ignore generated and build files
     {
@@ -125,7 +152,8 @@ export default tseslint.config(
             'unused-imports': unusedImports,
             'simple-import-sort': simpleImportSort,
             functional,
-            jsdoc
+            jsdoc,
+            local
         },
         languageOptions: {
             ecmaVersion: 2022,
@@ -182,8 +210,8 @@ export default tseslint.config(
             'functional/prefer-immutable-types': ['error', {
                 enforcement: 'ReadonlyShallow',
                 variables: {
-                    // Zod schema consts, default config objects, caches, and debug loggers
-                    // are module-level mutable by design (third-party Zod types, intentional caches)
+                    // Valibot schema consts, default config objects, caches, and debug loggers
+                    // are module-level mutable by design (third-party Valibot types, intentional caches)
                     ignoreNamePattern: ['[A-Z]\\w*Schema$', '^DEFAULT_\\w+$', '\\w*[Cc]ache$', '^debug[A-Z]', '^__nav'],
                     // Explicit module-level variables whose annotated type is a mutable builder
                     // (Map, Set, Record, or array). Covered for implicit-type variables below.
@@ -255,7 +283,8 @@ export default tseslint.config(
             'sonarjs/no-nested-switch': 'error',
             'sonarjs/no-inconsistent-returns': 'error',
             'sonarjs/no-redundant-parentheses': 'error',
-            'sonarjs/no-wildcard-import': 'error',
+            'sonarjs/no-wildcard-import': 'off',
+            'local/no-wildcard-import': ['error', ['valibot']],
             'sonarjs/prefer-immediate-return': 'error',
             'sonarjs/prefer-object-literal': 'error',
             'sonarjs/nested-control-flow': 'error',
@@ -370,7 +399,7 @@ export default tseslint.config(
             '@typescript-eslint/no-unsafe-type-assertion': 'off',
             'max-lines-per-function': 'off',
             'max-lines': 'off',
-            'sonarjs/no-wildcard-import': 'off',
+            'local/no-wildcard-import': 'off',
             'sonarjs/bool-param-default': 'off',
             'unicorn/no-array-callback-reference': 'off',
             'unicorn/no-array-method-this-argument': 'off'
@@ -544,7 +573,7 @@ export default tseslint.config(
             'no-restricted-syntax': 'off',
             '@typescript-eslint/prefer-nullish-coalescing': 'off',
             // fast-check uses fc.* wildcard namespace (idiomatic)
-            'sonarjs/no-wildcard-import': 'off',
+            'local/no-wildcard-import': 'off',
             // Intentionally swapped arguments for symmetry tests
             'sonarjs/arguments-order': 'off'
         }

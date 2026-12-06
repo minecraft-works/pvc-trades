@@ -13,25 +13,24 @@
  * @module cart/share-codec
  */
 
-import { z } from 'zod/mini';
+import * as v from 'valibot';
 
 import { SHARE } from './share-limits.js';
 
-const ShareItemSchema = z.tuple([
-    z.string(),
-    z.int().check(z.gte(1), z.lte(SHARE.MAX_QUANTITY)),
+const ShareItemSchema = v.strictTuple([
+    v.string(),
+    v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue(SHARE.MAX_QUANTITY)),
 ]);
 
-// Length limits are checked in `validate`: zod's maxLength check would add to the initial bundle,
-// where the shared zod code lives
-const SharePayloadSchema = z.object({
-    i: z.array(ShareItemSchema).check(z.minLength(1)),
-    o: z.optional(z.array(z.int().check(z.nonnegative()))),
-    n: z.optional(z.string()),
+// Length limits are checked in `validate`, next to the stop order check
+const SharePayloadSchema = v.object({
+    i: v.pipe(v.array(ShareItemSchema), v.minLength(1)),
+    o: v.optional(v.array(v.pipe(v.number(), v.safeInteger(), v.minValue(0)))),
+    n: v.optional(v.string()),
 });
 
 /** What a link carries (the JSON of format version 1) */
-export type SharePayload = z.infer<typeof SharePayloadSchema>;
+export type SharePayload = v.InferOutput<typeof SharePayloadSchema>;
 
 const COMPRESSED_VERSION = '1z.';
 const PLAIN_VERSION = '1j.';
@@ -54,13 +53,13 @@ function isPermutation(order: readonly number[], itemCount: number): boolean {
  * @returns The payload, or undefined when it breaks a limit
  */
 function validate(value: unknown): SharePayload | undefined {
-    const parsed = SharePayloadSchema.safeParse(value);
+    const parsed = v.safeParse(SharePayloadSchema, value);
     if (!parsed.success) { return undefined; }
-    const { i: items, o: order, n: title } = parsed.data;
+    const { i: items, o: order, n: title = '' } = parsed.output;
     const withinLimits = items.length <= SHARE.MAX_ITEMS
         && items.every(([key]) => key.length <= SHARE.MAX_KEY_CHARS)
-        && (title ?? '').length <= SHARE.MAX_TITLE_CHARS;
-    return withinLimits && (order === undefined || isPermutation(order, items.length)) ? parsed.data : undefined;
+        && title.length <= SHARE.MAX_TITLE_CHARS;
+    return withinLimits && (order === undefined || isPermutation(order, items.length)) ? parsed.output : undefined;
 }
 
 /**
