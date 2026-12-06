@@ -73,6 +73,8 @@ function prefetchAfterLoad(app: App): void {
     // One chunk holds both maps; a failed prefetch is retried when a map opens or the Route tab shows
     app.shopMapDialog.load().catch(() => { /* see above */ });
     app.navigation.load().catch(() => { /* see above */ });
+    // The field menus open with a click; a failed prefetch is retried when one opens
+    app.quickSearch.loadMenus();
     // Biomes are rarely the first thing picked, so their rules can wait for an idle moment
     const loadBiomes = (): void => { app.quickSearch.loadBiomes(); };
     if ('requestIdleCallback' in globalThis) {

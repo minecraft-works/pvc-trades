@@ -8,15 +8,17 @@
 import { DIALOG_IDS, SELECTORS } from '../constants.js';
 import type { Autocomplete } from '../quick-search/autocomplete.js';
 import { createAutocomplete } from '../quick-search/autocomplete.js';
-import { createFieldMenu, EXCLUDE_SUBMENU_ID, type FieldMenuDeps, HIDDEN_SUBMENU_ID } from '../quick-search/field-menu.js';
+import type { FieldMenuDeps } from '../quick-search/field-menu.js';
+import { createLazyFieldMenu, type FieldMenuModule } from '../quick-search/lazy-field-menu.js';
 import { onMenuVisibilityChange } from '../quick-search/menu-backdrop.js';
-import { createScopePills, type ScopePills } from '../quick-search/scope-pills.js';
+import type { ScopePills } from '../quick-search/scope-pills.js';
+import { EXCLUDE_SUBMENU_ID, HIDDEN_SUBMENU_ID } from '../quick-search/submenu-ids.js';
 import type { UrlSearchState, UrlSync } from '../quick-search/url-sync.js';
 import { createUrlSync } from '../quick-search/url-sync.js';
 import { loadBiomeRules } from '../search/biomes.js';
 import { updateClearButtonVisibility } from '../search/index.js';
 import { collectItemNames, toExactQuery } from '../search/query.js';
-import { EMPTY_SCOPE, removeLastPill, type SearchSide } from '../search/scope.js';
+import { EMPTY_SCOPE, isScopeActive, removeLastPill, type SearchSide } from '../search/scope.js';
 import { collectShopLocations, collectShopSuggestions, type ShopLocation, type ShopSuggestion } from '../search/shop-filter.js';
 import { createTradeFilter } from '../search/trade-filter.js';
 import { searchScopeStore } from '../stores/index.js';
@@ -43,7 +45,7 @@ function getOriginKey(): string {
  * @returns The quick search; call `setup()` once the DOM is ready
  */
 export function createQuickSearch(app: App): QuickSearch {
-    let scopePills: ScopePills;
+    let scopePills: ScopePills | undefined;
     let urlSync: UrlSync;
     let wantAutocomplete: Autocomplete;
     let giveAutocomplete: Autocomplete;
@@ -54,10 +56,7 @@ export function createQuickSearch(app: App): QuickSearch {
             scope: searchScopeStore.get(),
         }),
         restore: (state) => { applySearchState(state, true); },
-        refreshMenus: () => {
-            wantAutocomplete.refresh();
-            giveAutocomplete.refresh();
-        },
+        refreshMenus,
     });
     // True while URL state is being applied, which runs its own search (or none before data loads)
     let applyingSearchState = false;
@@ -68,7 +67,9 @@ export function createQuickSearch(app: App): QuickSearch {
     let suggestionSource: { trades: readonly Trade[]; names: ReturnType<typeof collectItemNames> } | undefined;
     let shopSuggestionSource: { trades: readonly Trade[]; suggestions: readonly ShopSuggestion[] } | undefined;
     let shopLocationSource: { trades: readonly Trade[]; locations: readonly ShopLocation[] } | undefined;
+    const fieldMenus = loadOnceKeeping((): Promise<FieldMenuModule> => import('../quick-search/field-menu.js'));
     const excludeMenu = loadOnceKeeping(() => import('../quick-search/exclude-menu.js'));
+    const scopePillsModule = loadOnceKeeping(() => import('../quick-search/scope-pills.js'));
 
     /**
      * Item names for autocomplete, recomputed only when the trade list changes
@@ -168,9 +169,8 @@ export function createQuickSearch(app: App): QuickSearch {
         const scope = searchScopeStore.get();
         lastOriginKey = getOriginKey();
         if (scope.buyBiome !== undefined || scope.payBiome !== undefined) { loadBiomes(); }
-        scopePills.render();
-        wantAutocomplete.refresh();
-        giveAutocomplete.refresh();
+        renderPills();
+        refreshMenus();
         if (!applyingSearchState) { app.search.search(); }
     }
 
@@ -186,7 +186,7 @@ export function createQuickSearch(app: App): QuickSearch {
         // Also when the runtime loaded: an open Nearby submenu gets its rows
         wantAutocomplete.refresh();
         if (!searchScopeStore.get().nearby) { return; }
-        scopePills.render();
+        renderPills();
         // Before the first data load there is nothing to measure (and the loading message stays)
         if (moved && app.dataLoader.getAllTrades().length > 0) { app.search.search(); }
     }
@@ -199,12 +199,56 @@ export function createQuickSearch(app: App): QuickSearch {
         if (biomesRequested) { return; }
         biomesRequested = true;
         void loadBiomeRules().then(() => {
-            wantAutocomplete.refresh();
-            giveAutocomplete.refresh();
+            refreshMenus();
             const { buyBiome, payBiome } = searchScopeStore.get();
             // Re-rendering the rows would drop the keyboard focus, so only when the results change
             if (buyBiome !== undefined || payBiome !== undefined) { app.search.search(); }
         });
+    }
+
+    /**
+     * Draw the pill row. Its code loads on demand (ADR-021): the row stays
+     * hidden until a scope narrows the results.
+     */
+    function renderPills(): void {
+        if (!scopePills && !isScopeActive(searchScopeStore.get())) { return; }
+        scopePillsModule.use(({ createScopePills }) => {
+            if (scopePills) {
+                scopePills.render();
+                return;
+            }
+            // Drawn on creation
+            scopePills = createScopePills(getElement('scope-pills'), {
+                getScope: () => searchScopeStore.get(),
+                describeNearby: describeNearbyFilter,
+                setScope: (scope) => { searchScopeStore.set(scope); },
+                openMenu: openFieldMenu,
+                focusField: (side) => { getElement(side === 'buy' ? SEARCH_WANT_ID : SEARCH_GIVE_ID).focus(); },
+            });
+        }, () => { /* tried again at the next change of the scope */ });
+    }
+
+    /** Redraw both open field menus, e.g. once rows they wait for have loaded */
+    function refreshMenus(): void {
+        wantAutocomplete.refresh();
+        giveAutocomplete.refresh();
+    }
+
+    /**
+     * The field menus' rows (field-menu.ts, ADR-021), once loaded; the first
+     * call loads them and redraws the menus when they arrive
+     * @returns The module, or undefined while it loads
+     */
+    function getFieldMenus(): FieldMenuModule | undefined {
+        const module = fieldMenus.loaded();
+        if (!module) { loadFieldMenus(); }
+        return module;
+    }
+
+    /** Load the field menus' rows (once), and redraw the open menus when they arrive; the pills come with them */
+    function loadFieldMenus(): void {
+        fieldMenus.use(refreshMenus, () => { /* tried again when a menu opens */ });
+        scopePillsModule.load().catch(() => { /* tried again at the next change of the scope */ });
     }
 
     /**
@@ -219,17 +263,24 @@ export function createQuickSearch(app: App): QuickSearch {
     }
 
     /**
-     * Open a field's menu, or one of its submenus; a submenu of the lazy rows waits for them to load
+     * Open a field's menu, or one of its submenus; a submenu waits for the lazy rows it is in to load
      * @param side - Buying or Paying
      * @param submenuId - Submenu to open, if any
      */
     function openFieldMenu(side: SearchSide, submenuId?: string): void {
         const autocomplete = side === 'buy' ? wantAutocomplete : giveAutocomplete;
-        if (submenuId !== EXCLUDE_SUBMENU_ID && submenuId !== HIDDEN_SUBMENU_ID) {
-            autocomplete.openMenu(submenuId);
+        if (submenuId === undefined) {
+            autocomplete.openMenu();
             return;
         }
-        excludeMenu.use(() => { autocomplete.openMenu(submenuId); }, () => { autocomplete.openMenu(); });
+        const openRoot = (): void => { autocomplete.openMenu(); };
+        fieldMenus.use(() => {
+            if (submenuId !== EXCLUDE_SUBMENU_ID && submenuId !== HIDDEN_SUBMENU_ID) {
+                autocomplete.openMenu(submenuId);
+                return;
+            }
+            excludeMenu.use(() => { autocomplete.openMenu(submenuId); }, openRoot);
+        }, openRoot);
     }
 
     /** Set up the field menus, scope pills and URL sync (must run before data loads) */
@@ -260,17 +311,12 @@ export function createQuickSearch(app: App): QuickSearch {
             },
             toggleExcludedLens: (lens) => { searchScopeStore.toggleExcludedLens(lens); },
         };
-        wantAutocomplete = createAutocomplete(wantInput, () => getSuggestionNames('want'), recentSearches.withRecent(createFieldMenu('buy', menuDeps)));
-        giveAutocomplete = createAutocomplete(giveInput, () => getSuggestionNames('give'), recentSearches.withRecent(createFieldMenu('pay', menuDeps)));
+        const fieldMenu = (side: SearchSide): ReturnType<typeof createLazyFieldMenu> => recentSearches.withRecent(createLazyFieldMenu(side, menuDeps, getFieldMenus));
+        wantAutocomplete = createAutocomplete(wantInput, () => getSuggestionNames('want'), fieldMenu('buy'));
+        giveAutocomplete = createAutocomplete(giveInput, () => getSuggestionNames('give'), fieldMenu('pay'));
         recentSearches.watch([wantInput, giveInput], getElement('results'));
 
-        scopePills = createScopePills(getElement('scope-pills'), {
-            getScope: () => searchScopeStore.get(),
-            describeNearby: describeNearbyFilter,
-            setScope: (scope) => { searchScopeStore.set(scope); },
-            openMenu: openFieldMenu,
-            focusField: (side) => { getElement(side === 'buy' ? SEARCH_WANT_ID : SEARCH_GIVE_ID).focus(); },
-        });
+        renderPills();
         searchScopeStore.onChange(onScopeChanged);
         setupHiddenShops(() => {
             wantAutocomplete.refresh();
@@ -306,6 +352,7 @@ export function createQuickSearch(app: App): QuickSearch {
         searchItem,
         hasItemTrades,
         loadBiomes,
+        loadMenus: loadFieldMenus,
         setup: setupQuickSearch,
         getAutocomplete: kind => kind === 'want' ? wantAutocomplete : giveAutocomplete,
         searched: (resultCount) => {

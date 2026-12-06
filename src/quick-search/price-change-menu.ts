@@ -12,9 +12,7 @@ import { formatAvailableFrom, type TrendHistory, windowAvailableFrom } from '../
 import type { SearchScope } from '../search/scope.js';
 import type { FilterResult, PriceChange, PriceWindow, RowTrend, Trade } from '../types.js';
 import type { ActionSuggestion, MenuEntry, Submenu } from './menu-model.js';
-
-/** ID of the price change submenu, e.g. to open it from its pill */
-export const PRICE_CHANGE_SUBMENU_ID = 'price-change';
+import { PRICE_CHANGE_SUBMENU_ID } from './submenu-ids.js';
 
 /** Dependencies from the field menu */
 export interface PriceChangeMenuDeps {
