@@ -11,6 +11,7 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 import type { DirectiveResult } from 'lit-html/directive.js';
 import { keyed } from 'lit-html/directives/keyed.js';
 
+import { getEnchantmentLabel } from '../enchantments.js';
 import { formatName } from '../formatting.js';
 import { cleanLoreLine, isCosmeticEnchant } from '../item-facts.js';
 import { replaceContent } from '../rendering/render.js';
@@ -27,16 +28,6 @@ const DEFAULT_MIN_ITEM_SHOPS = 2;
 // ============================================================================
 // Formatting Helpers
 // ============================================================================
-
-/**
- * Format enchantment name for display (e.g., "minecraft:fire_aspect" -> "Fire aspect")
- * @param name - Raw enchantment identifier, with or without the `minecraft:` prefix
- * @returns Human-readable enchantment name with spaces and capitalised first letter
- */
-function formatEnchantmentName(name: string): string {
-    const plain = name.replace('minecraft:', '');
-    return plain.charAt(0).toUpperCase() + plain.slice(1).replaceAll('_', ' ');
-}
 
 /**
  * Group identical lore lines (shulker boxes list one line per stack)
@@ -76,9 +67,9 @@ function renderLore(lore: readonly string[] | undefined): TemplateResult | typeo
  */
 function renderEnchant(item: Readonly<Item>, name: string, level: number): TemplateResult {
     if (isCosmeticEnchant(item.type, name)) {
-        return html`<span class="trade-detail-enchant" title="${formatEnchantmentName(name)} ${level}: only makes the item glow">Glint effect</span>`;
+        return html`<span class="trade-detail-enchant" title="${getEnchantmentLabel(name, level)}: only makes the item glow">Glint effect</span>`;
     }
-    return html`<span class="trade-detail-enchant">${formatEnchantmentName(name)} ${level}</span>`;
+    return html`<span class="trade-detail-enchant">${getEnchantmentLabel(name, level)}</span>`;
 }
 
 /**
