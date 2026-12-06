@@ -7,7 +7,7 @@ import { blockConversionsStore } from '../stores/index.js';
 import { getTradeKey } from '../trade-key.js';
 import type { CartItem, Item, Trade } from '../types.js';
 import type { CurrencyGraph } from '../valuation/currency-graph.js';
-import type { RateSource } from './bulk-rates.js';
+import { createCurrencyTest, type RateSource } from './bulk-rates.js';
 import { applySwaps, type CheaperCart, type CheaperCartInput, countStops, findCheaperCart, getCartNeeds } from './cheaper-cart.js';
 
 beforeAll(() => {
@@ -75,10 +75,10 @@ const line = (trade: Trade, quantity: number): CartItem => ({ trade, quantity })
  * Compare a cart with the current trades
  * @param items - The cart
  * @param trades - The current trades; the cart's trades are looked up among them by key
- * @param options - Excluded trades
+ * @param options - Excluded trades, what counts as money
  * @returns The cheaper cart, if any
  */
-function compare(items: readonly CartItem[], trades: readonly Trade[], options: Pick<CheaperCartInput, 'isExcluded'> = {}): CheaperCart | undefined {
+function compare(items: readonly CartItem[], trades: readonly Trade[], options: Pick<CheaperCartInput, 'isCurrency' | 'isExcluded'> = {}): CheaperCart | undefined {
     const byKey = new Map(trades.map(trade => [getTradeKey(trade), trade]));
     return findCheaperCart({ ...options, items, trades, getTrade: key => byKey.get(key), rates: rates() });
 }
@@ -224,6 +224,22 @@ describe('findCheaperCart', () => {
         const dear = offer({ gives: [64, CARROT], takes: [64, 'EMERALD'], stock: 10 });
         const cheap = offer({ gives: [64, CARROT], takes: [16, 'EMERALD'], stock: 10 });
         expect(compare([line(dear, 1)], [dear, cheap], { isExcluded: trade => trade === cheap })).toBeUndefined();
+    });
+
+    test('suggests only offers paid in money, as the bulk planner does, unless the item is only sold for goods', () => {
+        const isCurrency = createCurrencyTest(['Emerald', 'Diamond']);
+        const dear = offer({ gives: [64, CARROT], takes: [64, 'EMERALD'], stock: 10 });
+        // 64 Sand is worth about 3 Emerald: the cheapest, but paid in goods
+        const inSand = offer({ gives: [64, CARROT], takes: [64, 'SAND'], stock: 10 });
+        const cheap = offer({ gives: [64, CARROT], takes: [32, 'EMERALD'], stock: 10 });
+        expect(suggestedOf(compare([line(dear, 1)], [dear, inSand, cheap]))).toEqual([[[inSand, 1]]]);
+        expect(suggestedOf(compare([line(dear, 1)], [dear, inSand, cheap], { isCurrency }))).toEqual([[[cheap, 1]]]);
+        expect(compare([line(dear, 1)], [dear, inSand], { isCurrency })).toBeUndefined();
+
+        // Nobody sells quartz for money: the cheaper goods offer is still suggested
+        const dearGoods = offer({ gives: [64, 'QUARTZ'], takes: [640, 'SAND'], stock: 10 });
+        const cheapGoods = offer({ gives: [64, 'QUARTZ'], takes: [64, 'SAND'], stock: 10 });
+        expect(suggestedOf(compare([line(dearGoods, 1)], [dearGoods, cheapGoods], { isCurrency }))).toEqual([[[cheapGoods, 1]]]);
     });
 
     test('never suggests the shops the player hid, but the next cheapest', () => {

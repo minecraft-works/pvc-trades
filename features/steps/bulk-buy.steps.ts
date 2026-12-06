@@ -127,7 +127,7 @@ When('I show the plan\'s shop {string} on the map', async ({ page }, shopName: s
     await expect(page.locator('#map-dialog')).toBeVisible();
 });
 
-Then('the cart holds the trade {string} {int} times', async ({ page }, description: string, times: number) => {
+Then('the cart holds the trade {string} {int} time(s)', async ({ page }, description: string, times: number) => {
     const offer = parseOffer(description);
     await expect.poll(() => cartQuantity(page, offer)).toBe(times);
 });

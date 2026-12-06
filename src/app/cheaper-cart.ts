@@ -4,7 +4,8 @@
  * the comparison, the planner and the currency graph stay out of the initial
  * bundle (ADR-021).
  *
- * Shops the player hid are never suggested (ADR-042).
+ * Shops the player hid are never suggested (ADR-042), and offers paid in
+ * goods only for an item nobody sells for money, as in the bulk buy planner.
  * Nothing is compared before the data is current (`whenFresh()`): the
  * service worker's stored copy may be days old, and a swap made from it
  * would put trades in the cart that are gone or dearer. From then on it
@@ -14,10 +15,12 @@
  * @module app/cheaper-cart
  */
 
-import { NO_RATES } from '../bulk/bulk-rates.js';
+import { createCurrencyTest, NO_RATES } from '../bulk/bulk-rates.js';
 import { createCheaperCartNotice } from '../cart/cheaper-cart-notice.js';
 import { DIALOG_IDS } from '../constants.js';
 import { cartStore } from '../stores/index.js';
+import type { Item } from '../types.js';
+import { getCoreCurrencies } from '../valuation/currency-graph.js';
 import type { App } from './app.js';
 import { isHiddenTrade, whenHiddenShopsKnown } from './hidden-shops-setup.js';
 import { getRestoredValuation } from './restored-valuation.js';
@@ -43,12 +46,19 @@ function isCartTabShown(): boolean {
  * @returns What compares the cart again soon
  */
 function createNotice(app: App): () => void {
+    let isCurrency: ((item: Readonly<Item>) => boolean) | undefined;
+    // Only called once the data is current, so the core currencies are read
+    const isMoney = (item: Readonly<Item>): boolean => {
+        isCurrency ??= createCurrencyTest(getCoreCurrencies());
+        return isCurrency(item);
+    };
     const notice = createCheaperCartNotice({
         getTrades: () => app.dataLoader.getAllTrades(),
         getTrade: key => app.dataLoader.getTradeByKey(key),
         getRates: () => getRestoredValuation(app.dataLoader.getPriceTables()) ?? NO_RATES,
         renderCart: () => { app.cart.renderCartDialog(); },
         isExcluded: isHiddenTrade,
+        isCurrency: isMoney,
     });
     let fresh = false;
     let scheduled = false;
