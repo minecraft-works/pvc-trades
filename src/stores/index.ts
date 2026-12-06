@@ -11,9 +11,6 @@ export { favoritesStore } from './favorites-store.js';
 export { navigationStore } from './navigation-store.js';
 export { searchScopeStore } from './search-scope-store.js';
 
-// Player interpolation
-export { playerPositionService } from './player-position-service.js';
-
 // Configuration stores
 export { blockConversionsStore, loadFixedRatios } from './block-conversions-store.js';
 export { getConfig, loadConfig } from './config-store.js';
