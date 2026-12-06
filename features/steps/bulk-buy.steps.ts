@@ -35,13 +35,15 @@ function shop(index: number, gives: readonly [number, string], takes: readonly [
 
 const dialog = (page: Page): Locator => page.locator(DIALOG);
 
-Given('shops sell golden carrots in lots of different sizes, one of them with a full chest', async ({ page }) => {
+Given('shops sell golden carrots in lots of different sizes, one with a full chest and one for cobblestone', async ({ page }) => {
     const data = {
         data: [
             shop(1, [32, 'GOLDEN_CARROT'], [1, 'EMERALD_BLOCK'], 2),
             shop(2, [16, 'GOLDEN_CARROT'], [9, 'EMERALD'], 10),
             // 54 stacks: every slot of a double chest, so it cannot take the payment (ADR-038)
             shop(3, [64, 'GOLDEN_CARROT'], [1, 'EMERALD'], 54),
+            // Paid in goods: the planner skips it while shops take currency
+            shop(4, [64, 'GOLDEN_CARROT'], [1, 'COBBLESTONE'], 10),
         ],
     };
     await setupColoredTileMocks(page);

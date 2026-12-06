@@ -20,7 +20,7 @@ import { isTradable } from '../library.js';
 import { icon } from '../rendering/icons.js';
 import { showToast } from '../rendering/toast.js';
 import { cartStore } from '../stores/index.js';
-import type { Trade } from '../types.js';
+import type { Item, Trade } from '../types.js';
 import { toBaseUnit } from '../valuation/item-identity.js';
 import { getBlockOf } from '../valuation/rate-presentation.js';
 import { BASE_CURRENCY } from '../valuation/valuation-model.js';
@@ -44,6 +44,8 @@ export interface BulkDialogDeps {
     readonly isHidden: (trade: Readonly<Trade>) => boolean;
     /** Exchange rates of the current shop data, undefined before the first load */
     readonly getRates: () => RateSource | undefined;
+    /** What counts as money in a cost (`createCurrencyTest`): offers paid in goods are only used when nothing else sells the item */
+    readonly isCurrency: (item: Readonly<Item>) => boolean;
     /** Open the cart on its Route tab */
     readonly showRoute: () => void;
     /** Show a shop on the map, over the dialog */
@@ -229,7 +231,7 @@ export function createBulkDialog(deps: BulkDialogDeps): BulkDialog {
         // Offers in different currencies are ranked in the one most of them are paid in
         const [reference = BASE_CURRENCY] = rankReferenceCurrencies(trades.filter(trade => isTradable(trade) && !deps.isHidden(trade)), rates);
         const amount = toItemCount(parseBulkAmount(current.amount), current.unit, current.item.type);
-        const planned = planBulkPurchase([{ amount, item: current.item.name, stack: current.item.stack }], trades, createCurrencyConverter(rates, reference), { isHidden: deps.isHidden });
+        const planned = planBulkPurchase([{ amount, item: current.item.name, stack: current.item.stack }], trades, createCurrencyConverter(rates, reference), { isHidden: deps.isHidden, isCurrency: deps.isCurrency });
         const focusAmount = globalThis.matchMedia('(pointer: fine)').matches;
         return { plan: planned, view: { amount, focusAmount, plan: planned, title: describeBulkItem(current.item, trades) } };
     }

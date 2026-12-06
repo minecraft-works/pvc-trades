@@ -4,7 +4,7 @@ Feature: Buy in bulk
   So that the app picks the cheapest shops and fills my cart for the route
 
   Background:
-    Given shops sell golden carrots in lots of different sizes, one of them with a full chest
+    Given shops sell golden carrots in lots of different sizes, one with a full chest and one for cobblestone
     When I search for "Golden carrot" in the want field
     And I press "Escape"
 
@@ -18,7 +18,7 @@ Feature: Buy in bulk
     Then the bulk buy amount is 2 stacks, "= 128 items"
     And the plan buys from "Carrot shop 1" for "2 Emerald block", "2 × 1 · gets 64"
     And the plan buys from "Carrot shop 2" for "36 Emerald", "4 × 9 · gets 64"
-    And the plan says "1 offer skipped" because of "Skipped: 1 full chest"
+    And the plan says "2 offers skipped" because of "Skipped: 1 paid in goods, not currency, 1 full chest"
     And the bulk buy footer reads "128 Golden carrot · 2 shops" for "6 Emerald block"
     When I add the plan to the cart
     Then the cart holds the trade "32 Golden carrot for 1 Emerald block" 2 times

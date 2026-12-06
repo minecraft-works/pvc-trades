@@ -45,12 +45,16 @@ touch and few words:
   shows what it comes to ("= 128 items"). With a fine pointer the field
   takes the focus; on a touch screen the body does, so no keyboard covers
   the plan.
-- The **plan** is redrawn on every change: one compact row per shop (its
-  trades at that location together), the shop name with its owner under
-  it, which opens the shop on the map over the dialog (the single-shop
-  entry route stops use); on the right what it costs in the trades' own
-  currencies, with "purchases × price" and, when a purchase is a lot,
-  what it gets ("2 × 7 · gets 128"). A shortfall is one warning line
+- The **plan** is redrawn on every change: one compact row per shop
+  location (its trades there together: several lots or prices show their
+  cost summed per currency and "2 lots"). The shop name has its owner
+  muted under it (no icon; the coordinates for a shop without an owner,
+  nothing when the owner is its only name, and the X, Z added when a
+  chain with the same name and owner appears in several places); it opens
+  the shop on the map over the dialog (the single-shop entry route stops
+  use). On the right what it costs in the trades' own currencies, with
+  "purchases × price" and, when a purchase is a lot, what it gets
+  ("2 × 7 · gets 128"). A shortfall is one warning line
   above the rows ("Only 3 for sale right now"); left-out offers one muted
   line ("2 offers skipped", the reasons in its tooltip).
 - The **footer** sums the plan up ("2 Elytra · 2 shops" and the total, see
@@ -84,6 +88,18 @@ An offer is a trade that:
   (ADR-038). Full chests are counted and reported, sold-out trades are not;
 - has a cost that can be priced in the reference currency (section 3).
   Offers without a rate are counted and reported;
+- in the dialog, is **paid in currency**: every cost item is a core
+  currency (`core_currencies.json`, plain, as its block or an unnamed
+  shulker box of it, `getCoreCurrencies()`) or an item of the Admin
+  Currency or Community Currency lens (ADR-023: coins, certificates,
+  tickets), as `createCurrencyTest()` (`bulk/bulk-rates.ts`) tells it and
+  `planBulkPurchase(…, { isCurrency })` applies it. Offers paid in goods
+  (58,752 Cobblestone, a box of logs, hay blocks) fill a need nobody wants
+  to pay that way and turned a diamond plan into nine currencies; they are
+  counted with the skipped offers ("paid in goods, not currency"). When no
+  offer of the item is paid in currency, the plan uses them after all and
+  one muted line says so, so a barter-only item still gets a plan. The
+  cheaper cart (section 6) passes no test, so it still weighs every offer;
 - is not in a shop the player hid (ADR-042): `planBulkPurchase(…, { isHidden })`
   leaves those out before anything is counted, and the dialog waits for
   `whenHiddenShopsKnown()` before its first plan.

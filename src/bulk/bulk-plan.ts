@@ -18,6 +18,10 @@
  * × amount among them, as chest-space.ts counts it, and every purchase takes
  * its amount from it. Needs are planned in order and share those piles.
  *
+ * Given what counts as money (`isCurrency`, bulk-rates.ts), offers paid in
+ * goods (logs, cobblestone, a shulker box of hay) are left out and counted,
+ * unless no offer of the item is paid in money: then they are all there is.
+ *
  * Travel is not weighed: the plan is the cheapest, wherever the shops are.
  * Shops the player hid (ADR-042) are left out, as if they had no trades.
  *
@@ -28,10 +32,10 @@ import { getStackKey } from '../chest-space.js';
 import { isTradable } from '../library.js';
 import { isAdminShop } from '../search/shop-filter.js';
 import { getTradeKey } from '../trade-key.js';
-import type { Trade } from '../types.js';
+import type { Item, Trade } from '../types.js';
 import { type ItemComponent, toBaseUnit } from '../valuation/item-identity.js';
 import { getSoldStack, toItemKey, toPlainKey } from './bulk-item.js';
-import { convertCost, type CurrencyConverter, getCostComponents } from './bulk-rates.js';
+import { convertCost, type CurrencyConverter, getCostComponents, isPaidInCurrency } from './bulk-rates.js';
 
 /** Relative difference below which two costs count as equal */
 const COST_TOLERANCE = 1e-9;
@@ -40,6 +44,12 @@ const COST_TOLERANCE = 1e-9;
 export interface BulkPlanOptions {
     /** Trades never to use or count, e.g. in shops the player hid (ADR-042) */
     readonly isHidden?: ((trade: Readonly<Trade>) => boolean) | undefined;
+    /**
+     * What counts as money in a cost (`createCurrencyTest`): offers paid in
+     * anything else are only used for an item no offer sells for money.
+     * Without it every offer counts.
+     */
+    readonly isCurrency?: ((item: Readonly<Item>) => boolean) | undefined;
 }
 
 /** Something to buy */
@@ -90,6 +100,10 @@ export interface BulkNeedPlan {
     readonly unpriced: number;
     /** Offers left out because the shop's chest is full (ADR-038) */
     readonly chestFull: number;
+    /** Offers left out because they are paid in goods, not money (`BulkPlanOptions.isCurrency`) */
+    readonly paidInGoods: number;
+    /** No offer is paid in money, so the plan uses the ones paid in goods */
+    readonly goodsOnly: boolean;
 }
 
 /** A plan for a list of needs */
@@ -209,6 +223,8 @@ interface OfferSet {
     readonly offers: readonly Offer[];
     readonly unpriced: number;
     readonly chestFull: number;
+    readonly paidInGoods: number;
+    readonly goodsOnly: boolean;
 }
 
 /**
@@ -241,11 +257,12 @@ function toOffer(trade: Trade, units: number, converter: CurrencyConverter, pile
  * @param trades - All trades
  * @param key - The item's identity ({@link getNeedKey})
  * @param converter - Converter into the reference currency
+ * @param isCurrency - What counts as money; without it every offer counts
  * @returns Offers and the counts of those left out
  */
-function findOffers(trades: readonly Trade[], key: string, converter: CurrencyConverter): OfferSet {
+function findOffers(trades: readonly Trade[], key: string, converter: CurrencyConverter, isCurrency: BulkPlanOptions['isCurrency']): OfferSet {
     const offers: Offer[] = [];
-    let unpriced = 0;
+    const unpriced: Trade[] = [];
     let chestFull = 0;
     const matching = trades.filter(trade => getUnitsOf(trade, key) > 0);
     const pileSizes = getPileSizes(matching);
@@ -255,11 +272,32 @@ function findOffers(trades: readonly Trade[], key: string, converter: CurrencyCo
             chestFull++;
         } else if (units > 0) {
             const offer = toOffer(trade, units, converter, pileSizes);
-            if (offer) { offers.push(offer); } else { unpriced++; }
+            if (offer) { offers.push(offer); } else { unpriced.push(trade); }
         }
     }
-    offers.sort(compareOffers);
-    return { offers, unpriced, chestFull };
+    return { chestFull, ...preferCurrency(offers, unpriced, isCurrency) };
+}
+
+/**
+ * The offers paid in currency, cheapest per unit first; all of them when
+ * none is, so an item only sold for goods still gets a plan. An offer paid
+ * in goods without a rate counts as paid in goods, the reason that matters.
+ * @param offers - Priced offers
+ * @param unpriced - Trades whose cost has no rate
+ * @param isCurrency - What counts as money; without it every offer counts
+ * @returns The offers to plan with, and how many are left out for being paid in goods or without a rate
+ */
+function preferCurrency(offers: readonly Offer[], unpriced: readonly Trade[], isCurrency: BulkPlanOptions['isCurrency']): Omit<OfferSet, 'chestFull'> {
+    const paid = isCurrency ? offers.filter(offer => isPaidInCurrency(offer.trade, isCurrency)) : offers;
+    const goodsOnly = paid.length === 0 && offers.length > 0;
+    const used = goodsOnly ? offers : paid;
+    const unpricedGoods = isCurrency && !goodsOnly ? unpriced.filter(trade => !isPaidInCurrency(trade, isCurrency)).length : 0;
+    return {
+        goodsOnly,
+        offers: used.toSorted(compareOffers),
+        paidInGoods: offers.length - used.length + unpricedGoods,
+        unpriced: unpriced.length - unpricedGoods,
+    };
 }
 
 /**
@@ -337,14 +375,15 @@ function isBetter(a: Fill, b: Fill): boolean {
  * @param trades - All trades
  * @param converter - Converter into the reference currency
  * @param piles - Items left per pile, before this need
+ * @param isCurrency - What counts as money
  * @returns The need's plan, and the piles after it
  */
-function planNeed(need: BulkNeed, trades: readonly Trade[], converter: CurrencyConverter, piles: Piles): { readonly plan: BulkNeedPlan; readonly piles: Piles } {
+function planNeed(need: BulkNeed, trades: readonly Trade[], converter: CurrencyConverter, piles: Piles, isCurrency: BulkPlanOptions['isCurrency']): { readonly plan: BulkNeedPlan; readonly piles: Piles } {
     const amount = Number.isFinite(need.amount) ? Math.max(0, Math.ceil(need.amount)) : 0;
     // An exact stack counts in stacks of itself; a plain item in base units (a Diamond block is 9 Diamond)
     const base = need.stack === undefined ? toBaseUnit(toItemKey(need.item), 1) : { name: need.item, amount: 1 };
     const wanted = amount * base.amount;
-    const { offers, unpriced, chestFull } = findOffers(trades, getNeedKey(need), converter);
+    const { offers, unpriced, chestFull, paidInGoods, goodsOnly } = findOffers(trades, getNeedKey(need), converter, isCurrency);
     const { picks } = fill(offers, piles, 0, wanted);
 
     let after = piles;
@@ -361,7 +400,7 @@ function planNeed(need: BulkNeed, trades: readonly Trade[], converter: CurrencyC
     });
     const received = lines.reduce((sum, line) => sum + line.purchases * line.unitsPerPurchase, 0);
     const plan: BulkNeedPlan = {
-        need, lines, wanted, received, unpriced, chestFull,
+        need, lines, wanted, received, unpriced, chestFull, paidInGoods, goodsOnly,
         name: capitalize(base.name),
         unitSize: base.amount,
         shortfall: Math.max(0, wanted - received),
@@ -403,7 +442,7 @@ export function findTradesSelling(trades: readonly Trade[], items: readonly Pick
  * @param needs - Items and amounts, e.g. a schematic's material list
  * @param trades - All trades
  * @param converter - Converter into the reference currency (bulk-rates.ts)
- * @param options - Trades to leave out
+ * @param options - Trades to leave out, and what counts as money
  * @returns The plan: trades and purchases per need, totals per currency and in the reference currency
  *
  * @example
@@ -411,11 +450,11 @@ export function findTradesSelling(trades: readonly Trade[], items: readonly Pick
  * plan.needs[0].lines; // [{ trade, purchases: 2, unitsPerPurchase: 64, … }]
  */
 export function planBulkPurchase(needs: readonly BulkNeed[], trades: readonly Trade[], converter: CurrencyConverter, options: BulkPlanOptions = {}): BulkPlan {
-    const { isHidden } = options;
+    const { isHidden, isCurrency } = options;
     const usable = isHidden ? trades.filter(trade => !isHidden(trade)) : trades;
     let piles: Piles = new Map();
     const planned = needs.map((need) => {
-        const result = planNeed(need, usable, converter, piles);
+        const result = planNeed(need, usable, converter, piles, isCurrency);
         piles = result.piles;
         return result.plan;
     });

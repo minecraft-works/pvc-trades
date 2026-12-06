@@ -343,7 +343,7 @@ export function getStackTypes(item: Readonly<Item>): readonly string[] {
  * @param lens - Lens to check
  * @returns True if the stack is in the lens
  */
-function isStackInLens(item: Readonly<Item>, lens: Lens): boolean {
+export function isStackInLens(item: Readonly<Item>, lens: Lens): boolean {
     const named = getNamedItemLens(item);
     if (named !== undefined) { return named === lens.id; }
     if (LENS_RULES[lens.id].namedBundles === true && isNamedBundle(item)) { return true; }
