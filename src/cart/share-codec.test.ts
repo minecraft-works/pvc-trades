@@ -5,6 +5,9 @@ import { decodeShare, encodeShare, type SharePayload } from './share-codec.js';
 import { SHARE } from './share-limits.js';
 
 const KEY = '100,64,-200,overworld,Elytra,Diamond|1:12';
+// Each property run compresses and inflates through streams; under a parallel coverage run (npm run check)
+// the CPU is shared with the linters, so the properties get more time than the 5 s default
+const PROPERTY_TIMEOUT_MS = 30_000;
 const CART: SharePayload = { i: [[KEY, 2], ['0,64,0,the_nether,Gold ingot,Emerald|8:1', 1]] };
 
 function toBase64Url(bytes: Uint8Array): string {
@@ -142,7 +145,7 @@ describe('decodeShare rejects', () => {
     });
 });
 
-describe('properties', () => {
+describe('properties', { timeout: PROPERTY_TIMEOUT_MS }, () => {
     const key = fc.string({ maxLength: SHARE.MAX_KEY_CHARS });
     const item = fc.tuple(key, fc.integer({ min: 1, max: SHARE.MAX_QUANTITY }));
     const payload = fc.record({
