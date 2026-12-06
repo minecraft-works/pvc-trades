@@ -24,3 +24,13 @@ Feature: Search by enchantment
   @search @enchantments
   Scenario: Enchantments show abbreviated without a search
     Then the "Diamond Sword" trade should show the enchantments "Sharp V · Unb III"
+
+  @search @enchantments
+  Scenario: A level must be the enchantment's own level
+    When I search for "unbreaking i" in the want field
+    Then I should see "No trades found" message
+
+  @enchantments @trade-details
+  Scenario: The item details write enchantments like the badge
+    When I open the details of the enchanted diamond sword
+    Then the details should list the enchantments "Sharpness V" and "Unbreaking III"

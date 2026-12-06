@@ -167,12 +167,13 @@ export interface Shop {
 export interface TradeEnchantment {
     /** Identifier without `minecraft:`, e.g. `unbreaking` */
     readonly id: string;
+    readonly level: number;
     /** As the game shows it, e.g. `Unbreaking III` */
     readonly label: string;
     /** Abbreviated for the trade table, e.g. `Unb III` */
     readonly short: string;
-    /** Lowercase text the search matches, e.g. `unbreaking 3 unbreaking iii` */
-    readonly text: string;
+    /** Lowercase name without spaces that the search matches, e.g. `fireprotection` */
+    readonly searchName: string;
 }
 
 export interface Trade {
@@ -189,14 +190,9 @@ export interface Trade {
     readonly costText: string;
     /** Lowercase facts from the result's lore (size, world) that search also matches */
     readonly loreText: string;
-    /**
-     * Lowercase search text of the result's enchantments (`TradeEnchantment.text`
-     * joined); empty or missing when it has none
-     */
-    readonly enchantText?: string | undefined;
     /** Real enchantments of the result, labelled in the shop data worker */
     readonly enchantments?: readonly TradeEnchantment[] | undefined;
-    /** Real enchantments of the cost items; their search text is part of `costText` */
+    /** Real enchantments of the cost items */
     readonly costEnchantments?: readonly TradeEnchantment[] | undefined;
     readonly shulkerItems: readonly ShulkerItem[] | undefined;
     readonly resultName: string;

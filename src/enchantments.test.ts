@@ -4,7 +4,7 @@
 
 import { describe, expect, test } from 'vitest';
 
-import { describeEnchantments, getEnchantmentName } from './enchantments.js';
+import { describeEnchantments, getEnchantmentLabel, getEnchantmentName } from './enchantments.js';
 import type { Item } from './types.js';
 
 const ELYTRA: Item = { type: 'ELYTRA', name: '', amount: 1, enchant: { 'minecraft:unbreaking': 3, 'minecraft:mending': 1 } };
@@ -15,8 +15,8 @@ const labels = (item: Item): readonly string[] => describeEnchantments([item]).m
 describe('describeEnchantments', () => {
     test('labels the enchantments of gear, without the namespace and sorted', () => {
         expect(describeEnchantments([ELYTRA])).toEqual([
-            { id: 'mending', label: 'Mending', short: 'Mending', text: 'mending 1 mending i' },
-            { id: 'unbreaking', label: 'Unbreaking III', short: 'Unb III', text: 'unbreaking 3 unbreaking iii' },
+            { id: 'mending', level: 1, label: 'Mending', short: 'Mending', searchName: 'mending' },
+            { id: 'unbreaking', level: 3, label: 'Unbreaking III', short: 'Unb III', searchName: 'unbreaking' },
         ]);
     });
 
@@ -46,7 +46,7 @@ describe('describeEnchantments', () => {
 
     test('writes levels above X in digits', () => {
         expect(describeEnchantments([gear('DIAMOND_PICKAXE', { efficiency: 255 })])).toEqual([
-            { id: 'efficiency', label: 'Efficiency 255', short: 'Eff 255', text: 'efficiency 255 efficiency 255' },
+            { id: 'efficiency', level: 255, label: 'Efficiency 255', short: 'Eff 255', searchName: 'efficiency' },
         ]);
         expect(labels(gear('DIAMOND_PICKAXE', { efficiency: 10 }))).toEqual(['Efficiency X']);
     });
@@ -54,6 +54,19 @@ describe('describeEnchantments', () => {
     test('lists the enchantments of several items in turn', () => {
         const sword = gear('DIAMOND_SWORD', { 'minecraft:vanishing_curse': 1 });
         expect(describeEnchantments([sword, ELYTRA]).map(enchantment => enchantment.short)).toEqual(['Curse of Vanishing', 'Mending', 'Unb III']);
+    });
+});
+
+describe('getEnchantmentLabel', () => {
+    test('writes any enchantment like the game, with or without namespace', () => {
+        expect(getEnchantmentLabel('minecraft:fire_aspect', 2)).toBe('Fire Aspect II');
+        expect(getEnchantmentLabel('minecraft:loyalty', 10)).toBe('Loyalty X');
+        expect(getEnchantmentLabel('minecraft:infinity', 69)).toBe('Infinity 69');
+        expect(getEnchantmentLabel('silk_touch', 1, 'short')).toBe('Silk');
+    });
+
+    test('gives a search name without spaces', () => {
+        expect(describeEnchantments([gear('DIAMOND_BOOTS', { 'minecraft:fire_protection': 4 })])[0]?.searchName).toBe('fireprotection');
     });
 });
 

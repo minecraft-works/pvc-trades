@@ -19,3 +19,7 @@ Then('{string} should be marked in its enchantments', async ({ page }, marked: s
 Then('its enchantments tooltip should be {string}', async ({ page }, title: string) => {
     await expect(page.locator(ENCHANTS_SELECTOR).first()).toHaveAttribute('title', title);
 });
+
+Then('the details should list the enchantments {string} and {string}', async ({ page }, first: string, second: string) => {
+    await expect(page.locator('.trade-detail-enchant')).toHaveText([first, second]);
+});
