@@ -34,6 +34,8 @@ import { CartItemArraySchema } from '../types.js';
  */
 class CartStore {
     private _items: CartItem[] = [];
+    /** The items by trade key (the first one for a key), so lookups don't scan the cart or rebuild keys */
+    private _index = new Map<string, CartItem>();
     private _onChangeCallbacks: (() => void)[] = [];
 
     // ========================================================================
@@ -82,12 +84,14 @@ class CartStore {
      */
     add(trade: Trade): void {
         const key = getTradeKey(trade);
-        const existing = this._items.find(item => getTradeKey(item.trade) === key);
+        const existing = this._index.get(key);
 
         if (existing) {
             existing.quantity++;
         } else {
-            this._items.push({ trade, quantity: 1 });
+            const item: CartItem = { trade, quantity: 1 };
+            this._items.push(item);
+            this._index.set(key, item);
         }
 
         this._save();
@@ -101,6 +105,7 @@ class CartStore {
     remove(trade: Trade): void {
         const key = getTradeKey(trade);
         this._items = this._items.filter(item => getTradeKey(item.trade) !== key);
+        this._index.delete(key);
         this._save();
         this._notifyChange();
     }
@@ -111,8 +116,7 @@ class CartStore {
      * @param delta Amount to add (can be negative)
      */
     updateQuantity(trade: Trade, delta: number): void {
-        const key = getTradeKey(trade);
-        const item = this._items.find(cartItem => getTradeKey(cartItem.trade) === key);
+        const item = this._index.get(getTradeKey(trade));
 
         if (item) {
             item.quantity = Math.max(0, item.quantity + delta);
@@ -127,8 +131,7 @@ class CartStore {
      * @param quantity - New quantity (clamped to zero minimum)
      */
     setQuantity(trade: Trade, quantity: number): void {
-        const key = getTradeKey(trade);
-        const item = this._items.find(cartItem => getTradeKey(cartItem.trade) === key);
+        const item = this._index.get(getTradeKey(trade));
 
         if (item) {
             item.quantity = Math.max(0, quantity);
@@ -143,8 +146,7 @@ class CartStore {
      * @returns Matching cart item, or undefined if not in cart
      */
     find(trade: Trade): CartItem | undefined {
-        const key = getTradeKey(trade);
-        return this._items.find(item => getTradeKey(item.trade) === key);
+        return this._index.get(getTradeKey(trade));
     }
 
     /**
@@ -153,8 +155,7 @@ class CartStore {
      * @returns True if the trade is in the cart
      */
     has(trade: Trade): boolean {
-        const key = getTradeKey(trade);
-        return this._items.some(item => getTradeKey(item.trade) === key);
+        return this._index.has(getTradeKey(trade));
     }
 
     /**
@@ -165,7 +166,7 @@ class CartStore {
     cleanupZeroQuantity(): boolean {
         const hadZeroItems = this._items.some(item => item.quantity === 0);
         if (hadZeroItems) {
-            this._items = this._items.filter(item => item.quantity > 0);
+            this._setItemsAndIndex(this._items.filter(item => item.quantity > 0));
             this._save();
             this._notifyChange();
         }
@@ -177,7 +178,7 @@ class CartStore {
      * @param items - The new cart contents
      */
     replaceAll(items: readonly CartItem[]): void {
-        this._items = items.map(({ trade, quantity }) => ({ trade, quantity }));
+        this._setItemsAndIndex(items.map(({ trade, quantity }) => ({ trade, quantity })));
         this._save();
         this._notifyChange();
     }
@@ -186,7 +187,7 @@ class CartStore {
      * Clear the entire cart
      */
     clear(): void {
-        this._items = [];
+        this._setItemsAndIndex([]);
         this._save();
         this._notifyChange();
     }
@@ -205,13 +206,26 @@ class CartStore {
                 const parsed: unknown = JSON.parse(stored);
                 const result = CartItemArraySchema.safeParse(parsed);
                 if (result.success) {
-                    this._items = result.data as unknown as CartItem[];
+                    this._setItemsAndIndex(result.data as unknown as CartItem[]);
                 }
             }
         } catch {
-            this._items = [];
+            this._setItemsAndIndex([]);
         }
         this._notifyChange();
+    }
+
+    /**
+     * Replace the items and rebuild the key index; every wholesale change goes through here
+     * @param items - The new items
+     */
+    private _setItemsAndIndex(items: CartItem[]): void {
+        this._items = items;
+        this._index = new Map();
+        for (const item of items) {
+            const key = getTradeKey(item.trade);
+            if (!this._index.has(key)) { this._index.set(key, item); }
+        }
     }
 
     /**
@@ -258,21 +272,12 @@ class CartStore {
     // ========================================================================
 
     /**
-     * Get direct reference to items array (for testing/migration)
-     * @internal
-     * @returns Direct reference to the internal cart items array
-     */
-    _getItemsRef(): CartItem[] {
-        return this._items;
-    }
-
-    /**
      * Set items directly (for testing/migration)
      * @param items - Array of cart items to set directly
      * @internal
      */
     _setItems(items: CartItem[]): void {
-        this._items = items;
+        this._setItemsAndIndex(items);
         this._notifyChange();
     }
 
@@ -281,7 +286,7 @@ class CartStore {
      * @internal
      */
     _reset(): void {
-        this._items = [];
+        this._setItemsAndIndex([]);
         this._onChangeCallbacks = [];
     }
 }

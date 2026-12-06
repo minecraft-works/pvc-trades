@@ -4,7 +4,7 @@
 
 import { describe, expect, test } from 'vitest';
 
-import { getRegex, highlightSegments, matchesQuery } from './text-match.js';
+import { createQueryMatcher, getRegex, highlightSegments, matchesQuery } from './text-match.js';
 
 const EMERALD_LOWER = 'emerald';
 const DIAMOND_LOWER = 'diamond';
@@ -45,6 +45,22 @@ describe('matchesQuery', () => {
 
     test('no separator matches text with space', () => {
         expect(matchesQuery(COOKED_BEEF, COOKED_BEEF_NO_SPACE)).toBe(true);
+    });
+});
+
+describe('createQueryMatcher', () => {
+    test('one matcher judges many texts like matchesQuery, ignoring case', () => {
+        const matches = createQueryMatcher('Golden_Apple');
+        for (const text of ['Golden Apple', 'enchanted GOLDEN apple', 'apple of gold', 'golden_apple', 'Apple']) {
+            expect(matches(text)).toBe(matchesQuery(text, 'Golden_Apple'));
+        }
+        expect(matches('Golden Apple')).toBe(true);
+        expect(matches('Apple')).toBe(false);
+    });
+
+    test('matches words in any order and an empty query matches everything', () => {
+        expect(createQueryMatcher('apple golden')('Golden Apple')).toBe(true);
+        expect(createQueryMatcher('')('anything')).toBe(true);
     });
 });
 
