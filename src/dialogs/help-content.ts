@@ -171,6 +171,7 @@ const KEYS: HelpSection = {
         { sample: keys('+'), name: 'Plus', text: 'Add the row to the cart' },
         { sample: keys('Shift', 'F10'), name: 'Shift F10', text: 'Row menu (or the Menu key)' },
         { sample: keys('Esc'), name: 'Escape', text: 'Back to the search; clears it; closes a dialog' },
+        { sample: keys('?'), name: 'Question mark', text: 'This help' },
     ],
 };
 

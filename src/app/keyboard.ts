@@ -1,6 +1,6 @@
 /**
  * Global keyboard shortcuts: / and Ctrl+F focus the search, Ctrl+Shift+X
- * swaps the search fields, Alt+1…4 toggle the trade filters.
+ * swaps the search fields, Alt+1…4 toggle the trade filters, ? opens the help.
  *
  * @module app/keyboard
  */
@@ -8,6 +8,7 @@
 import { handleFilterShortcut } from '../quick-search/scope-pills.js';
 import { searchScopeStore } from '../stores/index.js';
 import { focusSearchField, getElement, SEARCH_WANT_ID } from './dom.js';
+import { openHelpDialog } from './help-setup.js';
 import { swapSearchFields } from './search-setup.js';
 
 /**
@@ -33,11 +34,28 @@ function isSlashSearchShortcut(event: KeyboardEvent): boolean {
         && !isTextEntryTarget(event.target) && !document.querySelector('dialog[open]');
 }
 
-/** Register global keyboard shortcuts (/ and Ctrl+F search focus, Ctrl+Shift+X swap, Alt+1…4 trade filters) */
+/**
+ * "?" opens the help from anywhere outside text fields and dialogs. Shift is
+ * allowed: most layouts need it to type "?".
+ * @param event - Keydown event
+ * @returns True if the event is the "?" shortcut
+ */
+function isHelpShortcut(event: KeyboardEvent): boolean {
+    const hasModifier = event.ctrlKey || event.metaKey || event.altKey;
+    return event.key === '?' && !hasModifier
+        && !isTextEntryTarget(event.target) && !document.querySelector('dialog[open]');
+}
+
+/** Register global keyboard shortcuts (/ and Ctrl+F search focus, Ctrl+Shift+X swap, Alt+1…4 trade filters, ? help) */
 export function setupKeyboardShortcuts(): void {
     document.addEventListener('keydown', event => {
         if (!document.querySelector('dialog[open]') && handleFilterShortcut(event, key => { searchScopeStore.toggleFilter(key); })) {
             event.preventDefault();
+            return;
+        }
+        if (isHelpShortcut(event)) {
+            event.preventDefault();
+            openHelpDialog();
             return;
         }
         const searchInput = getElement<HTMLInputElement>(SEARCH_WANT_ID);
