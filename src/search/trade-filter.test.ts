@@ -131,4 +131,82 @@ describe('filterTrade', () => {
             expect(filterTrade(protection, '"32x32"', '')).toBeUndefined();
         });
     });
+
+    describe('enchantments', () => {
+        const shop: Shop = { location: '0, 0, 0', world: MINECRAFT_OVERWORLD, recipes: [] };
+        const elytraEnchants = { 'minecraft:mending': 1, 'minecraft:unbreaking': 3 };
+        const elytra = processTrade({
+            resultItem: { type: 'ELYTRA', name: '', amount: 1, enchant: elytraEnchants },
+            item1: { type: 'DIAMOND', name: '', amount: 20 },
+            stock: 2
+        }, shop, []);
+        const paidWithElytra = processTrade({
+            resultItem: { type: 'DIAMOND', name: '', amount: 30 },
+            item1: { type: 'ELYTRA', name: '', amount: 1, enchant: elytraEnchants },
+            stock: 2
+        }, shop, []);
+        const coin = processTrade({
+            resultItem: { type: 'END_CRYSTAL', name: 'BB Coin', amount: 1, enchant: { 'minecraft:loyalty': 10 } },
+            item1: { type: 'DIAMOND', name: '', amount: 1 },
+            stock: 2
+        }, shop, []);
+
+        test.each(['mending', 'unbreaking 3', 'unbreaking iii', 'elytra mending', 'mending elytra'])('finds an enchanted elytra by %j', (query) => {
+            expect(filterTrade(elytra, query, '')?.matchResult).toBe(true);
+        });
+
+        test('does not find a level it lacks, or other items', () => {
+            expect(filterTrade(elytra, 'unbreaking 2', '')).toBeUndefined();
+            expect(filterTrade(elytra, 'diamond mending', '')).toBeUndefined();
+            expect(filterTrade(elytra, '"mending"', '')).toBeUndefined();
+        });
+
+        test('tells which enchantments the query found', () => {
+            expect(filterTrade(elytra, 'elytra unbreaking 3', '')?.resultEnchantMatches).toEqual(['unbreaking']);
+            expect(filterTrade(elytra, 'elytra', '')?.resultEnchantMatches).toBeUndefined();
+        });
+
+        test('the Paying search finds enchantments of what is paid', () => {
+            const result = filterTrade(paidWithElytra, '', 'elytra mending');
+            expect(result?.matchCost).toBe(true);
+            expect(result?.costEnchantMatches).toEqual(['mending']);
+            expect(filterTrade(paidWithElytra, '', 'unbreaking iii')?.costEnchantMatches).toEqual(['unbreaking']);
+        });
+
+        describe('a level only finds that level of the enchantment named before it', () => {
+            const pickaxe = { type: 'DIAMOND_PICKAXE', name: '', amount: 1, enchant: { 'minecraft:efficiency': 5, 'minecraft:mending': 1, 'minecraft:unbreaking': 3 } };
+            const boots = { type: 'DIAMOND_BOOTS', name: '', amount: 1, enchant: { 'minecraft:depth_strider': 4, 'minecraft:protection': 5, 'minecraft:unbreaking': 3 } };
+            const wings = { type: 'ELYTRA', name: '', amount: 1, enchant: { 'minecraft:mending': 1, 'minecraft:protection': 3, 'minecraft:unbreaking': 5 } };
+            const sword = { type: 'NETHERITE_SWORD', name: '', amount: 1, enchant: { 'minecraft:sharpness': 10 } };
+            const diamonds = { type: 'DIAMOND', name: '', amount: 9 };
+            const cases = [
+                ['unbreaking i', pickaxe],
+                ['protection ii', boots],
+                ['sharpness 1', sword],
+                ['efficiency 1', pickaxe],
+                ['unbreaking 3', wings],
+                ['protection 4', boots],
+            ] as const;
+
+            test.each(cases)('%j does not find the wrong level, Buying or Paying', (query, gear) => {
+                const sold = processTrade({ resultItem: gear, item1: diamonds, stock: 1 }, shop, []);
+                const bought = processTrade({ resultItem: diamonds, item1: gear, stock: 1 }, shop, []);
+                expect(filterTrade(sold, query, '')).toBeUndefined();
+                expect(filterTrade(bought, '', query)).toBeUndefined();
+            });
+
+            test.each([['unbreaking v', wings], ['sharpness 10', sword], ['protection 5', boots], ['efficiency 5', pickaxe]] as const)(
+                '%j finds that exact level, Buying and Paying', (query, gear) => {
+                    const sold = processTrade({ resultItem: gear, item1: diamonds, stock: 1 }, shop, []);
+                    const bought = processTrade({ resultItem: diamonds, item1: gear, stock: 1 }, shop, []);
+                    expect(filterTrade(sold, query, '')?.resultEnchantMatches).toHaveLength(1);
+                    expect(filterTrade(bought, '', query)?.costEnchantMatches).toHaveLength(1);
+                }
+            );
+        });
+
+        test('ignores the glint of a custom item', () => {
+            expect(filterTrade(coin, 'loyalty', '')).toBeUndefined();
+        });
+    });
 });

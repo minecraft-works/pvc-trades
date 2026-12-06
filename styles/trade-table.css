@@ -191,6 +191,20 @@
     color: var(--color-text-muted);
 }
 
+/* Enchantments of the item, abbreviated. They only take the room the name leaves
+   (basis 0), up to their own width so the buttons after them stay close */
+.item-enchants {
+    flex: 1 1 0;
+    max-width: max-content;
+    margin-left: 6px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+}
+
 /* Facts from an item's lore, e.g. the area of a protection block. The size comes
    before the name so it stays visible when a long name truncates. */
 .item-tag {
