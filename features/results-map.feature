@@ -54,6 +54,37 @@ Feature: Results map
     When I add the first listed trade to the cart
     Then the cart badge should show 1
 
+  @results-map @map @players
+  Scenario: Clicking a row opens the results map on its shop, among the other results
+    Given the app is loaded with elytra shops at spawn and one far away
+    And there is a player "Alice" in the overworld at (50, 50)
+    And there is a player "FarAwayPlayer" in the overworld at (50000, 50000)
+    When I search for "elytra" in the want field
+    And I click the row of the shop at (3, 0) with the players online
+    Then the map should show the shop "East Elytras" by "East Elytras Owner"
+    And the results map lists 1 matching trade
+    And the results map is centred on the selected shop
+    And the results map is titled "Elytra: 5 shops"
+    And the results map explains the dot colours
+    And the results map shows a dot for 4 shops
+    And the results map shows 2 shop dots
+    And 1 of the shop dots is in view
+    And the results map shows its shops above the player "Alice"
+    And the results map colours the players "Alice" and "FarAwayPlayer" unlike its legend
+    When I click the dot for 4 shops
+    Then the results map shows 4 shop dots
+
+  @results-map @map
+  Scenario: A Nether row opens the results map in the Nether, the overworld a click away
+    Given the app is loaded with mock shop data
+    When I click on the distance cell of a nether shop
+    Then the results map is centred on the selected shop
+    And the map coordinates should start with "Nether: "
+    And the results map offers the "Overworld"
+    When I switch the results map to "Overworld"
+    Then the results map has no shop selected
+    And the results map offers the "Nether"
+
   @results-map @map @nearby
   Scenario: With Nearby on, the results map draws its circle and switches worlds
     Given the app is opened at "?near=spawn-1000" with mock shop data

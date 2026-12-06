@@ -1,7 +1,7 @@
 /**
  * The results map's view (ADR-043): which world it opens on, where its
  * centre tile is, the Nearby circle and its origin, and fitting the shops
- * into the round map.
+ * into the round map, or zooming in on one shop (a clicked row's).
  *
  * @module map/results-map
  */
@@ -14,7 +14,7 @@ import type { DistanceOrigin } from '../search/nearby.js';
 import { getTileCoords } from '../tile-coords.js';
 import type { DeviationResult, Trade } from '../types.js';
 import { leaflet } from './leaflet.js';
-import { getWorldDisplayName, getWorldId, isNether, toLeafletCoordsRelative } from './map-math.js';
+import { calculateFitZoom, getWorldDisplayName, getWorldId, isNether, toLeafletCoordsRelative } from './map-math.js';
 import type { ResultShop } from './result-shops.js';
 import { Z_BELOW_SHOP_DOTS } from './shop-map-markers.js';
 import { TILE_CONFIG } from './tile-loader.js';
@@ -22,6 +22,8 @@ import type { CenterTile } from './tile-pyramid.js';
 
 /** Share of the round map's width kept free around the fitted shops */
 const FIT_PADDING = 0.18;
+/** Tiles that fit across the map when it opens on one shop */
+const FOCUS_VISIBLE_TILES = 3;
 
 /** What the results map shows: the shops of the current results */
 export interface ResultsMapView {
@@ -34,6 +36,8 @@ export interface ResultsMapView {
     readonly getDeviation: (trade: Trade) => DeviationResult | undefined;
     /** Nearby's origin and radius while the filter is on */
     readonly nearby: { readonly origin: DistanceOrigin; readonly radius: number } | undefined;
+    /** The shop the map opens on (a clicked row's), when the results have it */
+    readonly focused?: ResultShop | undefined;
 }
 
 /** The Nearby circle in one world's coordinates */
@@ -125,6 +129,21 @@ export function fitResults(map: L.Map, view: ResultsMapView, worldId: string, ce
         map.setView([0, 0], 0);
     }
     addNearbyCircle(map, view, worldId, center);
+}
+
+/**
+ * Open on one shop: centred on it, zoomed in to show its neighbourhood
+ * (about three tiles across), with the Nearby circle
+ * @param map - Results map, sized
+ * @param view - Results map view
+ * @param shop - The shop to centre on, in the viewed world
+ * @param center - Centre tile
+ */
+export function focusResultShop(map: L.Map, view: ResultsMapView, shop: ResultShop, center: CenterTile): void {
+    const size = map.getSize();
+    const zoom = calculateFitZoom(Math.min(size.x, size.y), TILE_CONFIG.tileSize * FOCUS_VISIBLE_TILES);
+    map.setView(toLeafletCoordsRelative(shop.x, shop.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize), zoom);
+    addNearbyCircle(map, view, getWorldId(shop.world), center);
 }
 
 /**
