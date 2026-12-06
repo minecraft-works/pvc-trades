@@ -37,7 +37,7 @@ export function openExchangeRates(app: App): void {
             getFlips: () => getFlips(app),
             addToCart: addFlipToCart,
             isInCart: flip => cartStore.has(flip.buy.trade) && cartStore.has(flip.sell.trade),
-            openShop: trade => { app.shopMapDialog.open(trade.x, trade.y, trade.z, trade.world); },
+            openShop: trade => { app.shopMapDialog.openShop(trade.x, trade.y, trade.z, trade.world); },
         });
     });
 }

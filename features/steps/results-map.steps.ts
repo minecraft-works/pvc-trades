@@ -103,16 +103,17 @@ Then('the results map is titled {string}', async ({ page }, text: string) => {
  * An elytra shop of the grouping scenario
  * @param shopName - Its name; the owner is "<name> Owner"
  * @param location - "x, y, z"
+ * @param diamonds - Its price
  * @returns Raw shop data
  */
-const elytraShop = (shopName: string, location: string): unknown => ({
+const elytraShop = (shopName: string, location: string, diamonds = 20): Record<string, unknown> => ({
     shopName,
     shopOwner: `${shopName} Owner`,
     location,
     world: 'World',
     recipes: [{
         resultItem: { type: 'ELYTRA', name: 'Elytra', amount: 1 },
-        item1: { type: 'DIAMOND', name: 'Diamond', amount: 20 },
+        item1: { type: 'DIAMOND', name: 'Diamond', amount: diamonds },
         stock: 2,
     }],
 });
@@ -166,6 +167,56 @@ Then(/^the results map shows (\d+) shop dots?$/, async ({ page }, count: string)
 
 Then('the results map offers no other world', async ({ page }) => {
     await expect(page.locator('#map-world-toggle')).toBeHidden();
+});
+
+/** The step's selectors for the trade rows */
+const NETHER_ROW = '.trade-row[data-world*="nether" i]';
+
+Given('the app is loaded with 300 overworld elytra shops and a dearer one in the Nether', async ({ page }) => {
+    await setupColoredTileMocks(page);
+    const shops = Array.from({ length: 300 }, (_, index) => elytraShop(`Elytras ${String(index)}`, `${String(index * 20)}.0, 64.0, 1000.0`));
+    // Twice the price: the worst deal, so the last row and past the map's 300 shops
+    const nether = { ...elytraShop('Nether Elytras', '100.0, 64.0, 100.0', 40), world: 'World_nether' };
+    await mockShopData(page, { data: [...shops, nether] });
+    await openApp(page);
+});
+
+/**
+ * Wait for Leaflet's map in the open map dialog
+ * @param page
+ */
+async function waitForMap(page: Page): Promise<void> {
+    await expect(page.locator('#map-dialog')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => Boolean((globalThis as unknown as { __leafletMap?: unknown }).__leafletMap))).toBe(true);
+}
+
+When('I click the row of the Nether shop', async ({ page }) => {
+    await expect(page.locator('.trade-row').first()).toBeVisible();
+    // An open field menu would catch the click (its backdrop only closes it)
+    if (await page.locator('#searchWant-suggestions').isVisible()) { await page.keyboard.press('Escape'); }
+    // The virtual list only draws the rows in view: scroll down until the last one shows
+    await expect.poll(async () => {
+        await page.evaluate(() => {
+            for (const element of [document.scrollingElement, document.querySelector('#results'), document.querySelector('#table-container')]) {
+                if (element) { element.scrollTop = element.scrollHeight; }
+            }
+        });
+        return page.locator(NETHER_ROW).count();
+    }).toBe(1);
+    await page.locator(NETHER_ROW).click();
+    await waitForMap(page);
+});
+
+When('I show the route stop {string} on the map', async ({ page }, item: string) => {
+    await page.locator('#open-cart').click();
+    await page.locator('#tab-navigate').click();
+    await page.locator('#cart-dialog .timeline-content', { hasText: item }).click();
+    await waitForMap(page);
+});
+
+When('I show the flip\'s shop {string} on the map', async ({ page }, shop: string) => {
+    await page.locator('.flip-shop', { hasText: shop }).first().click();
+    await waitForMap(page);
 });
 
 Then('the results map offers the {string}', async ({ page }, world: string) => {

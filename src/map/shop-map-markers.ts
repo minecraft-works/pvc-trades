@@ -13,7 +13,7 @@ import { renderToElement } from '../rendering/render.js';
 import { isAdminShop, type ShopLocation } from '../search/shop-filter.js';
 import { leaflet } from './leaflet.js';
 import { getMarkerScale, getWorldId, toLeafletCoordsRelative } from './map-math.js';
-import { createShopDotGroups, type ShopDot } from './shop-map-groups.js';
+import { createShopDotGroups, type ShopDot, type ShopDotGroups } from './shop-map-groups.js';
 import { TILE_CONFIG } from './tile-loader.js';
 import type { CenterTile } from './tile-pyramid.js';
 
@@ -40,8 +40,8 @@ export interface ShopMapMarkersOptions<S extends ShopLocation = ShopLocation> {
     readonly worldId: string;
     /** Tile the map's coordinates are relative to */
     readonly center: CenterTile;
-    /** Where the pin starts */
-    readonly pin: L.LatLngLiteral;
+    /** The shop selected at first, if any: the pin is on it */
+    readonly selected: S | undefined;
     /** Shops to show as clickable dots */
     readonly shops: readonly S[];
     /** A modifier for a shop's dot, e.g. its deal (`shop-dot-marker--good`) */
@@ -53,9 +53,11 @@ export interface ShopMapMarkersOptions<S extends ShopLocation = ShopLocation> {
 }
 
 /** Public API */
-export interface ShopMapMarkers {
+export interface ShopMapMarkers<S extends ShopLocation = ShopLocation> {
     /** Pin on the selected shop */
     readonly pin: L.Marker;
+    /** Select a shop: the pin moves there and its dot leaves any group */
+    select: (shop: S) => void;
     /** Bring dots, marker size and zoom class up to date with the view (after setting it) */
     refresh: () => void;
 }
@@ -69,9 +71,9 @@ export interface ShopMapMarkers {
  * overlapping ones grouped (shop-map-groups.ts).
  * @param map - Results map
  * @param options - Shops, world and click handler
- * @returns Function that regroups the dots for the current zoom
+ * @returns The grouped dots
  */
-function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkersOptions<S>): () => void {
+function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkersOptions<S>): ShopDotGroups<S> {
     const { shops, worldId, center, onSelectShop } = options;
     const dotSize = SHOP_DOT_ICON_SIZE;
     const half = dotSize / 2;
@@ -137,16 +139,17 @@ function bindMarkerScale(map: L.Map, container: HTMLElement): (zoom: number) => 
 /**
  * Add the shop dots and the pin to a shop map.
  * @param map - Shop map
- * @param options - Container, shops, world and pin position
- * @returns Pin and a refresh function
+ * @param options - Container, shops, world and the selected shop
+ * @returns Pin, selection and a refresh function
  */
-export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options: ShopMapMarkersOptions<S>): ShopMapMarkers {
-    const { container } = options;
+export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options: ShopMapMarkersOptions<S>): ShopMapMarkers<S> {
+    const { container, center } = options;
     const setMarkerScale = bindMarkerScale(map, container);
-    const updateShopDots = addShopDots(map, options);
-    map.on('moveend', updateShopDots);
+    const groups = addShopDots(map, options);
+    map.on('moveend', groups.update);
+    const toLatLng = (shop: S): L.LatLngLiteral => toLeafletCoordsRelative(shop.x, shop.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
 
-    const pin = leaflet().marker(options.pin, {
+    const pin = leaflet().marker(options.selected ? toLatLng(options.selected) : [0, 0], {
         icon: leaflet().divIcon({
             className: 'leaflet-pin-marker',
             html: '<span class="pin-dot"></span>',
@@ -155,16 +158,23 @@ export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options
         }),
         interactive: false,
         zIndexOffset: Z_SELECTED_SHOP,
+        opacity: options.selected ? 1 : 0,
     }).addTo(map);
+    groups.setSelected(options.selected);
 
     const updateZoomClass = (): void => { container.classList.toggle('zoomed-out', map.getZoom() < ZOOMED_OUT_BELOW); };
     map.on('zoomend', updateZoomClass);
 
     return {
         pin,
+        select(shop) {
+            pin.setLatLng(toLatLng(shop));
+            pin.setOpacity(1);
+            groups.setSelected(shop);
+        },
         refresh() {
             setMarkerScale(map.getZoom());
-            updateShopDots();
+            groups.update();
             updateZoomClass();
         },
     };

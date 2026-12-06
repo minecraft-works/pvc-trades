@@ -22,12 +22,12 @@ import { getTileCoords } from '../tile-coords.js';
 import type { ShopFilter } from '../types.js';
 import { shouldDisableAnimations } from '../types.js';
 import { leaflet, loadLeaflet, removeMap } from './leaflet.js';
-import { getWorldDisplayName, getWorldId, toLeafletCoordsRelative } from './map-math.js';
+import { getWorldDisplayName, getWorldId } from './map-math.js';
 import { setupOutsideGestures } from './outside-gestures.js';
 import type { PlayerFeed } from './player-feed.js';
 import { loadPlayerFeed } from './player-feed-loader.js';
 import { countShopsPerWorld, groupTone, pickStartWorld, type ResultShop, type ShopPosition, toShopWithoutResults } from './result-shops.js';
-import { describeResults, describeResultsTitle, fitResults, focusResultShop, getResultsCenter, type ResultsMapView } from './results-map.js';
+import { describeResults, describeResultsTitle, describeShopTitle, fitResults, focusResultShop, getResultsCenter, type ResultsMapView, viewOfShop } from './results-map.js';
 import { renderPlayerInfo, renderResultShopInfo } from './shop-map-info.js';
 import { createShopMapMarkers, type ShopMapMarkers, Z_BELOW_SHOP_DOTS } from './shop-map-markers.js';
 import { createShopMapPlayers, type ShopMapPlayers } from './shop-map-players.js';
@@ -57,8 +57,10 @@ export interface ShopMapDialogDependencies {
 
 /** Handler returned by factory */
 export interface ShopMapDialogHandler {
-    /** Open the results map on the shop at these coordinates, selected */
+    /** Open the results map on the shop at these coordinates, selected, among the current results (a row) */
     open: (x: number, y: number, z: number, world: string) => void;
+    /** Open the map on the shop at these coordinates alone, selected (a route stop, a flip) */
+    openShop: (x: number, y: number, z: number, world: string) => void;
     /** Open the map of the current results */
     openResults: () => void;
     /** Get the current Leaflet map instance (for testing) */
@@ -86,17 +88,27 @@ interface SessionContent {
     readonly shops: readonly ResultShop[];
     /** Show a clicked shop's details */
     readonly showShop: (shop: ResultShop) => void;
-    /** Where the pin starts, and whether it shows before a shop is picked */
-    readonly pin: L.LatLngLiteral;
-    readonly pinVisible: boolean;
+    /** The shop selected at first, if any */
+    readonly selected: ResultShop | undefined;
     /** Set the first view, once the map has its size */
     readonly setView: (map: L.Map) => void;
+}
+
+/** What the map shows across its worlds */
+interface MapContent {
+    /** The results, or only the focused shop */
+    readonly view: ResultsMapView;
+    /** The shop the map opened on: selected whenever its world shows */
+    readonly focus: ResultShop | undefined;
+    /** Shops with a dot: the results', plus the focused shop when it isn't among them */
+    readonly shops: readonly ResultShop[];
+    readonly title: string;
 }
 
 /** One opening of the map, from `open()` until the dialog closes */
 interface MapSession {
     readonly map: L.Map;
-    readonly markers: ShopMapMarkers;
+    readonly markers: ShopMapMarkers<ResultShop>;
     readonly players: ShopMapPlayers;
 }
 
@@ -192,18 +204,15 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
     /**
      * Make a shop dot the selected shop: move the pin there and show its details.
      * Any selected player is deselected.
-     * @param center - Tile the map's coordinates are relative to
      * @param shop - Clicked shop
      * @param showDetails - Show the shop's details
      */
-    function selectShop(center: CenterTile, shop: ResultShop, showDetails: () => void): void {
+    function selectShop(shop: ResultShop, showDetails: () => void): void {
         session?.players.select(undefined);
-        session?.markers.pin.setOpacity(1);
         showDetails();
         if (!session) { return; }
-        const { lat, lng } = toLeafletCoordsRelative(shop.x, shop.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
-        session.markers.pin.setLatLng([lat, lng]);
-        session.map.panTo([lat, lng]);
+        session.markers.select(shop);
+        session.map.panTo(session.markers.pin.getLatLng());
     }
 
     /**
@@ -226,13 +235,12 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
             worldId,
             center,
             container: elements.container,
-            pin: content.pin,
+            selected: content.selected,
             shops: content.shops,
             dotModifier: shop => shop.tone,
             groupModifier: shops => groupTone(shops),
-            onSelectShop: shop => { selectShop(center, shop, () => { content.showShop(shop); }); },
+            onSelectShop: shop => { selectShop(shop, () => { content.showShop(shop); }); },
         });
-        if (!content.pinVisible) { markers.pin.setOpacity(0); }
         const players = createShopMapPlayers({
             map,
             worldId,
@@ -299,14 +307,14 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
     /**
      * Show the world toggle, offering the world after this one
      * @param elements - Map dialog elements
-     * @param view - The shops of the results
+     * @param content - What the map shows
      * @param worldId - World shown
      */
-    function offerNextWorld(elements: MapElements, view: ResultsMapView, worldId: string): void {
-        const worlds = countShopsPerWorld(view.shops);
+    function offerNextWorld(elements: MapElements, content: MapContent, worldId: string): void {
+        const worlds = countShopsPerWorld(content.shops);
         const next = worlds[(worlds.findIndex(entry => entry.world === worldId) + 1) % worlds.length];
         const toggle = elements.worldToggle;
-        showNextWorld = next && next.world !== worldId ? () => { showResultsWorld(elements, view, next.world); } : undefined;
+        showNextWorld = next && next.world !== worldId ? () => { showResultsWorld(elements, content, next.world); } : undefined;
         if (!toggle) { return; }
         setupWorldToggle(toggle);
         toggle.classList.toggle('hidden', !showNextWorld);
@@ -316,56 +324,76 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
     }
 
     /**
-     * Show one world of the results map, fitted to its shops or on one shop
-     * (selected); the world toggle offers the next world
+     * Show one world of the map: on the focused shop (selected) in its
+     * world, else fitted to the world's shops; the world toggle offers the next world
      * @param elements - Map dialog elements
-     * @param view - The shops of the results
+     * @param content - What the map shows
      * @param worldId - World to show
-     * @param focus - The shop to open on, in that world
      */
-    function showResultsWorld(elements: MapElements, view: ResultsMapView, worldId: string, focus?: ResultShop): void {
-        offerNextWorld(elements, view, worldId);
-        if (elements.title) { elements.title.textContent = describeResultsTitle(view); }
-        // A shop that isn't among the shown results still gets its dot
-        const shops = focus && !view.shops.includes(focus) ? [...view.shops, focus] : view.shops;
-        const center = focus ? getTileCoords(focus.x, focus.z, TILE_CONFIG.tileSize) : getResultsCenter(view, worldId);
-        if (focus) {
-            showResultShop(elements, view, focus);
+    function showResultsWorld(elements: MapElements, content: MapContent, worldId: string): void {
+        const { view, focus } = content;
+        offerNextWorld(elements, content, worldId);
+        if (elements.title) { elements.title.textContent = content.title; }
+        const selected = focus && getWorldId(focus.world) === worldId ? focus : undefined;
+        const center = selected ? getTileCoords(selected.x, selected.z, TILE_CONFIG.tileSize) : getResultsCenter(view, worldId);
+        if (selected) {
+            showResultShop(elements, view, selected);
         } else {
             elements.coords.textContent = describeResults(view, worldId);
             elements.shopInfo?.classList.add('hidden');
         }
         openSession(elements, {
             worldId,
-            shops,
+            selected,
+            shops: content.shops,
             center: { tileX: center.tileX, tileZ: center.tileZ },
-            pin: focus ? toLeafletCoordsRelative(focus.x, focus.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize) : { lat: 0, lng: 0 },
-            pinVisible: focus !== undefined,
             showShop: (shop) => { showResultShop(elements, view, shop); },
             setView: (map) => {
-                if (focus) { focusResultShop(map, view, focus, center); } else { fitResults(map, view, worldId, center); }
+                if (selected) { focusResultShop(map, view, selected, center); } else { fitResults(map, view, worldId, center); }
             },
         });
+    }
+
+    /**
+     * The shop at a location as the map shows it, without results
+     * @param position - Its location
+     * @returns The shop with its name and owner, if known
+     */
+    function shopAt(position: ShopPosition): ResultShop {
+        const summary = getShopSummary(position.x, position.y, position.z, position.world);
+        return toShopWithoutResults({ ...position, shopName: summary?.shopName, shopOwner: summary?.shopOwner });
     }
 
     function open(x: number, y: number, z: number, world: string): void {
         const elements = findMapElements();
         if (!elements) { return; }
         const view = deps.getResultsView({ x, y, z, world });
-        const summary = getShopSummary(x, y, z, world);
-        const focus = view.focused ?? toShopWithoutResults({ x, y, z, world, shopName: summary?.shopName, shopOwner: summary?.shopOwner });
-        showResultsWorld(elements, view, getWorldId(world), focus);
+        const focus = view.focused ?? shopAt({ x, y, z, world });
+        // A shop past the cap, or not among the results, still gets its dot and its world
+        const shops = view.shops.includes(focus) ? view.shops : [...view.shops, focus];
+        showResultsWorld(elements, { view, focus, shops, title: describeResultsTitle(view) }, getWorldId(world));
+    }
+
+    function openShop(x: number, y: number, z: number, world: string): void {
+        const elements = findMapElements();
+        if (!elements) { return; }
+        const focus = shopAt({ x, y, z, world });
+        // Only this shop: the current search has nothing to do with a route stop or a flip
+        const view = viewOfShop(focus);
+        showResultsWorld(elements, { view, focus, shops: view.shops, title: describeShopTitle(focus) }, getWorldId(world));
     }
 
     function openResults(): void {
         const elements = findMapElements();
         if (!elements) { return; }
         const view = deps.getResultsView();
-        showResultsWorld(elements, view, pickStartWorld(countShopsPerWorld(view.shops), view.nearby?.origin.world));
+        const content = { view, focus: undefined, shops: view.shops, title: describeResultsTitle(view) };
+        showResultsWorld(elements, content, pickStartWorld(countShopsPerWorld(view.shops), view.nearby?.origin.world));
     }
 
     return {
         open,
+        openShop,
         openResults,
         getMap: () => session?.map
     };

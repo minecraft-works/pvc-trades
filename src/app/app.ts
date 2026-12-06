@@ -64,8 +64,10 @@ export interface TradeDetails {
 export interface ShopMap {
     /** Load the map's code (once) without opening it */
     readonly load: () => Promise<unknown>;
-    /** Open the results map on a shop, selected (ADR-043), loading the code first if needed */
+    /** Open the results map on a row's shop, selected (ADR-043), loading the code first if needed */
     readonly open: (x: number, y: number, z: number, world: string) => void;
+    /** Open the map on one shop alone, selected (a route stop, a flip), loading the code first if needed */
+    readonly openShop: (x: number, y: number, z: number, world: string) => void;
     /** Open the map of the current results (ADR-043), loading the code first if needed */
     readonly openResults: () => void;
 }

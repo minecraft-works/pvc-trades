@@ -128,24 +128,36 @@ function createGroupMarker<S extends ShopLocation>(map: L.Map, group: readonly S
         .on('click', () => { openGroup(map, group, options); });
 }
 
+/** The grouped dots of a map */
+export interface ShopDotGroups<S extends ShopLocation> {
+    /** Bring the groups up to date with the zoom */
+    readonly update: () => void;
+    /** Keep a shop (the selected one) out of the groups, with a dot of its own; undefined for none */
+    readonly setSelected: (shop: S | undefined) => void;
+}
+
 /**
  * Draw the shops' dots, grouping the ones that would overlap. They regroup
- * when the zoom changes; pans keep the groups.
+ * when the zoom or the selected shop changes; pans keep the groups. The
+ * selected shop stands alone under its pin: no group counts it.
  * @param map - Results map
  * @param options - Dots, layer, size, colour and picking
- * @returns Function that brings the groups up to date with the zoom
+ * @returns Functions that regroup the dots
  */
-export function createShopDotGroups<S extends ShopLocation>(map: L.Map, options: ShopDotGroupsOptions<S>): () => void {
+export function createShopDotGroups<S extends ShopLocation>(map: L.Map, options: ShopDotGroupsOptions<S>): ShopDotGroups<S> {
     const { dots, layer } = options;
     let groupedAt: number | undefined;
-    return () => {
-        const zoom = map.getZoom();
-        if (zoom === groupedAt) { return; }
+    let selected: S | undefined;
+
+    const regroup = (zoom: number): void => {
         groupedAt = zoom;
         // The results map draws its dots at least full size (styles/map-dialog.css)
         const distance = GROUP_DISTANCE_PX * Math.max(1, getMarkerScale(zoom));
-        const groups = groupNearby(dots, ({ marker }) => map.project(marker.getLatLng(), zoom), distance);
+        const others = dots.filter(({ shop }) => shop !== selected);
+        const groups = groupNearby(others, ({ marker }) => map.project(marker.getLatLng(), zoom), distance);
         layer.clearLayers();
+        const own = dots.find(({ shop }) => shop === selected);
+        if (own) { layer.addLayer(own.marker); }
         for (const { items } of groups) {
             const [first] = items;
             if (items.length === 1 && first) {
@@ -154,5 +166,17 @@ export function createShopDotGroups<S extends ShopLocation>(map: L.Map, options:
                 layer.addLayer(createGroupMarker(map, items, options));
             }
         }
+    };
+
+    return {
+        update() {
+            const zoom = map.getZoom();
+            if (zoom !== groupedAt) { regroup(zoom); }
+        },
+        setSelected(shop) {
+            if (shop === selected) { return; }
+            selected = shop;
+            if (groupedAt !== undefined) { regroup(groupedAt); }
+        },
     };
 }

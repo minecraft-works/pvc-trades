@@ -169,3 +169,31 @@ export function describeResultsTitle(view: ResultsMapView): string {
     if (total > shown) { return `${search}: the first ${String(shown)} of ${String(total)} shops`; }
     return `${search}: ${String(total)} shop${total === 1 ? '' : 's'}`;
 }
+
+/**
+ * The deal of a trade on a map without results: none
+ * @returns Nothing
+ */
+function noDeviation(): DeviationResult | undefined {
+    return;
+}
+
+/**
+ * A map of one shop alone, without results around it (a route stop, a flip)
+ * @param shop - The shop
+ * @returns A view with only that shop
+ */
+export function viewOfShop(shop: ResultShop): ResultsMapView {
+    return { shops: [shop], search: '', total: 1, nearby: undefined, getDeviation: noDeviation };
+}
+
+/**
+ * The title of a map that shows one shop alone
+ * @param shop - The shop
+ * @returns E.g. "enchant by xNightyy", or the name or owner alone
+ */
+export function describeShopTitle(shop: Pick<ResultShop, 'shopName' | 'shopOwner'>): string {
+    const { shopName, shopOwner } = shop;
+    if (shopName && shopOwner) { return `${shopName} by ${shopOwner}`; }
+    return shopName ?? shopOwner ?? 'Shop';
+}
