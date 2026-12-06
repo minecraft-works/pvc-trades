@@ -105,8 +105,12 @@ class SearchScopeStore {
 
     /** Swap the Buying and Paying lenses and biomes, along with the search terms */
     swapLenses(): void {
-        const { buyLens, payLens, buyBiome, payBiome } = this.scope;
-        this.set({ ...this.scope, buyLens: payLens, payLens: buyLens, buyBiome: payBiome, payBiome: buyBiome });
+        const { buyLens, payLens, buyBiome, payBiome, excludedLenses } = this.scope;
+        // Buying can't be limited to a category it excludes
+        this.set({
+            ...this.scope, buyLens: payLens, payLens: buyLens, buyBiome: payBiome, payBiome: buyBiome,
+            excludedLenses: excludedLenses.filter(id => id !== payLens),
+        });
     }
 
     /**

@@ -9,10 +9,17 @@
 import { showToast } from '../rendering/toast.js';
 import type { HiddenShop } from '../search/hidden-shops.js';
 import { describeHiddenShop } from '../search/hide-shop.js';
-import { hiddenShops } from './hidden-shops-setup.js';
+import type { HiddenShopsStore } from '../stores/hidden-shops-store.js';
+import { loadHiddenShops } from './hidden-shops-setup.js';
 
-function warn(error: unknown): void {
-    console.warn('Failed to load the hidden shops:', error);
+/**
+ * Use the store, loading it first if needed
+ * @param use - Called with the store
+ */
+function withHiddenShops(use: (store: HiddenShopsStore) => void): void {
+    loadHiddenShops().then(use).catch((error: unknown) => {
+        console.warn('Failed to load the hidden shops:', error);
+    });
 }
 
 /**
@@ -20,13 +27,13 @@ function warn(error: unknown): void {
  * @param entry - Shop or owner to hide
  */
 export function hideShop(entry: HiddenShop): void {
-    hiddenShops.use((store) => {
+    withHiddenShops((store) => {
         if (!store.add(entry)) { return; }
         showToast({
             message: `Hidden: ${describeHiddenShop(entry)}`,
             action: { label: 'Undo', run: () => { store.remove(entry); } },
         });
-    }, warn);
+    });
 }
 
 /**
@@ -34,11 +41,11 @@ export function hideShop(entry: HiddenShop): void {
  * @param entry - Shop or owner to show
  */
 export function unhideShop(entry: HiddenShop): void {
-    hiddenShops.use((store) => {
+    withHiddenShops((store) => {
         if (!store.remove(entry)) { return; }
         showToast({
             message: `Showing again: ${describeHiddenShop(entry)}`,
             action: { label: 'Undo', run: () => { store.add(entry); } },
         });
-    }, warn);
+    });
 }

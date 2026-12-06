@@ -5,9 +5,10 @@ import { beforeAll, describe, expect, test } from 'vitest';
 
 import type { Item, Trade } from '../types.js';
 import { loadBiomeRules } from './biomes.js';
+import { findLens } from './lenses.js';
 import {
-    buildScopeHref, createItemScopeMatcher, EMPTY_SCOPE, getExcludedLensLabels, getItemScopeLabels, NO_FILTERS, readScope, removeLastPill, type SearchScope,
-    toggleExcludedLens,
+    buildScopeHref, createItemScopeMatcher,     createLensCountCheck, EMPTY_SCOPE, getExcludedLensLabels, getItemScopeLabels, lensCountPart, NO_FILTERS, readScope, removeLastPill, type SearchScope,
+toggleExcludedLens,
 } from './scope.js';
 
 beforeAll(async () => { await loadBiomeRules(); });
@@ -110,8 +111,31 @@ describe('createItemScopeMatcher', () => {
         expect(matches({ ...EMPTY_SCOPE, excludedLenses: ['food'] }, 'excludedLenses')).toEqual(['COD', 'BEEF', 'PRISMARINE']);
     });
 
+    test('leaves out the Buying category with the excluded ones, for the category counts', () => {
+        const scope: SearchScope = { ...EMPTY_SCOPE, buyLens: 'collectibles', excludedLenses: ['food'] };
+        expect(matches(scope)).toEqual([]);
+        expect(matches(scope, 'buyLenses')).toEqual(['COD', 'BEEF', 'PRISMARINE']);
+    });
+
     test('a Paying biome checks the cost items', () => {
         expect(matches({ ...EMPTY_SCOPE, payBiome: 'ocean' })).toEqual([]);
+    });
+});
+
+describe('createLensCountCheck', () => {
+    const food = findLens('food');
+    const collectibles = findLens('collectibles');
+    const beef = plainTrade('BEEF');
+    // In both Food and Collectibles
+    const notchApple = plainTrade('ENCHANTED_GOLDEN_APPLE');
+
+    test('an excluded category counts what picking it would show: its own exclusion is ignored, the others apply', () => {
+        if (!food || !collectibles) { throw new Error('missing lenses'); }
+        const isCounted = createLensCountCheck({ ...EMPTY_SCOPE, excludedLenses: ['food', 'collectibles'] }, 'buy');
+        expect(isCounted(beef, food)).toBe(true);
+        expect(isCounted(notchApple, food)).toBe(false);
+        expect(createLensCountCheck({ ...EMPTY_SCOPE, excludedLenses: ['food'] }, 'buy')(notchApple, food)).toBe(true);
+        expect(lensCountPart('buy')).toBe('buyLenses');
     });
 });
 

@@ -22,7 +22,8 @@ import { type Lens, LENSES, type LensId, paysWithLens, receivesFromLens } from '
 import { priceChangeShortLabel } from '../search/price-change.js';
 import type { TrendHistory } from '../search/price-window-availability.js';
 import {
-    biomePart, getScopeBiome, getScopeLens, type ScopePart, type SearchScope, type SearchSide, TRADE_FILTERS, type TradeFilterSpec,
+    biomePart, createLensCountCheck, getScopeBiome, getScopeLens, lensCountPart, type ScopePart, type SearchScope, type SearchSide, TRADE_FILTERS,
+    type TradeFilterSpec,
 } from '../search/scope.js';
 import { ADMIN_SHOPS_FILTER, ADMIN_SHOPS_LABEL, formatShopFilter, isAdminFilter, isAdminShop, rankShopSuggestions, type ShopSuggestion } from '../search/shop-filter.js';
 import type { FilterResult, PriceChange, PriceWindow, QuickFilters, RowTrend, ShopFilter, Trade } from '../types.js';
@@ -463,9 +464,15 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
      */
     function getMenu(typed: string): readonly MenuEntry[] {
         const scope = deps.getScope();
+        // An excluded category counts what picking it (which includes it again) would show
+        const isCounted = createLensCountCheck(scope, side);
         const counts = countPerOption({
-            trades: deps.getTrades(), match: deps.createSearchMatcher(side), perItem: scope.filters.bestPerItem,
-            ids: LENSES.map(lens => lens.id), isIn: lensCheck(side),
+            trades: deps.getTrades(), match: deps.createSearchMatcher(lensCountPart(side)), perItem: scope.filters.bestPerItem,
+            ids: LENSES.map(lens => lens.id),
+            isIn: (trade, id) => {
+                const lens = LENS_BY_ID.get(id);
+                return lens !== undefined && isCounted(trade, lens);
+            },
         });
         const lensRows = (lenses: readonly Lens[]): readonly MenuEntry[] => lenses.map(lens => lensAction(lens, counts.get(lens.id) ?? 0));
         const biomes: readonly MenuEntry[] = [biomeTile(), ...getTypedBiomes(typed)];
