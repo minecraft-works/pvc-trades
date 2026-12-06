@@ -28,4 +28,33 @@ test.describe('Animations disabled in tests', () => {
             return typeof flyTo === 'function' && flyTo.toString().includes('animate: false');
         })).toBe(true);
     });
+
+    // A 0.01 ms transition still showed the old value for a frame (ADR-003)
+    for (const mode of ['test flag', 'reduced motion'] as const) {
+        test(`starts no transition, so a change applies in the same frame (${mode})`, async ({ page }) => {
+            await setupMockRoutes(page);
+            if (mode === 'reduced motion') {
+                await page.emulateMedia({ reducedMotion: 'reduce' });
+            }
+            await openApp(page);
+            if (mode === 'reduced motion') {
+                await page.evaluate(() => { delete document.documentElement.dataset['animationsDisabled']; });
+            }
+
+            const result = await page.evaluate(() => {
+                const element = document.createElement('div');
+                element.style.transition = 'opacity 1s, padding-top 1s';
+                document.body.append(element);
+                element.getBoundingClientRect();
+                element.style.opacity = '0';
+                element.style.paddingTop = '40px';
+                const style = getComputedStyle(element);
+                const applied = { opacity: style.opacity, paddingTop: style.paddingTop, running: element.getAnimations().length };
+                element.remove();
+                return applied;
+            });
+
+            expect(result).toEqual({ opacity: '0', paddingTop: '40px', running: 0 });
+        });
+    }
 });

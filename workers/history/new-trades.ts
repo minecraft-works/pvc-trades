@@ -78,8 +78,8 @@ export async function loadNewTrades(database: NewTradesDatabase, window: { reado
 
 /**
  * Delete the rows of trades that went more than 30 days ago, at most
- * {@link MAX_DELETES_PER_RUN} per run. Reads the table once (no index on
- * `gone_at`: its writes would cost more than a daily scan of a few thousand rows).
+ * {@link MAX_DELETES_PER_RUN} per run. Seeks the partial index `trade_seen_gone`
+ * (migration 0004): without it this read the whole table, a month of churn.
  * @param database - Database
  * @param now - Current time in unix seconds
  */

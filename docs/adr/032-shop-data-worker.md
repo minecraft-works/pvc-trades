@@ -50,7 +50,10 @@ computes each trade's key, builds the valuation and every trade's deviation.
 `src/data-loader/shop-processor.ts` starts the worker when the data loader is
 created (its script loads while the shop data downloads) and keeps it for the
 refreshes. The worker receives the page's config, core blocks, block
-conversions and mapping rules with each request, since its stores are its own.
+conversions and mapping rules in a `settings` message, since its stores are its
+own: once, and again only when one of them is replaced (compared by identity).
+It keeps the latest and uses them for the requests that follow; messages arrive
+in the order they were sent, so a request never runs on older settings.
 
 ### 2. The page keeps fetching
 
@@ -69,7 +72,8 @@ Everything posted is structured-cloneable: trades, their keys, the
 valuation's price tables (`PriceTables`: pair prices and item values, both
 `Map`s) and the deviations. `restoreValuation()`
 (`src/valuation/valuation-model.ts`) rebuilds the currency graph and
-`getValue()` from the tables (≈ 10–25 ms at 4×); `buildValuation()`
+`getValue()` from the tables (≈ 10–25 ms at 4×; since 2026-12 only when the
+exchange rates dialog opens, ADR-021 item 11); `buildValuation()`
 (`src/valuation/valuation.ts`) and the code it needs are no longer in the
 initial bundle. The deviation calculator starts with the worker's results
 (`createDeviationCalculator(valuation, known)`), and `rememberTradeKeys()`
@@ -82,7 +86,8 @@ Reading (deserialising) one message with all trades took 120–200 ms at 4×, a
 long task of its own. The worker sends the trades in messages of
 `SHOP_WORKER.TRADES_PER_MESSAGE` (1 000) and then the prices
 (`src/data-loader/shop-worker-protocol.ts`); each message is read in its own
-task, below 50 ms.
+task, below 50 ms. The worker makes and posts one message at a time, so it
+never holds the result and all its parts together.
 
 ### 5. Trusted Types and CSP
 
@@ -143,7 +148,7 @@ initial bundle.
 - One more bundle to precache and a message protocol to keep in sync; the
   protocol types live in one module and both sides import them.
 - The worker has its own copies of the stores; anything the pipeline reads
-  from the page must be sent with the request (`PipelineSettings`).
+  from the page must be sent in the settings message (`PipelineSettings`).
 - The first search/render and the dashboard are the next main-thread costs on
   load (not part of this decision).
 - Tests: `src/data-loader/shop-pipeline.test.ts` and

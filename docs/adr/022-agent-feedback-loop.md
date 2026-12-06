@@ -3,7 +3,7 @@
 ## Status
 **Implemented** - 2026-11. The hook and lint-cache decisions and the oxlint
 evaluation below are **superseded by
-[ADR-025](025-tiered-feedback-tooling.md)** (oxlint for non-type-aware rules,
+[ADR-025](025-tiered-feedback-tooling.md)** (oxlint for the rules it implements,
 parallel scripts, `check:fast` on push, no full typecheck on commit).
 
 ## Context

@@ -2,7 +2,7 @@
  * Type definitions for the Shop Trade Viewer application
  */
 
-import { z } from 'zod/mini';
+import * as v from 'valibot';
 
 // ============================================================================
 // Animation Configuration (for testing)
@@ -38,55 +38,55 @@ export function shouldDisableAnimations(): boolean {
 // Configuration Types
 // ============================================================================
 
-const SquaremapConfigSchema = z.object({
+const SquaremapConfigSchema = v.object({
     /** Map server base URL; tiles live at `{baseUrl}/tiles/...` */
-    baseUrl: z.url(),
-    playerRefreshMs: z.int().check(z.positive())
+    baseUrl: v.pipe(v.string(), v.trim(), v.url()),
+    playerRefreshMs: v.pipe(v.number(), v.safeInteger(), v.gtValue(0))
 });
 
-const AnalysisConfigSchema = z.object({
-    shopClusterDistance: z.number().check(z.positive()),
-    maxTransitiveIterations: z.int().check(z.positive()),
-    minIndependentShops: z.int().check(z.positive()),
+const AnalysisConfigSchema = v.object({
+    shopClusterDistance: v.pipe(v.number(), v.gtValue(0)),
+    maxTransitiveIterations: v.pipe(v.number(), v.safeInteger(), v.gtValue(0)),
+    minIndependentShops: v.pipe(v.number(), v.safeInteger(), v.gtValue(0)),
     /** Independent shops needed before a non-core item gets a market price (default 2) */
-    minIndependentShopsPerItem: z.optional(z.int().check(z.positive()))
+    minIndependentShopsPerItem: v.optional(v.pipe(v.number(), v.safeInteger(), v.gtValue(0)))
 });
 
-export const AppConfigSchema = z.object({
-    dataUrl: z.string().check(z.minLength(1)),
-    dataRefreshMs: z._default(z.int().check(z.positive()), 60_000),
+export const AppConfigSchema = v.object({
+    dataUrl: v.pipe(v.string(), v.minLength(1)),
+    dataRefreshMs: v.optional(v.pipe(v.number(), v.safeInteger(), v.gtValue(0)), 60_000),
     squaremap: SquaremapConfigSchema,
     analysis: AnalysisConfigSchema,
     /** Price history Worker; unset hides price history (localhost, tests, forks) */
-    historyUrl: z.optional(z.url()),
+    historyUrl: v.optional(v.pipe(v.string(), v.trim(), v.url())),
     /** Real-user monitoring Worker; unset disables telemetry */
-    telemetryUrl: z.optional(z.url())
+    telemetryUrl: v.optional(v.pipe(v.string(), v.trim(), v.url()))
 });
 
-export type AppConfig = z.infer<typeof AppConfigSchema>;
+export type AppConfig = v.InferOutput<typeof AppConfigSchema>;
 
-const BlockConversionSchema = z.object({
-    base: z.string(),
-    multiplier: z.number().check(z.positive()),
+const BlockConversionSchema = v.object({
+    base: v.string(),
+    multiplier: v.pipe(v.number(), v.gtValue(0)),
     /** False when the block cannot be crafted back into its base (quartz); such blocks stay a separate item */
-    reversible: z.optional(z.boolean())
+    reversible: v.optional(v.boolean())
 });
 
-export const BlockConversionsSchema = z.record(z.string(), BlockConversionSchema);
+export const BlockConversionsSchema = v.record(v.string(), BlockConversionSchema);
 
-export type BlockConversions = z.infer<typeof BlockConversionsSchema>;
+export type BlockConversions = v.InferOutput<typeof BlockConversionsSchema>;
 
 // Trade Mapping Rules
 
-export const MappingRuleSchema = z.object({
-    item: z.string(),
-    originalName: z.optional(z.string()),
-    enchant: z.optional(z.record(z.string(), z.number())),
-    customName: z.string(),
-    lore: z.optional(z.string())
+export const MappingRuleSchema = v.object({
+    item: v.string(),
+    originalName: v.optional(v.string()),
+    enchant: v.optional(v.record(v.string(), v.number())),
+    customName: v.string(),
+    lore: v.optional(v.string())
 });
 
-export type MappingRule = z.infer<typeof MappingRuleSchema>;
+export type MappingRule = v.InferOutput<typeof MappingRuleSchema>;
 
 // Item Types
 
@@ -113,30 +113,30 @@ export interface ShulkerParseResult {
 // Shop & Recipe Types
 
 /** Schema for validating Item from external data */
-const ItemSchema = z.looseObject({
-    type: z.string(),
-    name: z._default(z.string(), ''),
-    amount: z.number()
+const ItemSchema = v.looseObject({
+    type: v.string(),
+    name: v.optional(v.string(), ''),
+    amount: v.number()
 });
 
-const RecipeSchema = z.looseObject({
+const RecipeSchema = v.looseObject({
     resultItem: ItemSchema,
     item1: ItemSchema,
-    item2: z.optional(ItemSchema),
-    stock: z.number()
+    item2: v.optional(ItemSchema),
+    stock: v.number()
 });
 
-const ShopSchema = z.looseObject({
-    shopName: z.optional(z.string()),
-    shopOwner: z.optional(z.string()),
-    location: z.string(),
-    world: z.string(),
-    recipes: z.array(RecipeSchema)
+const ShopSchema = v.looseObject({
+    shopName: v.optional(v.string()),
+    shopOwner: v.optional(v.string()),
+    location: v.string(),
+    world: v.string(),
+    recipes: v.array(RecipeSchema)
 });
 
 /** Schema for validating external shop data JSON */
-export const ShopDataSchema = z.object({
-    data: z.array(ShopSchema)
+export const ShopDataSchema = v.object({
+    data: v.array(ShopSchema)
 });
 
 export interface Recipe {
@@ -256,22 +256,22 @@ export interface CartItem {
     quantity: number;
 }
 
-const CartItemSchema = z.object({
-    trade: z.looseObject({
-        x: z.number(),
-        y: z.number(),
-        z: z.number(),
-        world: z.string(),
+const CartItemSchema = v.object({
+    trade: v.looseObject({
+        x: v.number(),
+        y: v.number(),
+        z: v.number(),
+        world: v.string(),
         item1: ItemSchema,
         resultItem: ItemSchema,
-        stock: z.number(),
-        resultName: z.string(),
-        costName: z.string()
+        stock: v.number(),
+        resultName: v.string(),
+        costName: v.string()
     }),
-    quantity: z.int().check(z.nonnegative())
+    quantity: v.pipe(v.number(), v.safeInteger(), v.minValue(0))
 });
 
-export const CartItemArraySchema = z.array(CartItemSchema);
+export const CartItemArraySchema = v.array(CartItemSchema);
 
 export interface RouteStop {
     type: 'shop' | 'portal';
@@ -414,10 +414,10 @@ export interface FavoriteItem {
 }
 
 /** One saved watchlist entry; unknown keys are kept, so settings of another version survive a save */
-export const FavoriteItemSchema = z.looseObject({
-    itemName: z.string().check(z.minLength(1)),
-    addedAt: z.int().check(z.positive()),
-    alert: z.optional(z.boolean()),
+export const FavoriteItemSchema = v.looseObject({
+    itemName: v.pipe(v.string(), v.minLength(1)),
+    addedAt: v.pipe(v.number(), v.safeInteger(), v.gtValue(0)),
+    alert: v.optional(v.boolean()),
 });
 
 /**
@@ -462,37 +462,37 @@ export interface DeviationResult {
 // Player Types
 // ============================================================================
 
-const PlayerPositionSchema = z.object({
-    x: z.number(),
-    y: z.number(),
-    z: z.number()
+const PlayerPositionSchema = v.object({
+    x: v.number(),
+    y: v.number(),
+    z: v.number()
 });
 
-const PlayerRotationSchema = z.object({
-    pitch: z.number(),
-    yaw: z.number(),
-    roll: z.number()
+const PlayerRotationSchema = v.object({
+    pitch: v.number(),
+    yaw: v.number(),
+    roll: v.number()
 });
 
-const PlayerSchema = z.object({
-    uuid: z.string(),
-    name: z.string(),
-    foreign: z.boolean(),
+const PlayerSchema = v.object({
+    uuid: v.string(),
+    name: v.string(),
+    foreign: v.boolean(),
     position: PlayerPositionSchema,
-    rotation: z.optional(PlayerRotationSchema),
-    world: z.optional(z.string())
+    rotation: v.optional(PlayerRotationSchema),
+    world: v.optional(v.string())
 });
 
 /** Schema for validating external player API response */
-export const PlayersDataSchema = z.object({
-    players: z.array(PlayerSchema)
+export const PlayersDataSchema = v.object({
+    players: v.array(PlayerSchema)
 });
 
 /**
  * Player's look direction.
  * pitch: vertical (-90 to 90), yaw: horizontal heading, roll: usually 0
  */
-export type Player = z.infer<typeof PlayerSchema>;
+export type Player = v.InferOutput<typeof PlayerSchema>;
 
 // ============================================================================
 // Default Configuration

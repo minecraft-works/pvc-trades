@@ -1,10 +1,13 @@
 /**
- * Checks that production code uses .safeParse() instead of .parse().
- * Scans src/ directory for Zod .parse() calls, excluding test files.
- * Exit code 1 if unsafe .parse() calls found.
+ * Checks that production code validates with Valibot's v.safeParse() and never
+ * with a throwing parse(), parseAsync(), parser() or parserAsync() (ADR-039).
+ * Scans the src/ directory, excluding test files.
+ * Exit code 1 if unsafe calls are found.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+
+import { hasUnsafeParse } from './parse-safety.js';
 
 function walkDirectory(directory: string, results: string[] = []): string[] {
     for (const entry of readdirSync(directory)) {
@@ -24,7 +27,7 @@ let found = false;
 for (const filePath of files) {
     const lines = readFileSync(filePath, 'utf8').split('\n');
     for (const [index, line] of lines.entries()) {
-        if (line.includes('.parse(') && !line.includes('.safeParse(') && !line.includes('JSON.parse(') && !line.includes('// parse-safety-ignore')) {
+        if (hasUnsafeParse(line)) {
             console.error(`${filePath}:${String(index + 1)}: ${line.trim()}`);
             found = true;
         }
@@ -32,7 +35,7 @@ for (const filePath of files) {
 }
 
 if (found) {
-    console.error('\n.parse() found in production code — use .safeParse() instead');
+    console.error('\nA throwing parse() found in production code: use v.safeParse() with a fallback instead');
     process.exit(1);
 }
-console.log('No unsafe .parse() calls found');
+console.log('No unsafe parse() calls found');

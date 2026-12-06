@@ -152,8 +152,8 @@ export function createLiveNavigationHandler(state: NavState, deps: LiveNavigatio
         }
     }
 
+    /** Wire the navigation dialog's controls (the cart's Start button is wired in app/navigation-setup.ts) */
     function setupNavigationControls(): void {
-        document.querySelector('#start-navigation')?.addEventListener('click', toggleNavigation);
         document.querySelector(SELECTORS.RECENTER_MAP)?.addEventListener('click', controls.switchToFollowMode);
         document.querySelector('#close-nav')?.addEventListener('click', stopNavigation);
         document.querySelector('#nav-follow-toggle')?.addEventListener('click', controls.toggleFollowMode);

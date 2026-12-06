@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import worker, { type Env } from './index.js';
+import worker, { type Env, resetFallbackLimit } from './index.js';
 
 const APP_ORIGIN = 'https://minecraft-works.github.io';
 const ALLOW_ORIGIN = 'Access-Control-Allow-Origin';
@@ -33,6 +33,15 @@ function post(body: string, headers: Record<string, string> = APP_HEADERS, path 
 }
 
 describe('telemetry worker: accepted reports', () => {
+    beforeEach(() => {
+        resetFallbackLimit();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
     test('stores the events of a valid report and answers 204 for the app origin', async () => {
         const { env, writeDataPoint } = makeEnv();
 
@@ -104,14 +113,25 @@ describe('telemetry worker: accepted reports', () => {
         expect(writeDataPoint).toHaveBeenCalledTimes(2);
     });
 
-    test('still stores reports when the rate limiter fails', async () => {
+    test('still stores reports when the rate limiter fails, logs it, and caps them per minute', async () => {
+        vi.useFakeTimers();
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => { /* checked below */ });
         const { env, writeDataPoint, limit } = makeEnv();
         limit.mockRejectedValue(new Error('unavailable'));
+        const send = async () => {
+            const response = await worker.fetch(post(report([VITAL])), env);
+            return response.status;
+        };
 
-        const response = await worker.fetch(post(report([VITAL])), env);
+        const statuses = await Promise.all(Array.from({ length: 31 }, () => send()));
+        vi.advanceTimersByTime(60_000);
+        const nextMinute = await send();
 
-        expect(response.status).toBe(204);
-        expect(writeDataPoint).toHaveBeenCalledTimes(1);
+        expect(statuses.filter(status => status === 204)).toHaveLength(30);
+        expect(statuses.filter(status => status === 429)).toHaveLength(1);
+        expect(nextMinute).toBe(204);
+        expect(writeDataPoint).toHaveBeenCalledTimes(31);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('Rate limiter failed'), expect.any(Error));
     });
 });
 

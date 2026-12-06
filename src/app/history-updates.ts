@@ -41,6 +41,9 @@ export function createHistoryUpdates(app: App): () => void {
                     onChange: (update) => {
                         const wasEmpty = trendStore.isEmpty;
                         trendStore.set(update?.trends ?? NO_TRENDS, update?.to, update?.since);
+                        // An open Price change menu counts per window and greys out the windows the history is too young for
+                        app.quickSearch.getAutocomplete('want').refresh();
+                        app.quickSearch.getAutocomplete('give').refresh();
                         // The price change filter chooses the rows by their trends; otherwise only the arrows change
                         if (searchScopeStore.get().priceChange) {
                             app.search.search();

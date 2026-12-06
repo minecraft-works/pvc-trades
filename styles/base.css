@@ -109,14 +109,15 @@ body {
     pointer-events: none;
 }
 
-/* Users who prefer reduced motion get no animations, transitions or smooth scrolling */
+/* Users who prefer reduced motion get no animations, transitions or smooth scrolling
+   (transitions off rather than shortened, see test-mode.css) */
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
+        transition: none !important;
         scroll-behavior: auto !important;
     }
 }

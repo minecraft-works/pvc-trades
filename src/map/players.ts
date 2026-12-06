@@ -3,6 +3,8 @@
  * @module map/players
  */
 
+import * as v from 'valibot';
+
 import { WORLDS } from '../constants.js';
 import type { Player } from '../types.js';
 import { PlayersDataSchema } from '../types.js';
@@ -42,9 +44,9 @@ export async function fetchPlayers(signal: AbortSignal = AbortSignal.timeout(PLA
         const response = await fetch(PLAYERS_API_URL, { signal });
         if (response.ok) {
             const json: unknown = await response.json();
-            const parsed = PlayersDataSchema.safeParse(json);
+            const parsed = v.safeParse(PlayersDataSchema, json);
             if (parsed.success) {
-                return parsed.data.players;
+                return parsed.output.players;
             }
         }
     } catch (error) {

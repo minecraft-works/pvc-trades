@@ -50,13 +50,13 @@ Put a name in double quotes (`"emerald"`) for an exact match: it matches Emerald
 
 ## Tech Stack
 
-- **TypeScript 6** with strict mode, checked over all code (app, service worker, tests, scripts, tools, Workers)
+- **TypeScript 7** (the native compiler) with strict mode, checked over all code (app, service worker, tests, scripts, tools, Workers)
 - **Vite 8** for development and builds, with a hand-written service worker
 - **lit-html** for escaped-by-default DOM templates, under a Trusted Types CSP
-- **zod/mini** for runtime schema validation
+- **Valibot** for runtime schema validation
 - **Leaflet** for maps, loaded on demand
 - **Vitest** for unit tests, **Playwright-BDD** and Playwright for browser tests
-- **oxlint** and **ESLint 10** (typescript-eslint, SonarJS, Unicorn), stylelint, htmlhint, knip, dependency-cruiser
+- **oxlint** (with type-aware rules) and **ESLint 10** (typescript-eslint, SonarJS, Unicorn), stylelint, htmlhint, knip, dependency-cruiser
 - **Cloudflare Workers**: CORS proxies for the map server's shop and player data, a price history and new trades API on D1, and an anonymous telemetry endpoint
 
 ## Getting Started
@@ -252,7 +252,7 @@ history stays hidden and telemetry reports are dropped while those Workers answe
 - [ADR-003: Disable Animations in Tests](docs/adr/003-disable-animations-in-tests.md)
 - [ADR-004: Route Optimization Algorithm](docs/adr/004-route-optimization-algorithm.md)
 - [ADR-005: Class-Based Stores](docs/adr/005-class-based-stores.md)
-- [ADR-006: Zod Runtime Validation](docs/adr/006-zod-runtime-validation.md)
+- [ADR-006: Zod Runtime Validation](docs/adr/006-zod-runtime-validation.md) (superseded by ADR-039)
 - [ADR-007: Virtual Scrolling](docs/adr/007-virtual-scrolling.md)
 - [ADR-008: Nether Coordinate System](docs/adr/008-nether-coordinate-system.md)
 - [ADR-009: Map Tiles Loaded Directly From the Map Server](docs/adr/009-tile-caching-strategy.md)
@@ -269,12 +269,17 @@ history stays hidden and telemetry reports are dropped while those Workers answe
 - [ADR-027: Player Positions over Server-Sent Events](docs/adr/027-player-positions-stream.md)
 - [ADR-028: Real-User Monitoring](docs/adr/028-real-user-monitoring.md)
 - [ADR-029: Price History](docs/adr/029-price-history.md)
-- [ADR-030: Watchlist Price Alerts](docs/adr/030-watchlist-alerts.md)
+- [ADR-030: Watchlist Price Alerts](docs/adr/030-watchlist-alerts.md) (partly superseded by ADR-035)
 - [ADR-031: Share Links for Carts](docs/adr/031-share-links.md)
 - [ADR-032: Shop Data Processing in a Web Worker](docs/adr/032-shop-data-worker.md)
 - [ADR-033: Cascade Layers and Trusted Types](docs/adr/033-cascade-layers-and-trusted-types.md)
 - [ADR-034: New Trades in the Last 24 Hours](docs/adr/034-new-trades-24h.md)
 - [ADR-035: Watchlist Price Drop Alerts](docs/adr/035-watchlist-drop-alerts.md)
+- [ADR-036: Shared Dialog Shell](docs/adr/036-dialog-shell.md)
+- [ADR-037: Price Index Across Currencies](docs/adr/037-price-index.md)
+- [ADR-038: Shops with a Full Chest](docs/adr/038-full-chests.md)
+- [ADR-039: Valibot for Runtime Validation](docs/adr/039-valibot-runtime-validation.md)
+- [ADR-040: Workers Edge Caching, Compatibility Date and Logs](docs/adr/040-workers-edge-cache-and-logs.md)
 
 ## Troubleshooting
 

@@ -7,6 +7,8 @@
  * @module stores/favorites-store
  */
 
+import * as v from 'valibot';
+
 import { STORAGE_KEYS } from '../constants.js';
 import type { FavoriteItem } from '../types.js';
 import { FavoriteItemSchema } from '../types.js';
@@ -165,9 +167,9 @@ export class FavoritesStore {
         if (!Array.isArray(parsed)) { return; }
         this._items.clear();
         for (const entry of parsed) {
-            const result = FavoriteItemSchema.safeParse(entry);
+            const result = v.safeParse(FavoriteItemSchema, entry);
             if (result.success) {
-                this._items.set(normalizeItemName(result.data.itemName), result.data);
+                this._items.set(normalizeItemName(result.output.itemName), result.output);
             }
         }
     }

@@ -1,3 +1,4 @@
+import * as v from 'valibot';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { PlayersDataSchema } from '../../src/types.js';
@@ -14,9 +15,9 @@ function get(method = 'GET'): Request {
 }
 
 async function readPlayers(response: Response) {
-    const parsed = PlayersDataSchema.safeParse(await response.json());
+    const parsed = v.safeParse(PlayersDataSchema, await response.json());
     expect(parsed.success).toBe(true);
-    return parsed.success ? parsed.data.players : [];
+    return parsed.success ? parsed.output.players : [];
 }
 
 async function playersFor(upstreamPlayers: unknown[]): Promise<{ name: string }[]> {
@@ -43,6 +44,20 @@ describe('players worker', () => {
         expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');
         expect(players[0]).toMatchObject({ uuid: 'u-1', foreign: false, position: { x: 10, y: 64, z: -20 }, rotation: { yaw: 90 } });
         expect(players[1]).toMatchObject({ foreign: true });
+    });
+
+    test('lets the edge keep the list for a second and asks Cloudflare to share the upstream answer', async () => {
+        const upstream = vi.fn<typeof fetch>(() => Promise.resolve(Response.json({ players: [VALID] })));
+        vi.stubGlobal('fetch', upstream);
+
+        const response = await worker.fetch(get(), env);
+        const head = await worker.fetch(get('HEAD'), env);
+
+        expect(response.headers.get('Cache-Control')).toBe('public, max-age=0, s-maxage=1');
+        expect(head.headers.get('Cache-Control')).toBe('public, max-age=0, s-maxage=1');
+        expect(upstream).toHaveBeenCalledWith(env.PLAYERS_UPSTREAM_URL, expect.objectContaining({
+            cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 1, '300-599': -1 } },
+        }));
     });
 
     test('drops players with an oversized or empty name or UUID', async () => {
@@ -97,12 +112,13 @@ describe('players worker', () => {
         expect(upstream).not.toHaveBeenCalled();
     });
 
-    test('reports upstream failures as 502', async () => {
+    test('reports upstream failures as 502 that no cache keeps', async () => {
         vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('down', { status: 503 }))));
 
         const response = await worker.fetch(get(), env);
 
         expect(response.status).toBe(502);
+        expect(response.headers.get('Cache-Control')).toBe('no-store');
     });
 });
 
@@ -203,7 +219,7 @@ describe('players worker stream events', () => {
         expect(players?.id).toBe(String(Date.now()));
         const data: unknown = JSON.parse(players?.data ?? '');
         expect(data).toMatchObject({ players: [{ name: 'Steve', position: { x: 10 } }], t: Date.now() });
-        expect(PlayersDataSchema.safeParse(data).success).toBe(true);
+        expect(v.safeParse(PlayersDataSchema, data).success).toBe(true);
         await stream.reader.cancel();
     });
 
@@ -232,8 +248,8 @@ describe('players worker stream events', () => {
         await vi.advanceTimersByTimeAsync(5 * STREAM_TICK_MS);
 
         const xs = named(stream.events(), 'players').map((event) => {
-            const parsed = PlayersDataSchema.safeParse(JSON.parse(event.data ?? ''));
-            return parsed.success ? parsed.data.players[0]?.position.x : undefined;
+            const parsed = v.safeParse(PlayersDataSchema, JSON.parse(event.data ?? ''));
+            return parsed.success ? parsed.output.players[0]?.position.x : undefined;
         });
         expect(xs).toEqual([10, 11, 10]);
         expect(new Set(named(stream.events(), 'players').map(event => event.id)).size).toBe(3);
@@ -303,6 +319,18 @@ describe('players worker stream lifetime', () => {
         await vi.advanceTimersByTimeAsync(5 * STREAM_TICK_MS);
 
         expect(upstream.mock.calls.length).toBeLessThanOrEqual(calls + 1);
+    });
+
+    test('ends without asking upstream once the client disconnected (request signal)', async () => {
+        const upstream = stubUpstream([VALID]);
+        const controller = new AbortController();
+        controller.abort();
+
+        const stream = readStream(await worker.fetch(new Request(STREAM_URL, { signal: controller.signal }), env));
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(stream.ended()).toBe(true);
+        expect(upstream).not.toHaveBeenCalled();
     });
 
     test('answers HEAD on the stream with its headers and no body', async () => {

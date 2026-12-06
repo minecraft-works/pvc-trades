@@ -142,6 +142,8 @@ test.describe('CSS Layout - Map Dialog', () => {
         await firstRow.locator('.distance').click();
         
         const container = page.locator('#map-container');
+        // The map's code may still be loading (a lazy chunk): wait for the dialog
+        await expect(container).toBeVisible();
         const box = await container.boundingBox();
         expect(box).not.toBeNull();
         
