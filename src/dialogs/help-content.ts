@@ -67,6 +67,9 @@ function rowButton(classes: string, glyph: string, quantity?: number): TemplateR
     return html`<span class="help-cell"><span class="col ${classes}" data-qty=${quantity === undefined ? nothing : String(quantity)}><span class="row-glyph">${glyph}</span></span></span>`;
 }
 
+/** The results map button's icon, as in index.html */
+const MAP_ICON = html`<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4l4-1.5 5 2 4-1.5v9l-4 1.5-5-2-4 1.5zM5.5 2.5v9M10.5 4.5v9"/></svg>`;
+
 const DEALS_FILTER = TRADE_FILTERS.find(spec => spec.key === 'dealsOnly');
 const FILTER_SHORTCUTS = TRADE_FILTERS.map(spec => spec.label).join(', ');
 
@@ -81,7 +84,10 @@ const COLUMNS: HelpSection = {
             text: `The price against the median of other shops selling the item for the same currency. When another currency is at least ×${PRICE_GRAPH.MIN_SWITCH_GAP} cheaper for it, against that one. Hover a % for details.`,
         },
         { sample: column('Stock'), text: 'How many are left to buy' },
-        { sample: column('Dist'), text: 'Overworld blocks from 0, 0. Nether coordinates count ×8.' },
+        {
+            sample: column('Dist'),
+            text: 'Overworld blocks from spawn (0, 0), or from you while Nearby measures from you. Nether coordinates count ×8; End shops from the End\'s 0, 0.',
+        },
         { sample: html`↑${column('Deal')}`, name: 'Sort arrow', text: 'Click a header to sort, click it again to reverse, once more to stop. The table starts with the best deals first.' },
     ],
 };
@@ -111,6 +117,10 @@ const SYMBOLS: HelpSection = {
         { sample: html`<span class="col stock in-stock">∞</span>`, name: 'Infinity', text: 'Admin shop: unlimited stock' },
         { sample: html`<span class="info-icon">${icon('info')}</span>`, name: 'Info icon', text: 'View details: lore, enchantments, price history' },
         {
+            sample: html`<span class="item-enchants">Mending · Unb III</span>`, name: 'Enchantment list',
+            text: 'Enchantments, abbreviated; the ones you searched for come first, in full',
+        },
+        {
             sample: html`<span class="trend-icon trend-down">▼12%</span> <span class="trend-icon trend-up">▲3%</span>`, name: 'Down and up arrows',
             text: 'The cheapest price fell or rose in the last hour. Click for its history.',
         },
@@ -127,6 +137,11 @@ const SYMBOLS: HelpSection = {
             sample: html`<span class="help-icon">★</span> <span class="help-icon">${icon('cart')}</span>`, name: 'Star and cart in the header',
             text: 'In the header: show only watched items or the cart',
         },
+        {
+            sample: html`<span class="help-icon">${MAP_ICON}</span>`, name: 'Map button',
+            text: 'By the search: the shops of the results on a map, coloured by their best Deal %, with the Nearby circle while it is on',
+        },
+        { sample: 'Chat, Coordinates', text: 'Cart, Route tab: copy the stops still open as one chat message, or their coordinates one per line' },
     ],
 };
 
@@ -140,6 +155,11 @@ const ROWS: HelpSection = {
             text: 'Copy the location, a chat message or an advert; open the wiki; find shops buying or selling an item. Long press on a phone.',
         },
         { sample: html`${keys('Ctrl')}-click`, name: 'Control click or Shift click', text: 'Select several rows (Shift: a range); the menu then acts on all' },
+        { sample: 'Buy in bulk…', text: 'In the row menu: plan buying many of the item, the cheapest shops first, and add the plan to the cart' },
+        {
+            sample: 'Hide this shop',
+            text: 'In the row menu: hide a shop, or all shops of its owner, from the results, alerts, flips and bulk plans. Buying menu › Hidden shops & owners shows them again.',
+        },
     ],
 };
 
@@ -150,11 +170,19 @@ const SEARCH: HelpSection = {
         { sample: 'Buying', text: 'What you want. Words in any order; also finds shulker box contents.' },
         { sample: 'Paying', text: 'What you pay with' },
         { sample: html`<code>"emerald"</code>`, name: 'Quoted emerald', text: 'In double quotes: that exact item name only' },
+        { sample: html`<code>unbreaking 3</code>`, name: 'unbreaking 3', text: 'Enchantments, alone or with the item ("elytra mending"); a level must match exactly' },
+        { sample: html`<code>-netherite</code>`, name: 'Minus netherite', text: 'A leading minus leaves out what the term matches, in either field: sword -netherite' },
         { sample: html`<span class="help-icon">${icon('swap')}</span>`, name: 'Swap button', text: 'Swap Buying and Paying' },
         {
             sample: 'Menu', name: 'Search menu',
             text: `Click a field: filters (${DEALS_FILTER?.label ?? 'Deals'}, Best per item, …), categories, and browse by biome or shop`,
         },
+        { sample: 'Recent', text: 'Your last searches, on top of both menus; the ✕ forgets one' },
+        {
+            sample: 'Nearby',
+            text: 'Buying menu filter: only shops within 250 to 5k blocks of spawn, or of you (type your player name there). Dist then measures from there too.',
+        },
+        { sample: 'not Map Art', text: 'Buying menu › Exclude categories: leave out whole categories' },
     ],
 };
 
@@ -171,6 +199,7 @@ const KEYS: HelpSection = {
         { sample: keys('+'), name: 'Plus', text: 'Add the row to the cart' },
         { sample: keys('Shift', 'F10'), name: 'Shift F10', text: 'Row menu (or the Menu key)' },
         { sample: keys('Esc'), name: 'Escape', text: 'Back to the search; clears it; closes a dialog' },
+        { sample: keys('Delete'), text: 'In a search menu: forget the highlighted recent search' },
         { sample: keys('?'), name: 'Question mark', text: 'This help' },
     ],
 };
