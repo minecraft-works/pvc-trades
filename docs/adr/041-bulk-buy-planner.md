@@ -41,13 +41,21 @@ input.
 An offer is a trade that:
 
 - sells the item, alone or as the only contents of a shulker box, matched
-  by valuation name in base units (`getItemComponents()`): the display
-  name, a seller's name and the non-cosmetic enchantments must match, and
-  a Diamond block counts as 9 Diamond (reversible block conversions,
-  ADR-019), so blocks and their base serve each other's needs. The dialog
-  says so under the item. Names are compared the same way on both sides
-  (`toItemKey()`: case, `minecraft:`, underscores and runs of spaces
-  ignored), so a seller's name with odd spacing still finds its own offers;
+  by **identity** (`getSoldStack()`, `bulk/bulk-item.ts`). A **plain**
+  item (no seller's name, no lore, no enchantment, not even a cosmetic
+  one) is named by its type, by display name or Minecraft id, and counts in
+  base units: a Diamond block counts as 9 Diamond (reversible block
+  conversions, ADR-019), and an unnamed shulker box with one kind of
+  contents counts as those items, so blocks, boxes and their base serve
+  each other's needs. The dialog says so under the item. Any other stack
+  (a seller's name, lore, enchantments, a labelled shulker box) only ever
+  fills a need for that **exact stack** (`BulkNeed.stack`): type, name,
+  enchantments in any order and lore all equal, and never as a block or
+  box. A name can be given to anything, so a dirt named "Diamond" is never
+  a diamond, a sword with lore is never a plain sword, and a box labelled
+  "Vote diamonds" may hold diamonds that are not plain. Names are compared
+  the same way on both sides (`toItemKey()`: case, `minecraft:`,
+  underscores and runs of spaces ignored);
 - is tradable (`isTradable()`): in stock and without a full chest
   (ADR-038). Full chests are counted and reported, sold-out trades are not;
 - has a cost that can be priced in the reference currency (section 3).
@@ -104,8 +112,9 @@ look-ahead catches the case that matters in practice, a cheap shulker box
 or stack against a few missing items, in linear time. Distance is not
 weighed: the plan is the cheapest, and the Route tab plans the trip.
 
-The API takes a **list** of needs (`{ item, amount }`, item by valuation
-name, display name or Minecraft id) and returns one plan with lines per
+The API takes a **list** of needs (`{ item, amount, stack? }`: a plain item
+by valuation name, display name or Minecraft id, or an exact `stack`) and
+returns one plan with lines per
 need, totals per currency and the total in the reference currency. Needs
 are planned in order and share the shops' piles, so a
 material list asking for Diamond and Diamond blocks never counts the same
@@ -125,9 +134,10 @@ row was in view. The cart therefore offers a **cheaper cart** for the same
 items when the planner finds one.
 
 `findCheaperCart()` (`bulk/cheaper-cart.ts`, pure) turns the cart into
-needs: per item (valuation name in base units, as the planner counts it)
-the amount its lines receive, `quantity × resultAmount`, lines of one item
-summed. Lines that give a mix (a shulker box of several items) or an item
+needs: per item the amount its lines receive, `quantity × resultAmount`,
+lines of one item summed. Items are told apart as in section 2: a plain
+item in base units, anything else as its exact stack, so only the very
+same stack can replace it. Lines that give a mix (a shulker box of several items) or an item
 without a name, and lines of quantity 0, stay out. All needs are planned at
 once, so they share the shops' piles (section 4), cheapest only: distance
 is not weighed. The reference currency is the one most of the cart's
@@ -167,9 +177,12 @@ order included.
 The notice is a lazy chunk (`cart/cheaper-cart-notice.ts`, wired by
 `app/cheaper-cart.ts`), loaded when the cart dialog opens; the initial
 bundle only gains the `import()` and one hook the data loader's callback
-calls after new data (`App.onShopData`). It compares again only when the
-cart, the shop data or the restored valuation changed, once per burst of
-cart changes, and only while the cart dialog is open.
+calls after new data (`App.onShopData`). It compares nothing before
+`dataLoader.whenFresh()` (ADR-026): the service worker's stored copy may
+be days old, and a swap made from it could put trades in the cart that are
+gone or dearer. After that it compares again only when the cart, the shop
+data or the restored valuation changed, once per burst of cart changes,
+and only while the cart dialog is open on its Cart tab.
 
 ## Consequences
 
