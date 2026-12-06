@@ -271,16 +271,19 @@ both maps: one `maps-lazy` chunk (`app/maps-lazy.ts`), prefetched after the
 first load and otherwise loaded when a map opens, navigation starts or the
 cart's Route tab shows (`createShopMap()` in `app/dialogs-setup.ts`,
 `createNavigation()` in `app/navigation-setup.ts`). Two maps exist: the shop
-map dialog (`map/shop-map-dialog.ts` with `-tiles`, `-markers`, `-players`,
-`-info`) and the navigation map (`navigation/nav-map.ts` with
+map dialog, which is the results map (`map/shop-map-dialog.ts` with `-tiles`,
+`-markers`, `-groups`, `-players`, `-info`), and the navigation map (`navigation/nav-map.ts` with
 `nav-map-tiles`, `nav-route-layers`, `nav-player-marker`). Both use
 `CRS.Simple` with coordinates relative to a centre tile (`lat = -z`,
 `lng = x`). Each opening of the shop map is a session: closing the dialog
 stops its listeners, player feed and frame loop and removes the map with
 `removeMap()`.
 
-The dialog is also the **results map** (ADR-043, header map button,
-`openResults()`): one dot per shop of the current results (`map/result-shops.ts`,
+The dialog shows the **results map** (ADR-043): fitted to the results from
+the header map button (`openResults()`), or on one shop, selected and zoomed
+in on its neighbourhood in its world, from a trade row (click or Enter), a
+flip or a route stop (`open(x, y, z, world)`; a shop that isn't among the
+results still gets its dot). It has one dot per shop of the current results (`map/result-shops.ts`,
 capped at `RESULTS_MAP.MAX_SHOPS`), coloured by its best deal, the Nearby
 circle while that filter is on, one world at a time with a toggle, and the
 selected shop's matching trades with + buttons for the cart
