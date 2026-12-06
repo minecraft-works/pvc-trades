@@ -163,8 +163,9 @@ when:
   costs more, since the cart cannot be bought as it is.
 
 Lines whose cost has no rate into the reference currency are not priced,
-so their item is only swapped to fix it. Excluded trades (the hook
-`isExcluded`, for shops the user hides) are never suggested.
+so their item is only swapped to fix it. Excluded trades (`isExcluded`:
+the shops the player hid, `isHiddenTrade` of ADR-042) are never suggested;
+the notice waits for the hidden shops to be read, as for the current data.
 
 The notice is the first thing on the Cart tab, one line: "Cheaper cart:
 save 64 Emerald (−50 %)", with "≈" when a rate behind it is an estimate

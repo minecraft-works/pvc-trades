@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 
 import { ADMIN_SHOP_OWNER } from '../constants.js';
 import { processTrade } from '../library.js';
+import { createHiddenShopMatcher } from '../search/hidden-shops.js';
 import { blockConversionsStore } from '../stores/index.js';
 import { getTradeKey } from '../trade-key.js';
 import type { CartItem, Item, Trade } from '../types.js';
@@ -223,6 +224,14 @@ describe('findCheaperCart', () => {
         const dear = offer({ gives: [64, CARROT], takes: [64, 'EMERALD'], stock: 10 });
         const cheap = offer({ gives: [64, CARROT], takes: [16, 'EMERALD'], stock: 10 });
         expect(compare([line(dear, 1)], [dear, cheap], { isExcluded: trade => trade === cheap })).toBeUndefined();
+    });
+
+    test('never suggests the shops the player hid, but the next cheapest', () => {
+        const dear = offer({ gives: [64, CARROT], takes: [64, 'EMERALD'], stock: 10 });
+        const cheapest = offer({ gives: [64, CARROT], takes: [8, 'EMERALD'], stock: 10, owner: 'Hidden Ann' });
+        const cheap = offer({ gives: [64, CARROT], takes: [16, 'EMERALD'], stock: 10 });
+        const isHidden = createHiddenShopMatcher([{ kind: 'owner', owner: 'hidden ann' }]);
+        expect(suggestedOf(compare([line(dear, 1)], [dear, cheapest, cheap], { isExcluded: isHidden }))).toEqual([[[cheap, 1]]]);
     });
 
     test('plans each item of the cart once, from shared stock, and keeps the items with no better offer', () => {

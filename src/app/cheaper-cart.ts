@@ -4,6 +4,7 @@
  * the comparison, the planner and the currency graph stay out of the initial
  * bundle (ADR-021).
  *
+ * Shops the player hid are never suggested (ADR-042).
  * Nothing is compared before the data is current (`whenFresh()`): the
  * service worker's stored copy may be days old, and a swap made from it
  * would put trades in the cart that are gone or dearer. From then on it
@@ -18,6 +19,7 @@ import { createCheaperCartNotice } from '../cart/cheaper-cart-notice.js';
 import { DIALOG_IDS } from '../constants.js';
 import { cartStore } from '../stores/index.js';
 import type { App } from './app.js';
+import { isHiddenTrade, whenHiddenShopsKnown } from './hidden-shops-setup.js';
 import { getRestoredValuation } from './restored-valuation.js';
 
 const CART_TAB_ID = 'tab-content-cart';
@@ -46,6 +48,7 @@ function createNotice(app: App): () => void {
         getTrade: key => app.dataLoader.getTradeByKey(key),
         getRates: () => getRestoredValuation(app.dataLoader.getPriceTables()) ?? NO_RATES,
         renderCart: () => { app.cart.renderCartDialog(); },
+        isExcluded: isHiddenTrade,
     });
     let fresh = false;
     let scheduled = false;
@@ -61,7 +64,8 @@ function createNotice(app: App): () => void {
     cartStore.onChange(schedule);
     const tab = document.querySelector(`#${CART_TAB_ID}`);
     if (tab) { new MutationObserver(schedule).observe(tab, { attributeFilter: ['class'] }); }
-    void app.dataLoader.whenFresh().then(() => {
+    // Hidden shops are never suggested, so they must be known too (ADR-042)
+    void Promise.all([app.dataLoader.whenFresh(), whenHiddenShopsKnown()]).then(() => {
         fresh = true;
         app.onShopData = schedule;
         schedule();
