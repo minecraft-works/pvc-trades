@@ -182,8 +182,12 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   cart saves, or that trades of the cart can no longer be made in full
   (looked up by key in the current data); **Review** lists the swaps per
   item with **Use**, **Use cheaper cart** makes them all, and the toast's
-  **Undo** puts the old cart back. It compares again on cart changes and
-  new shop data (`App.onShopData`) while the dialog is open.
+  **Undo** puts the old cart back. Only the same item replaces a line: a
+  plain item (or its block or an unnamed box of it), else the exact stack
+  (`bulk/bulk-item.ts` `getSoldStack()`). Nothing is compared before
+  `dataLoader.whenFresh()`, so the service worker's stored copy never
+  suggests a swap; after that it compares again on cart changes and new
+  shop data (`App.onShopData`) while the dialog is open on its Cart tab.
 - Routing (`src/routing/`): distances are normalised to overworld coordinates
   (nether × 8, ADR-008); the order is nearest-neighbour improved by 2-opt
   (ADR-004).
