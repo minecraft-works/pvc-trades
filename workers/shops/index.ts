@@ -3,9 +3,15 @@
  *
  * Proxies the map server's shop list (`data.json`) with CORS headers, since
  * browsers cannot read it directly. Conditional requests are passed through:
- * the response keeps the upstream `ETag`/`Last-Modified` and is served with
- * `Cache-Control: no-cache`, so a browser refresh of unchanged data is a 304
- * instead of a full download.
+ * the response keeps the upstream `ETag`/`Last-Modified`, so a browser refresh
+ * of unchanged data is a 304 instead of a full download.
+ *
+ * Caching: `Cache-Control: public, max-age=0, s-maxage=<n>`. Browsers
+ * revalidate every refresh; Workers Caching (`[cache]` in wrangler.toml)
+ * answers the polls of every open tab from Cloudflare's edge for the rest of
+ * the isolate copy's {@link UPSTREAM_CACHE_MS}, without running the Worker or
+ * asking upstream. `s-maxage` also turns off serving stale copies on errors,
+ * so a failing upstream still reaches the app as a 502.
  *
  * The map server's list only holds player shops. The admin shops (spawn
  * villagers etc.) are added from the community mapper (`ADMIN_SHOPS_URL`, see
@@ -36,8 +42,10 @@ const CORS_HEADERS = {
     'Access-Control-Expose-Headers': 'ETag, Last-Modified',
 };
 
-/** How long one upstream response is reused before asking upstream again */
+/** How long one upstream response is reused (in the isolate and at the edge) before asking upstream again */
 const UPSTREAM_CACHE_MS = 15_000;
+
+const MS_PER_SECOND = 1000;
 
 /** Upstream headers forwarded to the client */
 const VALIDATOR_HEADERS = ['etag', 'last-modified'] as const;
@@ -57,12 +65,23 @@ interface CachedResponse {
 let cached: CachedResponse | undefined;
 let inFlight: Promise<CachedResponse> | undefined;
 
-function responseHeaders(validators: Readonly<Record<string, string>>): Headers {
+/**
+ * Cache-Control of a shop list: the edge keeps it only for what is left of
+ * the isolate copy's lifetime, so no copy is ever older than {@link UPSTREAM_CACHE_MS}
+ * @param shops - The isolate copy being served
+ * @returns Cache-Control header value
+ */
+function cacheControl(shops: CachedResponse): string {
+    const remainingMs = UPSTREAM_CACHE_MS - (Date.now() - shops.fetchedAt);
+    return `public, max-age=0, s-maxage=${String(Math.max(0, Math.ceil(remainingMs / MS_PER_SECOND)))}`;
+}
+
+function responseHeaders(shops: CachedResponse): Headers {
     return new Headers({
         ...CORS_HEADERS,
-        ...validators,
+        ...shops.validators,
         'Content-Type': 'application/json',
-        'Cache-Control': 'no-cache',
+        'Cache-Control': cacheControl(shops),
     });
 }
 
@@ -168,7 +187,7 @@ export default {
 
         try {
             const shops = await getShops(env);
-            const headers = responseHeaders(shops.validators);
+            const headers = responseHeaders(shops);
             if (isNotModified(request, shops.validators)) {
                 return new Response(undefined, { status: 304, headers });
             }

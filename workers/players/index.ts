@@ -8,9 +8,14 @@
  * Routes (ADR-027):
  * - `GET /stream`: Server-Sent Events. A `players` event (full snapshot, with
  *   an `id`) whenever the list changes, a `ping` event when idle, and the
- *   stream ends after {@link STREAM_MAX_MS}; the browser reconnects.
- * - `GET` anything else: the player list as JSON.
- * All streams and requests of an isolate share one upstream request per second.
+ *   stream ends after {@link STREAM_MAX_MS}; the browser reconnects. Never
+ *   cached (`no-store`).
+ * - `GET` anything else: the player list as JSON. Workers Caching (`[cache]`
+ *   in wrangler.toml) keeps it at the edge for {@link JSON_CACHE_CONTROL}'s
+ *   second, so polls from every data centre share one Worker run.
+ * All streams and requests of an isolate share one upstream request per
+ * second, which asks Cloudflare to keep the answer for a second
+ * ({@link UPSTREAM_CF}) so that isolates in one data centre can share it.
  *
  * Configure the upstream in wrangler.toml (`PLAYERS_UPSTREAM_URL`).
  * Deploy: `cd workers/players && npx wrangler deploy`
@@ -38,6 +43,26 @@ const STREAM_HEADERS = {
     'Cache-Control': 'no-store, no-transform',
 };
 
+/**
+ * The JSON list: browsers always ask again, the edge (Workers Caching) answers
+ * repeats for a second. `s-maxage` also stops the edge serving a stale list
+ * when upstream fails.
+ */
+const JSON_CACHE_CONTROL = 'public, max-age=0, s-maxage=1';
+
+/**
+ * Cloudflare cache settings of the upstream request: keep a successful answer
+ * for a second, so the isolates of a data centre share one map server request.
+ * Errors are not kept. Cloudflare may ignore these for a map server on
+ * another Cloudflare zone; the isolate cache below limits requests either way.
+ */
+const UPSTREAM_CF = { cacheEverything: true, cacheTtlByStatus: { '200-299': 1, '300-599': -1 } } as const;
+
+/** `RequestInit` with the Workers-only `cf` options used here */
+interface CfRequestInit extends RequestInit {
+    cf?: typeof UPSTREAM_CF;
+}
+
 /** Time between upstream checks of a stream */
 export const STREAM_TICK_MS = 1000;
 /** A stream that sent nothing for this long sends a `ping` event */
@@ -62,8 +87,8 @@ const MAX_COORDINATE = 30_000_000;
 const KNOWN_WORLD = /^(?:(?:minecraft[:_])?(?:world_)?(?:overworld|the_nether|nether|the_end|end)|world)$/i;
 
 /**
- * How long one upstream response is reused. Every navigating client polls
- * frequently, so without this each poll would hit the map server.
+ * How long one upstream response is reused in the isolate. Every stream checks
+ * every second, so without this each check would hit the map server.
  */
 const UPSTREAM_CACHE_MS = 1000;
 
@@ -142,15 +167,17 @@ function toAppPlayer(player: UpstreamPlayer) {
 }
 
 function json(body: unknown, status = 200, method = 'GET'): Response {
+    const headers = { ...CORS_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': status === 200 ? JSON_CACHE_CONTROL : CORS_HEADERS['Cache-Control'] };
     // A HEAD response has the headers of the GET response but no body
     if (method === 'HEAD') {
-        return new Response(undefined, { status, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } });
+        return new Response(undefined, { status, headers });
     }
-    return Response.json(body, { status, headers: CORS_HEADERS });
+    return Response.json(body, { status, headers });
 }
 
 async function fetchUpstreamPlayers(url: string, signal: AbortSignal): Promise<AppPlayer[]> {
-    const upstream = await fetch(url, { signal });
+    const init: CfRequestInit = { signal, cf: UPSTREAM_CF };
+    const upstream = await fetch(url, init);
     if (!upstream.ok) {
         throw new Error(`Upstream returned ${String(upstream.status)}`);
     }
@@ -247,32 +274,41 @@ async function trySnapshot(url: string, context: WorkerContext | undefined): Pro
     }
 }
 
+/** What a stream knows about its client */
+interface StreamClient {
+    /** Id of the snapshot the client already has, if any */
+    lastEventId: string | undefined;
+    /** Aborts when the client disconnects (`enable_request_signal`, compatibility date 2026-11-17) */
+    signal: AbortSignal;
+}
+
 /**
  * Write events to a stream until it is {@link STREAM_MAX_MS} old, upstream
  * failed {@link STREAM_MAX_FAILURES} times in a row, or the client is gone
- * (the response body is cancelled, so writes fail).
+ * (its request's signal aborts, or the response body is cancelled, so writes fail).
  * @param writer - Writes to the response body
  * @param url - Upstream player list URL
- * @param lastEventId - Id of the snapshot the client already has, if any
+ * @param client - The client's last event id and disconnect signal
  * @param context - Keeps upstream requests alive when the client goes away
  */
 async function pumpStream(
     writer: WritableStreamDefaultWriter<Uint8Array>,
     url: string,
-    lastEventId: string | undefined,
+    client: StreamClient,
     context: WorkerContext | undefined,
 ): Promise<void> {
     const encoder = new TextEncoder();
     const send = (text: string) => writer.write(encoder.encode(text));
     const startedAt = Date.now();
-    let sentId = lastEventId;
+    let sentId = client.lastEventId;
     let sentPlayersJson: string | undefined;
     let lastSentAt = Number.NEGATIVE_INFINITY;
     let failures = 0;
+    // desiredSize is null once the response body was cancelled
+    const isOpen = () => !client.signal.aborted && writer.desiredSize !== null;
     try {
         await send(`retry: ${String(STREAM_RETRY_MS)}\n\n`);
-        // desiredSize is null once the client went away
-        while (failures < STREAM_MAX_FAILURES && Date.now() - startedAt < STREAM_MAX_MS && writer.desiredSize !== null) {
+        while (failures < STREAM_MAX_FAILURES && Date.now() - startedAt < STREAM_MAX_MS && isOpen()) {
             const snapshot = await trySnapshot(url, context);
             failures = snapshot ? 0 : failures + 1;
             if (snapshot && snapshot.id !== sentId && snapshot.playersJson !== sentPlayersJson) {
@@ -306,7 +342,8 @@ function streamPlayers(request: Request, env: Env, context: WorkerContext | unde
         return new Response(undefined, { headers: STREAM_HEADERS });
     }
     const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
-    const pump = pumpStream(writable.getWriter(), env.PLAYERS_UPSTREAM_URL, request.headers.get('Last-Event-ID') ?? undefined, context);
+    const client = { lastEventId: request.headers.get('Last-Event-ID') ?? undefined, signal: request.signal };
+    const pump = pumpStream(writable.getWriter(), env.PLAYERS_UPSTREAM_URL, client, context);
     // Ends by itself: on its time limit, or at the next tick after the client went away
     context?.waitUntil(pump);
     return new Response(readable, { headers: STREAM_HEADERS });

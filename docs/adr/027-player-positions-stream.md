@@ -1,7 +1,9 @@
 # ADR-027: Player Positions over Server-Sent Events
 
 ## Status
-**Implemented** - 2026-11
+**Implemented** - 2026-11. **Amended** 2026-12 (ADR-040): the JSON list is
+cached at the edge for a second, the upstream request asks Cloudflare to share
+its answer for a second, and a stream stops as soon as its client disconnects.
 
 ## Context
 
@@ -56,12 +58,28 @@ A stream writes:
    comment: `EventSource` hides comments, and the client watches for events.
 5. The stream ends after `STREAM_MAX_MS` (30 s: at most 30 upstream checks,
    within the 50-subrequest limit), after `STREAM_MAX_FAILURES` (5)
-   upstream failures in a row, or when the client goes away.
+   upstream failures in a row, or when the client goes away (its request's
+   `signal` aborts, or a write fails).
 
 The cache serialises each upstream response once. The event id is the time
 the content was first fetched and stays the same while the players don't
 move, so a reconnect with `Last-Event-ID` skips an unchanged snapshot. Events
 are full snapshots, never deltas, so no replay buffer is needed.
+
+### Worker: caching across isolates (2026-12, ADR-040)
+
+- Workers Caching (`[cache] enabled = true`) serves the JSON list with
+  `Cache-Control: public, max-age=0, s-maxage=1`: repeat polls within a
+  second are answered by Cloudflare's edge without running the Worker.
+  `/stream` stays `no-store, no-transform` and is never cached; errors are
+  `no-store`.
+- The upstream request sets `cf: { cacheEverything: true, cacheTtlByStatus:
+  { '200-299': 1, '300-599': -1 } }`, so the isolates of a data centre can
+  share one map server answer per second. The map server is on another
+  Cloudflare zone, whose cache may ignore these settings; the 1 s isolate
+  cache still bounds the requests.
+- A position is at most about 2 s old (edge or upstream copy plus the isolate
+  copy); the interpolation (ADR-011) is unaffected.
 
 ### Client: one shared player feed
 
@@ -99,7 +117,8 @@ piping the stream chunk by chunk.
 
 - A navigating user costs about 120 Worker requests an hour instead of
   3,600; the shop map and navigation share one connection. The map server
-  sees no more requests than before.
+  sees no more requests than before (fewer since ADR-040 where Cloudflare
+  shares upstream answers between isolates).
 - Positions arrive when they change, not on a fixed schedule. When nobody
   moves no `players` event is sent; markers keep their last position.
 - Streams are recycled every 30 s; the reconnect costs one request and, with
