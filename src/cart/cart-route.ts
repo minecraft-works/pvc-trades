@@ -5,7 +5,7 @@
  * @module cart/cart-route
  */
 
-import { isNether } from '../map/map-math.js';
+import { isNether } from '../map/worlds.js';
 import { computeOptimalOrder, toOverworldEquivalent } from '../routing/route-optimizer.js';
 import { cartStore, navigationStore } from '../stores/index.js';
 import { getTradeKey } from '../trade-key.js';

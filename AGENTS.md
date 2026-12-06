@@ -100,7 +100,7 @@ src/
 ├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy); flip alert text and identity (flip-alerts.ts pure, ADR-044), shared hidden-tab refresh
 ├── history/             Price history: client, pure trend and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)
 ├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, shop tooltip
-├── map/                 leaflet.ts, shop map dialog (+tiles, markers, players, info) and results map (result-shops, results-map), tile pyramid, player feed (ADR-027), my-position tracker (lazy, ADR-043)
+├── map/                 leaflet.ts, shop map dialog (+tiles, markers, players, info) and results map (result-shops, results-map), tile pyramid, player feed (ADR-027), my-position tracker (lazy, ADR-043); pure map-math (projection, zoom: map code only) and worlds (world names, also needed by the page)
 ├── pwa/                 Service worker (own tsconfig), pure sw-routes/sw-cache, lazy register.ts (ADR-026)
 └── telemetry/           Error buffer (initial), pure consent/batch/vitals-queue, lazy session/rum
 tools/chatlog/           Offline chat log parser (CLI)
@@ -289,7 +289,8 @@ Rules:
   out of the initial chunk. The shop map and live navigation are one lazy
   chunk (`app/maps-lazy.ts`): reach them through `app.shopMapDialog` and
   `app.navigation`, never import `map/` or `navigation/` handlers statically
-  (pure helpers such as `map/map-math.ts` are fine). The Deal % is
+  (pure helpers are fine: `map/worlds.ts` from anywhere, `map/map-math.ts`
+  only from code that loads with a map, so it stays out of the initial chunk). The Deal % is
   calculated in the shop data worker; the page only looks it up
   (`search/deviation.ts`), so keep valuation maths out of the page: the exchange rates dialog restores the valuation from the price
   tables (`restoreValuation()`) only when it opens.

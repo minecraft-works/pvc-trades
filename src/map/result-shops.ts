@@ -8,7 +8,7 @@
 
 import type { ShopLocation } from '../search/shop-filter.js';
 import type { DeviationResult, FilterResult, Trade } from '../types.js';
-import { getWorldId } from './map-math.js';
+import { getWorldId } from './worlds.js';
 
 /** How a shop's best deal colours its marker: below market, above it, or not judged */
 export type DealTone = 'good' | 'bad' | 'none';

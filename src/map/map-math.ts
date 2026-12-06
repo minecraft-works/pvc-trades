@@ -2,13 +2,13 @@
  * Map Coordinate Utilities
  *
  * Pure map maths, one API for both maps (shop map and navigation map):
- * - worlds: {@link isNether}, {@link getWorldId}, {@link getWorldDisplayName}
  * - projection (Minecraft blocks ↔ Leaflet CRS.Simple, relative to a centre
  *   tile): {@link toLeafletCoords}, {@link toLeafletCoordsRelative},
  *   {@link fromLeafletCoordsRelative}
  * - zoom and scale: {@link calculateFitZoom}, {@link getMarkerScale}, {@link getFlightSeconds}
  * - distance: {@link clampToCircle}, {@link getEdgeMarkerSize}
  *
+ * World names are in `worlds.ts`, which the page needs without a map.
  * Block ↔ tile transforms live in `tile-coords.ts`; this module builds on them.
  * The server's tile pyramid on a map (level per zoom, tile bounds and ranges)
  * is in `tile-pyramid.ts`.
@@ -17,67 +17,6 @@
  */
 
 import { getTileCoords } from '../tile-coords.js';
-
-// ============================================================================
-// World Detection
-// ============================================================================
-
-/**
- * Check if a world name represents the Nether dimension.
- *
- * @param world - World name (e.g., 'world_nether', 'minecraft:the_nether')
- * @returns true if world is the Nether
- *
- * @example
- * isNether('world_nether')        // true
- * isNether('minecraft:the_nether') // true
- * isNether('world')               // false
- */
-export function isNether(world: string): boolean {
-    return world.toLowerCase().includes('nether');
-}
-
-/**
- * Get world ID for tile URLs from world name.
- * Normalizes various Minecraft world name formats to tile path names.
- *
- * @param world - World name in any format
- * @returns Normalized world ID ('overworld', 'the_nether', or 'the_end')
- *
- * @example
- * getWorldId('world')              // 'overworld'
- * getWorldId('minecraft:the_nether') // 'the_nether'
- * getWorldId('world_the_end')      // 'the_end'
- */
-export function getWorldId(world: string): string {
-    const lower = world.toLowerCase();
-    if (lower.includes('nether')) {
-        return 'the_nether';
-    }
-    if (lower.includes('end')) {
-        return 'the_end';
-    }
-    return 'overworld';
-}
-
-/**
- * Get a human-readable display name for a world.
- *
- * @param world - The raw world identifier
- * @returns Display name for the world
- *
- * @example
- * getWorldDisplayName('the_nether') // 'Nether'
- */
-export function getWorldDisplayName(world: string): string {
-    if (world.includes('nether')) {
-        return 'Nether';
-    }
-    if (world.includes('end')) {
-        return 'The End';
-    }
-    return 'Overworld';
-}
 
 // ============================================================================
 // Tile & Coordinate Conversions
