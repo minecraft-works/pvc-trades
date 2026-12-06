@@ -34,6 +34,7 @@ import {
     getListLayout,
     getSubmenuQuery,
     getTypedSuggestions,
+    keepHighlight,
     type Mode,
     NO_MENU,
     resolveHighlight,
@@ -189,7 +190,13 @@ export function createAutocomplete(
         show(CLOSED, []);
     }
 
+    /** The list is about to open (not redraw): the menu may settle what it shows while open */
+    function opening(): void {
+        if (mode.kind === 'closed') { menu.onOpen?.(); }
+    }
+
     function openRoot(highlight = -1): void {
+        opening();
         show({ kind: 'root' }, menu.getRootMenu(), highlight);
     }
 
@@ -197,12 +204,22 @@ export function createAutocomplete(
         return getSubmenuQuery(input.value, submenuBase);
     }
 
+    function submenuEntries(submenu: Submenu): readonly Suggestion[] {
+        return [{ kind: 'back', label: submenu.title }, ...submenu.getEntries(submenuQuery())];
+    }
+
+    function typedEntries(value: string): readonly Suggestion[] {
+        return getTypedSuggestions(value, getNames(), menu.getActions(value));
+    }
+
     function openSubmenu(submenu: Submenu, highlight: number): void {
-        show({ kind: 'submenu', submenu }, [{ kind: 'back', label: submenu.title }, ...submenu.getEntries(submenuQuery())], highlight);
+        opening();
+        show({ kind: 'submenu', submenu }, submenuEntries(submenu), highlight);
     }
 
     function showTyped(value: string, highlight = -1): void {
-        show({ kind: 'typing' }, getTypedSuggestions(value, getNames(), menu.getActions(value)), highlight);
+        opening();
+        show({ kind: 'typing' }, typedEntries(value), highlight);
     }
 
     function update(): void {
@@ -224,24 +241,27 @@ export function createAutocomplete(
         showTyped(value);
     }
 
+    /** Redraw an open list (counts or rows changed), keeping the highlight on the same row */
     function refresh(): void {
+        let entries: readonly Suggestion[];
         switch (mode.kind) {
             case 'root': {
-                openRoot(highlighted);
+                entries = menu.getRootMenu();
                 break;
             }
             case 'submenu': {
-                openSubmenu(mode.submenu, highlighted);
+                entries = submenuEntries(mode.submenu);
                 break;
             }
             case 'typing': {
-                showTyped(input.value, highlighted);
+                entries = typedEntries(input.value);
                 break;
             }
             case 'closed': {
-                break;
+                return;
             }
         }
+        show(mode, entries, keepHighlight(suggestions, highlighted, entries));
     }
 
     function dispatchInput(): void {

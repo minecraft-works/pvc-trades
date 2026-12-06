@@ -13,10 +13,9 @@ import { addRecentSearch, type RecentSearch, removeRecentSearch, type SearchStat
 
 const RecentSearchesSchema = v.array(v.object({ query: v.string(), at: v.number() }));
 
-/** Holds the recent searches and tells listeners when they change */
+/** Holds the recent searches and saves them when they change */
 export class RecentSearchesStore {
     private entries: readonly RecentSearch[] | undefined;
-    private readonly listeners: (() => void)[] = [];
 
     /**
      * The recent searches, read from storage on first use
@@ -44,14 +43,6 @@ export class RecentSearchesStore {
         this.update(removeRecentSearch(this.get(), query));
     }
 
-    /**
-     * Register a callback for changes
-     * @param callback - Called after every change
-     */
-    onChange(callback: () => void): void {
-        this.listeners.push(callback);
-    }
-
     private load(): readonly RecentSearch[] {
         try {
             const parsed = v.safeParse(RecentSearchesSchema, JSON.parse(localStorage.getItem(STORAGE_KEYS.RECENT_SEARCHES) ?? '[]'));
@@ -69,7 +60,6 @@ export class RecentSearchesStore {
         } catch {
             // Storage full or unavailable: kept for this visit only
         }
-        for (const listener of this.listeners) { listener(); }
     }
 }
 

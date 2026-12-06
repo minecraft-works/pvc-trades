@@ -27,14 +27,14 @@ describe('RecentSearchesStore', () => {
         expect(new RecentSearchesStore().get()).toEqual([{ query: 'buy=elytra&pay=diamond', at: 2 }]);
     });
 
-    test('tells listeners about changes only', () => {
+    test('writes only when the list changes', () => {
         const store = new RecentSearchesStore();
-        const listener = vi.fn();
-        store.onChange(listener);
+        const setItem = vi.spyOn(localStorage, 'setItem');
         store.record({ buy: 'sword', pay: '', scope: EMPTY_SCOPE }, 1);
         store.record({ buy: 'sword', pay: '', scope: EMPTY_SCOPE }, 2);
         store.record({ buy: '', pay: '', scope: EMPTY_SCOPE }, 3);
-        expect(listener).toHaveBeenCalledTimes(1);
+        expect(setItem).toHaveBeenCalledTimes(1);
+        setItem.mockRestore();
     });
 
     test.each([
