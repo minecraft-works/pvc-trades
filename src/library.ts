@@ -8,6 +8,7 @@
  * @module library
  */
 
+import { describeEnchantments } from './enchantments.js';
 import { formatName } from './formatting.js';
 import { getItemFacts } from './item-facts.js';
 import {
@@ -160,12 +161,28 @@ export function processTrade(recipe: Readonly<Recipe>, shop: Readonly<Shop>, map
         x, y, z, world,
         displayStock,
         loreText: getItemFacts(resultItem).searchText,
+        ...getTradeEnchantments(resultItem, [item1, item2]),
         shulkerItems,
         resultName,
         resultAmount,
         resultLabel,
         costName,
         ...getShopIdentity(shop)
+    };
+}
+
+/**
+ * The real enchantments of both sides of a trade, labelled for the table and the search
+ * @param resultItem - Item sold
+ * @param costItems - Items paid
+ * @returns The trade's enchantment fields, undefined where there are none
+ */
+function getTradeEnchantments(resultItem: Readonly<Item>, costItems: readonly (Item | undefined)[]): Pick<Trade, 'enchantments' | 'costEnchantments'> {
+    const enchantments = describeEnchantments([resultItem]);
+    const costEnchantments = describeEnchantments(costItems);
+    return {
+        enchantments: enchantments.length > 0 ? enchantments : undefined,
+        costEnchantments: costEnchantments.length > 0 ? costEnchantments : undefined,
     };
 }
 

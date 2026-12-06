@@ -160,6 +160,22 @@ export interface Shop {
 // Trade Types (Processed)
 // ============================================================================
 
+/**
+ * A real enchantment of a trade's item (not a custom item's glint), labelled
+ * by `enchantments.ts` in the shop data worker
+ */
+export interface TradeEnchantment {
+    /** Identifier without `minecraft:`, e.g. `unbreaking` */
+    readonly id: string;
+    readonly level: number;
+    /** As the game shows it, e.g. `Unbreaking III` */
+    readonly label: string;
+    /** Abbreviated for the trade table, e.g. `Unb III` */
+    readonly short: string;
+    /** Lowercase name without spaces that the search matches, e.g. `fireprotection` */
+    readonly searchName: string;
+}
+
 export interface Trade {
     readonly x: number;
     readonly y: number;
@@ -174,6 +190,10 @@ export interface Trade {
     readonly costText: string;
     /** Lowercase facts from the result's lore (size, world) that search also matches */
     readonly loreText: string;
+    /** Real enchantments of the result, labelled in the shop data worker */
+    readonly enchantments?: readonly TradeEnchantment[] | undefined;
+    /** Real enchantments of the cost items */
+    readonly costEnchantments?: readonly TradeEnchantment[] | undefined;
     readonly shulkerItems: readonly ShulkerItem[] | undefined;
     readonly resultName: string;
     readonly resultAmount: number;
@@ -197,6 +217,10 @@ export interface FilterResult {
     readonly matchCost: boolean;
     readonly displayName: string;
     readonly displayAmount: number;
+    /** Enchantments of the result the Buying query found (identifiers), shown in full */
+    readonly resultEnchantMatches?: readonly string[] | undefined;
+    /** Enchantments of the cost items the Paying query found (identifiers), shown in full */
+    readonly costEnchantMatches?: readonly string[] | undefined;
 }
 
 /** Quick-bar toggles applied on top of the text search */

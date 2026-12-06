@@ -130,6 +130,22 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   ignores spaces/underscores and word order; a quoted query
   (`"emerald"`) matches whole names only (`search/query.ts`,
   `search/text-match.ts`, `search/trade-filter.ts`).
+- Both queries also match the real enchantments of gear and enchanted books
+  (`enchantments.ts`; a custom item's glint-only enchantment is not one),
+  alone or with the name ("elytra mending", "unbreaking 3", "unbreaking
+  iii"; `search/enchant-match.ts`). Words that are part of an enchantment
+  name name it ("protection" also Fire Protection); a level after them must
+  be the exact level of one enchantment whose name starts with them
+  ("unbreaking i" is not Unbreaking III, "efficiency 1" not Efficiency V
+  with Mending I); other words must be in the item's name. The same
+  decision filters and picks what to highlight. They are labelled once in
+  the shop data worker (`Trade.enchantments`, `costEnchantments`), so the
+  name tables stay out of the initial bundle (the lazy item details use
+  them too). The item cell lists them abbreviated
+  ("Mending · Unb III"); the ones the query names come first, in full and
+  highlighted. The feed exports no stored
+  enchantments for enchanted books (`enchant` is `{}`, no lore), so those
+  cannot be found by enchantment.
 - The search scope (lenses, biomes, shop/owner, trade filters and the price change, ADR-023) is
   chosen from each field's menu (`quick-search/`: `menu-model.ts` is the pure
   model, `menu-list.ts` and `menu-keys.ts` the DOM and keys,
