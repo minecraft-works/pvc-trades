@@ -19,24 +19,34 @@ declare const self: {
     postMessage: (message: ShopWorkerResponse) => void;
 };
 
+/** The settings of the latest `settings` message: the page sends them once, and again when they change */
+let settings: PipelineSettings | undefined;
+
 /**
  * Give this thread's stores the page's config, core blocks and block conversions
- * @param settings - Settings sent with the request
+ * @param received - Settings sent by the page
  */
-function applySettings(settings: PipelineSettings): void {
-    configStore.set(settings.config);
-    coreBlocksStore.set([...settings.coreBlocks]);
-    blockConversionsStore.set(settings.blockConversions);
+function applySettings(received: PipelineSettings): void {
+    configStore.set(received.config);
+    coreBlocksStore.set([...received.coreBlocks]);
+    blockConversionsStore.set(received.blockConversions);
+    settings = received;
 }
 
 self.addEventListener('message', (event) => {
-    const { id, payload, settings } = event.data;
-    let messages: readonly ShopWorkerResponse[];
+    const request = event.data;
+    if (request.kind === 'settings') {
+        applySettings(request.settings);
+        return;
+    }
+    const { id, payload } = request;
+    let messages: Iterable<ShopWorkerResponse>;
     try {
-        applySettings(settings);
+        if (!settings) { throw new Error('Shop data worker has no settings'); }
         messages = toWorkerMessages(id, processShopPayload(payload, settings.rules), SHOP_WORKER.TRADES_PER_MESSAGE);
     } catch (error) {
         messages = [{ id, kind: 'error', error: String(error) }];
     }
+    // Each message is made as it is posted, so the parts of the result never pile up next to the result
     for (const message of messages) { self.postMessage(message); }
 });

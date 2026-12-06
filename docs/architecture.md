@@ -56,8 +56,9 @@ Before anything else, `setupTelemetry()` installs the error buffer and
    whose chest is full (`isChestFull()`, `chest-space.ts`, ADR-038), computes its key
    (`getTradeKey()`), builds the valuation and every trade's deviation. The
    settings the pipeline needs (config, core blocks, block conversions,
-   mapping rules) are sent with each request (`PipelineSettings`). Trades come
-   back in messages of 1,000, then the price tables. Without a working worker
+   mapping rules) are sent once, and again only when one of them is replaced
+   (`PipelineSettings`, `isSameSettings()`); the worker keeps them. Trades come
+   back in messages of 1,000, each posted as it is made, then the price tables. Without a working worker
    (no `Worker`, blocked script, or no answer within
    `SHOP_WORKER.PROCESS_TIMEOUT_MS`, 15 s: the worker's own limit, apart from
    the refresh's abort signal) the same

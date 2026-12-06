@@ -7,10 +7,10 @@
 
 const normalizeCache = new Map<string, string>();
 
-function normalize(s: string): string {
+function normalizeLower(s: string): string {
     const cached = normalizeCache.get(s);
     if (cached !== undefined) { return cached; }
-    const result = s.replaceAll('_', ' ').replaceAll(' ', '');
+    const result = s.replaceAll('_', ' ').replaceAll(' ', '').toLowerCase();
     normalizeCache.set(s, result);
     return result;
 }
@@ -29,13 +29,28 @@ function normalize(s: string): string {
  * matchesQuery('Golden Apple', 'apple golden')  // true
  */
 export function matchesQuery(text: string, query: string): boolean {
-    const textNorm = normalize(text).toLowerCase();
-    const queryNorm = normalize(query).toLowerCase();
-    if (textNorm.includes(queryNorm)) { return true; }
+    return createQueryMatcher(query)(text);
+}
 
-    const textLower = text.toLowerCase();
-    const words = query.replaceAll('_', ' ').split(/\s+/).filter(Boolean);
-    return words.every(word => textLower.includes(word.toLowerCase()));
+/**
+ * Prepare a query for matching many texts: the query is normalised and split
+ * into words once, not for every text. Matches like {@link matchesQuery}.
+ *
+ * @param query - The search query
+ * @returns Function that tells whether a text matches the query
+ *
+ * @example
+ * const matches = createQueryMatcher('apple golden');
+ * trades.filter(trade => matches(trade.resultText));
+ */
+export function createQueryMatcher(query: string): (text: string) => boolean {
+    const queryNorm = normalizeLower(query);
+    const words = query.replaceAll('_', ' ').split(/\s+/).filter(Boolean).map(word => word.toLowerCase());
+    return (text) => {
+        if (normalizeLower(text).includes(queryNorm)) { return true; }
+        const textLower = text.toLowerCase();
+        return words.every(word => textLower.includes(word));
+    };
 }
 
 /**

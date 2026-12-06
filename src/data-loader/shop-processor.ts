@@ -12,7 +12,7 @@ import { getConfig } from '../stores/config-store.js';
 import { coreBlocksStore } from '../stores/core-blocks-store.js';
 import type { MappingRule } from '../types.js';
 import workerUrl from './shop-data.worker.ts?worker&url';
-import { createResultCollector, type PipelineResult, type ShopWorkerRequest, type ShopWorkerResponse, type ShopWorkerResult } from './shop-worker-protocol.js';
+import { createResultCollector, isSameSettings, type PipelineResult, type PipelineSettings, type ShopWorkerRequest, type ShopWorkerResponse, type ShopWorkerResult } from './shop-worker-protocol.js';
 
 /**
  * Process a shop data body: see `processShopPayload()` in shop-pipeline.ts
@@ -65,6 +65,8 @@ interface Pending {
  */
 export function createShopProcessor(): ShopProcessor {
     let worker: Readonly<Worker> | undefined;
+    // What the running worker was last sent: a new worker has none, so it gets them again
+    let sentSettings: PipelineSettings | undefined;
     let workerFailed = typeof Worker === 'undefined';
     let nextId = 0;
     const pending = new Map<number, Pending>();
@@ -73,6 +75,7 @@ export function createShopProcessor(): ShopProcessor {
         workerFailed = true;
         worker?.terminate();
         worker = undefined;
+        sentSettings = undefined;
         for (const request of pending.values()) { request.reject(new WorkerFailure('Shop data worker failed')); }
         pending.clear();
     }
@@ -80,6 +83,7 @@ export function createShopProcessor(): ShopProcessor {
     function startWorker(): Readonly<Worker> {
         try {
             const started = new Worker(trustedWorkerUrl(workerUrl), { type: 'module', name: 'shop-data' });
+            sentSettings = undefined;
             started.addEventListener('message', (event: Readonly<MessageEvent<ShopWorkerResponse>>) => {
                 const response = event.data;
                 const request = pending.get(response.id);
@@ -109,11 +113,8 @@ export function createShopProcessor(): ShopProcessor {
         const running = worker ?? startWorker();
         worker = running;
         const id = nextId++;
-        const request: ShopWorkerRequest = {
-            id,
-            payload,
-            settings: { config: getConfig(), coreBlocks: coreBlocksStore.get(), blockConversions: blockConversionsStore.get(), rules },
-        };
+        const request: ShopWorkerRequest = { kind: 'process', id, payload };
+        const settings: PipelineSettings = { config: getConfig(), coreBlocks: coreBlocksStore.get(), blockConversions: blockConversionsStore.get(), rules };
         return new Promise((resolve, reject) => {
             const onAbort = (): void => {
                 settle();
@@ -134,6 +135,11 @@ export function createShopProcessor(): ShopProcessor {
             });
             if (signal?.aborted) { onAbort(); return; }
             signal?.addEventListener('abort', onAbort, { once: true });
+            // Messages arrive in the order they were sent: the worker has the settings before it processes
+            if (!sentSettings || !isSameSettings(sentSettings, settings)) {
+                running.postMessage({ kind: 'settings', settings } satisfies ShopWorkerRequest);
+                sentSettings = settings;
+            }
             running.postMessage(request);
         });
     }
