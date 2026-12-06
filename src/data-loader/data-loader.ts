@@ -4,8 +4,8 @@
  * Uses a factory pattern: call {@link createDataLoaderHandler} with
  * dependencies from the host module (main.ts) to get a handler object.
  *
- * Owns the canonical trade list, mapping rules, prices (valuation), deviation
- * calculator, and new-trade highlight set.  Other modules access these
+ * Owns the canonical trade list, mapping rules, prices (the valuation's price
+ * tables), deviation lookup, and new-trade highlight set.  Other modules access these
  * through the handler getters.
  *
  * @module data/data-loader
@@ -27,7 +27,7 @@ import type {
     Trade,
 } from '../types.js';
 import { MappingRuleSchema } from '../types.js';
-import { restoreValuation, type Valuation } from '../valuation/valuation-model.js';
+import type { PriceTables } from '../valuation/valuation-model.js';
 import { formatDataTime, type FreshnessState, freshnessText } from './data-source.js';
 import { createNewTradeKeys, type NewTradeKeys } from './new-trade-keys.js';
 import { fetchInitialShopData, fetchShopPayload, type InitialShopData, reuseInFlight } from './shop-fetch.js';
@@ -69,8 +69,12 @@ export interface DataLoaderHandler {
     getTradeByKey: (key: string) => Trade | undefined;
     /** Return current deviation calculator function */
     getDeviation: () => (t: Trade) => DeviationResult | undefined;
-    /** Return current prices: pair prices, exchange rates, item values (undefined before load) */
-    getValuation: () => Valuation | undefined;
+    /**
+     * Return the current price tables: pair prices, item values (undefined before load).
+     * `restoreValuation()` turns them into exchange rates and values; only the exchange
+     * rates dialog needs that, so it is done there rather than on every load
+     */
+    getPriceTables: () => PriceTables | undefined;
     /** The new trades: 🆕 highlight and filter (ADR-034) */
     readonly newTrades: NewTradeKeys;
     /**
@@ -99,7 +103,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
     let allTrades: readonly Trade[] = [];
     const tradesByKey = new Map<string, Trade>();
     let mappingRules: MappingRule[] = [];
-    let valuation: Valuation | undefined;
+    let prices: PriceTables | undefined;
     let getDeviation = createDeviationLookup(undefined);
     const newTrades = createNewTradeKeys();
     /** Whether the trades shown are current data, so trades a refresh adds are new (not just newer than a stored copy) */
@@ -128,7 +132,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             const trade = data.trades[index];
             if (trade) { tradesByKey.set(key, trade); }
         }
-        valuation = restoreValuation(data.prices);
+        prices = data.prices;
         trendStore.setMarket(data.prices.pairPrices);
         getDeviation = createDeviationLookup(data);
     }
@@ -342,7 +346,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
         getAllTrades: (): readonly Trade[] => allTrades,
         getTradeByKey: (key) => tradesByKey.get(key),
         getDeviation: () => getDeviation,
-        getValuation: () => valuation,
+        getPriceTables: () => prices,
         whenFresh: () => startup.whenFresh(),
         // Before the first load there is no poller yet; the alerts set this again on every check, also after that load
         setHiddenRefreshMs: (ms) => { refreshPoller?.setHiddenIntervalMs(ms); },
