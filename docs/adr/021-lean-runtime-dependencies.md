@@ -30,7 +30,8 @@ Keep the initial bundle small and load heavy features on demand.
    load. Only type imports of `leaflet` are allowed elsewhere. Leaflet's CSS
    is bundled through `styles.css` (no CDN request, no CSP exception, no
    version drift).
-2. **zod/mini** instead of classic zod (ADR-006).
+2. **zod/mini** instead of classic zod (ADR-006); replaced by **Valibot** in
+   2026-12, which saved another 5.2 kB brotli (ADR-039).
 3. **In-house virtual list** for equal-height rows (ADR-007).
 4. **In-house logger** in `src/debug.ts`, same `localStorage.debug` patterns as
    the `debug` package.

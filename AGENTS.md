@@ -76,7 +76,7 @@ src/
 ├── trade-cost.ts        Pure: cost parts and text
 ├── trade-share.ts       Pure: coordinates, chat sentence, advert text for selected trades
 ├── wiki-link.ts         Pure: Minecraft Wiki links for a trade's items
-├── types.ts             Types and zod schemas
+├── types.ts             Types and Valibot schemas
 ├── constants.ts         Storage keys, CSS classes, selectors, thresholds (all in the initial bundle)
 ├── debug.ts             Namespaced debug loggers (see Debugging)
 ├── formatting.ts        Pure: formatName(), formatQuantity()
@@ -174,12 +174,14 @@ Rules:
 - Non-ASCII characters in a CSS `content` string are written as escapes
   (`content: " \2713"`, not `" ✓"`): the dev server's hot reload serves
   `text/css` without a charset, which turns a raw ✓ into `âœ“`.
-- **External data is `unknown` until validated** with zod **mini**
-  (`import { z } from 'zod/mini'`), always via `.safeParse()` with a fallback,
-  never `.parse()` (`npm run lint:parse-safety`). zod/mini uses functions
-  instead of chained modifiers:
-  `z.optional(z.string())`, `z.int().check(z.positive())`,
-  `z._default(z.string(), '')`, `z.looseObject({...})`.
+- **External data is `unknown` until validated** with Valibot
+  (`import * as v from 'valibot'`, ADR-039), always via
+  `v.safeParse(Schema, data)` with a fallback (result in `.output`), never
+  `v.parse()`/`v.parser()` (`npm run lint:parse-safety`). Checks go in a
+  pipe: `v.optional(v.string())`,
+  `v.pipe(v.number(), v.safeInteger(), v.gtValue(0))`,
+  `v.optional(v.string(), '')` (default), `v.looseObject({...})`,
+  `v.strictTuple([...])`; types via `v.InferOutput<typeof Schema>`.
 - **Rendering:** build DOM with lit-html `html` templates, which insert values
   as text/attributes. Use `replaceContent(container, template)` to (re)fill an
   existing element and `renderToElement(template)` for Leaflet icons and
@@ -247,7 +249,7 @@ Rules:
   payment. Its trades carry `chestFull`; they stay listed (stock struck through) but
   anything that counts prices (valuation, history, flips, alerts, Deals,
   Best per item) uses `isTradable()` or skips them, never `stock > 0` alone.
-- **Bundle budget:** initial JS ~68.5 kB gzip (~58.5 kB brotli); `size-limit`
+- **Bundle budget:** initial JS ~63 kB gzip (~53.7 kB brotli); `size-limit`
   fails CI above 59 kB brotli, and above 3 kB for `sw.js` (~2 kB). Prefer
   small in-house code over new runtime dependencies, and load features on
   demand (ADR-021). Line icons used only by lazy code (watchlist, row menu)
@@ -342,6 +344,7 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
     009 tiles from the map server, 010 map server requests, 011 player
     interpolation, 027 player stream
   - Platform and tooling: 002 BDD tests, 003 animations off in tests,
-    005 class-based stores, 006 zod, 021 lean dependencies and lazy chunks,
-    022 agent feedback loop, 025 tiered tooling, 026 PWA, 028 real-user
-    monitoring, 033 cascade layers and Trusted Types
+    005 class-based stores, 006 zod (superseded by 039), 021 lean dependencies
+    and lazy chunks, 022 agent feedback loop, 025 tiered tooling, 026 PWA,
+    028 real-user monitoring, 033 cascade layers and Trusted Types,
+    039 Valibot for runtime validation

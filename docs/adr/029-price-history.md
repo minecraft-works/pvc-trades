@@ -161,10 +161,10 @@ pair with one map lookup; a flat object is the compact shape (gzip and brotli
 take out the repeated currency names, and it needs no nesting to look up).
 
 - **Shape versions.** `trends` stays the last hour, so clients from before
-  `windows` keep working against the new Worker (zod `looseObject` ignores
+  `windows` keep working against the new Worker (a `looseObject` schema ignores
   the extra key), and the client takes an answer without `windows` (a Worker
   before shape 2) as the last hour only: the longer windows are then empty.
-  Shape 3 added `since`: it is optional in the client (zod), so the new client
+  Shape 3 added `since`: it is optional in the client schema, so the new client
   works against a Worker that does not send it yet, and then every window
   counts as available; older clients ignore it. The shape is part of the ETag
   (`"<to>-<model>-s4"`), so a copy cached before
@@ -242,7 +242,7 @@ take out the repeated currency names, and it needs no nesting to look up).
 - Size: ~30 bytes per pair that moved and window, before compression.
 
 The client (`app/history-updates.ts`, formerly `app/price-trends.ts`) loads
-the on-demand chunk `history-lazy` (fetch, zod/mini validation, arrows,
+the on-demand chunk `history-lazy` (fetch, validation, arrows,
 schedule; with the new trades' client of ADR-034 since 2026-12) after the first
 data load and starts the updates once. They run on the page's visibility
 poller (`polling/visibility-poller.ts`, a check a minute, none while hidden),
