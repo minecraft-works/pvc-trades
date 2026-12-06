@@ -9,7 +9,7 @@ import { HISTORY_SNAPSHOT } from '../../src/constants.js';
 import type { Trade } from '../../src/types.js';
 import { diffSnapshot, indexRows } from '../../src/valuation/history-diff.js';
 import { type MarketRow, summarizeMarket } from '../../src/valuation/market-summary.js';
-import type { D1Client } from './d1-client.js';
+import { type D1Client, type D1Statement, runStatements } from './d1-client.js';
 import { recordTrades, type RecordTradesResult, TRADE_SEEN_TABLE } from './trade-seen.js';
 
 const SECONDS_PER_HOUR = 3600;
@@ -95,22 +95,29 @@ async function readPrevious(client: D1Client, model: number): Promise<{ previous
 }
 
 /**
- * Write rows in chunks, each chunk as one JSON parameter (D1 limits bound parameters per statement)
+ * Write rows in chunks, each chunk as one JSON parameter (D1 limits bound
+ * parameters per statement: 3 here, the limit is 100). A chunk's two
+ * statements and several chunks go in one batch request, so a failed request
+ * loses at most what the batch held and a retry rewrites it harmlessly.
  * @param client - D1 client
  * @param ts - Snapshot time
  * @param rows - Rows to write
  */
 async function writeRows(client: D1Client, ts: number, rows: readonly MarketRow[]): Promise<void> {
+    const statements: D1Statement[] = [];
     for (let start = 0; start < rows.length; start += HISTORY_SNAPSHOT.ROWS_PER_STATEMENT) {
         // Undefined (a vanished pair) serialises as null
         const json = JSON.stringify(rows.slice(start, start + HISTORY_SNAPSHOT.ROWS_PER_STATEMENT)
             .map(row => [row.item, row.currency, row.median, row.min, row.offers, row.shops]));
-        await client.query('INSERT OR IGNORE INTO pair(item, currency) SELECT value->>0, value->>1 FROM json_each(?1)', [json]);
-        // OR IGNORE: a run completing one that failed halfway in the same hour keeps its points
-        await client.query(`INSERT OR IGNORE INTO price_point(pair_id, ts, median, min, offers, shops)
-            SELECT p.id, ?2, j.value->>2, j.value->>3, j.value->>4, j.value->>5
-            FROM json_each(?1) j JOIN pair p ON p.item = j.value->>0 AND p.currency = j.value->>1`, [json, ts]);
+        statements.push(
+            { sql: 'INSERT OR IGNORE INTO pair(item, currency) SELECT value->>0, value->>1 FROM json_each(?1)', parameters: [json] },
+            // OR IGNORE: a run completing one that failed halfway in the same hour keeps its points
+            { sql: `INSERT OR IGNORE INTO price_point(pair_id, ts, median, min, offers, shops)
+                SELECT p.id, ?2, j.value->>2, j.value->>3, j.value->>4, j.value->>5
+                FROM json_each(?1) j JOIN pair p ON p.item = j.value->>0 AND p.currency = j.value->>1`, parameters: [json, ts] },
+        );
     }
+    await runStatements(client, statements);
 }
 
 /**

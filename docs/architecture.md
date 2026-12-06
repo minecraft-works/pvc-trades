@@ -260,7 +260,9 @@ worker post `open-search` to the page (ADR-030, ADR-035).
 - **Snapshot job** (`scripts/history-snapshot.ts`, `history-snapshot.yml`,
   hourly): runs the app's valuation code in Node on the live feed, summarises
   each (item, currency) pair (`valuation/market-summary.ts`) and writes only
-  changed rows (`valuation/history-diff.ts`) to D1 over its HTTP API. It also
+  changed rows (`valuation/history-diff.ts`) to D1 over its HTTP API (batched
+  statements, a timeout and retries with backoff for transient failures, and a
+  time and size bound on the feed download: ADR-029 §3). It also
   records the in-stock trades that appeared or went, keyed like the rows
   (`scripts/history/trade-seen.ts`, ADR-034), before the snapshot row. Before
   the migrations ran it ends with a notice instead of failing.
@@ -268,7 +270,7 @@ worker post `open-search` to the page (ADR-030, ADR-035).
   `GET /trends` (every pair that moved at least 3 % since the previous
   hourly snapshot, and over the last 24 hours and 7 days, `trends.ts`) and `GET /new-trades` (trades that appeared
   in the 24 hours up to the latest snapshot, `new-trades.ts`), cached at the edge (Workers Caching) and in the browser (ETag per
-  snapshot); an hourly Cron (:40) prunes points older than two years and trades
+  snapshot); an hourly Cron (:40) prunes points older than two years, the pairs that vanished before then and trades
   gone for 30 days (in its 03:xx
   UTC run) and, with the `GITHUB_DISPATCH_TOKEN` secret, starts the snapshot
   workflow when GitHub's schedule left the current hour without a snapshot
@@ -404,8 +406,10 @@ everything else loads on demand (ADR-021):
   requests.
 - `deploy.yml` publishes that tested artifact to GitHub Pages after CI passes
   on `main`, without rebuilding.
-- `deploy-workers.yml` type-checks, tests and deploys the Workers when
-  `workers/**` changes on `main` (the history Worker also applies its D1
+- `deploy-workers.yml` type-checks and tests the Workers once (`checks` job),
+  then deploys them when
+  `workers/**` changes on `main` (the deploy jobs wait for it and install only
+  the runtime dependencies; the history Worker also applies its D1
   migrations); `history-snapshot.yml` runs the hourly snapshot job (GitHub's
   schedule, backed by the history Worker's Cron, ADR-029). Both are
   skipped without the Cloudflare secrets (README, Operations).

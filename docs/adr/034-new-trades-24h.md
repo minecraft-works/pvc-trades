@@ -124,8 +124,13 @@ public shop feed already publishes; no owner names.
 
 **Retention:** the daily retention run (03:xx UTC) deletes trades gone for
 more than 30 days, at most 10,000 per run. A trade back after that is simply
-new again. `gone_at` has no index: a daily scan of a few thousand rows costs
-less than an index entry on every write.
+new again. Migration `0004_trade_seen_gone_index.sql` adds the partial index
+`trade_seen_gone(gone_at) WHERE gone_at IS NOT NULL` for this delete (2026-12
+review). Without it the delete scanned the whole table, which holds a month of
+churn (tens of thousands of rows, not the few thousand first assumed) next to the
+trades in stock. The index costs one entry when a trade goes and one when its
+row is deleted (a few thousand writes a day, within the quota above); a trade
+in stock has none, like `trade_seen_present`. A test checks the plan seeks it.
 
 ### 3. Client
 

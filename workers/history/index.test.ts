@@ -243,6 +243,67 @@ describe('history worker', () => {
         expect(database.rows('SELECT count(*) AS n FROM price_point WHERE ts < ?1', old)).toEqual([{ n: 0 }]);
     });
 
+    test('retention removes the pairs that vanished before the cutoff and never came back, with their points', async () => {
+        const { database, env } = setup();
+        const old = NOW - 800 * DAY;
+        snapshots(database, 1, old - DAY, NOW);
+        pair(database, 1, 'gone', 'emerald', [[old - 2 * DAY, 5, 2], [old - DAY, null, 0]]);
+        pair(database, 2, 'back', 'emerald', [[old - 2 * DAY, 5, 2], [old - DAY, null, 0], [NOW - DAY, 6, 2]]);
+        pair(database, 3, 'stable', 'emerald', [[old - DAY, 7, 2]]);
+        pair(database, 4, 'vanished lately', 'emerald', [[NOW - 5 * DAY, 8, 2], [NOW - DAY, null, 0]]);
+        database.exec('INSERT INTO pair(id, item, currency) VALUES (5, \'orphan\', \'emerald\')');
+
+        for (let day = 0; day < 7; day++) {
+            await worker.scheduled({ scheduledTime: (RETENTION_RUN + day * DAY) * 1000 }, env);
+        }
+
+        expect(database.rows('SELECT id FROM pair ORDER BY id').map(row => row['id'])).toEqual([2, 3, 4]);
+        expect(database.rows('SELECT pair_id, ts FROM price_point ORDER BY pair_id, ts')).toEqual([
+            { pair_id: 2, ts: old - DAY },
+            { pair_id: 2, ts: NOW - DAY },
+            { pair_id: 3, ts: old - DAY },
+            { pair_id: 4, ts: NOW - 5 * DAY },
+            { pair_id: 4, ts: NOW - DAY },
+        ]);
+    });
+
+    test('retention removes at most 1000 pairs per run', async () => {
+        const { database, env } = setup();
+        const old = NOW - 800 * DAY;
+        snapshots(database, 1, old - DAY, NOW);
+        // 14,000 pairs make slices of 2,000 ids: the first 1,500 vanished long ago, the rest are alive
+        database.exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 14000)
+            INSERT INTO pair(id, item, currency) SELECT i, 'item ' || i, 'emerald' FROM n`);
+        database.exec(`INSERT INTO price_point(pair_id, ts, median, min, offers, shops)
+            SELECT id, CASE WHEN id <= 1500 THEN ${String(old - DAY)} ELSE ${String(NOW)} END,
+                CASE WHEN id <= 1500 THEN NULL ELSE 5 END, CASE WHEN id <= 1500 THEN NULL ELSE 5 END,
+                CASE WHEN id <= 1500 THEN 0 ELSE 2 END, 2 FROM pair`);
+
+        for (let day = 0; day < 7; day++) {
+            await worker.scheduled({ scheduledTime: (RETENTION_RUN + day * DAY) * 1000 }, env);
+        }
+
+        expect(database.rows('SELECT count(*) AS n FROM pair WHERE id <= 1500')).toEqual([{ n: 500 }]);
+        expect(database.rows('SELECT count(*) AS n FROM pair')).toEqual([{ n: 13_000 }]);
+        expect(database.rows('SELECT count(*) AS n FROM price_point')).toEqual([{ n: 13_000 }]);
+    });
+
+    test('retention reads the pairs of its slice by their primary key, never scanning price points', async () => {
+        const { database, env } = setup();
+        const old = NOW - 800 * DAY;
+        snapshots(database, 1, old - DAY, NOW);
+        pair(database, 1, 'gone', 'emerald', [[old - DAY, null, 0]]);
+        await worker.scheduled({ scheduledTime: RETENTION_RUN * 1000 }, env);
+
+        const statements = database.executed.filter(sql => sql.startsWith('DELETE FROM price_point WHERE pair_id IN') || sql.startsWith('DELETE FROM pair'));
+
+        expect(statements).toHaveLength(2);
+        for (const sql of statements) {
+            const plan = database.rows(`EXPLAIN QUERY PLAN ${sql}`).map(row => String(row['detail']));
+            expect(plan.filter(detail => /^SCAN (?:latest|price_point)\b/.test(detail))).toEqual([]);
+        }
+    });
+
     test('hourly runs outside the retention hour delete nothing', async () => {
         const { database, env } = setup();
         const old = NOW - 800 * DAY;
