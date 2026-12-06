@@ -128,8 +128,8 @@ different content (`openResults()` in `map/shop-map-dialog.ts`,
   (and the Nearby origin, which sits on the spawn's admin shops) and shrink
   to faint dots, named on hover; the rim markers fade too. Both are a
   neutral grey in a dark ring, the reverse of a shop dot, so no player reads
-  as a deal colour of the legend. The shop map and
-  live navigation keep their players as they were.
+  as a deal colour of the legend. Live navigation keeps its players as they
+  were.
 - With Nearby on, the **circle** of its radius and its origin (spawn, or me)
   are drawn.
 - **One world at a time**, like the navigation map's view world: it opens on
@@ -139,13 +139,38 @@ different content (`openResults()` in `map/shop-map-dialog.ts`,
   scaled ÷8 there.
 - The view fits the world's shops and the circle (at most zoom
   `RESULTS_MAP.MAX_FIT_ZOOM`), so only the tiles of that view are requested.
-- Clicking a dot shows the shop like the shop map does (name, owner, "All N
-  trades →") plus its matching trades (the first
+- Clicking a dot selects the shop (the pin with its halo) and shows its name,
+  owner and "All N trades →" plus its matching trades (the first
   `RESULTS_MAP.MAX_SHOP_TRADES`), each with its Deal % and a + that adds it
   to the cart.
 
 The grouping and the view live in the maps chunk; the initial chunk only
 gets the button's listener and `ShopMap.openResults()`.
+
+### 6. A row opens the results map on its shop
+
+The header map hides the players and puts the shops first, which is what a
+buyer wants from a row too. So clicking a trade row (or Enter on it), a
+flip's shop or a route stop's "show on map" opens the **same map, on that
+shop** (`ShopMap.open(x, y, z, world)`): the results map of the current
+results, with the clicked shop selected (pin and pill, its matching trades
+with + as on the results map) and the map centred on it, zoomed in on its
+neighbourhood (about three tiles across, as the old shop map opened) rather
+than fitted to all results, so only the tiles of that view load (ADR-010).
+It shows the shop's world, with the world toggle as usual; switching world
+shows that world fitted, with nothing selected. The title, legend, grouped
+dots, Nearby circle and faint players are the results map's.
+
+`aggregateResultShops()` finds the focused shop among all results, also past
+the 300-shop cap; a shop that isn't among the results at all (a route stop
+or flip after another search) still gets a plain dot, selected, and its pill
+without matching trades.
+
+This replaced the old shop map, which drew every shop with stock as a plain
+16 px dot (culled to the view) and the players prominently: its content,
+`collectShopLocations()` and `QuickSearch.getShopLocations()` are gone, and
+the dialog has one kind of content, so the `map-dialog--results` modifier
+class is gone too.
 
 ## Consequences
 
@@ -158,3 +183,6 @@ gets the button's listener and `ShopMap.openResults()`.
   while visible, like an open map (ADR-027).
 - `getOverworldDistanceFromOrigin()` is gone: distances come from
   `distanceFrom(origin, location)`.
+- A row's map no longer shows the shops outside the results; "All N trades
+  →" or clearing the search shows them. The initial chunk lost the shop
+  location collection (section 6).
