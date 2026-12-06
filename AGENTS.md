@@ -234,6 +234,7 @@ Rules:
   or body skips all processing. While hidden it pauses, or runs every 5 min
   when price alerts with notifications are on. Processing runs in a worker
   (ADR-032): anything it reads from stores must be sent in `PipelineSettings`
+  (sent once and again when replaced: replace the value, don't mutate it)
   and be loaded before the first processing.
   The worker has its own time limit (`SHOP_WORKER.PROCESS_TIMEOUT_MS`); a
   refresh's abort only cancels that request.

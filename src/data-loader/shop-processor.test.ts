@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { SHOP_WORKER } from '../constants.js';
+import type { MappingRule } from '../types.js';
 import { createShopProcessor } from './shop-processor.js';
 import { type ShopWorkerRequest, toWorkerMessages } from './shop-worker-protocol.js';
 
@@ -19,6 +20,13 @@ const fakeWorkers = { answers: false };
 class FakeWorker {
     static readonly started: FakeWorker[] = [];
     readonly requests: ShopWorkerRequest[] = [];
+    /** The rules of each settings message */
+    readonly settingsRules: (readonly MappingRule[])[] = [];
+    /**
+     * The requests to process a payload, without the settings messages
+     * @returns Requests, oldest first
+     */
+    get processRequests(): ShopWorkerRequest[] { return this.requests.filter(request => request.kind === 'process'); }
     terminated = false;
     private readonly listeners: ((event: { data: unknown }) => void)[] = [];
 
@@ -30,6 +38,10 @@ class FakeWorker {
 
     postMessage(request: ShopWorkerRequest): void {
         this.requests.push(request);
+        if (request.kind === 'settings') {
+            this.settingsRules.push(request.settings.rules);
+            return;
+        }
         if (!fakeWorkers.answers) { return; }
         const result = { kind: 'processed', data: { trades: [], keys: [], deviations: [], prices: { pairPrices: new Map(), itemValues: new Map(), marketReferences: new Map(), tightRates: new Map(), yardsticks: new Map() } } } as const;
         for (const message of toWorkerMessages(request.id, result, 1000)) {
@@ -72,8 +84,23 @@ describe('shop data processor', () => {
 
         await expect(process(PAYLOAD, [], timeoutSignal(WORKER_ANSWER_TIMEOUT_MS))).resolves.toMatchObject({ kind: 'processed' });
         expect(FakeWorker.started).toHaveLength(1);
-        expect(FakeWorker.started[0]?.requests).toHaveLength(1);
+        expect(FakeWorker.started[0]?.processRequests).toHaveLength(1);
         expect(FakeWorker.started[0]?.terminated).toBe(false);
+    });
+
+    test('sends the settings once, and again only when they change', async () => {
+        fakeWorkers.answers = true;
+        const process = createShopProcessor();
+        const rules: MappingRule[] = [];
+
+        await process(PAYLOAD, rules);
+        await process(PAYLOAD, rules);
+        await process(PAYLOAD, []);
+
+        expect(FakeWorker.started[0]?.requests.map(request => request.kind)).toEqual(['settings', 'process', 'process', 'settings', 'process']);
+        const [first, second] = FakeWorker.started[0]?.settingsRules ?? [];
+        expect(first).toBe(rules);
+        expect(second).not.toBe(rules);
     });
 
     test('processes on the main thread when the worker stays silent for its own time limit', async () => {
@@ -87,7 +114,7 @@ describe('shop data processor', () => {
 
         // Later requests skip the worker
         await expect(process(PAYLOAD, [], timeoutSignal(WORKER_ANSWER_TIMEOUT_MS))).resolves.toMatchObject({ kind: 'processed' });
-        expect(worker?.requests).toHaveLength(1);
+        expect(worker?.processRequests).toHaveLength(1);
     });
 
     test("a timeout of the caller's signal (a slow refresh) rejects, and keeps the worker", async () => {
@@ -101,7 +128,7 @@ describe('shop data processor', () => {
 
         fakeWorkers.answers = true;
         await expect(process(PAYLOAD, [], timeoutSignal(WORKER_ANSWER_TIMEOUT_MS))).resolves.toMatchObject({ kind: 'processed' });
-        expect(FakeWorker.started[0]?.requests).toHaveLength(2);
+        expect(FakeWorker.started[0]?.processRequests).toHaveLength(2);
     });
 
     test('gives up a request whose signal aborts for another reason, and keeps the worker', async () => {
@@ -116,6 +143,6 @@ describe('shop data processor', () => {
 
         fakeWorkers.answers = true;
         await expect(process(PAYLOAD, [], timeoutSignal(WORKER_ANSWER_TIMEOUT_MS))).resolves.toMatchObject({ kind: 'processed' });
-        expect(FakeWorker.started[0]?.requests).toHaveLength(2);
+        expect(FakeWorker.started[0]?.processRequests).toHaveLength(2);
     });
 });
