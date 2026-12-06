@@ -1,0 +1,100 @@
+Feature: Flip alert
+  As a trader
+  I want a notification when the best flips change
+  So that I can act on a new flip before someone else does
+
+  Background:
+    Given the trade viewer runs with changing shop data and a controlled clock
+    And no other shops are open
+    And the shops trade "Iron ingot" in a flip worth 10 Emerald
+    And the shops trade "Gold ingot" in a flip worth 8 Emerald
+    And the shops trade "Copper ingot" in a flip worth 6 Emerald
+
+  @flip-alerts
+  Scenario: A flip that enters the top 3 alerts, with the one it pushes out
+    Given the flip alert is on
+    And I open the trade viewer
+    And the flip alert has recorded the best flips
+    When a flip in "Coal" worth 12 Emerald appears
+    Then I see the flip alert "🔔 Top 3 flips changed. New: Coal +12 Emerald. Gone: Copper ingot +6 Emerald"
+    When I click "Show" on the flip alert
+    Then the Flips dialog shows 4 flips
+
+  @flip-alerts
+  Scenario: A flip that leaves the top 3 alerts
+    Given the flip alert is on
+    And I open the trade viewer
+    And the flip alert has recorded the best flips
+    When the flip in "Gold ingot" is gone
+    Then I see the flip alert "🔔 Top 3 flips changed. Gone: Gold ingot +8 Emerald"
+
+  @flip-alerts
+  Scenario: A flip below the top 3 stays quiet
+    Given the shops trade "Coal" in a flip worth 4 Emerald
+    And the flip alert is on
+    And I open the trade viewer
+    And the flip alert has recorded the best flips
+    When the flip in "Coal" is gone
+    Then no flip alert is shown
+
+  @flip-alerts
+  Scenario: Flips that change places within the top 3 stay quiet
+    Given the flip alert is on
+    And I open the trade viewer
+    And the flip alert has recorded the best flips
+    When the flip in "Copper ingot" grows to 9 Emerald
+    Then no flip alert is shown
+
+  @flip-alerts
+  Scenario: Nothing alerts until the alert is turned on
+    Given I open the trade viewer
+    When the shop data changes with a new flip in "Coal" worth 12 Emerald
+    Then no flip alert is shown
+    And the flips were not checked
+
+  @flip-alerts
+  Scenario: Turn the flip alert on in the Flips dialog
+    Given I open the trade viewer
+    When I open the Flips dialog
+    And I turn on the flip alert
+    And I close the Flips dialog
+    And a flip in "Coal" worth 12 Emerald appears
+    Then I see the flip alert "🔔 Top 3 flips changed. New: Coal +12 Emerald. Gone: Copper ingot +6 Emerald"
+
+  @flip-alerts
+  Scenario: A flip alert turned on in an earlier visit shows as on
+    Given the flip alert is on
+    And I open the trade viewer
+    When I open the Flips dialog
+    Then the flip alert switch is on
+
+  @flip-alerts @notifications
+  Scenario: An alert in the tab in front also shows a system notification and plays a sound
+    Given the browser can show notifications
+    And notifications for price alerts are on
+    And the flip alert is on
+    And I open the trade viewer
+    And the flip alert has recorded the best flips
+    When a flip in "Coal" worth 12 Emerald appears
+    Then a system notification "Top 3 flips changed" opens the Flips dialog
+    And the alert sound played once
+
+  @flip-alerts @notifications
+  Scenario: An alert in a background tab also shows a system notification
+    Given the browser can show notifications
+    And notifications for price alerts are on
+    And the flip alert is on
+    And I open the trade viewer
+    And the flip alert has recorded the best flips
+    When the tab goes to the background
+    And a flip in "Coal" worth 12 Emerald appears
+    Then a system notification "Top 3 flips changed" opens the Flips dialog
+
+  @flip-alerts @notifications
+  Scenario: Clicking a flip notification in another window opens the Flips dialog
+    Given the flip alert is on
+    And I open the trade viewer
+    And the flip alert has recorded the best flips
+    When the service worker asks to open the Flips dialog
+    Then the Flips dialog shows 3 flips
+    And the Buying search is empty
