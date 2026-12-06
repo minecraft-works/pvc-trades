@@ -101,6 +101,8 @@ export const STORAGE_KEYS = {
     ALERT_PRICES: 'shop-trades-alert-prices',
     /** Whether price alerts may show system notifications */
     ALERT_NOTIFY: 'shop-trades-alert-notify',
+    /** Whether the flip alert is on: a change in the best flips alerts (src/favorites/flip-alerts.ts) */
+    FLIP_ALERTS: 'shop-trades-flip-alerts',
     /** Recent searches offered at the top of the search field menus */
     RECENT_SEARCHES: 'shop-trades-recent-searches',
     /** Shops and owners hidden from the results (stores/hidden-shops-store.ts) */
@@ -444,6 +446,8 @@ export const ALERTS = {
     HIDDEN_REFRESH_MS: 300_000,
     /** Longest alert text; names come from a public feed */
     MAX_TEXT_CHARS: 120,
+    /** The flip alert watches this many best flips (src/favorites/flip-alerts.ts) */
+    FLIP_TOP_COUNT: 3,
 } as const;
 
 // ============================================================================

@@ -14,7 +14,7 @@ export type NotificationState = 'on' | 'off' | 'blocked' | 'unsupported';
 
 const ENABLED = 'on';
 
-/** Same tag on every alert notification, so a newer one replaces the previous one */
+/** Same tag on every price alert notification, so a newer one replaces the previous one */
 const NOTIFICATION_TAG = 'pvc-alert';
 
 /** Set when the page itself cannot show notifications (Android without a service worker), for the rest of the visit */
@@ -66,6 +66,8 @@ export interface SystemNotification {
     readonly url: string;
     /** Runs on click when the page itself showed the notification */
     readonly onClick: () => void;
+    /** Notifications with the same tag replace each other; the price alerts' tag by default */
+    readonly tag?: string | undefined;
 }
 
 /**
@@ -79,9 +81,12 @@ export interface SystemNotification {
  */
 export async function showSystemNotification(notification: SystemNotification): Promise<void> {
     const { title, body, url, onClick } = notification;
-    const options: NotificationOptions = {
+    const options: NotificationOptions & { renotify: boolean } = {
         body,
-        tag: NOTIFICATION_TAG,
+        tag: notification.tag ?? NOTIFICATION_TAG,
+        // A newer alert replaces the one before, and still makes the system's sound
+        renotify: true,
+        silent: false,
         icon: `${import.meta.env.BASE_URL}icons/app-192.png`,
         data: { url },
     };
