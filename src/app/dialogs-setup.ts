@@ -60,6 +60,7 @@ export function createShopMap(app: App): ShopMap {
     return {
         load: handler.load,
         open: (x, y, z, world) => { use((shopMap) => { shopMap.open(x, y, z, world); }); },
+        openShop: (x, y, z, world) => { use((shopMap) => { shopMap.openShop(x, y, z, world); }); },
         openResults: () => { use((shopMap) => { shopMap.openResults(); }); },
     };
 }
