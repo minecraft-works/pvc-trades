@@ -53,7 +53,7 @@ Put a name in double quotes (`"emerald"`) for an exact match: it matches Emerald
 - **TypeScript 7** (the native compiler) with strict mode, checked over all code (app, service worker, tests, scripts, tools, Workers)
 - **Vite 8** for development and builds, with a hand-written service worker
 - **lit-html** for escaped-by-default DOM templates, under a Trusted Types CSP
-- **zod/mini** for runtime schema validation
+- **Valibot** for runtime schema validation
 - **Leaflet** for maps, loaded on demand
 - **Vitest** for unit tests, **Playwright-BDD** and Playwright for browser tests
 - **oxlint** (with type-aware rules) and **ESLint 10** (typescript-eslint, SonarJS, Unicorn), stylelint, htmlhint, knip, dependency-cruiser
@@ -252,7 +252,7 @@ history stays hidden and telemetry reports are dropped while those Workers answe
 - [ADR-003: Disable Animations in Tests](docs/adr/003-disable-animations-in-tests.md)
 - [ADR-004: Route Optimization Algorithm](docs/adr/004-route-optimization-algorithm.md)
 - [ADR-005: Class-Based Stores](docs/adr/005-class-based-stores.md)
-- [ADR-006: Zod Runtime Validation](docs/adr/006-zod-runtime-validation.md)
+- [ADR-006: Zod Runtime Validation](docs/adr/006-zod-runtime-validation.md) (superseded by ADR-039)
 - [ADR-007: Virtual Scrolling](docs/adr/007-virtual-scrolling.md)
 - [ADR-008: Nether Coordinate System](docs/adr/008-nether-coordinate-system.md)
 - [ADR-009: Map Tiles Loaded Directly From the Map Server](docs/adr/009-tile-caching-strategy.md)
@@ -275,6 +275,7 @@ history stays hidden and telemetry reports are dropped while those Workers answe
 - [ADR-033: Cascade Layers and Trusted Types](docs/adr/033-cascade-layers-and-trusted-types.md)
 - [ADR-034: New Trades in the Last 24 Hours](docs/adr/034-new-trades-24h.md)
 - [ADR-035: Watchlist Price Drop Alerts](docs/adr/035-watchlist-drop-alerts.md)
+- [ADR-039: Valibot for Runtime Validation](docs/adr/039-valibot-runtime-validation.md)
 
 ## Troubleshooting
 

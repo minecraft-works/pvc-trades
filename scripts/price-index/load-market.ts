@@ -5,7 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 
-import { z } from 'zod/mini';
+import * as v from 'valibot';
 
 import { processShopPayload } from '../../src/data-loader/shop-pipeline';
 import { blockConversionsStore } from '../../src/stores/block-conversions-store';
@@ -28,10 +28,10 @@ export interface Market {
     readonly countShops: (shops: readonly ShopLocation[]) => number;
 }
 
-function readJson<T>(path: string, schema: z.ZodMiniType<T>): T {
-    const parsed = schema.safeParse(JSON.parse(readFileSync(path, 'utf8')));
-    if (!parsed.success) { throw new Error(`Invalid ${path}: ${parsed.error.message}`); }
-    return parsed.data;
+function readJson<T>(path: string, schema: v.GenericSchema<unknown, T>): T {
+    const parsed = v.safeParse(schema, JSON.parse(readFileSync(path, 'utf8')));
+    if (!parsed.success) { throw new Error(`Invalid ${path}: ${v.summarize(parsed.issues)}`); }
+    return parsed.output;
 }
 
 function countShops(shops: readonly ShopLocation[]): number {
@@ -45,9 +45,9 @@ function countShops(shops: readonly ShopLocation[]): number {
 export function loadMarket(): Market {
     const config = readJson('public/config.json', AppConfigSchema);
     configStore.set(config);
-    coreBlocksStore.set(readJson('public/core_currencies.json', z.array(z.string())));
+    coreBlocksStore.set(readJson('public/core_currencies.json', v.array(v.string())));
     blockConversionsStore.set(readJson('public/block_conversions.json', BlockConversionsSchema));
-    const rules = readJson('public/trade_conversions.json', z.array(MappingRuleSchema));
+    const rules = readJson('public/trade_conversions.json', v.array(MappingRuleSchema));
     const processed = processShopPayload(readFileSync('public/data.json', 'utf8'), rules);
     if (processed.kind !== 'processed') { throw new Error('public/data.json does not match ShopDataSchema'); }
     const { trades } = processed.data;

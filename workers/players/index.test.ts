@@ -1,3 +1,4 @@
+import * as v from 'valibot';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { PlayersDataSchema } from '../../src/types.js';
@@ -14,9 +15,9 @@ function get(method = 'GET'): Request {
 }
 
 async function readPlayers(response: Response) {
-    const parsed = PlayersDataSchema.safeParse(await response.json());
+    const parsed = v.safeParse(PlayersDataSchema, await response.json());
     expect(parsed.success).toBe(true);
-    return parsed.success ? parsed.data.players : [];
+    return parsed.success ? parsed.output.players : [];
 }
 
 async function playersFor(upstreamPlayers: unknown[]): Promise<{ name: string }[]> {
@@ -203,7 +204,7 @@ describe('players worker stream events', () => {
         expect(players?.id).toBe(String(Date.now()));
         const data: unknown = JSON.parse(players?.data ?? '');
         expect(data).toMatchObject({ players: [{ name: 'Steve', position: { x: 10 } }], t: Date.now() });
-        expect(PlayersDataSchema.safeParse(data).success).toBe(true);
+        expect(v.safeParse(PlayersDataSchema, data).success).toBe(true);
         await stream.reader.cancel();
     });
 
@@ -232,8 +233,8 @@ describe('players worker stream events', () => {
         await vi.advanceTimersByTimeAsync(5 * STREAM_TICK_MS);
 
         const xs = named(stream.events(), 'players').map((event) => {
-            const parsed = PlayersDataSchema.safeParse(JSON.parse(event.data ?? ''));
-            return parsed.success ? parsed.data.players[0]?.position.x : undefined;
+            const parsed = v.safeParse(PlayersDataSchema, JSON.parse(event.data ?? ''));
+            return parsed.success ? parsed.output.players[0]?.position.x : undefined;
         });
         expect(xs).toEqual([10, 11, 10]);
         expect(new Set(named(stream.events(), 'players').map(event => event.id)).size).toBe(3);

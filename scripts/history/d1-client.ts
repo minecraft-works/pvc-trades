@@ -5,7 +5,7 @@
  * @module scripts/history/d1-client
  */
 
-import { z } from 'zod/mini';
+import * as v from 'valibot';
 
 /** Runs one SQL statement */
 export interface D1Client {
@@ -29,10 +29,10 @@ export interface D1ClientOptions {
 
 const API_BASE = 'https://api.cloudflare.com/client/v4';
 
-const QueryResponseSchema = z.looseObject({
-    success: z.boolean(),
-    errors: z._default(z.array(z.looseObject({ message: z.string() })), []),
-    result: z._default(z.array(z.looseObject({ results: z._default(z.array(z.record(z.string(), z.unknown())), []) })), []),
+const QueryResponseSchema = v.looseObject({
+    success: v.boolean(),
+    errors: v.optional(v.array(v.looseObject({ message: v.string() })), []),
+    result: v.optional(v.array(v.looseObject({ results: v.optional(v.array(v.record(v.string(), v.unknown())), []) })), []),
 });
 
 /**
@@ -51,12 +51,12 @@ export function createD1Client(options: D1ClientOptions): D1Client {
                 body: JSON.stringify({ sql, params: parameters }),
             });
             const body: unknown = await response.json().catch((error: unknown) => error);
-            const parsed = QueryResponseSchema.safeParse(body);
-            if (!response.ok || !parsed.success || !parsed.data.success) {
-                const messages = parsed.success ? parsed.data.errors.map(error => error.message).join('; ') : 'unexpected response';
+            const parsed = v.safeParse(QueryResponseSchema, body);
+            if (!response.ok || !parsed.success || !parsed.output.success) {
+                const messages = parsed.success ? parsed.output.errors.map(error => error.message).join('; ') : 'unexpected response';
                 throw new Error(`D1 query failed (HTTP ${String(response.status)}): ${messages}`);
             }
-            return parsed.data.result.flatMap(result => result.results);
+            return parsed.output.result.flatMap(result => result.results);
         },
     };
 }

@@ -6,7 +6,7 @@
  * @module stores/alert-price-store
  */
 
-import { z } from 'zod/mini';
+import * as v from 'valibot';
 
 import { STORAGE_KEYS } from '../constants.js';
 
@@ -29,11 +29,11 @@ export interface AlertPriceState {
 /** No prices seen yet */
 const EMPTY_ALERT_PRICES: AlertPriceState = { prices: new Map() };
 
-const AlertPriceSchema = z.object({
-    // Version of this format; z.literal would add to the initial bundle (zod's code is shared)
-    v: z.number(),
-    checkedAt: z.optional(z.number()),
-    prices: z.array(z.tuple([z.string(), z.number().check(z.positive()), z.number()])),
+const AlertPriceSchema = v.object({
+    // Version of this format, checked in `load`
+    v: v.number(),
+    checkedAt: v.optional(v.number()),
+    prices: v.array(v.strictTuple([v.string(), v.pipe(v.number(), v.gtValue(0)), v.number()])),
 });
 
 /** Reads and writes the reference prices */
@@ -44,9 +44,9 @@ export class AlertPriceStore {
      */
     load(): AlertPriceState {
         try {
-            const parsed = AlertPriceSchema.safeParse(JSON.parse(localStorage.getItem(STORAGE_KEYS.ALERT_PRICES) ?? 'null'));
-            return parsed.success && parsed.data.v === 1
-                ? { checkedAt: parsed.data.checkedAt, prices: new Map(parsed.data.prices.map(([key, price, seenAt]) => [key, { price, seenAt }])) }
+            const parsed = v.safeParse(AlertPriceSchema, JSON.parse(localStorage.getItem(STORAGE_KEYS.ALERT_PRICES) ?? 'null'));
+            return parsed.success && parsed.output.v === 1
+                ? { checkedAt: parsed.output.checkedAt, prices: new Map(parsed.output.prices.map(([key, price, seenAt]) => [key, { price, seenAt }])) }
                 : EMPTY_ALERT_PRICES;
         } catch {
             return EMPTY_ALERT_PRICES;

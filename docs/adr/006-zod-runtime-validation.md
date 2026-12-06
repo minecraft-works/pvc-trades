@@ -1,8 +1,9 @@
 # ADR-006: Zod for Runtime Schema Validation
 
 ## Status
-**Implemented** - 2024. **Updated** 2026-11: schemas use `zod/mini` (see
-"zod/mini" below and ADR-021).
+**Superseded** by ADR-039 (2026-12): schemas use Valibot, with the same
+`safeParse` rule. **Implemented** - 2024. **Updated** 2026-11: schemas use
+`zod/mini` (see "zod/mini" below and ADR-021).
 
 ## Context
 

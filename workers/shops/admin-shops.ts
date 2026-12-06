@@ -8,7 +8,7 @@
  * A failing mapper never breaks anything: the last good copy keeps being used.
  */
 
-import { z } from 'zod/mini';
+import * as v from 'valibot';
 
 /** The part of a Workers KV namespace this module uses */
 export interface KvStore {
@@ -53,16 +53,16 @@ const ADMIN_RETRY_MS = 15 * 60_000;
 
 const KV_KEY = 'admin-shops';
 
-const MapperSchema = z.looseObject({ shops: z.looseObject({ data: z.array(z.unknown()) }) });
+const MapperSchema = v.looseObject({ shops: v.looseObject({ data: v.array(v.unknown()) }) });
 
-const AdminShopSchema = z.looseObject({
-    shopOwner: z.literal(MAPPER_ADMIN_OWNER),
-    recipes: z.array(z.unknown()),
+const AdminShopSchema = v.looseObject({
+    shopOwner: v.literal(MAPPER_ADMIN_OWNER),
+    recipes: v.array(v.unknown()),
 });
 
-const StoredSchema = z.object({ fetchedAt: z.number(), shops: z.array(z.looseObject({})) });
+const StoredSchema = v.object({ fetchedAt: v.number(), shops: v.array(v.looseObject({})) });
 
-const UpstreamSchema = z.looseObject({ data: z.array(z.unknown()) });
+const UpstreamSchema = v.looseObject({ data: v.array(v.unknown()) });
 
 interface Stored {
     readonly fetchedAt: number;
@@ -82,12 +82,12 @@ async function loadFromMapper(url: string): Promise<Stored | undefined> {
     try {
         const response = await fetch(url, { headers: { 'User-Agent': 'pvc-trades-shops-worker' } });
         if (!response.ok) { return undefined; }
-        const parsed = MapperSchema.safeParse(await response.json());
+        const parsed = v.safeParse(MapperSchema, await response.json());
         if (!parsed.success) { return undefined; }
-        const shops = parsed.data.shops.data
-            .map(shop => AdminShopSchema.safeParse(shop))
+        const shops = parsed.output.shops.data
+            .map(shop => v.safeParse(AdminShopSchema, shop))
             .filter(result => result.success)
-            .map(result => ({ ...result.data, shopOwner: ADMIN_SHOP_OWNER }));
+            .map(result => ({ ...result.output, shopOwner: ADMIN_SHOP_OWNER }));
         return { fetchedAt: Date.now(), shops };
     } catch {
         return undefined;
@@ -97,8 +97,8 @@ async function loadFromMapper(url: string): Promise<Stored | undefined> {
 async function readStored(kv: KvStore | undefined): Promise<Stored | undefined> {
     try {
         const raw = await kv?.get(KV_KEY);
-        const parsed = StoredSchema.safeParse(raw ? JSON.parse(raw) : undefined);
-        return parsed.success ? parsed.data : undefined;
+        const parsed = v.safeParse(StoredSchema, raw ? JSON.parse(raw) : undefined);
+        return parsed.success ? parsed.output : undefined;
     } catch {
         return undefined;
     }
@@ -164,9 +164,9 @@ export async function getAdminShops(source: AdminShopsSource): Promise<AdminShop
  */
 export function mergeAdminShops(body: string, admin: AdminShops): string {
     try {
-        const parsed = UpstreamSchema.safeParse(JSON.parse(body));
+        const parsed = v.safeParse(UpstreamSchema, JSON.parse(body));
         if (!parsed.success) { return body; }
-        return JSON.stringify({ ...parsed.data, data: [...parsed.data.data, ...admin.shops] });
+        return JSON.stringify({ ...parsed.output, data: [...parsed.output.data, ...admin.shops] });
     } catch {
         return body;
     }
