@@ -29,10 +29,11 @@ import type {
 } from '../types.js';
 import { isFilledShulker } from '../valuation/item-identity.js';
 import { confidentOnly } from './deviation.js';
+import { splitExclusions } from './exclusion.js';
 import { describeNoPriceChanges, explainNoPriceChanges } from './price-change.js';
 import { formatAvailableFrom, windowAvailableFrom } from './price-window-availability.js';
 import { parseExactQuery, pickBestPerItem } from './query.js';
-import { createItemScopeMatcher, getItemScopeLabels, type ScopePart, type SearchScope } from './scope.js';
+import { createItemScopeMatcher, getExcludedLensLabels, getItemScopeLabels, type ScopePart, type SearchScope } from './scope.js';
 import { getRealStock, matchesShopFilter } from './shop-filter.js';
 import { getNextColumnSort, sortResults } from './sort-results.js';
 import { getRegex } from './text-match.js';
@@ -89,6 +90,10 @@ export interface SearchSortDeps {
     clearLenses: () => void;
     /** Remove the price change filter, from the empty-results hint */
     clearPriceChange: () => void;
+    /** Open the list of hidden shops and owners, from the empty-results hint */
+    showHiddenShops: () => void;
+    /** Whether a trade is in a shop the player hid (ADR-042) */
+    isHiddenShop: (trade: Trade) => boolean;
     /** Called after every search with the number of results, e.g. to sync the URL and keep recent searches */
     onSearched: (resultCount: number) => void;
 }
@@ -120,6 +125,15 @@ export interface SearchSortHandler {
 // ============================================================================
 // Pure helpers (exported)
 // ============================================================================
+
+/**
+ * A count of matching trades, for the empty-results hints
+ * @param count - Trades
+ * @returns e.g. "1 matching trade" or "1,234 matching trades"
+ */
+function countTrades(count: number): string {
+    return count === 1 ? '1 matching trade' : `${count.toLocaleString()} matching trades`;
+}
 
 /**
  * Show or hide a clear button based on whether the associated input has content.
@@ -173,6 +187,17 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
     }
 
     /**
+     * Whether a trade is in a hidden shop or of a hidden owner. Picking a shop
+     * or owner (the shop filter) shows all its trades, hidden or not.
+     * @param trade - Trade to check
+     * @param scope - Current search scope
+     * @returns True if the trade should be hidden
+     */
+    function isHiddenShop(trade: Trade, scope: SearchScope): boolean {
+        return scope.shop === undefined && deps.isHiddenShop(trade);
+    }
+
+    /**
      * Whether header toggles, the shop filter or trade filters exclude a trade before text matching
      * @param trade - Trade to check
      * @param scope - Current search scope
@@ -205,17 +230,35 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
     }
 
     /**
-     * The empty-results hint when only the lenses and biomes hide matching trades
+     * The empty-results hint when only the lenses and biomes (or the excluded lenses) hide matching trades
      * @param outsideCount - Trades that match everything but the lenses and biomes
-     * @param names - Active lenses and biomes
+     * @param scope - Current search scope
      * @returns Hint, or undefined when nothing is hidden by a lens or biome
      */
-    function buildLensHint(outsideCount: number, names: readonly string[]): EmptyResultsHint | undefined {
-        if (outsideCount === 0 || names.length === 0) { return undefined; }
-        const trades = outsideCount === 1 ? '1 matching trade' : `${outsideCount.toLocaleString()} matching trades`;
+    function buildLensHint(outsideCount: number, scope: SearchScope): EmptyResultsHint | undefined {
+        const names = getItemScopeLabels(scope);
+        const excluded = getExcludedLensLabels(scope);
+        if (outsideCount === 0 || names.length + excluded.length === 0) { return undefined; }
+        const where = [
+            ...(names.length > 0 ? [`outside ${names.join(' and ')}`] : []),
+            ...(excluded.length > 0 ? [`in ${excluded.join(' and ')}`] : []),
+        ].join(' or ');
         return {
-            message: `${trades} outside ${names.join(' and ')}`,
+            message: `${countTrades(outsideCount)} ${where}`,
             action: { label: 'Show all', run: deps.clearLenses },
+        };
+    }
+
+    /**
+     * The empty-results hint when only hidden shops and owners hold matching trades
+     * @param hiddenCount - Matching trades in hidden shops
+     * @returns Hint, or undefined when none are hidden
+     */
+    function buildHiddenHint(hiddenCount: number): EmptyResultsHint | undefined {
+        if (hiddenCount === 0) { return undefined; }
+        return {
+            message: `${countTrades(hiddenCount)} in shops you hid`,
+            action: { label: 'Hidden shops', run: deps.showHiddenShops },
         };
     }
 
@@ -228,7 +271,7 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
      * @param lensHint - The lens hint, which goes first
      * @returns Hint, or undefined
      */
-    function buildEmptyHint(scope: SearchScope, lensHint: EmptyResultsHint | undefined): EmptyResultsHint | undefined {
+    function buildPriceChangeHint(scope: SearchScope, lensHint: EmptyResultsHint | undefined): EmptyResultsHint | undefined {
         if (lensHint || !scope.priceChange) { return lensHint; }
         const { window } = scope.priceChange;
         const { history } = trendStore;
@@ -246,27 +289,31 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
     }
 
     /**
-     * Trades matching the search, and how many more only the lenses and biomes hide
+     * Trades matching the search, and how many more only the lenses and
+     * biomes, or only the hidden shops, leave out
      * @param scope - Current search scope
      * @param wantQuery - Buying text
      * @param giveQuery - Paying text
-     * @returns Matching results and the count hidden by the lenses and biomes
+     * @returns Matching results and the counts left out by the lenses and biomes and by the hidden shops
      */
-    function collectResults(scope: SearchScope, wantQuery: string, giveQuery: string): { readonly results: readonly FilterResult[]; readonly outsideLensCount: number } {
+    function collectResults(scope: SearchScope, wantQuery: string, giveQuery: string): { readonly results: readonly FilterResult[]; readonly outsideLensCount: number; readonly hiddenCount: number } {
         const isInside = createItemScopeMatcher(scope);
         const filter = createTradeFilter(wantQuery, giveQuery);
         const results: FilterResult[] = [];
         let outsideLensCount = 0;
+        let hiddenCount = 0;
         for (const trade of deps.getAllTrades()) {
             const result = isExcludedByFilters(trade, scope) ? undefined : filter(trade);
             if (!result) { continue; }
-            if (isInside(trade)) {
-                results.push(result);
-            } else {
+            if (!isInside(trade)) {
                 outsideLensCount++;
+            } else if (isHiddenShop(trade, scope)) {
+                hiddenCount++;
+            } else {
+                results.push(result);
             }
         }
-        return { results, outsideLensCount };
+        return { results, outsideLensCount, hiddenCount };
     }
 
     /**
@@ -285,7 +332,7 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
         const isInside = createItemScopeMatcher(scope, leaveOut);
         const filter = createTradeFilter(wantQuery, giveQuery);
         return (trade) => {
-            const passes = !isExcludedByFilters(trade, filterScope) && isInside(trade);
+            const passes = !isHiddenShop(trade, filterScope) && !isExcludedByFilters(trade, filterScope) && isInside(trade);
             return passes ? filter(trade) : undefined;
         };
     }
@@ -295,9 +342,11 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
         const giveQuery = deps.getInputValue('searchGive');
         const scope = deps.getScope();
 
-        // Exact queries ("emerald") highlight the name inside the quotes
-        const wantRegex = wantQuery ? getCachedRegex(parseExactQuery(wantQuery) ?? wantQuery) : undefined;
-        const giveRegex = giveQuery ? getCachedRegex(parseExactQuery(giveQuery) ?? giveQuery) : undefined;
+        // Exact queries ("emerald") highlight the name inside the quotes; excluded terms are not in the rows
+        const wantText = splitExclusions(wantQuery).include;
+        const giveText = splitExclusions(giveQuery).include;
+        const wantRegex = wantText ? getCachedRegex(parseExactQuery(wantText) ?? wantText) : undefined;
+        const giveRegex = giveText ? getCachedRegex(parseExactQuery(giveText) ?? giveText) : undefined;
         const collected = collectResults(scope, wantQuery, giveQuery);
         let results = collected.results;
 
@@ -314,7 +363,7 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
 
         const sortedResults = sortResults(results, activeSorts, deps.getDeviation());
         const hint = sortedResults.length === 0
-            ? buildEmptyHint(scope, buildLensHint(collected.outsideLensCount, getItemScopeLabels(scope)))
+            ? buildPriceChangeHint(scope, buildLensHint(collected.outsideLensCount, scope)) ?? buildHiddenHint(collected.hiddenCount)
             : undefined;
         deps.renderResults(sortedResults, wantRegex, giveRegex, hint);
         deps.onSearched(sortedResults.length);

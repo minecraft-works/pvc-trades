@@ -459,7 +459,7 @@
 
 /* Alt+1…4 mean nothing without a keyboard */
 @media (pointer: coarse) {
-    .search-suggestion-toggle .suggestion-detail {
+    [data-section="filters"] .search-suggestion-toggle .suggestion-detail {
         display: none;
     }
 }

@@ -36,6 +36,8 @@ export interface QuickSearch {
     readonly getAutocomplete: (kind: 'want' | 'give') => Autocomplete;
     /** A search ran: record it in the URL, and keep it as a recent search once it settles with results */
     readonly searched: (resultCount: number) => void;
+    /** Open the Buying menu on the hidden shops and owners */
+    readonly showHiddenShops: () => void;
 }
 
 /** The exchange rates dialog, see `createExchangeRates` (app/exchange-rates.ts) */

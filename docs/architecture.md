@@ -129,7 +129,9 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
 - Two queries: *Buying* (result item) and *Paying* (cost items). Matching
   ignores spaces/underscores and word order; a quoted query
   (`"emerald"`) matches whole names only (`search/query.ts`,
-  `search/text-match.ts`, `search/trade-filter.ts`).
+  `search/text-match.ts`, `search/trade-filter.ts`). A term with a leading
+  `-` (`-netherite`, `-"map art"`) leaves out what it would match in its
+  field, enchantments included (`search/exclusion.ts`, ADR-042).
 - Both queries also match the real enchantments of gear and enchanted books
   (`enchantments.ts`; a custom item's glint-only enchantment is not one),
   alone or with the name ("elytra mending", "unbreaking 3", "unbreaking
@@ -154,6 +156,19 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   on item IDs (`search/lenses.ts`, `search/biomes.ts`; the biome item rules
   are a lazy chunk) and intersect (`createItemScopeMatcher`); the whole
   search state is mirrored in the URL (`url-sync.ts`, `search/scope.ts`).
+  Categories left out of Buying (`excludedLenses`, `?notlens=`) are ticked
+  under *Exclude categories ›* and shown as "not Map Art" pills
+  (`quick-search/exclude-menu.ts`, a lazy chunk like the toasts of
+  `app/hidden-shops.ts`, ADR-042).
+- Hidden shops and owners (row menu → *Hide this shop* / *Hide all shops of
+  …*) are a personal view kept by `hiddenShopsStore` (localStorage; loaded
+  at startup only when something is hidden, `app/hidden-shops-setup.ts`): the
+  search leaves them out (unless the shop filter picks them), the Buying
+  menu lists them under *Hidden shops & owners ›* to show again, the price
+  alerts and flips skip them (`isHiddenTrade`, `whenHiddenShopsKnown`), the
+  cart and route keep what was added, and the
+  shop data worker never sees them, so prices and the Deal % don't change
+  (`search/hidden-shops.ts`, `search/hide-shop.ts`, `app/hidden-shops.ts`, ADR-042).
 - Recent searches open both field menus: a "Recent" row of pills, each
   restoring a search's terms and pills (Delete or its ✕ forgets it). A search
   counts once it is made, not per keystroke: Enter, a closing pick (item
@@ -396,6 +411,7 @@ empty state):
 | `shop-trades-alert-prices` | Reference price per watched item and currency, for the drop alerts |
 | `shop-trades-alert-notify` | System notifications for price alerts enabled |
 | `shop-trades-recent-searches` | Recent searches (URL query and time), newest first |
+| `shop-trades-hidden-shops` | Hidden owners and shops (by place), loaded entry by entry (ADR-042) |
 | `shop-trades-telemetry` | `off` when the visitor opted out of reports |
 | `debug` | Debug log namespaces (see AGENTS.md) |
 
@@ -421,6 +437,8 @@ everything else loads on demand (ADR-021):
 | `maps-lazy` (shop map dialog, live navigation) | Prefetched after the first load; a map, navigation or the Route tab |
 | `biome-rules` | Idle after the first load, a field menu or a biome in the URL |
 | `recent-menu` (recent searches, their store and rules) | First search, or a field menu |
+| `exclude-menu` (Exclude categories, hidden shops, their Undo toasts) | First Buying menu, a "not" pill or the hidden-shops hint (ADR-042) |
+| `hidden-shops-store` | At startup when something is hidden, or when a shop is first hidden (ADR-042) |
 | `exchange-rates-dialog` (matrix, flips) | Prefetched after the first load |
 | `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, or the `shop-pipeline` fallback |
 | `trade-details`, `favorites-dialog`, `trade-context-menu-view` | Prefetched after the first load |

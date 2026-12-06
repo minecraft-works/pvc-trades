@@ -193,7 +193,16 @@ A built-in item category (Map Art, Redstone, Gear, …) that narrows one side of
 Where an item comes from (Jungle, Ocean, Deep Dark, …): a second way to narrow one side of the search, next to the lens and intersecting with it (Food + Ocean is fish). A biome holds only what you collect there, its blocks, plants and mob drops, not what is crafted from them, and matches on vanilla item IDs like a lens ([ADR-023](adr/023-search-lenses-and-scopes.md)).
 
 ### Search Scope
-Everything besides the typed text that narrows the results: a **lens** and a **biome** per side (what), a **shop or owner** (who, including the admin shops as a group) and **trade filters** such as Deals or Best per item, plus the **price change filter** (how). Picked from a search field's menu, shown as pills under the fields, and kept in the URL.
+Everything besides the typed text that narrows the results: a **lens** and a **biome** per side (what), categories left out of Buying (**excluded categories**, "not Map Art"), a **shop or owner** (who, including the admin shops as a group) and **trade filters** such as Deals or Best per item, plus the **price change filter** (how). Picked from a search field's menu, shown as pills under the fields, and kept in the URL.
+
+### Exclusion
+A search term with a leading `-` (`sword -netherite`, `-"map art"`): it leaves out the trades it would match in its field, the received item in Buying and the cost items in Paying. A field with only exclusions keeps everything else; a lone `-` is ignored ([ADR-042](adr/042-exclusions-and-hidden-shops.md)).
+
+### Excluded Category
+A **lens** ticked under *Exclude categories ›* in the Buying menu: trades whose received item is in it are left out. Shown as a "not Map Art" pill and kept in the URL (`?notlens=mapart`) ([ADR-042](adr/042-exclusions-and-hidden-shops.md)).
+
+### Hidden Shop
+A shop (by its place) or an owner (all their shops, the admin shops included) a player hid from the row menu because they don't trust it. Hidden trades are left out of the results, the menu counts, the watchlist price alerts and the Flips tab, but not out of the prices or the Deal %, and the cart and route keep what was added; picking that shop or owner in the shop filter still shows them. Kept in localStorage on this device, listed under *Hidden shops & owners ›* in the Buying menu to show them again ([ADR-042](adr/042-exclusions-and-hidden-shops.md)).
 
 ### New Trades
 Trades in stock that appeared in the last 24 hours, marked 🆕 in the rows and listed by the "New (24 h)" filter. The history Worker's `/new-trades` provides them, the same on every device and after a reload: the hourly snapshot job records when each trade (by its **trade key**) was first seen; a trade back after being gone for 24 hours or more counts as new again, and the trades of the first run are a **baseline** that is never new. Trades a refresh adds during the visit are new at once; without a history Worker, or while it fails, those are the only new trades ([ADR-034](adr/034-new-trades-24h.md)).

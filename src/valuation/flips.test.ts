@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { processTrade } from '../library.js';
+import { createHiddenShopMatcher } from '../search/hidden-shops.js';
+import { shopToHide } from '../search/hide-shop.js';
 import { blockConversionsStore } from '../stores/index.js';
 import type { Trade } from '../types.js';
 import { findFlips } from './flips.js';
@@ -51,6 +53,13 @@ describe('findFlips', () => {
         // 20 sales take 160 iron = 10 purchases, the most Ann has in stock
         expect(flip?.buy.uses).toBe(10);
         expect(flip?.sell.uses).toBe(20);
+    });
+
+    test('leaves out the shops and owners the player hid, on either leg', () => {
+        const trades = [annSellsIron(), benBuysIron()];
+        expect(findFlips(trades, { getValue, isHidden: createHiddenShopMatcher([{ kind: 'owner', owner: 'ben' }]) })).toEqual([]);
+        expect(findFlips(trades, { getValue, isHidden: createHiddenShopMatcher([shopToHide(annSellsIron())]) })).toEqual([]);
+        expect(findFlips(trades, { getValue, isHidden: createHiddenShopMatcher([{ kind: 'owner', owner: 'Cy' }]) })).toHaveLength(1);
     });
 
     test('buys whole lots and counts leftovers as lost', () => {

@@ -15,7 +15,7 @@ import { findBiome } from './biomes.js';
 import { findLens } from './lenses.js';
 import { priceChangePillLabel } from './price-change.js';
 import { buildSearchHref, readSearchTerms } from './query.js';
-import { buildScopeHref, isScopeActive, readScope, type SearchScope, type SearchSide, TRADE_FILTERS } from './scope.js';
+import { buildScopeHref, getExcludedLensLabels, isScopeActive, readScope, type SearchScope, type SearchSide, TRADE_FILTERS } from './scope.js';
 import { ADMIN_SHOPS_LABEL, isAdminFilter } from './shop-filter.js';
 
 /** The terms and scope of a search */
@@ -134,13 +134,14 @@ export function removeRecentSearch(list: readonly RecentSearch[], query: string)
  * The term, category and biome of one field
  * @param state - Terms and scope
  * @param side - Buying or Paying
- * @returns Parts in pill order, e.g. ["sword", "Weapons", "from Jungle"]
+ * @returns Parts in pill order, e.g. ["sword", "Weapons", "from Jungle", "not Map Art"]
  */
 function sideParts(state: SearchState, side: SearchSide): readonly string[] {
     const { scope } = state;
     const lens = findLens(side === 'buy' ? scope.buyLens : scope.payLens);
     const biome = findBiome(side === 'buy' ? scope.buyBiome : scope.payBiome);
-    return [state[side].trim(), lens?.label ?? '', biome ? `from ${biome.label}` : ''].filter(Boolean);
+    const excluded = side === 'buy' ? getExcludedLensLabels(scope).map(label => `not ${label}`) : [];
+    return [state[side].trim(), lens?.label ?? '', biome ? `from ${biome.label}` : '', ...excluded].filter(Boolean);
 }
 
 /**

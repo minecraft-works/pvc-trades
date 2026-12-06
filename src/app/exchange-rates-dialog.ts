@@ -14,6 +14,7 @@ import { findFlips,type Flip } from '../valuation/flips.js';
 import { type PriceTables, restoreValuation, type Valuation } from '../valuation/valuation-model.js';
 import type { App } from './app.js';
 import { getElement } from './dom.js';
+import { isHiddenTrade } from './hidden-shops-setup.js';
 
 /** The last restored valuation and the price tables it came from */
 let restored: { readonly tables: PriceTables; readonly valuation: Valuation } | undefined;
@@ -58,6 +59,7 @@ function getFlips(app: App): readonly Flip[] {
     return findFlips(app.dataLoader.getAllTrades(), {
         getValue: valuation ? (name: string) => valuation.getValue(name) : undefined,
         isCurrency: name => currencies.has(name.toLowerCase()),
+        isHidden: isHiddenTrade,
     });
 }
 
