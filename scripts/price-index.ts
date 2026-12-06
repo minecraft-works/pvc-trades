@@ -66,7 +66,7 @@ const MAX_SPREAD = 1.5;
 const spreadOf = (currency: string): number | undefined => {
     if (currency === 'emerald') { return 1; }
     const quote = valuation.currencies.quote(currency, 'Emerald');
-    return quote?.buy !== undefined && quote.sell !== undefined ? quote.buy / quote.sell : undefined;
+    return quote?.buy === undefined || quote.sell === undefined ? undefined : quote.buy / quote.sell;
 };
 const tightRates = new Map([...rates].filter(([currency]) => (spreadOf(currency) ?? Number.POSITIVE_INFINITY) <= MAX_SPREAD));
 
@@ -154,7 +154,7 @@ for (const [i, a] of currencies.entries()) {
 console.log('### Direct markets between currencies (all in-stock offers, trusted or not)\n');
 table(['A in B', 'Buy', 'Sell', 'Buy / Sell', 'Shops (weaker side)'], edges.map(edge => [
     `${title(edge.from)} in ${title(edge.to)}`, fmt(edge.buy), fmt(edge.sell),
-    edge.buy !== undefined && edge.sell !== undefined ? times(edge.buy / edge.sell) : '—', String(edge.shops),
+    edge.buy === undefined || edge.sell === undefined ? '—' : times(edge.buy / edge.sell), String(edge.shops),
 ]));
 const triangles = checkTriangles(edges);
 console.log('### Triangles: A→B→C composed against direct A→C (mid rates)\n');
