@@ -1,7 +1,7 @@
 /**
  * The popup behind the app's context menus, loaded on demand (ADR-021): one
  * `.context-menu` element, placed inside the viewport, closed by Escape, a
- * press outside, scrolling, resizing or the window losing focus, with arrow
+ * press outside (which does nothing else), scrolling, resizing or the window losing focus, with arrow
  * keys moving between its items. The row menu and the cart and watchlist menus
  * only say what is in it.
  *
@@ -39,6 +39,29 @@ export interface MenuPopup {
 
 /** Items the arrow keys move between */
 const ITEM_SELECTOR = '[role="menuitem"]:not([disabled])';
+
+/**
+ * A press outside the menu only closes it: the click that ends the press must
+ * not also act on what lies under it (a tap on another row would open its map).
+ * A press that never becomes a click (a scroll, a right-click) stops waiting at
+ * the next press.
+ */
+function swallowNextClick(): void {
+    const options = { capture: true } as const;
+    const swallow = (event: Event): void => {
+        event.preventDefault();
+        event.stopPropagation();
+        stop();
+    };
+    const stop = (): void => {
+        document.removeEventListener('click', swallow, options);
+        document.removeEventListener('pointerdown', stop, options);
+        document.removeEventListener('pointercancel', stop, options);
+    };
+    document.addEventListener('click', swallow, options);
+    document.addEventListener('pointerdown', stop, options);
+    document.addEventListener('pointercancel', stop, options);
+}
 
 /**
  * Create the popup. Its element is added to the page on first use.
@@ -92,7 +115,9 @@ export function createMenuPopup(): MenuPopup {
         items()[0]?.focus();
 
         document.addEventListener('pointerdown', (event) => {
-            if (!(event.target instanceof Node) || !element.contains(event.target)) { close(false); }
+            if (event.target instanceof Node && element.contains(event.target)) { return; }
+            close(false);
+            if (event.button === 0) { swallowNextClick(); }
         }, { signal, capture: true });
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape') {

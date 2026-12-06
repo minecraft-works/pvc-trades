@@ -60,6 +60,22 @@ Feature: Trade row context menu
     And the map dialog should be closed
 
   @context-menu
+  Scenario: Tapping another trade only closes the context menu
+    When I long-press the first trade
+    And I tap the third trade
+    Then the context menu should be closed
+    And the map dialog should be closed
+
+  @context-menu
+  Scenario: Clicking another trade only closes the context menu
+    When I right-click the first trade
+    And I click the third trade
+    Then the context menu should be closed
+    And the map dialog should be closed
+    When I click the third trade
+    Then the map dialog should be visible
+
+  @context-menu
   Scenario: Escape closes the context menu without copying
     When I right-click the first trade
     And I press "Escape"
