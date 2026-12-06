@@ -61,6 +61,12 @@ A shop that is more than **16 blocks** away from other shops **and** has a diffe
 ### Flip
 A profitable round trip between two shops of different owners: buy an item at one shop and sell it to the other for more of the same currency. Listed in the **Flips** tab of the exchange-rates dialog with the profit per trip (trade uses limited by stock, leftovers counted as lost); "Add both to cart" hands it to the route planner.
 
+### Bulk Buy / Need
+A **need** is an item and how many of it (`{ item, amount }`, the item by display name, valuation name or Minecraft id such as `minecraft:oak_log`). The **bulk buy planner** (**Buy in bulk…** in a trade's row menu) turns a list of needs into a plan: the tradable offers of each item, cheapest per unit in the **reference currency** first, made as often as stock and whole lots allow. A lot can **overshoot** the need (a stack of 64 when 60 are missing); the **shortfall** is what no offer can supply. Blocks count in base units (1 Diamond block = 9 Diamond) and a shulker box of one item counts as its contents ([ADR-041](adr/041-bulk-buy-planner.md)).
+
+### Reference Currency
+The one currency the bulk buy planner compares offers in: each offer's cost is converted at the exchange rates. The conversion is firm for the currency itself and between currencies with a tight emerald rate (ADR-037), and an estimate (≈) through a composed rate or emerald values otherwise.
+
 ## Economic Concepts
 
 ### Deviation

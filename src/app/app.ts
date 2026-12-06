@@ -6,6 +6,7 @@
  * @module app/app
  */
 
+import type { BulkItem } from '../bulk/bulk-item.js';
 import type { CartDialogHandler } from '../cart/index.js';
 import type { DataLoaderHandler } from '../data-loader/index.js';
 import type { FavoritesUIHandler } from '../favorites/index.js';
@@ -46,6 +47,14 @@ export interface ExchangeRates {
     readonly load: () => Promise<unknown>;
     /** Open the dialog, loading its code first if needed */
     readonly open: () => Promise<void>;
+}
+
+/** The bulk buy planner, see `createBulkBuy` (app/bulk-buy.ts); its code loads on demand */
+export interface BulkBuy {
+    /** Load the dialog's code (once) without opening it */
+    readonly load: () => Promise<unknown>;
+    /** Open the planner for an item, loading the code first if needed */
+    readonly open: (item: BulkItem) => void;
 }
 
 /** The trade details dialog, see `createTradeDetailsLoader` (app/trade-details-loader.ts) */
@@ -93,6 +102,7 @@ export interface App {
     readonly favoritesUI: FavoritesUIHandler;
     readonly shopMapDialog: ShopMap;
     readonly exchangeRates: ExchangeRates;
+    readonly bulkBuy: BulkBuy;
     readonly tradeDetails: TradeDetails;
     readonly cart: CartDialogHandler;
     readonly navigation: Navigation;
