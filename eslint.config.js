@@ -387,7 +387,9 @@ export default tseslint.config(
             'src/navigation/**/*.ts',
             'src/rendering/**/*.ts',
             'src/quick-search/**/*.ts',
-            'src/history/price-history-view.ts'
+            'src/history/price-history-view.ts',
+            'src/bulk/bulk-dialog.ts',
+            'src/bulk/bulk-plan-view.ts'
         ],
         rules: {
             'functional/immutable-data': 'off',
@@ -435,7 +437,10 @@ export default tseslint.config(
             'src/polling/**/*.ts',
             'src/history/**/*.ts',
             'src/tile-coords.ts',
-            'src/trade-key.ts'
+            'src/trade-key.ts',
+            'src/bulk/bulk-item.ts',
+            'src/bulk/bulk-plan.ts',
+            'src/bulk/bulk-rates.ts'
         ],
         rules: {
             'functional/immutable-data': 'off',
