@@ -1,0 +1,178 @@
+import { beforeAll, describe, expect, test } from 'vitest';
+
+import { ADMIN_SHOP_OWNER } from '../constants.js';
+import { processTrade } from '../library.js';
+import { blockConversionsStore } from '../stores/index.js';
+import type { Item, Trade } from '../types.js';
+import { type BulkNeed, type BulkPlan, findItemTrades, planBulkPurchase } from './bulk-plan.js';
+import type { CurrencyConverter } from './bulk-rates.js';
+
+beforeAll(() => {
+    blockConversionsStore.set({
+        'diamond block': { base: 'diamond', multiplier: 9 },
+        'emerald block': { base: 'emerald', multiplier: 9 },
+    });
+});
+
+const CARROT = 'GOLDEN_CARROT';
+
+interface OfferSpec {
+    readonly gives: readonly [number, string] | Item;
+    readonly takes: readonly [number, string];
+    readonly stock: number;
+    readonly owner?: string;
+}
+
+let shops = 0;
+
+/**
+ * A trade at a shop of its own
+ * @param spec - What it gives and takes, and its stock
+ * @param spec.gives - Amount and type, or the whole item stack
+ * @param spec.takes - Amount and type of the payment
+ * @param spec.stock - Times the trade can be made
+ * @param spec.owner - Shop owner, a new one by default
+ * @returns The trade
+ */
+function offer({ gives, takes, stock, owner }: OfferSpec): Trade {
+    shops++;
+    const resultItem: Item = 'type' in gives ? gives : { type: gives[1], name: '', amount: gives[0] };
+    return processTrade(
+        { resultItem, stock, item1: { type: takes[1], name: '', amount: takes[0] } },
+        { shopOwner: owner ?? `Owner ${String(shops)}`, location: `${String(shops * 100)}.0, 64.0, 0.0`, world: 'World', recipes: [] },
+        []
+    );
+}
+
+/** Emerald value per unit; the coin's rate is only an estimate, dirt has none */
+const RATES: Readonly<Record<string, { readonly value: number; readonly estimated: boolean } | undefined>> = {
+    'emerald': { value: 1, estimated: false },
+    'diamond': { value: 160, estimated: false },
+    'bb coin': { value: 20, estimated: true },
+};
+const converter: CurrencyConverter = {
+    reference: 'Emerald',
+    convert: (name, amount) => {
+        const rate = RATES[name.toLowerCase()];
+        return rate && { value: amount * rate.value, estimated: rate.estimated };
+    },
+};
+
+const plan = (needs: readonly BulkNeed[], trades: readonly Trade[]): BulkPlan => planBulkPurchase(needs, trades, converter);
+
+/**
+ * Purchases per trade of a need
+ * @param result - The plan
+ * @param index - Which need, the first by default
+ * @returns Trade and purchases of each line
+ */
+const purchasesOf = (result: BulkPlan, index = 0): readonly (readonly [Trade, number])[] =>
+    result.needs[index]?.lines.map(line => [line.trade, line.purchases] as const) ?? [];
+
+describe('planBulkPurchase', () => {
+    test('buys the cheapest offers per unit first, in whole purchases within stock', () => {
+        const half = offer({ gives: [16, CARROT], takes: [8, 'EMERALD'], stock: 3 });
+        const quarter = offer({ gives: [32, CARROT], takes: [8, 'EMERALD'], stock: 2 });
+        const dear = offer({ gives: [8, CARROT], takes: [8, 'EMERALD'], stock: 10 });
+
+        const result = plan([{ item: 'Golden carrot', amount: 96 }], [dear, half, quarter]);
+        expect(purchasesOf(result)).toEqual([[quarter, 2], [half, 2]]);
+        expect(result.needs[0]).toMatchObject({ name: 'Golden carrot', wanted: 96, received: 96, shortfall: 0 });
+        expect(result.referenceTotal).toBe(32);
+        expect(result.totals).toEqual([{ name: 'Emerald', amount: 32 }]);
+    });
+
+    test('rounds a lot up only when covering the rest with dearer offers costs more', () => {
+        const stacks = offer({ gives: [64, CARROT], takes: [64, 'EMERALD'], stock: 10 });
+        const singles = offer({ gives: [1, CARROT], takes: [2, 'EMERALD'], stock: 100 });
+        // A second stack (64) is cheaper than 36 singles (72)
+        expect(purchasesOf(plan([{ item: 'Golden carrot', amount: 100 }], [stacks, singles]))).toEqual([[stacks, 2]]);
+
+        const tens = offer({ gives: [10, CARROT], takes: [11, 'EMERALD'], stock: 100 });
+        // 4 lots of 10 (44) are cheaper than a second stack (64): 104 carrots, the least overshoot at that price
+        const result = plan([{ item: 'Golden carrot', amount: 100 }], [stacks, tens]);
+        expect(purchasesOf(result)).toEqual([[stacks, 1], [tens, 4]]);
+        expect(result.needs[0]).toMatchObject({ received: 104, shortfall: 0 });
+    });
+
+    test('at equal cost, overshoots least', () => {
+        const big = offer({ gives: [16, CARROT], takes: [16, 'EMERALD'], stock: 5 });
+        const small = offer({ gives: [4, CARROT], takes: [4, 'EMERALD'], stock: 5 });
+        const result = plan([{ item: 'Golden carrot', amount: 20 }], [big, small]);
+        expect(result.needs[0]?.received).toBe(20);
+        expect(result.referenceTotal).toBe(20);
+    });
+
+    test('leaves out shops with a full chest and sold-out trades', () => {
+        const full = { ...offer({ gives: [64, CARROT], takes: [1, 'EMERALD'], stock: 54 }), chestFull: true };
+        const soldOut = offer({ gives: [64, CARROT], takes: [1, 'EMERALD'], stock: 0 });
+        const open = offer({ gives: [64, CARROT], takes: [16, 'EMERALD'], stock: 5 });
+        const result = plan([{ item: 'Golden carrot', amount: 64 }], [full, soldOut, open]);
+        expect(purchasesOf(result)).toEqual([[open, 1]]);
+        expect(result.needs[0]?.chestFull).toBe(1);
+    });
+
+    test('admin shops have unlimited stock', () => {
+        const admin = offer({ gives: [16, CARROT], takes: [1, 'EMERALD'], stock: 1, owner: ADMIN_SHOP_OWNER });
+        const result = plan([{ item: 'Golden carrot', amount: 1000 }], [admin]);
+        expect(purchasesOf(result)).toEqual([[admin, 63]]);
+        expect(result.needs[0]).toMatchObject({ received: 1008, shortfall: 0 });
+    });
+
+    test('compares offers in any currency in the reference currency, marking estimated rates', () => {
+        const emeralds = offer({ gives: [64, CARROT], takes: [4, 'EMERALD_BLOCK'], stock: 1 });
+        const diamonds = offer({ gives: [64, CARROT], takes: [1, 'DIAMOND'], stock: 5 });
+        const coins = offer({ gives: [64, CARROT], takes: [1, 'BB_COIN'], stock: 1 });
+        const dirt = offer({ gives: [64, CARROT], takes: [1, 'DIRT'], stock: 5 });
+
+        const result = plan([{ item: 'Golden carrot', amount: 192 }], [diamonds, dirt, coins, emeralds]);
+        expect(purchasesOf(result)).toEqual([[coins, 1], [emeralds, 1], [diamonds, 1]]);
+        expect(result.needs[0]?.lines.map(line => line.estimated)).toEqual([true, false, false]);
+        expect(result.needs[0]?.unpriced).toBe(1);
+        expect(result.estimated).toBe(true);
+        expect(result.totals).toEqual([{ name: 'Bb coin', amount: 1 }, { name: 'Emerald', amount: 36 }, { name: 'Diamond', amount: 1 }]);
+        expect(result.referenceTotal).toBe(20 + 36 + 160);
+    });
+
+    test('reports a shortfall when the offers run out', () => {
+        const only = offer({ gives: [16, CARROT], takes: [8, 'EMERALD'], stock: 3 });
+        const result = plan([{ item: 'Golden carrot', amount: 1000 }], [only]);
+        expect(purchasesOf(result)).toEqual([[only, 3]]);
+        expect(result.needs[0]).toMatchObject({ wanted: 1000, received: 48, shortfall: 952 });
+        expect(plan([{ item: 'Golden carrot', amount: 10 }], []).needs[0]).toMatchObject({ lines: [], shortfall: 10 });
+    });
+
+    test('needs share the stock of the trades they draw on', () => {
+        const cheap = offer({ gives: [64, 'DIAMOND'], takes: [32, 'EMERALD'], stock: 2 });
+        const blocks = offer({ gives: [1, 'DIAMOND_BLOCK'], takes: [9, 'EMERALD'], stock: 10 });
+        const result = plan([{ item: 'Diamond', amount: 64 }, { item: 'Diamond block', amount: 10 }], [blocks, cheap]);
+
+        expect(purchasesOf(result, 0)).toEqual([[cheap, 1]]);
+        // 90 diamonds: the last 64 of the cheap stock, then 3 blocks
+        expect(purchasesOf(result, 1)).toEqual([[cheap, 1], [blocks, 3]]);
+        expect(result.needs[1]).toMatchObject({ name: 'Diamond', unitSize: 9, wanted: 90, received: 91 });
+        expect(result.totals).toEqual([{ name: 'Emerald', amount: 32 + 32 + 27 }]);
+
+        const twice = plan([{ item: 'Diamond', amount: 128 }, { item: 'Diamond', amount: 64 }], [cheap]);
+        expect(twice.needs.map(need => need.shortfall)).toEqual([0, 64]);
+    });
+
+    test('matches the exact item by name or Minecraft id, including the contents of shulker boxes', () => {
+        const plain = offer({ gives: [64, CARROT], takes: [16, 'EMERALD'], stock: 5 });
+        const box = offer({ gives: { type: 'SHULKER_BOX', name: '', amount: 1, lore: ['- 64x GOLDEN_CARROT'] }, takes: [8, 'EMERALD'], stock: 1 });
+        const renamed = offer({ gives: { type: CARROT, name: 'Lucky carrot', amount: 64 }, takes: [1, 'EMERALD'], stock: 5 });
+        const mixed = offer({ gives: { type: 'SHULKER_BOX', name: '', amount: 1, lore: ['- 64x GOLDEN_CARROT', '- 64x SAND'] }, takes: [1, 'EMERALD'], stock: 5 });
+        const trades = [plain, box, renamed, mixed];
+
+        expect(findItemTrades(trades, 'minecraft:golden_carrot')).toEqual([plain, box]);
+        expect(purchasesOf(plan([{ item: 'minecraft:golden_carrot', amount: 128 }], trades))).toEqual([[box, 1], [plain, 1]]);
+        expect(purchasesOf(plan([{ item: 'Lucky carrot', amount: 64 }], trades))).toEqual([[renamed, 1]]);
+    });
+
+    test('plans nothing for no amount', () => {
+        const only = offer({ gives: [16, CARROT], takes: [8, 'EMERALD'], stock: 3 });
+        const result = plan([{ item: 'Golden carrot', amount: 0 }], [only]);
+        expect(result.needs[0]).toMatchObject({ wanted: 0, received: 0, shortfall: 0, lines: [] });
+        expect(result).toMatchObject({ referenceTotal: 0, totals: [], estimated: false, reference: 'Emerald' });
+    });
+});
