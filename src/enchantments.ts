@@ -1,8 +1,9 @@
 /**
  * Enchantments of an item stack: which ones are real, the names the game
- * shows for them, short labels for the trade table and the text the search
- * matches. Runs in the shop data worker (`processTrade()`), so its tables stay
- * out of the page's initial bundle; trades carry the result.
+ * shows for them, short labels for the trade table and the name the search
+ * matches. Runs in the shop data worker (`processTrade()`) and the lazy item
+ * details, so its tables stay out of the page's initial bundle; trades carry
+ * the result.
  *
  * Only gear and enchanted books carry real enchantments. Custom items (coins,
  * certificates, protection blocks) get one just for the glint, e.g. Loyalty X
@@ -99,41 +100,45 @@ export function getEnchantmentName(id: string): string {
 }
 
 /**
- * One enchantment labelled for the table and the search. Like the game's
- * tooltip, a single-level enchantment at level I gets no numeral; levels go
- * up to X in Roman numerals, digits above.
+ * An enchantment as the game's tooltip writes it: a single-level enchantment
+ * at level I gets no numeral; levels go up to X in Roman numerals, digits above.
  *
- * @param id - Identifier without `minecraft:`
+ * @param id - Identifier, with or without `minecraft:`
  * @param level - Level
- * @returns Labels and search text
+ * @param form - `short` abbreviates long names for the trade table
+ * @returns Label
+ *
+ * @example
+ * getEnchantmentLabel('minecraft:fire_aspect', 2) // 'Fire Aspect II'
+ * getEnchantmentLabel('unbreaking', 3, 'short')   // 'Unb III'
+ * getEnchantmentLabel('mending', 1)               // 'Mending'
  */
-function labelEnchantment(id: string, level: number): TradeEnchantment {
-    const name = getEnchantmentName(id);
-    const numeral = ROMAN_NUMERALS[level] ?? String(level);
-    const suffix = level === 1 && SINGLE_LEVEL.has(id) ? '' : ` ${numeral}`;
-    const lower = name.toLowerCase();
-    return {
-        id,
-        label: `${name}${suffix}`,
-        short: `${SHORT_NAMES[id] ?? name}${suffix}`,
-        text: `${lower} ${level} ${lower} ${numeral.toLowerCase()}`,
-    };
+export function getEnchantmentLabel(id: string, level: number, form: 'full' | 'short' = 'full'): string {
+    const plain = id.replace('minecraft:', '');
+    const name = (form === 'short' ? SHORT_NAMES[plain] : undefined) ?? getEnchantmentName(plain);
+    if (level === 1 && SINGLE_LEVEL.has(plain)) { return name; }
+    return `${name} ${ROMAN_NUMERALS[level] ?? String(level)}`;
 }
 
 /**
  * The real enchantments of the given items, labelled: in full as the game
- * shows them, abbreviated for the trade table, and as lowercase search text
- * with the level in digits and Roman numerals, so "unbreaking 3" and
- * "unbreaking iii" both find it.
+ * shows them, abbreviated for the trade table, and the name the search
+ * matches (`search/enchant-match.ts`).
  *
  * @param items - Item stacks, e.g. the two cost items of a trade
  * @returns The enchantments, each item's sorted by identifier; empty when none is enchanted
  *
  * @example
  * describeEnchantments([{ type: 'ELYTRA', name: '', amount: 1, enchant: { 'minecraft:unbreaking': 3 } }])
- * // [{ id: 'unbreaking', label: 'Unbreaking III', short: 'Unb III', text: 'unbreaking 3 unbreaking iii' }]
+ * // [{ id: 'unbreaking', level: 3, label: 'Unbreaking III', short: 'Unb III', searchName: 'unbreaking' }]
  * describeEnchantments([{ type: 'END_CRYSTAL', name: 'BB Coin', amount: 1, enchant: { 'minecraft:loyalty': 10 } }]) // []
  */
 export function describeEnchantments(items: readonly (Readonly<Item> | undefined)[]): readonly TradeEnchantment[] {
-    return items.flatMap(item => (item ? getEnchantments(item) : [])).map(({ id, level }) => labelEnchantment(id, level));
+    return items.flatMap(item => (item ? getEnchantments(item) : [])).map(({ id, level }) => ({
+        id,
+        level,
+        label: getEnchantmentLabel(id, level),
+        short: getEnchantmentLabel(id, level, 'short'),
+        searchName: getEnchantmentName(id).toLowerCase().replaceAll(' ', ''),
+    }));
 }
