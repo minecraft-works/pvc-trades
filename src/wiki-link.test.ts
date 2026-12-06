@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Item, Trade } from './types.js';
-import { getTradeWikiLinks, getWikiLink } from './wiki-link.js';
+import { getTradeItemLinks, getWikiLink } from './wiki-link.js';
 
 const item = (type: string, name = ''): Item => ({ type, name, amount: 1 });
+const names = (trade: Trade): readonly string[] => getTradeItemLinks(trade).map(link => link.name);
 
 describe('getWikiLink', () => {
     it('searches the wiki for the type name', () => {
@@ -23,26 +24,32 @@ describe('getWikiLink', () => {
     });
 });
 
-describe('getTradeWikiLinks', () => {
-    it('lists the sold item first and each type once', () => {
+describe('getTradeItemLinks', () => {
+    it('lists the sold item first and each item once', () => {
         const trade = { resultItem: item('BELL'), item1: item('EMERALD'), item2: item('BELL') } as Trade;
-        expect(getTradeWikiLinks(trade).map(link => link.name)).toEqual(['Bell', 'Emerald']);
+        expect(names(trade)).toEqual(['Bell', 'Emerald']);
     });
 
-    it('links the contents of a filled shulker box instead of the box', () => {
+    it('lists the contents of a filled shulker box instead of the box', () => {
         const shulker: Item = { ...item('RED_SHULKER_BOX'), lore: ['- 64x RED_WOOL', '- 32x DIAMOND'] };
         const trade = { resultItem: shulker, item1: item('EMERALD') } as Trade;
-        expect(getTradeWikiLinks(trade).map(link => link.name)).toEqual(['Red wool', 'Diamond', 'Emerald']);
+        expect(names(trade)).toEqual(['Red wool', 'Diamond', 'Emerald']);
+        expect(getTradeItemLinks(trade)[0]?.wiki?.url).toContain('search=red+wool');
     });
 
-    it('links only the most plentiful contents of a mixed shulker box, skipping lines that are no item', () => {
+    it('lists only the most plentiful contents of a mixed shulker box, skipping lines that are no item', () => {
         const shulker: Item = { ...item('SHULKER_BOX'), lore: ['- 1x TORCH', '- 2x From Spawn :O', '- 3x DIRT', '- 4x STONE', '- 5x GRAVEL', '- 6x SAND'] };
         const trade = { resultItem: shulker, item1: item('EMERALD') } as Trade;
-        expect(getTradeWikiLinks(trade).map(link => link.name)).toEqual(['Sand', 'Gravel', 'Stone', 'Dirt', 'Emerald']);
+        expect(names(trade)).toEqual(['Sand', 'Gravel', 'Stone', 'Dirt', 'Emerald']);
     });
 
-    it('links an empty shulker box itself', () => {
+    it('lists an empty shulker box itself', () => {
         const trade = { resultItem: item('RED_SHULKER_BOX'), item1: item('EMERALD') } as Trade;
-        expect(getTradeWikiLinks(trade).map(link => link.name)).toEqual(['Red shulker box', 'Emerald']);
+        expect(names(trade)).toEqual(['Red shulker box', 'Emerald']);
+    });
+
+    it('names a renamed item as shown, but links the wiki page of its type', () => {
+        const trade = { resultItem: item('DIAMOND', 'Vote Diamond'), item1: item('DIAMOND') } as Trade;
+        expect(getTradeItemLinks(trade).map(link => [link.name, link.wiki?.name])).toEqual([['Vote diamond', 'Diamond'], ['Diamond', 'Diamond']]);
     });
 });

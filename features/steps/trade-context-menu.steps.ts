@@ -110,3 +110,50 @@ Then('the context menu should offer no Minecraft Wiki link', async ({ page }) =>
     await expect(page.locator(MENU)).toBeVisible();
     await expect(page.locator(`${MENU} a[data-wiki]`)).toHaveCount(0);
 });
+
+/** The item a Buy or Sell search was chosen for, per page */
+const searchedItems = new WeakMap<Page, string>();
+
+const SEARCH_FIELDS: Readonly<Record<string, { id: string; param: string }>> = {
+    Buying: { id: '#searchWant', param: 'buy' },
+    Paying: { id: '#searchGive', param: 'pay' },
+};
+
+/**
+ * The input and URL parameter of a search field
+ * @param field - "Buying" or "Paying"
+ * @returns Its selector and URL parameter
+ */
+function searchField(field: string): { id: string; param: string } {
+    const found = SEARCH_FIELDS[field];
+    if (!found) { throw new Error(`Unknown search field ${field}`); }
+    return found;
+}
+
+When('I choose {string} for the {word} item in the context menu', async ({ page }, label: string, position: string) => {
+    const items = page.locator(`${MENU} .context-menu-item`);
+    const item = position === 'last' ? items.last() : items.first();
+    const name = await item.locator('a, .context-menu-item-name').first().innerText();
+    searchedItems.set(page, name.trim());
+    await item.getByRole('menuitem', { name: label === 'Buy' ? /^Find shops selling / : /^Find shops buying / }).click();
+});
+
+Then('the context menu should not offer to sell {string}', async ({ page }, name: string) => {
+    const sell = page.locator(`${MENU} .context-menu-item`).filter({ hasText: name }).locator('[data-search="pay"]');
+    await expect(sell).toBeDisabled();
+    await expect(sell).toHaveAttribute('aria-label', `No shop is buying ${name}`);
+});
+
+Then('the {word} search should hold that item as an exact name', async ({ page }, field: string) => {
+    const name = searchedItems.get(page);
+    if (!name) { throw new Error('No item was searched from the context menu'); }
+    const query = `"${name.toLowerCase()}"`;
+    const { id, param } = searchField(field);
+    await expect(page.locator(id)).toHaveValue(query);
+    await expect.poll(() => new URL(page.url()).searchParams.get(param)).toBe(query);
+    await expect(page.locator(FIRST_ROW).first()).toBeVisible();
+});
+
+Then('the {word} search should be empty', async ({ page }, field: string) => {
+    await expect(page.locator(searchField(field).id)).toHaveValue('');
+});

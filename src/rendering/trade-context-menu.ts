@@ -1,7 +1,8 @@
 /**
  * Right-click menu on a trade row: copy the shop's coordinates, a sentence
- * about the trade that can be pasted in chat, or an advertisement, and open
- * the Minecraft Wiki page of its items. On a selected row the menu acts on
+ * about the trade that can be pasted in chat, or an advertisement; and per
+ * item of the trade, open its Minecraft Wiki page or search who else sells it
+ * or takes it as payment. On a selected row the menu acts on
  * every selected trade. The menu itself
  * (trade-context-menu-view.ts) loads on first use or when prefetched.
  *
@@ -12,7 +13,7 @@ import { loadOnce } from '../app/load-once.js';
 import { CONTEXT_MENU } from '../constants.js';
 import type { FilterResult } from '../types.js';
 import type { MenuPosition } from './context-menu-popup.js';
-import type { ContextMenuView } from './trade-context-menu-view.js';
+import type { ContextMenuView, ItemSearch } from './trade-context-menu-view.js';
 
 const loadView = loadOnce(() => import('./trade-context-menu-view.js'));
 
@@ -32,17 +33,25 @@ export interface TradeContextMenu {
     bind: (row: HTMLElement, result: FilterResult) => void;
 }
 
+/** What the trade menu needs from the app */
+export interface TradeContextMenuDeps {
+    /** Trades a menu opened on `result` acts on: the selection when `result` is part of it, otherwise just `result` */
+    readonly getTargets: (result: FilterResult) => readonly FilterResult[];
+    readonly itemSearch: ItemSearch;
+}
+
 /**
  * Create the context menu. Its element is added to the page on first use.
- * @param getTargets - Trades a menu opened on `result` acts on: the selection when `result` is part of it, otherwise just `result`
+ * @param deps - What the menu needs from the app
  * @returns The menu handler
  */
-export function createTradeContextMenu(getTargets: (result: FilterResult) => readonly FilterResult[]): TradeContextMenu {
+export function createTradeContextMenu(deps: TradeContextMenuDeps): TradeContextMenu {
+    const { getTargets } = deps;
     let view: ContextMenuView | undefined;
 
     function open(results: readonly FilterResult[], position: MenuPosition, row: HTMLElement): void {
         loadView().then(({ createContextMenuView }) => {
-            view ??= createContextMenuView();
+            view ??= createContextMenuView(deps.itemSearch);
             view.open(results, position, row);
         }).catch((error: unknown) => {
             console.warn('Failed to open the trade menu:', error);

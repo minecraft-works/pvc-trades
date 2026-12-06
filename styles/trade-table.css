@@ -530,6 +530,29 @@ mark {
     color: var(--color-text-muted);
 }
 
+/* One item of the trade: its wiki link (or name) and the Buy and Sell searches */
+.context-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.context-menu-item > a,
+.context-menu-item-name {
+    flex: 1;
+    min-width: 0;
+}
+
+.context-menu-item-name {
+    padding: 8px 12px;
+}
+
+.context-menu .context-menu-search {
+    padding: 6px 8px;
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+}
+
 /* The cart and watchlist menus: one action per line; Clear is the orange one (a second click confirms) */
 .context-menu .context-menu-row--danger {
     color: var(--color-bad-deal);
@@ -575,5 +598,9 @@ mark {
     .context-menu button,
     .context-menu a {
         padding: 14px 16px;
+    }
+
+    .context-menu .context-menu-search {
+        padding: 14px 12px;
     }
 }

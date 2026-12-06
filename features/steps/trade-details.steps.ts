@@ -49,6 +49,30 @@ When('I click the close button on trade details', async ({ page }) => {
     await page.locator('#close-trade-details').click();
 });
 
+When('I open the details of the shulker box trade', async ({ page }) => {
+    // Its rows show the box's main content (Diamond); the only other row with item details sells a sword
+    const row = page.locator(SELECTOR_TRADE_ROW)
+        .filter({ has: page.locator('.result-name .info-icon') })
+        .filter({ hasNotText: /sword/i });
+    await row.first().locator('.result-name .info-icon').click();
+    await expect(page.locator(SELECTOR_TRADE_DETAILS_DIALOG)).toBeVisible();
+});
+
+Then('the details should say it contains {string}', async ({ page }, contents: string) => {
+    await expect(page.locator(`${SELECTOR_TRADE_DETAILS_DIALOG} .trade-detail-contents`)).toHaveText(`Contains ${contents}`);
+});
+
+Then('each content should link to its Minecraft Wiki page', async ({ page }) => {
+    const links = page.locator(`${SELECTOR_TRADE_DETAILS_DIALOG} .trade-detail-contents a`);
+    await expect(links).toHaveText(['Diamond', 'Emerald']);
+    await expect(links.first()).toHaveAttribute('href', /^https:\/\/minecraft\.wiki\/w\/Special:Search\?search=diamond&/);
+    await expect(links.first()).toHaveAttribute('target', '_blank');
+});
+
+Then('the details should not repeat the contents as lore lines', async ({ page }) => {
+    await expect(page.locator(`${SELECTOR_TRADE_DETAILS_DIALOG} .trade-detail-lore`)).toHaveCount(0);
+});
+
 When('I click outside the trade details dialog', async ({ page }) => {
     // The dialog's code loads on demand: wait for it to open, or the click lands before it exists
     const dialog = page.locator(SELECTOR_TRADE_DETAILS_DIALOG);

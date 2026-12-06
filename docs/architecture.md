@@ -146,9 +146,13 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   focused row) select rows (`trade-selection`). Right-clicking or
   long-pressing a row opens the context menu (lazy view), which copies the
   coordinates, a chat sentence or an advertisement for the selected rows; the
-  text is built by `trade-share.ts`. With one trade it also offers "Open wiki"
-  links (new tab) for the sold and cost items, built from the item type by
-  `wiki-link.ts`.
+  text is built by `trade-share.ts`. With one trade it also lists the sold and
+  cost items (a filled shulker box as its most plentiful contents), each with
+  an "Open wiki" link (new tab, built from the item type) and Buy/Sell buttons
+  that search the item by its exact name in the Buying or Paying field, disabled
+  when that search would find nothing
+  (`wiki-link.ts`, `quickSearch.searchItem`). The trade details dialog links
+  a shulker box's contents to the wiki the same way.
 
 ## Cart, route and navigation
 
