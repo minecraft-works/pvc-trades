@@ -148,7 +148,9 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   …*) are a personal view kept by `hiddenShopsStore` (localStorage; loaded
   at startup only when something is hidden, `app/hidden-shops-setup.ts`): the
   search leaves them out (unless the shop filter picks them), the Buying
-  menu lists them under *Hidden shops & owners ›* to show again, and the
+  menu lists them under *Hidden shops & owners ›* to show again, the price
+  alerts and flips skip them (`isHiddenTrade`, `whenHiddenShopsKnown`), the
+  cart and route keep what was added, and the
   shop data worker never sees them, so prices and the Deal % don't change
   (`search/hidden-shops.ts`, `search/hide-shop.ts`, `app/hidden-shops.ts`, ADR-041).
 - Admin shops (owner `ADMIN_SHOP_OWNER`) are the owner filter "Admin shops",

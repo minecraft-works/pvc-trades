@@ -80,18 +80,23 @@ function toOffer(trade: Readonly<Trade>): CheapestOffer | undefined {
  * currency (admin shops are always in stock). A tie goes to the first trade.
  * @param trades - All trades
  * @param favorites - The watchlist
+ * @param isHidden - Trades in shops the player hid (ADR-041), which never alert
  * @returns One offer per item and currency
  *
  * @example
  * findCheapestOffers(trades, [{ itemName: 'elytra', addedAt: 1 }]);
  * // [{ key: 'elytra|diamond', price: 11, currency: 'Diamond', shopName: 'Sky Shop', … }]
  */
-export function findCheapestOffers(trades: readonly Trade[], favorites: readonly FavoriteItem[]): CheapestOffer[] {
+export function findCheapestOffers(
+    trades: readonly Trade[],
+    favorites: readonly FavoriteItem[],
+    isHidden: (trade: Trade) => boolean = () => false,
+): CheapestOffer[] {
     const watched = new Set(favorites.filter(favorite => isAlerting(favorite)).map(favorite => favorite.itemName));
     const cheapest = new Map<string, CheapestOffer>();
     if (watched.size === 0) { return []; }
     for (const trade of trades) {
-        const offer = watched.has(trade.resultName.toLowerCase()) ? toOffer(trade) : undefined;
+        const offer = watched.has(trade.resultName.toLowerCase()) && !isHidden(trade) ? toOffer(trade) : undefined;
         const best = offer && cheapest.get(offer.key);
         if (offer && (!best || offer.price < best.price - PRICE_EPSILON)) { cheapest.set(offer.key, offer); }
     }

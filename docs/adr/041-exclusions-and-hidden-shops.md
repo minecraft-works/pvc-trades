@@ -57,10 +57,24 @@ localStorage (`shop-trades-hidden-shops`); hiding shows a toast with Undo.
   count (`createSearchMatcher`), so the New, Deals and Best per item views
   follow. Picking a hidden shop or owner in the shop filter shows its trades:
   an explicit pick wins.
+- The watchlist price alerts and the Flips tab leave hidden trades out too
+  (`findCheapestOffers(trades, favorites, isHidden)`, `findFlips(trades, { isHidden })`): a
+  hidden shop's price never alerts and is never a flip leg. The alerts wait
+  for the store when something was hidden (`whenHiddenShopsKnown()`), so a
+  check right after startup can't alert on a hidden shop.
+- Other features ask `isHiddenTrade(trade)` (`app/hidden-shops-setup.ts`),
+  or `whenHiddenShopsKnown()` for work that must not run before the store is
+  read; pure code takes such a predicate, built with
+  `createHiddenShopMatcher()` (`search/hidden-shops.ts`) in tests. The bulk
+  planner is meant to use the same predicate.
+- The cart and the route keep what the player added: hiding is about what
+  the app suggests, not about a choice already made.
 - It is not part of the scope and not in the URL: it is this player's
   preference, not something a shared link should carry.
 - The shop data worker never sees it: medians, the price graph and the
   Deal % stay the market's, the same for everyone (ADR-032, ADR-037).
+- The store loads after the page may have shown the shop data; once loaded
+  it tells the search (and the menu) to run again, only after it can answer.
 - Once something is hidden, the Buying menu lists *Hidden shops & owners ›*
   under "Browse by"; picking one shows it again (with Undo). When nothing is
   found but hidden shops hold matching trades, the empty results say so and
@@ -77,6 +91,6 @@ localStorage (`shop-trades-hidden-shops`); hiding shows a toast with Undo.
   load on demand too (ADR-021).
 - `SearchScope` has one more field; code that builds a scope starts from
   `EMPTY_SCOPE`.
-- The cart, route, watchlist alerts and flips still use every trade: hiding
-  is about what the search lists, and a trade already in the cart stays there.
+- A hidden shop's prices still count in the medians, the price history and
+  the Deal %, the same for every player.
 - Hidden shops live on one device; a player on two devices hides them twice.
