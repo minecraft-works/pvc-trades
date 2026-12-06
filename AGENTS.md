@@ -93,7 +93,7 @@ src/
 ├── stores/              Class-based state stores with localStorage persistence (ADR-005); obsolete-storage.ts deletes the keys of removed features on load
 ├── data-loader/         Fetches and refreshes shop data; processes it in a module worker (shop-data.worker.ts, ADR-032); new-trade-keys.ts (pure, ADR-034)
 ├── rendering/           render.ts (lit helpers, Trusted Types default policy), icons.ts (line icons), trade table, virtual-list.ts (+ virtual-list-focus.ts: lazy roving tab stop and Home/End keys, ADR-007), toast, context menu
-├── quick-search/        Field menus (menu-model.ts pure, menu-list, menu-keys, autocomplete, price-change-menu, recent-menu lazy, exclude-menu), scope pills, URL sync
+├── quick-search/        Field menus (menu-model.ts pure, menu-keys, autocomplete; lazy: field-menu + price-change-menu via lazy-field-menu.ts, menu-list, recent-menu, exclude-menu), scope pills (lazy, IDs in submenu-ids.ts), URL sync
 ├── dialogs/             openDialog(), exchange-rate matrix, flips panel, trade details, help (lazy; its legend is data in help-content.ts)
 ├── cart/                Cart dialog, route and timeline, route copy (route-text.ts pure), share links (share-*.ts, cart-share, import dialog)
 ├── bulk/                Bulk buy planner (ADR-041): pure bulk-item, bulk-rates, bulk-plan (list of needs → plan), cheaper-cart (cart → cheaper swaps); lazy dialog and plan view
@@ -274,8 +274,8 @@ Rules:
   `isHiddenTrade()` / `whenHiddenShopsKnown()` (`app/hidden-shops-setup.ts`);
   never send them to the shop data worker or let them change prices, the
   Deal % or anything shared in a URL.
-- **Bundle budget:** initial JS ~48 kB gzip (~41.8 kB brotli); `size-limit`
-  fails CI above 42 kB brotli, and above 3 kB for `sw.js` (~2 kB). Prefer
+- **Bundle budget:** initial JS ~48 kB gzip (~41.6 kB brotli); `size-limit`
+  fails CI above 42 kB brotli, and above 3 kB for `sw.js` (~2.3 kB). Prefer
   small in-house code over new runtime dependencies, and load features on
   demand (ADR-021). Line icons used only by lazy code (watchlist, row menu)
   go in `rendering/icons-extra.ts`, not `icons.ts`, so their path data stays
