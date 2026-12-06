@@ -40,6 +40,7 @@
             </div>
         </div>
         <div class="search-actions">
+            <button id="open-help" type="button" title="Help: what the columns and symbols mean, search and keys" aria-label="Open help"><span data-icon="help"></span></button>
             <button id="open-matrix" type="button" title="Exchange rates and flips" aria-label="Open exchange rates and flips"><span data-icon="trend"></span></button>
             <button id="open-watchlist" type="button" title="Watchlist: price drop alerts for the items you watch" aria-label="Open watchlist">
                 <span data-icon="star"></span><span id="favorites-badge" class="favorites-badge hidden"></span>
@@ -158,6 +159,15 @@
             </div>
         </div>
         <div id="favorites-alerts-bar" class="dialog-footer favorites-alerts-bar hidden"></div>
+    </dialog>
+
+    <dialog id="help-dialog" class="app-dialog" aria-labelledby="help-title">
+        <header class="dialog-header">
+            <h2 id="help-title" class="dialog-title">Help</h2>
+            <button id="close-help" type="button" class="dialog-close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+        </header>
+        <!-- tabindex 0, not -1: with no control inside, Tab must still reach it to scroll (Safari) -->
+        <div id="help-content" class="dialog-body help-content" tabindex="0" autofocus></div>
     </dialog>
 
     <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>

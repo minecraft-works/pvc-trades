@@ -93,7 +93,7 @@ src/
 ├── data-loader/         Fetches and refreshes shop data; processes it in a module worker (shop-data.worker.ts, ADR-032); new-trade-keys.ts (pure, ADR-034)
 ├── rendering/           render.ts (lit helpers, Trusted Types default policy), icons.ts (line icons), trade table, virtual-list.ts (+ virtual-list-focus.ts: lazy roving tab stop and Home/End keys, ADR-007), toast, context menu
 ├── quick-search/        Field menus (menu-model.ts pure, menu-list, menu-keys, autocomplete, price-change-menu), scope pills, URL sync
-├── dialogs/             openDialog(), exchange-rate matrix, flips panel, trade details
+├── dialogs/             openDialog(), exchange-rate matrix, flips panel, trade details, help (lazy; its legend is data in help-content.ts)
 ├── cart/                Cart dialog, route and timeline, share links (share-*.ts, cart-share, import dialog)
 ├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy)
 ├── history/             Price history: client, pure trend and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)
@@ -139,6 +139,10 @@ Rules:
   0.85rem, secondary text 0.75–0.8rem. Controls get line icons from
   `icon()` (`rendering/icons.ts`), not emoji.
 - Tell the user something with `showToast()` (`rendering/toast.ts`).
+- The help dialog explains every column, symbol, row action, search syntax
+  and shortcut. When you add or change one, add or update its line in
+  `dialogs/help-content.ts` (and the column header's `title` in
+  `rendering/table-header.ts`); draw a sample with the table's own classes.
 - Poll with `createVisibilityPoller()`: it pauses while the page is hidden,
   never overlaps polls and aborts slow ones. No `setInterval` for network.
 - Load what the first render does not need on demand (ADR-021): wrap the

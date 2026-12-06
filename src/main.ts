@@ -13,6 +13,7 @@
  * - `app/dialogs-setup.ts`      — watchlist, shop map (loaded on demand), header dialogs
  * - `app/exchange-rates.ts`     — exchange rates dialog (loaded on demand)
  * - `app/trade-details-loader.ts` — trade details dialog (loaded on demand)
+ * - `app/help-setup.ts`         — help dialog (loaded on demand)
  * - `app/history-updates.ts`   — trend arrows and new trades from the history Worker (fetched on demand)
  * - `app/pwa-setup.ts`          — service worker registration (production builds)
  *
@@ -26,6 +27,7 @@ import { createFavorites, createShopMap, setupDialogs } from './app/dialogs-setu
 import { getElement } from './app/dom.js';
 import { createExchangeRates } from './app/exchange-rates.js';
 import { loadHeaderMenu, setupHeaderMenus } from './app/header-menu-setup.js';
+import { setupHelp } from './app/help-setup.js';
 import { createHistoryUpdates } from './app/history-updates.js';
 import { setupKeyboardShortcuts } from './app/keyboard.js';
 import { createNavigation } from './app/navigation-setup.js';
@@ -151,6 +153,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupDialogs(app);
     setupCartDialog(app);
     setupHeaderMenus(app);
+    setupHelp();
     setupCartTabs(app);
     setupPlayerNameInput();
     navigation.setupControls();
