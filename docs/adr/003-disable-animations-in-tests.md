@@ -1,7 +1,9 @@
 # ADR-003: Disable Animations During E2E Testing
 
 ## Status
-**Implemented** - February 2026
+**Implemented** - February 2026. **Amended** - December 2026: transitions are
+switched off (`transition: none`) instead of shortened to 0.01 ms; see
+[Transitions off, not shortened](#transitions-off-not-shortened).
 
 ## Context
 
@@ -45,7 +47,7 @@ Implement a **flag-based animation disable system** that test code sets before p
           │   false         │        │   animation:    │        │   Duration(300) │
           │ zoomAnimation:  │        │     0.01ms;     │        │   → 0           │
           │   false         │        │   transition:   │        │                 │
-          │                 │        │     0.01ms;     │        │                 │
+          │                 │        │     none;       │        │                 │
           └─────────────────┘        └─────────────────┘        └─────────────────┘
 ```
 
@@ -68,25 +70,48 @@ export function getAnimationDuration(defaultMs: number): number {
 }
 ```
 
-#### 2. CSS Animation Disable Rules (`styles.css`)
+#### 2. CSS Animation Disable Rules (`styles/base.css`, `styles/test-mode.css`)
 
 ```css
-/* Accessibility: respect user preference */
+/* Accessibility: respect user preference (base.css) */
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
         animation-duration: 0.01ms !important;
-        transition-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
     }
 }
 
-/* Test mode: disable via data attribute */
+/* Test mode: disable via data attribute (test-mode.css, `test` cascade layer) */
 [data-animations-disabled="true"] *, 
 [data-animations-disabled="true"] *::before, 
 [data-animations-disabled="true"] *::after {
     animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition: none !important;
 }
 ```
+
+##### Transitions off, not shortened
+
+Until December 2026 both rules set `transition-duration: 0.01ms`. A transition,
+however short, still starts on every change of a transitioned property, and
+its end value is only drawn in a later frame: for one frame the element keeps
+its old value. With the 0.01 ms duration applied to *every* property (the
+rules match `*`, and `transition-property` defaults to `all`), a layout
+change such as the virtual list's new padding showed the old layout for a
+frame, so focusing a far row did not scroll to it and tests that measured
+layout right after a change were flaky. `#results` worked around it with its
+own `transition-property: none`.
+
+`transition: none` starts no transition at all, so every change applies in the
+same frame, and the workaround is gone. The short duration was only worth
+keeping where something waits for `transitionend`: nothing in the app does,
+and Leaflet's zoom animation (on for reduced-motion users) ends on a 250 ms
+timeout when the event does not come. Animations keep the 0.01 ms single run:
+they then end in their final keyframe and still send `animationend`, and they
+do not hold back layout.
 
 #### 3. Leaflet Map Configuration (`src/main.ts`)
 

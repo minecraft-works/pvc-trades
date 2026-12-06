@@ -641,7 +641,7 @@ to +158%.
 - **Validation and conventions.** No new external data. The two thresholds
   (tight rate: buy/sell ≤ ×1.5; another currency as yardstick: ≥ ×1.5
   cheaper) are constants in `constants.ts`, or optional `analysis.*` values
-  in `AppConfigSchema` (zod mini, read with `safeParse`). `undefined`, not
+  in `AppConfigSchema` (Valibot since ADR-039, read with `safeParse`). `undefined`, not
   `null`; JSDoc; unit and property tests next to the module.
 
 ## UX

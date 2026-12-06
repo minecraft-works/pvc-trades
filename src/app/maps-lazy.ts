@@ -1,0 +1,12 @@
+/**
+ * The one lazy entry of the maps (ADR-021): the shop map dialog and live
+ * navigation. They share most of their code (tiles, player markers and the
+ * player positions), so they are a single chunk, loaded when a map opens,
+ * navigation starts or the Route tab shows, and prefetched after the first
+ * data load. Like app/share-lazy.ts, it only re-exports.
+ *
+ * @module app/maps-lazy
+ */
+
+export { createShopMapDialogHandler } from '../map/index.js';
+export { createNavigationHandlers } from './navigation-handlers.js';

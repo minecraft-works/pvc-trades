@@ -87,7 +87,7 @@ Feature: Price change filter
     And every trade is listed again
 
   @price-change
-  Scenario: Nothing is greyed out while the trends load
+  Scenario: Nothing is greyed out while the trends load, and the open menu updates when they arrive
     Given the price history started 3 hours ago
     And the price trends are slow to answer
     When I open the app with "?change=drop-24h"
@@ -96,6 +96,7 @@ Feature: Price change filter
     And the results say "Loading price changes…" without offering to remove the filter
     When the price trends arrive
     Then no trades are found, with the hint "24-hour price changes are available from "
+    And the "Last 24 hours" window under "Price dropped" is greyed out with the time it opens
 
   @price-change
   Scenario: Every window can be picked once the price history is a week old

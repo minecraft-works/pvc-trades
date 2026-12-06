@@ -73,7 +73,8 @@ pairs, changed)`. `0002_snapshot_model_index.sql` adds `snapshot(model, ts)`,
 so the Worker finds the first and latest snapshot of a model with two index
 lookups instead of scanning the snapshots on every uncached request.
 `0003_trade_seen.sql` adds the new trades' table (ADR-034), which the job
-writes before the snapshot row.
+writes before the snapshot row; `0004_trade_seen_gone_index.sql` adds the index
+that retention seeks to delete the trades gone for a month.
 
 - A point holds from its `ts` (hour-aligned unix seconds) until the next point
   of the same pair. Missed runs only lower the resolution.
@@ -90,9 +91,25 @@ writes before the snapshot row.
   quota. `CROSS JOIN` fixes the order (walk `pair`, two primary-key lookups
   per pair); a unit test checks the query plan has no `SCAN pt`.
 - Rows are written in chunks of 500 as one JSON parameter
-  (`json_each`, `->>`), with `INSERT OR IGNORE`; the `snapshot` row is written
+  (`json_each`, `->>`), with `INSERT OR IGNORE`; a chunk's two statements and
+  up to 10 statements in all go in one request of the D1 HTTP API's `batch`
+  form (`scripts/history/d1-client.ts`, `runStatements`). That is a tenth of
+  the round trips, and a batch is one transaction, so a chunk's `pair` rows
+  and points never land apart. The `snapshot` row is written
   last, so a run that failed halfway is completed by the next run in the hour
   and keeps the points already written.
+- The D1 client gives each request a 30 s timeout and tries a failed one up
+  to 4 times with exponential backoff and full jitter (500 ms doubling, at most
+  15 s, or the `Retry-After` of a 429), for transient failures only: network
+  errors, timeouts, HTTP 429 and 5xx. SQL errors and other 4xx fail at once.
+  This is safe because every statement the job sends can run twice with the same
+  result (`INSERT OR IGNORE`, upserts that keep `first_seen` when the key is
+  present, an `UPDATE` that only matches `gone_at IS NULL`, deletes); a
+  test replays every batch twice. A new statement must keep that property.
+- The job downloads the feed with a 60 s timeout and refuses a body over 50 MB
+  (the declared `Content-Length`, then the bytes streamed; the feed is ~2 MB),
+  so a stalled or runaway feed fails the step instead of using the workflow's
+  10 minutes.
 - More than 20,000 changed rows fails the run without writing, to protect the
   write quota.
 
@@ -161,10 +178,10 @@ pair with one map lookup; a flat object is the compact shape (gzip and brotli
 take out the repeated currency names, and it needs no nesting to look up).
 
 - **Shape versions.** `trends` stays the last hour, so clients from before
-  `windows` keep working against the new Worker (zod `looseObject` ignores
+  `windows` keep working against the new Worker (a `looseObject` schema ignores
   the extra key), and the client takes an answer without `windows` (a Worker
   before shape 2) as the last hour only: the longer windows are then empty.
-  Shape 3 added `since`: it is optional in the client (zod), so the new client
+  Shape 3 added `since`: it is optional in the client schema, so the new client
   works against a Worker that does not send it yet, and then every window
   counts as available; older clients ignore it. The shape is part of the ETag
   (`"<to>-<model>-s4"`), so a copy cached before
@@ -242,7 +259,7 @@ take out the repeated currency names, and it needs no nesting to look up).
 - Size: ~30 bytes per pair that moved and window, before compression.
 
 The client (`app/history-updates.ts`, formerly `app/price-trends.ts`) loads
-the on-demand chunk `history-lazy` (fetch, zod/mini validation, arrows,
+the on-demand chunk `history-lazy` (fetch, validation, arrows,
 schedule; with the new trades' client of ADR-034 since 2026-12) after the first
 data load and starts the updates once. They run on the page's visibility
 poller (`polling/visibility-poller.ts`, a check a minute, none while hidden),
@@ -292,7 +309,14 @@ the model starts). `price_point` has no index on `ts`, so a full scan would
 read every row; each run handles one seventh of the pairs (the `pair_id` range
 `(n × size, (n + 1) × size]`, ids start at 1; a primary-key range scan) and
 the run does nothing until the oldest snapshot is older than the retention
-period. The same run deletes the new trades' rows of trades gone for more
+period. The same run removes the pairs of its slice that vanished before the
+cutoff and never came back (their latest point is a vanished marker older than
+the cutoff, which is all that is left of them) together with that point, and
+the pairs without any point; at most 1,000 pairs per run. `/trends` and the
+job walk every pair, so pairs that no longer trade must not pile up; a pair
+that trades again later is simply a new row. Both deletes find their pairs by
+the primary key (a test checks the plans). The same run deletes the new trades'
+rows of trades gone for more
 than 30 days (ADR-034).
 
 ### 6b. Snapshot trigger

@@ -47,6 +47,8 @@ export async function startNavigation(page: Page, playerName = TEST_PLAYER): Pro
     await page.locator('#player-name-input').fill(playerName);
     await page.locator('#start-navigation').click();
     await expect(page.locator(SELECTOR_NAV_DIALOG_OPEN)).toBeVisible();
+    // The dialog opens before Leaflet and the maps chunk have loaded: a drag before the map exists does nothing
+    await expect.poll(() => page.evaluate(() => globalThis.__navMap !== undefined), 'The navigation map should exist').toBe(true);
 }
 
 /**

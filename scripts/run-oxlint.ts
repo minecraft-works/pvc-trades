@@ -17,10 +17,12 @@ const result = spawnSync(process.execPath, [OXLINT_BIN, ...process.argv.slice(2)
     stdio: ['inherit', 'inherit', 'pipe'],
 });
 
+// exitCode rather than process.exit(): exiting at once can drop output still on its way to a pipe
 if (result.stderr.includes(BLOCKED_MESSAGE) && process.env['CI'] === undefined) {
-    console.warn('oxlint skipped: its native binary could not load (blocked by the OS?). ESLint enforces its rules instead.');
-    process.exit(0);
+    // stdout, not stderr: Windows PowerShell turns any stderr line of a native command into an
+    // error record, so a skip that exits 0 still looked like a failure there
+    console.log('oxlint skipped: its native binary could not load (blocked by the OS?). ESLint enforces its rules instead.');
+} else {
+    process.stderr.write(result.stderr);
+    process.exitCode = result.status ?? 1;
 }
-
-process.stderr.write(result.stderr);
-process.exit(result.status ?? 1);

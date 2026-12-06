@@ -9,6 +9,9 @@
 import { CSS_CLASSES, WORLDS } from '../constants.js';
 import type { App } from './app.js';
 import { focusSearchField, getElement, SEARCH_WANT_ID } from './dom.js';
+import { loadOnce } from './load-once.js';
+
+const loadRowFocus = loadOnce(async () => import('../rendering/virtual-list-focus.js'));
 
 /**
  * Set up event delegation for trade row clicks and keyboard access
@@ -64,6 +67,22 @@ export function setupTradeRows(app: App): void {
     });
 
     results.addEventListener('keydown', (event) => { handleRowKeydown(app, event); });
+
+    // The roving tab stop and the Home/End/Page keys are loaded when a row first gets the focus;
+    // a failed load is tried again on the next focus
+    let rowFocusManaged = false;
+    const onFirstFocus = (): void => {
+        loadRowFocus().then((module) => {
+            if (!rowFocusManaged) {
+                rowFocusManaged = true;
+                results.removeEventListener('focusin', onFirstFocus);
+                module.manageRowFocus(results);
+            }
+        }).catch((error: unknown) => {
+            console.warn('Row focus failed:', error);
+        });
+    };
+    results.addEventListener('focusin', onFirstFocus);
 }
 
 /**

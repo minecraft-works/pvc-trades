@@ -1,73 +1,51 @@
 /**
- * Live navigation: the nav map, live updates, the nearby-shop tooltip and
- * the navigation controls, sharing one navigation state.
+ * Live navigation, loaded on demand (ADR-021): its code is in the maps chunk
+ * (app/maps-lazy.ts, handlers in app/navigation-handlers.ts), which loads
+ * when navigation starts or the Route tab shows, if the prefetch after the
+ * first data load has not loaded it yet.
  *
  * @module app/navigation-setup
  */
 
-import {
-    computeRoute,
-    getAllCartStops,
-    syncNavProgressWithCart,
-} from '../cart/index.js';
-import { createLiveNavigationHandler, createNavMapHandler, createNavState, createNavUpdatesHandler, createShopTooltipHandler } from '../navigation/index.js';
-import { cartStore, getConfig, navigationStore, playerPositionService } from '../stores/index.js';
-import { getTradeKey } from '../trade-key.js';
+import { showToast } from '../rendering/toast.js';
 import type { App, Navigation } from './app.js';
-import { switchTab } from './cart-tabs.js';
-import { getElement } from './dom.js';
+import { loadOnceKeeping } from './load-once.js';
+
+const LOAD_FAILED_MESSAGE = "Couldn't load the navigation. Check your connection and try again.";
 
 /**
- * Create the navigation handlers
+ * Tell the user the navigation code could not be loaded
+ * @param error - Why the load failed
+ */
+function reportLoadFailure(error: unknown): void {
+    console.warn('Failed to load the navigation:', error);
+    showToast({ message: LOAD_FAILED_MESSAGE, tone: 'alert' });
+}
+
+/**
+ * Create live navigation; its handlers load on first use
  * @param app - The app's handlers
- * @returns Nav map, live updates and live navigation handlers
+ * @returns Navigation entry points
  */
 export function createNavigation(app: App): Navigation {
-    const navState = createNavState();
-
-    const updateNearbyShopTooltip = createShopTooltipHandler({
-        getRoute: () => navState.currentRoute.length > 0 ? navState.currentRoute : computeRoute(navigationStore.playerPosition, true),
-        getActiveCartItemsAtLocation: (x: number, z: number) => cartStore.items.filter(item =>
-            item.trade.x === x &&
-            item.trade.z === z &&
-            !navigationStore.progress.completedKeys.has(getTradeKey(item.trade))
-        ),
-        getTooltipElement: () => document.querySelector('#nav-shop-tooltip'),
-        getPlayerPosition: () => navigationStore.playerPosition
+    const handlers = loadOnceKeeping(async () => {
+        const { createNavigationHandlers } = await import('./maps-lazy.js');
+        return createNavigationHandlers(app);
     });
+    // Live updates and stopping only happen while navigating, which loaded the handlers
+    const { loaded } = handlers;
 
-    const navMapHandler = createNavMapHandler(navState, {
-        navigationStore,
-        toggleStopCompletion: (stop, route) => app.cart.toggleStopCompletion(stop, route),
-        onMapDrag: () => liveNav.switchToManualMode(),
-    });
-
-    const navUpdatesHandler = createNavUpdatesHandler(navState, {
-        navigationStore,
-        cartStore,
-        navMapHandler,
-        computeRoute,
-        getAllCartStops,
-        playerPositionService,
-        renderCartDialog: () => app.cart.renderCartDialog(),
-    });
-
-    const liveNav = createLiveNavigationHandler(navState, {
-        navigationStore,
-        navMapHandler,
-        navUpdatesHandler,
-        computeRoute,
-        getAllCartStops,
-        syncNavProgressWithCart,
-        getElement,
-        playerPositionService,
-        updateNearbyShopTooltip,
-        switchTab: (tab) => { switchTab(app, tab); },
-        createTimelineStop: (...arguments_) => app.cart.createTimelineStop(...arguments_),
-        renderCartDialog: () => app.cart.renderCartDialog(),
-        getConfig: () => getConfig(),
-        cartStoreUniqueCount: () => cartStore.uniqueCount,
-    });
-
-    return { navMapHandler, navUpdatesHandler, liveNav };
+    return {
+        load: handlers.load,
+        renderNavigateTab: () => { handlers.use(({ liveNav }) => { liveNav.renderNavigateTab(); }, reportLoadFailure); },
+        recalculateRouteFromPlayer: () => { loaded()?.navUpdatesHandler.recalculateRouteFromPlayer(); },
+        updatePlayerToNextLine: () => { loaded()?.navUpdatesHandler.updatePlayerToNextLine(); },
+        updateLiveDistance: () => { loaded()?.navUpdatesHandler.updateLiveDistance(); },
+        stopNavigation: () => { loaded()?.liveNav.stopNavigation(); },
+        setupControls: () => {
+            document.querySelector('#start-navigation')?.addEventListener('click', () => {
+                handlers.use(({ liveNav }) => { liveNav.toggleNavigation(); }, reportLoadFailure);
+            });
+        },
+    };
 }

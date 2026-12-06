@@ -50,13 +50,13 @@ When('I click the close button on trade details', async ({ page }) => {
 });
 
 When('I click outside the trade details dialog', async ({ page }) => {
-    // Click on the backdrop
+    // The dialog's code loads on demand: wait for it to open, or the click lands before it exists
     const dialog = page.locator(SELECTOR_TRADE_DETAILS_DIALOG);
+    await expect(dialog).toBeVisible();
     const box = await dialog.boundingBox();
-    if (box) {
-        // Click outside the dialog (above it)
-        await page.mouse.click(box.x - 50, box.y - 50);
-    }
+    if (!box) { throw new Error('The trade details dialog has no bounding box'); }
+    // Click the backdrop, above the dialog
+    await page.mouse.click(box.x - 50, box.y - 50);
 });
 
 Then('the map dialog should be visible', async ({ page }) => {

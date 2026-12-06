@@ -15,8 +15,8 @@ Cloudflare Workers (`workers/`) and the map server:
 
 | Data | Source | Config (`public/config.json`) |
 |------|--------|--------|
-| Shop trades | `workers/shops` (`pvc-shops`): proxies `…/shops/data.json` with CORS, ETag/304, and appends the admin shops from the mapper (ADR-024) | `dataUrl`, `dataRefreshMs` |
-| Live players | `workers/players` (`pvc-players`): `…/maps/tiles/players.json`; `GET /stream` pushes changes as SSE (ADR-027) | `VITE_PLAYERS_URL` (default in `src/map/players.ts`), `squaremap.playerRefreshMs` |
+| Shop trades | `workers/shops` (`pvc-shops`): proxies `…/shops/data.json` with CORS, ETag/304, and appends the admin shops from the mapper (ADR-024); edge-cached up to 15 s (`s-maxage`, ADR-040) | `dataUrl`, `dataRefreshMs` |
+| Live players | `workers/players` (`pvc-players`): `…/maps/tiles/players.json`; `GET /stream` pushes changes as SSE (ADR-027); JSON list edge-cached 1 s, stream never (ADR-040) | `VITE_PLAYERS_URL` (default in `src/map/players.ts`), `squaremap.playerRefreshMs` |
 | Price history, new trades | `workers/history` (`pvc-history`): read-only D1 API, written hourly by `scripts/history-snapshot.ts` (ADR-029, ADR-034) | `historyUrl` (optional: unset hides it) |
 | Telemetry | `workers/telemetry` (`pvc-telemetry`): `POST /collect` into Analytics Engine (ADR-028) | `telemetryUrl` (optional: unset sends nothing) |
 | Map tiles | Loaded by the browser straight from the map server as `<img>` | `squaremap.baseUrl` |
@@ -35,8 +35,8 @@ valuation. All of it is validated with the schemas in `types.ts`. On
 | `npm run dev:players` | Dev server that also serves the players Worker (and its stream) locally |
 | `npm run fetch-data` | Download live shop data to `public/data.json` (gitignored) |
 | `npm test` | Unit tests (Vitest: src, tools, workers, scripts) |
-| `npm run typecheck` | Incremental `tsc` over src, tests, features, scripts, tools, workers, plus `tsconfig.sw.json` (service worker) |
-| `npm run lint` | oxlint (via `scripts/run-oxlint.ts`) and cached multi-threaded ESLint in parallel; `lint:oxlint`, `lint:eslint`, `lint:fix` |
+| `npm run typecheck` | Incremental TypeScript 7 `tsc` (`@typescript/native`, ~1 s warm) over src, tests, features, scripts, tools, workers, plus `src/pwa/tsconfig.json` (service worker) |
+| `npm run lint` | oxlint (via `scripts/run-oxlint.ts`, type-aware rules through `oxlint-tsgolint`) and cached multi-threaded ESLint in parallel; `lint:oxlint`, `lint:eslint`, `lint:fix` |
 | `npm run check:fast` | Push gate (~8 s): typecheck, unit tests, oxlint, stylelint, htmlhint, file names, parse safety |
 | `npm run check` | Full gate, in parallel: typecheck, all linters, knip, file names, lockfile, dependency rules, coverage |
 | `npm run test:e2e` | Playwright-BDD scenarios + Playwright specs on the dev server; `E2E_PREVIEW=1` tests a `--mode e2e` build in `vite preview` (CI does) |
@@ -76,7 +76,7 @@ src/
 ├── trade-cost.ts        Pure: cost parts and text
 ├── trade-share.ts       Pure: coordinates, chat sentence, advert text for selected trades
 ├── wiki-link.ts         Pure: Minecraft Wiki links for a trade's items
-├── types.ts             Types and zod schemas
+├── types.ts             Types and Valibot schemas
 ├── constants.ts         Storage keys, CSS classes, selectors, thresholds (all in the initial bundle)
 ├── debug.ts             Namespaced debug loggers (see Debugging)
 ├── formatting.ts        Pure: formatName(), formatQuantity()
@@ -89,7 +89,7 @@ src/
 ├── search/              Pure: query, text-match, trade-filter, sort-results, deviation (page lookup) and deviation-calculator (worker), shop-filter, lenses, biomes, scope, price-change; search-sort.ts (DOM)
 ├── stores/              Class-based state stores with localStorage persistence (ADR-005); obsolete-storage.ts deletes the keys of removed features on load
 ├── data-loader/         Fetches and refreshes shop data; processes it in a module worker (shop-data.worker.ts, ADR-032); new-trade-keys.ts (pure, ADR-034)
-├── rendering/           render.ts (lit helpers, Trusted Types default policy), icons.ts (line icons), trade table, virtual-list.ts, toast, context menu
+├── rendering/           render.ts (lit helpers, Trusted Types default policy), icons.ts (line icons), trade table, virtual-list.ts (+ virtual-list-focus.ts: lazy roving tab stop and Home/End keys, ADR-007), toast, context menu
 ├── quick-search/        Field menus (menu-model.ts pure, menu-list, menu-keys, autocomplete, price-change-menu), scope pills, URL sync
 ├── dialogs/             openDialog(), exchange-rate matrix, flips panel, trade details
 ├── cart/                Cart dialog, route and timeline, share links (share-*.ts, cart-share, import dialog)
@@ -154,7 +154,8 @@ Rules:
   orange), stale data (`--color-warning`). Overlays on map tiles
   use `--color-map-marker` so they stand out on terrain.
 - A lint rule lives in exactly one linter: `.oxlintrc.json` if oxlint gives the
-  same result on this code base, otherwise `eslint.config.js` (ADR-025).
+  same result on this code base (type-aware typescript-eslint rules included:
+  oxlint runs them with tsgolint), otherwise `eslint.config.js` (ADR-025).
 - Keep files under ~400 lines and functions under ~75; split by sub-feature.
 
 ## Coding conventions
@@ -174,12 +175,14 @@ Rules:
 - Non-ASCII characters in a CSS `content` string are written as escapes
   (`content: " \2713"`, not `" ✓"`): the dev server's hot reload serves
   `text/css` without a charset, which turns a raw ✓ into `âœ“`.
-- **External data is `unknown` until validated** with zod **mini**
-  (`import { z } from 'zod/mini'`), always via `.safeParse()` with a fallback,
-  never `.parse()` (`npm run lint:parse-safety`). zod/mini uses functions
-  instead of chained modifiers:
-  `z.optional(z.string())`, `z.int().check(z.positive())`,
-  `z._default(z.string(), '')`, `z.looseObject({...})`.
+- **External data is `unknown` until validated** with Valibot
+  (`import * as v from 'valibot'`, ADR-039), always via
+  `v.safeParse(Schema, data)` with a fallback (result in `.output`), never
+  `v.parse()`/`v.parser()` (`npm run lint:parse-safety`). Checks go in a
+  pipe: `v.optional(v.string())`,
+  `v.pipe(v.number(), v.safeInteger(), v.gtValue(0))`,
+  `v.optional(v.string(), '')` (default), `v.looseObject({...})`,
+  `v.strictTuple([...])`; types via `v.InferOutput<typeof Schema>`.
 - **Rendering:** build DOM with lit-html `html` templates, which insert values
   as text/attributes. Use `replaceContent(container, template)` to (re)fill an
   existing element and `renderToElement(template)` for Leaflet icons and
@@ -215,7 +218,13 @@ Rules:
   `error`. Only request what is visible; the server is a community resource
   (ADR-009, ADR-010).
 - **Workers Free plan:** 100k requests a day and 10 ms CPU per request for the
-  whole account. No Worker parses shop data (ADR-027 to ADR-029).
+  whole account. No Worker parses shop data (ADR-027 to ADR-029). Workers
+  Caching (`[cache]` in `wrangler.toml`) answers repeats per the response's
+  `s-maxage`/`max-age` without running the Worker, but hits still count as
+  requests; anything that must not be cached answers `no-store` (streams,
+  errors). Every Worker has `[observability]` (Workers Logs, sampled, ADR-040)
+  and the same `compatibility_date`: when moving it, check the flags that
+  turn on in between and list them in ADR-040.
 - **CSP** is a `<meta>` in `index.html`. When a host in `config.json` or a
   Worker URL changes, update `connect-src`/`img-src`; `src/csp.test.ts` checks
   them. No `https:` or `*` sources.
@@ -234,6 +243,7 @@ Rules:
   or body skips all processing. While hidden it pauses, or runs every 5 min
   when price alerts with notifications are on. Processing runs in a worker
   (ADR-032): anything it reads from stores must be sent in `PipelineSettings`
+  (sent once and again when replaced: replace the value, don't mutate it)
   and be loaded before the first processing.
   The worker has its own time limit (`SHOP_WORKER.PROCESS_TIMEOUT_MS`); a
   refresh's abort only cancels that request.
@@ -247,14 +257,18 @@ Rules:
   payment. Its trades carry `chestFull`; they stay listed (stock struck through) but
   anything that counts prices (valuation, history, flips, alerts, Deals,
   Best per item) uses `isTradable()` or skips them, never `stock > 0` alone.
-- **Bundle budget:** initial JS ~68.5 kB gzip (~58.5 kB brotli); `size-limit`
-  fails CI above 59 kB brotli, and above 3 kB for `sw.js` (~2 kB). Prefer
+- **Bundle budget:** initial JS ~47 kB gzip (~40.8 kB brotli); `size-limit`
+  fails CI above 42 kB brotli, and above 3 kB for `sw.js` (~2 kB). Prefer
   small in-house code over new runtime dependencies, and load features on
   demand (ADR-021). Line icons used only by lazy code (watchlist, row menu)
   go in `rendering/icons-extra.ts`, not `icons.ts`, so their path data stays
-  out of the initial chunk. The Deal % is calculated in the shop data worker; the page
-  only looks it up (`search/deviation.ts`), so keep valuation maths out of
-  the page.
+  out of the initial chunk. The shop map and live navigation are one lazy
+  chunk (`app/maps-lazy.ts`): reach them through `app.shopMapDialog` and
+  `app.navigation`, never import `map/` or `navigation/` handlers statically
+  (pure helpers such as `map/map-math.ts` are fine). The Deal % is
+  calculated in the shop data worker; the page only looks it up
+  (`search/deviation.ts`), so keep valuation maths out of the page: the exchange rates dialog restores the valuation from the price
+  tables (`restoreValuation()`) only when it opens.
 - Thresholds live in `constants.ts`, e.g. `NAVIGATION.ARRIVAL_THRESHOLD`
   (auto-advance at 8 blocks). Search input is debounced to one search per
   animation frame. Player positions come from the stream, with polling every
@@ -290,7 +304,9 @@ Rules:
 - Never sleep: `waitForTimeout` is a lint error in `tests/` and `features/`.
   Wait for conditions (`expect(...).toBeVisible()`, `expect.poll`). For
   timers, `page.clock.install()` before the page loads, then the
-  "N seconds pass" step. Transitions settle a frame late: poll layout. Maps
+  "N seconds pass" step. Transitions are off in tests (ADR-003), but what
+  code changes in an animation frame (the virtual list) settles a frame
+  late: poll layout. Maps
   appear after Leaflet loads: poll for `__leafletMap`/`__navMap`.
 - The main E2E config blocks service workers. To make a lazy chunk fail, abort
   it with a regex matching both the dev `.ts` and the built `-<hash>.js` URL.
@@ -336,12 +352,14 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
     rates, 024 admin shops, 029 price history, 030 watchlist alerts, 032 shop
     data worker, 034 new trades in the last 24 hours, 035 watchlist drop
     alerts, 037 price graph and Deal % across currencies, 038 full chests
-  - Search and UI: 007 virtual scrolling, 023 lenses and scopes, 031 share links,
-    036 dialog shell
+  - Search and UI: 007 virtual scrolling and grid keyboard access, 023 lenses
+    and scopes, 031 share links, 036 dialog shell
   - Maps and navigation: 004 route optimisation, 008 nether coordinates,
     009 tiles from the map server, 010 map server requests, 011 player
     interpolation, 027 player stream
   - Platform and tooling: 002 BDD tests, 003 animations off in tests,
-    005 class-based stores, 006 zod, 021 lean dependencies and lazy chunks,
-    022 agent feedback loop, 025 tiered tooling, 026 PWA, 028 real-user
-    monitoring, 033 cascade layers and Trusted Types
+    005 class-based stores, 006 zod (superseded by 039), 021 lean dependencies
+    and lazy chunks, 022 agent feedback loop, 025 tiered tooling, 026 PWA,
+    028 real-user monitoring, 033 cascade layers and Trusted Types,
+    039 Valibot for runtime validation, 040 Workers edge caching,
+    compatibility date and logs

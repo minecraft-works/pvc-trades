@@ -127,7 +127,7 @@ class TrendStore {
      * @returns Its start and latest snapshot, or undefined while not known
      */
     get history(): TrendHistory | undefined {
-        return this.snapshot !== undefined && this.since !== undefined ? { since: this.since, to: this.snapshot } : undefined;
+        return this.snapshot === undefined || this.since === undefined ? undefined : { since: this.since, to: this.snapshot };
     }
 
     /**

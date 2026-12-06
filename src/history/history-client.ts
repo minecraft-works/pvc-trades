@@ -7,19 +7,19 @@
  * @module history/history-client
  */
 
-import { z } from 'zod/mini';
+import * as v from 'valibot';
 
 import { HISTORY } from './history-constants.js';
 import type { HistoryPoint } from './price-trend.js';
 
 /** `[ts, median|null, min|null, offers, shops]` */
-const PointSchema = z.tuple([z.number(), z.nullable(z.number()), z.nullable(z.number()), z.number(), z.number()]);
+const PointSchema = v.strictTuple([v.number(), v.nullable(v.number()), v.nullable(v.number()), v.number(), v.number()]);
 
 /** Response of `GET /history?item=…&currency=…` */
-const PriceHistorySchema = z.looseObject({
-    from: z.optional(z.number()),
-    to: z.optional(z.number()),
-    points: z.array(PointSchema),
+const PriceHistorySchema = v.looseObject({
+    from: v.optional(v.number()),
+    to: v.optional(v.number()),
+    points: v.array(PointSchema),
 });
 
 /** A pair's recorded medians over a window */
@@ -60,12 +60,12 @@ async function request(url: string, options: FetchHistoryOptions, now: number): 
     try {
         const response = await (options.fetch ?? fetch)(url);
         if (!response.ok) { return undefined; }
-        const parsed = PriceHistorySchema.safeParse(await response.json());
+        const parsed = v.safeParse(PriceHistorySchema, await response.json());
         if (!parsed.success) { return undefined; }
-        const points = parsed.data.points.map(([ts, median, min, offers, shops]) =>
+        const points = parsed.output.points.map(([ts, median, min, offers, shops]) =>
             ({ ts, offers, shops, median: median ?? undefined, min: min ?? undefined }));
-        const to = parsed.data.to ?? Math.floor(now / 1000);
-        return { to, points, from: parsed.data.from ?? to - options.days * SECONDS_PER_DAY };
+        const to = parsed.output.to ?? Math.floor(now / 1000);
+        return { to, points, from: parsed.output.from ?? to - options.days * SECONDS_PER_DAY };
     } catch {
         return undefined;
     }

@@ -168,13 +168,45 @@ function respond(status: number, origin: string | undefined): Response {
     return new Response(undefined, { status, headers });
 }
 
+/**
+ * Reports one isolate accepts per minute while the rate limiter binding fails.
+ * Far above the real rate (one beacon per sampled page view), so reports keep
+ * flowing, but a flood can't write unbounded data points during an outage.
+ */
+const FALLBACK_LIMIT_PER_MINUTE = 30;
+const MINUTE_MS = 60_000;
+
+let fallbackWindowStart = Number.NEGATIVE_INFINITY;
+let fallbackCount = 0;
+
+/**
+ * Count a report against the per-isolate cap used while the limiter fails
+ * @param now - Current time in ms
+ * @returns True when the cap for the current minute is used up
+ */
+function isOverFallbackLimit(now: number): boolean {
+    if (now - fallbackWindowStart >= MINUTE_MS) {
+        fallbackWindowStart = now;
+        fallbackCount = 0;
+    }
+    fallbackCount += 1;
+    return fallbackCount > FALLBACK_LIMIT_PER_MINUTE;
+}
+
+/** Forget the fallback rate limit's count (tests only) */
+export function resetFallbackLimit(): void {
+    fallbackWindowStart = Number.NEGATIVE_INFINITY;
+    fallbackCount = 0;
+}
+
 async function isRateLimited(env: Env, request: Request): Promise<boolean> {
     try {
         const { success } = await env.RATE_LIMITER.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'unknown' });
         return !success;
-    } catch {
-        // A broken limiter must not lose the reports; the size caps still bound the damage
-        return false;
+    } catch (error) {
+        // A broken limiter must not lose the reports: fall back to a per-isolate cap, and say so in Workers Logs
+        console.warn('Rate limiter failed, using the per-isolate cap:', error);
+        return isOverFallbackLimit(Date.now());
     }
 }
 

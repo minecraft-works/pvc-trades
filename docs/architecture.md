@@ -20,7 +20,11 @@ The map server sends no CORS headers, so JSON goes through the Workers
 (`workers/`). Tiles are plain images and need no Worker. On `localhost` the
 app reads `public/data.json` (`npm run fetch-data`) instead of the shops
 Worker. All Workers share the account's Free plan budget (100k requests a
-day, 10 ms CPU per request), so none of them parses the shop data.
+day, 10 ms CPU per request), so none of them parses the shop data. The shops,
+players (JSON list) and history Workers are cached at Cloudflare's edge
+(Workers Caching, per `s-maxage`/`max-age`), so repeat requests cost no CPU or
+upstream request, though they still count as requests. Every Worker sends a
+sample of its invocations to Workers Logs (ADR-040).
 
 ## Composition
 
@@ -44,7 +48,7 @@ Before anything else, `setupTelemetry()` installs the error buffer and
 2. **Files.** The data loader loads `config.json`, `core_currencies.json`,
    `block_conversions.json` and `trade_conversions.json` alongside the shop
    data (`dataUrl`, which waits only for the config). Every file is validated
-   with zod/mini `safeParse`. The shop data request uses the default cache
+   with Valibot `safeParse` (ADR-039). The shop data request uses the default cache
    mode, so the service worker answers with its stored copy at once; a copy
    that fails to process is requested again with `no-cache` (network first),
    and so is Retry after a load error (`fetchInitialShopData()`,
@@ -56,8 +60,9 @@ Before anything else, `setupTelemetry()` installs the error buffer and
    whose chest is full (`isChestFull()`, `chest-space.ts`, ADR-038), computes its key
    (`getTradeKey()`), builds the valuation and every trade's deviation. The
    settings the pipeline needs (config, core blocks, block conversions,
-   mapping rules) are sent with each request (`PipelineSettings`). Trades come
-   back in messages of 1,000, then the price tables. Without a working worker
+   mapping rules) are sent once, and again only when one of them is replaced
+   (`PipelineSettings`, `isSameSettings()`); the worker keeps them. Trades come
+   back in messages of 1,000, each posted as it is made, then the price tables. Without a working worker
    (no `Worker`, blocked script, or no answer within
    `SHOP_WORKER.PROCESS_TIMEOUT_MS`, 15 s: the worker's own limit, apart from
    the refresh's abort signal) the same
@@ -83,10 +88,12 @@ Before anything else, `setupTelemetry()` installs the error buffer and
    and never counted as a deal; offers that fit no market (two-item costs)
    are estimated in emerald values (ADR-019). Trust requires enough
    **independent shops** (clustered by distance and owner).
-   On the page, `restoreValuation()` (`valuation/valuation-model.ts`) rebuilds
-   the currency graph from the posted tables, and `createDeviationLookup()`
-   (`search/deviation.ts`) only looks up the worker's deviations, so the
-   price graph and the calculator never load in the initial bundle.
+   On the page, `createDeviationLookup()` (`search/deviation.ts`) only looks
+   up the worker's deviations, and the data loader keeps the posted price
+   tables; the exchange rates dialog (a lazy chunk) rebuilds the currency
+   graph from them with `restoreValuation()` (`valuation/valuation-model.ts`)
+   when it opens. So the price graph, the calculator and the currency graph
+   never load in the initial bundle.
 5. **First render.** `search-sort` filters and sorts, and `trade-renderer` renders
    the rows into the virtual list (ADR-007; an ARIA grid with
    `aria-rowcount`/`aria-rowindex`, the header is row 1). The search callback
@@ -94,8 +101,9 @@ Before anything else, `setupTelemetry()` installs the error buffer and
    worker's stored copy, whatever needs current data (an opened cart link)
    waits for the refresh that follows at once
    (`data-loader/startup-tracker.ts`, ADR-026).
-6. **After the first load** the app prefetches Leaflet, the biome rules, the
-   exchange rates, trade details, watchlist and context menu chunks when idle,
+6. **After the first load** the app prefetches Leaflet, the maps, the biome
+   rules, the exchange rates, trade details, watchlist and context menu
+   chunks when idle,
    registers the service worker (production builds), starts telemetry, and
    (with `historyUrl`) the history updates: trend arrows and new trades.
 
@@ -104,7 +112,9 @@ a refresh every `dataRefreshMs` while the page is visible, never two at once,
 each aborted after `DATA_REFRESH.FETCH_TIMEOUT_MS` (30 s); `refreshShopData()`
 shares an in-flight refresh. The loader fetches with `cache: 'no-cache'`; the
 Worker answers 304 when unchanged, and the loader skips everything when the
-validator or the body equals the last one. Otherwise steps 3–5 run again,
+validator or the body equals the last one. The Worker's answers carry
+`public, max-age=0, s-maxage=…`: the edge answers every tab's polls for up to
+15 s without running it, and data is never older than that (ADR-040). Otherwise steps 3–5 run again,
 trades the refresh added join the new trades
 (below) and the price alerts
 are checked. While hidden the poller pauses, or polls every 5 min when an
@@ -168,7 +178,11 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
 
 ## Maps and tiles
 
-Leaflet is loaded on demand (`src/map/leaflet.ts`). Two maps exist: the shop
+Leaflet is loaded on demand (`src/map/leaflet.ts`), and so is the code of
+both maps: one `maps-lazy` chunk (`app/maps-lazy.ts`), prefetched after the
+first load and otherwise loaded when a map opens, navigation starts or the
+cart's Route tab shows (`createShopMap()` in `app/dialogs-setup.ts`,
+`createNavigation()` in `app/navigation-setup.ts`). Two maps exist: the shop
 map dialog (`map/shop-map-dialog.ts` with `-tiles`, `-markers`, `-players`,
 `-info`) and the navigation map (`navigation/nav-map.ts` with
 `nav-map-tiles`, `nav-route-layers`, `nav-player-marker`). Both use
@@ -209,7 +223,10 @@ after 10 s without an event, and ends after 30 s (the browser reconnects with
 `Last-Event-ID`). The feed falls back to polling every
 `squaremap.playerRefreshMs` when the stream is missing, silent or broken, and
 retries the stream after a minute. It closes while the page is hidden. Each
-update goes to `playerPositionService.pushSample()` (ADR-011).
+update goes to `playerPositionService.pushSample()` (ADR-011). The Worker
+shares one upstream request per second per isolate, asks Cloudflare to share
+it within a data centre, and its JSON list is cached at the edge for a second;
+streams are never cached (ADR-040).
 
 ## New trades
 
@@ -243,7 +260,9 @@ worker post `open-search` to the page (ADR-030, ADR-035).
 - **Snapshot job** (`scripts/history-snapshot.ts`, `history-snapshot.yml`,
   hourly): runs the app's valuation code in Node on the live feed, summarises
   each (item, currency) pair (`valuation/market-summary.ts`) and writes only
-  changed rows (`valuation/history-diff.ts`) to D1 over its HTTP API. It also
+  changed rows (`valuation/history-diff.ts`) to D1 over its HTTP API (batched
+  statements, a timeout and retries with backoff for transient failures, and a
+  time and size bound on the feed download: ADR-029 §3). It also
   records the in-stock trades that appeared or went, keyed like the rows
   (`scripts/history/trade-seen.ts`, ADR-034), before the snapshot row. Before
   the migrations ran it ends with a notice instead of failing.
@@ -251,7 +270,7 @@ worker post `open-search` to the page (ADR-030, ADR-035).
   `GET /trends` (every pair that moved at least 3 % since the previous
   hourly snapshot, and over the last 24 hours and 7 days, `trends.ts`) and `GET /new-trades` (trades that appeared
   in the 24 hours up to the latest snapshot, `new-trades.ts`), cached at the edge (Workers Caching) and in the browser (ETag per
-  snapshot); an hourly Cron (:40) prunes points older than two years and trades
+  snapshot); an hourly Cron (:40) prunes points older than two years, the pairs that vanished before then and trades
   gone for 30 days (in its 03:xx
   UTC run) and, with the `GITHUB_DISPATCH_TOKEN` secret, starts the snapshot
   workflow when GitHub's schedule left the current hour without a snapshot
@@ -321,11 +340,12 @@ scrubs messages and keeps only fields from short lists. The build id is the
 content hash of the main chunk's file name (`telemetry/build-id.ts`).
 Telemetry never reads the URL's hash or query and cannot import stores, the
 data loader or search (dependency rule). `npm run telemetry:report` queries
-the results.
+the results. The Worker rate-limits per visitor; when the limiter binding
+fails it logs a warning and caps reports at 30 a minute per isolate.
 
 ## Persistence
 
-localStorage (validated with zod/mini on load; invalid data falls back to an
+localStorage (validated with Valibot on load; invalid data falls back to an
 empty state):
 
 | Key | Content |
@@ -359,12 +379,15 @@ everything else loads on demand (ADR-021):
 | Chunk | Loaded |
 |-------|--------|
 | `leaflet-src` | Idle after the first load, or when a map opens |
+| `maps-lazy` (shop map dialog, live navigation) | Prefetched after the first load; a map, navigation or the Route tab |
 | `biome-rules` | Idle after the first load, a field menu or a biome in the URL |
 | `exchange-rates-dialog` (matrix, flips) | Prefetched after the first load |
+| `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, or the `shop-pipeline` fallback |
 | `trade-details`, `favorites-dialog`, `trade-context-menu-view` | Prefetched after the first load |
 | `price-history-view` | With the trade details, when `historyUrl` is set |
 | `history-lazy` (trend arrows, new trades) | After the first load, when `historyUrl` is set |
 | `toast-view` | First toast |
+| `virtual-list-focus` (grid roving tab stop, Home/End/Page keys, ADR-007) | First focus inside the results |
 | `player-feed` | With a map |
 | `share-lazy` (codec, resolver, import dialog, share) | First share, or a cart link in the address |
 | `alert-notifier` | Once an item has alerts on |
@@ -375,7 +398,7 @@ everything else loads on demand (ADR-021):
 ## Build and deploy
 
 - `vite build` → `dist/`: the initial chunk, the lazy chunks above, one CSS
-  file, `sw.js`. `size-limit` guards the initial chunk (59 kB brotli) and
+  file, `sw.js`. `size-limit` guards the initial chunk (42 kB brotli) and
   `sw.js` (3 kB).
 - CI (`.github/workflows/ci.yml`) runs static checks, unit tests with
   coverage, E2E in shards against a `--mode e2e` preview build
@@ -384,8 +407,11 @@ everything else loads on demand (ADR-021):
   requests.
 - `deploy.yml` publishes that tested artifact to GitHub Pages after CI passes
   on `main`, without rebuilding.
-- `deploy-workers.yml` type-checks, tests and deploys the Workers when
-  `workers/**` changes on `main` (the history Worker also applies its D1
-  migrations); `history-snapshot.yml` runs the hourly snapshot job (GitHub's
+- `deploy-workers.yml` type-checks and tests the Workers once (`checks` job),
+  then deploys them when
+  `workers/**` changes on `main` (the deploy jobs wait for it and install only
+  the runtime dependencies, without optional peers such as typescript, plus a
+  global wrangler that wrangler-action picks up; the history Worker also
+  applies its D1 migrations); `history-snapshot.yml` runs the hourly snapshot job (GitHub's
   schedule, backed by the history Worker's Cron, ADR-029). Both are
   skipped without the Cloudflare secrets (README, Operations).

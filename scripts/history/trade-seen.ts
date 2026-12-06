@@ -12,7 +12,7 @@
 import { HISTORY_SNAPSHOT } from '../../src/constants.js';
 import { getTradeKey } from '../../src/trade-key.js';
 import type { Trade } from '../../src/types.js';
-import type { D1Client } from './d1-client.js';
+import { type D1Client, type D1Statement, runStatements } from './d1-client.js';
 
 /** The table this module writes, created by workers/history/migrations/0003_trade_seen.sql */
 export const TRADE_SEEN_TABLE = 'trade_seen';
@@ -54,16 +54,18 @@ export function inStockKeys(trades: readonly Trade[]): Set<string> {
 }
 
 /**
- * Run a statement for the keys in chunks, each chunk as one JSON parameter
- * @param client - D1 client
+ * The statements that run a statement for the keys in chunks, each chunk as one JSON parameter
  * @param sql - Statement: `?1` is the JSON array of keys, the other parameters follow
  * @param keys - Keys
  * @param parameters - Values for `?2`, `?3`, …
+ * @returns One statement per chunk
  */
-async function forChunks(client: D1Client, sql: string, keys: readonly string[], parameters: readonly number[]): Promise<void> {
+function chunkStatements(sql: string, keys: readonly string[], parameters: readonly number[]): D1Statement[] {
+    const statements: D1Statement[] = [];
     for (let start = 0; start < keys.length; start += HISTORY_SNAPSHOT.ROWS_PER_STATEMENT) {
-        await client.query(sql, [JSON.stringify(keys.slice(start, start + HISTORY_SNAPSHOT.ROWS_PER_STATEMENT)), ...parameters]);
+        statements.push({ sql, parameters: [JSON.stringify(keys.slice(start, start + HISTORY_SNAPSHOT.ROWS_PER_STATEMENT)), ...parameters] });
     }
+    return statements;
 }
 
 /**
@@ -98,7 +100,7 @@ async function feedLooksBroken(client: D1Client, counts: { current: number; pres
  * When more than {@link HISTORY_SNAPSHOT.MAX_NEW_SHARE} of the trades appear at once
  * (the first run, or keys that changed) or the model changed, they are recorded as
  * baseline (`first_seen` 0): never new. The keys go in chunks, each its own
- * statement, so a baseline is noted in `trade_seen_state` first and cleared
+ * statement (several per request, see {@link runStatements}), so a baseline is noted in `trade_seen_state` first and cleared
  * last: a run that fails part-way leaves it, and the next run records the rest
  * as baseline too. Other runs need no such note: a retry finds what is left.
  *
@@ -129,11 +131,13 @@ export async function recordTrades(options: RecordTradesOptions): Promise<Record
 
     // A row that went is present again; its first sighting is reset when it was gone long enough
     // (`WHERE true`: SQLite needs it to tell the upsert from a join in `INSERT … SELECT`)
-    await forChunks(client, `INSERT INTO trade_seen(key, first_seen) SELECT value, ?2 FROM json_each(?1) WHERE true
+    await runStatements(client, [
+        ...chunkStatements(`INSERT INTO trade_seen(key, first_seen) SELECT value, ?2 FROM json_each(?1) WHERE true
         ON CONFLICT(key) DO UPDATE SET gone_at = NULL,
             first_seen = CASE WHEN gone_at <= ?3 THEN excluded.first_seen ELSE first_seen END`,
-    appeared, [baseline ? 0 : ts, ts - HISTORY_SNAPSHOT.TRADE_RETURN_S]);
-    await forChunks(client, 'UPDATE trade_seen SET gone_at = ?2 WHERE gone_at IS NULL AND key IN (SELECT value FROM json_each(?1))', gone, [ts]);
+        appeared, [baseline ? 0 : ts, ts - HISTORY_SNAPSHOT.TRADE_RETURN_S]),
+        ...chunkStatements('UPDATE trade_seen SET gone_at = ?2 WHERE gone_at IS NULL AND key IN (SELECT value FROM json_each(?1))', gone, [ts]),
+    ]);
     if (baseline && (unfinished || appeared.length > 0)) { await client.query('DELETE FROM trade_seen_state'); }
     return { ...counts, baseline, appeared: appeared.length, gone: gone.length, skipped: false };
 }

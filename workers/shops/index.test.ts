@@ -1,5 +1,5 @@
+import * as v from 'valibot';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { z } from 'zod/mini';
 
 import worker, { resetCache } from './index.js';
 
@@ -25,17 +25,32 @@ describe('shops worker', () => {
     });
 
     afterEach(() => {
+        vi.useRealTimers();
         vi.unstubAllGlobals();
     });
 
-    test('forwards the body with the upstream validators and revalidation caching', async () => {
+    test('forwards the body with the upstream validators; browsers revalidate, the edge keeps it briefly', async () => {
         const response = await worker.fetch(request(), env);
 
         expect(response.status).toBe(200);
         expect(await response.text()).toBe(BODY);
         expect(response.headers.get('ETag')).toBe(ETAG);
-        expect(response.headers.get('Cache-Control')).toBe('no-cache');
+        expect(response.headers.get('Cache-Control')).toBe('public, max-age=0, s-maxage=15');
         expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');
+    });
+
+    test('lets the edge keep a copy only for the rest of the isolate copy\'s 15 s', async () => {
+        vi.useFakeTimers();
+        await worker.fetch(request(), env);
+        vi.advanceTimersByTime(10_500);
+        const reused = await worker.fetch(request({ 'If-None-Match': ETAG }), env);
+        vi.advanceTimersByTime(5000);
+        const refetched = await worker.fetch(request(), env);
+
+        expect(reused.status).toBe(304);
+        expect(reused.headers.get('Cache-Control')).toBe('public, max-age=0, s-maxage=5');
+        expect(refetched.headers.get('Cache-Control')).toBe('public, max-age=0, s-maxage=15');
+        expect(upstream).toHaveBeenCalledTimes(2);
     });
 
     test('answers 304 without a body when the client copy is current', async () => {
@@ -69,12 +84,13 @@ describe('shops worker', () => {
         expect(upstream).toHaveBeenCalledTimes(1);
     });
 
-    test('reports upstream failures as 502', async () => {
+    test('reports upstream failures as 502 that no cache keeps', async () => {
         upstream.mockImplementation(() => Promise.resolve(new Response('down', { status: 503 })));
 
         const response = await worker.fetch(request(), env);
 
         expect(response.status).toBe(502);
+        expect(response.headers.get('Cache-Control')).toBe('no-store');
     });
 
     test('answers HEAD with the GET headers and no body', async () => {
@@ -94,9 +110,9 @@ describe('shops worker', () => {
     });
 });
 
-const MergedSchema = z.object({
-    information: z.unknown(),
-    data: z.array(z.looseObject({ shopName: z.optional(z.string()), shopOwner: z.string() })),
+const MergedSchema = v.object({
+    information: v.unknown(),
+    data: v.array(v.looseObject({ shopName: v.optional(v.string()), shopOwner: v.string() })),
 });
 
 const MAPPER_URL = 'https://mapper.test/api/v2/fetch/all';
@@ -110,8 +126,8 @@ function isMapperCall(input: Parameters<typeof fetch>[0]): boolean {
     return urlOf(input).startsWith(MAPPER_URL);
 }
 
-async function merged(response: Response): Promise<z.infer<typeof MergedSchema>> {
-    return MergedSchema.parse(await response.json());
+async function merged(response: Response): Promise<v.InferOutput<typeof MergedSchema>> {
+    return v.parse(MergedSchema, await response.json());
 }
 
 describe('shops worker with admin shops', () => {

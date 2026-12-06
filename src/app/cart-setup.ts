@@ -29,11 +29,11 @@ const CLEAR_CART_CONFIRM_MS = 4000;
  */
 export function createCart(app: App): CartDialogHandler {
     return createCartDialogHandler({
-        renderNavigateTab: () => app.navigation.liveNav.renderNavigateTab(),
-        recalculateRouteFromPlayer: () => app.navigation.navUpdatesHandler.recalculateRouteFromPlayer(),
-        updatePlayerToNextLine: () => app.navigation.navUpdatesHandler.updatePlayerToNextLine(),
-        updateLiveDistance: () => app.navigation.navUpdatesHandler.updateLiveDistance(),
-        openShopMap: (x, y, z, world) => app.shopMapDialog.open(x, y, z, world),
+        renderNavigateTab: () => { app.navigation.renderNavigateTab(); },
+        recalculateRouteFromPlayer: () => { app.navigation.recalculateRouteFromPlayer(); },
+        updatePlayerToNextLine: () => { app.navigation.updatePlayerToNextLine(); },
+        updateLiveDistance: () => { app.navigation.updateLiveDistance(); },
+        openShopMap: (x, y, z, world) => { app.shopMapDialog.open(x, y, z, world); },
         setMapOpenedFromCart: () => { app.mapOpenedFromCart = true; },
     });
 }
@@ -68,7 +68,7 @@ export function setupCartDialog(app: App): void {
     getElement('close-cart').addEventListener('click', () => {
         // Stop navigation when closing cart dialog
         if (navigationStore.isActive) {
-            app.navigation.liveNav.stopNavigation();
+            app.navigation.stopNavigation();
         }
         cartDialog.close();
     });

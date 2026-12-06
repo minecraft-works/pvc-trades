@@ -35,7 +35,7 @@ So that [some reason/benefit].
 
 #### API Dependencies
 - Endpoint: `GET /api/endpoint`
-- Schema: Reference to Zod schema in types.ts
+- Schema: Reference to Valibot schema in types.ts
 
 ### UI/UX Specification
 

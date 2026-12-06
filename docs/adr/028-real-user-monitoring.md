@@ -4,7 +4,8 @@
 **Implemented** - 2026-11. **Amended** 2026-12: the Privacy link, its dialog and
 the opt-out were removed. The site is for its maintainer's own use, so there is
 no visitor to inform; Do Not Track and Global Privacy Control still turn the
-reports off.
+reports off. **Amended** 2026-12 (ADR-040): a failing rate limiter is logged
+and falls back to a per-isolate cap; the Worker's requests go to Workers Logs.
 
 ## Context
 
@@ -68,7 +69,8 @@ has 100k requests per day for the whole account.
 most 16 kB (`Content-Length`, and the bytes actually read; else 413), a rate
 limit of 10 reports per minute per visitor (`[[ratelimits]]` binding; the IP is
 only the counter's key and is not stored; else 429; a failing limiter lets the
-report through), and a hand-validated body (invalid events are dropped, an
+report through, but logs a warning to Workers Logs and caps the reports at 30 a
+minute per isolate, ADR-040), and a hand-validated body (invalid events are dropped, an
 invalid report is 400). Each event becomes one Workers Analytics Engine data point
 (dataset `pvc_rum`, binding `RUM`), and the answer is 204 (also when the write
 fails). `OPTIONS` answers 204 with the allow-listed origin echoed (`Vary: Origin`);
