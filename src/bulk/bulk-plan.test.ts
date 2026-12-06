@@ -117,6 +117,19 @@ describe('planBulkPurchase', () => {
         expect(result.needs[0]?.chestFull).toBe(1);
     });
 
+    test('never uses or counts the trades of hidden shops', () => {
+        const hiddenCheap = offer({ gives: [64, CARROT], takes: [1, 'EMERALD'], stock: 5 });
+        const hiddenFull = { ...offer({ gives: [64, CARROT], takes: [1, 'EMERALD'], stock: 54 }), chestFull: true };
+        const open = offer({ gives: [64, CARROT], takes: [16, 'EMERALD'], stock: 5 });
+        const hidden = new Set([hiddenCheap, hiddenFull]);
+        const result = planBulkPurchase([{ item: 'Golden carrot', amount: 128 }], [hiddenCheap, hiddenFull, open], converter, {
+            isHidden: trade => hidden.has(trade),
+        });
+        expect(purchasesOf(result)).toEqual([[open, 2]]);
+        expect(result.needs[0]?.chestFull).toBe(0);
+        expect(purchasesOf(plan([{ item: 'Golden carrot', amount: 128 }], [hiddenCheap, open]))).toEqual([[hiddenCheap, 2]]);
+    });
+
     test('admin shops have unlimited stock', () => {
         const admin = offer({ gives: [16, CARROT], takes: [1, 'EMERALD'], stock: 1, owner: ADMIN_SHOP_OWNER });
         const result = plan([{ item: 'Golden carrot', amount: 1000 }], [admin]);

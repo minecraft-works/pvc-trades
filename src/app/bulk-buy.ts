@@ -9,6 +9,7 @@ import { showToast } from '../rendering/toast.js';
 import type { App, BulkBuy } from './app.js';
 import { openCartDialog } from './cart-setup.js';
 import { switchTab } from './cart-tabs.js';
+import { whenHiddenShopsKnown } from './hidden-shops-setup.js';
 import { loadOnce } from './load-once.js';
 
 /**
@@ -18,11 +19,14 @@ import { loadOnce } from './load-once.js';
  */
 export function createBulkBuy(app: App): BulkBuy {
     const load = loadOnce(async () => {
-        const [{ createBulkDialog }, { getRestoredValuation }] = await Promise.all([
+        // Hidden shops are read at startup when there are any: plans must not use them meanwhile
+        const [{ createBulkDialog }, { getRestoredValuation }, isHidden] = await Promise.all([
             import('../bulk/bulk-dialog.js'),
             import('./restored-valuation.js'),
+            whenHiddenShopsKnown(),
         ]);
         return createBulkDialog({
+            isHidden,
             getTrades: () => app.dataLoader.getAllTrades(),
             getRates: () => getRestoredValuation(app.dataLoader.getPriceTables()),
             showRoute: () => {

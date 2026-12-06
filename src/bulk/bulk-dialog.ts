@@ -33,6 +33,8 @@ const DIALOG_ID = 'bulk-dialog';
 export interface BulkDialogDeps {
     /** All current trades */
     readonly getTrades: () => readonly Trade[];
+    /** Whether a trade is in a shop the player hid (ADR-042): plans never use it */
+    readonly isHidden: (trade: Readonly<Trade>) => boolean;
     /** Exchange rates of the current shop data, undefined before the first load */
     readonly getRates: () => RateSource | undefined;
     /** Open the cart on its Route tab */
@@ -231,10 +233,10 @@ export function createBulkDialog(deps: BulkDialogDeps): BulkDialog {
         if (!state) { return; }
         const rates = deps.getRates() ?? NO_RATES;
         const trades = getItemTrades(state.item);
-        const references = rankReferenceCurrencies(trades.filter(trade => isTradable(trade)), rates);
+        const references = rankReferenceCurrencies(trades.filter(trade => isTradable(trade) && !deps.isHidden(trade)), rates);
         const reference = state.reference !== undefined && references.includes(state.reference) ? state.reference : references[0] ?? BASE_CURRENCY;
         const amount = toItemCount(Number(state.amount), state.unit, state.item.type);
-        plan = planBulkPurchase([{ item: state.item.name, amount }], trades, createCurrencyConverter(rates, reference));
+        plan = planBulkPurchase([{ item: state.item.name, amount }], trades, createCurrencyConverter(rates, reference), { isHidden: deps.isHidden });
         render(dialogTemplate(state, { references, reference, amount, plan }, handlers), getDialogElement());
     }
 
