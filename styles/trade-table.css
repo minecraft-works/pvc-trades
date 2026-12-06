@@ -21,10 +21,6 @@
     display: block;
     position: relative; /* The virtual list moves it onto a whole device pixel with `top` */
     margin-top: 2px;
-
-    /* The list's padding and offset must apply at once: with reduced motion every property gets a 0.01ms
-       transition, which would show the old layout for a frame and break focus scrolling */
-    transition-property: none;
 }
 
 /* Each trade row is its own grid with matching columns */

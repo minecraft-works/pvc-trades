@@ -3,7 +3,11 @@
    ============================================================================
    Animations and transitions are disabled for automated tests (via the
    data-animations-disabled attribute); users who prefer reduced motion get the
-   same through the media query in base.css.
+   same through the media query in base.css. Transitions are switched off, not
+   shortened: even a 0.01ms transition applies a property change a frame late,
+   which moves layout under the tests' feet. Nothing waits for transitionend
+   (Leaflet's zoom has its own timeout). Animations keep a single 0.01ms run,
+   so they end in their final state and still send animationend.
    
    Test code should add the attribute to <html> before page load:
    await page.addInitScript(() => { 
@@ -17,7 +21,7 @@
 [data-animations-disabled="true"] *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
 }
 
 /* Also disable Leaflet's tile fade-in animation in test mode */

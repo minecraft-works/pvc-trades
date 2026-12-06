@@ -91,10 +91,11 @@ The list is the body of an ARIA grid (`#table-container`, `role="grid"`,
   when the row is still in the DOM a microtask later.
 - **Announcements:** `#results-status` (`role="status"`, visually hidden) says
   "N trades found" after every search; the empty state is a real row.
-- **No transitions on the list:** `#results` has `transition-property: none`.
-  With reduced motion (and in the tests) every property otherwise gets a 0.01 ms
-  transition, so the new padding applied a frame late and focusing a far row did
-  not scroll to it.
+- **No transitions on the list:** the list's padding and offset must apply at
+  once, or focusing a far row does not scroll to it. `#results` declares no
+  transition, and reduced motion and the tests switch transitions off rather
+  than shortening them (ADR-003); a 0.01 ms transition on every property used
+  to apply the new padding a frame late.
 - Axe finds nothing on the page, the grid or the dialogs, and
   `tests/grid-a11y.spec.ts` also checks the row attributes, the tab stop and the
   keyboard reach of a far row.
