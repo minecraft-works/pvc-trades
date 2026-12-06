@@ -9,15 +9,13 @@ import { DIALOG_IDS, SELECTORS } from '../constants.js';
 import { setupDialogBackdropClose } from '../dialogs/index.js';
 import type { FavoritesUIHandler } from '../favorites/index.js';
 import { createFavoritesUIHandler } from '../favorites/index.js';
-import { showToast } from '../rendering/toast.js';
+import { toastLoadFailure } from '../rendering/toast.js';
 import { summarizeOwner, summarizeShopAt } from '../search/shop-filter.js';
 import { favoritesStore, getConfig } from '../stores/index.js';
 import type { App, ShopMap } from './app.js';
 import { openCartDialog } from './cart-setup.js';
 import { getElement } from './dom.js';
 import { loadOnceKeeping } from './load-once.js';
-
-const MAP_LOAD_FAILED_MESSAGE = "Couldn't load the map. Check your connection and try again.";
 
 /**
  * Load the watchlist and create its UI
@@ -58,10 +56,7 @@ export function createShopMap(app: App): ShopMap {
         });
     });
     const use = (open: (shopMap: Awaited<ReturnType<typeof handler.load>>) => void): void => {
-        handler.use(open, (error) => {
-            console.warn('Failed to load the map:', error);
-            showToast({ message: MAP_LOAD_FAILED_MESSAGE, tone: 'alert' });
-        });
+        handler.use(open, toastLoadFailure('the map'));
     };
     return {
         load: handler.load,

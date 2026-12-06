@@ -53,8 +53,6 @@ export interface ExchangeRates {
 
 /** The bulk buy planner, see `createBulkBuy` (app/bulk-buy.ts); its code loads on demand */
 export interface BulkBuy {
-    /** Load the dialog's code (once) without opening it */
-    readonly load: () => Promise<unknown>;
     /** Open the planner for an item, loading the code first if needed */
     readonly open: (item: BulkItem) => void;
 }
