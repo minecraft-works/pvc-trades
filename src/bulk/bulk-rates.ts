@@ -180,11 +180,35 @@ export function isPaidInCurrency(trade: Readonly<Pick<Trade, 'item1' | 'item2'>>
  * rankReferenceCurrencies(diamondOffers, valuation); // ['Emerald', 'Diamond']
  */
 export function rankReferenceCurrencies(trades: readonly Trade[], source: Pick<RateSource, 'currencies'>): readonly string[] {
+    return rankCurrencies(trades.map(trade => (trade.item2 ? undefined : trade.item1)), source);
+}
+
+/**
+ * The currencies an item's buyers pay out, most used first: the reference
+ * currency of a sale (bulk-sell.ts), as {@link rankReferenceCurrencies} is of a purchase
+ * @param trades - Trades that take the item
+ * @param source - Exchange rates
+ * @returns Valuation names in base units; the first is the default reference
+ *
+ * @example
+ * rankPayoutCurrencies(diamondBuyers, valuation); // ['Emerald', 'Diamond']
+ */
+export function rankPayoutCurrencies(trades: readonly Trade[], source: Pick<RateSource, 'currencies'>): readonly string[] {
+    return rankCurrencies(trades.map(trade => trade.resultItem), source);
+}
+
+/**
+ * Currencies of the exchange rates by how many stacks are paid in them, and Emerald
+ * @param stacks - What each trade pays with; undefined for a trade that pays with two stacks
+ * @param source - Exchange rates
+ * @returns Valuation names in base units, most used first
+ */
+function rankCurrencies(stacks: readonly (Readonly<Item> | undefined)[], source: Pick<RateSource, 'currencies'>): readonly string[] {
     const known = source.currencies.currencies;
     const order = new Map(known.map((name, index) => [name.toLowerCase(), index]));
     const counts = new Map<string, number>();
-    for (const trade of trades) {
-        const paid = trade.item2 ? undefined : getItemComponents(trade.item1);
+    for (const stack of stacks) {
+        const paid = stack && getItemComponents(stack);
         const [only] = paid ?? [];
         if (paid?.length === 1 && only && order.has(only.name.toLowerCase())) {
             const key = only.name.toLowerCase();
