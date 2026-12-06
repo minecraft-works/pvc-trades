@@ -53,11 +53,13 @@ export function getMaxStackSize(type: string): number {
 }
 
 /**
- * Items only stack with identical items: same type, name, enchantments and lore
+ * Items only stack with identical items: same type, name, enchantments and lore.
+ * Trades of a shop that hand out the same stack draw on one pile (the bulk
+ * buy planner shares their stock by it, ADR-041).
  * @param item - Item from the feed
  * @returns Identity of the item's stacks
  */
-function getStackKey(item: Readonly<Item>): string {
+export function getStackKey(item: Readonly<Item>): string {
     return JSON.stringify([item.type, item.name, item.enchant ?? {}, item.lore ?? []]);
 }
 

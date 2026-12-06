@@ -64,6 +64,7 @@ export function createRenderer(app: App): TradeRendererHandler {
             has: (side, name) => app.quickSearch.hasItemTrades(side, name),
             run: (side, name) => { app.quickSearch.searchItem(side, name); },
         },
+        buyInBulk: (item) => { app.bulkBuy.open(item); },
     });
 }
 
