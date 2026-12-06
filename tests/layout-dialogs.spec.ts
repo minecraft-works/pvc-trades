@@ -1,74 +1,86 @@
 /**
- * Layout and behaviour of the matrix and map dialogs (Leaflet, player markers, backdrop).
+ * Layout and behaviour of the exchange rates, flips and map dialogs (Leaflet, player markers, backdrop).
  * Tests computed CSS and DOM rather than screenshots, to avoid false positives.
  */
 
 import { expect, test } from './helpers/global-setup';
 import { type LeafletWindow,MOBILE_VIEWPORT, setupMockRoutes, showAllTrades, VIEWPORT, waitForAppReady, waitForShopMap } from './helpers/layout-fixtures';
 
-test.describe('CSS Layout - Matrix Dialog', () => {
-    test.beforeEach(async ({ page }) => {
-        await setupMockRoutes(page);
-        await page.setViewportSize(VIEWPORT);
-        await page.goto('./');
-        await waitForAppReady(page);
-    });
+/** The header buttons and the dialogs they open, each without a tab bar */
+const RATES_AND_FLIPS = [
+    { button: '#open-rates', dialog: '#rates-dialog', heading: 'Exchange Rates' },
+    { button: '#open-flips', dialog: '#flips-dialog', heading: 'Flips' },
+] as const;
 
-    test('matrix dialog is hidden by default', async ({ page }) => {
-        const dialog = page.locator('#matrix-dialog');
-        await expect(dialog).not.toBeVisible();
-    });
+for (const { button, dialog: selector, heading } of RATES_AND_FLIPS) {
+    test.describe(`CSS Layout - ${heading} Dialog`, () => {
+        test.beforeEach(async ({ page }) => {
+            await setupMockRoutes(page);
+            await page.setViewportSize(VIEWPORT);
+            await page.goto('./');
+            await waitForAppReady(page);
+        });
 
-    test('matrix dialog opens when button clicked', async ({ page }) => {
-        await page.click('#open-matrix');
-        const dialog = page.locator('#matrix-dialog');
-        await expect(dialog).toBeVisible();
-    });
+        test('is hidden by default', async ({ page }) => {
+            await expect(page.locator(selector)).not.toBeVisible();
+        });
 
-    test('matrix dialog has proper styling', async ({ page }) => {
-        await page.click('#open-matrix');
-        const dialog = page.locator('#matrix-dialog');
-        await expect(dialog).toBeVisible();
-        
-        const position = await dialog.evaluate(element => getComputedStyle(element).position);
-        const borderRadius = await dialog.evaluate(element => getComputedStyle(element).borderRadius);
-        
-        expect(position).toBe('fixed');
-        expect(borderRadius).not.toBe('0px');
-    });
+        test('opens from its own header button, with its heading and no tabs', async ({ page }) => {
+            await page.click(button);
+            const dialog = page.locator(selector);
+            await expect(dialog).toBeVisible();
+            await expect(dialog.getByRole('heading', { level: 2 })).toHaveText(heading);
+            await expect(dialog).toHaveAccessibleName(heading);
+            await expect(dialog.locator('[role="tablist"], .dialog-tabs')).toHaveCount(0);
+        });
 
-    test('matrix dialog closes when pressing Escape', async ({ page }) => {
-        await page.click('#open-matrix');
-        const dialog = page.locator('#matrix-dialog');
-        await expect(dialog).toBeVisible();
-        
-        // Press Escape to close the dialog (native dialog behavior)
-        await page.keyboard.press('Escape');
-        await expect(dialog).not.toBeVisible();
-    });
+        test('has the dialog shell styling, 460px wide', async ({ page }) => {
+            await page.click(button);
+            const dialog = page.locator(selector);
+            await expect(dialog).toBeVisible();
 
-    test('matrix dialog closes when clicking backdrop', async ({ page }) => {
-        await page.click('#open-matrix');
-        const dialog = page.locator('#matrix-dialog');
-        await expect(dialog).toBeVisible();
-        
-        // Click on the backdrop (outside the dialog box)
-        // The dialog::backdrop covers the entire viewport, click at corner
-        await page.mouse.click(10, 10);
-        await expect(dialog).not.toBeVisible();
-    });
+            const style = await dialog.evaluate(element => {
+                const computed = getComputedStyle(element);
+                return { position: computed.position, borderRadius: computed.borderRadius, width: element.getBoundingClientRect().width };
+            });
+            expect(style.position).toBe('fixed');
+            expect(style.borderRadius).not.toBe('0px');
+            expect(Math.abs(style.width - 460)).toBeLessThanOrEqual(2);
+        });
 
-    test('matrix dialog closes when clicking backdrop on mobile', async ({ page }) => {
-        await page.setViewportSize(MOBILE_VIEWPORT);
-        await page.click('#open-matrix');
-        const dialog = page.locator('#matrix-dialog');
-        await expect(dialog).toBeVisible();
-        
-        // Click on the backdrop (outside the dialog box) on mobile
-        await page.mouse.click(10, 10);
-        await expect(dialog).not.toBeVisible();
+        test('closes when pressing Escape, and with its close button', async ({ page }) => {
+            const dialog = page.locator(selector);
+            await page.click(button);
+            await expect(dialog).toBeVisible();
+            await page.keyboard.press('Escape');
+            await expect(dialog).not.toBeVisible();
+
+            await page.click(button);
+            await dialog.getByRole('button', { name: 'Close' }).click();
+            await expect(dialog).not.toBeVisible();
+        });
+
+        test('closes when clicking backdrop', async ({ page }) => {
+            await page.click(button);
+            const dialog = page.locator(selector);
+            await expect(dialog).toBeVisible();
+
+            // The dialog::backdrop covers the entire viewport, click at corner
+            await page.mouse.click(10, 10);
+            await expect(dialog).not.toBeVisible();
+        });
+
+        test('closes when clicking backdrop on mobile', async ({ page }) => {
+            await page.setViewportSize(MOBILE_VIEWPORT);
+            await page.click(button);
+            const dialog = page.locator(selector);
+            await expect(dialog).toBeVisible();
+
+            await page.mouse.click(10, 10);
+            await expect(dialog).not.toBeVisible();
+        });
     });
-});
+}
 
 test.describe('CSS Layout - Map Dialog', () => {
     test.beforeEach(async ({ page }) => {

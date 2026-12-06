@@ -514,7 +514,7 @@ everything else loads on demand (ADR-021):
 | `recent-menu` (recent searches, their store and rules) | First search, or a field menu |
 | `exclude-menu` (Exclude categories, hidden shops, their Undo toasts) | First Buying menu, a "not" pill or the hidden-shops hint (ADR-042) |
 | `hidden-shops-store` | At startup when something is hidden, or when a shop is first hidden (ADR-042) |
-| `exchange-rates-dialog` (matrix, rates panel, flips) | Prefetched after the first load |
+| `exchange-rates-dialog` (the Exchange rates and Flips dialogs: rates panel, flips; `app.exchangeRates.open('rates' \| 'flips')`) | Prefetched after the first load |
 | `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, the bulk dialog or the cheaper cart, or the `shop-pipeline` fallback |
 | `bulk-trade-dialog` (bulk planner, buying and selling, its wiring and the items a search names, ADR-041) | The bulk button of the Buying or Paying field |
 | `cheaper-cart` (cheaper cart notice and the planner, ADR-041) | Opening the cart dialog |

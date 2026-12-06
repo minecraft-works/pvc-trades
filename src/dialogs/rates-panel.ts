@@ -1,5 +1,5 @@
 /**
- * Rates tab of the exchange rates dialog (ADR-019): one table that prices
+ * Body of the exchange rates dialog (ADR-019): one table that prices
  * every currency in the unit picked above it (Diamond by default), most
  * valuable first, the server's own currencies under the core ones; and a
  * one-line converter under it. Buy is what shops ask for 1 (you pay it),
@@ -203,9 +203,9 @@ function converter(graph: CurrencyGraph, options: readonly string[], state: Rate
 }
 
 /**
- * Render the Rates tab into its panel; the unit chips and the converter
+ * Render the exchange rates into the dialog's body; the unit chips and the converter
  * render it again when they change
- * @param panel - The Rates tab panel
+ * @param panel - The exchange rates dialog's body
  * @param graph - Currency graph with at least one currency
  */
 export function renderRatesPanel(panel: HTMLElement, graph: CurrencyGraph): void {

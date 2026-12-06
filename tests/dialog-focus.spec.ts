@@ -63,6 +63,21 @@ test.describe('Dialog focus and backdrop', () => {
         await expect(dialog).not.toBeVisible();
         await expect(button).toBeFocused();
     });
+
+    for (const [opener, selector] of [['#open-rates', '#rates-dialog'], ['#open-flips', '#flips-dialog']] as const) {
+        test(`the ${selector} dialog focuses its content and gives the focus back to its own button`, async ({ page }) => {
+            const button = page.locator(opener);
+            const dialog = page.locator(selector);
+            await button.focus();
+            await page.keyboard.press('Enter');
+            await expect(dialog).toBeVisible();
+            await expect(dialog.locator('.dialog-body')).toBeFocused();
+
+            await page.keyboard.press('Escape');
+            await expect(dialog).not.toBeVisible();
+            await expect(button).toBeFocused();
+        });
+    }
 });
 
 test.describe('Dialog focus after the rows re-render', () => {

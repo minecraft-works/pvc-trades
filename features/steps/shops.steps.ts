@@ -150,9 +150,9 @@ Then('the map coordinates should read {string}', async ({ page }, text: string) 
 // Flip finder
 // ============================================================================
 
-When('I open the Flips tab of the exchange rates dialog', async ({ page }) => {
-    await page.locator('#open-matrix').click();
-    await page.locator('.matrix-tab[data-tab="flips"]').click();
+When('I open the Flips dialog', async ({ page }) => {
+    await page.getByRole('button', { name: 'Flips: buy low, sell high' }).click();
+    await expect(page.getByRole('dialog', { name: 'Flips' })).toBeVisible();
 });
 
 Then('I should see {int} flip(s)', async ({ page }, count: number) => {
