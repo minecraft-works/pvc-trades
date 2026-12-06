@@ -53,6 +53,10 @@ export function createRenderer(app: App): TradeRendererHandler {
         search: () => app.search.search(),
         sortByColumn: (col) => app.search.sortByColumn(col),
         toggleFavorite: (name) => { app.favoritesUI.toggleFavorite(name); },
+        itemSearch: {
+            has: (side, name) => app.quickSearch.hasItemTrades(side, name),
+            run: (side, name) => { app.quickSearch.searchItem(side, name); },
+        },
     });
 }
 

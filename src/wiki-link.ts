@@ -1,5 +1,6 @@
 /**
- * Links to the Minecraft Wiki for the items of a trade. Pure.
+ * Links to the Minecraft Wiki for the items of a trade, and the items the row
+ * menu lists (with the name to search them by). Pure.
  *
  * The link is built from the item's type, never its custom name, so a renamed
  * item links to the item it is made of. It uses the wiki's "go" search, which
@@ -11,7 +12,7 @@
 
 import { CONTEXT_MENU } from './constants.js';
 import { formatName } from './formatting.js';
-import type { Item, Trade } from './types.js';
+import type { Item, ShulkerItem, Trade } from './types.js';
 import { isFilledShulker, parseShulkerContents } from './valuation/item-identity.js';
 
 const WIKI_SEARCH_URL = 'https://minecraft.wiki/w/Special:Search';
@@ -44,29 +45,45 @@ export function getWikiLink(item: Readonly<Item>): WikiLink | undefined {
 }
 
 /**
- * Links for an item; a filled shulker box links to what is inside it rather
- * than to the box, its most plentiful contents first
- * @param item - Item to look up
- * @returns The links, none when nothing is a vanilla material
+ * Link to the wiki page of something a shulker box holds
+ * @param content - One kind of item in the box
+ * @returns The link, or undefined when the lore line is no vanilla item (sellers write notes there too)
  */
-function getItemWikiLinks(item: Readonly<Item>): readonly WikiLink[] {
-    if (isFilledShulker(item)) {
-        const contents = parseShulkerContents(item.lore ?? []).items.flatMap((content) => {
-            const link = getWikiLink({ type: content.key.toUpperCase().replaceAll(' ', '_'), name: '', amount: content.total });
-            return link ? [link] : [];
-        });
-        if (contents.length > 0) { return contents.slice(0, CONTEXT_MENU.MAX_SHULKER_WIKI_LINKS); }
-    }
-    const link = getWikiLink(item);
-    return link ? [link] : [];
+export function getShulkerContentWikiLink(content: Readonly<ShulkerItem>): WikiLink | undefined {
+    return getWikiLink({ type: content.key.toUpperCase().replaceAll(' ', '_'), name: '', amount: content.total });
+}
+
+/** An item of a trade, as the row menu lists it */
+export interface TradeItemLink {
+    /** Name the trade shows the item under, also its exact search, e.g. "Red wool" or "Vote diamond" */
+    readonly name: string;
+    /** The wiki page of its type; undefined when the type is not a vanilla material */
+    readonly wiki: WikiLink | undefined;
 }
 
 /**
- * Wiki links for what a trade sells and what it costs
- * @param trade - Trade whose items to link
- * @returns One link per distinct item type, the sold item first; filled shulker boxes give their contents
+ * The items of a stack; a filled shulker box gives what is inside it rather
+ * than the box, its most plentiful contents first
+ * @param item - Item stack
+ * @returns The items
  */
-export function getTradeWikiLinks(trade: Readonly<Trade>): readonly WikiLink[] {
-    const links = [trade.resultItem, trade.item1, trade.item2].flatMap(item => (item ? getItemWikiLinks(item) : []));
-    return links.filter((link, index) => links.findIndex(other => other.url === link.url) === index);
+function getItemLinks(item: Readonly<Item>): readonly TradeItemLink[] {
+    if (isFilledShulker(item)) {
+        const contents = parseShulkerContents(item.lore ?? []).items.flatMap((content) => {
+            const wiki = getShulkerContentWikiLink(content);
+            return wiki ? [{ name: content.name, wiki }] : [];
+        });
+        if (contents.length > 0) { return contents.slice(0, CONTEXT_MENU.MAX_SHULKER_ITEMS); }
+    }
+    return [{ name: formatName(item), wiki: getWikiLink(item) }];
+}
+
+/**
+ * What a trade sells and what it costs, each with its wiki page
+ * @param trade - Trade whose items to list
+ * @returns One entry per distinct name, the sold item first; filled shulker boxes give their contents
+ */
+export function getTradeItemLinks(trade: Readonly<Trade>): readonly TradeItemLink[] {
+    const links = [trade.resultItem, trade.item1, trade.item2].flatMap(item => (item ? getItemLinks(item) : []));
+    return links.filter((link, index) => links.findIndex(other => other.name.toLowerCase() === link.name.toLowerCase()) === index);
 }

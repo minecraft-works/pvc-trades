@@ -1,7 +1,7 @@
 Feature: Trade row context menu
   As a player
-  I want to copy a shop's location or a sentence about its trade
-  So that I can share it in chat
+  I want to copy a shop's location or a sentence about its trade, and look up its items
+  So that I can share it in chat and find other offers
 
   Background:
     Given the app is loaded with mock shop data
@@ -60,6 +60,22 @@ Feature: Trade row context menu
     And the map dialog should be closed
 
   @context-menu
+  Scenario: Tapping another trade only closes the context menu
+    When I long-press the first trade
+    And I tap the third trade
+    Then the context menu should be closed
+    And the map dialog should be closed
+
+  @context-menu
+  Scenario: Clicking another trade only closes the context menu
+    When I right-click the first trade
+    And I click the third trade
+    Then the context menu should be closed
+    And the map dialog should be closed
+    When I click the third trade
+    Then the map dialog should be visible
+
+  @context-menu
   Scenario: Escape closes the context menu without copying
     When I right-click the first trade
     And I press "Escape"
@@ -69,6 +85,28 @@ Feature: Trade row context menu
   Scenario: Look up the sold item on the Minecraft Wiki
     When I right-click the first trade
     Then the context menu should offer a Minecraft Wiki link opening in a new tab
+
+  @context-menu
+  Scenario: Find where else to buy an item of a trade
+    When I right-click the first trade
+    And I choose "Buy" for the first item in the context menu
+    Then the Buying search should hold that item as an exact name
+    And the Paying search should be empty
+    And the context menu should be closed
+
+  @context-menu
+  Scenario: Find where to sell the cost item of a trade
+    When I right-click the first trade
+    And I choose "Sell" for the last item in the context menu
+    Then the Paying search should hold that item as an exact name
+    And the Buying search should be empty
+
+  @context-menu
+  Scenario: No sell search for an item no shop takes as payment
+    When I search for "Blaze rod" in the want field
+    And I press "Escape"
+    And I right-click the first trade
+    Then the context menu should not offer to sell "Blaze rod"
 
   @context-menu @selection
   Scenario: No wiki links when several trades are selected

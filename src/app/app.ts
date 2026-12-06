@@ -12,6 +12,7 @@ import type { FavoritesUIHandler } from '../favorites/index.js';
 import type { Autocomplete } from '../quick-search/autocomplete.js';
 import type { TradeRendererHandler } from '../rendering/index.js';
 import type { SearchSortHandler } from '../search/index.js';
+import type { SearchSide } from '../search/scope.js';
 import type { ShopLocation } from '../search/shop-filter.js';
 import type { ShopFilter } from '../types.js';
 
@@ -25,6 +26,10 @@ export interface QuickSearch {
     readonly getShopLocations: () => readonly ShopLocation[];
     /** Show all trades of one shop or owner */
     readonly showShopTrades: (filter: ShopFilter) => void;
+    /** Search one item by its exact name, as what to buy or what to pay with; the other field and the item scopes are cleared */
+    readonly searchItem: (side: SearchSide, name: string) => void;
+    /** Whether `searchItem` would find a trade (filters aside) */
+    readonly hasItemTrades: (side: SearchSide, name: string) => boolean;
     /** Load the biome item rules (once) */
     readonly loadBiomes: () => void;
     /** The suggestion list of a search field */
