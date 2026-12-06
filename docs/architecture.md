@@ -225,7 +225,9 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   (`bulk/bulk-rates.ts`, converted at the exchange rates restored by
   `app/restored-valuation.ts`), in whole purchases within stock. **Sell in
   bulk**: `bulk/bulk-sell.ts` (pure) sells the amount to the trades that take
-  the item and pay currency, best paying per unit first, in whole trades
+  the item and pay in the chosen payout currency ("Get paid in" chips: the
+  currencies its buyers pay in, most buyers first, or "Any currency" at the
+  exchange rates), best paying per unit first, in whole trades
   within what each shop can pay (`bulk/bulk-piles.ts`: its stock, and its
   pile of what it pays with), and says what no buyer takes. The dialog lists
   one row per shop (its name opens the shop map) with the texts of
