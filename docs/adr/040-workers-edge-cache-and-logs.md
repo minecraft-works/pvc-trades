@@ -38,6 +38,10 @@ up). Cloudflare checks its tiered cache before running the Worker:
 - When the entry expires, the edge revalidates with the Worker
   (`If-None-Match`), which answers 304 without a body while the data is
   unchanged.
+- The browser gets a 304 too. On a `HIT` and on a `REVALIDATED` request alike,
+  the edge compares the browser's `If-None-Match` with the cached copy's ETag
+  and answers 304 without a body (see "Conditional requests" below), so an
+  unchanged poll costs under 1 kB of headers instead of the ~150 kB (Brotli) list.
 - No copy is ever older than 15 s, as before: the edge keeps a copy only for
   the rest of the isolate copy's lifetime.
 - `max-age=0`: browsers store the answer but revalidate before each use, the
@@ -53,12 +57,51 @@ up). Cloudflare checks its tiered cache before running the Worker:
 Cache hits still count as requests against the 100k a day; the gain is CPU
 time and upstream traffic, not the request budget.
 
+#### Conditional requests (checked 2026-12-06)
+
+The Workers Cache documentation describes conditional requests only between
+the cache and the Worker ("To revalidate … the cache calls your Worker with
+conditional request headers built from the validators stored with the
+response"; "If your Worker returns `304 Not Modified` … `Cf-Cache-Status` is
+`REVALIDATED` and the cached body is served"). It does not say whether the
+cache itself answers a client's `If-None-Match`, so this was measured on a
+throwaway Worker with `[cache] enabled = true` and on `pvc-shops`:
+
+| Request to the edge | Answer |
+|---------------------|--------|
+| No validator | 200, `ETag: W/"…"`, `Content-Encoding: zstd`/`br` (`HIT`) |
+| `If-None-Match` with the served `W/"…"`, the strong `"…"`, or both forms | 304, no body, `ETag: "…"` (`HIT`, and `REVALIDATED` once `s-maxage` has run out) |
+| `If-Modified-Since`, response has `Last-Modified` | 304 |
+| `If-Modified-Since`, response has an ETag only | 200 (nothing to compare) |
+| `If-None-Match` with the quotes missing (`W/abc…`) | 200: not a valid entity tag, so nothing matches |
+
+- The edge compares entity tags weakly, so Cloudflare weakening the tag when
+  it compresses (`"…"` becomes `W/"…"`) does not break 304s. Neither a weak
+  ETag from the Worker, `Last-Modified`, `no-transform` nor a different
+  `Cache-Control` is needed.
+- A browser polling with `fetch(url, { cache: 'no-cache' })`, as the loader
+  and the service worker do, sends the stored `W/"…"` and gets 304s from the
+  edge (seen in Chrome DevTools against production).
+- `wrangler tail pvc-shops` shows the Worker answering 304: those are the
+  edge's revalidations of its own copy, not the browsers' polls.
+- A report that the edge "always answers 200" came from `curl.exe -H
+  "If-None-Match: $etag"` in Windows PowerShell 5.1, which drops the double
+  quotes inside a native command's argument: curl sent `W/abc…`, the last
+  row above. Escape them (`$etag -replace '"', '\"'`) or use Node or a
+  browser; `curl -v` shows the header actually sent.
+
+Turning Workers Caching off would not save any bytes: the Worker would answer
+the same 304s itself.
+
 ### 2. Players: edge cache for the JSON list, shared upstream answers
 
 - `[cache] enabled = true`. The JSON list (`GET /` and every path but
   `/stream`) is served with `Cache-Control: public, max-age=0, s-maxage=1`,
   so polls (the fallback of the player feed, the first position of
   navigation) from all data centres share one Worker run per second.
+  The list has no `ETag` or `Last-Modified`, so every poll gets the full
+  list (about 2 kB with Brotli), as it did with `no-store` before; it
+  changes nearly every second anyway, so validators would rarely match.
 - `/stream` stays `Cache-Control: no-store, no-transform`: Workers Caching
   bypasses it and streams it through. Errors are `no-store`.
 - The upstream request carries
@@ -143,6 +186,9 @@ Local tests do not exercise Workers Caching. After deploying:
 
 - `curl -sI https://pvc-shops.minecraft-works.workers.dev/` twice within a few
   seconds: the second shows `cf-cache-status: HIT` and the same `etag`.
+- `curl -s -o /dev/null -w '%{http_code}\n' -H 'If-None-Match: W/"<etag>"' https://pvc-shops.minecraft-works.workers.dev/`
+  prints 304 (in Windows PowerShell 5.1 write the quotes as `\"`, see
+  "Conditional requests" above).
 - `curl -sI https://pvc-players.minecraft-works.workers.dev/`: `HIT` within a
   second of a first request; `curl -N …/stream` prints `retry`, `players` and
   `ping` events as they happen (`cf-cache-status` is `BYPASS` or `DYNAMIC`).
