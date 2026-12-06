@@ -480,7 +480,7 @@ everything else loads on demand (ADR-021):
 | `maps-lazy` (shop map dialog and results map, live navigation with the route timeline) | Prefetched after the first load; a map, navigation or the Route tab |
 | `biome-rules` | Idle after the first load, a field menu or a biome in the URL |
 | `field-menu` (the field menus' rows, price change submenu) | Starts loading as the search fields are set up, beside the first data load |
-| `menu-list` (renders the field menus and the watchlist's suggestions) | Starts loading as a search field is set up |
+| `menu-list` (renders the field menus and the watchlist's suggestions) | Starts loading as a search field is set up; until then a list stays closed and opens when it arrives |
 | `scope-pills` | Starts loading with the field menus; drawn once a scope narrows the results (also from the URL) |
 | `recent-menu` (recent searches, their store and rules) | First search, or a field menu |
 | `exclude-menu` (Exclude categories, hidden shops, their Undo toasts) | First Buying menu, a "not" pill or the hidden-shops hint (ADR-042) |

@@ -130,7 +130,10 @@ Keep the initial bundle small and load heavy features on demand.
     `maps-lazy` (41.6 kB brotli, 48 kB gzip). The menus, the list renderer
     and the pills start loading as the search fields are set up, beside the
     first data load, so they are in before the first menu opens; the rest
-    loads with the dialog that uses it.
+    loads with the dialog that uses it. Until the list renderer is in, a
+    list stays closed (the keys act as for a closed list) and opens when it
+    arrives; a failed load of the menus or the pills is told in a toast and
+    tried again at the next use (41.76 kB brotli).
 
 `size-limit` (package.json) enforces the budget in CI: 42 kB brotli for the
 initial chunk (lowered from 59 kB in 2026-12 when Valibot replaced zod/mini
