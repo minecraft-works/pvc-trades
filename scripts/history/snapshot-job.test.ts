@@ -1,27 +1,19 @@
-import { describe, expect, test } from 'vitest';
+﻿import { describe, expect, test } from 'vitest';
 
 import { processTrade } from '../../src/library.js';
 import { setupTestStores } from '../../src/test-fixtures.js';
 import type { Recipe, Trade } from '../../src/types.js';
 import { createD1Stub, type D1Stub } from '../../tests/helpers/d1-stub.js';
 import type { D1Client } from './d1-client.js';
+import { D1_REQUEST } from './job-constants.js';
 import { missingTables, runSnapshot } from './snapshot-job.js';
+import { replayingClient, stubClient } from './stub-client.js';
 
 setupTestStores();
 
 const HOUR = 3_600_000;
 const NOW = 1_800_000_000_000;
 const MIGRATIONS = new URL('../../workers/history/migrations', import.meta.url);
-
-// A D1 client over the stub database, running the job's real SQL
-function stubClient(database: D1Stub): D1Client {
-    return {
-        query: async (sql, parameters = []) => {
-            const { results } = await database.prepare(sql).bind(...parameters).all();
-            return results;
-        },
-    };
-}
 
 function recipe(type: string, cost: string, price: number, stock = 5): Recipe {
     return { resultItem: { type, name: '', amount: 1 }, item1: { type: cost, name: '', amount: price }, stock };
@@ -38,6 +30,15 @@ function market(entries: readonly (readonly [string, number, number?])[]): Trade
 function points(database: D1Stub): Record<string, unknown>[] {
     return database.rows(`SELECT p.item, pt.ts, pt.median, pt.offers FROM price_point pt JOIN pair p ON p.id = pt.pair_id
         ORDER BY pt.ts, p.item`);
+}
+
+// Two runs, every batch sent as is or twice, and what the tables hold after them
+async function replayedState(replay: boolean): Promise<unknown[]> {
+    const database = createD1Stub(MIGRATIONS);
+    const client = replay ? replayingClient(stubClient(database)) : stubClient(database);
+    await runSnapshot({ client, trades: market([['ELYTRA', 14], ['TRIDENT', 20]]), now: NOW, model: 1, minShops: 2 });
+    await runSnapshot({ client, trades: market([['ELYTRA', 14, 16]]), now: NOW + HOUR, model: 1, minShops: 2 });
+    return [points(database), database.rows('SELECT * FROM pair ORDER BY id'), database.rows('SELECT * FROM trade_seen ORDER BY key')];
 }
 
 describe('runSnapshot', () => {
@@ -97,11 +98,16 @@ describe('runSnapshot', () => {
         const database = createD1Stub(MIGRATIONS);
         const client = stubClient(database);
         let failed = false;
-        // D1 fails on marking the trades that went: the new ones are written, the snapshot row is not
+        // D1 fails on marking the trades that went, after the new ones were written (the batch went through
+        // up to that statement): the snapshot row is not written
         const failing: D1Client = {
-            query: async (sql, parameters) => {
-                if (sql.startsWith('UPDATE trade_seen') && !failed) { failed = true; throw new Error('D1 query failed (HTTP 503)'); }
-                return client.query(sql, parameters);
+            ...client,
+            batch: async (statements) => {
+                const update = statements.findIndex(statement => statement.sql.startsWith('UPDATE trade_seen'));
+                if (update === -1 || failed) { return client.batch(statements); }
+                failed = true;
+                await client.batch(statements.slice(0, update));
+                throw new Error('D1 query failed (HTTP 503)');
             },
         };
         const { ts } = await runSnapshot({ client, trades: market([['ELYTRA', 14], ['TRIDENT', 20], ['MACE', 30]]), now: NOW, model: 1, minShops: 2 });
@@ -151,14 +157,44 @@ describe('runSnapshot', () => {
         expect(database.executed.filter(sql => sql.includes('trade_seen'))).toEqual([]);
     });
 
-    test('sends rows in chunks of 500', async () => {
+    test('sends rows in chunks of 500, a chunk\'s two statements and several chunks per request', async () => {
         const database = createD1Stub(MIGRATIONS);
         const items = Array.from({ length: 1001 }, (_, index) => [`ITEM_${String(index)}`, 1] as const);
+        const client = stubClient(database);
+        const requests: string[][] = [];
 
-        await runSnapshot({ client: stubClient(database), trades: market(items), now: NOW, model: 1, minShops: 2 });
+        await runSnapshot({
+            client: { ...client, batch: async (statements) => { requests.push(statements.map(statement => statement.sql.slice(0, 60))); return client.batch(statements); } },
+            trades: market(items), now: NOW, model: 1, minShops: 2,
+        });
 
         expect(database.executed.filter(sql => sql.includes('INTO price_point'))).toHaveLength(3);
         expect(database.rows('SELECT count(*) AS n FROM price_point')).toEqual([{ n: 1001 }]);
+        // Three chunks, each pair then points, in one request; the trades' statements come after
+        const pricesRequest = requests.find(request => request.some(sql => sql.includes('INTO price_point')));
+        expect(pricesRequest).toHaveLength(6);
+        expect(pricesRequest?.filter((_sql, index) => index % 2 === 0).every(sql => sql.includes('INTO pair'))).toBe(true);
+    });
+
+    test('a request holds at most the batch limit of statements', async () => {
+        const database = createD1Stub(MIGRATIONS);
+        const client = stubClient(database);
+        const sizes: number[] = [];
+        // 11 chunks of 500 rows, 2 statements each: 10 + 10 + 2 statements
+        const items = Array.from({ length: 500 * (D1_REQUEST.STATEMENTS_PER_BATCH / 2) * 2 + 1 }, (_, index) => [`ITEM_${String(index)}`, 1] as const);
+
+        await runSnapshot({
+            client: { ...client, batch: async (statements) => { sizes.push(statements.length); return client.batch(statements); } },
+            trades: market(items), now: NOW, model: 1, minShops: 2, trackTrades: false,
+        });
+
+        expect(sizes.filter(size => size > D1_REQUEST.STATEMENTS_PER_BATCH)).toEqual([]);
+        expect(sizes.slice(0, 2)).toEqual([D1_REQUEST.STATEMENTS_PER_BATCH, D1_REQUEST.STATEMENTS_PER_BATCH]);
+        expect(database.rows('SELECT count(*) AS n FROM price_point')).toEqual([{ n: items.length }]);
+    });
+
+    test('applying every batch twice, as a retry after a lost answer does, changes nothing', async () => {
+        expect(await replayedState(true)).toEqual(await replayedState(false));
     });
 
     test('fails without writing when more rows changed than allowed', async () => {

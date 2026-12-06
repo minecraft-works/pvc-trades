@@ -125,6 +125,19 @@ describe('new trades', () => {
         expect(many.ms).toBeLessThan(few.ms * 3 + 5);
     });
 
+    test('retention seeks the trades that went long ago in the index, whatever else is recorded', async () => {
+        const { database, env } = setup();
+        seen(database, 'gone', 0, RETENTION_RUN - 40 * DAY);
+        seen(database, 'in stock', 0);
+        await worker.scheduled({ scheduledTime: RETENTION_RUN * 1000 }, env);
+
+        const query = database.executed.find(sql => sql.startsWith('DELETE FROM trade_seen')) ?? '';
+        const plan = database.rows(`EXPLAIN QUERY PLAN ${query}`).map(row => String(row['detail']));
+
+        expect(plan.filter(detail => detail.startsWith('SCAN trade_seen') && !detail.includes('INDEX'))).toEqual([]);
+        expect(plan.some(detail => detail.includes('trade_seen_gone'))).toBe(true);
+    });
+
     test('retention deletes the trades gone for more than 30 days, in the retention hour only', async () => {
         const { database, env } = setup();
         const now = RETENTION_RUN - (RETENTION_RUN % HOUR);

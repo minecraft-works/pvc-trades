@@ -7,6 +7,8 @@ import { setupTestStores } from '../../src/test-fixtures.js';
 import type { Trade } from '../../src/types.js';
 import { createD1Stub, type D1Stub } from '../../tests/helpers/d1-stub.js';
 import type { D1Client } from './d1-client.js';
+import { D1_REQUEST } from './job-constants.js';
+import { replayingClient, stubClient } from './stub-client.js';
 import { recordTrades } from './trade-seen.js';
 
 setupTestStores();
@@ -14,15 +16,6 @@ setupTestStores();
 const HOUR = 3600;
 const T0 = 1_800_000_000 - (1_800_000_000 % HOUR);
 const MIGRATIONS = new URL('../../workers/history/migrations', import.meta.url);
-
-function stubClient(database: D1Stub): D1Client {
-    return {
-        query: async (sql, parameters = []) => {
-            const { results } = await database.prepare(sql).bind(...parameters).all();
-            return results;
-        },
-    };
-}
 
 /**
  * A trade at a shop of its own
@@ -61,6 +54,20 @@ async function seeded(): Promise<{ database: D1Stub; client: D1Client }> {
     const client = stubClient(database);
     await recordTrades({ client, trades: trades(1, 2, 3, 4), ts: T0, keyframe: false });
     return { database, client };
+}
+
+/**
+ * Three runs (4 goes, then is back after a day), every batch sent as is or twice
+ * @param replay - Send every batch twice
+ * @returns The table's rows
+ */
+async function replayedState(replay: boolean): Promise<Record<string, unknown>[]> {
+    const database = createD1Stub(MIGRATIONS);
+    const client = replay ? replayingClient(stubClient(database)) : stubClient(database);
+    await recordTrades({ client, trades: trades(1, 2, 3, 4), ts: T0, keyframe: false });
+    await recordTrades({ client, trades: trades(1, 2, 3, 5), ts: T0 + HOUR, keyframe: false });
+    await recordTrades({ client, trades: trades(1, 2, 3, 4, 5), ts: T0 + 25 * HOUR, keyframe: false });
+    return database.rows('SELECT key, first_seen, gone_at FROM trade_seen ORDER BY key');
 }
 
 describe('recordTrades', () => {
@@ -153,32 +160,44 @@ describe('recordTrades', () => {
 
     test('a baseline that failed part-way is finished as baseline by the next run, not recorded as new', async () => {
         const database = createD1Stub(MIGRATIONS);
-        const many = Array.from({ length: HISTORY_SNAPSHOT.ROWS_PER_STATEMENT * 3 }, (_, index) => trade(index + 1));
+        // One chunk more than a batch holds: the second request has the last key
+        const many = Array.from({ length: HISTORY_SNAPSHOT.ROWS_PER_STATEMENT * D1_REQUEST.STATEMENTS_PER_BATCH + 1 }, (_, index) => trade(index + 1));
         const healthy = stubClient(database);
-        let upserts = 0;
-        // D1 fails on the third chunk: two thirds of the keys are written
+        let batches = 0;
+        // D1 fails on the second batch: the first one's keys are written
         const failing: D1Client = {
-            query: async (sql, parameters) => {
-                if (sql.startsWith('INSERT INTO trade_seen(') && ++upserts === 3) { throw new Error('D1 query failed (HTTP 503)'); }
-                return healthy.query(sql, parameters);
+            ...healthy,
+            batch: async (statements) => {
+                if (++batches === 2) { throw new Error('D1 query failed (HTTP 503)'); }
+                return healthy.batch(statements);
             },
         };
         await expect(recordTrades({ client: failing, trades: many, ts: T0, keyframe: false })).rejects.toThrow('503');
 
         const retry = await recordTrades({ client: healthy, trades: many, ts: T0 + HOUR, keyframe: false });
 
-        expect(retry).toMatchObject({ appeared: HISTORY_SNAPSHOT.ROWS_PER_STATEMENT, baseline: true });
+        expect(retry).toMatchObject({ appeared: 1, baseline: true });
         expect(database.rows('SELECT count(*) AS n FROM trade_seen WHERE first_seen > 0')).toEqual([{ n: 0 }]);
         expect(database.rows('SELECT * FROM trade_seen_state')).toEqual([]);
     });
 
-    test('sends the keys in chunks', async () => {
+    test('applying every batch twice, as a retry after a lost answer does, changes nothing', async () => {
+        expect(await replayedState(true)).toEqual(await replayedState(false));
+    });
+
+    test('sends the keys in chunks, several chunks per request', async () => {
         const database = createD1Stub(MIGRATIONS);
-        const many = Array.from({ length: HISTORY_SNAPSHOT.ROWS_PER_STATEMENT * 2 + 1 }, (_, index) => trade(index + 1));
+        const many = Array.from({ length: HISTORY_SNAPSHOT.ROWS_PER_STATEMENT * (D1_REQUEST.STATEMENTS_PER_BATCH + 1) }, (_, index) => trade(index + 1));
+        const healthy = stubClient(database);
+        const sizes: number[] = [];
 
-        await recordTrades({ client: stubClient(database), trades: many, ts: T0, keyframe: false });
+        await recordTrades({
+            client: { ...healthy, batch: async (statements) => { sizes.push(statements.length); return healthy.batch(statements); } },
+            trades: many, ts: T0, keyframe: false,
+        });
 
-        expect(database.executed.filter(sql => sql.startsWith('INSERT INTO trade_seen('))).toHaveLength(3);
+        expect(database.executed.filter(sql => sql.startsWith('INSERT INTO trade_seen('))).toHaveLength(D1_REQUEST.STATEMENTS_PER_BATCH + 1);
+        expect(sizes).toEqual([D1_REQUEST.STATEMENTS_PER_BATCH, 1]);
         expect(database.rows('SELECT count(*) AS n FROM trade_seen')).toEqual([{ n: many.length }]);
     });
 

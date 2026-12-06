@@ -4,8 +4,8 @@
  * Read-only API over the price history and the new trades in D1 (ADR-029,
  * ADR-034). The hourly snapshot job (scripts/history-snapshot.ts, run by
  * GitHub Actions) writes the data; this Worker only reads it, plus an hourly
- * Cron (:40): a daily retention run that deletes old points and trades gone
- * for a month with plain SQL, and the snapshot trigger that starts the
+ * Cron (:40): a daily retention run that deletes old points, the pairs that vanished before the
+ * cutoff and trades gone for a month with plain SQL, and the snapshot trigger that starts the
  * workflow when GitHub's schedule left the hour without a snapshot (keep-alive.ts).
  *
  * `GET /history?item=<name>&currency=<name>&days=<7|30|90|365>[&at=<snapshot>]`
@@ -74,6 +74,29 @@ const RETENTION_DAYS = 730;
 
 /** The retention Cron cleans one of this many slices of the pairs per day, to bound D1 reads */
 const RETENTION_SLICES = 7;
+
+/** Most pairs one retention run removes (and clears of points first), so its writes stay bounded */
+const MAX_PAIR_DELETES_PER_RUN = 1000;
+
+/**
+ * The points of the pairs in a slice that vanished before the cutoff and never came back: their
+ * latest point is a vanished marker (no median) older than the cutoff, which is all retention left
+ * of them. Walks the slice's pairs (CROSS JOIN fixes the order, as in ADR-029 §3) with primary-key
+ * lookups. ?1 cutoff, ?2 and ?3 the slice's pair ids (exclusive, inclusive), ?4 most pairs.
+ */
+const DELETE_VANISHED_POINTS = `DELETE FROM price_point WHERE pair_id IN (
+    SELECT p.id FROM pair p CROSS JOIN price_point latest
+        ON latest.pair_id = p.id AND latest.ts = (SELECT max(ts) FROM price_point WHERE pair_id = p.id)
+    WHERE p.id > ?2 AND p.id <= ?3 AND latest.ts < ?1 AND latest.median IS NULL LIMIT ?4)`;
+
+/**
+ * The pairs of a slice without a point (those just cleared, and any left by a job run that
+ * failed between its two statements): `/trends` and the job walk every pair, so they must not pile up.
+ * ?1 and ?2 the slice's pair ids (exclusive, inclusive), ?3 most pairs.
+ */
+const DELETE_EMPTY_PAIRS = `DELETE FROM pair WHERE id IN (
+    SELECT p.id FROM pair p WHERE p.id > ?1 AND p.id <= ?2
+        AND NOT EXISTS (SELECT 1 FROM price_point WHERE pair_id = p.id) LIMIT ?3)`;
 
 /** The Cron runs hourly (for the snapshot trigger); retention runs in this hour (UTC) only */
 const RETENTION_HOUR_UTC = 3;
@@ -382,10 +405,13 @@ async function applyRetention(database: D1Database, now: number): Promise<void> 
     const sliceSize = Math.ceil(pairs / RETENTION_SLICES) || 1;
     const slice = Math.floor(now / SECONDS_PER_DAY) % RETENTION_SLICES;
     const firstPair = slice * sliceSize;
+    const slicePairs = [firstPair, firstPair + sliceSize];
     await database.batch([
         database.prepare(`DELETE FROM price_point WHERE pair_id > ?2 AND pair_id <= ?3 AND ts < ?1
             AND ts < (SELECT max(kept.ts) FROM price_point kept WHERE kept.pair_id = price_point.pair_id AND kept.ts <= ?1)`)
-            .bind(cutoff, firstPair, firstPair + sliceSize),
+            .bind(cutoff, ...slicePairs),
+        database.prepare(DELETE_VANISHED_POINTS).bind(cutoff, ...slicePairs, MAX_PAIR_DELETES_PER_RUN),
+        database.prepare(DELETE_EMPTY_PAIRS).bind(...slicePairs, MAX_PAIR_DELETES_PER_RUN),
         database.prepare('DELETE FROM snapshot WHERE ts < ?1 AND ts NOT IN (SELECT min(ts) FROM snapshot GROUP BY model)').bind(cutoff),
     ]);
 }
