@@ -3,8 +3,10 @@
  * for a list of needs and how often to make each trade. Pure.
  *
  * Offers are the tradable trades (in stock, chest not full, ADR-038) that
- * sell exactly the item, alone or as the only contents of a shulker box,
- * counted in base units (a Diamond block is 9 Diamond, ADR-019); admin
+ * sell exactly the item (bulk-item.ts `getSoldStack`): a plain item also as
+ * its block or an unnamed shulker box of it, counted in base units (a
+ * Diamond block is 9 Diamond, ADR-019), anything named, with lore or
+ * enchanted only as that exact stack; admin
  * shops have unlimited stock (ADR-024). Each offer's cost per purchase is
  * converted into one reference currency (bulk-rates.ts) and offers are
  * filled cheapest per unit first, in whole purchases within stock. When the
@@ -26,8 +28,8 @@ import { isTradable } from '../library.js';
 import { isAdminShop } from '../search/shop-filter.js';
 import { getTradeKey } from '../trade-key.js';
 import type { Trade } from '../types.js';
-import { getItemComponents, type ItemComponent, toBaseUnit } from '../valuation/item-identity.js';
-import { toItemKey } from './bulk-item.js';
+import { type ItemComponent, toBaseUnit } from '../valuation/item-identity.js';
+import { getSoldStack, toItemKey, toPlainKey } from './bulk-item.js';
 import { convertCost, type CurrencyConverter, getCostComponents } from './bulk-rates.js';
 
 /** Relative difference below which two costs count as equal */
@@ -35,10 +37,16 @@ const COST_TOLERANCE = 1e-9;
 
 /** Something to buy */
 export interface BulkNeed {
-    /** The item by valuation name, display name or Minecraft id (`minecraft:oak_log`) */
+    /** The item: a plain one by valuation name, display name or Minecraft id (`minecraft:oak_log`); the name of an exact stack */
     readonly item: string;
     /** How many, in units of that item (blocks for "Diamond block") */
     readonly amount: number;
+    /**
+     * An item that is not plain (a seller's name, lore, enchantments), by
+     * its exact stack (`getSoldStack().stack`): only that stack fills the
+     * need, never a block or shulker box of it, and never a plain item
+     */
+    readonly stack?: string | undefined;
 }
 
 /** One trade of a plan */
@@ -121,26 +129,23 @@ interface Fill {
 }
 
 /**
- * Key of an item name, the same for a need and an offer: display or
- * valuation name or Minecraft id, normalised by {@link toItemKey}, in base
- * units (a Diamond block is Diamond)
- * @param name - Item name or id
- * @returns Normalised base-unit key
+ * The identity a need matches: its exact stack, or the plain item it names
+ * @param need - The need
+ * @returns Key as {@link getSoldStack} gives it
  */
-function toBaseKey(name: string): string {
-    return toItemKey(toBaseUnit(toItemKey(name), 1).name);
+function getNeedKey(need: Pick<BulkNeed, 'item' | 'stack'>): string {
+    return need.stack ?? toPlainKey(need.item);
 }
 
 /**
- * Base units of an item a trade gives per purchase
+ * Units of an item a trade gives per purchase
  * @param trade - Trade
- * @param key - Base-unit key of the item ({@link toBaseKey})
- * @returns Units, or 0 when the trade sells something else (or a mix)
+ * @param key - The item's identity ({@link getNeedKey})
+ * @returns Units (base units for a plain item), or 0 when the trade sells something else
  */
 function getUnitsOf(trade: Readonly<Trade>, key: string): number {
-    const components = getItemComponents(trade.resultItem);
-    const [only] = components ?? [];
-    return components?.length === 1 && only && toItemKey(only.name) === key ? only.amount : 0;
+    const sold = getSoldStack(trade.resultItem);
+    return sold?.key === key ? sold.units : 0;
 }
 
 /**
@@ -227,7 +232,7 @@ function toOffer(trade: Trade, units: number, converter: CurrencyConverter, pile
 /**
  * The trades that sell an item, priced in the reference currency, cheapest per unit first
  * @param trades - All trades
- * @param key - Base-unit key of the item ({@link toBaseKey})
+ * @param key - The item's identity ({@link getNeedKey})
  * @param converter - Converter into the reference currency
  * @returns Offers and the counts of those left out
  */
@@ -329,9 +334,10 @@ function isBetter(a: Fill, b: Fill): boolean {
  */
 function planNeed(need: BulkNeed, trades: readonly Trade[], converter: CurrencyConverter, piles: Piles): { readonly plan: BulkNeedPlan; readonly piles: Piles } {
     const amount = Number.isFinite(need.amount) ? Math.max(0, Math.ceil(need.amount)) : 0;
-    const base = toBaseUnit(toItemKey(need.item), 1);
+    // An exact stack counts in stacks of itself; a plain item in base units (a Diamond block is 9 Diamond)
+    const base = need.stack === undefined ? toBaseUnit(toItemKey(need.item), 1) : { name: need.item, amount: 1 };
     const wanted = amount * base.amount;
-    const { offers, unpriced, chestFull } = findOffers(trades, toBaseKey(need.item), converter);
+    const { offers, unpriced, chestFull } = findOffers(trades, getNeedKey(need), converter);
     const { picks } = fill(offers, piles, 0, wanted);
 
     let after = piles;
@@ -363,10 +369,10 @@ const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text
  * draw on, so a dialog can plan an item again and again without going
  * through all trades
  * @param trades - All trades
- * @param item - The item by valuation name, display name or Minecraft id
- * @returns The trades that sell it, alone or as the only contents of a shulker box, in base units
+ * @param item - The item: a plain one by name or Minecraft id, or an exact stack
+ * @returns The trades that sell it (a plain item also as its block or an unnamed shulker box of it)
  */
-export function findItemTrades(trades: readonly Trade[], item: string): readonly Trade[] {
+export function findItemTrades(trades: readonly Trade[], item: Pick<BulkNeed, 'item' | 'stack'>): readonly Trade[] {
     return findTradesSelling(trades, [item]);
 }
 
@@ -374,15 +380,14 @@ export function findItemTrades(trades: readonly Trade[], item: string): readonly
  * The trades that sell any of some items, in stock or not, in one pass over
  * the trades: what a plan for a list of needs can draw on
  * @param trades - All trades
- * @param items - The items by valuation name, display name or Minecraft id
- * @returns The trades that sell one of them, alone or as the only contents of a shulker box, in base units
+ * @param items - The items: plain ones by name or Minecraft id, or exact stacks
+ * @returns The trades that sell one of them
  */
-export function findTradesSelling(trades: readonly Trade[], items: readonly string[]): readonly Trade[] {
-    const keys = new Set(items.map(item => toBaseKey(item)));
+export function findTradesSelling(trades: readonly Trade[], items: readonly Pick<BulkNeed, 'item' | 'stack'>[]): readonly Trade[] {
+    const keys = new Set(items.map(item => getNeedKey(item)));
     return trades.filter((trade) => {
-        const components = getItemComponents(trade.resultItem);
-        const [only] = components ?? [];
-        return components?.length === 1 && only !== undefined && only.amount > 0 && keys.has(toItemKey(only.name));
+        const sold = getSoldStack(trade.resultItem);
+        return sold !== undefined && keys.has(sold.key);
     });
 }
 
