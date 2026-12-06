@@ -35,6 +35,12 @@ describe('getTradeWikiLinks', () => {
         expect(getTradeWikiLinks(trade).map(link => link.name)).toEqual(['Red wool', 'Diamond', 'Emerald']);
     });
 
+    it('links only the most plentiful contents of a mixed shulker box, skipping lines that are no item', () => {
+        const shulker: Item = { ...item('SHULKER_BOX'), lore: ['- 1x TORCH', '- 2x From Spawn :O', '- 3x DIRT', '- 4x STONE', '- 5x GRAVEL', '- 6x SAND'] };
+        const trade = { resultItem: shulker, item1: item('EMERALD') } as Trade;
+        expect(getTradeWikiLinks(trade).map(link => link.name)).toEqual(['Sand', 'Gravel', 'Stone', 'Dirt', 'Emerald']);
+    });
+
     it('links an empty shulker box itself', () => {
         const trade = { resultItem: item('RED_SHULKER_BOX'), item1: item('EMERALD') } as Trade;
         expect(getTradeWikiLinks(trade).map(link => link.name)).toEqual(['Red shulker box', 'Emerald']);

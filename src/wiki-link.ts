@@ -9,6 +9,7 @@
  * @module wiki-link
  */
 
+import { CONTEXT_MENU } from './constants.js';
 import { formatName } from './formatting.js';
 import type { Item, Trade } from './types.js';
 import { isFilledShulker, parseShulkerContents } from './valuation/item-identity.js';
@@ -43,7 +44,8 @@ export function getWikiLink(item: Readonly<Item>): WikiLink | undefined {
 }
 
 /**
- * Links for an item; a filled shulker box links to what is inside it rather than to the box
+ * Links for an item; a filled shulker box links to what is inside it rather
+ * than to the box, its most plentiful contents first
  * @param item - Item to look up
  * @returns The links, none when nothing is a vanilla material
  */
@@ -53,7 +55,7 @@ function getItemWikiLinks(item: Readonly<Item>): readonly WikiLink[] {
             const link = getWikiLink({ type: content.key.toUpperCase().replaceAll(' ', '_'), name: '', amount: content.total });
             return link ? [link] : [];
         });
-        if (contents.length > 0) { return contents; }
+        if (contents.length > 0) { return contents.slice(0, CONTEXT_MENU.MAX_SHULKER_WIKI_LINKS); }
     }
     const link = getWikiLink(item);
     return link ? [link] : [];
