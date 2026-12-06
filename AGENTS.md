@@ -15,8 +15,8 @@ Cloudflare Workers (`workers/`) and the map server:
 
 | Data | Source | Config (`public/config.json`) |
 |------|--------|--------|
-| Shop trades | `workers/shops` (`pvc-shops`): proxies `…/shops/data.json` with CORS, ETag/304, and appends the admin shops from the mapper (ADR-024) | `dataUrl`, `dataRefreshMs` |
-| Live players | `workers/players` (`pvc-players`): `…/maps/tiles/players.json`; `GET /stream` pushes changes as SSE (ADR-027) | `VITE_PLAYERS_URL` (default in `src/map/players.ts`), `squaremap.playerRefreshMs` |
+| Shop trades | `workers/shops` (`pvc-shops`): proxies `…/shops/data.json` with CORS, ETag/304, and appends the admin shops from the mapper (ADR-024); edge-cached up to 15 s (`s-maxage`, ADR-039) | `dataUrl`, `dataRefreshMs` |
+| Live players | `workers/players` (`pvc-players`): `…/maps/tiles/players.json`; `GET /stream` pushes changes as SSE (ADR-027); JSON list edge-cached 1 s, stream never (ADR-039) | `VITE_PLAYERS_URL` (default in `src/map/players.ts`), `squaremap.playerRefreshMs` |
 | Price history, new trades | `workers/history` (`pvc-history`): read-only D1 API, written hourly by `scripts/history-snapshot.ts` (ADR-029, ADR-034) | `historyUrl` (optional: unset hides it) |
 | Telemetry | `workers/telemetry` (`pvc-telemetry`): `POST /collect` into Analytics Engine (ADR-028) | `telemetryUrl` (optional: unset sends nothing) |
 | Map tiles | Loaded by the browser straight from the map server as `<img>` | `squaremap.baseUrl` |
@@ -215,7 +215,13 @@ Rules:
   `error`. Only request what is visible; the server is a community resource
   (ADR-009, ADR-010).
 - **Workers Free plan:** 100k requests a day and 10 ms CPU per request for the
-  whole account. No Worker parses shop data (ADR-027 to ADR-029).
+  whole account. No Worker parses shop data (ADR-027 to ADR-029). Workers
+  Caching (`[cache]` in `wrangler.toml`) answers repeats per the response's
+  `s-maxage`/`max-age` without running the Worker, but hits still count as
+  requests; anything that must not be cached answers `no-store` (streams,
+  errors). Every Worker has `[observability]` (Workers Logs, sampled, ADR-039)
+  and the same `compatibility_date`: when moving it, check the flags that
+  turn on in between and list them in ADR-039.
 - **CSP** is a `<meta>` in `index.html`. When a host in `config.json` or a
   Worker URL changes, update `connect-src`/`img-src`; `src/csp.test.ts` checks
   them. No `https:` or `*` sources.
@@ -344,4 +350,5 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
   - Platform and tooling: 002 BDD tests, 003 animations off in tests,
     005 class-based stores, 006 zod, 021 lean dependencies and lazy chunks,
     022 agent feedback loop, 025 tiered tooling, 026 PWA, 028 real-user
-    monitoring, 033 cascade layers and Trusted Types
+    monitoring, 033 cascade layers and Trusted Types, 039 Workers edge caching,
+    compatibility date and logs

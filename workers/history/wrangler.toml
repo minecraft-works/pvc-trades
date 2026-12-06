@@ -1,8 +1,15 @@
 name = "pvc-history"
 main = "index.ts"
-compatibility_date = "2024-11-01"
+# Behaviour changes up to this date are listed in docs/adr/039-workers-edge-cache-and-logs.md
+compatibility_date = "2026-12-01"
 workers_dev = true
 preview_urls = false
+
+# Workers Logs: every request and Cron run. Most reads are edge cache hits, so few invocations
+# reach the Worker, and the hourly snapshot trigger's failures must not be sampled away.
+[observability]
+enabled = true
+head_sampling_rate = 1
 
 # Created with `npx wrangler d1 create pvc-history`. The deploy workflow writes the
 # real id from the HISTORY_DATABASE_ID repository variable over this placeholder.

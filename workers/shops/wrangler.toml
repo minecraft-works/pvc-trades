@@ -1,8 +1,20 @@
 name = "pvc-shops"
 main = "index.ts"
-compatibility_date = "2024-11-01"
+# Behaviour changes up to this date are listed in docs/adr/039-workers-edge-cache-and-logs.md
+compatibility_date = "2026-12-01"
 workers_dev = true
 preview_urls = false
+
+# Workers Caching (Wrangler 4.69+): every open tab polls every 60 s; the edge answers them per
+# `s-maxage` (at most 15 s) without running the Worker or asking the map server. Hits still count
+# as requests against the Free plan's 100k a day.
+[cache]
+enabled = true
+
+# Workers Logs: 5 % of requests, enough for error rates and CPU time of a uniform, frequent poll
+[observability]
+enabled = true
+head_sampling_rate = 0.05
 
 [vars]
 SHOPS_UPSTREAM_URL = "https://web.peacefulvanilla.club/shops/data.json"

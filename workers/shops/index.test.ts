@@ -25,17 +25,32 @@ describe('shops worker', () => {
     });
 
     afterEach(() => {
+        vi.useRealTimers();
         vi.unstubAllGlobals();
     });
 
-    test('forwards the body with the upstream validators and revalidation caching', async () => {
+    test('forwards the body with the upstream validators; browsers revalidate, the edge keeps it briefly', async () => {
         const response = await worker.fetch(request(), env);
 
         expect(response.status).toBe(200);
         expect(await response.text()).toBe(BODY);
         expect(response.headers.get('ETag')).toBe(ETAG);
-        expect(response.headers.get('Cache-Control')).toBe('no-cache');
+        expect(response.headers.get('Cache-Control')).toBe('public, max-age=0, s-maxage=15');
         expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');
+    });
+
+    test('lets the edge keep a copy only for the rest of the isolate copy\'s 15 s', async () => {
+        vi.useFakeTimers();
+        await worker.fetch(request(), env);
+        vi.advanceTimersByTime(10_500);
+        const reused = await worker.fetch(request({ 'If-None-Match': ETAG }), env);
+        vi.advanceTimersByTime(5000);
+        const refetched = await worker.fetch(request(), env);
+
+        expect(reused.status).toBe(304);
+        expect(reused.headers.get('Cache-Control')).toBe('public, max-age=0, s-maxage=5');
+        expect(refetched.headers.get('Cache-Control')).toBe('public, max-age=0, s-maxage=15');
+        expect(upstream).toHaveBeenCalledTimes(2);
     });
 
     test('answers 304 without a body when the client copy is current', async () => {
@@ -69,12 +84,13 @@ describe('shops worker', () => {
         expect(upstream).toHaveBeenCalledTimes(1);
     });
 
-    test('reports upstream failures as 502', async () => {
+    test('reports upstream failures as 502 that no cache keeps', async () => {
         upstream.mockImplementation(() => Promise.resolve(new Response('down', { status: 503 })));
 
         const response = await worker.fetch(request(), env);
 
         expect(response.status).toBe(502);
+        expect(response.headers.get('Cache-Control')).toBe('no-store');
     });
 
     test('answers HEAD with the GET headers and no body', async () => {
