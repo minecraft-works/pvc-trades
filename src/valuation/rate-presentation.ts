@@ -1,32 +1,15 @@
 /**
  * Rate Presentation
  *
- * Turns currency-graph quotes into amounts people think in (ADR-019): the
- * more valuable currency comes first so amounts are at least 1, large
- * amounts and whole numbers of blocks are shown in blocks ("1 Netherite
- * ingot = 16 Diamond block", never "0.06 Netherite ingot"), and numbers are
- * rounded to what matters.
+ * Amounts of a currency in the unit people think in (ADR-019): large
+ * amounts and whole numbers of blocks are shown in blocks ("16 Diamond
+ * block" rather than "144 Diamond"), and the block of a currency.
  *
  * @module valuation/rate-presentation
  */
 
 import { SNAP_TOLERANCE } from '../formatting.js';
 import { blockConversionsStore } from '../stores/block-conversions-store.js';
-import type { CurrencyGraph } from './currency-graph.js';
-
-/** A rate ready to display: 1 `item` = `buy` / `sell` `unit` */
-export interface DisplayRate {
-    /** Currency of which one unit is priced */
-    readonly item: string;
-    /** Currency the price is expressed in (may be a block) */
-    readonly unit: string;
-    readonly buy: number | undefined;
-    readonly sell: number | undefined;
-    /** Currencies passed through when there is no direct market */
-    readonly via: readonly string[];
-    /** Buy and sell crossed and both show the mid rate */
-    readonly crossed: boolean;
-}
 
 /** From this many base units, a price reads better in blocks */
 const BLOCK_DISPLAY_THRESHOLD = 64;
@@ -57,14 +40,13 @@ function isWholeMultiple(value: number, multiplier: number): boolean {
 }
 
 /**
- * Whether amounts of a currency read better in its block
- * @param values - Amounts in base units (all must qualify for whole blocks)
- * @param typical - Typical amount, compared with the block threshold
+ * Whether an amount of a currency reads better in its block
+ * @param amount - Amount in base units
  * @param multiplier - Block size in base units
  * @returns True to show blocks
  */
-function prefersBlock(values: readonly number[], typical: number, multiplier: number): boolean {
-    return typical >= BLOCK_DISPLAY_THRESHOLD || (values.length > 0 && values.every(value => isWholeMultiple(value, multiplier)));
+function prefersBlock(amount: number, multiplier: number): boolean {
+    return amount >= BLOCK_DISPLAY_THRESHOLD || isWholeMultiple(amount, multiplier);
 }
 
 /**
@@ -81,40 +63,6 @@ function prefersBlock(values: readonly number[], typical: number, multiplier: nu
  */
 export function presentAmount(amount: number, currency: string): { readonly amount: number; readonly unit: string } {
     const block = getBlockOf(currency);
-    if (!block || !prefersBlock([amount], amount, block.multiplier)) { return { amount, unit: currency }; }
+    if (!block || !prefersBlock(amount, block.multiplier)) { return { amount, unit: currency }; }
     return { amount: amount / block.multiplier, unit: block.name };
-}
-
-/**
- * Rate between two currencies as it should be shown: the more valuable one
- * first, in blocks when the amount is large or a whole number of blocks.
- *
- * @param graph - Currency graph
- * @param a - One currency (base unit)
- * @param b - The other currency (base unit)
- * @returns Display rate, or undefined when there is no trusted rate
- *
- * @example
- * presentRate(graph, 'Diamond', 'Netherite ingot')
- * // { item: 'Netherite ingot', unit: 'Diamond block', buy: 16, sell: 8, via: [], crossed: false }
- */
-export function presentRate(graph: CurrencyGraph, a: string, b: string): DisplayRate | undefined {
-    const forward = graph.quote(a, b);
-    if (!forward) { return undefined; }
-    const [item, unit] = forward.mid < 1 ? [b, a] : [a, b];
-    const quote = item === a ? forward : graph.quote(item, unit);
-    if (!quote) { return undefined; }
-
-    const block = getBlockOf(unit);
-    const sides = [quote.buy, quote.sell].filter((value): value is number => value !== undefined);
-    const useBlock = block !== undefined && prefersBlock(sides, quote.mid, block.multiplier);
-    const scale = useBlock ? block.multiplier : 1;
-    return {
-        item,
-        unit: useBlock ? block.name : unit,
-        buy: quote.buy === undefined ? undefined : quote.buy / scale,
-        sell: quote.sell === undefined ? undefined : quote.sell / scale,
-        via: quote.via,
-        crossed: quote.crossed,
-    };
 }
