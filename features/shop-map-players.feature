@@ -3,6 +3,9 @@ Feature: Shop Map Player Markers
   I want to see other players in the same world on the map
   So that I can coordinate with nearby players
 
+  # A row opens the results map on its shop (ADR-043): the players are faint
+  # beneath the shops, but still there and clickable
+
   Background:
     Given the app is loaded with mock shop data
     And there are players in both worlds
@@ -43,7 +46,7 @@ Feature: Shop Map Player Markers
     Given there is a player "FarAwayPlayer" in the overworld at (5000, 5000)
     When I click on the distance cell of an overworld shop at (100, 200)
     Then there should be an edge marker pointing toward "FarAwayPlayer"
-    And the edge marker of "FarAwayPlayer" is orange
+    And the edge marker of "FarAwayPlayer" is a faint grey
 
   @shop-map @players @edge-markers
   Scenario: Clicking an off-screen player flies the map to them

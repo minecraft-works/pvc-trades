@@ -1,7 +1,7 @@
 /**
- * Shop map overlay: the selected shop or player, with a button that lists
- * their trades; on the results map also the shop's matching trades, each
- * with a + that adds it to the cart.
+ * Results map overlay: the selected shop or player, with a button that
+ * lists their trades, and the shop's matching trades, each with a + that
+ * adds it to the cart.
  *
  * @module map/shop-map-info
  */
@@ -50,7 +50,7 @@ function appendTradesAction(element: HTMLElement, summary: ShopSummary, title: s
  * @param summary - Shop at the opened location
  * @param onShowTrades - Called with the shop's filter when the button is clicked
  */
-export function renderShopInfo(element: HTMLElement, summary: ShopSummary | undefined, onShowTrades: (filter: ShopFilter) => void): void {
+function renderShopInfo(element: HTMLElement, summary: ShopSummary | undefined, onShowTrades: (filter: ShopFilter) => void): void {
     element.replaceChildren();
     const owner = summary?.shopOwner;
     element.classList.toggle('hidden', owner === undefined);
@@ -128,6 +128,8 @@ export function renderResultShopInfo(
     actions: { readonly onShowTrades: (filter: ShopFilter) => void; readonly getDeviation: (trade: Trade) => DeviationResult | undefined },
 ): void {
     renderShopInfo(element, summary, actions.onShowTrades);
+    // A shop opened from elsewhere (the cart, a flip) may have none of the results
+    if (shop.results.length === 0) { return; }
     element.classList.remove('hidden');
     const shown = shop.results.slice(0, RESULTS_MAP.MAX_SHOP_TRADES);
     const more = shop.results.length - shown.length;

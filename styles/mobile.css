@@ -282,7 +282,7 @@
         font-size: 0.8rem;
     }
 
-    #map-dialog.map-dialog--results .map-legend {
+    .map-legend {
         bottom: auto;
         top: calc(100% + 56px);
         transform: translateX(-50%);
