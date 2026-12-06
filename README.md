@@ -50,13 +50,13 @@ Put a name in double quotes (`"emerald"`) for an exact match: it matches Emerald
 
 ## Tech Stack
 
-- **TypeScript 6** with strict mode, checked over all code (app, service worker, tests, scripts, tools, Workers)
+- **TypeScript 7** (the native compiler) with strict mode, checked over all code (app, service worker, tests, scripts, tools, Workers)
 - **Vite 8** for development and builds, with a hand-written service worker
 - **lit-html** for escaped-by-default DOM templates, under a Trusted Types CSP
 - **zod/mini** for runtime schema validation
 - **Leaflet** for maps, loaded on demand
 - **Vitest** for unit tests, **Playwright-BDD** and Playwright for browser tests
-- **oxlint** and **ESLint 10** (typescript-eslint, SonarJS, Unicorn), stylelint, htmlhint, knip, dependency-cruiser
+- **oxlint** (with type-aware rules) and **ESLint 10** (typescript-eslint, SonarJS, Unicorn), stylelint, htmlhint, knip, dependency-cruiser
 - **Cloudflare Workers**: CORS proxies for the map server's shop and player data, a price history and new trades API on D1, and an anonymous telemetry endpoint
 
 ## Getting Started
