@@ -44,7 +44,7 @@ export function createFavorites(app: App): FavoritesUIHandler {
  */
 export function createShopMap(app: App): ShopMap {
     const handler = loadOnceKeeping(async () => {
-        const { createShopMapDialogHandler } = await import('./maps-lazy.js');
+        const { createShopMapDialogHandler, getResultsMapView } = await import('./maps-lazy.js');
         return createShopMapDialogHandler({
             onCloseFromCart: () => { openCartDialog(app, false); },
             isOpenedFromCart: () => app.mapOpenedFromCart,
@@ -54,16 +54,19 @@ export function createShopMap(app: App): ShopMap {
             getOwnerSummary: (player) => summarizeOwner(app.dataLoader.getAllTrades(), player),
             getShopLocations: () => app.quickSearch.getShopLocations(),
             showShopTrades: (filter) => { app.quickSearch.showShopTrades(filter); },
+            getResultsView: () => getResultsMapView(app),
         });
     });
+    const use = (open: (shopMap: Awaited<ReturnType<typeof handler.load>>) => void): void => {
+        handler.use(open, (error) => {
+            console.warn('Failed to load the map:', error);
+            showToast({ message: MAP_LOAD_FAILED_MESSAGE, tone: 'alert' });
+        });
+    };
     return {
         load: handler.load,
-        open: (x, y, z, world) => {
-            handler.use((shopMap) => { shopMap.open(x, y, z, world); }, (error) => {
-                console.warn('Failed to load the map:', error);
-                showToast({ message: MAP_LOAD_FAILED_MESSAGE, tone: 'alert' });
-            });
-        },
+        open: (x, y, z, world) => { use((shopMap) => { shopMap.open(x, y, z, world); }); },
+        openResults: () => { use((shopMap) => { shopMap.openResults(); }); },
     };
 }
 
@@ -77,6 +80,7 @@ export function setupDialogs(app: App): void {
     getElement('open-matrix').addEventListener('click', () => {
         void app.exchangeRates.open();
     });
+    getElement('open-results-map').addEventListener('click', () => { app.shopMapDialog.openResults(); });
 
     // Map dialog
     const mapDialog = document.querySelector<HTMLDialogElement>(SELECTORS.MAP_DIALOG);

@@ -1,0 +1,43 @@
+/**
+ * Unit tests for the results map's view (src/map/results-map.ts)
+ */
+import { describe, expect, test } from 'vitest';
+
+import { createTrade } from '../test-fixtures.js';
+import type { DeviationResult } from '../types.js';
+import type { ResultShop } from './result-shops.js';
+import { describeResults, getResultsCenter, type ResultsMapView } from './results-map.js';
+
+const shop = (x: number, z: number, world: string): ResultShop => ({
+    x, z, world, y: 64, shopName: undefined, shopOwner: undefined, best: undefined, tone: 'none',
+    results: [{ trade: createTrade(1, 1, 'A', 1), matchResult: true, matchCost: false, displayName: 'A', displayAmount: 1 }],
+});
+
+function noDeviation(): DeviationResult | undefined {
+    return;
+}
+
+const view = (shops: readonly ResultShop[], overrides: Partial<ResultsMapView> = {}): ResultsMapView => ({
+    shops, total: shops.length, getDeviation: noDeviation, nearby: undefined, ...overrides,
+});
+
+describe('getResultsCenter', () => {
+    test('is the tile in the middle of the world\'s shops', () => {
+        expect(getResultsCenter(view([shop(0, 0, 'world'), shop(2048, 1024, 'world'), shop(-9000, 0, 'world_nether')]), 'overworld')).toEqual({ tileX: 2, tileZ: 1 });
+    });
+
+    test('takes in the Nearby circle, scaled to the Nether', () => {
+        const nearby = { origin: { x: 4096, z: 0, world: 'overworld', kind: 'live' as const }, radius: 1024 };
+        // In the Nether the circle is at (512, 0) with a radius of 128
+        expect(getResultsCenter(view([], { nearby }), 'the_nether')).toEqual({ tileX: 1, tileZ: 0 });
+        expect(getResultsCenter(view([], { nearby }), 'overworld')).toEqual({ tileX: 8, tileZ: 0 });
+    });
+});
+
+describe('describeResults', () => {
+    test('counts the world\'s shops and says when the list was capped', () => {
+        const shops = [shop(0, 0, 'world'), shop(5, 5, 'world_nether')];
+        expect(describeResults(view(shops), 'overworld')).toBe('Overworld: 1 shop');
+        expect(describeResults(view(shops, { total: 400 }), 'the_nether')).toBe('Nether: 1 shop (the first 2 of 400)');
+    });
+});

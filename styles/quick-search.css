@@ -473,6 +473,61 @@
     filter: brightness(1.12);
 }
 
+/* The selected shop's matching trades on the results map */
+.map-shop-results {
+    flex-basis: 100%;
+    margin: 2px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.8rem;
+}
+
+.map-shop-results li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 0;
+}
+
+.map-result-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.map-result-cost,
+.map-result-more {
+    color: #c8c8c8;
+}
+
+.map-result-deal.good-deal {
+    color: var(--color-good-deal);
+}
+
+.map-result-deal.bad-deal {
+    color: var(--color-bad-deal);
+}
+
+.map-result-add {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid rgb(255 255 255 / 18%);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-text);
+    cursor: pointer;
+}
+
+.map-result-add:hover,
+.map-result-add.in-cart {
+    background: var(--color-accent);
+    color: var(--color-bg);
+}
+
 .map-shop-sold-out {
     padding: 2px 10px;
     font-size: 0.75rem;

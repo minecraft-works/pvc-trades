@@ -60,6 +60,8 @@ export interface ShopMap {
     readonly load: () => Promise<unknown>;
     /** Open the map at a shop, loading the code first if needed */
     readonly open: (x: number, y: number, z: number, world: string) => void;
+    /** Open the map of the current results (ADR-041), loading the code first if needed */
+    readonly openResults: () => void;
 }
 
 /** Live navigation, see `createNavigation` (app/navigation-setup.ts); its code loads on demand */
