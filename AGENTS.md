@@ -89,11 +89,11 @@ src/
 ├── routing/             Pure: route optimisation (nearest neighbour + 2-opt), navigation helpers
 ├── interpolation/       Pure: player position spring-damper maths
 ├── polling/             Pure: createVisibilityPoller()
-├── search/              Pure: query, text-match, enchant-match, trade-filter, sort-results, deviation (page lookup) and deviation-calculator (worker), shop-filter, lenses, biomes, scope, price-change, recent-searches; search-sort.ts (DOM)
+├── search/              Pure: query, text-match, enchant-match, trade-filter, sort-results, deviation (page lookup) and deviation-calculator (worker), shop-filter, lenses, biomes, scope, price-change, recent-searches, exclusion (`-term`), hidden-shops (+ hide-shop for lazy code); search-sort.ts (DOM)
 ├── stores/              Class-based state stores with localStorage persistence (ADR-005); obsolete-storage.ts deletes the keys of removed features on load
 ├── data-loader/         Fetches and refreshes shop data; processes it in a module worker (shop-data.worker.ts, ADR-032); new-trade-keys.ts (pure, ADR-034)
 ├── rendering/           render.ts (lit helpers, Trusted Types default policy), icons.ts (line icons), trade table, virtual-list.ts (+ virtual-list-focus.ts: lazy roving tab stop and Home/End keys, ADR-007), toast, context menu
-├── quick-search/        Field menus (menu-model.ts pure, menu-list, menu-keys, autocomplete, price-change-menu, recent-menu lazy), scope pills, URL sync
+├── quick-search/        Field menus (menu-model.ts pure, menu-list, menu-keys, autocomplete, price-change-menu, recent-menu lazy, exclude-menu), scope pills, URL sync
 ├── dialogs/             openDialog(), exchange-rate matrix, flips panel, trade details, help (lazy; its legend is data in help-content.ts)
 ├── cart/                Cart dialog, route and timeline, route copy (route-text.ts pure), share links (share-*.ts, cart-share, import dialog)
 ├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy)
@@ -265,6 +265,11 @@ Rules:
   payment. Its trades carry `chestFull`; they stay listed (stock struck through) but
   anything that counts prices (valuation, history, flips, alerts, Deals,
   Best per item) uses `isTradable()` or skips them, never `stock > 0` alone.
+- **Hidden shops** (ADR-042) are a personal view (`hiddenShopsStore`, loaded
+  on demand): the search, price alerts and flips leave them out through
+  `isHiddenTrade()` / `whenHiddenShopsKnown()` (`app/hidden-shops-setup.ts`);
+  never send them to the shop data worker or let them change prices, the
+  Deal % or anything shared in a URL.
 - **Bundle budget:** initial JS ~47 kB gzip (~40.8 kB brotli); `size-limit`
   fails CI above 42 kB brotli, and above 3 kB for `sw.js` (~2 kB). Prefer
   small in-house code over new runtime dependencies, and load features on
@@ -361,7 +366,8 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
     data worker, 034 new trades in the last 24 hours, 035 watchlist drop
     alerts, 037 price graph and Deal % across currencies, 038 full chests
   - Search and UI: 007 virtual scrolling and grid keyboard access, 023 lenses
-    and scopes, 031 share links, 036 dialog shell
+    and scopes, 031 share links, 036 dialog shell, 042 exclusions and hidden
+    shops
   - Maps and navigation: 004 route optimisation, 008 nether coordinates,
     009 tiles from the map server, 010 map server requests, 011 player
     interpolation, 027 player stream

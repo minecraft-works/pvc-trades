@@ -5,8 +5,10 @@ import { beforeAll, describe, expect, test } from 'vitest';
 
 import type { Item, Trade } from '../types.js';
 import { loadBiomeRules } from './biomes.js';
+import { findLens } from './lenses.js';
 import {
-    buildScopeHref, createItemScopeMatcher, EMPTY_SCOPE, getItemScopeLabels, NO_FILTERS, readScope, removeLastPill, type SearchScope,
+    buildScopeHref, createItemScopeMatcher,     createLensCountCheck, EMPTY_SCOPE, getExcludedLensLabels, getItemScopeLabels, lensCountPart, NO_FILTERS, readScope, removeLastPill, type SearchScope,
+toggleExcludedLens,
 } from './scope.js';
 
 beforeAll(async () => { await loadBiomeRules(); });
@@ -23,6 +25,7 @@ describe('scope URL state', () => {
             payLens: 'ores',
             buyBiome: 'jungle',
             payBiome: 'the_end',
+            excludedLenses: ['mapart', 'food'],
             shop: { owner: 'ValeriaShares' },
             filters: { ...NO_FILTERS, bestPerItem: true, newOnly: true },
             priceChange: { direction: 'down', window: '24h' },
@@ -36,42 +39,46 @@ describe('scope URL state', () => {
         expect(url.searchParams.get('paybiome')).toBe('the_end');
         expect(url.searchParams.get('filters')).toBe('best,new');
         expect(url.searchParams.get('change')).toBe('drop-24h');
+        expect(url.searchParams.get('notlens')).toBe('mapart,food');
         expect(readScope(url.search)).toEqual(scope);
         expect(readScope('?change=rise-7d').priceChange).toEqual({ direction: 'up', window: '7d' });
     });
 
     test('an empty scope removes its parameters', () => {
-        const withScope = buildScopeHref(BASE, { ...EMPTY_SCOPE, buyLens: 'food', buyBiome: 'ocean', filters: { ...NO_FILTERS, dealsOnly: true }, priceChange: { direction: 'up', window: '1h' } });
+        const withScope = buildScopeHref(BASE, { ...EMPTY_SCOPE, buyLens: 'food', buyBiome: 'ocean', excludedLenses: ['mapart'], filters: { ...NO_FILTERS, dealsOnly: true }, priceChange: { direction: 'up', window: '1h' } });
         expect(buildScopeHref(withScope, EMPTY_SCOPE)).toBe(BASE);
     });
 
     test('ignores unknown lenses, biomes, filters and price changes', () => {
         expect(readScope('?lens=nether&biome=moon&filters=deals,sparkly&change=drop-2d')).toEqual({ ...EMPTY_SCOPE, filters: { ...NO_FILTERS, dealsOnly: true } });
         expect(readScope('?change=fall-24h').priceChange).toBeUndefined();
+        expect(readScope('?notlens=nether,MapArt,mapart').excludedLenses).toEqual(['mapart']);
     });
 });
 
 describe('removeLastPill', () => {
     const full: SearchScope = {
-        buyLens: 'redstone', payLens: 'ores', buyBiome: 'jungle', payBiome: 'ocean', shop: { owner: 'Val' }, filters: { ...NO_FILTERS, dealsOnly: true, newOnly: true },
+        buyLens: 'redstone', payLens: 'ores', buyBiome: 'jungle', payBiome: 'ocean', excludedLenses: ['mapart', 'food'], shop: { owner: 'Val' }, filters: { ...NO_FILTERS, dealsOnly: true, newOnly: true },
         priceChange: { direction: 'down', window: '24h' },
     };
 
-    test('Backspace in Buying removes the price change, filters from the end, then the shop, then the Buying biome and lens', () => {
+    test('Backspace in Buying removes the price change, filters from the end, the shop, the excluded categories, then the Buying biome and lens', () => {
         const steps: SearchScope[] = [];
         let scope: SearchScope | undefined = full;
         while (scope) {
             steps.push(scope);
             scope = removeLastPill(scope, 'buy');
         }
-        const describeStep = (step: SearchScope) => [step.priceChange?.window, step.filters.newOnly, step.filters.dealsOnly, step.shop?.owner, step.buyBiome, step.buyLens];
+        const describeStep = (step: SearchScope) => [step.priceChange?.window, step.filters.newOnly, step.filters.dealsOnly, step.shop?.owner, step.excludedLenses.join(','), step.buyBiome, step.buyLens];
         expect(steps.slice(1).map(step => describeStep(step))).toEqual([
-            [undefined, true, true, 'Val', 'jungle', 'redstone'],
-            [undefined, false, true, 'Val', 'jungle', 'redstone'],
-            [undefined, false, false, 'Val', 'jungle', 'redstone'],
-            [undefined, false, false, undefined, 'jungle', 'redstone'],
-            [undefined, false, false, undefined, undefined, 'redstone'],
-            [undefined, false, false, undefined, undefined, undefined],
+            [undefined, true, true, 'Val', 'mapart,food', 'jungle', 'redstone'],
+            [undefined, false, true, 'Val', 'mapart,food', 'jungle', 'redstone'],
+            [undefined, false, false, 'Val', 'mapart,food', 'jungle', 'redstone'],
+            [undefined, false, false, undefined, 'mapart,food', 'jungle', 'redstone'],
+            [undefined, false, false, undefined, 'mapart', 'jungle', 'redstone'],
+            [undefined, false, false, undefined, '', 'jungle', 'redstone'],
+            [undefined, false, false, undefined, '', undefined, 'redstone'],
+            [undefined, false, false, undefined, '', undefined, undefined],
         ]);
         expect(steps.at(-1)?.payLens).toBe('ores');
     });
@@ -98,8 +105,51 @@ describe('createItemScopeMatcher', () => {
         expect(matches({ ...EMPTY_SCOPE, buyLens: 'food', buyBiome: 'ocean' }, 'buy')).toEqual(['COD', 'PRISMARINE']);
     });
 
+    test('an excluded category leaves out what Buying receives from it, unless left out itself', () => {
+        expect(matches({ ...EMPTY_SCOPE, excludedLenses: ['food'] })).toEqual(['PRISMARINE']);
+        expect(matches({ ...EMPTY_SCOPE, buyBiome: 'ocean', excludedLenses: ['food'] })).toEqual(['PRISMARINE']);
+        expect(matches({ ...EMPTY_SCOPE, excludedLenses: ['food'] }, 'excludedLenses')).toEqual(['COD', 'BEEF', 'PRISMARINE']);
+    });
+
+    test('leaves out the Buying category with the excluded ones, for the category counts', () => {
+        const scope: SearchScope = { ...EMPTY_SCOPE, buyLens: 'collectibles', excludedLenses: ['food'] };
+        expect(matches(scope)).toEqual([]);
+        expect(matches(scope, 'buyLenses')).toEqual(['COD', 'BEEF', 'PRISMARINE']);
+    });
+
     test('a Paying biome checks the cost items', () => {
         expect(matches({ ...EMPTY_SCOPE, payBiome: 'ocean' })).toEqual([]);
+    });
+});
+
+describe('createLensCountCheck', () => {
+    const food = findLens('food');
+    const collectibles = findLens('collectibles');
+    const beef = plainTrade('BEEF');
+    // In both Food and Collectibles
+    const notchApple = plainTrade('ENCHANTED_GOLDEN_APPLE');
+
+    test('an excluded category counts what picking it would show: its own exclusion is ignored, the others apply', () => {
+        if (!food || !collectibles) { throw new Error('missing lenses'); }
+        const isCounted = createLensCountCheck({ ...EMPTY_SCOPE, excludedLenses: ['food', 'collectibles'] }, 'buy');
+        expect(isCounted(beef, food)).toBe(true);
+        expect(isCounted(notchApple, food)).toBe(false);
+        expect(createLensCountCheck({ ...EMPTY_SCOPE, excludedLenses: ['food'] }, 'buy')(notchApple, food)).toBe(true);
+        expect(lensCountPart('buy')).toBe('buyLenses');
+    });
+});
+
+describe('toggleExcludedLens', () => {
+    test('excludes a category, and includes it again', () => {
+        const excluded = toggleExcludedLens(EMPTY_SCOPE, 'mapart');
+        expect(excluded.excludedLenses).toEqual(['mapart']);
+        expect(getExcludedLensLabels(excluded)).toEqual(['Map Art']);
+        expect(toggleExcludedLens(excluded, 'mapart')).toEqual(EMPTY_SCOPE);
+    });
+
+    test('excluding the category Buying is limited to clears it, which would show nothing', () => {
+        expect(toggleExcludedLens({ ...EMPTY_SCOPE, buyLens: 'food' }, 'food')).toEqual({ ...EMPTY_SCOPE, excludedLenses: ['food'] });
+        expect(toggleExcludedLens({ ...EMPTY_SCOPE, buyLens: 'gear' }, 'food').buyLens).toBe('gear');
     });
 });
 

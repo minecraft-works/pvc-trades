@@ -112,6 +112,7 @@ describe('describeRecentSearch', () => {
             search('', '', { buyLens: 'food', buyBiome: 'jungle', payLens: 'currency' }),
             'Food · from Jungle ← Admin Currency', 'buying Food · from Jungle, paying Admin Currency',
         ],
+        ['excluded categories', search('sword', '', { excludedLenses: ['mapart'] }), 'sword · not Map Art', 'buying sword · not Map Art'],
         [
             'filters and a price change',
             search('sword', '', { filters: { ...NO_FILTERS, bestPerItem: true }, priceChange: { direction: 'down', window: '24h' } }),

@@ -55,6 +55,8 @@ export interface FlipOptions {
     readonly getValue?: ((name: string) => number | undefined) | undefined;
     /** Whether an item is a currency (emerald, diamond, coins); profit is preferably counted in one */
     readonly isCurrency?: ((name: string) => boolean) | undefined;
+    /** Trades never used as a leg: shops the player hid (ADR-042) */
+    readonly isHidden?: ((trade: Trade) => boolean) | undefined;
 }
 
 interface Offer {
@@ -155,10 +157,10 @@ function compareFlips(a: Flip, b: Flip): number {
     return b.margin - a.margin;
 }
 
-function collectOffers(trades: readonly Trade[]): readonly Offer[] {
+function collectOffers(trades: readonly Trade[], isHidden: FlipOptions['isHidden']): readonly Offer[] {
     const offers: Offer[] = [];
     for (const trade of trades) {
-        if (!isTradable(trade)) { continue; }
+        if (!isTradable(trade) || isHidden?.(trade) === true) { continue; }
         const lot = getPairPrice(trade);
         if (lot && lot.costAmount > 0 && lot.resultName.toLowerCase() !== lot.costName.toLowerCase()) {
             offers.push({ trade, lot });
@@ -169,7 +171,8 @@ function collectOffers(trades: readonly Trade[]): readonly Offer[] {
 
 /**
  * Find profitable round trips between two shops owned by different players.
- * Only tradable (in stock, chest not full), single-cost trades of identifiable items are used; each pair
+ * Only tradable (in stock, chest not full), single-cost trades of identifiable
+ * items outside hidden shops are used; each pair
  * of trades appears once, ranked by emerald value of the profit (flips in
  * currencies without a trusted value come last, by margin).
  *
@@ -182,7 +185,7 @@ function collectOffers(trades: readonly Trade[]): readonly Offer[] {
  * findFlips(trades)[0] // { item: 'Oak sapling', currency: 'Emerald', profit: 15, ... }
  */
 export function findFlips(trades: readonly Trade[], options: FlipOptions = {}): readonly Flip[] {
-    const offers = collectOffers(trades);
+    const offers = collectOffers(trades, options.isHidden);
     const sellersByPair = new Map<string, Offer[]>();
     for (const offer of offers) {
         const key = getPairKey(offer.lot.resultName, offer.lot.costName);

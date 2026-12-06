@@ -103,6 +103,8 @@ export const STORAGE_KEYS = {
     ALERT_NOTIFY: 'shop-trades-alert-notify',
     /** Recent searches offered at the top of the search field menus */
     RECENT_SEARCHES: 'shop-trades-recent-searches',
+    /** Shops and owners hidden from the results (stores/hidden-shops-store.ts) */
+    HIDDEN_SHOPS: 'shop-trades-hidden-shops',
 } as const;
 
 /**

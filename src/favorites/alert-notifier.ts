@@ -8,6 +8,7 @@
  * @module favorites/alert-notifier
  */
 
+import { whenHiddenShopsKnown } from '../app/hidden-shops-setup.js';
 import { ALERTS } from '../constants.js';
 // Already on demand here, so the toast view directly: showToast (toast.ts) would pull its code into the initial bundle
 import { showToastNow } from '../rendering/toast-view.js';
@@ -126,17 +127,29 @@ export function createAlertNotifier(deps: AlertNotifierDeps): AlertNotifier {
         }
     }
 
-    function check(): void {
+    /**
+     * Compare the cheapest offers with the reference prices and announce the drops
+     * @param isHidden - Trades in hidden shops, left out
+     */
+    function checkOffers(isHidden: (trade: Trade) => boolean): void {
         const favorites = deps.favoritesStore.getAll();
-        const alerting = favorites.some(favorite => isAlerting(favorite));
-        syncHiddenRefresh(deps.dataLoader, alerting);
         const trades = deps.dataLoader.getAllTrades();
         // Without data every pair would look gone
-        if (!alerting || trades.length === 0) { return; }
-        const offers = findCheapestOffers(trades, favorites);
+        if (!favorites.some(favorite => isAlerting(favorite)) || trades.length === 0) { return; }
+        const offers = findCheapestOffers(trades, favorites, isHidden);
         const { drops, next } = selectPriceDrops(offers, alertPriceStore.load(), Date.now());
         alertPriceStore.save(next);
         if (drops.length > 0) { announce(drops); }
+    }
+
+    function check(): void {
+        const alerting = deps.favoritesStore.getAll().some(favorite => isAlerting(favorite));
+        syncHiddenRefresh(deps.dataLoader, alerting);
+        if (!alerting) { return; }
+        // A hidden shop's price must not alert, also before the hidden shops are read at startup
+        whenHiddenShopsKnown().then(checkOffers).catch((error: unknown) => {
+            console.warn('Failed to check price alerts:', error);
+        });
     }
 
     return { check };
