@@ -50,7 +50,7 @@ Put a name in double quotes (`"emerald"`) for an exact match: it matches Emerald
 
 ## Tech Stack
 
-- **TypeScript 6** with strict mode, checked over all code (app, service worker, tests, scripts, tools, Workers)
+- **TypeScript 7** (the native compiler) with strict mode, checked over all code (app, service worker, tests, scripts, tools, Workers)
 - **Vite 8** for development and builds, with a hand-written service worker
 - **lit-html** for escaped-by-default DOM templates, under a Trusted Types CSP
 - **zod/mini** for runtime schema validation

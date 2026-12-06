@@ -35,7 +35,7 @@ valuation. All of it is validated with the schemas in `types.ts`. On
 | `npm run dev:players` | Dev server that also serves the players Worker (and its stream) locally |
 | `npm run fetch-data` | Download live shop data to `public/data.json` (gitignored) |
 | `npm test` | Unit tests (Vitest: src, tools, workers, scripts) |
-| `npm run typecheck` | Incremental `tsc` over src, tests, features, scripts, tools, workers, plus `src/pwa/tsconfig.json` (service worker) |
+| `npm run typecheck` | Incremental TypeScript 7 `tsc` (`@typescript/native`, ~1 s warm) over src, tests, features, scripts, tools, workers, plus `src/pwa/tsconfig.json` (service worker) |
 | `npm run lint` | oxlint (via `scripts/run-oxlint.ts`) and cached multi-threaded ESLint in parallel; `lint:oxlint`, `lint:eslint`, `lint:fix` |
 | `npm run check:fast` | Push gate (~8 s): typecheck, unit tests, oxlint, stylelint, htmlhint, file names, parse safety |
 | `npm run check` | Full gate, in parallel: typecheck, all linters, knip, file names, lockfile, dependency rules, coverage |
