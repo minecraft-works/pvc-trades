@@ -6,7 +6,7 @@ import { describe, expect, test } from 'vitest';
 import { createTrade } from '../test-fixtures.js';
 import type { DeviationResult } from '../types.js';
 import type { ResultShop } from './result-shops.js';
-import { describeResults, describeResultsTitle, getResultsCenter, type ResultsMapView } from './results-map.js';
+import { describeResults, describeResultsTitle, describeShopTitle, getResultsCenter, type ResultsMapView, viewOfShop } from './results-map.js';
 
 const shop = (x: number, z: number, world: string): ResultShop => ({
     x, z, world, y: 64, shopName: undefined, shopOwner: undefined, best: undefined, tone: 'none',
@@ -56,5 +56,24 @@ describe('describeResultsTitle', () => {
 
     test('says when there is no search, and when the map shows only the first shops', () => {
         expect(describeResultsTitle(view([shop(0, 0, 'world')], { total: 812 }))).toBe('All results: the first 1 of 812 shops');
+    });
+});
+
+describe('describeShopTitle', () => {
+    test('names the shop and its owner, or whichever is known', () => {
+        expect(describeShopTitle({ shopName: 'enchant', shopOwner: 'xNightyy' })).toBe('enchant by xNightyy');
+        expect(describeShopTitle({ shopName: undefined, shopOwner: 'xNightyy' })).toBe('xNightyy');
+        expect(describeShopTitle({ shopName: undefined, shopOwner: undefined })).toBe('Shop');
+    });
+});
+
+describe('viewOfShop', () => {
+    test('shows the shop alone, without deals or the Nearby circle', () => {
+        const alone = shop(100, 50, 'world_nether');
+        const view = viewOfShop(alone);
+        expect(view.shops).toEqual([alone]);
+        expect(view.nearby).toBeUndefined();
+        expect(view.getDeviation(createTrade(1, 1, 'A', 1))).toBeUndefined();
+        expect(getResultsCenter(view, 'the_nether')).toEqual({ tileX: 0, tileZ: 0 });
     });
 });

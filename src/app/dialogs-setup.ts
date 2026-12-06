@@ -50,9 +50,8 @@ export function createShopMap(app: App): ShopMap {
             getConfig: () => getConfig(),
             getShopSummary: (x, y, z, world) => summarizeShopAt(app.dataLoader.getAllTrades(), { x, y, z, world }),
             getOwnerSummary: (player) => summarizeOwner(app.dataLoader.getAllTrades(), player),
-            getShopLocations: () => app.quickSearch.getShopLocations(),
             showShopTrades: (filter) => { app.quickSearch.showShopTrades(filter); },
-            getResultsView: () => getResultsMapView(app),
+            getResultsView: (focus) => getResultsMapView(app, focus),
         });
     });
     const use = (open: (shopMap: Awaited<ReturnType<typeof handler.load>>) => void): void => {
@@ -61,6 +60,7 @@ export function createShopMap(app: App): ShopMap {
     return {
         load: handler.load,
         open: (x, y, z, world) => { use((shopMap) => { shopMap.open(x, y, z, world); }); },
+        openShop: (x, y, z, world) => { use((shopMap) => { shopMap.openShop(x, y, z, world); }); },
         openResults: () => { use((shopMap) => { shopMap.openResults(); }); },
     };
 }

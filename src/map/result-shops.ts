@@ -28,6 +28,37 @@ export interface ResultShops {
     readonly shops: readonly ResultShop[];
     /** All shops in the results */
     readonly total: number;
+    /** The shop at the focus location, if the results have one there (also past the cap) */
+    readonly focused: ResultShop | undefined;
+}
+
+/** A shop's place in the world */
+export type ShopPosition = Pick<ShopLocation, 'x' | 'y' | 'z' | 'world'>;
+
+/**
+ * The key of a shop location
+ * @param position - Shop position
+ * @returns "x,y,z,world" with the world id
+ */
+function positionKey(position: ShopPosition): string {
+    return `${String(position.x)},${String(position.y)},${String(position.z)},${getWorldId(position.world)}`;
+}
+
+/**
+ * A shop of the results map from its group of results
+ * @param group - The shop's first trade and its results
+ * @param group.first - The shop's first trade
+ * @param group.results - The shop's results, in their order
+ * @param getDeviation - A trade's Deal %, if known
+ * @returns The shop with its best deal
+ */
+function toResultShop(
+    { first, results }: { readonly first: Trade; readonly results: readonly FilterResult[] },
+    getDeviation: (trade: Trade) => DeviationResult | undefined,
+): ResultShop {
+    const best = findBestDeal(results, getDeviation);
+    const { x, y, z, world, shopName, shopOwner } = first;
+    return { x, y, z, world, shopName, shopOwner, best, results, tone: toneOf(best) };
 }
 
 /**
@@ -35,7 +66,8 @@ export interface ResultShops {
  * @param results - Results in their shown order
  * @param getDeviation - A trade's Deal %, if known
  * @param maxShops - Most shops to keep (the first ones in the results' order)
- * @returns Shops with their trades and best deal, and how many there were
+ * @param focus - A shop to find among them, e.g. the one of a clicked row
+ * @returns Shops with their trades and best deal, how many there were, and the focused shop
  *
  * @example
  * aggregateResultShops(results, getDeviation, 300).shops[0]?.tone // 'good'
@@ -44,20 +76,30 @@ export function aggregateResultShops(
     results: readonly FilterResult[],
     getDeviation: (trade: Trade) => DeviationResult | undefined,
     maxShops: number,
+    focus?: ShopPosition,
 ): ResultShops {
     const byLocation = new Map<string, { readonly first: Trade; readonly results: FilterResult[] }>();
     for (const result of results) {
-        const { x, y, z, world } = result.trade;
-        const key = `${String(x)},${String(y)},${String(z)},${getWorldId(world)}`;
+        const key = positionKey(result.trade);
         const group = byLocation.get(key);
         if (group) { group.results.push(result); } else { byLocation.set(key, { first: result.trade, results: [result] }); }
     }
-    const shops = [...byLocation.values()].slice(0, maxShops).map(({ first, results: shopResults }): ResultShop => {
-        const best = findBestDeal(shopResults, getDeviation);
-        const { x, y, z, world, shopName, shopOwner } = first;
-        return { x, y, z, world, shopName, shopOwner, best, results: shopResults, tone: toneOf(best) };
-    });
-    return { shops, total: byLocation.size };
+    const groups = [...byLocation.values()];
+    const shops = groups.slice(0, maxShops).map(group => toResultShop(group, getDeviation));
+    const focusIndex = focus ? groups.findIndex(({ first }) => positionKey(first) === positionKey(focus)) : -1;
+    const focusGroup = groups[focusIndex];
+    const focused = shops[focusIndex] ?? (focusGroup && toResultShop(focusGroup, getDeviation));
+    return { shops, focused, total: byLocation.size };
+}
+
+/**
+ * A shop that has none of the results, to show it on the results map anyway
+ * @param shop - Its location, name and owner
+ * @returns The shop without results or deal
+ */
+export function toShopWithoutResults(shop: ShopLocation): ResultShop {
+    const { x, y, z, world, shopName, shopOwner } = shop;
+    return { x, y, z, world, shopName, shopOwner, best: undefined, results: [], tone: 'none' };
 }
 
 /**

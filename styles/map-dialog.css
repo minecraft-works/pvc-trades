@@ -61,7 +61,7 @@
 }
 
 /* Inside the round map, mirroring the shop pill, clear of the player markers on the rim.
-   The results map's title has the same look, at the top. */
+   The title has the same look, at the top. */
 #map-coords,
 #map-title {
     position: absolute;
@@ -139,14 +139,15 @@
 }
 
 /* Other shops: two-tone so they show on any terrain (dark centre on snow,
-   white ring on dark ground). The 16 px marker is the click area. */
+   white ring on dark ground). The 22 px marker is the click area. They don't
+   shrink below full size when zoomed out. */
 .shop-dot-marker .shop-dot {
     position: absolute;
     inset: 3px;
     background: #262626;
     border: 2px solid #fff;
     border-radius: 50%;
-    transform: scale(var(--marker-scale, 1));
+    transform: scale(max(1, var(--marker-scale, 1)));
     transition:
         transform 0.25s cubic-bezier(0, 0, 0.25, 1),
         background-color 0.1s,
@@ -156,12 +157,12 @@
 .shop-dot-marker:hover .shop-dot {
     background: #fff;
     border-color: #262626;
-    transform: scale(calc(var(--marker-scale, 1) * 1.4));
+    transform: scale(calc(max(1, var(--marker-scale, 1)) * 1.4));
 }
 
 /* Results map (ADR-043): a shop's dot takes the colour of its best deal, kept
    inside the white ring and a dark halo so it shows on grass and netherrack
-   alike. The results map's dots also have a bigger marker (22 px). */
+   alike. */
 .shop-dot-marker--good {
     --deal-color: var(--color-good-deal);
 }
@@ -175,15 +176,6 @@
     background: var(--deal-color);
     border-color: #fff;
     box-shadow: 0 0 0 2px #262626;
-}
-
-/* The results map's dots don't shrink below full size when zoomed out */
-#map-dialog.map-dialog--results .shop-dot {
-    transform: scale(max(1, var(--marker-scale, 1)));
-}
-
-#map-dialog.map-dialog--results .shop-dot-marker:hover .shop-dot {
-    transform: scale(calc(max(1, var(--marker-scale, 1)) * 1.4));
 }
 
 /* Shops whose dots would overlap at this zoom: one dot with their count */
@@ -248,29 +240,28 @@
    (grey inside a dark ring), so nobody reads a player as a deal colour of
    the legend; selecting one still gives it the white ring and blue halo
    (:where keeps this rule below the selection's specificity). */
-#map-dialog.map-dialog--results :where(.leaflet-player-marker .player-dot, .player-edge-marker) {
+#map-dialog :where(.leaflet-player-marker .player-dot, .player-edge-marker) {
     background: var(--color-text-subtle);
     border-color: var(--color-bg);
 }
 
-#map-dialog.map-dialog--results .leaflet-player-marker .player-dot {
+#map-dialog .leaflet-player-marker .player-dot {
     inset: 2px;
     border-width: 1px;
     box-shadow: none;
     opacity: 0.6;
 }
 
-#map-dialog.map-dialog--results :is(.leaflet-player-marker, .player-edge-marker):not(:hover, .is-selected) .player-name {
+#map-dialog :is(.leaflet-player-marker, .player-edge-marker):not(:hover, .is-selected) .player-name {
     display: none;
 }
 
-#map-dialog.map-dialog--results .player-edge-marker:not(:hover, .is-selected) {
+#map-dialog .player-edge-marker:not(:hover, .is-selected) {
     opacity: 0.5;
 }
 
 /* What the results map shows, until a shop's pill takes its place */
 #map-title {
-    display: none;
     top: 8%;
     bottom: auto;
     max-width: 66%;
@@ -280,20 +271,12 @@
     overflow-wrap: anywhere;
 }
 
-#map-dialog.map-dialog--results #map-title {
-    display: block;
-}
-
-#map-dialog.map-dialog--results #map-shop-info:not(.hidden) ~ #map-title {
+#map-shop-info:not(.hidden) ~ #map-title {
     display: none;
 }
 
 /* What the colours mean, just under the results map's label */
 .map-legend {
-    display: none;
-}
-
-#map-dialog.map-dialog--results .map-legend {
     position: absolute;
     bottom: 8%;
     left: 50%;

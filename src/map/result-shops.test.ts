@@ -41,6 +41,18 @@ describe('aggregateResultShops', () => {
         expect(shops).toHaveLength(2);
         expect(total).toBe(3);
     });
+
+    test('finds the focused shop among the shops, past the cap, or not at all', () => {
+        const getDeviation = deviations.get.bind(deviations);
+        const within = aggregateResultShops(results, getDeviation, 10, { x: 100, y: 64, z: 0, world: 'world' });
+        expect(within.focused).toBe(within.shops[1]);
+        // The world's spelling doesn't matter
+        const past = aggregateResultShops(results, getDeviation, 2, { x: 200, y: 64, z: 0, world: 'the_nether' });
+        expect(past.shops).not.toContain(past.focused);
+        expect(past.focused?.results.map(result => result.trade.resultName)).toEqual(['Unjudged']);
+        expect(aggregateResultShops(results, getDeviation, 10, { x: 0, y: 65, z: 0, world: 'world' }).focused).toBeUndefined();
+        expect(aggregateResultShops(results, getDeviation, 10).focused).toBeUndefined();
+    });
 });
 
 const shopWith = (percent: number | undefined): ResultShop => {

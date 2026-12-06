@@ -44,7 +44,7 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
         showOnMap: (stop, y) => {
             app.mapOpenedFromCart = true;
             getElement<HTMLDialogElement>(DIALOG_IDS.CART).close();
-            app.shopMapDialog.open(stop.x, y, stop.z, stop.world);
+            app.shopMapDialog.openShop(stop.x, y, stop.z, stop.world);
         },
     });
 

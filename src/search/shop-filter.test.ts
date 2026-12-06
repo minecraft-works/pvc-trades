@@ -5,7 +5,6 @@ import { processTrade } from '../library.js';
 import type { Recipe, Shop, Trade } from '../types.js';
 import {
     buildShopFilterHref,
-    collectShopLocations,
     collectShopSuggestions,
     getRealStock,
     isAdminFilter,
@@ -143,17 +142,6 @@ describe('rankShopSuggestions', () => {
         expect(rankShopSuggestions(suggestions, 'valley', 3).map(s => s.label)).toEqual(['Bluevalley']);
         const ranked = rankShopSuggestions(suggestions, 'val', 3).map(s => s.label);
         expect(ranked).not.toContain('Bluevalley');
-    });
-});
-
-describe('collectShopLocations', () => {
-    test('one entry per location that has something in stock', () => {
-        const locations = collectShopLocations([
-            makeTrade(vendor, 'ELYTRA'),
-            makeTrade(vendor, 'END_ROD'),
-            makeTrade(bank, 'DIAMOND', 0),
-        ]);
-        expect(locations).toEqual([{ x: -1087, y: 65, z: -7251, world: 'World', shopName: 'End Item Vendor', shopOwner: '.aus3z' }]);
     });
 });
 
