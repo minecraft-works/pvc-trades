@@ -126,7 +126,9 @@ different content (`openResults()` in `map/shop-map-dialog.ts`,
   deepest zoom) are listed in a popup to pick from.
 - The **shops are the point**: player markers stack beneath the shop dots
   (and the Nearby origin, which sits on the spawn's admin shops) and shrink
-  to faint dots, named on hover; the rim markers fade too. The shop map and
+  to faint dots, named on hover; the rim markers fade too. Both are a
+  neutral grey in a dark ring, the reverse of a shop dot, so no player reads
+  as a deal colour of the legend. The shop map and
   live navigation keep their players as they were.
 - With Nearby on, the **circle** of its radius and its origin (spawn, or me)
   are drawn.
