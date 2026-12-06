@@ -28,7 +28,7 @@ import { getTradeKey } from '../trade-key.js';
 import type { Trade } from '../types.js';
 import { getItemComponents, type ItemComponent, toBaseUnit } from '../valuation/item-identity.js';
 import { toItemKey } from './bulk-item.js';
-import type { CurrencyConverter } from './bulk-rates.js';
+import { convertCost, type CurrencyConverter, getCostComponents } from './bulk-rates.js';
 
 /** Relative difference below which two costs count as equal */
 const COST_TOLERANCE = 1e-9;
@@ -118,42 +118,6 @@ interface Fill {
     readonly value: number;
     /** Base units still missing; 0 or less once covered (below 0: overshoot) */
     readonly remaining: number;
-}
-
-/**
- * What a trade costs per purchase, per currency in base units
- * @param trade - Trade
- * @returns Merged components, or undefined when a cost item cannot be priced
- */
-function getCostComponents(trade: Readonly<Trade>): readonly ItemComponent[] | undefined {
-    const merged = new Map<string, ItemComponent>();
-    for (const item of trade.item2 ? [trade.item1, trade.item2] : [trade.item1]) {
-        const components = getItemComponents(item);
-        if (!components) { return undefined; }
-        for (const component of components) {
-            const key = component.name.toLowerCase();
-            merged.set(key, { name: component.name, amount: (merged.get(key)?.amount ?? 0) + component.amount });
-        }
-    }
-    return [...merged.values()];
-}
-
-/**
- * Value of a cost in the reference currency
- * @param cost - Cost per currency
- * @param converter - Converter into the reference currency
- * @returns Value and whether any part is an estimate, or undefined when a part has no rate
- */
-function convertCost(cost: readonly ItemComponent[], converter: CurrencyConverter): { readonly value: number; readonly estimated: boolean } | undefined {
-    let value = 0;
-    let estimated = false;
-    for (const component of cost) {
-        const converted = converter.convert(component.name, component.amount);
-        if (!converted) { return undefined; }
-        value += converted.value;
-        estimated ||= converted.estimated;
-    }
-    return { value, estimated };
 }
 
 /**
@@ -403,8 +367,23 @@ const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text
  * @returns The trades that sell it, alone or as the only contents of a shulker box, in base units
  */
 export function findItemTrades(trades: readonly Trade[], item: string): readonly Trade[] {
-    const key = toBaseKey(item);
-    return trades.filter(trade => getUnitsOf(trade, key) > 0);
+    return findTradesSelling(trades, [item]);
+}
+
+/**
+ * The trades that sell any of some items, in stock or not, in one pass over
+ * the trades: what a plan for a list of needs can draw on
+ * @param trades - All trades
+ * @param items - The items by valuation name, display name or Minecraft id
+ * @returns The trades that sell one of them, alone or as the only contents of a shulker box, in base units
+ */
+export function findTradesSelling(trades: readonly Trade[], items: readonly string[]): readonly Trade[] {
+    const keys = new Set(items.map(item => toBaseKey(item)));
+    return trades.filter((trade) => {
+        const components = getItemComponents(trade.resultItem);
+        const [only] = components ?? [];
+        return components?.length === 1 && only !== undefined && only.amount > 0 && keys.has(toItemKey(only.name));
+    });
 }
 
 /**

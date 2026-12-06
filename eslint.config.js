@@ -440,7 +440,8 @@ export default tseslint.config(
             'src/trade-key.ts',
             'src/bulk/bulk-item.ts',
             'src/bulk/bulk-plan.ts',
-            'src/bulk/bulk-rates.ts'
+            'src/bulk/bulk-rates.ts',
+            'src/bulk/cheaper-cart.ts'
         ],
         rules: {
             'functional/immutable-data': 'off',

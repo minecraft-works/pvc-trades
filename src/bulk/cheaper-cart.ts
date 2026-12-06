@@ -1,0 +1,337 @@
+/**
+ * Cheaper cart (ADR-041 section 6): the trades a user put in the cart one by
+ * one, compared with the cheapest way to get the same items. Pure.
+ *
+ * The cart becomes a list of needs: per item (valuation name in base units,
+ * so a Diamond block line counts 9 Diamond) the amount its lines receive.
+ * The bulk buy planner (bulk-plan.ts) plans them all at once, sharing the
+ * shops' piles, and each item's plan is compared with what its cart lines
+ * cost, both in one reference currency (bulk-rates.ts). An item's lines are
+ * swapped for its plan when the plan is clearly cheaper and gets as much, or
+ * when some lines cannot be made in full any more (sold out, chest full,
+ * gone from the shop) and the plan gets more.
+ *
+ * @module bulk/cheaper-cart
+ */
+
+import { isTradable } from '../library.js';
+import { isAdminShop } from '../search/shop-filter.js';
+import { getTradeKey } from '../trade-key.js';
+import type { CartItem, Trade } from '../types.js';
+import { getItemComponents, type ItemComponent } from '../valuation/item-identity.js';
+import { BASE_CURRENCY } from '../valuation/valuation-model.js';
+import { toItemKey } from './bulk-item.js';
+import { type BulkNeed, type BulkNeedPlan, type BulkPlanLine, findTradesSelling, planBulkPurchase } from './bulk-plan.js';
+import { convertCost, createCurrencyConverter, type CurrencyConverter, getCostComponents, rankReferenceCurrencies, type RateSource } from './bulk-rates.js';
+
+/** When a cheaper plan is worth suggesting */
+export const CHEAPER_CART = {
+    /** Smallest saving, as a share of what the item's cart lines cost */
+    MIN_SAVING_SHARE: 0.05,
+    /** Smallest saving in the reference currency: less than one item of it saves nothing at the counter */
+    MIN_SAVING: 1,
+} as const;
+
+/** An item the cart buys */
+export interface CartNeed extends BulkNeed {
+    /** The cart lines that buy it (quantity above 0), in cart order */
+    readonly lines: readonly CartItem[];
+}
+
+/** What some trades cost */
+export interface CostSummary {
+    /** Per currency, in base units */
+    readonly totals: readonly ItemComponent[];
+    /** In the reference currency; undefined when a cost has no rate */
+    readonly value: number | undefined;
+    /** Some rate is an estimate ("≈") */
+    readonly estimated: boolean;
+}
+
+/** An item's cart lines and the plan that would replace them */
+export interface CartSwap {
+    /** Valuation name of the item, in base units */
+    readonly name: string;
+    /** Base units the cart lines receive */
+    readonly wanted: number;
+    readonly current: CostSummary & {
+        readonly lines: readonly CartItem[];
+        /** Lines that cannot be made in full now: sold out, chest full, gone, or less stock than the quantity */
+        readonly unavailable: number;
+        /** Base units those lines cannot deliver now */
+        readonly shortfall: number;
+    };
+    readonly suggested: CostSummary & {
+        readonly lines: readonly BulkPlanLine[];
+        readonly received: number;
+        readonly shortfall: number;
+    };
+    /** `current.value − suggested.value`; undefined when the cart lines' cost has no rate */
+    readonly saving: number | undefined;
+    /** The swap replaces lines that cannot be made in full and gets more */
+    readonly fixes: boolean;
+    /** Change in the cart's stops (shops to visit) when only this swap is made */
+    readonly stopChange: number;
+}
+
+/** A cheaper (or buyable) cart for the same items */
+export interface CheaperCart {
+    /** Reference currency in base units */
+    readonly reference: string;
+    readonly swaps: readonly CartSwap[];
+    /** What all swaps together save in the reference currency (below 0 when fixing costs more) */
+    readonly saving: number;
+    /** That saving as a share of what the cart costs */
+    readonly savingShare: number;
+    /** Some value behind the saving is an estimate */
+    readonly estimated: boolean;
+    /** Cart lines the swaps replace because they cannot be made in full */
+    readonly unavailable: number;
+    /** The cart's stops before and after all swaps */
+    readonly stops: { readonly before: number; readonly after: number };
+}
+
+/** What the comparison reads */
+export interface CheaperCartInput {
+    /** The cart */
+    readonly items: readonly CartItem[];
+    /** All current trades */
+    readonly trades: readonly Trade[];
+    /** The current trade with a trade key (stock and chest of now), undefined when it is gone */
+    readonly getTrade: (key: string) => Trade | undefined;
+    /** Exchange rates of the current shop data */
+    readonly rates: RateSource;
+    /** Trades never to suggest, e.g. of shops the user hid */
+    readonly isExcluded?: ((trade: Trade) => boolean) | undefined;
+}
+
+/**
+ * The item a trade gives, as the planner counts it
+ * @param trade - Trade
+ * @returns Valuation name and base units per purchase, or undefined for a mix or an unnamed item
+ */
+function getResultUnits(trade: Readonly<Trade>): ItemComponent | undefined {
+    const components = getItemComponents(trade.resultItem);
+    const [only] = components ?? [];
+    return components?.length === 1 && only && only.amount > 0 ? only : undefined;
+}
+
+/**
+ * Turn a cart into needs: per item, the base units its lines receive
+ * (quantity × units per purchase). Lines that give a mix (a shulker box of
+ * several items) or an item without a name are left out, and so are lines
+ * of quantity 0.
+ * @param items - The cart
+ * @returns One need per item, in the order the items first appear
+ *
+ * @example
+ * getCartNeeds([{ trade: diamondBlockForEmeralds, quantity: 2 }]); // [{ item: 'Diamond', amount: 18, lines: [...] }]
+ */
+export function getCartNeeds(items: readonly CartItem[]): readonly CartNeed[] {
+    const needs = new Map<string, { item: string; amount: number; lines: CartItem[] }>();
+    for (const line of items) {
+        const units = line.quantity > 0 ? getResultUnits(line.trade) : undefined;
+        if (!units) { continue; }
+        const key = toItemKey(units.name);
+        const need = needs.get(key) ?? { item: units.name, amount: 0, lines: [] };
+        need.amount += line.quantity * units.amount;
+        need.lines.push(line);
+        needs.set(key, need);
+    }
+    return [...needs.values()];
+}
+
+/**
+ * The cart's stops: the shops with a line of quantity above 0
+ * @param items - The cart
+ * @returns Number of distinct shop locations
+ */
+export function countStops(items: readonly CartItem[]): number {
+    return new Set(items.filter(item => item.quantity > 0).map(({ trade }) => `${trade.x},${trade.y},${trade.z},${trade.world}`)).size;
+}
+
+/**
+ * Purchases a cart line can make now
+ * @param line - Cart line
+ * @param getTrade - Current trade by key
+ * @returns Purchases within the current stock; 0 when sold out, the chest is full or the trade is gone
+ */
+function purchasesNow(line: Readonly<CartItem>, getTrade: CheaperCartInput['getTrade']): number {
+    const live = getTrade(getTradeKey(line.trade));
+    if (!live || !isTradable(live)) { return 0; }
+    return isAdminShop(live) ? line.quantity : Math.min(line.quantity, live.stock);
+}
+
+/**
+ * Totals per currency of costs paid some number of times
+ * @param costs - Each cost per currency, and how often it is paid
+ * @returns Totals per currency, in order of first appearance
+ */
+function sumCosts(costs: readonly (readonly [readonly ItemComponent[], number])[]): readonly ItemComponent[] {
+    const totals = new Map<string, ItemComponent>();
+    for (const [cost, times] of costs) {
+        for (const component of cost) {
+            const key = component.name.toLowerCase();
+            totals.set(key, { name: component.name, amount: (totals.get(key)?.amount ?? 0) + component.amount * times });
+        }
+    }
+    return [...totals.values()];
+}
+
+/**
+ * What cart lines cost
+ * @param lines - Cart lines
+ * @param converter - Converter into the reference currency
+ * @returns Totals, value and whether it is an estimate
+ */
+function costOfLines(lines: readonly CartItem[], converter: CurrencyConverter): CostSummary {
+    const costs: (readonly [readonly ItemComponent[], number])[] = [];
+    let value: number | undefined = 0;
+    let estimated = false;
+    for (const { trade, quantity } of lines) {
+        const cost = getCostComponents(trade);
+        const converted = cost && convertCost(cost, converter);
+        if (cost) { costs.push([cost, quantity]); }
+        value = converted && value !== undefined ? value + converted.value * quantity : undefined;
+        estimated ||= converted?.estimated ?? false;
+    }
+    return { value, estimated, totals: sumCosts(costs) };
+}
+
+/**
+ * What plan lines cost
+ * @param lines - Plan lines
+ * @returns Totals, value and whether it is an estimate
+ */
+function costOfPlan(lines: readonly BulkPlanLine[]): CostSummary & { readonly value: number } {
+    return {
+        totals: sumCosts(lines.map(line => [line.costPerPurchase, line.purchases] as const)),
+        value: lines.reduce((sum, line) => sum + line.valuePerPurchase * line.purchases, 0),
+        estimated: lines.some(line => line.estimated),
+    };
+}
+
+/**
+ * Whether a swap is worth suggesting: it fixes lines that cannot be made, or
+ * it gets as much as the lines (all of it) for clearly less
+ * @param swap - The swap
+ * @returns True to suggest it
+ */
+function isWorthIt(swap: CartSwap): boolean {
+    if (swap.fixes) { return true; }
+    const { current, saving } = swap;
+    if (current.shortfall > 0 || swap.suggested.shortfall > 0 || saving === undefined || current.value === undefined) { return false; }
+    return saving >= CHEAPER_CART.MIN_SAVING && saving >= CHEAPER_CART.MIN_SAVING_SHARE * current.value;
+}
+
+/**
+ * Replace the cart lines of some items with their plans. A plan's trades
+ * take the place of the item's first line, in plan order, with their
+ * purchases as quantities; the other lines keep their order. Returns new
+ * cart items: the input stays as it is, so it can restore the cart (Undo).
+ * @param items - The cart
+ * @param swaps - Swaps to make
+ * @returns The new cart
+ *
+ * @example
+ * cartStore.replaceAll(applySwaps(cartStore.items, cheaper.swaps));
+ */
+export function applySwaps(items: readonly CartItem[], swaps: readonly CartSwap[]): readonly CartItem[] {
+    let cart: readonly CartItem[] = items.map(({ trade, quantity }) => ({ trade, quantity }));
+    for (const swap of swaps) {
+        const removed = new Set(swap.current.lines.map(line => getTradeKey(line.trade)));
+        const added = swap.suggested.lines.map(line => ({ trade: line.trade, quantity: line.purchases }));
+        const addedKeys = new Set(added.map(line => getTradeKey(line.trade)));
+        const next: CartItem[] = [];
+        let inserted = false;
+        for (const item of cart) {
+            const key = getTradeKey(item.trade);
+            if (removed.has(key) && !inserted) {
+                next.push(...added);
+                inserted = true;
+            }
+            if (!removed.has(key) && !addedKeys.has(key)) { next.push(item); }
+        }
+        cart = inserted ? next : [...next, ...added];
+    }
+    return cart;
+}
+
+/** What comparing an item's lines with its plan reads */
+interface SwapContext {
+    readonly converter: CurrencyConverter;
+    readonly input: CheaperCartInput;
+    /** The cart's stops as it is */
+    readonly stops: number;
+}
+
+/**
+ * Compare an item's cart lines with its plan
+ * @param need - The item's need and lines
+ * @param plan - The planner's plan for it
+ * @param context - Converter, current trades and the cart
+ * @returns The swap, whether worth it or not
+ */
+function toSwap(need: CartNeed, plan: BulkNeedPlan, context: SwapContext): CartSwap {
+    let covered = 0;
+    let unavailable = 0;
+    for (const line of need.lines) {
+        const purchases = purchasesNow(line, context.input.getTrade);
+        if (purchases < line.quantity) { unavailable++; }
+        covered += purchases * (getResultUnits(line.trade)?.amount ?? 0);
+    }
+    const shortfall = Math.max(0, need.amount - covered);
+    const current = { ...costOfLines(need.lines, context.converter), lines: need.lines, unavailable, shortfall };
+    const suggested = { ...costOfPlan(plan.lines), lines: plan.lines, received: plan.received, shortfall: plan.shortfall };
+    const swap: CartSwap = {
+        current, suggested,
+        name: need.item,
+        wanted: need.amount,
+        saving: current.value === undefined ? undefined : current.value - suggested.value,
+        fixes: shortfall > 0 && plan.shortfall < shortfall,
+        stopChange: 0,
+    };
+    return { ...swap, stopChange: countStops(applySwaps(context.input.items, [swap])) - context.stops };
+}
+
+/**
+ * Find a cheaper cart for the same items: plan every item of the cart at
+ * once (cheapest, sharing the shops' stock, ADR-041) and keep the plans that
+ * are clearly cheaper ({@link CHEAPER_CART}) and get as much, or that
+ * replace lines which cannot be made in full any more
+ * @param input - The cart, the current trades and exchange rates
+ * @returns The swaps worth making, or undefined when there are none
+ *
+ * @example
+ * const cheaper = findCheaperCart({ items: cartStore.items, trades, getTrade, rates });
+ * cheaper?.saving; // 14, in cheaper.reference
+ */
+export function findCheaperCart(input: CheaperCartInput): CheaperCart | undefined {
+    const needs = getCartNeeds(input.items);
+    if (needs.length === 0) { return undefined; }
+    const cartTrades = needs.flatMap(need => need.lines.map(line => input.getTrade(getTradeKey(line.trade)) ?? line.trade));
+    const reference = rankReferenceCurrencies(cartTrades, input.rates)[0] ?? BASE_CURRENCY;
+    const converter = createCurrencyConverter(input.rates, reference);
+    const { isExcluded } = input;
+    const selling = findTradesSelling(input.trades, needs.map(need => need.item));
+    const offers = isExcluded ? selling.filter(trade => !isExcluded(trade)) : selling;
+    const plan = planBulkPurchase(needs, offers, converter);
+    const context: SwapContext = { converter, input, stops: countStops(input.items) };
+    const swaps = needs.flatMap((need, index) => {
+        const planned = plan.needs[index];
+        const swap = planned && toSwap(need, planned, context);
+        return swap && isWorthIt(swap) ? [swap] : [];
+    });
+    if (swaps.length === 0) { return undefined; }
+
+    const cartValue = needs.reduce((sum, need) => sum + (costOfLines(need.lines, converter).value ?? 0), 0);
+    const saving = swaps.reduce((sum, swap) => sum + (swap.saving ?? 0), 0);
+    return {
+        swaps, saving,
+        reference: converter.reference,
+        savingShare: cartValue > 0 ? saving / cartValue : 0,
+        estimated: swaps.some(swap => swap.current.estimated || swap.suggested.estimated),
+        unavailable: swaps.reduce((sum, swap) => sum + (swap.fixes ? swap.current.unavailable : 0), 0),
+        stops: { before: context.stops, after: countStops(applySwaps(input.items, swaps)) },
+    };
+}

@@ -22,6 +22,7 @@ A web application for viewing and analyzing Minecraft shop trades with exchange 
 - **Shops and Owners**: The shop's name and owner appear on the map, in the route and in the cart (not in the trade table). The map also shows every other shop with stock as a dot; hover for its name, click to select it. Pick a shop or player from the Buying menu, or use "All N trades →" on the map, to see only that shop's trades; the filter is kept in the URL (`?owner=…&shop=…`), so a shop can be shared as a link
 - **Flip Finder**: The **Flips** tab of the exchange-rates dialog (💱) lists items you can buy at one shop and sell to another player's shop for more, with the profit per trip; "Add both to cart" plans the route
 - **Buy in Bulk**: Right-click a trade (or long-press it) and pick **Buy in bulk…** to say how many you need, in items, stacks or shulker boxes: the planner picks the cheapest offers in any currency (compared through the exchange rates, ≈ where a rate is only an estimate), within stock and in whole trades, says what is short, and **Add all to cart** sets the cart for the Route tab. See [ADR-041](docs/adr/041-bulk-buy-planner.md)
+- **Cheaper Cart**: Add trades to the cart one by one as usual; when the same items cost clearly less elsewhere (5 % and at least one unit of the cart's currency), or a trade in the cart is sold out or its chest is full, the Cart tab says so in one line ("Cheaper cart: save 64 Emerald (−50 %)"). **Review** shows per item the current and suggested shops and costs, with **Use** per item or **Use cheaper cart** for all, and Undo. See [ADR-041](docs/adr/041-bulk-buy-planner.md)
 - **Price Alerts**: Every watched item alerts when its cheapest offer drops by 5% or more ("Elytra dropped 15% from 13 to 11 Diamond at Sky Shop"), also as a system notification while the tab is in the background if you enable them; turn an item's bell off to silence it. See [ADR-035](docs/adr/035-watchlist-drop-alerts.md)
 - **Price History**: The trade details show the item's median price over the last 30 days and how it moved over the last hour, 24 hours and 7 days. Trades whose price moved at least 3 % since the previous hourly snapshot get a small arrow with the change after the item name (▼12% cheaper, ▲4% dearer) that opens the chart. See [ADR-029](docs/adr/029-price-history.md)
 - **New Trades**: Trades that appeared in the last 24 hours are marked 🆕 and the "New (24 h)" filter lists them; the same on every device and after a reload, from the hourly history. See [ADR-034](docs/adr/034-new-trades-24h.md)
@@ -281,7 +282,7 @@ history stays hidden and telemetry reports are dropped while those Workers answe
 - [ADR-038: Shops with a Full Chest](docs/adr/038-full-chests.md)
 - [ADR-039: Valibot for Runtime Validation](docs/adr/039-valibot-runtime-validation.md)
 - [ADR-040: Workers Edge Caching, Compatibility Date and Logs](docs/adr/040-workers-edge-cache-and-logs.md)
-- [ADR-041: Bulk Buy Planner](docs/adr/041-bulk-buy-planner.md)
+- [ADR-041: Bulk Buy Planner and Cheaper Cart](docs/adr/041-bulk-buy-planner.md)
 
 ## Troubleshooting
 

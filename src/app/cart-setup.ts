@@ -17,10 +17,14 @@ import { navigationStore } from '../stores/index.js';
 import type { App } from './app.js';
 import { restoreActiveTab } from './cart-tabs.js';
 import { getElement } from './dom.js';
+import { loadOnce } from './load-once.js';
 import { shareCartClicked } from './share-setup.js';
 
 /** Time the clear-cart button waits for a confirming second click */
 const CLEAR_CART_CONFIRM_MS = 4000;
+
+/** The cheaper cart notice (ADR-041), loaded when the cart first opens */
+const loadCheaperCart = loadOnce(() => import('./cheaper-cart.js'));
 
 /**
  * Create the cart dialog handler
@@ -48,6 +52,7 @@ export function openCartDialog(app: App, restoreTab: boolean): void {
         app.cart.renderCartDialog();
         if (restoreTab) { restoreActiveTab(app); }
     });
+    loadCheaperCart().then(({ showCheaperCart }) => { showCheaperCart(app); }).catch(() => { /* the cart works without it; tried again on the next opening */ });
 }
 
 /**

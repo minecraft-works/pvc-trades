@@ -25,7 +25,7 @@ import { BASE_CURRENCY } from '../valuation/valuation-model.js';
 import { type AmountUnit, type BulkItem, SHULKER_BOX_SLOTS, toItemCount } from './bulk-item.js';
 import { type BulkPlan, findItemTrades, planBulkPurchase } from './bulk-plan.js';
 import { planTemplate } from './bulk-plan-view.js';
-import { createCurrencyConverter, rankReferenceCurrencies,type RateSource } from './bulk-rates.js';
+import { createCurrencyConverter, NO_RATES, rankReferenceCurrencies, type RateSource } from './bulk-rates.js';
 
 const DIALOG_ID = 'bulk-dialog';
 
@@ -44,18 +44,6 @@ export interface BulkDialog {
     /** Open the dialog for an item */
     readonly open: (item: BulkItem) => void;
 }
-
-/** No rate at all */
-function noRate(): undefined {
-    // Nothing to quote before the first data load
-}
-
-/** Rates when there are none yet: only costs in the reference currency itself can be compared */
-const NO_RATES: RateSource = {
-    currencies: { currencies: [], quote: noRate },
-    tightRates: new Map(),
-    getValue: noRate,
-};
 
 interface State {
     readonly item: BulkItem;
