@@ -27,7 +27,7 @@ nothing it serves does not prompt users. (Nothing in the bundle may come from
 the commit: telemetry derives its build id at runtime from the content hash in
 the main chunk's file name, `src/telemetry/build-id.ts`, so a docs-only commit
 produces an identical `dist/`.) The service worker has its own
-`tsconfig.sw.json` (WebWorker types); `npm run typecheck` runs both.
+`src/pwa/tsconfig.json` (WebWorker types); `npm run typecheck` runs both.
 
 **Allow-list routing** (`src/pwa/sw-routes.ts`, pure, unit tested). Only GET
 requests of three kinds are answered:

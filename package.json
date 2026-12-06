@@ -17,7 +17,7 @@
     "test:spec": "playwright test --project=chromium-spec",
     "test:e2e:pwa": "playwright test --config playwright.pwa.config.ts",
     "test:mutation": "stryker run",
-    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/tsbuildinfo && tsc -p tsconfig.sw.json --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/tsbuildinfo-sw",
+    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/tsbuildinfo && tsc -p src/pwa/tsconfig.json --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/tsbuildinfo-sw",
     "lint": "run-p -l --aggregate-output --continue-on-error lint:oxlint lint:eslint",
     "lint:oxlint": "tsx scripts/run-oxlint.ts",
     "lint:eslint": "eslint --cache --cache-location node_modules/.cache/eslint/ --concurrency=auto \"src/**/*.ts\" \"scripts/**/*.ts\" \"tests/**/*.ts\" \"features/**/*.ts\" \"tools/**/*.ts\" \"workers/**/*.ts\"",
