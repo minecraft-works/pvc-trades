@@ -3,6 +3,7 @@
 ## Status
 **Implemented** - 2024. **Revised** 2026-11: the `virtual-scroller` package was
 replaced by an in-house list (`src/rendering/virtual-list.ts`), see ADR-021.
+**Revised** 2026-12: Accessibility section (roving tab stop, keyboard reach).
 
 ## Context
 
@@ -26,8 +27,7 @@ inner scroll container), so the sticky search bar and header stay simple.
   are not rendered, so the page height and scrollbar stay correct.
 - On scroll (once per animation frame) rows that leave the range are removed
   and new ones are added at the edges. Rows that stay in range are kept, so a
-  focused row keeps focus and arrow-key navigation (`main.ts`) can move to the
-  next sibling row.
+  focused row keeps focus (see Accessibility below).
 - `setItems()` re-creates the visible rows (row content depends on cart,
   favourites and deviation state); `destroy()` removes rows, padding and
   listeners, used when a search has no results.
@@ -54,4 +54,57 @@ control.
   padding from the real positions; keep row content single-line (the Playwright
   spec `tests/virtual-scroll.spec.ts` checks consistent row heights).
 - Behaviour is covered by `tests/virtual-scroll.spec.ts` (DOM row count,
-  padding, scroll in both directions, search integration, empty results).
+  padding, scroll in both directions, search integration, empty results); `tests/grid-a11y.spec.ts` covers accessibility.
+
+## Accessibility
+
+The list is the body of an ARIA grid (`#table-container`, `role="grid"`,
+`aria-multiselectable`): the header is row 1, `#results` is the row group.
+
+- **Position:** the grid's `aria-rowcount` is the number of results plus the
+  header; every rendered row has `role="row"` and `aria-rowindex` (results are
+  rows 2 and up). Assistive technology therefore reports "row 342 of 501"
+  although only about 40 rows exist.
+- **Row focus code, loaded on demand:** the bundle budget has no room for more
+  in the initial chunk, so `src/rendering/virtual-list-focus.ts` is loaded (ADR-021)
+  the first time a row gets the focus (`app/trade-rows.ts`). The list itself
+  knows nothing of it: the module reads `aria-rowindex`, the grid's
+  `aria-rowcount` and the `--row-height` property, and watches the rows with a
+  `MutationObserver`.
+- **One tab stop** (roving tabindex): once loaded, only the current row and the
+  buttons inside it are in the tab order; the other rows have `tabindex="-1"`.
+  Tab enters the grid once and leaves it again. The current row is the one that
+  last had focus (an edge row while that one is not rendered). Until the module
+  has loaded, which takes a moment after the first Tab into the grid, every row
+  is a tab stop.
+- **Keys on a row:** ↑/↓ move to the neighbouring row (the overscan keeps it
+  rendered while the focus scrolls the list), Shift+↑/↓ extend the selection,
+  Esc (or ↑ on the top row) returns to the search field, Enter opens the map.
+  Page Up/Down (10 rows), Home and End are handled by the loaded module: when the
+  target row is not rendered it scrolls the page there, waits for the list's
+  next frame and focuses the row, so a row far down is reachable by keyboard
+  although it was not in the DOM.
+- **Focus survives recycling:** when the focused row is removed (rows re-created
+  by `setItems()`, or scrolled out of range) the module moves the focus to the
+  row with the same index, or the nearest rendered one, without scrolling.
+  Chrome sends `focusout` for the removed row too, so a `focusout` only counts
+  when the row is still in the DOM a microtask later.
+- **Announcements:** `#results-status` (`role="status"`, visually hidden) says
+  "N trades found" after every search; the empty state is a real row.
+- **No transitions on the list:** `#results` has `transition-property: none`.
+  With reduced motion (and in the tests) every property otherwise gets a 0.01 ms
+  transition, so the new padding applied a frame late and focusing a far row did
+  not scroll to it.
+- Axe finds nothing on the page, the grid or the dialogs, and
+  `tests/grid-a11y.spec.ts` also checks the row attributes, the tab stop and the
+  keyboard reach of a far row.
+
+### Known limitation
+
+Rows outside the window do not exist, so a screen reader's browse mode cannot
+read them and the browser's find-in-page (Ctrl+F) does not see them. This is
+inherent to windowing. Mitigations: the search fields narrow the list to what
+matters (the status announces the count), the keyboard moves through every row
+(Home/End/Page keys render the target), and `aria-rowcount`/`aria-rowindex` tell
+where a row sits among all of them. A "show everything" mode was not added: the
+cost of rendering ~7,000 rows is what this decision avoids.

@@ -64,6 +64,13 @@ export function setupTradeRows(app: App): void {
     });
 
     results.addEventListener('keydown', (event) => { handleRowKeydown(app, event); });
+
+    // The roving tab stop and the Home/End/Page keys are loaded when a row first gets the focus
+    results.addEventListener('focusin', () => {
+        import('../rendering/virtual-list-focus.js').then((module) => { module.manageRowFocus(results); }).catch((error: unknown) => {
+            console.warn('Row focus failed:', error);
+        });
+    }, { once: true });
 }
 
 /**
