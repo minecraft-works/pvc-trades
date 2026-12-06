@@ -231,6 +231,7 @@ export const SELECTORS = {
 /** Dialog element IDs (without #) */
 export const DIALOG_IDS = {
     CART: 'cart-dialog',
+    HELP: 'help-dialog',
     MAP: 'map-dialog',
     MATRIX: 'matrix-dialog',
     NAV: 'nav-dialog',

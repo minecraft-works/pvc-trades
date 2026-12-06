@@ -120,13 +120,13 @@ export function createTableHeader(deps: TableHeaderDeps): TableHeader {
         header.setAttribute('role', 'row');
         replaceContent(header, html`
             <span class="col fav-col-header" role="columnheader" tabindex="0" title="Show only watchlist items">★</span>
-            <span class="col header amt" role="columnheader" tabindex="0" data-col="result-amt" data-label="#" aria-label="Item amount">#</span>
-            <span class="col header" role="columnheader" tabindex="0" data-col="result-name" data-label="Item">Item</span>
-            <span class="col header amt" role="columnheader" tabindex="0" data-col="cost-amt" data-label="#" aria-label="Cost amount">#</span>
-            <span class="col header" role="columnheader" tabindex="0" data-col="cost-name" data-label="Cost">Cost</span>
-            <span class="col header dev-header" role="columnheader" tabindex="0" data-col="dev" data-label="Deal" title="Price compared with other shops (negative is cheaper)">Deal</span>
-            <span class="col header stock-header" role="columnheader" tabindex="0" data-col="stock" data-label="Stock">Stock</span>
-            <span class="col header distance-header" role="columnheader" tabindex="0" data-col="distance" data-label="Dist" title="Overworld distance from 0, 0 (Nether shops: their coordinates ×8)">Dist</span>
+            <span class="col header amt" role="columnheader" tabindex="0" data-col="result-amt" data-label="#" aria-label="Item amount" title="How many you get per trade">#</span>
+            <span class="col header" role="columnheader" tabindex="0" data-col="result-name" data-label="Item" title="What you get">Item</span>
+            <span class="col header amt" role="columnheader" tabindex="0" data-col="cost-amt" data-label="#" aria-label="Cost amount" title="How many you pay per trade">#</span>
+            <span class="col header" role="columnheader" tabindex="0" data-col="cost-name" data-label="Cost" title="What you pay">Cost</span>
+            <span class="col header dev-header" role="columnheader" tabindex="0" data-col="dev" data-label="Deal" title="Price against the median of other shops selling the item for the same currency: − cheaper (green), + dearer (orange), ≈ estimate, — too few shops">Deal</span>
+            <span class="col header stock-header" role="columnheader" tabindex="0" data-col="stock" data-label="Stock" title="How many are left to buy (∞ admin shop; struck through: chest full)">Stock</span>
+            <span class="col header distance-header" role="columnheader" tabindex="0" data-col="distance" data-label="Dist" title="Overworld blocks from 0, 0 (Nether coordinates count ×8)">Dist</span>
             <span class="col cart-col-header" role="columnheader" tabindex="0" title="Show only trades in cart">${icon('cart')}<span class="visually-hidden">Cart</span></span>
         `);
         bindToggles(header);
