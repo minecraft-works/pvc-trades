@@ -84,6 +84,19 @@ function enchantSignature(item: Readonly<Item>): string {
     return ` [${parts.join(', ')}]`;
 }
 
+/** A lore line of a filled shulker box naming one stack in it, e.g. "- 64x DIAMOND" */
+const SHULKER_CONTENT_LINE: Readonly<RegExp> = /-\s*(?<quantity>\d+)x\s+(?<item>.+)/i;
+
+/**
+ * Whether a lore line of a filled shulker box names a stack in it; those lines
+ * are what {@link parseShulkerContents} reads
+ * @param line - Lore line
+ * @returns True for a contents line
+ */
+export function isShulkerContentLine(line: string): boolean {
+    return SHULKER_CONTENT_LINE.test(line);
+}
+
 /**
  * Parse shulker box lore to extract contained items and quantities.
  *
@@ -96,9 +109,8 @@ function enchantSignature(item: Readonly<Item>): string {
  */
 export function parseShulkerContents(lore: readonly string[]): Readonly<ShulkerParseResult> {
     const counts: Record<string, number> = {};
-    const shulkerRegex = /-\s*(?<quantity>\d+)x\s+(?<item>.+)/i;
     for (const line of lore) {
-        const match = shulkerRegex.exec(line);
+        const match = SHULKER_CONTENT_LINE.exec(line);
         if (match?.groups?.['quantity'] && match.groups['item']) {
             const amt = Number.parseInt(match.groups['quantity'], 10);
             const item = match.groups['item'].trim();

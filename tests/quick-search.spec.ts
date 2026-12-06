@@ -795,7 +795,8 @@ test.describe('Shulker box costs', () => {
 
         const details = page.locator('#trade-details-content');
         await expect(details.locator('.trade-detail-contents')).toHaveText('Contains 1728× Stone');
-        await expect(details.locator('.trade-detail-lore-line')).toHaveText(['- 64x STONE ×27']);
+        // The contents line says it all: the lore it was read from is not repeated
+        await expect(details.locator('.trade-detail-lore-line')).toHaveCount(0);
     });
 
     test('Paying search finds shulker contents', async ({ page }) => {

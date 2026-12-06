@@ -20,6 +20,13 @@ Feature: Trade Details Popover
     And the dialog title should be "Item Details"
     And I should see the cost item name
 
+  @trade-details @shulker
+  Scenario: A shulker box lists its contents once, each linked to the wiki
+    When I open the details of the shulker box trade
+    Then the details should say it contains "128× Diamond, 64× Emerald"
+    And each content should link to its Minecraft Wiki page
+    And the details should not repeat the contents as lore lines
+
   @trade-details @close
   Scenario: Close button closes the trade details dialog
     When I click on the result name of a trade
