@@ -358,7 +358,8 @@ mark {
 
 
 
-/* Help, exchange rates, watchlist and cart buttons: dimmed line icons, brighter on hover */
+/* Results map, help, exchange rates, watchlist and cart buttons: dimmed line icons, brighter on hover */
+#open-results-map,
 #open-help,
 #open-matrix,
 #open-watchlist,
@@ -366,6 +367,7 @@ mark {
     opacity: 0.6;
 }
 
+#open-results-map:hover,
 #open-help:hover,
 #open-matrix:hover,
 #open-watchlist:hover,

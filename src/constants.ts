@@ -105,6 +105,8 @@ export const STORAGE_KEYS = {
     RECENT_SEARCHES: 'shop-trades-recent-searches',
     /** Shops and owners hidden from the results (stores/hidden-shops-store.ts) */
     HIDDEN_SHOPS: 'shop-trades-hidden-shops',
+    /** Where the player named in NAV_PLAYER was last seen, for the Nearby filter while they are offline (ADR-043) */
+    MY_LAST_POSITION: 'shop-trades-my-last-position',
 } as const;
 
 /**
@@ -179,6 +181,30 @@ export const RECENT_SEARCHES = {
     SETTLE_MS: 4000,
     /** A search that only adds letters to the newest entry this soon after it replaces it ("ely" → "elytra") */
     REFINE_WINDOW_MS: 30_000,
+} as const;
+
+/** The Nearby filter and the distance origin (ADR-043) */
+export const NEARBY = {
+    /** Radii the Nearby menu offers, in overworld blocks */
+    RADII: [250, 500, 1000, 2000, 5000],
+    /** Radius of a Nearby filter picked without one */
+    DEFAULT_RADIUS: 1000,
+    /** Largest radius a link may ask for */
+    MAX_RADIUS: 100_000,
+    /** Live positions re-run the search at most this often */
+    UPDATE_MS: 5000,
+    /** A live position closer than this to the last one used doesn't re-run the search */
+    MIN_MOVE_BLOCKS: 16,
+} as const;
+
+/** The results map (ADR-043) */
+export const RESULTS_MAP = {
+    /** Most shops it marks: the first ones in the results' order */
+    MAX_SHOPS: 300,
+    /** Matching trades listed for a selected shop */
+    MAX_SHOP_TRADES: 5,
+    /** Most zoom when fitting the shops into view */
+    MAX_FIT_ZOOM: 1,
 } as const;
 
 /** Trade row context menu */

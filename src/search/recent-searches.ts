@@ -13,6 +13,7 @@ import { RECENT_SEARCHES } from '../constants.js';
 import type { ShopFilter } from '../types.js';
 import { findBiome } from './biomes.js';
 import { findLens } from './lenses.js';
+import { formatRadius } from './nearby.js';
 import { priceChangePillLabel } from './price-change.js';
 import { buildSearchHref, readSearchTerms } from './query.js';
 import { buildScopeHref, getExcludedLensLabels, isScopeActive, readScope, type SearchScope, type SearchSide, TRADE_FILTERS } from './scope.js';
@@ -155,14 +156,15 @@ function sellerLabel(shop: ShopFilter): string {
 }
 
 /**
- * The shop filter, trade filters and price change, as their pills read
+ * The shop filter, Nearby, trade filters and price change, as their pills read
  * @param scope - Search scope
- * @returns Parts in pill order, e.g. ["by ValeriaShares", "Best per item"]
+ * @returns Parts in pill order, e.g. ["by ValeriaShares", "within 1k of me", "Best per item"]
  */
 function scopeParts(scope: SearchScope): readonly string[] {
-    const { shop, filters, priceChange } = scope;
+    const { shop, nearby, filters, priceChange } = scope;
     return [
         shop ? sellerLabel(shop) : '',
+        nearby ? `within ${formatRadius(nearby.radius)} of ${nearby.origin}` : '',
         ...TRADE_FILTERS.filter(spec => filters[spec.key]).map(spec => spec.label),
         priceChange ? priceChangePillLabel(priceChange) : '',
     ].filter(Boolean);

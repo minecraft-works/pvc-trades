@@ -112,6 +112,7 @@ describe('describeRecentSearch', () => {
             search('', '', { buyLens: 'food', buyBiome: 'jungle', payLens: 'currency' }),
             'Food · from Jungle ← Admin Currency', 'buying Food · from Jungle, paying Admin Currency',
         ],
+        ['Nearby', search('', '', { ...VALERIA, nearby: { radius: 1000, origin: 'me' } }), 'by ValeriaShares · within 1k of me', 'by ValeriaShares, within 1k of me'],
         ['excluded categories', search('sword', '', { excludedLenses: ['mapart'] }), 'sword · not Map Art', 'buying sword · not Map Art'],
         [
             'filters and a price change',

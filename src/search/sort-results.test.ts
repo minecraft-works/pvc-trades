@@ -108,6 +108,16 @@ describe('sortResults', () => {
         const sorted = sortResults(results, new Map([['distance', 'asc']]));
         expect(sorted.map(r => r.trade.resultName)).toEqual(['Overworld', 'Nether']);
     });
+
+    test('distance measures from the given origin, such as the player', () => {
+        const results: FilterResult[] = [
+            { trade: createTradeWithCoords('Spawn', 0, 0), matchResult: true, matchCost: false, displayName: 'Spawn', displayAmount: 1 },
+            { trade: createTradeWithCoords('Home', 2000, 0), matchResult: true, matchCost: false, displayName: 'Home', displayAmount: 1 },
+        ];
+        // A player in the Nether at (250, 0) stands at overworld (2000, 0)
+        const sorted = sortResults(results, new Map([['distance', 'asc']]), undefined, { x: 250, z: 0, world: 'the_nether', kind: 'live' });
+        expect(sorted.map(r => r.trade.resultName)).toEqual(['Home', 'Spawn']);
+    });
 });
 
 const resultOf = (trade: Trade): FilterResult => ({ trade, matchResult: true, matchCost: false, displayName: trade.resultName, displayAmount: 1 });

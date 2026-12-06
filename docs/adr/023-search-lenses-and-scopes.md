@@ -25,6 +25,7 @@ scope* (`src/search/scope.ts`, held by `searchScopeStore`):
 | **WHAT** — lens | What kind of item? | 13 built-in lenses | one per side (Buying, Paying) |
 | **WHAT** — biome | Where does it come from? | 29 biomes (section 6) | one per side, on top of the lens |
 | **WHO** — shop | Who sells it? | an owner, or one of their shops (the admin shops are one owner, ADR-024) | one |
+| **WHERE** — Nearby | How far away? | within 250 to 5k blocks of spawn or the player (ADR-043) | one |
 | **HOW** — trade filters | Which trades are good? | Deals, Best per item, Shulkers, New | any |
 | **HOW** — price change | Which prices are moving? | dropped or rose, over 1 h, 24 h or 7 d (section 7) | one |
 
