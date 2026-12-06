@@ -42,7 +42,7 @@ export interface ShopSummary {
     readonly tradeCount: number;
 }
 
-/** A shop location with something in stock, for markers on the map */
+/** A shop location with its name and owner, for markers on the map */
 export interface ShopLocation {
     readonly x: number;
     readonly y: number;
@@ -164,23 +164,6 @@ export function collectShopSuggestions(trades: readonly Trade[]): readonly ShopS
             trades: entry.trades,
         })),
     ];
-}
-
-/**
- * Every shop location with at least one in-stock trade.
- *
- * @param trades - All trades
- * @returns One entry per location, with its name and owner
- */
-export function collectShopLocations(trades: readonly Trade[]): readonly ShopLocation[] {
-    const locations = new Map<string, ShopLocation>();
-    for (const trade of trades) {
-        const key = locationKey(trade);
-        if (trade.stock > 0 && !locations.has(key)) {
-            locations.set(key, { x: trade.x, y: trade.y, z: trade.z, world: trade.world, shopName: trade.shopName, shopOwner: trade.shopOwner });
-        }
-    }
-    return [...locations.values()];
 }
 
 /**

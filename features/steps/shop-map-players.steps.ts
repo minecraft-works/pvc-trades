@@ -46,7 +46,7 @@ const WORLD_ROW_SELECTORS = {
 } as const;
 
 /**
- * Open the shop map from the distance cell of the first shop in a world,
+ * Open the map (the results map, on that shop) from the distance cell of the first shop in a world,
  * and wait until the player positions it fetched have been drawn.
  * @param page
  * @param multiPlayerMock
@@ -112,6 +112,16 @@ Then('there should be an edge marker pointing toward {string}', async ({ page },
     // Player is far away, so should have an edge marker
     const edgeMarker = page.locator(SELECTOR_EDGE_MARKER).filter({ hasText: playerName });
     await expect(edgeMarker).toBeVisible();
+});
+
+Then('the edge marker of {string} is a faint grey', async ({ page }, playerName: string) => {
+    // The shops are the point: rim markers are neutral and faded, not the live navigation's orange
+    const marker = page.locator(`${SELECTOR_EDGE_MARKER}[data-player="${playerName}"]`);
+    await expect(marker).toHaveCSS('opacity', '0.5');
+    const colour = await marker.evaluate(element => getComputedStyle(element).backgroundColor);
+    const channels = (colour.match(/\d+/g) ?? []).slice(0, 3).map(Number);
+    expect(Math.max(...channels) - Math.min(...channels), `${colour} is grey`).toBeLessThan(30);
+    await expect(marker.locator('.player-name')).toBeHidden();
 });
 
 When('I click the edge marker of {string}', async ({ page }, playerName: string) => {

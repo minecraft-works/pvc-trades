@@ -40,6 +40,8 @@
             </div>
         </div>
         <div class="search-actions">
+            <button id="open-results-map" type="button" title="Map of these results: their shops, coloured by price" aria-label="Map of these results"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4l4-1.5 5 2 4-1.5v9l-4 1.5-5-2-4 1.5zM5.5 2.5v9M10.5 4.5v9"/></svg></button>
+            <button id="open-help" type="button" title="Help (?): what the columns and symbols mean, search and keys" aria-label="Open help"><span data-icon="help"></span></button>
             <button id="open-matrix" type="button" title="Exchange rates and flips" aria-label="Open exchange rates and flips"><span data-icon="trend"></span></button>
             <button id="open-watchlist" type="button" title="Watchlist: price drop alerts for the items you watch" aria-label="Open watchlist">
                 <span data-icon="star"></span><span id="favorites-badge" class="favorites-badge hidden"></span>
@@ -70,8 +72,15 @@
     <dialog id="map-dialog">
         <div id="map-container"></div>
         <div id="map-shop-info" class="map-shop-info hidden"></div>
+        <p id="map-title"></p>
+        <button id="map-world-toggle" type="button" class="map-world-toggle hidden"></button>
         <button id="close-map" aria-label="Close">&times;</button>
         <ul id="map-coords"></ul>
+        <ul class="map-legend" aria-label="Shop dot colours">
+            <li><span class="map-legend-dot map-legend-dot--good"></span>Below market</li>
+            <li><span class="map-legend-dot map-legend-dot--bad"></span>Above market</li>
+            <li><span class="map-legend-dot"></span>Not judged</li>
+        </ul>
     </dialog>
 
     <dialog id="nav-dialog">
@@ -118,7 +127,14 @@
                     <input type="text" id="player-name-input" class="dialog-input player-name-input" placeholder="Player name…" aria-label="Minecraft player name">
                 </div>
                 <section class="cart-route-section">
-                    <h3 class="dialog-section-title">Route</h3>
+                    <div class="route-header">
+                        <h3 class="dialog-section-title">Route</h3>
+                        <div class="route-copy" role="group" aria-label="Copy the stops not yet complete">
+                            <span class="route-copy-label" aria-hidden="true">Copy</span>
+                            <button id="copy-route-chat" type="button" class="dialog-button route-copy-btn" data-copy-route="chat" title="Copy the open stops as one chat message" aria-label="Copy route for chat" disabled><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3h11v7.5h-6l-3 2.5v-2.5h-2z"/></svg>Chat</button>
+                            <button id="copy-route-coordinates" type="button" class="dialog-button route-copy-btn" data-copy-route="coordinates" title="Copy the coordinates of the open stops, one per line" aria-label="Copy route coordinates" disabled><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.5s4.5-4 4.5-8a4.5 4.5 0 0 0-9 0c0 4 4.5 8 4.5 8zM8 6.5h.01"/></svg>Coordinates</button>
+                        </div>
+                    </div>
                     <div id="nav-timeline" class="route-timeline"></div>
                     <p id="nav-distance" class="route-distance"></p>
                 </section>
@@ -158,6 +174,15 @@
             </div>
         </div>
         <div id="favorites-alerts-bar" class="dialog-footer favorites-alerts-bar hidden"></div>
+    </dialog>
+
+    <dialog id="help-dialog" class="app-dialog" aria-labelledby="help-title">
+        <header class="dialog-header">
+            <h2 id="help-title" class="dialog-title">Help</h2>
+            <button id="close-help" type="button" class="dialog-close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+        </header>
+        <!-- Tabs and their panels: dialogs/help-dialog.ts -->
+        <div id="help-content" class="help-content"></div>
     </dialog>
 
     <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>

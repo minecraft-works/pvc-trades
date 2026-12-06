@@ -9,15 +9,13 @@ import { DIALOG_IDS, SELECTORS } from '../constants.js';
 import { setupDialogBackdropClose } from '../dialogs/index.js';
 import type { FavoritesUIHandler } from '../favorites/index.js';
 import { createFavoritesUIHandler } from '../favorites/index.js';
-import { showToast } from '../rendering/toast.js';
+import { toastLoadFailure } from '../rendering/toast.js';
 import { summarizeOwner, summarizeShopAt } from '../search/shop-filter.js';
 import { favoritesStore, getConfig } from '../stores/index.js';
 import type { App, ShopMap } from './app.js';
 import { openCartDialog } from './cart-setup.js';
 import { getElement } from './dom.js';
 import { loadOnceKeeping } from './load-once.js';
-
-const MAP_LOAD_FAILED_MESSAGE = "Couldn't load the map. Check your connection and try again.";
 
 /**
  * Load the watchlist and create its UI
@@ -44,7 +42,7 @@ export function createFavorites(app: App): FavoritesUIHandler {
  */
 export function createShopMap(app: App): ShopMap {
     const handler = loadOnceKeeping(async () => {
-        const { createShopMapDialogHandler } = await import('./maps-lazy.js');
+        const { createShopMapDialogHandler, getResultsMapView } = await import('./maps-lazy.js');
         return createShopMapDialogHandler({
             onCloseFromCart: () => { openCartDialog(app, false); },
             isOpenedFromCart: () => app.mapOpenedFromCart,
@@ -52,18 +50,18 @@ export function createShopMap(app: App): ShopMap {
             getConfig: () => getConfig(),
             getShopSummary: (x, y, z, world) => summarizeShopAt(app.dataLoader.getAllTrades(), { x, y, z, world }),
             getOwnerSummary: (player) => summarizeOwner(app.dataLoader.getAllTrades(), player),
-            getShopLocations: () => app.quickSearch.getShopLocations(),
             showShopTrades: (filter) => { app.quickSearch.showShopTrades(filter); },
+            getResultsView: (focus) => getResultsMapView(app, focus),
         });
     });
+    const use = (open: (shopMap: Awaited<ReturnType<typeof handler.load>>) => void): void => {
+        handler.use(open, toastLoadFailure('the map'));
+    };
     return {
         load: handler.load,
-        open: (x, y, z, world) => {
-            handler.use((shopMap) => { shopMap.open(x, y, z, world); }, (error) => {
-                console.warn('Failed to load the map:', error);
-                showToast({ message: MAP_LOAD_FAILED_MESSAGE, tone: 'alert' });
-            });
-        },
+        open: (x, y, z, world) => { use((shopMap) => { shopMap.open(x, y, z, world); }); },
+        openShop: (x, y, z, world) => { use((shopMap) => { shopMap.openShop(x, y, z, world); }); },
+        openResults: () => { use((shopMap) => { shopMap.openResults(); }); },
     };
 }
 
@@ -77,6 +75,7 @@ export function setupDialogs(app: App): void {
     getElement('open-matrix').addEventListener('click', () => {
         void app.exchangeRates.open();
     });
+    getElement('open-results-map').addEventListener('click', () => { app.shopMapDialog.openResults(); });
 
     // Map dialog
     const mapDialog = document.querySelector<HTMLDialogElement>(SELECTORS.MAP_DIALOG);

@@ -116,6 +116,24 @@ Keep the initial bundle small and load heavy features on demand.
     stays: library, lenses and search use it to render). The initial chunk
     went to 45.8 kB brotli (53.0 kB gzip); together with Valibot (item 2) it
     is 40.8 kB brotli (47.1 kB gzip).
+12. **Search menus and pills on demand** (added 2026-12-06, when eight
+    feature branches merged at once took the initial chunk to 44.98 kB
+    brotli). What only an open menu or an active scope shows left the
+    initial chunk: the field menus' rows (`field-menu.ts`, the price change
+    submenu) behind `quick-search/lazy-field-menu.ts`, which shows
+    "Loading…" until they arrive (42.80 kB with the next item); the pill row
+    (`scope-pills.ts`, drawn once a scope narrows the results, also from
+    the URL; the submenu IDs moved to `submenu-ids.ts`); the list renderer
+    (`menu-list.ts`, 42.19 kB); the bulk planner's wiring
+    (`app/bulk-buy-dialog.ts`) with one shared `toastLoadFailure()`
+    (42.06 kB); and the route timeline, which only navigation draws, into
+    `maps-lazy` (41.6 kB brotli, 48 kB gzip). The menus, the list renderer
+    and the pills start loading as the search fields are set up, beside the
+    first data load, so they are in before the first menu opens; the rest
+    loads with the dialog that uses it. Until the list renderer is in, a
+    list stays closed (the keys act as for a closed list) and opens when it
+    arrives; a failed load of the menus or the pills is told in a toast and
+    tried again at the next use (41.76 kB brotli).
 
 `size-limit` (package.json) enforces the budget in CI: 42 kB brotli for the
 initial chunk (lowered from 59 kB in 2026-12 when Valibot replaced zod/mini
@@ -137,6 +155,10 @@ for the flat line icons and the row cart badge), 3 kB for the service worker.
   more features it reached 68.9 kB gzip (58.96 kB brotli); moving the maps
   and the currency graph out (item 11) took it to 53.0 kB gzip (45.8 kB
   brotli), and with Valibot (item 2) to 47.1 kB gzip (40.8 kB brotli).
+  Eight features merged together (copy route, help, enchantment search,
+  recent searches, exclusions and hidden shops, Nearby and the results
+  map, the bulk planner and cheaper cart) took it to 44.98 kB brotli; item
+  12 brought it back to 41.6 kB brotli (48 kB gzip).
 - A new runtime dependency needs a size check (`npm run build` prints gzip
   sizes) and should be loaded on demand if it is not needed for the first
   render.

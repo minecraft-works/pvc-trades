@@ -209,6 +209,11 @@
         flex: 1 1 0;
     }
 
+    .item-enchants {
+        margin-left: 3px;
+        font-size: 0.6rem;
+    }
+
     /* The size badge is smaller on a phone, and the restriction is left to the details */
     .item-tag {
         padding: 0 2px;
@@ -275,6 +280,19 @@
         bottom: auto;
         top: calc(100% + 24px);
         font-size: 0.8rem;
+    }
+
+    .map-legend {
+        bottom: auto;
+        top: calc(100% + 56px);
+        transform: translateX(-50%);
+    }
+
+    /* Above the map like the shop pill, which hides it */
+    #map-title {
+        top: auto;
+        bottom: calc(100% + 24px);
+        max-width: calc(100% - 88px);
     }
 
     /* Navigation dialog mobile responsive */

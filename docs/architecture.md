@@ -10,7 +10,7 @@ layout and conventions; this document explains how the parts work together.
 GitHub Pages (static: index.html, JS, CSS, sw.js, public/*.json, icons, manifest)
         │
 Browser ├── shop data ─► pvc-shops Worker ──► map server /shops/data.json + mapper admin shops (60 s refresh while visible, ETag/304)
-        ├── players ───► pvc-players Worker ► map server /maps/tiles/players.json (SSE /stream while a map is open, polling fallback)
+        ├── players ───► pvc-players Worker ► map server /maps/tiles/players.json (SSE /stream while a map or Nearby from me is open, polling fallback)
         ├── history ───► pvc-history Worker ► D1 (written hourly by GitHub Actions) (trade details, row trend arrows, new trades; optional)
         ├── reports ───► pvc-telemetry Worker ► Workers Analytics Engine            (one beacon per sampled view, optional)
         └── tiles ─────► map server /maps/tiles/minecraft_{world}/{zoom}/{x}_{z}.png (<img>, no referrer)
@@ -90,10 +90,11 @@ Before anything else, `setupTelemetry()` installs the error buffer and
    **independent shops** (clustered by distance and owner).
    On the page, `createDeviationLookup()` (`search/deviation.ts`) only looks
    up the worker's deviations, and the data loader keeps the posted price
-   tables; the exchange rates dialog (a lazy chunk) rebuilds the currency
-   graph from them with `restoreValuation()` (`valuation/valuation-model.ts`)
-   when it opens. So the price graph, the calculator and the currency graph
-   never load in the initial bundle.
+   tables; the exchange rates dialog and the bulk buy planner (lazy chunks)
+   rebuild the currency graph from them with `restoreValuation()`
+   (`valuation/valuation-model.ts`, once per data load:
+   `app/restored-valuation.ts`) when they open. So the price graph, the
+   calculator and the currency graph never load in the initial bundle.
 5. **First render.** `search-sort` filters and sorts, and `trade-renderer` renders
    the rows into the virtual list (ADR-007; an ARIA grid with
    `aria-rowcount`/`aria-rowindex`, the header is row 1). The search callback
@@ -129,7 +130,25 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
 - Two queries: *Buying* (result item) and *Paying* (cost items). Matching
   ignores spaces/underscores and word order; a quoted query
   (`"emerald"`) matches whole names only (`search/query.ts`,
-  `search/text-match.ts`, `search/trade-filter.ts`).
+  `search/text-match.ts`, `search/trade-filter.ts`). A term with a leading
+  `-` (`-netherite`, `-"map art"`) leaves out what it would match in its
+  field, enchantments included (`search/exclusion.ts`, ADR-042).
+- Both queries also match the real enchantments of gear and enchanted books
+  (`enchantments.ts`; a custom item's glint-only enchantment is not one),
+  alone or with the name ("elytra mending", "unbreaking 3", "unbreaking
+  iii"; `search/enchant-match.ts`). Words that are part of an enchantment
+  name name it ("protection" also Fire Protection); a level after them must
+  be the exact level of one enchantment whose name starts with them
+  ("unbreaking i" is not Unbreaking III, "efficiency 1" not Efficiency V
+  with Mending I); other words must be in the item's name. The same
+  decision filters and picks what to highlight. They are labelled once in
+  the shop data worker (`Trade.enchantments`, `costEnchantments`), so the
+  name tables stay out of the initial bundle (the lazy item details use
+  them too). The item cell lists them abbreviated
+  ("Mending · Unb III"); the ones the query names come first, in full and
+  highlighted. The feed exports no stored
+  enchantments for enchanted books (`enchant` is `{}`, no lore), so those
+  cannot be found by enchantment.
 - The search scope (lenses, biomes, shop/owner, trade filters and the price change, ADR-023) is
   chosen from each field's menu (`quick-search/`: `menu-model.ts` is the pure
   model, `menu-list.ts` and `menu-keys.ts` the DOM and keys,
@@ -138,6 +157,43 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   on item IDs (`search/lenses.ts`, `search/biomes.ts`; the biome item rules
   are a lazy chunk) and intersect (`createItemScopeMatcher`); the whole
   search state is mirrored in the URL (`url-sync.ts`, `search/scope.ts`).
+  Categories left out of Buying (`excludedLenses`, `?notlens=`) are ticked
+  under *Exclude categories ›* and shown as "not Map Art" pills
+  (`quick-search/exclude-menu.ts`, a lazy chunk like the toasts of
+  `app/hidden-shops.ts`, ADR-042).
+- Hidden shops and owners (row menu → *Hide this shop* / *Hide all shops of
+  …*) are a personal view kept by `hiddenShopsStore` (localStorage; loaded
+  at startup only when something is hidden, `app/hidden-shops-setup.ts`): the
+  search leaves them out (unless the shop filter picks them), the Buying
+  menu lists them under *Hidden shops & owners ›* to show again, the price
+  alerts, flips, bulk buy plans and the cheaper cart skip them (`isHiddenTrade`, `whenHiddenShopsKnown`), the
+  cart and route keep what was added, and the
+  shop data worker never sees them, so prices and the Deal % don't change
+  (`search/hidden-shops.ts`, `search/hide-shop.ts`, `app/hidden-shops.ts`, ADR-042).
+- Recent searches open both field menus: a "Recent" row of pills, each
+  restoring a search's terms and pills (Delete or its ✕ forgets it). A search
+  counts once it is made, not per keystroke: Enter, a closing pick (item
+  name, shop, biome), a click in the results, or results unchanged for
+  `RECENT_SEARCHES.SETTLE_MS`. The rules (equal searches move to the front, a
+  search that soon adds letters to the newest replaces it, a cap) are pure in
+  `search/recent-searches.ts`; `recentSearchesStore` keeps them as URL
+  queries; the menu rows and timer are the lazy `recent-menu.ts`, wired by
+  `app/recent-searches-setup.ts`. An open menu keeps the rows it opened with
+  (a search kept meanwhile shows next time); a redraw keeps the highlight on
+  the same row (`keepHighlight()`), or a forgotten row's neighbour.
+- **Nearby** (ADR-043): a scope part `nearby` (`?near=me-1000`,
+  `search/nearby.ts`) keeps the shops within a radius of spawn or of "me",
+  the player named for live navigation. While it is on, the Dist column, the
+  distance sort and the Dist header's tooltip measure from the same origin
+  (`app/nearby-setup.ts`, `getDistanceOrigin()`). Everything beyond the radius
+  check (where "me" is, the words for it, the submenu) is the lazy
+  `nearby-runtime` chunk (`app/nearby-runtime.ts`): `myPositionStore` holds the
+  live and last-seen position, and while Nearby measures from a named player
+  the `my-position-tracker` chunk follows them in the shared player feed,
+  throttled to one position per `NEARBY.UPDATE_MS` and at least
+  `NEARBY.MIN_MOVE_BLOCKS` of movement, since each position re-runs the
+  search. Offline, "me" is where the player was last seen, else spawn; the
+  pill and the tooltips say which.
 - Admin shops (owner `ADMIN_SHOP_OWNER`) are the owner filter "Admin shops",
   pinned under "Browse by" with counts that follow the search
   (`createSearchMatcher('shop')`). Their stock is unlimited, so ranking uses
@@ -153,19 +209,46 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   that search the item by its exact name in the Buying or Paying field, disabled
   when that search would find nothing
   (`wiki-link.ts`, `quickSearch.searchItem`). The trade details dialog links
-  a shulker box's contents to the wiki the same way.
+  a shulker box's contents to the wiki the same way. Under the sold item the
+  menu offers **Buy in bulk…** (ADR-041): the lazy `bulk-dialog` chunk asks how
+  many (items, stacks, shulker boxes), and the pure planner
+  (`bulk/bulk-plan.ts`) fills the need from the tradable offers, cheapest per
+  unit in one reference currency (`bulk/bulk-rates.ts`, converted at the
+  exchange rates restored by `app/restored-valuation.ts`), in whole purchases
+  within stock. **Add all to cart** sets the cart quantities for the Route tab.
+  The planner takes a list of needs, so a material list can use it too.
 
 ## Cart, route and navigation
 
 - `cartStore` keeps trades and quantities (localStorage). The cart dialog
   aggregates a shopping list and computes a route (`cart/cart-route.ts`,
   `route-timeline.ts`).
+- **Copy route**: the Route tab's Chat and Coordinates buttons copy the stops
+  not yet complete, in route order (lazy `cart/route-copy.ts`; text in the
+  pure `cart/route-text.ts`). Chat is one message within Minecraft's 256
+  characters (`MINECRAFT_CHAT_MAX_LENGTH`), with "+N more" for stops that do
+  not fit; Coordinates lists every stop with its other-world equivalent. The
+  buttons are disabled while no stop is open.
 - **Share links** (ADR-031): the Share button puts the cart in a
   `#cart=1z.<base64url deflate-raw JSON>` fragment (`1j.` without
   `CompressionStream`). Opening one always asks first: the import dialog
   matches the link's trade keys with current trades, offers replacements for
   changed prices and lists trades no longer sold. Limits are in
   `cart/share-limits.ts`.
+- **Cheaper cart** (ADR-041 section 6): when the cart dialog opens, the lazy
+  `cheaper-cart` chunk (`app/cheaper-cart.ts`, `cart/cheaper-cart-notice.ts`)
+  turns the cart into needs per item and plans them all with the bulk buy
+  planner (`bulk/cheaper-cart.ts`, pure), cheapest in the currency the cart
+  pays in. A one-line notice at the top of the Cart tab says what a cheaper
+  cart saves, or that trades of the cart can no longer be made in full
+  (looked up by key in the current data); **Review** lists the swaps per
+  item with **Use**, **Use cheaper cart** makes them all, and the toast's
+  **Undo** puts the old cart back. Only the same item replaces a line: a
+  plain item (or its block or an unnamed box of it), else the exact stack
+  (`bulk/bulk-item.ts` `getSoldStack()`). Nothing is compared before
+  `dataLoader.whenFresh()`, so the service worker's stored copy never
+  suggests a swap; after that it compares again on cart changes and new
+  shop data (`App.onShopData`) while the dialog is open on its Cart tab.
 - Routing (`src/routing/`): distances are normalised to overworld coordinates
   (nether × 8, ADR-008); the order is nearest-neighbour improved by 2-opt
   (ADR-004).
@@ -188,13 +271,27 @@ both maps: one `maps-lazy` chunk (`app/maps-lazy.ts`), prefetched after the
 first load and otherwise loaded when a map opens, navigation starts or the
 cart's Route tab shows (`createShopMap()` in `app/dialogs-setup.ts`,
 `createNavigation()` in `app/navigation-setup.ts`). Two maps exist: the shop
-map dialog (`map/shop-map-dialog.ts` with `-tiles`, `-markers`, `-players`,
-`-info`) and the navigation map (`navigation/nav-map.ts` with
+map dialog, which is the results map (`map/shop-map-dialog.ts` with `-tiles`,
+`-markers`, `-groups`, `-players`, `-info`), and the navigation map (`navigation/nav-map.ts` with
 `nav-map-tiles`, `nav-route-layers`, `nav-player-marker`). Both use
 `CRS.Simple` with coordinates relative to a centre tile (`lat = -z`,
 `lng = x`). Each opening of the shop map is a session: closing the dialog
 stops its listeners, player feed and frame loop and removes the map with
 `removeMap()`.
+
+The dialog shows the **results map** (ADR-043): fitted to the results from
+the header map button (`openResults()`), or on one shop, selected and zoomed
+in on its neighbourhood in its world, from a trade row (click or Enter,
+`open(x, y, z, world)`; the shop keeps its dot and world even past the cap,
+and is selected again when its world shows again). A route stop or a flip
+shows its shop alone (`openShop()`). It has one dot per shop of the current results (`map/result-shops.ts`,
+capped at `RESULTS_MAP.MAX_SHOPS`), coloured by its best deal, the Nearby
+circle while that filter is on, one world at a time with a toggle, and the
+selected shop's matching trades with + buttons for the cart
+(`map/results-map.ts`, `renderResultShopInfo()`). A title names the search;
+dots that would overlap (except the selected shop's) are drawn as one with a
+count (`map/dot-groups.ts`, `map/shop-map-groups.ts`), and players sit faintly beneath the shops, in a
+neutral grey so they never pass for a deal colour.
 
 Tiles come from a Squaremap zoom pyramid:
 
@@ -358,10 +455,13 @@ empty state):
 | `shop-trades-cart` | Cart items and quantities |
 | `shop-trades-favorites` | Watchlist: per item its alert flag (loaded entry by entry; unknown keys kept, such as the thresholds and target prices of ADR-030) |
 | `shop-trades-nav-progress` | Completed route stops |
-| `shop-trades-nav-player`, `-nav-tab`, `-nav-mode` | Player name, cart dialog tab, follow/manual mode |
+| `shop-trades-nav-player`, `-nav-tab`, `-nav-mode` | Player name (also "me" of Nearby), cart dialog tab, follow/manual mode |
+| `shop-trades-my-last-position` | Where that player was last seen, for Nearby while they are offline |
 | `shop-trades-nav-view-world`, `-nav-view-world-mode` | World the nav map shows, and whether it was chosen manually |
 | `shop-trades-alert-prices` | Reference price per watched item and currency, for the drop alerts |
 | `shop-trades-alert-notify` | System notifications for price alerts enabled |
+| `shop-trades-recent-searches` | Recent searches (URL query and time), newest first |
+| `shop-trades-hidden-shops` | Hidden owners and shops (by place), loaded entry by entry (ADR-042) |
 | `shop-trades-telemetry` | `off` when the visitor opted out of reports |
 | `debug` | Debug log namespaces (see AGENTS.md) |
 
@@ -384,16 +484,28 @@ everything else loads on demand (ADR-021):
 | Chunk | Loaded |
 |-------|--------|
 | `leaflet-src` | Idle after the first load, or when a map opens |
-| `maps-lazy` (shop map dialog, live navigation) | Prefetched after the first load; a map, navigation or the Route tab |
+| `maps-lazy` (shop map dialog and results map, live navigation with the route timeline) | Prefetched after the first load; a map, navigation or the Route tab |
 | `biome-rules` | Idle after the first load, a field menu or a biome in the URL |
+| `field-menu` (the field menus' rows, price change submenu) | Starts loading as the search fields are set up, beside the first data load |
+| `menu-list` (renders the field menus and the watchlist's suggestions) | Starts loading as a search field is set up; until then a list stays closed and opens when it arrives |
+| `scope-pills` | Starts loading with the field menus; drawn once a scope narrows the results (also from the URL) |
+| `recent-menu` (recent searches, their store and rules) | First search, or a field menu |
+| `exclude-menu` (Exclude categories, hidden shops, their Undo toasts) | First Buying menu, a "not" pill or the hidden-shops hint (ADR-042) |
+| `hidden-shops-store` | At startup when something is hidden, or when a shop is first hidden (ADR-042) |
 | `exchange-rates-dialog` (matrix, flips) | Prefetched after the first load |
-| `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, or the `shop-pipeline` fallback |
+| `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, the bulk buy dialog or the cheaper cart, or the `shop-pipeline` fallback |
+| `bulk-buy-dialog` (bulk buy planner and its wiring, ADR-041) | **Buy in bulk…** in a trade's row menu |
+| `cheaper-cart` (cheaper cart notice and the planner, ADR-041) | Opening the cart dialog |
 | `trade-details`, `favorites-dialog`, `trade-context-menu-view` | Prefetched after the first load |
+| `help-dialog` (Table, Search and Keys tabs of samples with short captions; content in `dialogs/help-content.ts`) | Pointer or focus on the help button, or its click |
 | `price-history-view` | With the trade details, when `historyUrl` is set |
 | `history-lazy` (trend arrows, new trades) | After the first load, when `historyUrl` is set |
 | `toast-view` | First toast |
+| `route-copy` | First click on a Route tab copy button |
 | `virtual-list-focus` (grid roving tab stop, Home/End/Page keys, ADR-007) | First focus inside the results |
-| `player-feed` | With a map |
+| `player-feed` | With a map, or Nearby from me |
+| `nearby-runtime` (position store, origin words, Nearby submenu) | A Nearby filter in the scope, or a field menu opening |
+| `my-position-tracker` | Nearby measuring from a named player |
 | `share-lazy` (codec, resolver, import dialog, share) | First share, or a cart link in the address |
 | `alert-notifier` | Once an item has alerts on |
 | `register` | After the first load (production builds) |

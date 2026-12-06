@@ -1,0 +1,114 @@
+/* ============================================================================
+   Bulk buy planner (ADR-041): the amount, unit and currency on one line, then
+   the plan's trades as dialog rows and the totals. The shell is dialog.css.
+   ============================================================================ */
+
+.bulk-dialog {
+    --dialog-width: 480px;
+}
+
+.bulk-item {
+    margin: 0 0 2px;
+}
+
+.bulk-item strong {
+    font-weight: 600;
+}
+
+.bulk-inputs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 0 12px;
+}
+
+.bulk-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+}
+
+.bulk-amount {
+    width: 6em;
+}
+
+.bulk-summary {
+    margin: 0 0 8px;
+}
+
+.bulk-shortfall {
+    color: var(--color-warning);
+}
+
+.bulk-lines {
+    margin-bottom: 8px;
+}
+
+.bulk-line {
+    align-items: flex-start;
+    padding: 6px 10px;
+}
+
+.bulk-line-purchases {
+    min-width: 2.5em;
+    font-weight: 600;
+}
+
+.bulk-line-info,
+.bulk-line-cost {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    font-size: 0.8rem;
+}
+
+.bulk-line-info {
+    flex: 1;
+}
+
+.bulk-line-info strong {
+    font-weight: 500;
+}
+
+.bulk-line-shop {
+    overflow: hidden;
+    color: var(--color-text-subtle);
+    font-size: 0.75rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bulk-line-cost {
+    align-items: flex-end;
+    text-align: right;
+}
+
+.bulk-line-each,
+.bulk-line-value {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+}
+
+.bulk-note {
+    margin-bottom: 4px;
+}
+
+.bulk-totals {
+    margin-top: 12px;
+}
+
+.bulk-total,
+.bulk-total-reference {
+    margin: 0;
+}
+
+.bulk-total {
+    font-weight: 500;
+}
+
+.bulk-total-reference {
+    color: var(--color-text-muted);
+}

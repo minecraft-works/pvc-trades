@@ -130,7 +130,8 @@
     position: relative;
 }
 
-.trade-row.new-item > .col {
+.trade-row.new-item > .col,
+.help-new-row {
     background-color: color-mix(in srgb, var(--color-accent) 6%, var(--color-bg-secondary));
 }
 
@@ -187,6 +188,20 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-style: italic;
+    color: var(--color-text-muted);
+}
+
+/* Enchantments of the item, abbreviated. They only take the room the name leaves
+   (basis 0), up to their own width so the buttons after them stay close */
+.item-enchants {
+    flex: 1 1 0;
+    max-width: max-content;
+    margin-left: 6px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.75rem;
     color: var(--color-text-muted);
 }
 
@@ -343,13 +358,17 @@ mark {
 
 
 
-/* Exchange rates, watchlist and cart buttons: dimmed line icons, brighter on hover */
+/* Results map, help, exchange rates, watchlist and cart buttons: dimmed line icons, brighter on hover */
+#open-results-map,
+#open-help,
 #open-matrix,
 #open-watchlist,
 #open-cart {
     opacity: 0.6;
 }
 
+#open-results-map:hover,
+#open-help:hover,
 #open-matrix:hover,
 #open-watchlist:hover,
 #open-cart:hover {

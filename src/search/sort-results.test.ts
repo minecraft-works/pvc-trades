@@ -5,8 +5,8 @@
 import { describe, expect, test } from 'vitest';
 
 import { createTrade } from '../test-fixtures.js';
-import type { DeviationResult, FilterResult, Trade } from '../types.js';
-import { sortResults } from './sort-results.js';
+import type { DeviationResult, FilterResult, SortColumn, SortDirection, Trade } from '../types.js';
+import { type ColumnSort, getNextColumnSort, sortResults } from './sort-results.js';
 
 const EMERALD = 'EMERALD';
 const EMERALD_LOWER = 'emerald';
@@ -108,6 +108,16 @@ describe('sortResults', () => {
         const sorted = sortResults(results, new Map([['distance', 'asc']]));
         expect(sorted.map(r => r.trade.resultName)).toEqual(['Overworld', 'Nether']);
     });
+
+    test('distance measures from the given origin, such as the player', () => {
+        const results: FilterResult[] = [
+            { trade: createTradeWithCoords('Spawn', 0, 0), matchResult: true, matchCost: false, displayName: 'Spawn', displayAmount: 1 },
+            { trade: createTradeWithCoords('Home', 2000, 0), matchResult: true, matchCost: false, displayName: 'Home', displayAmount: 1 },
+        ];
+        // A player in the Nether at (250, 0) stands at overworld (2000, 0)
+        const sorted = sortResults(results, new Map([['distance', 'asc']]), undefined, { x: 250, z: 0, world: 'the_nether', kind: 'live' });
+        expect(sorted.map(r => r.trade.resultName)).toEqual(['Home', 'Spawn']);
+    });
 });
 
 const resultOf = (trade: Trade): FilterResult => ({ trade, matchResult: true, matchCost: false, displayName: trade.resultName, displayAmount: 1 });
@@ -151,5 +161,37 @@ describe('sortResults with several columns', () => {
     test('keeps the order for deals without a deviation lookup', () => {
         const results = ['B', 'A'].map(name => resultOf(createTrade(1, 1, name, 1)));
         expect(names(sortResults(results, new Map([['dev', 'asc']])))).toEqual(['B', 'A']);
+    });
+});
+
+describe('getNextColumnSort', () => {
+    /**
+     * Directions after clicking a column again and again
+     * @param column - Clicked column
+     * @param start - Its sort before the first click
+     * @param clicks - How many clicks
+     * @returns Direction after each click
+     */
+    function clickTimes(column: SortColumn, start: ColumnSort, clicks: number): (SortDirection | undefined)[] {
+        const directions: (SortDirection | undefined)[] = [];
+        let sort = start;
+        for (let click = 0; click < clicks; click++) {
+            sort = getNextColumnSort(column, sort);
+            directions.push(sort.direction);
+        }
+        return directions;
+    }
+    const unsorted: ColumnSort = { direction: undefined, reversed: false };
+
+    test('a number column sorts high to low, then reverses, then stops', () => {
+        expect(clickTimes('stock', unsorted, 4)).toEqual(['desc', 'asc', undefined, 'desc']);
+    });
+
+    test('a name column sorts A to Z, then reverses, then stops', () => {
+        expect(clickTimes('result-name', unsorted, 3)).toEqual(['asc', 'desc', undefined]);
+    });
+
+    test('the first click on the default Deal sort reverses it, the next one stops it', () => {
+        expect(clickTimes('dev', { direction: 'asc', reversed: false }, 3)).toEqual(['desc', undefined, 'desc']);
     });
 });

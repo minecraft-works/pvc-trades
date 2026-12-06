@@ -143,7 +143,8 @@
     margin-top: var(--spacing-sm);
 }
 
-.trade-row .info-icon {
+/* The help dialog's legend draws the info icon and trend arrows with the same rules */
+:is(.trade-row, .help-sample) .info-icon {
     display: inline-flex;
     background: none;
     border: none;
@@ -160,13 +161,13 @@
     opacity: 1;
 }
 
-.trade-row .info-icon .icon {
+:is(.trade-row, .help-sample) .info-icon .icon {
     width: 12px;
     height: 12px;
 }
 
 /* Trend arrow after the result name (ADR-029): a falling price is good for the buyer */
-.trade-row .trend-icon {
+:is(.trade-row, .help-sample) .trend-icon {
     flex-shrink: 0;
     background: none;
     border: none;
@@ -180,11 +181,11 @@
     vertical-align: middle;
 }
 
-.trade-row .trend-icon.trend-down {
+:is(.trade-row, .help-sample) .trend-icon.trend-down {
     color: var(--color-good-deal);
 }
 
-.trade-row .trend-icon.trend-up {
+:is(.trade-row, .help-sample) .trend-icon.trend-up {
     color: var(--color-bad-deal);
 }
 

@@ -198,6 +198,15 @@ When('I close and reopen the cart', async ({ page }) => {
     await page.waitForSelector('#cart-dialog', { state: 'visible' });
 });
 
+When('I mark the first stop complete', async ({ page }) => {
+    await page.locator('#nav-timeline .timeline-dot').first().click();
+    await expect(page.locator('#nav-timeline .timeline-status-completed')).toHaveCount(1);
+});
+
+When('I copy the route as {string}', async ({ page }, caption: string) => {
+    await page.locator('.route-copy').getByRole('button', { name: caption }).click();
+});
+
 // ============================================================================
 // THEN Steps
 // ============================================================================
@@ -430,4 +439,14 @@ Then('{int} stops should be recorded as completed', async ({ page }, count: numb
 
 Then('{int} route markers should show their stops as completed', async ({ page }, count: number) => {
     await expect(page.locator('.nav-route-marker--completed')).toHaveCount(count);
+});
+
+Then('the clipboard should hold {string}', async ({ page }, text: string) => {
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+});
+
+Then('the route copy buttons should be {word}', async ({ page }, state: string) => {
+    const buttons = page.locator('.route-copy button:disabled');
+    await expect(page.locator('.route-copy button')).toHaveCount(2);
+    await expect(buttons).toHaveCount(state === 'disabled' ? 2 : 0);
 });

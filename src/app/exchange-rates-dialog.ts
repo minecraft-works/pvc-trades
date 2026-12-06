@@ -11,25 +11,20 @@ import { openDialog } from '../dialogs/index.js';
 import { renderExchangeMatrix } from '../dialogs/matrix-dialog.js';
 import { cartStore } from '../stores/index.js';
 import { findFlips,type Flip } from '../valuation/flips.js';
-import { type PriceTables, restoreValuation, type Valuation } from '../valuation/valuation-model.js';
+import type { Valuation } from '../valuation/valuation-model.js';
 import type { App } from './app.js';
 import { getElement } from './dom.js';
-
-/** The last restored valuation and the price tables it came from */
-let restored: { readonly tables: PriceTables; readonly valuation: Valuation } | undefined;
+import { isHiddenTrade } from './hidden-shops-setup.js';
+import { getRestoredValuation } from './restored-valuation.js';
 
 /**
- * The valuation of the current shop data, restored from the worker's price
- * tables once per data load (ADR-032): the dialog is the only page code that
- * needs exchange rates
+ * The valuation of the current shop data (app/restored-valuation.ts): the
+ * dialog needs the exchange rates
  * @param app - The app's handlers
  * @returns The valuation, or undefined before the first load
  */
 function getValuation(app: App): Valuation | undefined {
-    const tables = app.dataLoader.getPriceTables();
-    if (!tables) { return undefined; }
-    if (restored?.tables !== tables) { restored = { tables, valuation: restoreValuation(tables) }; }
-    return restored.valuation;
+    return getRestoredValuation(app.dataLoader.getPriceTables());
 }
 
 /**
@@ -42,7 +37,7 @@ export function openExchangeRates(app: App): void {
             getFlips: () => getFlips(app),
             addToCart: addFlipToCart,
             isInCart: flip => cartStore.has(flip.buy.trade) && cartStore.has(flip.sell.trade),
-            openShop: trade => { app.shopMapDialog.open(trade.x, trade.y, trade.z, trade.world); },
+            openShop: trade => { app.shopMapDialog.openShop(trade.x, trade.y, trade.z, trade.world); },
         });
     });
 }
@@ -58,6 +53,7 @@ function getFlips(app: App): readonly Flip[] {
     return findFlips(app.dataLoader.getAllTrades(), {
         getValue: valuation ? (name: string) => valuation.getValue(name) : undefined,
         isCurrency: name => currencies.has(name.toLowerCase()),
+        isHidden: isHiddenTrade,
     });
 }
 

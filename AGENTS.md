@@ -83,22 +83,24 @@ src/
 ├── debug.ts             Namespaced debug loggers (see Debugging)
 ├── formatting.ts        Pure: formatName(), formatQuantity()
 ├── item-facts.ts        Pure: size/world facts from lore, lore cleaning, cosmetic enchantments
+├── enchantments.ts      Pure: an item's real enchantments, their names, short labels and search text
 ├── tile-coords.ts       Pure tile coordinate maths (single source of truth)
 ├── valuation/           Pure: buildValuation, valuation-model.ts (restoreValuation), rates, price graph and yardsticks (ADR-037), flips, item identity, market summary
 ├── routing/             Pure: route optimisation (nearest neighbour + 2-opt), navigation helpers
 ├── interpolation/       Pure: player position spring-damper maths
 ├── polling/             Pure: createVisibilityPoller()
-├── search/              Pure: query, text-match, trade-filter, sort-results, deviation (page lookup) and deviation-calculator (worker), shop-filter, lenses, biomes, scope, price-change; search-sort.ts (DOM)
+├── search/              Pure: query, text-match, enchant-match, trade-filter, sort-results, deviation (page lookup) and deviation-calculator (worker), shop-filter, lenses, biomes, scope, price-change, recent-searches, exclusion (`-term`), hidden-shops (+ hide-shop for lazy code), nearby (+ nearby-origin, lazy); search-sort.ts (DOM)
 ├── stores/              Class-based state stores with localStorage persistence (ADR-005); obsolete-storage.ts deletes the keys of removed features on load
 ├── data-loader/         Fetches and refreshes shop data; processes it in a module worker (shop-data.worker.ts, ADR-032); new-trade-keys.ts (pure, ADR-034)
 ├── rendering/           render.ts (lit helpers, Trusted Types default policy), icons.ts (line icons), trade table, virtual-list.ts (+ virtual-list-focus.ts: lazy roving tab stop and Home/End keys, ADR-007), toast, context menu
-├── quick-search/        Field menus (menu-model.ts pure, menu-list, menu-keys, autocomplete, price-change-menu), scope pills, URL sync
-├── dialogs/             openDialog(), exchange-rate matrix, flips panel, trade details
-├── cart/                Cart dialog, route and timeline, share links (share-*.ts, cart-share, import dialog)
+├── quick-search/        Field menus (menu-model.ts pure, menu-keys, autocomplete; lazy: field-menu + price-change-menu via lazy-field-menu.ts, menu-list, recent-menu, exclude-menu), scope pills (lazy, IDs in submenu-ids.ts), URL sync
+├── dialogs/             openDialog(), exchange-rate matrix, flips panel, trade details, help (lazy; its legend is data in help-content.ts)
+├── cart/                Cart dialog, route and timeline, route copy (route-text.ts pure), share links (share-*.ts, cart-share, import dialog)
+├── bulk/                Bulk buy planner (ADR-041): pure bulk-item, bulk-rates, bulk-plan (list of needs → plan), cheaper-cart (cart → cheaper swaps); lazy dialog and plan view
 ├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy)
 ├── history/             Price history: client, pure trend and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)
 ├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, shop tooltip
-├── map/                 leaflet.ts, shop map dialog (+tiles, markers, players, info), tile pyramid, player feed (ADR-027)
+├── map/                 leaflet.ts, shop map dialog (+tiles, markers, players, info) and results map (result-shops, results-map), tile pyramid, player feed (ADR-027), my-position tracker (lazy, ADR-043)
 ├── pwa/                 Service worker (own tsconfig), pure sw-routes/sw-cache, lazy register.ts (ADR-026)
 └── telemetry/           Error buffer (initial), pure consent/batch/vitals-queue, lazy session/rum
 tools/chatlog/           Offline chat log parser (CLI)
@@ -139,12 +141,23 @@ Rules:
   0.85rem, secondary text 0.75–0.8rem. Controls get line icons from
   `icon()` (`rendering/icons.ts`), not emoji.
 - Tell the user something with `showToast()` (`rendering/toast.ts`).
+- The help dialog explains every column, symbol, row action, search syntax
+  and shortcut, at a glance: tabs (Table, Search, Keys) of samples, each
+  with a caption of at most ~5 words. When you add or change one, add or
+  update its item in its group in `dialogs/help-content.ts` (and the column
+  header's `title` in `rendering/table-header.ts`); draw the sample with the
+  app's own classes (helpers in `dialogs/help-samples.ts`) and put any longer
+  explanation in `more` (tooltip and screen-reader text), never a paragraph.
 - Poll with `createVisibilityPoller()`: it pauses while the page is hidden,
   never overlaps polls and aborts slow ones. No `setInterval` for network.
 - Load what the first render does not need on demand (ADR-021): wrap the
   `import()` in `loadOnce()` (`app/load-once.ts`), prefetch it after the first
   data load if it is likely needed, and only `import type` it elsewhere (a
-  static import pulls it back into the initial bundle).
+  static import pulls it back into the initial bundle). Until it is in, the
+  UI must not act on what it cannot show (a list stays closed); a failed
+  load the user waits for is told with `toastLoadFailure()`
+  (`rendering/toast.ts`, or `createReportingUse()` in `app/lazy-feature.ts`)
+  and tried again at the next use.
 - CSS goes in the matching `styles/*.css` file (see Cascade layers below); use
   the custom properties in `styles/base.css` for colours rather than a new
   literal. The
@@ -240,7 +253,9 @@ Rules:
   `dataLoader.whenFresh()` / the startup tracker, not the first render.
 - **Coordinates:** nether × 8 = overworld. Normalise to overworld before any
   distance (`calculateRouteDistance`, ADR-008). Worlds:
-  `'overworld' | 'the_nether' | 'the_end'`.
+  `'overworld' | 'the_nether' | 'the_end'`. The Dist column measures from
+  `getDistanceOrigin()` (spawn, or "me" while Nearby measures from the
+  player, ADR-043), never from a hard-coded 0, 0.
 - **Shop data refresh** every `dataRefreshMs` (60 s) while the page is
   visible: never overlapping, 30 s timeout, and an unchanged ETag/Last-Modified
   or body skips all processing. While hidden it pauses, or runs every 5 min
@@ -260,8 +275,14 @@ Rules:
   payment. Its trades carry `chestFull`; they stay listed (stock struck through) but
   anything that counts prices (valuation, history, flips, alerts, Deals,
   Best per item) uses `isTradable()` or skips them, never `stock > 0` alone.
-- **Bundle budget:** initial JS ~47 kB gzip (~40.8 kB brotli); `size-limit`
-  fails CI above 42 kB brotli, and above 3 kB for `sw.js` (~2 kB). Prefer
+- **Hidden shops** (ADR-042) are a personal view (`hiddenShopsStore`, loaded
+  on demand): the search, price alerts, flips, bulk buy plans and the
+  cheaper cart leave them out through
+  `isHiddenTrade()` / `whenHiddenShopsKnown()` (`app/hidden-shops-setup.ts`);
+  never send them to the shop data worker or let them change prices, the
+  Deal % or anything shared in a URL.
+- **Bundle budget:** initial JS ~48 kB gzip (~41.8 kB brotli); `size-limit`
+  fails CI above 42 kB brotli, and above 3 kB for `sw.js` (~2.3 kB). Prefer
   small in-house code over new runtime dependencies, and load features on
   demand (ADR-021). Line icons used only by lazy code (watchlist, row menu)
   go in `rendering/icons-extra.ts`, not `icons.ts`, so their path data stays
@@ -356,7 +377,9 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
     data worker, 034 new trades in the last 24 hours, 035 watchlist drop
     alerts, 037 price graph and Deal % across currencies, 038 full chests
   - Search and UI: 007 virtual scrolling and grid keyboard access, 023 lenses
-    and scopes, 031 share links, 036 dialog shell
+    and scopes, 031 share links, 036 dialog shell, 041 bulk buy planner and
+    cheaper cart, 042 exclusions and hidden shops, 043 Nearby filter,
+    distance from me and the results map
   - Maps and navigation: 004 route optimisation, 008 nether coordinates,
     009 tiles from the map server, 010 map server requests, 011 player
     interpolation, 027 player stream

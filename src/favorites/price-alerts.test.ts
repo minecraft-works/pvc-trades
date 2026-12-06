@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 
 import { ADMIN_SHOP_OWNER, ALERTS } from '../constants.js';
 import { processTrade } from '../library.js';
+import { createHiddenShopMatcher } from '../search/hidden-shops.js';
 import type { AlertPriceState } from '../stores/alert-price-store.js';
 import { blockConversionsStore } from '../stores/index.js';
 import type { FavoriteItem, Trade } from '../types.js';
@@ -57,6 +58,13 @@ describe('findCheapestOffers', () => {
         expect(offers).toHaveLength(2);
         expect(offers[0]).toMatchObject({ key: 'elytra|diamond', itemName: 'Elytra', price: 11, currency: 'Diamond', shopName: 'Sky Shop', owner: 'Ann', x: 30, z: 20, world: 'World' });
         expect(offers[1]).toMatchObject({ key: 'elytra|emerald', price: 20 });
+    });
+
+    test('an offer in a shop the player hid never counts, so it cannot alert', () => {
+        const trades = [makeTrade({ takes: [5, 'DIAMOND'], owner: 'Scam' }), makeTrade({ takes: [11, 'DIAMOND'], x: 30 })];
+        const isHidden = createHiddenShopMatcher([{ kind: 'owner', owner: 'Scam' }]);
+        expect(findCheapestOffers(trades, [watch()], isHidden)).toEqual([expect.objectContaining({ price: 11, owner: 'Ann' })]);
+        expect(findCheapestOffers(trades, [watch()])[0]?.price).toBe(5);
     });
 
     test('a tie goes to the first offer', () => {

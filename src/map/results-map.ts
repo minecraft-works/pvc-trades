@@ -1,0 +1,199 @@
+/**
+ * The results map's view (ADR-043): which world it opens on, where its
+ * centre tile is, the Nearby circle and its origin, and fitting the shops
+ * into the round map, or zooming in on one shop (a clicked row's).
+ *
+ * @module map/results-map
+ */
+
+import type * as L from 'leaflet';
+
+import { RESULTS_MAP, WORLDS } from '../constants.js';
+import { toViewCoords } from '../routing/route-optimizer.js';
+import type { DistanceOrigin } from '../search/nearby.js';
+import { getTileCoords } from '../tile-coords.js';
+import type { DeviationResult, Trade } from '../types.js';
+import { leaflet } from './leaflet.js';
+import { calculateFitZoom, getWorldDisplayName, getWorldId, isNether, toLeafletCoordsRelative } from './map-math.js';
+import type { ResultShop } from './result-shops.js';
+import { Z_BELOW_SHOP_DOTS } from './shop-map-markers.js';
+import { TILE_CONFIG } from './tile-loader.js';
+import type { CenterTile } from './tile-pyramid.js';
+
+/** Share of the round map's width kept free around the fitted shops */
+const FIT_PADDING = 0.18;
+/** Tiles that fit across the map when it opens on one shop */
+const FOCUS_VISIBLE_TILES = 3;
+
+/** What the results map shows: the shops of the current results */
+export interface ResultsMapView {
+    /** The search, as its recent-search pill reads ("elytra · by ValeriaShares"); empty without one */
+    readonly search: string;
+    /** The first shops in the results' order (`RESULTS_MAP.MAX_SHOPS`) */
+    readonly shops: readonly ResultShop[];
+    /** All shops in the results */
+    readonly total: number;
+    readonly getDeviation: (trade: Trade) => DeviationResult | undefined;
+    /** Nearby's origin and radius while the filter is on */
+    readonly nearby: { readonly origin: DistanceOrigin; readonly radius: number } | undefined;
+    /** The shop the map opens on (a clicked row's), when the results have it */
+    readonly focused?: ResultShop | undefined;
+}
+
+/** The Nearby circle in one world's coordinates */
+interface Circle {
+    readonly x: number;
+    readonly z: number;
+    readonly radius: number;
+}
+
+/**
+ * The Nearby circle as the viewed world sees it (Nether: coordinates and radius ÷8)
+ * @param view - Results map view
+ * @param worldId - Viewed world
+ * @returns The circle, or undefined without Nearby and in the End (no portal links it to the origin)
+ */
+function circleIn(view: ResultsMapView, worldId: string): Circle | undefined {
+    if (!view.nearby || worldId === WORLDS.END) { return undefined; }
+    const { origin, radius } = view.nearby;
+    const { x, z } = toViewCoords(origin.x, origin.z, origin.world, worldId);
+    return { x, z, radius: isNether(worldId) ? radius / WORLDS.NETHER_RATIO : radius };
+}
+
+/**
+ * The tile the map's coordinates are relative to: the middle of the world's shops and the Nearby circle
+ * @param view - Results map view
+ * @param worldId - Viewed world
+ * @returns Centre tile
+ */
+export function getResultsCenter(view: ResultsMapView, worldId: string): CenterTile {
+    const xs: number[] = [];
+    const zs: number[] = [];
+    for (const shop of view.shops) {
+        if (getWorldId(shop.world) === worldId) { xs.push(shop.x); zs.push(shop.z); }
+    }
+    const circle = circleIn(view, worldId);
+    if (circle) { xs.push(circle.x - circle.radius, circle.x + circle.radius); zs.push(circle.z - circle.radius, circle.z + circle.radius); }
+    const { tileX, tileZ } = getTileCoords(middleOf(xs), middleOf(zs), TILE_CONFIG.tileSize);
+    return { tileX, tileZ };
+}
+
+/**
+ * The middle of a range of coordinates
+ * @param values - Coordinates
+ * @returns Halfway between the smallest and largest; 0 for none
+ */
+function middleOf(values: readonly number[]): number {
+    return values.length === 0 ? 0 : (Math.min(...values) + Math.max(...values)) / 2;
+}
+
+/**
+ * Draw the Nearby circle and its origin (once the map has a view)
+ * @param map - Results map
+ * @param view - Results map view
+ * @param worldId - Viewed world
+ * @param center - Centre tile
+ */
+function addNearbyCircle(map: L.Map, view: ResultsMapView, worldId: string, center: CenterTile): void {
+    const circle = circleIn(view, worldId);
+    if (!circle || !view.nearby) { return; }
+    const position = toLeafletCoordsRelative(circle.x, circle.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
+    leaflet().circle(position, { radius: circle.radius, className: 'results-map-radius', interactive: false }).addTo(map);
+    const isMe = view.nearby.origin.kind !== 'spawn';
+    leaflet().marker(position, {
+        icon: leaflet().divIcon({ className: `results-map-origin${isMe ? ' results-map-origin--me' : ''}`, iconSize: [14, 14], iconAnchor: [7, 7] }),
+        interactive: false,
+        keyboard: false,
+        // Spawn has the admin shops: their dots stay on top
+        zIndexOffset: Z_BELOW_SHOP_DOTS,
+    }).addTo(map);
+}
+
+/**
+ * Show the world's shops and the Nearby circle: fit them into the round map
+ * @param map - Results map, sized
+ * @param view - Results map view
+ * @param worldId - Viewed world
+ * @param center - Centre tile
+ */
+export function fitResults(map: L.Map, view: ResultsMapView, worldId: string, center: CenterTile): void {
+    const toLatLng = (x: number, z: number): L.LatLngLiteral => toLeafletCoordsRelative(x, z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
+    const points = view.shops.filter(shop => getWorldId(shop.world) === worldId).map(shop => toLatLng(shop.x, shop.z));
+    const circle = circleIn(view, worldId);
+    if (circle) { points.push(toLatLng(circle.x - circle.radius, circle.z - circle.radius), toLatLng(circle.x + circle.radius, circle.z + circle.radius)); }
+    const bounds = leaflet().latLngBounds(points);
+    if (bounds.isValid()) {
+        const padding = map.getSize().x * FIT_PADDING;
+        map.fitBounds(bounds, { padding: [padding, padding], maxZoom: RESULTS_MAP.MAX_FIT_ZOOM, animate: false });
+    } else {
+        map.setView([0, 0], 0);
+    }
+    addNearbyCircle(map, view, worldId, center);
+}
+
+/**
+ * Open on one shop: centred on it, zoomed in to show its neighbourhood
+ * (about three tiles across), with the Nearby circle
+ * @param map - Results map, sized
+ * @param view - Results map view
+ * @param shop - The shop to centre on, in the viewed world
+ * @param center - Centre tile
+ */
+export function focusResultShop(map: L.Map, view: ResultsMapView, shop: ResultShop, center: CenterTile): void {
+    const size = map.getSize();
+    const zoom = calculateFitZoom(Math.min(size.x, size.y), TILE_CONFIG.tileSize * FOCUS_VISIBLE_TILES);
+    map.setView(toLeafletCoordsRelative(shop.x, shop.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize), zoom);
+    addNearbyCircle(map, view, getWorldId(shop.world), center);
+}
+
+/**
+ * The label under the results map
+ * @param view - Results map view
+ * @param worldId - Viewed world
+ * @returns E.g. "Overworld: 12 shops"
+ */
+export function describeResults(view: ResultsMapView, worldId: string): string {
+    const count = view.shops.filter(shop => getWorldId(shop.world) === worldId).length;
+    return `${getWorldDisplayName(worldId)}: ${String(count)} shop${count === 1 ? '' : 's'}`;
+}
+
+/**
+ * The results map's title: what was searched and how many shops it marks
+ * @param view - Results map view
+ * @returns E.g. "Elytra: 15 shops", or "All results: the first 300 of 812 shops"
+ */
+export function describeResultsTitle(view: ResultsMapView): string {
+    const search = view.search ? `${view.search.charAt(0).toUpperCase()}${view.search.slice(1)}` : 'All results';
+    const { total } = view;
+    const shown = view.shops.length;
+    if (total > shown) { return `${search}: the first ${String(shown)} of ${String(total)} shops`; }
+    return `${search}: ${String(total)} shop${total === 1 ? '' : 's'}`;
+}
+
+/**
+ * The deal of a trade on a map without results: none
+ * @returns Nothing
+ */
+function noDeviation(): DeviationResult | undefined {
+    return;
+}
+
+/**
+ * A map of one shop alone, without results around it (a route stop, a flip)
+ * @param shop - The shop
+ * @returns A view with only that shop
+ */
+export function viewOfShop(shop: ResultShop): ResultsMapView {
+    return { shops: [shop], search: '', total: 1, nearby: undefined, getDeviation: noDeviation };
+}
+
+/**
+ * The title of a map that shows one shop alone
+ * @param shop - The shop
+ * @returns E.g. "enchant by xNightyy", or the name or owner alone
+ */
+export function describeShopTitle(shop: Pick<ResultShop, 'shopName' | 'shopOwner'>): string {
+    const { shopName, shopOwner } = shop;
+    if (shopName && shopOwner) { return `${shopName} by ${shopOwner}`; }
+    return shopName ?? shopOwner ?? 'Shop';
+}

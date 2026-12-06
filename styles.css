@@ -11,7 +11,10 @@
 @import url("./styles/trade-table.css") layer(layout);
 @import url("./styles/dialog.css") layer(dialogs);
 @import url("./styles/cart-and-route.css") layer(dialogs);
+@import url("./styles/cheaper-cart.css") layer(dialogs);
 @import url("./styles/matrix-dialog.css") layer(dialogs);
+@import url("./styles/help-dialog.css") layer(dialogs);
+@import url("./styles/bulk-planner.css") layer(dialogs);
 @import url("./styles/map-dialog.css") layer(dialogs);
 @import url("./styles/navigation-dialog.css") layer(dialogs);
 @import url("./styles/quick-search.css") layer(components);

@@ -4,15 +4,21 @@
  * @module search/sort-results
  */
 
-import { SORT } from '../constants.js';
-import { getOverworldDistanceFromOrigin } from '../routing/route-optimizer.js';
+import { COLUMNS, SORT } from '../constants.js';
 import { formatTradeCostNames, getTotalCostAmount } from '../trade-cost.js';
 import type { DeviationResult, FilterResult, SortColumn, SortDirection, Trade } from '../types.js';
 import { isEstimate } from './deviation.js';
+import { distanceFrom, type DistanceOrigin, SPAWN_ORIGIN } from './nearby.js';
 import { getRealStock } from './shop-filter.js';
 
 /** A trade's price compared with other shops, if known */
 export type DeviationLookup = (trade: Readonly<Trade>) => Readonly<DeviationResult> | undefined;
+
+/** What the deal and distance columns compare by */
+interface SortContext {
+    readonly getDeviation: DeviationLookup | undefined;
+    readonly origin: DistanceOrigin;
+}
 
 /**
  * Compare two trades by stock. Admin shops have no real stock (a placeholder
@@ -56,15 +62,15 @@ function compareDeviation(ta: Readonly<Trade>, tb: Readonly<Trade>, multiplier: 
  * @param b - Second result
  * @param column - Column to compare
  * @param multiplier - 1 ascending, -1 descending
- * @param getDeviation - Deviation of a trade, for the deal column
+ * @param context - Deviation lookup and distance origin
  * @returns Sort order
  */
-function compareByColumn(a: FilterResult, b: FilterResult, column: SortColumn, multiplier: number, getDeviation: DeviationLookup | undefined): number {
+function compareByColumn(a: FilterResult, b: FilterResult, column: SortColumn, multiplier: number, context: SortContext): number {
     const ta = a.trade;
     const tb = b.trade;
     switch (column) {
         case 'dev': {
-            return getDeviation ? compareDeviation(ta, tb, multiplier, getDeviation) : 0;
+            return context.getDeviation ? compareDeviation(ta, tb, multiplier, context.getDeviation) : 0;
         }
         case 'cost-amt': {
             return multiplier * (getTotalCostAmount(ta) - getTotalCostAmount(tb));
@@ -82,7 +88,7 @@ function compareByColumn(a: FilterResult, b: FilterResult, column: SortColumn, m
             return compareStock(ta, tb, multiplier);
         }
         case 'distance': {
-            return multiplier * (getOverworldDistanceFromOrigin(ta) - getOverworldDistanceFromOrigin(tb));
+            return multiplier * (distanceFrom(context.origin, ta) - distanceFrom(context.origin, tb));
         }
         default: {
             return 0;
@@ -97,6 +103,7 @@ function compareByColumn(a: FilterResult, b: FilterResult, column: SortColumn, m
  * @param results - Array of filter results to sort
  * @param sorts - Columns and directions; insertion order is the priority
  * @param getDeviation - Deviation of a trade, for the deal column (none: deals tie)
+ * @param origin - Where the distance column measures from (default: spawn)
  * @returns The sorted results
  *
  * @example
@@ -105,15 +112,46 @@ function compareByColumn(a: FilterResult, b: FilterResult, column: SortColumn, m
 export function sortResults(
     results: readonly FilterResult[],
     sorts: ReadonlyMap<SortColumn, SortDirection>,
-    getDeviation?: DeviationLookup
+    getDeviation?: DeviationLookup,
+    origin: DistanceOrigin = SPAWN_ORIGIN
 ): readonly FilterResult[] {
     if (sorts.size === 0) { return results; }
+    const context: SortContext = { getDeviation, origin };
     const columns = [...sorts.entries()].map(([column, direction]) => ({ column, multiplier: direction === SORT.ASC ? 1 : -1 }));
     return results.toSorted((a, b) => {
         for (const { column, multiplier } of columns) {
-            const cmp = compareByColumn(a, b, column, multiplier, getDeviation);
+            const cmp = compareByColumn(a, b, column, multiplier, context);
             if (cmp !== 0) { return cmp; }
         }
         return 0;
     });
+}
+
+/** A column's sort, and whether a click has already reversed it */
+export interface ColumnSort {
+    /** Its direction; undefined when the column is not sorted */
+    readonly direction: SortDirection | undefined;
+    readonly reversed: boolean;
+}
+
+/**
+ * What a click on a column header does: an unsorted column sorts in its
+ * natural direction (names A–Z, numbers high to low), a sorted one reverses,
+ * and a reversed one stops sorting. The default Deal sort counts as sorted,
+ * so the first click on it reverses it.
+ *
+ * @param column - Clicked column
+ * @param current - Its sort before the click
+ * @returns Its sort after the click
+ *
+ * @example
+ * getNextColumnSort('dev', { direction: 'asc', reversed: false }); // { direction: 'desc', reversed: true }
+ */
+export function getNextColumnSort(column: SortColumn, current: ColumnSort): ColumnSort {
+    if (current.direction === undefined) {
+        const startsAscending = column === COLUMNS.COST_NAME || column === COLUMNS.RESULT_NAME;
+        return { direction: startsAscending ? SORT.ASC : SORT.DESC, reversed: false };
+    }
+    if (current.reversed) { return { direction: undefined, reversed: false }; }
+    return { direction: current.direction === SORT.ASC ? SORT.DESC : SORT.ASC, reversed: true };
 }
