@@ -7,6 +7,8 @@
  * @module stores/block-conversions-store
  */
 
+import * as v from 'valibot';
+
 import { type BlockConversions, BlockConversionsSchema } from '../types.js';
 
 // ============================================================================
@@ -41,11 +43,11 @@ class BlockConversionsStore {
                 return this.conversions;
             }
             const data: unknown = await response.json();
-            const parsed = BlockConversionsSchema.safeParse(data);
+            const parsed = v.safeParse(BlockConversionsSchema, data);
             if (parsed.success) {
-                this.set(parsed.data);
+                this.set(parsed.output);
             } else {
-                console.warn('Invalid block conversions format:', parsed.error);
+                console.warn('Invalid block conversions format:', parsed.issues);
             }
             return this.conversions;
         } catch (error) {

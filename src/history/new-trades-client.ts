@@ -9,16 +9,16 @@
  * @module history/new-trades-client
  */
 
-import { z } from 'zod/mini';
+import * as v from 'valibot';
 
 import type { VisibilityPoller, VisibilitySource } from '../polling/visibility-poller.js';
 import { followSnapshots, serverTimeOf,type SnapshotAnswer } from './snapshot-updates.js';
 import { TRENDS_SCHEDULE } from './trends-schedule.js';
 
 /** Response of `GET /new-trades`: the keys of the trades first seen in the 24 hours up to the snapshot `to` */
-const NewTradesSchema = z.looseObject({
-    to: z.number(),
-    keys: z.array(z.string()),
+const NewTradesSchema = v.looseObject({
+    to: v.number(),
+    keys: v.array(v.string()),
 });
 
 /** An answer of `/new-trades` */
@@ -38,8 +38,8 @@ export async function fetchNewTrades(baseUrl: string, send: typeof fetch = fetch
     try {
         const response = await send(new URL('new-trades', baseUrl).href, { cache: 'no-cache' });
         if (!response.ok) { return undefined; }
-        const parsed = NewTradesSchema.safeParse(await response.json());
-        return parsed.success ? { to: parsed.data.to, keys: parsed.data.keys, serverTime: serverTimeOf(response) } : undefined;
+        const parsed = v.safeParse(NewTradesSchema, await response.json());
+        return parsed.success ? { to: parsed.output.to, keys: parsed.output.keys, serverTime: serverTimeOf(response) } : undefined;
     } catch {
         return undefined;
     }

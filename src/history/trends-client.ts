@@ -10,7 +10,7 @@
  * @module history/trends-client
  */
 
-import { z } from 'zod/mini';
+import * as v from 'valibot';
 
 import { PRICE_TRENDS } from '../constants.js';
 import type { VisibilityPoller, VisibilitySource } from '../polling/visibility-poller.js';
@@ -20,7 +20,7 @@ import { followSnapshots, serverTimeOf, type SnapshotAnswer } from './snapshot-u
 import { TRENDS_SCHEDULE } from './trends-schedule.js';
 
 /** Change in percent per `"<item>|<currency>"` */
-const MovesSchema = z.record(z.string(), z.number());
+const MovesSchema = v.record(v.string(), v.number());
 
 /**
  * Response of `GET /trends`: the change from the snapshot `from` to the
@@ -30,12 +30,12 @@ const MovesSchema = z.record(z.string(), z.number());
  * shape 2) only the last hour has trends; without `since` (before shape 3)
  * it is not known from when the longer windows have data.
  */
-const TrendsSchema = z.looseObject({
-    from: z.number(),
-    to: z.number(),
-    since: z.optional(z.number()),
+const TrendsSchema = v.looseObject({
+    from: v.number(),
+    to: v.number(),
+    since: v.optional(v.number()),
     trends: MovesSchema,
-    windows: z.optional(z.looseObject({ '24h': z.optional(MovesSchema), '7d': z.optional(MovesSchema) })),
+    windows: v.optional(v.looseObject({ '24h': v.optional(MovesSchema), '7d': v.optional(MovesSchema) })),
 });
 
 const ARROWS = { up: '▲', down: '▼' } as const;
@@ -103,9 +103,9 @@ export async function fetchTrends(baseUrl: string, send: typeof fetch = fetch): 
     try {
         const response = await send(new URL('trends', baseUrl).href, { cache: 'no-cache' });
         if (!response.ok) { return undefined; }
-        const parsed = TrendsSchema.safeParse(await response.json());
+        const parsed = v.safeParse(TrendsSchema, await response.json());
         if (!parsed.success) { return undefined; }
-        const { trends: hour, windows, to, since } = parsed.data;
+        const { trends: hour, windows, to, since } = parsed.output;
         const trends = { '1h': toArrows(hour, '1h'), '24h': toArrows(windows?.['24h'], '24h'), '7d': toArrows(windows?.['7d'], '7d') };
         return { trends, to, ...(since !== undefined && since > 0 && { since }), serverTime: serverTimeOf(response) };
     } catch {

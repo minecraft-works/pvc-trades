@@ -1,5 +1,5 @@
+import * as v from 'valibot';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { z } from 'zod/mini';
 
 import worker, { resetCache } from './index.js';
 
@@ -94,9 +94,9 @@ describe('shops worker', () => {
     });
 });
 
-const MergedSchema = z.object({
-    information: z.unknown(),
-    data: z.array(z.looseObject({ shopName: z.optional(z.string()), shopOwner: z.string() })),
+const MergedSchema = v.object({
+    information: v.unknown(),
+    data: v.array(v.looseObject({ shopName: v.optional(v.string()), shopOwner: v.string() })),
 });
 
 const MAPPER_URL = 'https://mapper.test/api/v2/fetch/all';
@@ -110,8 +110,8 @@ function isMapperCall(input: Parameters<typeof fetch>[0]): boolean {
     return urlOf(input).startsWith(MAPPER_URL);
 }
 
-async function merged(response: Response): Promise<z.infer<typeof MergedSchema>> {
-    return MergedSchema.parse(await response.json());
+async function merged(response: Response): Promise<v.InferOutput<typeof MergedSchema>> {
+    return v.parse(MergedSchema, await response.json());
 }
 
 describe('shops worker with admin shops', () => {

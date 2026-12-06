@@ -43,7 +43,8 @@ quantities 1–9999, titles up to 60 characters, links up to 6000 characters
 (a typical 20-trade cart is about 700), and at most 64 kB inflated. The inflate
 limit is enforced while reading the `DecompressionStream`, which is cancelled on
 overflow, so a zip bomb never grows in memory. The payload is validated with
-zod/mini `safeParse`. Decoding never throws: any failure is "invalid link".
+Valibot `safeParse` (zod/mini until ADR-039). Decoding never throws: any
+failure is "invalid link".
 Sharing refuses carts the format cannot hold, and shows a warning above 2000
 characters because some chat apps cut long links.
 

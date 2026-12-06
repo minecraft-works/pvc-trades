@@ -10,7 +10,7 @@
  * @module stores/navigation-store
  */
 
-import { z } from 'zod/mini';
+import * as v from 'valibot';
 
 import { STORAGE_KEYS, WORLDS } from '../constants.js';
 import type { NavigationMode, NavigationProgress, RouteStop, ViewWorldMode } from '../types.js';
@@ -306,9 +306,9 @@ class NavigationStore {
     }
 
     /** Schema for validating persisted navigation progress */
-    private static readonly NavProgressSchema = z.object({
-        completedKeys: z.array(z.string()),
-        currentIndex: z.number()
+    private static readonly NavProgressSchema = v.object({
+        completedKeys: v.array(v.string()),
+        currentIndex: v.number()
     });
 
     /**
@@ -318,11 +318,11 @@ class NavigationStore {
         try {
             const stored = localStorage.getItem(STORAGE_KEYS.NAV_PROGRESS);
             if (stored) {
-                const parsed = NavigationStore.NavProgressSchema.safeParse(JSON.parse(stored));
+                const parsed = v.safeParse(NavigationStore.NavProgressSchema, JSON.parse(stored));
                 if (parsed.success) {
                     this._progress = {
-                        completedKeys: new Set(parsed.data.completedKeys),
-                        currentIndex: parsed.data.currentIndex
+                        completedKeys: new Set(parsed.output.completedKeys),
+                        currentIndex: parsed.output.currentIndex
                     };
                 }
             }

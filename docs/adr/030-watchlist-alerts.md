@@ -109,6 +109,5 @@ and its per-pair medians would enable "below the 7-day median" alerts.
   localStorage, so a second tab usually stays quiet, but two tabs refreshing at
   the same moment can both alert.
 - When storage is full or unavailable, alerts may repeat.
-- `FavoriteTargetPriceSchema` does not cap the currency length: `maxLength`
-  would add zod code to the initial bundle, and the value is written by the app
-  itself from a list of currencies.
+- `FavoriteTargetPriceSchema` does not cap the currency length: the value is
+  written by the app itself from a list of currencies.

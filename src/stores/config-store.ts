@@ -7,6 +7,8 @@
  * @module stores/config-store
  */
 
+import * as v from 'valibot';
+
 import { type AppConfig, AppConfigSchema, DEFAULT_CONFIG } from '../types.js';
 
 // ============================================================================
@@ -16,7 +18,7 @@ import { type AppConfig, AppConfigSchema, DEFAULT_CONFIG } from '../types.js';
 /**
  * Centralized store for application configuration.
  * 
- * Loads from config.json, validates with Zod, falls back to defaults.
+ * Loads from config.json, validates with Valibot, falls back to defaults.
  * 
  * @example
  * ```typescript
@@ -44,9 +46,9 @@ class ConfigStore {
                 return this.config;
             }
             const data: unknown = await response.json();
-            const parsed = AppConfigSchema.safeParse(data);
+            const parsed = v.safeParse(AppConfigSchema, data);
             if (parsed.success) {
-                this.set(parsed.data);
+                this.set(parsed.output);
                 
                 // Use local data.json when running on localhost
                 if (globalThis.location.hostname === 'localhost') {
@@ -57,7 +59,7 @@ class ConfigStore {
                     console.info('Running on localhost - using local data.json');
                 }
             } else {
-                console.warn('Invalid config format, using defaults:', parsed.error);
+                console.warn('Invalid config format, using defaults:', parsed.issues);
             }
             this.loaded = true;
             return this.config;
