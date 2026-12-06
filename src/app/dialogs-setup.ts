@@ -29,6 +29,7 @@ export function createFavorites(app: App): FavoritesUIHandler {
         triggerSearch: app.search.triggerSearch,
         getItemNames: () => app.quickSearch.getSuggestionNames('want'),
         dataLoader: app.dataLoader,
+        flipAlert: { dataLoader: app.dataLoader, openFlips: () => { void app.exchangeRates.open('flips'); } },
     });
     favoritesUI.setupFavoritesDialog();
     favoritesUI.updateFavoritesBadge();

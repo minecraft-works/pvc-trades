@@ -175,7 +175,7 @@ export function formatAlertPrice(price: number): string {
  * @param text - Text
  * @returns The text, cut with an ellipsis if too long
  */
-function truncate(text: string): string {
+export function truncate(text: string): string {
     return text.length > ALERTS.MAX_TEXT_CHARS ? `${text.slice(0, ALERTS.MAX_TEXT_CHARS - 1)}…` : text;
 }
 

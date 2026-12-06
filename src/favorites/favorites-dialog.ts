@@ -7,11 +7,14 @@
  * @module favorites/favorites-dialog
  */
 
+import { loadOnce } from '../app/load-once.js';
 import { openDialog } from '../dialogs/dialog-utilities.js';
 import type { FavoritesStore } from '../stores/favorites-store.js';
+import { isFlipAlertOn } from '../stores/flip-alert-store.js';
 import type { AlertDataSource } from './alert-notifier.js';
 import { createAlertTrigger } from './alert-trigger.js';
 import { createFavoritesListInput } from './favorites-list-input.js';
+import type { FlipAlertContext } from './flip-alerts.js';
 
 /** What the dialog needs */
 export interface FavoritesDialogDeps {
@@ -22,13 +25,15 @@ export interface FavoritesDialogDeps {
     readonly onChange: () => void;
     /** Trades and prices the price alerts check, and the refresh they keep going while hidden */
     readonly dataLoader: AlertDataSource;
+    /** What the flip alert needs (ADR-044) */
+    readonly flipAlert: FlipAlertContext;
 }
 
 /** The opened dialog */
 export interface FavoritesDialog {
     /** Open the dialog: the watched items and the row that adds one by name */
     readonly open: () => void;
-    /** Check the price alerts, e.g. after the shop data changed */
+    /** Check the price alerts and the flip alert, e.g. after the shop data changed */
     readonly checkAlerts: () => void;
 }
 
@@ -43,6 +48,7 @@ export function createFavoritesDialog(deps: FavoritesDialogDeps): FavoritesDialo
         dataLoader: deps.dataLoader,
         openWatchlist: () => { open(); },
     });
+    const loadFlipAlert = loadOnce(() => import('../app/flip-alert-notifier.js'));
     const listInput = createFavoritesListInput({
         ...deps,
         onAlertSettingsChange: alerts.check,
@@ -53,5 +59,12 @@ export function createFavoritesDialog(deps: FavoritesDialogDeps): FavoritesDialo
         openDialog('favorites-dialog', listInput.render);
     }
 
-    return { open, checkAlerts: alerts.check };
+    /** The flip alert (ADR-044) rides on this check: this code is loaded after every first data load, so the page itself needs nothing more */
+    function checkFlipAlert(): void {
+        if (!isFlipAlertOn()) { return; }
+        // A failed load is retried at the next data change
+        loadFlipAlert().then(({ checkFlipAlert: check }) => { check(deps.flipAlert); }).catch(() => { /* see above */ });
+    }
+
+    return { open, checkAlerts: () => { alerts.check(); checkFlipAlert(); } };
 }

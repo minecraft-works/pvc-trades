@@ -17,9 +17,9 @@ export function createExchangeRates(app: App): ExchangeRates {
     const load = loadOnce(() => import('./exchange-rates-dialog.js'));
     return {
         load,
-        open: async () => {
+        open: async (tab) => {
             const { openExchangeRates } = await load();
-            openExchangeRates(app);
+            openExchangeRates(app, tab);
         },
     };
 }

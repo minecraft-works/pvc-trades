@@ -1,5 +1,27 @@
 /* --- Flips tab of the exchange-rates dialog --- */
 
+/* The flip alert: its switch, a line of explanation and the notifications button */
+.flips-alert {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-bottom: 10px;
+}
+
+.flips-alert-toggle.active {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+}
+
+.flips-alert-note {
+    flex: 1 1 12rem;
+    margin: 0;
+    font-size: 0.72rem;
+    line-height: 1.45;
+    color: var(--color-text-muted);
+}
+
 .flips-intro,
 .flips-empty {
     margin: 0 0 10px;
