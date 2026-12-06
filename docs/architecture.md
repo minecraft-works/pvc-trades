@@ -243,10 +243,13 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   `cheaper-cart` chunk (`app/cheaper-cart.ts`, `cart/cheaper-cart-notice.ts`)
   turns the cart into needs per item and plans them all with the bulk buy
   planner (`bulk/cheaper-cart.ts`, pure), cheapest in the currency the cart
-  pays in. A one-line notice at the top of the Cart tab says what a cheaper
-  cart saves, or that trades of the cart can no longer be made in full
-  (looked up by key in the current data); **Review** lists the swaps per
-  item with **Use**, **Use cheaper cart** makes them all, and the toast's
+  pays in, with offers paid in currency (as the bulk buy dialog). A
+  one-line notice at the top of the Cart tab says what share the swaps save
+  ("Save 40 % on 1 item"), or that items of the cart can no longer be
+  bought in full (looked up by key in the current data); **Review** lists
+  one row per item (texts from `bulk/cheaper-cart-summary.ts`, pure), one
+  button makes the swaps ("Swap 1 item", "Swap all 3 items", plus a Swap
+  per row when there are several), × hides the suggestion, and the toast's
   **Undo** puts the old cart back. Only the same item replaces a line: a
   plain item (or its block or an unnamed box of it), else the exact stack
   (`bulk/bulk-item.ts` `getSoldStack()`). Nothing is compared before
