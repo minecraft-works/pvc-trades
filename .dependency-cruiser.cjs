@@ -9,7 +9,7 @@ module.exports = {
             from: { path: '^src/library\\.ts$' },
             to: {
                 path: '^src/(main\\.ts|dialogs|favorites|rendering|cart|                navigation|map)/',
-                                pathNot: 'map-math\\.ts$'
+                                pathNot: '(map-math|worlds)\\.ts$'
             }
         },
         // Stores must not import dialog/UI modules

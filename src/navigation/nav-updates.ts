@@ -13,7 +13,7 @@ import { html, type TemplateResult } from 'lit-html';
 
 import { NAVIGATION } from '../constants.js';
 import { formatQuantity } from '../formatting.js';
-import { getWorldId } from '../map/map-math.js';
+import { getWorldId } from '../map/worlds.js';
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
 import { calculateRouteDistance } from '../routing/route-optimizer.js';
