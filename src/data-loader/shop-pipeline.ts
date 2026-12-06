@@ -10,6 +10,8 @@
  * @module data-loader/shop-pipeline
  */
 
+import * as v from 'valibot';
+
 import { isChestFull } from '../chest-space.js';
 import { processTrade } from '../library.js';
 import { createDeviationCalculator } from '../search/deviation-calculator.js';
@@ -36,12 +38,12 @@ import type { PipelineResult } from './shop-worker-protocol.js';
  */
 export function processShopPayload(payload: string, rules: readonly MappingRule[]): PipelineResult {
     const json: unknown = JSON.parse(payload);
-    const parsed = ShopDataSchema.safeParse(json);
+    const parsed = v.safeParse(ShopDataSchema, json);
     if (!parsed.success) { return { kind: 'invalid' }; }
 
     const trades: Trade[] = [];
     const keys: string[] = [];
-    for (const shop of parsed.data.data) {
+    for (const shop of parsed.output.data) {
         const chestFull = isChestFull(shop);
         for (const recipe of shop.recipes) {
             const processed = processTrade(recipe, shop, rules);

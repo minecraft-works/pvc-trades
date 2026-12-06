@@ -13,7 +13,7 @@
  * and only GitHub's schedule remains.
  */
 
-import { z } from 'zod/mini';
+import * as v from 'valibot';
 
 /** The part of a D1 database binding used here (see `D1Database` in index.ts) */
 interface SnapshotDatabase {
@@ -43,10 +43,10 @@ const SECONDS_PER_HOUR = 3600;
 const RECENT_RUNS = 5;
 
 /** The part of GitHub's workflow answer used here */
-const WorkflowSchema = z.looseObject({ state: z.string() });
+const WorkflowSchema = v.looseObject({ state: v.string() });
 
 /** The part of GitHub's workflow runs answer used here */
-const RunsSchema = z.looseObject({ workflow_runs: z.array(z.looseObject({ status: z.nullable(z.string()), created_at: z.string() })) });
+const RunsSchema = v.looseObject({ workflow_runs: v.array(v.looseObject({ status: v.nullable(v.string()), created_at: v.string() })) });
 
 /**
  * Time of the latest snapshot of any model
@@ -99,10 +99,10 @@ async function gitHub(url: string, token: string, init: GitHubRequest): Promise<
  */
 async function hasRunThisHour(workflowUrl: string, token: string, hourStart: number): Promise<boolean> {
     const response = await gitHub(`${workflowUrl}/runs?per_page=${String(RECENT_RUNS)}&exclude_pull_requests=true`, token, { method: 'GET' });
-    const parsed = RunsSchema.safeParse(await response.json());
+    const parsed = v.safeParse(RunsSchema, await response.json());
     // Unreadable: start a run, a second one in the hour writes nothing
     if (!parsed.success) { return false; }
-    return parsed.data.workflow_runs.some(run => run.status !== 'completed' || Date.parse(run.created_at) / 1000 >= hourStart);
+    return parsed.output.workflow_runs.some(run => run.status !== 'completed' || Date.parse(run.created_at) / 1000 >= hourStart);
 }
 
 /**
@@ -123,8 +123,8 @@ export async function keepSnapshotsRunning(env: KeepAliveEnv, now: number): Prom
 
     const workflowUrl = `https://api.github.com/repos/${repository}/actions/workflows/${WORKFLOW_FILE}`;
     const response = await gitHub(workflowUrl, token, { method: 'GET' });
-    const parsed = WorkflowSchema.safeParse(await response.json());
-    const state = parsed.success ? parsed.data.state : undefined;
+    const parsed = v.safeParse(WorkflowSchema, await response.json());
+    const state = parsed.success ? parsed.output.state : undefined;
     let outcome: KeepAliveOutcome = 'dispatched';
     if (state === 'disabled_inactivity') {
         await gitHub(`${workflowUrl}/enable`, token, { method: 'PUT' });

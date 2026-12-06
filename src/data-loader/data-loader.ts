@@ -12,7 +12,7 @@
  */
 
 import { html } from 'lit-html';
-import { z } from 'zod/mini';
+import * as v from 'valibot';
 
 import { DATA_REFRESH } from '../constants.js';
 import { createVisibilityPoller, type VisibilityPoller } from '../polling/visibility-poller.js';
@@ -256,9 +256,9 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
      */
     async function fetchInitialData(cache: RequestCache): Promise<InitialShopData<ProcessedShopData> & { rules: MappingRule[] }> {
         const rulesRequest = fetch('trade_conversions.json').then(async (response): Promise<MappingRule[]> => {
-            const parsed = z.array(MappingRuleSchema).safeParse(response.ok ? await response.json() : undefined);
+            const parsed = v.safeParse(v.array(MappingRuleSchema), response.ok ? await response.json() : undefined);
             if (!parsed.success) { throw new Error('Invalid mapping rules format'); }
-            return parsed.data;
+            return parsed.output;
         });
         // The pipeline also reads the core blocks and block conversions from their stores: without them
         // the prices and deals would depend on which file arrived first

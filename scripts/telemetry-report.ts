@@ -8,7 +8,7 @@
  * The token needs the permission "Account Analytics: Read". Builds named
  * `dev` (the dev server) are left out.
  */
-import { z } from 'zod/mini';
+import * as v from 'valibot';
 
 const accountId = process.env['CLOUDFLARE_ACCOUNT_ID'];
 const token = process.env['CF_ANALYTICS_TOKEN'];
@@ -23,7 +23,7 @@ if (!Number.isInteger(days) || days < 1 || days > 90) {
     process.exit(1);
 }
 
-const ResultSchema = z.object({ data: z.array(z.record(z.string(), z.unknown())) });
+const ResultSchema = v.object({ data: v.array(v.record(v.string(), v.unknown())) });
 
 /** Blobs: 1 type, 2 name, 3 rating or error kind, 4 build, 5 device, 6 connection, 7 navigation, 8 message, 9 source */
 const VITALS_QUERY = `
@@ -52,11 +52,11 @@ async function query(sql: string): Promise<Record<string, unknown>[]> {
     if (!response.ok) {
         throw new Error(`Analytics Engine returned ${String(response.status)}: ${await response.text()}`);
     }
-    const result = ResultSchema.safeParse(await response.json());
+    const result = v.safeParse(ResultSchema, await response.json());
     if (!result.success) {
         throw new Error('Unexpected response from the Analytics Engine SQL API');
     }
-    return result.data.data;
+    return result.output.data;
 }
 
 console.log(`Core Web Vitals, p75 over the last ${String(days)} days (views are extrapolated from the sample):`);

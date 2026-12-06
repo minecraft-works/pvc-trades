@@ -5,24 +5,26 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
+import * as v from 'valibot';
+
 import { AppConfigSchema, ShopDataSchema } from '../src/types';
 
-const config = AppConfigSchema.safeParse(JSON.parse(readFileSync('public/config.json', 'utf8')));
+const config = v.safeParse(AppConfigSchema, JSON.parse(readFileSync('public/config.json', 'utf8')));
 if (!config.success) {
     throw new Error('Invalid config.json');
 }
 
-const response = await fetch(config.data.dataUrl);
+const response = await fetch(config.output.dataUrl);
 if (!response.ok) {
-    throw new Error(`${config.data.dataUrl} returned ${String(response.status)}`);
+    throw new Error(`${config.output.dataUrl} returned ${String(response.status)}`);
 }
 
 const data: unknown = await response.json();
-const parsed = ShopDataSchema.safeParse(data);
+const parsed = v.safeParse(ShopDataSchema, data);
 if (!parsed.success) {
     throw new Error('Shop data does not match ShopDataSchema');
 }
 
 mkdirSync('public', { recursive: true });
 writeFileSync('public/data.json', JSON.stringify(data));
-console.log(`Saved ${String(parsed.data.data.length)} shops to public/data.json`);
+console.log(`Saved ${String(parsed.output.data.length)} shops to public/data.json`);

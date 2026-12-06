@@ -7,6 +7,8 @@
  * @module stores/cart-store
  */
 
+import * as v from 'valibot';
+
 import { STORAGE_KEYS } from '../constants.js';
 import { getTradeKey } from '../trade-key.js';
 import type { CartItem, Trade } from '../types.js';
@@ -203,9 +205,9 @@ class CartStore {
             const stored = localStorage.getItem(STORAGE_KEYS.CART);
             if (stored) {
                 const parsed: unknown = JSON.parse(stored);
-                const result = CartItemArraySchema.safeParse(parsed);
+                const result = v.safeParse(CartItemArraySchema, parsed);
                 if (result.success) {
-                    this._items = result.data as unknown as CartItem[];
+                    this._items = result.output as unknown as CartItem[];
                 }
             }
         } catch {
