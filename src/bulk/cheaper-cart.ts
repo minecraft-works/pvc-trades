@@ -2,8 +2,11 @@
  * Cheaper cart (ADR-041 section 6): the trades a user put in the cart one by
  * one, compared with the cheapest way to get the same items. Pure.
  *
- * The cart becomes a list of needs: per item (valuation name in base units,
- * so a Diamond block line counts 9 Diamond) the amount its lines receive.
+ * The cart becomes a list of needs: per item the amount its lines receive.
+ * A plain item counts in base units (a Diamond block line counts 9
+ * Diamond); anything with a seller's name, lore or an enchantment is a need
+ * of that exact stack (bulk-item.ts `getSoldStack`), so a dirt named
+ * "Diamond" or a plain sword never replaces a diamond or a sword with lore.
  * The bulk buy planner (bulk-plan.ts) plans them all at once, sharing the
  * shops' piles, and each item's plan is compared with what its cart lines
  * cost, both in one reference currency (bulk-rates.ts). An item's lines are
@@ -18,9 +21,9 @@ import { isTradable } from '../library.js';
 import { isAdminShop } from '../search/shop-filter.js';
 import { getTradeKey } from '../trade-key.js';
 import type { CartItem, Trade } from '../types.js';
-import { getItemComponents, type ItemComponent } from '../valuation/item-identity.js';
+import type { ItemComponent } from '../valuation/item-identity.js';
 import { BASE_CURRENCY } from '../valuation/valuation-model.js';
-import { toItemKey } from './bulk-item.js';
+import { getSoldStack } from './bulk-item.js';
 import { type BulkNeed, type BulkNeedPlan, type BulkPlanLine, findTradesSelling, planBulkPurchase } from './bulk-plan.js';
 import { convertCost, createCurrencyConverter, type CurrencyConverter, getCostComponents, rankReferenceCurrencies, type RateSource } from './bulk-rates.js';
 
@@ -106,21 +109,12 @@ export interface CheaperCartInput {
 }
 
 /**
- * The item a trade gives, as the planner counts it
- * @param trade - Trade
- * @returns Valuation name and base units per purchase, or undefined for a mix or an unnamed item
- */
-function getResultUnits(trade: Readonly<Trade>): ItemComponent | undefined {
-    const components = getItemComponents(trade.resultItem);
-    const [only] = components ?? [];
-    return components?.length === 1 && only && only.amount > 0 ? only : undefined;
-}
-
-/**
- * Turn a cart into needs: per item, the base units its lines receive
- * (quantity × units per purchase). Lines that give a mix (a shulker box of
- * several items) or an item without a name are left out, and so are lines
- * of quantity 0.
+ * Turn a cart into needs: per item, the units its lines receive (quantity ×
+ * units per purchase). A plain item counts in base units, with its block
+ * and unnamed shulker boxes of it; any other stack (a seller's name, lore,
+ * enchantments) is a need of that exact stack, so only the same stack can
+ * replace it. Lines that give a mix (a shulker box of several items) or an
+ * item without a name are left out, and so are lines of quantity 0.
  * @param items - The cart
  * @returns One need per item, in the order the items first appear
  *
@@ -128,15 +122,14 @@ function getResultUnits(trade: Readonly<Trade>): ItemComponent | undefined {
  * getCartNeeds([{ trade: diamondBlockForEmeralds, quantity: 2 }]); // [{ item: 'Diamond', amount: 18, lines: [...] }]
  */
 export function getCartNeeds(items: readonly CartItem[]): readonly CartNeed[] {
-    const needs = new Map<string, { item: string; amount: number; lines: CartItem[] }>();
+    const needs = new Map<string, { item: string; amount: number; stack: string | undefined; lines: CartItem[] }>();
     for (const line of items) {
-        const units = line.quantity > 0 ? getResultUnits(line.trade) : undefined;
-        if (!units) { continue; }
-        const key = toItemKey(units.name);
-        const need = needs.get(key) ?? { item: units.name, amount: 0, lines: [] };
-        need.amount += line.quantity * units.amount;
+        const sold = line.quantity > 0 ? getSoldStack(line.trade.resultItem) : undefined;
+        if (!sold) { continue; }
+        const need = needs.get(sold.key) ?? { item: sold.name, amount: 0, stack: sold.stack, lines: [] };
+        need.amount += line.quantity * sold.units;
         need.lines.push(line);
-        needs.set(key, need);
+        needs.set(sold.key, need);
     }
     return [...needs.values()];
 }
@@ -278,7 +271,7 @@ function toSwap(need: CartNeed, plan: BulkNeedPlan, context: SwapContext): CartS
     for (const line of need.lines) {
         const purchases = purchasesNow(line, context.input.getTrade);
         if (purchases < line.quantity) { unavailable++; }
-        covered += purchases * (getResultUnits(line.trade)?.amount ?? 0);
+        covered += purchases * (getSoldStack(line.trade.resultItem)?.units ?? 0);
     }
     const shortfall = Math.max(0, need.amount - covered);
     const current = { ...costOfLines(need.lines, context.converter), lines: need.lines, unavailable, shortfall };
@@ -313,7 +306,7 @@ export function findCheaperCart(input: CheaperCartInput): CheaperCart | undefine
     const reference = rankReferenceCurrencies(cartTrades, input.rates)[0] ?? BASE_CURRENCY;
     const converter = createCurrencyConverter(input.rates, reference);
     const { isExcluded } = input;
-    const selling = findTradesSelling(input.trades, needs.map(need => need.item));
+    const selling = findTradesSelling(input.trades, needs);
     const offers = isExcluded ? selling.filter(trade => !isExcluded(trade)) : selling;
     const plan = planBulkPurchase(needs, offers, converter);
     const context: SwapContext = { converter, input, stops: countStops(input.items) };

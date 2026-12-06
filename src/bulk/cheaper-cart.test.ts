@@ -200,6 +200,25 @@ describe('findCheaperCart', () => {
         expect(compare([line(cheap, 2)], [soldOut])).toBeUndefined();
     });
 
+    test('never swaps an item for one that only looks like it', () => {
+        const diamonds = offer({ gives: [5, 'DIAMOND'], takes: [100, 'EMERALD'], stock: 10 });
+        const fake = offer({ gives: { type: 'DIRT', name: 'Diamond', amount: 5 }, takes: [10, 'EMERALD'], stock: 10 });
+        expect(compare([line(diamonds, 1)], [diamonds, fake])).toBeUndefined();
+        expect(compare([line(fake, 1)], [diamonds, fake])).toBeUndefined();
+
+        const soulbound = offer({ gives: { type: 'DIAMOND_SWORD', name: '', amount: 1, lore: ['Soulbound'] }, takes: [100, 'EMERALD'], stock: 10 });
+        const plainSword = offer({ gives: [1, 'DIAMOND_SWORD'], takes: [10, 'EMERALD'], stock: 10 });
+        const glinting = offer({ gives: { type: 'DIAMOND_SWORD', name: '', amount: 1, enchant: { lure: 1 } }, takes: [10, 'EMERALD'], stock: 10 });
+        const namedBlock = offer({ gives: { type: 'DIAMOND_BLOCK', name: 'Diamond block', amount: 1 }, takes: [1, 'EMERALD'], stock: 10 });
+        expect(compare([line(soulbound, 1)], [soulbound, plainSword, glinting])).toBeUndefined();
+        expect(compare([line(plainSword, 1)], [plainSword, glinting])).toBeUndefined();
+        expect(compare([line(diamonds, 2)], [diamonds, namedBlock])).toBeUndefined();
+
+        // The very same stack elsewhere is a fair swap
+        const sameSoulbound = offer({ gives: { type: 'DIAMOND_SWORD', name: '', amount: 1, lore: ['Soulbound'] }, takes: [50, 'EMERALD'], stock: 10 });
+        expect(suggestedOf(compare([line(soulbound, 1)], [soulbound, plainSword, sameSoulbound]))).toEqual([[[sameSoulbound, 1]]]);
+    });
+
     test('never suggests excluded trades', () => {
         const dear = offer({ gives: [64, CARROT], takes: [64, 'EMERALD'], stock: 10 });
         const cheap = offer({ gives: [64, CARROT], takes: [16, 'EMERALD'], stock: 10 });
