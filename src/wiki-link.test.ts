@@ -28,4 +28,15 @@ describe('getTradeWikiLinks', () => {
         const trade = { resultItem: item('BELL'), item1: item('EMERALD'), item2: item('BELL') } as Trade;
         expect(getTradeWikiLinks(trade).map(link => link.name)).toEqual(['Bell', 'Emerald']);
     });
+
+    it('links the contents of a filled shulker box instead of the box', () => {
+        const shulker: Item = { ...item('RED_SHULKER_BOX'), lore: ['- 64x RED_WOOL', '- 32x DIAMOND'] };
+        const trade = { resultItem: shulker, item1: item('EMERALD') } as Trade;
+        expect(getTradeWikiLinks(trade).map(link => link.name)).toEqual(['Red wool', 'Diamond', 'Emerald']);
+    });
+
+    it('links an empty shulker box itself', () => {
+        const trade = { resultItem: item('RED_SHULKER_BOX'), item1: item('EMERALD') } as Trade;
+        expect(getTradeWikiLinks(trade).map(link => link.name)).toEqual(['Red shulker box', 'Emerald']);
+    });
 });
