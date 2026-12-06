@@ -141,6 +141,10 @@ const SYMBOLS: HelpSection = {
             sample: html`<span class="help-icon">${MAP_ICON}</span>`, name: 'Map button',
             text: 'By the search: the shops of the results on a map, coloured by their best Deal %, with the Nearby circle while it is on',
         },
+        {
+            sample: 'Cheaper cart', name: 'Cheaper cart notice',
+            text: 'Top of the Cart tab: the same items cost less elsewhere, or a trade can\'t be made any more. Review the swaps, use them (Undo in the toast).',
+        },
         { sample: 'Chat, Coordinates', text: 'Cart, Route tab: copy the stops still open as one chat message, or their coordinates one per line' },
     ],
 };
