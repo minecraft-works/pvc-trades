@@ -4,7 +4,7 @@ Feature: Sell in bulk
   So that the app finds the shops that pay the most for it and fills my cart for the route
 
   Background:
-    Given shops buy diamonds for emeralds, one with a full chest, one that wants dirt too, and one for inactivity tickets
+    Given shops buy diamonds for emeralds, one with a full chest, one that wants dirt too, and others for inactivity tickets, gold, iron and netherite
 
   @bulk
   Scenario: Sell two stacks from the Paying field and put the sales in the cart
@@ -12,7 +12,7 @@ Feature: Sell in bulk
     And I open "Sell in bulk" from the Paying field
     Then the bulk sell dialog is titled "Diamond"
     And the bulk dialog offers no choice of items
-    And the bulk dialog pays in "Emerald, 2 buyers" of "Emerald, 2 buyers; Inactivity ticket, 1 buyer; Any currency"
+    And the bulk dialog gets paid in "Emerald, 2 buyers"
     When I tap "More" in the bulk buy dialog
     Then the bulk buy amount is 2 stacks, "= 128 items"
     And the plan sells to "Diamond buyer 1" for "+ 40 Emerald block", "40 × 1"
@@ -25,14 +25,21 @@ Feature: Sell in bulk
     And the bulk buy dialog should be closed
 
   @bulk
-  Scenario: Get paid in another currency
+  Scenario: Get paid in another currency, from the ones behind More
     When I search for "diamond" in the give field
     And I open "Sell in bulk" from the Paying field
-    And I choose to get paid in "Inactivity ticket, 1 buyer"
+    Then the payout chips fit in one row, with more currencies and "Any currency" last
+    When I show more currencies
+    Then the payout chips are "Emerald, 2 buyers; Gold ingot, 1 buyer; Iron ingot, 1 buyer; Netherite ingot, 1 buyer; Inactivity ticket, 1 buyer; Any currency"
+    When I choose to get paid in "Inactivity ticket, 1 buyer"
     Then the plan sells to "Diamond buyer 6" for "+ 30 Inactivity ticket", "30 × 1"
     And the bulk buy footer reads "Sell 30 Diamond · 1 shop" for "+ 30 Inactivity ticket"
     And the bulk buy warns "No buyer for 34 left"
-    When I choose to get paid in "Emerald, 2 buyers"
+    When I show fewer currencies
+    Then the bulk dialog gets paid in "Inactivity ticket, 1 buyer"
+    And the payout chips fit in one row, with more currencies and "Any currency" last
+    When I show more currencies
+    And I choose to get paid in "Emerald, 2 buyers"
     Then the plan sells to "Diamond buyer 1" for "+ 40 Emerald block", "40 × 1"
     And the bulk buy footer reads "Sell 64 Diamond · 2 shops" for "+ 61 Emerald block + 3 Emerald"
 

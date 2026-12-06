@@ -324,7 +324,13 @@ way round:
   alone (`findPayoutCurrencies()`: a currency with its block and boxes of
   it, tradable buyers of shops not hidden), each with its number of buyers,
   most buyers first, a core currency (`core_currencies.json`) before a
-  coin, token or certificate on a tie. The first is the default. The item
+  coin, token or certificate on a tie. The first is the default. The row
+  is one line, never scrolled: the first currencies that fit beside
+  "More (n) ▾" and "Any currency" (four at most, three on a phone, one at
+  least, measured in the open dialog: `fitPayoutRow()`), the chosen one
+  always among them; More (`aria-expanded`) shows the rest inline,
+  wrapping. Diamond on the live data has 15 payout currencies; a scrolled
+  row of chips hid "Any currency" and cut the third row. The item
   itself and its other forms (Diamond and Diamond block when selling
   Diamond) are never a payout: those trades are no sale. The row is hidden
   when the buyers pay in one currency. With a payout, the plan's amounts

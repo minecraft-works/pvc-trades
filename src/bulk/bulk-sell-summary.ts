@@ -9,7 +9,7 @@
 
 import { formatAmount } from '../formatting.js';
 import { describeItemStack } from '../valuation/item-identity.js';
-import type { BulkSaleLine, BulkSalePlan } from './bulk-sell.js';
+import type { BulkSaleLine, BulkSalePlan, PayoutCurrency } from './bulk-sell.js';
 import { type BulkLineText, type BulkTotalText, describePlanTotal, formatCost, formatTotals, groupByShop, inNeedUnits, plural, type ShopLines, type SkippedText } from './bulk-summary.js';
 
 /**
@@ -53,6 +53,26 @@ function sumPayouts(lines: readonly BulkSaleLine[]): readonly { readonly name: s
         }
     }
     return [...totals.values()];
+}
+
+/**
+ * The currencies the "Get paid in" row shows: all of them when expanded,
+ * else the first ones, with the chosen currency always among them (in the
+ * last place, when it is further down the list)
+ * @param payouts - The currencies, most buyers first
+ * @param chosen - Valuation name of the chosen one; undefined for any currency
+ * @param shown - How many the collapsed row has room for (at least 1)
+ * @param expanded - The full list is shown
+ * @returns The currencies to show, in order
+ *
+ * @example
+ * pickShownPayouts([emerald, iron, gold, coin, ticket], 'Inactivity ticket', 3, false); // [emerald, iron, ticket]
+ */
+export function pickShownPayouts(payouts: readonly PayoutCurrency[], chosen: string | undefined, shown: number, expanded: boolean): readonly PayoutCurrency[] {
+    if (expanded || payouts.length <= shown) { return payouts; }
+    const top = payouts.slice(0, Math.max(1, shown));
+    const picked = payouts.find(payout => payout.name === chosen);
+    return !picked || top.includes(picked) ? top : [...top.slice(0, -1), picked];
 }
 
 /**
