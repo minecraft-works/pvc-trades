@@ -60,7 +60,7 @@ const currencies = new Set(rates.keys());
 const spreadOf = (currency: string): number | undefined => {
     if (currency === ANCHOR) { return 1; }
     const quote = valuation.currencies.quote(currency, 'Emerald');
-    return quote?.buy !== undefined && quote.sell !== undefined ? quote.buy / quote.sell : undefined;
+    return quote?.buy === undefined || quote.sell === undefined ? undefined : quote.buy / quote.sell;
 };
 const tightRates = new Map([...rates].filter(([currency]) => (spreadOf(currency) ?? Number.POSITIVE_INFINITY) <= MAX_SPREAD));
 interface Market extends MarketObservation {

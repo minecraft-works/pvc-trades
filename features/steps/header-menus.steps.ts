@@ -96,7 +96,7 @@ Then('every action of the header menu should be disabled', async ({ page }) => {
 
 Then('the list should show only the items of the link', async ({ page }) => {
     const link = await clipboardLink(page);
-    const names = decodeURIComponent(link.slice(link.indexOf(FRAGMENT) + FRAGMENT.length)).split(',');
+    const names = new Set(decodeURIComponent(link.slice(link.indexOf(FRAGMENT) + FRAGMENT.length)).split(','));
     const stars = page.locator(`${TRADE_ROW} .favorite-star`);
     await expect(stars.first()).toBeVisible();
     const shownItems = async (): Promise<string[]> => {
@@ -105,6 +105,6 @@ Then('the list should show only the items of the link', async ({ page }) => {
     };
     await expect.poll(async () => {
         const items = await shownItems();
-        return items.length > 0 && items.every(item => names.includes(item));
+        return items.length > 0 && items.every(item => names.has(item));
     }).toBe(true);
 });
