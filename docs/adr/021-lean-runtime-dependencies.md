@@ -125,7 +125,7 @@ Keep the initial bundle small and load heavy features on demand.
     (`scope-pills.ts`, drawn once a scope narrows the results, also from
     the URL; the submenu IDs moved to `submenu-ids.ts`); the list renderer
     (`menu-list.ts`, 42.19 kB); the bulk planner's wiring
-    (`app/bulk-buy-dialog.ts`) with one shared `toastLoadFailure()`
+    (`app/bulk-trade-dialog.ts`, then named `bulk-buy-dialog.ts`) with one shared `toastLoadFailure()`
     (42.06 kB); and the route timeline, which only navigation draws, into
     `maps-lazy` (41.6 kB brotli, 48 kB gzip). The menus, the list renderer
     and the pills start loading as the search fields are set up, beside the
