@@ -71,7 +71,7 @@ Feature: Recent searches
     When the clock is paused
     And I press "Escape"
     And I open the Buying menu
-    And I move the highlight down 8 rows
+    And I move the highlight down 9 rows
     Then the highlighted option in the Buying menu should be "Claim Blocks"
     When 5 seconds pass
     Then "diamond" should be kept as a recent search
