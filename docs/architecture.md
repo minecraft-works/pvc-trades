@@ -284,7 +284,9 @@ The dialog is also the **results map** (ADR-043, header map button,
 capped at `RESULTS_MAP.MAX_SHOPS`), coloured by its best deal, the Nearby
 circle while that filter is on, one world at a time with a toggle, and the
 selected shop's matching trades with + buttons for the cart
-(`map/results-map.ts`, `renderResultShopInfo()`).
+(`map/results-map.ts`, `renderResultShopInfo()`). A title names the search;
+dots that would overlap are drawn as one with a count (`map/dot-groups.ts`,
+`map/shop-map-groups.ts`), and players sit faintly beneath the shops.
 
 Tiles come from a Squaremap zoom pyramid:
 

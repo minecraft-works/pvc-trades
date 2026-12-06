@@ -105,13 +105,31 @@ different content (`openResults()` in `map/shop-map-dialog.ts`,
 - **One dot per shop, not per trade** (`map/result-shops.ts`, pure): the
   results grouped by location in the order they are listed, capped at
   `RESULTS_MAP.MAX_SHOPS` (300) shops, the first ones in the results' order
-  (with the deal sort, the best deals). The label says when it is capped
-  ("the first 300 of 812").
+  (with the deal sort, the best deals).
+- A **title** at the top says what the map shows: the search as its recent
+  search pill reads, or "All results", and how many shops, e.g. "Elytra: 15
+  shops" or "All results: the first 300 of 812 shops" when capped. A selected
+  shop's pill takes its place. The label at the bottom counts the viewed
+  world's shops, and a legend under it explains the colours. The header
+  button is named "Map of these results".
 - A dot takes the colour of its shop's **best Deal %** among the shown trades
   (`--color-good-deal`, `--color-bad-deal`, else the usual black and white);
-  full chests and estimates don't count, as for the Deals filter.
+  full chests and estimates don't count, as for the Deals filter. A coloured
+  dot keeps the white ring with a dark halo, so it shows on grass, snow and
+  netherrack alike; the results map's dots are bigger (22 px markers) and
+  don't shrink below full size when zoomed out.
+- **Dots that would overlap** at the current zoom (within 16 px of a group's
+  first dot, `map/dot-groups.ts`, pure) are drawn as **one dot with a count**,
+  coloured by the best deal among them, and regrouped when the zoom changes
+  (`map/shop-map-groups.ts`; no clustering library, ADR-021). Clicking it
+  zooms in until they separate; shops that never do (the same spot, or the
+  deepest zoom) are listed in a popup to pick from.
+- The **shops are the point**: player markers stack beneath the shop dots
+  (and the Nearby origin, which sits on the spawn's admin shops) and shrink
+  to faint dots, named on hover; the rim markers fade too. The shop map and
+  live navigation keep their players as they were.
 - With Nearby on, the **circle** of its radius and its origin (spawn, or me)
-  are drawn; players online are shown as on the shop map.
+  are drawn.
 - **One world at a time**, like the navigation map's view world: it opens on
   the origin's world when it has shops, else the world with the most; a
   "Nether (3) ›" button switches (a new session, so only that world's tiles

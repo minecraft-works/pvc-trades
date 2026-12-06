@@ -282,6 +282,19 @@
         font-size: 0.8rem;
     }
 
+    #map-dialog.map-dialog--results .map-legend {
+        bottom: auto;
+        top: calc(100% + 56px);
+        transform: translateX(-50%);
+    }
+
+    /* Above the map like the shop pill, which hides it */
+    #map-title {
+        top: auto;
+        bottom: calc(100% + 24px);
+        max-width: calc(100% - 88px);
+    }
+
     /* Navigation dialog mobile responsive */
     #nav-dialog {
         width: calc(100vw - 20px);

@@ -1,27 +1,133 @@
 /**
- * Step definitions for the results map (ADR-043). Nobody is online: the
- * player list is mocked empty, so the map never reaches the real Worker.
+ * Step definitions for the results map (ADR-043). Nobody is online unless a
+ * scenario adds players: the player list is mocked, so the map never reaches
+ * the real Worker.
  */
+import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 
+import { mockShopData, openApp } from '../../tests/helpers/app';
 import { PLAYERS_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
-import { Then, When } from './fixtures';
+import { type MultiPlayerMock,setupMultiPlayerApiMock } from '../../tests/helpers/player-mocks';
+import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
+import { Given, Then, When } from './fixtures';
 
 const RESULTS_ROW = '#map-shop-info .map-shop-results li:not(.map-result-more)';
 
-When('I open the results map', async ({ page }) => {
-    await page.route(PLAYERS_ROUTE_PATTERN, route => route.fulfill({
+/**
+ * Open the results map and wait for Leaflet
+ * @param page
+ * @param players - Players online; nobody without
+ */
+async function openResultsMap(page: Page, players?: MultiPlayerMock): Promise<void> {
+    await (players ? setupMultiPlayerApiMock(page, players) : page.route(PLAYERS_ROUTE_PATTERN, route => route.fulfill({
         status: 200,
         headers: { 'Access-Control-Allow-Origin': '*' },
         contentType: 'application/json',
         body: JSON.stringify({ players: [] }),
-    }));
+    })));
     // An open field menu would catch the click (its backdrop only closes it)
     if (await page.locator('#searchWant-suggestions').isVisible()) { await page.keyboard.press('Escape'); }
     await page.locator('#open-results-map').click();
     await expect(page.locator('#map-dialog')).toBeVisible();
     // The map appears once Leaflet has loaded
     await expect.poll(() => page.evaluate(() => Boolean((globalThis as unknown as { __leafletMap?: unknown }).__leafletMap))).toBe(true);
+}
+
+When('I open the results map', async ({ page }) => {
+    await openResultsMap(page);
+});
+
+When('I open the results map with the players online', async ({ page, multiPlayerMock }) => {
+    await openResultsMap(page, multiPlayerMock);
+});
+
+Then('the results map shows its shops above the player {string}', async ({ page }, name: string) => {
+    const player = page.locator(`#map-container .leaflet-player-marker[data-player="${name}"]`);
+    await expect(player).toBeVisible();
+    // Only named on hover: the shops are the point
+    await expect(player.locator('.player-name')).toBeHidden();
+    const playerZ = Number(await player.evaluate(element => getComputedStyle(element).zIndex));
+    const dots = await page.locator('#map-container .shop-dot-marker').evaluateAll(elements => elements.map(element => {
+        const dot = element.querySelector('.shop-dot');
+        return {
+            z: Number(getComputedStyle(element).zIndex),
+            width: element.getBoundingClientRect().width,
+            ring: dot ? getComputedStyle(dot).borderTopColor : '',
+        };
+    }));
+    expect(dots.length).toBeGreaterThan(0);
+    for (const dot of dots) {
+        expect(dot.z).toBeGreaterThan(playerZ);
+        // Bigger than the shop map's 16 px dots, with the white ring that shows on any terrain
+        expect(dot.width).toBeGreaterThan(16);
+        expect(dot.ring).toBe('rgb(255, 255, 255)');
+    }
+});
+
+Then('the results map explains the dot colours', async ({ page }) => {
+    await expect(page.locator('#map-dialog .map-legend')).toBeVisible();
+});
+
+Then('the results map is titled {string}', async ({ page }, text: string) => {
+    await expect(page.locator('#map-title')).toHaveText(text);
+});
+
+/**
+ * An elytra shop of the grouping scenario
+ * @param shopName - Its name; the owner is "<name> Owner"
+ * @param location - "x, y, z"
+ * @returns Raw shop data
+ */
+const elytraShop = (shopName: string, location: string): unknown => ({
+    shopName,
+    shopOwner: `${shopName} Owner`,
+    location,
+    world: 'World',
+    recipes: [{
+        resultItem: { type: 'ELYTRA', name: 'Elytra', amount: 1 },
+        item1: { type: 'DIAMOND', name: 'Diamond', amount: 20 },
+        stock: 2,
+    }],
+});
+
+Given('the app is loaded with elytra shops at spawn and one far away', async ({ page }) => {
+    await setupColoredTileMocks(page);
+    // Two shops on the same spot (one above the other) never separate: they are listed instead
+    await mockShopData(page, { data: [
+        elytraShop('Ground Elytras', '0.0, 64.0, 0.0'),
+        elytraShop('Upper Elytras', '0.0, 70.0, 0.0'),
+        elytraShop('East Elytras', '3.0, 64.0, 0.0'),
+        elytraShop('South Elytras', '0.0, 64.0, 3.0'),
+        elytraShop('Far Elytras', '3000.0, 64.0, 3000.0'),
+    ] });
+    await openApp(page);
+});
+
+const groupDot = (page: Page, count: number): Locator =>
+    page.locator('#map-container .shop-dot-marker--group').filter({ has: page.locator('.shop-dot-count', { hasText: new RegExp(`^${String(count)}$`) }) });
+
+Then('the results map shows a dot for {int} shops', async ({ page }, count: number) => {
+    await expect(groupDot(page, count)).toHaveCount(1);
+});
+
+Then('the results map shows no grouped dot', async ({ page }) => {
+    await expect(page.locator('#map-container .shop-dot-marker--group')).toHaveCount(0);
+});
+
+When('I click the dot for {int} shops', async ({ page }, count: number) => {
+    await groupDot(page, count).click();
+});
+
+Then('the results map lists the shops {string} and {string} to pick from', async ({ page }, first: string, second: string) => {
+    const picks = page.locator('.map-shop-group-pick');
+    await expect(picks).toHaveCount(2);
+    await expect(picks.filter({ hasText: first })).toHaveCount(1);
+    await expect(picks.filter({ hasText: second })).toHaveCount(1);
+});
+
+When('I pick {string} from the list', async ({ page }, name: string) => {
+    await page.locator('.map-shop-group-pick', { hasText: name }).click();
 });
 
 Then('the results map says {string}', async ({ page }, text: string) => {

@@ -12,8 +12,34 @@ Feature: Results map
     When I search for "diamond" in the want field
     And I open the results map
     Then the results map says "Overworld: 2 shops"
+    And the results map is titled "Diamond: 2 shops"
     And the results map shows 2 shop dots
+    And the results map explains the dot colours
     And the results map offers no other world
+
+  @results-map @map
+  Scenario: Shops close together share one dot until the map zooms in
+    Given the app is loaded with elytra shops at spawn and one far away
+    When I search for "elytra" in the want field
+    And I open the results map
+    Then the results map is titled "Elytra: 5 shops"
+    And the results map shows a dot for 4 shops
+    And the results map shows 2 shop dots
+    When I click the dot for 4 shops
+    Then the results map shows a dot for 2 shops
+    And the results map shows 4 shop dots
+    When I click the dot for 2 shops
+    Then the results map lists the shops "Ground Elytras" and "Upper Elytras" to pick from
+    When I pick "Upper Elytras" from the list
+    Then the map should show the shop "Upper Elytras" by "Upper Elytras Owner"
+
+  @results-map @map @players
+  Scenario: The results map puts its shops above the players
+    Given the app is loaded with mock shop data
+    And there is a player "Alice" in the overworld at (50, 50)
+    When I search for "diamond" in the want field
+    And I open the results map with the players online
+    Then the results map shows its shops above the player "Alice"
 
   @results-map @map
   Scenario: A shop on the results map lists its matching trades, ready for the cart

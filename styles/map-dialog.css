@@ -60,8 +60,10 @@
     color: #fff;
 }
 
-/* Inside the round map, mirroring the shop pill, clear of the player markers on the rim */
-#map-coords {
+/* Inside the round map, mirroring the shop pill, clear of the player markers on the rim.
+   The results map's title has the same look, at the top. */
+#map-coords,
+#map-title {
     position: absolute;
     bottom: 8%;
     left: 50%;
@@ -157,15 +159,171 @@
     transform: scale(calc(var(--marker-scale, 1) * 1.4));
 }
 
-/* Results map (ADR-043): a shop's dot takes the colour of its best deal */
-.shop-dot-marker--good .shop-dot {
-    background: var(--color-good-deal);
-    border-color: #262626;
+/* Results map (ADR-043): a shop's dot takes the colour of its best deal, kept
+   inside the white ring and a dark halo so it shows on grass and netherrack
+   alike. The results map's dots also have a bigger marker (22 px). */
+.shop-dot-marker--good {
+    --deal-color: var(--color-good-deal);
 }
 
-.shop-dot-marker--bad .shop-dot {
+.shop-dot-marker--bad {
+    --deal-color: var(--color-bad-deal);
+}
+
+:is(.shop-dot-marker--good, .shop-dot-marker--bad) .shop-dot,
+:is(.shop-dot-marker--good, .shop-dot-marker--bad):hover .shop-dot {
+    background: var(--deal-color);
+    border-color: #fff;
+    box-shadow: 0 0 0 2px #262626;
+}
+
+/* The results map's dots don't shrink below full size when zoomed out */
+#map-dialog.map-dialog--results .shop-dot {
+    transform: scale(max(1, var(--marker-scale, 1)));
+}
+
+#map-dialog.map-dialog--results .shop-dot-marker:hover .shop-dot {
+    transform: scale(calc(max(1, var(--marker-scale, 1)) * 1.4));
+}
+
+/* Shops whose dots would overlap at this zoom: one dot with their count */
+.shop-dot-count {
+    position: absolute;
+    bottom: 55%;
+    left: 55%;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 3px;
+    font: 700 0.6rem/13px var(--font-mono);
+    text-align: center;
+    color: #262626;
+    background: #fff;
+    border: 1px solid #262626;
+    border-radius: 999px;
+    pointer-events: none;
+}
+
+/* The shops of a group that zooming can't separate, to pick one */
+.map-shop-group-popup .leaflet-popup-content-wrapper,
+.map-shop-group-popup .leaflet-popup-tip {
+    color: var(--color-text);
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border);
+}
+
+.map-shop-group-popup .leaflet-popup-content {
+    margin: 6px;
+    font-size: 0.85rem;
+}
+
+.map-shop-group-list {
+    max-height: 200px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.map-shop-group-pick {
+    display: block;
+    width: 100%;
+    padding: 4px 8px;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    background: none;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.map-shop-group-pick:hover,
+.map-shop-group-pick:focus-visible {
+    background: var(--color-bg-hover);
+}
+
+/* On the results map the shops are the point: players shrink to faint dots
+   beneath them (stacked lower by shop-map-dialog.ts), named on hover; the
+   rim markers fade too */
+#map-dialog.map-dialog--results .leaflet-player-marker .player-dot {
+    inset: 2px;
+    border-width: 1px;
+    box-shadow: none;
+    opacity: 0.6;
+}
+
+#map-dialog.map-dialog--results :is(.leaflet-player-marker, .player-edge-marker):not(:hover, .is-selected) .player-name {
+    display: none;
+}
+
+#map-dialog.map-dialog--results .player-edge-marker:not(:hover, .is-selected) {
+    opacity: 0.5;
+}
+
+/* What the results map shows, until a shop's pill takes its place */
+#map-title {
+    display: none;
+    top: 8%;
+    bottom: auto;
+    max-width: 66%;
+    font-family: inherit;
+    font-weight: 700;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+#map-dialog.map-dialog--results #map-title {
+    display: block;
+}
+
+#map-dialog.map-dialog--results #map-shop-info:not(.hidden) ~ #map-title {
+    display: none;
+}
+
+/* What the colours mean, just under the results map's label */
+.map-legend {
+    display: none;
+}
+
+#map-dialog.map-dialog--results .map-legend {
+    position: absolute;
+    bottom: 8%;
+    left: 50%;
+    transform: translate(-50%, calc(100% + 4px));
+    z-index: 1002;
+    display: flex;
+    gap: 10px;
+    margin: 0;
+    padding: 2px 10px;
+    list-style: none;
+    font-size: 0.7rem;
+    white-space: nowrap;
+    color: var(--color-text);
+    background: color-mix(in srgb, var(--color-bg) 85%, transparent);
+    border-radius: var(--border-radius);
+    pointer-events: none;
+}
+
+.map-legend li {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.map-legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #262626;
+    border: 2px solid #fff;
+}
+
+.map-legend-dot--good {
+    background: var(--color-good-deal);
+}
+
+.map-legend-dot--bad {
     background: var(--color-bad-deal);
-    border-color: #262626;
 }
 
 /* The Nearby circle and its centre: spawn, or me */

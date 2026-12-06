@@ -9,18 +9,31 @@
 import { RESULTS_MAP } from '../constants.js';
 import { aggregateResultShops } from '../map/result-shops.js';
 import type { ResultsMapView } from '../map/results-map.js';
+import { describeRecentSearch } from '../search/recent-searches.js';
 import { searchScopeStore } from '../stores/index.js';
 import type { App } from './app.js';
+import { getElement, SEARCH_GIVE_ID, SEARCH_WANT_ID } from './dom.js';
 import { getDistanceOrigin } from './nearby-setup.js';
+
+/**
+ * A search field's text as typed
+ * @param id - Input id
+ * @returns The trimmed text
+ */
+function searchTerm(id: string): string {
+    return getElement<HTMLInputElement>(id).value.trim();
+}
 
 /**
  * The results map's view of the results shown now
  * @param app - The app's handlers
- * @returns Shops, Deal % lookup and the Nearby circle
+ * @returns The search, shops, Deal % lookup and the Nearby circle
  */
 export function getResultsMapView(app: App): ResultsMapView {
     const getDeviation = app.dataLoader.getDeviation();
     const { shops, total } = aggregateResultShops(app.renderer.getResults(), getDeviation, RESULTS_MAP.MAX_SHOPS);
-    const { nearby } = searchScopeStore.get();
-    return { shops, total, getDeviation, nearby: nearby && { origin: getDistanceOrigin(), radius: nearby.radius } };
+    const scope = searchScopeStore.get();
+    const search = describeRecentSearch({ buy: searchTerm(SEARCH_WANT_ID), pay: searchTerm(SEARCH_GIVE_ID), scope }).label;
+    const { nearby } = scope;
+    return { search, shops, total, getDeviation, nearby: nearby && { origin: getDistanceOrigin(), radius: nearby.radius } };
 }
