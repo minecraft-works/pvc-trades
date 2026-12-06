@@ -27,6 +27,8 @@ import { shareCartClicked } from './share-setup.js';
 const CLEAR_CART_CONFIRM_MS = 4000;
 
 const loadRouteCopy = loadOnce(() => import('../cart/route-copy.js'));
+/** The cheaper cart notice (ADR-041), loaded when the cart first opens */
+const loadCheaperCart = loadOnce(() => import('./cheaper-cart.js'));
 
 /**
  * Create the cart dialog handler
@@ -54,6 +56,7 @@ export function openCartDialog(app: App, restoreTab: boolean): void {
         app.cart.renderCartDialog();
         if (restoreTab) { restoreActiveTab(app); }
     });
+    loadCheaperCart().then(({ showCheaperCart }) => { showCheaperCart(app); }).catch(() => { /* the cart works without it; tried again on the next opening */ });
 }
 
 /**

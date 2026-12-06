@@ -235,6 +235,20 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   matches the link's trade keys with current trades, offers replacements for
   changed prices and lists trades no longer sold. Limits are in
   `cart/share-limits.ts`.
+- **Cheaper cart** (ADR-041 section 6): when the cart dialog opens, the lazy
+  `cheaper-cart` chunk (`app/cheaper-cart.ts`, `cart/cheaper-cart-notice.ts`)
+  turns the cart into needs per item and plans them all with the bulk buy
+  planner (`bulk/cheaper-cart.ts`, pure), cheapest in the currency the cart
+  pays in. A one-line notice at the top of the Cart tab says what a cheaper
+  cart saves, or that trades of the cart can no longer be made in full
+  (looked up by key in the current data); **Review** lists the swaps per
+  item with **Use**, **Use cheaper cart** makes them all, and the toast's
+  **Undo** puts the old cart back. Only the same item replaces a line: a
+  plain item (or its block or an unnamed box of it), else the exact stack
+  (`bulk/bulk-item.ts` `getSoldStack()`). Nothing is compared before
+  `dataLoader.whenFresh()`, so the service worker's stored copy never
+  suggests a swap; after that it compares again on cart changes and new
+  shop data (`App.onShopData`) while the dialog is open on its Cart tab.
 - Routing (`src/routing/`): distances are normalised to overworld coordinates
   (nether × 8, ADR-008); the order is nearest-neighbour improved by 2-opt
   (ADR-004).
@@ -469,8 +483,9 @@ everything else loads on demand (ADR-021):
 | `exclude-menu` (Exclude categories, hidden shops, their Undo toasts) | First Buying menu, a "not" pill or the hidden-shops hint (ADR-042) |
 | `hidden-shops-store` | At startup when something is hidden, or when a shop is first hidden (ADR-042) |
 | `exchange-rates-dialog` (matrix, flips) | Prefetched after the first load |
-| `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog or the bulk buy dialog, or the `shop-pipeline` fallback |
+| `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, the bulk buy dialog or the cheaper cart, or the `shop-pipeline` fallback |
 | `bulk-dialog` (bulk buy planner, ADR-041) | **Buy in bulk…** in a trade's row menu |
+| `cheaper-cart` (cheaper cart notice and the planner, ADR-041) | Opening the cart dialog |
 | `trade-details`, `favorites-dialog`, `trade-context-menu-view` | Prefetched after the first load |
 | `help-dialog` (legend of the table, search and keys; content in `dialogs/help-content.ts`) | Pointer or focus on the help button, or its click |
 | `price-history-view` | With the trade details, when `historyUrl` is set |

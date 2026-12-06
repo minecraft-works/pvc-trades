@@ -13,11 +13,23 @@
  */
 
 import type { Trade } from '../types.js';
-import { getItemComponents, toBaseUnit } from '../valuation/item-identity.js';
+import { getItemComponents, type ItemComponent, toBaseUnit } from '../valuation/item-identity.js';
 import { BASE_CURRENCY, type Valuation } from '../valuation/valuation-model.js';
 
 /** What a conversion reads from a {@link Valuation} */
 export type RateSource = Pick<Valuation, 'currencies' | 'tightRates' | 'getValue'>;
+
+/** No rate at all */
+function noRate(): undefined {
+    // Nothing to quote before the first data load
+}
+
+/** Rates when there are none yet: only costs in the reference currency itself can be compared */
+export const NO_RATES: RateSource = {
+    currencies: { currencies: [], quote: noRate },
+    tightRates: new Map(),
+    getValue: noRate,
+};
 
 /** An amount in the reference currency */
 export interface Conversion {
@@ -74,6 +86,48 @@ export function createCurrencyConverter(source: RateSource, reference: string): 
             return converted && { value: converted.value / target.amount, estimated: converted.estimated };
         },
     };
+}
+
+/**
+ * What a trade costs per purchase, per currency in base units
+ * @param trade - Trade
+ * @returns Merged components, or undefined when a cost item cannot be priced
+ *
+ * @example
+ * getCostComponents(trade); // [{ name: 'Emerald', amount: 18 }] for "1 Emerald block + 9 Emerald"
+ */
+export function getCostComponents(trade: Readonly<Pick<Trade, 'item1' | 'item2'>>): readonly ItemComponent[] | undefined {
+    const merged = new Map<string, ItemComponent>();
+    for (const item of trade.item2 ? [trade.item1, trade.item2] : [trade.item1]) {
+        const components = getItemComponents(item);
+        if (!components) { return undefined; }
+        for (const component of components) {
+            const key = component.name.toLowerCase();
+            merged.set(key, { name: component.name, amount: (merged.get(key)?.amount ?? 0) + component.amount });
+        }
+    }
+    return [...merged.values()];
+}
+
+/**
+ * Value of a cost in the reference currency
+ * @param cost - Cost per currency
+ * @param converter - Converter into the reference currency
+ * @returns Value and whether any part is an estimate, or undefined when a part has no rate
+ *
+ * @example
+ * convertCost([{ name: 'Diamond', amount: 2 }], toEmerald); // { value: 320, estimated: false }
+ */
+export function convertCost(cost: readonly ItemComponent[], converter: CurrencyConverter): Conversion | undefined {
+    let value = 0;
+    let estimated = false;
+    for (const component of cost) {
+        const converted = converter.convert(component.name, component.amount);
+        if (!converted) { return undefined; }
+        value += converted.value;
+        estimated ||= converted.estimated;
+    }
+    return { value, estimated };
 }
 
 /**

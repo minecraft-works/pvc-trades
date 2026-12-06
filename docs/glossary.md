@@ -62,10 +62,13 @@ A shop that is more than **16 blocks** away from other shops **and** has a diffe
 A profitable round trip between two shops of different owners: buy an item at one shop and sell it to the other for more of the same currency. Listed in the **Flips** tab of the exchange-rates dialog with the profit per trip (trade uses limited by stock, leftovers counted as lost); "Add both to cart" hands it to the route planner.
 
 ### Bulk Buy / Need
-A **need** is an item and how many of it (`{ item, amount }`, the item by display name, valuation name or Minecraft id such as `minecraft:oak_log`). The **bulk buy planner** (**Buy in bulk…** in a trade's row menu) turns a list of needs into a plan: the tradable offers of each item, cheapest per unit in the **reference currency** first, made as often as stock and whole lots allow. A lot can **overshoot** the need (a stack of 64 when 60 are missing); the **shortfall** is what no offer can supply. Blocks count in base units (1 Diamond block = 9 Diamond) and a shulker box of one item counts as its contents ([ADR-041](adr/041-bulk-buy-planner.md)).
+A **need** is an item and how many of it (`{ item, amount }`, a plain item by display name, valuation name or Minecraft id such as `minecraft:oak_log`; an item with a seller's name, lore or enchantments by its exact `stack`). The **bulk buy planner** (**Buy in bulk…** in a trade's row menu) turns a list of needs into a plan: the tradable offers of each item, cheapest per unit in the **reference currency** first, made as often as stock and whole lots allow. A lot can **overshoot** the need (a stack of 64 when 60 are missing); the **shortfall** is what no offer can supply. Plain items count in base units (1 Diamond block = 9 Diamond) and an unnamed shulker box of one item counts as its contents; a named, enchanted or lore-bearing stack is only ever itself, so a dirt named "Diamond" never fills a need for diamonds ([ADR-041](adr/041-bulk-buy-planner.md)).
 
 ### Reference Currency
 The one currency the bulk buy planner compares offers in: each offer's cost is converted at the exchange rates. The conversion is firm for the currency itself and between currencies with a tight emerald rate (ADR-037), and an estimate (≈) through a composed rate or emerald values otherwise.
+
+### Cheaper Cart / Swap
+The cart's offer of the same items for less. The cart's lines become needs (per item, `quantity × resultAmount` in base units) and the bulk buy planner plans them together; a **swap** replaces an item's cart lines with its plan when that saves at least 5 % and at least one unit of the reference currency (the currency most of the cart pays in), or when some of its lines **can't be made in full** (gone, sold out, full chest or too little stock) and the plan gets more. Shown as a notice on the Cart tab, with Review, per-item Use, Use cheaper cart and Undo ([ADR-041](adr/041-bulk-buy-planner.md)).
 
 ## Economic Concepts
 
