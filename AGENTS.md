@@ -257,7 +257,7 @@ Rules:
   payment. Its trades carry `chestFull`; they stay listed (stock struck through) but
   anything that counts prices (valuation, history, flips, alerts, Deals,
   Best per item) uses `isTradable()` or skips them, never `stock > 0` alone.
-- **Bundle budget:** initial JS ~47 kB gzip (~40.9 kB brotli); `size-limit`
+- **Bundle budget:** initial JS ~47 kB gzip (~40.8 kB brotli); `size-limit`
   fails CI above 42 kB brotli, and above 3 kB for `sw.js` (~2 kB). Prefer
   small in-house code over new runtime dependencies, and load features on
   demand (ADR-021). Line icons used only by lazy code (watchlist, row menu)

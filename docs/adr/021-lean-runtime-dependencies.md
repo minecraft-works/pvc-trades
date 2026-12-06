@@ -115,7 +115,7 @@ Keep the initial bundle small and load heavy features on demand.
     `valuation-model.ts` left the initial chunk too (`item-identity.ts`
     stays: library, lenses and search use it to render). The initial chunk
     went to 45.8 kB brotli (53.0 kB gzip); together with Valibot (item 2) it
-    is 40.9 kB brotli (47.0 kB gzip).
+    is 40.8 kB brotli (47.1 kB gzip).
 
 `size-limit` (package.json) enforces the budget in CI: 42 kB brotli for the
 initial chunk (lowered from 59 kB in 2026-12 when Valibot replaced zod/mini
@@ -136,7 +136,7 @@ for the flat line icons and the row cart badge), 3 kB for the service worker.
   schemas (ADR-034) brought it to 66.25 kB gzip (56.8 kB brotli). After
   more features it reached 68.9 kB gzip (58.96 kB brotli); moving the maps
   and the currency graph out (item 11) took it to 53.0 kB gzip (45.8 kB
-  brotli), and with Valibot (item 2) to 47.0 kB gzip (40.9 kB brotli).
+  brotli), and with Valibot (item 2) to 47.1 kB gzip (40.8 kB brotli).
 - A new runtime dependency needs a size check (`npm run build` prints gzip
   sizes) and should be loaded on demand if it is not needed for the first
   render.
