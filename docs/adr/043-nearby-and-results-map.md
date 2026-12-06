@@ -150,21 +150,29 @@ gets the button's listener and `ShopMap.openResults()`.
 ### 6. A row opens the results map on its shop
 
 The header map hides the players and puts the shops first, which is what a
-buyer wants from a row too. So clicking a trade row (or Enter on it), a
-flip's shop or a route stop's "show on map" opens the **same map, on that
-shop** (`ShopMap.open(x, y, z, world)`): the results map of the current
-results, with the clicked shop selected (pin and pill, its matching trades
-with + as on the results map) and the map centred on it, zoomed in on its
-neighbourhood (about three tiles across, as the old shop map opened) rather
-than fitted to all results, so only the tiles of that view load (ADR-010).
-It shows the shop's world, with the world toggle as usual; switching world
-shows that world fitted, with nothing selected. The title, legend, grouped
-dots, Nearby circle and faint players are the results map's.
+buyer wants from a row too. So clicking a trade row (or Enter on it) opens
+the **same map, on that shop** (`ShopMap.open(x, y, z, world)`): the results
+map of the current results, with the clicked shop selected (pin and pill,
+its matching trades with + as on the results map) and the map centred on it,
+zoomed in on its neighbourhood (about three tiles across, as the old shop
+map opened) rather than fitted to all results, so only the tiles of that
+view load (ADR-010). The title, legend, grouped dots, Nearby circle and
+faint players are the results map's.
 
-`aggregateResultShops()` finds the focused shop among all results, also past
-the 300-shop cap; a shop that isn't among the results at all (a route stop
-or flip after another search) still gets a plain dot, selected, and its pill
-without matching trades.
+- **The focused shop belongs to the map**, not to one session: it is in the
+  world toggle's cycle and has a dot in every session of its world, also
+  when it is past the 300-shop cap (`aggregateResultShops()` finds it among
+  all results). Switching to another world shows that world fitted, nothing
+  selected; switching back selects the shop again and zooms in on it.
+- **The selected shop stands alone**: its dot leaves the groups
+  (`createShopDotGroups().setSelected()`), so the pin never sits on a group
+  and no group's count includes it. Selecting another shop regroups.
+- **A route stop's "show on map" and a flip's shop show that shop alone**
+  (`ShopMap.openShop()`): the current search has nothing to do with them, so
+  there are no result dots, no Nearby circle and no world toggle; the title
+  names the shop ("enchant by xNightyy", `describeShopTitle()`), the pill
+  shows it without matching trades, and the players are faint as on the
+  results map.
 
 This replaced the old shop map, which drew every shop with stock as a plain
 16 px dot (culled to the view) and the players prominently: its content,
@@ -184,5 +192,6 @@ class is gone too.
 - `getOverworldDistanceFromOrigin()` is gone: distances come from
   `distanceFrom(origin, location)`.
 - A row's map no longer shows the shops outside the results; "All N trades
-  →" or clearing the search shows them. The initial chunk lost the shop
+  →" or clearing the search shows them. A route stop's or flip's map shows
+  no other shop. The initial chunk lost the shop
   location collection (section 6).

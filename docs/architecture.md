@@ -281,15 +281,16 @@ stops its listeners, player feed and frame loop and removes the map with
 
 The dialog shows the **results map** (ADR-043): fitted to the results from
 the header map button (`openResults()`), or on one shop, selected and zoomed
-in on its neighbourhood in its world, from a trade row (click or Enter), a
-flip or a route stop (`open(x, y, z, world)`; a shop that isn't among the
-results still gets its dot). It has one dot per shop of the current results (`map/result-shops.ts`,
+in on its neighbourhood in its world, from a trade row (click or Enter,
+`open(x, y, z, world)`; the shop keeps its dot and world even past the cap,
+and is selected again when its world shows again). A route stop or a flip
+shows its shop alone (`openShop()`). It has one dot per shop of the current results (`map/result-shops.ts`,
 capped at `RESULTS_MAP.MAX_SHOPS`), coloured by its best deal, the Nearby
 circle while that filter is on, one world at a time with a toggle, and the
 selected shop's matching trades with + buttons for the cart
 (`map/results-map.ts`, `renderResultShopInfo()`). A title names the search;
-dots that would overlap are drawn as one with a count (`map/dot-groups.ts`,
-`map/shop-map-groups.ts`), and players sit faintly beneath the shops, in a
+dots that would overlap (except the selected shop's) are drawn as one with a
+count (`map/dot-groups.ts`, `map/shop-map-groups.ts`), and players sit faintly beneath the shops, in a
 neutral grey so they never pass for a deal colour.
 
 Tiles come from a Squaremap zoom pyramid:
