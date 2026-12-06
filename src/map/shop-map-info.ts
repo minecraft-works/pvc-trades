@@ -1,12 +1,19 @@
 /**
- * Shop map overlay: the selected shop or player, with a button that lists
- * their trades.
+ * Results map overlay: the selected shop or player, with a button that
+ * lists their trades, and the shop's matching trades, each with a + that
+ * adds it to the cart.
  *
  * @module map/shop-map-info
  */
 
+import { html, nothing, render, type TemplateResult } from 'lit-html';
+
+import { RESULTS_MAP } from '../constants.js';
+import { createAddToCartHandler } from '../rendering/cart-button.js';
 import { isAdminShop, type ShopSummary } from '../search/shop-filter.js';
-import type { ShopFilter } from '../types.js';
+import { formatTradeCost } from '../trade-cost.js';
+import type { DeviationResult, FilterResult, ShopFilter, Trade } from '../types.js';
+import type { ResultShop } from './result-shops.js';
 
 /**
  * Add the "All N trades →" button for a shop or player, or "sold out" when
@@ -43,7 +50,7 @@ function appendTradesAction(element: HTMLElement, summary: ShopSummary, title: s
  * @param summary - Shop at the opened location
  * @param onShowTrades - Called with the shop's filter when the button is clicked
  */
-export function renderShopInfo(element: HTMLElement, summary: ShopSummary | undefined, onShowTrades: (filter: ShopFilter) => void): void {
+function renderShopInfo(element: HTMLElement, summary: ShopSummary | undefined, onShowTrades: (filter: ShopFilter) => void): void {
     element.replaceChildren();
     const owner = summary?.shopOwner;
     element.classList.toggle('hidden', owner === undefined);
@@ -84,4 +91,51 @@ export function renderPlayerInfo(element: HTMLElement, name: string, shops: Shop
     nameElement.textContent = name;
     element.append(label, nameElement);
     if (shops) { appendTradesAction(element, shops, `Show only trades from shops of ${name}`, onShowTrades); }
+}
+
+/**
+ * One matching trade of a shop on the results map
+ * @param result - The result
+ * @param deviation - Its Deal %, if known
+ * @returns List item with the trade, its deal and a + for the cart
+ */
+function resultItem(result: FilterResult, deviation: DeviationResult | undefined): TemplateResult {
+    const { trade, displayAmount, displayName } = result;
+    let tone = '';
+    if (deviation?.isGood !== undefined) { tone = deviation.isGood ? 'good-deal' : 'bad-deal'; }
+    const label = `Add ${displayName} to cart`;
+    return html`<li>
+        <span class="map-result-text">${displayAmount} ${displayName} <span class="map-result-cost">for ${formatTradeCost(trade)}</span></span>
+        <span class="map-result-deal ${tone}">${deviation?.text ?? ''}</span>
+        <button type="button" class="map-result-add" title="Add to cart" aria-label=${label} @click=${createAddToCartHandler(trade)}>+</button>
+    </li>`;
+}
+
+/**
+ * Show a shop of the results map: its name and "All N trades →", and the
+ * results it has (the first few), each with its Deal % and a + for the cart
+ * @param element - Overlay element
+ * @param shop - The shop and its matching trades
+ * @param summary - The shop at its location, for the name and the button
+ * @param actions - What the buttons do
+ * @param actions.onShowTrades - List all the shop's trades
+ * @param actions.getDeviation - A trade's Deal %, if known
+ */
+export function renderResultShopInfo(
+    element: HTMLElement,
+    shop: ResultShop,
+    summary: ShopSummary | undefined,
+    actions: { readonly onShowTrades: (filter: ShopFilter) => void; readonly getDeviation: (trade: Trade) => DeviationResult | undefined },
+): void {
+    renderShopInfo(element, summary, actions.onShowTrades);
+    // A shop opened from elsewhere (the cart, a flip) may have none of the results
+    if (shop.results.length === 0) { return; }
+    element.classList.remove('hidden');
+    const shown = shop.results.slice(0, RESULTS_MAP.MAX_SHOP_TRADES);
+    const more = shop.results.length - shown.length;
+    const list = document.createElement('ul');
+    list.className = 'map-shop-results';
+    const moreItem = more > 0 ? html`<li class="map-result-more">and ${more} more</li>` : nothing;
+    render(html`${shown.map(result => resultItem(result, actions.getDeviation(result.trade)))}${moreItem}`, list);
+    element.append(list);
 }

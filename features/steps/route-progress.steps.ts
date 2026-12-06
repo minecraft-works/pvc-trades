@@ -271,6 +271,8 @@ async function tradeKeysInCart(page: Page): Promise<string[]> {
 
 Given('I have completed some shops', async ({ page }) => {
     await openNavigateTab(page);
+    // The route renders once the navigation code has loaded
+    await expect.poll(() => page.locator(SELECTOR_TIMELINE_DOT).count()).toBeGreaterThan(1);
     const dots = await page.locator(SELECTOR_TIMELINE_DOT).all();
     expect(dots.length).toBeGreaterThan(1);
     for (const dot of dots) {

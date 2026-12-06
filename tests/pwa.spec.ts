@@ -52,6 +52,20 @@ const SHOP_DATA_V2 = {
     ],
 };
 
+/**
+ * A shop of its own selling one diamond for some emeralds
+ * @param x - Its X coordinate
+ * @param price - Emeralds per diamond
+ * @returns Shop data entry
+ */
+function diamondShop(x: number, price: number): (typeof SHOP_DATA)['data'][number] {
+    return {
+        location: `${String(x)}.0, 64.0, 200.0`,
+        world: 'world',
+        recipes: [{ resultItem: { type: 'DIAMOND', name: '', amount: 1 }, item1: { type: 'EMERALD', name: '', amount: price }, stock: 10 }],
+    };
+}
+
 /** What the mocked shop data server answers */
 interface Network {
     /** The shop data is unreachable (`context.setOffline` doesn't stop mocked routes) */
@@ -239,6 +253,34 @@ test.describe('Progressive Web App', () => {
             const cart = JSON.parse(localStorage.getItem(cartKey) ?? '[]') as { trade: { stock: number } }[];
             return cart.map(item => item.trade.stock);
         }, STORAGE_KEYS.CART)).toEqual([3]);
+    });
+
+    test('suggests no cheaper cart from the stored copy, only from current data', async ({ page }) => {
+        // The stored copy has a cheaper diamond seller; the current data no longer has it
+        network.data = { data: [diamondShop(100, 8), diamondShop(400, 4)] };
+        await storeShopData(page);
+        const dear = page.locator('.add-to-cart-btn[data-trade-key^="100,"]');
+        await dear.click();
+        await dear.click();
+        await expect(dear).toHaveAttribute('data-qty', '2');
+
+        await page.addInitScript(() => {
+            new MutationObserver(() => {
+                if (document.querySelector('.cheaper-cart-summary')) { Reflect.set(globalThis, '__sawCheaperCart', true); }
+            }).observe(document, { childList: true, subtree: true });
+        });
+        startWithStoredCopy(network);
+        network.data = { data: [diamondShop(100, 8)] };
+        await page.goto('about:blank');
+        await page.goto('./');
+        // The cart opens on the stored copy, before the refresh brings the current data
+        await expect(page.locator('.trade-row')).toHaveCount(2);
+        await page.locator('#open-cart').click();
+        await expect(page.locator('.trade-row')).toHaveCount(1);
+
+        await expect(page.locator('#cheaper-cart')).toBeAttached();
+        await expect(page.locator('#cheaper-cart')).toBeHidden();
+        expect(await page.evaluate(() => Reflect.get(globalThis, '__sawCheaperCart') === true)).toBe(false);
     });
 
     test('loads from the network when the stored copy cannot be read', async ({ page }) => {

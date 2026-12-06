@@ -61,6 +61,15 @@ A shop that is more than **16 blocks** away from other shops **and** has a diffe
 ### Flip
 A profitable round trip between two shops of different owners: buy an item at one shop and sell it to the other for more of the same currency. Listed in the **Flips** tab of the exchange-rates dialog with the profit per trip (trade uses limited by stock, leftovers counted as lost); "Add both to cart" hands it to the route planner.
 
+### Bulk Buy / Need
+A **need** is an item and how many of it (`{ item, amount }`, a plain item by display name, valuation name or Minecraft id such as `minecraft:oak_log`; an item with a seller's name, lore or enchantments by its exact `stack`). The **bulk buy planner** (**Buy in bulk…** in a trade's row menu) turns a list of needs into a plan: the tradable offers of each item, cheapest per unit in the **reference currency** first, made as often as stock and whole lots allow. A lot can **overshoot** the need (a stack of 64 when 60 are missing); the **shortfall** is what no offer can supply. Plain items count in base units (1 Diamond block = 9 Diamond) and an unnamed shulker box of one item counts as its contents; a named, enchanted or lore-bearing stack is only ever itself, so a dirt named "Diamond" never fills a need for diamonds ([ADR-041](adr/041-bulk-buy-planner.md)).
+
+### Reference Currency
+The one currency the bulk buy planner compares offers in: each offer's cost is converted at the exchange rates. The conversion is firm for the currency itself and between currencies with a tight emerald rate (ADR-037), and an estimate (≈) through a composed rate or emerald values otherwise.
+
+### Cheaper Cart / Swap
+The cart's offer of the same items for less. The cart's lines become needs (per item, `quantity × resultAmount` in base units) and the bulk buy planner plans them together; a **swap** replaces an item's cart lines with its plan when that saves at least 5 % and at least one unit of the reference currency (the currency most of the cart pays in), or when some of its lines **can't be made in full** (gone, sold out, full chest or too little stock) and the plan gets more. Shown as a notice on the Cart tab, with Review, per-item Use, Use cheaper cart and Undo ([ADR-041](adr/041-bulk-buy-planner.md)).
+
 ## Economic Concepts
 
 ### Deviation
@@ -157,6 +166,9 @@ Visual representation of the route with stops showing:
 ### Matrix Dialog
 The exchange-rates dialog (💱) with two tabs. **Rates** shows key currency pairs in a table, the more valuable item first ("1 Netherite ingot = 17.4 Diamond blocks"), with both sides of the market side by side: **Buy** is what one item costs at a shop, **Sell** what a shop pays for it. A converter below works the same way for any two core currencies. **Flips** lists profitable round trips between shops. Ratios are derived from median emerald values via direct trades and transitive derivation (e.g., Netherite Ingot valued through Diamond Block → Emerald chains).
 
+### Results Map
+The header's map button ("Map of these results"): the current results on the map, one dot per shop (not per trade), coloured by the shop's best Deal % among them, with the **Nearby** circle while that filter is on. A title names the search and the shop count; shops too close to tell apart share one dot with their count until you zoom in. It shows one world at a time and switches with a button; clicking a dot lists the shop's matching trades with a + for the cart. Clicking a trade row opens the same map on that row's shop, selected and zoomed in on its neighbourhood, in its world; a route stop or a flip shows its shop alone ([ADR-043](adr/043-nearby-and-results-map.md)).
+
 ### Squaremap
 The web-based live map of the Minecraft server (`squaremap.baseUrl` in `config.json`). Used for:
 - Tile images, loaded directly by the browser (see [ADR-009](adr/009-tile-caching-strategy.md))
@@ -193,13 +205,28 @@ A built-in item category (Map Art, Redstone, Gear, …) that narrows one side of
 Where an item comes from (Jungle, Ocean, Deep Dark, …): a second way to narrow one side of the search, next to the lens and intersecting with it (Food + Ocean is fish). A biome holds only what you collect there, its blocks, plants and mob drops, not what is crafted from them, and matches on vanilla item IDs like a lens ([ADR-023](adr/023-search-lenses-and-scopes.md)).
 
 ### Search Scope
-Everything besides the typed text that narrows the results: a **lens** and a **biome** per side (what), a **shop or owner** (who, including the admin shops as a group) and **trade filters** such as Deals or Best per item, plus the **price change filter** (how). Picked from a search field's menu, shown as pills under the fields, and kept in the URL.
+Everything besides the typed text that narrows the results: a **lens** and a **biome** per side (what), categories left out of Buying (**excluded categories**, "not Map Art"), a **shop or owner** (who, including the admin shops as a group), **Nearby** (where) and **trade filters** such as Deals or Best per item, plus the **price change filter** (how). Picked from a search field's menu, shown as pills under the fields, and kept in the URL.
+
+### Exclusion
+A search term with a leading `-` (`sword -netherite`, `-"map art"`): it leaves out the trades it would match in its field, the received item in Buying and the cost items in Paying. A field with only exclusions keeps everything else; a lone `-` is ignored ([ADR-042](adr/042-exclusions-and-hidden-shops.md)).
+
+### Excluded Category
+A **lens** ticked under *Exclude categories ›* in the Buying menu: trades whose received item is in it are left out. Shown as a "not Map Art" pill and kept in the URL (`?notlens=mapart`) ([ADR-042](adr/042-exclusions-and-hidden-shops.md)).
+
+### Hidden Shop
+A shop (by its place) or an owner (all their shops, the admin shops included) a player hid from the row menu because they don't trust it. Hidden trades are left out of the results, the menu counts, the watchlist price alerts, the Flips tab, bulk buy plans and the cheaper cart's suggestions, but not out of the prices or the Deal %, and the cart and route keep what was added; picking that shop or owner in the shop filter still shows them. Kept in localStorage on this device, listed under *Hidden shops & owners ›* in the Buying menu to show them again ([ADR-042](adr/042-exclusions-and-hidden-shops.md)).
 
 ### New Trades
 Trades in stock that appeared in the last 24 hours, marked 🆕 in the rows and listed by the "New (24 h)" filter. The history Worker's `/new-trades` provides them, the same on every device and after a reload: the hourly snapshot job records when each trade (by its **trade key**) was first seen; a trade back after being gone for 24 hours or more counts as new again, and the trades of the first run are a **baseline** that is never new. Trades a refresh adds during the visit are new at once; without a history Worker, or while it fails, those are the only new trades ([ADR-034](adr/034-new-trades-24h.md)).
 
 ### Price Change Filter
 A filter in the Buying menu (*Price change ›*) that keeps the offers at a pair's cheapest price when that price moved at least 3 % one way over a chosen window: **dropped** or **rose**, over the last hour, 24 hours or 7 days. Its pill reads "Cheapest ▼ 24 h", the URL `change=drop-24h`. While it is on, the trend arrows in the rows show the change over that window. The changes come from the history Worker's `/trends`; a window the price history is too young for is greyed out in the menu with the time it opens ("from tomorrow 06:00"), and a shared link to it says when it becomes available ([ADR-023](adr/023-search-lenses-and-scopes.md)).
+
+### Nearby
+A filter in the Buying menu (*Nearby ›*) that keeps the shops within 250, 500, 1k, 2k or 5k overworld blocks of the **distance origin**: spawn, or **me**. Its pill reads "within 1k of me", the URL `near=me-1000` ([ADR-043](adr/043-nearby-and-results-map.md)).
+
+### Me / Distance Origin
+The point the Dist column and the distance sort measure from: spawn (0, 0), or while Nearby measures from "me" the live position of the player named for live navigation (the Route tab's name, which the Nearby menu can also set). When that player is offline it is where they were last seen (kept across visits), and without that spawn; the pill ("1k of me (offline)", "1k of spawn") and the tooltips say which. Nether coordinates count ×8. The End is never an origin: in the End "me" is where the player was last seen in the overworld or the Nether ("1k of me (in the End)"); End shops are never nearby and their Dist is from the End's own 0, 0.
 
 ### Snapshot
 The hourly record the history snapshot job writes to the history Worker's database: the price medians per pair and when each trade was first seen ([ADR-029](adr/029-price-history.md), [ADR-034](adr/034-new-trades-24h.md)). The browser keeps none: the daily deals dashboard's local snapshots are gone.
@@ -218,6 +245,8 @@ interface FilterResult {
     matchCost: boolean;    // Cost matches "give" search
     displayName?: string;  // Modified name for mapping
     displayAmount?: number;// Modified amount for bundles
+    resultEnchantMatches?: string[]; // Enchantments the "want" search named
+    costEnchantMatches?: string[];   // Enchantments the "give" search named
 }
 ```
 
@@ -229,6 +258,9 @@ A transformation applied to trade display:
 
 ### Item Facts
 What an item's lore says about itself (`src/item-facts.ts`): the area a protection block covers (`32x32`, `Chunk`) and whether it only works in the Nether. Shown as a badge next to the name and matched by search (`32x32`, `nether`). Enchantments that only make an item glow (Lure on a protection block) are cosmetic: they are shown as "Glint effect" and do not split price keys.
+
+### Enchantment Badge
+The real enchantments of an item, listed after its name in the trade table, abbreviated ("Mending · Unb III", full list in the tooltip) and matched by both searches ("mending", "unbreaking 3" (that exact level), "elytra mending"; `src/enchantments.ts`, `src/search/enchant-match.ts`). The item details write them the same way ("Fire Aspect II"). Only gear and enchanted books count: an enchantment on an item that cannot be enchanted (Loyalty X on a BB Coin, Efficiency I on a Playtime Certificate) is just a glint and stays in the details. Enchanted books have none in the shop data, so they show no badge.
 
 ### Trade Key
 A unique identifier for a trade (`getTradeKey()`, `src/trade-key.ts`): `x,y,z,world,result,cost`, followed by the amounts and a hash of lore and enchantments when known, e.g. `100,64,-200,overworld,Diamond,Shulker box|3:1#k2x9f1`. Used by the cart, navigation progress, alerts, cart links and the new trades of the history Worker (a change needs a `HISTORY_MODEL_VERSION` bump).

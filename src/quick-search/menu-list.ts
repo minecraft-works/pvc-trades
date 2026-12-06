@@ -85,7 +85,38 @@ function fillOption(suggestion: Selectable, option: HTMLLIElement): void {
             appendParts(option, undefined, suggestion.label, `${suggestion.detail} ›`);
             return;
         }
+        case 'recent': {
+            option.classList.add('search-suggestion-recent');
+            option.setAttribute(ARIA_LABEL, `Search again: ${suggestion.spoken}`);
+            option.setAttribute('aria-keyshortcuts', 'Delete');
+            option.title = suggestion.label;
+            appendParts(option, undefined, suggestion.label, '');
+            // The ✕ takes the place of the detail
+            option.querySelector('.suggestion-detail')?.replaceWith(createForgetButton(suggestion.forget));
+            return;
+        }
     }
+}
+
+/**
+ * The ✕ of a recent search. Not a button of its own (an option holds no
+ * controls): the keyboard forgets with Delete, and the option says so.
+ * @param forget - Forget the search
+ * @returns The ✕ element
+ */
+function createForgetButton(forget: () => void): HTMLSpanElement {
+    const element = document.createElement('span');
+    element.className = 'suggestion-forget';
+    element.setAttribute('aria-hidden', 'true');
+    element.title = 'Forget (Delete)';
+    element.textContent = '✕';
+    element.addEventListener('mousedown', (event) => {
+        // Not a pick of the row
+        event.preventDefault();
+        event.stopPropagation();
+        forget();
+    });
+    return element;
 }
 
 /**

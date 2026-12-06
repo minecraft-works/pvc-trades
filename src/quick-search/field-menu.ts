@@ -5,10 +5,11 @@
  * Biomes row under "Browse by" that opens the list of biomes (one per field,
  * on top of the category).
  * Buying lists its filters first (new trades, the price change (dropped or
- * rose over the last hour, 24 hours or 7 days) one step down, and the
+ * rose over the last hour, 24 hours or 7 days) and Nearby one step down, and the
  * rest), shows the busiest categories as large tiles, and puts what opens a
  * list or narrows to a seller (biomes, admin shops, shops and owners) under
- * "Browse by"; Paying only has lenses and biomes on the cost items. The
+ * "Browse by", where Exclude categories and the hidden shops follow
+ * (exclude-menu.ts); Paying only has lenses and biomes on the cost items. The
  * menu stays while typing: the counts follow the search and shops and biomes
  * whose name matches the text join "Browse by". Builds the rows the
  * autocomplete shows; the choices go to the search scope (see ADR-023).
@@ -18,21 +19,18 @@
 
 import { type Biome, type BiomeId, BIOMES, paysWithBiome, receivesFromBiome } from '../search/biomes.js';
 import { type Lens, LENSES, type LensId, paysWithLens, receivesFromLens } from '../search/lenses.js';
+import type { NearbyDescription, NearbyFilter } from '../search/nearby.js';
 import { priceChangeShortLabel } from '../search/price-change.js';
 import type { TrendHistory } from '../search/price-window-availability.js';
 import {
-    biomePart, getScopeBiome, getScopeLens, type ScopePart, type SearchScope, type SearchSide, TRADE_FILTERS, type TradeFilterSpec,
+    biomePart, createLensCountCheck, getScopeBiome, getScopeLens, lensCountPart, type ScopePart, type SearchScope, type SearchSide, TRADE_FILTERS,
+    type TradeFilterSpec,
 } from '../search/scope.js';
 import { ADMIN_SHOPS_FILTER, ADMIN_SHOPS_LABEL, formatShopFilter, isAdminFilter, isAdminShop, rankShopSuggestions, type ShopSuggestion } from '../search/shop-filter.js';
 import type { FilterResult, PriceChange, PriceWindow, QuickFilters, RowTrend, ShopFilter, Trade } from '../types.js';
 import type { ActionSuggestion, FieldMenu, MenuEntry, Submenu } from './menu-model.js';
 import { createPriceChangeSubmenu } from './price-change-menu.js';
-
-/** ID of the shop submenu, e.g. to open it from a shop pill */
-export const SHOP_SUBMENU_ID = 'shops';
-
-/** ID of a field's Biomes submenu, e.g. to open it from a biome pill */
-export const BIOME_SUBMENU_ID = 'biomes';
+import { BIOME_SUBMENU_ID, NEARBY_SUBMENU_ID, SHOP_SUBMENU_ID } from './submenu-ids.js';
 
 /** Shops and owners whose name matches the typed text, listed under "Browse by" */
 const MAX_TYPED_SHOPS = 3;
@@ -56,6 +54,11 @@ interface SellerCounts {
     readonly adminResults: number;
 }
 
+/** The rows that leave things out: exclude-menu.ts, loaded on demand */
+export interface ExcludeMenuModule {
+    readonly createExcludeMenu: (deps: FieldMenuDeps) => { readonly getEntries: () => readonly MenuEntry[] };
+}
+
 /** Dependencies from the host module */
 export interface FieldMenuDeps {
     getTrades: () => readonly Trade[];
@@ -71,12 +74,20 @@ export interface FieldMenuDeps {
     setShop: (shop: ShopFilter | undefined) => void;
     toggleFilter: (key: keyof QuickFilters) => void;
     setPriceChange: (change: PriceChange | undefined) => void;
+    /** The Nearby submenu once its code has loaded (it starts loading on the first call); the host refreshes the menus then */
+    getNearbySubmenu: () => Submenu | undefined;
+    /** Pill text and tooltip of the Nearby filter, for its row */
+    describeNearby: (nearby: NearbyFilter) => NearbyDescription;
     /** A trade's price trend over a window (the trend store), for the price change counts */
     getTrend: (trade: Trade, window: PriceWindow) => RowTrend | undefined;
     /** How long the price history is, once the trends have loaded (the trend store), for the price change windows */
     getHistory: () => TrendHistory | undefined;
     /** Remove the last pill of a field; true if one was removed */
     removeLast: (side: SearchSide) => boolean;
+    /** Leave a lens out of Buying, or stop leaving it out */
+    toggleExcludedLens: (lens: LensId) => void;
+    /** The rows that leave things out, once loaded (the host loads them and refreshes the menus) */
+    getExcludeMenu: () => ExcludeMenuModule | undefined;
 }
 
 function plural(count: number, word: string): string {
@@ -113,7 +124,7 @@ function byTrades(a: ShopSuggestion, b: ShopSuggestion): number {
  * @param options.isIn - Whether a trade is in one of them, on this field's side
  * @returns Result count per lens or biome
  */
-function countPerOption<Id extends string>(options: {
+export function countPerOption<Id extends string>(options: {
     trades: readonly Trade[];
     match: SearchMatcher;
     perItem: boolean;
@@ -174,7 +185,7 @@ function matchBiomes(text: string): readonly Biome[] {
  * @param side - Buying (received item) or Paying (cost items)
  * @returns Check for a trade and a lens ID
  */
-function lensCheck(side: SearchSide): (trade: Trade, id: LensId) => boolean {
+export function lensCheck(side: SearchSide): (trade: Trade, id: LensId) => boolean {
     const isIn = side === 'buy' ? receivesFromLens : paysWithLens;
     return (trade, id) => {
         const lens = LENS_BY_ID.get(id);
@@ -404,6 +415,17 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
         },
     };
 
+    let excludeMenu: ReturnType<ExcludeMenuModule['createExcludeMenu']> | undefined;
+
+    /**
+     * Exclude categories and the hidden shops (exclude-menu.ts), once loaded
+     * @returns Menu rows; none until the module has loaded
+     */
+    function getExcludeEntries(): readonly MenuEntry[] {
+        excludeMenu ??= deps.getExcludeMenu()?.createExcludeMenu(deps);
+        return excludeMenu?.getEntries() ?? [];
+    }
+
     /** Dropped or rose, over the last hour, 24 hours or 7 days (price-change-menu.ts) */
     const priceChangeSubmenu = createPriceChangeSubmenu({
         getTrades: deps.getTrades,
@@ -427,6 +449,24 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
         };
     }
 
+    /** Shops within a radius of the player or spawn; its rows load on demand (nearby-menu.ts) */
+    const nearbySubmenu: Submenu = {
+        id: NEARBY_SUBMENU_ID,
+        title: 'Nearby',
+        layout: 'list',
+        getEntries: query => deps.getNearbySubmenu()?.getEntries(query) ?? [{ kind: 'heading', label: 'Loading…' }],
+    };
+
+    /**
+     * The Nearby row: the active radius and origin, if any
+     * @returns Menu row
+     */
+    function nearbyEntry(): MenuEntry {
+        const { nearby } = deps.getScope();
+        const detail = nearby ? deps.describeNearby(nearby).label : '';
+        return { detail, kind: 'submenu', label: 'Nearby', tone: 'how', submenu: nearbySubmenu };
+    }
+
     /**
      * The field's menu. Buying: filters first (the ones to reach in one click),
      * then the categories (the busiest ones as tiles, the rest compact) and
@@ -436,9 +476,15 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
      */
     function getMenu(typed: string): readonly MenuEntry[] {
         const scope = deps.getScope();
+        // An excluded category counts what picking it (which includes it again) would show
+        const isCounted = createLensCountCheck(scope, side);
         const counts = countPerOption({
-            trades: deps.getTrades(), match: deps.createSearchMatcher(side), perItem: scope.filters.bestPerItem,
-            ids: LENSES.map(lens => lens.id), isIn: lensCheck(side),
+            trades: deps.getTrades(), match: deps.createSearchMatcher(lensCountPart(side)), perItem: scope.filters.bestPerItem,
+            ids: LENSES.map(lens => lens.id),
+            isIn: (trade, id) => {
+                const lens = LENS_BY_ID.get(id);
+                return lens !== undefined && isCounted(trade, lens);
+            },
         });
         const lensRows = (lenses: readonly Lens[]): readonly MenuEntry[] => lenses.map(lens => lensAction(lens, counts.get(lens.id) ?? 0));
         const biomes: readonly MenuEntry[] = [biomeTile(), ...getTypedBiomes(typed)];
@@ -455,6 +501,7 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
             { kind: 'heading', label: 'Filters', section: 'filters' },
             ...(firstFilter ? [filterToggle(firstFilter)] : []),
             priceChangeEntry(),
+            nearbyEntry(),
             ...otherFilters.map(spec => filterToggle(spec)),
             { kind: 'heading', label: 'Categories', section: 'featured' },
             ...lensRows(MENU_LENSES.filter(lens => FEATURED_LENSES.has(lens.id))),
@@ -463,6 +510,7 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
             { kind: 'heading', label: 'Browse by', section: 'browse' },
             ...biomes,
             ...getSoldBy(typed, countSellers({ trades: deps.getTrades(), match: deps.createSearchMatcher('shop'), perItem: scope.filters.bestPerItem })),
+            ...getExcludeEntries(),
         ];
     }
 

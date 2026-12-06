@@ -6,6 +6,7 @@
  * @module app/app
  */
 
+import type { BulkItem } from '../bulk/bulk-item.js';
 import type { CartDialogHandler } from '../cart/index.js';
 import type { DataLoaderHandler } from '../data-loader/index.js';
 import type { FavoritesUIHandler } from '../favorites/index.js';
@@ -13,7 +14,6 @@ import type { Autocomplete } from '../quick-search/autocomplete.js';
 import type { TradeRendererHandler } from '../rendering/index.js';
 import type { SearchSortHandler } from '../search/index.js';
 import type { SearchSide } from '../search/scope.js';
-import type { ShopLocation } from '../search/shop-filter.js';
 import type { ShopFilter } from '../types.js';
 
 /** The quick search, see `createQuickSearch` (app/quick-search-setup.ts) */
@@ -22,8 +22,6 @@ export interface QuickSearch {
     readonly setup: () => void;
     /** Item names for autocomplete ("want" for Buying, "give" for Paying) */
     readonly getSuggestionNames: (kind: 'want' | 'give') => readonly string[];
-    /** Shops with something in stock, for the dots on the map */
-    readonly getShopLocations: () => readonly ShopLocation[];
     /** Show all trades of one shop or owner */
     readonly showShopTrades: (filter: ShopFilter) => void;
     /** Search one item by its exact name, as what to buy or what to pay with; the other field and the item scopes are cleared */
@@ -34,8 +32,10 @@ export interface QuickSearch {
     readonly loadBiomes: () => void;
     /** The suggestion list of a search field */
     readonly getAutocomplete: (kind: 'want' | 'give') => Autocomplete;
-    /** Record the current search in the URL */
-    readonly recordUrl: () => void;
+    /** A search ran: record it in the URL, and keep it as a recent search once it settles with results */
+    readonly searched: (resultCount: number) => void;
+    /** Open the Buying menu on the hidden shops and owners */
+    readonly showHiddenShops: () => void;
 }
 
 /** The exchange rates dialog, see `createExchangeRates` (app/exchange-rates.ts) */
@@ -44,6 +44,12 @@ export interface ExchangeRates {
     readonly load: () => Promise<unknown>;
     /** Open the dialog, loading its code first if needed */
     readonly open: () => Promise<void>;
+}
+
+/** The bulk buy planner, see `createBulkBuy` (app/bulk-buy.ts); its code loads on demand */
+export interface BulkBuy {
+    /** Open the planner for an item, loading the code first if needed */
+    readonly open: (item: BulkItem) => void;
 }
 
 /** The trade details dialog, see `createTradeDetailsLoader` (app/trade-details-loader.ts) */
@@ -58,8 +64,12 @@ export interface TradeDetails {
 export interface ShopMap {
     /** Load the map's code (once) without opening it */
     readonly load: () => Promise<unknown>;
-    /** Open the map at a shop, loading the code first if needed */
+    /** Open the results map on a row's shop, selected (ADR-043), loading the code first if needed */
     readonly open: (x: number, y: number, z: number, world: string) => void;
+    /** Open the map on one shop alone, selected (a route stop, a flip), loading the code first if needed */
+    readonly openShop: (x: number, y: number, z: number, world: string) => void;
+    /** Open the map of the current results (ADR-043), loading the code first if needed */
+    readonly openResults: () => void;
 }
 
 /** Live navigation, see `createNavigation` (app/navigation-setup.ts); its code loads on demand */
@@ -89,9 +99,12 @@ export interface App {
     readonly favoritesUI: FavoritesUIHandler;
     readonly shopMapDialog: ShopMap;
     readonly exchangeRates: ExchangeRates;
+    readonly bulkBuy: BulkBuy;
     readonly tradeDetails: TradeDetails;
     readonly cart: CartDialogHandler;
     readonly navigation: Navigation;
     /** Whether the map dialog was opened from the cart (closing it goes back there) */
     mapOpenedFromCart: boolean;
+    /** Called after each data load that brought new data; set by lazy code (the cheaper cart notice) */
+    onShopData?: () => void;
 }

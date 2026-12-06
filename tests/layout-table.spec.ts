@@ -592,8 +592,7 @@ test.describe('CSS Layout - Sorting', () => {
         await showAllTrades(page);
 
         const dealHeader = page.locator('#table-header .col.dev-header');
-        await dealHeader.click(); // asc → none
-        await dealHeader.click(); // none → desc
+        await dealHeader.click(); // the default asc → desc
         await expect(dealHeader).toHaveText('↓Deal');
 
         await expect(page.locator('.trade-row .col.dev')).toHaveText(['+33%', '−33%', '—']);
@@ -649,18 +648,17 @@ test.describe('CSS Layout - Sorting', () => {
     test('clearing sort removes arrow and active class', async ({ page }) => {
         const dealHeader = page.locator('#table-header .col.dev-header');
         
-        // Deal is sorted by default (asc) - but startsAsc=false means desc is first click
-        // Initial state: asc (shown as ↑Deal)
+        // Deal is sorted ascending by default (best deals first)
         await expect(dealHeader).toHaveClass(/active-sort/);
-        let text = await dealHeader.textContent();
-        expect(text?.trim()).toBe('↑Deal');
+        await expect(dealHeader).toHaveText('↑Deal');
         
-        // Click once to clear sort (asc -> none since startsAsc=false)
+        // The first click reverses the default sort, the second clears it
+        await dealHeader.click();
+        await expect(dealHeader).toHaveText('↓Deal');
         await dealHeader.click();
         
         await expect(dealHeader).not.toHaveClass(/active-sort/);
-        text = await dealHeader.textContent();
-        expect(text?.trim()).toBe('Deal');
+        await expect(dealHeader).toHaveText('Deal');
     });
 });
 

@@ -7,7 +7,8 @@
  * closes a menu opened by a click and keeps the search; while typing it closes
  * the list and lets the field clear itself. Without a list the keys behave
  * as usual; a fresh Backspace in an empty field removes the field's last pill.
- * In a submenu, Backspace or ← with nothing typed goes back.
+ * In a submenu, Backspace or ← with nothing typed goes back. Delete on a
+ * recent search forgets it.
  *
  * @module quick-search/menu-keys
  */
@@ -158,6 +159,20 @@ export function createMenuKeyHandler(context: MenuKeyContext): (event: KeyboardE
         return wasOpen;
     }
 
+    /**
+     * Delete on a recent search forgets it (the list redraws from the store,
+     * keeping the highlight in place); elsewhere it edits the text as usual
+     * @param event - Keydown in the field
+     * @returns True if a recent search was forgotten
+     */
+    function forgetHighlighted(event: KeyboardEvent): boolean {
+        const current = highlightedRow();
+        if (current?.kind !== 'recent') { return false; }
+        event.preventDefault();
+        current.forget();
+        return true;
+    }
+
     function handleListKey(event: KeyboardEvent): boolean {
         switch (event.key) {
             case 'ArrowDown':
@@ -179,6 +194,9 @@ export function createMenuKeyHandler(context: MenuKeyContext): (event: KeyboardE
             }
             case 'Escape': {
                 return closeOnEscape(event);
+            }
+            case 'Delete': {
+                return forgetHighlighted(event);
             }
             default: {
                 return false;

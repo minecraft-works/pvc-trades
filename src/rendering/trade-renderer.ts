@@ -13,6 +13,7 @@ import { html, render, type TemplateResult } from 'lit-html';
 
 import { CSS_CLASSES } from '../constants.js';
 import type { DeviationResult } from '../search/index.js';
+import { distanceFrom, type DistanceOrigin, SPAWN_ORIGIN } from '../search/nearby.js';
 import { cartStore } from '../stores/index.js';
 import { getTradeKey } from '../trade-key.js';
 import type {
@@ -29,7 +30,7 @@ import { replaceContent } from './render.js';
 import { createTableHeader } from './table-header.js';
 import { buildTradeRowTemplate } from './trade-cells.js';
 import { createTradeContextMenu, type TradeContextMenu } from './trade-context-menu.js';
-import type { ItemSearch } from './trade-context-menu-view.js';
+import type { ContextMenuActions, ItemSearch } from './trade-context-menu-view.js';
 import { getDealDisplay, getFavoriteInfo, getRowTrend } from './trade-row-status.js';
 import { TradeSelection } from './trade-selection.js';
 import { createVirtualList, type VirtualList } from './virtual-list.js';
@@ -46,6 +47,10 @@ export interface TradeRendererDeps {
     getNewTradeKeys: () => ReadonlySet<string>;
     /** The window the row arrows show: the last hour, or the price change filter's while it is on */
     getTrendWindow: () => PriceWindow;
+    /** Where the Dist column measures from */
+    getDistanceOrigin: () => DistanceOrigin;
+    /** The Dist header's tooltip for that origin; undefined for its own (spawn) */
+    describeDistanceOrigin: () => string | undefined;
     /** Trigger a search refresh */
     search: () => void;
     /** Sort by a column (handles toggle logic) */
@@ -54,6 +59,8 @@ export interface TradeRendererDeps {
     toggleFavorite: (itemName: string) => void;
     /** Search one item of a trade by its exact name, as what to buy or what to pay with */
     itemSearch: ItemSearch;
+    /** Open the bulk buy planner for the item a trade sells (ADR-041) */
+    buyInBulk: ContextMenuActions['buyInBulk'];
 }
 
 /**
@@ -68,6 +75,8 @@ export interface TradeRendererHandler {
     updateSortArrows: () => void;
     /** Whether the "cart only" filter is active */
     isFilterCartOnly: () => boolean;
+    /** The results shown now, in their order */
+    getResults: () => readonly FilterResult[];
     /**
      * Change which rows are selected. "toggle" flips `row` (Ctrl/Cmd+click);
      * "range" selects from the anchor to `row` (Shift+click or Shift+arrow),
@@ -124,6 +133,8 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
     const selection = new TradeSelection();
     let currentResults: readonly FilterResult[] = [];
     let keyedResults: readonly { key: string; result: FilterResult }[] | undefined;
+    /** Where the rows of the current results measure their distance from */
+    let distanceOrigin: DistanceOrigin = SPAWN_ORIGIN;
 
     const header = createTableHeader({
         getActiveSorts: deps.getActiveSorts,
@@ -181,6 +192,7 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
         contextMenu ??= createTradeContextMenu({
             getTargets: result => selection.has(getTradeKey(result.trade)) ? getSelectedResults() : [result],
             itemSearch: deps.itemSearch,
+            buyInBulk: deps.buyInBulk,
         });
         return contextMenu;
     }
@@ -226,6 +238,7 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
             starClass: favorite.starClass,
             inCartClass: cartStore.has(t) ? ' in-cart' : '',
             cartQuantity: cartStore.find(t)?.quantity ?? 0,
+            distance: distanceFrom(distanceOrigin, t),
             onStarClick: (event: Event): void => {
                 event.stopPropagation();
                 const hadFocus = event.currentTarget === document.activeElement;
@@ -250,6 +263,8 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
         currentGiveRegex = giveRegex;
         currentResults = results;
         keyedResults = undefined;
+        distanceOrigin = deps.getDistanceOrigin();
+        header.setDistanceTitle(deps.describeDistanceOrigin());
         // Rows that dropped out of the results can't be copied from view
         if (selection.size > 0) { selection.retain(new Set(getKeyedResults().map(entry => entry.key))); }
 
@@ -282,6 +297,7 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
         renderHeader: header.render,
         updateSortArrows: header.updateSortArrows,
         isFilterCartOnly: () => filterCartOnly,
+        getResults: () => currentResults,
         refreshRows: () => { virtualList?.setItems(currentResults); },
     };
 }

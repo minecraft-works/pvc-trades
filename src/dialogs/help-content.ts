@@ -1,0 +1,237 @@
+/**
+ * What the help dialog explains, as data: three tabs (the table, the search,
+ * the keys) of groups of items, each a sample drawn with the app's own
+ * classes (help-samples.ts) and a caption of a few words. The longer story
+ * goes in `more` (a tooltip, and read by screen readers). A feature adds its
+ * item to the group it belongs to.
+ *
+ * @module dialogs/help-content
+ */
+
+import { html } from 'lit-html';
+
+import { NEARBY, PRICE_GRAPH, RESULTS_MAP } from '../constants.js';
+import { icon } from '../rendering/icons.js';
+import { formatRadius } from '../search/nearby.js';
+import { describePriceChange, priceChangePillLabel } from '../search/price-change.js';
+import { TRADE_FILTERS } from '../search/scope.js';
+import type { PriceChange } from '../types.js';
+import { anyOf, cell, type HelpGroup, type HelpTab, keys, menuEntry, muted, pill, rowButton, typed } from './help-samples.js';
+
+/** The results map button's icon, as in index.html */
+const MAP_ICON = html`<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4l4-1.5 5 2 4-1.5v9l-4 1.5-5-2-4 1.5zM5.5 2.5v9M10.5 4.5v9"/></svg>`;
+
+const DEALS_FILTER = TRADE_FILTERS.find(spec => spec.key === 'dealsOnly');
+const FILTER_SHORTCUTS = TRADE_FILTERS.map((spec, index) => `Alt+${String(index + 1)} ${spec.label}`).join(', ');
+const PRICE_DROP: PriceChange = { direction: 'down', window: '24h' };
+const NEARBY_RADII = `${formatRadius(NEARBY.RADII[0])} to ${formatRadius(NEARBY.RADII.at(-1) ?? NEARBY.MAX_RADIUS)}`;
+const NEARBY_MORE = `Only shops within ${NEARBY_RADII} blocks of spawn, or of you (type your player name there). Dist then measures from there too.`;
+
+/** The sample row's item and cost names, as the table draws them */
+const ITEM_NAME = html`<span class="name-text">Elytra</span><span class="item-enchants">Mending · Unb III</span><span class="info-icon">${icon('info')}</span>`;
+const COST_NAME = html`<span class="name-text">Diamond block</span>`;
+
+const SAMPLE_ROW: HelpGroup = {
+    title: 'A row',
+    layout: 'row',
+    items: [
+        { heading: '', sample: rowButton('favorite-star', '★'), name: 'Star', caption: 'Watch', more: 'Watch the item: an alert when its price drops' },
+        {
+            heading: '# Item',
+            sample: html`${cell('result-amt', '1')}${cell('result-name', ITEM_NAME)}`,
+            name: '1 Elytra, Mending, Unbreaking III', caption: 'What you get',
+            more: 'Per trade. Enchantments are abbreviated; the ones you searched for come first, in full.',
+        },
+        { heading: '# Cost', sample: html`${cell('cost-amt', '7')}${cell('cost-name', COST_NAME)}`, caption: 'What you pay', more: 'Per trade' },
+        {
+            heading: 'Deal', numeric: true, sample: cell('dev good-deal', '−40%'), caption: 'vs. usual price',
+            more: `Against the median of other shops selling the item for the same currency; when another currency is at least ×${String(PRICE_GRAPH.MIN_SWITCH_GAP)} cheaper for it, against that one. Hover a % for details.`,
+        },
+        { heading: 'Stock', numeric: true, sample: cell('stock in-stock', '2'), caption: 'Left to buy' },
+        {
+            heading: 'Dist', numeric: true, sample: cell('coord distance', '636'), caption: 'Blocks away',
+            more: 'Overworld blocks from spawn (0, 0), or from you while Nearby measures from you. Nether coordinates count ×8; End shops from the End\'s 0, 0.',
+        },
+        { heading: '', sample: rowButton('add-to-cart-btn', '+'), name: 'Plus', caption: 'Add to cart', more: 'Or + on a focused row. Right-click removes one.' },
+    ],
+};
+
+const SYMBOLS: HelpGroup = {
+    title: 'Symbols',
+    layout: 'chips',
+    items: [
+        { sample: cell('dev good-deal', '−20%'), name: 'Green −20%', caption: 'Cheaper than usual' },
+        { sample: cell('dev bad-deal', '+35%'), name: 'Orange +35%', caption: 'Dearer than usual' },
+        {
+            sample: cell('dev good-deal deal-estimate', '≈−40%'), name: 'About −40%', caption: 'Estimate',
+            more: 'Few shops, so it also goes through related markets and other currencies. Never counts as a deal.',
+        },
+        { sample: cell('dev no-data', '—'), name: 'Dash', caption: 'Can\'t judge', more: 'Too few independent shops to judge' },
+        {
+            sample: cell('stock no-stock', '12', true), name: 'Orange struck-through stock', caption: 'Chest full',
+            more: 'The shop can\'t take your payment. Not counted in prices.',
+        },
+        { sample: cell('stock no-stock', '0'), name: 'Orange 0', caption: 'Sold out' },
+        { sample: cell('stock in-stock', '∞'), name: 'Infinity', caption: 'Admin shop', more: 'Unlimited stock' },
+        { sample: html`<span class="info-icon">${icon('info')}</span>`, name: 'Info icon', caption: 'Details', more: 'Lore, enchantments, price history' },
+        {
+            sample: html`<span class="trend-icon trend-down">▼12%</span><span class="trend-icon trend-up">▲3%</span>`, name: 'Down and up arrows',
+            caption: 'Price moved', more: 'The cheapest price fell or rose in the last hour. Click for its history.',
+        },
+        { sample: html`<span class="help-new-row">Item</span>`, name: 'Tinted row', caption: 'New (24 h)', more: 'New in the last 24 hours' },
+        { sample: rowButton('favorite-star active', '★'), name: 'Lit star', caption: 'Watched', more: 'An alert when its price drops' },
+        { sample: rowButton('add-to-cart-btn in-cart', '+', 2), name: 'Badge 2', caption: 'Twice in the cart', more: 'Right-click removes one' },
+    ],
+};
+
+const CLICKS: HelpGroup = {
+    title: 'Clicks',
+    layout: 'actions',
+    items: [
+        { sample: 'Click', caption: 'map', more: 'Show the shop on the map' },
+        {
+            sample: 'Right-click', caption: 'menu',
+            more: 'Long press on a phone. Copy the location, a chat message or an advert; open the wiki; find shops buying or selling an item.',
+        },
+        { sample: 'Ctrl-click', caption: 'select', more: 'Select several rows; the menu then acts on all' },
+        { sample: 'Shift-click', caption: 'range', more: 'Select a range of rows' },
+        { sample: 'Header', caption: 'sort', more: 'Click a header to sort, again to reverse, once more to stop. The table starts with the best deals first.' },
+    ],
+};
+
+const MENUS_AND_CART: HelpGroup = {
+    title: 'Row menu and cart',
+    layout: 'chips',
+    items: [
+        {
+            sample: menuEntry('Buy in bulk…'), caption: 'Cheapest first',
+            more: 'Plan buying many of the item, the cheapest shops first, and add the plan to the cart',
+        },
+        {
+            sample: menuEntry('Hide this shop'), caption: 'Gone from results',
+            more: 'Hide a shop, or all shops of its owner, from the results, alerts, flips and bulk plans. Buying menu › Hidden shops & owners shows them again.',
+        },
+        {
+            sample: html`${muted('★')}${muted(icon('cart'))}`, name: 'Star and cart in the table header', caption: 'Only watched, cart',
+            more: 'In the table header: show only watched items, or only the cart',
+        },
+        {
+            sample: menuEntry('Cheaper cart'), caption: 'Swaps to save',
+            more: 'Top of the Cart tab: the same items cost less elsewhere, or a trade can\'t be made any more. Review the swaps, use them (Undo in the toast).',
+        },
+        {
+            sample: menuEntry('Chat · Coordinates'), caption: 'Copy route',
+            more: 'Cart, Route tab: copy the stops still open as one chat message, or their coordinates one per line',
+        },
+    ],
+};
+
+const TYPE: HelpGroup = {
+    title: 'Type',
+    layout: 'chips',
+    items: [
+        { sample: html`<span class="help-field">Buying…</span>`, caption: 'What you want', more: 'Words in any order. Also finds shulker box contents.' },
+        { sample: html`<span class="help-field">Paying…</span>`, caption: 'What you pay with' },
+        { sample: typed('elytra mending'), caption: 'Elytras with Mending', more: 'Enchantments, alone or with the item' },
+        { sample: typed('unbreaking 3'), caption: 'That exact level', more: 'Enchantment levels must match exactly' },
+        { sample: typed('"emerald"'), caption: 'Exact name only', more: 'In double quotes: that exact item name only' },
+        { sample: typed('sword -netherite'), caption: 'Swords, no netherite', more: 'A leading minus leaves out what the term matches, in either field' },
+    ],
+};
+
+const PILLS: HelpGroup = {
+    title: 'Pills',
+    layout: 'chips',
+    items: [
+        { sample: pill('what', 'not', 'Map Art'), caption: 'Category left out', more: 'Buying menu › Exclude categories' },
+        { sample: pill('who', 'within', `${formatRadius(NEARBY.DEFAULT_RADIUS)} of me`), caption: 'Near you', more: NEARBY_MORE },
+        { sample: pill('who', 'by', 'Steve'), caption: 'One owner\'s shops', more: 'Buying menu › Browse by: a shop, an owner or the admin shops' },
+        { sample: pill('how', undefined, DEALS_FILTER?.label ?? 'Deals'), caption: 'A filter', more: `Filters: ${FILTER_SHORTCUTS}` },
+        { sample: pill('how', undefined, priceChangePillLabel(PRICE_DROP)), caption: 'Price fell', more: describePriceChange(PRICE_DROP) },
+    ],
+};
+
+/** Under the pills, without a title of its own */
+const PILL_CLICKS: HelpGroup = {
+    layout: 'actions',
+    items: [
+        { sample: 'Click a pill', caption: 'change' },
+        { sample: '✕', name: 'Its ✕', caption: 'remove' },
+    ],
+};
+
+const MENU: HelpGroup = {
+    title: 'Menu: click a field',
+    layout: 'chips',
+    items: [
+        { sample: menuEntry('Recent'), caption: 'Your last searches', more: 'On top of both menus; the ✕ or Delete forgets one' },
+        { sample: menuEntry(DEALS_FILTER?.menuLabel ?? 'Deals'), caption: 'Filters', more: `Buying menu: ${FILTER_SHORTCUTS}, and price changes` },
+        { sample: menuEntry('Categories'), caption: 'Narrow by kind', more: 'One per field, each with its number of results' },
+        { sample: menuEntry('Biomes', true), caption: 'Browse by place', more: 'Under Browse by, with the admin shops, shops and owners' },
+        { sample: menuEntry('Nearby', true), caption: 'Near spawn or you', more: NEARBY_MORE },
+        { sample: menuEntry('Exclude categories', true), caption: 'Leave some out' },
+        { sample: menuEntry('Hidden shops & owners', true), caption: 'Show them again' },
+    ],
+};
+
+const BUTTONS: HelpGroup = {
+    title: 'Buttons',
+    layout: 'chips',
+    items: [
+        { sample: muted(icon('swap')), name: 'Swap button', caption: 'Swap Buying, Paying' },
+        {
+            sample: muted(MAP_ICON), name: 'Map button', caption: 'Map of these results',
+            more: `By the search: the first ${String(RESULTS_MAP.MAX_SHOPS)} shops, coloured by their best Deal %: green below market, orange above. Close shops share a dot with their count: click it to zoom in. With Nearby on, its circle shows too.`,
+        },
+    ],
+};
+
+const ANYWHERE_KEYS: HelpGroup = {
+    title: 'Anywhere',
+    layout: 'chips',
+    items: [
+        { sample: anyOf(['/'], ['Ctrl', 'F']), name: 'Slash, or Control F', caption: 'Search' },
+        { sample: keys('?'), name: 'Question mark', caption: 'This help' },
+        { sample: keys('Alt', '1…4'), name: 'Alt 1 to 4', caption: 'Filters on, off', more: FILTER_SHORTCUTS },
+        { sample: keys('Ctrl', 'Shift', 'X'), name: 'Control Shift X', caption: 'Swap Buying, Paying' },
+        { sample: keys('Esc'), name: 'Escape', caption: 'Close a dialog' },
+    ],
+};
+
+const SEARCH_KEYS: HelpGroup = {
+    title: 'In the search',
+    layout: 'chips',
+    items: [
+        { sample: keys('Alt', '↓'), name: 'Alt Down', caption: 'Open the menu' },
+        { sample: anyOf(['↓'], ['↑']), name: 'Down, Up', caption: 'Menu, then rows', more: 'Through the menu; with the menu closed, ↓ goes into the results' },
+        { sample: anyOf(['→'], ['←']), name: 'Right, Left', caption: 'Into a list, back', more: 'Open the highlighted list (Biomes, Nearby…) and go back' },
+        { sample: keys('Enter'), caption: 'Pick' },
+        { sample: keys('Delete'), caption: 'Forget a recent search' },
+        { sample: keys('Backspace'), caption: 'Remove the last pill', more: 'In an empty field; in a list it goes back' },
+        { sample: keys('Esc'), name: 'Escape', caption: 'Close menu, then clear' },
+    ],
+};
+
+const ROW_KEYS: HelpGroup = {
+    title: 'On a row',
+    layout: 'chips',
+    items: [
+        { sample: anyOf(['↓'], ['↑']), name: 'Down, Up', caption: 'Next, previous row', more: '↑ on the top row goes back to the search' },
+        { sample: anyOf(['Home'], ['End']), caption: 'First, last row' },
+        { sample: anyOf(['PgUp'], ['PgDn']), name: 'Page Up, Page Down', caption: 'Page up, down' },
+        { sample: keys('Enter'), caption: 'Shop on the map' },
+        { sample: keys('+'), name: 'Plus', caption: 'Add to cart' },
+        { sample: keys('Shift', 'F10'), name: 'Shift F10', caption: 'Row menu', more: 'Or the Menu key' },
+        { sample: keys('Ctrl', 'Space'), name: 'Control Space', caption: 'Select the row' },
+        { sample: keys('Shift', '↓↑'), name: 'Shift Down or Up', caption: 'Select more rows' },
+        { sample: keys('Ctrl', 'A'), name: 'Control A', caption: 'Select all' },
+        { sample: keys('Esc'), name: 'Escape', caption: 'Unselect, then search', more: 'Clears the selection, then goes back to the search' },
+    ],
+};
+
+/** The tabs of the help dialog, in order; the first opens first */
+export const HELP_TABS: readonly HelpTab[] = [
+    { id: 'table', label: 'Table', groups: [SAMPLE_ROW, SYMBOLS, CLICKS, MENUS_AND_CART], note: 'Dotted captions: hover for more.' },
+    { id: 'search', label: 'Search', groups: [TYPE, PILLS, PILL_CLICKS, MENU, BUTTONS], note: 'Dotted captions: hover for more.' },
+    { id: 'keys', label: 'Keys', groups: [ANYWHERE_KEYS, SEARCH_KEYS, ROW_KEYS], note: 'On a Mac, ⌘ for Ctrl.' },
+];

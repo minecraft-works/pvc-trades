@@ -78,6 +78,16 @@ export function getAllCartStops(): RouteStop[] {
 }
 
 /**
+ * The route's shop stops not yet marked complete
+ * @param route - Route stops in visiting order
+ * @returns The open stops, in the same order
+ */
+export function getRemainingStops(route: readonly RouteStop[]): RouteStop[] {
+    const { completedKeys } = navigationStore.progress;
+    return route.filter(stop => stop.cartItem !== undefined && !completedKeys.has(getTradeKey(stop.cartItem.trade)));
+}
+
+/**
  * Sync navigation progress with current cart.
  * Removes completed keys for items no longer in cart, recalculates current index.
  * @param route - Current ordered list of route stops

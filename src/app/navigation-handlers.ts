@@ -6,11 +6,14 @@
  * @module app/navigation-handlers
  */
 
+import { getRemainingStops } from '../cart/cart-route.js';
 import {
     computeRoute,
     getAllCartStops,
     syncNavProgressWithCart,
 } from '../cart/index.js';
+import { createRouteTimeline } from '../cart/route-timeline.js';
+import { DIALOG_IDS } from '../constants.js';
 import type { LiveNavigationHandler, NavMapHandler, NavUpdatesHandler } from '../navigation/index.js';
 import { createLiveNavigationHandler, createNavMapHandler, createNavState, createNavUpdatesHandler, createShopTooltipHandler } from '../navigation/index.js';
 import { cartStore, getConfig, navigationStore } from '../stores/index.js';
@@ -34,6 +37,16 @@ export interface NavigationHandlers {
  */
 export function createNavigationHandlers(app: App): NavigationHandlers {
     const navState = createNavState();
+
+    // The stops of the Route tab and the nav panel: only navigation draws them
+    const createStop = createRouteTimeline({
+        toggleStopCompletion: (stop, route) => { app.cart.toggleStopCompletion(stop, route); },
+        showOnMap: (stop, y) => {
+            app.mapOpenedFromCart = true;
+            getElement<HTMLDialogElement>(DIALOG_IDS.CART).close();
+            app.shopMapDialog.openShop(stop.x, y, stop.z, stop.world);
+        },
+    });
 
     const updateNearbyShopTooltip = createShopTooltipHandler({
         getRoute: () => navState.currentRoute.length > 0 ? navState.currentRoute : computeRoute(navigationStore.playerPosition, true),
@@ -69,11 +82,12 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
         computeRoute,
         getAllCartStops,
         syncNavProgressWithCart,
+        getRemainingStops,
         getElement,
         playerPositionService,
         updateNearbyShopTooltip,
         switchTab: (tab) => { switchTab(app, tab); },
-        createTimelineStop: (...arguments_) => app.cart.createTimelineStop(...arguments_),
+        createTimelineStop: (stop, stopIndex, route, _previousStop, forNavPanel) => createStop(stop, stopIndex, route, forNavPanel),
         renderCartDialog: () => app.cart.renderCartDialog(),
         getConfig: () => getConfig(),
         cartStoreUniqueCount: () => cartStore.uniqueCount,

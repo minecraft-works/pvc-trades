@@ -66,6 +66,11 @@ Given(String.raw`the live stream sends {string} in the overworld at \({int}, {in
     stream.send([overworldPlayer(name, x, z)]);
 });
 
+Given('the live stream sends only other players', async ({ page }) => {
+    const { stream } = await streamScenario(page);
+    stream.send([overworldPlayer('SomeoneElse', 0, 0)]);
+});
+
 Given('the live stream is unavailable', async ({ page }) => {
     await page.route(PLAYERS_STREAM_ROUTE_PATTERN, route => route.fulfill({ status: 404, headers: { 'Access-Control-Allow-Origin': '*' } }));
 });
