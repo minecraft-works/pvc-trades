@@ -44,7 +44,7 @@ Before anything else, `setupTelemetry()` installs the error buffer and
 2. **Files.** The data loader loads `config.json`, `core_currencies.json`,
    `block_conversions.json` and `trade_conversions.json` alongside the shop
    data (`dataUrl`, which waits only for the config). Every file is validated
-   with zod/mini `safeParse`. The shop data request uses the default cache
+   with Valibot `safeParse` (ADR-039). The shop data request uses the default cache
    mode, so the service worker answers with its stored copy at once; a copy
    that fails to process is requested again with `no-cache` (network first),
    and so is Retry after a load error (`fetchInitialShopData()`,
@@ -325,7 +325,7 @@ the results.
 
 ## Persistence
 
-localStorage (validated with zod/mini on load; invalid data falls back to an
+localStorage (validated with Valibot on load; invalid data falls back to an
 empty state):
 
 | Key | Content |
