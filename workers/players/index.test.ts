@@ -45,6 +45,20 @@ describe('players worker', () => {
         expect(players[1]).toMatchObject({ foreign: true });
     });
 
+    test('lets the edge keep the list for a second and asks Cloudflare to share the upstream answer', async () => {
+        const upstream = vi.fn<typeof fetch>(() => Promise.resolve(Response.json({ players: [VALID] })));
+        vi.stubGlobal('fetch', upstream);
+
+        const response = await worker.fetch(get(), env);
+        const head = await worker.fetch(get('HEAD'), env);
+
+        expect(response.headers.get('Cache-Control')).toBe('public, max-age=0, s-maxage=1');
+        expect(head.headers.get('Cache-Control')).toBe('public, max-age=0, s-maxage=1');
+        expect(upstream).toHaveBeenCalledWith(env.PLAYERS_UPSTREAM_URL, expect.objectContaining({
+            cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 1, '300-599': -1 } },
+        }));
+    });
+
     test('drops players with an oversized or empty name or UUID', async () => {
         const players = await playersFor([
             { ...VALID, name: 'a'.repeat(64) },
@@ -97,12 +111,13 @@ describe('players worker', () => {
         expect(upstream).not.toHaveBeenCalled();
     });
 
-    test('reports upstream failures as 502', async () => {
+    test('reports upstream failures as 502 that no cache keeps', async () => {
         vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('down', { status: 503 }))));
 
         const response = await worker.fetch(get(), env);
 
         expect(response.status).toBe(502);
+        expect(response.headers.get('Cache-Control')).toBe('no-store');
     });
 });
 
@@ -303,6 +318,18 @@ describe('players worker stream lifetime', () => {
         await vi.advanceTimersByTimeAsync(5 * STREAM_TICK_MS);
 
         expect(upstream.mock.calls.length).toBeLessThanOrEqual(calls + 1);
+    });
+
+    test('ends without asking upstream once the client disconnected (request signal)', async () => {
+        const upstream = stubUpstream([VALID]);
+        const controller = new AbortController();
+        controller.abort();
+
+        const stream = readStream(await worker.fetch(new Request(STREAM_URL, { signal: controller.signal }), env));
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(stream.ended()).toBe(true);
+        expect(upstream).not.toHaveBeenCalled();
     });
 
     test('answers HEAD on the stream with its headers and no body', async () => {

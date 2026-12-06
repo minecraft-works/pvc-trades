@@ -1,8 +1,15 @@
 name = "pvc-telemetry"
 main = "index.ts"
-compatibility_date = "2024-11-01"
+# Behaviour changes up to this date are listed in docs/adr/039-workers-edge-cache-and-logs.md
+compatibility_date = "2026-12-01"
 workers_dev = true
 preview_urls = false
+
+# Workers Logs: every request. Reports are few (one beacon per sampled page view), and a failing
+# rate limiter logs a warning that must not be sampled away.
+[observability]
+enabled = true
+head_sampling_rate = 1
 
 # Reports of the app's real users, see docs/adr/028-real-user-monitoring.md.
 # The dataset is created on first write.
@@ -36,3 +43,7 @@ simple = { limit = 10, period = 60 }
 
 [env.dev.vars]
 ALLOWED_ORIGINS = "http://localhost:5173,http://localhost:4173"
+
+[env.dev.observability]
+enabled = true
+head_sampling_rate = 1

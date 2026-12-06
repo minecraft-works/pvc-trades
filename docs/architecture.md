@@ -20,7 +20,11 @@ The map server sends no CORS headers, so JSON goes through the Workers
 (`workers/`). Tiles are plain images and need no Worker. On `localhost` the
 app reads `public/data.json` (`npm run fetch-data`) instead of the shops
 Worker. All Workers share the account's Free plan budget (100k requests a
-day, 10 ms CPU per request), so none of them parses the shop data.
+day, 10 ms CPU per request), so none of them parses the shop data. The shops,
+players (JSON list) and history Workers are cached at Cloudflare's edge
+(Workers Caching, per `s-maxage`/`max-age`), so repeat requests cost no CPU or
+upstream request, though they still count as requests. Every Worker sends a
+sample of its invocations to Workers Logs (ADR-039).
 
 ## Composition
 
@@ -104,7 +108,9 @@ a refresh every `dataRefreshMs` while the page is visible, never two at once,
 each aborted after `DATA_REFRESH.FETCH_TIMEOUT_MS` (30 s); `refreshShopData()`
 shares an in-flight refresh. The loader fetches with `cache: 'no-cache'`; the
 Worker answers 304 when unchanged, and the loader skips everything when the
-validator or the body equals the last one. Otherwise steps 3–5 run again,
+validator or the body equals the last one. The Worker's answers carry
+`public, max-age=0, s-maxage=…`: the edge answers every tab's polls for up to
+15 s without running it, and data is never older than that (ADR-039). Otherwise steps 3–5 run again,
 trades the refresh added join the new trades
 (below) and the price alerts
 are checked. While hidden the poller pauses, or polls every 5 min when an
@@ -209,7 +215,10 @@ after 10 s without an event, and ends after 30 s (the browser reconnects with
 `Last-Event-ID`). The feed falls back to polling every
 `squaremap.playerRefreshMs` when the stream is missing, silent or broken, and
 retries the stream after a minute. It closes while the page is hidden. Each
-update goes to `playerPositionService.pushSample()` (ADR-011).
+update goes to `playerPositionService.pushSample()` (ADR-011). The Worker
+shares one upstream request per second per isolate, asks Cloudflare to share
+it within a data centre, and its JSON list is cached at the edge for a second;
+streams are never cached (ADR-039).
 
 ## New trades
 
@@ -321,7 +330,8 @@ scrubs messages and keeps only fields from short lists. The build id is the
 content hash of the main chunk's file name (`telemetry/build-id.ts`).
 Telemetry never reads the URL's hash or query and cannot import stores, the
 data loader or search (dependency rule). `npm run telemetry:report` queries
-the results.
+the results. The Worker rate-limits per visitor; when the limiter binding
+fails it logs a warning and caps reports at 30 a minute per isolate.
 
 ## Persistence
 

@@ -275,6 +275,7 @@ history stays hidden and telemetry reports are dropped while those Workers answe
 - [ADR-033: Cascade Layers and Trusted Types](docs/adr/033-cascade-layers-and-trusted-types.md)
 - [ADR-034: New Trades in the Last 24 Hours](docs/adr/034-new-trades-24h.md)
 - [ADR-035: Watchlist Price Drop Alerts](docs/adr/035-watchlist-drop-alerts.md)
+- [ADR-039: Workers Edge Caching, Compatibility Date and Logs](docs/adr/039-workers-edge-cache-and-logs.md)
 
 ## Troubleshooting
 
