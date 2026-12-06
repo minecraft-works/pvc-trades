@@ -101,8 +101,12 @@
     border-radius: 4px 0 0 4px;
 }
 
-.trade-row:hover > .col:not(.add-to-cart-btn) {
-    background-color: var(--color-bg-hover);
+/* Hover only where a pointer hovers: on a touch screen :hover sticks to the last
+   tapped row, e.g. the one tapped to close the row menu */
+@media (hover: hover) {
+    .trade-row:hover > .col:not(.add-to-cart-btn) {
+        background-color: var(--color-bg-hover);
+    }
 }
 
 /* Rows picked with Ctrl/Shift+click or the keyboard, for copying */
@@ -593,6 +597,11 @@ mark {
     #open-watchlist {
         -webkit-touch-callout: none;
         user-select: none;
+    }
+
+    /* Android flashes a tapped row; a tap that only closes the row menu must leave it as it was */
+    .trade-row {
+        -webkit-tap-highlight-color: transparent;
     }
 
     .context-menu button,

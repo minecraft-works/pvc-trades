@@ -324,6 +324,28 @@ test.describe('CSS Layout - Trade Rows', () => {
     });
 });
 
+test.describe('CSS Layout - Trade Rows on a touch screen', () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 412, height: 800 } });
+
+    test.beforeEach(async ({ page }) => {
+        await setupMockRoutes(page);
+        await page.goto('./');
+        await waitForAppReady(page);
+    });
+
+    test('a tapped row is not left highlighted', async ({ page }) => {
+        expect(await page.evaluate(() => matchMedia('(hover: none)').matches)).toBe(true);
+        const row = page.locator('.trade-row').nth(1);
+        const nameCell = row.locator('.result-name');
+        const before = await nameCell.evaluate(element => getComputedStyle(element).backgroundColor);
+
+        // What a tap leaves behind: the row under the finger counts as hovered
+        await row.hover();
+        expect(await nameCell.evaluate(element => getComputedStyle(element).backgroundColor)).toBe(before);
+        expect(await row.evaluate(element => getComputedStyle(element).getPropertyValue('-webkit-tap-highlight-color'))).toBe('rgba(0, 0, 0, 0)');
+    });
+});
+
 test.describe('CSS Layout - Visual Invariants', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockRoutes(page);
