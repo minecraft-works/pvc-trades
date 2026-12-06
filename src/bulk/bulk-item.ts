@@ -161,7 +161,20 @@ function exactStack(item: Readonly<Item>): SoldStack | undefined {
  * getBulkItem(trade); // { name: 'Diamond', type: 'DIAMOND' } for a shulker box of 1728 diamonds
  */
 export function getBulkItem(trade: Readonly<Pick<Trade, 'resultItem'>>): BulkItem | undefined {
-    const item = trade.resultItem;
+    return getBulkItemOf(trade.resultItem);
+}
+
+/**
+ * An item stack as a need names it, sold or paid with: a plain item by its
+ * type (an unnamed shulker box with one kind of contents is its contents),
+ * any other stack exactly ({@link getSoldStack})
+ * @param item - Item stack, e.g. a trade's result or one of its cost items
+ * @returns The item, or undefined when it cannot be named exactly
+ *
+ * @example
+ * getBulkItemOf({ type: 'DIAMOND_BLOCK', name: '', amount: 1 }); // { name: 'Diamond block', type: 'DIAMOND_BLOCK' }
+ */
+export function getBulkItemOf(item: Readonly<Item>): BulkItem | undefined {
     const sold = getSoldStack(item);
     if (!sold) { return undefined; }
     if (sold.stack !== undefined) { return { name: sold.name, type: normalizeType(item.type), stack: sold.stack }; }

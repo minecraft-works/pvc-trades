@@ -14,7 +14,13 @@ import { getBlockOf, presentAmount } from '../valuation/rate-presentation.js';
 import type { BulkItem } from './bulk-item.js';
 import type { BulkNeedPlan, BulkPlan, BulkPlanLine } from './bulk-plan.js';
 
-const plural = (count: number, noun: string): string => `${count.toLocaleString('en-US')} ${noun}${count === 1 ? '' : 's'}`;
+/**
+ * A count and its noun, in the plural unless it is one
+ * @param count - How many
+ * @param noun - Singular noun
+ * @returns e.g. "1 shop", "2 shops"
+ */
+export const plural = (count: number, noun: string): string => `${count.toLocaleString('en-US')} ${noun}${count === 1 ? '' : 's'}`;
 
 /** The item as the trade table shows it */
 export interface BulkItemTitle {
@@ -54,27 +60,27 @@ export function describeBulkItem(item: BulkItem, trades: readonly Pick<Trade, 'r
  * @param need - The need's plan
  * @returns e.g. "128" or "10.1"
  */
-function inNeedUnits(units: number, need: Pick<BulkNeedPlan, 'unitSize'>): string {
+export function inNeedUnits(units: number, need: Pick<BulkNeedPlan, 'unitSize'>): string {
     return (units / need.unitSize).toLocaleString('en-US', { maximumFractionDigits: 2 });
 }
 
 /** The lines of a plan at one shop */
-export interface ShopLines {
+export interface ShopLines<Line extends { readonly trade: Trade } = BulkPlanLine> {
     /** The shop's first trade in the plan, for its name, owner and location */
     readonly trade: Trade;
-    readonly lines: readonly BulkPlanLine[];
+    readonly lines: readonly Line[];
 }
 
 const shopKey = (trade: Readonly<Trade>): string => `${trade.x},${trade.y},${trade.z},${trade.world}`;
 
 /**
- * A plan's lines by shop, in the order of each shop's cheapest line: a shop
+ * A plan's lines by shop, in the order of each shop's first line: a shop
  * with lots of 1 and of 64 is one row
- * @param lines - Plan lines, cheapest first
+ * @param lines - Plan lines (buying or selling), best first
  * @returns One entry per shop
  */
-export function groupByShop(lines: readonly BulkPlanLine[]): readonly ShopLines[] {
-    const shops = new Map<string, { readonly trade: Trade; readonly lines: BulkPlanLine[] }>();
+export function groupByShop<Line extends { readonly trade: Trade }>(lines: readonly Line[]): readonly ShopLines<Line>[] {
+    const shops = new Map<string, { readonly trade: Trade; readonly lines: Line[] }>();
     for (const line of lines) {
         const key = shopKey(line.trade);
         const shop = shops.get(key);
@@ -191,7 +197,7 @@ function sumCosts(lines: readonly BulkPlanLine[]): readonly ItemComponent[] {
  * @param parts - Amount and name of each
  * @returns e.g. "1 Emerald block + 9 Emerald"
  */
-function formatCost(parts: readonly { readonly amount: number; readonly name: string }[]): string {
+export function formatCost(parts: readonly { readonly amount: number; readonly name: string }[]): string {
     return parts.map(part => `${formatAmount(part.amount)} ${part.name}`).join(' + ');
 }
 

@@ -96,7 +96,7 @@ src/
 ├── quick-search/        Field menus (menu-model.ts pure, menu-keys, autocomplete; lazy: field-menu + price-change-menu via lazy-field-menu.ts, menu-list, recent-menu, exclude-menu), scope pills (lazy, IDs in submenu-ids.ts), URL sync
 ├── dialogs/             openDialog(), exchange-rate matrix, flips panel, trade details, help (lazy; its legend is data in help-content.ts)
 ├── cart/                Cart dialog, route and timeline, route copy (route-text.ts pure), share links (share-*.ts, cart-share, import dialog)
-├── bulk/                Bulk buy planner (ADR-041): pure bulk-item, bulk-rates, bulk-plan (list of needs → plan), bulk-summary (the dialog's texts), cheaper-cart (cart → cheaper swaps) and cheaper-cart-summary (the notice's texts); lazy dialog, amount controls and plan view
+├── bulk/                Bulk buy and sell planner (ADR-041): pure bulk-item, bulk-rates, bulk-piles, bulk-plan (list of needs → plan), bulk-sell (amount → buyers), bulk-variants (the items a search names), bulk-summary and bulk-sell-summary (the dialog's texts), cheaper-cart (cart → cheaper swaps) and cheaper-cart-summary (the notice's texts); lazy dialog (opened from the search fields' bulk buttons), item picker, amount controls and plan views
 ├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy)
 ├── history/             Price history: client, pure trend and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)
 ├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, shop tooltip
@@ -276,7 +276,7 @@ Rules:
   anything that counts prices (valuation, history, flips, alerts, Deals,
   Best per item) uses `isTradable()` or skips them, never `stock > 0` alone.
 - **Hidden shops** (ADR-042) are a personal view (`hiddenShopsStore`, loaded
-  on demand): the search, price alerts, flips, bulk buy plans and the
+  on demand): the search, price alerts, flips, bulk buy and sell plans and the
   cheaper cart leave them out through
   `isHiddenTrade()` / `whenHiddenShopsKnown()` (`app/hidden-shops-setup.ts`);
   never send them to the shop data worker or let them change prices, the
@@ -377,7 +377,7 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
     data worker, 034 new trades in the last 24 hours, 035 watchlist drop
     alerts, 037 price graph and Deal % across currencies, 038 full chests
   - Search and UI: 007 virtual scrolling and grid keyboard access, 023 lenses
-    and scopes, 031 share links, 036 dialog shell, 041 bulk buy planner and
+    and scopes, 031 share links, 036 dialog shell, 041 bulk buy and sell planner and
     cheaper cart, 042 exclusions and hidden shops, 043 Nearby filter,
     distance from me and the results map
   - Maps and navigation: 004 route optimisation, 008 nether coordinates,

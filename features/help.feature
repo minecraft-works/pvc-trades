@@ -23,6 +23,8 @@ Feature: Help and legend
     And I open the "Search" help tab
     Then the help should explain "sword -netherite" with "Swords, no netherite"
     And the help should explain "within" with "Near you"
+    And the help should explain "glass" with "Buy in bulk"
+    And the help should explain "diamond" with "Sell in bulk"
     When I open the "Keys" help tab
     Then the help should explain "Ctrl+Shift+X" with "Swap Buying, Paying"
     And the help should explain "Shift+F10" with "Row menu"

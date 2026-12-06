@@ -28,13 +28,12 @@
  * @module bulk/bulk-plan
  */
 
-import { getStackKey } from '../chest-space.js';
 import { isTradable } from '../library.js';
-import { isAdminShop } from '../search/shop-filter.js';
 import { getTradeKey } from '../trade-key.js';
 import type { Item, Trade } from '../types.js';
 import { type ItemComponent, toBaseUnit } from '../valuation/item-identity.js';
 import { getSoldStack, toItemKey, toPlainKey } from './bulk-item.js';
+import { drawFrom, getAvailable, getPileSizes, type PileDraw, type Piles, toPileDraw } from './bulk-piles.js';
 import { convertCost, type CurrencyConverter, getCostComponents, isPaidInCurrency } from './bulk-rates.js';
 
 /** Relative difference below which two costs count as equal */
@@ -119,27 +118,16 @@ export interface BulkPlan {
     readonly estimated: boolean;
 }
 
-/** A trade that can supply a need */
-interface Offer {
+/** A trade that can supply a need, and what each purchase takes from the shop's pile of the stack it hands out */
+interface Offer extends PileDraw {
     readonly trade: Trade;
     readonly key: string;
     /** Base units of the need's item one purchase gives */
     readonly units: number;
-    /** The shop's pile of the stack the trade hands out, shared with its other trades of that stack */
-    readonly pile: string;
-    /** Stacks (`resultItem.amount`) one purchase takes from the pile */
-    readonly draw: number;
-    /** Purchases the trade allows on its own: its stock, unlimited at admin shops */
-    readonly limit: number;
-    /** Items in the pile before any purchase: unlimited at admin shops */
-    readonly pileSize: number;
     readonly cost: readonly ItemComponent[];
     readonly value: number;
     readonly estimated: boolean;
 }
-
-/** Items left in each pile, by pile key; a pile not in it is still full */
-type Piles = ReadonlyMap<string, number>;
 
 /** Purchases of each offer in a (partial) plan, and what it costs */
 interface Fill {
@@ -169,55 +157,6 @@ function getUnitsOf(trade: Readonly<Trade>, key: string): number {
     return sold?.key === key ? sold.units : 0;
 }
 
-/**
- * The pile a trade draws on: the stack it hands out, in its shop
- * @param trade - Trade
- * @returns Pile key: shop location and stack identity (`getStackKey`)
- */
-function getPileKey(trade: Readonly<Trade>): string {
-    return `${trade.x},${trade.y},${trade.z},${trade.world}|${getStackKey(trade.resultItem)}`;
-}
-
-/**
- * How much each shop holds of each stack it hands out: the largest stock ×
- * amount among the trades drawing on it, as `getMinimumSlots` counts it
- * (chest-space.ts, ADR-038)
- * @param trades - Trades
- * @returns Items per pile key
- */
-function getPileSizes(trades: readonly Trade[]): ReadonlyMap<string, number> {
-    const sizes = new Map<string, number>();
-    for (const trade of trades) {
-        const key = getPileKey(trade);
-        sizes.set(key, Math.max(sizes.get(key) ?? 0, trade.stock * trade.resultItem.amount));
-    }
-    return sizes;
-}
-
-/**
- * Purchases an offer still allows: its own stock, and what is left in its pile
- * @param offer - Offer
- * @param piles - Items left per pile
- * @returns Purchases
- */
-function getAvailable(offer: Offer, piles: Piles): number {
-    const left = piles.get(offer.pile) ?? offer.pileSize;
-    return Math.min(offer.limit, Math.floor(left / offer.draw));
-}
-
-/**
- * Take purchases of an offer from its pile
- * @param piles - Items left per pile
- * @param offer - Offer
- * @param purchases - Purchases made
- * @returns The piles after them
- */
-function drawFrom(piles: Piles, offer: Offer, purchases: number): Piles {
-    if (purchases <= 0) { return piles; }
-    const left = (piles.get(offer.pile) ?? offer.pileSize) - purchases * offer.draw;
-    return new Map([...piles, [offer.pile, left]]);
-}
-
 /** The offers for one item, and the ones left out */
 interface OfferSet {
     readonly offers: readonly Offer[];
@@ -232,7 +171,7 @@ interface OfferSet {
  * @param trade - Tradable trade
  * @param units - Base units of the item it gives per purchase
  * @param converter - Converter into the reference currency
- * @param pileSizes - Items each shop holds per stack ({@link getPileSizes})
+ * @param pileSizes - Items each shop holds per stack (`getPileSizes`)
  * @returns The offer, or undefined when its cost has no rate
  */
 function toOffer(trade: Trade, units: number, converter: CurrencyConverter, pileSizes: ReadonlyMap<string, number>): Offer | undefined {
@@ -240,16 +179,7 @@ function toOffer(trade: Trade, units: number, converter: CurrencyConverter, pile
     if (!cost) { return undefined; }
     const converted = convertCost(cost, converter);
     if (!converted) { return undefined; }
-    const admin = isAdminShop(trade);
-    const pile = getPileKey(trade);
-    return {
-        trade, units, pile, cost,
-        ...converted,
-        key: getTradeKey(trade),
-        draw: Math.max(1, trade.resultItem.amount),
-        limit: admin ? Number.POSITIVE_INFINITY : trade.stock,
-        pileSize: admin ? Number.POSITIVE_INFINITY : pileSizes.get(pile) ?? 0,
-    };
+    return { trade, units, cost, ...converted, ...toPileDraw(trade, pileSizes), key: getTradeKey(trade) };
 }
 
 /**

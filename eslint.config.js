@@ -390,7 +390,9 @@ export default tseslint.config(
             'src/history/price-history-view.ts',
             'src/bulk/bulk-dialog.ts',
             'src/bulk/bulk-amount-view.ts',
-            'src/bulk/bulk-plan-view.ts'
+            'src/bulk/bulk-plan-view.ts',
+            'src/bulk/bulk-sell-view.ts',
+            'src/bulk/bulk-chips-view.ts'
         ],
         rules: {
             'functional/immutable-data': 'off',
@@ -440,9 +442,13 @@ export default tseslint.config(
             'src/tile-coords.ts',
             'src/trade-key.ts',
             'src/bulk/bulk-item.ts',
+            'src/bulk/bulk-piles.ts',
             'src/bulk/bulk-plan.ts',
             'src/bulk/bulk-rates.ts',
+            'src/bulk/bulk-sell.ts',
+            'src/bulk/bulk-sell-summary.ts',
             'src/bulk/bulk-summary.ts',
+            'src/bulk/bulk-variants.ts',
             'src/bulk/cheaper-cart.ts'
         ],
         rules: {

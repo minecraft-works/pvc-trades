@@ -4,15 +4,14 @@ Feature: Buy in bulk
   So that the app picks the cheapest shops and fills my cart for the route
 
   Background:
-    Given shops sell golden carrots in lots of different sizes, one with a full chest and one for cobblestone
-    When I search for "Golden carrot" in the want field
-    And I press "Escape"
+    Given shops sell golden carrots in lots of different sizes, one with a full chest and one for cobblestone, and elytras with and without Mending
 
   @bulk
-  Scenario: Plan two stacks and put the plan in the cart
-    When I right-click the first trade
-    And I choose "Buy in bulk…" from the context menu
+  Scenario: Plan two stacks from the Buying field and put the plan in the cart
+    When I search for "Golden carrot" in the want field
+    And I open "Buy in bulk" from the Buying field
     Then the bulk buy dialog is titled "Golden carrot"
+    And the bulk dialog offers no choice of items
     And the bulk buy units are "Items, Stacks, Shulkers" with "Stacks" chosen
     When I tap "More" in the bulk buy dialog
     Then the bulk buy amount is 2 stacks, "= 128 items"
@@ -26,9 +25,19 @@ Feature: Buy in bulk
     And the bulk buy dialog should be closed
 
   @bulk
+  Scenario: The bulk buttons show only while their field has results
+    Then the Buying field offers no bulk button
+    And the Paying field offers no bulk button
+    When I search for "Golden carrot" in the want field
+    Then the Buying field offers "Buy a bulk amount of Golden carrot"
+    And the Paying field offers no bulk button
+    When I search for "Nothing like this" in the want field
+    Then the Buying field offers no bulk button
+
+  @bulk
   Scenario: Ask for more than is for sale, typed in items
-    When I right-click the first trade
-    And I choose "Buy in bulk…" from the context menu
+    When I search for "Golden carrot" in the want field
+    And I open "Buy in bulk" from the Buying field
     And I choose the unit "Items" with the arrow keys
     And I type 500 as the bulk buy amount
     Then the bulk buy warns "Only 224 for sale right now"
@@ -36,10 +45,22 @@ Feature: Buy in bulk
     And a screen reader hears "224 Golden carrot from 2 shops: 12 Emerald block. Only 224 for sale right now"
     And the page should have no accessibility violations
 
+  @bulk
+  Scenario: Pick one of the items a search finds
+    When I search for "elytra" in the want field
+    And I open "Buy in bulk" from the Buying field
+    Then the bulk dialog offers the items "Elytra, 2 offers; Elytra Mending · Unb III, 1 offer" with the first chosen
+    And the plan buys from "Elytra shop 5" for "20 Emerald block", "1 × 20"
+    When I choose the item "Elytra Mending · Unb III, 1 offer" with the arrow keys
+    Then the bulk dialog is titled "Elytra" with "Mending · Unb III"
+    And the plan buys from "Elytra shop 7" for "40 Emerald block", "1 × 40"
+    When I add the plan to the cart
+    Then the cart holds the trade "1 Elytra for 40 Emerald block" 1 time
+
   @bulk @map
   Scenario: Show a shop of the plan on the map and go on with the plan
-    When I right-click the first trade
-    And I choose "Buy in bulk…" from the context menu
+    When I search for "Golden carrot" in the want field
+    And I open "Buy in bulk" from the Buying field
     And I show the plan's shop "Carrot shop 1" on the map
     Then the map should show the shop "Carrot shop 1" by "Farmer 1"
     When I press "Escape"
