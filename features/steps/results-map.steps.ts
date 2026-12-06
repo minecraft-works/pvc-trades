@@ -65,6 +65,32 @@ Then('the results map shows its shops above the player {string}', async ({ page 
     }
 });
 
+/**
+ * Channels of a computed `rgb()`/`rgba()` colour
+ * @param colour - Computed colour
+ * @returns Red, green and blue
+ */
+const rgbChannels = (colour: string): number[] => (colour.match(/\d+(?:\.\d+)?/g) ?? []).slice(0, 3).map(Number);
+
+Then('the results map colours the players {string} and {string} unlike its legend', async ({ page }, onMap: string, offMap: string) => {
+    // A player is no shop: grey, and far from the deal colours and the plain shop dot alike
+    const legend = await page.locator('#map-dialog .map-legend-dot').evaluateAll(dots => dots.map(dot => getComputedStyle(dot).backgroundColor));
+    expect(legend).toHaveLength(3);
+    const players = [
+        page.locator(`#map-container .leaflet-player-marker[data-player="${onMap}"] .player-dot`),
+        page.locator(`#map-dialog .player-edge-marker[data-player="${offMap}"]`),
+    ];
+    for (const player of players) {
+        await expect(player).toBeVisible();
+        const colour = rgbChannels(await player.evaluate(element => getComputedStyle(element).backgroundColor));
+        expect(Math.max(...colour) - Math.min(...colour), `${colour.join(', ')} is grey`).toBeLessThan(30);
+        for (const legendColour of legend) {
+            const distance = Math.hypot(...rgbChannels(legendColour).map((channel, index) => channel - (colour[index] ?? 0)));
+            expect(distance, `${colour.join(', ')} stands apart from ${legendColour}`).toBeGreaterThan(40);
+        }
+    }
+});
+
 Then('the results map explains the dot colours', async ({ page }) => {
     await expect(page.locator('#map-dialog .map-legend')).toBeVisible();
 });
