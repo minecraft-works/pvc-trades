@@ -94,7 +94,7 @@ src/
 ├── rendering/           render.ts (lit helpers, Trusted Types default policy), icons.ts (line icons), trade table, virtual-list.ts (+ virtual-list-focus.ts: lazy roving tab stop and Home/End keys, ADR-007), toast, context menu
 ├── quick-search/        Field menus (menu-model.ts pure, menu-list, menu-keys, autocomplete, price-change-menu), scope pills, URL sync
 ├── dialogs/             openDialog(), exchange-rate matrix, flips panel, trade details
-├── cart/                Cart dialog, route and timeline, share links (share-*.ts, cart-share, import dialog)
+├── cart/                Cart dialog, route and timeline, route copy (route-text.ts pure), share links (share-*.ts, cart-share, import dialog)
 ├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy)
 ├── history/             Price history: client, pure trend and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)
 ├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, shop tooltip

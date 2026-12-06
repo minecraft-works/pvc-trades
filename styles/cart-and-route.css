@@ -141,6 +141,38 @@
     margin-left: auto;
 }
 
+/* The Route heading and its copy buttons (src/cart/route-copy.ts) */
+.route-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 8px;
+    margin-bottom: 6px;
+}
+
+.route-header .dialog-section-title {
+    margin: 0;
+}
+
+.route-copy {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.route-copy-label {
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+}
+
+.route-copy-btn {
+    gap: 4px;
+    min-height: 26px;
+    padding: 0 8px;
+    font-size: 0.75rem;
+}
+
 .nav-live-distance {
     display: flex;
     align-items: center;

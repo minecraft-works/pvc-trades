@@ -1,6 +1,6 @@
 /**
- * Navigate tab of the cart dialog: the route as a timeline of stops and its
- * total distance.
+ * Navigate tab of the cart dialog: the route as a timeline of stops, its
+ * total distance, and its copy buttons, enabled while a stop is open.
  *
  * @module navigation/navigate-tab
  */
@@ -18,6 +18,8 @@ export interface NavigateTabDeps {
     computeRoute: (origin?: { x: number; z: number; world: string }, excludeCompleted?: boolean) => RouteStop[];
     syncNavProgressWithCart: (route: RouteStop[]) => void;
     createTimelineStop: (stop: RouteStop, index: number, route: RouteStop[], previous: RouteStop | undefined, forNavPanel?: boolean) => HTMLElement;
+    /** The route's stops not yet complete: without any, the route cannot be copied */
+    getRemainingStops: (route: readonly RouteStop[]) => readonly RouteStop[];
 }
 
 /**
@@ -63,5 +65,9 @@ export function createNavigateTabRenderer(state: NavState, deps: NavigateTabDeps
         const navDistance = document.querySelector('#nav-distance');
         if (navTimeline instanceof HTMLElement) { renderTimeline(navTimeline, route); }
         if (navDistance) { renderDistance(navDistance, route); }
+        const nothingToCopy = deps.getRemainingStops(route).length === 0;
+        for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy-route]')) {
+            button.disabled = nothingToCopy;
+        }
     };
 }

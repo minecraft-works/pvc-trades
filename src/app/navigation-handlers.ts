@@ -6,6 +6,7 @@
  * @module app/navigation-handlers
  */
 
+import { getRemainingStops } from '../cart/cart-route.js';
 import {
     computeRoute,
     getAllCartStops,
@@ -69,6 +70,7 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
         computeRoute,
         getAllCartStops,
         syncNavProgressWithCart,
+        getRemainingStops,
         getElement,
         playerPositionService,
         updateNearbyShopTooltip,
