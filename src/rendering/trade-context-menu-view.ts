@@ -143,11 +143,13 @@ export function createContextMenuView(actions: ContextMenuActions): ContextMenuV
                 };
                 // Under the sold item, which comes first
                 const bulkRow = (item: BulkItem): TemplateResult => {
+                    // An exact stack's valuation name carries its enchantments ("[mending 1]"): name it as the row does
+                    const name = item.stack === undefined ? item.name : single?.resultName ?? item.name;
                     const onClick = (): void => {
                         close(false);
                         actions.buyInBulk(item);
                     };
-                    return html`<button type="button" role="menuitem" class="context-menu-bulk" data-bulk title="Plan buying many ${item.name}: the cheapest shops first" @click=${onClick}>${icon('cart')}<span>Buy in bulk…</span></button>`;
+                    return html`<button type="button" role="menuitem" class="context-menu-bulk" data-bulk title="Plan buying many ${name}: the cheapest shops first" @click=${onClick}>${icon('cart')}<span>Buy in bulk…</span></button>`;
                 };
                 return html`
                     <div class="context-menu-heading" aria-hidden="true">Copy</div>
