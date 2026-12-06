@@ -1,7 +1,7 @@
 # ADR-025: Tiered Feedback Tooling
 
 ## Status
-**Implemented** - 2026-11
+**Implemented** - 2026-11; type-aware oxlint and TypeScript 7 added 2026-12 (see the update below)
 
 ## Context
 
@@ -47,7 +47,8 @@ nothing pinned the Node or npm version or the editor settings.
   `eslint/no-empty-pattern` stays in ESLint because the test fixtures disable
   it with an `eslint-disable` comment that ESLint would otherwise report as
   unused.
-- **ESLint keeps** every type-aware rule and every project rule: no
+- **ESLint keeps** every type-aware rule (moved to oxlint in the 2026-12
+  update below) and every project rule: no
   `innerHTML`/`insertAdjacentHTML`, mutation guards, `functional/*`,
   `jsdoc/*`, `sonarjs/*`, `regexp/*`, import sorting, unused imports, the
   quote/semicolon style rules. No rule is dropped. It runs with
@@ -78,6 +79,39 @@ nothing pinned the Node or npm version or the editor settings.
   is outside the `src/**` coverage scope, so the coverage thresholds describe
   the app only.
 
+### Update 2026-12: type-aware oxlint and TypeScript 7
+
+`oxlint-tsgolint` (oxlint's type-aware backend, built on TypeScript 7) went stable
+and implements all 53 type-aware typescript-eslint rules this project enables.
+
+- **The type-aware typescript-eslint rules moved to oxlint.** `.oxlintrc.json`
+  sets `options.typeAware` and lists them with the same options (including
+  `return-await: error-handling-correctness-only` from `strictTypeChecked`) and
+  the same per-file overrides; `buildFromConfigFile` reads `typeAware` and
+  switches them off in ESLint. Equivalence was checked by running tsgolint
+  (headless, per-file rule sets taken from ESLint's resolved config) against
+  ESLint: no findings on the code base, identical findings (116) with every
+  rule enabled on every file, and identical findings (59) on a probe file with
+  violations of 51 of the rules. A simulation of oxlint's overrides gave the
+  same per-file rule set as ESLint for all 390 files. No typed rule stays in
+  ESLint for differing results.
+- **ESLint keeps `projectService`.** Over 60 functional and SonarJS rules read
+  type information, so ESLint still builds a program; the change removes the
+  typed typescript-eslint rules' share (single-thread CPU 145 s to 122 s cold).
+  tsgolint checks those rules in 1.5-5 s.
+- **The service worker's tsconfig is `src/pwa/tsconfig.json`** (was
+  `tsconfig.sw.json`). tsgolint, like `tsserver`, only finds files named
+  `tsconfig.json`; it linted the worker in an inferred non-strict DOM project
+  and reported 58 false `no-unsafe-*` errors. ESLint's `projectService` now finds
+  it too, so its parser override is gone.
+- **TypeScript 7 type-checks.** `@typescript/native` is `typescript@7`
+  (the Go compiler: cold `typecheck` 2-5 s instead of 14-20 s under load,
+  warm under 1 s); the `typescript` package is `@typescript/typescript6`, the
+  TypeScript 6 API that typescript-eslint, knip, dependency-cruiser and the
+  Stryker checker import. Both packages provide a `tsc` binary and npm links
+  either one depending on install order, so `typecheck` calls
+  `node_modules/@typescript/native/bin/tsc` explicitly (`tsc6` is TypeScript 6).
+
 ## Consequences
 
 - A commit costs seconds instead of over a minute, so the hook has no reason
@@ -93,8 +127,12 @@ nothing pinned the Node or npm version or the editor settings.
 - Multi-threaded ESLint uses more total CPU (each thread builds a TypeScript
   program) for a much lower wall time; on a busy shared machine pass
   `--concurrency=off`.
-- oxlint's type-aware mode (`oxlint-tsgolint`) and TypeScript 7 remain to be
-  re-evaluated when they cover the typed rules used here.
+- Type-aware typescript-eslint rules go in `.oxlintrc.json` (tsgolint), like
+  the other rules oxlint implements. A new `tsconfig` must be named
+  `tsconfig.json` to be found by tsgolint and `projectService`.
+- tsgolint and `tsc` follow TypeScript 7: options removed in 7.0 (for example
+  `baseUrl`) cannot be used. Tools that import `typescript` get version 6
+  until they support TypeScript 7's API.
 - An operating system policy can refuse oxlint's unsigned native binary
   (Windows Smart App Control did after a reboot; oxlint has no WebAssembly
   build). Scripts and hooks therefore run oxlint through

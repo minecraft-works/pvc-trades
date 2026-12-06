@@ -4,7 +4,7 @@
  * requests that {@link classifyRequest} allows, and switches versions only
  * when the page asks (the "Reload" prompt, src/pwa/register.ts).
  *
- * Type-checked with tsconfig.sw.json (WebWorker types), not the app's tsconfig.
+ * Type-checked with src/pwa/tsconfig.json (WebWorker types), not the app's tsconfig.
  *
  * @module pwa/service-worker
  */

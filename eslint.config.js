@@ -717,17 +717,9 @@ export default tseslint.config(
             '@typescript-eslint/no-unsafe-type-assertion': 'off'
         }
     },
-    // The service worker has WebWorker types instead of DOM ones, from its own tsconfig
-    {
-        files: ['src/pwa/service-worker.ts'],
-        languageOptions: {
-            parserOptions: {
-                projectService: false,
-                project: './tsconfig.sw.json',
-                tsconfigRootDir: import.meta.dirname
-            }
-        }
-    },
-    // Last: switch off the ESLint rules that oxlint (.oxlintrc.json) already enforces, per file override
+    // Last: switch off the ESLint rules that oxlint (.oxlintrc.json) already enforces, per file override,
+    // including the type-aware typescript-eslint rules (oxlint's `options.typeAware`, run by tsgolint).
+    // The typed rules above stay configured for when oxlint cannot run; the type information is still
+    // needed by the functional and sonarjs rules.
     ...(oxlintRuns ? await oxlint.buildFromConfigFile('./.oxlintrc.json') : [])
 );
