@@ -35,7 +35,7 @@ export function formatCoordinatesList(trades: readonly Readonly<Pick<Trade, 'x' 
  * @param trade - Trade whose shop location is described
  * @returns e.g. "120, 64, -300" or "12, 64, 5 in the Nether"
  */
-function describeLocation(trade: Readonly<Pick<Trade, 'x' | 'y' | 'z' | 'world'>>): string {
+export function describeLocation(trade: Readonly<Pick<Trade, 'x' | 'y' | 'z' | 'world'>>): string {
     const coordinates = `${trade.x}, ${trade.y}, ${trade.z}`;
     if (isNether(trade.world)) { return `${coordinates} in the Nether`; }
     if (trade.world.toLowerCase().includes('end')) { return `${coordinates} in the End`; }

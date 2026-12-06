@@ -46,6 +46,39 @@ Feature: Route Display
     And it should have completed styling
 
   # ============================================================================
+  # Copying the Route
+  # ============================================================================
+
+  @route @copy
+  Scenario: Copying the route as one chat message
+    Given the browser can use the clipboard
+    And I add an overworld shop at (100, 200) to my cart
+    And I add a nether shop at (100, 50) to my cart
+    When I open the navigate tab
+    And I copy the route as "Chat"
+    Then I should see the message "Copied 2 stops"
+    And the clipboard should hold "Route: 1) 1× Emerald from TestOwner at 100, 64, 200; 2) 1× Blaze rod from NetherCoordsOwner at 100, 64, 50 in the Nether"
+
+  @route @copy
+  Scenario: Copying the coordinates of the stops not yet complete
+    Given the browser can use the clipboard
+    And I add an overworld shop at (100, 200) to my cart
+    And I add a nether shop at (100, 50) to my cart
+    When I open the navigate tab
+    And I mark the first stop complete
+    And I copy the route as "Coordinates"
+    Then I should see the message "Copied 1 remaining stop"
+    And the clipboard should hold "1. 1× Blaze rod — Nether Coords Shop (NetherCoordsOwner): 100 64 50 nether (overworld 800 400)"
+
+  @route @copy
+  Scenario: The route cannot be copied once every stop is complete
+    Given I add an overworld shop at (100, 200) to my cart
+    When I open the navigate tab
+    Then the route copy buttons should be enabled
+    When I mark the first stop complete
+    Then the route copy buttons should be disabled
+
+  # ============================================================================
   # Total Distance
   # ============================================================================
 

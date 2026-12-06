@@ -251,6 +251,9 @@ export const WORLDS = {
     NETHER_RATIO: 8,
 } as const;
 
+/** Longest message Minecraft's chat accepts, in characters */
+export const MINECRAFT_CHAT_MAX_LENGTH = 256;
+
 // =====================================================================
 // ============================================================================
 // Admin Shops

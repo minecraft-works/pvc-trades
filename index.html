@@ -118,7 +118,14 @@
                     <input type="text" id="player-name-input" class="dialog-input player-name-input" placeholder="Player name…" aria-label="Minecraft player name">
                 </div>
                 <section class="cart-route-section">
-                    <h3 class="dialog-section-title">Route</h3>
+                    <div class="route-header">
+                        <h3 class="dialog-section-title">Route</h3>
+                        <div class="route-copy" role="group" aria-label="Copy the stops not yet complete">
+                            <span class="route-copy-label" aria-hidden="true">Copy</span>
+                            <button id="copy-route-chat" type="button" class="dialog-button route-copy-btn" data-copy-route="chat" title="Copy the open stops as one chat message" aria-label="Copy route for chat" disabled><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3h11v7.5h-6l-3 2.5v-2.5h-2z"/></svg>Chat</button>
+                            <button id="copy-route-coordinates" type="button" class="dialog-button route-copy-btn" data-copy-route="coordinates" title="Copy the coordinates of the open stops, one per line" aria-label="Copy route coordinates" disabled><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.5s4.5-4 4.5-8a4.5 4.5 0 0 0-9 0c0 4 4.5 8 4.5 8zM8 6.5h.01"/></svg>Coordinates</button>
+                        </div>
+                    </div>
                     <div id="nav-timeline" class="route-timeline"></div>
                     <p id="nav-distance" class="route-distance"></p>
                 </section>
