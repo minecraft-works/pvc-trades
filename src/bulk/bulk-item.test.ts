@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { blockConversionsStore } from '../stores/index.js';
-import { getBulkItem, getSoldStack, toItemCount, toItemKey, toPlainKey } from './bulk-item.js';
+import { getAmountUnits, getBulkItem, getSoldStack, MAX_BULK_AMOUNT, parseBulkAmount, stepBulkAmount, toItemCount, toItemKey, toPlainKey } from './bulk-item.js';
 
 beforeAll(() => {
     blockConversionsStore.set({ 'diamond block': { base: 'diamond', multiplier: 9 } });
@@ -84,5 +84,31 @@ describe('toItemCount', () => {
         expect(toItemCount(-3, 'stacks', 'DIAMOND')).toBe(0);
         expect(toItemCount(1.5, 'stacks', 'DIAMOND')).toBe(0);
         expect(toItemCount(Number.NaN, 'items', 'DIAMOND')).toBe(0);
+    });
+});
+
+describe('getAmountUnits', () => {
+    test('offers stacks only for an item that stacks, and sizes a shulker box by the stack', () => {
+        expect(getAmountUnits('DIAMOND').map(({ unit, items }) => [unit, items])).toEqual([['items', 1], ['stacks', 64], ['shulkers', 1728]]);
+        expect(getAmountUnits('ENDER_PEARL').map(({ unit, items }) => [unit, items])).toEqual([['items', 1], ['stacks', 16], ['shulkers', 432]]);
+        expect(getAmountUnits('ELYTRA').map(({ unit, items }) => [unit, items])).toEqual([['items', 1], ['shulkers', 27]]);
+    });
+});
+
+describe('parseBulkAmount and stepBulkAmount', () => {
+    test('read a whole amount up to the maximum, and nothing else', () => {
+        expect(parseBulkAmount(' 12 ')).toBe(12);
+        expect(parseBulkAmount('123456')).toBe(MAX_BULK_AMOUNT);
+        expect(parseBulkAmount('')).toBe(0);
+        expect(parseBulkAmount('1.5')).toBe(0);
+        expect(parseBulkAmount('-2')).toBe(0);
+    });
+
+    test('step within 1 and the maximum, from 0 when the field is empty', () => {
+        expect(stepBulkAmount('2', 1)).toBe(3);
+        expect(stepBulkAmount('2', -1)).toBe(1);
+        expect(stepBulkAmount('1', -1)).toBe(1);
+        expect(stepBulkAmount('', 1)).toBe(1);
+        expect(stepBulkAmount(String(MAX_BULK_AMOUNT), 1)).toBe(MAX_BULK_AMOUNT);
     });
 });

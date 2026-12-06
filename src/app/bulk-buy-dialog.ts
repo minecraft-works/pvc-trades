@@ -28,5 +28,7 @@ export async function createAppBulkDialog(app: App): Promise<BulkDialog> {
             openCartDialog(app, false);
             switchTab(app, 'navigate');
         },
+        // The map opens over the dialog, which is still there when it closes
+        openShop: (trade) => { app.shopMapDialog.openShop(trade.x, trade.y, trade.z, trade.world); },
     });
 }

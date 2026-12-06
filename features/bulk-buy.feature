@@ -12,13 +12,38 @@ Feature: Buy in bulk
   Scenario: Plan two stacks and put the plan in the cart
     When I right-click the first trade
     And I choose "Buy in bulk…" from the context menu
-    And I plan to buy 2 stacks
-    Then the plan buys "128 Golden carrot from 2 trades."
-    And the plan makes the trade "32 Golden carrot for 1 Emerald block" 2 times
-    And the plan makes the trade "16 Golden carrot for 9 Emerald" 4 times
-    And the plan leaves out 1 offer because its chest is full
-    And the plan costs "6 Emerald block" in total
-    When I add the whole plan to the cart
+    Then the bulk buy dialog is titled "Golden carrot"
+    And the bulk buy units are "Items, Stacks, Shulkers" with "Stacks" chosen
+    When I tap "More" in the bulk buy dialog
+    Then the bulk buy amount is 2 stacks, "= 128 items"
+    And the plan buys from "Carrot shop 1" for "2 Emerald block", "2 × 1 · gets 64"
+    And the plan buys from "Carrot shop 2" for "36 Emerald", "4 × 9 · gets 64"
+    And the plan says "1 offer skipped" because of "Skipped: 1 full chest"
+    And the bulk buy footer reads "128 Golden carrot · 2 shops" for "6 Emerald block"
+    When I add the plan to the cart
     Then the cart holds the trade "32 Golden carrot for 1 Emerald block" 2 times
     And the cart holds the trade "16 Golden carrot for 9 Emerald" 4 times
     And the bulk buy dialog should be closed
+
+  @bulk
+  Scenario: Ask for more than is for sale, typed in items
+    When I right-click the first trade
+    And I choose "Buy in bulk…" from the context menu
+    And I choose the unit "Items" with the arrow keys
+    And I type 500 as the bulk buy amount
+    Then the bulk buy warns "Only 224 for sale right now"
+    And the bulk buy footer reads "224 Golden carrot · 2 shops" for "12 Emerald block"
+    And a screen reader hears "224 Golden carrot from 2 shops: 12 Emerald block. Only 224 for sale right now"
+    And the page should have no accessibility violations
+
+  @bulk @map
+  Scenario: Show a shop of the plan on the map and go on with the plan
+    When I right-click the first trade
+    And I choose "Buy in bulk…" from the context menu
+    And I show the plan's shop "Carrot shop 1" on the map
+    Then the map should show the shop "Carrot shop 1" by "Farmer 1"
+    When I press "Escape"
+    Then the map dialog should be closed
+    And the bulk buy dialog is titled "Golden carrot"
+    When I add the plan to the cart
+    Then the cart holds the trade "32 Golden carrot for 1 Emerald block" 2 times

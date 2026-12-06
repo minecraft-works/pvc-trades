@@ -5,6 +5,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import { SHOPS_OR_DATA_ROUTE_REGEX } from '../../tests/helpers/endpoints';
 import { mockConfigRoute } from '../../tests/helpers/test-config';
+import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
 import { cartQuantity, parseOffer } from './helpers/cart-offers';
 
@@ -32,18 +33,7 @@ function shop(index: number, gives: readonly [number, string], takes: readonly [
     };
 }
 
-/**
- * The plan's row for an offer
- * @param page - Page
- * @param description - The offer
- * @returns The row
- */
-function planLine(page: Page, description: string): Locator {
-    const { amount, item, cost, currency } = parseOffer(description);
-    return page.locator(`${DIALOG} .bulk-line`)
-        .filter({ has: page.locator('strong', { hasText: `${String(amount)}× ${item}` }) })
-        .filter({ has: page.locator('.bulk-line-each', { hasText: new RegExp(`^${String(cost)}× ${currency} each`) }) });
-}
+const dialog = (page: Page): Locator => page.locator(DIALOG);
 
 Given('shops sell golden carrots in lots of different sizes, one of them with a full chest', async ({ page }) => {
     const data = {
@@ -54,6 +44,7 @@ Given('shops sell golden carrots in lots of different sizes, one of them with a 
             shop(3, [64, 'GOLDEN_CARROT'], [1, 'EMERALD'], 54),
         ],
     };
+    await setupColoredTileMocks(page);
     await mockConfigRoute(page);
     await page.route(SHOPS_OR_DATA_ROUTE_REGEX, async route => {
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) });
@@ -62,31 +53,76 @@ Given('shops sell golden carrots in lots of different sizes, one of them with a 
     await expect(page.locator('.trade-row').first()).toBeVisible({ timeout: 10_000 });
 });
 
-When('I plan to buy {int} stacks', async ({ page }, stacks: number) => {
-    const dialog = page.locator(DIALOG);
-    await expect(dialog).toBeVisible();
-    await dialog.locator('#bulk-unit').selectOption('stacks');
-    await dialog.locator('#bulk-amount').fill(String(stacks));
+Then('the bulk buy dialog is titled {string}', async ({ page }, name: string) => {
+    await expect(page.getByRole('dialog', { name: `Buy in bulk: ${name}` })).toBeVisible();
 });
 
-Then('the plan buys {string}', async ({ page }, summary: string) => {
-    await expect(page.locator(`${DIALOG} .bulk-summary`)).toHaveText(summary);
+Then('the bulk buy units are {string} with {string} chosen', async ({ page }, labels: string, chosen: string) => {
+    const units = dialog(page).getByRole('radiogroup', { name: 'Unit' }).getByRole('radio');
+    await expect(units).toHaveText(labels.split(', '));
+    await expect(dialog(page).getByRole('radio', { name: chosen })).toHaveAttribute('aria-checked', 'true');
 });
 
-Then('the plan makes the trade {string} {int} times', async ({ page }, description: string, times: number) => {
-    await expect(planLine(page, description).locator('.bulk-line-purchases')).toHaveText(`×${String(times)}`);
+When('I tap {string} in the bulk buy dialog', async ({ page }, label: string) => {
+    await dialog(page).getByRole('button', { name: label, exact: true }).click();
 });
 
-Then('the plan leaves out {int} offer because its chest is full', async ({ page }, count: number) => {
-    await expect(page.locator(`${DIALOG} .bulk-note`)).toHaveText(`${String(count)} offer left out: the shop's chest is full.`);
+When('I choose the unit {string} with the arrow keys', async ({ page }, label: string) => {
+    const chosen = dialog(page).locator('[role="radio"][aria-checked="true"]');
+    await chosen.focus();
+    const labels = await dialog(page).getByRole('radio').allTextContents();
+    const steps = labels.indexOf(label) - labels.indexOf(await chosen.innerText());
+    for (let step = 0; step < Math.abs(steps); step++) {
+        await page.keyboard.press(steps < 0 ? 'ArrowLeft' : 'ArrowRight');
+    }
+    await expect(dialog(page).getByRole('radio', { name: label })).toBeFocused();
+    await expect(dialog(page).getByRole('radio', { name: label })).toHaveAttribute('aria-checked', 'true');
 });
 
-Then('the plan costs {string} in total', async ({ page }, total: string) => {
-    await expect(page.locator(`${DIALOG} .bulk-total`)).toHaveText(total);
+When('I type {int} as the bulk buy amount', async ({ page }, amount: number) => {
+    await dialog(page).getByRole('textbox', { name: 'Amount' }).fill(String(amount));
 });
 
-When('I add the whole plan to the cart', async ({ page }) => {
-    await page.locator(`${DIALOG} .bulk-add`).click();
+Then('the bulk buy amount is {int} stacks, {string}', async ({ page }, amount: number, items: string) => {
+    await expect(dialog(page).getByRole('textbox', { name: 'Amount' })).toHaveValue(String(amount));
+    await expect(dialog(page).getByRole('radio', { name: 'Stacks' })).toHaveAttribute('aria-checked', 'true');
+    await expect(dialog(page).locator('.bulk-equivalent')).toHaveText(items);
+});
+
+Then('the plan buys from {string} for {string}, {string}', async ({ page }, shopName: string, cost: string, each: string) => {
+    const row = dialog(page).getByRole('list', { name: 'Shops to buy from' }).getByRole('listitem')
+        .filter({ has: page.locator('.bulk-line-name', { hasText: shopName }) });
+    await expect(row.locator('.bulk-line-total')).toHaveText(cost);
+    await expect(row.locator('.bulk-line-each')).toHaveText(each);
+});
+
+Then('the plan says {string} because of {string}', async ({ page }, text: string, reasons: string) => {
+    const skipped = dialog(page).locator('.bulk-skipped');
+    await expect(skipped).toHaveText(text);
+    await expect(skipped).toHaveAttribute('title', reasons);
+});
+
+Then('the bulk buy footer reads {string} for {string}', async ({ page }, summary: string, total: string) => {
+    await expect(dialog(page).locator('.bulk-count')).toHaveText(summary);
+    await expect(dialog(page).locator('.bulk-total')).toHaveText(total);
+    await expect(dialog(page).getByRole('button', { name: 'Add to cart' })).toBeEnabled();
+});
+
+Then('the bulk buy warns {string}', async ({ page }, warning: string) => {
+    await expect(dialog(page).locator('.bulk-shortfall')).toHaveText(warning);
+});
+
+Then('a screen reader hears {string}', async ({ page }, announcement: string) => {
+    await expect(dialog(page).locator('[aria-live="polite"]')).toHaveText(announcement);
+});
+
+When('I add the plan to the cart', async ({ page }) => {
+    await dialog(page).getByRole('button', { name: 'Add to cart' }).click();
+});
+
+When('I show the plan\'s shop {string} on the map', async ({ page }, shopName: string) => {
+    await dialog(page).locator('.bulk-line-shop', { hasText: shopName }).click();
+    await expect(page.locator('#map-dialog')).toBeVisible();
 });
 
 Then('the cart holds the trade {string} {int} times', async ({ page }, description: string, times: number) => {
