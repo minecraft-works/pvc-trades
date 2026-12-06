@@ -97,7 +97,7 @@ src/
 ├── dialogs/             openDialog(), Exchange rates and Flips dialogs (rates-flips-dialogs, each with its own header button; rates-panel: every currency in one unit, converter; flips-panel), trade details, help (lazy; its legend is data in help-content.ts)
 ├── cart/                Cart dialog, route and timeline, route copy (route-text.ts pure), share links (share-*.ts, cart-share, import dialog)
 ├── bulk/                Bulk buy and sell planner (ADR-041): pure bulk-item, bulk-rates, bulk-piles, bulk-plan (list of needs → plan), bulk-sell (amount → buyers), bulk-variants (the items a search names), bulk-summary and bulk-sell-summary (the dialog's texts), cheaper-cart (cart → cheaper swaps) and cheaper-cart-summary (the notice's texts); lazy dialog (opened from the search fields' bulk buttons), item picker, amount controls and plan views
-├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy)
+├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy); flip alert text and identity (flip-alerts.ts pure, ADR-044), shared hidden-tab refresh
 ├── history/             Price history: client, pure trend and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)
 ├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, shop tooltip
 ├── map/                 leaflet.ts, shop map dialog (+tiles, markers, players, info) and results map (result-shops, results-map), tile pyramid, player feed (ADR-027), my-position tracker (lazy, ADR-043)
@@ -375,7 +375,8 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
   - Data and prices: 001 price aggregation, 018 deviation model, 019 exchange
     rates, 024 admin shops, 029 price history, 030 watchlist alerts, 032 shop
     data worker, 034 new trades in the last 24 hours, 035 watchlist drop
-    alerts, 037 price graph and Deal % across currencies, 038 full chests
+    alerts, 037 price graph and Deal % across currencies, 038 full chests,
+    044 flip alert
   - Search and UI: 007 virtual scrolling and grid keyboard access, 023 lenses
     and scopes, 031 share links, 036 dialog shell, 041 bulk buy and sell planner and
     cheaper cart, 042 exclusions and hidden shops, 043 Nearby filter,

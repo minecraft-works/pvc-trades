@@ -113,6 +113,26 @@ Feature: Watchlist price drop alerts
     Then a system notification "Elytra dropped 15%" opens the "elytra" search
 
   @alerts @notifications
+  Scenario: An alert in the tab in front also shows a system notification and plays a sound
+    Given the browser can show notifications
+    And notifications for price alerts are on
+    And my watchlist has "elytra"
+    And a shop sells "Elytra" for 13 "Diamond"
+    And I open the trade viewer
+    When a shop starts selling "Elytra" for 11 "Diamond"
+    Then I see the price alert "🔔 Elytra dropped 15% from 13 to 11 Diamond at Cheap Wings"
+    And a system notification "Elytra dropped 15%" opens the "elytra" search
+    And the alert sound played once
+
+  @alerts
+  Scenario: Without system notifications an alert still plays a sound
+    Given my watchlist has "elytra"
+    And a shop sells "Elytra" for 13 "Diamond"
+    And I open the trade viewer
+    When a shop starts selling "Elytra" for 11 "Diamond"
+    Then the alert sound played once
+
+  @alerts @notifications
   Scenario: Clicking an alert notification in another window opens its search
     Given my watchlist has "elytra"
     And I open the trade viewer
