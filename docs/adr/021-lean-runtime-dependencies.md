@@ -75,8 +75,10 @@ Keep the initial bundle small and load heavy features on demand.
     | Chunk | Contents | Loaded |
     |-------|----------|--------|
     | `leaflet-src` | Leaflet | Idle after the first load, or when a map opens |
+    | `maps-lazy` | Shop map dialog and live navigation (item 11) | Prefetched after the first load; a map, navigation or the Route tab |
     | `biome-rules` | Biome item rules (item 9) | Idle, a field menu, or a biome in the URL |
     | `exchange-rates-dialog` | Rates and flips (item 8) | Prefetched after the first load |
+    | `valuation-model` | Currency graph and `restoreValuation()` (item 11) | With the exchange rates dialog or `shop-pipeline` |
     | `trade-details` | Trade details dialog | Prefetched after the first load |
     | `favorites-dialog` | Watchlist dialog and alert controls | Prefetched after the first load |
     | `trade-context-menu-view` | Row context menu | Prefetched after the first load |
@@ -90,11 +92,31 @@ Keep the initial bundle small and load heavy features on demand.
     | `session`, `rum`, `web-vitals` | Telemetry (ADR-028) | After the first load with `telemetryUrl`; `rum` and `web-vitals` only for sampled or failing views |
     | `shop-data.worker` | Shop data pipeline in a worker (ADR-032) | Started with the data loader |
     | `shop-pipeline` | The same pipeline on the main thread | Only when the worker fails |
+11. **Maps and the currency graph on demand** (added 2026-12-06, when the
+    initial chunk was 58.96 kB brotli against the 59 kB limit). Only Leaflet
+    was lazy: the code of the shop map dialog (`src/map/`) and of live
+    navigation (`src/navigation/`, the player position service) was ~38 kB
+    minified of the initial chunk. Both are now one `maps-lazy` chunk
+    (`app/maps-lazy.ts`, a re-exporting lazy entry like `share-lazy`): they share
+    their tiles, player markers and player positions, so two chunks would
+    add a third shared one. `createShopMap()` and `createNavigation()` keep
+    a small entry in the initial bundle; `loadOnceKeeping()`
+    (`app/load-once.ts`) hands out the loaded handlers synchronously, so
+    once the chunk is in (it is prefetched after the first load) a map
+    opens and the Route tab renders as before. Calls that only happen while
+    navigating go straight to the loaded handlers. The page also rebuilt
+    the currency graph (`restoreValuation()`) on every data load although
+    only the exchange rates dialog uses it: the data loader now keeps the
+    worker's price tables and the dialog restores the valuation when it
+    opens, so `valuation/currency-graph.ts`, `statistics.ts` and
+    `valuation-model.ts` left the initial chunk too (`item-identity.ts`
+    stays: library, lenses and search use it to render). The initial chunk
+    went to 45.8 kB brotli (53.0 kB gzip).
 
-`size-limit` (package.json) enforces the budget in CI: 59 kB brotli for the
-initial chunk (raised from 58 kB in 2026-12: the flat line icons that replaced
-the emoji controls and the row cart badge cost about 0.5 kB, and the initial
-chunk had only 20 B of headroom), 3 kB for the service worker.
+`size-limit` (package.json) enforces the budget in CI: 47 kB brotli for the
+initial chunk (lowered from 59 kB in 2026-12 when the maps and the currency
+graph moved out, item 11; it had been raised from 58 kB earlier that month
+for the flat line icons and the row cart badge), 3 kB for the service worker.
 
 ## Consequences
 
@@ -106,7 +128,10 @@ chunk had only 20 B of headroom), 3 kB for the service worker.
   dashboard out (ADR-034) took it to 65 kB gzip (56.0 kB brotli). With the
   price change filter and the new trades the initial chunk grew to 66.6 kB
   gzip (57.06 kB brotli); removing the dashboard's wiring and the snapshot
-  schemas (ADR-034) brought it to 66.25 kB gzip (56.8 kB brotli).
+  schemas (ADR-034) brought it to 66.25 kB gzip (56.8 kB brotli). After
+  more features it reached 68.9 kB gzip (58.96 kB brotli); moving the maps
+  and the currency graph out (item 11) took it to 53.0 kB gzip (45.8 kB
+  brotli).
 - A new runtime dependency needs a size check (`npm run build` prints gzip
   sizes) and should be loaded on demand if it is not needed for the first
   render.
