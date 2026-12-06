@@ -17,7 +17,8 @@
  *   and put back on leaving); Backspace or ← with nothing typed goes back.
  *
  * The keys are handled in menu-keys.ts, the rows are rendered by
- * menu-list.ts and the pure rules (typed suggestions, highlight) live in
+ * menu-list.ts (loaded on demand, ADR-021: nothing is listed in the first
+ * render) and the pure rules (typed suggestions, highlight) live in
  * menu-model.ts.
  *
  * @module quick-search/autocomplete
@@ -26,7 +27,7 @@
 import { QUICK_SEARCH } from '../constants.js';
 import { getDoneBarTop, hideBackdrop, showBackdrop } from './menu-backdrop.js';
 import { createMenuKeyHandler } from './menu-keys.js';
-import { createMenuListRenderer } from './menu-list.js';
+import type * as MenuList from './menu-list.js';
 import {
     type ActionSuggestion,
     CLOSED,
@@ -38,6 +39,7 @@ import {
     type Mode,
     NO_MENU,
     resolveHighlight,
+    type Selectable,
     stepHighlight,
     type Submenu,
     type Suggestion,
@@ -61,6 +63,24 @@ export interface Autocomplete {
 const ARIA_LABEL = 'aria-label';
 
 let instanceCount = 0;
+
+let menuList: typeof MenuList | undefined;
+let menuListLoading: Promise<typeof MenuList> | undefined;
+
+/**
+ * Load the code that renders the lists (once), e.g. to prefetch it; a failed load is tried again on the next call
+ * @returns The module
+ */
+export function loadMenuList(): Promise<typeof MenuList> {
+    menuListLoading ??= import('./menu-list.js').then((module) => {
+        menuList = module;
+        return module;
+    }).catch((error: unknown) => {
+        menuListLoading = undefined;
+        throw error;
+    });
+    return menuListLoading;
+}
 
 /**
  * Create the listbox under a field and make the field its combobox
@@ -130,7 +150,10 @@ export function createAutocomplete(
     // The option element of each suggestion (undefined for headings), by suggestion index
     let optionElements: readonly (HTMLLIElement | undefined)[] = [];
 
-    const renderer = createMenuListRenderer(list, `${list.id}-${instanceCount}`, (suggestion, index) => {
+    const idPrefix = `${list.id}-${instanceCount}`;
+    let renderer: MenuList.MenuListRenderer | undefined;
+
+    function pick(suggestion: Selectable, index: number): void {
         highlighted = index;
         accept(suggestion);
         // A pick by pointer leaves no keyboard highlight behind: on the
@@ -139,7 +162,17 @@ export function createAutocomplete(
             highlighted = -1;
             renderHighlight();
         }
-    });
+    }
+
+    /**
+     * The list's renderer, once its code has loaded; the first call loads it and renders the list then
+     * @returns The renderer, or undefined while it loads
+     */
+    function getRenderer(): MenuList.MenuListRenderer | undefined {
+        if (!renderer && menuList) { renderer = menuList.createMenuListRenderer(list, idPrefix, pick); }
+        if (!renderer) { loadMenuList().then(renderList).catch(() => { /* tried again at the next render */ }); }
+        return renderer;
+    }
 
     function renderHighlight(): void {
         for (const [index, option] of optionElements.entries()) {
@@ -155,7 +188,9 @@ export function createAutocomplete(
     }
 
     function renderList(): void {
-        optionElements = renderer.render(suggestions);
+        const rows = getRenderer();
+        if (!rows) { return; }
+        optionElements = rows.render(suggestions);
         const isOpen = suggestions.length > 0;
         const { isMenu, isGrid } = getListLayout(mode, suggestions, menu.rootLayout);
         list.classList.toggle('hidden', !isOpen);
