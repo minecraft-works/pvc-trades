@@ -9,7 +9,7 @@
  */
 
 import { unhideShop } from '../app/hidden-shops.js';
-import { hiddenShops } from '../app/hidden-shops-setup.js';
+import { getHiddenShops } from '../app/hidden-shops-setup.js';
 import type { HiddenShop } from '../search/hidden-shops.js';
 import { describeHiddenShop } from '../search/hide-shop.js';
 import { LENSES } from '../search/lenses.js';
@@ -27,7 +27,7 @@ interface ExcludeMenu {
  * @returns Entries
  */
 function getHidden(): readonly HiddenShop[] {
-    return hiddenShops.loaded()?.getAll() ?? [];
+    return getHiddenShops()?.getAll() ?? [];
 }
 
 /** Categories by name, like the category tiles */

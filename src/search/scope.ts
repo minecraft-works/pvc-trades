@@ -19,8 +19,12 @@ import { buildShopFilterHref, readShopFilter } from './shop-filter.js';
 /** Search field a scope option belongs to: Buying (received) or Paying (cost) */
 export type SearchSide = 'buy' | 'pay';
 
-/** A part of the scope a count can leave out: a field's lens or biome, the shop filter or the price change filter */
-export type ScopePart = SearchSide | 'buyBiome' | 'payBiome' | 'excludedLenses' | 'shop' | 'priceChange';
+/**
+ * A part of the scope a count can leave out: a field's lens or biome, the
+ * excluded lenses, the Buying lens with them (`buyLenses`), the shop filter
+ * or the price change filter
+ */
+export type ScopePart = SearchSide | 'buyBiome' | 'payBiome' | 'excludedLenses' | 'buyLenses' | 'shop' | 'priceChange';
 
 /** Everything besides the typed text that narrows the results */
 export interface SearchScope {
@@ -146,11 +150,11 @@ export function isScopeActive(scope: SearchScope): boolean {
  * isInside(codForEmeralds) // true: fish is food from the ocean
  */
 export function createItemScopeMatcher(scope: SearchScope, leaveOut?: ScopePart): (trade: Trade) => boolean {
-    const buyLens = leaveOut === 'buy' ? undefined : findLens(scope.buyLens);
+    const buyLens = leaveOut === 'buy' || leaveOut === 'buyLenses' ? undefined : findLens(scope.buyLens);
     const payLens = leaveOut === 'pay' ? undefined : findLens(scope.payLens);
     const buyBiome = leaveOut === 'buyBiome' ? undefined : findBiome(scope.buyBiome);
     const payBiome = leaveOut === 'payBiome' ? undefined : findBiome(scope.payBiome);
-    const excluded = leaveOut === 'excludedLenses' ? [] : findLenses(scope.excludedLenses);
+    const excluded = leaveOut === 'excludedLenses' || leaveOut === 'buyLenses' ? [] : findLenses(scope.excludedLenses);
     return trade => (!buyLens || receivesFromLens(trade, buyLens))
         && (!payLens || paysWithLens(trade, payLens))
         && (!buyBiome || receivesFromBiome(trade, buyBiome))
@@ -176,6 +180,35 @@ export function getItemScopeLabels(scope: SearchScope): readonly string[] {
  */
 function findLenses(ids: readonly string[]): readonly Lens[] {
     return ids.map(id => findLens(id)).filter(lens => lens !== undefined);
+}
+
+/**
+ * The scope part a field's lens counts leave out: on Buying the lens and the
+ * excluded lenses, as {@link createLensCountCheck} applies the exclusions per lens
+ * @param side - Buying or Paying
+ * @returns Scope part for `createSearchMatcher`
+ */
+export function lensCountPart(side: SearchSide): ScopePart {
+    return side === 'buy' ? 'buyLenses' : 'pay';
+}
+
+/**
+ * What a lens tile counts, with the search without {@link lensCountPart}: a
+ * trade in the lens that the search keeps once the lens is picked. Picking a
+ * Buying lens includes it again, so its own exclusion does not count; the
+ * other excluded lenses do.
+ * @param scope - Search scope
+ * @param side - Buying or Paying
+ * @returns Check for a trade and a lens
+ *
+ * @example
+ * const isCounted = createLensCountCheck({ ...EMPTY_SCOPE, excludedLenses: ['food'] }, 'buy');
+ * isCounted(beefForEmeralds, foodLens) // true: picking Food shows it
+ */
+export function createLensCountCheck(scope: SearchScope, side: SearchSide): (trade: Trade, lens: Lens) => boolean {
+    if (side === 'pay') { return paysWithLens; }
+    const excluded = findLenses(scope.excludedLenses);
+    return (trade, lens) => receivesFromLens(trade, lens) && !excluded.some(other => other.id !== lens.id && receivesFromLens(trade, other));
 }
 
 /**

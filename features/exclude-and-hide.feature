@@ -40,7 +40,8 @@ Feature: Leave out terms, categories, shops and owners
   Scenario: Hidden owners stay hidden and can be shown again from the Buying menu
     When I right-click the "Wheat" trade
     And I choose "Hide all shops of PlayerOne" from the context menu
-    And I reload the page
+    Then I should see the message "Hidden: all shops of PlayerOne"
+    When I reload the page
     Then 4 trades should be displayed
     When I open "Hidden shops & owners" in the Buying menu
     And I choose "all shops of PlayerOne" in the menu
