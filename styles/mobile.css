@@ -53,6 +53,10 @@
         font-size: 1rem;
     }
 
+    .search-actions #open-help {
+        margin-right: 4px;
+    }
+
     /* Touch targets without changing what is drawn: an invisible extension of the
        button, which only reaches into free space around it (44px tall; as wide as
        the 2px gap between the action buttons allows) */
