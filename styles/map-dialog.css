@@ -156,3 +156,66 @@
     border-color: #262626;
     transform: scale(calc(var(--marker-scale, 1) * 1.4));
 }
+
+/* Results map (ADR-043): a shop's dot takes the colour of its best deal */
+.shop-dot-marker--good .shop-dot {
+    background: var(--color-good-deal);
+    border-color: #262626;
+}
+
+.shop-dot-marker--bad .shop-dot {
+    background: var(--color-bad-deal);
+    border-color: #262626;
+}
+
+/* The Nearby circle and its centre: spawn, or me */
+.results-map-radius {
+    stroke: var(--color-map-marker);
+    stroke-width: 2;
+    stroke-dasharray: 6 6;
+    fill: var(--color-map-marker);
+    fill-opacity: 0.08;
+}
+
+.results-map-origin {
+    background: #fff;
+    border: 3px solid var(--color-map-marker);
+    border-radius: 50%;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 70%);
+}
+
+.results-map-origin--me {
+    background: var(--color-map-marker);
+    border-color: #fff;
+}
+
+/* Switches the results map to the other world, top left like the close button top right */
+.map-world-toggle {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 1000;
+    height: 32px;
+    padding: 0 12px;
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    color: var(--color-text);
+    font-size: 0.8rem;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
+}
+
+.map-world-toggle:hover,
+.map-world-toggle:focus-visible {
+    background: var(--color-bg-tertiary);
+}
+
+.map-world-toggle[data-world="overworld"] {
+    color: var(--color-nether);
+}
+
+.map-world-toggle[data-world="the_nether"] {
+    color: var(--color-overworld);
+}
+

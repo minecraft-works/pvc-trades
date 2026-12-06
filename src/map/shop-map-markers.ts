@@ -30,7 +30,7 @@ const ZOOMED_OUT_BELOW = 0.5;
 const PIN_SIZE = 18;
 
 /** Options for {@link createShopMapMarkers} */
-export interface ShopMapMarkersOptions {
+export interface ShopMapMarkersOptions<S extends ShopLocation = ShopLocation> {
     /** Map container: carries `--marker-scale` and the `zoomed-out` class */
     readonly container: HTMLElement;
     readonly worldId: string;
@@ -39,9 +39,11 @@ export interface ShopMapMarkersOptions {
     /** Where the pin starts */
     readonly pin: L.LatLngLiteral;
     /** Shops to show as clickable dots */
-    readonly shops: readonly ShopLocation[];
+    readonly shops: readonly S[];
+    /** A modifier for a shop's dot, e.g. its deal on the results map (`shop-dot-marker--good`) */
+    readonly dotModifier?: (shop: S) => string;
     /** Called when a shop dot is clicked */
-    readonly onSelectShop: (shop: ShopLocation) => void;
+    readonly onSelectShop: (shop: S) => void;
 }
 
 /** Public API */
@@ -55,7 +57,8 @@ export interface ShopMapMarkers {
 /**
  * Create a clickable dot for every shop in this world; hovering shows the
  * shop's name. Dots are black-and-white so they don't compete with the
- * selected shop (blue) or players (green, orange). They are map markers, so
+ * selected shop (blue) or players (green, orange); on the results map a
+ * modifier gives them their deal's colour. They are map markers, so
  * they move with the zoom animation and scale with `--marker-scale`.
  * Only the dots in and around the view are on the map; the returned function
  * updates that set (call it after every pan and zoom), which keeps pans and
@@ -64,15 +67,24 @@ export interface ShopMapMarkers {
  * @param options - Shops, world and click handler
  * @returns Function that adds and removes dots for the current view
  */
-function addShopDots(map: L.Map, options: ShopMapMarkersOptions): () => void {
+function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkersOptions<S>): () => void {
     const { shops, worldId, center, onSelectShop } = options;
     const half = SHOP_DOT_ICON_SIZE / 2;
-    const icon = leaflet().divIcon({
-        className: 'shop-dot-marker',
-        html: '<span class="shop-dot"></span>',
-        iconSize: [SHOP_DOT_ICON_SIZE, SHOP_DOT_ICON_SIZE],
-        iconAnchor: [half, half],
-    });
+    const icons = new Map<string, L.DivIcon>();
+    const iconFor = (shop: S): L.DivIcon => {
+        const modifier = options.dotModifier?.(shop) ?? '';
+        let icon = icons.get(modifier);
+        if (!icon) {
+            icon = leaflet().divIcon({
+                className: modifier ? `shop-dot-marker shop-dot-marker--${modifier}` : 'shop-dot-marker',
+                html: '<span class="shop-dot"></span>',
+                iconSize: [SHOP_DOT_ICON_SIZE, SHOP_DOT_ICON_SIZE],
+                iconAnchor: [half, half],
+            });
+            icons.set(modifier, icon);
+        }
+        return icon;
+    };
     const layer = leaflet().layerGroup().addTo(map);
     const markers: L.Marker[] = [];
     for (const shop of shops) {
@@ -81,7 +93,7 @@ function addShopDots(map: L.Map, options: ShopMapMarkersOptions): () => void {
         const name = shop.shopName ?? shop.shopOwner ?? 'Shop';
         const ownerName = isAdminShop(shop) ? 'admin shop' : shop.shopOwner;
         const owner = shop.shopName && shop.shopOwner ? ` · ${ownerName}` : '';
-        markers.push(leaflet().marker([lat, lng], { icon, keyboard: false, zIndexOffset: Z_SHOP_DOT })
+        markers.push(leaflet().marker([lat, lng], { icon: iconFor(shop), keyboard: false, zIndexOffset: Z_SHOP_DOT })
             // No trade count here: the pill's "All N trades" counts every shop with this name
             .bindTooltip(() => renderToElement(html`<strong>${name}</strong>${owner}`), {
                 className: 'map-shop-tooltip',
@@ -129,7 +141,7 @@ function bindMarkerScale(map: L.Map, container: HTMLElement): (zoom: number) => 
  * @param options - Container, shops, world and pin position
  * @returns Pin and a refresh function
  */
-export function createShopMapMarkers(map: L.Map, options: ShopMapMarkersOptions): ShopMapMarkers {
+export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options: ShopMapMarkersOptions<S>): ShopMapMarkers {
     const { container } = options;
     const setMarkerScale = bindMarkerScale(map, container);
     const updateShopDots = addShopDots(map, options);

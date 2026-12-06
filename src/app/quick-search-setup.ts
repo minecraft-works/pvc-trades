@@ -26,7 +26,16 @@ import type { App, QuickSearch } from './app.js';
 import { CLEAR_SEARCH_GIVE_ID, CLEAR_SEARCH_WANT_ID, getElement, SEARCH_GIVE_ID, SEARCH_WANT_ID } from './dom.js';
 import { setupHiddenShops } from './hidden-shops-setup.js';
 import { loadOnceKeeping } from './load-once.js';
+import { describeNearbyFilter, getDistanceOrigin, getNearbySubmenu, loadNearby, setupNearby } from './nearby-setup.js';
 import { createRecentSearches } from './recent-searches-setup.js';
+
+/**
+ * The distance origin as a string, to tell when it moved
+ * @returns Key of the current origin
+ */
+function getOriginKey(): string {
+    return JSON.stringify(getDistanceOrigin());
+}
 
 /**
  * Create the quick search
@@ -54,6 +63,8 @@ export function createQuickSearch(app: App): QuickSearch {
     let applyingSearchState = false;
     /** Whether the biome item rules were asked for, see loadBiomes */
     let biomesRequested = false;
+    /** The distance origin the last position change saw, see onPositionChanged */
+    let lastOriginKey = '';
     let suggestionSource: { trades: readonly Trade[]; names: ReturnType<typeof collectItemNames> } | undefined;
     let shopSuggestionSource: { trades: readonly Trade[]; suggestions: readonly ShopSuggestion[] } | undefined;
     let shopLocationSource: { trades: readonly Trade[]; locations: readonly ShopLocation[] } | undefined;
@@ -155,11 +166,29 @@ export function createQuickSearch(app: App): QuickSearch {
     /** Redraw the pills and open menus, and re-run the search, after the scope changed */
     function onScopeChanged(): void {
         const scope = searchScopeStore.get();
+        lastOriginKey = getOriginKey();
         if (scope.buyBiome !== undefined || scope.payBiome !== undefined) { loadBiomes(); }
         scopePills.render();
         wantAutocomplete.refresh();
         giveAutocomplete.refresh();
         if (!applyingSearchState) { app.search.search(); }
+    }
+
+    /**
+     * The player's position or name changed, or Nearby's runtime loaded:
+     * while Nearby is on, redraw its pill and the open menus, and re-run the
+     * search when the origin moved (the tracker already throttles live positions)
+     */
+    function onPositionChanged(): void {
+        const key = getOriginKey();
+        const moved = key !== lastOriginKey;
+        lastOriginKey = key;
+        // Also when the runtime loaded: an open Nearby submenu gets its rows
+        wantAutocomplete.refresh();
+        if (!searchScopeStore.get().nearby) { return; }
+        scopePills.render();
+        // Before the first data load there is nothing to measure (and the loading message stays)
+        if (moved && app.dataLoader.getAllTrades().length > 0) { app.search.search(); }
     }
 
     /**
@@ -212,6 +241,7 @@ export function createQuickSearch(app: App): QuickSearch {
             getShopSuggestions,
             loadBiomes,
             getExcludeMenu,
+            getNearbySubmenu,
             getTrades: () => app.dataLoader.getAllTrades(),
             getScope: () => searchScopeStore.get(),
             createSearchMatcher: part => app.search.createSearchMatcher(part),
@@ -220,6 +250,7 @@ export function createQuickSearch(app: App): QuickSearch {
             setShop: (shop) => { searchScopeStore.setShop(shop); },
             toggleFilter: (key) => { searchScopeStore.toggleFilter(key); },
             setPriceChange: (change) => { searchScopeStore.setPriceChange(change); },
+            describeNearby: describeNearbyFilter,
             getTrend: (trade, window) => trendStore.forTrade(trade, window),
             getHistory: () => trendStore.history,
             removeLast: (side) => {
@@ -235,6 +266,7 @@ export function createQuickSearch(app: App): QuickSearch {
 
         scopePills = createScopePills(getElement('scope-pills'), {
             getScope: () => searchScopeStore.get(),
+            describeNearby: describeNearbyFilter,
             setScope: (scope) => { searchScopeStore.set(scope); },
             openMenu: openFieldMenu,
             focusField: (side) => { getElement(side === 'buy' ? SEARCH_WANT_ID : SEARCH_GIVE_ID).focus(); },
@@ -254,7 +286,17 @@ export function createQuickSearch(app: App): QuickSearch {
                 giveAutocomplete.close();
             },
         });
-        onMenuVisibilityChange((open) => { if (open) { urlSync.menuOpened(); } else { urlSync.menuClosed(); } });
+        // After the URL's scope is in: loads Nearby when it is used
+        setupNearby(app, onPositionChanged);
+        onMenuVisibilityChange((open) => {
+            if (!open) {
+                urlSync.menuClosed();
+                return;
+            }
+            urlSync.menuOpened();
+            // The Nearby rows are one tap away now
+            loadNearby();
+        });
     }
 
     return {

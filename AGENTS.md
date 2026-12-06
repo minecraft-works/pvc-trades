@@ -89,7 +89,7 @@ src/
 ├── routing/             Pure: route optimisation (nearest neighbour + 2-opt), navigation helpers
 ├── interpolation/       Pure: player position spring-damper maths
 ├── polling/             Pure: createVisibilityPoller()
-├── search/              Pure: query, text-match, enchant-match, trade-filter, sort-results, deviation (page lookup) and deviation-calculator (worker), shop-filter, lenses, biomes, scope, price-change, recent-searches, exclusion (`-term`), hidden-shops (+ hide-shop for lazy code); search-sort.ts (DOM)
+├── search/              Pure: query, text-match, enchant-match, trade-filter, sort-results, deviation (page lookup) and deviation-calculator (worker), shop-filter, lenses, biomes, scope, price-change, recent-searches, exclusion (`-term`), hidden-shops (+ hide-shop for lazy code), nearby (+ nearby-origin, lazy); search-sort.ts (DOM)
 ├── stores/              Class-based state stores with localStorage persistence (ADR-005); obsolete-storage.ts deletes the keys of removed features on load
 ├── data-loader/         Fetches and refreshes shop data; processes it in a module worker (shop-data.worker.ts, ADR-032); new-trade-keys.ts (pure, ADR-034)
 ├── rendering/           render.ts (lit helpers, Trusted Types default policy), icons.ts (line icons), trade table, virtual-list.ts (+ virtual-list-focus.ts: lazy roving tab stop and Home/End keys, ADR-007), toast, context menu
@@ -99,7 +99,7 @@ src/
 ├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy)
 ├── history/             Price history: client, pure trend and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)
 ├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, shop tooltip
-├── map/                 leaflet.ts, shop map dialog (+tiles, markers, players, info), tile pyramid, player feed (ADR-027)
+├── map/                 leaflet.ts, shop map dialog (+tiles, markers, players, info) and results map (result-shops, results-map), tile pyramid, player feed (ADR-027), my-position tracker (lazy, ADR-043)
 ├── pwa/                 Service worker (own tsconfig), pure sw-routes/sw-cache, lazy register.ts (ADR-026)
 └── telemetry/           Error buffer (initial), pure consent/batch/vitals-queue, lazy session/rum
 tools/chatlog/           Offline chat log parser (CLI)
@@ -245,7 +245,9 @@ Rules:
   `dataLoader.whenFresh()` / the startup tracker, not the first render.
 - **Coordinates:** nether × 8 = overworld. Normalise to overworld before any
   distance (`calculateRouteDistance`, ADR-008). Worlds:
-  `'overworld' | 'the_nether' | 'the_end'`.
+  `'overworld' | 'the_nether' | 'the_end'`. The Dist column measures from
+  `getDistanceOrigin()` (spawn, or "me" while Nearby measures from the
+  player, ADR-043), never from a hard-coded 0, 0.
 - **Shop data refresh** every `dataRefreshMs` (60 s) while the page is
   visible: never overlapping, 30 s timeout, and an unchanged ETag/Last-Modified
   or body skips all processing. While hidden it pauses, or runs every 5 min
@@ -270,7 +272,7 @@ Rules:
   `isHiddenTrade()` / `whenHiddenShopsKnown()` (`app/hidden-shops-setup.ts`);
   never send them to the shop data worker or let them change prices, the
   Deal % or anything shared in a URL.
-- **Bundle budget:** initial JS ~47 kB gzip (~40.8 kB brotli); `size-limit`
+- **Bundle budget:** initial JS ~48 kB gzip (~41.8 kB brotli); `size-limit`
   fails CI above 42 kB brotli, and above 3 kB for `sw.js` (~2 kB). Prefer
   small in-house code over new runtime dependencies, and load features on
   demand (ADR-021). Line icons used only by lazy code (watchlist, row menu)
@@ -367,7 +369,7 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
     alerts, 037 price graph and Deal % across currencies, 038 full chests
   - Search and UI: 007 virtual scrolling and grid keyboard access, 023 lenses
     and scopes, 031 share links, 036 dialog shell, 042 exclusions and hidden
-    shops
+    shops, 043 Nearby filter, distance from me and the results map
   - Maps and navigation: 004 route optimisation, 008 nether coordinates,
     009 tiles from the map server, 010 map server requests, 011 player
     interpolation, 027 player stream

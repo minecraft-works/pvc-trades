@@ -1,0 +1,37 @@
+Feature: Results map
+  As a buyer comparing offers
+  I want to see the shops of my search on the map, coloured by their best deal
+  So that I can pick the shops worth the walk and add their trades to the cart
+
+  # One dot per shop of the results, the Nearby circle while that filter is on,
+  # one world at a time (ADR-043)
+
+  @results-map @map
+  Scenario: The map shows one dot per shop of the results
+    Given the app is loaded with mock shop data
+    When I search for "diamond" in the want field
+    And I open the results map
+    Then the results map says "Overworld: 2 shops"
+    And the results map shows 2 shop dots
+    And the results map offers no other world
+
+  @results-map @map
+  Scenario: A shop on the results map lists its matching trades, ready for the cart
+    Given the app is loaded with mock shop data
+    When I search for "diamond" in the want field
+    And I open the results map
+    And I click the shop "Enchanted Items Shop" on the map
+    Then the map should show the shop "Enchanted Items Shop" by "EnchantOwner"
+    And the results map lists 2 matching trades
+    When I add the first listed trade to the cart
+    Then the cart badge should show 1
+
+  @results-map @map @nearby
+  Scenario: With Nearby on, the results map draws its circle and switches worlds
+    Given the app is opened at "?near=spawn-1000" with mock shop data
+    When I open the results map
+    Then the results map says "Overworld: 4 shops"
+    And the results map draws the Nearby circle
+    When I switch the results map to "Nether (1)"
+    Then the results map says "Nether: 1 shop"
+    And the results map shows 1 shop dot

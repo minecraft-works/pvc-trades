@@ -10,7 +10,6 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { getItemFacts, withoutLeadingSize } from '../item-facts.js';
 import { getWorldId } from '../map/map-math.js';
-import { getOverworldDistanceFromOrigin } from '../routing/route-optimizer.js';
 import { getRealStock, isAdminShop } from '../search/shop-filter.js';
 import { highlightSegments } from '../search/text-match.js';
 import { getCostDisplayInfo } from '../trade-cost.js';
@@ -38,6 +37,8 @@ export interface TradeRowView {
     readonly inCartClass: string;
     /** How many of the trade are in the cart (0: none), shown as a badge on the button */
     readonly cartQuantity: number;
+    /** Distance from the origin of the Dist column, in overworld blocks */
+    readonly distance: number;
     readonly onStarClick: (event: Event) => void;
     readonly onCartClick: (event: Event) => void;
     /** Right-click on the cart button: one less in the cart */
@@ -216,7 +217,7 @@ export function buildTradeRowTemplate(result: FilterResult, view: TradeRowView):
         <span class="col cost-name" role="gridcell" title="${costTitle}">${getFactBadge(costItems, 'size')}<span class="name-text">${costDisplay}</span>${getEnchantBadge(t.costEnchantments, result.costEnchantMatches, giveRegex)}${getFactBadge(costItems, 'restriction')}${infoButton(costItems, 'cost')}</span>
         <span class="col dev ${devClass}" role="gridcell" title="${dealTitle}">${devText}</span>
         <span class="col stock ${stockClass}" ?data-full=${full} role="gridcell" title=${stockTitle}>${realStock ?? '∞'}</span>
-        <span class="col coord distance" role="gridcell" title="${getDistanceTitle(t)}">${Math.round(getOverworldDistanceFromOrigin(t))}</span>
+        <span class="col coord distance" role="gridcell" title="${getDistanceTitle(t)}">${Math.round(view.distance)}</span>
         <button class="col add-to-cart-btn${view.inCartClass}" role="gridcell" data-trade-key="${view.tradeKey}" data-qty=${view.cartQuantity > 0 ? String(view.cartQuantity) : nothing} title="Add to cart (+ on a focused row); right-click removes one" aria-label="Add ${t.resultName} to cart" @click=${view.onCartClick} @contextmenu=${view.onCartContextMenu}><span class="row-glyph">+</span></button>
     `;
 }

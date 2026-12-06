@@ -5,7 +5,7 @@
  * Biomes row under "Browse by" that opens the list of biomes (one per field,
  * on top of the category).
  * Buying lists its filters first (new trades, the price change (dropped or
- * rose over the last hour, 24 hours or 7 days) one step down, and the
+ * rose over the last hour, 24 hours or 7 days) and Nearby one step down, and the
  * rest), shows the busiest categories as large tiles, and puts what opens a
  * list or narrows to a seller (biomes, admin shops, shops and owners) under
  * "Browse by", where Exclude categories and the hidden shops follow
@@ -19,6 +19,7 @@
 
 import { type Biome, type BiomeId, BIOMES, paysWithBiome, receivesFromBiome } from '../search/biomes.js';
 import { type Lens, LENSES, type LensId, paysWithLens, receivesFromLens } from '../search/lenses.js';
+import type { NearbyDescription, NearbyFilter } from '../search/nearby.js';
 import { priceChangeShortLabel } from '../search/price-change.js';
 import type { TrendHistory } from '../search/price-window-availability.js';
 import {
@@ -41,6 +42,8 @@ export const EXCLUDE_SUBMENU_ID = 'exclude';
 
 /** ID of the Hidden shops & owners submenu, e.g. to open it from the empty-results hint */
 export const HIDDEN_SUBMENU_ID = 'hidden';
+/** ID of the Nearby submenu, e.g. to open it from its pill */
+export const NEARBY_SUBMENU_ID = 'nearby';
 
 /** Shops and owners whose name matches the typed text, listed under "Browse by" */
 const MAX_TYPED_SHOPS = 3;
@@ -84,6 +87,10 @@ export interface FieldMenuDeps {
     setShop: (shop: ShopFilter | undefined) => void;
     toggleFilter: (key: keyof QuickFilters) => void;
     setPriceChange: (change: PriceChange | undefined) => void;
+    /** The Nearby submenu once its code has loaded (it starts loading on the first call); the host refreshes the menus then */
+    getNearbySubmenu: () => Submenu | undefined;
+    /** Pill text and tooltip of the Nearby filter, for its row */
+    describeNearby: (nearby: NearbyFilter) => NearbyDescription;
     /** A trade's price trend over a window (the trend store), for the price change counts */
     getTrend: (trade: Trade, window: PriceWindow) => RowTrend | undefined;
     /** How long the price history is, once the trends have loaded (the trend store), for the price change windows */
@@ -455,6 +462,24 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
         };
     }
 
+    /** Shops within a radius of the player or spawn; its rows load on demand (nearby-menu.ts) */
+    const nearbySubmenu: Submenu = {
+        id: NEARBY_SUBMENU_ID,
+        title: 'Nearby',
+        layout: 'list',
+        getEntries: query => deps.getNearbySubmenu()?.getEntries(query) ?? [{ kind: 'heading', label: 'Loading…' }],
+    };
+
+    /**
+     * The Nearby row: the active radius and origin, if any
+     * @returns Menu row
+     */
+    function nearbyEntry(): MenuEntry {
+        const { nearby } = deps.getScope();
+        const detail = nearby ? deps.describeNearby(nearby).label : '';
+        return { detail, kind: 'submenu', label: 'Nearby', tone: 'how', submenu: nearbySubmenu };
+    }
+
     /**
      * The field's menu. Buying: filters first (the ones to reach in one click),
      * then the categories (the busiest ones as tiles, the rest compact) and
@@ -489,6 +514,7 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
             { kind: 'heading', label: 'Filters', section: 'filters' },
             ...(firstFilter ? [filterToggle(firstFilter)] : []),
             priceChangeEntry(),
+            nearbyEntry(),
             ...otherFilters.map(spec => filterToggle(spec)),
             { kind: 'heading', label: 'Categories', section: 'featured' },
             ...lensRows(MENU_LENSES.filter(lens => FEATURED_LENSES.has(lens.id))),

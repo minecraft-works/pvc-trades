@@ -10,7 +10,7 @@ layout and conventions; this document explains how the parts work together.
 GitHub Pages (static: index.html, JS, CSS, sw.js, public/*.json, icons, manifest)
         │
 Browser ├── shop data ─► pvc-shops Worker ──► map server /shops/data.json + mapper admin shops (60 s refresh while visible, ETag/304)
-        ├── players ───► pvc-players Worker ► map server /maps/tiles/players.json (SSE /stream while a map is open, polling fallback)
+        ├── players ───► pvc-players Worker ► map server /maps/tiles/players.json (SSE /stream while a map or Nearby from me is open, polling fallback)
         ├── history ───► pvc-history Worker ► D1 (written hourly by GitHub Actions) (trade details, row trend arrows, new trades; optional)
         ├── reports ───► pvc-telemetry Worker ► Workers Analytics Engine            (one beacon per sampled view, optional)
         └── tiles ─────► map server /maps/tiles/minecraft_{world}/{zoom}/{x}_{z}.png (<img>, no referrer)
@@ -180,6 +180,19 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   `app/recent-searches-setup.ts`. An open menu keeps the rows it opened with
   (a search kept meanwhile shows next time); a redraw keeps the highlight on
   the same row (`keepHighlight()`), or a forgotten row's neighbour.
+- **Nearby** (ADR-043): a scope part `nearby` (`?near=me-1000`,
+  `search/nearby.ts`) keeps the shops within a radius of spawn or of "me",
+  the player named for live navigation. While it is on, the Dist column, the
+  distance sort and the Dist header's tooltip measure from the same origin
+  (`app/nearby-setup.ts`, `getDistanceOrigin()`). Everything beyond the radius
+  check (where "me" is, the words for it, the submenu) is the lazy
+  `nearby-runtime` chunk (`app/nearby-runtime.ts`): `myPositionStore` holds the
+  live and last-seen position, and while Nearby measures from a named player
+  the `my-position-tracker` chunk follows them in the shared player feed,
+  throttled to one position per `NEARBY.UPDATE_MS` and at least
+  `NEARBY.MIN_MOVE_BLOCKS` of movement, since each position re-runs the
+  search. Offline, "me" is where the player was last seen, else spawn; the
+  pill and the tooltips say which.
 - Admin shops (owner `ADMIN_SHOP_OWNER`) are the owner filter "Admin shops",
   pinned under "Browse by" with counts that follow the search
   (`createSearchMatcher('shop')`). Their stock is unlimited, so ranking uses
@@ -243,6 +256,13 @@ map dialog (`map/shop-map-dialog.ts` with `-tiles`, `-markers`, `-players`,
 `lng = x`). Each opening of the shop map is a session: closing the dialog
 stops its listeners, player feed and frame loop and removes the map with
 `removeMap()`.
+
+The dialog is also the **results map** (ADR-043, header map button,
+`openResults()`): one dot per shop of the current results (`map/result-shops.ts`,
+capped at `RESULTS_MAP.MAX_SHOPS`), coloured by its best deal, the Nearby
+circle while that filter is on, one world at a time with a toggle, and the
+selected shop's matching trades with + buttons for the cart
+(`map/results-map.ts`, `renderResultShopInfo()`).
 
 Tiles come from a Squaremap zoom pyramid:
 
@@ -406,7 +426,8 @@ empty state):
 | `shop-trades-cart` | Cart items and quantities |
 | `shop-trades-favorites` | Watchlist: per item its alert flag (loaded entry by entry; unknown keys kept, such as the thresholds and target prices of ADR-030) |
 | `shop-trades-nav-progress` | Completed route stops |
-| `shop-trades-nav-player`, `-nav-tab`, `-nav-mode` | Player name, cart dialog tab, follow/manual mode |
+| `shop-trades-nav-player`, `-nav-tab`, `-nav-mode` | Player name (also "me" of Nearby), cart dialog tab, follow/manual mode |
+| `shop-trades-my-last-position` | Where that player was last seen, for Nearby while they are offline |
 | `shop-trades-nav-view-world`, `-nav-view-world-mode` | World the nav map shows, and whether it was chosen manually |
 | `shop-trades-alert-prices` | Reference price per watched item and currency, for the drop alerts |
 | `shop-trades-alert-notify` | System notifications for price alerts enabled |
@@ -434,7 +455,7 @@ everything else loads on demand (ADR-021):
 | Chunk | Loaded |
 |-------|--------|
 | `leaflet-src` | Idle after the first load, or when a map opens |
-| `maps-lazy` (shop map dialog, live navigation) | Prefetched after the first load; a map, navigation or the Route tab |
+| `maps-lazy` (shop map dialog and results map, live navigation) | Prefetched after the first load; a map, navigation or the Route tab |
 | `biome-rules` | Idle after the first load, a field menu or a biome in the URL |
 | `recent-menu` (recent searches, their store and rules) | First search, or a field menu |
 | `exclude-menu` (Exclude categories, hidden shops, their Undo toasts) | First Buying menu, a "not" pill or the hidden-shops hint (ADR-042) |
@@ -448,7 +469,9 @@ everything else loads on demand (ADR-021):
 | `toast-view` | First toast |
 | `route-copy` | First click on a Route tab copy button |
 | `virtual-list-focus` (grid roving tab stop, Home/End/Page keys, ADR-007) | First focus inside the results |
-| `player-feed` | With a map |
+| `player-feed` | With a map, or Nearby from me |
+| `nearby-runtime` (position store, origin words, Nearby submenu) | A Nearby filter in the scope, or a field menu opening |
+| `my-position-tracker` | Nearby measuring from a named player |
 | `share-lazy` (codec, resolver, import dialog, share) | First share, or a cart link in the address |
 | `alert-notifier` | Once an item has alerts on |
 | `register` | After the first load (production builds) |

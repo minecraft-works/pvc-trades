@@ -40,6 +40,7 @@
             </div>
         </div>
         <div class="search-actions">
+            <button id="open-results-map" type="button" title="Map of these results" aria-label="Show the results on a map"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4l4-1.5 5 2 4-1.5v9l-4 1.5-5-2-4 1.5zM5.5 2.5v9M10.5 4.5v9"/></svg></button>
             <button id="open-help" type="button" title="Help (?): what the columns and symbols mean, search and keys" aria-label="Open help"><span data-icon="help"></span></button>
             <button id="open-matrix" type="button" title="Exchange rates and flips" aria-label="Open exchange rates and flips"><span data-icon="trend"></span></button>
             <button id="open-watchlist" type="button" title="Watchlist: price drop alerts for the items you watch" aria-label="Open watchlist">
@@ -71,6 +72,7 @@
     <dialog id="map-dialog">
         <div id="map-container"></div>
         <div id="map-shop-info" class="map-shop-info hidden"></div>
+        <button id="map-world-toggle" type="button" class="map-world-toggle hidden"></button>
         <button id="close-map" aria-label="Close">&times;</button>
         <ul id="map-coords"></ul>
     </dialog>

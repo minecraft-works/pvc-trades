@@ -281,6 +281,7 @@ history stays hidden and telemetry reports are dropped while those Workers answe
 - [ADR-039: Valibot for Runtime Validation](docs/adr/039-valibot-runtime-validation.md)
 - [ADR-040: Workers Edge Caching, Compatibility Date and Logs](docs/adr/040-workers-edge-cache-and-logs.md)
 - [ADR-042: Exclusions and Hidden Shops](docs/adr/042-exclusions-and-hidden-shops.md)
+- [ADR-043: Nearby Filter, Distance from Me, and the Results Map](docs/adr/043-nearby-and-results-map.md)
 
 ## Troubleshooting
 
