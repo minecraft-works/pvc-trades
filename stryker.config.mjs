@@ -17,7 +17,7 @@ export default {
         'src/tile-coords.ts',
         'src/trade-key.ts',
         'src/valuation/*.ts',
-        'src/bulk/{bulk-item,bulk-plan,bulk-rates,cheaper-cart}.ts',
+        'src/bulk/{bulk-item,bulk-plan,bulk-rates,bulk-summary,cheaper-cart}.ts',
         'src/routing/*.ts',
         'src/interpolation/interpolation.ts',
         'src/polling/visibility-poller.ts',

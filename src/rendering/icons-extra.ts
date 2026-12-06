@@ -13,6 +13,7 @@ import { svgIcon } from './icons.js';
 /** Path data of each icon, on a 16×16 grid */
 const EXTRA_ICON_PATHS = {
     plus: 'M8 3v10M3 8h10',
+    minus: 'M3 8h10',
     check: 'M3 8.5l3 3 7-7',
     pencil: 'M10.5 2.5l3 3-8 8h-3v-3zM9 4l3 3',
     bell: 'M4 11V7a4 4 0 0 1 8 0v4l1.5 1.5h-11zM6.5 14h3',
