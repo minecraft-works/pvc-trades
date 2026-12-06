@@ -1,0 +1,84 @@
+/* Help dialog (frame, header and body in dialog.css). Its samples use the trade
+   table's own classes, so they look and colour exactly as in the rows. */
+
+#help-dialog {
+    --dialog-width: 460px;
+}
+
+.help-section + .help-section {
+    margin-top: 14px;
+}
+
+.help-list {
+    margin: 0;
+}
+
+.help-entry {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    column-gap: 12px;
+    align-items: center;
+    padding: 2px 0;
+}
+
+/* Drawn, not controls: no hover, pointer or click */
+.help-sample {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-height: 22px;
+    font-size: 0.8rem;
+    pointer-events: none;
+}
+
+.help-entry dd {
+    margin: 0;
+}
+
+/* Column header as in the table */
+.help-column {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+}
+
+/* The row's ★ and + fill their cell */
+.help-cell {
+    display: inline-flex;
+    width: 24px;
+    height: 24px;
+}
+
+.help-icon {
+    display: inline-flex;
+    color: var(--color-text-muted);
+}
+
+.help-new-row {
+    padding: 0 8px;
+    border-radius: 4px;
+}
+
+.help-keys {
+    white-space: nowrap;
+}
+
+.help-sample kbd {
+    display: inline-block;
+    min-width: 1.5em;
+    padding: 0 4px;
+    border: 1px solid var(--color-border);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    background: var(--color-bg);
+    font: inherit;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    text-align: center;
+}
+
+.help-sample code {
+    font-family: inherit;
+}

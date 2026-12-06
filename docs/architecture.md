@@ -389,6 +389,7 @@ everything else loads on demand (ADR-021):
 | `exchange-rates-dialog` (matrix, flips) | Prefetched after the first load |
 | `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, or the `shop-pipeline` fallback |
 | `trade-details`, `favorites-dialog`, `trade-context-menu-view` | Prefetched after the first load |
+| `help-dialog` (legend of the table, search and keys; content in `dialogs/help-content.ts`) | Pointer or focus on the help button, or its click |
 | `price-history-view` | With the trade details, when `historyUrl` is set |
 | `history-lazy` (trend arrows, new trades) | After the first load, when `historyUrl` is set |
 | `toast-view` | First toast |

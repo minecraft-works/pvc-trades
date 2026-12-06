@@ -130,7 +130,8 @@
     position: relative;
 }
 
-.trade-row.new-item > .col {
+.trade-row.new-item > .col,
+.help-new-row {
     background-color: color-mix(in srgb, var(--color-accent) 6%, var(--color-bg-secondary));
 }
 
@@ -343,13 +344,15 @@ mark {
 
 
 
-/* Exchange rates, watchlist and cart buttons: dimmed line icons, brighter on hover */
+/* Help, exchange rates, watchlist and cart buttons: dimmed line icons, brighter on hover */
+#open-help,
 #open-matrix,
 #open-watchlist,
 #open-cart {
     opacity: 0.6;
 }
 
+#open-help:hover,
 #open-matrix:hover,
 #open-watchlist:hover,
 #open-cart:hover {
