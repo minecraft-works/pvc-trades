@@ -56,7 +56,7 @@ Put a name in double quotes (`"emerald"`) for an exact match: it matches Emerald
 - **zod/mini** for runtime schema validation
 - **Leaflet** for maps, loaded on demand
 - **Vitest** for unit tests, **Playwright-BDD** and Playwright for browser tests
-- **oxlint** and **ESLint 10** (typescript-eslint, SonarJS, Unicorn), stylelint, htmlhint, knip, dependency-cruiser
+- **oxlint** (with type-aware rules) and **ESLint 10** (typescript-eslint, SonarJS, Unicorn), stylelint, htmlhint, knip, dependency-cruiser
 - **Cloudflare Workers**: CORS proxies for the map server's shop and player data, a price history and new trades API on D1, and an anonymous telemetry endpoint
 
 ## Getting Started

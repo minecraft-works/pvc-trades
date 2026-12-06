@@ -36,7 +36,7 @@ valuation. All of it is validated with the schemas in `types.ts`. On
 | `npm run fetch-data` | Download live shop data to `public/data.json` (gitignored) |
 | `npm test` | Unit tests (Vitest: src, tools, workers, scripts) |
 | `npm run typecheck` | Incremental TypeScript 7 `tsc` (`@typescript/native`, ~1 s warm) over src, tests, features, scripts, tools, workers, plus `src/pwa/tsconfig.json` (service worker) |
-| `npm run lint` | oxlint (via `scripts/run-oxlint.ts`) and cached multi-threaded ESLint in parallel; `lint:oxlint`, `lint:eslint`, `lint:fix` |
+| `npm run lint` | oxlint (via `scripts/run-oxlint.ts`, type-aware rules through `oxlint-tsgolint`) and cached multi-threaded ESLint in parallel; `lint:oxlint`, `lint:eslint`, `lint:fix` |
 | `npm run check:fast` | Push gate (~8 s): typecheck, unit tests, oxlint, stylelint, htmlhint, file names, parse safety |
 | `npm run check` | Full gate, in parallel: typecheck, all linters, knip, file names, lockfile, dependency rules, coverage |
 | `npm run test:e2e` | Playwright-BDD scenarios + Playwright specs on the dev server; `E2E_PREVIEW=1` tests a `--mode e2e` build in `vite preview` (CI does) |
@@ -154,7 +154,8 @@ Rules:
   orange), stale data (`--color-warning`). Overlays on map tiles
   use `--color-map-marker` so they stand out on terrain.
 - A lint rule lives in exactly one linter: `.oxlintrc.json` if oxlint gives the
-  same result on this code base, otherwise `eslint.config.js` (ADR-025).
+  same result on this code base (type-aware typescript-eslint rules included:
+  oxlint runs them with tsgolint), otherwise `eslint.config.js` (ADR-025).
 - Keep files under ~400 lines and functions under ~75; split by sub-feature.
 
 ## Coding conventions
