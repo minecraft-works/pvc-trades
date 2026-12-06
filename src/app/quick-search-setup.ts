@@ -7,7 +7,7 @@
 
 import { DIALOG_IDS, SELECTORS } from '../constants.js';
 import type { Autocomplete } from '../quick-search/autocomplete.js';
-import { createAutocomplete, loadMenuList } from '../quick-search/autocomplete.js';
+import { createAutocomplete } from '../quick-search/autocomplete.js';
 import type { FieldMenuDeps } from '../quick-search/field-menu.js';
 import { createLazyFieldMenu, type FieldMenuModule } from '../quick-search/lazy-field-menu.js';
 import { onMenuVisibilityChange } from '../quick-search/menu-backdrop.js';
@@ -245,10 +245,9 @@ export function createQuickSearch(app: App): QuickSearch {
         return module;
     }
 
-    /** Load the field menus' rows and the lists' renderer (once), and redraw the open menus when they arrive; the pills come with them */
+    /** Load the field menus' rows (once), and redraw the open menus when they arrive; the pills come with them */
     function loadFieldMenus(): void {
         fieldMenus.use(refreshMenus, () => { /* tried again when a menu opens */ });
-        loadMenuList().catch(() => { /* tried again when a list shows */ });
         scopePillsModule.load().catch(() => { /* tried again at the next change of the scope */ });
     }
 
@@ -344,6 +343,8 @@ export function createQuickSearch(app: App): QuickSearch {
             // The Nearby rows are one tap away now
             loadNearby();
         });
+        // Not needed for the first render, but ready before the first menu opens
+        loadFieldMenus();
     }
 
     return {
@@ -353,7 +354,6 @@ export function createQuickSearch(app: App): QuickSearch {
         searchItem,
         hasItemTrades,
         loadBiomes,
-        loadMenus: loadFieldMenus,
         setup: setupQuickSearch,
         getAutocomplete: kind => kind === 'want' ? wantAutocomplete : giveAutocomplete,
         searched: (resultCount) => {
