@@ -44,6 +44,20 @@ When('I open the help from the keyboard', async ({ page }) => {
     await expect(page.locator(DIALOG)).toBeVisible();
 });
 
+When('I press {string} in the want field', async ({ page }, key: string) => {
+    await page.locator('#searchWant').focus();
+    await page.keyboard.press(key);
+});
+
+When('I press {string} on the first trade row', async ({ page }, key: string) => {
+    await page.locator('#results .trade-row').first().focus();
+    await page.keyboard.press(key);
+});
+
+Then('the help dialog should be open', async ({ page }) => {
+    await expect(page.locator(DIALOG)).toBeVisible();
+});
+
 Then('the help dialog should have the heading {string}', async ({ page }, heading: string) => {
     await expect(page.locator(DIALOG)).toHaveAccessibleName(heading);
     await expect(page.locator(DIALOG).getByRole('heading', { level: 2 })).toHaveText(heading);

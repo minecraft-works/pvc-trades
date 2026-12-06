@@ -24,6 +24,16 @@ Feature: Help and legend
     And the help button should be focused
 
   @help
+  Scenario: The "?" key opens the help, except while typing in a field
+    When I press "?" on the first trade row
+    Then the help dialog should be open
+    And the help's content should be focused
+    When I press "Escape"
+    And I press "?" in the want field
+    Then the want field should contain "?"
+    And the help dialog should be closed
+
+  @help
   Scenario: The column headers explain themselves
     Then every column header should have a tooltip
 
