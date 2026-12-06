@@ -304,7 +304,9 @@ Rules:
 - Never sleep: `waitForTimeout` is a lint error in `tests/` and `features/`.
   Wait for conditions (`expect(...).toBeVisible()`, `expect.poll`). For
   timers, `page.clock.install()` before the page loads, then the
-  "N seconds pass" step. Transitions settle a frame late: poll layout. Maps
+  "N seconds pass" step. Transitions are off in tests (ADR-003), but what
+  code changes in an animation frame (the virtual list) settles a frame
+  late: poll layout. Maps
   appear after Leaflet loads: poll for `__leafletMap`/`__navMap`.
 - The main E2E config blocks service workers. To make a lazy chunk fail, abort
   it with a regex matching both the dev `.ts` and the built `-<hash>.js` URL.
