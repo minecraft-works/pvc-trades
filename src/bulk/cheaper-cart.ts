@@ -28,7 +28,7 @@ import { type BulkNeed, type BulkNeedPlan, type BulkPlanLine, findTradesSelling,
 import { convertCost, createCurrencyConverter, type CurrencyConverter, getCostComponents, rankReferenceCurrencies, type RateSource } from './bulk-rates.js';
 
 /** When a cheaper plan is worth suggesting */
-export const CHEAPER_CART = {
+const CHEAPER_CART = {
     /** Smallest saving, as a share of what the item's cart lines cost */
     MIN_SAVING_SHARE: 0.05,
     /** Smallest saving in the reference currency: less than one item of it saves nothing at the counter */
