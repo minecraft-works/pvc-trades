@@ -27,6 +27,7 @@ import type { ShopFilter, Trade } from '../types.js';
 import type { App, QuickSearch } from './app.js';
 import { CLEAR_SEARCH_GIVE_ID, CLEAR_SEARCH_WANT_ID, getElement, SEARCH_GIVE_ID, SEARCH_WANT_ID } from './dom.js';
 import { setupHiddenShops } from './hidden-shops-setup.js';
+import { createReportingUse } from './lazy-feature.js';
 import { loadOnceKeeping } from './load-once.js';
 import { describeNearbyFilter, getDistanceOrigin, getNearbySubmenu, loadNearby, setupNearby } from './nearby-setup.js';
 import { createRecentSearches } from './recent-searches-setup.js';
@@ -70,6 +71,10 @@ export function createQuickSearch(app: App): QuickSearch {
     const fieldMenus = loadOnceKeeping((): Promise<FieldMenuModule> => import('../quick-search/field-menu.js'));
     const excludeMenu = loadOnceKeeping(() => import('../quick-search/exclude-menu.js'));
     const scopePillsModule = loadOnceKeeping(() => import('../quick-search/scope-pills.js'));
+    // What the user is waiting for: a failed load is told in a toast and tried again at the next use
+    const useFieldMenus = createReportingUse(fieldMenus, 'the search menu');
+    const useExcludeMenu = createReportingUse(excludeMenu, 'the search menu');
+    const useScopePills = createReportingUse(scopePillsModule, 'the search filters');
 
     /**
      * Item names for autocomplete, recomputed only when the trade list changes
@@ -208,11 +213,12 @@ export function createQuickSearch(app: App): QuickSearch {
 
     /**
      * Draw the pill row. Its code loads on demand (ADR-021): the row stays
-     * hidden until a scope narrows the results.
+     * hidden until a scope narrows the results. A failed load is told and
+     * tried again at the next change of the scope or the next menu opening.
      */
     function renderPills(): void {
         if (!scopePills && !isScopeActive(searchScopeStore.get())) { return; }
-        scopePillsModule.use(({ createScopePills }) => {
+        useScopePills(({ createScopePills }) => {
             if (scopePills) {
                 scopePills.render();
                 return;
@@ -225,7 +231,7 @@ export function createQuickSearch(app: App): QuickSearch {
                 openMenu: openFieldMenu,
                 focusField: (side) => { getElement(side === 'buy' ? SEARCH_WANT_ID : SEARCH_GIVE_ID).focus(); },
             });
-        }, () => { /* tried again at the next change of the scope */ });
+        });
     }
 
     /** Redraw both open field menus, e.g. once rows they wait for have loaded */
@@ -241,13 +247,13 @@ export function createQuickSearch(app: App): QuickSearch {
      */
     function getFieldMenus(): FieldMenuModule | undefined {
         const module = fieldMenus.loaded();
-        if (!module) { loadFieldMenus(); }
+        if (!module) { useFieldMenus(refreshMenus); }
         return module;
     }
 
-    /** Load the field menus' rows (once), and redraw the open menus when they arrive; the pills come with them */
-    function loadFieldMenus(): void {
-        fieldMenus.use(refreshMenus, () => { /* tried again when a menu opens */ });
+    /** Start loading the field menus' rows and the pills, before anyone waits for them */
+    function prefetchMenus(): void {
+        fieldMenus.load().then(refreshMenus).catch(() => { /* tried again when a menu opens */ });
         scopePillsModule.load().catch(() => { /* tried again at the next change of the scope */ });
     }
 
@@ -258,7 +264,7 @@ export function createQuickSearch(app: App): QuickSearch {
      */
     function getExcludeMenu(): ReturnType<typeof excludeMenu.loaded> {
         const module = excludeMenu.loaded();
-        if (!module) { excludeMenu.use(() => { wantAutocomplete.refresh(); }, () => { /* tried again when the menu opens */ }); }
+        if (!module) { useExcludeMenu(() => { wantAutocomplete.refresh(); }); }
         return module;
     }
 
@@ -273,14 +279,13 @@ export function createQuickSearch(app: App): QuickSearch {
             autocomplete.openMenu();
             return;
         }
-        const openRoot = (): void => { autocomplete.openMenu(); };
-        fieldMenus.use(() => {
+        useFieldMenus(() => {
             if (submenuId !== EXCLUDE_SUBMENU_ID && submenuId !== HIDDEN_SUBMENU_ID) {
                 autocomplete.openMenu(submenuId);
                 return;
             }
-            excludeMenu.use(() => { autocomplete.openMenu(submenuId); }, openRoot);
-        }, openRoot);
+            useExcludeMenu(() => { autocomplete.openMenu(submenuId); });
+        });
     }
 
     /** Set up the field menus, scope pills and URL sync (must run before data loads) */
@@ -342,9 +347,11 @@ export function createQuickSearch(app: App): QuickSearch {
             urlSync.menuOpened();
             // The Nearby rows are one tap away now
             loadNearby();
+            // Pills that failed to load for the scope get another try
+            if (!scopePills) { renderPills(); }
         });
         // Not needed for the first render, but ready before the first menu opens
-        loadFieldMenus();
+        prefetchMenus();
     }
 
     return {

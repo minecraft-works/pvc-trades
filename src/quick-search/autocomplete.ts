@@ -18,13 +18,15 @@
  *
  * The keys are handled in menu-keys.ts, the rows are rendered by
  * menu-list.ts (its own chunk, ADR-021: nothing is listed in the first
- * render; it starts loading as the field is set up) and the pure rules (typed suggestions, highlight) live in
+ * render; it starts loading as the field is set up, and until it is in the
+ * list stays closed) and the pure rules (typed suggestions, highlight) live in
  * menu-model.ts.
  *
  * @module quick-search/autocomplete
  */
 
 import { QUICK_SEARCH } from '../constants.js';
+import { toastLoadFailure } from '../rendering/toast.js';
 import { getDoneBarTop, hideBackdrop, showBackdrop } from './menu-backdrop.js';
 import { createMenuKeyHandler } from './menu-keys.js';
 import type * as MenuList from './menu-list.js';
@@ -152,8 +154,11 @@ export function createAutocomplete(
 
     const idPrefix = `${list.id}-${instanceCount}`;
     let renderer: MenuList.MenuListRenderer | undefined;
+    // An opening that waits for the list's code, and whether that load is under way
+    let pendingOpen: (() => void) | undefined;
+    let waitingForList = false;
     // Not needed for the first render, but ready long before the first list
-    loadMenuList().catch(() => { /* tried again when a list shows */ });
+    loadMenuList().catch(() => { /* tried again when a list opens */ });
 
     function pick(suggestion: Selectable, index: number): void {
         highlighted = index;
@@ -167,13 +172,39 @@ export function createAutocomplete(
     }
 
     /**
-     * The list's renderer, once its code has loaded; the first call loads it and renders the list then
-     * @returns The renderer, or undefined while it loads
+     * The list's renderer, once its code has loaded
+     * @returns The renderer, or undefined until then
      */
     function getRenderer(): MenuList.MenuListRenderer | undefined {
         if (!renderer && menuList) { renderer = menuList.createMenuListRenderer(list, idPrefix, pick); }
-        if (!renderer) { loadMenuList().then(renderList).catch(() => { /* tried again at the next render */ }); }
         return renderer;
+    }
+
+    /**
+     * Whether the list can open now. Until its code is in the list stays
+     * closed, so the keys act as for a closed list; the latest opening asked
+     * for runs once the code is in, if the field still has the focus and
+     * nothing closed the list meanwhile. A failed load is told in a toast and
+     * tried again at the next opening.
+     * @param open - The opening to run later
+     * @returns True to open now
+     */
+    function canOpen(open: () => void): boolean {
+        if (getRenderer()) { return true; }
+        pendingOpen = open;
+        if (waitingForList) { return false; }
+        waitingForList = true;
+        loadMenuList().then(() => {
+            waitingForList = false;
+            const replay = pendingOpen;
+            pendingOpen = undefined;
+            if (replay && document.activeElement === input) { replay(); }
+        }).catch((error: unknown) => {
+            waitingForList = false;
+            pendingOpen = undefined;
+            toastLoadFailure('the search menu')(error);
+        });
+        return false;
     }
 
     function renderHighlight(): void {
@@ -224,6 +255,7 @@ export function createAutocomplete(
 
     function close(): void {
         browsing = false;
+        pendingOpen = undefined;
         show(CLOSED, []);
     }
 
@@ -233,6 +265,7 @@ export function createAutocomplete(
     }
 
     function openRoot(highlight = -1): void {
+        if (!canOpen(() => { openRoot(highlight); })) { return; }
         opening();
         show({ kind: 'root' }, menu.getRootMenu(), highlight);
     }
@@ -250,11 +283,14 @@ export function createAutocomplete(
     }
 
     function openSubmenu(submenu: Submenu, highlight: number): void {
+        if (!canOpen(() => { openSubmenu(submenu, highlight); })) { return; }
         opening();
         show({ kind: 'submenu', submenu }, submenuEntries(submenu), highlight);
     }
 
     function showTyped(value: string, highlight = -1): void {
+        // Replayed from the text in the field then
+        if (!canOpen(update)) { return; }
         opening();
         show({ kind: 'typing' }, typedEntries(value), highlight);
     }
@@ -410,7 +446,7 @@ export function createAutocomplete(
         openRoot();
     }
 
-    const handleKeydown = createMenuKeyHandler({
+    const handleMenuKeys = createMenuKeyHandler({
         input,
         menu,
         moveHighlight,
@@ -424,6 +460,12 @@ export function createAutocomplete(
         getSubmenuQuery: submenuQuery,
         openRoot: () => { openRoot(); },
     });
+
+    function handleKeydown(event: KeyboardEvent): boolean {
+        // Escape also drops an opening still waiting for the list's code
+        if (event.key === 'Escape') { pendingOpen = undefined; }
+        return handleMenuKeys(event);
+    }
 
     input.addEventListener('input', update);
     input.addEventListener('blur', () => {
