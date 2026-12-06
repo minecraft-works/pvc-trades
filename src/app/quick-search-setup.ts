@@ -1,6 +1,6 @@
 /**
- * Quick search: the field menus, scope pills, URL sync and the suggestion
- * lists they draw from (cached per trade list).
+ * Quick search: the field menus (with the recent searches), scope pills, URL
+ * sync and the suggestion lists they draw from (cached per trade list).
  *
  * @module app/quick-search-setup
  */
@@ -24,6 +24,7 @@ import { trendStore } from '../stores/trend-store.js';
 import type { ShopFilter, Trade } from '../types.js';
 import type { App, QuickSearch } from './app.js';
 import { CLEAR_SEARCH_GIVE_ID, CLEAR_SEARCH_WANT_ID, getElement, SEARCH_GIVE_ID, SEARCH_WANT_ID } from './dom.js';
+import { createRecentSearches } from './recent-searches-setup.js';
 
 /**
  * Create the quick search
@@ -35,6 +36,18 @@ export function createQuickSearch(app: App): QuickSearch {
     let urlSync: UrlSync;
     let wantAutocomplete: Autocomplete;
     let giveAutocomplete: Autocomplete;
+    const recentSearches = createRecentSearches({
+        getState: () => ({
+            buy: getElement<HTMLInputElement>(SEARCH_WANT_ID).value,
+            pay: getElement<HTMLInputElement>(SEARCH_GIVE_ID).value,
+            scope: searchScopeStore.get(),
+        }),
+        restore: (state) => { applySearchState(state, true); },
+        refreshMenus: () => {
+            wantAutocomplete.refresh();
+            giveAutocomplete.refresh();
+        },
+    });
     // True while URL state is being applied, which runs its own search (or none before data loads)
     let applyingSearchState = false;
     /** Whether the biome item rules were asked for, see loadBiomes */
@@ -186,8 +199,9 @@ export function createQuickSearch(app: App): QuickSearch {
                 return next !== undefined;
             },
         };
-        wantAutocomplete = createAutocomplete(wantInput, () => getSuggestionNames('want'), createFieldMenu('buy', menuDeps));
-        giveAutocomplete = createAutocomplete(giveInput, () => getSuggestionNames('give'), createFieldMenu('pay', menuDeps));
+        wantAutocomplete = createAutocomplete(wantInput, () => getSuggestionNames('want'), recentSearches.withRecent(createFieldMenu('buy', menuDeps)));
+        giveAutocomplete = createAutocomplete(giveInput, () => getSuggestionNames('give'), recentSearches.withRecent(createFieldMenu('pay', menuDeps)));
+        recentSearches.watch([wantInput, giveInput], getElement('results'));
 
         scopePills = createScopePills(getElement('scope-pills'), {
             getScope: () => searchScopeStore.get(),
@@ -217,6 +231,9 @@ export function createQuickSearch(app: App): QuickSearch {
         loadBiomes,
         setup: setupQuickSearch,
         getAutocomplete: kind => kind === 'want' ? wantAutocomplete : giveAutocomplete,
-        recordUrl: () => { urlSync.record(); },
+        searched: (resultCount) => {
+            urlSync.record();
+            recentSearches.searched(resultCount);
+        },
     };
 }

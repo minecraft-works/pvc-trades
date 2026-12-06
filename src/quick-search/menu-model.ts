@@ -69,7 +69,21 @@ export type MenuEntry =
         readonly label: string;
         /** Stable name of the section the heading starts, for the layout (e.g. "biomes") */
         readonly section?: string;
+    }
+    | {
+        /** A search made earlier: picking it restores it; Delete or its ✕ forgets it */
+        readonly kind: 'recent';
+        /** Stable identity, e.g. the search's URL query */
+        readonly id: string;
+        readonly label: string;
+        /** Read out, e.g. "buying elytra, paying diamond" */
+        readonly spoken: string;
+        readonly restore: () => void;
+        readonly forget: () => void;
     };
+
+/** A recent search in a field menu */
+export type RecentRow = Extract<MenuEntry, { kind: 'recent' }>;
 
 /** Lenses, shops and filters a field offers besides item names */
 export interface FieldMenu {
@@ -81,6 +95,10 @@ export interface FieldMenu {
     readonly rootLayout?: 'list' | 'grid';
     /** Remove the field's last pill (Backspace in an empty field); true if one was removed */
     readonly removeLast?: () => boolean;
+    /** Called after a pick that makes the search (an item name, a shop, a recent search), see recent-menu.ts */
+    readonly onCommit?: () => void;
+    /** Called when the list opens, before its rows are asked for (not when an open list redraws) */
+    readonly onOpen?: () => void;
 }
 
 /** A row of the open list: a menu row, an item name, or the way back from a submenu */
@@ -132,6 +150,60 @@ export function resolveHighlight(suggestions: readonly Suggestion[], wanted: num
         if (isSelectable(suggestions[index])) { return index; }
     }
     return -1;
+}
+
+/**
+ * What makes a row the same row after a redraw (the rows are rebuilt each time)
+ * @param row - A row that can be picked
+ * @returns Its identity
+ */
+function rowKey(row: Selectable): string {
+    switch (row.kind) {
+        case 'name': {
+            return `name\u0000${row.name}`;
+        }
+        case 'action': {
+            return `action\u0000${row.action.tone}\u0000${row.action.label}`;
+        }
+        case 'submenu': {
+            return `submenu\u0000${row.submenu.id}`;
+        }
+        case 'recent': {
+            return `recent\u0000${row.id}`;
+        }
+        case 'toggle':
+        case 'back': {
+            return `${row.kind}\u0000${row.label}`;
+        }
+    }
+}
+
+/**
+ * Index to highlight when an open list redraws (counts changed, a recent
+ * search was forgotten): the same row, wherever it moved, so Enter keeps
+ * picking what is highlighted. A row that is gone hands the highlight to its
+ * neighbour in the same section (the next one, else the one before); only
+ * an emptied section falls back to the same place in the list.
+ * @param previous - Rows before the redraw
+ * @param highlighted - Highlighted index in them; -1 for none
+ * @param next - Rows after the redraw
+ * @returns Index of a selectable row in `next`, or -1
+ */
+export function keepHighlight(previous: readonly Suggestion[], highlighted: number, next: readonly Suggestion[]): number {
+    const row = previous[highlighted];
+    if (!isSelectable(row)) { return resolveHighlight(next, highlighted); }
+    const keys = next.map(candidate => (isSelectable(candidate) ? rowKey(candidate) : undefined));
+    const find = (candidate: Selectable): number => keys.indexOf(rowKey(candidate));
+    const same = find(row);
+    if (same !== -1) { return same; }
+    for (const step of [1, -1]) {
+        for (let index = highlighted + step; isSelectable(previous[index]); index += step) {
+            const neighbour = previous[index];
+            const found = isSelectable(neighbour) ? find(neighbour) : -1;
+            if (found !== -1) { return found; }
+        }
+    }
+    return resolveHighlight(next, highlighted);
 }
 
 /**

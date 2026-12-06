@@ -8,6 +8,7 @@ import {
     getListLayout,
     getSubmenuQuery,
     getTypedSuggestions,
+    keepHighlight,
     type MenuEntry,
     resolveHighlight,
     stepHighlight,
@@ -108,5 +109,39 @@ describe('getListLayout', () => {
         expect(getListLayout({ kind: 'root' }, menu, undefined)).toEqual({ isMenu: true, isGrid: false });
         const submenu = { id: 'shops', title: 'Shops', layout: 'list', getEntries: () => [] } as const;
         expect(getListLayout({ kind: 'submenu', submenu }, menu, 'grid')).toEqual({ isMenu: true, isGrid: false });
+    });
+});
+
+describe('keepHighlight', () => {
+    const recent = (id: string): Suggestion => ({ id, kind: 'recent', label: id, spoken: id, restore: () => {}, forget: () => {} });
+    const lens = (label: string): Suggestion => ({
+        kind: 'action', action: { label, detail: '1', actionLabel: 'Only buy items in this category', tone: 'what', accept: () => {} },
+    });
+    const categories: readonly Suggestion[] = [heading('Categories'), lens('Food'), lens('Gear')];
+    const withRecent = (...ids: readonly string[]): readonly Suggestion[] => [heading('Recent'), ...ids.map(id => recent(id)), ...categories];
+
+    test('stays on the same row when rows are added above it', () => {
+        // "Gear" was at 2; a Recent section above moves it to 5
+        expect(keepHighlight(categories, 2, withRecent('elytra', 'sword'))).toBe(5);
+    });
+
+    test('stays on the same row when rows are rebuilt with new counts', () => {
+        expect(keepHighlight(categories, 1, [heading('Categories'), lens('Food'), lens('Gear')])).toBe(1);
+    });
+
+    test('a forgotten row hands the highlight to the next one in its section', () => {
+        expect(keepHighlight(withRecent('a', 'b', 'c'), 1, withRecent('b', 'c'))).toBe(1);
+    });
+
+    test('the last row of a section hands it to the one before', () => {
+        expect(keepHighlight(withRecent('a', 'b'), 2, withRecent('a'))).toBe(1);
+    });
+
+    test('an emptied section falls back to the same place in the list', () => {
+        expect(keepHighlight(withRecent('a'), 1, categories)).toBe(1);
+    });
+
+    test('keeps no highlight', () => {
+        expect(keepHighlight(categories, -1, withRecent('a'))).toBe(-1);
     });
 });
