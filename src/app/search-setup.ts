@@ -14,6 +14,7 @@ import { createSearchSortHandler, updateClearButtonVisibility } from '../search/
 import { searchScopeStore } from '../stores/index.js';
 import type { App } from './app.js';
 import { CLEAR_SEARCH_GIVE_ID, CLEAR_SEARCH_WANT_ID, focusSearchField, getElement, getInputValue, SEARCH_GIVE_ID, SEARCH_WANT_ID } from './dom.js';
+import { hiddenShops } from './hidden-shops-setup.js';
 
 /**
  * Create the search/sort handler (before modules that depend on it)
@@ -33,6 +34,8 @@ export function createSearch(app: App): SearchSortHandler {
         getScope: () => searchScopeStore.get(),
         clearLenses: () => { searchScopeStore.clearItemScopes(); },
         clearPriceChange: () => { searchScopeStore.setPriceChange(undefined); },
+        showHiddenShops: () => { app.quickSearch.showHiddenShops(); },
+        isHiddenShop: trade => hiddenShops.loaded()?.hides(trade) ?? false,
         onSearched: () => {
             app.quickSearch.recordUrl();
         },

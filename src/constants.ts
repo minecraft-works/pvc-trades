@@ -101,6 +101,8 @@ export const STORAGE_KEYS = {
     ALERT_PRICES: 'shop-trades-alert-prices',
     /** Whether price alerts may show system notifications */
     ALERT_NOTIFY: 'shop-trades-alert-notify',
+    /** Shops and owners hidden from the results (stores/hidden-shops-store.ts) */
+    HIDDEN_SHOPS: 'shop-trades-hidden-shops',
 } as const;
 
 /**

@@ -34,6 +34,8 @@ export interface QuickSearch {
     readonly loadBiomes: () => void;
     /** The suggestion list of a search field */
     readonly getAutocomplete: (kind: 'want' | 'give') => Autocomplete;
+    /** Open the Buying menu on the hidden shops and owners */
+    readonly showHiddenShops: () => void;
     /** Record the current search in the URL */
     readonly recordUrl: () => void;
 }
