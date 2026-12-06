@@ -10,7 +10,10 @@
  * revalidate every refresh; Workers Caching (`[cache]` in wrangler.toml)
  * answers the polls of every open tab from Cloudflare's edge for the rest of
  * the isolate copy's {@link UPSTREAM_CACHE_MS}, without running the Worker or
- * asking upstream. `s-maxage` also turns off serving stale copies on errors,
+ * asking upstream. The edge evaluates the browser's `If-None-Match` itself and
+ * answers 304 while the cached copy's ETag matches (checked in production,
+ * ADR-040); this Worker's own 304s answer the edge's revalidations once the
+ * copy expires. `s-maxage` also turns off serving stale copies on errors,
  * so a failing upstream still reaches the app as a 502.
  *
  * The map server's list only holds player shops. The admin shops (spawn

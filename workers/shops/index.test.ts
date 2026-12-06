@@ -6,6 +6,7 @@ import worker, { resetCache } from './index.js';
 const env = { SHOPS_UPSTREAM_URL: 'https://upstream.test/shops/data.json' };
 const BODY = '{"information":{},"data":[]}';
 const ETAG = '"abc-123"';
+const LAST_MODIFIED = 'Fri, 27 Nov 2026 17:41:05 GMT';
 
 function request(headers: Record<string, string> = {}): Request {
     return new Request('https://pvc-shops.test/', { headers });
@@ -19,7 +20,7 @@ describe('shops worker', () => {
         upstream.mockReset();
         upstream.mockImplementation(() => Promise.resolve(new Response(BODY, {
             status: 200,
-            headers: { ETag: ETAG, 'Last-Modified': 'Fri, 27 Nov 2026 17:41:05 GMT' },
+            headers: { ETag: ETAG, 'Last-Modified': LAST_MODIFIED },
         })));
         vi.stubGlobal('fetch', upstream);
     });
@@ -68,6 +69,34 @@ describe('shops worker', () => {
 
         expect(strong.status).toBe(304);
         expect(weak.status).toBe(304);
+    });
+
+    test('answers the edge\'s revalidation with a 304 that carries the validators and a new edge lifetime', async () => {
+        vi.useFakeTimers();
+        await worker.fetch(request(), env);
+        vi.advanceTimersByTime(15_000);
+
+        const revalidated = await worker.fetch(request({ 'If-None-Match': ETAG }), env);
+
+        expect(revalidated.status).toBe(304);
+        expect(revalidated.headers.get('ETag')).toBe(ETAG);
+        expect(revalidated.headers.get('Last-Modified')).toBe(LAST_MODIFIED);
+        expect(revalidated.headers.get('Cache-Control')).toBe('public, max-age=0, s-maxage=15');
+    });
+
+    test('answers If-Modified-Since with 304 only for the current Last-Modified', async () => {
+        const current = await worker.fetch(request({ 'If-Modified-Since': LAST_MODIFIED }), env);
+        const older = await worker.fetch(request({ 'If-Modified-Since': 'Thu, 26 Nov 2026 10:00:00 GMT' }), env);
+
+        expect(current.status).toBe(304);
+        expect(older.status).toBe(200);
+    });
+
+    test('lets If-None-Match decide when a request carries both validators', async () => {
+        const response = await worker.fetch(request({ 'If-None-Match': '"old"', 'If-Modified-Since': LAST_MODIFIED }), env);
+
+        expect(response.status).toBe(200);
+        expect(await response.text()).toBe(BODY);
     });
 
     test('sends the full body when the client copy is outdated', async () => {

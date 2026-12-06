@@ -50,7 +50,9 @@ Several worktrees can run E2E side by side: `PORT=5199 npm run test:e2e`
 starts its own server on that port (Playwright otherwise reuses whatever runs
 on 5173, which may be another checkout; preview mode never reuses one). On
 Windows, run a `--grep` containing `|` as
-`node node_modules/@playwright/test/cli.js test …`. If typed lint reports
+`node node_modules/@playwright/test/cli.js test …`. In Windows PowerShell 5.1,
+`curl.exe -H "If-None-Match: $etag"` loses the double quotes of the entity
+tag (no 304 then); escape them as `\"` and check with `curl -v` (ADR-040). If typed lint reports
 unresolved types after a merge or branch switch, delete
 `node_modules/.cache/eslint`.
 
@@ -220,7 +222,8 @@ Rules:
 - **Workers Free plan:** 100k requests a day and 10 ms CPU per request for the
   whole account. No Worker parses shop data (ADR-027 to ADR-029). Workers
   Caching (`[cache]` in `wrangler.toml`) answers repeats per the response's
-  `s-maxage`/`max-age` without running the Worker, but hits still count as
+  `s-maxage`/`max-age` without running the Worker, and answers a matching
+  `If-None-Match` with 304 itself, but hits still count as
   requests; anything that must not be cached answers `no-store` (streams,
   errors). Every Worker has `[observability]` (Workers Logs, sampled, ADR-040)
   and the same `compatibility_date`: when moving it, check the flags that
