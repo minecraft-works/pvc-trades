@@ -15,7 +15,7 @@ import {
 import type { RouteCopyFormat } from '../cart/route-copy.js';
 import { DIALOG_IDS } from '../constants.js';
 import { openDialog } from '../dialogs/index.js';
-import { showToast } from '../rendering/toast.js';
+import { toastLoadFailure } from '../rendering/toast.js';
 import { navigationStore } from '../stores/index.js';
 import type { App } from './app.js';
 import { restoreActiveTab } from './cart-tabs.js';
@@ -41,8 +41,6 @@ export function createCart(app: App): CartDialogHandler {
         recalculateRouteFromPlayer: () => { app.navigation.recalculateRouteFromPlayer(); },
         updatePlayerToNextLine: () => { app.navigation.updatePlayerToNextLine(); },
         updateLiveDistance: () => { app.navigation.updateLiveDistance(); },
-        openShopMap: (x, y, z, world) => { app.shopMapDialog.open(x, y, z, world); },
-        setMapOpenedFromCart: () => { app.mapOpenedFromCart = true; },
     });
 }
 
@@ -96,10 +94,8 @@ export function setupCartDialog(app: App): void {
  * @param format - What to copy the route as
  */
 function copyRouteClicked(format: RouteCopyFormat): void {
-    loadRouteCopy().then(({ copyRoute }) => copyRoute(format)).catch((error: unknown) => {
-        console.warn('Failed to copy the route:', error);
-        showToast({ message: "Couldn't copy the route", tone: 'alert' });
-    });
+    // copyRoute tells of a failed copy itself
+    loadRouteCopy().then(({ copyRoute }) => copyRoute(format)).catch(toastLoadFailure('the route copy'));
 }
 
 /**

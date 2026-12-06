@@ -10,7 +10,7 @@
 
 import { html, nothing, render } from 'lit-html';
 
-import { CSS_CLASSES, DIALOG_IDS } from '../constants.js';
+import { CSS_CLASSES } from '../constants.js';
 import { formatQuantity } from '../formatting.js';
 import { getElement } from '../rendering/dom.js';
 import { icon } from '../rendering/icons.js';
@@ -22,7 +22,6 @@ import { getTradeKey } from '../trade-key.js';
 import type { RouteStop, Trade } from '../types.js';
 import { refreshCartButtonStates } from './cart-actions.js';
 import { syncNavProgressWithCart } from './cart-route.js';
-import { createRouteTimeline } from './route-timeline.js';
 
 /** Late-bound dependencies for cart dialog UI */
 export interface CartDialogDeps {
@@ -34,10 +33,6 @@ export interface CartDialogDeps {
     updatePlayerToNextLine: () => void;
     /** Update live distance display */
     updateLiveDistance: () => void;
-    /** Open shop map dialog for a location */
-    openShopMap: (x: number, y: number, z: number, world: string) => void;
-    /** Set the mapOpenedFromCart flag in main.ts */
-    setMapOpenedFromCart: () => void;
 }
 
 /** Public API returned by createCartDialogHandler */
@@ -46,14 +41,6 @@ export interface CartDialogHandler {
     renderCartDialog: () => void;
     /** Toggle completion status of a route stop */
     toggleStopCompletion: (stop: RouteStop, route: RouteStop[]) => void;
-    /** Create a timeline stop element */
-    createTimelineStop: (
-        stop: RouteStop,
-        stopIndex: number,
-        route: RouteStop[],
-        previousStop: RouteStop | undefined,
-        forNavPanel?: boolean,
-    ) => HTMLElement;
 }
 
 /**
@@ -76,15 +63,6 @@ function renderTotals(container: HTMLElement, totals: ReadonlyMap<string, number
  * @returns Handler object with cart rendering and stop management functions
  */
 export function createCartDialogHandler(deps: CartDialogDeps): CartDialogHandler {
-    const createStop = createRouteTimeline({
-        toggleStopCompletion,
-        showOnMap: (stop, y) => {
-            deps.setMapOpenedFromCart();
-            getElement<HTMLDialogElement>(DIALOG_IDS.CART).close();
-            deps.openShopMap(stop.x, y, stop.z, stop.world);
-        },
-    });
-
     function createCartItemElement(trade: Trade, quantity: number): HTMLElement {
         const itemElement = document.createElement('div');
         itemElement.className = 'dialog-row cart-item';
@@ -182,6 +160,5 @@ export function createCartDialogHandler(deps: CartDialogDeps): CartDialogHandler
     return {
         renderCartDialog,
         toggleStopCompletion,
-        createTimelineStop: (stop, stopIndex, route, _previousStop, forNavPanel) => createStop(stop, stopIndex, route, forNavPanel),
     };
 }

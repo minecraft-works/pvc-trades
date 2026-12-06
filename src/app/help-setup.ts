@@ -6,11 +6,9 @@
  * @module app/help-setup
  */
 
-import { showToast } from '../rendering/toast.js';
+import { toastLoadFailure } from '../rendering/toast.js';
 import { getElement } from './dom.js';
 import { loadOnce } from './load-once.js';
-
-const LOAD_FAILED_MESSAGE = "Couldn't load the help. Check your connection and try again.";
 
 const loadHelp = loadOnce(() => import('../dialogs/help-dialog.js'));
 
@@ -21,10 +19,7 @@ function prefetchHelp(): void {
 
 /** Open the help dialog, loading its code first if needed; a failed load is told in a toast */
 export function openHelpDialog(): void {
-    loadHelp().then(({ openHelp }) => { openHelp(); }).catch((error: unknown) => {
-        console.warn('Failed to load the help:', error);
-        showToast({ message: LOAD_FAILED_MESSAGE, tone: 'alert' });
-    });
+    loadHelp().then(({ openHelp }) => { openHelp(); }).catch(toastLoadFailure('the help'));
 }
 
 /** Open the help from the header's help button */

@@ -7,20 +7,12 @@
  * @module app/navigation-setup
  */
 
-import { showToast } from '../rendering/toast.js';
+import { toastLoadFailure } from '../rendering/toast.js';
 import type { App, Navigation } from './app.js';
 import { loadOnceKeeping } from './load-once.js';
 
-const LOAD_FAILED_MESSAGE = "Couldn't load the navigation. Check your connection and try again.";
-
-/**
- * Tell the user the navigation code could not be loaded
- * @param error - Why the load failed
- */
-function reportLoadFailure(error: unknown): void {
-    console.warn('Failed to load the navigation:', error);
-    showToast({ message: LOAD_FAILED_MESSAGE, tone: 'alert' });
-}
+/** Tell the user the navigation code could not be loaded */
+const reportLoadFailure = toastLoadFailure('the navigation');
 
 /**
  * Create live navigation; its handlers load on first use

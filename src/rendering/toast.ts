@@ -23,3 +23,15 @@ export function showToast(options: ToastOptions): void {
         console.warn(`Failed to show the message "${options.message}":`, error);
     });
 }
+
+/**
+ * Handle a feature whose code could not be loaded: log it and ask the user to try again
+ * @param feature - What failed to load, e.g. "the map"
+ * @returns The error handler
+ */
+export function toastLoadFailure(feature: string): (error: unknown) => void {
+    return (error) => {
+        console.warn(`Failed to load ${feature}:`, error);
+        showToast({ message: `Couldn't load ${feature}. Check your connection and try again.`, tone: 'alert' });
+    };
+}
