@@ -257,17 +257,17 @@ Rules:
   payment. Its trades carry `chestFull`; they stay listed (stock struck through) but
   anything that counts prices (valuation, history, flips, alerts, Deals,
   Best per item) uses `isTradable()` or skips them, never `stock > 0` alone.
-- **Bundle budget:** initial JS ~53 kB gzip (~45.8 kB brotli); `size-limit`
-  fails CI above 47 kB brotli, and above 3 kB for `sw.js` (~2 kB). Prefer
+- **Bundle budget:** initial JS ~47 kB gzip (~40.9 kB brotli); `size-limit`
+  fails CI above 42 kB brotli, and above 3 kB for `sw.js` (~2 kB). Prefer
   small in-house code over new runtime dependencies, and load features on
   demand (ADR-021). Line icons used only by lazy code (watchlist, row menu)
   go in `rendering/icons-extra.ts`, not `icons.ts`, so their path data stays
   out of the initial chunk. The shop map and live navigation are one lazy
   chunk (`app/maps-lazy.ts`): reach them through `app.shopMapDialog` and
   `app.navigation`, never import `map/` or `navigation/` handlers statically
-  (pure helpers such as `map/map-math.ts` are fine). The Deal % is calculated in the shop data worker; the page
-  only looks it up (`search/deviation.ts`), so keep valuation maths out of
-  the page: the exchange rates dialog restores the valuation from the price
+  (pure helpers such as `map/map-math.ts` are fine). The Deal % is
+  calculated in the shop data worker; the page only looks it up
+  (`search/deviation.ts`), so keep valuation maths out of the page: the exchange rates dialog restores the valuation from the price
   tables (`restoreValuation()`) only when it opens.
 - Thresholds live in `constants.ts`, e.g. `NAVIGATION.ARRIVAL_THRESHOLD`
   (auto-advance at 8 blocks). Search input is debounced to one search per
@@ -350,8 +350,8 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
     rates, 024 admin shops, 029 price history, 030 watchlist alerts, 032 shop
     data worker, 034 new trades in the last 24 hours, 035 watchlist drop
     alerts, 037 price graph and Deal % across currencies, 038 full chests
-  - Search and UI: 007 virtual scrolling, 023 lenses and scopes, 031 share links,
-    036 dialog shell
+  - Search and UI: 007 virtual scrolling and grid keyboard access, 023 lenses
+    and scopes, 031 share links, 036 dialog shell
   - Maps and navigation: 004 route optimisation, 008 nether coordinates,
     009 tiles from the map server, 010 map server requests, 011 player
     interpolation, 027 player stream

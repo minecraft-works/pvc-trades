@@ -387,6 +387,7 @@ everything else loads on demand (ADR-021):
 | `price-history-view` | With the trade details, when `historyUrl` is set |
 | `history-lazy` (trend arrows, new trades) | After the first load, when `historyUrl` is set |
 | `toast-view` | First toast |
+| `virtual-list-focus` (grid roving tab stop, Home/End/Page keys, ADR-007) | First focus inside the results |
 | `player-feed` | With a map |
 | `share-lazy` (codec, resolver, import dialog, share) | First share, or a cart link in the address |
 | `alert-notifier` | Once an item has alerts on |
@@ -397,7 +398,7 @@ everything else loads on demand (ADR-021):
 ## Build and deploy
 
 - `vite build` → `dist/`: the initial chunk, the lazy chunks above, one CSS
-  file, `sw.js`. `size-limit` guards the initial chunk (47 kB brotli) and
+  file, `sw.js`. `size-limit` guards the initial chunk (42 kB brotli) and
   `sw.js` (3 kB).
 - CI (`.github/workflows/ci.yml`) runs static checks, unit tests with
   coverage, E2E in shards against a `--mode e2e` preview build

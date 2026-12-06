@@ -85,6 +85,7 @@ Keep the initial bundle small and load heavy features on demand.
     | `favorites-dialog` | Watchlist dialog and alert controls | Prefetched after the first load |
     | `trade-context-menu-view` | Row context menu | Prefetched after the first load |
     | `toast-view` | Toast rendering (`showToast()` is the entry) | First toast |
+    | `virtual-list-focus` | Grid roving tab stop and Home/End/Page keys (ADR-007) | First focus inside the results |
     | `player-feed` | Shared player stream/poller (ADR-027) | With a map |
     | `share-lazy` | Cart link codec, resolver, import dialog, Share (ADR-031) | First share, or a cart link in the address |
     | `price-history-view` | Price history chart (ADR-029) | With the trade details, when `historyUrl` is set |
@@ -113,11 +114,13 @@ Keep the initial bundle small and load heavy features on demand.
     opens, so `valuation/currency-graph.ts`, `statistics.ts` and
     `valuation-model.ts` left the initial chunk too (`item-identity.ts`
     stays: library, lenses and search use it to render). The initial chunk
-    went to 45.8 kB brotli (53.0 kB gzip).
+    went to 45.8 kB brotli (53.0 kB gzip); together with Valibot (item 2) it
+    is 40.9 kB brotli (47.0 kB gzip).
 
-`size-limit` (package.json) enforces the budget in CI: 47 kB brotli for the
-initial chunk (lowered from 59 kB in 2026-12 when the maps and the currency
-graph moved out, item 11; it had been raised from 58 kB earlier that month
+`size-limit` (package.json) enforces the budget in CI: 42 kB brotli for the
+initial chunk (lowered from 59 kB in 2026-12 when Valibot replaced zod/mini
+and the maps and the currency graph moved out, items 2 and 11: the measured
+size plus ~1 kB; it had been raised from 58 kB earlier that month
 for the flat line icons and the row cart badge), 3 kB for the service worker.
 
 ## Consequences
@@ -133,7 +136,7 @@ for the flat line icons and the row cart badge), 3 kB for the service worker.
   schemas (ADR-034) brought it to 66.25 kB gzip (56.8 kB brotli). After
   more features it reached 68.9 kB gzip (58.96 kB brotli); moving the maps
   and the currency graph out (item 11) took it to 53.0 kB gzip (45.8 kB
-  brotli).
+  brotli), and with Valibot (item 2) to 47.0 kB gzip (40.9 kB brotli).
 - A new runtime dependency needs a size check (`npm run build` prints gzip
   sizes) and should be loaded on demand if it is not needed for the first
   render.
