@@ -193,13 +193,19 @@ A built-in item category (Map Art, Redstone, Gear, …) that narrows one side of
 Where an item comes from (Jungle, Ocean, Deep Dark, …): a second way to narrow one side of the search, next to the lens and intersecting with it (Food + Ocean is fish). A biome holds only what you collect there, its blocks, plants and mob drops, not what is crafted from them, and matches on vanilla item IDs like a lens ([ADR-023](adr/023-search-lenses-and-scopes.md)).
 
 ### Search Scope
-Everything besides the typed text that narrows the results: a **lens** and a **biome** per side (what), a **shop or owner** (who, including the admin shops as a group) and **trade filters** such as Deals or Best per item, plus the **price change filter** (how). Picked from a search field's menu, shown as pills under the fields, and kept in the URL.
+Everything besides the typed text that narrows the results: a **lens** and a **biome** per side (what), a **shop or owner** (who, including the admin shops as a group), **Nearby** (where) and **trade filters** such as Deals or Best per item, plus the **price change filter** (how). Picked from a search field's menu, shown as pills under the fields, and kept in the URL.
 
 ### New Trades
 Trades in stock that appeared in the last 24 hours, marked 🆕 in the rows and listed by the "New (24 h)" filter. The history Worker's `/new-trades` provides them, the same on every device and after a reload: the hourly snapshot job records when each trade (by its **trade key**) was first seen; a trade back after being gone for 24 hours or more counts as new again, and the trades of the first run are a **baseline** that is never new. Trades a refresh adds during the visit are new at once; without a history Worker, or while it fails, those are the only new trades ([ADR-034](adr/034-new-trades-24h.md)).
 
 ### Price Change Filter
 A filter in the Buying menu (*Price change ›*) that keeps the offers at a pair's cheapest price when that price moved at least 3 % one way over a chosen window: **dropped** or **rose**, over the last hour, 24 hours or 7 days. Its pill reads "Cheapest ▼ 24 h", the URL `change=drop-24h`. While it is on, the trend arrows in the rows show the change over that window. The changes come from the history Worker's `/trends`; a window the price history is too young for is greyed out in the menu with the time it opens ("from tomorrow 06:00"), and a shared link to it says when it becomes available ([ADR-023](adr/023-search-lenses-and-scopes.md)).
+
+### Nearby
+A filter in the Buying menu (*Nearby ?*) that keeps the shops within 250, 500, 1k, 2k or 5k overworld blocks of the **distance origin**: spawn, or **me**. Its pill reads "within 1k of me", the URL `near=me-1000` ([ADR-041](adr/041-nearby-and-results-map.md)).
+
+### Me / Distance Origin
+The point the Dist column and the distance sort measure from: spawn (0, 0), or while Nearby measures from "me" the live position of the player named for live navigation (the Route tab's name, which the Nearby menu can also set). When that player is offline it is where they were last seen (kept across visits), and without that spawn; the pill ("1k of me (offline)", "1k of spawn") and the tooltips say which. Nether coordinates count ?8.
 
 ### Snapshot
 The hourly record the history snapshot job writes to the history Worker's database: the price medians per pair and when each trade was first seen ([ADR-029](adr/029-price-history.md), [ADR-034](adr/034-new-trades-24h.md)). The browser keeps none: the daily deals dashboard's local snapshots are gone.

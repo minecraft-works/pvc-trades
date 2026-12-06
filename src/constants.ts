@@ -101,6 +101,8 @@ export const STORAGE_KEYS = {
     ALERT_PRICES: 'shop-trades-alert-prices',
     /** Whether price alerts may show system notifications */
     ALERT_NOTIFY: 'shop-trades-alert-notify',
+    /** Where the player named in NAV_PLAYER was last seen, for the Nearby filter while they are offline (ADR-041) */
+    MY_LAST_POSITION: 'shop-trades-my-last-position',
 } as const;
 
 /**
@@ -165,6 +167,20 @@ export const QUICK_SEARCH = {
     MENU_MIN_HEIGHT_PX: 160,
     /** The biome item rules load when the browser is idle after the first data load, at the latest after this */
     BIOME_PREFETCH_TIMEOUT_MS: 5000,
+} as const;
+
+/** The Nearby filter and the distance origin (ADR-041) */
+export const NEARBY = {
+    /** Radii the Nearby menu offers, in overworld blocks */
+    RADII: [250, 500, 1000, 2000, 5000],
+    /** Radius of a Nearby filter picked without one */
+    DEFAULT_RADIUS: 1000,
+    /** Largest radius a link may ask for */
+    MAX_RADIUS: 100_000,
+    /** Live positions re-run the search at most this often */
+    UPDATE_MS: 5000,
+    /** A live position closer than this to the last one used doesn't re-run the search */
+    MIN_MOVE_BLOCKS: 16,
 } as const;
 
 /** Trade row context menu */

@@ -30,6 +30,7 @@ import type {
 } from '../types.js';
 import { isFilledShulker } from '../valuation/item-identity.js';
 import { confidentOnly } from './deviation.js';
+import { distanceFrom, type DistanceOrigin } from './nearby.js';
 import { describeNoPriceChanges, explainNoPriceChanges } from './price-change.js';
 import { formatAvailableFrom, windowAvailableFrom } from './price-window-availability.js';
 import { parseExactQuery, pickBestPerItem } from './query.js';
@@ -49,6 +50,18 @@ const DEALS_ONLY_MAX_PERCENT = QUICK_SEARCH.DEALS_ONLY_MAX_PERCENT;
  */
 function involvesFilledShulker(trade: Readonly<Trade>): boolean {
     return [trade.resultItem, trade.item1, trade.item2].some(item => item !== undefined && isFilledShulker(item));
+}
+
+/**
+ * Whether the shop or Nearby filter excludes a trade
+ * @param trade - Trade to check
+ * @param scope - Current search scope
+ * @param origin - Where the Nearby filter measures from
+ * @returns True if the trade is in another shop or too far away
+ */
+function isOutsidePlace(trade: Trade, scope: SearchScope, origin: DistanceOrigin): boolean {
+    if (scope.shop && !matchesShopFilter(trade, scope.shop)) { return true; }
+    return scope.nearby !== undefined && distanceFrom(origin, trade) > scope.nearby.radius;
 }
 
 // ============================================================================
@@ -86,6 +99,8 @@ export interface SearchSortDeps {
     isFilterCartOnly: () => boolean;
     /** Lenses, biomes, shop filter and trade filters (lazy) */
     getScope: () => SearchScope;
+    /** Where the Nearby filter, the distance sort and the Dist column measure from */
+    getDistanceOrigin: () => DistanceOrigin;
     /** Remove the lenses and biomes, from the empty-results hint */
     clearLenses: () => void;
     /** Remove the price change filter, from the empty-results hint */
@@ -172,13 +187,14 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
     }
 
     /**
-     * Whether header toggles, the shop filter or trade filters exclude a trade before text matching
+     * Whether header toggles, the shop and Nearby filters or trade filters exclude a trade before text matching
      * @param trade - Trade to check
      * @param scope - Current search scope
+     * @param origin - Where the Nearby filter measures from
      * @returns True if the trade should be hidden
      */
-    function isExcludedByFilters(trade: Trade, scope: SearchScope): boolean {
-        if (scope.shop && !matchesShopFilter(trade, scope.shop)) { return true; }
+    function isExcludedByFilters(trade: Trade, scope: SearchScope, origin: DistanceOrigin): boolean {
+        if (isOutsidePlace(trade, scope, origin)) { return true; }
         if (deps.isFilterCartOnly() && !cartStore.has(trade)) { return true; }
         // A shared watchlist (opened from a link) stands in for the user's own while the filter is on
         if (isFavoritesFilterActive() && !(getSharedWatchlist() ?? favoritesStore).has(trade.resultName.toLowerCase())) { return true; }
@@ -249,15 +265,16 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
      * @param scope - Current search scope
      * @param wantQuery - Buying text
      * @param giveQuery - Paying text
+     * @param origin - Where the Nearby filter measures from
      * @returns Matching results and the count hidden by the lenses and biomes
      */
-    function collectResults(scope: SearchScope, wantQuery: string, giveQuery: string): { readonly results: readonly FilterResult[]; readonly outsideLensCount: number } {
+    function collectResults(scope: SearchScope, wantQuery: string, giveQuery: string, origin: DistanceOrigin): { readonly results: readonly FilterResult[]; readonly outsideLensCount: number } {
         const isInside = createItemScopeMatcher(scope);
         const filter = createTradeFilter(wantQuery, giveQuery);
         const results: FilterResult[] = [];
         let outsideLensCount = 0;
         for (const trade of deps.getAllTrades()) {
-            const result = isExcludedByFilters(trade, scope) ? undefined : filter(trade);
+            const result = isExcludedByFilters(trade, scope, origin) ? undefined : filter(trade);
             if (!result) { continue; }
             if (isInside(trade)) {
                 results.push(result);
@@ -273,18 +290,19 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
      * filters, price change, lenses and biomes), leaving out one part: a field's lens or
      * biome, to count what each would show, or the shop or price change filter, to count
      * per seller or per change
-     * @param leaveOut - The lens or biome of a field, or the shop or price change filter
+     * @param leaveOut - The lens or biome of a field, or the shop, Nearby or price change filter
      * @returns Match for a trade, or undefined when the search leaves it out
      */
     function createSearchMatcher(leaveOut: ScopePart): (trade: Trade) => FilterResult | undefined {
         const scope = deps.getScope();
+        const origin = deps.getDistanceOrigin();
         const wantQuery = deps.getInputValue('searchWant');
         const giveQuery = deps.getInputValue('searchGive');
-        const filterScope = leaveOut === 'shop' || leaveOut === 'priceChange' ? { ...scope, [leaveOut]: undefined } : scope;
+        const filterScope = leaveOut === 'shop' || leaveOut === 'priceChange' || leaveOut === 'nearby' ? { ...scope, [leaveOut]: undefined } : scope;
         const isInside = createItemScopeMatcher(scope, leaveOut);
         const filter = createTradeFilter(wantQuery, giveQuery);
         return (trade) => {
-            const passes = !isExcludedByFilters(trade, filterScope) && isInside(trade);
+            const passes = !isExcludedByFilters(trade, filterScope, origin) && isInside(trade);
             return passes ? filter(trade) : undefined;
         };
     }
@@ -293,11 +311,12 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
         const wantQuery = deps.getInputValue('searchWant');
         const giveQuery = deps.getInputValue('searchGive');
         const scope = deps.getScope();
+        const origin = deps.getDistanceOrigin();
 
         // Exact queries ("emerald") highlight the name inside the quotes
         const wantRegex = wantQuery ? getCachedRegex(parseExactQuery(wantQuery) ?? wantQuery) : undefined;
         const giveRegex = giveQuery ? getCachedRegex(parseExactQuery(giveQuery) ?? giveQuery) : undefined;
-        const collected = collectResults(scope, wantQuery, giveQuery);
+        const collected = collectResults(scope, wantQuery, giveQuery, origin);
         let results = collected.results;
 
         if (scope.filters.bestPerItem) {
@@ -311,7 +330,7 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
             );
         }
 
-        const sortedResults = sortResults(results, activeSorts, deps.getDeviation());
+        const sortedResults = sortResults(results, activeSorts, deps.getDeviation(), origin);
         const hint = sortedResults.length === 0
             ? buildEmptyHint(scope, buildLensHint(collected.outsideLensCount, getItemScopeLabels(scope)))
             : undefined;

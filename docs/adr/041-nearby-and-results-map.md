@@ -1,0 +1,95 @@
+# ADR-041: Nearby Filter, Distance from Me, and the Results Map
+
+## Status
+**Implemented** - 2026-12
+
+## Context
+
+The Dist column was the overworld distance from spawn (0, 0). Players don't
+shop from spawn: they want what is close to where they stand, and they want
+to see where the shops of a search are. The app already knows who "me" is
+when live navigation was used (the Route tab's player name,
+`STORAGE_KEYS.NAV_PLAYER`) and has a live player feed (ADR-027), but both
+lived in the lazy maps chunk.
+
+Constraints:
+
+- The initial bundle was 41.0 of 42 kB (brotli). The feature must load on
+  demand (ADR-021), and must not load the maps chunk or Leaflet just to
+  measure distances.
+- The player stream sends a snapshot whenever any player moves, about once a
+  second. Re-running the search (and re-rendering the rows) that often would
+  be costly and make the table jump.
+- Every stream connection is a Worker request on the Free plan (ADR-027).
+
+## Decision
+
+### 1. Nearby is a scope part, with an origin
+
+`SearchScope.nearby: { radius, origin } | undefined` (`search/nearby.ts`):
+only shops within `radius` overworld blocks (Nether ×8, ADR-008) of the
+origin, **spawn** or **me**. It is a WHERE between WHO and HOW (ADR-023): it
+intersects with any search and scope, sits in the URL (`near=me-1000`,
+`near=spawn-250`; a link with `me` measures from whoever opens it), and
+Backspace removes it after the trade filters.
+
+While it is on, the **Dist column, the distance sort and the Dist header's
+tooltip use the same origin** (`getDistanceOrigin()` in
+`app/nearby-setup.ts`). Without it everything measures from spawn as before.
+There is no manual "saved point": me is a player, spawn is spawn.
+
+### 2. Me: the live position, else where I was last seen, else spawn
+
+`search/nearby-origin.ts` resolves "me" (pure): the live position while the
+player is online; when not (or while the first answer is awaited) where they
+were last seen (`STORAGE_KEYS.MY_LAST_POSITION`, kept across visits, only for
+the same name); without that spawn. Without a player name, spawn. The state
+is visible: the pill reads "within 1k of me", "1k of me (offline)" or "1k of
+spawn", and the pill and Dist header tooltips say why ("spawn (0, 0):
+TestPlayer is not online").
+
+The name is the one live navigation uses. The Nearby menu can set it too:
+text typed in the open Nearby submenu becomes a "Me: <name>" row, which
+saves the name for both and fills the Route tab's field (no second name
+field).
+
+### 3. Picking it
+
+*Nearby ›* is a row under Filters in the Buying menu, next to *Price change
+›*, opening a submenu (the same pattern, keys and touch behaviour): "Within"
+250, 500, 1,000, 2,000 or 5,000 blocks, each with its result count for the
+current search, then "Measure from" Me (with its state: live, offline, last
+seen) and Spawn (0, 0). Picking a radius keeps the origin (me when a name is
+known, else spawn); picking an origin keeps the radius (1,000 by default).
+The pill opens the submenu again; ✕ removes it. A one-tap toggle was
+considered, but the counts per radius are what makes picking one easy.
+
+### 4. On demand, and throttled
+
+- The initial chunk only has the radius check, the URL value, the pill's
+  plain words and the hooks (`app/nearby-setup.ts`, about 0.9 kB brotli with
+  the rest of the wiring).
+- `nearby-runtime` (`app/nearby-runtime.ts`: the position store
+  `stores/my-position-store.ts`, the origin words and the submenu
+  `quick-search/nearby-menu.ts`) loads when the scope has a Nearby filter
+  (also from the URL) or a field menu opens. Until then "me" counts as spawn
+  while it is looked for.
+- `my-position-tracker` (`map/my-position-tracker.ts`) loads only while Nearby
+  measures from a named player, with the `player-feed` chunk: the same shared
+  feed the maps use, never the maps chunk or Leaflet. It stops (and the feed
+  closes if nothing else uses it) when Nearby goes or measures from spawn; the
+  feed already pauses while the page is hidden.
+- **Throttle:** the tracker hands on a position at once when the player
+  appears, leaves or changes world; otherwise only after moving at least
+  `NEARBY.MIN_MOVE_BLOCKS` (16) blocks and at most once per
+  `NEARBY.UPDATE_MS` (5 s), the latest position following when the time is up.
+  The page then re-runs the search only if the resolved origin really changed.
+
+## Consequences
+
+- Distances from "me" are as fresh as 5 s / 16 blocks, enough for a radius of
+  250 blocks or more and far cheaper than following every snapshot.
+- A page with Nearby from me open keeps one stream (120 requests an hour)
+  while visible, like an open map (ADR-027).
+- `getOverworldDistanceFromOrigin()` is gone: distances come from
+  `distanceFrom(origin, location)`.

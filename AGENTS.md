@@ -88,7 +88,7 @@ src/
 ├── routing/             Pure: route optimisation (nearest neighbour + 2-opt), navigation helpers
 ├── interpolation/       Pure: player position spring-damper maths
 ├── polling/             Pure: createVisibilityPoller()
-├── search/              Pure: query, text-match, trade-filter, sort-results, deviation (page lookup) and deviation-calculator (worker), shop-filter, lenses, biomes, scope, price-change; search-sort.ts (DOM)
+├── search/              Pure: query, text-match, trade-filter, sort-results, deviation (page lookup) and deviation-calculator (worker), shop-filter, lenses, biomes, scope, price-change, nearby (+ nearby-origin, lazy); search-sort.ts (DOM)
 ├── stores/              Class-based state stores with localStorage persistence (ADR-005); obsolete-storage.ts deletes the keys of removed features on load
 ├── data-loader/         Fetches and refreshes shop data; processes it in a module worker (shop-data.worker.ts, ADR-032); new-trade-keys.ts (pure, ADR-034)
 ├── rendering/           render.ts (lit helpers, Trusted Types default policy), icons.ts (line icons), trade table, virtual-list.ts (+ virtual-list-focus.ts: lazy roving tab stop and Home/End keys, ADR-007), toast, context menu
@@ -240,7 +240,9 @@ Rules:
   `dataLoader.whenFresh()` / the startup tracker, not the first render.
 - **Coordinates:** nether × 8 = overworld. Normalise to overworld before any
   distance (`calculateRouteDistance`, ADR-008). Worlds:
-  `'overworld' | 'the_nether' | 'the_end'`.
+  `'overworld' | 'the_nether' | 'the_end'`. The Dist column measures from
+  `getDistanceOrigin()` (spawn, or "me" while Nearby measures from the
+  player, ADR-041), never from a hard-coded 0, 0.
 - **Shop data refresh** every `dataRefreshMs` (60 s) while the page is
   visible: never overlapping, 30 s timeout, and an unchanged ETag/Last-Modified
   or body skips all processing. While hidden it pauses, or runs every 5 min
@@ -356,7 +358,8 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
     data worker, 034 new trades in the last 24 hours, 035 watchlist drop
     alerts, 037 price graph and Deal % across currencies, 038 full chests
   - Search and UI: 007 virtual scrolling and grid keyboard access, 023 lenses
-    and scopes, 031 share links, 036 dialog shell
+    and scopes, 031 share links, 036 dialog shell, 041 Nearby filter,
+    distance from me and the results map
   - Maps and navigation: 004 route optimisation, 008 nether coordinates,
     009 tiles from the map server, 010 map server requests, 011 player
     interpolation, 027 player stream

@@ -1,6 +1,6 @@
 /**
  * Pill row under the search fields: one pill per active lens, biome, shop
- * filter and trade filter, in WHAT → WHO → HOW order. Clicking a pill opens the menu to
+ * filter, Nearby filter and trade filter, in WHAT → WHO → HOW order. Clicking a pill opens the menu to
  * change it; its ✕ removes it. The row is hidden while nothing narrows the
  * results. Alt+1…4 toggle the trade filters from anywhere.
  *
@@ -11,17 +11,20 @@ import { html, nothing, render, type TemplateResult } from 'lit-html';
 
 import { findBiome } from '../search/biomes.js';
 import { findLens } from '../search/lenses.js';
+import type { NearbyDescription, NearbyFilter } from '../search/nearby.js';
 import { describePriceChange, priceChangePillLabel } from '../search/price-change.js';
 import { getScopeBiome, isScopeActive, type SearchScope, type SearchSide, TRADE_FILTERS } from '../search/scope.js';
 import { ADMIN_SHOPS_LABEL, formatShopFilter, isAdminFilter } from '../search/shop-filter.js';
 import type { QuickFilters, ShopFilter } from '../types.js';
-import { BIOME_SUBMENU_ID, SHOP_SUBMENU_ID } from './field-menu.js';
+import { BIOME_SUBMENU_ID, NEARBY_SUBMENU_ID, SHOP_SUBMENU_ID } from './field-menu.js';
 import type { ScopeTone } from './menu-model.js';
 import { PRICE_CHANGE_SUBMENU_ID } from './price-change-menu.js';
 
 /** Dependencies from the host module */
 export interface ScopePillsDeps {
     getScope: () => SearchScope;
+    /** Pill text and tooltip of the Nearby filter, which follow the player's position */
+    describeNearby: (nearby: NearbyFilter) => NearbyDescription;
     /** Replace the scope, e.g. without one pill */
     setScope: (scope: SearchScope) => void;
     /** Open a field's menu, or one of its submenus, to change a pill */
@@ -45,6 +48,8 @@ interface PillSpec {
     readonly label: string;
     /** Accessible name of the pill */
     readonly description: string;
+    /** Tooltip of the pill; "Change" by default */
+    readonly title?: string;
     readonly edit: () => void;
     readonly remove: () => void;
 }
@@ -54,7 +59,7 @@ const BIOME_PREFIX: Readonly<Record<SearchSide, string>> = { buy: 'buying from',
 
 function pillTemplate(pill: PillSpec, onRemove: () => void): TemplateResult {
     return html`<span class="scope-pill scope-pill--${pill.tone}" data-pill=${pill.id} role="listitem">
-        <button type="button" class="scope-pill-body" title="Change" aria-label=${`${pill.description}. Change`} @click=${pill.edit}>
+        <button type="button" class="scope-pill-body" title=${pill.title ?? 'Change'} aria-label=${`${pill.description}. Change`} @click=${pill.edit}>
             ${pill.prefix ? html`<span class="scope-pill-prefix">${pill.prefix}</span> ` : nothing}<span class="scope-pill-label">${pill.label}</span>
         </button>
         <button type="button" class="scope-pill-clear" title="Remove" aria-label=${`Remove ${pill.description}`} @click=${onRemove}>✕</button>
@@ -123,6 +128,15 @@ export function createScopePills(container: HTMLElement, deps: ScopePillsDeps): 
             }
         }
         if (scope.shop) { pills.push(shopPill(scope.shop)); }
+        if (scope.nearby) {
+            const { label, title } = deps.describeNearby(scope.nearby);
+            pills.push({
+                label, side: 'buy', id: 'nearby', tone: 'who', prefix: 'within', title: `${title}. Click to change`,
+                description: `Nearby: within ${label}`,
+                edit: () => { deps.openMenu('buy', NEARBY_SUBMENU_ID); },
+                remove: () => { deps.setScope({ ...deps.getScope(), nearby: undefined }); },
+            });
+        }
         for (const spec of TRADE_FILTERS) {
             if (!scope.filters[spec.key]) { continue; }
             pills.push({
