@@ -1,7 +1,7 @@
 /**
  * Rate Table
  *
- * The Rates tab's table (ADR-019): every currency priced in one unit the
+ * The exchange rates dialog's table (ADR-019): every currency priced in one unit the
  * user picks, so the rows compare at a glance. A row reads "1 Gold ingot =
  * Buy x / Sell y Diamond": Buy is what shops ask for one (you pay x), Sell
  * what shops pay for one (you get y). The direction is always the same,

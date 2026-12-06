@@ -44,6 +44,11 @@ test.describe('CSS Layout - Search Container', () => {
         const display = await searchBox.evaluate(element => getComputedStyle(element).display);
         expect(display).toBe('flex');
     });
+
+    test('the header buttons come in order, each with its own name', async ({ page }) => {
+        const names = await page.locator('.search-actions > button').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')));
+        expect(names).toEqual(['Open help', 'Map of these results', 'Exchange rates', 'Flips: buy low, sell high', 'Open watchlist', 'Open shopping cart']);
+    });
 });
 
 test.describe('CSS Layout - CSS Custom Properties', () => {
@@ -101,7 +106,7 @@ test.describe('CSS Layout - Mobile Responsiveness', () => {
 
         const wantBox = await page.locator('#searchWant').boundingBox();
         const giveBox = await page.locator('#searchGive').boundingBox();
-        const buttonBox = await page.locator('#open-matrix').boundingBox();
+        const buttonBox = await page.locator('#open-rates').boundingBox();
         const pillsBox = await page.locator('#scope-pills').boundingBox();
         
         expect(wantBox).toBeTruthy();
@@ -116,6 +121,19 @@ test.describe('CSS Layout - Mobile Responsiveness', () => {
         const buttonCenter = buttonBox!.y + buttonBox!.height / 2;
         expect(buttonCenter).toBeGreaterThan(pillsBox!.y);
         expect(buttonCenter).toBeLessThan(pillsBox!.y + pillsBox!.height);
+    });
+
+    test('the six header buttons share one row on a phone, without overlapping', async ({ page }) => {
+        const boxes = await page.locator('.search-actions > button').evaluateAll(buttons => buttons.map(button => {
+            const { top, left, right } = button.getBoundingClientRect();
+            return { top, left, right };
+        }));
+        expect(boxes).toHaveLength(6);
+        for (const [index, box] of boxes.entries()) {
+            expect(Math.abs(box.top - boxes[0]!.top)).toBeLessThanOrEqual(1);
+            expect(box.right).toBeLessThanOrEqual(MOBILE_VIEWPORT.width);
+            if (index > 0) { expect(box.left).toBeGreaterThanOrEqual(boxes[index - 1]!.right); }
+        }
     });
 
     test('table header adjusts columns for mobile', async ({ page }) => {

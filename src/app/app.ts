@@ -37,12 +37,15 @@ export interface QuickSearch {
     readonly showHiddenShops: () => void;
 }
 
-/** The exchange rates dialog, see `createExchangeRates` (app/exchange-rates.ts) */
+/** A dialog of the exchange rates chunk: the Exchange rates or the Flips dialog */
+export type ExchangeDialog = 'rates' | 'flips';
+
+/** The Exchange rates and Flips dialogs, see `createExchangeRates` (app/exchange-rates.ts) */
 export interface ExchangeRates {
-    /** Load the dialog's code (once) without opening it */
+    /** Load the dialogs' code (once) without opening one */
     readonly load: () => Promise<unknown>;
-    /** Open the dialog, loading its code first if needed */
-    readonly open: () => Promise<void>;
+    /** Open one of the dialogs, loading their code first if needed */
+    readonly open: (dialog: ExchangeDialog) => Promise<void>;
 }
 
 /** The bulk planner, see `createBulkTrade` (app/bulk-trade.ts); its code loads on demand */

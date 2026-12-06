@@ -1,5 +1,5 @@
 /**
- * Step definitions for the Rates tab of the exchange rates dialog (ADR-019)
+ * Step definitions for the exchange rates dialog (ADR-019)
  */
 import { expect, type Page } from '@playwright/test';
 import type { DataTable } from 'playwright-bdd';
@@ -51,7 +51,7 @@ Given('shops trade netherite, diamonds, emeralds and Bb coins with each other', 
 });
 
 When('I open the exchange rates dialog', async ({ page }) => {
-    await page.locator('#open-matrix').click();
+    await page.locator('#open-rates').click();
     await expect(page.locator('.rates-table')).toBeVisible();
 });
 
@@ -100,8 +100,8 @@ When('I view the dialog on a phone {int} pixels wide', async ({ page }, width: n
     await page.setViewportSize({ width, height: 844 });
 });
 
-Then('nothing in the Rates tab scrolls sideways', async ({ page }) => {
-    const panel = page.locator('#matrix-rates');
+Then('nothing in the exchange rates dialog scrolls sideways', async ({ page }) => {
+    const panel = page.locator('#rates-body');
     await expect.poll(async () => panel.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
     const overflowing = await page.locator('.rates-table tbody td').evaluateAll(cells => cells.filter(cell => cell.scrollWidth > cell.clientWidth).length);
     expect(overflowing).toBe(0);

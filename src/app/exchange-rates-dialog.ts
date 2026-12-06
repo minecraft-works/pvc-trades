@@ -1,6 +1,7 @@
 /**
- * Exchange rates dialog with the flip finder. Loaded on demand (ADR-021)
- * through app/exchange-rates.ts, together with the matrix and flips modules.
+ * Exchange rates dialog and the flip finder's dialog. Loaded on demand
+ * (ADR-021) through app/exchange-rates.ts, together with the rates and flips
+ * modules.
  *
  * @module app/exchange-rates-dialog
  */
@@ -8,11 +9,11 @@
 import { refreshCartButtonStates } from '../cart/index.js';
 import { DIALOG_IDS } from '../constants.js';
 import { openDialog } from '../dialogs/index.js';
-import { renderExchangeMatrix } from '../dialogs/matrix-dialog.js';
+import { renderFlipsDialog, renderRatesDialog } from '../dialogs/rates-flips-dialogs.js';
 import { cartStore } from '../stores/index.js';
 import { findFlips,type Flip } from '../valuation/flips.js';
 import type { Valuation } from '../valuation/valuation-model.js';
-import type { App } from './app.js';
+import type { App, ExchangeDialog } from './app.js';
 import { getElement } from './dom.js';
 import { isHiddenTrade } from './hidden-shops-setup.js';
 import { getRestoredValuation } from './restored-valuation.js';
@@ -28,12 +29,19 @@ function getValuation(app: App): Valuation | undefined {
 }
 
 /**
- * Open the exchange rates dialog
+ * Open the Exchange rates or the Flips dialog
  * @param app - The app's handlers
+ * @param dialog - Which one
  */
-export function openExchangeRates(app: App): void {
-    openDialog(DIALOG_IDS.MATRIX, () => {
-        renderExchangeMatrix(getElement('matrix-container'), getValuation(app)?.currencies, getElement, {
+export function openExchangeDialog(app: App, dialog: ExchangeDialog): void {
+    if (dialog === 'rates') {
+        openDialog(DIALOG_IDS.RATES, () => {
+            renderRatesDialog(getElement<HTMLDialogElement>(DIALOG_IDS.RATES), getValuation(app)?.currencies);
+        });
+        return;
+    }
+    openDialog(DIALOG_IDS.FLIPS, () => {
+        renderFlipsDialog(getElement<HTMLDialogElement>(DIALOG_IDS.FLIPS), {
             getFlips: () => getFlips(app),
             addToCart: addFlipToCart,
             isInCart: flip => cartStore.has(flip.buy.trade) && cartStore.has(flip.sell.trade),

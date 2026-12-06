@@ -1,12 +1,11 @@
-/* Exchange rates dialog (frame, header and tabs in dialog.css) */
-#matrix-dialog {
+/* Exchange rates and Flips dialogs, alike in width (frame and header in dialog.css) */
+#rates-dialog,
+#flips-dialog {
     --dialog-width: 460px;
-    --rates-touch: 44px;
 }
 
-/* Header, tabs and panels are laid out by the dialog itself */
-#matrix-container {
-    display: contents;
+#rates-dialog {
+    --rates-touch: 44px;
 }
 
 /* --- Rates: the unit chips, "In Diamond · Emerald · Netherite ingot" --- */
