@@ -1,6 +1,6 @@
 /**
  * Search scope: everything that narrows the results besides the typed text.
- * WHAT (a lens and a biome per side), WHO (a shop or owner) and HOW (trade
+ * WHAT (a lens and a biome per side, and categories left out of Buying), WHO (a shop or owner) and HOW (trade
  * filters such as "Best per item", and the price change). Pure helpers for the filter catalogue
  * and URL state.
  *
@@ -12,7 +12,7 @@
 import { QUICK_SEARCH } from '../constants.js';
 import type { PriceChange, QuickFilters, ShopFilter, Trade } from '../types.js';
 import { type BiomeId, findBiome, paysWithBiome, receivesFromBiome } from './biomes.js';
-import { findLens, type LensId, paysWithLens, receivesFromLens } from './lenses.js';
+import { findLens, type Lens, type LensId, paysWithLens, receivesFromLens } from './lenses.js';
 import { readPriceChangeValue,toPriceChangeValue } from './price-change.js';
 import { buildShopFilterHref, readShopFilter } from './shop-filter.js';
 
@@ -20,7 +20,7 @@ import { buildShopFilterHref, readShopFilter } from './shop-filter.js';
 export type SearchSide = 'buy' | 'pay';
 
 /** A part of the scope a count can leave out: a field's lens or biome, the shop filter or the price change filter */
-export type ScopePart = SearchSide | 'buyBiome' | 'payBiome' | 'shop' | 'priceChange';
+export type ScopePart = SearchSide | 'buyBiome' | 'payBiome' | 'excludedLenses' | 'shop' | 'priceChange';
 
 /** Everything besides the typed text that narrows the results */
 export interface SearchScope {
@@ -32,6 +32,8 @@ export interface SearchScope {
     readonly buyBiome: BiomeId | undefined;
     /** Biome the cost items come from */
     readonly payBiome: BiomeId | undefined;
+    /** Lenses whose received items are left out ("not Map Art"), in the order they were picked */
+    readonly excludedLenses: readonly LensId[];
     /** Shop or owner the results are limited to */
     readonly shop: ShopFilter | undefined;
     /** Trade filters */
@@ -83,11 +85,12 @@ export const NO_FILTERS: QuickFilters = { dealsOnly: false, bestPerItem: false, 
 
 /** Nothing narrows the results */
 export const EMPTY_SCOPE: SearchScope = {
-    buyLens: undefined, payLens: undefined, buyBiome: undefined, payBiome: undefined, shop: undefined, filters: NO_FILTERS, priceChange: undefined,
+    buyLens: undefined, payLens: undefined, buyBiome: undefined, payBiome: undefined, excludedLenses: [], shop: undefined, filters: NO_FILTERS, priceChange: undefined,
 };
 
 const LENS_PARAM: Readonly<Record<SearchSide, string>> = { buy: 'lens', pay: 'paylens' };
 const BIOME_PARAM: Readonly<Record<SearchSide, string>> = { buy: 'biome', pay: 'paybiome' };
+const EXCLUDED_LENSES_PARAM = 'notlens';
 const FILTERS_PARAM = 'filters';
 const PRICE_CHANGE_PARAM = 'change';
 
@@ -127,7 +130,7 @@ export function biomePart(side: SearchSide): ScopePart {
  */
 export function isScopeActive(scope: SearchScope): boolean {
     return scope.buyLens !== undefined || scope.payLens !== undefined
-        || scope.buyBiome !== undefined || scope.payBiome !== undefined || scope.shop !== undefined
+        || scope.buyBiome !== undefined || scope.payBiome !== undefined || scope.excludedLenses.length > 0 || scope.shop !== undefined
         || scope.priceChange !== undefined || Object.values(scope.filters).some(Boolean);
 }
 
@@ -135,8 +138,8 @@ export function isScopeActive(scope: SearchScope): boolean {
  * A check whether a trade is inside the scope's lenses and biomes (WHAT),
  * optionally leaving one of them out, e.g. to count what each lens would show.
  * @param scope - Search scope
- * @param leaveOut - Lens or biome to ignore; the shop part is not checked here
- * @returns True for a trade every active lens and biome keeps
+ * @param leaveOut - Lens, biome or the excluded lenses to ignore; the shop part is not checked here
+ * @returns True for a trade every active lens and biome keeps and no excluded lens takes
  *
  * @example
  * const isInside = createItemScopeMatcher({ ...EMPTY_SCOPE, buyLens: 'food', buyBiome: 'ocean' });
@@ -147,10 +150,12 @@ export function createItemScopeMatcher(scope: SearchScope, leaveOut?: ScopePart)
     const payLens = leaveOut === 'pay' ? undefined : findLens(scope.payLens);
     const buyBiome = leaveOut === 'buyBiome' ? undefined : findBiome(scope.buyBiome);
     const payBiome = leaveOut === 'payBiome' ? undefined : findBiome(scope.payBiome);
+    const excluded = leaveOut === 'excludedLenses' ? [] : findLenses(scope.excludedLenses);
     return trade => (!buyLens || receivesFromLens(trade, buyLens))
         && (!payLens || paysWithLens(trade, payLens))
         && (!buyBiome || receivesFromBiome(trade, buyBiome))
-        && (!payBiome || paysWithBiome(trade, payBiome));
+        && (!payBiome || paysWithBiome(trade, payBiome))
+        && !excluded.some(lens => receivesFromLens(trade, lens));
 }
 
 /**
@@ -165,14 +170,46 @@ export function getItemScopeLabels(scope: SearchScope): readonly string[] {
 }
 
 /**
+ * The lenses of a list of IDs, skipping unknown ones
+ * @param ids - Lens IDs
+ * @returns Lenses, in list order
+ */
+function findLenses(ids: readonly string[]): readonly Lens[] {
+    return ids.map(id => findLens(id)).filter(lens => lens !== undefined);
+}
+
+/**
+ * Names of the scope's excluded lenses, e.g. for "4 matching trades in Map Art".
+ * @param scope - Search scope
+ * @returns Labels in pill order
+ */
+export function getExcludedLensLabels(scope: SearchScope): readonly string[] {
+    return findLenses(scope.excludedLenses).map(lens => lens.label);
+}
+
+/**
+ * The scope with a lens excluded, or no longer excluded. Excluding the lens
+ * Buying is limited to clears that lens: the two would show nothing.
+ * @param scope - Search scope
+ * @param lens - Lens to flip
+ * @returns The new scope
+ */
+export function toggleExcludedLens(scope: SearchScope, lens: LensId): SearchScope {
+    if (scope.excludedLenses.includes(lens)) {
+        return { ...scope, excludedLenses: scope.excludedLenses.filter(id => id !== lens) };
+    }
+    return { ...scope, buyLens: scope.buyLens === lens ? undefined : scope.buyLens, excludedLenses: [...scope.excludedLenses, lens] };
+}
+
+/**
  * Read the scope from a URL query string.
  *
- * @param search - `location.search`, e.g. "?lens=redstone&biome=jungle&owner=Val&filters=best,new&change=drop-24h"
+ * @param search - `location.search`, e.g. "?lens=redstone&biome=jungle&notlens=mapart&owner=Val&filters=best,new&change=drop-24h"
  * @returns The scope; unknown lenses, biomes, filters and price changes are ignored
  */
 export function readScope(search: string): SearchScope {
     const parameters = new URLSearchParams(search);
-    const filterNames = new Set((parameters.get(FILTERS_PARAM) ?? '').split(',').map(part => part.trim().toLowerCase()));
+    const filterNames = new Set(readList(parameters.get(FILTERS_PARAM)));
     let filters = NO_FILTERS;
     for (const spec of TRADE_FILTERS) {
         if (filterNames.has(spec.param)) { filters = { ...filters, [spec.key]: true }; }
@@ -183,9 +220,19 @@ export function readScope(search: string): SearchScope {
         payLens: findLens(parameters.get(LENS_PARAM.pay) ?? undefined)?.id,
         buyBiome: findBiome(parameters.get(BIOME_PARAM.buy) ?? undefined)?.id,
         payBiome: findBiome(parameters.get(BIOME_PARAM.pay) ?? undefined)?.id,
+        excludedLenses: [...new Set(findLenses(readList(parameters.get(EXCLUDED_LENSES_PARAM))).map(lens => lens.id))],
         shop: readShopFilter(search),
         priceChange: readPriceChangeValue(parameters.get(PRICE_CHANGE_PARAM)),
     };
+}
+
+/**
+ * The parts of a comma-separated URL value
+ * @param value - Parameter value, e.g. "best,new"
+ * @returns Trimmed lowercase parts
+ */
+function readList(value: string | null): readonly string[] {
+    return (value ?? '').split(',').map(part => part.trim().toLowerCase()).filter(Boolean);
 }
 
 /**
@@ -201,6 +248,7 @@ export function buildScopeHref(href: string, scope: SearchScope): string {
         [LENS_PARAM.buy, scope.buyLens], [LENS_PARAM.pay, scope.payLens],
         [BIOME_PARAM.buy, scope.buyBiome], [BIOME_PARAM.pay, scope.payBiome],
         [PRICE_CHANGE_PARAM, scope.priceChange && toPriceChangeValue(scope.priceChange)],
+        [EXCLUDED_LENSES_PARAM, scope.excludedLenses.join(',')],
     ];
     for (const [key, value] of parameters) {
         if (value) {
@@ -221,7 +269,8 @@ export function buildScopeHref(href: string, scope: SearchScope): string {
 /**
  * The scope without the last pill a field's Backspace removes: in Buying the
  * last pill of the row (the price change, the trade filters, then the shop,
- * then the Buying biome and lens); in Paying the Paying biome, then the Paying lens.
+ * then the excluded lenses from the last, then the Buying biome and lens); in
+ * Paying the Paying biome, then the Paying lens.
  *
  * @param scope - Search scope
  * @param side - Field where Backspace was pressed
@@ -236,6 +285,7 @@ export function removeLastPill(scope: SearchScope, side: SearchSide): SearchScop
     const lastFilter = TRADE_FILTERS.findLast(spec => scope.filters[spec.key]);
     if (lastFilter) { return { ...scope, filters: { ...scope.filters, [lastFilter.key]: false } }; }
     if (scope.shop) { return { ...scope, shop: undefined }; }
+    if (scope.excludedLenses.length > 0) { return { ...scope, excludedLenses: scope.excludedLenses.slice(0, -1) }; }
     if (scope.buyBiome) { return { ...scope, buyBiome: undefined }; }
     if (scope.buyLens) { return { ...scope, buyLens: undefined }; }
     return undefined;

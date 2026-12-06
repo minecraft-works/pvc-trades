@@ -8,7 +8,8 @@
  * rose over the last hour, 24 hours or 7 days) one step down, and the
  * rest), shows the busiest categories as large tiles, and puts what opens a
  * list or narrows to a seller (biomes, admin shops, shops and owners) under
- * "Browse by"; Paying only has lenses and biomes on the cost items. The
+ * "Browse by", where Exclude categories and the hidden shops follow
+ * (exclude-menu.ts); Paying only has lenses and biomes on the cost items. The
  * menu stays while typing: the counts follow the search and shops and biomes
  * whose name matches the text join "Browse by". Builds the rows the
  * autocomplete shows; the choices go to the search scope (see ADR-023).
@@ -34,6 +35,12 @@ export const SHOP_SUBMENU_ID = 'shops';
 /** ID of a field's Biomes submenu, e.g. to open it from a biome pill */
 export const BIOME_SUBMENU_ID = 'biomes';
 
+/** ID of the Exclude categories submenu, e.g. to open it from a "not Map Art" pill */
+export const EXCLUDE_SUBMENU_ID = 'exclude';
+
+/** ID of the Hidden shops & owners submenu, e.g. to open it from the empty-results hint */
+export const HIDDEN_SUBMENU_ID = 'hidden';
+
 /** Shops and owners whose name matches the typed text, listed under "Browse by" */
 const MAX_TYPED_SHOPS = 3;
 
@@ -54,6 +61,11 @@ interface SellerCounts {
     readonly adminShops: number;
     /** Results in admin shops (items with Best per item) */
     readonly adminResults: number;
+}
+
+/** The rows that leave things out: exclude-menu.ts, loaded on demand */
+export interface ExcludeMenuModule {
+    readonly createExcludeMenu: (deps: FieldMenuDeps) => { readonly getEntries: () => readonly MenuEntry[] };
 }
 
 /** Dependencies from the host module */
@@ -77,6 +89,10 @@ export interface FieldMenuDeps {
     getHistory: () => TrendHistory | undefined;
     /** Remove the last pill of a field; true if one was removed */
     removeLast: (side: SearchSide) => boolean;
+    /** Leave a lens out of Buying, or stop leaving it out */
+    toggleExcludedLens: (lens: LensId) => void;
+    /** The rows that leave things out, once loaded (the host loads them and refreshes the menus) */
+    getExcludeMenu: () => ExcludeMenuModule | undefined;
 }
 
 function plural(count: number, word: string): string {
@@ -113,7 +129,7 @@ function byTrades(a: ShopSuggestion, b: ShopSuggestion): number {
  * @param options.isIn - Whether a trade is in one of them, on this field's side
  * @returns Result count per lens or biome
  */
-function countPerOption<Id extends string>(options: {
+export function countPerOption<Id extends string>(options: {
     trades: readonly Trade[];
     match: SearchMatcher;
     perItem: boolean;
@@ -174,7 +190,7 @@ function matchBiomes(text: string): readonly Biome[] {
  * @param side - Buying (received item) or Paying (cost items)
  * @returns Check for a trade and a lens ID
  */
-function lensCheck(side: SearchSide): (trade: Trade, id: LensId) => boolean {
+export function lensCheck(side: SearchSide): (trade: Trade, id: LensId) => boolean {
     const isIn = side === 'buy' ? receivesFromLens : paysWithLens;
     return (trade, id) => {
         const lens = LENS_BY_ID.get(id);
@@ -404,6 +420,17 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
         },
     };
 
+    let excludeMenu: ReturnType<ExcludeMenuModule['createExcludeMenu']> | undefined;
+
+    /**
+     * Exclude categories and the hidden shops (exclude-menu.ts), once loaded
+     * @returns Menu rows; none until the module has loaded
+     */
+    function getExcludeEntries(): readonly MenuEntry[] {
+        excludeMenu ??= deps.getExcludeMenu()?.createExcludeMenu(deps);
+        return excludeMenu?.getEntries() ?? [];
+    }
+
     /** Dropped or rose, over the last hour, 24 hours or 7 days (price-change-menu.ts) */
     const priceChangeSubmenu = createPriceChangeSubmenu({
         getTrades: deps.getTrades,
@@ -463,6 +490,7 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
             { kind: 'heading', label: 'Browse by', section: 'browse' },
             ...biomes,
             ...getSoldBy(typed, countSellers({ trades: deps.getTrades(), match: deps.createSearchMatcher('shop'), perItem: scope.filters.bestPerItem })),
+            ...getExcludeEntries(),
         ];
     }
 

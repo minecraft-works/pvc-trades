@@ -1,7 +1,7 @@
 # ADR-023: Lenses, Shops and Filters in the Search Field Menus
 
 ## Status
-**Implemented** - 2026-11 (price change filter, §7: 2026-12)
+**Implemented** - 2026-11 (price change filter, §7: 2026-12; excluded categories: ADR-041)
 
 ## Context
 
