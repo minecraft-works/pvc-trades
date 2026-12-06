@@ -69,6 +69,15 @@ export type MenuEntry =
         readonly label: string;
         /** Stable name of the section the heading starts, for the layout (e.g. "biomes") */
         readonly section?: string;
+    }
+    | {
+        /** A search made earlier: picking it restores it; Delete or its ✕ forgets it */
+        readonly kind: 'recent';
+        readonly label: string;
+        /** Read out, e.g. "buying elytra, paying diamond" */
+        readonly spoken: string;
+        readonly restore: () => void;
+        readonly forget: () => void;
     };
 
 /** Lenses, shops and filters a field offers besides item names */
@@ -81,6 +90,8 @@ export interface FieldMenu {
     readonly rootLayout?: 'list' | 'grid';
     /** Remove the field's last pill (Backspace in an empty field); true if one was removed */
     readonly removeLast?: () => boolean;
+    /** Called after a pick that makes the search (an item name, a shop, a recent search), see recent-menu.ts */
+    readonly onCommit?: () => void;
 }
 
 /** A row of the open list: a menu row, an item name, or the way back from a submenu */

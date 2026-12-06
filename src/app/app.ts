@@ -34,8 +34,8 @@ export interface QuickSearch {
     readonly loadBiomes: () => void;
     /** The suggestion list of a search field */
     readonly getAutocomplete: (kind: 'want' | 'give') => Autocomplete;
-    /** Record the current search in the URL */
-    readonly recordUrl: () => void;
+    /** A search ran: record it in the URL, and keep it as a recent search once it settles with results */
+    readonly searched: (resultCount: number) => void;
 }
 
 /** The exchange rates dialog, see `createExchangeRates` (app/exchange-rates.ts) */

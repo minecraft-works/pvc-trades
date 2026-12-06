@@ -88,11 +88,11 @@ src/
 ├── routing/             Pure: route optimisation (nearest neighbour + 2-opt), navigation helpers
 ├── interpolation/       Pure: player position spring-damper maths
 ├── polling/             Pure: createVisibilityPoller()
-├── search/              Pure: query, text-match, trade-filter, sort-results, deviation (page lookup) and deviation-calculator (worker), shop-filter, lenses, biomes, scope, price-change; search-sort.ts (DOM)
+├── search/              Pure: query, text-match, trade-filter, sort-results, deviation (page lookup) and deviation-calculator (worker), shop-filter, lenses, biomes, scope, price-change, recent-searches; search-sort.ts (DOM)
 ├── stores/              Class-based state stores with localStorage persistence (ADR-005); obsolete-storage.ts deletes the keys of removed features on load
 ├── data-loader/         Fetches and refreshes shop data; processes it in a module worker (shop-data.worker.ts, ADR-032); new-trade-keys.ts (pure, ADR-034)
 ├── rendering/           render.ts (lit helpers, Trusted Types default policy), icons.ts (line icons), trade table, virtual-list.ts (+ virtual-list-focus.ts: lazy roving tab stop and Home/End keys, ADR-007), toast, context menu
-├── quick-search/        Field menus (menu-model.ts pure, menu-list, menu-keys, autocomplete, price-change-menu), scope pills, URL sync
+├── quick-search/        Field menus (menu-model.ts pure, menu-list, menu-keys, autocomplete, price-change-menu, recent-menu lazy), scope pills, URL sync
 ├── dialogs/             openDialog(), exchange-rate matrix, flips panel, trade details
 ├── cart/                Cart dialog, route and timeline, share links (share-*.ts, cart-share, import dialog)
 ├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy)

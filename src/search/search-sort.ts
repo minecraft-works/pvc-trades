@@ -90,8 +90,8 @@ export interface SearchSortDeps {
     clearLenses: () => void;
     /** Remove the price change filter, from the empty-results hint */
     clearPriceChange: () => void;
-    /** Called after every search, e.g. to sync the URL and quick-bar state */
-    onSearched: () => void;
+    /** Called after every search with the number of results, e.g. to sync the URL and keep recent searches */
+    onSearched: (resultCount: number) => void;
 }
 
 /**
@@ -316,7 +316,7 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
             ? buildEmptyHint(scope, buildLensHint(collected.outsideLensCount, getItemScopeLabels(scope)))
             : undefined;
         deps.renderResults(sortedResults, wantRegex, giveRegex, hint);
-        deps.onSearched();
+        deps.onSearched(sortedResults.length);
     }
 
     /**
