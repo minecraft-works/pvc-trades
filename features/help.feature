@@ -13,7 +13,7 @@ Feature: Help and legend
     And the help should have the tabs "Table, Search, Keys"
     And the "Table" help tab should be selected
     And the help should explain "≈−40%" with "Estimate"
-    And the help should explain "Chest full" with a struck-through stock
+    And the help should explain "Chest full" with a struck-through row
     And the help's deal samples should have the colours of good and bad deals
     And the help should tell more about "Estimate" in a tooltip
 

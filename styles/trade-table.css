@@ -292,9 +292,18 @@
     color: var(--color-bad-deal);
 }
 
-/* A full chest refuses payment (ADR-038): its stock is there but can't be bought */
-.stock[data-full] {
+/* A full chest refuses payment (ADR-038): its stock is there but can't be bought,
+   so the whole row is struck through. The ★ and + still work, and the stock keeps
+   its orange as the reason */
+.stock[data-full],
+.trade-row.chest-full > .col:not(.favorite-star, .add-to-cart-btn),
+.help-full-row > .col {
     text-decoration: line-through;
+}
+
+.trade-row.chest-full > .col:not(.favorite-star, .add-to-cart-btn, .stock),
+.help-full-row > .col:not(.stock) {
+    color: var(--color-text-muted);
 }
 
 mark {

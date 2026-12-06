@@ -272,7 +272,7 @@ Rules:
   mapper URL is the `ADMIN_SHOPS_URL` secret); tests use
   `tests/helpers/admin-shop-mocks.ts`.
 - **Full chests** (ADR-038): a shop whose sold items fill 54 slots refuses
-  payment. Its trades carry `chestFull`; they stay listed (stock struck through) but
+  payment. Its trades carry `chestFull`; they stay listed (row struck through) but
   anything that counts prices (valuation, history, flips, alerts, Deals,
   Best per item) uses `isTradable()` or skips them, never `stock > 0` alone.
 - **Hidden shops** (ADR-042) are a personal view (`hiddenShopsStore`, loaded
