@@ -85,6 +85,7 @@ Feature: Trade row context menu
   Scenario: Look up the sold item on the Minecraft Wiki
     When I right-click the first trade
     Then the context menu should offer a Minecraft Wiki link opening in a new tab
+    And the context menu should not offer to buy in bulk
 
   @context-menu
   Scenario: Find where else to buy an item of a trade

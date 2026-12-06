@@ -6,6 +6,8 @@
 
 export const CLEAR_SEARCH_WANT_ID = 'clear-search-want';
 export const CLEAR_SEARCH_GIVE_ID = 'clear-search-give';
+export const BULK_SEARCH_WANT_ID = 'bulk-search-want';
+export const BULK_SEARCH_GIVE_ID = 'bulk-search-give';
 export const SEARCH_WANT_ID = 'searchWant';
 export const SEARCH_GIVE_ID = 'searchGive';
 

@@ -24,7 +24,7 @@ export default defineConfig({
                 'src/search/search-sort.ts',
                 'src/dialogs/**/*.ts',
                 'src/history/price-history-view.ts',
-                'src/bulk/{bulk-dialog,bulk-amount-view,bulk-plan-view}.ts',
+                'src/bulk/{bulk-dialog,bulk-amount-view,bulk-plan-view,bulk-sell-view,bulk-variant-view}.ts',
                 'src/favorites/**/*.ts',
                 'src/navigation/**/*.ts',
                 'src/rendering/**/*.ts',
