@@ -20,6 +20,7 @@ import { configStore } from '../src/stores/config-store';
 import { coreBlocksStore } from '../src/stores/core-blocks-store';
 import { AppConfigSchema, BlockConversionsSchema, MappingRuleSchema } from '../src/types';
 import { summarizeMarket } from '../src/valuation/market-summary';
+import { fetchBoundedText } from './history/bounded-fetch';
 import { createD1Client } from './history/d1-client';
 import { missingTables, runSnapshot, type SnapshotResult } from './history/snapshot-job';
 import { inStockKeys, type RecordTradesResult, TRADE_SEEN_TABLE } from './history/trade-seen';
@@ -67,12 +68,8 @@ configStore.set(config);
 coreBlocksStore.set(readJson('public/core_currencies.json', v.array(v.string())));
 blockConversionsStore.set(readJson('public/block_conversions.json', BlockConversionsSchema));
 
-const response = await fetch(config.dataUrl);
-if (!response.ok) {
-    throw new Error(`${config.dataUrl} returned ${String(response.status)}`);
-}
 // The app's own pipeline (shop data worker, ADR-032): the same trades, so the same trade keys as the rows
-const processed = processShopPayload(await response.text(), rules);
+const processed = processShopPayload(await fetchBoundedText(config.dataUrl), rules);
 if (processed.kind !== 'processed') {
     throw new Error('Shop data does not match ShopDataSchema; nothing written');
 }
