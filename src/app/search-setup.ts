@@ -14,6 +14,7 @@ import { createSearchSortHandler, updateClearButtonVisibility } from '../search/
 import { searchScopeStore } from '../stores/index.js';
 import type { App } from './app.js';
 import { CLEAR_SEARCH_GIVE_ID, CLEAR_SEARCH_WANT_ID, focusSearchField, getElement, getInputValue, SEARCH_GIVE_ID, SEARCH_WANT_ID } from './dom.js';
+import { describeDistanceOrigin, getDistanceOrigin } from './nearby-setup.js';
 
 /**
  * Create the search/sort handler (before modules that depend on it)
@@ -24,6 +25,7 @@ export function createSearch(app: App): SearchSortHandler {
     return createSearchSortHandler({
         getInputValue,
         getElement,
+        getDistanceOrigin,
         getAllTrades: () => app.dataLoader.getAllTrades(),
         getDeviation: () => app.dataLoader.getDeviation(),
         getNewTradeKeys: () => app.dataLoader.newTrades.get(),
@@ -46,6 +48,8 @@ export function createSearch(app: App): SearchSortHandler {
  */
 export function createRenderer(app: App): TradeRendererHandler {
     return createTradeRendererHandler({
+        getDistanceOrigin,
+        describeDistanceOrigin,
         getDeviation: () => app.dataLoader.getDeviation(),
         getActiveSorts: () => app.search.getActiveSorts(),
         getNewTradeKeys: () => app.dataLoader.newTrades.get(),

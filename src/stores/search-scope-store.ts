@@ -1,5 +1,5 @@
 /**
- * Search scope store: the lenses, biomes, shop filter and trade filters that
+ * Search scope store: the lenses, biomes, shop filter, Nearby filter and trade filters that
  * narrow the results besides the typed text. The pill row, the field menus,
  * the keyboard shortcuts and the URL all read and change this one state.
  *
@@ -8,6 +8,7 @@
 
 import type { BiomeId } from '../search/biomes.js';
 import type { LensId } from '../search/lenses.js';
+import type { NearbyFilter } from '../search/nearby.js';
 import { EMPTY_SCOPE, type SearchScope, type SearchSide } from '../search/scope.js';
 import type { PriceChange, QuickFilters, ShopFilter } from '../types.js';
 
@@ -89,6 +90,14 @@ class SearchScopeStore {
      */
     setPriceChange(priceChange: PriceChange | undefined): void {
         this.set({ ...this.scope, priceChange });
+    }
+
+    /**
+     * Set or clear the Nearby filter
+     * @param nearby - Radius and origin, or undefined to clear
+     */
+    setNearby(nearby: NearbyFilter | undefined): void {
+        this.set({ ...this.scope, nearby });
     }
 
     /** Swap the Buying and Paying lenses and biomes, along with the search terms */

@@ -31,6 +31,8 @@ export interface TableHeader {
     readonly render: () => void;
     /** Update sort arrow indicators */
     readonly updateSortArrows: () => void;
+    /** Say what the Dist column measures from; undefined for spawn */
+    readonly setDistanceTitle: (title: string | undefined) => void;
 }
 
 /** Valid sort column identifiers for dataset.col type narrowing */
@@ -40,6 +42,9 @@ const VALID_SORT_COLUMNS: ReadonlySet<string> = new Set<SortColumn>(
 
 // Right-aligned columns get arrow before label, left-aligned get arrow after
 const RIGHT_ALIGNED_COLS = new Set([COLUMNS.RESULT_AMT, COLUMNS.COST_AMT, 'stock', 'dev', 'distance']);
+
+/** Tooltip of the Dist header while it measures from spawn */
+const SPAWN_DISTANCE_TITLE = 'Overworld distance from spawn (0, 0) (Nether shops: their coordinates ×8)';
 
 function isSortColumn(value: string): value is SortColumn {
     return VALID_SORT_COLUMNS.has(value);
@@ -65,6 +70,8 @@ function onActivate(element: Readonly<Element>, handler: () => void): void {
  * @returns Header with render and arrow updates
  */
 export function createTableHeader(deps: TableHeaderDeps): TableHeader {
+    let distanceTitle = SPAWN_DISTANCE_TITLE;
+
     function getArrow(col: string): string {
         if (!isSortColumn(col)) { return ''; }
         const direction = deps.getActiveSorts().get(col);
@@ -126,12 +133,17 @@ export function createTableHeader(deps: TableHeaderDeps): TableHeader {
             <span class="col header" role="columnheader" tabindex="0" data-col="cost-name" data-label="Cost">Cost</span>
             <span class="col header dev-header" role="columnheader" tabindex="0" data-col="dev" data-label="Deal" title="Price compared with other shops (negative is cheaper)">Deal</span>
             <span class="col header stock-header" role="columnheader" tabindex="0" data-col="stock" data-label="Stock">Stock</span>
-            <span class="col header distance-header" role="columnheader" tabindex="0" data-col="distance" data-label="Dist" title="Overworld distance from 0, 0 (Nether shops: their coordinates ×8)">Dist</span>
+            <span class="col header distance-header" role="columnheader" tabindex="0" data-col="distance" data-label="Dist" title=${distanceTitle}>Dist</span>
             <span class="col cart-col-header" role="columnheader" tabindex="0" title="Show only trades in cart">${icon('cart')}<span class="visually-hidden">Cart</span></span>
         `);
         bindToggles(header);
         updateSortArrows();
     }
 
-    return { render, updateSortArrows };
+    function setDistanceTitle(title: string | undefined): void {
+        distanceTitle = title ?? SPAWN_DISTANCE_TITLE;
+        document.querySelector('#table-header .distance-header')?.setAttribute('title', distanceTitle);
+    }
+
+    return { render, updateSortArrows, setDistanceTitle };
 }

@@ -1,8 +1,8 @@
 /**
  * Search scope: everything that narrows the results besides the typed text.
- * WHAT (a lens and a biome per side), WHO (a shop or owner) and HOW (trade
- * filters such as "Best per item", and the price change). Pure helpers for the filter catalogue
- * and URL state.
+ * WHAT (a lens and a biome per side), WHO (a shop or owner), WHERE (shops near
+ * spawn or the player, ADR-041) and HOW (trade filters such as "Best per item",
+ * and the price change). Pure helpers for the filter catalogue and URL state.
  *
  * See ADR-023.
  *
@@ -13,14 +13,15 @@ import { QUICK_SEARCH } from '../constants.js';
 import type { PriceChange, QuickFilters, ShopFilter, Trade } from '../types.js';
 import { type BiomeId, findBiome, paysWithBiome, receivesFromBiome } from './biomes.js';
 import { findLens, type LensId, paysWithLens, receivesFromLens } from './lenses.js';
+import { type NearbyFilter, readNearbyValue, toNearbyValue } from './nearby.js';
 import { readPriceChangeValue,toPriceChangeValue } from './price-change.js';
 import { buildShopFilterHref, readShopFilter } from './shop-filter.js';
 
 /** Search field a scope option belongs to: Buying (received) or Paying (cost) */
 export type SearchSide = 'buy' | 'pay';
 
-/** A part of the scope a count can leave out: a field's lens or biome, the shop filter or the price change filter */
-export type ScopePart = SearchSide | 'buyBiome' | 'payBiome' | 'shop' | 'priceChange';
+/** A part of the scope a count can leave out: a field's lens or biome, the shop, Nearby or price change filter */
+export type ScopePart = SearchSide | 'buyBiome' | 'payBiome' | 'shop' | 'nearby' | 'priceChange';
 
 /** Everything besides the typed text that narrows the results */
 export interface SearchScope {
@@ -34,6 +35,8 @@ export interface SearchScope {
     readonly payBiome: BiomeId | undefined;
     /** Shop or owner the results are limited to */
     readonly shop: ShopFilter | undefined;
+    /** Only shops within a radius of spawn or the player (search/nearby.ts) */
+    readonly nearby: NearbyFilter | undefined;
     /** Trade filters */
     readonly filters: QuickFilters;
     /** Only trades whose pair's price moved this way over this window (search/price-change.ts) */
@@ -83,13 +86,14 @@ export const NO_FILTERS: QuickFilters = { dealsOnly: false, bestPerItem: false, 
 
 /** Nothing narrows the results */
 export const EMPTY_SCOPE: SearchScope = {
-    buyLens: undefined, payLens: undefined, buyBiome: undefined, payBiome: undefined, shop: undefined, filters: NO_FILTERS, priceChange: undefined,
+    buyLens: undefined, payLens: undefined, buyBiome: undefined, payBiome: undefined, shop: undefined, nearby: undefined, filters: NO_FILTERS, priceChange: undefined,
 };
 
 const LENS_PARAM: Readonly<Record<SearchSide, string>> = { buy: 'lens', pay: 'paylens' };
 const BIOME_PARAM: Readonly<Record<SearchSide, string>> = { buy: 'biome', pay: 'paybiome' };
 const FILTERS_PARAM = 'filters';
 const PRICE_CHANGE_PARAM = 'change';
+const NEARBY_PARAM = 'near';
 
 /**
  * The lens of one side of the scope.
@@ -127,7 +131,7 @@ export function biomePart(side: SearchSide): ScopePart {
  */
 export function isScopeActive(scope: SearchScope): boolean {
     return scope.buyLens !== undefined || scope.payLens !== undefined
-        || scope.buyBiome !== undefined || scope.payBiome !== undefined || scope.shop !== undefined
+        || scope.buyBiome !== undefined || scope.payBiome !== undefined || scope.shop !== undefined || scope.nearby !== undefined
         || scope.priceChange !== undefined || Object.values(scope.filters).some(Boolean);
 }
 
@@ -167,8 +171,8 @@ export function getItemScopeLabels(scope: SearchScope): readonly string[] {
 /**
  * Read the scope from a URL query string.
  *
- * @param search - `location.search`, e.g. "?lens=redstone&biome=jungle&owner=Val&filters=best,new&change=drop-24h"
- * @returns The scope; unknown lenses, biomes, filters and price changes are ignored
+ * @param search - `location.search`, e.g. "?lens=redstone&biome=jungle&owner=Val&near=me-1000&filters=best,new&change=drop-24h"
+ * @returns The scope; unknown lenses, biomes, filters, radii and price changes are ignored
  */
 export function readScope(search: string): SearchScope {
     const parameters = new URLSearchParams(search);
@@ -184,6 +188,7 @@ export function readScope(search: string): SearchScope {
         buyBiome: findBiome(parameters.get(BIOME_PARAM.buy) ?? undefined)?.id,
         payBiome: findBiome(parameters.get(BIOME_PARAM.pay) ?? undefined)?.id,
         shop: readShopFilter(search),
+        nearby: readNearbyValue(parameters.get(NEARBY_PARAM)),
         priceChange: readPriceChangeValue(parameters.get(PRICE_CHANGE_PARAM)),
     };
 }
@@ -200,6 +205,7 @@ export function buildScopeHref(href: string, scope: SearchScope): string {
     const parameters: readonly (readonly [string, string | undefined])[] = [
         [LENS_PARAM.buy, scope.buyLens], [LENS_PARAM.pay, scope.payLens],
         [BIOME_PARAM.buy, scope.buyBiome], [BIOME_PARAM.pay, scope.payBiome],
+        [NEARBY_PARAM, scope.nearby && toNearbyValue(scope.nearby)],
         [PRICE_CHANGE_PARAM, scope.priceChange && toPriceChangeValue(scope.priceChange)],
     ];
     for (const [key, value] of parameters) {
@@ -220,8 +226,8 @@ export function buildScopeHref(href: string, scope: SearchScope): string {
 
 /**
  * The scope without the last pill a field's Backspace removes: in Buying the
- * last pill of the row (the price change, the trade filters, then the shop,
- * then the Buying biome and lens); in Paying the Paying biome, then the Paying lens.
+ * last pill of the row (the price change, the trade filters, Nearby, then the
+ * shop, then the Buying biome and lens); in Paying the Paying biome, then the Paying lens.
  *
  * @param scope - Search scope
  * @param side - Field where Backspace was pressed
@@ -235,6 +241,7 @@ export function removeLastPill(scope: SearchScope, side: SearchSide): SearchScop
     if (scope.priceChange) { return { ...scope, priceChange: undefined }; }
     const lastFilter = TRADE_FILTERS.findLast(spec => scope.filters[spec.key]);
     if (lastFilter) { return { ...scope, filters: { ...scope.filters, [lastFilter.key]: false } }; }
+    if (scope.nearby) { return { ...scope, nearby: undefined }; }
     if (scope.shop) { return { ...scope, shop: undefined }; }
     if (scope.buyBiome) { return { ...scope, buyBiome: undefined }; }
     if (scope.buyLens) { return { ...scope, buyLens: undefined }; }

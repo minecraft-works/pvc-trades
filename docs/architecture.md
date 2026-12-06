@@ -10,7 +10,7 @@ layout and conventions; this document explains how the parts work together.
 GitHub Pages (static: index.html, JS, CSS, sw.js, public/*.json, icons, manifest)
         │
 Browser ├── shop data ─► pvc-shops Worker ──► map server /shops/data.json + mapper admin shops (60 s refresh while visible, ETag/304)
-        ├── players ───► pvc-players Worker ► map server /maps/tiles/players.json (SSE /stream while a map is open, polling fallback)
+        ├── players ───► pvc-players Worker ► map server /maps/tiles/players.json (SSE /stream while a map or Nearby from me is open, polling fallback)
         ├── history ───► pvc-history Worker ► D1 (written hourly by GitHub Actions) (trade details, row trend arrows, new trades; optional)
         ├── reports ───► pvc-telemetry Worker ► Workers Analytics Engine            (one beacon per sampled view, optional)
         └── tiles ─────► map server /maps/tiles/minecraft_{world}/{zoom}/{x}_{z}.png (<img>, no referrer)
@@ -138,6 +138,19 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   on item IDs (`search/lenses.ts`, `search/biomes.ts`; the biome item rules
   are a lazy chunk) and intersect (`createItemScopeMatcher`); the whole
   search state is mirrored in the URL (`url-sync.ts`, `search/scope.ts`).
+- **Nearby** (ADR-041): a scope part `nearby` (`?near=me-1000`,
+  `search/nearby.ts`) keeps the shops within a radius of spawn or of "me",
+  the player named for live navigation. While it is on, the Dist column, the
+  distance sort and the Dist header's tooltip measure from the same origin
+  (`app/nearby-setup.ts`, `getDistanceOrigin()`). Everything beyond the radius
+  check (where "me" is, the words for it, the submenu) is the lazy
+  `nearby-runtime` chunk (`app/nearby-runtime.ts`): `myPositionStore` holds the
+  live and last-seen position, and while Nearby measures from a named player
+  the `my-position-tracker` chunk follows them in the shared player feed,
+  throttled to one position per `NEARBY.UPDATE_MS` and at least
+  `NEARBY.MIN_MOVE_BLOCKS` of movement, since each position re-runs the
+  search. Offline, "me" is where the player was last seen, else spawn; the
+  pill and the tooltips say which.
 - Admin shops (owner `ADMIN_SHOP_OWNER`) are the owner filter "Admin shops",
   pinned under "Browse by" with counts that follow the search
   (`createSearchMatcher('shop')`). Their stock is unlimited, so ranking uses
@@ -358,7 +371,8 @@ empty state):
 | `shop-trades-cart` | Cart items and quantities |
 | `shop-trades-favorites` | Watchlist: per item its alert flag (loaded entry by entry; unknown keys kept, such as the thresholds and target prices of ADR-030) |
 | `shop-trades-nav-progress` | Completed route stops |
-| `shop-trades-nav-player`, `-nav-tab`, `-nav-mode` | Player name, cart dialog tab, follow/manual mode |
+| `shop-trades-nav-player`, `-nav-tab`, `-nav-mode` | Player name (also "me" of Nearby), cart dialog tab, follow/manual mode |
+| `shop-trades-my-last-position` | Where that player was last seen, for Nearby while they are offline |
 | `shop-trades-nav-view-world`, `-nav-view-world-mode` | World the nav map shows, and whether it was chosen manually |
 | `shop-trades-alert-prices` | Reference price per watched item and currency, for the drop alerts |
 | `shop-trades-alert-notify` | System notifications for price alerts enabled |
@@ -393,7 +407,9 @@ everything else loads on demand (ADR-021):
 | `history-lazy` (trend arrows, new trades) | After the first load, when `historyUrl` is set |
 | `toast-view` | First toast |
 | `virtual-list-focus` (grid roving tab stop, Home/End/Page keys, ADR-007) | First focus inside the results |
-| `player-feed` | With a map |
+| `player-feed` | With a map, or Nearby from me |
+| `nearby-runtime` (position store, origin words, Nearby submenu) | A Nearby filter in the scope, or a field menu opening |
+| `my-position-tracker` | Nearby measuring from a named player |
 | `share-lazy` (codec, resolver, import dialog, share) | First share, or a cart link in the address |
 | `alert-notifier` | Once an item has alerts on |
 | `register` | After the first load (production builds) |
