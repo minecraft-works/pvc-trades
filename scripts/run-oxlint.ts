@@ -18,7 +18,9 @@ const result = spawnSync(process.execPath, [OXLINT_BIN, ...process.argv.slice(2)
 });
 
 if (result.stderr.includes(BLOCKED_MESSAGE) && process.env['CI'] === undefined) {
-    console.warn('oxlint skipped: its native binary could not load (blocked by the OS?). ESLint enforces its rules instead.');
+    // stdout, not stderr: Windows PowerShell turns any stderr line of a native command into an
+    // error record, so a skip that exits 0 still looked like a failure there
+    console.log('oxlint skipped: its native binary could not load (blocked by the OS?). ESLint enforces its rules instead.');
     process.exit(0);
 }
 
