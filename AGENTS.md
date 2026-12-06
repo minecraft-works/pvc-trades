@@ -269,7 +269,8 @@ Rules:
   anything that counts prices (valuation, history, flips, alerts, Deals,
   Best per item) uses `isTradable()` or skips them, never `stock > 0` alone.
 - **Hidden shops** (ADR-042) are a personal view (`hiddenShopsStore`, loaded
-  on demand): the search, price alerts, flips and bulk buy plans leave them out through
+  on demand): the search, price alerts, flips, bulk buy plans and the
+  cheaper cart leave them out through
   `isHiddenTrade()` / `whenHiddenShopsKnown()` (`app/hidden-shops-setup.ts`);
   never send them to the shop data worker or let them change prices, the
   Deal % or anything shared in a URL.

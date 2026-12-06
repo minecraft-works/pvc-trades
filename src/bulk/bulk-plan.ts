@@ -39,7 +39,7 @@ const COST_TOLERANCE = 1e-9;
 /** How to plan */
 export interface BulkPlanOptions {
     /** Trades never to use or count, e.g. in shops the player hid (ADR-042) */
-    readonly isHidden?: (trade: Readonly<Trade>) => boolean;
+    readonly isHidden?: ((trade: Readonly<Trade>) => boolean) | undefined;
 }
 
 /** Something to buy */

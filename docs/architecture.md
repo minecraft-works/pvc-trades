@@ -166,7 +166,7 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   at startup only when something is hidden, `app/hidden-shops-setup.ts`): the
   search leaves them out (unless the shop filter picks them), the Buying
   menu lists them under *Hidden shops & owners ›* to show again, the price
-  alerts, flips and bulk buy plans skip them (`isHiddenTrade`, `whenHiddenShopsKnown`), the
+  alerts, flips, bulk buy plans and the cheaper cart skip them (`isHiddenTrade`, `whenHiddenShopsKnown`), the
   cart and route keep what was added, and the
   shop data worker never sees them, so prices and the Deal % don't change
   (`search/hidden-shops.ts`, `search/hide-shop.ts`, `app/hidden-shops.ts`, ADR-042).

@@ -305,10 +305,7 @@ export function findCheaperCart(input: CheaperCartInput): CheaperCart | undefine
     const cartTrades = needs.flatMap(need => need.lines.map(line => input.getTrade(getTradeKey(line.trade)) ?? line.trade));
     const reference = rankReferenceCurrencies(cartTrades, input.rates)[0] ?? BASE_CURRENCY;
     const converter = createCurrencyConverter(input.rates, reference);
-    const { isExcluded } = input;
-    const selling = findTradesSelling(input.trades, needs);
-    const offers = isExcluded ? selling.filter(trade => !isExcluded(trade)) : selling;
-    const plan = planBulkPurchase(needs, offers, converter);
+    const plan = planBulkPurchase(needs, findTradesSelling(input.trades, needs), converter, { isHidden: input.isExcluded });
     const context: SwapContext = { converter, input, stops: countStops(input.items) };
     const swaps = needs.flatMap((need, index) => {
         const planned = plan.needs[index];
