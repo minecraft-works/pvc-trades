@@ -31,6 +31,15 @@ describe('resolveDistanceOrigin', () => {
         expect(resolveDistanceOrigin(NEAR_ME, me({ status: 'offline', live: undefined, last: undefined }))).toEqual({ ...SPAWN_ORIGIN, fallback: 'offline' });
         expect(resolveDistanceOrigin(NEAR_ME, me({ status: 'idle', live: undefined, last: undefined }))).toEqual({ ...SPAWN_ORIGIN, fallback: 'locating' });
     });
+
+    test('in the End, "me" is where the player was last seen in the overworld or the Nether, else spawn', () => {
+        expect(resolveDistanceOrigin(NEAR_ME, me({ status: 'in-end', live: undefined }))).toEqual({ x: -50, z: 10, world: 'the_nether', kind: 'last', fallback: 'in-end' });
+        expect(resolveDistanceOrigin(NEAR_ME, me({ status: 'in-end', live: undefined, last: undefined }))).toEqual({ ...SPAWN_ORIGIN, fallback: 'in-end' });
+        // An End position that got through anyway is never the origin
+        const inEnd: KnownPosition = { x: 100, z: 0, world: 'the_end', at: 3 };
+        expect(resolveDistanceOrigin(NEAR_ME, me({ live: inEnd }))).toEqual({ x: -50, z: 10, world: 'the_nether', kind: 'last', fallback: 'in-end' });
+        expect(resolveDistanceOrigin(NEAR_ME, me({ status: 'offline', live: undefined, last: inEnd }))).toEqual({ ...SPAWN_ORIGIN, fallback: 'offline' });
+    });
 });
 
 describe('labels', () => {
@@ -40,6 +49,11 @@ describe('labels', () => {
         const offline = resolveDistanceOrigin(NEAR_ME, me({ status: 'offline', live: undefined }));
         expect(describeNearby(NEAR_ME, offline, 'Steve').label).toBe('1k of me (offline)');
         expect(describeNearby(NEAR_ME, offline, 'Steve').title).toContain('where Steve was last seen (-50, 10)');
+        const inEnd = resolveDistanceOrigin(NEAR_ME, me({ status: 'in-end', live: undefined }));
+        expect(describeNearby(NEAR_ME, inEnd, 'Steve').label).toBe('1k of me (in the End)');
+        expect(describeNearby(NEAR_ME, inEnd, 'Steve').title).toContain('where Steve was last seen (-50, 10); Steve is in the End');
+        expect(describeNearby(NEAR_ME, resolveDistanceOrigin(NEAR_ME, me({ status: 'in-end', live: undefined, last: undefined })), 'Steve').title)
+            .toContain('spawn (0, 0): Steve is in the End');
         const unknown = resolveDistanceOrigin(NEAR_ME, me({ status: 'offline', live: undefined, last: undefined }));
         expect(describeNearby(NEAR_ME, unknown, 'Steve')).toEqual({ label: '1k of spawn', title: `Within ${(1000).toLocaleString()} blocks of spawn (0, 0): Steve is not online` });
         expect(describeNearby(NEAR_ME, resolveDistanceOrigin(NEAR_ME, me({ name: '' })), '').label).toBe('1k of spawn');
@@ -47,7 +61,7 @@ describe('labels', () => {
     });
 
     test('the Dist column names its origin', () => {
-        expect(describeDistanceColumn(SPAWN_ORIGIN, '')).toBe('Overworld distance from spawn (0, 0) (Nether shops: their coordinates ×8)');
+        expect(describeDistanceColumn(SPAWN_ORIGIN, '')).toBe('Overworld distance from spawn (0, 0) (Nether shops: their coordinates ×8; End shops: from the End\'s 0, 0)');
         expect(describeDistanceColumn(resolveDistanceOrigin(NEAR_ME, me({ status: 'locating', live: undefined })), 'Steve')).toContain('where Steve was last seen, while looking for them');
         expect(describeDistanceColumn(resolveDistanceOrigin(NEAR_ME, me({ status: 'locating', live: undefined, last: undefined })), 'Steve')).toContain('spawn (0, 0), while looking for Steve');
     });

@@ -32,6 +32,11 @@ describe('getResultsCenter', () => {
         expect(getResultsCenter(view([], { nearby }), 'the_nether')).toEqual({ tileX: 1, tileZ: 0 });
         expect(getResultsCenter(view([], { nearby }), 'overworld')).toEqual({ tileX: 8, tileZ: 0 });
     });
+
+    test('leaves the Nearby circle out of the End', () => {
+        const nearby = { origin: { x: 4096, z: 0, world: 'overworld', kind: 'live' as const }, radius: 1024 };
+        expect(getResultsCenter(view([shop(-1024, 0, 'world_the_end')], { nearby }), 'the_end')).toEqual({ tileX: -2, tileZ: 0 });
+    });
 });
 
 describe('describeResults', () => {

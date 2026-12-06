@@ -5,14 +5,15 @@
  * about once a second; every handed-on position re-runs the search, so a
  * position is only passed on when it moved at least `minMoveBlocks` and at
  * most once per `updateMs` (the latest one follows when that time is up).
- * Joining, leaving and changing worlds are passed on at once. Loaded on
+ * Joining, leaving and changing worlds are passed on at once; a player in
+ * the End counts as having no position (ADR-041). Loaded on
  * demand with the player feed, never with the maps or Leaflet.
  *
  * @module map/my-position-tracker
  */
 
 import { calculateRouteDistance } from '../routing/route-optimizer.js';
-import type { KnownPosition } from '../search/nearby.js';
+import { isEndWorld, type KnownPosition } from '../search/nearby.js';
 import type { Player } from '../types.js';
 import { getSharedPlayerFeed, type PlayerFeed } from './player-feed.js';
 import { getPlayerWorld } from './players.js';
@@ -28,6 +29,8 @@ export interface PositionThrottle {
 /** What the tracker reports */
 export interface MyPositionSink {
     readonly online: (position: KnownPosition) => void;
+    /** The player is in the End: no position there is any use as an origin */
+    readonly inEnd: () => void;
     readonly offline: () => void;
 }
 
@@ -90,7 +93,10 @@ export function createMyPositionTracker(options: MyPositionTrackerOptions): MyPo
     let latest: readonly Player[] | undefined;
     let handedOn: KnownPosition | undefined;
     let handedOnAt = 0;
-    let wasOnline: boolean | undefined;
+    /** What the tracker last told its sink */
+    type ReportedState = 'online' | 'in-end' | 'offline';
+    /** What the sink heard last; undefined before the first list (or after a new name) */
+    let reported: ReportedState | undefined;
     let pending: KnownPosition | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -100,24 +106,33 @@ export function createMyPositionTracker(options: MyPositionTrackerOptions): MyPo
         pending = undefined;
         handedOn = position;
         handedOnAt = now();
-        wasOnline = true;
+        reported = 'online';
         sink.online(position);
+    }
+
+    /**
+     * Report a state without a usable position, once, dropping a position still waiting
+     * @param state - Not on the server, or in the End
+     */
+    function reportNoPosition(state: 'in-end' | 'offline'): void {
+        clearTimeout(timer);
+        timer = undefined;
+        pending = undefined;
+        handedOn = undefined;
+        if (reported === state) { return; }
+        reported = state;
+        if (state === 'in-end') { sink.inEnd(); } else { sink.offline(); }
     }
 
     function evaluate(): void {
         if (!latest) { return; }
         const position = findPlayerPosition(latest, options.getName(), now());
-        if (!position) {
-            clearTimeout(timer);
-            timer = undefined;
-            pending = undefined;
-            handedOn = undefined;
-            if (wasOnline !== false) { sink.offline(); }
-            wasOnline = false;
+        if (!position || isEndWorld(position.world)) {
+            reportNoPosition(position ? 'in-end' : 'offline');
             return;
         }
         const elapsed = now() - handedOnAt;
-        const decision = wasOnline === true ? decidePositionUpdate(handedOn, position, elapsed, throttle) : 'now';
+        const decision = reported === 'online' ? decidePositionUpdate(handedOn, position, elapsed, throttle) : 'now';
         if (decision === 'now') {
             handOn(position);
         } else if (decision === 'later') {
@@ -136,7 +151,7 @@ export function createMyPositionTracker(options: MyPositionTrackerOptions): MyPo
 
     return {
         nameChanged: () => {
-            wasOnline = undefined;
+            reported = undefined;
             handedOn = undefined;
             evaluate();
         },

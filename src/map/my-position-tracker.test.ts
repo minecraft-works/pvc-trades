@@ -54,6 +54,7 @@ describe('createMyPositionTracker', () => {
     };
     const online = vi.fn<(position: KnownPosition) => void>();
     const offline = vi.fn();
+    const inEnd = vi.fn();
     let name = 'Steve';
 
     beforeEach(() => {
@@ -61,13 +62,14 @@ describe('createMyPositionTracker', () => {
         vi.setSystemTime(0);
         online.mockClear();
         offline.mockClear();
+        inEnd.mockClear();
         unsubscribe.mockClear();
         name = 'Steve';
     });
     afterEach(() => { vi.useRealTimers(); });
 
     const send = (...players: Player[]): void => { listener?.(players); };
-    const start = () => createMyPositionTracker({ feed, getName: () => name, sink: { online, offline }, throttle: THROTTLE });
+    const start = () => createMyPositionTracker({ feed, getName: () => name, sink: { online, offline, inEnd }, throttle: THROTTLE });
 
     test('hands on the first position at once, then at most one per interval, the latest when it is up', () => {
         const tracker = start();
@@ -101,6 +103,19 @@ describe('createMyPositionTracker', () => {
         name = 'alex';
         tracker.nameChanged();
         expect(online).toHaveBeenCalledWith({ x: 3, z: 4, world: 'overworld', at: 0 });
+    });
+
+    test('a player in the End has no position, once, until they come back', () => {
+        start();
+        send(player('Steve', 0, 0));
+        send(player('Steve', 50, 0));
+        send(player('Steve', 100, 0, 'world_the_end'));
+        send(player('Steve', 300, 0, 'world_the_end'));
+        vi.advanceTimersByTime(10_000);
+        expect(inEnd).toHaveBeenCalledOnce();
+        expect(online).toHaveBeenCalledTimes(1);
+        send(player('Steve', 10, 10));
+        expect(online).toHaveBeenLastCalledWith({ x: 10, z: 10, world: 'overworld', at: 10_000 });
     });
 
     test('leaving cancels a position still waiting for the interval', () => {
