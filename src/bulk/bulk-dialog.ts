@@ -30,7 +30,7 @@ import { toBaseUnit } from '../valuation/item-identity.js';
 import { getBlockOf } from '../valuation/rate-presentation.js';
 import { BASE_CURRENCY } from '../valuation/valuation-model.js';
 import { type AmountInput, amountTemplate } from './bulk-amount-view.js';
-import { payoutPickerTemplate, variantPickerTemplate } from './bulk-chips-view.js';
+import { fitPayoutRow, payoutPickerTemplate, variantPickerTemplate } from './bulk-chips-view.js';
 import { type BulkItem, getAmountUnits, parseBulkAmount, toItemCount } from './bulk-item.js';
 import { type BulkPlan, findItemTrades, planBulkPurchase } from './bulk-plan.js';
 import { needTemplate } from './bulk-plan-view.js';
@@ -157,6 +157,8 @@ interface View {
     readonly planned: AnyPlan;
     /** The amount field takes the focus (a fine pointer: a phone would open its keyboard over the plan) */
     readonly focusAmount: boolean;
+    /** The payout row: currencies it shows collapsed, and whether More is open */
+    readonly payoutRow: { readonly shown: number; readonly expanded: boolean };
 }
 
 /** What the dialog's controls do */
@@ -167,6 +169,8 @@ interface Handlers {
     readonly choose: (index: number) => void;
     /** Choose the currency to get paid in; undefined for any */
     readonly choosePayout: (payout: string | undefined) => void;
+    /** Show or hide the rest of the payout currencies */
+    readonly togglePayouts: () => void;
     readonly addToCart: () => void;
     readonly openShop: (trade: Trade) => void;
 }
@@ -247,7 +251,9 @@ function dialogTemplate(current: State, view: View, handlers: Handlers): Templat
             ${variantPickerTemplate(current.variants, current.index, handlers.choose)}
             ${hint ? html`<p class="dialog-hint bulk-hint">${hint}</p>` : nothing}
             ${amountTemplate(current, { units: getAmountUnits(item?.type ?? ''), autofocus: view.focusAmount, update: handlers.changed })}
-            ${view.planned.mode === 'sell' ? payoutPickerTemplate(view.planned.payouts, view.planned.payout, handlers.choosePayout) : nothing}
+            ${view.planned.mode === 'sell'
+                ? payoutPickerTemplate({ ...view.payoutRow, payouts: view.planned.payouts, chosen: view.planned.payout, choose: handlers.choosePayout, toggle: handlers.togglePayouts })
+                : nothing}
             <section class="bulk-plan" aria-label="Plan">${planTemplate(view, handlers.openShop)}</section>
         </div>
         ${footerTemplate(view, handlers.addToCart)}
@@ -310,6 +316,25 @@ function computePlan(input: PlanInput): AnyPlan {
     return { mode: 'buy', plan: planBulkPurchase([order], trades, createCurrencyConverter(rates, reference), options) };
 }
 
+/**
+ * Draw the dialog, with as many payout currencies in one row as fit
+ * @param input - The inputs, the plan, whether More is open and what the controls do
+ * @param input.current - The inputs
+ * @param input.planned - The plan
+ * @param input.expanded - More was pressed in the payout row
+ * @param input.handlers - What the controls do
+ */
+function drawDialog(input: { readonly current: State; readonly planned: AnyPlan; readonly expanded: boolean; readonly handlers: Handlers }): void {
+    const { current, planned, expanded, handlers } = input;
+    const variant = current.variants[current.index];
+    if (!variant) { return; }
+    const amount = toItemCount(parseBulkAmount(current.amount), current.unit, variant.item.type);
+    const focusAmount = globalThis.matchMedia('(pointer: fine)').matches;
+    fitPayoutRow(getDialogElement(), (shown) => {
+        render(dialogTemplate(current, { amount, focusAmount, planned, payoutRow: { shown, expanded }, title: variant.title }, handlers), getDialogElement());
+    });
+}
+
 const sameVariants = (a: readonly BulkVariant[], b: readonly BulkVariant[]): boolean =>
     a.length === b.length && a.every((variant, index) => variant.key === b[index]?.key);
 
@@ -333,6 +358,8 @@ function unitFor(item: BulkItem | undefined, unit?: AmountInput['unit']): Amount
 export function createBulkDialog(deps: BulkDialogDeps): BulkDialog {
     let state: State | undefined;
     let planned: AnyPlan | undefined;
+    /** More was pressed in the payout row */
+    let payoutsExpanded = false;
     let announceTimer: ReturnType<typeof setTimeout> | undefined;
     /** The item's trades (sellers or buyers), found once per item, mode and set of trades */
     let itemTrades: { readonly all: readonly Trade[]; readonly id: string; readonly trades: readonly Trade[] } | undefined;
@@ -358,7 +385,13 @@ export function createBulkDialog(deps: BulkDialogDeps): BulkDialog {
             state.index = index;
             state.unit = unitFor(state.variants[index]?.item, state.unit);
             state.payout = undefined;
+            payoutsExpanded = false;
             handlers.changed();
+        },
+        togglePayouts: () => {
+            payoutsExpanded = !payoutsExpanded;
+            draw();
+            getDialogElement().querySelector<HTMLElement>('.bulk-chip-more')?.focus();
         },
         choosePayout: (payout) => {
             if (!state) { return; }
@@ -373,9 +406,12 @@ export function createBulkDialog(deps: BulkDialogDeps): BulkDialog {
         const variant = state?.variants[state.index];
         if (!state || !variant) { return; }
         planned = computePlan({ deps, variant, current: state, trades: getItemTrades(state.mode, variant) });
-        const amount = toItemCount(parseBulkAmount(state.amount), state.unit, variant.item.type);
-        const focusAmount = globalThis.matchMedia('(pointer: fine)').matches;
-        render(dialogTemplate(state, { amount, focusAmount, planned, title: variant.title }, handlers), getDialogElement());
+        draw();
+    }
+
+    /** Draw the current plan, the payout row fitted to one row */
+    function draw(): void {
+        if (state && planned) { drawDialog({ handlers, planned, current: state, expanded: payoutsExpanded }); }
     }
 
     function announce(): void {
@@ -389,9 +425,12 @@ export function createBulkDialog(deps: BulkDialogDeps): BulkDialog {
     function open(request: BulkRequest): void {
         const same = state !== undefined && state.mode === request.mode && sameVariants(state.variants, request.variants);
         state = same && state ? state : { ...request, index: 0, payout: undefined, amount: '1', unit: unitFor(request.variants[0]?.item), announcement: '' };
+        if (!same) { payoutsExpanded = false; }
         state.announcement = '';
         clearTimeout(announceTimer);
         openDialog(getDialogElement(), update);
+        // Measured again now that the dialog is open
+        draw();
         if (document.activeElement instanceof HTMLInputElement && document.activeElement.id === 'bulk-amount') { document.activeElement.select(); }
     }
 

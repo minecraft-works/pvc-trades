@@ -107,8 +107,29 @@
     font-size: 0.75rem;
 }
 
-.bulk-payout .bulk-chips {
+/* One row, never scrolled: the currencies that fit, More and Any last
+   (fitPayoutRow); More shows the rest, wrapping. The radio group is laid
+   out as part of the row, so More can sit between its chips. */
+.bulk-payout-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
     margin-bottom: 8px;
+    padding: 2px;
+}
+
+.bulk-payout-chips > .bulk-chips {
+    display: contents;
+}
+
+.bulk-chip.bulk-chip-more {
+    order: 1;
+    border-style: dashed;
+    color: var(--color-text-muted);
+}
+
+.bulk-payout-chips [data-any] {
+    order: 2;
 }
 
 /* The stepper and the units share a row down to a 360px phone, and wrap below */

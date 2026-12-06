@@ -84,7 +84,7 @@ Given('shops sell golden carrots in lots of different sizes, one with a full che
     ]);
 });
 
-Given('shops buy diamonds for emeralds, one with a full chest, one that wants dirt too, and one for inactivity tickets', async ({ page }) => {
+Given('shops buy diamonds for emeralds, one with a full chest, one that wants dirt too, and others for inactivity tickets, gold, iron and netherite', async ({ page }) => {
     await openWithShops(page, [
         shop({ name: 'Diamond buyer', index: 1, gives: [1, 'EMERALD_BLOCK'], takes: [1, 'DIAMOND'], stock: 40 }),
         shop({ name: 'Diamond buyer', index: 2, gives: [8, 'EMERALD'], takes: [1, 'DIAMOND'], stock: 100 }),
@@ -95,6 +95,10 @@ Given('shops buy diamonds for emeralds, one with a full chest, one that wants di
         shop({ name: 'Elytra shop', index: 5, gives: [1, 'ELYTRA'], takes: [20, 'DIAMOND'], stock: 3 }),
         // Pays in an admin currency: a payout of its own
         shop({ name: 'Diamond buyer', index: 6, gives: { type: 'PAPER', name: 'Inactivity Ticket', amount: 1 }, takes: [1, 'DIAMOND'], stock: 30 }),
+        // One buyer each: more currencies than the payout row shows at once
+        shop({ name: 'Diamond buyer', index: 7, gives: [2, 'GOLD_INGOT'], takes: [1, 'DIAMOND'], stock: 10 }),
+        shop({ name: 'Diamond buyer', index: 8, gives: [1, 'IRON_BLOCK'], takes: [1, 'DIAMOND'], stock: 10 }),
+        shop({ name: 'Diamond buyer', index: 9, gives: [1, 'NETHERITE_INGOT'], takes: [64, 'DIAMOND'], stock: 2 }),
     ]);
 });
 
@@ -153,14 +157,37 @@ Then('the bulk dialog offers the items {string} with the first chosen', async ({
     await expect(items.first()).toHaveAttribute('aria-checked', 'true');
 });
 
-Then('the bulk dialog pays in {string} of {string}', async ({ page }, chosen: string, names: string) => {
-    const chips = dialog(page).getByRole('radiogroup', { name: 'Get paid in' }).getByRole('radio');
+const payoutChips = (page: Page): Locator => dialog(page).getByRole('radiogroup', { name: 'Get paid in' }).getByRole('radio');
+const moreCurrencies = (page: Page): Locator => dialog(page).locator('.bulk-chip-more');
+
+Then('the bulk dialog gets paid in {string}', async ({ page }, name: string) => {
+    await expect(payoutChips(page).and(page.getByRole('radio', { name, exact: true }))).toHaveAttribute('aria-checked', 'true');
+});
+
+Then('the payout chips fit in one row, with more currencies and {string} last', async ({ page }, last: string) => {
+    await expect(payoutChips(page).last()).toHaveAccessibleName(last);
+    await expect(moreCurrencies(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(moreCurrencies(page)).toHaveAccessibleName(/^More currencies \(\d+\)$/);
+    const tops = await dialog(page).locator('.bulk-payout-chips .bulk-chip').evaluateAll(chips => chips.map(chip => chip.getBoundingClientRect().top));
+    expect(new Set(tops).size).toBe(1);
+});
+
+When('I show more currencies', async ({ page }) => {
+    await moreCurrencies(page).click();
+    await expect(moreCurrencies(page)).toHaveAttribute('aria-expanded', 'true');
+});
+
+When('I show fewer currencies', async ({ page }) => {
+    await moreCurrencies(page).click();
+    await expect(moreCurrencies(page)).toHaveAttribute('aria-expanded', 'false');
+});
+
+Then('the payout chips are {string}', async ({ page }, names: string) => {
     const labels = names.split('; ');
-    await expect(chips).toHaveCount(labels.length);
+    await expect(payoutChips(page)).toHaveCount(labels.length);
     for (const [index, label] of labels.entries()) {
-        await expect(chips.nth(index)).toHaveAccessibleName(label);
+        await expect(payoutChips(page).nth(index)).toHaveAccessibleName(label);
     }
-    await expect(dialog(page).getByRole('radio', { name: chosen, exact: true })).toHaveAttribute('aria-checked', 'true');
 });
 
 When('I choose to get paid in {string}', async ({ page }, name: string) => {

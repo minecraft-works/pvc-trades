@@ -4,8 +4,8 @@ import { processTrade } from '../library.js';
 import { blockConversionsStore } from '../stores/index.js';
 import type { Item, Trade } from '../types.js';
 import type { CurrencyConverter } from './bulk-rates.js';
-import { type BulkSalePlan, planBulkSale } from './bulk-sell.js';
-import { describeLeftover, describeNoSale, describeSaleAnnouncement, describeSaleShop, describeSaleSkipped, describeSaleTotal, summarizeSale } from './bulk-sell-summary.js';
+import { type BulkSalePlan, type PayoutCurrency, planBulkSale } from './bulk-sell.js';
+import { describeLeftover, describeNoSale, describeSaleAnnouncement, describeSaleShop, describeSaleSkipped, describeSaleTotal, pickShownPayouts, summarizeSale } from './bulk-sell-summary.js';
 import { groupByShop } from './bulk-summary.js';
 
 beforeAll(() => {
@@ -85,6 +85,25 @@ describe('the sale footer', () => {
     test('says when every buyer takes more than offered', () => {
         const stacks = buyer(item(1, 'EMERALD'), item(64, 'GOLDEN_CARROT'), 100);
         expect(describeNoSale(sell(10, [stacks]), 'Golden carrot')).toBe('Buyers take at least 64 at a time.');
+    });
+});
+
+const names = (shown: readonly PayoutCurrency[]): readonly string[] => shown.map(({ name }) => name);
+
+describe('pickShownPayouts', () => {
+    const payouts = ['Emerald', 'Iron ingot', 'Gold ingot', 'Bb coin', 'Inactivity ticket'].map((name): PayoutCurrency => ({ name, label: name, buyers: 1, core: true }));
+
+    test('shows the first ones that fit, all of them when expanded or when they all fit', () => {
+        expect(names(pickShownPayouts(payouts, 'Emerald', 3, false))).toEqual(['Emerald', 'Iron ingot', 'Gold ingot']);
+        expect(names(pickShownPayouts(payouts, undefined, 3, false))).toEqual(['Emerald', 'Iron ingot', 'Gold ingot']);
+        expect(pickShownPayouts(payouts, 'Emerald', 3, true)).toEqual(payouts);
+        expect(pickShownPayouts(payouts, 'Emerald', 5, false)).toEqual(payouts);
+    });
+
+    test('keeps the chosen currency in view, in the last place, when it is further down', () => {
+        expect(names(pickShownPayouts(payouts, 'Inactivity ticket', 3, false))).toEqual(['Emerald', 'Iron ingot', 'Inactivity ticket']);
+        expect(names(pickShownPayouts(payouts, 'Bb coin', 1, false))).toEqual(['Bb coin']);
+        expect(names(pickShownPayouts(payouts, 'Emerald', 0, false))).toEqual(['Emerald']);
     });
 });
 
