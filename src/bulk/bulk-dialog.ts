@@ -9,7 +9,9 @@
  * shop, and the footer sums it up next to "Add to cart", which sets the
  * cart quantities so the Route tab can plan the trip. Offers in different
  * currencies are ranked in the one most of them use; each row and the total
- * keep their own.
+ * keep their own. A sale is planned in one currency to get paid in, the
+ * one most buyers pay in unless another is picked (bulk-chips-view.ts), so
+ * its amounts are exact; "Any currency" compares them at the rates.
  *
  * @module bulk/bulk-dialog
  */
@@ -28,15 +30,15 @@ import { toBaseUnit } from '../valuation/item-identity.js';
 import { getBlockOf } from '../valuation/rate-presentation.js';
 import { BASE_CURRENCY } from '../valuation/valuation-model.js';
 import { type AmountInput, amountTemplate } from './bulk-amount-view.js';
+import { payoutPickerTemplate, variantPickerTemplate } from './bulk-chips-view.js';
 import { type BulkItem, getAmountUnits, parseBulkAmount, toItemCount } from './bulk-item.js';
 import { type BulkPlan, findItemTrades, planBulkPurchase } from './bulk-plan.js';
 import { needTemplate } from './bulk-plan-view.js';
 import { createCurrencyConverter, NO_RATES, rankPayoutCurrencies, rankReferenceCurrencies, type RateSource } from './bulk-rates.js';
-import { type BulkSalePlan, findItemBuyers, planBulkSale } from './bulk-sell.js';
+import { type BulkSalePlan, findItemBuyers, findPayoutCurrencies, type PayoutCurrency, planBulkSale } from './bulk-sell.js';
 import { describeSaleAnnouncement, describeSaleTotal, summarizeSale } from './bulk-sell-summary.js';
 import { saleTemplate } from './bulk-sell-view.js';
 import { type BulkItemTitle, describeAnnouncement, describePlanTotal, summarizeNeed } from './bulk-summary.js';
-import { variantPickerTemplate } from './bulk-variant-view.js';
 import type { BulkVariant } from './bulk-variants.js';
 
 const DIALOG_ID = 'bulk-dialog';
@@ -57,6 +59,8 @@ export interface BulkDialogDeps {
     readonly getRates: () => RateSource | undefined;
     /** What counts as money (`createCurrencyTest`): offers paid (or buyers paying) in goods are only used when nothing else is there */
     readonly isCurrency: (item: Readonly<Item>) => boolean;
+    /** Core currencies in base units (`getCoreCurrencies()`): the default payout on a tie */
+    readonly coreCurrencies: readonly string[];
     /** Open the cart on its Route tab */
     readonly showRoute: () => void;
     /** Show a shop on the map, over the dialog */
@@ -81,12 +85,29 @@ interface State extends AmountInput {
     readonly variants: readonly BulkVariant[];
     /** The chosen variant */
     index: number;
+    /** When selling: the currency picked to get paid in, {@link ANY_CURRENCY}, or undefined for the default */
+    payout: string | undefined;
     /** What the live region last said */
     announcement: string;
 }
 
-/** A buy or a sale plan */
-type AnyPlan = { readonly mode: 'buy'; readonly plan: BulkPlan } | { readonly mode: 'sell'; readonly plan: BulkSalePlan };
+/** A sale planned in any currency, at the exchange rates */
+const ANY_CURRENCY = '*';
+
+/** A buy or a sale plan; a sale with the currencies to get paid in and the chosen one (undefined: any) */
+type AnyPlan = { readonly mode: 'buy'; readonly plan: BulkPlan }
+    | { readonly mode: 'sell'; readonly plan: BulkSalePlan; readonly payouts: readonly PayoutCurrency[]; readonly payout: string | undefined };
+
+/**
+ * The currency a sale is paid in: the one picked, else the one most buyers pay in
+ * @param choice - What was picked: a currency, {@link ANY_CURRENCY} or nothing
+ * @param payouts - The currencies the buyers pay in, default first
+ * @returns Valuation name, or undefined for any currency (also when no buyer pays money)
+ */
+function resolvePayout(choice: string | undefined, payouts: readonly PayoutCurrency[]): string | undefined {
+    if (choice === ANY_CURRENCY) { return undefined; }
+    return payouts.find(payout => payout.name === choice)?.name ?? payouts[0]?.name;
+}
 
 const TITLES: Readonly<Record<BulkMode, string>> = { buy: 'Buy in bulk', sell: 'Sell in bulk' };
 
@@ -144,6 +165,8 @@ interface Handlers {
     readonly changed: () => void;
     /** Choose another item */
     readonly choose: (index: number) => void;
+    /** Choose the currency to get paid in; undefined for any */
+    readonly choosePayout: (payout: string | undefined) => void;
     readonly addToCart: () => void;
     readonly openShop: (trade: Trade) => void;
 }
@@ -224,6 +247,7 @@ function dialogTemplate(current: State, view: View, handlers: Handlers): Templat
             ${variantPickerTemplate(current.variants, current.index, handlers.choose)}
             ${hint ? html`<p class="dialog-hint bulk-hint">${hint}</p>` : nothing}
             ${amountTemplate(current, { units: getAmountUnits(item?.type ?? ''), autofocus: view.focusAmount, update: handlers.changed })}
+            ${view.planned.mode === 'sell' ? payoutPickerTemplate(view.planned.payouts, view.planned.payout, handlers.choosePayout) : nothing}
             <section class="bulk-plan" aria-label="Plan">${planTemplate(view, handlers.openShop)}</section>
         </div>
         ${footerTemplate(view, handlers.addToCart)}
@@ -251,6 +275,39 @@ function addPlanToCart(planned: AnyPlan, showRoute: () => void): void {
         message: `Added ${lines.length} ${lines.length === 1 ? 'trade' : 'trades'} to the cart (${purchases} ${purchases === 1 ? 'purchase' : 'purchases'})`,
         action: { label: 'Show route', run: showRoute },
     });
+}
+
+/** What a plan is made from */
+interface PlanInput {
+    readonly deps: BulkDialogDeps;
+    readonly current: State;
+    readonly variant: BulkVariant;
+    /** The item's sellers (buying) or buyers (selling) */
+    readonly trades: readonly Trade[];
+}
+
+/**
+ * Plan the dialog's inputs: buying, or selling in the payout currency
+ * @param input - The inputs, the chosen item and its trades
+ * @returns The plan
+ */
+function computePlan(input: PlanInput): AnyPlan {
+    const { deps, current, variant, trades } = input;
+    const rates = deps.getRates() ?? NO_RATES;
+    const usable = trades.filter(trade => isTradable(trade) && !deps.isHidden(trade));
+    const amount = toItemCount(parseBulkAmount(current.amount), current.unit, variant.item.type);
+    const order = { amount, item: variant.item.name, stack: variant.item.stack };
+    const options = { isHidden: deps.isHidden, isCurrency: deps.isCurrency };
+    // Offers in different currencies are ranked in the one most of them are paid (or pay) in
+    if (current.mode === 'sell') {
+        const payouts = findPayoutCurrencies(order, trades, { ...options, core: deps.coreCurrencies });
+        const payout = resolvePayout(current.payout, payouts);
+        // Paid in one currency, the amounts stay exact; in any, they are compared at the rates
+        const [reference = BASE_CURRENCY] = payout === undefined ? rankPayoutCurrencies(usable, rates) : [payout];
+        return { payouts, payout, mode: 'sell', plan: planBulkSale(order, trades, createCurrencyConverter(rates, reference), { ...options, payout }) };
+    }
+    const [reference = BASE_CURRENCY] = rankReferenceCurrencies(usable, rates);
+    return { mode: 'buy', plan: planBulkPurchase([order], trades, createCurrencyConverter(rates, reference), options) };
 }
 
 const sameVariants = (a: readonly BulkVariant[], b: readonly BulkVariant[]): boolean =>
@@ -300,32 +357,22 @@ export function createBulkDialog(deps: BulkDialogDeps): BulkDialog {
             if (!state || index === state.index) { return; }
             state.index = index;
             state.unit = unitFor(state.variants[index]?.item, state.unit);
+            state.payout = undefined;
+            handlers.changed();
+        },
+        choosePayout: (payout) => {
+            if (!state) { return; }
+            state.payout = payout ?? ANY_CURRENCY;
             handlers.changed();
         },
         addToCart: () => { if (planned) { addPlanToCart(planned, deps.showRoute); } },
         openShop: deps.openShop,
     };
 
-    function computePlan(current: State, variant: BulkVariant): AnyPlan {
-        const rates = deps.getRates() ?? NO_RATES;
-        const trades = getItemTrades(current.mode, variant);
-        const usable = trades.filter(trade => isTradable(trade) && !deps.isHidden(trade));
-        const amount = toItemCount(parseBulkAmount(current.amount), current.unit, variant.item.type);
-        const order = { amount, item: variant.item.name, stack: variant.item.stack };
-        const options = { isHidden: deps.isHidden, isCurrency: deps.isCurrency };
-        // Offers in different currencies are ranked in the one most of them are paid (or pay) in
-        if (current.mode === 'sell') {
-            const [reference = BASE_CURRENCY] = rankPayoutCurrencies(usable, rates);
-            return { mode: 'sell', plan: planBulkSale(order, trades, createCurrencyConverter(rates, reference), options) };
-        }
-        const [reference = BASE_CURRENCY] = rankReferenceCurrencies(usable, rates);
-        return { mode: 'buy', plan: planBulkPurchase([order], trades, createCurrencyConverter(rates, reference), options) };
-    }
-
     function update(): void {
         const variant = state?.variants[state.index];
         if (!state || !variant) { return; }
-        planned = computePlan(state, variant);
+        planned = computePlan({ deps, variant, current: state, trades: getItemTrades(state.mode, variant) });
         const amount = toItemCount(parseBulkAmount(state.amount), state.unit, variant.item.type);
         const focusAmount = globalThis.matchMedia('(pointer: fine)').matches;
         render(dialogTemplate(state, { amount, focusAmount, planned, title: variant.title }, handlers), getDialogElement());
@@ -341,7 +388,7 @@ export function createBulkDialog(deps: BulkDialogDeps): BulkDialog {
 
     function open(request: BulkRequest): void {
         const same = state !== undefined && state.mode === request.mode && sameVariants(state.variants, request.variants);
-        state = same && state ? state : { ...request, index: 0, amount: '1', unit: unitFor(request.variants[0]?.item), announcement: '' };
+        state = same && state ? state : { ...request, index: 0, payout: undefined, amount: '1', unit: unitFor(request.variants[0]?.item), announcement: '' };
         state.announcement = '';
         clearTimeout(announceTimer);
         openDialog(getDialogElement(), update);

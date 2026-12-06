@@ -40,8 +40,8 @@
     margin-bottom: 8px;
 }
 
-/* The items a search named: two rows of chips at most, the rest scrolls */
-.bulk-variants {
+/* Chips: the items a search named, or the currency to get paid in; two rows at most, the rest scrolls */
+.bulk-chips {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
@@ -51,7 +51,7 @@
     overflow-y: auto;
 }
 
-.bulk-variant {
+.bulk-chip {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -66,33 +66,49 @@
     cursor: pointer;
 }
 
-.bulk-variant:hover {
+.bulk-chip:hover {
     background: var(--color-bg-hover);
 }
 
-.bulk-variant[aria-checked="true"] {
+.bulk-chip[aria-checked="true"] {
     border-color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 22%, transparent);
     color: var(--color-accent);
     font-weight: 600;
 }
 
-.bulk-variant-name {
+.bulk-chip-name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.bulk-variant-enchants,
-.bulk-variant-count {
+.bulk-chip-badge,
+.bulk-chip-count {
     color: var(--color-text-muted);
     font-size: 0.7rem;
     font-weight: 400;
     white-space: nowrap;
 }
 
-.bulk-variant-count {
+.bulk-chip-count {
     font-variant-numeric: tabular-nums;
+}
+
+/* "Get paid in" over its chips, between the amount and the plan */
+.bulk-payout {
+    margin-bottom: 4px;
+}
+
+.bulk-chips-label {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+}
+
+.bulk-payout .bulk-chips {
+    margin-bottom: 8px;
 }
 
 /* The stepper and the units share a row down to a 360px phone, and wrap below */

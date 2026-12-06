@@ -4,7 +4,7 @@ Feature: Sell in bulk
   So that the app finds the shops that pay the most for it and fills my cart for the route
 
   Background:
-    Given shops buy diamonds for emeralds, one with a full chest and one that wants dirt too
+    Given shops buy diamonds for emeralds, one with a full chest, one that wants dirt too, and one for inactivity tickets
 
   @bulk
   Scenario: Sell two stacks from the Paying field and put the sales in the cart
@@ -12,6 +12,7 @@ Feature: Sell in bulk
     And I open "Sell in bulk" from the Paying field
     Then the bulk sell dialog is titled "Diamond"
     And the bulk dialog offers no choice of items
+    And the bulk dialog pays in "Emerald, 2 buyers" of "Emerald, 2 buyers; Inactivity ticket, 1 buyer; Any currency"
     When I tap "More" in the bulk buy dialog
     Then the bulk buy amount is 2 stacks, "= 128 items"
     And the plan sells to "Diamond buyer 1" for "+ 40 Emerald block", "40 × 1"
@@ -22,6 +23,18 @@ Feature: Sell in bulk
     Then the cart holds the trade "1 Emerald block for 1 Diamond" 40 times
     And the cart holds the trade "8 Emerald for 1 Diamond" 88 times
     And the bulk buy dialog should be closed
+
+  @bulk
+  Scenario: Get paid in another currency
+    When I search for "diamond" in the give field
+    And I open "Sell in bulk" from the Paying field
+    And I choose to get paid in "Inactivity ticket, 1 buyer"
+    Then the plan sells to "Diamond buyer 6" for "+ 30 Inactivity ticket", "30 × 1"
+    And the bulk buy footer reads "Sell 30 Diamond · 1 shop" for "+ 30 Inactivity ticket"
+    And the bulk buy warns "No buyer for 34 left"
+    When I choose to get paid in "Emerald, 2 buyers"
+    Then the plan sells to "Diamond buyer 1" for "+ 40 Emerald block", "40 × 1"
+    And the bulk buy footer reads "Sell 64 Diamond · 2 shops" for "+ 61 Emerald block + 3 Emerald"
 
   @bulk
   Scenario: Say what is left when the buyers run out

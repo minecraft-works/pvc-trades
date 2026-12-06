@@ -40,6 +40,7 @@ export async function createAppBulkDialog(app: App): Promise<AppBulkDialog> {
         getRates: () => getRestoredValuation(app.dataLoader.getPriceTables()),
         // The core currencies are read with the first shop data, before a field has results
         isCurrency: createCurrencyTest(getCoreCurrencies()),
+        coreCurrencies: getCoreCurrencies(),
         showRoute: () => {
             openCartDialog(app, false);
             switchTab(app, 'navigate');

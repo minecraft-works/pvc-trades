@@ -84,7 +84,7 @@ Given('shops sell golden carrots in lots of different sizes, one with a full che
     ]);
 });
 
-Given('shops buy diamonds for emeralds, one with a full chest and one that wants dirt too', async ({ page }) => {
+Given('shops buy diamonds for emeralds, one with a full chest, one that wants dirt too, and one for inactivity tickets', async ({ page }) => {
     await openWithShops(page, [
         shop({ name: 'Diamond buyer', index: 1, gives: [1, 'EMERALD_BLOCK'], takes: [1, 'DIAMOND'], stock: 40 }),
         shop({ name: 'Diamond buyer', index: 2, gives: [8, 'EMERALD'], takes: [1, 'DIAMOND'], stock: 100 }),
@@ -93,6 +93,8 @@ Given('shops buy diamonds for emeralds, one with a full chest and one that wants
         shop({ name: 'Diamond buyer', index: 4, gives: [64, 'EMERALD'], takes: [1, 'DIAMOND'], alsoTakes: [1, 'DIRT'], stock: 10 }),
         // Sells an elytra for diamonds: no buyer of diamonds, and not counted as one
         shop({ name: 'Elytra shop', index: 5, gives: [1, 'ELYTRA'], takes: [20, 'DIAMOND'], stock: 3 }),
+        // Pays in an admin currency: a payout of its own
+        shop({ name: 'Diamond buyer', index: 6, gives: { type: 'PAPER', name: 'Inactivity Ticket', amount: 1 }, takes: [1, 'DIAMOND'], stock: 30 }),
     ]);
 });
 
@@ -149,6 +151,22 @@ Then('the bulk dialog offers the items {string} with the first chosen', async ({
         await expect(items.nth(index)).toHaveAccessibleName(label);
     }
     await expect(items.first()).toHaveAttribute('aria-checked', 'true');
+});
+
+Then('the bulk dialog pays in {string} of {string}', async ({ page }, chosen: string, names: string) => {
+    const chips = dialog(page).getByRole('radiogroup', { name: 'Get paid in' }).getByRole('radio');
+    const labels = names.split('; ');
+    await expect(chips).toHaveCount(labels.length);
+    for (const [index, label] of labels.entries()) {
+        await expect(chips.nth(index)).toHaveAccessibleName(label);
+    }
+    await expect(dialog(page).getByRole('radio', { name: chosen, exact: true })).toHaveAttribute('aria-checked', 'true');
+});
+
+When('I choose to get paid in {string}', async ({ page }, name: string) => {
+    const chip = dialog(page).getByRole('radiogroup', { name: 'Get paid in' }).getByRole('radio', { name, exact: true });
+    await chip.click();
+    await expect(chip).toHaveAttribute('aria-checked', 'true');
 });
 
 When('I choose the item {string} with the arrow keys', async ({ page }, name: string) => {

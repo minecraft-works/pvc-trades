@@ -184,7 +184,7 @@ const BUTTONS: HelpGroup = {
         },
         {
             sample: html`${typed('diamond')}${muted(BULK_ICON)}`, name: 'Bulk button in Paying', caption: 'Sell in bulk',
-            more: 'In Paying: how many you have. The shops that pay the most for it first, within what each can pay, then Add to cart.',
+            more: 'In Paying: how many you have. The shops that pay the most for it first, in the currency you get paid in (most buyers\' by default), within what each can pay, then Add to cart.',
         },
         {
             sample: muted(MAP_ICON), name: 'Map button', caption: 'Map of these results',

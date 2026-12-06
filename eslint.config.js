@@ -392,7 +392,7 @@ export default tseslint.config(
             'src/bulk/bulk-amount-view.ts',
             'src/bulk/bulk-plan-view.ts',
             'src/bulk/bulk-sell-view.ts',
-            'src/bulk/bulk-variant-view.ts'
+            'src/bulk/bulk-chips-view.ts'
         ],
         rules: {
             'functional/immutable-data': 'off',
