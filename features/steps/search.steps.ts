@@ -49,6 +49,10 @@ When('I click the {string} column header again', async ({ page }, columnId: stri
     await header.click();
 });
 
+Then('the {string} column header should show {string}', async ({ page }, columnId: string, text: string) => {
+    await expect(page.locator(`#table-header [data-col="${columnId}"]`)).toHaveText(text);
+});
+
 When('I click the swap search button', async ({ page }) => {
     await page.locator('#swap-search').click();
 });

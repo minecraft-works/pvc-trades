@@ -4,7 +4,7 @@
  * @module search/sort-results
  */
 
-import { SORT } from '../constants.js';
+import { COLUMNS, SORT } from '../constants.js';
 import { getOverworldDistanceFromOrigin } from '../routing/route-optimizer.js';
 import { formatTradeCostNames, getTotalCostAmount } from '../trade-cost.js';
 import type { DeviationResult, FilterResult, SortColumn, SortDirection, Trade } from '../types.js';
@@ -116,4 +116,33 @@ export function sortResults(
         }
         return 0;
     });
+}
+
+/** A column's sort, and whether a click has already reversed it */
+export interface ColumnSort {
+    /** Its direction; undefined when the column is not sorted */
+    readonly direction: SortDirection | undefined;
+    readonly reversed: boolean;
+}
+
+/**
+ * What a click on a column header does: an unsorted column sorts in its
+ * natural direction (names A–Z, numbers high to low), a sorted one reverses,
+ * and a reversed one stops sorting. The default Deal sort counts as sorted,
+ * so the first click on it reverses it.
+ *
+ * @param column - Clicked column
+ * @param current - Its sort before the click
+ * @returns Its sort after the click
+ *
+ * @example
+ * getNextColumnSort('dev', { direction: 'asc', reversed: false }); // { direction: 'desc', reversed: true }
+ */
+export function getNextColumnSort(column: SortColumn, current: ColumnSort): ColumnSort {
+    if (current.direction === undefined) {
+        const startsAscending = column === COLUMNS.COST_NAME || column === COLUMNS.RESULT_NAME;
+        return { direction: startsAscending ? SORT.ASC : SORT.DESC, reversed: false };
+    }
+    if (current.reversed) { return { direction: undefined, reversed: false }; }
+    return { direction: current.direction === SORT.ASC ? SORT.DESC : SORT.ASC, reversed: true };
 }
