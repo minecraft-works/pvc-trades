@@ -13,8 +13,14 @@
  * Diamond for a Diamond block). Buyers that pay in goods are only used when
  * nobody pays money for the item.
  *
- * Each buyer's payout per trade is converted into one reference currency
- * and buyers are filled best paying per unit first, in whole trades within
+ * A sale is planned in one **payout currency** the player picks
+ * (`findPayoutCurrencies`: the currencies the item's buyers pay in, most
+ * buyers first): only buyers paying in it count, ranked by the exact amount
+ * they pay per unit. Exchange rates are no basis for a payout: on paper a
+ * shop paying iron blocks or tokens can win, though nobody selling diamonds
+ * wants iron. Without a payout currency ("Any currency"), each buyer's
+ * payout is converted into one reference currency, an estimate ("≈") across
+ * currencies. Buyers are filled best paying per unit first, in whole trades within
  * what the shop can pay: its stock, and its pile of the stack it pays with,
  * shared by its trades that pay the same (bulk-piles.ts); admin shops have
  * no limit (ADR-024). A trade takes its whole lot of the item, so the plan
@@ -24,6 +30,7 @@
  * @module bulk/bulk-sell
  */
 
+import { currencyDisplayName } from '../formatting.js';
 import { isTradable } from '../library.js';
 import { getTradeKey } from '../trade-key.js';
 import type { Item, Trade } from '../types.js';
@@ -35,6 +42,29 @@ import { convertCost, type CurrencyConverter } from './bulk-rates.js';
 
 /** Relative difference below which two payouts count as equal */
 const VALUE_TOLERANCE = 1e-9;
+
+/** How to plan a sale */
+export interface BulkSaleOptions extends BulkPlanOptions {
+    /**
+     * The currency to get paid in (valuation name, "Emerald" also for
+     * Emerald blocks): only buyers paying in it alone count, ranked by what
+     * they pay exactly. Without it, buyers in all currencies are compared at
+     * the exchange rates.
+     */
+    readonly payout?: string | undefined;
+}
+
+/** A currency the buyers of an item pay in */
+export interface PayoutCurrency {
+    /** Valuation name in base units, e.g. "Emerald" (Emerald blocks included) */
+    readonly name: string;
+    /** As the table names it, e.g. "Emerald", "Bb coin" */
+    readonly label: string;
+    /** Buyers paying in it */
+    readonly buyers: number;
+    /** A core currency (core_currencies.json), not a coin, token or certificate */
+    readonly core: boolean;
+}
 
 /** One buyer's trade in a sale plan */
 export interface BulkSaleLine {
@@ -149,6 +179,67 @@ interface BuyerSet {
     readonly goodsOnly: boolean;
 }
 
+/**
+ * The one currency a trade pays in, in base units
+ * @param trade - Trade
+ * @returns Valuation name ("Emerald" for Emerald blocks), or undefined for a mix or an item without a name
+ */
+function getPayoutName(trade: Readonly<Pick<Trade, 'resultItem'>>): string | undefined {
+    const paid = getItemComponents(trade.resultItem);
+    const [only] = paid ?? [];
+    return paid?.length === 1 ? only?.name : undefined;
+}
+
+/**
+ * Whether a trade pays in one currency alone
+ * @param trade - Trade
+ * @param payout - Valuation name of the currency, in any unit ("Emerald block" is "Emerald")
+ * @returns True when it pays in it and nothing else
+ */
+function paysIn(trade: Readonly<Pick<Trade, 'resultItem'>>, payout: string): boolean {
+    return getPayoutName(trade)?.toLowerCase() === toBaseUnit(payout, 1).name.toLowerCase();
+}
+
+/**
+ * The trades that take only the item, in stock, and do not just turn it
+ * into another form of itself (9 Diamond for a Diamond block is no sale)
+ * @param trades - Trades
+ * @param key - The item's identity
+ * @returns Those trades
+ */
+function findTaking(trades: readonly Trade[], key: string): readonly Trade[] {
+    return trades.filter(trade => trade.stock > 0 && getTakenUnits(trade, key) !== 0 && getSoldStack(trade.resultItem)?.key !== key);
+}
+
+/**
+ * The currencies the buyers of an item pay in, to choose the payout from:
+ * one entry per currency (its block and boxes included), with how many
+ * tradable buyers pay in it alone. The item itself and its other forms are
+ * never a payout, and neither is goods. Most buyers first; on a tie a core
+ * currency before a coin, token or certificate.
+ * @param sale - The item, named as a need is
+ * @param trades - All trades, or those that take the item (`findItemBuyers`)
+ * @param options - Hidden shops, what counts as money, and the core currencies (`getCoreCurrencies()`)
+ * @returns The currencies; the first is the default payout
+ *
+ * @example
+ * findPayoutCurrencies({ item: 'Diamond', amount: 0 }, trades, { isCurrency, core }); // [{ name: 'Emerald', buyers: 12, core: true, … }, …]
+ */
+export function findPayoutCurrencies(sale: Pick<BulkNeed, 'item' | 'stack'>, trades: readonly Trade[], options: BulkPlanOptions & { readonly core?: readonly string[] }): readonly PayoutCurrency[] {
+    const { isHidden, isCurrency } = options;
+    const key = getSaleKey(sale);
+    const core = new Set((options.core ?? []).map(name => toPlainKey(name)));
+    const counts = new Map<string, PayoutCurrency>();
+    for (const trade of findTaking(trades, key)) {
+        const name = isTradable(trade) && !isHidden?.(trade) && getTakenUnits(trade, key) !== 'mixed' && (isCurrency?.(trade.resultItem) ?? true) ? getPayoutName(trade) : undefined;
+        if (name === undefined) { continue; }
+        const id = name.toLowerCase();
+        const known = counts.get(id);
+        counts.set(id, known ? { ...known, buyers: known.buyers + 1 } : { name, label: currencyDisplayName(name), buyers: 1, core: core.has(toPlainKey(name)) });
+    }
+    return [...counts.values()].toSorted((a, b) => b.buyers - a.buyers || Number(b.core) - Number(a.core) || a.label.localeCompare(b.label));
+}
+
 /** What makes a trade a buyer */
 interface BuyerContext {
     readonly key: string;
@@ -189,9 +280,7 @@ function findBuyers(trades: readonly Trade[], context: Omit<BuyerContext, 'pileS
     const unpriced: Trade[] = [];
     let chestFull = 0;
     let mixedCost = 0;
-    const taking = trades.filter(trade => trade.stock > 0 && getTakenUnits(trade, context.key) !== 0
-        // Turning the item into another form of itself is no sale
-        && getSoldStack(trade.resultItem)?.key !== context.key);
+    const taking = findTaking(trades, context.key);
     const full = { ...context, pileSizes: getPileSizes(taking) };
     for (const trade of taking) {
         const units = getTakenUnits(trade, context.key);
@@ -288,8 +377,8 @@ function sumPayouts(lines: readonly BulkSaleLine[]): Pick<BulkSalePlan, 'totals'
  * Plan selling an amount of an item to the shops that pay the most for it
  * @param sale - The item (a plain one by valuation name, display name or Minecraft id, or an exact `stack`) and how many, in its units
  * @param trades - All trades, or those that take the item (`findItemBuyers`)
- * @param converter - Converter into the reference currency (bulk-rates.ts)
- * @param options - Trades to leave out, and what counts as money
+ * @param converter - Converter into the reference currency (bulk-rates.ts): the payout currency when there is one, so its amounts stay exact
+ * @param options - Trades to leave out, what counts as money, and the payout currency
  * @returns The plan: trades and how often, what is left over, and what it receives
  *
  * @example
@@ -297,9 +386,9 @@ function sumPayouts(lines: readonly BulkSaleLine[]): Pick<BulkSalePlan, 'totals'
  * plan.lines;    // [{ trade, purchases: 2, unitsPerPurchase: 64, … }]
  * plan.leftover; // 0
  */
-export function planBulkSale(sale: BulkNeed, trades: readonly Trade[], converter: CurrencyConverter, options: BulkPlanOptions = {}): BulkSalePlan {
-    const { isHidden, isCurrency } = options;
-    const usable = isHidden ? trades.filter(trade => !isHidden(trade)) : trades;
+export function planBulkSale(sale: BulkNeed, trades: readonly Trade[], converter: CurrencyConverter, options: BulkSaleOptions = {}): BulkSalePlan {
+    const { isHidden, isCurrency, payout } = options;
+    const usable = trades.filter(trade => !isHidden?.(trade) && (payout === undefined || paysIn(trade, payout)));
     const amount = Number.isFinite(sale.amount) ? Math.max(0, Math.ceil(sale.amount)) : 0;
     // An exact stack counts in stacks of itself; a plain item in base units (a Diamond block is 9 Diamond)
     const base = sale.stack === undefined ? toBaseUnit(toItemKey(sale.item), 1) : { name: sale.item, amount: 1 };

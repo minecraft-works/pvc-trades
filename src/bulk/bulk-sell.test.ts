@@ -6,12 +6,13 @@ import { blockConversionsStore } from '../stores/index.js';
 import type { Item, Trade } from '../types.js';
 import { getBulkItemOf } from './bulk-item.js';
 import { createCurrencyTest, type CurrencyConverter } from './bulk-rates.js';
-import { type BulkSalePlan, findItemBuyers, planBulkSale } from './bulk-sell.js';
+import { type BulkSalePlan, findItemBuyers, findPayoutCurrencies, planBulkSale } from './bulk-sell.js';
 
 beforeAll(() => {
     blockConversionsStore.set({
         'diamond block': { base: 'diamond', multiplier: 9 },
         'emerald block': { base: 'emerald', multiplier: 9 },
+        'iron block': { base: 'iron ingot', multiplier: 9 },
     });
 });
 
@@ -196,6 +197,56 @@ describe('planBulkSale', () => {
         const any = buyer({ pays: [1, 'EMERALD'], takes: [1, CARROT], stock: 10 });
         expect(sell(0, [any]).lines).toEqual([]);
         expect(sell(Number.NaN, [any])).toMatchObject({ offered: 0, leftover: 0 });
+    });
+});
+
+describe('payout currency', () => {
+    const SPONSOR_TOKEN: Item = { type: 'EMERALD', name: '<<Sponsor Token>>', amount: 1, lore: ['Use this token to sponsor'] };
+    const withIron = createCurrencyTest(['Diamond', 'Emerald', 'Iron ingot']);
+
+    test('offers the currencies the buyers pay in, most buyers first, a core currency first on a tie', () => {
+        const trades = [
+            buyer({ pays: [8, 'EMERALD'], takes: [1, 'DIAMOND'], stock: 10 }),
+            buyer({ pays: [1, 'EMERALD_BLOCK'], takes: [1, 'DIAMOND'], stock: 10 }),
+            buyer({ pays: SPONSOR_TOKEN, takes: [18, 'DIAMOND'], stock: 10 }),
+            buyer({ pays: [32, 'IRON_BLOCK'], takes: [1, 'DIAMOND'], stock: 10 }),
+            // Its own form, goods, a full chest and a hidden shop are no payout
+            buyer({ pays: [1, 'DIAMOND_BLOCK'], takes: [9, 'DIAMOND'], stock: 10 }),
+            buyer({ pays: [1, 'ELYTRA'], takes: [20, 'DIAMOND'], stock: 10 }),
+            { ...buyer({ pays: [64, 'GOLD_INGOT'], takes: [1, 'DIAMOND'], stock: 54 }), chestFull: true },
+            buyer({ pays: [64, 'GOLD_INGOT'], takes: [1, 'DIAMOND'], stock: 5, owner: 'Hidden' }),
+        ];
+        const payouts = findPayoutCurrencies({ item: 'Diamond' }, trades, {
+            isCurrency: withIron,
+            core: ['Diamond', 'Emerald', 'Iron ingot', 'Gold ingot'],
+            isHidden: trade => trade.shopOwner === 'Hidden',
+        });
+        expect(payouts.map(payout => [payout.name, payout.buyers, payout.core])).toEqual([
+            ['Emerald', 2, true],
+            ['Iron ingot', 1, true],
+            ['<<sponsor token>>', 1, false],
+        ]);
+        // Named as the table names the token
+        expect(payouts[2]?.label).toBe(trades[2]?.resultName);
+    });
+
+    test('within one payout currency, ranks by the exact amount paid per unit', () => {
+        const blocks = buyer({ pays: [1, 'EMERALD_BLOCK'], takes: [16, CARROT], stock: 1 });
+        const emeralds = buyer({ pays: [1, 'EMERALD'], takes: [2, CARROT], stock: 100 });
+        const coins = buyer({ pays: { type: 'SUNFLOWER', name: 'BB Coin', amount: 1 }, takes: [16, CARROT], stock: 10 });
+        const inEmerald = sell(32, [emeralds, coins, blocks], { payout: 'Emerald' });
+        expect(tradesOf(inEmerald)).toEqual([[blocks, 1], [emeralds, 8]]);
+        expect(inEmerald).toMatchObject({ estimated: false, totals: [{ name: 'Emerald', amount: 17 }], referenceTotal: 17 });
+        // A currency named by its block is the same payout
+        expect(tradesOf(sell(32, [emeralds, coins, blocks], { payout: 'Emerald block' }))).toEqual([[blocks, 1], [emeralds, 8]]);
+    });
+
+    test('in any currency, compares them at the exchange rates, estimates marked', () => {
+        const emeralds = buyer({ pays: [1, 'EMERALD'], takes: [2, CARROT], stock: 100 });
+        const coins = buyer({ pays: { type: 'SUNFLOWER', name: 'BB Coin', amount: 1 }, takes: [16, CARROT], stock: 1 });
+        const any = planBulkSale({ item: 'Golden carrot', amount: 32 }, [emeralds, coins], converter, { isCurrency: () => true });
+        expect(tradesOf(any)).toEqual([[coins, 1], [emeralds, 8]]);
+        expect(any).toMatchObject({ estimated: true, totals: [{ name: 'Bb coin', amount: 1 }, { name: 'Emerald', amount: 8 }] });
     });
 });
 
