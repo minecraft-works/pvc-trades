@@ -83,19 +83,68 @@ export function groupByShop(lines: readonly BulkPlanLine[]): readonly ShopLines[
     return [...shops.values()];
 }
 
+/** A shop as a plan row names it */
+export interface ShopName {
+    readonly name: string;
+    /** Muted under the name: the owner, or the coordinates of a shop without one; undefined when the name is the owner */
+    readonly detail: string | undefined;
+}
+
+type ShopIdentity = Readonly<Pick<Trade, 'shopName' | 'shopOwner' | 'x' | 'y' | 'z'>>;
+
+/**
+ * A shop's name and what goes under it: its owner, the coordinates when
+ * it has none, nothing when the owner is the only name it has
+ * @param trade - One of the shop's trades
+ * @returns Name and detail
+ */
+function nameShop(trade: ShopIdentity): ShopName {
+    const location = `${trade.x}, ${trade.y}, ${trade.z}`;
+    const shopName = trade.shopName?.trim() ?? '';
+    const owner = trade.shopOwner?.trim() ?? '';
+    if (shopName === '') { return owner === '' ? { name: location, detail: undefined } : { name: owner, detail: undefined }; }
+    return { name: shopName, detail: owner === '' ? location : owner };
+}
+
+/**
+ * The names of a plan's shops (see {@link nameShop}). A chain with the
+ * same name and owner in several places gets its coordinates too, so its
+ * rows don't read as one shop twice.
+ * @param trades - One trade per shop location
+ * @returns Name and detail of each, in order
+ *
+ * @example
+ * nameShops([sellWood]);        // [{ name: 'Sell Wood', detail: '.Vynoxi' }]
+ * nameShops([acacios]);         // [{ name: 'Acacios', detail: undefined }]
+ * nameShops([toadA, toadB]);    // [{ name: 'Currency conversion', detail: '.ToadXYT · 56, 3857' }, …]
+ */
+export function nameShops(trades: readonly ShopIdentity[]): readonly ShopName[] {
+    const names = trades.map(trade => nameShop(trade));
+    const key = (shop: ShopName): string => `${shop.name}|${shop.detail ?? ''}`;
+    const counts = new Map<string, number>();
+    for (const shop of names) { counts.set(key(shop), (counts.get(key(shop)) ?? 0) + 1); }
+    return names.map((shop, index) => {
+        const trade = trades[index];
+        if (!trade || (counts.get(key(shop)) ?? 0) < 2) { return shop; }
+        const where = `${trade.x}, ${trade.z}`;
+        return { name: shop.name, detail: shop.detail === undefined ? where : `${shop.detail} · ${where}` };
+    });
+}
+
 /** One shop's row, in short */
 export interface BulkLineText {
-    /** What it costs in all, per cost item as the trades name it: "14 Diamond block" */
+    /** What it costs in all, per currency: "14 Diamond block" */
     readonly cost: string;
-    /** Purchases × cost of one ("2 × 7"), or the number of trades at a shop with several */
+    /** Purchases × cost of one ("2 × 7"), or the number of lots at a shop with several trades ("2 lots") */
     readonly each: string;
     /** What it gives, when a purchase is not one of the item (lots): "gets 128"; else undefined */
     readonly gets: string | undefined;
 }
 
 /**
- * A shop's row in short: the cost in the trades' own currencies, the
- * purchases (or trades), and what they give when a purchase is a lot
+ * A shop's row in short: what it costs, the purchases (or its lots), and
+ * what they give when a purchase is a lot. One trade's cost reads as the
+ * trade names it; several trades' costs are summed per currency.
  * @param shop - The shop's lines
  * @param need - Its need's plan
  * @returns Texts
@@ -104,25 +153,37 @@ export interface BulkLineText {
  * describeShop({ trade, lines: [twoStacksForSevenDiamondBlocks] }, need); // { cost: '14 Diamond block', each: '2 × 7', gets: 'gets 128' }
  */
 export function describeShop(shop: ShopLines, need: Pick<BulkNeedPlan, 'unitSize'>): BulkLineText {
-    const costs = new Map<string, number>();
-    for (const line of shop.lines) {
-        for (const part of getCostParts(line.trade)) { costs.set(part.name, (costs.get(part.name) ?? 0) + part.amount * line.purchases); }
-    }
-    const [line, ...others] = shop.lines;
-    const parts = line ? getCostParts(line.trade) : [];
-    const [only] = parts;
-    let each = `${shop.lines.length} trades`;
-    if (line && others.length === 0) {
-        const price = parts.length === 1 && only ? formatAmount(only.amount) : `(${formatCost(parts)})`;
-        each = `${line.purchases} × ${price}`;
-    }
     const lots = shop.lines.some(({ unitsPerPurchase }) => unitsPerPurchase !== need.unitSize);
     const received = shop.lines.reduce((sum, { purchases, unitsPerPurchase }) => sum + purchases * unitsPerPurchase, 0);
+    const gets = lots || shop.lines.length > 1 ? `gets ${inNeedUnits(received, need)}` : undefined;
+    const [line, ...others] = shop.lines;
+    if (!line || others.length > 0) {
+        return { gets, each: `${shop.lines.length} lots`, cost: formatTotals(sumCosts(shop.lines)) };
+    }
+    const parts = getCostParts(line.trade);
+    const [only] = parts;
+    const price = parts.length === 1 && only ? formatAmount(only.amount) : `(${formatCost(parts)})`;
     return {
-        each,
-        cost: formatCost([...costs].map(([name, amount]) => ({ name, amount }))),
-        gets: lots ? `gets ${inNeedUnits(received, need)}` : undefined,
+        gets,
+        each: `${line.purchases} × ${price}`,
+        cost: formatCost(parts.map(part => ({ name: part.name, amount: part.amount * line.purchases }))),
     };
+}
+
+/**
+ * What some plan lines cost in all, per currency in base units
+ * @param lines - Plan lines
+ * @returns Amount per currency, in the order they first appear
+ */
+function sumCosts(lines: readonly BulkPlanLine[]): readonly ItemComponent[] {
+    const totals = new Map<string, ItemComponent>();
+    for (const { costPerPurchase, purchases } of lines) {
+        for (const component of costPerPurchase) {
+            const key = component.name.toLowerCase();
+            totals.set(key, { name: component.name, amount: (totals.get(key)?.amount ?? 0) + component.amount * purchases });
+        }
+    }
+    return [...totals.values()];
 }
 
 /**
@@ -215,10 +276,11 @@ export interface SkippedText {
  * @param need - The need's plan
  * @returns Text and reasons; undefined when none was left out
  */
-export function describeSkipped(need: Pick<BulkNeedPlan, 'chestFull' | 'unpriced'>): SkippedText | undefined {
-    const count = need.chestFull + need.unpriced;
+export function describeSkipped(need: Pick<BulkNeedPlan, 'chestFull' | 'unpriced' | 'paidInGoods'>): SkippedText | undefined {
+    const count = need.chestFull + need.unpriced + need.paidInGoods;
     if (count === 0) { return undefined; }
     const reasons = [
+        ...(need.paidInGoods > 0 ? [`${need.paidInGoods.toLocaleString('en-US')} paid in goods, not currency`] : []),
         ...(need.chestFull > 0 ? [plural(need.chestFull, 'full chest')] : []),
         ...(need.unpriced > 0 ? [`${need.unpriced.toLocaleString('en-US')} without an exchange rate`] : []),
     ];

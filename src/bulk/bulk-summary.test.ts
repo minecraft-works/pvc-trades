@@ -5,8 +5,8 @@ import { processTrade } from '../library.js';
 import { blockConversionsStore } from '../stores/index.js';
 import type { Item, Trade } from '../types.js';
 import { type BulkPlan, type BulkPlanLine, planBulkPurchase } from './bulk-plan.js';
-import type { CurrencyConverter } from './bulk-rates.js';
-import { describeAnnouncement, describeBulkItem, describePlanTotal, describeShop, describeShortfall, describeSkipped, groupByShop, summarizeNeed } from './bulk-summary.js';
+import { type CurrencyConverter, getCostComponents } from './bulk-rates.js';
+import { describeAnnouncement, describeBulkItem, describePlanTotal, describeShop, describeShortfall, describeSkipped, groupByShop, nameShops, summarizeNeed } from './bulk-summary.js';
 
 beforeAll(() => {
     blockConversionsStore.set({
@@ -34,7 +34,7 @@ function trade(gives: Item, costs: readonly Item[], at = 0): Trade {
 }
 
 const line = (sold: Trade, purchases: number, unitsPerPurchase: number): BulkPlanLine => ({
-    purchases, unitsPerPurchase, trade: sold, costPerPurchase: [], valuePerPurchase: 0, estimated: false,
+    purchases, unitsPerPurchase, trade: sold, costPerPurchase: getCostComponents(sold) ?? [], valuePerPurchase: 0, estimated: false,
 });
 
 describe('describeBulkItem', () => {
@@ -70,13 +70,41 @@ describe('groupByShop and describeShop', () => {
             .toEqual({ cost: '2 Emerald block + 18 Emerald', each: '2 × (1 Emerald block + 9 Emerald)', gets: undefined });
     });
 
-    test('puts the trades of one shop in one row, in the order of its cheapest', () => {
+    test('puts the trades of one shop location in one row, their costs summed per currency', () => {
         const ones = trade(item(1, 'DIAMOND'), [item(3, 'EMERALD')], 100);
         const other = trade(item(1, 'DIAMOND'), [item(4, 'EMERALD')], 200);
-        const nines = trade(item(1, 'DIAMOND_BLOCK'), [item(30, 'EMERALD')], 100);
+        const nines = trade(item(1, 'DIAMOND_BLOCK'), [item(3, 'EMERALD_BLOCK'), item(3, 'EMERALD')], 100);
         const shops = groupByShop([line(ones, 5, 1), line(other, 1, 1), line(nines, 2, 9)]);
         expect(shops.map(shop => [shop.trade, shop.lines.length])).toEqual([[ones, 2], [other, 1]]);
-        expect(describeShop(shops[0] ?? { trade: ones, lines: [] }, { unitSize: 1 })).toEqual({ cost: '75 Emerald', each: '2 trades', gets: 'gets 23' });
+        // 5 × 3 + 2 × 30 = 75 Emerald
+        expect(describeShop(shops[0] ?? { trade: ones, lines: [] }, { unitSize: 1 })).toEqual({ cost: '8 Emerald block + 3 Emerald', each: '2 lots', gets: 'gets 23' });
+    });
+});
+
+describe('nameShops', () => {
+    const at = { x: -87, y: 68, z: 90 };
+
+    test('puts the owner under the name, the coordinates when there is no owner, and nothing under an owner alone', () => {
+        expect(nameShops([
+            { ...at, shopName: 'Sell Wood', shopOwner: '.Vynoxi' },
+            { ...at, shopName: 'Wood', shopOwner: undefined },
+            { ...at, shopName: '', shopOwner: 'Acacios' },
+            { ...at, shopName: undefined, shopOwner: undefined },
+        ])).toEqual([
+            { name: 'Sell Wood', detail: '.Vynoxi' },
+            { name: 'Wood', detail: '-87, 68, 90' },
+            { name: 'Acacios', detail: undefined },
+            { name: '-87, 68, 90', detail: undefined },
+        ]);
+    });
+
+    test('tells the places of a chain apart by their coordinates', () => {
+        const chain = { shopName: 'Currency conversion', shopOwner: '.ToadXYT' };
+        expect(nameShops([{ ...chain, x: 56, y: 71, z: 3857 }, { ...chain, x: -3652, y: 63, z: 5770 }, { ...at, shopName: '', shopOwner: 'Acacios' }])).toEqual([
+            { name: 'Currency conversion', detail: '.ToadXYT · 56, 3857' },
+            { name: 'Currency conversion', detail: '.ToadXYT · -3652, 5770' },
+            { name: 'Acacios', detail: undefined },
+        ]);
     });
 });
 
@@ -117,10 +145,11 @@ describe('summarizeNeed, describeShortfall and describeSkipped', () => {
     });
 
     test('counts the offers left out, the reasons in the tooltip', () => {
-        expect(describeSkipped({ chestFull: 1, unpriced: 1 })).toEqual({ text: '2 offers skipped', title: 'Skipped: 1 full chest, 1 without an exchange rate' });
-        expect(describeSkipped({ chestFull: 2, unpriced: 0 })).toEqual({ text: '2 offers skipped', title: 'Skipped: 2 full chests' });
-        expect(describeSkipped({ chestFull: 0, unpriced: 1 })?.text).toBe('1 offer skipped');
-        expect(describeSkipped({ chestFull: 0, unpriced: 0 })).toBeUndefined();
+        expect(describeSkipped({ chestFull: 1, unpriced: 1, paidInGoods: 3 }))
+            .toEqual({ text: '5 offers skipped', title: 'Skipped: 3 paid in goods, not currency, 1 full chest, 1 without an exchange rate' });
+        expect(describeSkipped({ chestFull: 2, unpriced: 0, paidInGoods: 0 })).toEqual({ text: '2 offers skipped', title: 'Skipped: 2 full chests' });
+        expect(describeSkipped({ chestFull: 0, unpriced: 1, paidInGoods: 0 })?.text).toBe('1 offer skipped');
+        expect(describeSkipped({ chestFull: 0, unpriced: 0, paidInGoods: 0 })).toBeUndefined();
     });
 });
 

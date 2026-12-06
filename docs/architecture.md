@@ -212,7 +212,9 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   a shulker box's contents to the wiki the same way. Under the sold item the
   menu offers **Buy in bulk…** (ADR-041): the lazy `bulk-dialog` chunk asks how
   many (a stepper, in items, stacks or shulker boxes), and the pure planner
-  (`bulk/bulk-plan.ts`) fills the need from the tradable offers, cheapest per
+  (`bulk/bulk-plan.ts`) fills the need from the tradable offers paid in
+  currency (core currencies and the currency lenses; goods only when
+  nothing else sells the item), cheapest per
   unit in one reference currency (`bulk/bulk-rates.ts`, converted at the
   exchange rates restored by `app/restored-valuation.ts`), in whole purchases
   within stock. The dialog lists one row per shop (its name opens the shop

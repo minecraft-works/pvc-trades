@@ -18,20 +18,23 @@
 }
 
 .bulk-hint {
-    margin-bottom: 10px;
+    margin-bottom: 8px;
 }
 
+/* The stepper and the units share a row down to a 360px phone, and wrap below */
 .bulk-amount-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
 }
 
 .bulk-stepper,
 .bulk-units {
     display: inline-flex;
-    height: var(--bulk-touch);
+
+    /* The buttons inside the border are 44px */
+    height: calc(var(--bulk-touch) + 2px);
     border: 1px solid var(--color-border);
     border-radius: var(--border-radius);
     overflow: hidden;
@@ -69,9 +72,9 @@
 
 /* 16px at least, or iOS zooms in when the field takes the focus */
 .dialog-input.bulk-amount {
-    width: 4.5em;
+    width: 2.75em;
     height: 100%;
-    padding: 0 4px;
+    padding: 0 2px;
     border: none;
     border-radius: 0;
     font-size: max(16px, 1rem);
@@ -88,12 +91,13 @@
 }
 
 .bulk-unit {
-    flex: 1 1 0;
-    padding: 0 12px;
+    flex: 1 1 auto;
+    min-width: var(--bulk-touch);
+    padding: 0 6px;
     border: none;
     background: none;
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     font-weight: 500;
     cursor: pointer;
 }
@@ -114,14 +118,18 @@
 
 /* Reserves its line, so the plan does not jump when the unit changes */
 .bulk-equivalent {
-    min-height: 1.4em;
-    margin: 4px 0 8px;
+    min-height: 1.3em;
+    margin: 2px 0 6px;
 }
 
 .bulk-shortfall {
     margin: 0 0 8px;
     color: var(--color-warning);
     font-weight: 500;
+}
+
+.bulk-goods-only {
+    margin-bottom: 6px;
 }
 
 .bulk-empty {
@@ -158,8 +166,9 @@
     background: var(--color-bg-hover);
 }
 
-.bulk-line-shop:hover .bulk-line-owner {
-    color: var(--color-accent);
+.bulk-line-shop:hover .bulk-line-name {
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
 .bulk-line-name,
@@ -175,17 +184,8 @@
 }
 
 .bulk-line-owner {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
     color: var(--color-text-subtle);
     font-size: 0.75rem;
-}
-
-.bulk-line-owner svg {
-    flex-shrink: 0;
-    width: 11px;
-    height: 11px;
 }
 
 .bulk-line-cost {
@@ -253,10 +253,20 @@
     height: 16px;
 }
 
-/* A phone: the button takes the whole width under the summary */
+/* A phone: a little less padding, so the stepper and the units share a row;
+   the button takes the whole width under the summary */
 @media (width <= 600px) {
+    .bulk-body {
+        padding-inline: 12px;
+    }
+
+    .bulk-dialog .dialog-header {
+        padding-left: 12px;
+    }
+
     .bulk-footer {
         flex-wrap: wrap;
+        padding-inline: 12px;
     }
 
     .dialog-button.bulk-add {
