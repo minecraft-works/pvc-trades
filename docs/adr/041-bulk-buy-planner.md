@@ -316,11 +316,37 @@ way round:
   item, with one muted line ("Nobody pays currency for it: these shops pay
   in goods"). They are not counted as skipped: for an item that is money
   itself, they are every shop that sells something for it.
-- What it pays per trade is converted into the reference currency, the
-  currency most buyers pay in (`rankPayoutCurrencies()`), and buyers are
-  ranked by that **value per unit of the item, highest first**; ties go to
-  firm rates, smaller lots, more stock and the trade key. A payout without
-  a rate is left out and counted.
+- It pays in the **payout currency** the player gets paid in, and buyers are
+  ranked by **what they pay per unit of the item, exactly, highest first**;
+  ties go to smaller lots, more stock and the trade key. The dialog offers
+  the payout as a "Get paid in" row of chips (the item picker's style,
+  `bulk/bulk-chips-view.ts`): only the currencies the item's buyers pay in
+  alone (`findPayoutCurrencies()`: a currency with its block and boxes of
+  it, tradable buyers of shops not hidden), each with its number of buyers,
+  most buyers first, a core currency (`core_currencies.json`) before a
+  coin, token or certificate on a tie. The first is the default. The item
+  itself and its other forms (Diamond and Diamond block when selling
+  Diamond) are never a payout: those trades are no sale. The row is hidden
+  when the buyers pay in one currency. With a payout, the plan's amounts
+  are in that one currency, so there is no "≈" and no "in total" line.
+
+  Ranking payouts across currencies at the exchange rates is not to be
+  trusted: the first version did so and, for 128 diamonds, recommended 4
+  sponsor tokens and 3,456 iron blocks, "≈ 8,674 Emerald block in total".
+  On paper they won; nobody selling diamonds means "get iron". The rates
+  behind such a comparison are thin estimates, and a payout in a currency
+  the player does not want is no gain.
+- **Any currency**, the last chip, keeps that comparison for those who want
+  the theoretical best: every buyer's payout is converted into the
+  currency most buyers pay in (`rankPayoutCurrencies()`), ranked by that
+  value per unit with firm rates before estimates, shown with "≈", and the
+  footer adds the total in that currency. A payout without a rate is left
+  out and counted. When no buyer pays money, the plan is in any currency
+  with the buyers paying in goods.
+- Item names in the dialog are the table's: the rows, chips and totals use
+  the same display names (`formatName`, `currencyDisplayName`), drawn as
+  text. A name from the feed such as "<<Sponsor Token>>" reads
+  "<<sponsor token>>" there as in the table.
 - Walking that list, each buyer takes as many **whole trades** as fit in
   what is left to sell, within what the shop can pay: its stock, and its
   pile of the stack it pays with, shared by its trades that pay the same
@@ -337,9 +363,9 @@ small lots take what large ones leave.
 
 Each shop's row shows what you **get** ("+ 14 Diamond block") with the
 trades muted under it ("2 × 7", and "takes 128" when a trade takes a lot);
-the footer shows "Sell 128 Diamond · 3 shops" and what the plan brings in
-per currency, with one "≈ … in total" line when it is two currencies
-(section 3). **Add to cart** works as when buying: the cart and its route
+the footer shows "Sell 128 Diamond · 3 shops" and what the plan brings in,
+in the payout currency (in any currency: per currency, with one "≈ … in
+total" line when it is two, section 3). **Add to cart** works as when buying: the cart and its route
 plan the visit, and a cart line of a sale shows what is handed over and
 received, as for any trade.
 
