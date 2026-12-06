@@ -1,6 +1,7 @@
 /**
- * Markers on the shop map: a dot for every shop, the pin on the selected
- * shop, and marker sizes that follow the zoom.
+ * Markers on the results map: a dot for every shop (grouped where they
+ * would overlap), the pin on the selected shop, and marker sizes that follow
+ * the zoom.
  *
  * @module map/shop-map-markers
  */
@@ -16,19 +17,17 @@ import { createShopDotGroups, type ShopDot } from './shop-map-groups.js';
 import { TILE_CONFIG } from './tile-loader.js';
 import type { CenterTile } from './tile-pyramid.js';
 
-/** Shop dot marker: a 16 px click area with the dot drawn inside it */
-const SHOP_DOT_ICON_SIZE = 16;
-/** Stacking: shop dots below players, the selected shop above everything */
+/** Shop dot marker: a 22 px click area with the dot drawn inside it */
+const SHOP_DOT_ICON_SIZE = 22;
+/** Stacking: shop dots below the selected shop */
 const Z_SHOP_DOT = -10_000;
-/** Results map: a grouped dot (with its count) above the single dots, still below the selected shop */
+/** A grouped dot (with its count) above the single dots, still below the selected shop */
 const Z_GROUP_DOT = Z_SHOP_DOT / 2;
-/** Stacking for what the results map puts under its shop dots (players, the Nearby origin) */
+/** Stacking for what the map puts under its shop dots (players, the Nearby origin) */
 export const Z_BELOW_SHOP_DOTS = 2 * Z_SHOP_DOT;
 const Z_SELECTED_SHOP = 10_000;
 /** Smallest marker size change worth restyling all markers for */
 const MARKER_SCALE_STEP = 0.04;
-/** Shop dots are on the map within this much of the view around it (1 = one view width on each side) */
-const SHOP_DOT_VIEW_PADDING = 1;
 /** Below this zoom the map container gets the `zoomed-out` class */
 const ZOOMED_OUT_BELOW = 0.5;
 /** Pin on the selected shop, in pixels */
@@ -45,12 +44,10 @@ export interface ShopMapMarkersOptions<S extends ShopLocation = ShopLocation> {
     readonly pin: L.LatLngLiteral;
     /** Shops to show as clickable dots */
     readonly shops: readonly S[];
-    /** A modifier for a shop's dot, e.g. its deal on the results map (`shop-dot-marker--good`) */
-    readonly dotModifier?: (shop: S) => string;
-    /** Size of a shop dot's click area in pixels (default 16); the dot is drawn inside it */
-    readonly dotSize?: number;
-    /** Draw dots that would overlap as one with a count (the results map), with this modifier */
-    readonly groupModifier?: (shops: readonly S[]) => string;
+    /** A modifier for a shop's dot, e.g. its deal (`shop-dot-marker--good`) */
+    readonly dotModifier: (shop: S) => string;
+    /** Dots that would overlap are drawn as one with a count, with this modifier */
+    readonly groupModifier: (shops: readonly S[]) => string;
     /** Called when a shop dot is clicked */
     readonly onSelectShop: (shop: S) => void;
 }
@@ -65,25 +62,22 @@ export interface ShopMapMarkers {
 
 /**
  * Create a clickable dot for every shop in this world; hovering shows the
- * shop's name. Dots are black-and-white so they don't compete with the
- * selected shop (blue) or players (green, orange); on the results map a
- * modifier gives them their deal's colour. They are map markers, so
- * they move with the zoom animation and scale with `--marker-scale`.
- * Only the dots in and around the view are on the map; the returned function
- * updates that set (call it after every pan and zoom), which keeps pans and
- * zoom animations light. With `groupModifier` (the results map, at most a
- * few hundred shops) all dots are on the map instead, overlapping ones
- * grouped (shop-map-groups.ts).
- * @param map - Shop map
+ * shop's name. A modifier gives a dot its deal's colour, else it is
+ * black-and-white, so it doesn't compete with the selected shop (blue).
+ * They are map markers, so they move with the zoom animation and scale with
+ * `--marker-scale`. All dots (at most a few hundred shops) are on the map,
+ * overlapping ones grouped (shop-map-groups.ts).
+ * @param map - Results map
  * @param options - Shops, world and click handler
- * @returns Function that adds and removes dots for the current view
+ * @returns Function that regroups the dots for the current zoom
  */
 function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkersOptions<S>): () => void {
-    const { shops, worldId, center, onSelectShop, dotSize = SHOP_DOT_ICON_SIZE } = options;
+    const { shops, worldId, center, onSelectShop } = options;
+    const dotSize = SHOP_DOT_ICON_SIZE;
     const half = dotSize / 2;
     const icons = new Map<string, L.DivIcon>();
     const iconFor = (shop: S): L.DivIcon => {
-        const modifier = options.dotModifier?.(shop) ?? '';
+        const modifier = options.dotModifier(shop);
         let icon = icons.get(modifier);
         if (!icon) {
             icon = leaflet().divIcon({
@@ -114,19 +108,8 @@ function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkers
             .on('click', () => { onSelectShop(shop); });
         dots.push({ shop, marker });
     }
-    if (options.groupModifier) {
-        // Grouped dots stack above single ones, so their count stays readable
-        return createShopDotGroups(map, { dots, layer, onSelectShop, size: dotSize, modifier: options.groupModifier, zIndexOffset: Z_GROUP_DOT });
-    }
-
-    return () => {
-        const area = map.getBounds().pad(SHOP_DOT_VIEW_PADDING);
-        for (const { marker } of dots) {
-            const wanted = area.contains(marker.getLatLng());
-            if (wanted === layer.hasLayer(marker)) { continue; }
-            if (wanted) { layer.addLayer(marker); } else { layer.removeLayer(marker); }
-        }
-    };
+    // Grouped dots stack above single ones, so their count stays readable
+    return createShopDotGroups(map, { dots, layer, onSelectShop, size: dotSize, modifier: options.groupModifier, zIndexOffset: Z_GROUP_DOT });
 }
 
 /**

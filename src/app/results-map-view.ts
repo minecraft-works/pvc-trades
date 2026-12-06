@@ -7,7 +7,7 @@
  */
 
 import { RESULTS_MAP } from '../constants.js';
-import { aggregateResultShops } from '../map/result-shops.js';
+import { aggregateResultShops, type ShopPosition } from '../map/result-shops.js';
 import type { ResultsMapView } from '../map/results-map.js';
 import { describeRecentSearch } from '../search/recent-searches.js';
 import { searchScopeStore } from '../stores/index.js';
@@ -27,13 +27,14 @@ function searchTerm(id: string): string {
 /**
  * The results map's view of the results shown now
  * @param app - The app's handlers
- * @returns The search, shops, Deal % lookup and the Nearby circle
+ * @param focus - The shop the map opens on, if any (a clicked row's)
+ * @returns The search, shops, Deal % lookup, the Nearby circle and the focused shop
  */
-export function getResultsMapView(app: App): ResultsMapView {
+export function getResultsMapView(app: App, focus?: ShopPosition): ResultsMapView {
     const getDeviation = app.dataLoader.getDeviation();
-    const { shops, total } = aggregateResultShops(app.renderer.getResults(), getDeviation, RESULTS_MAP.MAX_SHOPS);
+    const { shops, total, focused } = aggregateResultShops(app.renderer.getResults(), getDeviation, RESULTS_MAP.MAX_SHOPS, focus);
     const scope = searchScopeStore.get();
     const search = describeRecentSearch({ buy: searchTerm(SEARCH_WANT_ID), pay: searchTerm(SEARCH_GIVE_ID), scope }).label;
     const { nearby } = scope;
-    return { search, shops, total, getDeviation, nearby: nearby && { origin: getDistanceOrigin(), radius: nearby.radius } };
+    return { search, shops, total, getDeviation, focused, nearby: nearby && { origin: getDistanceOrigin(), radius: nearby.radius } };
 }

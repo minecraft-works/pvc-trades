@@ -50,9 +50,8 @@ export function createShopMap(app: App): ShopMap {
             getConfig: () => getConfig(),
             getShopSummary: (x, y, z, world) => summarizeShopAt(app.dataLoader.getAllTrades(), { x, y, z, world }),
             getOwnerSummary: (player) => summarizeOwner(app.dataLoader.getAllTrades(), player),
-            getShopLocations: () => app.quickSearch.getShopLocations(),
             showShopTrades: (filter) => { app.quickSearch.showShopTrades(filter); },
-            getResultsView: () => getResultsMapView(app),
+            getResultsView: (focus) => getResultsMapView(app, focus),
         });
     });
     const use = (open: (shopMap: Awaited<ReturnType<typeof handler.load>>) => void): void => {

@@ -19,7 +19,7 @@ import { loadBiomeRules } from '../search/biomes.js';
 import { updateClearButtonVisibility } from '../search/index.js';
 import { collectItemNames, toExactQuery } from '../search/query.js';
 import { EMPTY_SCOPE, isScopeActive, removeLastPill, type SearchSide } from '../search/scope.js';
-import { collectShopLocations, collectShopSuggestions, type ShopLocation, type ShopSuggestion } from '../search/shop-filter.js';
+import { collectShopSuggestions, type ShopSuggestion } from '../search/shop-filter.js';
 import { createTradeFilter } from '../search/trade-filter.js';
 import { searchScopeStore } from '../stores/index.js';
 import { trendStore } from '../stores/trend-store.js';
@@ -67,7 +67,6 @@ export function createQuickSearch(app: App): QuickSearch {
     let lastOriginKey = '';
     let suggestionSource: { trades: readonly Trade[]; names: ReturnType<typeof collectItemNames> } | undefined;
     let shopSuggestionSource: { trades: readonly Trade[]; suggestions: readonly ShopSuggestion[] } | undefined;
-    let shopLocationSource: { trades: readonly Trade[]; locations: readonly ShopLocation[] } | undefined;
     const fieldMenus = loadOnceKeeping((): Promise<FieldMenuModule> => import('../quick-search/field-menu.js'));
     const excludeMenu = loadOnceKeeping(() => import('../quick-search/exclude-menu.js'));
     const scopePillsModule = loadOnceKeeping(() => import('../quick-search/scope-pills.js'));
@@ -99,18 +98,6 @@ export function createQuickSearch(app: App): QuickSearch {
             shopSuggestionSource = { trades, suggestions: collectShopSuggestions(trades) };
         }
         return shopSuggestionSource.suggestions;
-    }
-
-    /**
-     * Shops with something in stock, for the dots on the map; recomputed only when the trade list changes
-     * @returns Shop locations
-     */
-    function getShopLocations(): readonly ShopLocation[] {
-        const trades = app.dataLoader.getAllTrades();
-        if (shopLocationSource?.trades !== trades) {
-            shopLocationSource = { trades, locations: collectShopLocations(trades) };
-        }
-        return shopLocationSource.locations;
     }
 
     /**
@@ -356,7 +343,6 @@ export function createQuickSearch(app: App): QuickSearch {
 
     return {
         getSuggestionNames,
-        getShopLocations,
         showShopTrades,
         searchItem,
         hasItemTrades,
