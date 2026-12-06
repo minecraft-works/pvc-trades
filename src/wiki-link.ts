@@ -9,8 +9,10 @@
  * @module wiki-link
  */
 
+import { CONTEXT_MENU } from './constants.js';
 import { formatName } from './formatting.js';
 import type { Item, Trade } from './types.js';
+import { isFilledShulker, parseShulkerContents } from './valuation/item-identity.js';
 
 const WIKI_SEARCH_URL = 'https://minecraft.wiki/w/Special:Search';
 
@@ -42,15 +44,29 @@ export function getWikiLink(item: Readonly<Item>): WikiLink | undefined {
 }
 
 /**
+ * Links for an item; a filled shulker box links to what is inside it rather
+ * than to the box, its most plentiful contents first
+ * @param item - Item to look up
+ * @returns The links, none when nothing is a vanilla material
+ */
+function getItemWikiLinks(item: Readonly<Item>): readonly WikiLink[] {
+    if (isFilledShulker(item)) {
+        const contents = parseShulkerContents(item.lore ?? []).items.flatMap((content) => {
+            const link = getWikiLink({ type: content.key.toUpperCase().replaceAll(' ', '_'), name: '', amount: content.total });
+            return link ? [link] : [];
+        });
+        if (contents.length > 0) { return contents.slice(0, CONTEXT_MENU.MAX_SHULKER_WIKI_LINKS); }
+    }
+    const link = getWikiLink(item);
+    return link ? [link] : [];
+}
+
+/**
  * Wiki links for what a trade sells and what it costs
  * @param trade - Trade whose items to link
- * @returns One link per distinct item type, the sold item first
+ * @returns One link per distinct item type, the sold item first; filled shulker boxes give their contents
  */
 export function getTradeWikiLinks(trade: Readonly<Trade>): readonly WikiLink[] {
-    const items = [trade.resultItem, trade.item1, trade.item2].filter(item => item !== undefined);
-    const distinct = items.filter((item, index) => items.findIndex(other => other.type === item.type) === index);
-    return distinct.flatMap((item) => {
-        const link = getWikiLink(item);
-        return link ? [link] : [];
-    });
+    const links = [trade.resultItem, trade.item1, trade.item2].flatMap(item => (item ? getItemWikiLinks(item) : []));
+    return links.filter((link, index) => links.findIndex(other => other.url === link.url) === index);
 }
