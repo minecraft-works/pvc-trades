@@ -33,6 +33,8 @@ export interface QuickSearch {
     readonly hasItemTrades: (side: SearchSide, name: string) => boolean;
     /** Load the biome item rules (once) */
     readonly loadBiomes: () => void;
+    /** Load the field menus' rows (once), e.g. to prefetch them */
+    readonly loadMenus: () => void;
     /** The suggestion list of a search field */
     readonly getAutocomplete: (kind: 'want' | 'give') => Autocomplete;
     /** A search ran: record it in the URL, and keep it as a recent search once it settles with results */

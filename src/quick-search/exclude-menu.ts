@@ -14,8 +14,9 @@ import type { HiddenShop } from '../search/hidden-shops.js';
 import { describeHiddenShop } from '../search/hide-shop.js';
 import { LENSES } from '../search/lenses.js';
 import { getExcludedLensLabels } from '../search/scope.js';
-import { countPerOption, EXCLUDE_SUBMENU_ID, type FieldMenuDeps, HIDDEN_SUBMENU_ID, lensCheck } from './field-menu.js';
+import { countPerOption, type FieldMenuDeps, lensCheck } from './field-menu.js';
 import type { MenuEntry, Submenu } from './menu-model.js';
+import { EXCLUDE_SUBMENU_ID, HIDDEN_SUBMENU_ID } from './submenu-ids.js';
 
 /** The rows of the Buying menu that leave things out */
 interface ExcludeMenu {

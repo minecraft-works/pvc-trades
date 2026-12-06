@@ -5,8 +5,9 @@
  * @module app/keyboard
  */
 
-import { handleFilterShortcut } from '../quick-search/scope-pills.js';
+import { TRADE_FILTERS } from '../search/scope.js';
 import { searchScopeStore } from '../stores/index.js';
+import type { QuickFilters } from '../types.js';
 import { focusSearchField, getElement, SEARCH_WANT_ID } from './dom.js';
 import { openHelpDialog } from './help-setup.js';
 import { swapSearchFields } from './search-setup.js';
@@ -24,26 +25,32 @@ function isTextEntryTarget(target: EventTarget | null): boolean {
 }
 
 /**
- * "/" focuses the search from anywhere outside text fields and dialogs
+ * A one-key shortcut that works from anywhere outside text fields and
+ * dialogs: "/" focuses the search, "?" opens the help. Shift is allowed:
+ * most layouts need it to type "?".
  * @param event - Keydown event
- * @returns True if the event is the "/" shortcut
+ * @param key - The key, e.g. "/"
+ * @returns True if the event is that shortcut
  */
-function isSlashSearchShortcut(event: KeyboardEvent): boolean {
+function isPageShortcut(event: KeyboardEvent, key: string): boolean {
     const hasModifier = event.ctrlKey || event.metaKey || event.altKey;
-    return event.key === '/' && !hasModifier
+    return event.key === key && !hasModifier
         && !isTextEntryTarget(event.target) && !document.querySelector('dialog[open]');
 }
 
 /**
- * "?" opens the help from anywhere outside text fields and dialogs. Shift is
- * allowed: most layouts need it to type "?".
+ * Alt+1…4 toggle the trade filters, in menu order.
  * @param event - Keydown event
- * @returns True if the event is the "?" shortcut
+ * @param toggle - Flip a filter
+ * @returns True if the event was a filter shortcut
  */
-function isHelpShortcut(event: KeyboardEvent): boolean {
-    const hasModifier = event.ctrlKey || event.metaKey || event.altKey;
-    return event.key === '?' && !hasModifier
-        && !isTextEntryTarget(event.target) && !document.querySelector('dialog[open]');
+function handleFilterShortcut(event: KeyboardEvent, toggle: (key: keyof QuickFilters) => void): boolean {
+    if (!event.altKey || event.ctrlKey || event.metaKey) { return false; }
+    const digit = /^Digit(?<n>\d)$/.exec(event.code)?.groups?.['n'];
+    const spec = digit ? TRADE_FILTERS[Number(digit) - 1] : undefined;
+    if (!spec) { return false; }
+    toggle(spec.key);
+    return true;
 }
 
 /** Register global keyboard shortcuts (/ and Ctrl+F search focus, Ctrl+Shift+X swap, Alt+1…4 trade filters, ? help) */
@@ -53,7 +60,7 @@ export function setupKeyboardShortcuts(): void {
             event.preventDefault();
             return;
         }
-        if (isHelpShortcut(event)) {
+        if (isPageShortcut(event, '?')) {
             event.preventDefault();
             openHelpDialog();
             return;
@@ -63,7 +70,7 @@ export function setupKeyboardShortcuts(): void {
 
         // "/" or Ctrl+F / Cmd+F focus the search; a second Ctrl+F falls through to the browser's find
         const isCtrlF = withCommandKey && event.key === 'f' && document.activeElement !== searchInput;
-        if (isSlashSearchShortcut(event) || isCtrlF) {
+        if (isPageShortcut(event, '/') || isCtrlF) {
             event.preventDefault();
             focusSearchField(searchInput);
         } else if (withCommandKey && event.shiftKey && event.key === 'X') {

@@ -2,7 +2,7 @@
  * Pill row under the search fields: one pill per active lens, biome,
  * excluded lens ("not Map Art"), shop filter, Nearby filter and trade filter, in WHAT → WHO → HOW order. Clicking a pill opens the menu to
  * change it; its ✕ removes it. The row is hidden while nothing narrows the
- * results. Alt+1…4 toggle the trade filters from anywhere.
+ * results. Its code loads at the first scope that narrows the results (ADR-021).
  *
  * @module quick-search/scope-pills
  */
@@ -15,10 +15,9 @@ import type { NearbyDescription, NearbyFilter } from '../search/nearby.js';
 import { describePriceChange, priceChangePillLabel } from '../search/price-change.js';
 import { getScopeBiome, isScopeActive, type SearchScope, type SearchSide, toggleExcludedLens, TRADE_FILTERS } from '../search/scope.js';
 import { ADMIN_SHOPS_LABEL, formatShopFilter, isAdminFilter } from '../search/shop-filter.js';
-import type { QuickFilters, ShopFilter } from '../types.js';
-import { BIOME_SUBMENU_ID, EXCLUDE_SUBMENU_ID, NEARBY_SUBMENU_ID, SHOP_SUBMENU_ID } from './field-menu.js';
+import type { ShopFilter } from '../types.js';
 import type { ScopeTone } from './menu-model.js';
-import { PRICE_CHANGE_SUBMENU_ID } from './price-change-menu.js';
+import { BIOME_SUBMENU_ID, EXCLUDE_SUBMENU_ID, NEARBY_SUBMENU_ID, PRICE_CHANGE_SUBMENU_ID, SHOP_SUBMENU_ID } from './submenu-ids.js';
 
 /** Dependencies from the host module */
 export interface ScopePillsDeps {
@@ -205,19 +204,4 @@ export function createScopePills(container: HTMLElement, deps: ScopePillsDeps): 
 
     renderPills();
     return { render: renderPills };
-}
-
-/**
- * Alt+1…4 toggle the trade filters, in menu order.
- * @param event - Keydown event
- * @param toggle - Flip a filter
- * @returns True if the event was a filter shortcut
- */
-export function handleFilterShortcut(event: KeyboardEvent, toggle: (key: keyof QuickFilters) => void): boolean {
-    if (!event.altKey || event.ctrlKey || event.metaKey) { return false; }
-    const digit = /^Digit(?<n>\d)$/.exec(event.code)?.groups?.['n'];
-    const spec = digit ? TRADE_FILTERS[Number(digit) - 1] : undefined;
-    if (!spec) { return false; }
-    toggle(spec.key);
-    return true;
 }
