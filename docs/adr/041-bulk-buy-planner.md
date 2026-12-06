@@ -99,7 +99,7 @@ An offer is a trade that:
   counted with the skipped offers ("paid in goods, not currency"). When no
   offer of the item is paid in currency, the plan uses them after all and
   one muted line says so, so a barter-only item still gets a plan. The
-  cheaper cart (section 6) passes no test, so it still weighs every offer;
+  cheaper cart (section 6) applies the same test;
 - is not in a shop the player hid (ADR-042): `planBulkPurchase(…, { isHidden })`
   leaves those out before anything is counted, and the dialog waits for
   `whenHiddenShopsKnown()` before its first plan.
@@ -212,20 +212,39 @@ when:
   costs more, since the cart cannot be bought as it is.
 
 Lines whose cost has no rate into the reference currency are not priced,
-so their item is only swapped to fix it. Excluded trades (`isExcluded`:
+so their item is only swapped to fix it. Suggestions only use offers
+**paid in currency** (`findCheaperCart({ isCurrency })`, the test of
+section 2), with the same fallback: an item nobody sells for currency is
+planned from the offers paid in goods. Excluded trades (`isExcluded`:
 the shops the player hid, `isHiddenTrade` of ADR-042) are never suggested;
 the notice waits for the hidden shops to be read, as for the current data.
 
-The notice is the first thing on the Cart tab, one line: "Cheaper cart:
-save 64 Emerald (−50 %)", with "≈" when a rate behind it is an estimate
-and "replaces 1 trade that can't be made in full" when that applies; the
-saving is net, over all swaps, as a share of the priced cart. **Review**
-lists the swaps: per item, its current shops and cost, the suggested
-shops and cost, the difference and whether stops are added or saved, with
-its own **Use**; **Use cheaper cart** makes them all. A swap puts the plan's
-trades where the item's first line was (`applySwaps()`). The toast offers
-**Undo**, which puts back a copy of the cart as it was, quantities and
-order included.
+The notice is the first thing on the Cart tab: one line with a tag icon,
+"Save 40 % on 1 item" (or "on 3 items"), with "≈" when a rate behind it
+is an estimate, a **Review** text button and **×** ("Hide suggestion",
+until the suggestion changes). The saving is a share of what the swapped
+items cost now; no amount in the reference currency is shown there, as
+the user may not hold that currency at all. When an item can't be bought
+in full the line says that first ("1 item can't be bought in full · 2
+cheaper") and takes the warning colour. **Review** (`aria-expanded`)
+opens one row per item in the bulk dialog's row style
+(`bulk/cheaper-cart-summary.ts`, pure, writes the texts): the item as the
+table names it, with the enchantments' short badge ("1 Elytra Mending ·
+Unb III", never the valuation name's "[mending 1, unbreaking 3]"); its
+shops and cost now, muted and struck; the suggested shops and cost with a
+chip, "−40 %" in the good-deal colour ("≈ −40 %" for an estimate) or
+"can't buy in full" in the warning colour. The chip's tooltip holds the
+amount in the reference currency and what "≈" means, so there is no
+footnote. A change in stops shows only when there is one ("+1 stop").
+One primary button makes the swaps, "Swap 1 item" or "Swap all 3 items";
+with several rows each also has its own **Swap**, so a single item has
+exactly one. Buttons are 44 px for touch, and at phone width the row's
+Swap moves beside the item so its lines take the whole width. A swap puts
+the plan's trades where the item's first line was (`applySwaps()`). The
+toast ("Cart updated") offers **Undo**, which puts back a copy of the cart
+as it was, quantities and order included. The focus goes to the next
+row's Swap (or the primary button, or Review after Undo), else to the
+dialog's body.
 
 The notice is a lazy chunk (`cart/cheaper-cart-notice.ts`, wired by
 `app/cheaper-cart.ts`), loaded when the cart dialog opens; the initial
