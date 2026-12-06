@@ -197,7 +197,7 @@ const BUTTONS: HelpGroup = {
         },
         {
             sample: muted(icon('trend')), name: 'Rising arrow button', caption: 'Flips',
-            more: 'Buy low at one shop, sell high to another: the profit per trip, and + Cart plans the route',
+            more: 'Buy low at one shop, sell high to another: the profit per trip, and + Cart plans the route. Its alert switch tells you when the top 3 change.',
         },
     ],
 };
