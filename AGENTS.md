@@ -142,9 +142,12 @@ Rules:
   `icon()` (`rendering/icons.ts`), not emoji.
 - Tell the user something with `showToast()` (`rendering/toast.ts`).
 - The help dialog explains every column, symbol, row action, search syntax
-  and shortcut. When you add or change one, add or update its line in
-  `dialogs/help-content.ts` (and the column header's `title` in
-  `rendering/table-header.ts`); draw a sample with the table's own classes.
+  and shortcut, at a glance: tabs (Table, Search, Keys) of samples, each
+  with a caption of at most ~5 words. When you add or change one, add or
+  update its item in its group in `dialogs/help-content.ts` (and the column
+  header's `title` in `rendering/table-header.ts`); draw the sample with the
+  app's own classes (helpers in `dialogs/help-samples.ts`) and put any longer
+  explanation in `more` (tooltip and screen-reader text), never a paragraph.
 - Poll with `createVisibilityPoller()`: it pauses while the page is hidden,
   never overlaps polls and aborts slow ones. No `setInterval` for network.
 - Load what the first render does not need on demand (ADR-021): wrap the
