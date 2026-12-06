@@ -11,8 +11,26 @@ import { openDialog } from '../dialogs/index.js';
 import { renderExchangeMatrix } from '../dialogs/matrix-dialog.js';
 import { cartStore } from '../stores/index.js';
 import { findFlips,type Flip } from '../valuation/flips.js';
+import { type PriceTables, restoreValuation, type Valuation } from '../valuation/valuation-model.js';
 import type { App } from './app.js';
 import { getElement } from './dom.js';
+
+/** The last restored valuation and the price tables it came from */
+let restored: { readonly tables: PriceTables; readonly valuation: Valuation } | undefined;
+
+/**
+ * The valuation of the current shop data, restored from the worker's price
+ * tables once per data load (ADR-032): the dialog is the only page code that
+ * needs exchange rates
+ * @param app - The app's handlers
+ * @returns The valuation, or undefined before the first load
+ */
+function getValuation(app: App): Valuation | undefined {
+    const tables = app.dataLoader.getPriceTables();
+    if (!tables) { return undefined; }
+    if (restored?.tables !== tables) { restored = { tables, valuation: restoreValuation(tables) }; }
+    return restored.valuation;
+}
 
 /**
  * Open the exchange rates dialog
@@ -20,7 +38,7 @@ import { getElement } from './dom.js';
  */
 export function openExchangeRates(app: App): void {
     openDialog(DIALOG_IDS.MATRIX, () => {
-        renderExchangeMatrix(getElement('matrix-container'), app.dataLoader.getValuation()?.currencies, getElement, {
+        renderExchangeMatrix(getElement('matrix-container'), getValuation(app)?.currencies, getElement, {
             getFlips: () => getFlips(app),
             addToCart: addFlipToCart,
             isInCart: flip => cartStore.has(flip.buy.trade) && cartStore.has(flip.sell.trade),
@@ -35,7 +53,7 @@ export function openExchangeRates(app: App): void {
  * @returns Flips, best first
  */
 function getFlips(app: App): readonly Flip[] {
-    const valuation = app.dataLoader.getValuation();
+    const valuation = getValuation(app);
     const currencies = new Set(valuation?.currencies.currencies.map(name => name.toLowerCase()));
     return findFlips(app.dataLoader.getAllTrades(), {
         getValue: valuation ? (name: string) => valuation.getValue(name) : undefined,

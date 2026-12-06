@@ -87,7 +87,7 @@ export function switchTab(app: App, tab: CartTab): void {
     setHidden('#start-navigation', isCart);
 
     if (!isCart) {
-        app.navigation.liveNav.renderNavigateTab();
+        app.navigation.renderNavigateTab();
     }
 
     localStorage.setItem(STORAGE_KEYS.NAV_TAB, tab);
