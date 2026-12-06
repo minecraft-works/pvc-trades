@@ -81,6 +81,15 @@ Then('the first trade row should be focused', async ({ page }) => {
     await expect(page.locator(SELECTOR_TRADE_ROW).first()).toBeFocused();
 });
 
+Then('only the focused trade row should be in the tab order', async ({ page }) => {
+    await expect(page.locator(`${SELECTOR_TRADE_ROW}[tabindex="0"]`)).toHaveCount(1);
+    await expect(page.locator(`${SELECTOR_TRADE_ROW}[tabindex="-1"]`).first()).toBeAttached();
+});
+
+Then('the last trade row should be focused', async ({ page }) => {
+    await expect(page.locator(SELECTOR_TRADE_ROW).last()).toBeFocused();
+});
+
 Then('trades other than {string} should be displayed', async ({ page }, term: string) => {
     const others = page.locator(`${SELECTOR_TRADE_ROW} .result-name`).filter({ hasNotText: new RegExp(term, 'i') });
     await expect(others.first()).toBeVisible();

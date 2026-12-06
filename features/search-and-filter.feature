@@ -127,6 +127,17 @@ Feature: Search and Filter
     And the want field should contain "emerald"
 
   @search @keyboard
+  Scenario: The results are one tab stop, and End and Home jump to the last and the first result
+    Given I search for "emerald" in the want field
+    And I press "ArrowDown"
+    Then the first trade row should be focused
+    And only the focused trade row should be in the tab order
+    When I press "End"
+    Then the last trade row should be focused
+    When I press "Home"
+    Then the first trade row should be focused
+
+  @search @keyboard
   Scenario: Slash focuses the search from anywhere
     Given I search for "emerald" in the want field
     And I press "ArrowDown"
