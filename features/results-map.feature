@@ -34,12 +34,14 @@ Feature: Results map
     Then the map should show the shop "Upper Elytras" by "Upper Elytras Owner"
 
   @results-map @map @players
-  Scenario: The results map puts its shops above the players
+  Scenario: The results map puts its shops above the players, in a colour of their own
     Given the app is loaded with mock shop data
     And there is a player "Alice" in the overworld at (50, 50)
+    And there is a player "FarAwayPlayer" in the overworld at (50000, 50000)
     When I search for "diamond" in the want field
     And I open the results map with the players online
     Then the results map shows its shops above the player "Alice"
+    And the results map colours the players "Alice" and "FarAwayPlayer" unlike its legend
 
   @results-map @map
   Scenario: A shop on the results map lists its matching trades, ready for the cart

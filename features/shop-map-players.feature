@@ -43,6 +43,7 @@ Feature: Shop Map Player Markers
     Given there is a player "FarAwayPlayer" in the overworld at (5000, 5000)
     When I click on the distance cell of an overworld shop at (100, 200)
     Then there should be an edge marker pointing toward "FarAwayPlayer"
+    And the edge marker of "FarAwayPlayer" is orange
 
   @shop-map @players @edge-markers
   Scenario: Clicking an off-screen player flies the map to them
