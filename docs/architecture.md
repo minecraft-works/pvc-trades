@@ -211,11 +211,13 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   (`wiki-link.ts`, `quickSearch.searchItem`). The trade details dialog links
   a shulker box's contents to the wiki the same way. Under the sold item the
   menu offers **Buy in bulk…** (ADR-041): the lazy `bulk-dialog` chunk asks how
-  many (items, stacks, shulker boxes), and the pure planner
+  many (a stepper, in items, stacks or shulker boxes), and the pure planner
   (`bulk/bulk-plan.ts`) fills the need from the tradable offers, cheapest per
   unit in one reference currency (`bulk/bulk-rates.ts`, converted at the
   exchange rates restored by `app/restored-valuation.ts`), in whole purchases
-  within stock. **Add all to cart** sets the cart quantities for the Route tab.
+  within stock. The dialog lists one row per shop (its name opens the shop
+  map) with the texts of `bulk/bulk-summary.ts`; **Add to cart** in its footer
+  sets the cart quantities for the Route tab.
   The planner takes a list of needs, so a material list can use it too.
 
 ## Cart, route and navigation

@@ -30,11 +30,35 @@ they get no entry.
 
 The dialog (`bulk/bulk-dialog.ts`, the shell of ADR-036) is a lazy chunk
 (ADR-021), loaded by `app/bulk-buy.ts` on the first click. It creates its
-`<dialog>` element itself, so `index.html` does not grow. The amount is
-typed in items, stacks of the item's stack size (`getMaxStackSize()`,
-ADR-038) or shulker boxes (27 stacks). The amount field takes the focus,
-since typing it is the dialog's first step. The plan is redrawn on every
-input.
+`<dialog>` element itself, so `index.html` does not grow. It is built for
+touch and few words:
+
+- The **title** is the item as the table names it, its enchantments as the
+  table's short muted badge ("Elytra  Mending · Unb III"), never the
+  valuation name ("[mending 1, unbreaking 3]").
+- The **amount** is a stepper (− field +, 44 px targets, a numeric keypad
+  on phones, 1 to 9999) and its **unit** a segmented control (a radio
+  group: arrow keys move the choice) offering only the units that make
+  sense (`getAmountUnits()`): items, stacks of the item's stack size
+  (`getMaxStackSize()`, ADR-038) only for an item that stacks, and shulker
+  boxes (27 slots, so 27 of an unstackable item). Another unit than items
+  shows what it comes to ("= 128 items"). With a fine pointer the field
+  takes the focus; on a touch screen the body does, so no keyboard covers
+  the plan.
+- The **plan** is redrawn on every change: one compact row per shop (its
+  trades at that location together), the shop name with its owner under
+  it, which opens the shop on the map over the dialog (the single-shop
+  entry route stops use); on the right what it costs in the trades' own
+  currencies, with "purchases × price" and, when a purchase is a lot,
+  what it gets ("2 × 7 · gets 128"). A shortfall is one warning line
+  above the rows ("Only 3 for sale right now"); left-out offers one muted
+  line ("2 offers skipped", the reasons in its tooltip).
+- The **footer** sums the plan up ("2 Elytra · 2 shops" and the total, see
+  section 3) next to **Add to cart**, full width on a phone. Nothing for
+  sale is one line and a disabled button. A polite live region reads the
+  new total once the amount has settled.
+
+The texts are pure functions in `bulk/bulk-summary.ts`.
 
 ### 2. Which offers count
 
@@ -79,9 +103,18 @@ stock 10 holds 640 diamonds, not 1280. Admin shops have unlimited stock
 Each offer's cost per purchase (both cost items, shulker contents
 included, in base units) is converted into one **reference currency**
 (`bulk/bulk-rates.ts`), and offers are ranked by that cost per unit of the
-item. The reference defaults to the currency most of the item's tradable
-offers are paid in; the dialog lists the other currencies of the exchange
-rates the offers use, and Emerald.
+item. The reference is the currency most of the item's tradable offers are
+paid in (`rankReferenceCurrencies()`, Emerald when none is).
+
+The dialog does not ask for it. An earlier "Compare in" choice only changed
+the basis of this ranking, and users could not tell what it did, so it was
+dropped: each shop's row shows its own currencies, and the total is shown
+per currency ("14 Diamond block + 32 Emerald"). Only a plan paid in two
+currencies adds one muted line with all of it in the reference currency
+("≈ 18 Diamond block in total", "≈" when a rate is an estimate); with more
+currencies the footer shows that sum ("≈ 8.4 Netherite ingot", "in 6
+currencies") and lists them in its tooltip, since a list that long does not
+fit a phone's footer.
 
 A conversion is **firm** when the cost is the reference itself (or its
 block), or when both currencies have a tight emerald rate: the same test
@@ -125,9 +158,9 @@ diamonds twice.
 
 ### 5. Into the cart
 
-**Add all to cart** sets each planned trade's cart quantity (trade uses) to
+**Add to cart** sets each planned trade's cart quantity (trade uses) to
 its purchases, adding trades that are not in the cart yet, as "Add both to
-cart" does for flips. A toast confirms it and offers **Show route**, which
+cart" does for flips. With a shortfall it adds what is for sale. A toast confirms it and offers **Show route**, which
 opens the cart on its Route tab.
 
 ### 6. Cheaper cart
