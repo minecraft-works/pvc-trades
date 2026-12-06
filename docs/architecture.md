@@ -410,7 +410,8 @@ everything else loads on demand (ADR-021):
 - `deploy-workers.yml` type-checks and tests the Workers once (`checks` job),
   then deploys them when
   `workers/**` changes on `main` (the deploy jobs wait for it and install only
-  the runtime dependencies; the history Worker also applies its D1
-  migrations); `history-snapshot.yml` runs the hourly snapshot job (GitHub's
+  the runtime dependencies, without optional peers such as typescript, plus a
+  global wrangler that wrangler-action picks up; the history Worker also
+  applies its D1 migrations); `history-snapshot.yml` runs the hourly snapshot job (GitHub's
   schedule, backed by the history Worker's Cron, ADR-029). Both are
   skipped without the Cloudflare secrets (README, Operations).
