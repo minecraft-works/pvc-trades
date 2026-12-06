@@ -134,6 +134,19 @@ Then('the offer {string} is listed', async ({ page }, description: string) => {
     await expect(offerRow(page, description)).toBeVisible();
 });
 
+Then('the row of {string} is struck through, but not its + button', async ({ page }, description: string) => {
+    const row = offerRow(page, description);
+    await expect(row).toHaveClass(/\bchest-full\b/);
+    await expect(row.locator('.col.result-name')).toHaveCSS('text-decoration-line', 'line-through');
+    await expect(row.locator('.add-to-cart-btn')).toHaveCSS('text-decoration-line', 'none');
+});
+
+Then('the row of {string} is not struck through', async ({ page }, description: string) => {
+    const row = offerRow(page, description);
+    await expect(row).not.toHaveClass(/\bchest-full\b/);
+    await expect(row.locator('.col.result-name')).toHaveCSS('text-decoration-line', 'none');
+});
+
 Then('the offer {string} is not listed', async ({ page }, description: string) => {
     await expect(offerRow(page, description)).toHaveCount(0);
 });
