@@ -1,6 +1,6 @@
 /**
- * The watchlist and the shop map dialog, and the header buttons that open
- * the dialogs.
+ * The watchlist and the shop map dialog (loaded on demand, ADR-021), and the
+ * header buttons that open the dialogs.
  *
  * @module app/dialogs-setup
  */
@@ -9,13 +9,15 @@ import { DIALOG_IDS, SELECTORS } from '../constants.js';
 import { setupDialogBackdropClose } from '../dialogs/index.js';
 import type { FavoritesUIHandler } from '../favorites/index.js';
 import { createFavoritesUIHandler } from '../favorites/index.js';
-import type { ShopMapDialogHandler } from '../map/index.js';
-import { createShopMapDialogHandler } from '../map/index.js';
+import { showToast } from '../rendering/toast.js';
 import { summarizeOwner, summarizeShopAt } from '../search/shop-filter.js';
 import { favoritesStore, getConfig } from '../stores/index.js';
-import type { App } from './app.js';
+import type { App, ShopMap } from './app.js';
 import { openCartDialog } from './cart-setup.js';
 import { getElement } from './dom.js';
+import { loadOnceKeeping } from './load-once.js';
+
+const MAP_LOAD_FAILED_MESSAGE = "Couldn't load the map. Check your connection and try again.";
 
 /**
  * Load the watchlist and create its UI
@@ -36,21 +38,33 @@ export function createFavorites(app: App): FavoritesUIHandler {
 }
 
 /**
- * Create the shop map dialog
+ * Create the shop map dialog; its code loads on first use
  * @param app - The app's handlers
- * @returns The shop map dialog handler
+ * @returns The shop map dialog
  */
-export function createShopMap(app: App): ShopMapDialogHandler {
-    return createShopMapDialogHandler({
-        onCloseFromCart: () => { openCartDialog(app, false); },
-        isOpenedFromCart: () => app.mapOpenedFromCart,
-        clearOpenedFromCart: () => { app.mapOpenedFromCart = false; },
-        getConfig: () => getConfig(),
-        getShopSummary: (x, y, z, world) => summarizeShopAt(app.dataLoader.getAllTrades(), { x, y, z, world }),
-        getOwnerSummary: (player) => summarizeOwner(app.dataLoader.getAllTrades(), player),
-        getShopLocations: () => app.quickSearch.getShopLocations(),
-        showShopTrades: (filter) => { app.quickSearch.showShopTrades(filter); },
+export function createShopMap(app: App): ShopMap {
+    const handler = loadOnceKeeping(async () => {
+        const { createShopMapDialogHandler } = await import('./maps-lazy.js');
+        return createShopMapDialogHandler({
+            onCloseFromCart: () => { openCartDialog(app, false); },
+            isOpenedFromCart: () => app.mapOpenedFromCart,
+            clearOpenedFromCart: () => { app.mapOpenedFromCart = false; },
+            getConfig: () => getConfig(),
+            getShopSummary: (x, y, z, world) => summarizeShopAt(app.dataLoader.getAllTrades(), { x, y, z, world }),
+            getOwnerSummary: (player) => summarizeOwner(app.dataLoader.getAllTrades(), player),
+            getShopLocations: () => app.quickSearch.getShopLocations(),
+            showShopTrades: (filter) => { app.quickSearch.showShopTrades(filter); },
+        });
     });
+    return {
+        load: handler.load,
+        open: (x, y, z, world) => {
+            handler.use((shopMap) => { shopMap.open(x, y, z, world); }, (error) => {
+                console.warn('Failed to load the map:', error);
+                showToast({ message: MAP_LOAD_FAILED_MESSAGE, tone: 'alert' });
+            });
+        },
+    };
 }
 
 /**

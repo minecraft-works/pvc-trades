@@ -9,8 +9,6 @@
 import type { CartDialogHandler } from '../cart/index.js';
 import type { DataLoaderHandler } from '../data-loader/index.js';
 import type { FavoritesUIHandler } from '../favorites/index.js';
-import type { ShopMapDialogHandler } from '../map/index.js';
-import type { LiveNavigationHandler, NavMapHandler, NavUpdatesHandler } from '../navigation/index.js';
 import type { Autocomplete } from '../quick-search/autocomplete.js';
 import type { TradeRendererHandler } from '../rendering/index.js';
 import type { SearchSortHandler } from '../search/index.js';
@@ -51,11 +49,30 @@ export interface TradeDetails {
     readonly open: (row: HTMLElement, isResult: boolean) => void;
 }
 
-/** The live navigation handlers, see `createNavigation` (app/navigation-setup.ts) */
+/** The shop map dialog, see `createShopMap` (app/dialogs-setup.ts); its code loads on demand */
+export interface ShopMap {
+    /** Load the map's code (once) without opening it */
+    readonly load: () => Promise<unknown>;
+    /** Open the map at a shop, loading the code first if needed */
+    readonly open: (x: number, y: number, z: number, world: string) => void;
+}
+
+/** Live navigation, see `createNavigation` (app/navigation-setup.ts); its code loads on demand */
 export interface Navigation {
-    readonly navMapHandler: NavMapHandler;
-    readonly navUpdatesHandler: NavUpdatesHandler;
-    readonly liveNav: LiveNavigationHandler;
+    /** Load the navigation's code (once) without starting it */
+    readonly load: () => Promise<unknown>;
+    /** Render the cart dialog's Route tab, loading the code first if needed */
+    readonly renderNavigateTab: () => void;
+    /** While navigating: route again from the player's position */
+    readonly recalculateRouteFromPlayer: () => void;
+    /** While navigating: redraw the line from the player to the next stop */
+    readonly updatePlayerToNextLine: () => void;
+    /** While navigating: show the distance left */
+    readonly updateLiveDistance: () => void;
+    /** End navigation (when navigating) */
+    readonly stopNavigation: () => void;
+    /** Wire the cart's Start Navigation button */
+    readonly setupControls: () => void;
 }
 
 /** All handlers of the app, plus the little state they share */
@@ -65,7 +82,7 @@ export interface App {
     readonly quickSearch: QuickSearch;
     readonly renderer: TradeRendererHandler;
     readonly favoritesUI: FavoritesUIHandler;
-    readonly shopMapDialog: ShopMapDialogHandler;
+    readonly shopMapDialog: ShopMap;
     readonly exchangeRates: ExchangeRates;
     readonly tradeDetails: TradeDetails;
     readonly cart: CartDialogHandler;

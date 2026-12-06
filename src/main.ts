@@ -9,8 +9,8 @@
  * - `app/keyboard.ts`           — global keyboard shortcuts
  * - `app/trade-rows.ts`         — clicks and keys on trade rows
  * - `app/cart-setup.ts`, `app/cart-tabs.ts` — cart dialog and its tabs
- * - `app/navigation-setup.ts`   — live navigation handlers
- * - `app/dialogs-setup.ts`      — watchlist, shop map, header dialogs
+ * - `app/navigation-setup.ts`   — live navigation (loaded on demand)
+ * - `app/dialogs-setup.ts`      — watchlist, shop map (loaded on demand), header dialogs
  * - `app/exchange-rates.ts`     — exchange rates dialog (loaded on demand)
  * - `app/trade-details-loader.ts` — trade details dialog (loaded on demand)
  * - `app/history-updates.ts`   — trend arrows and new trades from the history Worker (fetched on demand)
@@ -66,6 +66,9 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
  */
 function prefetchAfterLoad(app: App): void {
     prefetchLeaflet();
+    // One chunk holds both maps; a failed prefetch is retried when a map opens or the Route tab shows
+    app.shopMapDialog.load().catch(() => { /* see above */ });
+    app.navigation.load().catch(() => { /* see above */ });
     // Biomes are rarely the first thing picked, so their rules can wait for an idle moment
     const loadBiomes = (): void => { app.quickSearch.loadBiomes(); };
     if ('requestIdleCallback' in globalThis) {
@@ -150,6 +153,6 @@ document.addEventListener('DOMContentLoaded', () => {
     setupHeaderMenus(app);
     setupCartTabs(app);
     setupPlayerNameInput();
-    navigation.liveNav.setupNavigationControls();
+    navigation.setupControls();
     setupTradeRows(app);
 });
