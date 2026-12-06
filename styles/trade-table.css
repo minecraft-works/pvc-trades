@@ -367,17 +367,17 @@ mark {
 
 
 
-/* Results map, help, exchange rates, watchlist and cart buttons: dimmed line icons, brighter on hover */
-#open-results-map,
+/* Help, results map, exchange rates, watchlist and cart buttons: dimmed line icons, brighter on hover */
 #open-help,
+#open-results-map,
 #open-matrix,
 #open-watchlist,
 #open-cart {
     opacity: 0.6;
 }
 
-#open-results-map:hover,
 #open-help:hover,
+#open-results-map:hover,
 #open-matrix:hover,
 #open-watchlist:hover,
 #open-cart:hover {

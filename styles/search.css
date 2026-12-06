@@ -41,6 +41,11 @@
     min-width: 30px;
 }
 
+/* Help comes first, a little apart from the actions after it */
+.search-actions #open-help {
+    margin-right: 6px;
+}
+
 .search-box:focus-within {
     border-color: var(--color-accent);
 }
