@@ -209,6 +209,13 @@ map dialog (`map/shop-map-dialog.ts` with `-tiles`, `-markers`, `-players`,
 stops its listeners, player feed and frame loop and removes the map with
 `removeMap()`.
 
+The dialog is also the **results map** (ADR-041, header map button,
+`openResults()`): one dot per shop of the current results (`map/result-shops.ts`,
+capped at `RESULTS_MAP.MAX_SHOPS`), coloured by its best deal, the Nearby
+circle while that filter is on, one world at a time with a toggle, and the
+selected shop's matching trades with + buttons for the cart
+(`map/results-map.ts`, `renderResultShopInfo()`).
+
 Tiles come from a Squaremap zoom pyramid:
 
 ```
@@ -398,7 +405,7 @@ everything else loads on demand (ADR-021):
 | Chunk | Loaded |
 |-------|--------|
 | `leaflet-src` | Idle after the first load, or when a map opens |
-| `maps-lazy` (shop map dialog, live navigation) | Prefetched after the first load; a map, navigation or the Route tab |
+| `maps-lazy` (shop map dialog and results map, live navigation) | Prefetched after the first load; a map, navigation or the Route tab |
 | `biome-rules` | Idle after the first load, a field menu or a biome in the URL |
 | `exchange-rates-dialog` (matrix, flips) | Prefetched after the first load |
 | `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, or the `shop-pipeline` fallback |

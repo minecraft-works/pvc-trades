@@ -343,13 +343,15 @@ mark {
 
 
 
-/* Exchange rates, watchlist and cart buttons: dimmed line icons, brighter on hover */
+/* Results map, exchange rates, watchlist and cart buttons: dimmed line icons, brighter on hover */
+#open-results-map,
 #open-matrix,
 #open-watchlist,
 #open-cart {
     opacity: 0.6;
 }
 
+#open-results-map:hover,
 #open-matrix:hover,
 #open-watchlist:hover,
 #open-cart:hover {

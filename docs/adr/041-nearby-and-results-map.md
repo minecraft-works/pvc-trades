@@ -85,8 +85,44 @@ considered, but the counts per radius are what makes picking one easy.
   `NEARBY.UPDATE_MS` (5 s), the latest position following when the time is up.
   The page then re-runs the search only if the resolved origin really changed.
 
+### 5. The results map
+
+A map line icon in the header, before the rates, watchlist and cart buttons,
+opens the **current results on the map**: the shop map dialog's map, tiles,
+player markers and session handling (ADR-009, ADR-010, ADR-027), with
+different content (`openResults()` in `map/shop-map-dialog.ts`,
+`map/results-map.ts`):
+
+- **One dot per shop, not per trade** (`map/result-shops.ts`, pure): the
+  results grouped by location in the order they are listed, capped at
+  `RESULTS_MAP.MAX_SHOPS` (300) shops, the first ones in the results' order
+  (with the deal sort, the best deals). The label says when it is capped
+  ("the first 300 of 812").
+- A dot takes the colour of its shop's **best Deal %** among the shown trades
+  (`--color-good-deal`, `--color-bad-deal`, else the usual black and white);
+  full chests and estimates don't count, as for the Deals filter.
+- With Nearby on, the **circle** of its radius and its origin (spawn, or me)
+  are drawn; players online are shown as on the shop map.
+- **One world at a time**, like the navigation map's view world: it opens on
+  the origin's world when it has shops, else the world with the most; a
+  "Nether (3) ›" button switches (a new session, so only that world's tiles
+  load). Nether shops stay at their Nether coordinates, and the circle is
+  scaled ÷8 there.
+- The view fits the world's shops and the circle (at most zoom
+  `RESULTS_MAP.MAX_FIT_ZOOM`), so only the tiles of that view are requested.
+- Clicking a dot shows the shop like the shop map does (name, owner, "All N
+  trades →") plus its matching trades (the first
+  `RESULTS_MAP.MAX_SHOP_TRADES`), each with its Deal % and a + that adds it
+  to the cart.
+
+The grouping and the view live in the maps chunk; the initial chunk only
+gets the button's listener and `ShopMap.openResults()`.
+
 ## Consequences
 
+- The initial chunk grew from 40.99 to about 41.8 kB brotli (of 42) for both
+  features; the rest is in the `nearby-runtime`, `my-position-tracker` and
+  `maps-lazy` chunks.
 - Distances from "me" are as fresh as 5 s / 16 blocks, enough for a radius of
   250 blocks or more and far cheaper than following every snapshot.
 - A page with Nearby from me open keeps one stream (120 requests an hour)

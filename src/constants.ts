@@ -183,6 +183,16 @@ export const NEARBY = {
     MIN_MOVE_BLOCKS: 16,
 } as const;
 
+/** The results map (ADR-041) */
+export const RESULTS_MAP = {
+    /** Most shops it marks: the first ones in the results' order */
+    MAX_SHOPS: 300,
+    /** Matching trades listed for a selected shop */
+    MAX_SHOP_TRADES: 5,
+    /** Most zoom when fitting the shops into view */
+    MAX_FIT_ZOOM: 1,
+} as const;
+
 /** Trade row context menu */
 export const CONTEXT_MENU = {
     /** How long "Copied" stays visible before the menu closes */

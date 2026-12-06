@@ -157,6 +157,9 @@ Visual representation of the route with stops showing:
 ### Matrix Dialog
 The exchange-rates dialog (💱) with two tabs. **Rates** shows key currency pairs in a table, the more valuable item first ("1 Netherite ingot = 17.4 Diamond blocks"), with both sides of the market side by side: **Buy** is what one item costs at a shop, **Sell** what a shop pays for it. A converter below works the same way for any two core currencies. **Flips** lists profitable round trips between shops. Ratios are derived from median emerald values via direct trades and transitive derivation (e.g., Netherite Ingot valued through Diamond Block → Emerald chains).
 
+### Results Map
+The header's map button: the current results on the map, one dot per shop (not per trade), coloured by the shop's best Deal % among them, with the **Nearby** circle while that filter is on. It shows one world at a time and switches with a button; clicking a dot lists the shop's matching trades with a + for the cart ([ADR-041](adr/041-nearby-and-results-map.md)).
+
 ### Squaremap
 The web-based live map of the Minecraft server (`squaremap.baseUrl` in `config.json`). Used for:
 - Tile images, loaded directly by the browser (see [ADR-009](adr/009-tile-caching-strategy.md))
@@ -202,10 +205,10 @@ Trades in stock that appeared in the last 24 hours, marked 🆕 in the rows and 
 A filter in the Buying menu (*Price change ›*) that keeps the offers at a pair's cheapest price when that price moved at least 3 % one way over a chosen window: **dropped** or **rose**, over the last hour, 24 hours or 7 days. Its pill reads "Cheapest ▼ 24 h", the URL `change=drop-24h`. While it is on, the trend arrows in the rows show the change over that window. The changes come from the history Worker's `/trends`; a window the price history is too young for is greyed out in the menu with the time it opens ("from tomorrow 06:00"), and a shared link to it says when it becomes available ([ADR-023](adr/023-search-lenses-and-scopes.md)).
 
 ### Nearby
-A filter in the Buying menu (*Nearby ?*) that keeps the shops within 250, 500, 1k, 2k or 5k overworld blocks of the **distance origin**: spawn, or **me**. Its pill reads "within 1k of me", the URL `near=me-1000` ([ADR-041](adr/041-nearby-and-results-map.md)).
+A filter in the Buying menu (*Nearby ›*) that keeps the shops within 250, 500, 1k, 2k or 5k overworld blocks of the **distance origin**: spawn, or **me**. Its pill reads "within 1k of me", the URL `near=me-1000` ([ADR-041](adr/041-nearby-and-results-map.md)).
 
 ### Me / Distance Origin
-The point the Dist column and the distance sort measure from: spawn (0, 0), or while Nearby measures from "me" the live position of the player named for live navigation (the Route tab's name, which the Nearby menu can also set). When that player is offline it is where they were last seen (kept across visits), and without that spawn; the pill ("1k of me (offline)", "1k of spawn") and the tooltips say which. Nether coordinates count ?8.
+The point the Dist column and the distance sort measure from: spawn (0, 0), or while Nearby measures from "me" the live position of the player named for live navigation (the Route tab's name, which the Nearby menu can also set). When that player is offline it is where they were last seen (kept across visits), and without that spawn; the pill ("1k of me (offline)", "1k of spawn") and the tooltips say which. Nether coordinates count ×8.
 
 ### Snapshot
 The hourly record the history snapshot job writes to the history Worker's database: the price medians per pair and when each trade was first seen ([ADR-029](adr/029-price-history.md), [ADR-034](adr/034-new-trades-24h.md)). The browser keeps none: the daily deals dashboard's local snapshots are gone.
