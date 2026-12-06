@@ -1,4 +1,4 @@
-# ADR-041: Bulk Buy Planner
+# ADR-041: Bulk Buy Planner and Cheaper Cart
 
 ## Status
 **Implemented** - 2026-12
@@ -41,13 +41,21 @@ input.
 An offer is a trade that:
 
 - sells the item, alone or as the only contents of a shulker box, matched
-  by valuation name in base units (`getItemComponents()`): the display
-  name, a seller's name and the non-cosmetic enchantments must match, and
-  a Diamond block counts as 9 Diamond (reversible block conversions,
-  ADR-019), so blocks and their base serve each other's needs. The dialog
-  says so under the item. Names are compared the same way on both sides
-  (`toItemKey()`: case, `minecraft:`, underscores and runs of spaces
-  ignored), so a seller's name with odd spacing still finds its own offers;
+  by **identity** (`getSoldStack()`, `bulk/bulk-item.ts`). A **plain**
+  item (no seller's name, no lore, no enchantment, not even a cosmetic
+  one) is named by its type, by display name or Minecraft id, and counts in
+  base units: a Diamond block counts as 9 Diamond (reversible block
+  conversions, ADR-019), and an unnamed shulker box with one kind of
+  contents counts as those items, so blocks, boxes and their base serve
+  each other's needs. The dialog says so under the item. Any other stack
+  (a seller's name, lore, enchantments, a labelled shulker box) only ever
+  fills a need for that **exact stack** (`BulkNeed.stack`): type, name,
+  enchantments in any order and lore all equal, and never as a block or
+  box. A name can be given to anything, so a dirt named "Diamond" is never
+  a diamond, a sword with lore is never a plain sword, and a box labelled
+  "Vote diamonds" may hold diamonds that are not plain. Names are compared
+  the same way on both sides (`toItemKey()`: case, `minecraft:`,
+  underscores and runs of spaces ignored);
 - is tradable (`isTradable()`): in stock and without a full chest
   (ADR-038). Full chests are counted and reported, sold-out trades are not;
 - has a cost that can be priced in the reference currency (section 3).
@@ -107,8 +115,9 @@ look-ahead catches the case that matters in practice, a cheap shulker box
 or stack against a few missing items, in linear time. Distance is not
 weighed: the plan is the cheapest, and the Route tab plans the trip.
 
-The API takes a **list** of needs (`{ item, amount }`, item by valuation
-name, display name or Minecraft id) and returns one plan with lines per
+The API takes a **list** of needs (`{ item, amount, stack? }`: a plain item
+by valuation name, display name or Minecraft id, or an exact `stack`) and
+returns one plan with lines per
 need, totals per currency and the total in the reference currency. Needs
 are planned in order and share the shops' piles, so a
 material list asking for Diamond and Diamond blocks never counts the same
@@ -121,6 +130,63 @@ its purchases, adding trades that are not in the cart yet, as "Add both to
 cart" does for flips. A toast confirms it and offers **Show route**, which
 opens the cart on its Route tab.
 
+### 6. Cheaper cart
+
+Most carts are not planned: trades are added one by one, from whichever
+row was in view. The cart therefore offers a **cheaper cart** for the same
+items when the planner finds one.
+
+`findCheaperCart()` (`bulk/cheaper-cart.ts`, pure) turns the cart into
+needs: per item the amount its lines receive, `quantity × resultAmount`,
+lines of one item summed. Items are told apart as in section 2: a plain
+item in base units, anything else as its exact stack, so only the very
+same stack can replace it. Lines that give a mix (a shulker box of several items) or an item
+without a name, and lines of quantity 0, stay out. All needs are planned at
+once, so they share the shops' piles (section 4), cheapest only: distance
+is not weighed. The reference currency is the one most of the cart's
+trades are paid in (`rankReferenceCurrencies()`), so the saving reads in
+the cart's own money.
+
+Each item's plan is compared with what its cart lines cost in that
+currency. A **swap** (the item's lines replaced by its plan) is suggested
+when:
+
+- the plan gets all of it, the lines could too, and it saves at least
+  **5 %** of what the lines cost **and** at least **1 unit** of the
+  reference currency (`CHEAPER_CART`): a smaller saving is noise, and less
+  than one item of the currency saves nothing at the counter; or
+- some lines **cannot be made in full** now and the plan gets more. A
+  cart line keeps the trade as it was added; its current state comes from
+  the data loader by trade key: gone (its price changed or it was removed),
+  sold out, a full chest (ADR-038), or less stock than its quantity (admin
+  shops are unlimited, ADR-024). Such a swap is suggested even when it
+  costs more, since the cart cannot be bought as it is.
+
+Lines whose cost has no rate into the reference currency are not priced,
+so their item is only swapped to fix it. Excluded trades (the hook
+`isExcluded`, for shops the user hides) are never suggested.
+
+The notice is the first thing on the Cart tab, one line: "Cheaper cart:
+save 64 Emerald (−50 %)", with "≈" when a rate behind it is an estimate
+and "replaces 1 trade that can't be made in full" when that applies; the
+saving is net, over all swaps, as a share of the priced cart. **Review**
+lists the swaps: per item, its current shops and cost, the suggested
+shops and cost, the difference and whether stops are added or saved, with
+its own **Use**; **Use cheaper cart** makes them all. A swap puts the plan's
+trades where the item's first line was (`applySwaps()`). The toast offers
+**Undo**, which puts back a copy of the cart as it was, quantities and
+order included.
+
+The notice is a lazy chunk (`cart/cheaper-cart-notice.ts`, wired by
+`app/cheaper-cart.ts`), loaded when the cart dialog opens; the initial
+bundle only gains the `import()` and one hook the data loader's callback
+calls after new data (`App.onShopData`). It compares nothing before
+`dataLoader.whenFresh()` (ADR-026): the service worker's stored copy may
+be days old, and a swap made from it could put trades in the cart that are
+gone or dearer. After that it compares again only when the cart, the shop
+data or the restored valuation changed, once per burst of cart changes,
+and only while the cart dialog is open on its Cart tab.
+
 ## Consequences
 
 - "N of X" is two clicks and a number; the cart and route take it from
@@ -131,5 +197,8 @@ opens the cart on its Route tab.
 - Prices across currencies are only as good as the exchange rates: thin
   currencies are marked "≈", and offers paid in items without any rate are
   left out (and counted) rather than guessed.
+- The cart's cheaper cart reuses the planner, so it shares its limits: a
+  greedy plan, and no weight on distance. A swap can add a stop; the review
+  says so, and the user decides per item.
 - Possibly later: weigh distance (cost per block walked), and a "close
   enough" mode that drops overshoot for a slightly dearer plan.

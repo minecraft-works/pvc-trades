@@ -25,7 +25,7 @@ import { BASE_CURRENCY } from '../valuation/valuation-model.js';
 import { type AmountUnit, type BulkItem, SHULKER_BOX_SLOTS, toItemCount } from './bulk-item.js';
 import { type BulkPlan, findItemTrades, planBulkPurchase } from './bulk-plan.js';
 import { planTemplate } from './bulk-plan-view.js';
-import { createCurrencyConverter, rankReferenceCurrencies,type RateSource } from './bulk-rates.js';
+import { createCurrencyConverter, NO_RATES, rankReferenceCurrencies, type RateSource } from './bulk-rates.js';
 
 const DIALOG_ID = 'bulk-dialog';
 
@@ -46,18 +46,6 @@ export interface BulkDialog {
     /** Open the dialog for an item */
     readonly open: (item: BulkItem) => void;
 }
-
-/** No rate at all */
-function noRate(): undefined {
-    // Nothing to quote before the first data load
-}
-
-/** Rates when there are none yet: only costs in the reference currency itself can be compared */
-const NO_RATES: RateSource = {
-    currencies: { currencies: [], quote: noRate },
-    tightRates: new Map(),
-    getValue: noRate,
-};
 
 interface State {
     readonly item: BulkItem;
@@ -104,11 +92,15 @@ function unitOptions(type: string): readonly { readonly unit: AmountUnit; readon
  * @returns A hint, or undefined
  */
 function equivalenceHint(item: BulkItem): string | undefined {
+    // A named, enchanted or lore-bearing item is only ever itself
+    if (item.stack !== undefined) { return undefined; }
     const base = toBaseUnit(item.name, 1);
     if (base.amount > 1) { return `${base.name} counts too: ${base.amount} make a ${item.name}.`; }
     const block = getBlockOf(item.name);
     return block ? `${block.name} counts too, as ${block.multiplier} ${item.name}.` : undefined;
 }
+
+const isSameItem = (a: BulkItem, b: BulkItem): boolean => a.name === b.name && a.stack === b.stack;
 
 /** What the dialog shows besides its inputs */
 interface View {
@@ -214,12 +206,12 @@ export function createBulkDialog(deps: BulkDialogDeps): BulkDialog {
     let state: State | undefined;
     let plan: BulkPlan | undefined;
     /** The item's trades, found once per item and set of trades */
-    let itemTrades: { readonly all: readonly Trade[]; readonly item: string; readonly trades: readonly Trade[] } | undefined;
+    let itemTrades: { readonly all: readonly Trade[]; readonly item: BulkItem; readonly trades: readonly Trade[] } | undefined;
 
     function getItemTrades(item: BulkItem): readonly Trade[] {
         const all = deps.getTrades();
-        if (itemTrades?.all !== all || itemTrades.item !== item.name) {
-            itemTrades = { all, item: item.name, trades: findItemTrades(all, item.name) };
+        if (itemTrades?.all !== all || !isSameItem(itemTrades.item, item)) {
+            itemTrades = { all, item, trades: findItemTrades(all, { item: item.name, stack: item.stack }) };
         }
         return itemTrades.trades;
     }
@@ -236,12 +228,12 @@ export function createBulkDialog(deps: BulkDialogDeps): BulkDialog {
         const references = rankReferenceCurrencies(trades.filter(trade => isTradable(trade) && !deps.isHidden(trade)), rates);
         const reference = state.reference !== undefined && references.includes(state.reference) ? state.reference : references[0] ?? BASE_CURRENCY;
         const amount = toItemCount(Number(state.amount), state.unit, state.item.type);
-        plan = planBulkPurchase([{ item: state.item.name, amount }], trades, createCurrencyConverter(rates, reference), { isHidden: deps.isHidden });
+        plan = planBulkPurchase([{ amount, item: state.item.name, stack: state.item.stack }], trades, createCurrencyConverter(rates, reference), { isHidden: deps.isHidden });
         render(dialogTemplate(state, { references, reference, amount, plan }, handlers), getDialogElement());
     }
 
     function open(item: BulkItem): void {
-        const sameItem = state?.item.name === item.name;
+        const sameItem = state !== undefined && isSameItem(state.item, item);
         state = sameItem && state ? state : { item, amount: '1', unit: getMaxStackSize(item.type) > 1 ? 'stacks' : 'items', reference: undefined };
         const dialog = getDialogElement();
         openDialog(dialog, update);

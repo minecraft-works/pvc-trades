@@ -110,4 +110,6 @@ export interface App {
     readonly navigation: Navigation;
     /** Whether the map dialog was opened from the cart (closing it goes back there) */
     mapOpenedFromCart: boolean;
+    /** Called after each data load that brought new data; set by lazy code (the cheaper cart notice) */
+    onShopData?: () => void;
 }
