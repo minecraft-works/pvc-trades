@@ -146,6 +146,7 @@ describe('Admin and Community Currency', () => {
 
     test('player and union coins are community currency', () => {
         expect(lensesOfStack(named('END_CRYSTAL', 'BB Coin'))).toEqual(['community']);
+        expect(lensesOfStack(named('ECHO_SHARD', 'SoTA'))).toEqual(['community']);
         expect(lensesOfStack(named('MAGMA_CREAM', 'GCU Coin'))).toEqual(['community']);
         expect(lensesOfStack(named('SUNFLOWER', 'Investigation Coin'))).toEqual(['community']);
     });

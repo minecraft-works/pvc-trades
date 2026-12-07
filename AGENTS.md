@@ -85,6 +85,7 @@ src/
 ├── debug.ts             Namespaced debug loggers (see Debugging)
 ├── formatting.ts        Pure: formatName(), formatQuantity()
 ├── item-facts.ts        Pure: size/world facts from lore, lore cleaning, cosmetic enchantments
+├── named-items.ts       Pure: currencies and claim blocks known by type + name (their lens, and priced under their name; any other renamed item is "Dirt “Diamond”", ADR-018)
 ├── enchantments.ts      Pure: an item's real enchantments, their names, short labels and search text
 ├── tile-coords.ts       Pure tile coordinate maths (single source of truth)
 ├── valuation/           Pure: buildValuation, valuation-model.ts (restoreValuation), rates (currency graph; rate-calculator.ts: the exchange rates dialog's calculator, ADR-019), price graph and yardsticks (ADR-037), flips, item identity, market summary

@@ -4,7 +4,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { createTrade, setupTestStores } from '../test-fixtures.js';
-import { getItemComponents, getValuationName, parseShulkerContents, toValuationInput } from './item-identity.js';
+import { describeItemStack, getItemComponents, getItemName, getItemStackNames, getValuationName, parseShulkerContents, toValuationInput } from './item-identity.js';
 
 // Base units (blocks counted as their base) come from the block conversions store
 setupTestStores();
@@ -72,7 +72,7 @@ describe('item identity for valuation', () => {
     test('items whose variant is not in the data cannot be priced', () => {
         expect(getValuationName({ type: 'POTION', name: '', amount: 1, enchant: {} })).toBeUndefined();
         expect(getValuationName({ type: 'ENCHANTED_BOOK', name: '', amount: 1, enchant: {} })).toBeUndefined();
-        expect(getValuationName({ type: 'POTION', name: 'Berry Juice', amount: 1 })).toBe('Berry juice');
+        expect(getValuationName({ type: 'POTION', name: 'Berry Juice', amount: 1 })).toBe('Potion “Berry Juice”');
     });
 
     test('named bundles cannot be priced (their contents are unknown), plain bundles can', () => {
@@ -104,5 +104,46 @@ describe('item identity for valuation', () => {
         const mixedShulker = { ...createTrade(1, 5, 'Gunpowder', 1), resultItem: { type: 'SHULKER_BOX', name: '', amount: 1, lore: [LORE_GUNPOWDER, '- 10x SAND'] } };
         expect(toValuationInput(potionTrade)).toBeUndefined();
         expect(toValuationInput(mixedShulker)).toBeUndefined();
+    });
+});
+
+describe('renamed items', () => {
+    const fakeDiamond = { type: 'DIRT', name: DIAMOND_TITLE, amount: 3 };
+
+    test('a dirt named "Diamond" is priced and shown as renamed dirt, never as Diamond', () => {
+        expect(getValuationName(fakeDiamond)).toBe('Dirt “Diamond”');
+        expect(describeItemStack(fakeDiamond)).toEqual({ amount: 3, name: 'Dirt “Diamond”' });
+        expect(getItemStackNames(fakeDiamond)).toEqual(['Dirt “Diamond”']);
+        expect(getValuationName({ ...fakeDiamond, enchant: { [MINECRAFT_EFFICIENCY]: 1 } })).toBe('Dirt “Diamond” [efficiency 1]');
+    });
+
+    test('a name that only repeats the item type is the plain item', () => {
+        expect(getValuationName({ type: 'DIAMOND', name: DIAMOND_TITLE, amount: 1 })).toBe(DIAMOND_TITLE);
+        expect(getItemName({ type: 'DIAMOND_BLOCK', name: ' diamond BLOCK ', amount: 1 })).toBe('Diamond block');
+    });
+
+    test('server and community currencies keep their name, but only on their own item type', () => {
+        expect(getValuationName({ type: 'END_CRYSTAL', name: 'BB Coin', amount: 1, enchant: { 'minecraft:loyalty': 10 } })).toBe('Bb coin [loyalty 10]');
+        expect(getValuationName({ type: 'ECHO_SHARD', name: 'SoTA', amount: 1, enchant: { 'minecraft:fire_aspect': 10 } })).toBe('Sota [fire aspect 10]');
+        expect(getValuationName({ type: 'EMERALD', name: '<<Sponsor Token>>', amount: 1 })).toBe('<<sponsor token>>');
+        expect(getValuationName({ type: 'COAL_ORE', name: 'Standard Protection Block', amount: 1 })).toBe('Standard protection block');
+        // Mapping rules (trade_conversions.json) give certificates a type of their own
+        expect(getValuationName({ type: 'PLAYTIME_CERTIFICATE', name: '', amount: 1 })).toBe('Playtime certificate');
+        expect(getValuationName({ type: 'SUNFLOWER', name: 'BB Coin', amount: 1 })).toBe('Sunflower “BB Coin”');
+    });
+
+    test('filled shulker boxes and bundles keep their labels', () => {
+        const box = { type: 'SHULKER_BOX', name: 'mending', amount: 1, lore: ['- 1x ENCHANTED_BOOK'] };
+        expect(describeItemStack(box)).toEqual({ amount: 1, name: 'Enchanted book “mending”' });
+        expect(getItemStackNames(box)).toEqual(['Mending', 'Enchanted book']);
+        expect(describeItemStack({ type: 'BLUE_BUNDLE', name: 'Coca-Cola', amount: 1 }).name).toBe('Blue bundle “Coca-Cola”');
+    });
+
+    test('a renamed item is not pooled with the real item on either side of a trade', () => {
+        const base = createTrade(1, 1, DIAMOND_TITLE, 1);
+        const paidInFakes = toValuationInput({ ...base, resultItem: { type: 'GUNPOWDER', name: '', amount: 1 }, item1: fakeDiamond });
+        const soldFake = toValuationInput({ ...base, resultItem: fakeDiamond, item1: { type: 'EMERALD', name: '', amount: 1 } });
+        expect(paidInFakes).toMatchObject({ costName: 'Dirt “Diamond”', item1Name: 'Dirt “Diamond”' });
+        expect(soldFake).toMatchObject({ resultName: 'Dirt “Diamond”' });
     });
 });
