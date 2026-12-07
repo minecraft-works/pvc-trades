@@ -7,7 +7,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 import * as v from 'valibot';
 
-import { AppConfigSchema, ShopDataSchema } from '../src/types';
+import { ShopDataSchema } from '../src/data-loader/shop-data-schema';
+import { AppConfigSchema } from '../src/types';
 
 const config = v.safeParse(AppConfigSchema, JSON.parse(readFileSync('public/config.json', 'utf8')));
 if (!config.success) {

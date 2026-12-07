@@ -8,7 +8,7 @@
  */
 
 import type { SearchSide } from '../search/scope.js';
-import type { FieldMenuDeps } from './field-menu.js';
+import type { FieldMenuDeps } from './field-menu-deps.js';
 import type { FieldMenu, MenuEntry } from './menu-model.js';
 
 /** What field-menu.ts provides */

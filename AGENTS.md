@@ -56,7 +56,11 @@ tag (no 304 then); escape them as `\"` and check with `curl -v` (ADR-040). If ty
 unresolved types after a merge or branch switch, delete
 `node_modules/.cache/eslint`. Where Windows Smart App Control blocks
 `tsgolint.exe`, `run-oxlint.ts` says so and has ESLint check oxlint's
-type-aware rules instead (slower; CI is unchanged, ADR-025).
+type-aware rules instead (slower; CI is unchanged, ADR-025). Where it blocks
+oxc-parser's native binding, knip (`scripts/run-knip.ts`) says so and parses
+with `@oxc-parser/binding-wasm32-wasi`; that devDependency must equal the
+installed oxc-parser version exactly (`lint:lockfile` checks it and prints the
+`npm install -D -E` to run; Dependabot leaves it alone).
 
 Feedback tiers (ADR-025):
 
@@ -82,7 +86,7 @@ src/
 ├── trade-share.ts       Pure: coordinates, chat sentence, advert text for selected trades
 ├── wiki-link.ts         Pure: Minecraft Wiki links, and the items of a trade the row menu lists (shulker contents)
 ├── types.ts             Types and Valibot schemas
-├── constants.ts         Storage keys, CSS classes, selectors, thresholds (all in the initial bundle)
+├── constants.ts         Storage keys, CSS classes, selectors, thresholds the initial code uses (all in the initial bundle)
 ├── debug.ts             Namespaced debug loggers (see Debugging)
 ├── formatting.ts        Pure: formatName(), formatQuantity()
 ├── item-facts.ts        Pure: size/world facts from lore, lore cleaning, cosmetic enchantments
@@ -90,16 +94,16 @@ src/
 ├── enchantments.ts      Pure: an item's real enchantments, their names, short labels and search text
 ├── tile-coords.ts       Pure tile coordinate maths (single source of truth)
 ├── valuation/           Pure: buildValuation, valuation-model.ts (restoreValuation), rates (currency graph; rate-calculator.ts: the exchange rates dialog's calculator, ADR-019), price graph and yardsticks (ADR-037), flips, item identity, market summary
-├── routing/             Pure: route optimisation (nearest neighbour + 2-opt), navigation helpers
+├── routing/             Pure: distances (route-distance.ts, initial), route optimisation (nearest neighbour + 2-opt) and navigation helpers (lazy)
 ├── interpolation/       Pure: player position spring-damper maths
 ├── polling/             Pure: createVisibilityPoller()
 ├── search/              Pure: query, text-match, enchant-match, trade-filter, sort-results, deviation (page lookup) and deviation-calculator (worker), shop-filter, lenses, biomes, scope, price-change, recent-searches, exclusion (`-term`), hidden-shops (+ hide-shop for lazy code), nearby (+ nearby-origin, lazy); search-sort.ts (DOM)
 ├── stores/              Class-based state stores with localStorage persistence (ADR-005); obsolete-storage.ts deletes the keys of removed features on load
 ├── data-loader/         Fetches and refreshes shop data; processes it in a module worker (shop-data.worker.ts, ADR-032); new-trade-keys.ts (pure, ADR-034)
 ├── rendering/           render.ts (lit helpers, Trusted Types default policy), icons.ts (line icons), trade table, virtual-list.ts (+ virtual-list-focus.ts: lazy roving tab stop and Home/End keys, ADR-007), toast, context menu
-├── quick-search/        Field menus (menu-model.ts pure, menu-keys, autocomplete; lazy: field-menu + price-change-menu via lazy-field-menu.ts, menu-list, recent-menu, exclude-menu), scope pills (lazy, IDs in submenu-ids.ts), URL sync
+├── quick-search/        Field menus (menu-model.ts pure, menu-keys, menu-listbox, menu-view, menu-accept, autocomplete; lazy: field-menu (sections filter-menu, biome-menu, shop-menu; host types in field-menu-deps.ts) + price-change-menu via lazy-field-menu.ts, menu-list, recent-menu, exclude-menu), scope pills (lazy, IDs in submenu-ids.ts), URL sync
 ├── dialogs/             openDialog(), Exchange rates and Flips dialogs (rates-flips-dialogs, each with its own header button; rates-panel: the calculator, an amount of one currency in every other; flips-panel), trade details, help (lazy; its legend is data in help-content.ts)
-├── cart/                Cart dialog, route and timeline, route copy (route-text.ts pure), removal undo (cart-restore.ts pure, cart-undo lazy), share links (share-*.ts, cart-share, import dialog)
+├── cart/                Cart dialog, shopping list (pure), route and timeline, route copy (route-text.ts pure), removal undo (cart-restore.ts pure, cart-undo lazy), share links (share-*.ts, cart-share, import dialog)
 ├── bulk/                Bulk buy and sell planner (ADR-041): pure bulk-item, bulk-rates, bulk-piles, bulk-plan (list of needs → plan), bulk-sell (amount → buyers), bulk-variants (the items a search names), bulk-summary and bulk-sell-summary (the dialog's texts), cheaper-cart (cart → cheaper swaps) and cheaper-cart-summary (the notice's texts); lazy dialog (opened from the search fields' bulk buttons), item picker, amount controls and plan views
 ├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy); flip alert text and identity (flip-alerts.ts pure, ADR-044), shared hidden-tab refresh
 ├── history/             Price history: client, pure trend and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)
@@ -190,7 +194,9 @@ Rules:
 - `camelCase` functions/variables, `PascalCase` types/classes,
   `SCREAMING_SNAKE_CASE` constants, `_prefix` for unused parameters.
 - JSDoc on every exported function. Max 5 parameters; use an options object.
-- Magic numbers go in `constants.ts`.
+- Magic numbers go in `constants.ts`, which is all in the initial bundle: a
+  constant only lazy code uses goes in its lazy module instead (as
+  `NAVIGATION` in `navigation/nav-updates.ts`).
 - Non-ASCII characters in a CSS `content` string are written as escapes
   (`content: " \2713"`, not `" ✓"`): the dev server's hot reload serves
   `text/css` without a charset, which turns a raw ✓ into `âœ“`.
@@ -290,8 +296,12 @@ Rules:
   `isHiddenTrade()` / `whenHiddenShopsKnown()` (`app/hidden-shops-setup.ts`);
   never send them to the shop data worker or let them change prices, the
   Deal % or anything shared in a URL.
-- **Bundle budget:** initial JS ~48 kB gzip (~41.8 kB brotli); `size-limit`
-  fails CI above 42 kB brotli, and above 3 kB for `sw.js` (~2.3 kB). Prefer
+- **Bundle budget:** initial JS ~46.6 kB gzip (~40.6 kB brotli); `size-limit`
+  fails CI above 42 kB brotli, and above 3 kB for `sw.js` (~2.3 kB). A
+  module lands whole in the chunk of its static importers, whatever exports
+  they use: code only lazy code needs goes in its own module (as
+  `routing/route-distance.ts` beside the route optimiser), and is never
+  reached through a barrel (`index.ts`) the initial code imports. Prefer
   small in-house code over new runtime dependencies, and load features on
   demand (ADR-021). Line icons used only by lazy code (watchlist, row menu)
   go in `rendering/icons-extra.ts`, not `icons.ts`, so their path data stays
@@ -303,8 +313,9 @@ Rules:
   calculated in the shop data worker; the page only looks it up
   (`search/deviation.ts`), so keep valuation maths out of the page: the exchange rates dialog restores the valuation from the price
   tables (`restoreValuation()`) only when it opens.
-- Thresholds live in `constants.ts`, e.g. `NAVIGATION.ARRIVAL_THRESHOLD`
-  (auto-advance at 8 blocks). Search input is debounced to one search per
+- Thresholds live in `constants.ts` or, when only lazy code uses them, in
+  their module, e.g. `NAVIGATION.ARRIVAL_THRESHOLD` (`navigation/nav-updates.ts`,
+  auto-advance at 8 blocks). Search input is debounced to one search per
   animation frame. Player positions come from the stream, with polling every
   `squaremap.playerRefreshMs` as the fallback.
 

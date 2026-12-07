@@ -157,8 +157,10 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   cannot be found by enchantment.
 - The search scope (lenses, biomes, shop/owner, trade filters and the price change, ADR-023) is
   chosen from each field's menu (`quick-search/`: `menu-model.ts` is the pure
-  model, `menu-list.ts` and `menu-keys.ts` the DOM and keys,
-  `autocomplete.ts` the combobox, `field-menu.ts` the offers), shown as pills
+  model, `menu-listbox.ts`, `menu-list.ts`, `menu-view.ts` and `menu-keys.ts`
+  the DOM, open list and keys, `menu-accept.ts` what a pick does,
+  `autocomplete.ts` the combobox, `field-menu.ts` the offers, built from
+  sections: `filter-menu.ts`, `biome-menu.ts`, `shop-menu.ts`), shown as pills
   (`scope-pills.ts`) and held by `searchScopeStore`. Lenses and biomes match
   on item IDs (`search/lenses.ts`, `search/biomes.ts`; the biome item rules
   are a lazy chunk) and intersect (`createItemScopeMatcher`); the whole
@@ -538,7 +540,7 @@ everything else loads on demand (ADR-021):
 | `leaflet-src` | Idle after the first load, or when a map opens |
 | `maps-lazy` (shop map dialog and results map, live navigation with the route timeline) | Prefetched after the first load; a map, navigation or the Route tab |
 | `biome-rules` | Idle after the first load, a field menu or a biome in the URL |
-| `field-menu` (the field menus' rows, price change submenu) | Starts loading as the search fields are set up, beside the first data load |
+| `field-menu` (the field menus' rows: categories, filters, biomes, shops and owners, price change submenu) | Starts loading as the search fields are set up, beside the first data load |
 | `menu-list` (renders the field menus and the watchlist's suggestions) | Starts loading as a search field is set up; until then a list stays closed and opens when it arrives |
 | `scope-pills` | Starts loading with the field menus; drawn once a scope narrows the results (also from the URL) |
 | `recent-menu` (recent searches, their store and rules) | First search, or a field menu |
@@ -554,6 +556,7 @@ everything else loads on demand (ADR-021):
 | `history-lazy` (trend arrows, new trades) | After the first load, when `historyUrl` is set |
 | `toast-view` | First toast |
 | `route-copy` | First click on a Route tab copy button |
+| `cart-route` (the cart's route and the route optimiser, shared by `maps-lazy` and `route-copy`) | With either of them |
 | `cart-undo` (removing a cart line or clearing the cart, with the Undo toast) | Opening the cart dialog, or the first Clear from the cart button's menu |
 | `virtual-list-focus` (grid roving tab stop, Home/End/Page keys, ADR-007) | First focus inside the results |
 | `player-feed` | With a map, or Nearby from me |

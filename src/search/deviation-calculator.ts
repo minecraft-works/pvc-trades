@@ -13,11 +13,17 @@
  * @module search/deviation-calculator
  */
 
-import { DEVIATION, PRICE_GRAPH } from '../constants.js';
+import { PRICE_GRAPH } from '../constants.js';
 import type { DealYardstick, DeviationResult, Trade } from '../types.js';
 import { getPairKey, getPairPrice, valueItemStack } from '../valuation/item-identity.js';
 import { getRequiredShops } from '../valuation/statistics.js';
 import type { Valuation } from '../valuation/valuation-model.js';
+
+/** Price deviation display limits */
+const DEVIATION = {
+    MIN_PERCENT: -99,
+    MAX_PERCENT: 999,
+} as const;
 
 /** What the deviation calculator reads from a {@link Valuation} */
 export type DeviationInput = Pick<Valuation, 'getValue' | 'marketReferences' | 'tightRates' | 'yardsticks'>;
