@@ -554,6 +554,7 @@ everything else loads on demand (ADR-021):
 | `history-lazy` (trend arrows, new trades) | After the first load, when `historyUrl` is set |
 | `toast-view` | First toast |
 | `route-copy` | First click on a Route tab copy button |
+| `cart-route` (the cart's route and the route optimiser, shared by `maps-lazy` and `route-copy`) | With either of them |
 | `cart-undo` (removing a cart line or clearing the cart, with the Undo toast) | Opening the cart dialog, or the first Clear from the cart button's menu |
 | `virtual-list-focus` (grid roving tab stop, Home/End/Page keys, ADR-007) | First focus inside the results |
 | `player-feed` | With a map, or Nearby from me |

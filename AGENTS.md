@@ -292,8 +292,12 @@ Rules:
   `isHiddenTrade()` / `whenHiddenShopsKnown()` (`app/hidden-shops-setup.ts`);
   never send them to the shop data worker or let them change prices, the
   Deal % or anything shared in a URL.
-- **Bundle budget:** initial JS ~48 kB gzip (~41.8 kB brotli); `size-limit`
-  fails CI above 42 kB brotli, and above 3 kB for `sw.js` (~2.3 kB). Prefer
+- **Bundle budget:** initial JS ~46.6 kB gzip (~40.6 kB brotli); `size-limit`
+  fails CI above 42 kB brotli, and above 3 kB for `sw.js` (~2.3 kB). A
+  module lands whole in the chunk of its static importers, whatever exports
+  they use: code only lazy code needs goes in its own module (as
+  `routing/route-distance.ts` beside the route optimiser), and is never
+  reached through a barrel (`index.ts`) the initial code imports. Prefer
   small in-house code over new runtime dependencies, and load features on
   demand (ADR-021). Line icons used only by lazy code (watchlist, row menu)
   go in `rendering/icons-extra.ts`, not `icons.ts`, so their path data stays
