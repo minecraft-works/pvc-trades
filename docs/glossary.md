@@ -46,6 +46,9 @@ The number of times a trade can be completed. `0` means out of stock (displayed 
 ### Full Chest
 A shop whose sold items, counted from their stock, fill every slot of a double chest (54): there is no room for the payment, so the game refuses the trade. Its trades stay listed, struck through, but count nowhere: no prices, deals, best offers, alerts, flips or history ([ADR-038](adr/038-full-chests.md)).
 
+### Identical Trades
+Trades that one shop lists more than once: the same items (type, name, amount, enchantments, lore) for the same payment. They hand out one pile, so the shop data pipeline shows them as **one** trade with the highest of their stocks (never the sum). Only items the feed **fully describes** are merged; items whose differences the feed leaves out (potions, written books, map art, enchanted books without their enchantments, fish and axolotl buckets, goat horns, banners, bundles, dyed armour, a shulker box of any of these, …) look alike but may differ in game, so each listing keeps its own row ([ADR-045](adr/045-identical-trades.md)).
+
 ### Shop
 A shopkeeper at specific coordinates that offers trades. The shop data gives most shops a **name** (the shopkeeper's name tag, e.g. "End Item Vendor") and an **owner** (the player). Both are kept out of the trade table and shown where a player looks for the shop: the map dialog, route stops, the cart, the navigation tooltip, and the distance cell's tooltip.
 

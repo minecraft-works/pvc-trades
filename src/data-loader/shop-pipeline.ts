@@ -13,6 +13,7 @@
 import * as v from 'valibot';
 
 import { isChestFull } from '../chest-space.js';
+import { mergeIdenticalRecipes } from '../identical-trades.js';
 import { processTrade } from '../library.js';
 import { createDeviationCalculator } from '../search/deviation-calculator.js';
 import { getTradeKey } from '../trade-key.js';
@@ -25,7 +26,8 @@ import type { PipelineResult } from './shop-worker-protocol.js';
 /**
  * Parse, validate and process the shop data, then price it: trades with
  * their keys, the valuation's price tables and every trade's deviation.
- * Trades of a shop whose chest is full are marked (ADR-038).
+ * Identical trades of a shop become one (ADR-045); trades of a shop whose
+ * chest is full are marked (ADR-038).
  * Reads the config, core block and block conversion stores, which must be loaded.
  * @param payload - Body of the shop data response (JSON)
  * @param rules - Mapping rules (trade_conversions.json)
@@ -45,7 +47,7 @@ export function processShopPayload(payload: string, rules: readonly MappingRule[
     const keys: string[] = [];
     for (const shop of parsed.output.data) {
         const chestFull = isChestFull(shop);
-        for (const recipe of shop.recipes) {
+        for (const recipe of mergeIdenticalRecipes(shop.recipes)) {
             const processed = processTrade(recipe, shop, rules);
             const trade = chestFull ? { ...processed, chestFull } : processed;
             trades.push(trade);
