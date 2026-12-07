@@ -173,13 +173,31 @@ export function getTypeName(item: Readonly<Item>): string {
 }
 
 /**
+ * The name a seller gave an item that makes it something else than it is,
+ * e.g. "Diamond" on a dirt: shown in quotes after its type. A name that only
+ * repeats the type, the named items whose name is what they are (currencies
+ * and claim blocks, named-items.ts, which also check the type) and the name
+ * of a filled shulker box ({@link getItemLabel}) don't count.
+ *
+ * @param item - Item stack
+ * @returns The seller's name, or undefined
+ *
+ * @example
+ * getRenamedLabel({ type: 'DIRT', name: 'Diamond', amount: 1 })        // 'Diamond'
+ * getRenamedLabel({ type: 'END_CRYSTAL', name: 'BB Coin', amount: 1 }) // undefined
+ */
+export function getRenamedLabel(item: Readonly<Item>): string | undefined {
+    const name = item.name.trim();
+    return !name || isFilledShulker(item) || name.toLowerCase() === getTypeName(item).toLowerCase()
+        || findNamedItemLens(name, normalizeItemId(item.type)) ? undefined : name;
+}
+
+/**
  * The name of an item stack as it is traded. A renamed item is its type with
- * the seller's name ("Dirt “Diamond”"): a shop takes only that exact stack,
- * so it is neither shown nor priced as the item it is named after (ADR-018).
- * A name that only repeats the type is the type; the named items whose name
- * is what they are (currencies and claim blocks, named-items.ts, which also
- * check the type) keep their name, and so does a filled shulker box, whose
- * name {@link describeItemStack} shows as a label next to its contents.
+ * the seller's name ({@link getRenamedLabel}, "Dirt “Diamond”"): a shop takes
+ * only that exact stack, so it is neither shown nor priced as the item it is
+ * named after (ADR-018). A name that only repeats the type is the type;
+ * currencies, claim blocks and filled shulker boxes keep their name.
  *
  * @param item - Item stack
  * @returns Display name
@@ -190,10 +208,8 @@ export function getTypeName(item: Readonly<Item>): string {
  * getItemName({ type: 'END_CRYSTAL', name: 'BB Coin', amount: 1 })      // 'Bb coin'
  */
 export function getItemName(item: Readonly<Item>): string {
-    const name = item.name.trim();
-    const typeName = getTypeName(item);
-    if (!name || name.toLowerCase() === typeName.toLowerCase()) { return typeName; }
-    return isFilledShulker(item) || findNamedItemLens(name, normalizeItemId(item.type)) ? formatName(item) : `${typeName} “${name}”`;
+    const label = getRenamedLabel(item);
+    return label === undefined ? formatName({ ...item, name: item.name.trim() }) : `${getTypeName(item)} “${label}”`;
 }
 
 /**

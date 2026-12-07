@@ -9,6 +9,7 @@
 import { html, nothing, render, type TemplateResult } from 'lit-html';
 
 import { RESULTS_MAP } from '../constants.js';
+import { getResultTitle } from '../formatting.js';
 import { createAddToCartHandler } from '../rendering/cart-button.js';
 import { isAdminShop, type ShopSummary } from '../search/shop-filter.js';
 import { formatTradeCost } from '../trade-cost.js';
@@ -100,7 +101,8 @@ export function renderPlayerInfo(element: HTMLElement, name: string, shops: Shop
  * @returns List item with the trade, its deal and a + for the cart
  */
 function resultItem(result: FilterResult, deviation: DeviationResult | undefined): TemplateResult {
-    const { trade, displayAmount, displayName } = result;
+    const { trade, displayAmount } = result;
+    const displayName = getResultTitle(trade, result.displayName);
     let tone = '';
     if (deviation?.isGood !== undefined) { tone = deviation.isGood ? 'good-deal' : 'bad-deal'; }
     const label = `Add ${displayName} to cart`;

@@ -17,3 +17,7 @@ Feature: Deal % across currencies
   Scenario: Dirt renamed "Diamond" is shown as dirt and not judged as diamonds
     Then the offer "64 Golden carrot for 1 Dirt “Diamond”" is listed
     And the offer "64 Golden carrot for 1 Dirt “Diamond”" has no Deal % from other shops
+
+  Scenario: A shop selling dirt renamed "Diamond" shows it as dirt
+    When I search for "Diamond" in the want field
+    Then the offer "1 Dirt for 1 Emerald" shows the item "Dirt" named "Diamond"
