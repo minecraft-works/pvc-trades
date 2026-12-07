@@ -19,6 +19,7 @@ import { createLiveNavigationHandler, createNavMapHandler, createNavState, creat
 import { cartStore, getConfig, navigationStore } from '../stores/index.js';
 import { playerPositionService } from '../stores/player-position-service.js';
 import { getTradeKey } from '../trade-key.js';
+import type { RouteStop } from '../types.js';
 import type { App } from './app.js';
 import { switchTab } from './cart-tabs.js';
 import { getElement } from './dom.js';
@@ -31,6 +32,33 @@ export interface NavigationHandlers {
 }
 
 /**
+ * Mark a route stop collected, or not, and redraw what shows it: the cart, the
+ * Route tab and, while navigating, the route from the player
+ * @param app - The app's handlers
+ * @param stop - The stop
+ * @param route - The route it is on
+ */
+function toggleStopCompletion(app: App, stop: RouteStop, route: RouteStop[]): void {
+    if (stop.type !== 'shop' || !stop.cartItem) { return; }
+
+    const key = getTradeKey(stop.cartItem.trade);
+    if (navigationStore.progress.completedKeys.has(key)) {
+        navigationStore.unmarkStopComplete(key);
+    } else {
+        navigationStore.markStopComplete(key);
+    }
+    syncNavProgressWithCart(route);
+
+    app.cart.renderCartDialog();
+    app.navigation.renderNavigateTab();
+    if (navigationStore.isActive) {
+        app.navigation.recalculateRouteFromPlayer();
+        app.navigation.updatePlayerToNextLine();
+        app.navigation.updateLiveDistance();
+    }
+}
+
+/**
  * Create the navigation handlers and wire the navigation dialog's controls
  * @param app - The app's handlers
  * @returns Nav map, live updates and live navigation handlers
@@ -40,7 +68,7 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
 
     // The stops of the Route tab and the nav panel: only navigation draws them
     const createStop = createRouteTimeline({
-        toggleStopCompletion: (stop, route) => { app.cart.toggleStopCompletion(stop, route); },
+        toggleStopCompletion: (stop, route) => { toggleStopCompletion(app, stop, route); },
         showOnMap: (stop, y) => {
             app.mapOpenedFromCart = true;
             getElement<HTMLDialogElement>(DIALOG_IDS.CART).close();
@@ -61,7 +89,7 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
 
     const navMapHandler = createNavMapHandler(navState, {
         navigationStore,
-        toggleStopCompletion: (stop, route) => app.cart.toggleStopCompletion(stop, route),
+        toggleStopCompletion: (stop, route) => { toggleStopCompletion(app, stop, route); },
         onMapDrag: () => liveNav.switchToManualMode(),
     });
 
