@@ -12,7 +12,7 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 import { getResultTitle } from '../formatting.js';
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
-import { calculateRouteDistance } from '../routing/route-optimizer.js';
+import { calculateRouteDistance } from '../routing/route-distance.js';
 import type { PlayerPosition } from '../stores/navigation-store.js';
 import type { CartItem,RouteStop } from '../types.js';
 

@@ -12,7 +12,7 @@
  * @module map/my-position-tracker
  */
 
-import { calculateRouteDistance } from '../routing/route-optimizer.js';
+import { calculateRouteDistance } from '../routing/route-distance.js';
 import { isEndWorld, type KnownPosition } from '../search/nearby.js';
 import type { Player } from '../types.js';
 import { getSharedPlayerFeed, type PlayerFeed } from './player-feed.js';

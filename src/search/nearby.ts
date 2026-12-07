@@ -10,7 +10,7 @@
 
 import { NEARBY } from '../constants.js';
 import { getWorldId } from '../map/worlds.js';
-import { calculateRouteDistance } from '../routing/route-optimizer.js';
+import { calculateRouteDistance } from '../routing/route-distance.js';
 
 /** Where Nearby measures from: spawn (0, 0) or the player's own position */
 export type NearbyOrigin = 'spawn' | 'me';
