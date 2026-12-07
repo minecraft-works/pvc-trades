@@ -143,10 +143,12 @@ Rules:
   patterns in `styles/dialog.css` and `styles/dialog-controls.css` (ADR-036;
   checklist: `.github/skills/dialog-design/SKILL.md`), so all dialogs are one
   family; a dialog's own stylesheet only adds what is its own:
-  - Frame: `<dialog class="app-dialog">` with `--dialog-width`; a list dialog
-    (cart, bulk, flips, watchlist, rates) adds `.app-dialog--tall` and takes
-    the full height (body scrolls, header and footer fixed); a form or
-    detail dialog stays content-sized.
+  - Frame: `<dialog class="app-dialog">` with `--dialog-width`; its
+    stylesheet is imported into the `dialogs` layer (from a later layer its
+    rules would beat the shared touch sizes). A list dialog (cart, bulk,
+    flips, watchlist, rates) and the help (its tabs must not resize it) add
+    `.app-dialog--tall` and take the full height (body scrolls, header and
+    footer fixed); a form or detail dialog stays content-sized.
   - Header: `.dialog-header` with one line `.dialog-title` (what it is:
     "Buy in bulk"), any context as a muted `.dialog-subtitle` inside it on
     the same line ("Elytra Mending · Unb III"), header actions, `.dialog-close`.
@@ -156,8 +158,11 @@ Rules:
   - Rows: `.dialog-rows` of `.dialog-row`: [`.dialog-row-lead` action]
     [`.dialog-row-main`: `.dialog-row-title` over a muted `.dialog-row-meta`]
     [`.dialog-row-figures`: `.dialog-row-figure` over a meta] [trailing
-    control: stepper, button]. Remove (`.icon-button--danger`) or the
-    watchlist's ★ leads the row, never next to a +.
+    control: stepper, button]. Remove (`.icon-button--danger`), the
+    watchlist's ★ or a route stop's collected toggle leads the row, never
+    next to a +. A row or main part that is a button (pick a currency, show
+    a shop on the map) is a `button.dialog-row` or `button.dialog-row-main`,
+    as tall as the controls.
   - Controls: one `.dialog-stepper` (`.dialog-stepper-button`,
     `.dialog-stepper-value` span or input), `.dialog-segmented` of
     `.dialog-segment` (`role="radio"`), `.dialog-chips` of `.dialog-chip`
