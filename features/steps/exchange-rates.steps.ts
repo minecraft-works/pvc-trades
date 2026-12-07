@@ -1,7 +1,7 @@
 /**
- * Step definitions for the exchange rates dialog (ADR-019)
+ * Step definitions for the exchange rates dialog, a calculator (ADR-019)
  */
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import type { DataTable } from 'playwright-bdd';
 
 import { Given, Then, When } from './fixtures';
@@ -10,26 +10,23 @@ import { openWithShops, resetShops, shops } from './helpers/market';
 /** A server coin: a named, enchanted end crystal, as on the server */
 const BB_COIN = { type: 'END_CRYSTAL', name: 'BB Coin', amount: 1, enchant: { 'minecraft:loyalty': 10 } } as const;
 
-const rows = (page: Page) => page.locator('.rates-table tbody tr');
+/**
+ * The row of a currency, by the name it shows
+ * @param page - Page
+ * @param currency - Display name
+ * @returns Row button
+ */
+const rowOf = (page: Page, currency: string): Locator =>
+    page.locator('.calc-row').filter({ has: page.locator('.calc-name').getByText(currency, { exact: true }) });
 
 /**
- * The text of every cell of the table's rows
+ * Every row's name and value, as shown
  * @param page - Page
- * @returns Name, Buy and Sell of each row
+ * @returns Name and value of each row, in order
  */
 async function readRates(page: Page): Promise<string[][]> {
-    const texts = await rows(page).evaluateAll(trs => trs.map(tr => [...tr.children].map(cell => cell.textContent)));
-    return texts.map(cells => cells.map(text => text.trim()));
-}
-
-/**
- * The converter's result on one line
- * @param page - Page
- * @returns Its text
- */
-async function readConversion(page: Page): Promise<string> {
-    const text = await page.locator('#converter-result').innerText();
-    return text.replaceAll(/\s+/g, ' ').trim();
+    return page.locator('.calc-row').evaluateAll(rows => rows.map(row =>
+        ['.calc-name', '.calc-value'].map(selector => (row.querySelector(selector)?.textContent ?? '').replaceAll(/\s+/g, ' ').trim())));
 }
 
 /**
@@ -52,48 +49,65 @@ Given('shops trade netherite, diamonds, emeralds and Bb coins with each other', 
 
 When('I open the exchange rates dialog', async ({ page }) => {
     await page.locator('#open-rates').click();
-    await expect(page.locator('.rates-table')).toBeVisible();
+    await expect(page.locator('.calc-rows').first()).toBeVisible();
 });
 
-When('I show the rates in {string}', async ({ page }, unit: string) => {
-    await page.locator('.rates-unit', { hasText: new RegExp(`^${unit}$`) }).click();
+Then('the calculator asks what {int} {string} is worth when {string}', async ({ page }, amount: number, source: string, side: string) => {
+    await expect(page.locator('#rates-amount')).toHaveValue(String(amount));
+    await expect(page.locator('#rates-source option:checked')).toHaveText(source);
+    await expect(page.locator('.calc-segment[aria-checked="true"]')).toHaveText(side);
 });
 
-Then('the rates are in {string}', async ({ page }, unit: string) => {
-    await expect(page.locator('.rates-unit[aria-checked="true"]')).toHaveText(unit);
-    await expect(page.locator('.rates-table caption')).toHaveText(`Price of 1 of each currency in ${unit}`);
+Then('the side is explained as {string}', async ({ page }, hint: string) => {
+    await expect(page.locator('#rates-side-hint')).toHaveText(hint);
+    await expect(page.getByRole('radiogroup', { name: 'Prices' })).toHaveAccessibleDescription(hint);
+});
+
+When('I choose {string}', async ({ page }, side: string) => {
+    await page.getByRole('radio', { name: side }).click();
+});
+
+When('I type the amount {int}', async ({ page }, amount: number) => {
+    await page.locator('#rates-amount').fill(String(amount));
+});
+
+When('I tap {string}', async ({ page }, currency: string) => {
+    await rowOf(page, currency).click();
 });
 
 Then('the rates read:', async ({ page }, table: DataTable) => {
-    const expected = table.hashes().map(row => [row['Currency'], row['Buy'], row['Sell']]);
+    const expected = table.hashes().map(row => [row['Currency'], row['Worth']]);
     await expect.poll(async () => readRates(page)).toEqual(expected);
 });
 
 Then('{string} is listed apart, under the core currencies', async ({ page }, currency: string) => {
-    await expect(page.locator('.rates-other tr').first().locator('th')).toHaveText(currency);
+    await expect(page.locator('.calc-other .calc-name').first()).toHaveText(currency);
 });
 
-Then('the {string} column explains {string}', async ({ page }, column: string, text: string) => {
-    await expect(page.locator('.rates-table thead th', { hasText: column })).toHaveAttribute('title', text);
+Then('{string} is muted, as no shop pays it', async ({ page }, currency: string) => {
+    await expect(rowOf(page, currency)).toHaveAttribute('data-kind', 'none');
+    await expect(page.locator('.calc-other .calc-row').last()).toHaveAttribute('data-kind', 'none');
 });
 
-Then('the rate of {string} is an estimate through {string}', async ({ page }, currency: string, via: string) => {
-    const row = rows(page).filter({ has: page.locator('th', { hasText: currency }) });
-    await expect(row).toHaveAttribute('data-estimate', '');
-    await expect(row.locator('td').last()).toHaveAttribute('title', new RegExp(`goes through ${via}$`));
-    await expect(row.locator('td').last()).toHaveCSS('font-style', 'italic');
+Then('a screen reader hears the rates {string}', async ({ page }, text: string) => {
+    await expect(page.locator('#rates-announce[aria-live="polite"]')).toHaveText(text);
 });
 
-Then('the converter reads {string}', async ({ page }, text: string) => {
-    await expect.poll(async () => readConversion(page)).toBe(text);
+Then('{string} reads {string}, explained as {string}', async ({ page }, currency: string, value: string, title: string) => {
+    const cell = rowOf(page, currency).locator('.calc-value');
+    await expect(cell).toHaveText(value);
+    await expect(cell).toHaveAttribute('title', title);
 });
 
-When('I convert {int} of them', async ({ page }, amount: number) => {
-    await page.locator('#converter-from-amount').fill(String(amount));
+Then('{string} reads {string}', async ({ page }, currency: string, value: string) => {
+    await expect(rowOf(page, currency).locator('.calc-value')).toHaveText(value);
 });
 
-When('I swap the converter\'s currencies', async ({ page }) => {
-    await page.locator('#converter-swap').click();
+Then('the value in {string} is an estimate through {string}', async ({ page }, currency: string, via: string) => {
+    const cell = rowOf(page, currency).locator('.calc-value');
+    await expect(cell).toHaveText(/^≈/);
+    await expect(cell).toHaveAttribute('title', new RegExp(`goes through ${via}$`));
+    await expect(cell).toHaveCSS('font-style', 'italic');
 });
 
 When('I view the dialog on a phone {int} pixels wide', async ({ page }, width: number) => {
@@ -103,14 +117,18 @@ When('I view the dialog on a phone {int} pixels wide', async ({ page }, width: n
 Then('nothing in the exchange rates dialog scrolls sideways', async ({ page }) => {
     const panel = page.locator('#rates-body');
     await expect.poll(async () => panel.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
-    const overflowing = await page.locator('.rates-table tbody td').evaluateAll(cells => cells.filter(cell => cell.scrollWidth > cell.clientWidth).length);
-    expect(overflowing).toBe(0);
+    const clipped = await page.locator('.calc-value').evaluateAll(cells => cells.filter(cell => cell.scrollWidth > cell.clientWidth).length);
+    expect(clipped).toBe(0);
 });
 
-Then('the converter\'s controls are at least {int} pixels tall', async ({ page }, height: number) => {
-    for (const control of await page.locator('.converter-line > *').all()) {
+Then('its rows and fields are at least {int} pixels tall', async ({ page }, height: number) => {
+    for (const control of await page.locator('.calc-row, #rates-amount, #rates-source, .calc-segments').all()) {
         const box = await control.boundingBox();
         expect(box?.height).toBeGreaterThanOrEqual(height);
     }
-    await expect(page.locator('#converter-from-amount')).toHaveAttribute('inputmode', 'decimal');
+    await expect(page.locator('#rates-amount')).toHaveCSS('font-size', /^(1[6-9]|[2-9]\d)/);
+});
+
+Then('the amount opens the number keypad', async ({ page }) => {
+    await expect(page.locator('#rates-amount')).toHaveAttribute('inputmode', 'decimal');
 });
