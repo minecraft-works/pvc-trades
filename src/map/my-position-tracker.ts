@@ -62,7 +62,7 @@ export interface MyPositionTracker {
  * @returns "now", "later" (when the time is up) or "skip" (it barely moved)
  */
 export function decidePositionUpdate(previous: KnownPosition | undefined, next: KnownPosition, elapsedMs: number, throttle: PositionThrottle): 'now' | 'later' | 'skip' {
-    if (!previous || previous.world !== next.world) { return 'now'; }
+    if (previous?.world !== next.world) { return 'now'; }
     const moved = calculateRouteDistance(previous.x, previous.z, previous.world, next.x, next.z, next.world);
     if (moved < throttle.minMoveBlocks) { return 'skip'; }
     return elapsedMs >= throttle.updateMs ? 'now' : 'later';

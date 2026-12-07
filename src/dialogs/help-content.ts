@@ -193,7 +193,7 @@ const BUTTONS: HelpGroup = {
         },
         {
             sample: muted(icon('scale')), name: 'Scale button', caption: 'Rates',
-            more: 'Exchange rates: every currency priced in one unit you pick, what shops ask and pay, and a converter',
+            more: 'Exchange rates: type an amount of a currency and see what it is worth in every other, buying or selling. Tap a currency to start from it.',
         },
         {
             sample: muted(icon('trend')), name: 'Rising arrow button', caption: 'Flips',

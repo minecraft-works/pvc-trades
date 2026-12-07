@@ -77,13 +77,13 @@ One model in `src/valuation/`, built once per data refresh by `buildValuation()`
 
 | Feature | Reads |
 |---------|-------|
-| Exchange rates dialog (the Rates tab until 2026-12) and converter | `buildRateTable()` (`rate-table.ts`): Buy and Sell from the currency graph, every currency in one unit; the converter offers every currency and its block (see 5) |
+| Exchange rates dialog (the Rates tab until 2026-12) | `calculateEquivalents()` (`rate-calculator.ts`): what an amount of one currency is worth in every other, on the Buy or the Sell side of the currency graph, blocks people pay with included (see 5) |
 | Deal % | Same item in the same currency (base units) first. Otherwise an **estimate**: both sides in emeralds at graph rates, shown as "≈−40%" in lighter italics with a tooltip saying so |
 | Deals filter, watchlist alerts, deals badge | Same-currency judgements only (`confidentOnly()`); estimates never trigger them (the dashboard and its snapshot baseline did too, until they were removed, ADR-034) |
 | Sort by Deal | Estimates come after same-currency judgements, in either direction |
 | Flips | Pairs in base units, so "buy for 1 Diamond block, sell for 12 Diamond" pairs up. Profit is counted in a currency rather than a good, in blocks when that reads better. Each leg is shown as its shop lists it. |
 
-### 5. Presentation (`rate-presentation.ts`, `rate-table.ts`)
+### 5. Presentation (`rate-presentation.ts`, `rate-calculator.ts`)
 
 Elsewhere (flips, the bulk planner), an amount reads the way people think of it (`presentAmount()`):
 
@@ -91,13 +91,15 @@ Elsewhere (flips, the bulk planner), an amount reads the way people think of it 
 - Blocks are used when the amount is ≥ 64 base units, or when every amount is a whole number of blocks. So "1 Netherite ingot = 16 / 8 Diamond block", while "13 Emerald" stays in emeralds.
 - Rounding: whole numbers from 10 up, two significant digits below 10, and snap to a whole number when within 2%.
 
-The **Rates tab** (amended 2026-12) compares instead. It first showed key pairs as cards and other currencies as lines, each in the unit that read best for it ("Netherite ingot 16 Diamond block", "Gold ingot ≈3.3 Emerald", "Diamond 8 Bb coin"): no two rows could be compared, "Costs" and "Sells for" left open who pays whom, a coin's row ran the other way, and a footnote explained ≈. Now (`dialogs/rates-panel.ts`):
+The **Rates tab** (amended twice in 2026-12) answers one question. It first showed key pairs as cards and other currencies as lines, each in the unit that read best for it ("Netherite ingot 16 Diamond block", "Gold ingot ≈3.3 Emerald", "Diamond 8 Bb coin"): no two rows could be compared, "Costs" and "Sells for" left open who pays whom, a coin's row ran the other way, and a footnote explained ≈. Then came one table in a unit picked with chips ("Price of 1 | Buy | Sell", Diamond by default) with a converter under it: rows compared, but tiny decimals ("Emerald 0.0069") were unreadable, and two columns, a unit choice and a separate converter were three concepts for one question, leaving the sums to the user. Now **the list is the calculator** (`dialogs/rates-panel.ts`):
 
-- **One table, one unit.** Every currency is a row "1 X =", priced in the unit picked with chips above the table: Diamond (default, kept while the page is open), Emerald or Netherite ingot, whichever trade. The core currencies come first, the server's own (coins, certificates) after a thin divider, each group most valuable first. The unit's own row stays, dimmed ("1"), to show where it sits.
-- **Buy and Sell, one direction.** Buy is what shops ask for one (you pay it), Sell what shops pay for one (you get it): `graph.quote(currency, unit)`, whichever way the shops list the trade. Shops that sell diamonds for 8 Bb coins pay ⅛ diamond per coin, so they set the Bb coin's Sell (0.13), and its Buy is "—" while no shop sells coins. The column headers explain both in their tooltips.
-- **Numbers to scan:** tabular figures, right-aligned, thousands separators; no decimals from 100, one from 10, two from 1, two significant digits below 1, and within 2% of a whole number below 10 that number (`formatRate()`). "—" without shops. An estimate is "≈", lighter and in italics; its tooltip names what it goes through (no footnote).
-- **Converter:** one line, amount, from, swap, to (on a phone, from over to with the swap beside), touch-sized; the result under it reads "Buy 16 · Sell 8.5 Diamond block", in blocks when picked, so the block rates the cards showed are one choice away.
-- No spread column ("−47 %"): Sell is already a step quieter than Buy, and on a phone the third number crowded the names.
+- **The question on top, as a sentence:** "[1] [Diamond ▾] is worth": a touch-sized number field (16px+, numeric keypad, no stepper) and the source currency. Diamond by default; the last amount, source and side are kept while the page is open.
+- **Buying · Selling** (a radio group, Buying by default) with a one-line hint that names the source: "what shops ask for 1 Diamond" / "what shops pay for 1 Diamond". It replaces the two columns.
+- **One number per row:** every other currency with what the amount is worth in it, `amount × graph.quote(source, row)` on the chosen side. The source is what changes hands and the row's currency what it is paid in, whichever way the shops list the trade: 1 Netherite ingot is worth 144 Diamond buying (shops sell an ingot for 144) and 72–85.5 selling (shops buy one for that). Shops that sell diamonds for 8 Bb coins ask 8 Bb coins for 1 Diamond; selling, the coin's row is "—" while no shop pays coins for diamonds. The blocks people pay with (`core_currencies.json`: Diamond, Emerald, Gold and Iron block) are rows of their own, exactly 9 of their base.
+- **Order:** the core currencies, then the server's own under a divider; each group most valuable first by the value shown (in base units, so a block sits just above its base), and rows without shops on that side last, muted, "—".
+- **Readable numbers only** (`formatEquivalent()`): from 1 tabular figures, thousands separators, no decimals from 100, one from 10, two from 1, snapped to a whole number within 2% below 10. Below 1 never a decimal: ½, ⅓, ⅔, ¼ or ¾ when it is one, otherwise turned round as "1 per 72 Diamond" (72 of the source for 1 of the row's currency; its tooltip says so in words). An estimate is "≈", lighter and in italics, its tooltip names what it goes through.
+- **Tap to explore:** tapping a row makes its currency the source, keeping the amount; the list re-sorts and the view goes back up to the question. No swap button, unit chips, converter, header row or footnote.
+- A polite live region reads the side, the question and the first two rows once the input has been quiet for a moment.
 
 ### Not changed
 
