@@ -120,7 +120,7 @@ function getDialogElement(): HTMLDialogElement {
     if (existing) { return existing; }
     const dialog = document.createElement('dialog');
     dialog.id = DIALOG_ID;
-    dialog.className = 'app-dialog bulk-dialog';
+    dialog.className = 'app-dialog app-dialog--tall bulk-dialog';
     dialog.setAttribute('aria-labelledby', 'bulk-title');
     document.body.append(dialog);
     return dialog;
@@ -176,11 +176,12 @@ interface Handlers {
 }
 
 function titleTemplate(mode: BulkMode, title: BulkItemTitle): TemplateResult {
+    const item = [title.name, title.enchantments].filter(Boolean).join(' ');
+    const full = [title.name, title.enchantmentsTitle ?? title.enchantments].filter(Boolean).join(' ');
     return html`
-        <h2 id="bulk-title" class="dialog-title bulk-title">
-            <span class="bulk-title-mode" aria-hidden="true">${TITLES[mode]}</span>
-            <span class="bulk-title-item"><span class="visually-hidden">${TITLES[mode]}: </span><span class="bulk-title-name">${title.name}</span>${title.enchantments
-                ? html`<span class="bulk-enchants" title=${title.enchantmentsTitle ?? nothing}>${title.enchantments}</span>`
+        <h2 id="bulk-title" class="dialog-title bulk-title" aria-label=${`${TITLES[mode]}: ${item}`} title=${`${TITLES[mode]}: ${full}`}>${TITLES[mode]}
+            <span class="dialog-subtitle"><span class="bulk-title-name">${title.name}</span>${title.enchantments
+                ? html` <span class="bulk-enchants">${title.enchantments}</span>`
                 : nothing}</span>
         </h2>
     `;
@@ -202,13 +203,13 @@ function describeFooter(view: View): { readonly summary: string | undefined; rea
 
 function footerTemplate(view: View, addToCart: () => void): TemplateResult {
     const { summary, total } = describeFooter(view);
-    const detail = total.detail ? html`<span class="bulk-total-detail" title=${total.title ?? 'All of it at the exchange rates'}>${total.detail}</span>` : nothing;
+    const detail = total.detail ? html`<span class="dialog-summary-detail bulk-total-detail" title=${total.title ?? 'All of it at the exchange rates'}>${total.detail}</span>` : nothing;
     return html`
-        <div class="dialog-footer bulk-footer">
-            <p class="bulk-summary">
+        <div class="dialog-footer">
+            <p class="dialog-summary bulk-summary">
                 ${summary ? html`
-                    <span class="bulk-count">${summary}</span>
-                    <strong class="bulk-total" title=${total.title ?? nothing}>${total.total}</strong>
+                    <span class="dialog-summary-label bulk-count">${summary}</span>
+                    <strong class="dialog-summary-total bulk-total" title=${total.title ?? nothing}>${total.total}</strong>
                     ${detail}
                 ` : nothing}
             </p>

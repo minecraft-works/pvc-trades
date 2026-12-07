@@ -10,6 +10,7 @@
 @import url("./styles/search.css") layer(layout);
 @import url("./styles/trade-table.css") layer(layout);
 @import url("./styles/dialog.css") layer(dialogs);
+@import url("./styles/dialog-controls.css") layer(dialogs);
 @import url("./styles/cart-and-route.css") layer(dialogs);
 @import url("./styles/cheaper-cart.css") layer(dialogs);
 @import url("./styles/rates-dialog.css") layer(dialogs);

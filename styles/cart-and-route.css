@@ -1,7 +1,7 @@
 /* Cart dialog (frame, header, tabs and footer in dialog.css): the cart's
    trades, the shopping list and the route */
 #cart-dialog {
-    --dialog-width: 600px;
+    --dialog-width: 480px;
 }
 
 .cart-empty {
@@ -15,16 +15,34 @@
     display: none;
 }
 
-/* A trade: what you get, what it costs and where, then its quantity. On a
-   narrow screen the text wraps and the controls stay on the right. */
-.cart-item {
-    justify-content: space-between;
-}
-
+/* A trade, in the shared row (dialog.css): remove first, what you get over
+   what it costs and where, then the quantity stepper */
 .cart-item.zero-quantity {
     opacity: 0.5;
 }
 
+/* The enchantments after the name tell otherwise identical lines apart, so
+   the title wraps between the name and them rather than cut them off */
+.cart-item .dialog-row-title {
+    white-space: normal;
+}
+
+.cart-item .dialog-row-title strong {
+    font-weight: inherit;
+    white-space: nowrap;
+}
+
+.cart-item .item-enchants {
+    margin-left: 6px;
+    font-weight: 400;
+}
+
+.cart-item .dialog-row-meta {
+    white-space: normal;
+}
+
+/* Rows of the shared cart dialog (cart-import-dialog.ts): what you get, what
+   it costs and a note, wrapping */
 .cart-item-info {
     display: flex;
     flex-wrap: wrap;
@@ -39,86 +57,8 @@
     font-weight: 500;
 }
 
-/* The enchantments after the name tell otherwise identical lines apart; they
-   wrap with the rest of the line instead of taking only the room left */
-.cart-item-info .item-enchants {
-    flex: 0 1 auto;
-    margin-left: 0;
-}
-
 .cart-item-cost {
     color: var(--color-text-muted);
-}
-
-.cart-item-shop {
-    min-width: 0;
-    overflow: hidden;
-    color: var(--color-text-subtle);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.cart-item-controls {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    flex-shrink: 0;
-}
-
-.qty-btn {
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    background: var(--color-bg-secondary);
-    color: var(--color-text);
-    font-size: 0.85rem;
-    font-weight: 600;
-    line-height: 1;
-    cursor: pointer;
-}
-
-.qty-btn:hover {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
-}
-
-.qty-display {
-    min-width: 22px;
-    font-size: 0.8rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    text-align: center;
-}
-
-/* Remove sits apart from the stepper, behind a divider, so a slip off + never
-   removes a line (removing can also be undone from its toast) */
-.remove-btn {
-    position: relative;
-    margin-left: 13px;
-}
-
-.remove-btn::before {
-    position: absolute;
-    top: 6px;
-    bottom: 6px;
-    left: -9px;
-    border-left: 1px solid var(--color-border);
-    content: "";
-}
-
-.remove-btn:hover,
-.remove-btn:focus-visible {
-    background: color-mix(in srgb, var(--color-bad-deal) 15%, transparent);
-    color: var(--color-bad-deal);
-}
-
-.remove-btn .icon {
-    width: 14px;
-    height: 14px;
 }
 
 /* The shopping list: what you get and what you pay, side by side */
@@ -200,6 +140,12 @@
     min-height: 26px;
     padding: 0 8px;
     font-size: 0.75rem;
+}
+
+@media (pointer: coarse) {
+    .route-copy-btn {
+        min-height: var(--dialog-control);
+    }
 }
 
 .nav-live-distance {
