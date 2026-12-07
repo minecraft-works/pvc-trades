@@ -47,8 +47,7 @@
     margin-top: 12px;
 }
 
-.cart-list-section,
-.cart-route-section {
+.cart-list-section {
     padding: 8px 10px;
     background: var(--color-bg);
     border-radius: 6px;
@@ -78,14 +77,7 @@
 .navigate-setup {
     display: grid;
     gap: 8px;
-    margin-bottom: 12px;
-    padding: 10px;
-    background: var(--color-bg);
-    border-radius: 6px;
-}
-
-.start-nav-btn {
-    margin-left: auto;
+    margin-bottom: 16px;
 }
 
 /* The Route heading and its copy buttons (src/cart/route-copy.ts) */
@@ -111,19 +103,6 @@
 .route-copy-label {
     font-size: 0.75rem;
     color: var(--color-text-muted);
-}
-
-.route-copy-btn {
-    gap: 4px;
-    min-height: 26px;
-    padding: 0 8px;
-    font-size: 0.75rem;
-}
-
-@media (pointer: coarse) {
-    .route-copy-btn {
-        min-height: var(--dialog-control);
-    }
 }
 
 .nav-live-distance {
@@ -255,185 +234,77 @@
     border-bottom-color: rgb(220 38 38 / 60%);
 }
 
-.route-distance {
-    display: grid;
-    grid-template-columns: 1fr auto auto;
-    gap: 8px;
-    font-size: 0.75rem;
-    color: var(--color-text-muted);
-    margin-top: 8px;
-    margin-bottom: 0;
-    padding: 6px 0 0 20px;
-    border-top: 1px solid var(--color-border);
-}
-
-.dist-label {
-    /* Takes up the first column like stop-text */
-}
-
-.dist-ow,
-.dist-nether {
-    font-family: var(--font-mono);
-    text-align: right;
-    min-width: 10ch;
-}
-
-/* Overworld coordinates in leaf green, Nether ones in eyeblossom orange */
-.dist-ow {
-    color: var(--color-overworld);
-}
-
-.dist-nether {
-    color: var(--color-nether);
-}
-
-/* Route Timeline - Compact style */
-.route-timeline {
-    display: flex;
-    flex-direction: column;
-    padding: 0;
-    margin: 0;
-    gap: 0;
-}
-
+/* The route's stops (route-timeline.ts), in the shared row: the button that
+   marks a stop collected leads it, what to get there over the shop is the
+   main part (show it on the map), and its overworld coordinates over its
+   Nether ones are the figures */
 .timeline-stop {
-    display: flex;
-    align-items: flex-start;
-    min-height: 28px;
+    padding-right: 10px;
 }
 
-.timeline-connector {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    width: 20px;
-    flex-shrink: 0;
-    padding-top: 6px;
-    gap: 4px;
-}
-
-.timeline-dot {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+/* Open: a ring; the next stop during navigation: filled; collected: a check */
+.timeline-mark {
     width: 12px;
     height: 12px;
-    border: none;
+    border: 2px solid var(--color-text-dimmed);
     border-radius: 50%;
-    background: var(--color-bg-secondary);
-    color: var(--color-text-muted);
-    font-size: 0.55rem;
-    cursor: pointer;
-    transition: all 0.15s ease;
-    flex-shrink: 0;
-    padding: 0;
-    line-height: 1;
 }
 
-.timeline-dot:hover:not(:disabled) {
-    background: var(--color-accent);
-    color: var(--color-bg);
-}
-
-.timeline-dot:disabled {
-    cursor: default;
-}
-
-.timeline-line {
-    width: 2px;
-    flex: 1;
-    background: var(--color-border);
-    min-height: 8px;
-}
-
-.timeline-stop:last-child .timeline-line {
-    display: none;
-}
-
-/* Completed: checkmark on muted background */
-.timeline-status-completed .timeline-dot {
-    background: var(--color-bg-secondary);
-    color: var(--color-accent);
-}
-
-/* Line only fills during active navigation (via .navigating class on timeline) */
-.route-timeline.navigating .timeline-status-completed .timeline-line {
+.route-timeline.navigating .timeline-status-current .timeline-mark {
+    border-color: var(--color-accent);
     background: var(--color-accent);
 }
 
-/* Current: muted background until navigation is active */
-.timeline-status-current .timeline-dot {
-    background: var(--color-bg-secondary);
-}
-
-/* During active navigation, current stop is filled accent */
-.route-timeline.navigating .timeline-status-current .timeline-dot {
-    background: var(--color-accent);
-    color: var(--color-bg);
-}
-
-/* Pending: muted background */
-.timeline-status-pending .timeline-dot {
-    background: var(--color-bg-secondary);
-}
-
-.timeline-content {
-    display: grid;
-    grid-template-columns: 1fr auto auto;
-    align-items: center;
-    gap: 8px;
-    flex: 1;
-    padding: 4px 0;
-    font-size: 0.8rem;
-    min-width: 0;
-}
-
-.timeline-content.clickable {
-    cursor: pointer;
-    border-radius: var(--border-radius);
-    padding: 4px 6px;
-    margin: 0 -6px;
-}
-
-.timeline-content.clickable:hover {
-    background: var(--color-bg-secondary);
-}
-
-.stop-text {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.coord-ow,
-.coord-nether {
-    font-size: 0.7rem;
-    font-family: var(--font-mono);
-    text-align: right;
-    min-width: 10ch;
-}
-
-.coord-ow {
-    color: var(--color-overworld);
-}
-
-.coord-nether {
-    color: var(--color-nether);
-}
-
-/* Nether shops in the Nether's colour; overworld shops keep the text colour */
-.timeline-stop-nether .timeline-content {
-    color: var(--color-nether);
-}
-
-.timeline-stop-nether.timeline-status-completed .timeline-dot {
-    color: var(--color-nether);
-}
-
-.route-timeline.navigating .timeline-stop-nether.timeline-status-current .timeline-dot {
+.route-timeline.navigating .timeline-stop-nether.timeline-status-current .timeline-mark {
+    border-color: var(--color-nether);
     background: var(--color-nether);
 }
 
+.timeline-status-completed .timeline-dot {
+    color: var(--color-accent);
+}
+
+/* Nether shops in the Nether's colour; overworld shops keep the text colour */
+.timeline-stop-nether :is(.timeline-dot, .stop-text) {
+    color: var(--color-nether);
+}
+
+/* Coordinates in their world's colour: overworld in leaf green, Nether in eyeblossom orange */
+:is(.coord-ow, .coord-nether, .dist-ow, .dist-nether) {
+    font-family: var(--font-mono);
+}
+
+:is(.coord-ow, .dist-ow) {
+    color: var(--color-overworld);
+    font-size: 0.8rem;
+}
+
+:is(.coord-nether, .dist-nether) {
+    color: var(--color-nether);
+    font-size: 0.7rem;
+}
+
+/* The route's length under the stops, its figures in the same column */
+.route-distance {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    margin: 6px 0 0;
+    padding: 6px 10px 0;
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    text-align: right;
+}
+
+.dist-label {
+    grid-row: span 2;
+    text-align: left;
+}
+
+.route-distance:empty {
+    display: none;
+}
 
 /* Sharing the cart as a link (src/cart/cart-share.ts): the field shows the
    link when nothing can copy it */
