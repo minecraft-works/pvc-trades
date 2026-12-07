@@ -1,7 +1,7 @@
 /**
  * Cart management step definitions
  */
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { Given, Then,When } from './fixtures';
 
@@ -147,4 +147,91 @@ Then('reopening the cart should show empty message', async ({ page }) => {
 
 Then('the clear cart button should be hidden', async ({ page }) => {
     await expect(page.locator('#clear-cart')).toBeHidden();
+});
+
+// ============================================================================
+// Removing lines, undo and the line's look
+// ============================================================================
+
+const CART_LINE_SELECTOR = '.cart-item';
+const REMOVE_BUTTON_SELECTOR = '.cart-item .remove-btn';
+const UNDO_TOAST_SELECTOR = '.toast';
+
+/**
+ * Click the + of the trade row whose item has exactly this name
+ * @param page - The page
+ * @param name - Item name as the table shows it
+ */
+async function addTradeByName(page: Page, name: string): Promise<void> {
+    const nameCell = page.locator('.result-name .name-text', { hasText: new RegExp(`^${name}$`, 'i') });
+    await page.locator(TRADE_ROW_SELECTOR).filter({ has: nameCell }).locator(ADD_TO_CART_BTN_SELECTOR).first().click();
+}
+
+Given('I add the {string} trade to the cart', async ({ page }, name: string) => {
+    await addTradeByName(page, name);
+});
+
+Given('I add the {string}, {string} and {string} trades to the cart', async ({ page }, first: string, second: string, third: string) => {
+    for (const name of [first, second, third]) {
+        await addTradeByName(page, name);
+    }
+    await expect(page.locator('#cart-badge')).toHaveText('3');
+});
+
+Given('I raise the quantity of cart line {int} to {int}', async ({ page }, line: number, quantity: number) => {
+    const cartLine = page.locator(CART_LINE_SELECTOR).nth(line - 1);
+    for (let index = 1; index < quantity; index++) {
+        await cartLine.locator('.qty-plus').click();
+    }
+    await expect(cartLine.locator('.qty-display')).toHaveText(String(quantity));
+});
+
+When('I remove cart line {int}', async ({ page }, line: number) => {
+    await page.locator(REMOVE_BUTTON_SELECTOR).nth(line - 1).click();
+});
+
+When('I clear the cart', async ({ page }) => {
+    await page.locator('#clear-cart').click();
+    await page.locator('#clear-cart').click();
+    await expect(page.locator(CART_DIALOG_SELECTOR)).toBeHidden();
+});
+
+When('I click Undo in the toast', async ({ page }) => {
+    await page.locator(UNDO_TOAST_SELECTOR).getByRole('button', { name: 'Undo' }).click();
+});
+
+Then('the cart lines should be {string}, {string}', async ({ page }, first: string, second: string) => {
+    await expect(page.locator(`${CART_LINE_SELECTOR} strong`)).toHaveText([first, second]);
+});
+
+Then('the cart lines should be {string}, {string}, {string}', async ({ page }, first: string, second: string, third: string) => {
+    await expect(page.locator(`${CART_LINE_SELECTOR} strong`)).toHaveText([first, second, third]);
+});
+
+Then('cart line {int} should have the quantity {int}', async ({ page }, line: number, quantity: number) => {
+    await expect(page.locator(CART_LINE_SELECTOR).nth(line - 1).locator('.qty-display')).toHaveText(String(quantity));
+});
+
+Then('a toast should say {string} with an Undo button', async ({ page }, message: string) => {
+    const toast = page.locator(UNDO_TOAST_SELECTOR, { hasText: message });
+    await expect(toast.locator('.toast-message')).toHaveText(message);
+    await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
+});
+
+Then('the remove button should be labelled {string}', async ({ page }, label: string) => {
+    await expect(page.locator(REMOVE_BUTTON_SELECTOR).first()).toHaveAccessibleName(label);
+});
+
+Then('the remove button should be at least {int} pixels right of the plus button', async ({ page }, pixels: number) => {
+    const line = page.locator(CART_LINE_SELECTOR).first();
+    await expect.poll(async () => {
+        const plus = await line.locator('.qty-plus').boundingBox();
+        const remove = await line.locator('.remove-btn').boundingBox();
+        return plus && remove ? remove.x - (plus.x + plus.width) : Number.NaN;
+    }).toBeGreaterThanOrEqual(pixels);
+});
+
+Then('the cart line should show the enchantments {string}', async ({ page }, badge: string) => {
+    const line = page.locator(CART_LINE_SELECTOR).first();
+    await expect(line.locator('.item-enchants')).toHaveText(badge);
 });

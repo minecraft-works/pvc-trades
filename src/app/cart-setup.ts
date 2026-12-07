@@ -5,12 +5,12 @@
  * @module app/cart-setup
  */
 
+import { cartUndo } from '../cart/cart-actions.js';
 import type { CartDialogHandler } from '../cart/index.js';
 import {
     cleanupZeroQuantityItems,
     clearCart,
     createCartDialogHandler,
-    refreshCartButtonStates,
 } from '../cart/index.js';
 import type { RouteCopyFormat } from '../cart/route-copy.js';
 import { DIALOG_IDS } from '../constants.js';
@@ -32,16 +32,10 @@ const loadCheaperCart = loadOnce(() => import('./cheaper-cart.js'));
 
 /**
  * Create the cart dialog handler
- * @param app - The app's handlers
  * @returns The cart dialog handler
  */
-export function createCart(app: App): CartDialogHandler {
-    return createCartDialogHandler({
-        renderNavigateTab: () => { app.navigation.renderNavigateTab(); },
-        recalculateRouteFromPlayer: () => { app.navigation.recalculateRouteFromPlayer(); },
-        updatePlayerToNextLine: () => { app.navigation.updatePlayerToNextLine(); },
-        updateLiveDistance: () => { app.navigation.updateLiveDistance(); },
-    });
+export function createCart(): CartDialogHandler {
+    return createCartDialogHandler();
 }
 
 /**
@@ -55,6 +49,7 @@ export function openCartDialog(app: App, restoreTab: boolean): void {
         if (restoreTab) { restoreActiveTab(app); }
     });
     loadCheaperCart().then(({ showCheaperCart }) => { showCheaperCart(app); }).catch(() => { /* the cart works without it; tried again on the next opening */ });
+    cartUndo.load().catch(() => { /* tried again on the first removal */ });
 }
 
 /**
@@ -124,7 +119,6 @@ function setupClearCartButton(cartDialog: HTMLDialogElement): void {
         }
         reset();
         clearCart();
-        refreshCartButtonStates();
         cartDialog.close();
     });
     cartDialog.addEventListener('close', reset);
