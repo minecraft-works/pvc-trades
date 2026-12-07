@@ -4,7 +4,7 @@
  * the current search, measured from the player ("me", the name entered for
  * live navigation) or from spawn. Without a name, the text typed in the
  * submenu becomes the name. Its rows load on demand (ADR-021) behind the
- * Nearby row of the field menu (field-menu.ts), which opens it from its row
+ * Nearby row of the field menu (filter-menu.ts), which opens it from its row
  * under Filters or from its pill.
  *
  * @module quick-search/nearby-menu
