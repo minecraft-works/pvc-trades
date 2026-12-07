@@ -115,7 +115,7 @@ function getFactBadge(items: readonly (Item | undefined)[], kind: 'size' | 'rest
  * @param regex - Search highlight, if the query matched this cell
  * @returns The badge, or nothing without enchantments
  */
-function getEnchantBadge(enchantments: readonly TradeEnchantment[] | undefined, matched: readonly string[] | undefined, regex: RegExp | undefined): TemplateResult | typeof nothing {
+export function getEnchantBadge(enchantments: readonly TradeEnchantment[] | undefined, matched?: readonly string[], regex?: RegExp): TemplateResult | typeof nothing {
     if (!enchantments || enchantments.length === 0) { return nothing; }
     const isMatched = (enchantment: TradeEnchantment): boolean => matched?.includes(enchantment.id) === true;
     const ordered = [...enchantments.filter(enchantment => isMatched(enchantment)), ...enchantments.filter(enchantment => !isMatched(enchantment))];

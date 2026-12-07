@@ -149,7 +149,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const favoritesUI = createFavorites(app);
     const shopMapDialog = createShopMap(app);
     const renderer = createRenderer(app);
-    const cart = createCart(app);
+    const cart = createCart();
     const navigation = createNavigation(app);
 
     quickSearch.setup();

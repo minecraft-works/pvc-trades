@@ -5,8 +5,15 @@
  * @module cart/cart-actions
  */
 
-import { cartStore, navigationStore } from '../stores/index.js';
+import { createReportingUse } from '../app/lazy-feature.js';
+import { loadOnceKeeping } from '../app/load-once.js';
+import { cartStore } from '../stores/index.js';
 import { getTradeKey } from '../trade-key.js';
+
+/** Removing cart lines with an Undo toast (cart-undo.ts), loaded when the cart opens or on the first removal */
+export const cartUndo = loadOnceKeeping(() => import('./cart-undo.js'));
+/** Run work with the cart's undoable removals: at once when loaded, else after the load (a failure is toasted) */
+export const useCartUndo = createReportingUse(cartUndo, 'the cart');
 
 /** Update the cart badge count */
 export function updateCartBadge(): void {
@@ -57,8 +64,7 @@ export function cleanupZeroQuantityItems(): void {
     }
 }
 
-/** Clear the entire cart and reset navigation progress */
+/** Clear the entire cart and reset navigation progress; a toast offers to undo it */
 export function clearCart(): void {
-    cartStore.clear();
-    navigationStore.resetProgress();
+    useCartUndo((undo) => { undo.clearCart(); });
 }
