@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { RECENT_SEARCHES } from '../constants.js';
 import {
-    addRecentSearch, describeRecentSearch, isEmptySearch, readRecentQuery, type RecentSearch, removeRecentSearch, type SearchState, toRecentQuery,
+    addRecentSearch, describeRecentSearch, isEmptySearch, readRecentQuery, RECENT_SEARCHES, type RecentSearch, removeRecentSearch, type SearchState, toRecentQuery,
 } from './recent-searches.js';
 import { EMPTY_SCOPE, NO_FILTERS, type SearchScope } from './scope.js';
 

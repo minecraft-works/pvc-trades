@@ -9,8 +9,15 @@
 
 import { html, nothing, render } from 'lit-html';
 
-import { TOAST } from '../constants.js';
 import { pushToast, type ToastOptions,toastTimeout } from './toast-model.js';
+
+/** Toast notifications */
+const TOAST = {
+    /** How long a toast stays visible unless the call sets its own timeout */
+    DEFAULT_TIMEOUT_MS: 6000,
+    /** Toasts shown at once; a new one beyond this closes the oldest */
+    MAX_VISIBLE: 3,
+} as const;
 
 const REGION_ID = 'toast-region';
 

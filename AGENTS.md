@@ -82,7 +82,7 @@ src/
 ├── trade-share.ts       Pure: coordinates, chat sentence, advert text for selected trades
 ├── wiki-link.ts         Pure: Minecraft Wiki links, and the items of a trade the row menu lists (shulker contents)
 ├── types.ts             Types and Valibot schemas
-├── constants.ts         Storage keys, CSS classes, selectors, thresholds (all in the initial bundle)
+├── constants.ts         Storage keys, CSS classes, selectors, thresholds the initial code uses (all in the initial bundle)
 ├── debug.ts             Namespaced debug loggers (see Debugging)
 ├── formatting.ts        Pure: formatName(), formatQuantity()
 ├── item-facts.ts        Pure: size/world facts from lore, lore cleaning, cosmetic enchantments
@@ -190,7 +190,9 @@ Rules:
 - `camelCase` functions/variables, `PascalCase` types/classes,
   `SCREAMING_SNAKE_CASE` constants, `_prefix` for unused parameters.
 - JSDoc on every exported function. Max 5 parameters; use an options object.
-- Magic numbers go in `constants.ts`.
+- Magic numbers go in `constants.ts`, which is all in the initial bundle: a
+  constant only lazy code uses goes in its lazy module instead (as
+  `NAVIGATION` in `navigation/nav-updates.ts`).
 - Non-ASCII characters in a CSS `content` string are written as escapes
   (`content: " \2713"`, not `" ✓"`): the dev server's hot reload serves
   `text/css` without a charset, which turns a raw ✓ into `âœ“`.
@@ -303,8 +305,9 @@ Rules:
   calculated in the shop data worker; the page only looks it up
   (`search/deviation.ts`), so keep valuation maths out of the page: the exchange rates dialog restores the valuation from the price
   tables (`restoreValuation()`) only when it opens.
-- Thresholds live in `constants.ts`, e.g. `NAVIGATION.ARRIVAL_THRESHOLD`
-  (auto-advance at 8 blocks). Search input is debounced to one search per
+- Thresholds live in `constants.ts` or, when only lazy code uses them, in
+  their module, e.g. `NAVIGATION.ARRIVAL_THRESHOLD` (`navigation/nav-updates.ts`,
+  auto-advance at 8 blocks). Search input is debounced to one search per
   animation frame. Player positions come from the stream, with polling every
   `squaremap.playerRefreshMs` as the fallback.
 

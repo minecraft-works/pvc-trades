@@ -19,8 +19,7 @@
  * @module quick-search/recent-menu
  */
 
-import { RECENT_SEARCHES } from '../constants.js';
-import { describeRecentSearch, isEmptySearch, readRecentQuery, type SearchState, toRecentQuery } from '../search/recent-searches.js';
+import { describeRecentSearch, isEmptySearch, readRecentQuery, RECENT_SEARCHES, type SearchState, toRecentQuery } from '../search/recent-searches.js';
 import { recentSearchesStore } from '../stores/recent-searches-store.js';
 import type { RecentRow } from './menu-model.js';
 
