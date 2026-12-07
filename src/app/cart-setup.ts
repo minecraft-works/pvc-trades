@@ -32,16 +32,10 @@ const loadCheaperCart = loadOnce(() => import('./cheaper-cart.js'));
 
 /**
  * Create the cart dialog handler
- * @param app - The app's handlers
  * @returns The cart dialog handler
  */
-export function createCart(app: App): CartDialogHandler {
-    return createCartDialogHandler({
-        renderNavigateTab: () => { app.navigation.renderNavigateTab(); },
-        recalculateRouteFromPlayer: () => { app.navigation.recalculateRouteFromPlayer(); },
-        updatePlayerToNextLine: () => { app.navigation.updatePlayerToNextLine(); },
-        updateLiveDistance: () => { app.navigation.updateLiveDistance(); },
-    });
+export function createCart(): CartDialogHandler {
+    return createCartDialogHandler();
 }
 
 /**

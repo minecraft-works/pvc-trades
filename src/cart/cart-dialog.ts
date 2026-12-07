@@ -1,9 +1,9 @@
 /**
- * Cart dialog: the cart's items with quantity controls, the shopping list
- * and the route timeline's stop completion.
+ * Cart dialog: the cart's items with quantity controls and the shopping list.
  *
  * The route itself is computed in cart-route.ts, cart-wide actions and the
- * badge live in cart-actions.ts and timeline stops in route-timeline.ts.
+ * badge live in cart-actions.ts and timeline stops in route-timeline.ts
+ * (their completion is navigation's, app/navigation-handlers.ts).
  *
  * @module cart/cart-dialog
  */
@@ -16,31 +16,15 @@ import { getElement } from '../rendering/dom.js';
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
 import { aggregateShoppingList } from '../routing/navigation-helpers.js';
-import { cartStore, navigationStore } from '../stores/index.js';
+import { cartStore } from '../stores/index.js';
 import { formatTradeCost } from '../trade-cost.js';
-import { getTradeKey } from '../trade-key.js';
-import type { RouteStop, Trade } from '../types.js';
+import type { Trade } from '../types.js';
 import { refreshCartButtonStates } from './cart-actions.js';
-import { syncNavProgressWithCart } from './cart-route.js';
-
-/** Late-bound dependencies for cart dialog UI */
-export interface CartDialogDeps {
-    /** Re-render navigate tab after stop completion toggle */
-    renderNavigateTab: () => void;
-    /** Recalculate route from player position */
-    recalculateRouteFromPlayer: () => void;
-    /** Update player-to-next line on map */
-    updatePlayerToNextLine: () => void;
-    /** Update live distance display */
-    updateLiveDistance: () => void;
-}
 
 /** Public API returned by createCartDialogHandler */
 export interface CartDialogHandler {
     /** Render the cart dialog contents */
     renderCartDialog: () => void;
-    /** Toggle completion status of a route stop */
-    toggleStopCompletion: (stop: RouteStop, route: RouteStop[]) => void;
 }
 
 /**
@@ -59,10 +43,9 @@ function renderTotals(container: HTMLElement, totals: ReadonlyMap<string, number
 /**
  * Create the cart dialog handler.
  *
- * @param deps Late-bound callbacks from main.ts
- * @returns Handler object with cart rendering and stop management functions
+ * @returns Handler object with cart rendering
  */
-export function createCartDialogHandler(deps: CartDialogDeps): CartDialogHandler {
+export function createCartDialogHandler(): CartDialogHandler {
     function createCartItemElement(trade: Trade, quantity: number): HTMLElement {
         const itemElement = document.createElement('div');
         itemElement.className = 'dialog-row cart-item';
@@ -104,29 +87,6 @@ export function createCartDialogHandler(deps: CartDialogDeps): CartDialogHandler
         return itemElement;
     }
 
-    function toggleStopCompletion(stop: RouteStop, route: RouteStop[]): void {
-        if (stop.type !== 'shop' || !stop.cartItem) { return; }
-
-        const key = getTradeKey(stop.cartItem.trade);
-
-        if (navigationStore.progress.completedKeys.has(key)) {
-            navigationStore.unmarkStopComplete(key);
-        } else {
-            navigationStore.markStopComplete(key);
-        }
-
-        syncNavProgressWithCart(route);
-
-        renderCartDialog();
-        deps.renderNavigateTab();
-
-        if (navigationStore.isActive) {
-            deps.recalculateRouteFromPlayer();
-            deps.updatePlayerToNextLine();
-            deps.updateLiveDistance();
-        }
-    }
-
     function renderCartDialog(): void {
         const itemsContainer = getElement('cart-items');
         const costsContainer = getElement('cart-costs');
@@ -159,6 +119,5 @@ export function createCartDialogHandler(deps: CartDialogDeps): CartDialogHandler
 
     return {
         renderCartDialog,
-        toggleStopCompletion,
     };
 }
