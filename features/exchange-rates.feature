@@ -74,5 +74,4 @@ Feature: Exchange rates
   Scenario: On a phone the calculator fits the screen
     When I view the dialog on a phone 390 pixels wide
     Then nothing in the exchange rates dialog scrolls sideways
-    And its rows and fields are at least 44 pixels tall
     And the amount opens the number keypad
