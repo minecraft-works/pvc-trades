@@ -56,7 +56,11 @@ tag (no 304 then); escape them as `\"` and check with `curl -v` (ADR-040). If ty
 unresolved types after a merge or branch switch, delete
 `node_modules/.cache/eslint`. Where Windows Smart App Control blocks
 `tsgolint.exe`, `run-oxlint.ts` says so and has ESLint check oxlint's
-type-aware rules instead (slower; CI is unchanged, ADR-025).
+type-aware rules instead (slower; CI is unchanged, ADR-025). Where it blocks
+oxc-parser's native binding, knip (`scripts/run-knip.ts`) says so and parses
+with `@oxc-parser/binding-wasm32-wasi`; that devDependency must equal the
+installed oxc-parser version exactly (`lint:lockfile` checks it and prints the
+`npm install -D -E` to run; Dependabot leaves it alone).
 
 Feedback tiers (ADR-025):
 
