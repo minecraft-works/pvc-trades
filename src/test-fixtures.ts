@@ -16,7 +16,6 @@ import { DEFAULT_CONFIG } from './types.js';
 const EMERALD = 'EMERALD';
 const EMERALD_LOWER = 'emerald';
 const EMERALD_TITLE = 'Emerald';
-const ITEM = 'ITEM';
 const OVERWORLD = 'overworld';
 const EMERALD_BLOCK = 'emerald block';
 const DIAMOND_LOWER = 'diamond';
@@ -46,7 +45,8 @@ export const createTrade = (resultAmount: number, costAmount: number, resultName
     x: 0, y: 0, z: 0,
     item1: { type: EMERALD, name: '', amount: costAmount },
     item2: undefined,
-    resultItem: { type: ITEM, name: resultName, amount: resultAmount },
+    // The plain item of that name: "Diamond" is a DIAMOND, not something renamed "Diamond"
+    resultItem: { type: resultName.toUpperCase().replaceAll(' ', '_'), name: '', amount: resultAmount },
     displayStock: stock * resultAmount,
     resultText: resultName.toLowerCase(),
     costText: EMERALD_LOWER,

@@ -6,7 +6,7 @@
  * @module bulk/bulk-summary
  */
 
-import { currencyDisplayName, formatAmount } from '../formatting.js';
+import { currencyDisplayName, formatAmount, getResultTitle } from '../formatting.js';
 import { getCostParts } from '../trade-cost.js';
 import type { Trade } from '../types.js';
 import type { ItemComponent } from '../valuation/item-identity.js';
@@ -42,13 +42,13 @@ export interface BulkItemTitle {
  * @example
  * describeBulkItem(elytra, trades); // { name: 'Elytra', enchantments: 'Mending · Unb III', enchantmentsTitle: 'Enchantments: Mending, Unbreaking III' }
  */
-export function describeBulkItem(item: BulkItem, trades: readonly Pick<Trade, 'resultName' | 'resultLabel' | 'enchantments'>[]): BulkItemTitle {
+export function describeBulkItem(item: BulkItem, trades: readonly Pick<Trade, 'resultName' | 'resultTypeName' | 'resultLabel' | 'enchantments'>[]): BulkItemTitle {
     const [trade] = item.stack === undefined ? [] : trades;
     if (!trade) { return { name: item.stack === undefined ? item.name : currencyDisplayName(item.name), enchantments: undefined, enchantmentsTitle: undefined }; }
     const enchantments = trade.enchantments ?? [];
     const label = trade.resultLabel ? ` “${trade.resultLabel}”` : '';
     return {
-        name: `${trade.resultName}${label}`,
+        name: getResultTitle(trade, `${trade.resultName}${label}`),
         enchantments: enchantments.length > 0 ? enchantments.map(enchantment => enchantment.short).join(' · ') : undefined,
         enchantmentsTitle: enchantments.length > 0 ? `Enchantments: ${enchantments.map(enchantment => enchantment.label).join(', ')}` : undefined,
     };

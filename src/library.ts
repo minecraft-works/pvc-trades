@@ -20,7 +20,7 @@ import {
     type ShulkerItem,
     type Trade,
 } from './types.js';
-import { getItemLabel, getItemStackNames, getTypeName, isBundle, parseShulkerContents } from './valuation/item-identity.js';
+import { getItemLabel, getItemStackNames, getRenamedLabel, getTypeName, isBundle, parseShulkerContents } from './valuation/item-identity.js';
 
 // ============================================================================
 // Item Mapping
@@ -149,11 +149,11 @@ export function processTrade(recipe: Readonly<Recipe>, shop: Readonly<Shop>, map
     const displayStock = isShulker ? recipe.stock * resultAmount : recipe.stock;
     // Searchable cost text also covers shulker contents ("cobblestone" finds a shulker of it)
     const costNames = [item1, item2].flatMap(item => (item ? getItemStackNames(item) : []));
-    const resultLabel = getItemLabel(resultItem);
+    const { resultLabel, resultTypeName } = getResultNaming(resultItem);
 
     return {
         stock: recipe.stock,
-        resultText: (resultLabel ? `${resultName} ${resultLabel}` : resultName).toLowerCase(),
+        resultText: [resultName, resultLabel, resultTypeName].filter(Boolean).join(' ').toLowerCase(),
         costText: costNames.join(' ').toLowerCase(),
         item1,
         item2,
@@ -166,9 +166,23 @@ export function processTrade(recipe: Readonly<Recipe>, shop: Readonly<Shop>, map
         resultName,
         resultAmount,
         resultLabel,
+        ...(resultTypeName !== undefined && { resultTypeName }),
         costName,
         ...getShopIdentity(shop)
     };
+}
+
+/**
+ * The seller's name on the sold item, and the type a renamed item is shown
+ * as: dirt named "Diamond" shows as Dirt “Diamond”, though its `resultName`
+ * (in the trade key) stays "Diamond" (ADR-018)
+ * @param resultItem - Item sold
+ * @returns The label, and the type of a renamed item
+ */
+function getResultNaming(resultItem: Readonly<Item>): Pick<Trade, 'resultLabel' | 'resultTypeName'> {
+    const renamed = isBundle(resultItem) ? undefined : getRenamedLabel(resultItem);
+    if (renamed === undefined) { return { resultLabel: getItemLabel(resultItem), resultTypeName: undefined }; }
+    return { resultLabel: renamed, resultTypeName: getTypeName(resultItem) };
 }
 
 /**

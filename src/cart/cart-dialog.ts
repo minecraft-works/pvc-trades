@@ -11,7 +11,7 @@
 import { html, nothing, render } from 'lit-html';
 
 import { CSS_CLASSES } from '../constants.js';
-import { formatQuantity } from '../formatting.js';
+import { formatQuantity, getResultTitle } from '../formatting.js';
 import { getElement } from '../rendering/dom.js';
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
@@ -89,7 +89,7 @@ export function createCartDialogHandler(deps: CartDialogDeps): CartDialogHandler
         };
         render(html`
             <span class="cart-item-info">
-                <strong>${formatQuantity(trade.resultAmount, trade.resultName)}</strong>
+                <strong>${formatQuantity(trade.resultAmount, getResultTitle(trade))}</strong>
                 <span class="cart-item-cost">← ${formatTradeCost(trade)}</span>
                 ${shopName ? html`<span class="cart-item-shop">${shopName}</span>` : nothing}
             </span>
