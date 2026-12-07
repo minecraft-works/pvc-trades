@@ -54,7 +54,9 @@ Windows, run a `--grep` containing `|` as
 `curl.exe -H "If-None-Match: $etag"` loses the double quotes of the entity
 tag (no 304 then); escape them as `\"` and check with `curl -v` (ADR-040). If typed lint reports
 unresolved types after a merge or branch switch, delete
-`node_modules/.cache/eslint`.
+`node_modules/.cache/eslint`. Where Windows Smart App Control blocks
+`tsgolint.exe`, `run-oxlint.ts` says so and has ESLint check oxlint's
+type-aware rules instead (slower; CI is unchanged, ADR-025).
 
 Feedback tiers (ADR-025):
 
