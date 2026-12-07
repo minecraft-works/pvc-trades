@@ -9,11 +9,11 @@
 import type * as L from 'leaflet';
 
 import { playerPositionService } from '../stores/player-position-service.js';
-import type { Player } from '../types.js';
 import { leaflet } from './leaflet.js';
 import { getFlightSeconds, toLeafletCoordsRelative } from './map-math.js';
 import type { PlayerFeed } from './player-feed.js';
 import { createPlayerLayer } from './player-layer.js';
+import type { Player } from './player-schema.js';
 import { filterPlayersByWorld, getPlayerWorld } from './players.js';
 import type { ShopMapTiles } from './shop-map-tiles.js';
 import { TILE_CONFIG } from './tile-loader.js';

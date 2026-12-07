@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { PlayersDataSchema } from '../../src/types.js';
+import { PlayersDataSchema } from '../../src/map/player-schema.js';
 import worker, { resetCache, STREAM_MAX_FAILURES, STREAM_MAX_MS, STREAM_PING_MS, STREAM_TICK_MS, UPSTREAM_TIMEOUT_MS } from './index.js';
 
 const env = { PLAYERS_UPSTREAM_URL: 'https://upstream.test/maps/tiles/players.json' };
