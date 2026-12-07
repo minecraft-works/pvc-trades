@@ -22,8 +22,9 @@
 }
 
 /* The enchantments after the name tell otherwise identical lines apart, so
-   the title wraps between the name and them rather than cut them off */
-.cart-item .dialog-row-title {
+   the title wraps between the name and them rather than cut them off; the
+   shared cart's rows (cart-import-dialog.ts) wrap the same way */
+:is(.cart-item, .cart-import-item) :is(.dialog-row-title, .dialog-row-meta) {
     white-space: normal;
 }
 
@@ -37,29 +38,6 @@
     font-weight: 400;
 }
 
-.cart-item .dialog-row-meta {
-    white-space: normal;
-}
-
-/* Rows of the shared cart dialog (cart-import-dialog.ts): what you get, what
-   it costs and a note, wrapping */
-.cart-item-info {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: 6px;
-    flex: 1;
-    min-width: 0;
-    font-size: 0.8rem;
-}
-
-.cart-item-info strong {
-    font-weight: 500;
-}
-
-.cart-item-cost {
-    color: var(--color-text-muted);
-}
 
 /* The shopping list: what you get and what you pay, side by side */
 .cart-lists {
@@ -467,27 +445,15 @@
 
 /* Opening a shared cart (src/cart/cart-import-dialog.ts) */
 #cart-import-dialog {
-    --dialog-width: 520px;
+    --dialog-width: 480px;
 }
 
-.cart-import-summary {
-    margin: 0 0 10px;
-    color: var(--color-text-muted);
+.cart-import-item {
+    padding-right: 10px;
 }
 
 .cart-import-item.missing {
     opacity: 0.7;
-}
-
-.cart-import-qty {
-    flex-shrink: 0;
-    padding-right: 6px;
-    font-size: 0.8rem;
-    font-weight: 600;
-}
-
-.cart-import-note {
-    font-size: 0.75rem;
 }
 
 .cart-import-note.changed {
@@ -504,10 +470,11 @@
     color: var(--color-bad-deal);
 }
 
-.cart-import-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 8px;
-    margin-top: 12px;
+/* Cancel on the left, the choices on the right (the main one full width on a phone) */
+.cart-import-cancel {
+    margin-right: auto;
+}
+
+.cart-import-actions > .dialog-button--primary {
+    margin-left: 0;
 }
