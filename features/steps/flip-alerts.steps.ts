@@ -134,16 +134,16 @@ When('I turn on the flip alert', async ({ page }) => {
     await expect.poll(() => checkCount(page), { message: 'flip alert checked' }).toBeGreaterThan(0);
 });
 
-When('I close the exchange rates dialog', async ({ page }) => {
+When('I close the Flips dialog', async ({ page }) => {
     await page.keyboard.press('Escape');
-    await expect(page.locator('#matrix-dialog')).toBeHidden();
+    await expect(page.locator('#flips-dialog')).toBeHidden();
 });
 
 When('I click {string} on the flip alert', async ({ page }, label: string) => {
     await page.locator(ALERT_TOAST).getByRole('button', { name: label }).click();
 });
 
-When('the service worker asks to open the Flips tab', async ({ page }) => {
+When('the service worker asks to open the Flips dialog', async ({ page }) => {
     // What the PWA service worker posts after a notification click (src/pwa/service-worker.ts)
     await page.evaluate(() => {
         const url = `${location.origin}${location.pathname}?flips=1`;
@@ -172,8 +172,8 @@ Then('the flip alert switch is on', async ({ page }) => {
     await expect(page.locator(FLIP_TOGGLE)).toHaveAttribute('aria-pressed', 'true');
 });
 
-Then('the Flips tab shows {int} flips', async ({ page }, count: number) => {
-    await expect(page.locator('.matrix-tab[data-tab="flips"]')).toHaveAttribute('aria-selected', 'true');
+Then('the Flips dialog shows {int} flips', async ({ page }, count: number) => {
+    await expect(page.getByRole('dialog', { name: 'Flips' })).toBeVisible();
     await expect(page.locator('.flip-card')).toHaveCount(count);
 });
 
@@ -181,7 +181,7 @@ Then('the Buying search is empty', async ({ page }) => {
     await expect(page.locator('#searchWant')).toHaveValue('');
 });
 
-Then('a system notification {string} opens the Flips tab', async ({ page }, title: string) => {
+Then('a system notification {string} opens the Flips dialog', async ({ page }, title: string) => {
     await expect.poll(() => shownNotifications(page).then(list => list.length)).toBe(1);
     const shown = await shownNotifications(page);
     const [notification] = shown;

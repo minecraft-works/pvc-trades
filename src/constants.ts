@@ -258,7 +258,6 @@ export const SELECTORS = {
     MAP_DIALOG: '#map-dialog',
     NAV_DIALOG: '#nav-dialog',
     PLAYER_NAME_INPUT: '#player-name-input',
-    CLOSE_MATRIX: '#close-matrix',
     RECENTER_MAP: '#recenter-map',
     NAV_VIEW_MODE_TOGGLE: '#nav-view-mode-toggle',
     NAV_WORLD_TOGGLE: '#nav-world-toggle',
@@ -273,10 +272,11 @@ export const SELECTORS = {
 /** Dialog element IDs (without #) */
 export const DIALOG_IDS = {
     CART: 'cart-dialog',
+    FLIPS: 'flips-dialog',
     HELP: 'help-dialog',
     MAP: 'map-dialog',
-    MATRIX: 'matrix-dialog',
     NAV: 'nav-dialog',
+    RATES: 'rates-dialog',
 } as const;
 
 // =====================================================================

@@ -18,7 +18,7 @@ Feature: Flip alert
     When a flip in "Coal" worth 12 Emerald appears
     Then I see the flip alert "🔔 Top 3 flips changed. New: Coal +12 Emerald. Gone: Copper ingot +6 Emerald"
     When I click "Show" on the flip alert
-    Then the Flips tab shows 4 flips
+    Then the Flips dialog shows 4 flips
 
   @flip-alerts
   Scenario: A flip that leaves the top 3 alerts
@@ -53,11 +53,11 @@ Feature: Flip alert
     And the flips were not checked
 
   @flip-alerts
-  Scenario: Turn the flip alert on in the Flips tab
+  Scenario: Turn the flip alert on in the Flips dialog
     Given I open the trade viewer
-    When I open the Flips tab of the exchange rates dialog
+    When I open the Flips dialog
     And I turn on the flip alert
-    And I close the exchange rates dialog
+    And I close the Flips dialog
     And a flip in "Coal" worth 12 Emerald appears
     Then I see the flip alert "🔔 Top 3 flips changed. New: Coal +12 Emerald. Gone: Copper ingot +6 Emerald"
 
@@ -65,7 +65,7 @@ Feature: Flip alert
   Scenario: A flip alert turned on in an earlier visit shows as on
     Given the flip alert is on
     And I open the trade viewer
-    When I open the Flips tab of the exchange rates dialog
+    When I open the Flips dialog
     Then the flip alert switch is on
 
   @flip-alerts @notifications
@@ -76,7 +76,7 @@ Feature: Flip alert
     And I open the trade viewer
     And the flip alert has recorded the best flips
     When a flip in "Coal" worth 12 Emerald appears
-    Then a system notification "Top 3 flips changed" opens the Flips tab
+    Then a system notification "Top 3 flips changed" opens the Flips dialog
     And the alert sound played once
 
   @flip-alerts @notifications
@@ -88,13 +88,13 @@ Feature: Flip alert
     And the flip alert has recorded the best flips
     When the tab goes to the background
     And a flip in "Coal" worth 12 Emerald appears
-    Then a system notification "Top 3 flips changed" opens the Flips tab
+    Then a system notification "Top 3 flips changed" opens the Flips dialog
 
   @flip-alerts @notifications
-  Scenario: Clicking a flip notification in another window opens the Flips tab
+  Scenario: Clicking a flip notification in another window opens the Flips dialog
     Given the flip alert is on
     And I open the trade viewer
     And the flip alert has recorded the best flips
-    When the service worker asks to open the Flips tab
-    Then the Flips tab shows 3 flips
+    When the service worker asks to open the Flips dialog
+    Then the Flips dialog shows 3 flips
     And the Buying search is empty

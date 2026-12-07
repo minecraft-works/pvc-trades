@@ -53,6 +53,10 @@
         font-size: 1rem;
     }
 
+    .search-actions #open-help {
+        margin-right: 4px;
+    }
+
     /* Touch targets without changing what is drawn: an invisible extension of the
        button, which only reaches into free space around it (44px tall; as wide as
        the 2px gap between the action buttons allows) */
@@ -79,6 +83,11 @@
     .search-input-wrapper button {
         min-width: 28px;
         padding: 0 6px;
+    }
+
+    /* The field in use has room for a bulk button as wide as its touch area is tall */
+    .search-input-wrapper:focus-within > .field-bulk-btn {
+        min-width: 44px;
     }
 
     /* The field in use grows so its text has room; both are equal otherwise */

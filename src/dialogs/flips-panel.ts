@@ -1,5 +1,5 @@
 /**
- * Flips panel of the exchange-rates dialog: profitable buy-here, sell-there
+ * Body of the Flips dialog: profitable buy-here, sell-there
  * round trips as compact cards, each with a one-click "add both to cart".
  *
  * @module dialogs/flips-panel

@@ -46,15 +46,18 @@ Keep the initial bundle small and load heavy features on demand.
    `fetch(url, { cache: 'no-cache' })` and skips processing when the body is
    unchanged.
 8. **Exchange rates dialog on demand** (added 2026-11-28, when the initial
-   bundle hit the 56 kB brotli limit). The Rates/Flips dialog
-   (`dialogs/matrix-dialog.ts` with `flips-panel.ts` and
+   bundle hit the 56 kB brotli limit). The Exchange rates and Flips dialogs
+   (`dialogs/rates-flips-dialogs.ts` with `rates-panel.ts`, `flips-panel.ts` and
    `valuation/rate-presentation.ts`) and `valuation/flips.ts` are only needed
    once the dialog opens, so they are a separate chunk
    (`exchange-rates-dialog`, ~4.5 kB gzip). `createExchangeRates()`
    (`app/exchange-rates.ts`) imports it once; the dialog opens when it has
    loaded. It is prefetched right after the first data load, so in practice
    the dialog opens without a wait. Like Leaflet, other modules may only
-   type-import these modules.
+   type-import these modules. (Amended 2026-12: Rates and Flips, first two
+   tabs of one dialog, are two dialogs with their own header buttons; they
+   still share this chunk, opened with `app.exchangeRates.open('rates')` or
+   `open('flips')`.)
 9. **Biome item rules on demand** (added 2026-11-28, ADR-023). The item
    lists of the 29 biomes (`search/biome-rules.ts`, ~1.6 kB gzip) load via
    `loadBiomeRules()` when the browser is idle after the first data load, or
@@ -125,7 +128,7 @@ Keep the initial bundle small and load heavy features on demand.
     (`scope-pills.ts`, drawn once a scope narrows the results, also from
     the URL; the submenu IDs moved to `submenu-ids.ts`); the list renderer
     (`menu-list.ts`, 42.19 kB); the bulk planner's wiring
-    (`app/bulk-buy-dialog.ts`) with one shared `toastLoadFailure()`
+    (`app/bulk-trade-dialog.ts`, then named `bulk-buy-dialog.ts`) with one shared `toastLoadFailure()`
     (42.06 kB); and the route timeline, which only navigation draws, into
     `maps-lazy` (41.6 kB brotli, 48 kB gzip). The menus, the list renderer
     and the pills start loading as the search fields are set up, beside the

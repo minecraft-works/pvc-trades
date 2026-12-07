@@ -1,6 +1,6 @@
 /* ============================================================================
-   Dialog shell shared by the exchange rates, watchlist, cart, shared cart and
-   item details dialogs, so they all look alike: the same frame, header, close
+   Dialog shell shared by the exchange rates, flips, watchlist, cart, shared cart
+   and item details dialogs, so they all look alike: the same frame, header, close
    button, tabs, rows, buttons and type sizes, as compact as the trade table.
    A dialog sets its width with --dialog-width; the map dialogs have their own.
    ============================================================================ */

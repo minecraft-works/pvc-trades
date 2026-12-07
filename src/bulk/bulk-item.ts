@@ -19,7 +19,10 @@ import type { Item, Trade } from '../types.js';
 import { getItemLabel, getValuationName, isFilledShulker, isShulkerContentLine, parseShulkerContents, toBaseUnit } from '../valuation/item-identity.js';
 
 /** Slots of a shulker box: a Minecraft fact, kept here so the initial bundle doesn't carry it */
-export const SHULKER_BOX_SLOTS = 27;
+const SHULKER_BOX_SLOTS = 27;
+
+/** The largest amount the dialog takes, in any unit: four digits fit its field */
+export const MAX_BULK_AMOUNT = 9999;
 
 /** An item to buy in bulk */
 export interface BulkItem {
@@ -158,7 +161,20 @@ function exactStack(item: Readonly<Item>): SoldStack | undefined {
  * getBulkItem(trade); // { name: 'Diamond', type: 'DIAMOND' } for a shulker box of 1728 diamonds
  */
 export function getBulkItem(trade: Readonly<Pick<Trade, 'resultItem'>>): BulkItem | undefined {
-    const item = trade.resultItem;
+    return getBulkItemOf(trade.resultItem);
+}
+
+/**
+ * An item stack as a need names it, sold or paid with: a plain item by its
+ * type (an unnamed shulker box with one kind of contents is its contents),
+ * any other stack exactly ({@link getSoldStack})
+ * @param item - Item stack, e.g. a trade's result or one of its cost items
+ * @returns The item, or undefined when it cannot be named exactly
+ *
+ * @example
+ * getBulkItemOf({ type: 'DIAMOND_BLOCK', name: '', amount: 1 }); // { name: 'Diamond block', type: 'DIAMOND_BLOCK' }
+ */
+export function getBulkItemOf(item: Readonly<Item>): BulkItem | undefined {
     const sold = getSoldStack(item);
     if (!sold) { return undefined; }
     if (sold.stack !== undefined) { return { name: sold.name, type: normalizeType(item.type), stack: sold.stack }; }
@@ -185,4 +201,54 @@ export function toItemCount(amount: number, unit: AmountUnit, type: string): num
     if (unit === 'stacks') { return amount * stack; }
     if (unit === 'shulkers') { return amount * stack * SHULKER_BOX_SLOTS; }
     return amount;
+}
+
+/** A unit the amount can be given in */
+export interface AmountUnitOption {
+    readonly unit: AmountUnit;
+    readonly label: string;
+    /** Items in one of it */
+    readonly items: number;
+}
+
+/**
+ * The units that make sense for an item: stacks only for an item that
+ * stacks, so a shulker box of an unstackable item (an Elytra) holds 27
+ * @param type - Item type, for the stack size (`getMaxStackSize`)
+ * @returns Items, stacks when it stacks, and shulker boxes
+ *
+ * @example
+ * getAmountUnits('ELYTRA'); // [{ unit: 'items', … }, { unit: 'shulkers', label: 'Shulkers', items: 27 }]
+ */
+export function getAmountUnits(type: string): readonly AmountUnitOption[] {
+    const stack = getMaxStackSize(type);
+    const items: AmountUnitOption = { unit: 'items', label: 'Items', items: 1 };
+    const shulkers: AmountUnitOption = { unit: 'shulkers', label: 'Shulkers', items: stack * SHULKER_BOX_SLOTS };
+    return stack > 1 ? [items, { unit: 'stacks', label: 'Stacks', items: stack }, shulkers] : [items, shulkers];
+}
+
+/**
+ * The amount typed in the dialog's field
+ * @param text - What was typed
+ * @returns A whole amount up to {@link MAX_BULK_AMOUNT}; 0 for anything else
+ *
+ * @example
+ * parseBulkAmount('12');    // 12
+ * parseBulkAmount('99999'); // 9999
+ * parseBulkAmount('1.5');   // 0
+ */
+export function parseBulkAmount(text: string): number {
+    const trimmed = text.trim();
+    if (!/^\d+$/.test(trimmed)) { return 0; }
+    return Math.min(Number(trimmed), MAX_BULK_AMOUNT);
+}
+
+/**
+ * The amount after a step of the dialog's − or + button, within 1 and {@link MAX_BULK_AMOUNT}
+ * @param text - What the field holds
+ * @param step - −1 or +1
+ * @returns The new amount; an empty or invalid field steps from 0
+ */
+export function stepBulkAmount(text: string, step: number): number {
+    return Math.min(MAX_BULK_AMOUNT, Math.max(1, parseBulkAmount(text) + step));
 }

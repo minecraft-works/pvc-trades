@@ -26,7 +26,7 @@ export interface FlipDataSource extends HiddenRefreshTarget {
 /** What the flip alert needs of the app */
 export interface FlipAlertContext {
     readonly dataLoader: FlipDataSource;
-    /** Show the Flips tab of the exchange rates dialog */
+    /** Open the Flips dialog */
     readonly openFlips: () => void;
 }
 
@@ -45,7 +45,7 @@ export interface TopFlipChange {
     readonly removed: readonly TopFlip[];
 }
 
-/** Query parameter that marks the page a flip notification opens: the Flips tab */
+/** Query parameter that marks the page a flip notification opens: the Flips dialog */
 const FLIPS_URL_PARAM = 'flips';
 
 /**
@@ -103,7 +103,7 @@ export function describeTopFlipChange(change: TopFlipChange): AlertText {
 }
 
 /**
- * The page a flip notification opens: the app, marked to show the Flips tab
+ * The page a flip notification opens: the app, marked to open the Flips dialog
  * @param appUrl - The app's absolute URL
  * @returns The URL to put in the notification
  */
@@ -114,7 +114,7 @@ export function flipsAlertUrl(appUrl: string): string {
 }
 
 /**
- * Whether a notification click asks for the Flips tab rather than a search
+ * Whether a notification click asks for the Flips dialog rather than a search
  * @param url - Absolute URL from a service worker message
  * @returns True for a URL made by {@link flipsAlertUrl}
  */

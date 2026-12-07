@@ -20,15 +20,15 @@
 import { isTradable } from '../library.js';
 import { isAdminShop } from '../search/shop-filter.js';
 import { getTradeKey } from '../trade-key.js';
-import type { CartItem, Trade } from '../types.js';
+import type { CartItem, Item, Trade } from '../types.js';
 import type { ItemComponent } from '../valuation/item-identity.js';
 import { BASE_CURRENCY } from '../valuation/valuation-model.js';
 import { getSoldStack } from './bulk-item.js';
 import { type BulkNeed, type BulkNeedPlan, type BulkPlanLine, findTradesSelling, planBulkPurchase } from './bulk-plan.js';
-import { convertCost, createCurrencyConverter, type CurrencyConverter, getCostComponents, rankReferenceCurrencies, type RateSource } from './bulk-rates.js';
+import { convertCost, createCurrencyConverter, type CurrencyConverter, getCostComponents, isPaidInCurrency, rankReferenceCurrencies, type RateSource } from './bulk-rates.js';
 
 /** When a cheaper plan is worth suggesting */
-export const CHEAPER_CART = {
+const CHEAPER_CART = {
     /** Smallest saving, as a share of what the item's cart lines cost */
     MIN_SAVING_SHARE: 0.05,
     /** Smallest saving in the reference currency: less than one item of it saves nothing at the counter */
@@ -106,6 +106,12 @@ export interface CheaperCartInput {
     readonly rates: RateSource;
     /** Trades never to suggest, e.g. of shops the user hid */
     readonly isExcluded?: ((trade: Trade) => boolean) | undefined;
+    /**
+     * What counts as money in a cost (`createCurrencyTest`), as in the bulk
+     * buy planner: suggestions only use offers paid in money, unless no
+     * offer of the item is. Without it every offer counts.
+     */
+    readonly isCurrency?: ((item: Readonly<Item>) => boolean) | undefined;
 }
 
 /**
@@ -114,17 +120,22 @@ export interface CheaperCartInput {
  * and unnamed shulker boxes of it; any other stack (a seller's name, lore,
  * enchantments) is a need of that exact stack, so only the same stack can
  * replace it. Lines that give a mix (a shulker box of several items) or an
- * item without a name are left out, and so are lines of quantity 0.
+ * item without a name are left out, and so are lines of quantity 0. Given
+ * what counts as money, so are sales: lines that hand over goods for money
+ * (a bulk sale, bulk-sell.ts), whose money is what the user gets paid, not
+ * something to buy for less.
  * @param items - The cart
+ * @param isCurrency - What counts as money (`createCurrencyTest`); without it no line is a sale
  * @returns One need per item, in the order the items first appear
  *
  * @example
  * getCartNeeds([{ trade: diamondBlockForEmeralds, quantity: 2 }]); // [{ item: 'Diamond', amount: 18, lines: [...] }]
  */
-export function getCartNeeds(items: readonly CartItem[]): readonly CartNeed[] {
+export function getCartNeeds(items: readonly CartItem[], isCurrency?: (item: Readonly<Item>) => boolean): readonly CartNeed[] {
     const needs = new Map<string, { item: string; amount: number; stack: string | undefined; lines: CartItem[] }>();
     for (const line of items) {
-        const sold = line.quantity > 0 ? getSoldStack(line.trade.resultItem) : undefined;
+        const sale = isCurrency !== undefined && isCurrency(line.trade.resultItem) && !isPaidInCurrency(line.trade, isCurrency);
+        const sold = line.quantity > 0 && !sale ? getSoldStack(line.trade.resultItem) : undefined;
         if (!sold) { continue; }
         const need = needs.get(sold.key) ?? { item: sold.name, amount: 0, stack: sold.stack, lines: [] };
         need.amount += line.quantity * sold.units;
@@ -300,12 +311,12 @@ function toSwap(need: CartNeed, plan: BulkNeedPlan, context: SwapContext): CartS
  * cheaper?.saving; // 14, in cheaper.reference
  */
 export function findCheaperCart(input: CheaperCartInput): CheaperCart | undefined {
-    const needs = getCartNeeds(input.items);
+    const needs = getCartNeeds(input.items, input.isCurrency);
     if (needs.length === 0) { return undefined; }
     const cartTrades = needs.flatMap(need => need.lines.map(line => input.getTrade(getTradeKey(line.trade)) ?? line.trade));
     const reference = rankReferenceCurrencies(cartTrades, input.rates)[0] ?? BASE_CURRENCY;
     const converter = createCurrencyConverter(input.rates, reference);
-    const plan = planBulkPurchase(needs, findTradesSelling(input.trades, needs), converter, { isHidden: input.isExcluded });
+    const plan = planBulkPurchase(needs, findTradesSelling(input.trades, needs), converter, { isHidden: input.isExcluded, isCurrency: input.isCurrency });
     const context: SwapContext = { converter, input, stops: countStops(input.items) };
     const swaps = needs.flatMap((need, index) => {
         const planned = plan.needs[index];

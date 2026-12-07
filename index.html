@@ -30,19 +30,22 @@
             <div class="search-input-wrapper">
                 <label for="searchWant" class="visually-hidden">Search for items to buy</label>
                 <input type="text" id="searchWant" placeholder="Buying..." autofocus aria-keyshortcuts="/ Control+F Alt+ArrowDown" title="Click or Alt+↓: categories, shops and filters · Tab: go to Paying · Esc: clear · ↓: suggestions or results · / or Ctrl+F: jump here · Alt+1…4: filters">
+                <button id="bulk-search-want" type="button" class="field-bulk-btn hidden" title="Buy a bulk amount"><svg class="field-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l5.5 2.75L8 8 2.5 5.25zM2.5 8L8 10.75 13.5 8M2.5 10.75L8 13.5l5.5-2.75"/></svg></button>
                 <button id="clear-search-want" type="button" class="clear-search-btn hidden" title="Clear search" aria-label="Clear buying search"><svg class="field-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
             </div>
             <button id="swap-search" type="button" title="Swap search terms and categories" aria-label="Swap search terms and categories"><span data-icon="swap"></span></button>
             <div class="search-input-wrapper">
                 <label for="searchGive" class="visually-hidden">Search by cost item</label>
                 <input type="text" id="searchGive" placeholder="Paying..." aria-keyshortcuts="Alt+ArrowDown" title="Click or Alt+↓: categories · Esc: clear · ↓: suggestions or results · Quote a name (&quot;emerald&quot;) for an exact match">
+                <button id="bulk-search-give" type="button" class="field-bulk-btn hidden" title="Sell a bulk amount"><svg class="field-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l5.5 2.75L8 8 2.5 5.25zM2.5 8L8 10.75 13.5 8M2.5 10.75L8 13.5l5.5-2.75"/></svg></button>
                 <button id="clear-search-give" type="button" class="clear-search-btn hidden" title="Clear search" aria-label="Clear paying search"><svg class="field-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
             </div>
         </div>
         <div class="search-actions">
-            <button id="open-results-map" type="button" title="Map of these results: their shops, coloured by price" aria-label="Map of these results"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4l4-1.5 5 2 4-1.5v9l-4 1.5-5-2-4 1.5zM5.5 2.5v9M10.5 4.5v9"/></svg></button>
             <button id="open-help" type="button" title="Help (?): what the columns and symbols mean, search and keys" aria-label="Open help"><span data-icon="help"></span></button>
-            <button id="open-matrix" type="button" title="Exchange rates and flips" aria-label="Open exchange rates and flips"><span data-icon="trend"></span></button>
+            <button id="open-results-map" type="button" title="Map of these results: their shops, coloured by price" aria-label="Map of these results"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4l4-1.5 5 2 4-1.5v9l-4 1.5-5-2-4 1.5zM5.5 2.5v9M10.5 4.5v9"/></svg></button>
+            <button id="open-rates" type="button" title="Exchange rates: every currency in one unit" aria-label="Exchange rates"><span data-icon="scale"></span></button>
+            <button id="open-flips" type="button" title="Flips: buy low, sell high" aria-label="Flips: buy low, sell high"><span data-icon="trend"></span></button>
             <button id="open-watchlist" type="button" title="Watchlist: price drop alerts for the items you watch" aria-label="Open watchlist">
                 <span data-icon="star"></span><span id="favorites-badge" class="favorites-badge hidden"></span>
             </button>
@@ -65,9 +68,9 @@
         <p id="results-status" class="visually-hidden" role="status"></p>
     </main>
 
-    <dialog id="matrix-dialog" class="app-dialog" aria-labelledby="matrix-title">
-        <div id="matrix-container"></div>
-    </dialog>
+    <!-- Header and body drawn on opening: dialogs/rates-flips-dialogs.ts -->
+    <dialog id="rates-dialog" class="app-dialog" aria-labelledby="rates-title"></dialog>
+    <dialog id="flips-dialog" class="app-dialog" aria-labelledby="flips-title"></dialog>
 
     <dialog id="map-dialog">
         <div id="map-container"></div>

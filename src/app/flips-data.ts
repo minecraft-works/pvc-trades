@@ -1,6 +1,6 @@
 /**
  * The flips of the current shop data, ranked by emerald value of the profit:
- * what the Flips tab lists and what the flip alert watches (ADR-044). Lazy
+ * what the Flips dialog lists and what the flip alert watches (ADR-044). Lazy
  * code only (ADR-021): it pulls in the valuation.
  *
  * @module app/flips-data

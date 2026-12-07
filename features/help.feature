@@ -13,7 +13,7 @@ Feature: Help and legend
     And the help should have the tabs "Table, Search, Keys"
     And the "Table" help tab should be selected
     And the help should explain "≈−40%" with "Estimate"
-    And the help should explain "Chest full" with a struck-through stock
+    And the help should explain "Chest full" with a struck-through row
     And the help's deal samples should have the colours of good and bad deals
     And the help should tell more about "Estimate" in a tooltip
 
@@ -23,6 +23,10 @@ Feature: Help and legend
     And I open the "Search" help tab
     Then the help should explain "sword -netherite" with "Swords, no netherite"
     And the help should explain "within" with "Near you"
+    And the help should explain "glass" with "Buy in bulk"
+    And the help should explain "diamond" with "Sell in bulk"
+    And the help should draw the "Exchange rates" button's icon for "Rates"
+    And the help should draw the "Flips: buy low, sell high" button's icon for "Flips"
     When I open the "Keys" help tab
     Then the help should explain "Ctrl+Shift+X" with "Swap Buying, Paying"
     And the help should explain "Shift+F10" with "Row menu"

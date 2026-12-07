@@ -1,6 +1,6 @@
 /**
  * Whether the flip alert is on (ADR-044), kept in localStorage so it stays on
- * across visits. Off until the player turns it on in the Flips tab. Plain
+ * across visits. Off until the player turns it on in the Flips dialog. Plain
  * functions rather than a class, so the initial bundle only holds the read
  * (the page checks it after every data change) and not the write.
  *
