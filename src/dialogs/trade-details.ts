@@ -203,7 +203,7 @@ export function createTradeDetailsHandler(options: TradeDetailsOptions): (row: H
         const contentElement = dialog.querySelector('#trade-details-content');
         if (!titleElement || !contentElement) { return; }
 
-        titleElement.textContent = 'Item Details';
+        replaceContent(titleElement, html`Item Details<span class="dialog-subtitle">${isResult ? 'What you get' : 'What you pay'}</span>`);
 
         const items = isResult ? [trade.resultItem] : [trade.item1, ...(trade.item2 ? [trade.item2] : [])];
         openings++;
