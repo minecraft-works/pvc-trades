@@ -40,11 +40,17 @@ The items a player must provide to complete a trade. Can be one or two different
 ### Result / Want
 The items a player receives from completing a trade.
 
+### Renamed Item
+An item the seller renamed in an anvil, e.g. dirt named "Diamond". A shop takes only that exact stack, so the app shows and prices it as its type with the name in quotes, **Dirt “Diamond”**, on both sides of a trade (in the Item column: "Dirt" with the quoted name as its label): it never counts as the item it is named after (no Diamond medians, rates, flips, price alerts or Deal % from it), though searching "diamond" still finds it. A name that only repeats the type is the plain item. Server and community currencies and claim blocks (BB Coin, Sponsor Token, SoTA, protection blocks) are named items that keep their name, but only on their own item type (`src/named-items.ts`); filled shulker boxes and bundles show their name as a label ([ADR-018](adr/018-trade-deviation-model.md)).
+
 ### Stock
 The number of times a trade can be completed. `0` means out of stock (displayed with special styling).
 
 ### Full Chest
 A shop whose sold items, counted from their stock, fill every slot of a double chest (54): there is no room for the payment, so the game refuses the trade. Its trades stay listed, struck through, but count nowhere: no prices, deals, best offers, alerts, flips or history ([ADR-038](adr/038-full-chests.md)).
+
+### Identical Trades
+Trades that one shop lists more than once: the same items (type, name, amount, enchantments, lore) for the same payment. They hand out one pile, so the shop data pipeline shows them as **one** trade with the highest of their stocks (never the sum). Only items the feed **fully describes** are merged; items whose differences the feed leaves out (potions, written books, map art, enchanted books without their enchantments, fish and axolotl buckets, goat horns, banners, bundles, dyed armour, a shulker box of any of these, …) look alike but may differ in game, so each listing keeps its own row ([ADR-045](adr/045-identical-trades.md)).
 
 ### Shop
 A shopkeeper at specific coordinates that offers trades. The shop data gives most shops a **name** (the shopkeeper's name tag, e.g. "End Item Vendor") and an **owner** (the player). Both are kept out of the trade table and shown where a player looks for the shop: the map dialog, route stops, the cart, the navigation tooltip, and the distance cell's tooltip.

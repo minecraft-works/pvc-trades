@@ -9,6 +9,7 @@
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
+import { getResultTitle } from '../formatting.js';
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
 import { calculateRouteDistance } from '../routing/route-optimizer.js';
@@ -101,7 +102,7 @@ export function findNearestShop(
  */
 function renderTooltipContent(items: CartItem[]): TemplateResult {
     const itemRows = items.map(cartItem =>
-        html`<li><span class="item-name">${cartItem.trade.resultName}</span><span class="item-qty">×${cartItem.quantity}</span></li>`
+        html`<li><span class="item-name">${getResultTitle(cartItem.trade)}</span><span class="item-qty">×${cartItem.quantity}</span></li>`
     );
     // All items are at the same location, so they share the shop
     const shop = items[0]?.trade;

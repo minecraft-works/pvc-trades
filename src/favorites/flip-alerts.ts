@@ -6,6 +6,7 @@
  */
 
 import { ALERTS } from '../constants.js';
+import { getResultTitle } from '../formatting.js';
 import type { Trade } from '../types.js';
 import { type Flip, getFlipKey } from '../valuation/flips.js';
 import { formatFlipProfit } from '../valuation/rate-presentation.js';
@@ -57,7 +58,7 @@ const FLIPS_URL_PARAM = 'flips';
 export function selectTopFlips(flips: readonly Flip[], count: number = ALERTS.FLIP_TOP_COUNT): readonly TopFlip[] {
     return flips.slice(0, count).map(flip => ({
         key: getFlipKey(flip),
-        label: `${flip.buy.trade.resultName} ${formatFlipProfit(flip)}`,
+        label: `${getResultTitle(flip.buy.trade)} ${formatFlipProfit(flip)}`,
     }));
 }
 

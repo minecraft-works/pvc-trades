@@ -79,6 +79,10 @@ const SYMBOLS: HelpGroup = {
         { sample: cell('stock in-stock', '∞'), name: 'Infinity', caption: 'Admin shop', more: 'Unlimited stock' },
         { sample: html`<span class="info-icon">${icon('info')}</span>`, name: 'Info icon', caption: 'Details', more: 'Lore, enchantments, price history' },
         {
+            sample: cell('result-name', html`Dirt<span class="item-label">“Diamond”</span>`), name: 'Dirt “Diamond”',
+            caption: 'Renamed by the seller', more: 'Dirt the seller named “Diamond”: the shop deals only in that exact item. Priced as itself, never as a Diamond.',
+        },
+        {
             sample: html`<span class="trend-icon trend-down">▼12%</span><span class="trend-icon trend-up">▲3%</span>`, name: 'Down and up arrows',
             caption: 'Price moved', more: 'The cheapest price fell or rose in the last hour. Click for its history.',
         },
@@ -122,6 +126,10 @@ const MENUS_AND_CART: HelpGroup = {
         {
             sample: menuEntry('Chat · Coordinates'), caption: 'Copy route',
             more: 'Cart, Route tab: copy the stops still open as one chat message, or their coordinates one per line',
+        },
+        {
+            sample: muted(icon('trash')), name: 'Bin', caption: 'Remove line',
+            more: 'Cart tab: remove a trade from the cart. Undo in the toast puts it back; Clear Cart can be undone the same way.',
         },
     ],
 };

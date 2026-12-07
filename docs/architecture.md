@@ -55,7 +55,10 @@ Before anything else, `setupTelemetry()` installs the error buffer and
    `data-loader/shop-fetch.ts`).
 3. **Worker pipeline** (ADR-032). The response body goes to a module worker
    (`data-loader/shop-data.worker.ts`, started when the loader is created).
-   `shop-pipeline.ts` parses and validates the payload, turns each recipe into
+   `shop-pipeline.ts` parses and validates the payload, merges the trades a
+   shop lists more than once into one (`mergeIdenticalRecipes()`,
+   `identical-trades.ts`, ADR-045: highest stock, only items the feed fully
+   describes), turns each recipe into
    a `Trade` (`processTrade()`, `library.ts`), marks the trades of a shop
    whose chest is full (`isChestFull()`, `chest-space.ts`, ADR-038), computes its key
    (`getTradeKey()`), builds the valuation and every trade's deviation. The
@@ -249,6 +252,14 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   characters (`MINECRAFT_CHAT_MAX_LENGTH`), with "+N more" for stops that do
   not fit; Coordinates lists every stop with its other-world equivalent. The
   buttons are disabled while no stop is open.
+- **Removing lines** can be undone: a line's remove button (a bin, set apart
+  from the quantity buttons) and Clear Cart go through the lazy
+  `cart/cart-undo.ts` (`useCartUndo()` in `cart/cart-actions.ts`; prefetched
+  when the cart opens). It snapshots the cart and route progress before and
+  after the removal and shows a toast whose **Undo** puts back exactly the
+  removed lines, with their quantities, places and collected stops
+  (`cart/cart-restore.ts`, pure). A line taken down to 0 with − stays
+  (greyed) until the dialog closes.
 - **Share links** (ADR-031): the Share button puts the cart in a
   `#cart=1z.<base64url deflate-raw JSON>` fragment (`1j.` without
   `CompressionStream`). Opening one always asks first: the import dialog
@@ -543,6 +554,7 @@ everything else loads on demand (ADR-021):
 | `history-lazy` (trend arrows, new trades) | After the first load, when `historyUrl` is set |
 | `toast-view` | First toast |
 | `route-copy` | First click on a Route tab copy button |
+| `cart-undo` (removing a cart line or clearing the cart, with the Undo toast) | Opening the cart dialog, or the first Clear from the cart button's menu |
 | `virtual-list-focus` (grid roving tab stop, Home/End/Page keys, ADR-007) | First focus inside the results |
 | `player-feed` | With a map, or Nearby from me |
 | `nearby-runtime` (position store, origin words, Nearby submenu) | A Nearby filter in the scope, or a field menu opening |

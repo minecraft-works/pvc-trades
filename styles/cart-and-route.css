@@ -39,6 +39,13 @@
     font-weight: 500;
 }
 
+/* The enchantments after the name tell otherwise identical lines apart; they
+   wrap with the rest of the line instead of taking only the room left */
+.cart-item-info .item-enchants {
+    flex: 0 1 auto;
+    margin-left: 0;
+}
+
 .cart-item-cost {
     color: var(--color-text-muted);
 }
@@ -85,6 +92,28 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     text-align: center;
+}
+
+/* Remove sits apart from the stepper, behind a divider, so a slip off + never
+   removes a line (removing can also be undone from its toast) */
+.remove-btn {
+    position: relative;
+    margin-left: 13px;
+}
+
+.remove-btn::before {
+    position: absolute;
+    top: 6px;
+    bottom: 6px;
+    left: -9px;
+    border-left: 1px solid var(--color-border);
+    content: "";
+}
+
+.remove-btn:hover,
+.remove-btn:focus-visible {
+    background: color-mix(in srgb, var(--color-bad-deal) 15%, transparent);
+    color: var(--color-bad-deal);
 }
 
 .remove-btn .icon {
