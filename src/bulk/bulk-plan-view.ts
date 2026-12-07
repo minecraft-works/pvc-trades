@@ -29,13 +29,13 @@ export function shopRowTemplate(shop: ShopLines<{ readonly trade: Trade; readonl
     const purchases = lines.reduce((sum, line) => sum + line.purchases, 0);
     return html`
         <li class="dialog-row bulk-line" data-purchases=${purchases}>
-            <button type="button" class="bulk-line-shop" title="Show ${where} on the map" @click=${() => { openShop(trade); }}>
-                <span class="bulk-line-name">${label.name}</span>
-                ${label.detail ? html`<span class="bulk-line-owner">${label.detail}</span>` : nothing}
+            <button type="button" class="dialog-row-main bulk-line-shop" title="Show ${where} on the map" @click=${() => { openShop(trade); }}>
+                <span class="dialog-row-title bulk-line-name">${label.name}</span>
+                ${label.detail ? html`<span class="dialog-row-meta bulk-line-owner">${label.detail}</span>` : nothing}
             </button>
-            <span class="bulk-line-cost">
-                <span class="bulk-line-total">${text.cost}</span>
-                <span class="bulk-line-each">${text.each}${text.gets ? html`<span class="bulk-line-gets"> · ${text.gets}</span>` : nothing}</span>
+            <span class="dialog-row-figures">
+                <span class="dialog-row-figure bulk-line-total">${text.cost}</span>
+                <span class="dialog-row-meta bulk-line-each">${text.each}${text.gets ? html`<span class="bulk-line-gets"> · ${text.gets}</span>` : nothing}</span>
             </span>
         </li>
     `;

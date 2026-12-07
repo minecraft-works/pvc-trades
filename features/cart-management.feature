@@ -111,13 +111,13 @@ Feature: Cart Management
     Then the cart lines should be "1× Emerald", "16× Iron ingot", "2× Blaze rod"
 
   @cart @remove
-  Scenario: The remove button sits apart from the quantity buttons
+  Scenario: The remove button leads the line, as on the watchlist, far from the quantity buttons
     Given I add a trade to the cart
     When I open the cart dialog
     Then the remove button should be labelled "Remove 1× Emerald from cart"
-    And the remove button should be at least 16 pixels right of the plus button
+    And the remove button should lead the cart line, at least 16 pixels left of the minus button
     When I view the dialog on a phone 390 pixels wide
-    Then the remove button should be at least 16 pixels right of the plus button
+    Then the remove button should lead the cart line, at least 16 pixels left of the minus button
 
   @cart @enchantments
   Scenario: A cart line shows the item's enchantments

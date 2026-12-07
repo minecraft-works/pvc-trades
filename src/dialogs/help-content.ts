@@ -129,7 +129,7 @@ const MENUS_AND_CART: HelpGroup = {
         },
         {
             sample: muted(icon('trash')), name: 'Bin', caption: 'Remove line',
-            more: 'Cart tab: remove a trade from the cart. Undo in the toast puts it back; Clear Cart can be undone the same way.',
+            more: 'Cart tab: first on each line, as the ★ on the watchlist. Removes the trade from the cart; Undo in the toast puts it back, and Clear Cart can be undone the same way.',
         },
     ],
 };

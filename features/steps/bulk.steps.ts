@@ -160,6 +160,31 @@ Then('the bulk dialog offers the items {string} with the first chosen', async ({
 const payoutChips = (page: Page): Locator => dialog(page).getByRole('radiogroup', { name: 'Get paid in' }).getByRole('radio');
 const moreCurrencies = (page: Page): Locator => dialog(page).locator('.bulk-chip-more');
 
+/**
+ * Whether a group of chips wraps: never scrolled, every chip inside its box (runs in the page)
+ * @param element - The chips' radio group
+ * @returns "wraps", or what is wrong
+ */
+function describeChipsLayout(element: Element): string {
+    const box = element.getBoundingClientRect();
+    const inside = [...element.children].every((chip) => {
+        const chipBox = chip.getBoundingClientRect();
+        return chipBox.top >= box.top - 1 && chipBox.bottom <= box.bottom + 1 && chipBox.right <= box.right + 1;
+    });
+    const scrolls = getComputedStyle(element).overflowY !== 'visible' || element.scrollHeight > element.clientHeight + 1;
+    return inside && !scrolls ? 'wraps' : 'scrolls or overflows';
+}
+
+Then('the item chips wrap rather than scroll', async ({ page }) => {
+    const group = dialog(page).getByRole('radiogroup', { name: 'Item' });
+    await expect.poll(async () => group.evaluate(describeChipsLayout)).toBe('wraps');
+});
+
+Then('the bulk dialog takes the full height, like Flips', async ({ page }) => {
+    // Flips and the other list dialogs take min(84dvh, 760px): .app-dialog--tall
+    await expect.poll(async () => dialog(page).evaluate(element => element.getBoundingClientRect().height / Math.min(innerHeight * 0.84, 760))).toBeCloseTo(1, 2);
+});
+
 Then('the bulk dialog gets paid in {string}', async ({ page }, name: string) => {
     await expect(payoutChips(page).and(page.getByRole('radio', { name, exact: true }))).toHaveAttribute('aria-checked', 'true');
 });
@@ -168,7 +193,7 @@ Then('the payout chips fit in one row, with more currencies and {string} last', 
     await expect(payoutChips(page).last()).toHaveAccessibleName(last);
     await expect(moreCurrencies(page)).toHaveAttribute('aria-expanded', 'false');
     await expect(moreCurrencies(page)).toHaveAccessibleName(/^More currencies \(\d+\)$/);
-    const tops = await dialog(page).locator('.bulk-payout-chips .bulk-chip').evaluateAll(chips => chips.map(chip => chip.getBoundingClientRect().top));
+    const tops = await dialog(page).locator('.bulk-payout-chips .dialog-chip').evaluateAll(chips => chips.map(chip => chip.getBoundingClientRect().top));
     expect(new Set(tops).size).toBe(1);
 });
 

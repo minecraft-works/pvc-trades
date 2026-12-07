@@ -224,8 +224,8 @@
     }
 
     /* A cart line has room for the enchantments in the line's own text size */
-    .cart-item-info .item-enchants {
-        margin-left: 0;
+    .cart-item .item-enchants {
+        margin-left: 6px;
         font-size: 0.7rem;
     }
 

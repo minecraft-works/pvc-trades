@@ -7,6 +7,7 @@
 
 import { html, render } from 'lit-html';
 
+import { icon } from '../rendering/icons.js';
 import { extraIcon } from '../rendering/icons-extra.js';
 import type { FavoritesStore } from '../stores/favorites-store.js';
 import type { FavoriteItem } from '../types.js';
@@ -33,7 +34,7 @@ function createFavoriteItemElement(fav: FavoriteItem): HTMLDivElement {
 
     // The ★ stops watching, as it does on the trade rows
     render(html`
-        <button type="button" class="icon-button remove-favorite" data-item="${fav.itemName}" title="Stop watching" aria-label="Stop watching ${fav.itemName}">★</button>
+        <button type="button" class="icon-button dialog-row-lead remove-favorite" data-item="${fav.itemName}" title="Stop watching" aria-label="Stop watching ${fav.itemName}">★</button>
         <div class="favorites-item-content">
             <div class="favorites-item-display">
                 <span class="favorites-item-name">${fav.itemName}</span>
@@ -66,7 +67,7 @@ function createAddRow(): HTMLDivElement {
             </div>
         </div>
         <div class="favorites-item-actions">
-            <button type="button" class="icon-button add-favorite-btn" title="Add to watchlist" aria-label="Add to watchlist">${extraIcon('plus')}</button>
+            <button type="button" class="icon-button add-favorite-btn" title="Add to watchlist" aria-label="Add to watchlist">${icon('plus')}</button>
         </div>
     `, addRow);
     return addRow;
