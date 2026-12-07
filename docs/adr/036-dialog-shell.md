@@ -1,7 +1,7 @@
 # ADR-036: Shared Dialog Shell and Patterns
 
 ## Status
-**Implemented** - 2026-12; extended with the shared patterns (one family) 2026-12
+**Implemented** - 2026-12; extended with the shared patterns (one family) 2026-12, then applied to every modal but the maps
 
 ## Context
 
@@ -64,17 +64,22 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   title, on the same line ("Elytra Mending · Unb III"), cut off with an
   ellipsis (the full text is the title's tooltip and accessible name). No
   two-line title blocks. Header actions (Share) sit before the ✕.
-- **Height**: a list dialog (cart, bulk, flips; watchlist and rates next)
-  adds `.app-dialog--tall` and always takes the full height, like Flips:
-  the body scrolls between a fixed header and footer, and the dialog does
-  not resize as rows come and go. Form and detail dialogs stay
+- **Height**: a list dialog (cart, bulk, flips, watchlist, rates) adds
+  `.app-dialog--tall` and always takes the full height, like Flips: the
+  body scrolls between a fixed header and footer, and the dialog does not
+  resize as rows come and go. The help is tall too, so switching tabs never
+  resizes it. Form and detail dialogs (item details, shared cart) stay
   content-sized.
 - **Touch sizes follow the pointer**: `--dialog-control` (32px) sizes
   buttons, the ✕, steppers, segments, chips and fields;
   `--dialog-control-small` (28px) icon buttons and the steppers on rows.
   Both are 44px on `(pointer: coarse)`, where fields also get 16px text (iOS
   zoom). A desktop stays as compact as the trade table, a phone gets 44px
-  targets, and no dialog sets its own control sizes.
+  targets, and no dialog sets its own control sizes. Every dialog's
+  stylesheet is in the `dialogs` layer: from a later layer (the watchlist's
+  rules sat in `overlays`) a fixed size beats the shared one whatever the
+  specificity (ADR-033), which is how the watchlist's add button stayed
+  32px on a phone.
 - **Controls** (`styles/dialog-controls.css`, layer `dialogs`): one stepper
   (`.dialog-stepper`: `.dialog-stepper-button` − and + with line icons,
   `.dialog-stepper-value` a number or a field), one segmented control
@@ -88,8 +93,13 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   control]. The row's own destructive action (remove, `.icon-button--danger`)
   or the watchlist's ★ **leads** it: the watchlist already did, and at the
   front it is far from the stepper's +, so a slip never removes a line
-  (removing still has its Undo toast).
-- **Footer**: left to right, a destructive action (`--danger`, Clear Cart),
+  (removing still has its Undo toast). A route stop's collected toggle
+  leads its row the same way. A row, or its main part, that is itself a
+  button (pick a currency, show a shop on the map) is a
+  `button.dialog-row` or `button.dialog-row-main`: one rule gives it the
+  touch height and hover.
+- **Footer**: left to right, a destructive action (`--danger`, Clear Cart)
+  or Cancel,
   the summary (`.dialog-summary`: a muted `.dialog-summary-label` over the
   bold `.dialog-summary-total`, an optional `.dialog-summary-detail`) and the
   primary action (`--primary`), which takes the whole width on a phone.
@@ -107,8 +117,8 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   decision (the shared cart) still puts `autofocus` on its main button.
 - The map and navigation dialogs keep their own round, full-map layout.
 - The rule lives in AGENTS.md; `.github/skills/dialog-design/SKILL.md` is
-  the checklist for creating or changing a modal and lists the modals not
-  aligned yet. No lit helpers: the markup of each pattern is a few lines,
+  the checklist for creating or changing a modal and lists the justified
+  exceptions. No lit helpers: the markup of each pattern is a few lines,
   and a shared helper would have to sit in the initial chunk for the cart.
 
 ### Applied so far
@@ -122,20 +132,41 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   stepper (− disabled at 0). The ITEMS / TOTAL COST boxes stay in the body:
   they are lists that can be long, and the footer has to stay one compact
   line (Clear Cart left, Start Navigation right on the Route tab).
-- **Route tab**: shared header, footer and 44px copy buttons on touch; its
-  timeline keeps its own rows.
-- **Flips**: `.app-dialog--tall` (unchanged look, the reference).
-- **Watchlist**: its ★ is marked `.dialog-row-lead`.
+- **Route tab**: each stop is a row: the button that marks it collected
+  leads it (a ring, a check once collected, filled for the next stop while
+  navigating; it was a 12px dot), what to get there over the shop is the
+  main part (shows it on the map), the overworld over the Nether
+  coordinates are the figures, and the distance line shares that column.
+  Shared copy buttons and player name field, no boxes around them.
+- **Flips**: tall (the reference); "+ Cart" is a `.dialog-button` like the
+  alert switch, so both are 44px on touch.
+- **Exchange rates**: tall; the shared segmented control for Buying ·
+  Selling and shared field sizes (were 40 and 48px everywhere); each
+  currency a `button.dialog-row` with its worth as the figure ("1 per 72"
+  over "Diamond" the other way round).
+- **Watchlist**: tall; rows in the anatomy (★ lead, name main, alert and
+  rename trailing); the alerts note is the footer's summary; its CSS moved
+  from `favorites.css` (overlays) to `favorites-dialog.css` (dialogs), and
+  the add button follows `--dialog-control`, as tall as its field.
+- **Shared cart**: what the link holds is the subtitle ("Shared Cart  3
+  trades"); rows in the anatomy with the number of times as the figure;
+  Cancel, Add to cart and Replace / Import in the footer, the main choice
+  last and full width on a phone; as wide as the cart.
+- **Cheaper cart** (in the Cart tab): Review, hide, Swap and Swap all use
+  the shared sizes instead of a fixed 44px.
+- **Item details**: "What you get" or "What you pay" as the subtitle.
+- **Help**: tall instead of its own fixed height.
 
-### Not aligned yet
+### Exceptions
 
-Exchange rates (tall; `.calc-segments` to `.dialog-segmented`; rows to the
-anatomy), watchlist (tall; the add row's 32px button in `favorites.css`
-beats the touch size from a later layer; alerts bar as footer), flips
-(cards; "+ Cart" and the alert toggle to `.dialog-button` sizes), shared
-cart (rows to the anatomy with the quantity as figure; actions into the
-footer), cheaper cart panel (its fixed 44px controls to the tokens), item
-details and help (header subtitle where useful; check touch sizes).
+The map, navigation and results map dialogs keep their own round layout.
+Flips keeps its cards (both legs share one grid so verb, rate, uses and
+shop line up) and the cheaper cart its review grid (current and suggested
+shops in columns); their buttons are the shared ones. Text links inside
+content (the flip legs' shop names, the wiki links in Item Details) are
+not 44px targets, under WCAG 2.5.8's inline exception, so the content stays
+compact. The cart's ITEMS / TOTAL COST lists stay in the body and the
+shared cart keeps no ✕ (see above).
 
 ## Consequences
 
@@ -147,6 +178,10 @@ details and help (header subtitle where useful; check touch sizes).
   taller than before (two lines of text beside a 44px stepper).
 - The focus test checks that the cart dialog's body has the focus;
   `tests/layout-dialog-family.spec.ts` checks that the list dialogs share
-  the full height and that the cart's remove leads its line where the
-  watchlist's ★ does; the bulk scenarios check that the item chips wrap
-  rather than scroll.
+  the full height, that the cart's remove, the watchlist's ★ and a route
+  stop's toggle lead their rows at the same place, and, on a phone device
+  (Playwright emulates the coarse pointer only with `isMobile` and touch),
+  that every dialog's controls are 44px; the bulk scenarios check that the
+  item chips wrap rather than scroll.
+- A desktop's rates fields and rows, and the cheaper cart's buttons, are
+  smaller than before (they were 44-48px for every pointer).

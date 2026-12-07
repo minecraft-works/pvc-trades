@@ -322,6 +322,33 @@
     overflow-wrap: anywhere;
 }
 
+/* A row, or its main part, that is a button (pick a currency, show a shop on
+   the map): a touch target as tall as the controls */
+button:is(.dialog-row, .dialog-row-main) {
+    min-height: max(36px, var(--dialog-control));
+    border: none;
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+button.dialog-row-main {
+    align-items: flex-start;
+    min-height: max(40px, var(--dialog-control));
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: none;
+}
+
+button:is(.dialog-row, .dialog-row-main):hover {
+    background: var(--color-bg-hover);
+}
+
+button.dialog-row:focus-visible {
+    outline-offset: -2px;
+}
+
 .dialog-button {
     display: inline-flex;
     align-items: center;

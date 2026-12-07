@@ -3,11 +3,9 @@
    and colour exactly as in the app, each with a caption of a few words. A caption
    with more to say has a dotted underline and a tooltip. */
 
+/* Tall (.app-dialog--tall), so switching tabs never resizes it */
 #help-dialog {
     --dialog-width: 900px;
-
-    /* The same height on every tab, so switching tabs doesn't resize it */
-    height: min(84dvh, 620px);
 }
 
 /* Holds the tabs and the panels: passes the dialog's column on to them */

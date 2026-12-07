@@ -135,26 +135,14 @@
     color: var(--color-text-muted);
 }
 
+/* "+ Cart" is a .dialog-button (dialog.css): its size follows the pointer */
 .flip-add {
     flex-shrink: 0;
-    min-height: 26px;
-    padding: 0 10px;
-    font-size: 0.75rem;
-    font-weight: 500;
-    border: 1px solid var(--color-border);
-    border-radius: var(--border-radius);
-    background: transparent;
-    color: var(--color-text);
-    cursor: pointer;
-}
-
-.flip-add:hover:not(:disabled) {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
 }
 
 .flip-add:disabled {
     border-color: transparent;
     color: var(--color-good-deal);
+    opacity: 1;
     cursor: default;
 }

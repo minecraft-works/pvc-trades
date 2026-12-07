@@ -82,7 +82,7 @@ function buildCard(flip: Flip, index: number, inCart: boolean): TemplateResult {
         </div>
         <div class="flip-foot">
             <span class="flip-meta">+${Math.round(flip.margin * 100)}% · ${formatDistance(flip.distance)} apart</span>
-            <button type="button" class="flip-add" data-flip="${index}" aria-label="Add both trades to the cart" ?disabled=${inCart}>${inCart ? '✓ In cart' : '+ Cart'}</button>
+            <button type="button" class="dialog-button flip-add" data-flip="${index}" aria-label="Add both trades to the cart" ?disabled=${inCart}>${inCart ? '✓ In cart' : '+ Cart'}</button>
         </div>
     </li>`;
 }

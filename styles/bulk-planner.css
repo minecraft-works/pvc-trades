@@ -88,24 +88,7 @@
     padding-left: 2px;
 }
 
-/* The row's main part is a button: it shows the shop on the map */
-.bulk-line-shop {
-    align-items: flex-start;
-    min-height: max(40px, var(--dialog-control));
-    padding: 2px 8px;
-    border: none;
-    border-radius: 6px;
-    background: none;
-    color: var(--color-text);
-    font-size: 0.85rem;
-    text-align: left;
-    cursor: pointer;
-}
-
-.bulk-line-shop:hover {
-    background: var(--color-bg-hover);
-}
-
+/* The row's main part is a button (dialog.css): it shows the shop on the map */
 .bulk-line-shop:hover .bulk-line-name {
     text-decoration: underline;
     text-underline-offset: 2px;
