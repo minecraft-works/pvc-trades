@@ -2,8 +2,9 @@
  * Cart dialog: the cart's items with quantity controls and the shopping list.
  *
  * The route itself is computed in cart-route.ts, cart-wide actions and the
- * badge live in cart-actions.ts and timeline stops in route-timeline.ts
- * (their completion is navigation's, app/navigation-handlers.ts).
+ * badge live in cart-actions.ts, removing lines in the lazy cart-undo.ts and
+ * timeline stops in route-timeline.ts (their completion is navigation's,
+ * app/navigation-handlers.ts).
  *
  * @module cart/cart-dialog
  */
@@ -15,11 +16,12 @@ import { formatQuantity } from '../formatting.js';
 import { getElement } from '../rendering/dom.js';
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
+import { getEnchantBadge } from '../rendering/trade-cells.js';
 import { aggregateShoppingList } from '../routing/navigation-helpers.js';
 import { cartStore } from '../stores/index.js';
 import { formatTradeCost } from '../trade-cost.js';
 import type { Trade } from '../types.js';
-import { refreshCartButtonStates } from './cart-actions.js';
+import { useCartUndo } from './cart-actions.js';
 
 /** Public API returned by createCartDialogHandler */
 export interface CartDialogHandler {
@@ -66,13 +68,12 @@ export function createCartDialogHandler(): CartDialogHandler {
             renderCartDialog();
         };
         const onRemove = (): void => {
-            cartStore.remove(trade);
-            refreshCartButtonStates();
-            renderCartDialog();
+            useCartUndo((undo) => { undo.removeLine(trade, renderCartDialog); });
         };
+        const item = formatQuantity(trade.resultAmount, trade.resultName);
         render(html`
             <span class="cart-item-info">
-                <strong>${formatQuantity(trade.resultAmount, trade.resultName)}</strong>
+                <strong>${item}</strong>${getEnchantBadge(trade.enchantments)}
                 <span class="cart-item-cost">← ${formatTradeCost(trade)}</span>
                 ${shopName ? html`<span class="cart-item-shop">${shopName}</span>` : nothing}
             </span>
@@ -80,7 +81,7 @@ export function createCartDialogHandler(): CartDialogHandler {
                 <button type="button" class="qty-btn qty-minus" aria-label="Decrease quantity" @click=${onMinus}>−</button>
                 <span class="qty-display">${quantity}</span>
                 <button type="button" class="qty-btn qty-plus" aria-label="Increase quantity" @click=${onPlus}>+</button>
-                <button type="button" class="icon-button remove-btn" aria-label="Remove from cart" title="Remove" @click=${onRemove}>${icon('close')}</button>
+                <button type="button" class="icon-button remove-btn" aria-label="Remove ${item} from cart" title="Remove from cart" @click=${onRemove}>${icon('trash')}</button>
             </span>
         `, itemElement);
 

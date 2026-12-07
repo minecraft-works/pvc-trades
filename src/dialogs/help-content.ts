@@ -123,6 +123,10 @@ const MENUS_AND_CART: HelpGroup = {
             sample: menuEntry('Chat · Coordinates'), caption: 'Copy route',
             more: 'Cart, Route tab: copy the stops still open as one chat message, or their coordinates one per line',
         },
+        {
+            sample: muted(icon('trash')), name: 'Bin', caption: 'Remove line',
+            more: 'Cart tab: remove a trade from the cart. Undo in the toast puts it back; Clear Cart can be undone the same way.',
+        },
     ],
 };
 

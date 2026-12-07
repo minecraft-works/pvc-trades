@@ -5,12 +5,12 @@
  * @module app/cart-setup
  */
 
+import { cartUndo } from '../cart/cart-actions.js';
 import type { CartDialogHandler } from '../cart/index.js';
 import {
     cleanupZeroQuantityItems,
     clearCart,
     createCartDialogHandler,
-    refreshCartButtonStates,
 } from '../cart/index.js';
 import type { RouteCopyFormat } from '../cart/route-copy.js';
 import { DIALOG_IDS } from '../constants.js';
@@ -49,6 +49,7 @@ export function openCartDialog(app: App, restoreTab: boolean): void {
         if (restoreTab) { restoreActiveTab(app); }
     });
     loadCheaperCart().then(({ showCheaperCart }) => { showCheaperCart(app); }).catch(() => { /* the cart works without it; tried again on the next opening */ });
+    cartUndo.load().catch(() => { /* tried again on the first removal */ });
 }
 
 /**
@@ -118,7 +119,6 @@ function setupClearCartButton(cartDialog: HTMLDialogElement): void {
         }
         reset();
         clearCart();
-        refreshCartButtonStates();
         cartDialog.close();
     });
     cartDialog.addEventListener('close', reset);
