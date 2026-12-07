@@ -17,11 +17,11 @@ import { getElement } from '../rendering/dom.js';
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
 import { getEnchantBadge } from '../rendering/trade-cells.js';
-import { aggregateShoppingList } from '../routing/navigation-helpers.js';
 import { cartStore } from '../stores/index.js';
 import { formatTradeCost } from '../trade-cost.js';
 import type { Trade } from '../types.js';
 import { useCartUndo } from './cart-actions.js';
+import { aggregateShoppingList } from './shopping-list.js';
 
 /** Public API returned by createCartDialogHandler */
 export interface CartDialogHandler {

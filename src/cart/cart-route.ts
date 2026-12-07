@@ -6,7 +6,8 @@
  */
 
 import { isNether } from '../map/worlds.js';
-import { computeOptimalOrder, toOverworldEquivalent } from '../routing/route-optimizer.js';
+import { toOverworldEquivalent } from '../routing/route-distance.js';
+import { computeOptimalOrder } from '../routing/route-optimizer.js';
 import { cartStore, navigationStore } from '../stores/index.js';
 import { getTradeKey } from '../trade-key.js';
 import type { CartItem, RouteStop } from '../types.js';
