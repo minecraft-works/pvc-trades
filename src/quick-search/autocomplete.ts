@@ -16,20 +16,20 @@
  * - In a submenu, typing narrows its list (text already in the field is kept
  *   and put back on leaving); Backspace or ← with nothing typed goes back.
  *
- * The keys are handled in menu-keys.ts, the rows are rendered by
- * menu-list.ts (its own chunk, ADR-021: nothing is listed in the first
- * render; it starts loading as the field is set up, and until it is in the
- * list stays closed) and the pure rules (typed suggestions, highlight) live in
- * menu-model.ts.
+ * The keys are handled in menu-keys.ts, the listbox element in
+ * menu-listbox.ts, the rows are rendered by menu-list.ts (its own chunk,
+ * ADR-021: nothing is listed in the first render; it starts loading as the
+ * field is set up, and until it is in the list stays closed) and the pure
+ * rules (typed suggestions, highlight) live in menu-model.ts.
  *
  * @module quick-search/autocomplete
  */
 
-import { QUICK_SEARCH } from '../constants.js';
 import { toastLoadFailure } from '../rendering/toast.js';
-import { getDoneBarTop, hideBackdrop, showBackdrop } from './menu-backdrop.js';
+import { hideBackdrop, showBackdrop } from './menu-backdrop.js';
 import { createMenuKeyHandler } from './menu-keys.js';
 import type * as MenuList from './menu-list.js';
+import { createListbox, createRenderer, fitAboveKeyboard, loadMenuList } from './menu-listbox.js';
 import {
     type ActionSuggestion,
     CLOSED,
@@ -62,67 +62,7 @@ export interface Autocomplete {
     refresh: () => void;
 }
 
-const ARIA_LABEL = 'aria-label';
-
 let instanceCount = 0;
-
-let menuList: typeof MenuList | undefined;
-let menuListLoading: Promise<typeof MenuList> | undefined;
-
-/**
- * Load the code that renders the lists (once); a failed load is tried again on the next call
- * @returns The module
- */
-function loadMenuList(): Promise<typeof MenuList> {
-    menuListLoading ??= import('./menu-list.js').then((module) => {
-        menuList = module;
-        return module;
-    }).catch((error: unknown) => {
-        menuListLoading = undefined;
-        throw error;
-    });
-    return menuListLoading;
-}
-
-/**
- * Create the listbox under a field and make the field its combobox
- * @param input - Search field (its parent must be positioned)
- * @returns The list element
- */
-function createListbox(input: HTMLInputElement): HTMLUListElement {
-    const listId = `${input.id}-suggestions`;
-    const list = document.createElement('ul');
-    list.id = listId;
-    list.className = 'search-suggestions hidden';
-    list.setAttribute('role', 'listbox');
-    list.setAttribute(ARIA_LABEL, 'Item suggestions');
-    // Keep focus in the field when the list's scrollbar is dragged
-    list.addEventListener('mousedown', (event) => { event.preventDefault(); });
-    input.parentElement?.append(list);
-
-    input.setAttribute('role', 'combobox');
-    input.setAttribute('aria-autocomplete', 'list');
-    input.setAttribute('aria-controls', listId);
-    input.setAttribute('aria-expanded', 'false');
-    // The browser's own saved-entry dropdown would stack on top of ours
-    input.setAttribute('autocomplete', 'off');
-    return list;
-}
-
-/**
- * Keep an open list above a phone's on-screen keyboard and the bar that
- * closes the menu. The keyboard only shrinks the visual viewport, which CSS
- * viewport units don't follow, so the room below the list's top goes to
- * its max-height (--menu-room).
- * @param list - The listbox element
- */
-function fitAboveKeyboard(list: HTMLElement): void {
-    if (list.classList.contains('hidden')) { return; }
-    const viewport = globalThis.visualViewport;
-    const visibleBottom = viewport ? viewport.offsetTop + viewport.height : globalThis.innerHeight;
-    const room = Math.min(visibleBottom, getDoneBarTop() ?? visibleBottom) - list.getBoundingClientRect().top - QUICK_SEARCH.MENU_KEYBOARD_GAP_PX;
-    list.style.setProperty('--menu-room', `${String(Math.round(Math.max(room, QUICK_SEARCH.MENU_MIN_HEIGHT_PX)))}px`);
-}
 
 /**
  * Attach the menu to a search field.
@@ -176,7 +116,7 @@ export function createAutocomplete(
      * @returns The renderer, or undefined until then
      */
     function getRenderer(): MenuList.MenuListRenderer | undefined {
-        if (!renderer && menuList) { renderer = menuList.createMenuListRenderer(list, idPrefix, pick); }
+        renderer ??= createRenderer(list, idPrefix, pick);
         return renderer;
     }
 
@@ -229,7 +169,7 @@ export function createAutocomplete(
         list.classList.toggle('hidden', !isOpen);
         list.classList.toggle('search-suggestions--menu', isMenu);
         list.classList.toggle('search-suggestions--grid', isGrid);
-        list.setAttribute(ARIA_LABEL, isMenu ? 'Search options' : 'Item suggestions');
+        list.setAttribute('aria-label', isMenu ? 'Search options' : 'Item suggestions');
         input.setAttribute('aria-expanded', String(isOpen));
         if (isOpen) {
             showBackdrop(dismiss);
@@ -479,10 +419,6 @@ export function createAutocomplete(
         browsing = true;
         input.blur();
     });
-    // The on-screen keyboard opening or closing resizes the visual viewport
-    const fitList = (): void => { fitAboveKeyboard(list); };
-    globalThis.visualViewport?.addEventListener('resize', fitList);
-    globalThis.visualViewport?.addEventListener('scroll', fitList);
     // A click means browsing: show the menu (typing switches to suggestions)
     input.addEventListener('click', () => {
         if (mode.kind === 'closed') { openRoot(); }
