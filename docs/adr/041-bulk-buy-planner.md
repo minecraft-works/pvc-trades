@@ -60,19 +60,24 @@ itself. It is built for touch and few words:
 
 - When the search names **several items** ("elytra": a plain Elytra and
   one with Mending · Unb III; "sword": many), the dialog starts with a
-  compact picker (`bulk/bulk-variant-view.ts`): one chip per item, as the
-  table names it with its enchantments' badge and how many results show it,
-  two rows at most (the rest scrolls), a radio group the arrow keys move.
+  picker (`bulk/bulk-chips-view.ts`): one chip per item (the shared
+  `.dialog-chips` of ADR-036), as the table names it with its
+  enchantments' badge and how many results show it, wrapping onto as many
+  lines as it needs (the body scrolls, never the chips: a scrolled box of
+  chips hid the third item), a radio group the arrow keys move.
   The item named in full comes first and is chosen (a plain one before an
   enchanted one), else the one most results show. With one item there is
   no picker.
-- The **title** reads "Buy in bulk" or "Sell in bulk", muted, over the item
-  as the table names it, its enchantments as the table's short muted badge
+- The **title** reads "Buy in bulk" or "Sell in bulk" with the item as
+  its muted subtitle on the same line (ADR-036), as the table names it, its enchantments as the table's short muted badge
   ("Elytra  Mending · Unb III"), never the valuation name ("[mending 1,
   unbreaking 3]").
-- The **amount** is a stepper (− field +, 44 px targets, a numeric keypad
+- The dialog takes the full height like the other list dialogs
+  (`.app-dialog--tall`, ADR-036), so it does not resize as the plan changes.
+- The **amount** is the shared stepper (− field +, 44 px targets on a touch
+  screen, a numeric keypad
   on phones, 1 to 9999) and its **unit** a segmented control (a radio
-  group: arrow keys move the choice) offering only the units that make
+  group: arrow keys move the choice, the shared `.dialog-segmented`) offering only the units that make
   sense (`getAmountUnits()`): items, stacks of the item's stack size
   (`getMaxStackSize()`, ADR-038) only for an item that stacks, and shulker
   boxes (27 slots, so 27 of an unstackable item). Another unit than items

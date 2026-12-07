@@ -277,7 +277,7 @@ history stays hidden and telemetry reports are dropped while those Workers answe
 - [ADR-033: Cascade Layers and Trusted Types](docs/adr/033-cascade-layers-and-trusted-types.md)
 - [ADR-034: New Trades in the Last 24 Hours](docs/adr/034-new-trades-24h.md)
 - [ADR-035: Watchlist Price Drop Alerts](docs/adr/035-watchlist-drop-alerts.md)
-- [ADR-036: Shared Dialog Shell](docs/adr/036-dialog-shell.md)
+- [ADR-036: Shared Dialog Shell and Patterns](docs/adr/036-dialog-shell.md)
 - [ADR-037: Price Index Across Currencies](docs/adr/037-price-index.md)
 - [ADR-038: Shops with a Full Chest](docs/adr/038-full-chests.md)
 - [ADR-039: Valibot for Runtime Validation](docs/adr/039-valibot-runtime-validation.md)
