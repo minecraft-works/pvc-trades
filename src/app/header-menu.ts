@@ -8,8 +8,9 @@
 
 import { html, type TemplateResult } from 'lit-html';
 
-import { clearCart, refreshCartButtonStates } from '../cart/cart-actions.js';
+import { clearCart } from '../cart/cart-actions.js';
 import { createMenuPopup, type MenuPosition } from '../rendering/context-menu-popup.js';
+import { icon } from '../rendering/icons.js';
 import { extraIcon } from '../rendering/icons-extra.js';
 import { replaceContent } from '../rendering/render.js';
 import { cartStore } from '../stores/index.js';
@@ -58,10 +59,7 @@ function buildSpec(kind: HeaderMenuKind, app: App): MenuSpec {
             heading: `Cart · ${plural(cartStore.uniqueCount, 'trade')}`,
             isEmpty: cartStore.isEmpty,
             share: shareCartClicked,
-            clear: () => {
-                clearCart();
-                refreshCartButtonStates();
-            },
+            clear: clearCart,
         };
     }
     const count = app.favoritesUI.count();
@@ -99,11 +97,11 @@ export function openHeaderMenu(kind: HeaderMenuKind, position: MenuPosition, but
                 const item = event.currentTarget;
                 if (!(item instanceof HTMLElement)) { return; }
                 if (resetTimer === undefined) {
-                    replaceContent(item, html`${extraIcon('trash')}<span>Click again to clear</span>`);
+                    replaceContent(item, html`${icon('trash')}<span>Click again to clear</span>`);
                     item.classList.add('confirming');
                     resetTimer = setTimeout(() => {
                         resetTimer = undefined;
-                        replaceContent(item, html`${extraIcon('trash')}<span>Clear</span>`);
+                        replaceContent(item, html`${icon('trash')}<span>Clear</span>`);
                         item.classList.remove('confirming');
                     }, CONFIRM_MS);
                     return;
@@ -116,7 +114,7 @@ export function openHeaderMenu(kind: HeaderMenuKind, position: MenuPosition, but
             return html`
                 <div class="context-menu-heading" aria-hidden="true">${spec.heading}</div>
                 ${row(extraIcon('share'), 'Share', { name: 'share', onClick: run(spec.share) })}
-                ${row(extraIcon('trash'), 'Clear', { name: 'clear', onClick: confirmClear, danger: true })}
+                ${row(icon('trash'), 'Clear', { name: 'clear', onClick: confirmClear, danger: true })}
             `;
         },
     });

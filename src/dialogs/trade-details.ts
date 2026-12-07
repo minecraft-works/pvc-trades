@@ -12,13 +12,12 @@ import type { DirectiveResult } from 'lit-html/directive.js';
 import { keyed } from 'lit-html/directives/keyed.js';
 
 import { getEnchantmentLabel } from '../enchantments.js';
-import { formatName } from '../formatting.js';
 import { cleanLoreLine, isCosmeticEnchant } from '../item-facts.js';
 import { replaceContent } from '../rendering/render.js';
 import { configStore } from '../stores/config-store.js';
 import { trendStore } from '../stores/trend-store.js';
 import type { Item,Trade } from '../types.js';
-import { getPairPrice, isFilledShulker, isShulkerContentLine, parseShulkerContents } from '../valuation/item-identity.js';
+import { getItemName, getPairPrice, isFilledShulker, isShulkerContentLine, parseShulkerContents } from '../valuation/item-identity.js';
 import { getShulkerContentWikiLink } from '../wiki-link.js';
 import { openDialog } from './dialog-utilities.js';
 
@@ -111,7 +110,7 @@ function renderItemDetails(item: Item): TemplateResult {
     const lore = isFilledShulker(item) ? item.lore?.filter(line => !isShulkerContentLine(line)) : item.lore;
     return html`
         <div class="trade-detail-item">
-            <div class="trade-detail-name">${formatName(item)}</div>
+            <div class="trade-detail-name">${getItemName(item)}</div>
             ${renderContents(item)}${renderLore(lore)}${renderEnchants(item)}
         </div>
     `;

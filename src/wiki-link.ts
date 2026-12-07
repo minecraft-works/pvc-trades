@@ -13,7 +13,7 @@
 import { CONTEXT_MENU } from './constants.js';
 import { formatName } from './formatting.js';
 import type { Item, ShulkerItem, Trade } from './types.js';
-import { isFilledShulker, parseShulkerContents } from './valuation/item-identity.js';
+import { getItemName, isFilledShulker, parseShulkerContents } from './valuation/item-identity.js';
 
 const WIKI_SEARCH_URL = 'https://minecraft.wiki/w/Special:Search';
 
@@ -75,7 +75,7 @@ function getItemLinks(item: Readonly<Item>): readonly TradeItemLink[] {
         });
         if (contents.length > 0) { return contents.slice(0, CONTEXT_MENU.MAX_SHULKER_ITEMS); }
     }
-    return [{ name: formatName(item), wiki: getWikiLink(item) }];
+    return [{ name: getItemName(item), wiki: getWikiLink(item) }];
 }
 
 /**

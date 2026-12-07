@@ -111,7 +111,7 @@ function plainStack(type: string, count: number): SoldStack | undefined {
  *
  * @example
  * getSoldStack({ type: 'DIAMOND_BLOCK', name: '', amount: 2 });  // { key: 'item:diamond', name: 'Diamond', units: 18, stack: undefined }
- * getSoldStack({ type: 'DIRT', name: 'Diamond', amount: 1 });    // { key: 'stack:["DIRT","Diamond",[],[]]', name: 'Diamond', units: 1, stack: … }
+ * getSoldStack({ type: 'DIRT', name: 'Diamond', amount: 1 });    // { key: 'stack:["DIRT","Diamond",[],[]]', name: 'Dirt “Diamond”', units: 1, stack: … }
  */
 export function getSoldStack(item: Readonly<Item>): SoldStack | undefined {
     if (isFilledShulker(item)) {

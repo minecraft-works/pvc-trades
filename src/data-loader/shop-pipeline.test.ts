@@ -3,6 +3,8 @@
  */
 import { describe, expect, test } from 'vitest';
 
+import { ADMIN_SHOP_OWNER } from '../constants.js';
+import { getRealStock } from '../search/shop-filter.js';
 import { setupTestStores } from '../test-fixtures.js';
 import { getTradeKey } from '../trade-key.js';
 import { buildValuation } from '../valuation/valuation.js';
@@ -54,6 +56,21 @@ describe('shop data pipeline', () => {
     test('rejects JSON that is not shop data, and throws on text that is not JSON', () => {
         expect(processShopPayload(JSON.stringify({ data: [{ recipes: 'none' }] }), [])).toEqual({ kind: 'invalid' });
         expect(() => processShopPayload('<html>', [])).toThrow(SyntaxError);
+    });
+
+    test('merges identical trades of one shop into one, never across shops (ADR-045)', () => {
+        const recipe = { resultItem: { type: 'DIAMOND', name: 'Diamond', amount: 1 }, item1: { type: 'EMERALD', name: 'Emerald', amount: 8 }, stock: 5 };
+        const twice = (index: number, owner: string): object => ({
+            shopOwner: owner, location: `${index * 100}.0, 64.0, 0.0`, world: 'world', recipes: [recipe, { ...recipe, stock: 9 }],
+        });
+        const result = processShopPayload(JSON.stringify({ data: [twice(1, 'Owner 1'), twice(2, 'Owner 1'), twice(3, ADMIN_SHOP_OWNER)] }), []);
+        if (result.kind !== 'processed') { throw new Error('expected processed data'); }
+        const { trades, keys } = result.data;
+
+        expect(trades.map(trade => [trade.x, trade.stock])).toEqual([[100, 9], [200, 9], [300, 9]]);
+        expect(new Set(keys).size).toBe(3);
+        // The admin shop's stock stays a placeholder for unlimited
+        expect(trades.map(trade => getRealStock(trade))).toEqual([9, 9, undefined]);
     });
 
     test('marks the trades of a full chest and leaves them out of the prices (ADR-038)', () => {

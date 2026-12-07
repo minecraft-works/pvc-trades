@@ -223,6 +223,12 @@
         font-size: 0.6rem;
     }
 
+    /* A cart line has room for the enchantments in the line's own text size */
+    .cart-item-info .item-enchants {
+        margin-left: 0;
+        font-size: 0.7rem;
+    }
+
     /* The size badge is smaller on a phone, and the restriction is left to the details */
     .item-tag {
         padding: 0 2px;
