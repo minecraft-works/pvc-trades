@@ -1,7 +1,7 @@
 /**
  * The Exchange rates and Flips dialogs, each opened from its own header
  * button: the shared dialog shell (ADR-036) around the Rates panel
- * (rates-panel.ts: every currency in one unit, with a converter) or the
+ * (rates-panel.ts: what an amount of one currency is worth in every other) or the
  * flips list (flips-panel.ts).
  *
  * @module dialogs/rates-flips-dialogs
@@ -32,7 +32,7 @@ function renderShell(dialog: HTMLDialogElement, name: string, title: string, hin
 }
 
 /**
- * Render the Exchange rates dialog: every currency in one unit, and the converter
+ * Render the Exchange rates dialog: what an amount of one currency is worth in every other
  * @param dialog - The rates dialog
  * @param graph - Exchange rates between currencies, or undefined before the first data load
  */
