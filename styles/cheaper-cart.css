@@ -2,12 +2,11 @@
    Cheaper cart (ADR-041): one line at the top of the cart dialog's Cart tab
    ("Save 40 % on 1 item", Review, Ã—) and, on Review, one row per item like
    the bulk buy dialog's: the item, its cost now (struck) and suggested, with
-   a chip. Controls are at least 44px for touch. The shell is dialog.css, the
-   cart cart-and-route.css.
+   a chip. Its controls are the shared ones (dialog.css), sized by the
+   pointer: 44px on a touch screen. The cart is cart-and-route.css.
    ============================================================================ */
 
 .cheaper-cart {
-    --cheaper-touch: 44px;
     --cheaper-tone: var(--color-good-deal);
 
     margin-bottom: 10px;
@@ -29,8 +28,8 @@
     display: flex;
     align-items: center;
     gap: 2px;
-    min-height: var(--cheaper-touch);
-    padding-left: 12px;
+    min-height: max(36px, var(--dialog-control));
+    padding: 2px 2px 2px 12px;
 }
 
 .cheaper-cart-icon {
@@ -58,7 +57,7 @@
     flex-shrink: 0;
     align-items: center;
     gap: 4px;
-    min-height: var(--cheaper-touch);
+    min-height: var(--dialog-control);
     padding: 0 8px 0 12px;
     border: none;
     border-radius: 6px;
@@ -80,11 +79,6 @@
 
 .cheaper-cart-review[aria-expanded="true"] svg {
     transform: rotate(180deg);
-}
-
-.icon-button.cheaper-cart-dismiss {
-    width: var(--cheaper-touch);
-    height: var(--cheaper-touch);
 }
 
 .cheaper-cart-panel {
@@ -184,9 +178,7 @@
 .dialog-button.cheaper-swap-use {
     grid-area: 1 / 2 / 3;
     justify-content: center;
-    min-height: var(--cheaper-touch);
     margin-left: 10px;
-    padding: 0 14px;
 }
 
 .cheaper-cart-actions {
@@ -197,8 +189,7 @@
 
 .dialog-button.cheaper-cart-use {
     justify-content: center;
-    min-height: var(--cheaper-touch);
-    padding: 0 18px;
+    padding: 0 16px;
     font-size: 0.85rem;
 }
 
