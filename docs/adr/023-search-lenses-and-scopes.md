@@ -66,7 +66,8 @@ Rarities.
   1 diamond, a named bundle 7. Unnamed bundles (mostly empty bundles sold as
   items) and blank maps (a supply) stay out. Map Art covers about 520 trades:
   389 filled maps, 131 named bundles and shulker boxes of filled maps.
-- Exception two: currencies and named claim blocks (`NAMED_ITEMS`) are
+- Exception two: currencies and named claim blocks (`NAMED_ITEMS` in
+  `src/named-items.ts`) are
   vanilla items with a fixed name. They match on item type plus name, and
   sit in their own lens only: a Vote Certificate is not in Ores, Lux not in
   Collectibles, a BB Coin not in Gear. In a shulker box the content key of a
@@ -80,10 +81,14 @@ Rarities.
     the PVC wiki's Server Currency page and what the admin shops ("Server
     Admins", ADR-024) sell and accept.
   - **Community Currency** is issued by players and unions: BB Coin
-    (BareBones Farms), $LlamaCoin, GCU Coin (Games & Competitions Union),
+    (BareBones Farms), SoTA (echo shards, traded at about 7 diamonds),
+    $LlamaCoin, GCU Coin (Games & Competitions Union),
     Investigation Coin and Red Eye Coin. Players can mint a coin any time,
     so this list needs upkeep; an unknown coin stays in the lens of its
     vanilla type until it is added.
+- The list (`src/named-items.ts`) is also what the valuation prices under the
+  name alone (ADR-018): any other renamed item is priced as its type with its
+  name, "Dirt “Diamond”".
 - An item can be in several lenses (elytra: Gear and Collectibles; tipped
   arrows: Gear and Potions). Overlap is fine because a lens is a view, not a
   category tree.

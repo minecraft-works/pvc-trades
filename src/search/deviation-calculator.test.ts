@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 
 import { processTrade } from '../library.js';
 import { createTrade, plainItem, setupTestStores } from '../test-fixtures.js';
-import type { Trade } from '../types.js';
+import type { Item, Trade } from '../types.js';
 import { buildValuation } from '../valuation/valuation.js';
 import { confidentOnly } from './deviation.js';
 import { createDeviationCalculator } from './deviation-calculator.js';
@@ -22,15 +22,15 @@ let shopCount = 0;
 /**
  * A trade at a shop of its own: a new owner, 100 blocks from the previous shop
  * @param gives - Amount and item type the shop gives
- * @param takes - Amount and item type the shop takes
+ * @param takes - Amount and item type the shop takes, or the exact stack (a renamed item)
  * @returns Processed trade
  */
-function offer(gives: readonly [number, string], takes: readonly [number, string]): Trade {
+function offer(gives: readonly [number, string], takes: readonly [number, string] | Item): Trade {
     shopCount++;
     return processTrade(
         {
             resultItem: { type: gives[1], name: '', amount: gives[0] },
-            item1: { type: takes[1], name: '', amount: takes[0] },
+            item1: 'type' in takes ? takes : { type: takes[1], name: '', amount: takes[0] },
             stock: 5,
         },
         { shopOwner: `Owner ${String(shopCount)}`, location: `${String(shopCount * 100)}.0, 64.0, 0.0`, world: 'World', recipes: [] },
@@ -192,5 +192,24 @@ describe('offers that fit no single market', () => {
         expect(deviation).toMatchObject({ basis: 'estimate' });
         expect(deviation?.text.startsWith('≈')).toBe(true);
         expect(confidentOnly(getDeviation)(twoItemCost)).toBeUndefined();
+    });
+});
+
+describe('renamed items', () => {
+    test('dirt named "Diamond" leaves the Diamond market alone and gets no Deal % from it', () => {
+        const diamondShops = offers(3, [64, 'GUNPOWDER'], [2, DIAMOND]);
+        // Half the diamond price: a −50% deal if it were paid in diamonds
+        const fake = offer([64, 'GUNPOWDER'], { type: 'DIRT', name: 'Diamond', amount: 1 });
+        const valuation = buildValuation([...exchangeShops(), ...diamondShops, fake]);
+
+        // The trade key still reads the cost's own name
+        expect(fake.costName).toBe('Diamond');
+        const diamondPrices = (trades: readonly Trade[]): readonly number[] | undefined => buildValuation(trades).pairPrices.get('gunpowder|diamond')?.map(entry => entry.price);
+        expect(valuation.pairPrices.get('gunpowder|diamond')?.map(entry => entry.price)).toEqual(diamondPrices([...exchangeShops(), ...diamondShops]));
+        expect(valuation.pairPrices.has('gunpowder|dirt “diamond”')).toBe(true);
+        const getDeviation = createDeviationCalculator(valuation);
+        // Paid in diamonds it would be a −50% deal; on its own it is at most an estimate, never a deal
+        expect(getDeviation(fake)?.basis).not.toBe('market');
+        expect(confidentOnly(getDeviation)(fake)).toBeUndefined();
     });
 });

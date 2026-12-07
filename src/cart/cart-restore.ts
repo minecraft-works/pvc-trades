@@ -7,7 +7,7 @@
  * @module cart/cart-restore
  */
 
-import { formatQuantity } from '../formatting.js';
+import { formatQuantity, getResultTitle } from '../formatting.js';
 import { getTradeKey } from '../trade-key.js';
 import type { CartItem } from '../types.js';
 
@@ -90,7 +90,7 @@ export function describeRemoval(removed: readonly CartItem[]): string {
     const [only] = removed;
     if (removed.length === 1 && only) {
         const quantity = only.quantity > 1 ? ` (quantity ${only.quantity})` : '';
-        return `Removed ${formatQuantity(only.trade.resultAmount, only.trade.resultName)}${quantity}`;
+        return `Removed ${formatQuantity(only.trade.resultAmount, getResultTitle(only.trade))}${quantity}`;
     }
     return `Cleared the cart (${removed.length} trades)`;
 }

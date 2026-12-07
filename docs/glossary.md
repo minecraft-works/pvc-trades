@@ -40,6 +40,9 @@ The items a player must provide to complete a trade. Can be one or two different
 ### Result / Want
 The items a player receives from completing a trade.
 
+### Renamed Item
+An item the seller renamed in an anvil, e.g. dirt named "Diamond". A shop takes only that exact stack, so the app shows and prices it as its type with the name in quotes, **Dirt “Diamond”**, on both sides of a trade (in the Item column: "Dirt" with the quoted name as its label): it never counts as the item it is named after (no Diamond medians, rates, flips, price alerts or Deal % from it), though searching "diamond" still finds it. A name that only repeats the type is the plain item. Server and community currencies and claim blocks (BB Coin, Sponsor Token, SoTA, protection blocks) are named items that keep their name, but only on their own item type (`src/named-items.ts`); filled shulker boxes and bundles show their name as a label ([ADR-018](adr/018-trade-deviation-model.md)).
+
 ### Stock
 The number of times a trade can be completed. `0` means out of stock (displayed with special styling).
 

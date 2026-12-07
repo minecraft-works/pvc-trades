@@ -197,8 +197,13 @@ export interface Trade {
     readonly shulkerItems: readonly ShulkerItem[] | undefined;
     readonly resultName: string;
     readonly resultAmount: number;
-    /** Name the seller gave a filled shulker box, e.g. "mending" on a box of books */
+    /** Name the seller gave a filled shulker box ("mending" on a box of books), a bundle or a renamed item */
     readonly resultLabel?: string | undefined;
+    /**
+     * Type of a renamed sold item, shown before its seller's name (`resultLabel`):
+     * "Dirt" for dirt named "Diamond", whose `resultName` (in the trade key) stays "Diamond"
+     */
+    readonly resultTypeName?: string | undefined;
     readonly costName: string;
     /** Name tag of the shopkeeper, if it has one */
     readonly shopName?: string | undefined;

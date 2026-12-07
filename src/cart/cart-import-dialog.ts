@@ -8,7 +8,7 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { openDialog } from '../dialogs/index.js';
-import { formatQuantity } from '../formatting.js';
+import { formatQuantity, getResultTitle } from '../formatting.js';
 import { getElement } from '../rendering/dom.js';
 import { replaceContent } from '../rendering/render.js';
 import { formatTradeCost } from '../trade-cost.js';
@@ -48,7 +48,7 @@ function tradeLine(item: SharedTrade, note: TemplateResult | typeof nothing): Te
     return html`
         <li class="dialog-row cart-import-item">
             <span class="cart-item-info">
-                <strong>${formatQuantity(trade.resultAmount, trade.resultName)}</strong>
+                <strong>${formatQuantity(trade.resultAmount, getResultTitle(trade))}</strong>
                 <span class="cart-item-cost">← ${formatTradeCost(trade)}</span>
                 ${note}
             </span>

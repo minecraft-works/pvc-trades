@@ -9,6 +9,7 @@ import { openWithShops, resetShops, shop, type ShopData,shops } from './helpers/
 /**
  * Golden carrots: about 0.56 em each in emerald shops, 1/16 diamond (about 9 em) in diamond
  * shops, and one diamond shop at 64 for 1 diamond. Exchange shops give the diamond a tight rate.
+ * One more shop takes dirt renamed "Diamond", which is no diamond, and another sells it.
  * @returns Shop data
  */
 function carrotMarket(): ShopData {
@@ -20,6 +21,8 @@ function carrotMarket(): ShopData {
             ...shops(3, [16, 'GOLDEN_CARROT'], [1, 'EMERALD_BLOCK']),
             ...shops(3, [16, 'GOLDEN_CARROT'], [1, 'DIAMOND']),
             shop([64, 'GOLDEN_CARROT'], [1, 'DIAMOND']),
+            shop([64, 'GOLDEN_CARROT'], { type: 'DIRT', name: 'Diamond', amount: 1 }),
+            shop({ type: 'DIRT', name: 'Diamond', amount: 1 }, [1, 'EMERALD']),
         ],
     };
 }
@@ -88,6 +91,16 @@ Then('the offer {string} is not listed', async ({ page }, description: string) =
 
 Then('the offer {string} is a bad deal', async ({ page }, description: string) => {
     await expect(offerRow(page, description).locator('.col.dev')).toHaveClass(/\bbad-deal\b/);
+});
+
+Then('the offer {string} has no Deal % from other shops', async ({ page }, description: string) => {
+    await expect(offerRow(page, description).locator('.col.dev')).toHaveClass(/\b(?:no-data|deal-estimate)\b/);
+});
+
+Then('the offer {string} shows the item {string} named {string}', async ({ page }, description: string, item: string, name: string) => {
+    const cell = offerRow(page, description).locator('.col.result-name');
+    await expect(cell.locator('.name-text')).toHaveText(item);
+    await expect(cell.locator('.item-label')).toHaveText(`\u201C${name}\u201D`);
 });
 
 Then('the deal tooltip of {string} reads {string}', async ({ page }, description: string, text: string) => {

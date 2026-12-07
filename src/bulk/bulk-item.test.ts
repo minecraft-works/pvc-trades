@@ -46,7 +46,7 @@ describe('getSoldStack', () => {
 
     test('a name, lore or any enchantment makes a stack only itself', () => {
         const fake = getSoldStack({ type: 'DIRT', name: 'Diamond', amount: 5 });
-        expect(fake).toMatchObject({ name: 'Diamond', units: 5 });
+        expect(fake).toMatchObject({ name: 'Dirt “Diamond”', units: 5 });
         expect(fake?.key).not.toBe('item:diamond');
         expect(fake?.key).toBe(fake?.stack);
         const stacks = [
