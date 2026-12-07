@@ -1,0 +1,190 @@
+/* ============================================================================
+   Controls shared by the dialogs (ADR-036), next to the shell in dialog.css:
+   one stepper, one segmented control and chips. Their size follows the
+   dialog's --dialog-control (32px, 44px on a touch screen); a stepper on a
+   row is a step smaller (--dialog-control-small) so the rows stay compact.
+   ============================================================================ */
+
+/* − value +: the value is a number or a field */
+.dialog-stepper {
+    --stepper-size: var(--dialog-control);
+
+    display: inline-flex;
+    flex-shrink: 0;
+
+    /* The buttons inside the border are the full size */
+    height: calc(var(--stepper-size) + 2px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    overflow: hidden;
+}
+
+.dialog-row .dialog-stepper {
+    --stepper-size: var(--dialog-control-small);
+}
+
+.dialog-row .dialog-stepper-value {
+    min-width: 1.75em;
+}
+
+.dialog-stepper-button {
+    display: grid;
+    place-items: center;
+    width: var(--stepper-size);
+    padding: 0;
+    border: none;
+    background: var(--color-bg-tertiary);
+    color: var(--color-text);
+    cursor: pointer;
+}
+
+.dialog-stepper-button .icon {
+    width: 14px;
+    height: 14px;
+}
+
+.dialog-stepper-button:hover:not(:disabled) {
+    color: var(--color-accent);
+}
+
+.dialog-stepper-button:disabled {
+    color: var(--color-text-dimmed);
+    cursor: not-allowed;
+}
+
+.dialog-stepper-button:focus-visible {
+    outline-offset: -3px;
+}
+
+.dialog-stepper-value {
+    display: grid;
+    place-items: center;
+    min-width: 2.25em;
+    padding: 0 2px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+input.dialog-stepper-value {
+    width: 2.75em;
+    height: 100%;
+    border: none;
+    border-radius: 0;
+    background: var(--color-input-bg);
+    color: var(--color-text);
+    font-family: inherit;
+    font-size: 0.9rem;
+    text-align: center;
+}
+
+input.dialog-stepper-value:focus {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+
+/* 16px at least on a touch screen, or iOS zooms in when the field takes the focus */
+@media (pointer: coarse) {
+    input.dialog-stepper-value {
+        font-size: max(16px, 1rem);
+    }
+}
+
+/* One of a few options side by side (a radio group), as tall as the stepper */
+.dialog-segmented {
+    display: inline-flex;
+    height: calc(var(--dialog-control) + 2px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    overflow: hidden;
+}
+
+.dialog-segment {
+    flex: 1 1 auto;
+    min-width: var(--dialog-control);
+    padding: 0 10px;
+    border: none;
+    background: none;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.dialog-segment + .dialog-segment {
+    border-left: 1px solid var(--color-border);
+}
+
+.dialog-segment:hover {
+    color: var(--color-text);
+}
+
+.dialog-segment:focus-visible {
+    outline-offset: -3px;
+}
+
+/* Chips: choices that wrap onto as many lines as they need (the body scrolls,
+   never the chips) */
+.dialog-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 10px;
+    padding: 0;
+}
+
+.dialog-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    min-height: var(--dialog-control);
+    padding: 0 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: none;
+    color: var(--color-text);
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
+.dialog-chip:hover {
+    background: var(--color-bg-hover);
+}
+
+.dialog-segment[aria-checked="true"],
+.dialog-chip[aria-checked="true"] {
+    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+    color: var(--color-accent);
+    font-weight: 600;
+}
+
+.dialog-chip[aria-checked="true"] {
+    border-color: var(--color-accent);
+}
+
+/* The name stays whole; a long badge (enchantments) gives way */
+.dialog-chip-name,
+.dialog-chip-badge {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dialog-chip-name {
+    flex-shrink: 0;
+    max-width: 100%;
+}
+
+.dialog-chip-badge,
+.dialog-chip-count {
+    color: var(--color-text-muted);
+    font-size: 0.7rem;
+    font-weight: 400;
+    white-space: nowrap;
+}
+
+.dialog-chip-count {
+    font-variant-numeric: tabular-nums;
+}

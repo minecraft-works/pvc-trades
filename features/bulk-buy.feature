@@ -50,10 +50,15 @@ Feature: Buy in bulk
     When I search for "elytra" in the want field
     And I open "Buy in bulk" from the Buying field
     Then the bulk dialog offers the items "Elytra, 2 offers; Elytra Mending · Unb III, 1 offer" with the first chosen
+    And the bulk dialog takes the full height, like Flips
+    And the item chips wrap rather than scroll
     And the plan buys from "Elytra shop 5" for "20 Emerald block", "1 × 20"
     When I choose the item "Elytra Mending · Unb III, 1 offer" with the arrow keys
     Then the bulk dialog is titled "Elytra" with "Mending · Unb III"
     And the plan buys from "Elytra shop 7" for "40 Emerald block", "1 × 40"
+    When I view the dialog on a phone 300 pixels wide
+    Then the item chips wrap rather than scroll
+    And the bulk dialog takes the full height, like Flips
     When I add the plan to the cart
     Then the cart holds the trade "1 Elytra for 40 Emerald block" 1 time
 
