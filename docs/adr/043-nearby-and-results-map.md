@@ -96,7 +96,8 @@ considered, but the counts per radius are what makes picking one easy.
 
 ### 5. The results map
 
-A map line icon in the header, before the rates, watchlist and cart buttons,
+A map line icon in the header, after the help button and before the rates,
+watchlist and cart buttons,
 opens the **current results on the map**: the shop map dialog's map, tiles,
 player markers and session handling (ADR-009, ADR-010, ADR-027), with
 different content (`openResults()` in `map/shop-map-dialog.ts`,

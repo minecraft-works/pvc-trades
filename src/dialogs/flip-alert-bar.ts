@@ -1,5 +1,5 @@
 /**
- * The flip alert's switch at the top of the Flips tab (ADR-044): turns the
+ * The flip alert's switch at the top of the Flips dialog (ADR-044): turns the
  * alert for changes in the top 3 flips on or off, and offers to turn system
  * notifications on (shared with the watchlist price alerts, ADR-030).
  *

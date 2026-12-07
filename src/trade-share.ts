@@ -5,7 +5,7 @@
  * @module trade-share
  */
 
-import { isNether } from './map/map-math.js';
+import { isNether } from './map/worlds.js';
 import { getCostParts } from './trade-cost.js';
 import type { FilterResult, Trade } from './types.js';
 

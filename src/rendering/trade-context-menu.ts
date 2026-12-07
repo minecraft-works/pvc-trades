@@ -2,8 +2,8 @@
  * Right-click menu on a trade row: copy the shop's coordinates, a sentence
  * about the trade that can be pasted in chat, or an advertisement; and per
  * item of the trade, open its Minecraft Wiki page or search who else sells it
- * or takes it as payment, and plan buying the sold item in bulk. On a
- * selected row the menu acts on every selected trade. The menu itself
+ * or takes it as payment. On a selected row the menu acts on every
+ * selected trade. The menu itself
  * (trade-context-menu-view.ts) loads on first use or when prefetched.
  *
  * @module rendering/trade-context-menu

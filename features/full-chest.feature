@@ -1,3 +1,4 @@
+@full-chest
 Feature: Shops with a full chest
   As a buyer
   I want to see when a shop's chest is too full to take my payment
@@ -9,6 +10,8 @@ Feature: Shops with a full chest
 
   Scenario: The offer stays visible and says its chest is full
     Then the offer "64 Golden carrot for 1 Emerald" shows a full chest
+    And the row of "64 Golden carrot for 1 Emerald" is struck through, but not its + button
+    And the row of "16 Golden carrot for 1 Emerald block" is not struck through
     And the deal tooltip of "64 Golden carrot for 1 Emerald" reads "Chest full"
 
   Scenario: A full chest is no deal

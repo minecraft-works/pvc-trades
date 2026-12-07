@@ -255,6 +255,15 @@
     border-radius: 4px;
 }
 
+/* A full chest's row, struck through (trade-table.css) */
+.help-full-row {
+    display: inline-flex;
+    gap: 6px;
+    padding: 0 8px;
+    border-radius: 4px;
+    background: var(--color-bg-secondary);
+}
+
 .help-keys {
     white-space: nowrap;
 }

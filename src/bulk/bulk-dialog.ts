@@ -1,9 +1,17 @@
 /**
- * Bulk buy dialog (ADR-041): "I need N of X". Opened from a trade row's
- * menu ("Buy in bulk…"), loaded on demand (ADR-021) by app/bulk-buy.ts. The
- * amount is typed in items, stacks or shulker boxes; the plan
- * (bulk-plan.ts) is redrawn on every change, and "Add all to cart" sets the
- * cart quantities so the Route tab can plan the trip.
+ * Bulk dialog (ADR-041): "I need N of X" (buy) or "I have N of X" (sell).
+ * Opened from the bulk button in the Buying or Paying search field, loaded
+ * on demand (ADR-021) by app/bulk-trade.ts. When the search names several
+ * items the dialog starts with a picker (bulk-variant-view.ts); the title
+ * names the item as the table does; the amount is set with a stepper in
+ * items, stacks or shulker boxes (bulk-amount-view.ts). The plan
+ * (bulk-plan.ts, bulk-sell.ts) is redrawn on every change: one row per
+ * shop, and the footer sums it up next to "Add to cart", which sets the
+ * cart quantities so the Route tab can plan the trip. Offers in different
+ * currencies are ranked in the one most of them use; each row and the total
+ * keep their own. A sale is planned in one currency to get paid in, the
+ * one most buyers pay in unless another is picked (bulk-chips-view.ts), so
+ * its amounts are exact; "Any currency" compares them at the rates.
  *
  * @module bulk/bulk-dialog
  */
@@ -13,21 +21,33 @@ import { html, nothing, render, type TemplateResult } from 'lit-html';
 import { refreshCartButtonStates } from '../cart/index.js';
 import { getMaxStackSize } from '../chest-space.js';
 import { openDialog } from '../dialogs/dialog-utilities.js';
-import { currencyDisplayName } from '../formatting.js';
 import { isTradable } from '../library.js';
 import { icon } from '../rendering/icons.js';
 import { showToast } from '../rendering/toast.js';
 import { cartStore } from '../stores/index.js';
-import type { Trade } from '../types.js';
+import type { Item, Trade } from '../types.js';
 import { toBaseUnit } from '../valuation/item-identity.js';
 import { getBlockOf } from '../valuation/rate-presentation.js';
 import { BASE_CURRENCY } from '../valuation/valuation-model.js';
-import { type AmountUnit, type BulkItem, SHULKER_BOX_SLOTS, toItemCount } from './bulk-item.js';
+import { type AmountInput, amountTemplate } from './bulk-amount-view.js';
+import { fitPayoutRow, payoutPickerTemplate, variantPickerTemplate } from './bulk-chips-view.js';
+import { type BulkItem, getAmountUnits, parseBulkAmount, toItemCount } from './bulk-item.js';
 import { type BulkPlan, findItemTrades, planBulkPurchase } from './bulk-plan.js';
-import { planTemplate } from './bulk-plan-view.js';
-import { createCurrencyConverter, NO_RATES, rankReferenceCurrencies, type RateSource } from './bulk-rates.js';
+import { needTemplate } from './bulk-plan-view.js';
+import { createCurrencyConverter, NO_RATES, rankPayoutCurrencies, rankReferenceCurrencies, type RateSource } from './bulk-rates.js';
+import { type BulkSalePlan, findItemBuyers, findPayoutCurrencies, type PayoutCurrency, planBulkSale } from './bulk-sell.js';
+import { describeSaleAnnouncement, describeSaleTotal, summarizeSale } from './bulk-sell-summary.js';
+import { saleTemplate } from './bulk-sell-view.js';
+import { type BulkItemTitle, describeAnnouncement, describePlanTotal, summarizeNeed } from './bulk-summary.js';
+import type { BulkVariant } from './bulk-variants.js';
 
 const DIALOG_ID = 'bulk-dialog';
+
+/** Quiet time after the last change before the new total is announced */
+const ANNOUNCE_DELAY_MS = 700;
+
+/** Buying the item, or selling it */
+export type BulkMode = 'buy' | 'sell';
 
 /** What the dialog needs from the app */
 export interface BulkDialogDeps {
@@ -37,23 +57,59 @@ export interface BulkDialogDeps {
     readonly isHidden: (trade: Readonly<Trade>) => boolean;
     /** Exchange rates of the current shop data, undefined before the first load */
     readonly getRates: () => RateSource | undefined;
+    /** What counts as money (`createCurrencyTest`): offers paid (or buyers paying) in goods are only used when nothing else is there */
+    readonly isCurrency: (item: Readonly<Item>) => boolean;
+    /** Core currencies in base units (`getCoreCurrencies()`): the default payout on a tie */
+    readonly coreCurrencies: readonly string[];
     /** Open the cart on its Route tab */
     readonly showRoute: () => void;
+    /** Show a shop on the map, over the dialog */
+    readonly openShop: (trade: Trade) => void;
+}
+
+/** What to open the dialog on */
+export interface BulkRequest {
+    readonly mode: BulkMode;
+    /** The items to choose from, best match first (`findBulkVariants`); at least one */
+    readonly variants: readonly BulkVariant[];
 }
 
 /** The dialog's opener */
 export interface BulkDialog {
-    /** Open the dialog for an item */
-    readonly open: (item: BulkItem) => void;
+    /** Open the dialog for one of some items, the first chosen */
+    readonly open: (request: BulkRequest) => void;
 }
 
-interface State {
-    readonly item: BulkItem;
-    /** The amount as typed */
-    amount: string;
-    unit: AmountUnit;
-    reference: string | undefined;
+interface State extends AmountInput {
+    readonly mode: BulkMode;
+    readonly variants: readonly BulkVariant[];
+    /** The chosen variant */
+    index: number;
+    /** When selling: the currency picked to get paid in, {@link ANY_CURRENCY}, or undefined for the default */
+    payout: string | undefined;
+    /** What the live region last said */
+    announcement: string;
 }
+
+/** A sale planned in any currency, at the exchange rates */
+const ANY_CURRENCY = '*';
+
+/** A buy or a sale plan; a sale with the currencies to get paid in and the chosen one (undefined: any) */
+type AnyPlan = { readonly mode: 'buy'; readonly plan: BulkPlan }
+    | { readonly mode: 'sell'; readonly plan: BulkSalePlan; readonly payouts: readonly PayoutCurrency[]; readonly payout: string | undefined };
+
+/**
+ * The currency a sale is paid in: the one picked, else the one most buyers pay in
+ * @param choice - What was picked: a currency, {@link ANY_CURRENCY} or nothing
+ * @param payouts - The currencies the buyers pay in, default first
+ * @returns Valuation name, or undefined for any currency (also when no buyer pays money)
+ */
+function resolvePayout(choice: string | undefined, payouts: readonly PayoutCurrency[]): string | undefined {
+    if (choice === ANY_CURRENCY) { return undefined; }
+    return payouts.find(payout => payout.name === choice)?.name ?? payouts[0]?.name;
+}
+
+const TITLES: Readonly<Record<BulkMode, string>> = { buy: 'Buy in bulk', sell: 'Sell in bulk' };
 
 /**
  * The dialog element, added to the page on first use
@@ -75,114 +131,144 @@ function closeDialog(): void {
 }
 
 /**
- * The units the amount can be typed in, with their size in items
- * @param type - Item type
- * @returns Unit and label
- */
-function unitOptions(type: string): readonly { readonly unit: AmountUnit; readonly label: string }[] {
-    const stack = getMaxStackSize(type);
-    const items = { unit: 'items', label: 'items' } as const;
-    const shulkers = { unit: 'shulkers', label: `shulker boxes (${stack * SHULKER_BOX_SLOTS})` } as const;
-    return stack > 1 ? [items, { unit: 'stacks', label: `stacks (${stack})` }, shulkers] : [items, shulkers];
-}
-
-/**
  * What else counts as the item: its base, or the block it crafts into (ADR-019)
  * @param item - The item
+ * @param mode - Buying it, or selling it
  * @returns A hint, or undefined
  */
-function equivalenceHint(item: BulkItem): string | undefined {
+function equivalenceHint(item: BulkItem, mode: BulkMode): string | undefined {
     // A named, enchanted or lore-bearing item is only ever itself
     if (item.stack !== undefined) { return undefined; }
     const base = toBaseUnit(item.name, 1);
+    const block = base.amount > 1 ? undefined : getBlockOf(item.name);
+    if (mode === 'sell') {
+        if (base.amount > 1) { return `Shops buying ${base.name} count too: ${base.amount} make a ${item.name}.`; }
+        return block ? `Shops buying ${block.name} count too, as ${block.multiplier} ${item.name}.` : undefined;
+    }
     if (base.amount > 1) { return `${base.name} counts too: ${base.amount} make a ${item.name}.`; }
-    const block = getBlockOf(item.name);
     return block ? `${block.name} counts too, as ${block.multiplier} ${item.name}.` : undefined;
 }
 
-const isSameItem = (a: BulkItem, b: BulkItem): boolean => a.name === b.name && a.stack === b.stack;
-
 /** What the dialog shows besides its inputs */
 interface View {
-    /** Currencies to compare in, the default first */
-    readonly references: readonly string[];
-    readonly reference: string;
-    /** Items needed */
+    readonly title: BulkItemTitle;
+    /** Items to buy or sell */
     readonly amount: number;
-    readonly plan: BulkPlan;
+    readonly planned: AnyPlan;
+    /** The amount field takes the focus (a fine pointer: a phone would open its keyboard over the plan) */
+    readonly focusAmount: boolean;
+    /** The payout row: currencies it shows collapsed, and whether More is open */
+    readonly payoutRow: { readonly shown: number; readonly expanded: boolean };
 }
 
 /** What the dialog's controls do */
 interface Handlers {
     /** Plan again after an input changed */
-    readonly update: () => void;
-    readonly addAllToCart: () => void;
+    readonly changed: () => void;
+    /** Choose another item */
+    readonly choose: (index: number) => void;
+    /** Choose the currency to get paid in; undefined for any */
+    readonly choosePayout: (payout: string | undefined) => void;
+    /** Show or hide the rest of the payout currencies */
+    readonly togglePayouts: () => void;
+    readonly addToCart: () => void;
+    readonly openShop: (trade: Trade) => void;
+}
+
+function titleTemplate(mode: BulkMode, title: BulkItemTitle): TemplateResult {
+    return html`
+        <h2 id="bulk-title" class="dialog-title bulk-title">
+            <span class="bulk-title-mode" aria-hidden="true">${TITLES[mode]}</span>
+            <span class="bulk-title-item"><span class="visually-hidden">${TITLES[mode]}: </span><span class="bulk-title-name">${title.name}</span>${title.enchantments
+                ? html`<span class="bulk-enchants" title=${title.enchantmentsTitle ?? nothing}>${title.enchantments}</span>`
+                : nothing}</span>
+        </h2>
+    `;
 }
 
 /**
- * The dialog's content: the item, amount, unit and currency, the plan and the cart button
+ * The footer's summary and total of a plan
+ * @param view - The plan and what it is for
+ * @returns Summary ("128 Diamond · 2 shops", "Sell 128 Diamond · 3 shops") and the total texts; no summary when it trades nothing
+ */
+function describeFooter(view: View): { readonly summary: string | undefined; readonly total: ReturnType<typeof describePlanTotal> } {
+    const { planned } = view;
+    if (planned.mode === 'sell') {
+        return { summary: view.amount > 0 ? summarizeSale(planned.plan, view.title.name) : undefined, total: describeSaleTotal(planned.plan) };
+    }
+    const [need] = planned.plan.needs;
+    return { summary: view.amount > 0 && need ? summarizeNeed(need, view.title.name) : undefined, total: describePlanTotal(planned.plan) };
+}
+
+function footerTemplate(view: View, addToCart: () => void): TemplateResult {
+    const { summary, total } = describeFooter(view);
+    const detail = total.detail ? html`<span class="bulk-total-detail" title=${total.title ?? 'All of it at the exchange rates'}>${total.detail}</span>` : nothing;
+    return html`
+        <div class="dialog-footer bulk-footer">
+            <p class="bulk-summary">
+                ${summary ? html`
+                    <span class="bulk-count">${summary}</span>
+                    <strong class="bulk-total" title=${total.title ?? nothing}>${total.total}</strong>
+                    ${detail}
+                ` : nothing}
+            </p>
+            <button type="button" class="dialog-button dialog-button--primary bulk-add" ?disabled=${!summary} @click=${addToCart}>${icon('cart')}<span>Add to cart</span></button>
+        </div>
+    `;
+}
+
+/**
+ * The plan's rows, or what to do first
+ * @param view - The plan
+ * @param openShop - Shows a shop on the map
+ * @returns Template
+ */
+function planTemplate(view: View, openShop: (trade: Trade) => void): TemplateResult {
+    const { planned } = view;
+    if (planned.mode === 'sell') {
+        return view.amount > 0 ? saleTemplate(planned.plan, view.title.name, openShop) : html`<p class="bulk-empty">How many do you have?</p>`;
+    }
+    const [need] = planned.plan.needs;
+    return view.amount > 0 && need ? needTemplate(need, view.title.name, openShop) : html`<p class="bulk-empty">How many do you need?</p>`;
+}
+
+/**
+ * The dialog's content: the item, the amount controls, the plan and the footer
  * @param current - The inputs, changed by the controls
- * @param view - Currencies and the plan
+ * @param view - The item's title and the plan
  * @param handlers - What the controls do
  * @returns Template
  */
 function dialogTemplate(current: State, view: View, handlers: Handlers): TemplateResult {
-    const units = unitOptions(current.item.type);
-    const onAmount = (event: Event): void => {
-        if (event.currentTarget instanceof HTMLInputElement) { current.amount = event.currentTarget.value; }
-        handlers.update();
-    };
-    const onUnit = (event: Event): void => {
-        const chosen = event.currentTarget instanceof HTMLSelectElement ? event.currentTarget.value : undefined;
-        current.unit = units.find(option => option.unit === chosen)?.unit ?? current.unit;
-        handlers.update();
-    };
-    const onReference = (event: Event): void => {
-        if (event.currentTarget instanceof HTMLSelectElement) { current.reference = event.currentTarget.value; }
-        handlers.update();
-    };
-    const hint = equivalenceHint(current.item);
-    const hasLines = view.plan.needs.some(need => need.lines.length > 0);
+    const item = current.variants[current.index]?.item;
+    const hint = item && equivalenceHint(item, current.mode);
     return html`
         <header class="dialog-header">
-            <h2 id="bulk-title" class="dialog-title">Buy in bulk</h2>
+            ${titleTemplate(current.mode, view.title)}
             <button type="button" class="dialog-close" aria-label="Close" @click=${closeDialog}>${icon('close')}</button>
         </header>
-        <div class="dialog-body bulk-body" tabindex="-1">
-            <p class="bulk-item"><strong>${current.item.name}</strong></p>
-            ${hint ? html`<p class="dialog-hint">${hint}</p>` : nothing}
-            <div class="bulk-inputs">
-                <label class="bulk-field">Amount
-                    <input id="bulk-amount" class="dialog-input bulk-amount" type="number" inputmode="numeric" min="1" step="1" autofocus
-                        .value=${current.amount} @input=${onAmount}>
-                </label>
-                <select id="bulk-unit" class="dialog-input bulk-unit" aria-label="Unit" @change=${onUnit}>
-                    ${units.map(option => html`<option value=${option.unit} ?selected=${option.unit === current.unit}>${option.label}</option>`)}
-                </select>
-                <label class="bulk-field">Compare in
-                    <select id="bulk-currency" class="dialog-input bulk-currency" @change=${onReference}>
-                        ${view.references.map(name => html`<option value=${name} ?selected=${name === view.reference}>${currencyDisplayName(name)}</option>`)}
-                    </select>
-                </label>
-            </div>
-            <section class="bulk-plan" aria-live="polite" aria-label="Plan">
-                ${view.amount > 0 ? planTemplate(view.plan) : html`<p class="dialog-hint">Enter how many you need.</p>`}
-            </section>
+        <div class="dialog-body bulk-body" tabindex="-1" ?autofocus=${!view.focusAmount}>
+            ${variantPickerTemplate(current.variants, current.index, handlers.choose)}
+            ${hint ? html`<p class="dialog-hint bulk-hint">${hint}</p>` : nothing}
+            ${amountTemplate(current, { units: getAmountUnits(item?.type ?? ''), autofocus: view.focusAmount, update: handlers.changed })}
+            ${view.planned.mode === 'sell'
+                ? payoutPickerTemplate({ ...view.payoutRow, payouts: view.planned.payouts, chosen: view.planned.payout, choose: handlers.choosePayout, toggle: handlers.togglePayouts })
+                : nothing}
+            <section class="bulk-plan" aria-label="Plan">${planTemplate(view, handlers.openShop)}</section>
         </div>
-        <div class="dialog-footer">
-            <button type="button" class="dialog-button dialog-button--primary bulk-add" ?disabled=${!hasLines} @click=${handlers.addAllToCart}>Add all to cart</button>
-        </div>
+        ${footerTemplate(view, handlers.addToCart)}
+        <p class="visually-hidden bulk-status" aria-live="polite">${current.announcement}</p>
     `;
 }
 
 /**
  * Set the cart quantity of every trade of a plan to its purchases (adding
  * the trades that are not in the cart yet), then say so
- * @param plan - The plan
+ * @param planned - The plan
  * @param showRoute - Opens the cart's Route tab, the toast's action
  */
-function addPlanToCart(plan: BulkPlan, showRoute: () => void): void {
-    const lines = plan.needs.flatMap(need => need.lines);
+function addPlanToCart(planned: AnyPlan, showRoute: () => void): void {
+    const lines = planned.mode === 'sell' ? planned.plan.lines : planned.plan.needs.flatMap(need => need.lines);
     if (lines.length === 0) { return; }
     for (const { trade, purchases } of lines) {
         if (!cartStore.has(trade)) { cartStore.add(trade); }
@@ -197,47 +283,155 @@ function addPlanToCart(plan: BulkPlan, showRoute: () => void): void {
     });
 }
 
+/** What a plan is made from */
+interface PlanInput {
+    readonly deps: BulkDialogDeps;
+    readonly current: State;
+    readonly variant: BulkVariant;
+    /** The item's sellers (buying) or buyers (selling) */
+    readonly trades: readonly Trade[];
+}
+
+/**
+ * Plan the dialog's inputs: buying, or selling in the payout currency
+ * @param input - The inputs, the chosen item and its trades
+ * @returns The plan
+ */
+function computePlan(input: PlanInput): AnyPlan {
+    const { deps, current, variant, trades } = input;
+    const rates = deps.getRates() ?? NO_RATES;
+    const usable = trades.filter(trade => isTradable(trade) && !deps.isHidden(trade));
+    const amount = toItemCount(parseBulkAmount(current.amount), current.unit, variant.item.type);
+    const order = { amount, item: variant.item.name, stack: variant.item.stack };
+    const options = { isHidden: deps.isHidden, isCurrency: deps.isCurrency };
+    // Offers in different currencies are ranked in the one most of them are paid (or pay) in
+    if (current.mode === 'sell') {
+        const payouts = findPayoutCurrencies(order, trades, { ...options, core: deps.coreCurrencies });
+        const payout = resolvePayout(current.payout, payouts);
+        // Paid in one currency, the amounts stay exact; in any, they are compared at the rates
+        const [reference = BASE_CURRENCY] = payout === undefined ? rankPayoutCurrencies(usable, rates) : [payout];
+        return { payouts, payout, mode: 'sell', plan: planBulkSale(order, trades, createCurrencyConverter(rates, reference), { ...options, payout }) };
+    }
+    const [reference = BASE_CURRENCY] = rankReferenceCurrencies(usable, rates);
+    return { mode: 'buy', plan: planBulkPurchase([order], trades, createCurrencyConverter(rates, reference), options) };
+}
+
+/**
+ * Draw the dialog, with as many payout currencies in one row as fit
+ * @param input - The inputs, the plan, whether More is open and what the controls do
+ * @param input.current - The inputs
+ * @param input.planned - The plan
+ * @param input.expanded - More was pressed in the payout row
+ * @param input.handlers - What the controls do
+ */
+function drawDialog(input: { readonly current: State; readonly planned: AnyPlan; readonly expanded: boolean; readonly handlers: Handlers }): void {
+    const { current, planned, expanded, handlers } = input;
+    const variant = current.variants[current.index];
+    if (!variant) { return; }
+    const amount = toItemCount(parseBulkAmount(current.amount), current.unit, variant.item.type);
+    const focusAmount = globalThis.matchMedia('(pointer: fine)').matches;
+    fitPayoutRow(getDialogElement(), (shown) => {
+        render(dialogTemplate(current, { amount, focusAmount, planned, payoutRow: { shown, expanded }, title: variant.title }, handlers), getDialogElement());
+    });
+}
+
+const sameVariants = (a: readonly BulkVariant[], b: readonly BulkVariant[]): boolean =>
+    a.length === b.length && a.every((variant, index) => variant.key === b[index]?.key);
+
+/**
+ * A unit that makes sense for an item: the one chosen, else stacks of an item that stacks
+ * @param item - The item
+ * @param unit - The unit chosen so far
+ * @returns The unit
+ */
+function unitFor(item: BulkItem | undefined, unit?: AmountInput['unit']): AmountInput['unit'] {
+    const units = getAmountUnits(item?.type ?? '');
+    if (unit && units.some(option => option.unit === unit)) { return unit; }
+    return getMaxStackSize(item?.type ?? '') > 1 ? 'stacks' : 'items';
+}
+
 /**
  * Create the dialog; its element is added to the page on first opening
- * @param deps - Trades, exchange rates and the route
+ * @param deps - Trades, exchange rates, the route and the map
  * @returns The opener
  */
 export function createBulkDialog(deps: BulkDialogDeps): BulkDialog {
     let state: State | undefined;
-    let plan: BulkPlan | undefined;
-    /** The item's trades, found once per item and set of trades */
-    let itemTrades: { readonly all: readonly Trade[]; readonly item: BulkItem; readonly trades: readonly Trade[] } | undefined;
+    let planned: AnyPlan | undefined;
+    /** More was pressed in the payout row */
+    let payoutsExpanded = false;
+    let announceTimer: ReturnType<typeof setTimeout> | undefined;
+    /** The item's trades (sellers or buyers), found once per item, mode and set of trades */
+    let itemTrades: { readonly all: readonly Trade[]; readonly id: string; readonly trades: readonly Trade[] } | undefined;
 
-    function getItemTrades(item: BulkItem): readonly Trade[] {
+    function getItemTrades(mode: BulkMode, variant: BulkVariant): readonly Trade[] {
         const all = deps.getTrades();
-        if (itemTrades?.all !== all || !isSameItem(itemTrades.item, item)) {
-            itemTrades = { all, item, trades: findItemTrades(all, { item: item.name, stack: item.stack }) };
+        const id = `${mode}|${variant.key}`;
+        if (itemTrades?.all !== all || itemTrades.id !== id) {
+            const item = { item: variant.item.name, stack: variant.item.stack };
+            itemTrades = { all, id, trades: mode === 'buy' ? findItemTrades(all, item) : findItemBuyers(all, item) };
         }
         return itemTrades.trades;
     }
 
     const handlers: Handlers = {
-        update,
-        addAllToCart: () => { if (plan) { addPlanToCart(plan, deps.showRoute); } },
+        changed: () => {
+            update();
+            clearTimeout(announceTimer);
+            announceTimer = setTimeout(announce, ANNOUNCE_DELAY_MS);
+        },
+        choose: (index) => {
+            if (!state || index === state.index) { return; }
+            state.index = index;
+            state.unit = unitFor(state.variants[index]?.item, state.unit);
+            state.payout = undefined;
+            payoutsExpanded = false;
+            handlers.changed();
+        },
+        togglePayouts: () => {
+            payoutsExpanded = !payoutsExpanded;
+            draw();
+            getDialogElement().querySelector<HTMLElement>('.bulk-chip-more')?.focus();
+        },
+        choosePayout: (payout) => {
+            if (!state) { return; }
+            state.payout = payout ?? ANY_CURRENCY;
+            handlers.changed();
+        },
+        addToCart: () => { if (planned) { addPlanToCart(planned, deps.showRoute); } },
+        openShop: deps.openShop,
     };
 
     function update(): void {
-        if (!state) { return; }
-        const rates = deps.getRates() ?? NO_RATES;
-        const trades = getItemTrades(state.item);
-        const references = rankReferenceCurrencies(trades.filter(trade => isTradable(trade) && !deps.isHidden(trade)), rates);
-        const reference = state.reference !== undefined && references.includes(state.reference) ? state.reference : references[0] ?? BASE_CURRENCY;
-        const amount = toItemCount(Number(state.amount), state.unit, state.item.type);
-        plan = planBulkPurchase([{ amount, item: state.item.name, stack: state.item.stack }], trades, createCurrencyConverter(rates, reference), { isHidden: deps.isHidden });
-        render(dialogTemplate(state, { references, reference, amount, plan }, handlers), getDialogElement());
+        const variant = state?.variants[state.index];
+        if (!state || !variant) { return; }
+        planned = computePlan({ deps, variant, current: state, trades: getItemTrades(state.mode, variant) });
+        draw();
     }
 
-    function open(item: BulkItem): void {
-        const sameItem = state !== undefined && isSameItem(state.item, item);
-        state = sameItem && state ? state : { item, amount: '1', unit: getMaxStackSize(item.type) > 1 ? 'stacks' : 'items', reference: undefined };
-        const dialog = getDialogElement();
-        openDialog(dialog, update);
-        dialog.querySelector<HTMLInputElement>('#bulk-amount')?.select();
+    /** Draw the current plan, the payout row fitted to one row */
+    function draw(): void {
+        if (state && planned) { drawDialog({ handlers, planned, current: state, expanded: payoutsExpanded }); }
+    }
+
+    function announce(): void {
+        const name = state?.variants[state.index]?.title.name;
+        if (!state || !planned || name === undefined || !getDialogElement().open) { return; }
+        const said = planned.mode === 'sell' ? describeSaleAnnouncement(planned.plan, name) : describeAnnouncement(planned.plan, name);
+        state.announcement = parseBulkAmount(state.amount) > 0 ? said : '';
+        update();
+    }
+
+    function open(request: BulkRequest): void {
+        const same = state !== undefined && state.mode === request.mode && sameVariants(state.variants, request.variants);
+        state = same && state ? state : { ...request, index: 0, payout: undefined, amount: '1', unit: unitFor(request.variants[0]?.item), announcement: '' };
+        if (!same) { payoutsExpanded = false; }
+        state.announcement = '';
+        clearTimeout(announceTimer);
+        openDialog(getDialogElement(), update);
+        // Measured again now that the dialog is open
+        draw();
+        if (document.activeElement instanceof HTMLInputElement && document.activeElement.id === 'bulk-amount') { document.activeElement.select(); }
     }
 
     return { open };

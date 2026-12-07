@@ -6,7 +6,7 @@ import { blockConversionsStore } from '../stores/index.js';
 import type { Item, Trade } from '../types.js';
 import { getBulkItem } from './bulk-item.js';
 import { type BulkNeed, type BulkPlan, findItemTrades, planBulkPurchase } from './bulk-plan.js';
-import type { CurrencyConverter } from './bulk-rates.js';
+import { createCurrencyTest, type CurrencyConverter } from './bulk-rates.js';
 
 beforeAll(() => {
     blockConversionsStore.set({
@@ -54,6 +54,7 @@ const RATES: Readonly<Record<string, { readonly value: number; readonly estimate
     'emerald': { value: 1, estimated: false },
     'diamond': { value: 160, estimated: false },
     'bb coin': { value: 20, estimated: true },
+    'cobblestone': { value: 0.001, estimated: true },
 };
 const converter: CurrencyConverter = {
     reference: 'Emerald',
@@ -128,6 +129,31 @@ describe('planBulkPurchase', () => {
         expect(purchasesOf(result)).toEqual([[open, 2]]);
         expect(result.needs[0]?.chestFull).toBe(0);
         expect(purchasesOf(plan([{ item: 'Golden carrot', amount: 128 }], [hiddenCheap, open]))).toEqual([[hiddenCheap, 2]]);
+    });
+
+    test('with a currency test, leaves out and counts offers paid in goods', () => {
+        const isCurrency = createCurrencyTest(['Emerald', 'Diamond']);
+        const cobble = offer({ gives: [64, CARROT], takes: [64, 'COBBLESTONE'], stock: 5 });
+        const mixed = offer({ gives: [64, CARROT], takes: [1, 'EMERALD'], stock: 5 });
+        const emeralds = offer({ gives: [64, CARROT], takes: [9, 'EMERALD'], stock: 5 });
+        const blocks = offer({ gives: [64, CARROT], takes: [1, 'DIAMOND_BLOCK'], stock: 5 });
+        const both = { ...mixed, item2: { type: 'COBBLESTONE', name: '', amount: 1 } };
+        const dirt = offer({ gives: [64, CARROT], takes: [1, 'DIRT'], stock: 5 });
+        const result = planBulkPurchase([{ item: 'Golden carrot', amount: 128 }], [cobble, both, dirt, emeralds, blocks], converter, { isCurrency });
+        expect(purchasesOf(result)).toEqual([[emeralds, 2]]);
+        // Dirt has no rate either: paid in goods is the reason that counts
+        expect(result.needs[0]).toMatchObject({ paidInGoods: 3, unpriced: 0, goodsOnly: false });
+        // Without the test every offer counts, the cheapest first
+        expect(purchasesOf(plan([{ item: 'Golden carrot', amount: 128 }], [cobble, emeralds]))).toEqual([[cobble, 2]]);
+    });
+
+    test('uses offers paid in goods when no offer of the item is paid in currency', () => {
+        const isCurrency = createCurrencyTest(['Emerald']);
+        const cobble = offer({ gives: [64, CARROT], takes: [64, 'COBBLESTONE'], stock: 1 });
+        const fullEmeralds = { ...offer({ gives: [64, CARROT], takes: [1, 'EMERALD'], stock: 54 }), chestFull: true };
+        const result = planBulkPurchase([{ item: 'Golden carrot', amount: 128 }], [cobble, fullEmeralds], converter, { isCurrency });
+        expect(purchasesOf(result)).toEqual([[cobble, 1]]);
+        expect(result.needs[0]).toMatchObject({ paidInGoods: 0, goodsOnly: true, chestFull: 1, shortfall: 64 });
     });
 
     test('admin shops have unlimited stock', () => {

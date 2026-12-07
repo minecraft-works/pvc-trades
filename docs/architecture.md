@@ -90,7 +90,7 @@ Before anything else, `setupTelemetry()` installs the error buffer and
    **independent shops** (clustered by distance and owner).
    On the page, `createDeviationLookup()` (`search/deviation.ts`) only looks
    up the worker's deviations, and the data loader keeps the posted price
-   tables; the exchange rates dialog and the bulk buy planner (lazy chunks)
+   tables; the exchange rates dialog and the bulk planner (lazy chunks)
    rebuild the currency graph from them with `restoreValuation()`
    (`valuation/valuation-model.ts`, once per data load:
    `app/restored-valuation.ts`) when they open. So the price graph, the
@@ -209,14 +209,31 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   that search the item by its exact name in the Buying or Paying field, disabled
   when that search would find nothing
   (`wiki-link.ts`, `quickSearch.searchItem`). The trade details dialog links
-  a shulker box's contents to the wiki the same way. Under the sold item the
-  menu offers **Buy in bulk…** (ADR-041): the lazy `bulk-dialog` chunk asks how
-  many (items, stacks, shulker boxes), and the pure planner
-  (`bulk/bulk-plan.ts`) fills the need from the tradable offers, cheapest per
-  unit in one reference currency (`bulk/bulk-rates.ts`, converted at the
-  exchange rates restored by `app/restored-valuation.ts`), in whole purchases
-  within stock. **Add all to cart** sets the cart quantities for the Route tab.
-  The planner takes a list of needs, so a material list can use it too.
+  a shulker box's contents to the wiki the same way.
+- **Buy and sell in bulk** (ADR-041): each search field has a bulk button
+  before its ✕ (in `index.html`), shown while the field's text has results
+  (`updateBulkButtons()` in `app/search-setup.ts`, from the result count
+  alone, so typing costs nothing). Its click loads the lazy
+  `bulk-trade-dialog` chunk (`app/bulk-trade.ts`), which tells the items of
+  the field's current results apart (`bulk/bulk-variants.ts`, pure: the sold
+  items for Buying, the cost items the query names for Paying) and opens the
+  dialog on the best match, with chips to pick another. It asks how many (a
+  stepper, in items, stacks or shulker boxes). **Buy in bulk**: the pure
+  planner (`bulk/bulk-plan.ts`) fills the need from the tradable offers paid
+  in currency (core currencies and the currency lenses; goods only when
+  nothing else sells the item), cheapest per unit in one reference currency
+  (`bulk/bulk-rates.ts`, converted at the exchange rates restored by
+  `app/restored-valuation.ts`), in whole purchases within stock. **Sell in
+  bulk**: `bulk/bulk-sell.ts` (pure) sells the amount to the trades that take
+  the item and pay in the chosen payout currency ("Get paid in" chips: the
+  currencies its buyers pay in, most buyers first, or "Any currency" at the
+  exchange rates), best paying per unit first, in whole trades
+  within what each shop can pay (`bulk/bulk-piles.ts`: its stock, and its
+  pile of what it pays with), and says what no buyer takes. The dialog lists
+  one row per shop (its name opens the shop map) with the texts of
+  `bulk/bulk-summary.ts` and `bulk/bulk-sell-summary.ts`; **Add to cart** in
+  its footer sets the cart quantities for the Route tab.
+  The buy planner takes a list of needs, so a material list can use it too.
 
 ## Cart, route and navigation
 
@@ -239,10 +256,15 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   `cheaper-cart` chunk (`app/cheaper-cart.ts`, `cart/cheaper-cart-notice.ts`)
   turns the cart into needs per item and plans them all with the bulk buy
   planner (`bulk/cheaper-cart.ts`, pure), cheapest in the currency the cart
-  pays in. A one-line notice at the top of the Cart tab says what a cheaper
-  cart saves, or that trades of the cart can no longer be made in full
-  (looked up by key in the current data); **Review** lists the swaps per
-  item with **Use**, **Use cheaper cart** makes them all, and the toast's
+  pays in, with offers paid in currency (as the bulk buy dialog); sales
+  in the cart (goods handed over for currency, from Sell in bulk) are no
+  items to buy and stay out. A
+  one-line notice at the top of the Cart tab says what share the swaps save
+  ("Save 40 % on 1 item"), or that items of the cart can no longer be
+  bought in full (looked up by key in the current data); **Review** lists
+  one row per item (texts from `bulk/cheaper-cart-summary.ts`, pure), one
+  button makes the swaps ("Swap 1 item", "Swap all 3 items", plus a Swap
+  per row when there are several), × hides the suggestion, and the toast's
   **Undo** puts the old cart back. Only the same item replaces a line: a
   plain item (or its block or an unnamed box of it), else the exact stack
   (`bulk/bulk-item.ts` `getSoldStack()`). Nothing is compared before
@@ -361,7 +383,7 @@ worker post `open-search` to the page (ADR-030, ADR-035).
 
 ## Flip alert
 
-The Flips tab has an option, off by default, "Alert me when the top 3 changes"
+The Flips dialog has an option at the top, off by default, "Alert me when the top 3 changes"
 (`stores/flip-alert-store.ts`, ADR-044). While it is on, every changed refresh
 (after the fresh data and the hidden shops are known) takes the first three
 flips of `getFlips()` (`app/flips-data.ts`), compares their identities
@@ -369,7 +391,7 @@ flips of `getFlips()` (`app/flips-data.ts`), compares their identities
 (`favorites/flip-alerts.ts`, pure) and announces what entered or left the same way as a price drop (toast, sound, system notification). The check rides on
 the watchlist chunk's alert check (`favorites-dialog.ts`) and loads
 `app/flip-alert-notifier.ts` only while the option is on. A notification click
-posts `open-search` with a `?flips=1` URL, which opens the Flips tab
+posts `open-search` with a `?flips=1` URL, which opens the Flips dialog
 (`isFlipsAlertUrl()`).
 
 ## Price history
@@ -508,9 +530,9 @@ everything else loads on demand (ADR-021):
 | `recent-menu` (recent searches, their store and rules) | First search, or a field menu |
 | `exclude-menu` (Exclude categories, hidden shops, their Undo toasts) | First Buying menu, a "not" pill or the hidden-shops hint (ADR-042) |
 | `hidden-shops-store` | At startup when something is hidden, or when a shop is first hidden (ADR-042) |
-| `exchange-rates-dialog` (matrix, flips) | Prefetched after the first load |
-| `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, the bulk buy dialog or the cheaper cart, or the `shop-pipeline` fallback |
-| `bulk-buy-dialog` (bulk buy planner and its wiring, ADR-041) | **Buy in bulk…** in a trade's row menu |
+| `exchange-rates-dialog` (the Exchange rates and Flips dialogs: rates panel, flips; `app.exchangeRates.open('rates' \| 'flips')`) | Prefetched after the first load |
+| `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, the bulk dialog or the cheaper cart, or the `shop-pipeline` fallback |
+| `bulk-trade-dialog` (bulk planner, buying and selling, its wiring and the items a search names, ADR-041) | The bulk button of the Buying or Paying field |
 | `cheaper-cart` (cheaper cart notice and the planner, ADR-041) | Opening the cart dialog |
 | `trade-details`, `favorites-dialog`, `trade-context-menu-view` | Prefetched after the first load |
 | `help-dialog` (Table, Search and Keys tabs of samples with short captions; content in `dialogs/help-content.ts`) | Pointer or focus on the help button, or its click |
@@ -524,7 +546,7 @@ everything else loads on demand (ADR-021):
 | `my-position-tracker` | Nearby measuring from a named player |
 | `share-lazy` (codec, resolver, import dialog, share) | First share, or a cart link in the address |
 | `alert-notifier` | Once an item has alerts on |
-| `flip-alert-notifier` | With the exchange rates dialog, or after a data change while the flip alert is on (ADR-044) |
+| `flip-alert-notifier` | With the Flips dialog, or after a data change while the flip alert is on (ADR-044) |
 | `register` | After the first load (production builds) |
 | `session`, `rum`, `web-vitals` | Telemetry, see above |
 | `shop-data.worker` (+ `shop-pipeline` fallback) | Worker started with the data loader; fallback only without a worker |

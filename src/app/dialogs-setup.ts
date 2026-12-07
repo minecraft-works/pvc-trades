@@ -67,15 +67,14 @@ export function createShopMap(app: App): ShopMap {
 }
 
 /**
- * Set up the dialogs opened from the header: exchange rates and map
+ * Set up the dialogs opened from the header: exchange rates, flips and map
  * @param app - The app's handlers
  */
 export function setupDialogs(app: App): void {
-    // Matrix dialog
-    setupDialogBackdropClose(getElement<HTMLDialogElement>(DIALOG_IDS.MATRIX));
-    getElement('open-matrix').addEventListener('click', () => {
-        void app.exchangeRates.open();
-    });
+    // openDialog() sets up their backdrop close
+    for (const dialog of ['rates', 'flips'] as const) {
+        getElement(`open-${dialog}`).addEventListener('click', () => { void app.exchangeRates.open(dialog); });
+    }
     getElement('open-results-map').addEventListener('click', () => { app.shopMapDialog.openResults(); });
 
     // Map dialog

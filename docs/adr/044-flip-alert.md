@@ -1,15 +1,17 @@
 # ADR-044: Flip Alert
 
 ## Status
-**Implemented** - 2026-12. Builds on the Flips tab (ADR-019) and the watchlist
-alerts' delivery (ADR-030, ADR-035).
+**Implemented** - 2026-12. Builds on the flip finder (ADR-019) and the watchlist
+alerts' delivery (ADR-030, ADR-035). Written for the Flips tab of the
+exchange rates dialog; since Flips became a dialog of its own (header button),
+the option sits at the top of the Flips dialog and every alert opens it.
 
 ## Context
 
-The Flips tab lists profitable buy-here, sell-there round trips, but only when
+The Flips list shows profitable buy-here, sell-there round trips, but only when
 it is opened. A good flip is a race: another player buys the stock, or the
 shop owner changes the price. Players asked for a notification when a flip
-turns up, without watching the tab. A notification per flip would be noise:
+turns up, without watching the list. A notification per flip would be noise:
 there are tens to hundreds of flips and every refresh (60 s) moves some of
 them. Only the best few are worth a trip.
 
@@ -24,7 +26,7 @@ Constraints:
 
 ## Decision
 
-1. **An option in the Flips tab, off by default.** "Alert me when the top 3
+1. **An option in the Flips dialog, off by default.** "Alert me when the top 3
    changes" (`dialogs/flip-alert-bar.ts`), kept in `STORAGE_KEYS.FLIP_ALERTS`
    (`stores/flip-alert-store.ts`; plain functions, so only the read is in the
    initial bundle). Turning it on offers the same "Enable notifications" button
@@ -48,7 +50,7 @@ Constraints:
    runs without price tables or trades. The baseline is not saved: a visit
    starts quiet.
 5. **Delivery as the price alerts, and now for both:** a toast with "Show"
-   (opens the Flips tab), a short two-beep sound, and, when system
+   (opens the Flips dialog), a short two-beep sound, and, when system
    notifications are on, a system notification whether or not the tab is in
    front (`favorites/alert-delivery.ts`, shared with the price alerts, which
    used to notify only while hidden). The sound is made with Web Audio
@@ -61,7 +63,7 @@ Constraints:
    is told apart from a search by `isFlipsAlertUrl()`, which also keeps the
    price alert listener from resetting the search.
 6. **Loaded on demand.** `app/flip-alert-notifier.ts` is its own chunk, loaded
-   by the exchange rates dialog (to turn the alert on or off) and, only while
+   by the Flips dialog (to turn the alert on or off) and, only while
    the alert is on, by the watchlist chunk's alert check
    (`favorites-dialog.ts`). That chunk is prefetched after the first data load
    and its check already runs after every changed refresh, so the initial
@@ -88,4 +90,4 @@ Constraints:
   A hidden tab checks every 5 minutes, and only with system notifications on.
 - Hiding a shop that makes a top-3 flip alerts "Gone" at the next refresh.
 - `findFlips` runs on the page after every changed refresh while the alert is
-  on (the Flips tab ran it once per opening).
+  on (the Flips dialog runs it once per opening).

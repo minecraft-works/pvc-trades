@@ -85,7 +85,7 @@ src/
 ├── item-facts.ts        Pure: size/world facts from lore, lore cleaning, cosmetic enchantments
 ├── enchantments.ts      Pure: an item's real enchantments, their names, short labels and search text
 ├── tile-coords.ts       Pure tile coordinate maths (single source of truth)
-├── valuation/           Pure: buildValuation, valuation-model.ts (restoreValuation), rates, price graph and yardsticks (ADR-037), flips, item identity, market summary
+├── valuation/           Pure: buildValuation, valuation-model.ts (restoreValuation), rates (currency graph; rate-table.ts: the exchange rates dialog in one unit, ADR-019), price graph and yardsticks (ADR-037), flips, item identity, market summary
 ├── routing/             Pure: route optimisation (nearest neighbour + 2-opt), navigation helpers
 ├── interpolation/       Pure: player position spring-damper maths
 ├── polling/             Pure: createVisibilityPoller()
@@ -94,13 +94,13 @@ src/
 ├── data-loader/         Fetches and refreshes shop data; processes it in a module worker (shop-data.worker.ts, ADR-032); new-trade-keys.ts (pure, ADR-034)
 ├── rendering/           render.ts (lit helpers, Trusted Types default policy), icons.ts (line icons), trade table, virtual-list.ts (+ virtual-list-focus.ts: lazy roving tab stop and Home/End keys, ADR-007), toast, context menu
 ├── quick-search/        Field menus (menu-model.ts pure, menu-keys, autocomplete; lazy: field-menu + price-change-menu via lazy-field-menu.ts, menu-list, recent-menu, exclude-menu), scope pills (lazy, IDs in submenu-ids.ts), URL sync
-├── dialogs/             openDialog(), exchange-rate matrix, flips panel, trade details, help (lazy; its legend is data in help-content.ts)
+├── dialogs/             openDialog(), Exchange rates and Flips dialogs (rates-flips-dialogs, each with its own header button; rates-panel: every currency in one unit, converter; flips-panel), trade details, help (lazy; its legend is data in help-content.ts)
 ├── cart/                Cart dialog, route and timeline, route copy (route-text.ts pure), share links (share-*.ts, cart-share, import dialog)
-├── bulk/                Bulk buy planner (ADR-041): pure bulk-item, bulk-rates, bulk-plan (list of needs → plan), cheaper-cart (cart → cheaper swaps); lazy dialog and plan view
+├── bulk/                Bulk buy and sell planner (ADR-041): pure bulk-item, bulk-rates, bulk-piles, bulk-plan (list of needs → plan), bulk-sell (amount → buyers), bulk-variants (the items a search names), bulk-summary and bulk-sell-summary (the dialog's texts), cheaper-cart (cart → cheaper swaps) and cheaper-cart-summary (the notice's texts); lazy dialog (opened from the search fields' bulk buttons), item picker, amount controls and plan views
 ├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy); flip alert text and identity (flip-alerts.ts pure, ADR-044), shared hidden-tab refresh
 ├── history/             Price history: client, pure trend and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)
 ├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, shop tooltip
-├── map/                 leaflet.ts, shop map dialog (+tiles, markers, players, info) and results map (result-shops, results-map), tile pyramid, player feed (ADR-027), my-position tracker (lazy, ADR-043)
+├── map/                 leaflet.ts, shop map dialog (+tiles, markers, players, info) and results map (result-shops, results-map), tile pyramid, player feed (ADR-027), my-position tracker (lazy, ADR-043); pure map-math (projection, zoom: map code only) and worlds (world names, also needed by the page)
 ├── pwa/                 Service worker (own tsconfig), pure sw-routes/sw-cache, lazy register.ts (ADR-026)
 └── telemetry/           Error buffer (initial), pure consent/batch/vitals-queue, lazy session/rum
 tools/chatlog/           Offline chat log parser (CLI)
@@ -272,11 +272,11 @@ Rules:
   mapper URL is the `ADMIN_SHOPS_URL` secret); tests use
   `tests/helpers/admin-shop-mocks.ts`.
 - **Full chests** (ADR-038): a shop whose sold items fill 54 slots refuses
-  payment. Its trades carry `chestFull`; they stay listed (stock struck through) but
+  payment. Its trades carry `chestFull`; they stay listed (row struck through) but
   anything that counts prices (valuation, history, flips, alerts, Deals,
   Best per item) uses `isTradable()` or skips them, never `stock > 0` alone.
 - **Hidden shops** (ADR-042) are a personal view (`hiddenShopsStore`, loaded
-  on demand): the search, price alerts, flips, bulk buy plans and the
+  on demand): the search, price alerts, flips, bulk buy and sell plans and the
   cheaper cart leave them out through
   `isHiddenTrade()` / `whenHiddenShopsKnown()` (`app/hidden-shops-setup.ts`);
   never send them to the shop data worker or let them change prices, the
@@ -289,7 +289,8 @@ Rules:
   out of the initial chunk. The shop map and live navigation are one lazy
   chunk (`app/maps-lazy.ts`): reach them through `app.shopMapDialog` and
   `app.navigation`, never import `map/` or `navigation/` handlers statically
-  (pure helpers such as `map/map-math.ts` are fine). The Deal % is
+  (pure helpers are fine: `map/worlds.ts` from anywhere, `map/map-math.ts`
+  only from code that loads with a map, so it stays out of the initial chunk). The Deal % is
   calculated in the shop data worker; the page only looks it up
   (`search/deviation.ts`), so keep valuation maths out of the page: the exchange rates dialog restores the valuation from the price
   tables (`restoreValuation()`) only when it opens.
@@ -378,7 +379,7 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
     alerts, 037 price graph and Deal % across currencies, 038 full chests,
     044 flip alert
   - Search and UI: 007 virtual scrolling and grid keyboard access, 023 lenses
-    and scopes, 031 share links, 036 dialog shell, 041 bulk buy planner and
+    and scopes, 031 share links, 036 dialog shell, 041 bulk buy and sell planner and
     cheaper cart, 042 exclusions and hidden shops, 043 Nearby filter,
     distance from me and the results map
   - Maps and navigation: 004 route optimisation, 008 nether coordinates,

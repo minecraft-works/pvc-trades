@@ -13,6 +13,7 @@ import { svgIcon } from './icons.js';
 /** Path data of each icon, on a 16×16 grid */
 const EXTRA_ICON_PATHS = {
     plus: 'M8 3v10M3 8h10',
+    minus: 'M3 8h10',
     check: 'M3 8.5l3 3 7-7',
     pencil: 'M10.5 2.5l3 3-8 8h-3v-3zM9 4l3 3',
     bell: 'M4 11V7a4 4 0 0 1 8 0v4l1.5 1.5h-11zM6.5 14h3',
@@ -23,6 +24,8 @@ const EXTRA_ICON_PATHS = {
     share: 'M8 10V2.5M5 5.5l3-3 3 3M3.5 8.5v5h9v-5',
     trash: 'M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.5 9h6l.5-9M7 7v4M9 7v4',
     eyeOff: 'M1.5 8C3 5 5.3 3.5 8 3.5S13 5 14.5 8C13 11 10.7 12.5 8 12.5S3 11 1.5 8zM6 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0M2.5 2.5l11 11',
+    tag: 'M2.5 3.5v4l6 6 5-5-6-6h-4a1 1 0 0 0-1 1zM5 5.75a.75.75 0 1 0 1.5 0a.75.75 0 1 0-1.5 0',
+    chevronDown: 'M4 6l4 4 4-4',
 } as const;
 
 /** Name of an icon in this file */

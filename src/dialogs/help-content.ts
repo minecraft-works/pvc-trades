@@ -21,6 +21,9 @@ import { anyOf, cell, type HelpGroup, type HelpTab, keys, menuEntry, muted, pill
 /** The results map button's icon, as in index.html */
 const MAP_ICON = html`<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4l4-1.5 5 2 4-1.5v9l-4 1.5-5-2-4 1.5zM5.5 2.5v9M10.5 4.5v9"/></svg>`;
 
+/** The search fields' bulk button icon, as in index.html */
+const BULK_ICON = html`<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l5.5 2.75L8 8 2.5 5.25zM2.5 8L8 10.75 13.5 8M2.5 10.75L8 13.5l5.5-2.75"/></svg>`;
+
 const DEALS_FILTER = TRADE_FILTERS.find(spec => spec.key === 'dealsOnly');
 const FILTER_SHORTCUTS = TRADE_FILTERS.map((spec, index) => `Alt+${String(index + 1)} ${spec.label}`).join(', ');
 const PRICE_DROP: PriceChange = { direction: 'down', window: '24h' };
@@ -68,7 +71,8 @@ const SYMBOLS: HelpGroup = {
         },
         { sample: cell('dev no-data', '—'), name: 'Dash', caption: 'Can\'t judge', more: 'Too few independent shops to judge' },
         {
-            sample: cell('stock no-stock', '12', true), name: 'Orange struck-through stock', caption: 'Chest full',
+            sample: html`<span class="help-full-row">${cell('result-name', 'Berries')}${cell('stock no-stock', '54', true)}</span>`,
+            name: 'Struck-through row, orange stock', caption: 'Chest full',
             more: 'The shop can\'t take your payment. Not counted in prices.',
         },
         { sample: cell('stock no-stock', '0'), name: 'Orange 0', caption: 'Sold out' },
@@ -104,10 +108,6 @@ const MENUS_AND_CART: HelpGroup = {
     layout: 'chips',
     items: [
         {
-            sample: menuEntry('Buy in bulk…'), caption: 'Cheapest first',
-            more: 'Plan buying many of the item, the cheapest shops first, and add the plan to the cart',
-        },
-        {
             sample: menuEntry('Hide this shop'), caption: 'Gone from results',
             more: 'Hide a shop, or all shops of its owner, from the results, alerts, flips and bulk plans. Buying menu › Hidden shops & owners shows them again.',
         },
@@ -117,7 +117,7 @@ const MENUS_AND_CART: HelpGroup = {
         },
         {
             sample: menuEntry('Cheaper cart'), caption: 'Swaps to save',
-            more: 'Top of the Cart tab: the same items cost less elsewhere, or a trade can\'t be made any more. Review the swaps, use them (Undo in the toast).',
+            more: 'Top of the Cart tab: "Save 40 % on 1 item" when the same items cost less elsewhere, or when one can\'t be bought in full. Review, then Swap (Undo in the toast).',
         },
         {
             sample: menuEntry('Chat · Coordinates'), caption: 'Copy route',
@@ -180,8 +180,24 @@ const BUTTONS: HelpGroup = {
     items: [
         { sample: muted(icon('swap')), name: 'Swap button', caption: 'Swap Buying, Paying' },
         {
+            sample: html`${typed('glass')}${muted(BULK_ICON)}`, name: 'Bulk button in Buying', caption: 'Buy in bulk',
+            more: 'In Buying, once it has results: how many you need, in items, stacks or shulker boxes. The cheapest shops first, then Add to cart. Several items found (elytra with and without Mending)? Pick one on top.',
+        },
+        {
+            sample: html`${typed('diamond')}${muted(BULK_ICON)}`, name: 'Bulk button in Paying', caption: 'Sell in bulk',
+            more: 'In Paying: how many you have. The shops that pay the most for it first, in the currency you get paid in (most buyers\' by default), within what each can pay, then Add to cart.',
+        },
+        {
             sample: muted(MAP_ICON), name: 'Map button', caption: 'Map of these results',
             more: `By the search: the first ${String(RESULTS_MAP.MAX_SHOPS)} shops, coloured by their best Deal %: green below market, orange above. Close shops share a dot with their count: click it to zoom in. With Nearby on, its circle shows too.`,
+        },
+        {
+            sample: muted(icon('scale')), name: 'Scale button', caption: 'Rates',
+            more: 'Exchange rates: every currency priced in one unit you pick, what shops ask and pay, and a converter',
+        },
+        {
+            sample: muted(icon('trend')), name: 'Rising arrow button', caption: 'Flips',
+            more: 'Buy low at one shop, sell high to another: the profit per trip, and + Cart plans the route. Its alert switch tells you when the top 3 change.',
         },
     ],
 };

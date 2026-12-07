@@ -7,8 +7,9 @@
 
 import { debugInterpolation } from '../debug.js';
 import { leaflet } from '../map/leaflet.js';
-import { isNether, toLeafletCoordsRelative } from '../map/map-math.js';
+import { toLeafletCoordsRelative } from '../map/map-math.js';
 import { TILE_CONFIG } from '../map/tile-loader.js';
+import { isNether } from '../map/worlds.js';
 import { getZoomForHeight } from '../routing/navigation-helpers.js';
 import { toViewCoords } from '../routing/route-optimizer.js';
 import type { NavState } from './nav-state.js';

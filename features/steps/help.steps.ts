@@ -100,10 +100,17 @@ Then('the help should explain {string} with {string}', async ({ page }, sample: 
     await expect(item).toBeVisible();
 });
 
-Then('the help should explain {string} with a struck-through stock', async ({ page }, text: string) => {
+Then('the help should draw the {string} button\'s icon for {string}', async ({ page }, button: string, caption: string) => {
+    const icon = await page.locator(`.search-actions button[aria-label="${button}"] svg path`).getAttribute('d');
+    const item = page.locator(PANEL).locator('.help-item').filter({ has: page.locator('dd', { hasText: new RegExp(`^${caption}`) }) });
+    await expect(item.locator('.help-sample svg path')).toHaveAttribute('d', icon ?? 'no icon');
+});
+
+Then('the help should explain {string} with a struck-through row', async ({ page }, text: string) => {
     const stock = entry(page, text).locator('.help-sample .stock[data-full]');
     await expect(stock).toHaveCSS('text-decoration-line', 'line-through');
     await expect(stock).toHaveCSS('color', await resolveColour(page, '--color-bad-deal'));
+    await expect(entry(page, text).locator('.help-sample .result-name')).toHaveCSS('text-decoration-line', 'line-through');
 });
 
 Then('the help\'s deal samples should have the colours of good and bad deals', async ({ page }) => {
