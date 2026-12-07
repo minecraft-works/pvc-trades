@@ -179,7 +179,7 @@ describe('planBulkSale', () => {
 
     test('counts buyers whose payout has no rate', () => {
         const dirt = buyer({ pays: [1, 'DIRT'], takes: [1, CARROT], stock: 10 });
-        const coin = buyer({ pays: { type: 'SUNFLOWER', name: 'BB Coin', amount: 1 }, takes: [1, CARROT], stock: 10 });
+        const coin = buyer({ pays: { type: 'END_CRYSTAL', name: 'BB Coin', amount: 1 }, takes: [1, CARROT], stock: 10 });
         const plan = planBulkSale({ item: 'Golden carrot', amount: 1 }, [dirt, coin], converter, { isCurrency: () => true });
         expect(tradesOf(plan)).toEqual([[coin, 1]]);
         expect(plan).toMatchObject({ unpriced: 1, estimated: true });
@@ -233,7 +233,7 @@ describe('payout currency', () => {
     test('within one payout currency, ranks by the exact amount paid per unit', () => {
         const blocks = buyer({ pays: [1, 'EMERALD_BLOCK'], takes: [16, CARROT], stock: 1 });
         const emeralds = buyer({ pays: [1, 'EMERALD'], takes: [2, CARROT], stock: 100 });
-        const coins = buyer({ pays: { type: 'SUNFLOWER', name: 'BB Coin', amount: 1 }, takes: [16, CARROT], stock: 10 });
+        const coins = buyer({ pays: { type: 'END_CRYSTAL', name: 'BB Coin', amount: 1 }, takes: [16, CARROT], stock: 10 });
         const inEmerald = sell(32, [emeralds, coins, blocks], { payout: 'Emerald' });
         expect(tradesOf(inEmerald)).toEqual([[blocks, 1], [emeralds, 8]]);
         expect(inEmerald).toMatchObject({ estimated: false, totals: [{ name: 'Emerald', amount: 17 }], referenceTotal: 17 });
@@ -243,7 +243,7 @@ describe('payout currency', () => {
 
     test('in any currency, compares them at the exchange rates, estimates marked', () => {
         const emeralds = buyer({ pays: [1, 'EMERALD'], takes: [2, CARROT], stock: 100 });
-        const coins = buyer({ pays: { type: 'SUNFLOWER', name: 'BB Coin', amount: 1 }, takes: [16, CARROT], stock: 1 });
+        const coins = buyer({ pays: { type: 'END_CRYSTAL', name: 'BB Coin', amount: 1 }, takes: [16, CARROT], stock: 1 });
         const any = planBulkSale({ item: 'Golden carrot', amount: 32 }, [emeralds, coins], converter, { isCurrency: () => true });
         expect(tradesOf(any)).toEqual([[coins, 1], [emeralds, 8]]);
         expect(any).toMatchObject({ estimated: true, totals: [{ name: 'Bb coin', amount: 1 }, { name: 'Emerald', amount: 8 }] });

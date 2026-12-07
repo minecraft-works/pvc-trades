@@ -2,7 +2,9 @@
  * Item Identity for Valuation
  *
  * Decides which items can share a market price. Enchanted variants get their
- * own price key (except enchantments that only make an item glow), shulker boxes are valued by their contents, blocks that craft
+ * own price key (except enchantments that only make an item glow), a renamed
+ * item is priced as its type with its name ("Dirt “Diamond”", never as a
+ * Diamond), shulker boxes are valued by their contents, blocks that craft
  * back into their base are counted in base units, and items whose variant is
  * missing from the shop data (potion effect, book contents, stored
  * enchantments) cannot be priced at all.
@@ -12,6 +14,7 @@
 
 import { formatName } from '../formatting.js';
 import { isCosmeticEnchant } from '../item-facts.js';
+import { findNamedItemLens, normalizeItemId } from '../named-items.js';
 import { blockConversionsStore } from '../stores/block-conversions-store.js';
 import type { Item, ShulkerItem, ShulkerParseResult, Trade, TradeInput } from '../types.js';
 
@@ -138,7 +141,7 @@ export function parseShulkerContents(lore: readonly string[]): Readonly<ShulkerP
  * Describe an item stack for display: a filled shulker box with one kind of
  * content shows as that content ("1728 Cobblestone"); a mixed shulker lists
  * its contents; a named bundle shows as a bundle with its name; anything else
- * uses the item's own name and amount.
+ * uses the item's own name ({@link getItemName}) and amount.
  *
  * @param item - Item stack
  * @returns Display amount and name
@@ -146,12 +149,13 @@ export function parseShulkerContents(lore: readonly string[]): Readonly<ShulkerP
  * @example
  * describeItemStack({ type: 'SHULKER_BOX', name: '', amount: 1, lore: ['- 64x SAND'] }) // { amount: 64, name: 'Sand' }
  * describeItemStack({ type: 'BLUE_BUNDLE', name: 'Coca-Cola', amount: 1 })             // { amount: 1, name: 'Blue bundle “Coca-Cola”' }
+ * describeItemStack({ type: 'DIRT', name: 'Diamond', amount: 3 })                      // { amount: 3, name: 'Dirt “Diamond”' }
  */
 export function describeItemStack(item: Readonly<Item>): { readonly amount: number; readonly name: string } {
     const label = getItemLabel(item);
     const labelSuffix = label ? ` “${label}”` : '';
     if (!isFilledShulker(item)) {
-        return { amount: item.amount, name: isBundle(item) ? `${getTypeName(item)}${labelSuffix}` : formatName(item) };
+        return { amount: item.amount, name: isBundle(item) ? `${getTypeName(item)}${labelSuffix}` : getItemName(item) };
     }
     const contents = parseShulkerContents(item.lore ?? []).items;
     const [only] = contents;
@@ -166,6 +170,30 @@ export function describeItemStack(item: Readonly<Item>): { readonly amount: numb
  */
 export function getTypeName(item: Readonly<Item>): string {
     return formatName({ ...item, name: '' });
+}
+
+/**
+ * The name of an item stack as it is traded. A renamed item is its type with
+ * the seller's name ("Dirt “Diamond”"): a shop takes only that exact stack,
+ * so it is neither shown nor priced as the item it is named after (ADR-018).
+ * A name that only repeats the type is the type; the named items whose name
+ * is what they are (currencies and claim blocks, named-items.ts, which also
+ * check the type) keep their name, and so does a filled shulker box, whose
+ * name {@link describeItemStack} shows as a label next to its contents.
+ *
+ * @param item - Item stack
+ * @returns Display name
+ *
+ * @example
+ * getItemName({ type: 'DIRT', name: 'Diamond', amount: 1 })             // 'Dirt “Diamond”'
+ * getItemName({ type: 'DIAMOND', name: 'diamond', amount: 1 })          // 'Diamond'
+ * getItemName({ type: 'END_CRYSTAL', name: 'BB Coin', amount: 1 })      // 'Bb coin'
+ */
+export function getItemName(item: Readonly<Item>): string {
+    const name = item.name.trim();
+    const typeName = getTypeName(item);
+    if (!name || name.toLowerCase() === typeName.toLowerCase()) { return typeName; }
+    return isFilledShulker(item) || findNamedItemLens(name, normalizeItemId(item.type)) ? formatName(item) : `${typeName} “${name}”`;
 }
 
 /**
@@ -192,8 +220,9 @@ export function getItemLabel(item: Readonly<Item>): string | undefined {
 }
 
 /**
- * Names an item stack can be found by: its own name, plus shulker contents
- * or the type of a named bundle.
+ * Names an item stack can be found by: its own name (a renamed item's with
+ * its type, {@link getItemName}), plus shulker contents or the type of a
+ * named bundle.
  *
  * @param item - Item stack
  * @returns Display names (any case)
@@ -201,19 +230,21 @@ export function getItemLabel(item: Readonly<Item>): string | undefined {
 export function getItemStackNames(item: Readonly<Item>): readonly string[] {
     if (isNamedBundle(item)) { return [getTypeName(item), formatName(item)]; }
     const contents = isFilledShulker(item) ? parseShulkerContents(item.lore ?? []).items.map(content => content.name) : [];
-    return [formatName(item), ...contents];
+    return [getItemName(item), ...contents];
 }
 
 /**
  * Get the name an item is priced under, or undefined if it cannot be priced.
  * Named bundles cannot: their worth is their contents, which the shop data
- * doesn't list.
+ * doesn't list. A renamed item is priced as itself ({@link getItemName}),
+ * never as the item it is named after.
  *
  * @param item - Item to identify
  * @returns Valuation name, e.g. "Diamond pickaxe [efficiency 5, unbreaking 3]"
  *
  * @example
  * getValuationName({ type: 'DIAMOND', name: '', amount: 1 })            // 'Diamond'
+ * getValuationName({ type: 'DIRT', name: 'Diamond', amount: 1 })        // 'Dirt “Diamond”'
  * getValuationName({ type: 'POTION', name: '', amount: 1 })             // undefined
  * getValuationName({ type: 'BUNDLE', name: 'Coca-Cola', amount: 1 })    // undefined
  * getValuationName({ type: 'IRON_SWORD', name: '', amount: 1, enchant: { sharpness: 2 } }) // 'Iron sword [sharpness 2]'
@@ -224,7 +255,7 @@ export function getValuationName(item: Readonly<Item>): string | undefined {
         return undefined;
     }
     if (isNamedBundle(item)) { return undefined; }
-    return formatName(item) + signature;
+    return getItemName(item) + signature;
 }
 
 /**

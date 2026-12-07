@@ -13,3 +13,7 @@ Feature: Deal % across currencies
 
   Scenario: An offer in the cheapest currency is compared with its own shops
     Then the deal tooltip of "16 Golden carrot for 1 Emerald block" reads "Compared with other shops selling Golden carrot for Emerald block"
+
+  Scenario: Dirt renamed "Diamond" is shown as dirt and not judged as diamonds
+    Then the offer "64 Golden carrot for 1 Dirt “Diamond”" is listed
+    And the offer "64 Golden carrot for 1 Dirt “Diamond”" has no Deal % from other shops
