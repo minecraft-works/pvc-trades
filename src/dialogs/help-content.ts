@@ -131,6 +131,10 @@ const MENUS_AND_CART: HelpGroup = {
             sample: muted(icon('trash')), name: 'Bin', caption: 'Remove line',
             more: 'Cart tab: first on each line, as the ★ on the watchlist. Removes the trade from the cart; Undo in the toast puts it back, and Clear Cart can be undone the same way.',
         },
+        {
+            sample: html`<span class="timeline-mark"></span>`, name: 'Ring', caption: 'Mark stop collected',
+            more: 'Route tab: first on each stop, a check once collected. Tap the stop itself to see its shop on the map (while navigating, that marks it collected too).',
+        },
     ],
 };
 
