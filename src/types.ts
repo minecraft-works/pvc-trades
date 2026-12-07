@@ -113,30 +113,10 @@ export interface ShulkerParseResult {
 // Shop & Recipe Types
 
 /** Schema for validating Item from external data */
-const ItemSchema = v.looseObject({
+export const ItemSchema = v.looseObject({
     type: v.string(),
     name: v.optional(v.string(), ''),
     amount: v.number()
-});
-
-const RecipeSchema = v.looseObject({
-    resultItem: ItemSchema,
-    item1: ItemSchema,
-    item2: v.optional(ItemSchema),
-    stock: v.number()
-});
-
-const ShopSchema = v.looseObject({
-    shopName: v.optional(v.string()),
-    shopOwner: v.optional(v.string()),
-    location: v.string(),
-    world: v.string(),
-    recipes: v.array(RecipeSchema)
-});
-
-/** Schema for validating external shop data JSON */
-export const ShopDataSchema = v.object({
-    data: v.array(ShopSchema)
 });
 
 export interface Recipe {
@@ -486,42 +466,6 @@ export interface DeviationResult {
     /** The cheaper currency the offer was compared with, if not its own */
     readonly yardstick?: DealYardstick;
 }
-
-// ============================================================================
-// Player Types
-// ============================================================================
-
-const PlayerPositionSchema = v.object({
-    x: v.number(),
-    y: v.number(),
-    z: v.number()
-});
-
-const PlayerRotationSchema = v.object({
-    pitch: v.number(),
-    yaw: v.number(),
-    roll: v.number()
-});
-
-const PlayerSchema = v.object({
-    uuid: v.string(),
-    name: v.string(),
-    foreign: v.boolean(),
-    position: PlayerPositionSchema,
-    rotation: v.optional(PlayerRotationSchema),
-    world: v.optional(v.string())
-});
-
-/** Schema for validating external player API response */
-export const PlayersDataSchema = v.object({
-    players: v.array(PlayerSchema)
-});
-
-/**
- * Player's look direction.
- * pitch: vertical (-90 to 90), yaw: horizontal heading, roll: usually 0
- */
-export type Player = v.InferOutput<typeof PlayerSchema>;
 
 // ============================================================================
 // Default Configuration

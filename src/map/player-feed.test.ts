@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { VisibilitySource } from '../polling/visibility-poller.js';
-import type { Player } from '../types.js';
 import { createPlayerFeed, type EventSourceLike, PLAYER_STREAM, type PlayerFeed } from './player-feed.js';
+import type { Player } from './player-schema.js';
 
 const STREAM_URL = 'https://players.test/stream';
 const POLL_MS = 1000;

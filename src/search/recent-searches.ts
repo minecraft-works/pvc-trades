@@ -9,7 +9,6 @@
  * @module search/recent-searches
  */
 
-import { RECENT_SEARCHES } from '../constants.js';
 import type { ShopFilter } from '../types.js';
 import { findBiome } from './biomes.js';
 import { findLens } from './lenses.js';
@@ -18,6 +17,16 @@ import { priceChangePillLabel } from './price-change.js';
 import { buildSearchHref, readSearchTerms } from './query.js';
 import { buildScopeHref, getExcludedLensLabels, isScopeActive, readScope, type SearchScope, type SearchSide, TRADE_FILTERS } from './scope.js';
 import { ADMIN_SHOPS_LABEL, isAdminFilter } from './shop-filter.js';
+
+/** Recent searches at the top of the search field menus */
+export const RECENT_SEARCHES = {
+    /** Searches kept and offered */
+    MAX_ENTRIES: 5,
+    /** A search with results left unchanged this long counts as made, without a pick or a click */
+    SETTLE_MS: 4000,
+    /** A search that only adds letters to the newest entry this soon after it replaces it ("ely" → "elytra") */
+    REFINE_WINDOW_MS: 30_000,
+} as const;
 
 /** The terms and scope of a search */
 export interface SearchState {

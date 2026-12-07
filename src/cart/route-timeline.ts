@@ -10,7 +10,7 @@ import { html, nothing, render } from 'lit-html';
 import { WORLDS } from '../constants.js';
 import { formatQuantity, getResultTitle } from '../formatting.js';
 import { isNether } from '../map/worlds.js';
-import { toOverworldEquivalent } from '../routing/route-optimizer.js';
+import { toOverworldEquivalent } from '../routing/route-distance.js';
 import { navigationStore } from '../stores/index.js';
 import type { RouteStop } from '../types.js';
 import { getStopStatus } from './cart-route.js';

@@ -8,8 +8,8 @@
 
 import * as v from 'valibot';
 
-import { RECENT_SEARCHES, STORAGE_KEYS } from '../constants.js';
-import { addRecentSearch, type RecentSearch, removeRecentSearch, type SearchState } from '../search/recent-searches.js';
+import { STORAGE_KEYS } from '../constants.js';
+import { addRecentSearch, RECENT_SEARCHES, type RecentSearch, removeRecentSearch, type SearchState } from '../search/recent-searches.js';
 
 const RecentSearchesSchema = v.array(v.object({ query: v.string(), at: v.number() }));
 
