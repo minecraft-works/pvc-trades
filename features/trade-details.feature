@@ -10,14 +10,14 @@ Feature: Trade Details Popover
   Scenario: Click on result name opens item details
     When I click on the result name of a trade
     Then the trade details dialog should be visible
-    And the dialog title should be "Item Details"
+    And the dialog title should be "Item Details" with "What you get"
     And I should see the result item name
 
   @trade-details @click
   Scenario: Click on cost name opens item details
     When I click on the cost name of a trade
     Then the trade details dialog should be visible
-    And the dialog title should be "Item Details"
+    And the dialog title should be "Item Details" with "What you pay"
     And I should see the cost item name
 
   @trade-details @shulker

@@ -250,7 +250,8 @@ Then('the completed stop should show a checkmark', async ({ page }) => {
     // The completed class is on the parent stop element as timeline-status-completed
     const completedDot = page.locator('.timeline-status-completed .timeline-dot');
     await expect(completedDot).toBeVisible();
-    await expect(completedDot).toContainText('✓');
+    await expect(completedDot).toHaveAttribute('aria-label', 'Mark incomplete');
+    await expect(completedDot.locator('svg')).toBeVisible();
 });
 
 Then('it should have completed styling', async ({ page }) => {

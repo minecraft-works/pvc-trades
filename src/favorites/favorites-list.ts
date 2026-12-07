@@ -32,13 +32,11 @@ function createFavoriteItemElement(fav: FavoriteItem): HTMLDivElement {
     item.className = 'dialog-row favorites-item';
     item.dataset['item'] = fav.itemName;
 
-    // The ★ stops watching, as it does on the trade rows
+    // The ★ stops watching, as it does on the trade rows; the name is the row's main part, its alert and rename trail it
     render(html`
         <button type="button" class="icon-button dialog-row-lead remove-favorite" data-item="${fav.itemName}" title="Stop watching" aria-label="Stop watching ${fav.itemName}">★</button>
-        <div class="favorites-item-content">
-            <div class="favorites-item-display">
-                <span class="favorites-item-name">${fav.itemName}</span>
-            </div>
+        <div class="dialog-row-main">
+            <span class="dialog-row-title favorites-item-display favorites-item-name">${fav.itemName}</span>
             <div class="favorites-item-edit hidden">
                 <input type="text" class="dialog-input favorites-item-name-input" value="${fav.itemName}" aria-label="Rename ${fav.itemName}">
             </div>
@@ -61,14 +59,10 @@ function createAddRow(): HTMLDivElement {
     const addRow = document.createElement('div');
     addRow.className = 'favorites-item favorites-item-add';
     render(html`
-        <div class="favorites-item-content">
-            <div class="favorites-name-field">
-                <input type="text" class="dialog-input favorites-item-name-input" id="${NEW_ITEM_INPUT_ID}" placeholder="Add an item to watch…" aria-label="Item to watch">
-            </div>
+        <div class="dialog-row-main favorites-name-field">
+            <input type="text" class="dialog-input favorites-item-name-input" id="${NEW_ITEM_INPUT_ID}" placeholder="Add an item to watch…" aria-label="Item to watch">
         </div>
-        <div class="favorites-item-actions">
-            <button type="button" class="icon-button add-favorite-btn" title="Add to watchlist" aria-label="Add to watchlist">${icon('plus')}</button>
-        </div>
+        <button type="button" class="icon-button add-favorite-btn" title="Add to watchlist" aria-label="Add to watchlist">${icon('plus')}</button>
     `, addRow);
     return addRow;
 }
