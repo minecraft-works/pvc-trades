@@ -13,7 +13,8 @@ const CLOSE_CART_SELECTOR = '#close-cart';
 const CART_DIALOG_SELECTOR = '#cart-dialog';
 const ADD_TO_CART_BTN_SELECTOR = '.add-to-cart-btn';
 const EMERALD_DIAMOND_TRADE_SELECTOR = '.add-to-cart-btn[data-trade-key*="Emerald,Diamond"]';
-const QTY_BTN_SELECTOR = '.cart-item .qty-btn';
+const QTY_PLUS_SELECTOR = '.cart-item .qty-plus';
+const QTY_MINUS_SELECTOR = '.cart-item .qty-minus';
 const TRADE_ROW_SELECTOR = '.trade-row';
 
 // ============================================================================
@@ -40,7 +41,7 @@ When('I increase the quantity to {int}', async ({ page }, quantity: number) => {
     await page.locator(OPEN_CART_SELECTOR).click();
     await page.waitForSelector(CART_DIALOG_SELECTOR, { state: 'visible' });
     
-    const plusButton = page.locator(QTY_BTN_SELECTOR).filter({ hasText: '+' }).first();
+    const plusButton = page.locator(QTY_PLUS_SELECTOR).first();
     
     for (let index = 1; index < quantity; index++) {
         await plusButton.click();
@@ -72,14 +73,14 @@ When('I remove the trade from the cart', async ({ page }) => {
     await page.locator(OPEN_CART_SELECTOR).click();
     await page.waitForSelector(CART_DIALOG_SELECTOR, { state: 'visible' });
     
-    const removeButton = page.locator(QTY_BTN_SELECTOR).filter({ hasText: '−' }).first();
+    const removeButton = page.locator(QTY_MINUS_SELECTOR).first();
     await removeButton.click();
     
     await page.locator(CLOSE_CART_SELECTOR).click();
 });
 
 When('I decrease the quantity to zero', async ({ page }) => {
-    const minusButton = page.locator(QTY_BTN_SELECTOR).filter({ hasText: '−' }).first();
+    const minusButton = page.locator(QTY_MINUS_SELECTOR).first();
     await minusButton.click();
 });
 
@@ -222,13 +223,15 @@ Then('the remove button should be labelled {string}', async ({ page }, label: st
     await expect(page.locator(REMOVE_BUTTON_SELECTOR).first()).toHaveAccessibleName(label);
 });
 
-Then('the remove button should be at least {int} pixels right of the plus button', async ({ page }, pixels: number) => {
+Then('the remove button should lead the cart line, at least {int} pixels left of the minus button', async ({ page }, pixels: number) => {
     const line = page.locator(CART_LINE_SELECTOR).first();
     await expect.poll(async () => {
-        const plus = await line.locator('.qty-plus').boundingBox();
-        const remove = await line.locator('.remove-btn').boundingBox();
-        return plus && remove ? remove.x - (plus.x + plus.width) : Number.NaN;
-    }).toBeGreaterThanOrEqual(pixels);
+        const [row, remove, title, minus] = await Promise.all([line, line.locator('.remove-btn'), line.locator('.dialog-row-title'), line.locator('.qty-minus')]
+            .map(async locator => locator.boundingBox()));
+        if (!row || !remove || !title || !minus) { return 'not laid out'; }
+        if (remove.x - row.x > 8 || remove.x + remove.width > title.x) { return 'remove is not first'; }
+        return minus.x - (remove.x + remove.width) >= pixels ? 'apart' : 'too close';
+    }).toBe('apart');
 });
 
 Then('the cart line should show the enchantments {string}', async ({ page }, badge: string) => {

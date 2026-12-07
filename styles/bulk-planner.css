@@ -1,98 +1,18 @@
 /* ============================================================================
-   Bulk planner (ADR-041), buying or selling: "Buy in bulk" or "Sell in bulk"
-   over the item and its enchantments in the header, a row of item chips
-   when the search named several, a stepper and the unit as a segmented
-   control, one compact row per shop, and the summary with "Add to cart" in
-   the footer. Controls are at least 44px for touch. The shell is dialog.css.
+   Bulk planner (ADR-041), buying or selling, built from the shared dialog
+   patterns (ADR-036: dialog.css, dialog-controls.css): "Buy in bulk" with the
+   item as the subtitle, the item chips when the search named several, the
+   stepper and the unit as a segmented control, one row per shop and the
+   summary with "Add to cart" in the footer. Only what is the planner's own
+   is here.
    ============================================================================ */
 
 .bulk-dialog {
-    --dialog-width: 440px;
-    --bulk-touch: 44px;
-    --bulk-chip: 34px;
-}
-
-.bulk-title {
-    display: flex;
-    flex-direction: column;
-}
-
-.bulk-title-mode {
-    color: var(--color-text-muted);
-    font-size: 0.75rem;
-    font-weight: 500;
-}
-
-.bulk-title-mode,
-.bulk-title-item {
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.bulk-enchants {
-    margin-left: 8px;
-    font-size: 0.75rem;
-    font-weight: 400;
-    color: var(--color-text-muted);
+    --dialog-width: 460px;
 }
 
 .bulk-hint {
     margin-bottom: 8px;
-}
-
-/* Chips: the items a search named, or the currency to get paid in; two rows at most, the rest scrolls */
-.bulk-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    max-height: calc(2 * var(--bulk-chip) + 18px);
-    margin-bottom: 10px;
-    padding: 2px;
-    overflow-y: auto;
-}
-
-.bulk-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    max-width: 100%;
-    min-height: var(--bulk-chip);
-    padding: 0 12px;
-    border: 1px solid var(--color-border);
-    border-radius: 999px;
-    background: none;
-    color: var(--color-text);
-    font-size: 0.8rem;
-    cursor: pointer;
-}
-
-.bulk-chip:hover {
-    background: var(--color-bg-hover);
-}
-
-.bulk-chip[aria-checked="true"] {
-    border-color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
-    color: var(--color-accent);
-    font-weight: 600;
-}
-
-.bulk-chip-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.bulk-chip-badge,
-.bulk-chip-count {
-    color: var(--color-text-muted);
-    font-size: 0.7rem;
-    font-weight: 400;
-    white-space: nowrap;
-}
-
-.bulk-chip-count {
-    font-variant-numeric: tabular-nums;
 }
 
 /* "Get paid in" over its chips, between the amount and the plan */
@@ -115,14 +35,13 @@
     flex-wrap: wrap;
     gap: 6px;
     margin-bottom: 8px;
-    padding: 2px;
 }
 
-.bulk-payout-chips > .bulk-chips {
+.bulk-payout-chips > .dialog-chips {
     display: contents;
 }
 
-.bulk-chip.bulk-chip-more {
+.dialog-chip.bulk-chip-more {
     order: 1;
     border-style: dashed;
     color: var(--color-text-muted);
@@ -140,91 +59,8 @@
     gap: 6px;
 }
 
-.bulk-stepper,
-.bulk-units {
-    display: inline-flex;
-
-    /* The buttons inside the border are 44px */
-    height: calc(var(--bulk-touch) + 2px);
-    border: 1px solid var(--color-border);
-    border-radius: var(--border-radius);
-    overflow: hidden;
-}
-
-.bulk-step {
-    display: grid;
-    place-items: center;
-    width: var(--bulk-touch);
-    padding: 0;
-    border: none;
-    background: var(--color-bg-tertiary);
-    color: var(--color-text);
-    cursor: pointer;
-}
-
-.bulk-step svg {
-    width: 18px;
-    height: 18px;
-}
-
-.bulk-step:hover:not(:disabled) {
-    color: var(--color-accent);
-}
-
-.bulk-step:disabled {
-    color: var(--color-text-dimmed);
-    cursor: not-allowed;
-}
-
-.bulk-step:focus-visible,
-.bulk-unit:focus-visible {
-    outline-offset: -3px;
-}
-
-/* 16px at least, or iOS zooms in when the field takes the focus */
-.dialog-input.bulk-amount {
-    width: 2.75em;
-    height: 100%;
-    padding: 0 2px;
-    border: none;
-    border-radius: 0;
-    font-size: max(16px, 1rem);
-    font-variant-numeric: tabular-nums;
-    text-align: center;
-}
-
-.dialog-input.bulk-amount:focus {
-    box-shadow: inset 0 0 0 2px var(--color-accent);
-}
-
 .bulk-units {
     flex: 1 1 auto;
-}
-
-.bulk-unit {
-    flex: 1 1 auto;
-    min-width: var(--bulk-touch);
-    padding: 0 6px;
-    border: none;
-    background: none;
-    color: var(--color-text-muted);
-    font-size: 0.8rem;
-    font-weight: 500;
-    cursor: pointer;
-}
-
-.bulk-unit + .bulk-unit {
-    border-left: 1px solid var(--color-border);
-}
-
-.bulk-unit:hover {
-    color: var(--color-text);
-}
-
-.bulk-unit[aria-checked="true"] {
-    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
-    color: var(--color-accent);
-    font-weight: 600;
 }
 
 /* Reserves its line, so the plan does not jump when the unit changes */
@@ -249,20 +85,13 @@
 }
 
 .bulk-line {
-    gap: 10px;
-    min-height: var(--bulk-touch);
-    padding: 2px 10px 2px 2px;
+    padding-left: 2px;
 }
 
-/* The shop: opens it on the map */
+/* The row's main part is a button: it shows the shop on the map */
 .bulk-line-shop {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
     align-items: flex-start;
-    min-width: 0;
-    min-height: 40px;
-    justify-content: center;
+    min-height: max(40px, var(--dialog-control));
     padding: 2px 8px;
     border: none;
     border-radius: 6px;
@@ -282,41 +111,12 @@
     text-underline-offset: 2px;
 }
 
-.bulk-line-name,
-.bulk-line-owner {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.bulk-line-name {
-    font-weight: 500;
-}
-
 .bulk-line-owner {
     color: var(--color-text-subtle);
-    font-size: 0.75rem;
 }
 
-.bulk-line-cost {
-    display: flex;
-    flex: 0 1 auto;
-    flex-direction: column;
-    align-items: flex-end;
-    max-width: 55%;
-    text-align: right;
-}
-
-.bulk-line-total {
-    font-weight: 500;
-    overflow-wrap: anywhere;
-}
-
-.bulk-line-each {
-    color: var(--color-text-muted);
-    font-size: 0.75rem;
-    font-variant-numeric: tabular-nums;
+.bulk-line .dialog-row-figures {
+    padding-right: 6px;
 }
 
 .bulk-skipped {
@@ -325,66 +125,4 @@
     text-decoration: underline dotted;
     text-underline-offset: 3px;
     cursor: help;
-}
-
-.bulk-footer {
-    flex-wrap: nowrap;
-    justify-content: space-between;
-    gap: 12px;
-}
-
-.bulk-summary {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    min-width: 0;
-    margin: 0;
-}
-
-.bulk-count,
-.bulk-total-detail {
-    color: var(--color-text-muted);
-    font-size: 0.75rem;
-}
-
-.bulk-total {
-    font-weight: 600;
-    overflow-wrap: anywhere;
-}
-
-.dialog-button.bulk-add {
-    justify-content: center;
-    min-height: var(--bulk-touch);
-    padding: 0 18px;
-    font-size: 0.85rem;
-}
-
-.bulk-add svg {
-    width: 16px;
-    height: 16px;
-}
-
-/* A phone: a little less padding, so the stepper and the units share a row;
-   the button takes the whole width under the summary */
-@media (width <= 600px) {
-    .bulk-dialog {
-        --bulk-chip: var(--bulk-touch);
-    }
-
-    .bulk-body {
-        padding-inline: 12px;
-    }
-
-    .bulk-dialog .dialog-header {
-        padding-left: 12px;
-    }
-
-    .bulk-footer {
-        flex-wrap: wrap;
-        padding-inline: 12px;
-    }
-
-    .dialog-button.bulk-add {
-        flex: 1 1 100%;
-    }
 }
