@@ -64,7 +64,7 @@ export function renderAlertsBar(container: HTMLElement, deps: AlertsBarDeps): vo
 
 function alertsBarTemplate(state: ReturnType<typeof getNotificationState>, enable: () => void, disable: () => void): TemplateResult {
     const rule = `Alerts when a watched item's cheapest price drops by ${ALERTS.MIN_DROP_PCT}% or more.`;
-    const text = (detail?: string): TemplateResult => html`<p class="favorites-alerts-note">${[rule, detail].filter(Boolean).join(' ')}</p>`;
+    const text = (detail?: string): TemplateResult => html`<p class="dialog-summary favorites-alerts-note">${[rule, detail].filter(Boolean).join(' ')}</p>`;
     if (state === 'unsupported') {
         return text();
     }
