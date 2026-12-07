@@ -16,36 +16,29 @@
  * - In a submenu, typing narrows its list (text already in the field is kept
  *   and put back on leaving); Backspace or ← with nothing typed goes back.
  *
- * The keys are handled in menu-keys.ts, the listbox element in
- * menu-listbox.ts, the rows are rendered by menu-list.ts (its own chunk,
- * ADR-021: nothing is listed in the first render; it starts loading as the
- * field is set up, and until it is in the list stays closed) and the pure
- * rules (typed suggestions, highlight) live in menu-model.ts.
+ * This module decides what the list shows as the field is used. The open
+ * list (state, highlight, touch browsing) is menu-view.ts, what a pick does
+ * menu-accept.ts, the keys menu-keys.ts, the listbox element menu-listbox.ts,
+ * the rows are rendered by menu-list.ts (its own chunk, ADR-021: nothing is
+ * listed in the first render; it starts loading as the field is set up, and
+ * until it is in the list stays closed) and the pure rules (typed
+ * suggestions, highlight) live in menu-model.ts.
  *
  * @module quick-search/autocomplete
  */
 
-import { toastLoadFailure } from '../rendering/toast.js';
-import { hideBackdrop, showBackdrop } from './menu-backdrop.js';
+import { createMenuAccept, type FieldText } from './menu-accept.js';
 import { createMenuKeyHandler } from './menu-keys.js';
-import type * as MenuList from './menu-list.js';
-import { createListbox, createRenderer, fitAboveKeyboard, loadMenuList } from './menu-listbox.js';
 import {
-    type ActionSuggestion,
-    CLOSED,
     type FieldMenu,
-    getListLayout,
     getSubmenuQuery,
     getTypedSuggestions,
     keepHighlight,
-    type Mode,
     NO_MENU,
-    resolveHighlight,
-    type Selectable,
-    stepHighlight,
     type Submenu,
     type Suggestion,
 } from './menu-model.js';
+import { createMenuView } from './menu-view.js';
 
 /** Public API */
 export interface Autocomplete {
@@ -62,8 +55,6 @@ export interface Autocomplete {
     refresh: () => void;
 }
 
-let instanceCount = 0;
-
 /**
  * Attach the menu to a search field.
  * @param input - Search field (its parent must be positioned)
@@ -76,142 +67,16 @@ export function createAutocomplete(
     getNames: () => readonly string[],
     menu: FieldMenu = NO_MENU
 ): Autocomplete {
-    instanceCount++;
-    const list = createListbox(input);
+    const view = createMenuView(input, menu, (suggestion) => { picks.accept(suggestion); });
+    const { state, close } = view;
+    const text: FieldText = { accepted: undefined, base: '' };
 
-    let mode: Mode = CLOSED;
-    let suggestions: readonly Suggestion[] = [];
-    let highlighted = -1;
-    let acceptedValue: string | undefined;
-    // Text in the field when a submenu opened: only what is typed after it filters the submenu,
-    // and it is put back when the submenu is left
-    let submenuBase = '';
-    // Browsing the list by touch: the field let go of focus to hide a phone's
-    // keyboard, and the list stays open without it until it closes or the field is used again
-    let browsing = false;
-    // The option element of each suggestion (undefined for headings), by suggestion index
-    let optionElements: readonly (HTMLLIElement | undefined)[] = [];
-
-    const idPrefix = `${list.id}-${instanceCount}`;
-    let renderer: MenuList.MenuListRenderer | undefined;
-    // An opening that waits for the list's code, and whether that load is under way
-    let pendingOpen: (() => void) | undefined;
-    let waitingForList = false;
-    // Not needed for the first render, but ready long before the first list
-    loadMenuList().catch(() => { /* tried again when a list opens */ });
-
-    function pick(suggestion: Selectable, index: number): void {
-        highlighted = index;
-        accept(suggestion);
-        // A pick by pointer leaves no keyboard highlight behind: on the
-        // menu (or the submenu it opened) it would look like a second kind of "selected"
-        if (mode.kind !== 'closed') {
-            highlighted = -1;
-            renderHighlight();
-        }
-    }
-
-    /**
-     * The list's renderer, once its code has loaded
-     * @returns The renderer, or undefined until then
-     */
-    function getRenderer(): MenuList.MenuListRenderer | undefined {
-        renderer ??= createRenderer(list, idPrefix, pick);
-        return renderer;
-    }
-
-    /**
-     * Whether the list can open now. Until its code is in the list stays
-     * closed, so the keys act as for a closed list; the latest opening asked
-     * for runs once the code is in, if the field still has the focus and
-     * nothing closed the list meanwhile. A failed load is told in a toast and
-     * tried again at the next opening.
-     * @param open - The opening to run later
-     * @returns True to open now
-     */
-    function canOpen(open: () => void): boolean {
-        if (getRenderer()) { return true; }
-        pendingOpen = open;
-        if (waitingForList) { return false; }
-        waitingForList = true;
-        loadMenuList().then(() => {
-            waitingForList = false;
-            const replay = pendingOpen;
-            pendingOpen = undefined;
-            if (replay && document.activeElement === input) { replay(); }
-        }).catch((error: unknown) => {
-            waitingForList = false;
-            pendingOpen = undefined;
-            toastLoadFailure('the search menu')(error);
-        });
-        return false;
-    }
-
-    function renderHighlight(): void {
-        for (const [index, option] of optionElements.entries()) {
-            option?.setAttribute('aria-selected', String(index === highlighted));
-        }
-        const active = optionElements[highlighted];
-        if (active) {
-            input.setAttribute('aria-activedescendant', active.id);
-            active.scrollIntoView({ block: 'nearest' });
-        } else {
-            input.removeAttribute('aria-activedescendant');
-        }
-    }
-
-    function renderList(): void {
-        const rows = getRenderer();
-        if (!rows) { return; }
-        optionElements = rows.render(suggestions);
-        const isOpen = suggestions.length > 0;
-        const { isMenu, isGrid } = getListLayout(mode, suggestions, menu.rootLayout);
-        list.classList.toggle('hidden', !isOpen);
-        list.classList.toggle('search-suggestions--menu', isMenu);
-        list.classList.toggle('search-suggestions--grid', isGrid);
-        list.setAttribute('aria-label', isMenu ? 'Search options' : 'Item suggestions');
-        input.setAttribute('aria-expanded', String(isOpen));
-        if (isOpen) {
-            showBackdrop(dismiss);
-            fitAboveKeyboard(list);
-        } else {
-            hideBackdrop(dismiss);
-        }
-        renderHighlight();
-    }
-
-    /** Close the list and leave the field (also hides a phone's keyboard) */
-    function dismiss(): void {
-        close();
-        input.blur();
-    }
-
-    function show(next: Mode, entries: readonly Suggestion[], highlight = -1): void {
-        mode = entries.length > 0 ? next : CLOSED;
-        suggestions = entries;
-        highlighted = resolveHighlight(entries, highlight);
-        renderList();
-    }
-
-    function close(): void {
-        browsing = false;
-        pendingOpen = undefined;
-        show(CLOSED, []);
-    }
-
-    /** The list is about to open (not redraw): the menu may settle what it shows while open */
-    function opening(): void {
-        if (mode.kind === 'closed') { menu.onOpen?.(); }
-    }
-
-    function openRoot(highlight = -1): void {
-        if (!canOpen(() => { openRoot(highlight); })) { return; }
-        opening();
-        show({ kind: 'root' }, menu.getRootMenu(), highlight);
+    function openRoot(): void {
+        view.open(openRoot, { kind: 'root' }, () => menu.getRootMenu());
     }
 
     function submenuQuery(): string {
-        return getSubmenuQuery(input.value, submenuBase);
+        return getSubmenuQuery(input.value, text.base);
     }
 
     function submenuEntries(submenu: Submenu): readonly Suggestion[] {
@@ -223,39 +88,32 @@ export function createAutocomplete(
     }
 
     function openSubmenu(submenu: Submenu, highlight: number): void {
-        if (!canOpen(() => { openSubmenu(submenu, highlight); })) { return; }
-        opening();
-        show({ kind: 'submenu', submenu }, submenuEntries(submenu), highlight);
-    }
-
-    function showTyped(value: string, highlight = -1): void {
-        // Replayed from the text in the field then
-        if (!canOpen(update)) { return; }
-        opening();
-        show({ kind: 'typing' }, typedEntries(value), highlight);
+        view.open(() => { openSubmenu(submenu, highlight); }, { kind: 'submenu', submenu }, () => submenuEntries(submenu), highlight);
     }
 
     function update(): void {
         const value = input.value;
-        if (mode.kind === 'submenu') {
-            openSubmenu(mode.submenu, -1);
+        if (state.mode.kind === 'submenu') {
+            openSubmenu(state.mode.submenu, -1);
             return;
         }
-        if (value === acceptedValue) {
+        if (value === text.accepted) {
             close();
             return;
         }
-        acceptedValue = undefined;
+        text.accepted = undefined;
         if (!value.trim()) {
             // Clearing the text while a list is open brings back the menu
-            if (mode.kind === 'closed') { close(); } else { openRoot(); }
+            if (state.mode.kind === 'closed') { close(); } else { openRoot(); }
             return;
         }
-        showTyped(value);
+        // Replayed from the text in the field once the list's code is in
+        view.open(update, { kind: 'typing' }, () => typedEntries(value));
     }
 
     /** Redraw an open list (counts or rows changed), keeping the highlight on the same row */
     function refresh(): void {
+        const { mode } = state;
         let entries: readonly Suggestion[];
         switch (mode.kind) {
             case 'root': {
@@ -274,104 +132,10 @@ export function createAutocomplete(
                 return;
             }
         }
-        show(mode, entries, keepHighlight(suggestions, highlighted, entries));
+        view.show(mode, entries, keepHighlight(state.suggestions, state.highlighted, entries));
     }
 
-    function dispatchInput(): void {
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-
-    /** Clear the field after a pick that the typed text was only looking for */
-    function clearTypedText(): void {
-        acceptedValue = '';
-        input.value = '';
-        close();
-    }
-
-    function goBack(): void {
-        mode = { kind: 'root' };
-        if (input.value !== submenuBase) {
-            // Put back the search the submenu filter was typed after
-            input.value = submenuBase;
-            acceptedValue = undefined;
-            dispatchInput();
-        }
-        openRoot();
-    }
-
-    function acceptAction(action: ActionSuggestion): void {
-        // Stays open: a row that is not available can only be read
-        if (action.disabled) { return; }
-        if (action.keepOpen && mode.kind !== 'submenu') {
-            // Picked in place: the search text stays and narrows the counts
-            action.accept();
-            refresh();
-            return;
-        }
-        if (mode.kind === 'typing') {
-            // A shop found by its name: the text was only looking for it
-            clearTypedText();
-            action.accept();
-            dispatchInput();
-            menu.onCommit?.();
-            return;
-        }
-        const restore = mode.kind === 'submenu' && input.value !== submenuBase;
-        if (restore) {
-            input.value = submenuBase;
-            acceptedValue = submenuBase;
-        }
-        close();
-        action.accept();
-        if (restore) { dispatchInput(); }
-        menu.onCommit?.();
-    }
-
-    function accept(suggestion: Suggestion): void {
-        switch (suggestion.kind) {
-            case 'name': {
-                acceptedValue = suggestion.name;
-                input.value = suggestion.name;
-                close();
-                dispatchInput();
-                menu.onCommit?.();
-                return;
-            }
-            case 'recent': {
-                close();
-                suggestion.restore();
-                menu.onCommit?.();
-                return;
-            }
-            case 'action': {
-                acceptAction(suggestion.action);
-                return;
-            }
-            case 'toggle': {
-                // Ticked in place, keeping the search text, like a category
-                suggestion.toggle();
-                refresh();
-                return;
-            }
-            case 'submenu': {
-                submenuBase = input.value;
-                openSubmenu(suggestion.submenu, 1);
-                return;
-            }
-            case 'back': {
-                goBack();
-                return;
-            }
-            case 'heading': {
-                return;
-            }
-        }
-    }
-
-    function moveHighlight(step: 1 | -1): void {
-        highlighted = stepHighlight(suggestions, highlighted, step);
-        renderHighlight();
-    }
+    const picks = createMenuAccept({ input, menu, view, text, refresh, openRoot, openSubmenu });
 
     function openMenu(submenuId?: string): void {
         input.focus();
@@ -379,7 +143,7 @@ export function createAutocomplete(
             ? undefined
             : menu.getRootMenu().find(candidate => candidate.kind === 'submenu' && candidate.submenu.id === submenuId);
         if (entry?.kind === 'submenu') {
-            submenuBase = input.value;
+            text.base = input.value;
             openSubmenu(entry.submenu, 1);
             return;
         }
@@ -389,39 +153,23 @@ export function createAutocomplete(
     const handleMenuKeys = createMenuKeyHandler({
         input,
         menu,
-        moveHighlight,
-        accept,
-        close,
-        goBack,
+        view,
         refresh,
-        getMode: () => mode,
-        getSuggestions: () => suggestions,
-        getHighlighted: () => highlighted,
+        openRoot,
+        ...picks,
         getSubmenuQuery: submenuQuery,
-        openRoot: () => { openRoot(); },
     });
 
     function handleKeydown(event: KeyboardEvent): boolean {
         // Escape also drops an opening still waiting for the list's code
-        if (event.key === 'Escape') { pendingOpen = undefined; }
+        if (event.key === 'Escape') { view.cancelPendingOpen(); }
         return handleMenuKeys(event);
     }
 
     input.addEventListener('input', update);
-    input.addEventListener('blur', () => {
-        if (!browsing) { close(); }
-    });
-    input.addEventListener('focus', () => { browsing = false; });
-    // The first touch in an open list (a tap or a scroll) makes room for it: the field
-    // lets go of focus, which hides a phone's keyboard, and the list grows to fit
-    list.addEventListener('pointerdown', (event) => {
-        if (event.pointerType !== 'touch' || mode.kind === 'closed' || document.activeElement !== input) { return; }
-        browsing = true;
-        input.blur();
-    });
     // A click means browsing: show the menu (typing switches to suggestions)
     input.addEventListener('click', () => {
-        if (mode.kind === 'closed') { openRoot(); }
+        if (state.mode.kind === 'closed') { openRoot(); }
     });
 
     return { handleKeydown, close, openMenu, refresh };
