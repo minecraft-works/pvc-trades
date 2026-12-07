@@ -13,10 +13,10 @@ import type * as L from 'leaflet';
 import { html } from 'lit-html';
 
 import { renderToElement } from '../rendering/render.js';
-import type { Player } from '../types.js';
 import { leaflet } from './leaflet.js';
 import { getEdgeMarkerSize } from './map-math.js';
 import { getRadialLabelRotation, pickNamedRimMarkers, resolvePlayerLabelPositions, spreadAngles } from './player-labels.js';
+import type { Player } from './player-schema.js';
 
 /** Height of a player name label */
 const EDGE_LABEL_HEIGHT_PX = 15;
