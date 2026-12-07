@@ -174,7 +174,9 @@ Then('the shop should be marked as completed', async ({ page }) => {
 });
 
 Then('the dot should show a checkmark', async ({ page }) => {
-    await expect(page.locator(`${SELECTOR_COMPLETED_STOP} ${SELECTOR_TIMELINE_DOT}`).first()).toHaveText('✓');
+    const dot = page.locator(`${SELECTOR_COMPLETED_STOP} ${SELECTOR_TIMELINE_DOT}`).first();
+    await expect(dot).toHaveAttribute('aria-label', 'Mark incomplete');
+    await expect(dot.locator('svg')).toBeVisible();
 });
 
 Then('the shop should be unmarked', async ({ page }) => {
