@@ -90,7 +90,7 @@ src/
 ├── enchantments.ts      Pure: an item's real enchantments, their names, short labels and search text
 ├── tile-coords.ts       Pure tile coordinate maths (single source of truth)
 ├── valuation/           Pure: buildValuation, valuation-model.ts (restoreValuation), rates (currency graph; rate-calculator.ts: the exchange rates dialog's calculator, ADR-019), price graph and yardsticks (ADR-037), flips, item identity, market summary
-├── routing/             Pure: route optimisation (nearest neighbour + 2-opt), navigation helpers
+├── routing/             Pure: distances (route-distance.ts, initial), route optimisation (nearest neighbour + 2-opt) and navigation helpers (lazy)
 ├── interpolation/       Pure: player position spring-damper maths
 ├── polling/             Pure: createVisibilityPoller()
 ├── search/              Pure: query, text-match, enchant-match, trade-filter, sort-results, deviation (page lookup) and deviation-calculator (worker), shop-filter, lenses, biomes, scope, price-change, recent-searches, exclusion (`-term`), hidden-shops (+ hide-shop for lazy code), nearby (+ nearby-origin, lazy); search-sort.ts (DOM)
@@ -99,7 +99,7 @@ src/
 ├── rendering/           render.ts (lit helpers, Trusted Types default policy), icons.ts (line icons), trade table, virtual-list.ts (+ virtual-list-focus.ts: lazy roving tab stop and Home/End keys, ADR-007), toast, context menu
 ├── quick-search/        Field menus (menu-model.ts pure, menu-keys, autocomplete; lazy: field-menu + price-change-menu via lazy-field-menu.ts, menu-list, recent-menu, exclude-menu), scope pills (lazy, IDs in submenu-ids.ts), URL sync
 ├── dialogs/             openDialog(), Exchange rates and Flips dialogs (rates-flips-dialogs, each with its own header button; rates-panel: the calculator, an amount of one currency in every other; flips-panel), trade details, help (lazy; its legend is data in help-content.ts)
-├── cart/                Cart dialog, route and timeline, route copy (route-text.ts pure), removal undo (cart-restore.ts pure, cart-undo lazy), share links (share-*.ts, cart-share, import dialog)
+├── cart/                Cart dialog, shopping list (pure), route and timeline, route copy (route-text.ts pure), removal undo (cart-restore.ts pure, cart-undo lazy), share links (share-*.ts, cart-share, import dialog)
 ├── bulk/                Bulk buy and sell planner (ADR-041): pure bulk-item, bulk-rates, bulk-piles, bulk-plan (list of needs → plan), bulk-sell (amount → buyers), bulk-variants (the items a search names), bulk-summary and bulk-sell-summary (the dialog's texts), cheaper-cart (cart → cheaper swaps) and cheaper-cart-summary (the notice's texts); lazy dialog (opened from the search fields' bulk buttons), item picker, amount controls and plan views
 ├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy); flip alert text and identity (flip-alerts.ts pure, ADR-044), shared hidden-tab refresh
 ├── history/             Price history: client, pure trend and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)

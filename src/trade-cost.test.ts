@@ -4,7 +4,7 @@
 
 import { describe, expect, test } from 'vitest';
 
-import { aggregateShoppingList } from './routing/navigation-helpers.js';
+import { aggregateShoppingList } from './cart/shopping-list.js';
 import { filterTrade } from './search/trade-filter.js';
 import { createTrade, plainItem } from './test-fixtures.js';
 import { formatTradeCost, formatTradeCostNames, getCostDisplayInfo, getCostParts } from './trade-cost.js';
