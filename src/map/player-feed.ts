@@ -16,8 +16,7 @@
 import * as v from 'valibot';
 
 import { createVisibilityPoller, type VisibilityPoller, type VisibilitySource } from '../polling/visibility-poller.js';
-import type { Player } from '../types.js';
-import { PlayersDataSchema } from '../types.js';
+import { type Player, PlayersDataSchema } from './player-schema.js';
 import { fetchPlayers, PLAYER_FETCH_TIMEOUT_MS, PLAYERS_API_URL } from './players.js';
 
 /** Timing of the stream watchdogs */

@@ -6,12 +6,7 @@
  * @module app/navigation-handlers
  */
 
-import { getRemainingStops } from '../cart/cart-route.js';
-import {
-    computeRoute,
-    getAllCartStops,
-    syncNavProgressWithCart,
-} from '../cart/index.js';
+import { computeRoute, getAllCartStops, getRemainingStops, syncNavProgressWithCart } from '../cart/cart-route.js';
 import { createRouteTimeline } from '../cart/route-timeline.js';
 import { DIALOG_IDS } from '../constants.js';
 import type { LiveNavigationHandler, NavMapHandler, NavUpdatesHandler } from '../navigation/index.js';

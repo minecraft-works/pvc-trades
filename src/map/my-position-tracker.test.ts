@@ -4,9 +4,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { KnownPosition } from '../search/nearby.js';
-import type { Player } from '../types.js';
 import { createMyPositionTracker, decidePositionUpdate, findPlayerPosition } from './my-position-tracker.js';
 import type { PlayerFeed, PlayerListener } from './player-feed.js';
+import type { Player } from './player-schema.js';
 
 const THROTTLE = { updateMs: 5000, minMoveBlocks: 16 };
 

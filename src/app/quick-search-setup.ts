@@ -8,7 +8,7 @@
 import { DIALOG_IDS, SELECTORS } from '../constants.js';
 import type { Autocomplete } from '../quick-search/autocomplete.js';
 import { createAutocomplete } from '../quick-search/autocomplete.js';
-import type { FieldMenuDeps } from '../quick-search/field-menu.js';
+import type { FieldMenuDeps } from '../quick-search/field-menu-deps.js';
 import { createLazyFieldMenu, type FieldMenuModule } from '../quick-search/lazy-field-menu.js';
 import { onMenuVisibilityChange } from '../quick-search/menu-backdrop.js';
 import type { ScopePills } from '../quick-search/scope-pills.js';

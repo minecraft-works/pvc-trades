@@ -18,9 +18,9 @@ import { processTrade } from '../library.js';
 import { createDeviationCalculator } from '../search/deviation-calculator.js';
 import { getTradeKey } from '../trade-key.js';
 import type { MappingRule, Trade } from '../types.js';
-import { ShopDataSchema } from '../types.js';
 import { buildValuation } from '../valuation/valuation.js';
 import { toPriceTables } from '../valuation/valuation-model.js';
+import { ShopDataSchema } from './shop-data-schema.js';
 import type { PipelineResult } from './shop-worker-protocol.js';
 
 /**

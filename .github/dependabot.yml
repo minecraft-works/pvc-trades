@@ -12,6 +12,9 @@ updates:
       default-days: 3
       semver-major-days: 7
     open-pull-requests-limit: 10
+    ignore:
+      # Pinned to knip's oxc-parser version: `npm run lint:lockfile` says when to move it (ADR-025)
+      - dependency-name: "@oxc-parser/binding-wasm32-wasi"
     groups:
       # Group minor/patch updates to reduce PR noise
       dev-dependencies:

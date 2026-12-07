@@ -13,20 +13,18 @@
  * @module quick-search/menu-keys
  */
 
-import type { FieldMenu, Mode, Suggestion } from './menu-model.js';
+import type { FieldMenu, Suggestion } from './menu-model.js';
+import type { MenuView } from './menu-view.js';
 
 /** State and actions of the menu the keys work on */
 export interface MenuKeyContext {
     readonly input: HTMLInputElement;
     readonly menu: FieldMenu;
-    readonly getMode: () => Mode;
-    readonly getSuggestions: () => readonly Suggestion[];
-    readonly getHighlighted: () => number;
-    readonly moveHighlight: (step: 1 | -1) => void;
+    /** The open list: what it shows, its highlight, closing it */
+    readonly view: MenuView;
     /** Text typed since the submenu opened */
     readonly getSubmenuQuery: () => string;
     readonly accept: (suggestion: Suggestion) => void;
-    readonly close: () => void;
     /** Leave a submenu for the menu */
     readonly goBack: () => void;
     readonly openRoot: () => void;
@@ -39,14 +37,14 @@ export interface MenuKeyContext {
  * @returns Handler that returns true if the event was fully handled
  */
 export function createMenuKeyHandler(context: MenuKeyContext): (event: KeyboardEvent) => boolean {
-    const { input, menu, getMode, getSuggestions, getHighlighted, moveHighlight, getSubmenuQuery, accept, close, goBack, openRoot, refresh } = context;
+    const { input, menu, view: { state, moveHighlight, close }, getSubmenuQuery, accept, goBack, openRoot, refresh } = context;
 
     function highlightedRow(): Suggestion | undefined {
-        return getSuggestions()[getHighlighted()];
+        return state.suggestions[state.highlighted];
     }
 
     function handleBackspace(event: KeyboardEvent): boolean {
-        const inSubmenu = getMode().kind === 'submenu';
+        const inSubmenu = state.mode.kind === 'submenu';
         if (inSubmenu && getSubmenuQuery() === '') {
             event.preventDefault();
             goBack();
@@ -86,7 +84,7 @@ export function createMenuKeyHandler(context: MenuKeyContext): (event: KeyboardE
      * @returns True if the menu went back
      */
     function leaveSubmenu(event: KeyboardEvent): boolean {
-        if (getMode().kind !== 'submenu' || getSubmenuQuery()) { return false; }
+        if (state.mode.kind !== 'submenu' || getSubmenuQuery()) { return false; }
         event.preventDefault();
         goBack();
         return true;
@@ -130,8 +128,8 @@ export function createMenuKeyHandler(context: MenuKeyContext): (event: KeyboardE
      */
     function moveOrLeave(event: KeyboardEvent): boolean {
         const down = event.key === 'ArrowDown';
-        const hasNames = getSuggestions().some(suggestion => suggestion.kind === 'name');
-        if (down && getHighlighted() === -1 && getMode().kind === 'typing' && !hasNames) {
+        const hasNames = state.suggestions.some(suggestion => suggestion.kind === 'name');
+        if (down && state.highlighted === -1 && state.mode.kind === 'typing' && !hasNames) {
             close();
             return false;
         }
@@ -147,7 +145,7 @@ export function createMenuKeyHandler(context: MenuKeyContext): (event: KeyboardE
      * @returns True if the field should not handle Esc itself
      */
     function closeOnEscape(event: KeyboardEvent): boolean {
-        const kind = getMode().kind;
+        const kind = state.mode.kind;
         if (kind === 'submenu') {
             event.preventDefault();
             goBack();
@@ -208,11 +206,11 @@ export function createMenuKeyHandler(context: MenuKeyContext): (event: KeyboardE
         if (event.isComposing) { return false; }
         if (event.key === 'ArrowDown' && event.altKey) {
             event.preventDefault();
-            if (getMode().kind === 'closed') { openRoot(); }
+            if (state.mode.kind === 'closed') { openRoot(); }
             return true;
         }
         if (event.key === 'Backspace') { return handleBackspace(event); }
-        if (getSuggestions().length === 0) { return false; }
+        if (state.suggestions.length === 0) { return false; }
         return handleListKey(event);
     };
 }

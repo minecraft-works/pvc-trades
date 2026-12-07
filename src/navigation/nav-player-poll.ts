@@ -10,9 +10,10 @@
 import { SELECTORS } from '../constants.js';
 import { debugInterpolation, debugNavigation, debugPlayerPoll } from '../debug.js';
 import type { PlayerFeed } from '../map/player-feed.js';
+import type { Player } from '../map/player-schema.js';
 import { fetchPlayers, getPlayerWorld } from '../map/players.js';
 import { hasPositionMoved } from '../routing/navigation-helpers.js';
-import type { Player, RouteStop } from '../types.js';
+import type { RouteStop } from '../types.js';
 import type { NavState } from './nav-state.js';
 
 /** The player moved this far (blocks) since the last update: optimise the route again */
