@@ -76,6 +76,7 @@ src/
 ├── app/                 Feature wiring sharing one App object (app.ts): *-setup.ts, lazy loaders, load-once.ts
 ├── library.ts           Pure: trade processing (mapping rules, shulker contents, location)
 ├── chest-space.ts       Pure: full chests deduced from stock, isTradable() (ADR-038)
+├── identical-trades.ts  Pure: merges the trades a shop lists twice, when the feed fully describes them (ADR-045)
 ├── trade-key.ts         Pure: getTradeKey(), the stable identity of a trade
 ├── trade-cost.ts        Pure: cost parts and text
 ├── trade-share.ts       Pure: coordinates, chat sentence, advert text for selected trades
@@ -277,6 +278,11 @@ Rules:
   payment. Its trades carry `chestFull`; they stay listed (row struck through) but
   anything that counts prices (valuation, history, flips, alerts, Deals,
   Best per item) uses `isTradable()` or skips them, never `stock > 0` alone.
+- **Identical trades** (ADR-045): a trade one shop lists more than once is
+  merged into one in the pipeline (`mergeIdenticalRecipes()`, highest stock,
+  never the sum), but only when the feed fully describes its items
+  (`isFullyDescribed()`): potions, written books, map art, enchanted books
+  without enchantments and the like keep a row each.
 - **Hidden shops** (ADR-042) are a personal view (`hiddenShopsStore`, loaded
   on demand): the search, price alerts, flips, bulk buy and sell plans and the
   cheaper cart leave them out through
@@ -379,7 +385,7 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
     rates, 024 admin shops, 029 price history, 030 watchlist alerts, 032 shop
     data worker, 034 new trades in the last 24 hours, 035 watchlist drop
     alerts, 037 price graph and Deal % across currencies, 038 full chests,
-    044 flip alert
+    044 flip alert, 045 identical trades in one shop
   - Search and UI: 007 virtual scrolling and grid keyboard access, 023 lenses
     and scopes, 031 share links, 036 dialog shell, 041 bulk buy and sell planner and
     cheaper cart, 042 exclusions and hidden shops, 043 Nearby filter,

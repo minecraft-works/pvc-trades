@@ -55,7 +55,10 @@ Before anything else, `setupTelemetry()` installs the error buffer and
    `data-loader/shop-fetch.ts`).
 3. **Worker pipeline** (ADR-032). The response body goes to a module worker
    (`data-loader/shop-data.worker.ts`, started when the loader is created).
-   `shop-pipeline.ts` parses and validates the payload, turns each recipe into
+   `shop-pipeline.ts` parses and validates the payload, merges the trades a
+   shop lists more than once into one (`mergeIdenticalRecipes()`,
+   `identical-trades.ts`, ADR-045: highest stock, only items the feed fully
+   describes), turns each recipe into
    a `Trade` (`processTrade()`, `library.ts`), marks the trades of a shop
    whose chest is full (`isChestFull()`, `chest-space.ts`, ADR-038), computes its key
    (`getTradeKey()`), builds the valuation and every trade's deviation. The
