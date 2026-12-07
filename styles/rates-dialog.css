@@ -8,223 +8,177 @@
     --rates-touch: 44px;
 }
 
-/* --- Rates: the unit chips, "In Diamond · Emerald · Netherite ingot" --- */
+/* --- Rates: the question, "[1] [Diamond] is worth"; 16px+ so iOS does not zoom --- */
 
-.rates-units {
-    display: flex;
+.calc-question {
+    display: grid;
+    grid-template-columns: 5em minmax(0, 1fr) auto;
     align-items: center;
     gap: 8px;
-    margin-bottom: 10px;
 }
 
-.rates-units-label {
-    color: var(--color-text-muted);
-    font-size: 0.75rem;
-}
-
-.rates-unit-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-}
-
-/* The bulk planner's chips */
-.rates-unit {
-    min-height: 34px;
-    padding: 0 12px;
-    border: 1px solid var(--color-border);
-    border-radius: 999px;
-    background: none;
-    color: var(--color-text);
-    font-size: 0.8rem;
-    white-space: nowrap;
-    cursor: pointer;
-}
-
-.rates-unit:hover {
-    background: var(--color-bg-hover);
-}
-
-.rates-unit[aria-checked="true"] {
-    border-color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
-    color: var(--color-accent);
+.calc-question .dialog-input {
+    height: 48px;
+    font-size: max(16px, 1.05rem);
     font-weight: 600;
 }
 
-/* --- Rates: every currency in the chosen unit --- */
-
-/* Fixed columns: long names end in an ellipsis, the numbers keep their room */
-.rates-table {
-    width: 100%;
-    table-layout: fixed;
-    border-collapse: collapse;
-    font-variant-numeric: tabular-nums;
-}
-
-.rates-table th,
-.rates-table td {
-    padding: 6px 2px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.rates-table thead th {
-    padding-top: 2px;
-    border-bottom: 1px solid var(--color-border);
-    color: var(--color-text-muted);
-    font-size: 0.68rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-}
-
-.rates-table thead th[title] {
-    text-decoration: underline dotted;
-    text-underline-offset: 3px;
-    cursor: help;
-}
-
-.rates-name {
-    font-weight: 400;
-    text-align: left;
-}
-
-.rates-num {
-    width: 6.5em;
-    text-align: right;
-}
-
-.rates-table tbody .rates-num {
-    font-size: 0.9rem;
-    font-weight: 600;
-}
-
-/* Sell is what you get: a step quieter than what you pay */
-.rates-table tbody .rates-num:last-child {
-    color: var(--color-text-muted);
-}
-
-/* The unit's own row (1 = 1) only marks where it sits among the others */
-.rates-table tbody tr[data-unit] > :is(th, .rates-num) {
-    color: var(--color-text-dimmed);
-    font-weight: 400;
-}
-
-/* An estimate: lighter, in italics, explained in its tooltip */
-.rates-table tr[data-estimate] .rates-num {
-    color: var(--color-text-subtle);
-    font-style: italic;
-    font-weight: 400;
-    cursor: help;
-}
-
-/* The server's own currencies (coins, certificates) under the core ones */
-.rates-other tr:first-child > * {
-    padding-top: 10px;
-    border-top: 1px solid var(--color-border);
-}
-
-/* --- Rates: converter --- */
-
-.rates-converter {
-    margin-top: 18px;
-}
-
-/* Amount, from, swap, to on one line; touch sized, 16px so iOS does not zoom */
-.converter-line {
-    display: grid;
-    grid-template-columns: 4.5em minmax(0, 1fr) var(--rates-touch) minmax(0, 1fr);
-    align-items: center;
-    gap: 6px;
-}
-
-.converter-line .dialog-input {
-    height: var(--rates-touch);
-    font-size: max(16px, 1rem);
-}
-
-.converter-amount {
+.calc-amount {
     appearance: textfield;
+    text-align: right;
     font-variant-numeric: tabular-nums;
 }
 
-.converter-amount::-webkit-outer-spin-button,
-.converter-amount::-webkit-inner-spin-button {
+.calc-amount::-webkit-outer-spin-button,
+.calc-amount::-webkit-inner-spin-button {
     appearance: none;
     margin: 0;
 }
 
-.converter-select {
+.calc-source {
     padding-right: 4px;
     text-overflow: ellipsis;
     cursor: pointer;
 }
 
-.icon-button.converter-swap {
-    width: var(--rates-touch);
-    height: var(--rates-touch);
-}
-
-.converter-swap svg {
-    width: 18px;
-    height: 18px;
-}
-
-.converter-result {
-    margin: 8px 0 0;
-    overflow-wrap: anywhere;
+.calc-worth {
     color: var(--color-text-muted);
-    font-variant-numeric: tabular-nums;
+    font-size: 0.95rem;
+    white-space: nowrap;
 }
 
-.converter-result strong {
+/* --- Rates: Buying · Selling, and what the chosen side means --- */
+
+.calc-sides {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 12px 0;
+}
+
+.calc-segments {
+    display: inline-flex;
+    flex-shrink: 0;
+    padding: 2px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-bg);
+}
+
+.calc-segment {
+    min-width: 5.5em;
+    min-height: 40px;
+    padding: 0 14px;
+    border: none;
+    border-radius: 999px;
+    background: none;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.calc-segment:hover {
     color: var(--color-text);
-    font-size: 1rem;
+}
+
+.calc-segment[aria-checked="true"] {
+    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+    color: var(--color-accent);
     font-weight: 600;
 }
 
-.converter-side {
-    text-decoration: underline dotted;
-    text-underline-offset: 3px;
-    cursor: help;
+.calc-segment:focus-visible {
+    outline-offset: -2px;
 }
 
-.converter-dot {
-    margin: 0 4px;
-    color: var(--color-text-dimmed);
+/* Beside the switch, wrapping in its own room, so a long source name never moves the list */
+.calc-hint {
+    flex: 1 1 0;
+    min-width: 0;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    line-height: 1.25;
+    text-wrap: balance;
 }
 
-.converter-result[data-estimate] strong {
-    color: var(--color-text-subtle);
-    font-style: italic;
+/* --- Rates: every other currency, one big number each; a tap makes it the source --- */
+
+.calc-row {
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: var(--rates-touch);
+    padding: 4px 12px;
+    border: none;
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.calc-row:hover {
+    background: var(--color-bg-hover);
+}
+
+.calc-row:focus-visible {
+    outline-offset: -2px;
+}
+
+.calc-name {
+    flex: 1 1 auto;
+    min-width: 6.5em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.calc-value {
+    flex: 0 1 auto;
+    min-width: 0;
+    font-size: 1.1rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* "1 per 72 Diamond": the other way round, a step quieter than an amount;
+   a long source name goes under the number rather than off the row */
+.calc-row[data-kind="ratio"] .calc-value {
+    color: var(--color-text-muted);
+    font-size: 0.95rem;
+    font-weight: 500;
+    white-space: normal;
+}
+
+.calc-number,
+.calc-unit {
+    white-space: nowrap;
+}
+
+.calc-unit {
+    font-size: 0.8rem;
     font-weight: 400;
 }
 
-/* A phone: from over to, the swap beside both (turned to swap up and down) */
-@media (width <= 480px) {
-    .converter-line {
-        grid-template-areas:
-            "amount from swap"
-            ". to swap";
-        grid-template-columns: 4.5em minmax(0, 1fr) var(--rates-touch);
-    }
+/* An estimate: lighter, in italics, explained in its tooltip */
+.calc-row[data-estimate] .calc-value {
+    color: var(--color-text-subtle);
+    font-style: italic;
+    font-weight: 400;
+    cursor: help;
+}
 
-    .converter-amount {
-        grid-area: amount;
-    }
+/* No shops on this side: the row stays, muted, at the end of its group */
+.calc-row[data-kind="none"] > * {
+    color: var(--color-text-dimmed);
+    font-weight: 400;
+}
 
-    #converter-from-select {
-        grid-area: from;
-    }
-
-    #converter-to-select {
-        grid-area: to;
-    }
-
-    .converter-swap {
-        grid-area: swap;
-        transform: rotate(90deg);
-    }
+/* The server's own currencies (coins, certificates) under the core ones */
+.calc-other {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--color-border);
 }
