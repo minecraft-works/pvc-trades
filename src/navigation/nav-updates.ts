@@ -11,7 +11,6 @@
 
 import { html, type TemplateResult } from 'lit-html';
 
-import { NAVIGATION } from '../constants.js';
 import { formatQuantity, getResultTitle } from '../formatting.js';
 import { getWorldId } from '../map/worlds.js';
 import { icon } from '../rendering/icons.js';
@@ -22,6 +21,16 @@ import type { RouteStop } from '../types.js';
 import { createNavPlayerMarker, type NavPlayerMarker, type NavPlayerMarkerDeps } from './nav-player-marker.js';
 import { createNavRouteLayers, type NavRouteLayers, type NavRouteLayersDeps } from './nav-route-layers.js';
 import type { NavState } from './nav-state.js';
+
+/** Navigation-related thresholds and timing */
+const NAVIGATION = {
+    /** Distance in blocks to auto-complete a shop stop */
+    ARRIVAL_THRESHOLD: 8,
+    /** Distance in blocks to show nearby shop tooltip */
+    NEARBY_THRESHOLD: 100,
+    /** Distance in blocks to trigger route recalculation */
+    RECALCULATION_THRESHOLD: 10,
+} as const;
 
 // ============================================================================
 // Dependencies and handler interface

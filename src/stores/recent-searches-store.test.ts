@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { RECENT_SEARCHES, STORAGE_KEYS } from '../constants.js';
+import { STORAGE_KEYS } from '../constants.js';
+import { RECENT_SEARCHES } from '../search/recent-searches.js';
 import { EMPTY_SCOPE } from '../search/scope.js';
 import { RecentSearchesStore } from './recent-searches-store.js';
 
