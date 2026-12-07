@@ -94,7 +94,10 @@ Before anything else, `setupTelemetry()` installs the error buffer and
    rebuild the currency graph from them with `restoreValuation()`
    (`valuation/valuation-model.ts`, once per data load:
    `app/restored-valuation.ts`) when they open. So the price graph, the
-   calculator and the currency graph never load in the initial bundle.
+   calculator and the currency graph never load in the initial bundle. The
+   exchange rates dialog is itself a calculator: `calculateEquivalents()`
+   (`valuation/rate-calculator.ts`) turns an amount of one currency into
+   every other, on the Buying or the Selling side of the graph.
 5. **First render.** `search-sort` filters and sorts, and `trade-renderer` renders
    the rows into the virtual list (ADR-007; an ARIA grid with
    `aria-rowcount`/`aria-rowindex`, the header is row 1). The search callback
