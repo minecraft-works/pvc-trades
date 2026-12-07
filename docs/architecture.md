@@ -157,7 +157,8 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   cannot be found by enchantment.
 - The search scope (lenses, biomes, shop/owner, trade filters and the price change, ADR-023) is
   chosen from each field's menu (`quick-search/`: `menu-model.ts` is the pure
-  model, `menu-listbox.ts`, `menu-list.ts` and `menu-keys.ts` the DOM and keys,
+  model, `menu-listbox.ts`, `menu-list.ts`, `menu-view.ts` and `menu-keys.ts`
+  the DOM, open list and keys, `menu-accept.ts` what a pick does,
   `autocomplete.ts` the combobox, `field-menu.ts` the offers, built from
   sections: `filter-menu.ts`, `biome-menu.ts`, `shop-menu.ts`), shown as pills
   (`scope-pills.ts`) and held by `searchScopeStore`. Lenses and biomes match
