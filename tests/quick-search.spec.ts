@@ -200,6 +200,8 @@ test.describe('Trade filters', () => {
 
             await page.locator(WANT).click();
             await expect(page.locator(WANT_MENU)).toBeVisible();
+            // Its last row loads on demand and makes the menu taller: measure the whole menu
+            await expect(page.locator(`${WANT_MENU} .search-suggestion-submenu`, { hasText: 'Exclude categories' })).toBeVisible();
             const row = await page.evaluate((menuSelector) => {
                 const menuBottom = document.querySelector(menuSelector)?.getBoundingClientRect().bottom ?? 0;
                 const box = [...document.querySelectorAll('.trade-row')]
