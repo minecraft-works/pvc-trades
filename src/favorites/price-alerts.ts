@@ -60,7 +60,8 @@ function toOffer(trade: Readonly<Trade>): CheapestOffer | undefined {
     const stock = getRealStock(trade);
     // Two-item costs and mixed shulker boxes have no price per unit
     const pair = getPairPrice(trade);
-    if (!pair || trade.chestFull === true || (stock !== undefined && stock <= 0)) { return undefined; }
+    // A renamed item (dirt named "Diamond") is not the watched item, whatever its name
+    if (!pair || trade.chestFull === true || (stock !== undefined && stock <= 0) || trade.resultTypeName !== undefined) { return undefined; }
     return {
         key: getPairKey(trade.resultName, pair.costName),
         itemName: trade.resultName,

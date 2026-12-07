@@ -12,7 +12,7 @@
 import { html, nothing, render } from 'lit-html';
 
 import { CSS_CLASSES } from '../constants.js';
-import { formatQuantity } from '../formatting.js';
+import { formatQuantity, getResultTitle } from '../formatting.js';
 import { getElement } from '../rendering/dom.js';
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
@@ -70,7 +70,7 @@ export function createCartDialogHandler(): CartDialogHandler {
         const onRemove = (): void => {
             useCartUndo((undo) => { undo.removeLine(trade, renderCartDialog); });
         };
-        const item = formatQuantity(trade.resultAmount, trade.resultName);
+        const item = formatQuantity(trade.resultAmount, getResultTitle(trade));
         render(html`
             <span class="cart-item-info">
                 <strong>${item}</strong>${getEnchantBadge(trade.enchantments)}

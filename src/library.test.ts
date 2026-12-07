@@ -4,10 +4,12 @@
 
 import { describe, expect, test } from 'vitest';
 
+import { getResultTitle } from './formatting.js';
 import { applyMapping, enchantsMatch, isTradable, parseLocation, processTrade } from './library.js';
 import { filterTrade } from './search/trade-filter.js';
 import { bundleRecipe, createTrade, namedBoxRecipe } from './test-fixtures.js';
 import { formatTradeCost } from './trade-cost.js';
+import { getTradeKey } from './trade-key.js';
 import type { Item, MappingRule, Recipe, Shop } from './types.js';
 
 const EMERALD = 'EMERALD';
@@ -246,4 +248,36 @@ describe('processTrade', () => {
             expect(filterTrade(paidWithArt, '', '"galaxy"')).toBeDefined();
         });
     });
+
+    describe('renamed items', () => {
+        const shop: Shop = { location: '100, 64, -200', world: MINECRAFT_OVERWORLD, recipes: [] };
+        const fake = processTrade(dirtNamed(DIAMOND_TITLE), shop, []);
+
+        test('show as their type with the seller name, though the trade key keeps the name', () => {
+            expect(getResultTitle(fake)).toBe('Dirt “Diamond”');
+            expect(fake).toMatchObject({ resultName: DIAMOND_TITLE, resultTypeName: 'Dirt', resultLabel: DIAMOND_TITLE });
+            expect(getTradeKey(fake)).toBe('100,64,-200,overworld,Diamond,Emerald|1:10');
+        });
+
+        test('are found by their name and by their type', () => {
+            expect(filterTrade(fake, 'diamond', '')).toBeDefined();
+            expect(filterTrade(fake, 'dirt', '')).toBeDefined();
+        });
+
+        test('a name that only repeats the type, or a currency\'s name, is no renaming', () => {
+            expect(getResultTitle(processTrade(dirtNamed('dirt'), shop, []))).toBe('Dirt');
+            const coin = processTrade({ ...dirtNamed('BB Coin'), resultItem: { type: 'END_CRYSTAL', name: 'BB Coin', amount: 1 } }, shop, []);
+            expect(coin.resultTypeName).toBeUndefined();
+            expect(getResultTitle(coin)).toBe('Bb coin');
+        });
+    });
 });
+
+/**
+ * A recipe selling one dirt renamed by the seller for 10 emeralds
+ * @param name - The dirt's name
+ * @returns The recipe
+ */
+function dirtNamed(name: string): Recipe {
+    return { resultItem: { name, type: 'DIRT', amount: 1 }, item1: { type: EMERALD, name: '', amount: 10 }, stock: 5 };
+}

@@ -7,6 +7,7 @@
 
 import { html, type TemplateResult } from 'lit-html';
 
+import { getResultTitle } from '../formatting.js';
 import { replaceContent } from '../rendering/render.js';
 import { getCostParts } from '../trade-cost.js';
 import type { Trade } from '../types.js';
@@ -53,7 +54,7 @@ function shopLabel(trade: Trade): string {
  */
 function buildLeg(verb: 'Buy' | 'Sell', leg: FlipLeg, index: number): TemplateResult {
     const cost = getCostParts(leg.trade)[0] ?? { amount: leg.trade.item1.amount, name: leg.trade.costName };
-    const result = { amount: leg.trade.resultAmount, name: leg.trade.resultName };
+    const result = { amount: leg.trade.resultAmount, name: getResultTitle(leg.trade) };
     // Buying: the shop gives the item for currency; selling: the shop gives currency for the item
     const [items, currency] = verb === 'Buy' ? [result, cost] : [cost, result];
     const rate = `${formatNumber(items.amount)} for ${formatNumber(currency.amount)} ${currency.name}`;
@@ -68,7 +69,7 @@ function buildLeg(verb: 'Buy' | 'Sell', leg: FlipLeg, index: number): TemplateRe
 }
 
 function buildCard(flip: Flip, index: number, inCart: boolean): TemplateResult {
-    const item = flip.buy.trade.resultName;
+    const item = getResultTitle(flip.buy.trade);
     const profit = formatFlipProfit(flip);
     return html`<li class="flip-card">
         <div class="flip-head">

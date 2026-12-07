@@ -8,7 +8,7 @@
  */
 
 import { ZOOM_HEIGHT } from '../constants.js';
-import { formatQuantity } from '../formatting.js';
+import { formatQuantity, getResultTitle } from '../formatting.js';
 import { type RouteStop,type ShoppingList, type Trade } from '../types.js';
 import { describeItemStack } from '../valuation/item-identity.js';
 import { calculateRouteDistance } from './route-optimizer.js';
@@ -42,7 +42,8 @@ export function aggregateShoppingList(cartItems: readonly { readonly trade: Read
 
         // Aggregate gains
         const gainAmount = trade.resultAmount * quantity;
-        gains.set(trade.resultName, (gains.get(trade.resultName) ?? 0) + gainAmount);
+        const gain = getResultTitle(trade);
+        gains.set(gain, (gains.get(gain) ?? 0) + gainAmount);
     }
 
     return { costs, gains };
@@ -112,7 +113,7 @@ export function buildMarkerContent(isCompleted: boolean, index: number, isNether
  */
 export function buildStopTooltip(stop: Readonly<RouteStop>, isCompleted: boolean): string {
     let text = stop.cartItem
-        ? formatQuantity(stop.cartItem.quantity, stop.cartItem.trade.resultName)
+        ? formatQuantity(stop.cartItem.quantity, getResultTitle(stop.cartItem.trade))
         : 'Stop';
 
     if (isCompleted) {

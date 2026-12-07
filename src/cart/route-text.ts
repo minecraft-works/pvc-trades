@@ -7,7 +7,7 @@
  */
 
 import { MINECRAFT_CHAT_MAX_LENGTH, WORLDS } from '../constants.js';
-import { formatQuantity } from '../formatting.js';
+import { formatQuantity, getResultTitle } from '../formatting.js';
 import { isNether } from '../map/worlds.js';
 import { describeLocation } from '../trade-share.js';
 import type { Trade } from '../types.js';
@@ -16,7 +16,7 @@ import type { Trade } from '../types.js';
 export interface RouteTextStop {
     /** How many times the trade is bought */
     readonly quantity: number;
-    readonly trade: Readonly<Pick<Trade, 'resultName' | 'shopName' | 'shopOwner' | 'x' | 'y' | 'z' | 'world'>>;
+    readonly trade: Readonly<Pick<Trade, 'resultName' | 'resultTypeName' | 'resultLabel' | 'shopName' | 'shopOwner' | 'x' | 'y' | 'z' | 'world'>>;
 }
 
 /** A route as one chat message */
@@ -40,7 +40,7 @@ function describeChatStop(stop: RouteTextStop, number: number): string {
     const { trade } = stop;
     const seller = trade.shopOwner ?? trade.shopName;
     const from = seller ? ` from ${seller}` : '';
-    return `${number}) ${formatQuantity(stop.quantity, trade.resultName)}${from} at ${describeLocation(trade)}`;
+    return `${number}) ${formatQuantity(stop.quantity, getResultTitle(trade))}${from} at ${describeLocation(trade)}`;
 }
 
 /**
@@ -103,7 +103,7 @@ export function formatRouteCoordinates(stops: readonly RouteTextStop[]): string 
         const { shopName, shopOwner } = stop.trade;
         const shop = shopName && shopOwner ? `${shopName} (${shopOwner})` : shopName ?? shopOwner;
         const label = shop ? ` — ${shop}` : '';
-        return `${index + 1}. ${formatQuantity(stop.quantity, stop.trade.resultName)}${label}: ${describeStopCoordinates(stop.trade)}`;
+        return `${index + 1}. ${formatQuantity(stop.quantity, getResultTitle(stop.trade))}${label}: ${describeStopCoordinates(stop.trade)}`;
     }).join('\n');
 }
 

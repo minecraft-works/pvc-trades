@@ -12,7 +12,7 @@
 import { html, type TemplateResult } from 'lit-html';
 
 import { NAVIGATION } from '../constants.js';
-import { formatQuantity } from '../formatting.js';
+import { formatQuantity, getResultTitle } from '../formatting.js';
 import { getWorldId } from '../map/worlds.js';
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
@@ -64,7 +64,7 @@ function buildStopDistance(
         playerPos.x, playerPos.z, playerPos.world,
         stop.x, stop.z, stop.world,
     );
-    const itemName = stop.cartItem?.trade.resultName ?? 'Next stop';
+    const itemName = stop.cartItem ? getResultTitle(stop.cartItem.trade) : 'Next stop';
     const quantity = stop.cartItem?.quantity ?? 1;
     const distanceText = Math.round(distance).toLocaleString();
     const worldIndicator = isNetherShop ? '🔥 ' : '';

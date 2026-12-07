@@ -54,6 +54,8 @@ describe('describeBulkItem', () => {
             .toEqual({ name: 'Diamond', enchantments: undefined, enchantmentsTitle: undefined });
         expect(describeBulkItem({ name: 'Shulker box', type: 'SHULKER_BOX', stack: 'stack:box' }, [{ resultName: 'Shulker box', resultLabel: 'mending', enchantments: [] }]).name)
             .toBe('Shulker box “mending”');
+        expect(describeBulkItem({ name: 'Dirt “Diamond”', type: 'DIRT', stack: 'stack:dirt' }, [{ resultName: 'Diamond', resultTypeName: 'Dirt', resultLabel: 'Diamond', enchantments: [] }]).name)
+            .toBe('Dirt “Diamond”');
     });
 });
 

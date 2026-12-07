@@ -6,7 +6,7 @@
  */
 
 import { PRICE_GRAPH } from '../constants.js';
-import { currencyDisplayName, formatAmount } from '../formatting.js';
+import { currencyDisplayName, formatAmount, getResultTitle } from '../formatting.js';
 import { isEstimate } from '../search/deviation.js';
 import type { DeviationResult } from '../search/index.js';
 import { favoritesStore } from '../stores/index.js';
@@ -41,7 +41,7 @@ function getDeviationClass(isGood?: boolean): string {
  */
 function getYardstickTitle(t: Trade, yardstick: DealYardstick): string {
     const cheaper = yardstick.gap >= PRICE_GRAPH.MUCH_CHEAPER_GAP ? 'much cheaper' : 'cheaper';
-    return `${t.resultName} is ${cheaper} in ${currencyDisplayName(yardstick.currency)} shops: about ${formatAmount(yardstick.value)} em each. This offer: ${formatAmount(yardstick.offerValue)} em each.`;
+    return `${getResultTitle(t)} is ${cheaper} in ${currencyDisplayName(yardstick.currency)} shops: about ${formatAmount(yardstick.value)} em each. This offer: ${formatAmount(yardstick.offerValue)} em each.`;
 }
 
 /**
@@ -67,11 +67,12 @@ function getPriceDisplay(t: Trade, deviation: DeviationResult | undefined): Deal
         return { devClass: 'no-data', devText: '—', dealTitle: 'Not enough independent shops to judge this price' };
     }
     const estimate = isEstimate(deviation);
-    let dealTitle = `Compared with other shops selling ${t.resultName} for ${formatTradeCostNames(t)}`;
+    const item = getResultTitle(t);
+    let dealTitle = `Compared with other shops selling ${item} for ${formatTradeCostNames(t)}`;
     if (deviation.yardstick) {
         dealTitle = `${getYardstickTitle(t, deviation.yardstick)}${estimate ? ' Estimate: few shops, so not used for deals or alerts.' : ''}`;
     } else if (estimate) {
-        dealTitle = `Estimate: few shops sell ${t.resultName} for ${formatTradeCostNames(t)}, so this also uses prices in related markets. Not used for deals or alerts.`;
+        dealTitle = `Estimate: few shops sell ${item} for ${formatTradeCostNames(t)}, so this also uses prices in related markets. Not used for deals or alerts.`;
     }
     const estimateClass = estimate ? ' deal-estimate' : '';
     return { devClass: `${getDeviationClass(deviation.isGood)}${estimateClass}`, devText: deviation.text, dealTitle };
