@@ -39,7 +39,7 @@ icons. Script URL sinks appeared too: registering the service worker
 | `base` | `base.css` (reset, custom properties, reduced motion) |
 | `leaflet` | Leaflet's own CSS (bundled, no CDN) |
 | `layout` | `search.css`, `trade-table.css` |
-| `dialogs` | `dialog.css` (the shared dialog shell), `cart-and-route.css`, `rates-dialog.css`, `map-dialog.css`, `navigation-dialog.css` |
+| `dialogs` | `dialog.css` and `dialog-controls.css` (the shared dialog shell and controls, ADR-036), `cart-and-route.css`, `rates-dialog.css`, `map-dialog.css`, `navigation-dialog.css` |
 | `components` | `quick-search.css`, `flips.css` (`dashboard.css` until the dashboard was removed, ADR-034) |
 | `mobile` | `mobile.css` |
 | `overlays` | `trade-details.css`, `favorites.css`, `toast.css` (`privacy.css` until the privacy dialog was removed, ADR-028) |
