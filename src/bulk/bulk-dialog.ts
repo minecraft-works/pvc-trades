@@ -423,7 +423,7 @@ export function createBulkDialog(deps: BulkDialogDeps): BulkDialog {
     }
 
     function open(request: BulkRequest): void {
-        const same = state !== undefined && state.mode === request.mode && sameVariants(state.variants, request.variants);
+        const same = state?.mode === request.mode && sameVariants(state.variants, request.variants);
         state = same && state ? state : { ...request, index: 0, payout: undefined, amount: '1', unit: unitFor(request.variants[0]?.item), announcement: '' };
         if (!same) { payoutsExpanded = false; }
         state.announcement = '';
