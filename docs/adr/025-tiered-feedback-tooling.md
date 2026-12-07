@@ -151,3 +151,21 @@ and implements all 53 type-aware typescript-eslint rules this project enables.
   them on in `eslint.config.js`, a rule filter skips the rest). Every entry
   point goes through `run-oxlint.ts` (lint, check, check:fast, both hooks), so
   each rule is still checked once per run; CI runs them in oxlint as before.
+- Smart App Control can also refuse oxc-parser's native binding
+  (`@oxc-parser/binding-win32-x64-msvc`, a `.node` file), which knip parses
+  with. oxc-parser's napi-rs loader (`src-js/bindings.js`) then tries its
+  WebAssembly builds by itself (`NAPI_RS_FORCE_WASI=true` would prefer them
+  everywhere; `=1` no longer does anything), and the one usable from Node,
+  `@oxc-parser/binding-wasm32-wasi`, is a devDependency (~2 MB plus
+  `@emnapi/*` 2.0 alphas; no `os`/`cpu` fields, so it installs everywhere,
+  and the native binding still wins where it loads, as in CI). Same parser,
+  same knip results, a little slower. `scripts/run-knip.ts` (the `knip`
+  scripts) recognises the block (on Windows, outside CI: `ERR_DLOPEN_FAILED`
+  with Application Control's message, `scripts/oxc-parser-blocked.ts`), says
+  so in one line and hides Node's WASI `ExperimentalWarning`; otherwise it
+  just runs knip. A WebAssembly build of another release may not match the
+  parser, so the binding is pinned to exactly the installed oxc-parser
+  version: `npm run lint:lockfile` (`scripts/check-wasm-binding.ts`) fails
+  on any drift with the `npm install -D -E` command to run, and Dependabot
+  ignores the binding, so a knip upgrade that moves oxc-parser fails until
+  the binding follows.
