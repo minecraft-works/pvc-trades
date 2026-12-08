@@ -34,6 +34,7 @@ valuation. All of it is validated with the schemas in `types.ts`. On
 |---------|--------------|
 | `npm run dev` | Dev server at http://localhost:5173/pvc-trades/ |
 | `npm run dev:players` | Dev server that also serves the players Worker (and its stream) locally |
+| `npm run dev:sync` | Dev server that also runs the sync Worker (HTTP and WebSocket, in memory on Node's SQLite) and points `syncUrl` at it: try device sync with two browser profiles |
 | `npm run fetch-data` | Download live shop data to `public/data.json` (gitignored) |
 | `npm test` | Unit tests (Vitest: src, tools, workers, scripts) |
 | `npm run typecheck` | Incremental TypeScript 7 `tsc` (`@typescript/native`, ~1 s warm) over src, tests, features, scripts, tools, workers, plus `src/pwa/tsconfig.json` (service worker) |

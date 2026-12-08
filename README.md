@@ -79,6 +79,7 @@ npm install
 
 ```bash
 npm run dev          # Dev server at http://localhost:5173/pvc-trades/
+npm run dev:sync     # Same, with a local sync server: open it in two browser profiles to try Sync
 npm run fetch-data   # Download live shop data to public/data.json (used on localhost)
 npm test             # Unit tests
 npm run check:fast   # Quick gate: typecheck, unit tests, oxlint, CSS/HTML lint
