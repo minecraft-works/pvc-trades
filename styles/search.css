@@ -41,12 +41,7 @@
     min-width: 30px;
 }
 
-/* Help comes first, a little apart from the actions after it */
-.search-actions #open-help {
-    margin-right: 6px;
-}
-
-/* Between exploring the market (map, rates, flips) and your own data (sync, watchlist, cart) */
+/* Between the groups: help, exploring the market (map, rates, flips), your own data (sync, watchlist, cart) */
 .search-actions-divider {
     align-self: center;
     width: 1px;
