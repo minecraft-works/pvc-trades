@@ -6,13 +6,13 @@
 import { expect, test } from './helpers/global-setup';
 import { type LeafletWindow,MOBILE_VIEWPORT, setupMockRoutes, showAllTrades, VIEWPORT, waitForAppReady, waitForShopMap } from './helpers/layout-fixtures';
 
-/** The header buttons and the dialogs they open, each without a tab bar */
+/** The header buttons and the dialogs they open, each without a tab bar; Flips is wider on a desktop for its steps (ADR-036) */
 const RATES_AND_FLIPS = [
-    { button: '#open-rates', dialog: '#rates-dialog', heading: 'Exchange Rates' },
-    { button: '#open-flips', dialog: '#flips-dialog', heading: 'Flips' },
+    { button: '#open-rates', dialog: '#rates-dialog', heading: 'Exchange Rates', width: 460 },
+    { button: '#open-flips', dialog: '#flips-dialog', heading: 'Flips', width: 640 },
 ] as const;
 
-for (const { button, dialog: selector, heading } of RATES_AND_FLIPS) {
+for (const { button, dialog: selector, heading, width } of RATES_AND_FLIPS) {
     test.describe(`CSS Layout - ${heading} Dialog`, () => {
         test.beforeEach(async ({ page }) => {
             await setupMockRoutes(page);
@@ -34,7 +34,7 @@ for (const { button, dialog: selector, heading } of RATES_AND_FLIPS) {
             await expect(dialog.locator('[role="tablist"], .dialog-tabs')).toHaveCount(0);
         });
 
-        test('has the dialog shell styling, 460px wide', async ({ page }) => {
+        test(`has the dialog shell styling, ${String(width)}px wide on a desktop and the screen's width on a phone`, async ({ page }) => {
             await page.click(button);
             const dialog = page.locator(selector);
             await expect(dialog).toBeVisible();
@@ -45,7 +45,10 @@ for (const { button, dialog: selector, heading } of RATES_AND_FLIPS) {
             });
             expect(style.position).toBe('fixed');
             expect(style.borderRadius).not.toBe('0px');
-            expect(Math.abs(style.width - 460)).toBeLessThanOrEqual(2);
+            expect(Math.abs(style.width - width)).toBeLessThanOrEqual(2);
+
+            await page.setViewportSize(MOBILE_VIEWPORT);
+            await expect.poll(() => dialog.evaluate(element => element.getBoundingClientRect().width)).toBeCloseTo(MOBILE_VIEWPORT.width - 20, 0);
         });
 
         test('closes when pressing Escape, and with its close button', async ({ page }) => {
