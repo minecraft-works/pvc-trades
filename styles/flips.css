@@ -103,6 +103,18 @@
     color: var(--color-text-muted);
 }
 
+/* "×3": the same deal at three pairs of shops, shown once (valuation/flip-groups.ts) */
+.flip-count {
+    padding: 0 6px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+    background: var(--color-bg-tertiary);
+    border-radius: 999px;
+    cursor: help;
+}
+
 .flip-steps {
     display: grid;
     gap: 6px;
