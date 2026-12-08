@@ -16,25 +16,15 @@ export interface HelpItem {
     readonly name?: string;
     /** What it means, in a few words */
     readonly caption: string;
-    /** The longer story: a tooltip, and read by screen readers after the caption */
+    /** The longer story: shown under the row when it is tapped, and its tooltip */
     readonly more?: string;
-    /** In the sample row: the column header above the cell */
+    /** In the sample row: the column header, a muted line under the caption */
     readonly heading?: string;
-    /** A number (a Deal %, a stock, a distance): aligned to the end of the sample column, like in the table */
-    readonly numeric?: boolean;
 }
 
-/**
- * How a group is drawn: `row` the annotated sample row, `chips` a grid of
- * sample and caption, `actions` a single line ("Click: map · Right-click: menu")
- */
-export type HelpLayout = 'row' | 'chips' | 'actions';
-
-/** A group of items in a tab */
+/** A group of items in a tab: a heading over a list of rows */
 export interface HelpGroup {
-    /** Its heading; without one it goes on from the group before */
-    readonly title?: string;
-    readonly layout: HelpLayout;
+    readonly title: string;
     readonly items: readonly HelpItem[];
 }
 
@@ -42,7 +32,8 @@ export interface HelpGroup {
 export interface HelpTab {
     readonly id: string;
     readonly label: string;
-    readonly groups: readonly HelpGroup[];
+    /** Its groups in two columns on a wide screen, one after the other on a phone */
+    readonly columns: readonly (readonly HelpGroup[])[];
     /** One short line at the bottom, e.g. where to find more */
     readonly note?: string;
 }
