@@ -53,8 +53,9 @@ the checklist.
 
 - The map, navigation and results map dialogs keep their own round,
   full-map layout.
-- Flips keeps its cards: both legs share one grid so verb, rate, uses and
-  shop line up, which a single row cannot do. Its shop names, like the wiki
+- Flips keeps its cards: each tells one trip in two numbered steps (what
+  to buy where, then where to sell it) with their totals on the right,
+  which a single row cannot do. Its shop names, like the wiki
   links in Item Details, are text links inside the content, not 44px
   targets (WCAG 2.5.8's inline exception); every button is.
 - The cheaper cart's review rows keep their grid (the item over its
