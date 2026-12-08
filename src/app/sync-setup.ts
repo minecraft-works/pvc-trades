@@ -1,6 +1,6 @@
 /**
  * Device sync (ADR-045): only what must run at startup, kept small (ADR-021).
- * The Sync button appears once the config names a sync server; a paired
+ * The Sync button appears as soon as the config names a sync server; a paired
  * device resumes syncing after the first data load; a `#pair=<code>` link is
  * taken out of the address at once (so no history entry keeps it) and opens
  * the dialog to join. Everything else is one lazy chunk (`app/sync-lazy.ts`).
@@ -10,7 +10,7 @@
 
 import { STORAGE_KEYS } from '../constants.js';
 import { toastLoadFailure } from '../rendering/toast.js';
-import { getConfig } from '../stores/index.js';
+import { configStore, getConfig } from '../stores/config-store.js';
 import type { App } from './app.js';
 import { loadOnce } from './load-once.js';
 
@@ -55,17 +55,18 @@ export function setupSync(app: App): void {
         pendingCode = code;
         if (getConfig().syncUrl !== undefined) { openSync(app); }
     });
-    document.querySelector('#open-sync')?.addEventListener('click', () => { openSync(app); });
+    const button = document.querySelector('#open-sync');
+    button?.addEventListener('click', () => { openSync(app); });
+    // With the config, not the shop data: the other header buttons are there from the start
+    configStore.onLoad(() => { button?.classList.toggle('hidden', getConfig().syncUrl === undefined); });
 }
 
 /**
- * After the first data load: show the Sync button when a sync server is configured,
- * resume syncing on a paired device, and open a pairing link
+ * After the first data load (which the cart needs): resume syncing on a paired device, and open a pairing link
  * @param app - The app's handlers
  */
 export function startSync(app: App): void {
     if (getConfig().syncUrl === undefined) { return; }
-    document.querySelector('#open-sync')?.classList.remove('hidden');
     if (pendingCode !== undefined) {
         openSync(app);
         return;
