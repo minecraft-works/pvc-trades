@@ -185,6 +185,9 @@ Rules:
   header's `title` in `rendering/table-header.ts`); draw the sample with the
   app's own classes (helpers in `dialogs/help-samples.ts`) and put any longer
   explanation in `more` (tooltip and screen-reader text), never a paragraph.
+  Samples sit in one sample column per tab column, so captions line up (on a
+  phone, one x per tab); a number sample is `numeric` (end-aligned, as in the
+  table).
 - Poll with `createVisibilityPoller()`: it pauses while the page is hidden,
   never overlaps polls and aborts slow ones. No `setInterval` for network.
 - Load what the first render does not need on demand (ADR-021): wrap the
