@@ -28,6 +28,9 @@ const DEALS_FILTER = TRADE_FILTERS.find(spec => spec.key === 'dealsOnly');
 const FILTER_SHORTCUTS = TRADE_FILTERS.map((spec, index) => `Alt+${String(index + 1)} ${spec.label}`).join(', ');
 const PRICE_DROP: PriceChange = { direction: 'down', window: '24h' };
 const NEARBY_RADII = `${formatRadius(NEARBY.RADII[0])} to ${formatRadius(NEARBY.RADII.at(-1) ?? NEARBY.MAX_RADIUS)}`;
+/** What the Deal % compares with; a mouse can also hover the % for its details (a tooltip, so not on a touch screen) */
+const DEAL_MORE = `Against the median of other shops selling the item for the same currency; when another currency is at least ×${String(PRICE_GRAPH.MIN_SWITCH_GAP)} cheaper for it, against that one.`;
+const SORT_MORE = 'a header to sort, again to reverse, once more to stop. The table starts with the best deals first.';
 const NEARBY_MORE = `Only shops within ${NEARBY_RADII} blocks of spawn, or of you (type your player name there). Dist then measures from there too.`;
 
 /** The sample row's item and cost names, as the table draws them */
@@ -47,14 +50,14 @@ const SAMPLE_ROW: HelpGroup = {
         { heading: '# Cost', sample: html`${cell('cost-amt', '7')}${cell('cost-name', COST_NAME)}`, caption: 'What you pay', more: 'Per trade' },
         {
             heading: 'Deal', sample: cell('dev good-deal', '−40%'), caption: 'vs. usual price',
-            more: `Against the median of other shops selling the item for the same currency; when another currency is at least ×${String(PRICE_GRAPH.MIN_SWITCH_GAP)} cheaper for it, against that one. Hover a % for details.`,
+            more: { mouse: `${DEAL_MORE} Hover a % for details.`, touch: DEAL_MORE },
         },
         { heading: 'Stock', sample: cell('stock in-stock', '2'), caption: 'Left to buy' },
         {
             heading: 'Dist', sample: cell('coord distance', '636'), caption: 'Blocks away',
             more: 'Overworld blocks from spawn (0, 0), or from you while Nearby measures from you. Nether coordinates count ×8; End shops from the End\'s 0, 0.',
         },
-        { sample: rowButton('add-to-cart-btn', '+'), name: 'Plus', caption: 'Add to cart', more: 'Or + on a focused row. Right-click removes one.' },
+        { sample: rowButton('add-to-cart-btn', '+'), name: 'Plus', caption: 'Add to cart', more: { mouse: 'Or + on a focused row. Right-click removes one.', touch: 'The cart\'s − removes one.' } },
     ],
 };
 
@@ -82,25 +85,28 @@ const SYMBOLS: HelpGroup = {
         },
         {
             sample: html`<span class="trend-icon trend-down">▼12%</span><span class="trend-icon trend-up">▲3%</span>`, name: 'Down and up arrows',
-            caption: 'Price moved', more: 'The cheapest price fell or rose in the last hour. Click for its history.',
+            caption: 'Price moved', more: { mouse: 'The cheapest price fell or rose in the last hour. Click for its history.', touch: 'The cheapest price fell or rose in the last hour. Tap for its history.' },
         },
         { sample: html`<span class="help-new-row">Item</span>`, name: 'Tinted row', caption: 'New (24 h)', more: 'New in the last 24 hours' },
         { sample: rowButton('favorite-star active', '★'), name: 'Lit star', caption: 'Watched', more: 'An alert when its price drops' },
-        { sample: rowButton('add-to-cart-btn in-cart', '+', 2), name: 'Badge 2', caption: 'Twice in the cart', more: 'Right-click removes one' },
+        { sample: rowButton('add-to-cart-btn in-cart', '+', 2), name: 'Badge 2', caption: 'Twice in the cart', more: { mouse: 'Right-click removes one', touch: 'The cart\'s − removes one' } },
     ],
 };
 
 const CLICKS: HelpGroup = {
-    title: 'Clicks',
+    title: { mouse: 'Clicks', touch: 'Taps' },
     items: [
-        { sample: 'Click', caption: 'Shop on the map', more: 'Show the shop on the map' },
+        { sample: { mouse: 'Click', touch: 'Tap' }, caption: 'Shop on the map', more: 'Show the shop on the map' },
         {
-            sample: 'Right-click', caption: 'Row menu',
+            sample: { mouse: 'Right-click', touch: 'Long press' }, caption: 'Row menu',
             more: 'Long press on a phone. Copy the location, a chat message or an advert; open the wiki; find shops buying or selling an item.',
         },
-        { sample: 'Ctrl-click', caption: 'Select rows', more: 'Select several rows; the menu then acts on all' },
-        { sample: 'Shift-click', caption: 'Select a range', more: 'Select a range of rows' },
-        { sample: 'Click a header', caption: 'Sort', more: 'Click a header to sort, again to reverse, once more to stop. The table starts with the best deals first.' },
+        { sample: 'Ctrl-click', caption: 'Select rows', mouseOnly: true, more: 'Select several rows; the menu then acts on all' },
+        { sample: 'Shift-click', caption: 'Select a range', mouseOnly: true, more: 'Select a range of rows' },
+        {
+            sample: { mouse: 'Click a header', touch: 'Tap a header' }, caption: 'Sort',
+            more: { mouse: `Click ${SORT_MORE}`, touch: `Tap ${SORT_MORE}` },
+        },
     ],
 };
 
@@ -154,13 +160,13 @@ const PILLS: HelpGroup = {
         { sample: pill('who', 'by', 'Steve'), caption: 'One owner\'s shops', more: 'Buying menu › Browse by: a shop, an owner or the admin shops' },
         { sample: pill('how', undefined, DEALS_FILTER?.label ?? 'Deals'), caption: 'A filter', more: `Filters: ${FILTER_SHORTCUTS}` },
         { sample: pill('how', undefined, priceChangePillLabel(PRICE_DROP)), caption: 'Price fell', more: describePriceChange(PRICE_DROP) },
-        { sample: 'Click', caption: 'Change a pill' },
+        { sample: { mouse: 'Click', touch: 'Tap' }, caption: 'Change a pill' },
         { sample: '✕', name: 'Its ✕', caption: 'Remove a pill' },
     ],
 };
 
 const MENU: HelpGroup = {
-    title: 'Menu: click a field',
+    title: { mouse: 'Menu: click a field', touch: 'Menu: tap a field' },
     items: [
         { sample: menuEntry('Recent'), caption: 'Your last searches', more: 'On top of both menus; the ✕ or Delete forgets one' },
         { sample: menuEntry(DEALS_FILTER?.menuLabel ?? 'Deals'), caption: 'Filters', more: `Buying menu: ${FILTER_SHORTCUTS}, and price changes` },
@@ -186,7 +192,7 @@ const BUTTONS: HelpGroup = {
         },
         {
             sample: muted(MAP_ICON), name: 'Map button', caption: 'Map of these results',
-            more: `By the search: the first ${String(RESULTS_MAP.MAX_SHOPS)} shops, coloured by their best Deal %: green below market, orange above. Close shops share a dot with their count: click it to zoom in. With Nearby on, its circle shows too.`,
+            more: `By the search: the first ${String(RESULTS_MAP.MAX_SHOPS)} shops, coloured by their best Deal %: green below market, orange above. Close shops share a dot with their count: click or tap it to zoom in. With Nearby on, its circle shows too.`,
         },
         {
             sample: muted(icon('scale')), name: 'Scale button', caption: 'Rates',

@@ -189,7 +189,10 @@ Rules:
   `more`, never a paragraph: its row becomes a button with a chevron that
   shows it under the row when tapped (and its tooltip). Captions start at
   one x and samples end at one x per column; two columns of lists on a wide
-  panel (`HelpTab.columns`), one on a phone.
+  panel (`HelpTab.columns`), one on a phone. Words that differ by pointer
+  are `{ mouse, touch }` ("Click"/"Tap", "Right-click"/"Long press"; the
+  touch text leaves out hover-only tips), shown by `(pointer: coarse)`; an
+  item only a mouse can do (Ctrl-click) is `mouseOnly`.
 - Poll with `createVisibilityPoller()`: it pauses while the page is hidden,
   never overlaps polls and aborts slow ones. No `setInterval` for network.
 - Load what the first render does not need on demand (ADR-021): wrap the

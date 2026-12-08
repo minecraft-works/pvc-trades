@@ -8,23 +8,34 @@
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
+/** Words that differ by pointer: what a mouse does, and what a finger does on a touch screen */
+export interface ByPointer {
+    readonly mouse: string;
+    readonly touch: string;
+}
+
+/** Text that reads the same for every pointer, or differs by pointer */
+export type HelpText = string | ByPointer;
+
 /** One thing the help explains: a symbol, control, search or key, and what it means */
 export interface HelpItem {
     /** The symbol, drawn as it appears in the app */
-    readonly sample: TemplateResult | string;
+    readonly sample: TemplateResult | HelpText;
     /** Read by screen readers instead of the sample, for samples that are icons, colours or symbols */
     readonly name?: string;
     /** What it means, in a few words */
     readonly caption: string;
-    /** The longer story: shown under the row when it is tapped, and its tooltip */
-    readonly more?: string;
+    /** The longer story: shown under the row when it is tapped, and (the mouse's words) its tooltip */
+    readonly more?: HelpText;
     /** In the sample row: the column header, a muted line under the caption */
     readonly heading?: string;
+    /** Only a mouse or keyboard can do it (Ctrl-click): left out on a touch screen */
+    readonly mouseOnly?: boolean;
 }
 
 /** A group of items in a tab: a heading over a list of rows */
 export interface HelpGroup {
-    readonly title: string;
+    readonly title: HelpText;
     readonly items: readonly HelpItem[];
 }
 
@@ -137,4 +148,31 @@ export function menuEntry(label: string, submenu = false): TemplateResult {
  */
 export function muted(content: TemplateResult | string): TemplateResult {
     return html`<span class="help-icon">${content}</span>`;
+}
+
+/**
+ * Whether a sample or text differs by pointer
+ * @param value - Sample or text
+ * @returns Whether it has mouse and touch words
+ */
+export function isByPointer(value: TemplateResult | HelpText): value is ByPointer {
+    return typeof value === 'object' && 'mouse' in value;
+}
+
+/**
+ * Text for the pointer in hand: with a mouse the mouse's words, on a touch screen (pointer: coarse) the finger's
+ * @param text - Help text
+ * @returns The text, or both in spans that CSS shows by pointer
+ */
+export function pointerText(text: HelpText): TemplateResult | string {
+    return isByPointer(text) ? html`<span class="help-mouse">${text.mouse}</span><span class="help-touch">${text.touch}</span>` : text;
+}
+
+/**
+ * The mouse's words, for a tooltip (a touch screen shows none)
+ * @param text - Help text
+ * @returns The text
+ */
+export function mouseText(text: HelpText): string {
+    return isByPointer(text) ? text.mouse : text;
 }

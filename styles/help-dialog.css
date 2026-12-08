@@ -153,6 +153,23 @@
     margin-top: 16px;
 }
 
+/* Words for the pointer in hand: a mouse clicks, a finger taps or long-presses;
+   what only a mouse or keyboard can do (Ctrl-click) is left out on touch */
+.help-touch {
+    display: none;
+}
+
+@media (pointer: coarse) {
+    .help-mouse,
+    .help-item--mouse {
+        display: none;
+    }
+
+    .help-touch {
+        display: inline;
+    }
+}
+
 /* --- The samples --- */
 
 /* The row's ★ and + fill their cell */

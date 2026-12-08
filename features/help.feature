@@ -16,6 +16,7 @@ Feature: Help and legend
     And the help should explain "Chest full" with a struck-through row
     And the help's deal samples should have the colours of good and bad deals
     And the help should tell more about "Estimate" in a tooltip
+    And the help's "Clicks" section should read "Shop on the map: Click, Row menu: Right-click, Select rows: Ctrl-click, Select a range: Shift-click, Sort: Click a header"
 
   @help
   Scenario: The other tabs explain the search and the keys
@@ -83,6 +84,15 @@ Feature: Help and legend
     When I tap the "Estimate" help row
     Then the "Estimate" help row should tell no more
     And the help should not ask to hover
+
+  @help @touch
+  Scenario: On a touch screen the help says tap and long press, and leaves out what needs a mouse
+    When I view the dialog on a phone 390 pixels wide
+    And I open the help
+    Then the help's "Taps" section should read "Shop on the map: Tap, Row menu: Long press, Sort: Tap a header"
+    When I tap the "vs. usual price" help row
+    Then the "vs. usual price" help row should tell more
+    And the "vs. usual price" help row's explanation should not say "Hover"
 
   @help @layout
   Scenario Outline: On a phone the <tab> tab reads as a legend: captions on the left, samples on the right

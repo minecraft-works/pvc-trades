@@ -17,7 +17,7 @@ import { svgIcon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
 import { openDialog } from './dialog-utilities.js';
 import { HELP_TABS } from './help-content.js';
-import type { HelpGroup, HelpItem, HelpTab } from './help-samples.js';
+import { type HelpGroup, type HelpItem, type HelpTab, isByPointer, mouseText, pointerText } from './help-samples.js';
 
 let rendered = false;
 
@@ -30,9 +30,10 @@ const CHEVRON = svgIcon('M4 6l4 4 4-4');
  * @returns The sample
  */
 function sampleTemplate(item: HelpItem): TemplateResult | string {
+    const sample = isByPointer(item.sample) ? pointerText(item.sample) : item.sample;
     return item.name === undefined
-        ? item.sample
-        : html`<span aria-hidden="true">${item.sample}</span><span class="visually-hidden">${item.name}</span>`;
+        ? sample
+        : html`<span aria-hidden="true">${sample}</span><span class="visually-hidden">${item.name}</span>`;
 }
 
 /**
@@ -55,12 +56,13 @@ function rowContent(item: HelpItem): TemplateResult {
  * @returns A list item
  */
 function rowTemplate(item: HelpItem, id: string): TemplateResult {
+    const itemClass = item.mouseOnly === true ? 'help-item--mouse' : '';
     if (item.more === undefined) {
-        return html`<li class="help-item"><div class="dialog-row help-entry">${rowContent(item)}</div></li>`;
+        return html`<li class="help-item ${itemClass}"><div class="dialog-row help-entry">${rowContent(item)}</div></li>`;
     }
-    return html`<li class="help-item">
-        <button type="button" class="dialog-row help-entry" aria-expanded="false" aria-controls=${id} title=${item.more}>${rowContent(item)}</button>
-        <p id=${id} class="help-more" hidden>${item.more}</p>
+    return html`<li class="help-item ${itemClass}">
+        <button type="button" class="dialog-row help-entry" aria-expanded="false" aria-controls=${id} title=${mouseText(item.more)}>${rowContent(item)}</button>
+        <p id=${id} class="help-more" hidden>${pointerText(item.more)}</p>
     </li>`;
 }
 
@@ -72,7 +74,7 @@ function rowTemplate(item: HelpItem, id: string): TemplateResult {
  */
 function sectionTemplate(group: HelpGroup, id: string): TemplateResult {
     return html`<section class="help-section" aria-labelledby=${id}>
-        <h3 id=${id} class="dialog-section-title">${group.title}</h3>
+        <h3 id=${id} class="dialog-section-title">${pointerText(group.title)}</h3>
         <ul class="dialog-rows help-list">${group.items.map((item, index) => rowTemplate(item, `${id}-more-${String(index)}`))}</ul>
     </section>`;
 }
