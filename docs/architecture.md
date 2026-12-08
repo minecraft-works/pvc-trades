@@ -551,7 +551,7 @@ everything else loads on demand (ADR-021):
 | `bulk-trade-dialog` (bulk planner, buying and selling, its wiring and the items a search names, ADR-041) | The bulk button of the Buying or Paying field |
 | `cheaper-cart` (cheaper cart notice and the planner, ADR-041) | Opening the cart dialog |
 | `trade-details`, `favorites-dialog`, `trade-context-menu-view` | Prefetched after the first load |
-| `help-dialog` (Table, Search and Keys tabs of samples with short captions; content in `dialogs/help-content.ts`) | Pointer or focus on the help button, or its click |
+| `help-dialog` (Table, Search and Keys tabs, each a legend of short captions and their samples; content in `dialogs/help-content.ts`) | Pointer or focus on the help button, or its click |
 | `price-history-view` | With the trade details, when `historyUrl` is set |
 | `history-lazy` (trend arrows, new trades) | After the first load, when `historyUrl` is set |
 | `toast-view` | First toast |
