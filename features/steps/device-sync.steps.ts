@@ -153,6 +153,8 @@ When('I confirm joining on my phone', async ({ phone }) => {
 
 When('I open the pairing link on my phone', async ({ phone, syncServer }) => {
     await openWithSync(phone, syncServer, `#pair=${syncServer.lastCode.replace('-', '')}`);
+    // The link opens the dialog itself after the first data load; clicking Sync before then races it
+    await expect(phone.locator(SYNC_DIALOG)).toBeVisible();
 });
 
 When('I watch {string} on my phone', async ({ phone }, item: string) => {
