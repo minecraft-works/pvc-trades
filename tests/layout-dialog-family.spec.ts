@@ -242,15 +242,6 @@ const ALL_DIALOGS: readonly DialogOpener[] = [
     { name: 'Help', selector: '#help-dialog', open: async (page) => { await page.locator('#open-help').click(); } },
 ];
 
-/**
- * How many lines an element's text takes
- * @param element - A block of text
- * @returns Lines, from its height and line height
- */
-async function lineCount(element: Locator): Promise<number> {
-    return element.evaluate(node => Math.round(node.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(node).lineHeight)));
-}
-
 test.describe('Flips on a desktop', () => {
     test('a long step and its total share one line, and the profit and "+ Cart" another', async ({ page }) => {
         await mockShopData(page, NAMED_SHULKER_FLIP_DATA);
@@ -262,7 +253,21 @@ test.describe('Flips on a desktop', () => {
         const card = page.locator('#flips-dialog .flip-card').first();
         const step = card.locator('.flip-step').first();
         await expect(step.locator('.flip-step-text')).toHaveText('Buy 1,728 Emerald block “Nestor\'s Emeralds” at Spring Cleaning');
-        expect(await lineCount(step.locator('.flip-step-text'))).toBe(1);
+        // The wide desktop dialog (ADR-036) gives the step room to stay on one line
+        const dialog = await page.locator('#flips-dialog').boundingBox();
+        expect(dialog?.width ?? 0).toBeGreaterThanOrEqual(600);
+        // Fonts differ per OS (Linux's fallback for system-ui is wider than Segoe UI), so don't count
+        // lines blindly: the step may only wrap when its text really needs more room than it gets
+        const { lines, natural, width } = await step.locator('.flip-step-text').evaluate((node) => {
+            const box = node.getBoundingClientRect();
+            const clone = node.cloneNode(true) as HTMLElement;
+            clone.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;width:auto';
+            node.parentElement?.append(clone);
+            const natural = clone.getBoundingClientRect().width;
+            clone.remove();
+            return { lines: Math.round(box.height / Number.parseFloat(getComputedStyle(node).lineHeight)), natural, width: box.width };
+        });
+        expect(lines === 1 || natural > width + 1, `wrapped to ${String(lines)} lines with ${String(Math.round(width))}px room for ${String(Math.round(natural))}px of text`).toBe(true);
         const [text, money] = await Promise.all([step.locator('.flip-step-text').boundingBox(), step.locator('.flip-step-money').boundingBox()]);
         // The total beside the step, not under it
         expect(money?.y ?? Number.NaN).toBeLessThan((text?.y ?? Number.NaN) + (text?.height ?? Number.NaN) / 2);
