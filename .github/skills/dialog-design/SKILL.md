@@ -13,7 +13,9 @@ the checklist.
 
 ## Checklist
 
-1. **Open** it with `openDialog()`; never `showModal()`.
+1. **Open** it with `openDialog()`; never `showModal()`. Popups contain
+   their scroll; the page is locked while a modal is open (dialog.css): a
+   scrolling part other than `.dialog-body` gets `overscroll-behavior: contain`.
 2. **Frame**: `<dialog class="app-dialog">` with `--dialog-width` in its own
    stylesheet. A list (rows that come and go) adds `.app-dialog--tall`, as
    does a long dialog whose tabs must not resize it (help); a form or
