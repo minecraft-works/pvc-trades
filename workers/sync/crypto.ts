@@ -24,13 +24,16 @@ export function randomBase64Url(byteCount: number): string {
     return btoa(String.fromCodePoint(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 }
 
+/** A random byte's top 5 bits pick one of the alphabet's 32 characters, each equally likely */
+const BITS_DROPPED = 3;
+
 /**
- * A random pairing code. 256 is a multiple of the alphabet's 32 characters, so each is equally likely.
+ * A random pairing code
  * @returns 8 characters of {@link PAIRING_ALPHABET} (40 bits)
  */
 export function randomPairingCode(): string {
     const bytes = crypto.getRandomValues(new Uint8Array(SYNC_LIMITS.PAIRING_CODE_LENGTH));
-    return [...bytes].map(byte => PAIRING_ALPHABET[byte % PAIRING_ALPHABET.length] ?? '0').join('');
+    return [...bytes].map(byte => PAIRING_ALPHABET.charAt(byte >>> BITS_DROPPED)).join('');
 }
 
 /**
