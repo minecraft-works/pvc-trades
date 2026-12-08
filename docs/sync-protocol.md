@@ -1,0 +1,134 @@
+# Device sync protocol, version 1
+
+The contract between the sync Worker (`workers/sync`, `pvc-sync`), the web app
+and the PVC Trades game mod (a separate Fabric project). Why it works this way:
+[ADR-045](adr/045-device-sync.md). The schemas are in
+[`src/sync/sync-protocol.ts`](../src/sync/sync-protocol.ts); every message and
+value has an example in [`sync-protocol/examples/`](sync-protocol/examples/),
+which the unit tests validate. The mod's tests should read the same files.
+
+**Compatibility:** the server keeps accepting version 1 (`"v": 1` in `hello`).
+A change that would break a version 1 client gets a new version. Clients must
+ignore fields and message types they don't know.
+
+Base URL: `https://pvc-sync.minecraft-works.workers.dev`. Every answer is
+`Cache-Control: no-store`. Browsers from other origins are refused; the mod
+sends no `Origin` header.
+
+## Pairing the mod
+
+1. The player opens Sync in the web app and clicks **Add a device**: it shows
+   an 8-character code such as `ABCD-EFGH` (Crockford base32: no I, L, O or
+   U; case, spaces and dashes don't matter; O, I and L read as 0, 1 and 1).
+   It works once, for five minutes.
+2. The player types `/pvctrades pair ABCD-EFGH` in the game. This is a client
+   command: it is never sent to the game server.
+3. The mod sends `POST /pairing/claim` with
+   [`{ "code", "name", "kind": "mod" }`](sync-protocol/examples/http-register.json)
+   and gets [`{ "token", "deviceId" }`](sync-protocol/examples/http-credentials.json)
+   (201). It stores the token in its config directory; it is the only
+   credential. 404 `unknown-code`: wrong, used or expired. 429: too many tries
+   from this address (10 a minute). 409 `limit`: the account has 10 devices.
+
+The mod can make codes for other devices too (`POST /pairing` with its token).
+
+## HTTP
+
+| Request | Auth | Answer |
+|---------|------|--------|
+| `POST /accounts` `{ name, kind }` | none | 201 `{ token, deviceId }`: a new account with this device |
+| `POST /pairing` | token | 201 [`{ code, expiresAt }`](sync-protocol/examples/http-pairing-code.json) |
+| `POST /pairing/claim` `{ code, name, kind }` | none | 201 `{ token, deviceId }` |
+| `GET /devices` | token | [`{ devices, self }`](sync-protocol/examples/http-devices.json) |
+| `DELETE /devices/<id>` | token | 204; that device's token stops working |
+| `DELETE /account` | token | 204; everything is deleted, every device is signed out |
+
+The token goes in `Authorization: Bearer <token>`, never in a URL. A token is
+`<account id>.<secret>`: 22 and 43 base64url characters. `name` is 1–40
+characters, `kind` is `web` or `mod`. Errors are `{ "error": "<code>" }`.
+
+## WebSocket
+
+`GET /ws?a=<account id>` (the part of the token before the dot) upgrades to a
+WebSocket. All messages are JSON text with a `type`; a message is at most
+16 kB.
+
+The first message must be
+[`hello`](sync-protocol/examples/client-hello.json): `{ "type": "hello", "v": 1,
+"token", "since"? }`, where `since` is the last revision the device has
+seen. The server answers with
+[`welcome`](sync-protocol/examples/server-welcome.json): the device's id, the
+current revision, and the entries changed after `since`, deletions included
+(`full: false`); or every entry (`full: true`) when `since` is missing, newer
+than the account or older than the deletions it still remembers (30 days).
+On `full: true`, drop every entry the device had. A wrong token closes the
+socket with code 4001; a removed device or deleted account gets
+[`revoked`](sync-protocol/examples/server-revoked.json) and code 4003. Don't
+reconnect after 4001 or 4003: forget the token and ask the player to pair again.
+
+### Messages a device sends
+
+| Type | Fields | Answer |
+|------|--------|--------|
+| [`ops`](sync-protocol/examples/client-ops.json) | `id` (yours, increasing), `ops`: 1–100 entries | `ack { id, rev }`, or `error { code, id }` and nothing changed |
+| [`presence`](sync-protocol/examples/client-presence.json) | `player`, `x`, `y`, `z`, `world`, `yaw`? | none; passed on to the other devices |
+| [`ping`](sync-protocol/examples/client-ping.json) | | `pong`; send exactly `{"type":"ping"}` (answered without waking the server) |
+
+### Messages the server sends
+
+| Type | When |
+|------|------|
+| [`welcome`](sync-protocol/examples/server-welcome.json) | After `hello`; `watchers` is the number of other connected devices |
+| [`changes`](sync-protocol/examples/server-changes.json) | Another device changed entries: `rev`, `by` (device id), `entries` |
+| [`ack`](sync-protocol/examples/server-ack.json) | Your `ops` were applied: the new revision (unchanged when nothing changed) |
+| [`presence`](sync-protocol/examples/server-presence.json) | Another device's position; `at` is the server's time (ms) |
+| [`watchers`](sync-protocol/examples/server-watchers.json) | The number of other connected devices changed |
+| [`error`](sync-protocol/examples/server-error.json) | `unauthorized`, `invalid`, `limit`, `too-large`, `hello-first`; with `id` for a refused `ops` |
+| `revoked`, `pong` | See above |
+
+## Entries and merging
+
+An account holds entries `{ "c": collection, "k": key, "v": value }`. In
+`ops`, `changes` and `welcome`, an entry **without `v`** (or with `"v": null`)
+is deleted. Values are absolute: send the new value, not a difference, so
+sending a message twice does no harm. The server applies `ops` in the order it
+receives them and the last write of an entry wins. An `ops` message that
+changes something gets the next revision; one with an invalid value, or that
+would put too many entries in a collection, is refused whole.
+
+| Collection | Key | Value | Most |
+|------------|-----|-------|------|
+| [`cart`](sync-protocol/examples/value-cart.json) | trade key | `{ q, t }`: quantity (0–9999) and the trade: `x`, `y`, `z`, `world`, `result`, `resultAmount`, `costs` (1–2 of `{ name, amount }`), `shop`?, `owner`? | 60 |
+| [`route`](sync-protocol/examples/value-route.json) | `plan` | `{ order, at }`: cart trade keys in visiting order, and when it was planned (ms) | 1 |
+| [`progress`](sync-protocol/examples/value-progress.json) | trade key | `true`: collected. Not collected: no entry | 60 |
+| [`watchlist`](sync-protocol/examples/value-watchlist.json) | lowercase item name | `{ addedAt, alert? }` | 500 |
+| `hidden` | [`owner:<lowercase name>`](sync-protocol/examples/value-hidden-owner.json) or [`shop:<x,y,z,world>`](sync-protocol/examples/value-hidden-shop.json) | `{ owner, name?, place? }` | 500 |
+| `prefs` | [`player`](sync-protocol/examples/value-prefs-player.json), [`flipAlerts`](sync-protocol/examples/value-prefs-flip-alerts.json) | player name (≤ 32); `true` (off: no entry) | 2 |
+
+Keys are at most 200 characters, values at most 1 kB of JSON. A trade key is
+`x,y,z,world,result,cost` plus `|amounts` and `#hash` of lore and
+enchantments: treat it as an opaque id (item names may contain commas) and
+read the place and items from the cart entry's `t`. Worlds are `overworld`,
+`the_nether` and `the_end`; a Nether position × 8 is its overworld position.
+
+## What the mod does
+
+- **Show the route:** the open stops are the `route.plan.order` keys that have
+  a `cart` entry with `q > 0` and no `progress` entry. Keys missing from the
+  cart are stale: skip them. Without a route, or when the cart has trades the
+  route lacks, order the open stops yourself (nearest first from the player,
+  distances in overworld blocks). The web publishes the route after each cart
+  change made there, from spawn; it re-plans from the player while navigating.
+- **Tick off stops:** when the player is within 8 blocks of a stop (also
+  vertically), send `ops` with `{ "c": "progress", "k": <trade key>, "v": true }`.
+  Unticking deletes the entry.
+- **Cart changes** are allowed (`q` changes, deletions); send the whole value.
+- **The player name:** set `prefs.player` to the player's name after pairing
+  (when it differs), so the web knows who "me" is.
+- **Presence:** send the player's position at most once a second, only when it
+  moved a block or more and only while `watchers > 0`. The web uses it for live
+  navigation and Nearby instead of the map server's delayed positions. Faster
+  messages are dropped.
+- **Reconnect** with backoff (1 s doubling to 60 s, with jitter), and send
+  `hello` with the last revision seen; resend `ops` that were not
+  acknowledged. Ping every 50 s so idle connections stay open.

@@ -3,8 +3,10 @@
  * Tests computed CSS and DOM rather than screenshots, to avoid false positives.
  */
 
+import { SYNC_URL } from './helpers/endpoints';
 import { expect, test } from './helpers/global-setup';
 import { MOBILE_VIEWPORT, setupMockRoutes, showAllTrades,VIEWPORT, waitForAppReady } from './helpers/layout-fixtures';
+import { mockConfigRoute } from './helpers/test-config';
 
 test.describe('CSS Layout - Search Container', () => {
     test.beforeEach(async ({ page }) => {
@@ -47,7 +49,7 @@ test.describe('CSS Layout - Search Container', () => {
 
     test('the header buttons come in order, each with its own name', async ({ page }) => {
         const names = await page.locator('.search-actions > button').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')));
-        expect(names).toEqual(['Open help', 'Map of these results', 'Exchange rates', 'Flips: buy low, sell high', 'Open watchlist', 'Open shopping cart']);
+        expect(names).toEqual(['Open help', 'Map of these results', 'Exchange rates', 'Flips: buy low, sell high', 'Open watchlist', 'Open shopping cart', 'Sync devices']);
     });
 });
 
@@ -123,12 +125,17 @@ test.describe('CSS Layout - Mobile Responsiveness', () => {
         expect(buttonCenter).toBeLessThan(pillsBox!.y + pillsBox!.height);
     });
 
-    test('the six header buttons share one row on a phone, without overlapping', async ({ page }) => {
+    test('the seven header buttons (Sync too) share one row on a phone, without overlapping', async ({ page }) => {
+        // The Sync button shows when a sync server is configured
+        await mockConfigRoute(page, { syncUrl: SYNC_URL });
+        await page.reload();
+        await waitForAppReady(page);
+        await expect(page.locator('#open-sync')).toBeVisible();
         const boxes = await page.locator('.search-actions > button').evaluateAll(buttons => buttons.map(button => {
             const { top, left, right } = button.getBoundingClientRect();
             return { top, left, right };
         }));
-        expect(boxes).toHaveLength(6);
+        expect(boxes).toHaveLength(7);
         for (const [index, box] of boxes.entries()) {
             expect(Math.abs(box.top - boxes[0]!.top)).toBeLessThanOrEqual(1);
             expect(box.right).toBeLessThanOrEqual(MOBILE_VIEWPORT.width);

@@ -13,6 +13,8 @@ import { svgIcon } from './icons.js';
 /** Path data of each icon, on a 16×16 grid */
 const EXTRA_ICON_PATHS = {
     check: 'M3 8.5l3 3 7-7',
+    /** A laptop and a phone: the Sync button (index.html draws the same path) */
+    devices: 'M1.5 3.5h9v6h-9zM4 12h4M6 9.5V12M12 6h2.5v7.5H12z',
     pencil: 'M10.5 2.5l3 3-8 8h-3v-3zM9 4l3 3',
     bell: 'M4 11V7a4 4 0 0 1 8 0v4l1.5 1.5h-11zM6.5 14h3',
     bellOff: 'M4 11V7a4 4 0 0 1 8 0v4l1.5 1.5h-11zM6.5 14h3M2 2l12 12',

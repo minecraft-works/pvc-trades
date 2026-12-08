@@ -19,6 +19,7 @@ Cloudflare Workers (`workers/`) and the map server:
 | Live players | `workers/players` (`pvc-players`): `…/maps/tiles/players.json`; `GET /stream` pushes changes as SSE (ADR-027); JSON list edge-cached 1 s, stream never (ADR-040) | `VITE_PLAYERS_URL` (default in `src/map/players.ts`), `squaremap.playerRefreshMs` |
 | Price history, new trades | `workers/history` (`pvc-history`): read-only D1 API, written hourly by `scripts/history-snapshot.ts` (ADR-029, ADR-034) | `historyUrl` (optional: unset hides it) |
 | Telemetry | `workers/telemetry` (`pvc-telemetry`): `POST /collect` into Analytics Engine (ADR-028) | `telemetryUrl` (optional: unset sends nothing) |
+| Device sync | `workers/sync` (`pvc-sync`): a SQLite Durable Object per account, WebSocket per device, pairing codes (ADR-045, protocol in `docs/sync-protocol.md`) | `syncUrl` (optional: unset hides Sync) |
 | Map tiles | Loaded by the browser straight from the map server as `<img>` | `squaremap.baseUrl` |
 
 Static data sits next to the config in `public/` (`core_currencies.json`,
@@ -108,16 +109,17 @@ src/
 ├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy); flip alert text and identity (flip-alerts.ts pure, ADR-044), shared hidden-tab refresh
 ├── history/             Price history: client, pure trend and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)
 ├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, shop tooltip
-├── map/                 leaflet.ts, shop map dialog (+tiles, markers, players, info) and results map (result-shops, results-map), tile pyramid, player feed (ADR-027), my-position tracker (lazy, ADR-043); pure map-math (projection, zoom: map code only) and worlds (world names, also needed by the page)
+├── map/                 leaflet.ts, shop map dialog (+tiles, markers, players, info) and results map (result-shops, results-map), tile pyramid, player feed (ADR-027) with the game mod's reported positions (player-presence.ts), my-position tracker (lazy, ADR-043)
+├── sync/                Device sync (ADR-045), lazy: pure sync-protocol (shared with workers/sync), sync-entries, sync-engine, sync-client; sync-connection (WebSocket), sync-api, sync-stores (store adapters), sync-service, sync-dialog; pure map-math (projection, zoom: map code only) and worlds (world names, also needed by the page)
 ├── pwa/                 Service worker (own tsconfig), pure sw-routes/sw-cache, lazy register.ts (ADR-026)
 └── telemetry/           Error buffer (initial), pure consent/batch/vitals-queue, lazy session/rum
 tools/chatlog/           Offline chat log parser (CLI)
-workers/                 Cloudflare Workers shops, players, history (D1 migrations), telemetry; each with wrangler.toml
+workers/                 Cloudflare Workers shops, players, history (D1 migrations), telemetry, sync (Durable Objects); each with wrangler.toml
 scripts/                 Node scripts: fetch-data, history snapshot job, telemetry report, run-oxlint, PWA Vite plugin, checks
 styles.css               Entry stylesheet: declares the cascade layers and imports styles/*.css into them
 features/                Gherkin scenarios; steps in features/steps/*.steps.ts, shared helpers in features/steps/helpers/
 tests/                   Playwright specs (*.spec.ts) and shared helpers (tests/helpers/)
-docs/                    architecture.md, glossary.md, ADRs (docs/adr/)
+docs/                    architecture.md, glossary.md, sync-protocol.md (+ examples, the game mod's contract), ADRs (docs/adr/)
 ```
 
 Rules:
@@ -346,7 +348,17 @@ Rules:
   cheaper cart leave them out through
   `isHiddenTrade()` / `whenHiddenShopsKnown()` (`app/hidden-shops-setup.ts`);
   never send them to the shop data worker or let them change prices, the
-  Deal % or anything shared in a URL.
+  Deal % or anything shared in a URL. Device sync carries them only between
+  the player's own devices.
+- **Device sync** (ADR-045): a store that syncs is a collection in
+  `src/sync/sync-protocol.ts` (schema and limit; the Worker bundles the same
+  file, so a change there redeploys it) with an adapter in
+  `sync/sync-stores.ts` (read as entries, write from entries, its change
+  listener). A store must tell listeners about every change (`onChange`), and
+  writing it from sync must not count as the user's change (the client's
+  `isApplying()`). Keep `docs/sync-protocol.md` and its examples (validated
+  by `sync-protocol.test.ts`) in step: the game mod builds against them, and
+  protocol version 1 must keep working. Tokens never go in URLs or telemetry.
 - **Bundle budget:** initial JS ~46.6 kB gzip (~40.6 kB brotli); `size-limit`
   fails CI above 42 kB brotli, and above 3 kB for `sw.js` (~2.3 kB). A
   module lands whole in the chunk of its static importers, whatever exports
@@ -376,7 +388,7 @@ Rules:
 |-----------------|------|----------|
 | Pure function | Vitest unit test | `src/**/x.test.ts` next to `x.ts` (also `tools/`, `scripts/`) |
 | Broad input domains | fast-check property test | `src/library.property.test.ts` |
-| Worker | Vitest with stubbed `fetch`; D1 via `tests/helpers/d1-stub.ts` (node:sqlite) | `workers/*/index.test.ts` |
+| Worker | Vitest with stubbed `fetch`; D1 via `tests/helpers/d1-stub.ts` (node:sqlite); Durable Objects via `tests/helpers/sync-worker-stub.ts` | `workers/*/index.test.ts` |
 | User-visible behaviour | Gherkin scenario + steps | `features/*.feature`, `features/steps/` |
 | Layout/CSS invariants, perf, request budgets | Playwright spec | `tests/*.spec.ts` |
 | Service worker | Playwright spec on a preview build | `tests/pwa.spec.ts` (`npm run test:e2e:pwa`) |
@@ -396,7 +408,10 @@ Rules:
   `tests/helpers/endpoints.ts`; config via `mockConfigRoute()` in
   `tests/helpers/test-config.ts` (pass `historyUrl`/`telemetryUrl` to enable
   those features); players via `tests/helpers/player-mocks.ts`
-  (`mockPlayerStream()` for SSE); tiles via `tests/helpers/tile-map-mocks.ts`.
+  (`mockPlayerStream()` for SSE); tiles via `tests/helpers/tile-map-mocks.ts`;
+  device sync via the `syncServer` fixture (`tests/helpers/sync-server-mock.ts`:
+  the real sync Worker in the test process, shared by `page` and the `phone`
+  fixture, a second browser context, and a scripted game mod).
 - Never sleep: `waitForTimeout` is a lint error in `tests/` and `features/`.
   Wait for conditions (`expect(...).toBeVisible()`, `expect.poll`). For
   timers, `page.clock.install()` before the page loads, then the
@@ -461,4 +476,5 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
     and lazy chunks, 022 agent feedback loop, 025 tiered tooling, 026 PWA,
     028 real-user monitoring, 033 cascade layers and Trusted Types,
     039 Valibot for runtime validation, 040 Workers edge caching,
-    compatibility date and logs
+    compatibility date and logs, 045 device sync (accounts without login,
+    Durable Objects, the game mod's protocol)
