@@ -182,15 +182,20 @@ Rules:
     from `icon()` (`rendering/icons.ts`), not emoji.
 - Tell the user something with `showToast()` (`rendering/toast.ts`).
 - The help dialog explains every column, symbol, row action, search syntax
-  and shortcut, at a glance: tabs (Table, Search, Keys) of samples, each
-  with a caption of at most ~5 words. When you add or change one, add or
-  update its item in its group in `dialogs/help-content.ts` (and the column
-  header's `title` in `rendering/table-header.ts`); draw the sample with the
-  app's own classes (helpers in `dialogs/help-samples.ts`) and put any longer
-  explanation in `more` (tooltip and screen-reader text), never a paragraph.
-  Samples sit in one sample column per tab column, so captions line up (on a
-  phone, one x per tab); a number sample is `numeric` (end-aligned, as in the
-  table).
+  and shortcut, at a glance: tabs (Table, Search, Keys), each a legend of
+  rows (shared `.dialog-row` strips, 44px on touch): the caption (at most ~5
+  words) on the left, the sample on the right, in its real table styling.
+  When you add or change one, add or update its item in its group in
+  `dialogs/help-content.ts` (and the column header's `title` in
+  `rendering/table-header.ts`); draw the sample with the app's own classes
+  (helpers in `dialogs/help-samples.ts`) and put any longer explanation in
+  `more`, never a paragraph: its row becomes a button with a chevron that
+  shows it under the row when tapped (and its tooltip). Captions start at
+  one x and samples end at one x per column; two columns of lists on a wide
+  panel (`HelpTab.columns`), one on a phone. Words that differ by pointer
+  are `{ mouse, touch }` ("Click"/"Tap", "Right-click"/"Long press"; the
+  touch text leaves out hover-only tips), shown by `(pointer: coarse)`; an
+  item only a mouse can do (Ctrl-click) is `mouseOnly`.
 - Poll with `createVisibilityPoller()`: it pauses while the page is hidden,
   never overlaps polls and aborts slow ones. No `setInterval` for network.
 - Load what the first render does not need on demand (ADR-021): wrap the

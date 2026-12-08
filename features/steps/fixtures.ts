@@ -74,6 +74,13 @@ export const test = base.extend<BddFixtures>({
     telemetryBeacons: async ({}, use) => {
         await use([]);
     },
+    // A scenario tagged @touch runs on a touch screen: Chromium only emulates the coarse pointer with isMobile and touch
+    isMobile: async ({ $tags, isMobile }, use) => {
+        await use(isMobile || $tags.includes('@touch'));
+    },
+    hasTouch: async ({ $tags, hasTouch }, use) => {
+        await use(hasTouch || $tags.includes('@touch'));
+    },
 });
 
 /**
