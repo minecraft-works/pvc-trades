@@ -399,7 +399,8 @@ worker post `open-search` to the page (ADR-030, ADR-035).
 
 ## Flip alert
 
-The Flips dialog has an option at the top, off by default, "Alert me when the top 3 changes"
+The Flips dialog has a bell in its header (`dialogs/flip-alert-toggle.ts`), off by default,
+"Alert me when the top 3 flips change"
 (`stores/flip-alert-store.ts`, ADR-044). While it is on, every changed refresh
 (after the fresh data and the hidden shops are known) groups the flips of
 `getFlips()` (`app/flips-data.ts`) as the dialog's cards

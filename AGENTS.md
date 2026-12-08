@@ -102,7 +102,7 @@ src/
 ├── data-loader/         Fetches and refreshes shop data; processes it in a module worker (shop-data.worker.ts, ADR-032); new-trade-keys.ts (pure, ADR-034)
 ├── rendering/           render.ts (lit helpers, Trusted Types default policy), icons.ts (line icons), trade table, virtual-list.ts (+ virtual-list-focus.ts: lazy roving tab stop and Home/End keys, ADR-007), toast, context menu
 ├── quick-search/        Field menus (menu-model.ts pure, menu-keys, menu-listbox, menu-view, menu-accept, autocomplete; lazy: field-menu (sections filter-menu, biome-menu, shop-menu; host types in field-menu-deps.ts) + price-change-menu via lazy-field-menu.ts, menu-list, recent-menu, exclude-menu), scope pills (lazy, IDs in submenu-ids.ts), URL sync
-├── dialogs/             openDialog(), Exchange rates and Flips dialogs (rates-flips-dialogs, each with its own header button; rates-panel: the calculator, an amount of one currency in every other; flips-panel), trade details, help (lazy; its legend is data in help-content.ts), the tabs' slide and swipe (tab-swipe.ts, lazy; its gesture rules pure in tab-swipe-gesture.ts)
+├── dialogs/             openDialog(), Exchange rates and Flips dialogs (rates-flips-dialogs, each with its own header button; rates-panel: the calculator, an amount of one currency in every other; flips-panel; flip-alert-toggle: the alert's bell in the Flips header), trade details, help (lazy; its legend is data in help-content.ts), the tabs' slide and swipe (tab-swipe.ts, lazy; its gesture rules pure in tab-swipe-gesture.ts)
 ├── cart/                Cart dialog, shopping list (pure), route and timeline, route copy (route-text.ts pure), removal undo (cart-restore.ts pure, cart-undo lazy), share links (share-*.ts, cart-share, import dialog)
 ├── bulk/                Bulk buy and sell planner (ADR-041): pure bulk-item, bulk-rates, bulk-piles, bulk-plan (list of needs → plan), bulk-sell (amount → buyers), bulk-variants (the items a search names), bulk-summary and bulk-sell-summary (the dialog's texts), cheaper-cart (cart → cheaper swaps) and cheaper-cart-summary (the notice's texts); lazy dialog (opened from the search fields' bulk buttons), item picker, amount controls and plan views
 ├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy); flip alert text and identity (flip-alerts.ts pure, ADR-044), shared hidden-tab refresh
@@ -148,13 +148,17 @@ Rules:
   family; a dialog's own stylesheet only adds what is its own:
   - Frame: `<dialog class="app-dialog">` with `--dialog-width`; its
     stylesheet is imported into the `dialogs` layer (from a later layer its
-    rules would beat the shared touch sizes). A list dialog (cart, bulk,
+    rules would beat the shared touch sizes). The width follows the
+    content: 400–480px, up to 640px for a list whose rows would wrap or cut
+    at that width on a desktop (Flips 640, bulk 560); a phone always gets
+    the screen's width. A list dialog (cart, bulk,
     flips, watchlist, rates) and the help (its tabs must not resize it) add
     `.app-dialog--tall` and take the full height (body scrolls, header and
     footer fixed); a form or detail dialog stays content-sized.
   - Header: `.dialog-header` with one line `.dialog-title` (what it is:
     "Buy in bulk"), any context as a muted `.dialog-subtitle` inside it on
-    the same line ("Elytra Mending · Unb III"), header actions, `.dialog-close`.
+    the same line ("Elytra Mending · Unb III"), header actions (Share, the
+    Flips alert's bell: an `.icon-button` with `aria-pressed`), `.dialog-close`.
     Then `.dialog-tabs`/`.dialog-tab` (`aria-selected`) and a scrolling
     `.dialog-body` with `tabindex="-1" autofocus` (it takes the focus on
     opening, not the ✕).

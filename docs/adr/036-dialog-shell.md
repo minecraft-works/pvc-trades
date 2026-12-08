@@ -1,7 +1,7 @@
 # ADR-036: Shared Dialog Shell and Patterns
 
 ## Status
-**Implemented** - 2026-12; extended with the shared patterns (one family) 2026-12, then applied to every modal but the maps
+**Implemented** - 2026-12; extended with the shared patterns (one family) 2026-12, then applied to every modal but the maps; content-driven widths and header switches 2026-12
 
 ## Context
 
@@ -64,6 +64,29 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   title, on the same line ("Elytra Mending · Unb III"), cut off with an
   ellipsis (the full text is the title's tooltip and accessible name). No
   two-line title blocks. Header actions (Share) sit before the ✕.
+- **Width follows the content.** Each dialog sets `--dialog-width` in its
+  own stylesheet: 400–480px by default, the width of a form or a list of
+  short rows. A list whose rows would wrap or cut needlessly at that width
+  on a desktop may be wider, up to 640px; a phone always gets the screen's
+  width (`min(--dialog-width, 100vw - 20px)`). Reviewed with the live data
+  at 1280px (December 2026), after the product owner found Flips "cramped
+  unnecessarily" on a wide screen:
+  - **Flips 640px** (was 460): a step such as "Buy 1,728 Emerald block
+    “Nestor's Emeralds” at Spring Cleaning" wrapped, and its total and the
+    card's profit took lines of their own. At 640 each step and its total
+    share one line (`tests/layout-dialog-family.spec.ts` checks it).
+  - **Buy / Sell in bulk 560px** (was 460): the item chips hold each
+    variant's name and enchantments, which tell the variants apart; at 460
+    most were cut off. Its shop rows read fine at any width, so not 640.
+  - **Cart 480px, exchange rates 460px, watchlist 400px**: unchanged. Their
+    rows (a line's amount, name and stepper; a currency and its worth; a
+    watched item and its two icons) fit on one line already; wider would
+    only move the figures away from their names.
+- **Header actions** sit before the ✕: a button with a label (the cart's
+  Share), or an icon switch (the Flips alert's bell: `.icon-button` as
+  large as the ✕, `aria-pressed`, the state in its tooltip and a toast to
+  confirm it). A dialog explains itself in tooltips and toasts, not in
+  lines of text above its content.
 - **Height**: a list dialog (cart, bulk, flips, watchlist, rates) adds
   `.app-dialog--tall` and always takes the full height, like Flips: the
   body scrolls between a fixed header and footer, and the dialog does not
@@ -170,7 +193,8 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
 - **Buy / Sell in bulk**: tall; "Buy in bulk" with the item as subtitle;
   item chips wrap; shared stepper and segmented control; rows in the
   anatomy (shop button as the main part, cost as figures); shared footer
-  summary and primary button; 460px like Flips.
+  summary and primary button; 460px like Flips at first, 560px since the
+  width review (see Width).
 - **Cart tab**: tall; 480px; remove leads each line; the line's title
   (amount, name, enchantments) over its meta (← cost · shop); the shared
   stepper (− disabled at 0). The ITEMS / TOTAL COST boxes stay in the body:
@@ -182,8 +206,10 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   main part (shows it on the map), the overworld over the Nether
   coordinates are the figures, and the distance line shares that column.
   Shared copy buttons and player name field, no boxes around them.
-- **Flips**: tall (the reference); "+ Cart" is a `.dialog-button` like the
-  alert switch, so both are 44px on touch.
+- **Flips**: tall (the reference); "+ Cart" is a `.dialog-button`, so it
+  is 44px on touch. Later (ADR-044) the alert switch became a bell in the
+  header, the card lost its item title row and the explanatory lines, and
+  the dialog became 640px wide on a desktop.
 - **Exchange rates**: tall; the shared segmented control for Buying ·
   Selling and shared field sizes (were 40 and 48px everywhere); each
   currency a `button.dialog-row` with its worth as the figure ("1 per 72"
