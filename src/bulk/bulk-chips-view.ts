@@ -1,6 +1,7 @@
 /**
- * The bulk dialog's chip pickers (ADR-041), loaded with the dialog: a
- * compact row of chips, a radio group the arrow keys move. Two use it:
+ * The bulk dialog's chip pickers (ADR-041), loaded with the dialog: the
+ * shared chips (dialog-controls.css, ADR-036) as a radio group the arrow
+ * keys move. The item chips wrap onto as many lines as they need. Two use it:
  *
  * - the item, when a search names several ("elytra": a plain one and one
  *   with Mending), each as the table names it with its enchantments' badge
@@ -65,12 +66,12 @@ function chipGroupTemplate(group: ChipGroup): TemplateResult {
         element.querySelector<HTMLElement>(`[data-chip="${String(next)}"]`)?.focus();
     };
     return html`
-        <div class="bulk-chips" role="radiogroup" aria-label=${group.label} @keydown=${onKey}>
+        <div class="dialog-chips" role="radiogroup" aria-label=${group.label} @keydown=${onKey}>
             ${chips.map((chip, index) => html`
-                <button type="button" role="radio" class="bulk-chip" data-chip=${index} ?data-any=${chip.any} aria-checked=${index === selected ? 'true' : 'false'}
+                <button type="button" role="radio" class="dialog-chip" data-chip=${index} ?data-any=${chip.any} aria-checked=${index === selected ? 'true' : 'false'}
                     tabindex=${index === selected ? '0' : '-1'} aria-label=${chip.name} title=${chip.title ?? nothing}
                     @click=${() => { choose(index); }}>
-                    <span class="bulk-chip-name">${chip.label}</span>${chip.badge ? html`<span class="bulk-chip-badge">${chip.badge}</span>` : nothing}${chip.count === undefined ? nothing : html`<span class="bulk-chip-count">${chip.count}</span>`}
+                    <span class="dialog-chip-name">${chip.label}</span>${chip.badge ? html`<span class="dialog-chip-badge">${chip.badge}</span>` : nothing}${chip.count === undefined ? nothing : html`<span class="dialog-chip-count">${chip.count}</span>`}
                 </button>
             `)}
         </div>
@@ -132,8 +133,8 @@ export function payoutPickerTemplate(picker: PayoutPicker): TemplateResult | typ
     const index = visible.findIndex(payout => payout.name === chosen);
     const moreLabel = `More currencies (${String(hidden)})`;
     const more = expanded
-        ? html`<button type="button" class="bulk-chip bulk-chip-more" aria-expanded="true" aria-label="Fewer currencies" @click=${picker.toggle}>Fewer \u25B4</button>`
-        : html`<button type="button" class="bulk-chip bulk-chip-more" aria-expanded="false" aria-label=${moreLabel} @click=${picker.toggle}>More (${hidden}) \u25BE</button>`;
+        ? html`<button type="button" class="dialog-chip bulk-chip-more" aria-expanded="true" aria-label="Fewer currencies" @click=${picker.toggle}>Fewer \u25B4</button>`
+        : html`<button type="button" class="dialog-chip bulk-chip-more" aria-expanded="false" aria-label=${moreLabel} @click=${picker.toggle}>More (${hidden}) \u25BE</button>`;
     return html`
         <div class="bulk-payout">
             <span class="bulk-chips-label" aria-hidden="true">Get paid in</span>
@@ -155,7 +156,7 @@ const PAYOUT_ROW = { MAX: 4, MAX_NARROW: 3 } as const;
  */
 function payoutRowWraps(root: ParentNode): boolean {
     const row = root.querySelector<HTMLElement>('.bulk-payout-chips[data-expanded="false"]');
-    const first = row?.querySelector<HTMLElement>('.bulk-chip');
+    const first = row?.querySelector<HTMLElement>('.dialog-chip');
     if (!row || !first) { return false; }
     return [...row.querySelectorAll<HTMLElement>('[data-any], .bulk-chip-more')].some(chip => chip.offsetTop > first.offsetTop + 1);
 }

@@ -1,19 +1,29 @@
 /* ============================================================================
-   Dialog shell shared by the exchange rates, flips, watchlist, cart, shared cart
-   and item details dialogs, so they all look alike: the same frame, header, close
-   button, tabs, rows, buttons and type sizes, as compact as the trade table.
-   A dialog sets its width with --dialog-width; the map dialogs have their own.
+   Dialog shell and patterns shared by every modal but the maps (ADR-036), so
+   they look like one family: the same frame, header (title, muted subtitle),
+   tabs, rows (leading action, title over a muted line, figures, trailing
+   control), stepper, segmented control, chips, buttons and footer (summary
+   left, primary action right), as compact as the trade table on a desktop
+   and 44px touch targets on a touch screen (pointer: coarse).
+   A dialog sets its width with --dialog-width; a list dialog adds
+   .app-dialog--tall to take the full height. The map dialogs have their own.
    ============================================================================ */
 
 .app-dialog {
     --dialog-width: 420px;
+    --dialog-max-height: min(84dvh, 760px);
+
+    /* Buttons, steppers, segments, chips and fields; icon buttons and the
+       steppers on rows are smaller. All 44px on a touch screen. */
+    --dialog-control: 32px;
+    --dialog-control-small: 28px;
 
     position: fixed;
     inset: 0;
     width: min(var(--dialog-width), calc(100vw - 20px));
     max-width: none;
     height: fit-content;
-    max-height: min(84dvh, 760px);
+    max-height: var(--dialog-max-height);
 
     /* Anchored near the top, so a dialog whose content changes height (deleting
        watchlist rows) grows and shrinks downwards instead of jumping */
@@ -27,6 +37,20 @@
     box-shadow: 0 12px 40px rgb(0 0 0 / 50%);
     font-size: 0.85rem;
     line-height: 1.4;
+}
+
+@media (pointer: coarse) {
+    .app-dialog {
+        --dialog-control: 44px;
+        --dialog-control-small: 44px;
+    }
+}
+
+/* A list (cart, bulk plan, flips, watchlist, rates) takes all the height
+   there is, whatever it holds: the body scrolls between a fixed header and
+   footer, and the dialog never resizes as rows come and go */
+.app-dialog--tall {
+    height: var(--dialog-max-height);
 }
 
 .app-dialog[open] {
@@ -65,14 +89,22 @@
     white-space: nowrap;
 }
 
+/* What the dialog is about, muted on the title's line: "Buy in bulk  Elytra Mending" */
+.dialog-subtitle {
+    margin-left: 4px;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    font-weight: 400;
+}
+
 /* Buttons that only hold an icon: the dialog's ✕ and the actions on its rows */
 .dialog-close,
 .icon-button {
     display: grid;
     place-items: center;
     flex-shrink: 0;
-    width: 32px;
-    height: 32px;
+    width: var(--dialog-control);
+    height: var(--dialog-control);
     padding: 0;
     border: none;
     border-radius: var(--border-radius);
@@ -83,8 +115,8 @@
 }
 
 .icon-button {
-    width: 28px;
-    height: 28px;
+    width: var(--dialog-control-small);
+    height: var(--dialog-control-small);
     border-radius: 6px;
 }
 
@@ -92,6 +124,13 @@
 .icon-button:hover {
     background: var(--color-bg-tertiary);
     color: var(--color-text);
+}
+
+/* Removes something: turns the bad-deal colour under the pointer */
+.icon-button--danger:hover,
+.icon-button--danger:focus-visible {
+    background: color-mix(in srgb, var(--color-bad-deal) 15%, transparent);
+    color: var(--color-bad-deal);
 }
 
 .dialog-close:focus-visible,
@@ -127,6 +166,45 @@
     display: none;
 }
 
+/* The footer, left to right: a destructive action (Clear Cart), the summary
+   (a muted line over the bold total) and the primary action */
+.dialog-footer > .dialog-button--danger {
+    margin-right: auto;
+}
+
+.dialog-summary {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    margin: 0;
+}
+
+.dialog-summary-label,
+.dialog-summary-detail {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+}
+
+.dialog-summary-total {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.dialog-footer > .dialog-button--primary {
+    justify-content: center;
+    margin-left: auto;
+    padding: 0 16px;
+    font-size: 0.85rem;
+}
+
+/* A phone: the primary action takes the whole width under the summary */
+@media (width <= 600px) {
+    .dialog-footer > .dialog-button--primary {
+        flex: 1 1 100%;
+    }
+}
+
 .dialog-tabs {
     display: flex;
     flex-shrink: 0;
@@ -135,7 +213,7 @@
 }
 
 .dialog-tab {
-    min-height: 36px;
+    min-height: max(36px, var(--dialog-control));
     margin-bottom: -1px;
     padding: 0 12px;
     border: none;
@@ -197,11 +275,85 @@
     border-radius: 6px;
 }
 
+/* A row, left to right: its action (remove, ★), the main part (a title over
+   a muted line), its figures (a total over a muted line) and a control
+   (stepper, button). The action goes first, so it is never next to a +. */
+.dialog-row:has(> .dialog-row-lead) {
+    padding-left: 2px;
+}
+
+.dialog-row-main {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+}
+
+.dialog-row-title,
+.dialog-row-meta {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dialog-row-title {
+    font-weight: 500;
+}
+
+.dialog-row-meta {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.dialog-row-figures {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    align-items: flex-end;
+    max-width: 55%;
+    text-align: right;
+}
+
+.dialog-row-figure {
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+/* A row, or its main part, that is a button (pick a currency, show a shop on
+   the map): a touch target as tall as the controls */
+button:is(.dialog-row, .dialog-row-main) {
+    min-height: max(36px, var(--dialog-control));
+    border: none;
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+button.dialog-row-main {
+    align-items: flex-start;
+    min-height: max(40px, var(--dialog-control));
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: none;
+}
+
+button:is(.dialog-row, .dialog-row-main):hover {
+    background: var(--color-bg-hover);
+}
+
+button.dialog-row:focus-visible {
+    outline-offset: -2px;
+}
+
 .dialog-button {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 30px;
+    min-height: var(--dialog-control);
     padding: 0 12px;
     border: 1px solid var(--color-border);
     border-radius: var(--border-radius);
@@ -248,7 +400,7 @@
 
 .dialog-input {
     min-width: 0;
-    height: 32px;
+    height: var(--dialog-control);
     padding: 0 10px;
     border: 1px solid var(--color-border);
     border-radius: 6px;
@@ -264,4 +416,11 @@
 .dialog-input:focus {
     outline: none;
     border-color: var(--color-accent);
+}
+
+/* 16px at least on a touch screen, or iOS zooms in when a field takes the focus */
+@media (pointer: coarse) {
+    .dialog-input {
+        font-size: max(16px, 1rem);
+    }
 }

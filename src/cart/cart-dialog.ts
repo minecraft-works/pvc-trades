@@ -71,17 +71,17 @@ export function createCartDialogHandler(): CartDialogHandler {
             useCartUndo((undo) => { undo.removeLine(trade, renderCartDialog); });
         };
         const item = formatQuantity(trade.resultAmount, getResultTitle(trade));
+        // Remove leads the row, as the ★ does on the watchlist: far from +, and undone from its toast
         render(html`
-            <span class="cart-item-info">
-                <strong>${item}</strong>${getEnchantBadge(trade.enchantments)}
-                <span class="cart-item-cost">← ${formatTradeCost(trade)}</span>
-                ${shopName ? html`<span class="cart-item-shop">${shopName}</span>` : nothing}
+            <button type="button" class="icon-button icon-button--danger dialog-row-lead remove-btn" aria-label="Remove ${item} from cart" title="Remove from cart" @click=${onRemove}>${icon('trash')}</button>
+            <span class="dialog-row-main">
+                <span class="dialog-row-title"><strong>${item}</strong>${getEnchantBadge(trade.enchantments)}</span>
+                <span class="dialog-row-meta"><span class="cart-item-cost">← ${formatTradeCost(trade)}</span>${shopName ? html` · <span class="cart-item-shop">${shopName}</span>` : nothing}</span>
             </span>
-            <span class="cart-item-controls">
-                <button type="button" class="qty-btn qty-minus" aria-label="Decrease quantity" @click=${onMinus}>−</button>
-                <span class="qty-display">${quantity}</span>
-                <button type="button" class="qty-btn qty-plus" aria-label="Increase quantity" @click=${onPlus}>+</button>
-                <button type="button" class="icon-button remove-btn" aria-label="Remove ${item} from cart" title="Remove from cart" @click=${onRemove}>${icon('trash')}</button>
+            <span class="dialog-stepper" role="group" aria-label="Quantity of ${item}">
+                <button type="button" class="dialog-stepper-button qty-btn qty-minus" aria-label="Decrease quantity" ?disabled=${quantity === 0} @click=${onMinus}>${icon('minus')}</button>
+                <span class="dialog-stepper-value qty-display">${quantity}</span>
+                <button type="button" class="dialog-stepper-button qty-btn qty-plus" aria-label="Increase quantity" @click=${onPlus}>${icon('plus')}</button>
             </span>
         `, itemElement);
 

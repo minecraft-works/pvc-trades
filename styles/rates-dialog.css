@@ -1,14 +1,11 @@
-/* Exchange rates and Flips dialogs, alike in width (frame and header in dialog.css) */
+/* Exchange rates and Flips dialogs, alike in width (frame, header, rows and
+   segmented control in dialog.css and dialog-controls.css) */
 #rates-dialog,
 #flips-dialog {
     --dialog-width: 460px;
 }
 
-#rates-dialog {
-    --rates-touch: 44px;
-}
-
-/* --- Rates: the question, "[1] [Diamond] is worth"; 16px+ so iOS does not zoom --- */
+/* --- Rates: the question, "[1] [Diamond] is worth" --- */
 
 .calc-question {
     display: grid;
@@ -18,8 +15,6 @@
 }
 
 .calc-question .dialog-input {
-    height: 48px;
-    font-size: max(16px, 1.05rem);
     font-weight: 600;
 }
 
@@ -43,7 +38,6 @@
 
 .calc-worth {
     color: var(--color-text-muted);
-    font-size: 0.95rem;
     white-space: nowrap;
 }
 
@@ -56,40 +50,8 @@
     margin: 12px 0;
 }
 
-.calc-segments {
-    display: inline-flex;
-    flex-shrink: 0;
-    padding: 2px;
-    border: 1px solid var(--color-border);
-    border-radius: 999px;
-    background: var(--color-bg);
-}
-
-.calc-segment {
+.calc-sides .dialog-segment {
     min-width: 5.5em;
-    min-height: 40px;
-    padding: 0 14px;
-    border: none;
-    border-radius: 999px;
-    background: none;
-    color: var(--color-text-muted);
-    font-size: 0.85rem;
-    font-weight: 500;
-    cursor: pointer;
-}
-
-.calc-segment:hover {
-    color: var(--color-text);
-}
-
-.calc-segment[aria-checked="true"] {
-    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
-    color: var(--color-accent);
-    font-weight: 600;
-}
-
-.calc-segment:focus-visible {
-    outline-offset: -2px;
 }
 
 /* Beside the switch, wrapping in its own room, so a long source name never moves the list */
@@ -102,76 +64,42 @@
     text-wrap: balance;
 }
 
-/* --- Rates: every other currency, one big number each; a tap makes it the source --- */
+/* --- Rates: every other currency, its worth as the row's figure; a tap makes it the source --- */
 
 .calc-row {
-    justify-content: space-between;
-    gap: 12px;
     width: 100%;
-    min-height: var(--rates-touch);
-    padding: 4px 12px;
-    border: none;
-    color: var(--color-text);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
+    padding-right: 10px;
 }
 
-.calc-row:hover {
-    background: var(--color-bg-hover);
-}
-
-.calc-row:focus-visible {
-    outline-offset: -2px;
-}
-
-.calc-name {
-    flex: 1 1 auto;
+.calc-row .dialog-row-main {
     min-width: 6.5em;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
-.calc-value {
-    flex: 0 1 auto;
-    min-width: 0;
-    font-size: 1.1rem;
-    font-variant-numeric: tabular-nums;
+.calc-row .dialog-row-figure {
     font-weight: 600;
-    text-align: right;
-    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
 }
 
-/* "1 per 72 Diamond": the other way round, a step quieter than an amount;
-   a long source name goes under the number rather than off the row */
-.calc-row[data-kind="ratio"] .calc-value {
+/* "1 per 72" over "Diamond": the other way round, a step quieter than an amount */
+.calc-row[data-kind="ratio"] .dialog-row-figure {
     color: var(--color-text-muted);
-    font-size: 0.95rem;
     font-weight: 500;
-    white-space: normal;
-}
-
-.calc-number,
-.calc-unit {
-    white-space: nowrap;
-}
-
-.calc-unit {
-    font-size: 0.8rem;
-    font-weight: 400;
 }
 
 /* An estimate: lighter, in italics, explained in its tooltip */
 .calc-row[data-estimate] .calc-value {
     color: var(--color-text-subtle);
     font-style: italic;
-    font-weight: 400;
     cursor: help;
 }
 
+.calc-row[data-estimate] .dialog-row-figure {
+    color: inherit;
+    font-weight: 400;
+}
+
 /* No shops on this side: the row stays, muted, at the end of its group */
-.calc-row[data-kind="none"] > * {
+.calc-row[data-kind="none"] * {
     color: var(--color-text-dimmed);
     font-weight: 400;
 }
