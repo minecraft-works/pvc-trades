@@ -205,3 +205,24 @@ Then('no help sample should run into its caption', async ({ page }) => {
     }));
     expect(crowded).toEqual([]);
 });
+
+Then('the help\'s {string} section should read {string}', async ({ page }, title: string, expected: string) => {
+    const section = page.locator(PANEL).locator('.help-section').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+    await expect(section).toBeVisible();
+    // What shows: the words for this pointer, without the rows it can't do
+    const rows: string[] = [];
+    for (const item of await section.locator('.help-item').all()) {
+        if (!await item.isVisible()) { continue; }
+        const caption = await item.locator('.help-caption').innerText();
+        const sample = await item.locator('.help-sample').innerText();
+        rows.push(`${caption}: ${sample}`);
+    }
+    expect(rows.join(', ')).toBe(expected);
+});
+
+Then('the {string} help row\'s explanation should not say {string}', async ({ page }, caption: string, words: string) => {
+    const more = entry(page, caption).locator('.help-more');
+    await expect(more).toBeVisible();
+    const text = await more.innerText();
+    expect(text).not.toContain(words);
+});

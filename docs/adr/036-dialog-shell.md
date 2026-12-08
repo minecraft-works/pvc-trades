@@ -163,7 +163,11 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   more to tell is a `button.dialog-row` (`aria-expanded`) whose chevron
   turns as the explanation opens under it; the `title` tooltip stays for a
   mouse. A wide panel shows two columns of these lists (each column grows on
-  its own, so opening a row never moves the other); a phone one. Earlier
+  its own, so opening a row never moves the other); a phone one. On a touch
+  screen it speaks of taps and long presses, leaves out what needs a mouse
+  (Ctrl- and Shift-click selection) and the hover-only tips; the Keys tab
+  stays, since a tablet or phone with a keyboard still reports a coarse
+  pointer and every shortcut works there. Earlier
   layouts, a sample column beside the captions (subgrid tiles, then rows on
   a phone), lined up in theory but read badly on a phone: samples
   zig-zagged between the column's edges, a gap opened in the middle of most
