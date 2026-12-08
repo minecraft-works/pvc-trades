@@ -1,0 +1,320 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+
+import { SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
+import { createSyncWorkerStub, type FakeSocket, SYNC_TEST_ORIGIN, type SyncWorkerStub } from '../../tests/helpers/sync-worker-stub.js';
+
+const JSON_HEADERS = { 'Content-Type': 'application/json' };
+
+let stub: SyncWorkerStub;
+
+async function statusOf(request: Promise<Response>): Promise<number> {
+    const response = await request;
+    return response.status;
+}
+
+async function bodyOf(request: Promise<Response>): Promise<unknown> {
+    const response = await request;
+    return response.json();
+}
+
+async function createAccount(name = 'Chrome on Windows'): Promise<{ token: string; deviceId: string; accountId: string }> {
+    const response = await stub.fetch('/accounts', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ name, kind: 'web' }) });
+    expect(response.status).toBe(201);
+    const body = await response.json() as { token: string; deviceId: string };
+    return { ...body, accountId: body.token.split('.', 1)[0] ?? '' };
+}
+
+async function pairingCode(token: string): Promise<string> {
+    const response = await stub.fetch('/pairing', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+    expect(response.status).toBe(201);
+    const body = await response.json() as { code: string };
+    return body.code;
+}
+
+function postAccount(body: string): Promise<Response> {
+    return stub.fetch('/accounts', { method: 'POST', headers: JSON_HEADERS, body });
+}
+
+function claim(code: string, kind = 'mod'): Promise<Response> {
+    return stub.fetch('/pairing/claim', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ code, kind, name: 'Fabric mod' }) });
+}
+
+async function connect(accountId: string, token: string, since?: number): Promise<FakeSocket> {
+    const socket = stub.connect(accountId);
+    await stub.message(accountId, socket, { token, type: 'hello', v: 1, ...(since !== undefined && { since }) });
+    return socket;
+}
+
+beforeEach(() => {
+    stub = createSyncWorkerStub();
+});
+
+afterEach(() => {
+    vi.useRealTimers();
+});
+
+describe('accounts and pairing', () => {
+    test('creates an account whose token lists its one device', async () => {
+        const { token, deviceId } = await createAccount();
+        expect(token).toMatch(/^[\w-]{22}\.[\w-]{43}$/u);
+
+        const response = await stub.fetch('/devices', { headers: { Authorization: `Bearer ${token}` } });
+        expect(response.headers.get('Cache-Control')).toBe('no-store');
+        expect(await response.json()).toMatchObject({
+            self: deviceId,
+            devices: [{ id: deviceId, name: 'Chrome on Windows', kind: 'web' }],
+        });
+    });
+
+    test('stores only the hash of a device secret', async () => {
+        const { token, accountId } = await createAccount();
+        const rows = stub.account(accountId).state.rows('SELECT hash FROM device');
+        expect(rows).toHaveLength(1);
+        expect(String(rows[0]?.['hash'])).not.toContain(token.split('.', 2)[1]);
+    });
+
+    test('a pairing code adds a device once, typed in any case and with a dash', async () => {
+        const { token } = await createAccount();
+        const code = await pairingCode(token);
+        expect(code).toMatch(/^[0-9A-HJKMNP-TV-Z]{8}$/u);
+
+        const typed = `${code.slice(0, 4).toLowerCase()}-${code.slice(4)}`;
+        const response = await claim(typed);
+        expect(response.status).toBe(201);
+        const joined = await response.json() as { token: string; deviceId: string };
+        expect(joined.token.split('.', 1)[0]).toBe(token.split('.', 1)[0]);
+
+        expect(await statusOf(claim(code))).toBe(404);
+        const devices = await bodyOf(stub.fetch('/devices', { headers: { Authorization: `Bearer ${joined.token}` } }));
+        expect(devices).toMatchObject({ devices: [{ kind: 'web' }, { kind: 'mod' }] });
+    });
+
+    test('a pairing code stops working after five minutes, and a new one ends the previous', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const { token } = await createAccount();
+        const expired = await pairingCode(token);
+        vi.setSystemTime(Date.now() + SYNC_LIMITS.PAIRING_CODE_TTL_MS + 1);
+        expect(await statusOf(claim(expired))).toBe(404);
+
+        const first = await pairingCode(token);
+        const second = await pairingCode(token);
+        expect(await statusOf(claim(first))).toBe(404);
+        expect(await statusOf(claim(second))).toBe(201);
+    });
+
+    test('refuses a pairing code without a valid token, and unknown codes', async () => {
+        expect(await statusOf(stub.fetch('/pairing', { method: 'POST' }))).toBe(401);
+        const { accountId } = await createAccount();
+        const forged = `${accountId}.${'x'.repeat(43)}`;
+        expect(await statusOf(stub.fetch('/pairing', { method: 'POST', headers: { Authorization: `Bearer ${forged}` } }))).toBe(401);
+        expect(await statusOf(claim('ABCD-EFGH'))).toBe(404);
+        expect(await statusOf(claim('not a code'))).toBe(404);
+    });
+
+    test('limits account creation and code claims per IP address, and refuses when the limiter fails', async () => {
+        stub.rateLimit = 'limit';
+        expect(await statusOf(stub.fetch('/accounts', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ name: 'x', kind: 'web' }) }))).toBe(429);
+        expect(await statusOf(claim('ABCDEFGH'))).toBe(429);
+        stub.rateLimit = 'fail';
+        expect(await statusOf(claim('ABCDEFGH'))).toBe(429);
+    });
+
+    test('refuses invalid registrations and oversized bodies', async () => {
+        expect(await statusOf(postAccount('{"name":"","kind":"web"}'))).toBe(400);
+        expect(await statusOf(postAccount('{"name":"x","kind":"tv"}'))).toBe(400);
+        expect(await statusOf(postAccount('not json'))).toBe(400);
+        expect(await statusOf(postAccount(JSON.stringify({ name: 'x', kind: 'web', pad: 'x'.repeat(SYNC_LIMITS.MAX_MESSAGE_BYTES) })))).toBe(400);
+    });
+
+    test('an account has at most ten devices', async () => {
+        const { token } = await createAccount();
+        for (let index = 1; index < SYNC_LIMITS.MAX_DEVICES; index++) {
+            expect(await statusOf(claim(await pairingCode(token)))).toBe(201);
+        }
+        const response = await claim(await pairingCode(token));
+        expect(response.status).toBe(409);
+        expect(await response.json()).toEqual({ error: 'limit' });
+    });
+});
+
+describe('origins and routes', () => {
+    test('answers the app origin with CORS headers and preflights', async () => {
+        const preflight = await stub.fetch('/devices', { method: 'OPTIONS', headers: { Origin: SYNC_TEST_ORIGIN } });
+        expect(preflight.status).toBe(204);
+        expect(preflight.headers.get('Access-Control-Allow-Origin')).toBe(SYNC_TEST_ORIGIN);
+        expect(preflight.headers.get('Access-Control-Allow-Headers')).toContain('Authorization');
+
+        const response = await stub.fetch('/devices', { headers: { Origin: SYNC_TEST_ORIGIN } });
+        expect(response.status).toBe(401);
+        expect(response.headers.get('Access-Control-Allow-Origin')).toBe(SYNC_TEST_ORIGIN);
+    });
+
+    test('refuses browsers of other origins, and lets requests without an origin (the game mod) through', async () => {
+        expect(await statusOf(stub.fetch('/devices', { headers: { Origin: 'https://evil.example' } }))).toBe(403);
+        const response = await stub.fetch('/devices');
+        expect(response.status).toBe(401);
+        expect(response.headers.get('Access-Control-Allow-Origin')).toBeNull();
+    });
+
+    test('answers unknown routes with 404 and a WebSocket route without upgrade with 426', async () => {
+        expect(await statusOf(stub.fetch('/nope'))).toBe(404);
+        expect(await statusOf(stub.fetch('/ws?a=AAAAAAAAAAAAAAAAAAAAAA'))).toBe(426);
+        expect(await statusOf(stub.fetch('/ws?a=short', { headers: { Upgrade: 'websocket' } }))).toBe(400);
+    });
+});
+
+describe('devices', () => {
+    test('removing a device ends its token and closes its sockets', async () => {
+        const { token, accountId } = await createAccount();
+        const joined = await bodyOf(claim(await pairingCode(token))) as { token: string; deviceId: string };
+        const socket = await connect(accountId, joined.token);
+
+        const response = await stub.fetch(`/devices/${joined.deviceId}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+        expect(response.status).toBe(204);
+        expect(socket.messages().at(-1)).toEqual({ type: 'revoked' });
+        expect(socket.closeCode).toBe(4003);
+        expect(await statusOf(stub.fetch('/devices', { headers: { Authorization: `Bearer ${joined.token}` } }))).toBe(401);
+    });
+
+    test('deleting the account removes its data and every token', async () => {
+        const { token, accountId } = await createAccount();
+        const socket = await connect(accountId, token);
+        await stub.message(accountId, socket, { type: 'ops', id: 1, ops: [{ c: 'prefs', k: 'player', v: 'Steve' }] });
+
+        expect(await statusOf(stub.fetch('/account', { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }))).toBe(204);
+        expect(socket.closeCode).toBe(4003);
+        expect(await statusOf(stub.fetch('/devices', { headers: { Authorization: `Bearer ${token}` } }))).toBe(401);
+        expect(stub.account(accountId).state.alarm).toBeUndefined();
+    });
+
+    test('the daily alarm deletes an account nobody used for a year', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const { token, accountId } = await createAccount();
+        const { object, state } = stub.account(accountId);
+        expect(state.alarm).toBeGreaterThan(Date.now());
+
+        await object.alarm();
+        expect(await statusOf(stub.fetch('/devices', { headers: { Authorization: `Bearer ${token}` } }))).toBe(200);
+
+        vi.setSystemTime(Date.now() + SYNC_LIMITS.ACCOUNT_TTL_MS + 1);
+        await object.alarm();
+        expect(await statusOf(stub.fetch('/devices', { headers: { Authorization: `Bearer ${token}` } }))).toBe(401);
+    });
+});
+
+describe('WebSocket session', () => {
+    test('hello is answered with everything and the number of other listening devices', async () => {
+        const { token, accountId } = await createAccount();
+        const first = await connect(accountId, token);
+        expect(first.messages()).toMatchObject([
+            { type: 'welcome', rev: 0, full: true, entries: [], watchers: 0 },
+            { type: 'watchers', count: 0 },
+        ]);
+
+        const second = await connect(accountId, token);
+        expect(second.messages()[0]).toMatchObject({ type: 'welcome', watchers: 1 });
+        expect(first.messages().at(-1)).toEqual({ type: 'watchers', count: 1 });
+
+        stub.account(accountId).object.webSocketClose(second, 1000);
+        expect(first.messages().at(-1)).toEqual({ type: 'watchers', count: 0 });
+    });
+
+    test('operations are acknowledged and sent to the other devices', async () => {
+        const { token, accountId } = await createAccount();
+        const phone = await connect(accountId, token);
+        const game = await connect(accountId, token);
+        phone.clear();
+        game.clear();
+
+        await stub.message(accountId, phone, { type: 'ops', id: 7, ops: [{ c: 'progress', k: 'key-1', v: true }] });
+        expect(phone.messages()).toEqual([{ type: 'ack', id: 7, rev: 1 }]);
+        expect(game.messages()).toMatchObject([{ type: 'changes', rev: 1, entries: [{ c: 'progress', k: 'key-1', v: true }] }]);
+
+        await stub.message(accountId, game, { type: 'ops', id: 1, ops: [{ c: 'progress', k: 'key-1', v: null }] });
+        expect(phone.messages().at(-1)).toMatchObject({ type: 'changes', rev: 2, entries: [{ c: 'progress', k: 'key-1' }] });
+    });
+
+    test('a device that reconnects gets only what changed since its revision', async () => {
+        const { token, accountId } = await createAccount();
+        const socket = await connect(accountId, token);
+        await stub.message(accountId, socket, { type: 'ops', id: 1, ops: [{ c: 'prefs', k: 'player', v: 'Steve' }] });
+        await stub.message(accountId, socket, { type: 'ops', id: 2, ops: [{ c: 'prefs', k: 'flipAlerts', v: true }] });
+
+        const again = await connect(accountId, token, 1);
+        expect(again.messages()[0]).toMatchObject({ type: 'welcome', rev: 2, full: false, entries: [{ c: 'prefs', k: 'flipAlerts', v: true }] });
+    });
+
+    test('a refused message gets an error with its id and changes nothing', async () => {
+        const { token, accountId } = await createAccount();
+        const socket = await connect(accountId, token);
+        socket.clear();
+
+        await stub.message(accountId, socket, { type: 'ops', id: 3, ops: [{ c: 'cart', k: 'key', v: { q: 1 } }] });
+        expect(socket.messages()).toEqual([{ type: 'error', code: 'invalid', id: 3 }]);
+
+        await stub.message(accountId, socket, 'x'.repeat(SYNC_LIMITS.MAX_MESSAGE_BYTES + 1));
+        await stub.message(accountId, socket, '{"type":"dance"}');
+        expect(socket.messages().slice(1)).toEqual([{ type: 'error', code: 'too-large' }, { type: 'error', code: 'invalid' }]);
+        expect(socket.closeCode).toBeUndefined();
+    });
+
+    test('closes a socket with a wrong token or without hello first', async () => {
+        const { accountId } = await createAccount();
+        const wrong = stub.connect(accountId);
+        await stub.message(accountId, wrong, { type: 'hello', v: 1, token: `${accountId}.${'y'.repeat(43)}` });
+        expect(wrong.messages()).toEqual([{ type: 'error', code: 'unauthorized' }]);
+        expect(wrong.closeCode).toBe(4001);
+
+        const other = await createAccount();
+        const foreign = stub.connect(accountId);
+        await stub.message(accountId, foreign, { type: 'hello', v: 1, token: other.token });
+        expect(foreign.closeCode).toBe(4001);
+
+        const silent = stub.connect(accountId);
+        await stub.message(accountId, silent, { type: 'ops', id: 1, ops: [{ c: 'prefs', k: 'player', v: 'x' }] });
+        expect(silent.messages()).toEqual([{ type: 'error', code: 'hello-first' }]);
+        expect(silent.closeCode).toBe(4001);
+    });
+
+    test('passes a position on to the other devices at most once a second, and answers pings', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const { token, accountId } = await createAccount();
+        const web = await connect(accountId, token);
+        const game = await connect(accountId, token);
+        web.clear();
+        game.clear();
+        const position = { type: 'presence', player: 'Steve', x: 10.5, y: 64, z: -3, world: 'overworld', yaw: 90 };
+
+        await stub.message(accountId, game, position);
+        await stub.message(accountId, game, { ...position, x: 11 });
+        vi.setSystemTime(Date.now() + SYNC_LIMITS.PRESENCE_MIN_INTERVAL_MS);
+        await stub.message(accountId, game, { ...position, x: 12 });
+
+        expect(web.messages()).toMatchObject([
+            { type: 'presence', player: 'Steve', x: 10.5, y: 64, z: -3, world: 'overworld', yaw: 90 },
+            { type: 'presence', x: 12 },
+        ]);
+        expect(game.messages()).toEqual([]);
+
+        await stub.message(accountId, game, { type: 'ping' });
+        expect(game.messages()).toEqual([{ type: 'pong' }]);
+    });
+
+    test('closes sockets that never said hello when another connects', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const { accountId } = await createAccount();
+        const silent = stub.connect(accountId);
+        vi.setSystemTime(Date.now() + 31_000);
+        stub.connect(accountId);
+        expect(silent.closeCode).toBe(4008);
+    });
+
+    test('a flood of sockets without hello cannot push out a device: the silent ones go first, told to try again', async () => {
+        const { token, accountId } = await createAccount();
+        const device = await connect(accountId, token);
+        const flood = Array.from({ length: 40 }, () => stub.connect(accountId));
+
+        expect(device.closeCode).toBeUndefined();
+        expect(flood.filter(socket => socket.closeCode !== undefined).every(socket => socket.closeCode === 4008)).toBe(true);
+    });
+});

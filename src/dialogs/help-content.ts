@@ -12,6 +12,7 @@ import { html } from 'lit-html';
 
 import { NEARBY, PRICE_GRAPH, RESULTS_MAP } from '../constants.js';
 import { icon } from '../rendering/icons.js';
+import { extraIcon } from '../rendering/icons-extra.js';
 import { formatRadius } from '../search/nearby.js';
 import { describePriceChange, priceChangePillLabel } from '../search/price-change.js';
 import { TRADE_FILTERS } from '../search/scope.js';
@@ -201,6 +202,10 @@ const BUTTONS: HelpGroup = {
         {
             sample: muted(icon('trend')), name: 'Rising arrow button', caption: 'Flips',
             more: 'Buy low at one shop, sell high to another: the profit per trip, and + Cart plans the route. The bell in its header alerts you when the top 3 change.',
+        },
+        {
+            sample: muted(extraIcon('sync')), name: 'Cloud button', caption: 'Sync devices',
+            more: 'Keep your cart, route, watchlist and hidden shops the same in every browser and in the game mod. Turn it on, then Add a device shows a code to enter on the other one. No account or password.',
         },
     ],
 };

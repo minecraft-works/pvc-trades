@@ -387,6 +387,19 @@
     },
     {
       "files": [
+        "src/sync/sync-client.ts",
+        "src/sync/sync-connection.ts",
+        "src/sync/sync-dialog.ts",
+        "src/sync/sync-service.ts",
+        "src/sync/sync-stores.ts"
+      ],
+      "rules": {
+        "eslint/max-lines-per-function": "off",
+        "typescript/prefer-readonly": "off"
+      }
+    },
+    {
+      "files": [
         "src/library.ts",
         "src/routing/**/*.ts",
         "src/valuation/**/*.ts",

@@ -123,6 +123,19 @@ export class FavoritesStore {
     }
 
     /**
+     * Replace the whole watchlist (one save, one change notification), e.g. with the synced one (ADR-045)
+     * @param items - The new watchlist
+     */
+    replaceAll(items: readonly FavoriteItem[]): void {
+        this._items.clear();
+        for (const item of items) {
+            this._items.set(normalizeItemName(item.itemName), { ...item, itemName: normalizeItemName(item.itemName) });
+        }
+        this._save();
+        this._notifyChange();
+    }
+
+    /**
      * Change the alert setting of an existing favorite, then save and notify (ADR-035)
      * @param itemName Item name (case-insensitive); an item not watched is ignored
      * @param changes Fields to change: `alert` on/off
