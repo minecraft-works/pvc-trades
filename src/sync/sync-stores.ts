@@ -178,7 +178,12 @@ export function createSyncStores(deps: SyncStoresDeps): SyncStores {
         {
             collection: 'watchlist',
             read: () => watchlistEntries(favoritesStore.getAll()),
-            write: (entries) => { favoritesStore.replaceAll(watchlistItems(entries)); },
+            write: (entries) => {
+                favoritesStore.replaceAll(watchlistItems(entries));
+                // The watchlist's badge and the rows' stars follow its own actions only, not the store
+                app.favoritesUI.updateFavoritesBadge();
+                app.search.search();
+            },
         },
         {
             collection: 'hidden',
