@@ -168,10 +168,10 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
 ### Exceptions
 
 The map, navigation and results map dialogs keep their own round layout.
-Flips keeps its cards (both legs share one grid so verb, rate, uses and
-shop line up) and the cheaper cart its review grid (current and suggested
+Flips keeps its cards (each tells one trip in two numbered steps with
+their totals, ADR-044) and the cheaper cart its review grid (current and suggested
 shops in columns); their buttons are the shared ones. Text links inside
-content (the flip legs' shop names, the wiki links in Item Details) are
+content (the flip steps' shop names, the wiki links in Item Details) are
 not 44px targets, under WCAG 2.5.8's inline exception, so the content stays
 compact. The cart's ITEMS / TOTAL COST lists stay in the body and the
 shared cart keeps no ✕ (see above).
