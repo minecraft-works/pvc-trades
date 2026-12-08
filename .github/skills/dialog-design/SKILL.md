@@ -19,10 +19,17 @@ the checklist.
 2. **Frame**: `<dialog class="app-dialog">` with `--dialog-width` in its own
    stylesheet. A list (rows that come and go) adds `.app-dialog--tall`, as
    does a long dialog whose tabs must not resize it (help); a form or
-   detail dialog stays content-sized.
+   detail dialog stays content-sized. **Width follows the content**:
+   400–480px by default; a list whose rows would wrap or cut needlessly at
+   that width on a desktop may be wider, up to 640px (Flips 640: its steps
+   and totals on one line; bulk 560: the variant chips' enchantments).
+   Measure with real data before widening. A phone always gets the screen's
+   width (`min(--dialog-width, 100vw - 20px)` in dialog.css).
 3. **Header**: one line. `.dialog-title` says what it is; context goes in a
    muted `.dialog-subtitle` inside the title (same line). Header actions
-   before `.dialog-close`. The `.dialog-body` has `tabindex="-1" autofocus`
+   before `.dialog-close` (Share; a switch such as the Flips alert's bell is
+   an `.icon-button` with `aria-pressed`, its state in the tooltip, and a
+   toast to confirm, never a line of text in the body). The `.dialog-body` has `tabindex="-1" autofocus`
    (a dialog that asks for a decision puts `autofocus` on its main button).
    **Tabbed dialogs use the shared tab slide + swipe**: `.dialog-tabs` of
    `.dialog-tab` (`role="tab"`, `aria-selected`, `aria-controls`), the
@@ -61,10 +68,12 @@ the checklist.
 
 - The map, navigation and results map dialogs keep their own round,
   full-map layout.
-- Flips keeps its cards: each tells one trip in two numbered steps (what
-  to buy where, then where to sell it) with their totals on the right,
-  which a single row cannot do; the same deal at several pairs of places is
-  one card with a muted "×3" chip (ADR-044). Its shop names, like the wiki
+- Flips keeps its cards: each tells one trip, the profit and "+ Cart"
+  first, then two numbered steps (what to buy where, the item named as in
+  the table, then where to sell it) with their totals on the right, which a
+  single row cannot do; the same deal at several pairs of places is
+  one card with a muted "×3" chip (ADR-044). No item title row and no
+  explanatory text: the steps say it all. Its shop names, like the wiki
   links in Item Details, are text links inside the content, not 44px
   targets (WCAG 2.5.8's inline exception); every button is.
 - The cheaper cart's review rows keep their grid (the item over its
