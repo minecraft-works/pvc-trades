@@ -201,6 +201,7 @@ Then('my laptop should list {int} devices', async ({ page }, count: number) => {
 
 Then('my laptop\'s watchlist should hold {string}', async ({ page }, item: string) => {
     await expect.poll(() => page.evaluate(name => globalThis.__favoritesStore?.has(name) ?? false, item)).toBe(true);
+    await expect(page.locator('#favorites-badge')).toHaveText('1');
 });
 
 Then('my phone should ask before replacing {string}', async ({ phone }, what: string) => {
