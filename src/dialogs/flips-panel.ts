@@ -1,9 +1,10 @@
 /**
  * Body of the Flips dialog: profitable buy-here, sell-there round trips, each
- * card told as one trip (valuation/flip-story.ts): buy N at shop A for a
- * total, sell them at shop B for a total, the profit, all in one unit; with a
- * one-click "add both to cart". The same deal at several pairs of places is
- * one card (valuation/flip-groups.ts) with a "×3" and the nearest pair.
+ * card told as one trip (valuation/flip-story.ts): the profit and "+ Cart"
+ * first, then buy N of the item at shop A for a total, sell them at shop B
+ * for a total, all money in one unit. The same deal at several pairs of
+ * places is one card (valuation/flip-groups.ts) with a "×3" and the nearest
+ * pair. The alert's bell is in the header (flip-alert-toggle.ts).
  *
  * @module dialogs/flips-panel
  */
@@ -13,9 +14,8 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 import { replaceContent } from '../rendering/render.js';
 import type { Trade } from '../types.js';
 import { type FlipGroup, groupFlips } from '../valuation/flip-groups.js';
-import { type FlipStep, type FlipStory, formatFlipAmount, formatFlipProfit } from '../valuation/flip-story.js';
+import { type FlipStep, formatFlipAmount, formatFlipProfit } from '../valuation/flip-story.js';
 import type { Flip } from '../valuation/flips.js';
-import { type FlipAlertDeps, renderFlipAlertBar } from './flip-alert-bar.js';
 
 /** Most flips listed; the rest are rarely worth a trip */
 const MAX_FLIPS_SHOWN = 50;
@@ -30,8 +30,6 @@ export interface FlipsPanelDeps {
     isInCart: (flip: Flip) => boolean;
     /** Open a shop on the map */
     openShop: (trade: Trade) => void;
-    /** The flip alert's switch (ADR-044) */
-    alert: FlipAlertDeps;
 }
 
 function formatDistance(blocks: number): string {
@@ -39,38 +37,55 @@ function formatDistance(blocks: number): string {
 }
 
 /**
- * One step of the trip: what to do where, and the money it moves. The
- * shop's own lot ("108 × 16 Emerald block for 1 Diamond") is in the tooltip.
- * @param step - The step of the story
- * @param total - Total paid or received, e.g. "− 7 Diamond block"
- * @param leg - Which leg, for the shop link's click handler
- * @param index - Flip index, for the click handler
- * @returns Step template
+ * What the table shows after the item's name: the name the seller gave it
+ * (unless the title already holds it) and the enchantment badge, drawn here:
+ * importing the table's would add an export to the initial chunk
+ * @param trade - The trade that sells the item
+ * @returns The label and badge, each after a space
  */
-function buildStep(step: FlipStep, total: string, leg: 'buy' | 'sell', index: number): TemplateResult {
-    return html`<li class="flip-step">
-        <span class="flip-step-no" aria-hidden="true">${leg === 'buy' ? '1' : '2'}</span>
-        <span class="flip-step-text">${step.action} at <button type="button" class="flip-shop" data-flip="${index}" data-leg="${leg}" title="${step.shopTitle} · show on map">${step.shop}</button></span>
-        <span class="flip-step-money flip-step-money--${leg}" title="The shop's trade: ${step.detail}">${total}</span>
-    </li>`;
-}
-
-function buildItem(trade: Trade, story: FlipStory): TemplateResult {
+function itemExtras(trade: Trade): TemplateResult {
     const label = trade.resultLabel !== undefined && trade.resultTypeName === undefined
-        ? html`<span class="item-label">“${trade.resultLabel}”</span>`
+        ? html` <span class="item-label" title="Name the seller gave it">“${trade.resultLabel}”</span>`
         : nothing;
-    // The table's enchantment badge, drawn here: importing it would add an export to the initial chunk
     const enchantments = trade.enchantments ?? [];
     const enchants = enchantments.length === 0
         ? nothing
-        : html`<span class="item-enchants" title="Enchantments: ${enchantments.map(enchantment => enchantment.label).join(', ')}">${enchantments.map(enchantment => enchantment.short).join(' · ')}</span>`;
-    return html`<span class="flip-item" title="${story.item}"><span class="flip-item-name">${story.item}</span>${label}${enchants}</span>`;
+        : html` <span class="item-enchants" title="Enchantments: ${enchantments.map(enchantment => enchantment.label).join(', ')}">${enchantments.map(enchantment => enchantment.short).join(' · ')}</span>`;
+    return html`${label}${enchants}`;
+}
+
+/** One step of a card */
+interface StepOptions {
+    /** The step of the story */
+    readonly step: FlipStep;
+    /** Total paid or received, e.g. "− 7 Diamond block" */
+    readonly total: string;
+    /** Which leg, for the shop link's click handler */
+    readonly leg: 'buy' | 'sell';
+    /** Flip index, for the click handler */
+    readonly index: number;
+    /** Step 1: the item's label and badge after its name */
+    readonly extras?: TemplateResult;
+}
+
+/**
+ * One step of the trip: what to do where, and the money it moves. The
+ * shop's own lot ("108 × 16 Emerald block for 1 Diamond") is in the tooltip.
+ * @param options - The step, its total, leg and flip index, and the item's extras
+ * @returns Step template
+ */
+function buildStep(options: StepOptions): TemplateResult {
+    const { step, total, leg, index, extras } = options;
+    return html`<li class="flip-step">
+        <span class="flip-step-no" aria-hidden="true">${leg === 'buy' ? '1' : '2'}</span>
+        <span class="flip-step-text">${step.action}${extras ?? nothing} at <button type="button" class="flip-shop" data-flip="${index}" data-leg="${leg}" title="${step.shopTitle} · show on map">${step.shop}</button></span>
+        <span class="flip-step-money flip-step-money--${leg}" title="The shop's trade: ${step.detail}">${total}</span>
+    </li>`;
 }
 
 function buildCard(group: FlipGroup, index: number, inCart: boolean): TemplateResult {
     const { story, nearest: flip } = group;
     const pairs = group.flips.length;
-    const profit = formatFlipProfit(story);
     const { percent } = story.profit;
     const meta = [pairs > 1 ? `${formatDistance(flip.distance)} apart · nearest of ${String(pairs)}` : `${formatDistance(flip.distance)} apart`];
     if (story.leftover) { meta.push(`${formatFlipAmount(story.leftover)} left over`); }
@@ -79,25 +94,22 @@ function buildCard(group: FlipGroup, index: number, inCart: boolean): TemplateRe
         : nothing;
     return html`<li class="flip-card">
         <div class="flip-head">
-            ${buildItem(flip.buy.trade, story)}
             <span class="flip-gain">
-                <span class="flip-profit" title="Profit per trip, after paying for everything bought">${profit}</span>
-                ${count}
+                <span class="flip-profit" title="Profit per trip, after paying for everything bought">${formatFlipProfit(story)}</span>
                 <span class="flip-percent" title="Sells for ${String(percent)}% more than it costs">+${String(percent)}%</span>
+                ${count}
             </span>
-        </div>
-        <ol class="flip-steps">
-            ${buildStep(story.buy, `− ${formatFlipAmount(story.buy.pay)}`, 'buy', index)}
-            ${buildStep(story.sell, `+ ${formatFlipAmount(story.sell.get)}`, 'sell', index)}
-        </ol>
-        ${story.note === undefined ? nothing : html`<p class="flip-note" title="${story.note}">≈ Paid and paid out in different currencies</p>`}
-        <div class="flip-foot">
-            <span class="flip-meta">${meta.join(' · ')}</span>
             <button type="button" class="dialog-button flip-add" data-flip="${index}"
                 title="${pairs > 1 ? 'Adds the nearest pair' : nothing}"
-                aria-label="${pairs > 1 ? 'Add the nearest pair of trades to the cart' : 'Add both trades to the cart'}"
+                aria-label="${pairs > 1 ? `Add the nearest pair of trades in ${story.item} to the cart` : `Add both trades in ${story.item} to the cart`}"
                 ?disabled=${inCart}>${inCart ? '✓ In cart' : '+ Cart'}</button>
         </div>
+        <ol class="flip-steps">
+            ${buildStep({ index, step: story.buy, total: `− ${formatFlipAmount(story.buy.pay)}`, leg: 'buy', extras: itemExtras(flip.buy.trade) })}
+            ${buildStep({ index, step: story.sell, total: `+ ${formatFlipAmount(story.sell.get)}`, leg: 'sell' })}
+        </ol>
+        ${story.note === undefined ? nothing : html`<p class="flip-note" title="${story.note}">≈ Paid and paid out in different currencies</p>`}
+        <p class="flip-meta">${meta.join(' · ')}</p>
     </li>`;
 }
 
@@ -110,13 +122,9 @@ function buildCard(group: FlipGroup, index: number, inCart: boolean): TemplateRe
  */
 export function renderFlipsPanel(panel: HTMLElement, deps: FlipsPanelDeps): void {
     const groups = groupFlips(deps.getFlips()).slice(0, MAX_FLIPS_SHOWN);
-    const list = groups.length === 0
+    replaceContent(panel, groups.length === 0
         ? html`<p class="muted flips-empty">No flips right now. Check back after the next shop update.</p>`
-        : html`<p class="flips-intro">Each card is one trip: buy at the first shop, sell at the second, keep the difference. Within stock.</p>
-            <ul class="flip-list">${groups.map((group, index) => buildCard(group, index, deps.isInCart(group.nearest)))}</ul>`;
-    replaceContent(panel, html`<div class="flips-alert"></div>${list}`);
-    const alertBar = panel.querySelector<HTMLElement>('.flips-alert');
-    if (alertBar) { renderFlipAlertBar(alertBar, deps.alert); }
+        : html`<ul class="flip-list">${groups.map((group, index) => buildCard(group, index, deps.isInCart(group.nearest)))}</ul>`);
     if (groups.length === 0) { return; }
 
     panel.addEventListener('click', event => {

@@ -9,6 +9,9 @@ Amended 2026-12: the flip cards tell each flip as one trip with totals in
 one unit (decision 7), and the alert names a flip the same way. Amended
 again 2026-12: the same deal at several pairs of places is one card, and one
 flip of the top 3 (decision 8; decision 3 now names shops by name and owner).
+Amended 2026-12 (compact cards): the option is a bell in the dialog's header,
+the card has no item title row (step 1 names the item), and no explanatory
+lines (decisions 1 and 7).
 
 ## Context
 
@@ -30,12 +33,22 @@ Constraints:
 
 ## Decision
 
-1. **An option in the Flips dialog, off by default.** "Alert me when the top 3
-   changes" (`dialogs/flip-alert-bar.ts`), kept in `STORAGE_KEYS.FLIP_ALERTS`
-   (`stores/flip-alert-store.ts`; plain functions, so only the read is in the
-   initial bundle). Turning it on offers the same "Enable notifications" button
-   as the watchlist; the permission and the switch are shared with the price
-   alerts (`ALERT_NOTIFY`).
+1. **A bell in the Flips dialog's header, off by default**
+   (`dialogs/flip-alert-toggle.ts`), before the ✕ and as large (44px on a
+   touch screen): an outline bell while off, filled in the accent while on,
+   `aria-pressed`, named "Alert me when the top 3 flips change". Its tooltip
+   tells how alerts arrive while on ("Alerts on — system notification with
+   sound", "Alerts on — in this page only (notifications blocked)"). Kept in
+   `STORAGE_KEYS.FLIP_ALERTS` (`stores/flip-alert-store.ts`; plain
+   functions, so only the read is in the initial bundle). Turning it on
+   confirms with a toast that says how alerts will arrive; while system
+   notifications are off, the toast's "Enable notifications" button asks
+   for the permission (a click, as the browser requires). The permission
+   and the switch are shared with the price alerts (`ALERT_NOTIFY`). It
+   used to be an outlined "🔔 Alert me when the top 3 changes" button at
+   the top of the body, with a line of explanation under it and an "Enable
+   notifications" button: the product owner asked to move it and drop the
+   text, which pushed the flips down on every opening.
 2. **What alerts: a flip enters or leaves the top 3** (`ALERTS.FLIP_TOP_COUNT`,
    the first three cards of the list, counted as groups: decision 8). Flips that only swap places inside the
    top 3, and anything below it, stay quiet. The text lists both sides:
@@ -83,12 +96,22 @@ Constraints:
    `dialogs/flips-panel.ts`). The cards used to show each shop's lot and a
    multiplier ("BUY 1,728 for 7 Diamond block ×1 / SELL 16 for 1 Diamond
    ×108"): the player had to multiply, and convert Diamond into Diamond
-   block, to see what they gain. Now a card reads: the item (with its
-   seller-given name and enchantments) and the profit ("+5 Diamond block",
-   with a muted "+71%"), then two numbered steps, "Buy 1,728 Emerald block
-   at ORES … − 7 Diamond block" and "Sell them at Money Talks … + 12
-   Diamond block", then the distance (and any leftover the sell trade's
-   whole lots cannot take) and "+ Cart". Rules:
+   block,    to see what they gain. Now a card reads: the profit ("+5 Diamond block",
+   with a muted "+71%" and any "×3") and "+ Cart" on its first line, then
+   two numbered steps, "Buy 1,728 Emerald block “Nestor's Emeralds” at
+   Spring Cleaning … − 8 Diamond block" and "Sell them at Money Talks …
+   + 12 Diamond block", then a muted line with the distance (and any
+   leftover the sell trade's whole lots cannot take). Step 1 names the item
+   as the table does: its name, the name the seller gave it and the
+   enchantment badge. The card used to start with the item as a title
+   ("Emerald block “Nestor's Emeralds”") beside the profit, which step 1
+   repeated, and the list with a line explaining the cards ("Each card is
+   one trip: …"); both went, as the steps say it. "+ Cart" moved from a
+   footer row (beside the distance) to the profit's line: a whole row less
+   per card, and the distance, now alone, stays one short muted line, also
+   on a phone. (The distance on the first line with "+ Cart" in a row of
+   its own was tried: a row taller per card, and the distance wrapped under
+   the profit on a phone.) Rules:
    - Quantities are what one trip moves (the trade uses `findFlips` chose,
      within stock), in the unit each shop trades. "Sell them" when the sell
      shop takes exactly what was bought, else "Sell 4 Iron ingot".
@@ -105,10 +128,14 @@ Constraints:
    - The shop's own lot and how often it is used ("108 × 16 Emerald block
      for 1 Diamond") is the total's tooltip. Shop names stay text links to
      the shop on the map.
-   - The alert names a flip as its card heads it: item and profit
-     (`formatFlipProfit(describeFlip(flip))`), so both use the same unit.
+   - The alert names a flip by its item and profit
+     (`formatFlipProfit(describeFlip(flip))`), so both use the same unit;
+     the card has no title, so the alert keeps the item name its step 1
+     gives.
    On a narrow card (a phone) each total goes under its step (a container
-   query), so the step text keeps its width.
+   query), so the step text keeps its width. On a desktop the dialog is
+   640px wide (ADR-036, content-driven width), so a step and its total
+   share one line.
 8. **The same deal at several pairs of places is one card**
    (`valuation/flip-groups.ts`, pure: `groupFlips()`). One owner often runs
    several shops of the same name ("Wood", "Sell Wood"), so the list showed
@@ -149,6 +176,8 @@ Constraints:
 | A check of its own in the initial bundle | Over the 42 kB budget |
 | Cards with each shop's lot and a ×uses multiplier | The player multiplies and converts units in their head to see the gain |
 | Money always in blocks from 64 base units (the rates' rule, `presentAmount`) | Fractions of blocks ("5.3 Diamond block") next to whole base amounts on one card |
+| The alert switch as a labelled button at the top of the list, with a line of explanation | Pushed the flips down on every opening for an option set once; the bell in the header takes no room |
+| An item title row on each card | Step 1 already names the item; a row less per card |
 
 ## Consequences
 

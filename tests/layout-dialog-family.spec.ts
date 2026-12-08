@@ -10,6 +10,7 @@ import { devices, type Locator, type Page } from '@playwright/test';
 
 import { encodeShare } from '../src/cart/share-codec';
 import { mockShopData, waitForTrades } from './helpers/app';
+import { NAMED_SHULKER_FLIP_DATA } from './helpers/flip-mocks';
 import { expect, test } from './helpers/global-setup';
 import { setupMockRoutes, showAllTrades, VIEWPORT } from './helpers/layout-fixtures';
 
@@ -240,6 +241,37 @@ const ALL_DIALOGS: readonly DialogOpener[] = [
     },
     { name: 'Help', selector: '#help-dialog', open: async (page) => { await page.locator('#open-help').click(); } },
 ];
+
+/**
+ * How many lines an element's text takes
+ * @param element - A block of text
+ * @returns Lines, from its height and line height
+ */
+async function lineCount(element: Locator): Promise<number> {
+    return element.evaluate(node => Math.round(node.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(node).lineHeight)));
+}
+
+test.describe('Flips on a desktop', () => {
+    test('a long step and its total share one line, and the profit and "+ Cart" another', async ({ page }) => {
+        await mockShopData(page, NAMED_SHULKER_FLIP_DATA);
+        await page.setViewportSize(VIEWPORT);
+        await page.goto('./');
+        await waitForTrades(page);
+        await FLIPS.open(page);
+
+        const card = page.locator('#flips-dialog .flip-card').first();
+        const step = card.locator('.flip-step').first();
+        await expect(step.locator('.flip-step-text')).toHaveText('Buy 1,728 Emerald block “Nestor\'s Emeralds” at Spring Cleaning');
+        expect(await lineCount(step.locator('.flip-step-text'))).toBe(1);
+        const [text, money] = await Promise.all([step.locator('.flip-step-text').boundingBox(), step.locator('.flip-step-money').boundingBox()]);
+        // The total beside the step, not under it
+        expect(money?.y ?? Number.NaN).toBeLessThan((text?.y ?? Number.NaN) + (text?.height ?? Number.NaN) / 2);
+
+        const [profit, add] = await Promise.all([card.locator('.flip-profit').boundingBox(), card.locator('.flip-add').boundingBox()]);
+        const middle = (box: typeof profit): number => (box ? box.y + box.height / 2 : Number.NaN);
+        expect(Math.abs(middle(profit) - middle(add))).toBeLessThanOrEqual(2);
+    });
+});
 
 test.describe('Dialog family on a touch screen', () => {
     // A phone: Playwright emulates the coarse pointer only for a mobile device (isMobile with touch)
