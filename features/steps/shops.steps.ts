@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 
 import { SHOPS_OR_DATA_ROUTE_REGEX } from '../../tests/helpers/endpoints';
+import { NAMED_SHULKER_FLIP_DATA } from '../../tests/helpers/flip-mocks';
 import { mockConfigRoute } from '../../tests/helpers/test-config';
 import { setupColoredTileMocks, setupMultiWorldDataMock } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
@@ -74,6 +75,10 @@ Given('the app is loaded with a profitable flip between two players', async ({ p
 
 Given('the app is loaded with the same flip at three pairs of shops', async ({ page }) => {
     await loadFlipShopData(page, GROUPED_FLIP_SHOP_DATA);
+});
+
+Given('the app is loaded with a flip in a named shulker of emerald blocks', async ({ page }) => {
+    await loadFlipShopData(page, NAMED_SHULKER_FLIP_DATA);
 });
 
 // ============================================================================
@@ -176,10 +181,22 @@ Then('I should see {int} flip(s)', async ({ page }, count: number) => {
     await expect(page.locator('.flip-card')).toHaveCount(count);
 });
 
-Then('the flip should be for {string} with a profit of {string}', async ({ page }, item: string, profit: string) => {
-    const card = page.locator('.flip-card').first();
-    await expect(card.locator('.flip-item')).toHaveText(item);
-    await expect(card.locator('.flip-profit')).toHaveText(profit);
+Then('the flip\'s first line should read {string}', async ({ page }, text: string) => {
+    // What the card shows, without the text only a screen reader reads
+    const head = page.locator('.flip-card').first().locator('.flip-head');
+    await expect.poll(() => head.evaluate((element) => {
+        const shown = element.cloneNode(true);
+        if (!(shown instanceof Element)) { return ''; }
+        for (const hidden of shown.querySelectorAll('.visually-hidden')) { hidden.remove(); }
+        return (shown.textContent ?? '').replaceAll(/\s+/g, ' ').trim();
+    })).toBe(text);
+});
+
+Then('the Flips dialog should only hold the cards, without explanations', async ({ page }) => {
+    const body = page.locator('#flips-dialog .dialog-body');
+    await expect(body.locator(':scope > *')).toHaveCount(1);
+    await expect(body.locator(':scope > .flip-list')).toBeVisible();
+    await expect(page.locator('#flips-dialog')).not.toContainText('Each card is one trip');
 });
 
 Then('step {int} of the flip should read {string} with {string}', async ({ page }, step: number, text: string, money: string) => {
@@ -194,7 +211,7 @@ Then('the flip should show {string} for {string}', async ({ page }, count: strin
     await expect(chip).toHaveAttribute('title', tooltip);
 });
 
-Then('the flip\'s footer should read {string}', async ({ page }, text: string) => {
+Then('the flip\'s distance should read {string}', async ({ page }, text: string) => {
     await expect(page.locator('.flip-card').first().locator('.flip-meta')).toHaveText(text);
 });
 

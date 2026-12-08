@@ -2,9 +2,10 @@
  * Tabbed dialogs (the help, the cart) follow a finger (dialogs/tab-swipe.ts,
  * ADR-036): on a touch screen a sideways swipe changes the tab, a short or a
  * vertical one does not, the panel still scrolls, and a mouse drag never
- * changes the tab. The slide is off in tests (ADR-003), so these check the
- * end state; the last ones turn it back on to check that reduced motion
- * switches at once.
+ * changes the tab. A scroll that drifts sideways never drags a panel, and
+ * however a gesture ends (cancelled, its element drawn again) the panels go
+ * back. The slide is off in tests (ADR-003), so these check the end state;
+ * the last ones turn it back on to check that reduced motion switches at once.
  */
 
 import type { Locator, Page } from '@playwright/test';
@@ -29,6 +30,44 @@ const SHOP_DATA = {
     }],
 };
 
+/** Enough shops for a Route tab that scrolls on a phone */
+const MANY_SHOPS = {
+    data: Array.from({ length: 16 }, (_, index) => ({
+        shopName: `Shop ${String(index)}`, shopOwner: 'Owner', location: `${String(index * 37 - 200)}.0, 64.0, ${String(index * 53 - 300)}.0`, world: 'world',
+        recipes: [{ resultItem: { type: 'DIAMOND', name: '', amount: 1 }, item1: { type: 'EMERALD', name: '', amount: index + 1 }, stock: 10 }],
+    })),
+};
+
+/** A finger on the touch screen, through the DevTools protocol so that the browser scrolls (or not) as it would */
+interface Finger {
+    /** Move to a point */
+    readonly move: (to: Point) => Promise<void>;
+    /** Lift the finger */
+    readonly lift: () => Promise<void>;
+    /** The system takes the touch away */
+    readonly cancel: () => Promise<void>;
+}
+
+/**
+ * Put a finger down
+ * @param page - Page
+ * @param at - Where
+ * @returns The finger
+ */
+async function touchDown(page: Page, at: Point): Promise<Finger> {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+    const end = async (type: 'touchEnd' | 'touchCancel') => {
+        await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [] });
+        await cdp.detach();
+    };
+    return {
+        move: async (to) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] }); },
+        lift: () => end('touchEnd'),
+        cancel: () => end('touchCancel'),
+    };
+}
+
 /**
  * Move a finger from one point to another in ten steps, as fast as the browser takes them
  * @param page - Page
@@ -36,14 +75,11 @@ const SHOP_DATA = {
  * @param to - Where it lifts
  */
 async function swipe(page: Page, from: Point, to: Point): Promise<void> {
-    const cdp = await page.context().newCDPSession(page);
-    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: Point[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
-    await touch('touchStart', [from]);
+    const finger = await touchDown(page, from);
     for (let step = 1; step <= 10; step++) {
-        await touch('touchMove', [{ x: from.x + (to.x - from.x) * step / 10, y: from.y + (to.y - from.y) * step / 10 }]);
+        await finger.move({ x: from.x + (to.x - from.x) * step / 10, y: from.y + (to.y - from.y) * step / 10 });
     }
-    await touch('touchEnd', []);
-    await cdp.detach();
+    await finger.lift();
 }
 
 /**
@@ -163,6 +199,119 @@ test.describe('Swiping between tabs on a phone', () => {
         await expect(tab(page, '#cart-dialog', 'Cart')).toHaveAttribute('aria-selected', 'true');
         await expect(page.locator('#tab-content-cart')).toBeVisible();
         await expect(page.locator(GHOST)).toHaveCount(0);
+    });
+});
+
+const CART = '#cart-dialog';
+const CART_BODY = `${CART} .cart-content`;
+
+/**
+ * Open the cart on its Route tab, with enough stops that it scrolls
+ * @param page - Page
+ * @returns Where a finger goes down to scroll it: low on the stops, in the middle
+ */
+async function openLongRoute(page: Page): Promise<Point> {
+    await mockShopData(page, MANY_SHOPS);
+    await openApp(page);
+    const adds = page.locator('.add-to-cart-btn');
+    await expect(adds.first()).toBeAttached();
+    for (const add of await adds.all()) { await add.dispatchEvent('click'); }
+    await page.locator('#open-cart').dispatchEvent('click');
+    const body = page.locator(CART_BODY);
+    await expect(body).toHaveClass(/tab-slide-host/);
+    await tab(page, CART, 'Route').dispatchEvent('click');
+    await expect(page.locator('#tab-content-navigate')).toBeVisible();
+    await expect.poll(() => body.evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThan(200);
+    const box = await body.boundingBox();
+    if (!box) { throw new Error('cart body not visible'); }
+    return { x: box.x + box.width / 2, y: box.y + box.height * 0.75 };
+}
+
+/**
+ * Check that the Route tab is still selected and alone, where it belongs: nothing dragged or left beside it
+ * @param page - Page
+ */
+async function expectRouteInPlace(page: Page): Promise<void> {
+    await expect(tab(page, CART, 'Route')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#tab-content-navigate')).toHaveCSS('transform', 'none');
+    await expect(page.locator('#tab-content-cart')).toBeHidden();
+    await expect(page.locator(`${CART} [role="tabpanel"][style*="transform"]`)).toHaveCount(0);
+    await expect(page.locator(GHOST)).toHaveCount(0);
+}
+
+/**
+ * The cart body's scroll position
+ * @param page - Page
+ * @returns Its scrollTop
+ */
+function scrollTop(page: Page): Promise<number> {
+    return page.locator(CART_BODY).evaluate(node => node.scrollTop);
+}
+
+/**
+ * Scroll up with the finger drifting 20 px to the right, more sideways than up at first: the browser then leaves
+ * the whole gesture to the page (`touch-action: pan-y`), as a phone does with a thumb's drift
+ * @param page - Page
+ * @param from - Where the finger goes down
+ * @returns The finger, still down
+ */
+async function driftThenScroll(page: Page, from: Point): Promise<Finger> {
+    const finger = await touchDown(page, from);
+    for (const [dx, dy] of [[6, -3], [12, -6], [17, -10]] as const) { await finger.move({ x: from.x + dx, y: from.y + dy }); }
+    for (let step = 1; step <= 8; step++) { await finger.move({ x: from.x + 17 + step * 0.4, y: from.y - 10 - step * 25 }); }
+    return finger;
+}
+
+test.describe('Scrolling a tab on a phone', () => {
+    test.use({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true });
+
+    test('a vertical scroll of the Route tab scrolls it, and leaves the tab', async ({ page }) => {
+        const { x, y } = await openLongRoute(page);
+        await swipe(page, { x, y }, { x: x + 15, y: y - 250 });
+        await expect.poll(() => scrollTop(page)).toBeGreaterThan(0);
+        await expectRouteInPlace(page);
+    });
+
+    test('a scroll that drifts sideways at first never drags the panel, and still scrolls', async ({ page }) => {
+        const { x, y } = await openLongRoute(page);
+        const finger = await driftThenScroll(page, { x, y });
+        await expectRouteInPlace(page);
+        await finger.lift();
+        await expectRouteInPlace(page);
+        await expect.poll(() => scrollTop(page)).toBeGreaterThan(100);
+    });
+
+    test('a scroll with sideways drift that the system cancels leaves nothing out of place', async ({ page }) => {
+        const { x, y } = await openLongRoute(page);
+        const finger = await driftThenScroll(page, { x, y });
+        await expectRouteInPlace(page);
+        await finger.cancel();
+        await expectRouteInPlace(page);
+    });
+
+    test('a swipe springs back when the system cancels it, or the row under the finger is drawn again', async ({ page }) => {
+        const { x, y } = await openLongRoute(page);
+        const panel = page.locator('#tab-content-navigate');
+        const cancelled = await touchDown(page, { x, y });
+        await cancelled.move({ x: x + 30, y });
+        await cancelled.move({ x: x + 60, y });
+        await expect(panel).not.toHaveCSS('transform', 'none');
+        await cancelled.cancel();
+        await expectRouteInPlace(page);
+
+        const redrawn = await touchDown(page, { x, y });
+        await redrawn.move({ x: x + 30, y });
+        await redrawn.move({ x: x + 60, y });
+        await expect(panel).not.toHaveCSS('transform', 'none');
+        // The stops drawn anew, as a change of the cart does: the finger's element is gone
+        await panel.locator('.timeline-stop').first().evaluate((stop) => {
+            const list = stop.parentElement;
+            list?.replaceChildren(...[...list.children].map(child => child.cloneNode(true)));
+        });
+        const tabs = await middleOf(page.locator(`${CART} [role="tablist"]`));
+        await redrawn.move({ x: x + 60, y: tabs.y });
+        await redrawn.lift();
+        await expectRouteInPlace(page);
     });
 });
 
