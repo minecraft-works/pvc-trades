@@ -24,6 +24,12 @@ the checklist.
    muted `.dialog-subtitle` inside the title (same line). Header actions
    before `.dialog-close`. The `.dialog-body` has `tabindex="-1" autofocus`
    (a dialog that asks for a decision puts `autofocus` on its main button).
+   **Tabbed dialogs use the shared tab slide + swipe**: `.dialog-tabs` of
+   `.dialog-tab` (`role="tab"`, `aria-selected`, `aria-controls`), the
+   dialog's own code selects them, and its lazy code calls
+   `attachTabSlide({ tablist, host })` (`dialogs/tab-swipe.ts`, by
+   `import()`). Fields and parts that scroll sideways never start a swipe;
+   anything else that needs sideways drags gets `data-no-tab-swipe`.
 4. **Rows**: `.dialog-row` = [`.dialog-row-lead`] [`.dialog-row-main` with
    `.dialog-row-title` + `.dialog-row-meta`] [`.dialog-row-figures`]
    [trailing control]. Remove (`.icon-button--danger`), ★ or a stop's
