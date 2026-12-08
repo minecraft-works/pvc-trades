@@ -63,20 +63,20 @@ const SYMBOLS: HelpGroup = {
     title: 'Symbols',
     layout: 'chips',
     items: [
-        { sample: cell('dev good-deal', '−20%'), name: 'Green −20%', caption: 'Cheaper than usual' },
-        { sample: cell('dev bad-deal', '+35%'), name: 'Orange +35%', caption: 'Dearer than usual' },
+        { sample: cell('dev good-deal', '−20%'), name: 'Green −20%', caption: 'Cheaper than usual', numeric: true },
+        { sample: cell('dev bad-deal', '+35%'), name: 'Orange +35%', caption: 'Dearer than usual', numeric: true },
         {
-            sample: cell('dev good-deal deal-estimate', '≈−40%'), name: 'About −40%', caption: 'Estimate',
+            sample: cell('dev good-deal deal-estimate', '≈−40%'), name: 'About −40%', caption: 'Estimate', numeric: true,
             more: 'Few shops, so it also goes through related markets and other currencies. Never counts as a deal.',
         },
-        { sample: cell('dev no-data', '—'), name: 'Dash', caption: 'Can\'t judge', more: 'Too few independent shops to judge' },
+        { sample: cell('dev no-data', '—'), name: 'Dash', caption: 'Can\'t judge', more: 'Too few independent shops to judge', numeric: true },
         {
             sample: html`<span class="help-full-row">${cell('result-name', 'Berries')}${cell('stock no-stock', '54', true)}</span>`,
             name: 'Struck-through row, orange stock', caption: 'Chest full',
             more: 'The shop can\'t take your payment. Not counted in prices.',
         },
-        { sample: cell('stock no-stock', '0'), name: 'Orange 0', caption: 'Sold out' },
-        { sample: cell('stock in-stock', '∞'), name: 'Infinity', caption: 'Admin shop', more: 'Unlimited stock' },
+        { sample: cell('stock no-stock', '0'), name: 'Orange 0', caption: 'Sold out', numeric: true },
+        { sample: cell('stock in-stock', '∞'), name: 'Infinity', caption: 'Admin shop', more: 'Unlimited stock', numeric: true },
         { sample: html`<span class="info-icon">${icon('info')}</span>`, name: 'Info icon', caption: 'Details', more: 'Lore, enchantments, price history' },
         {
             sample: cell('result-name', html`Dirt<span class="item-label">“Diamond”</span>`), name: 'Dirt “Diamond”',

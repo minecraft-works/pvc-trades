@@ -155,7 +155,15 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
 - **Cheaper cart** (in the Cart tab): Review, hide, Swap and Swap all use
   the shared sizes instead of a fixed 44px.
 - **Item details**: "What you get" or "What you pay" as the subtitle.
-- **Help**: tall instead of its own fixed height.
+- **Help**: tall instead of its own fixed height. Its samples and captions
+  share columns (subgrid) so the captions line up: on a wide panel, three
+  tiles a line, each column of tiles with one sample width down the tab; on
+  a phone, each tab is one list of rows (the sample row too) with one sample
+  column, numbers aligned to its end as in the table. The product owner
+  found the phone layout chaotic: boxed row cells beside full-width symbol
+  rows whose captions started wherever their sample ended. A mini table row
+  with numbered markers was considered and left out: at 390px the row's
+  seven cells barely fit, and a number to look up is not "at a glance".
 
 ### Exceptions
 
