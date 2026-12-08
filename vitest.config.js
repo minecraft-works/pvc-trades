@@ -22,7 +22,8 @@ export default defineConfig({
                 // DOM/Leaflet code is covered by the browser tests; pure modules in these folders stay in
                 'src/map/{index,leaflet,outside-gestures,player-layer,shop-map-*,tile-loader,tile-types}.ts',
                 'src/search/search-sort.ts',
-                'src/dialogs/**/*.ts',
+                // tab-swipe-gesture.ts is pure and stays in
+                'src/dialogs/**/!(tab-swipe-gesture).ts',
                 'src/history/price-history-view.ts',
                 'src/bulk/{bulk-dialog,bulk-amount-view,bulk-plan-view,bulk-sell-view,bulk-chips-view}.ts',
                 'src/favorites/**/*.ts',
