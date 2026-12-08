@@ -41,9 +41,22 @@
     min-width: 30px;
 }
 
-/* Help comes first, a little apart from the actions after it */
-.search-actions #open-help {
-    margin-right: 6px;
+/* The Sync button waits, dimmed, until the config is known */
+.search-actions button:disabled,
+.search-actions button:disabled:hover {
+    opacity: 0.35;
+    cursor: default;
+    color: var(--color-text-muted);
+    transform: none;
+}
+
+/* Between the groups: help, exploring the market (map, rates, flips), your own data (sync, watchlist, cart) */
+.search-actions-divider {
+    align-self: center;
+    width: 1px;
+    height: 18px;
+    margin: 0 5px;
+    background: var(--color-border);
 }
 
 .search-box:focus-within {

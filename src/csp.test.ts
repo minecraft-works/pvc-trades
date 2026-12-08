@@ -7,6 +7,7 @@ const config = JSON.parse(readFileSync('public/config.json', 'utf8')) as {
     dataUrl: string;
     historyUrl: string;
     telemetryUrl: string;
+    syncUrl: string;
     squaremap: { baseUrl: string };
 };
 
@@ -28,6 +29,12 @@ describe('index.html Content-Security-Policy', () => {
     test('allows the history and telemetry Workers in config.json to be fetched', () => {
         expect(directive('connect-src')).toContain(new URL(config.historyUrl).origin);
         expect(directive('connect-src')).toContain(new URL(config.telemetryUrl).origin);
+    });
+
+    test('allows the sync Worker in config.json, for its requests and its WebSocket', () => {
+        const origin = new URL(config.syncUrl).origin;
+        expect(directive('connect-src')).toContain(origin);
+        expect(directive('connect-src')).toContain(origin.replace(/^https:/u, 'wss:'));
     });
 
     test('allows the web app manifest and the service worker only from the site itself', () => {

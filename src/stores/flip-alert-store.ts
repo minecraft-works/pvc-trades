@@ -11,6 +11,8 @@ import { STORAGE_KEYS } from '../constants.js';
 
 const ON = 'on';
 
+const listeners: (() => void)[] = [];
+
 /**
  * Whether a change in the best flips alerts
  * @returns True when the player turned the alert on
@@ -21,6 +23,14 @@ export function isFlipAlertOn(): boolean {
     } catch {
         return false;
     }
+}
+
+/**
+ * Register a callback for when the alert is turned on or off (device sync, ADR-045)
+ * @param listener - Called after every change
+ */
+export function onFlipAlertChange(listener: () => void): void {
+    listeners.push(listener);
 }
 
 /**
@@ -37,4 +47,5 @@ export function setFlipAlertOn(on: boolean): void {
     } catch {
         // Storage unavailable: the switch stays as it was
     }
+    for (const listener of listeners) { listener(); }
 }

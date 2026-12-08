@@ -66,6 +66,8 @@ describe('classifyRequest', () => {
             'https://pvc-history.minecraft-works.workers.dev/trends',
             // Telemetry (also never cached as a GET)
             'https://pvc-telemetry.minecraft-works.workers.dev/collect',
+            // Device sync: the device list (the socket and the POSTs never reach the service worker's cache)
+            'https://pvc-sync.minecraft-works.workers.dev/devices',
         ];
         for (const url of passthrough) {
             expect(route(url), url).toBe('passthrough');

@@ -1,0 +1,37 @@
+name = "pvc-sync"
+main = "index.ts"
+# Behaviour changes up to this date are listed in docs/adr/040-workers-edge-cache-and-logs.md
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+# Workers Logs, sampled: every WebSocket message (a mod sends its position every second) is an
+# invocation of the account's Durable Object, and the Free plan keeps 200k log events a day
+[observability]
+enabled = true
+head_sampling_rate = 0.1
+
+# One SQLite-backed Durable Object per account, and one pairing directory (ADR-045).
+# The Free plan only has SQLite-backed objects.
+[[durable_objects.bindings]]
+name = "SYNC_ACCOUNT"
+class_name = "SyncAccount"
+
+[[durable_objects.bindings]]
+name = "PAIRING"
+class_name = "PairingDirectory"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SyncAccount", "PairingDirectory"]
+
+# 10 new accounts or code claims per minute per IP address (the address is only the counter's key).
+# Namespace ids are per Cloudflare account: telemetry has 1001 and 1002.
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1003"
+simple = { limit = 10, period = 60 }
+
+# Browsers from other origins are refused; the game mod sends no Origin and is allowed
+[vars]
+ALLOWED_ORIGINS = "https://minecraft-works.github.io,http://localhost:5173,http://localhost:4173"

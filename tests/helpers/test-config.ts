@@ -48,6 +48,8 @@ export interface TestConfigOverrides {
     historyUrl?: string;
     /** Unset (the default) disables telemetry */
     telemetryUrl?: string;
+    /** Unset (the default) hides device sync */
+    syncUrl?: string;
     squaremap?: Partial<AppConfig['squaremap']>;
     analysis?: Partial<AppConfig['analysis']>;
 }

@@ -292,6 +292,24 @@ A page view picked at random (25 %) to report Core Web Vitals. Errors are report
 ### Leaflet Coordinates
 Leaflet uses `[latitude, longitude]` (y, x) format, while Minecraft uses `(x, z)`. Conversion functions handle this mapping.
 
+### Sync Account
+The cart, route, collected stops, watchlist, hidden shops and player name a player keeps the same on their devices (ADR-045). It has no name, email or password: only its devices know it.
+
+### Device / Device Token
+A browser or the game mod in a sync account. Each holds its own token (`<account id>.<secret>`), its only credential; removing the device ends the token.
+
+### Pairing Code
+Eight characters (`ABCD-EFGH`) a synced device shows so another one can join: typed in Sync, opened as a `#pair=` link, or entered in the game as `/pvctrades pair`. It works once, for five minutes. Joining replaces what the new device held.
+
+### Game Mod
+The PVC Trades client mod (Fabric, its own repository): a synced device that shows the route in the game, ticks off stops on arrival and reports the player's position (presence). It builds against `docs/sync-protocol.md`.
+
+### Presence
+The position the game mod reports, once a second while moving. Relayed to the other devices, never stored; the page uses it over the map server's position for live navigation and Nearby.
+
+### Baseline (sync)
+What a store held when it last matched the sync account. Only the difference from it is sent, so a device never deletes what it can't show, such as a synced cart trade it can't find.
+
 ## Abbreviations
 
 | Abbrev | Meaning |

@@ -66,6 +66,14 @@ export class HiddenShopsStore {
         return true;
     }
 
+    /**
+     * Replace every entry, e.g. with the synced ones (ADR-045); the same shop or owner twice counts once
+     * @param entries - Shops and owners to hide
+     */
+    replaceAll(entries: readonly HiddenShop[]): void {
+        this.replace([...new Map(entries.map(entry => [hiddenShopKey(entry), entry])).values()]);
+    }
+
     /** Load the entries from localStorage; an invalid entry is skipped, unreadable storage keeps none */
     load(): void {
         try {
