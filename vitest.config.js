@@ -34,6 +34,9 @@ export default defineConfig({
                 'src/quick-search/!(menu-model).ts',
                 // Service worker events and registration: covered by tests/pwa.spec.ts
                 'src/pwa/{service-worker,register}.ts',
+                // Device sync's socket, requests, stores and dialog: covered by features/device-sync.feature;
+                // its protocol, entries, engine and client stay in
+                'src/sync/{sync-api,sync-connection,sync-dialog,sync-service,sync-stores}.ts',
                 'src/test-globals.d.ts'
             ],
             thresholds: {

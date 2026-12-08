@@ -60,7 +60,9 @@ export const AppConfigSchema = v.object({
     /** Price history Worker; unset hides price history (localhost, tests, forks) */
     historyUrl: v.optional(v.pipe(v.string(), v.trim(), v.url())),
     /** Real-user monitoring Worker; unset disables telemetry */
-    telemetryUrl: v.optional(v.pipe(v.string(), v.trim(), v.url()))
+    telemetryUrl: v.optional(v.pipe(v.string(), v.trim(), v.url())),
+    /** Device sync Worker (ADR-045); unset hides sync */
+    syncUrl: v.optional(v.pipe(v.string(), v.trim(), v.url()))
 });
 
 export type AppConfig = v.InferOutput<typeof AppConfigSchema>;

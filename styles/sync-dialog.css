@@ -1,0 +1,97 @@
+/* Sync dialog (frame, header and footer in dialog.css): turning sync on,
+   joining with a code, adding a device and the device list (ADR-045) */
+.sync-dialog {
+    --dialog-width: 440px;
+}
+
+.sync-content {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 16px;
+    font-size: 0.85rem;
+}
+
+.sync-content > .dialog-section-title {
+    margin-top: 6px;
+}
+
+.sync-join {
+    display: flex;
+    gap: 8px;
+}
+
+.sync-code-input {
+    flex: 1;
+    min-width: 0;
+    font-family: ui-monospace, monospace;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.sync-code-input::placeholder {
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+.sync-status {
+    color: var(--color-text-muted);
+}
+
+.sync-status--online {
+    color: var(--color-accent);
+}
+
+.sync-status--offline {
+    color: var(--color-warning);
+}
+
+.sync-pairing {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+}
+
+.sync-code {
+    font-family: ui-monospace, monospace;
+    font-size: 1.6rem;
+    letter-spacing: 0.12em;
+    color: var(--color-text);
+    user-select: all;
+}
+
+.sync-pairing code {
+    font-family: ui-monospace, monospace;
+    color: var(--color-text);
+    white-space: nowrap;
+}
+
+.sync-confirm,
+.sync-unresolved {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--color-warning);
+    border-radius: 6px;
+}
+
+.sync-confirm > p,
+.sync-unresolved > p {
+    flex-basis: 100%;
+}
+
+.sync-error {
+    color: var(--color-bad-deal);
+}
+
+.sync-self {
+    color: var(--color-text-subtle);
+    font-weight: 400;
+}
+
+.sync-device .sync-remove {
+    flex: none;
+}

@@ -16,6 +16,7 @@
  * - `app/trade-details-loader.ts` — trade details dialog (loaded on demand)
  * - `app/help-setup.ts`         — help dialog (loaded on demand)
  * - `app/history-updates.ts`   — trend arrows and new trades from the history Worker (fetched on demand)
+ * - `app/sync-setup.ts`         — device sync (loaded on demand, ADR-045)
  * - `app/pwa-setup.ts`          — service worker registration (production builds)
  *
  * @module main
@@ -37,6 +38,7 @@ import { setupPwa } from './app/pwa-setup.js';
 import { createQuickSearch } from './app/quick-search-setup.js';
 import { createRenderer, createSearch, setupSearchInputs } from './app/search-setup.js';
 import { setupShare } from './app/share-setup.js';
+import { setupSync, startSync } from './app/sync-setup.js';
 import { setupTelemetry } from './app/telemetry-setup.js';
 import { createTradeDetailsLoader } from './app/trade-details-loader.js';
 import { setupTradeRows } from './app/trade-rows.js';
@@ -87,6 +89,7 @@ function prefetchAfterLoad(app: App): void {
     loadTradeContextMenu().catch(() => { /* retried when the menu opens */ });
     loadHeaderMenu().catch(() => { /* retried when the menu opens */ });
     setupPwa();
+    startSync(app);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -112,6 +115,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Before anything reads the URL: a cart link is taken out of it so that no history entry keeps it
     setupShare(app);
+    setupSync(app);
 
     // Initialize data loader (owns trade state, item values, deviation calculator)
     const dataLoader = createDataLoaderHandler({
