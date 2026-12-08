@@ -1,6 +1,7 @@
 /**
  * Step definitions for the shop/owner filter, shop info on the map and the flip finder
  */
+import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 
 import { SHOPS_OR_DATA_ROUTE_REGEX } from '../../tests/helpers/endpoints';
@@ -38,6 +39,24 @@ const FLIP_SHOP_DATA = {
     ]
 };
 
+/** The same flip at three places: Ann runs three alike Iron Mines, the nearest 300 blocks from Ben's Smithy */
+const GROUPED_FLIP_SHOP_DATA = {
+    data: [
+        ...[-3000, 0, 3000].map(x => ({ ...FLIP_SHOP_DATA.data[0], location: `${String(x)}.0, 64.0, 0.0` })),
+        FLIP_SHOP_DATA.data[1],
+    ]
+};
+
+async function loadFlipShopData(page: Page, data: unknown): Promise<void> {
+    await setupColoredTileMocks(page);
+    await mockConfigRoute(page);
+    await page.route(SHOPS_OR_DATA_ROUTE_REGEX, async route => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) });
+    });
+    await page.goto('./');
+    await page.waitForSelector(SELECTOR_TRADE_ROW, { state: 'visible', timeout: 5000 });
+}
+
 // ============================================================================
 // GIVEN Steps
 // ============================================================================
@@ -50,13 +69,11 @@ Given('the app is opened at {string} with mock shop data', async ({ page }, quer
 });
 
 Given('the app is loaded with a profitable flip between two players', async ({ page }) => {
-    await setupColoredTileMocks(page);
-    await mockConfigRoute(page);
-    await page.route(SHOPS_OR_DATA_ROUTE_REGEX, async route => {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(FLIP_SHOP_DATA) });
-    });
-    await page.goto('./');
-    await page.waitForSelector(SELECTOR_TRADE_ROW, { state: 'visible', timeout: 5000 });
+    await loadFlipShopData(page, FLIP_SHOP_DATA);
+});
+
+Given('the app is loaded with the same flip at three pairs of shops', async ({ page }) => {
+    await loadFlipShopData(page, GROUPED_FLIP_SHOP_DATA);
 });
 
 // ============================================================================
@@ -169,6 +186,20 @@ Then('step {int} of the flip should read {string} with {string}', async ({ page 
     const row = page.locator('.flip-card').first().locator('.flip-step').nth(step - 1);
     await expect(row.locator('.flip-step-text')).toHaveText(text);
     await expect(row.locator('.flip-step-money')).toHaveText(money);
+});
+
+Then('the flip should show {string} for {string}', async ({ page }, count: string, tooltip: string) => {
+    const chip = page.locator('.flip-card').first().locator('.flip-count');
+    await expect(chip.locator('[aria-hidden="true"]')).toHaveText(count);
+    await expect(chip).toHaveAttribute('title', tooltip);
+});
+
+Then('the flip\'s footer should read {string}', async ({ page }, text: string) => {
+    await expect(page.locator('.flip-card').first().locator('.flip-meta')).toHaveText(text);
+});
+
+Then('the flip\'s {string} button should say {string}', async ({ page }, label: string, tooltip: string) => {
+    await expect(page.locator('.flip-card').first().locator('.flip-add', { hasText: label })).toHaveAttribute('title', tooltip);
 });
 
 When('I add the flip to the cart', async ({ page }) => {

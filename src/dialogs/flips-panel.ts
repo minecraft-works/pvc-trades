@@ -2,7 +2,8 @@
  * Body of the Flips dialog: profitable buy-here, sell-there round trips, each
  * card told as one trip (valuation/flip-story.ts): buy N at shop A for a
  * total, sell them at shop B for a total, the profit, all in one unit; with a
- * one-click "add both to cart".
+ * one-click "add both to cart". The same deal at several pairs of places is
+ * one card (valuation/flip-groups.ts) with a "×3" and the nearest pair.
  *
  * @module dialogs/flips-panel
  */
@@ -11,7 +12,8 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { replaceContent } from '../rendering/render.js';
 import type { Trade } from '../types.js';
-import { describeFlip, type FlipStep, type FlipStory, formatFlipAmount, formatFlipProfit } from '../valuation/flip-story.js';
+import { type FlipGroup, groupFlips } from '../valuation/flip-groups.js';
+import { type FlipStep, type FlipStory, formatFlipAmount, formatFlipProfit } from '../valuation/flip-story.js';
 import type { Flip } from '../valuation/flips.js';
 import { type FlipAlertDeps, renderFlipAlertBar } from './flip-alert-bar.js';
 
@@ -65,17 +67,22 @@ function buildItem(trade: Trade, story: FlipStory): TemplateResult {
     return html`<span class="flip-item" title="${story.item}"><span class="flip-item-name">${story.item}</span>${label}${enchants}</span>`;
 }
 
-function buildCard(flip: Flip, index: number, inCart: boolean): TemplateResult {
-    const story = describeFlip(flip);
+function buildCard(group: FlipGroup, index: number, inCart: boolean): TemplateResult {
+    const { story, nearest: flip } = group;
+    const pairs = group.flips.length;
     const profit = formatFlipProfit(story);
     const { percent } = story.profit;
-    const meta = [`${formatDistance(flip.distance)} apart`];
+    const meta = [pairs > 1 ? `${formatDistance(flip.distance)} apart · nearest of ${String(pairs)}` : `${formatDistance(flip.distance)} apart`];
     if (story.leftover) { meta.push(`${formatFlipAmount(story.leftover)} left over`); }
+    const count = pairs > 1
+        ? html`<span class="flip-count" title="${String(pairs)} shop pairs with the same deal"><span aria-hidden="true">×${String(pairs)}</span><span class="visually-hidden">${String(pairs)} shop pairs with the same deal</span></span>`
+        : nothing;
     return html`<li class="flip-card">
         <div class="flip-head">
             ${buildItem(flip.buy.trade, story)}
             <span class="flip-gain">
                 <span class="flip-profit" title="Profit per trip, after paying for everything bought">${profit}</span>
+                ${count}
                 <span class="flip-percent" title="Sells for ${String(percent)}% more than it costs">+${String(percent)}%</span>
             </span>
         </div>
@@ -86,31 +93,36 @@ function buildCard(flip: Flip, index: number, inCart: boolean): TemplateResult {
         ${story.note === undefined ? nothing : html`<p class="flip-note" title="${story.note}">≈ Paid and paid out in different currencies</p>`}
         <div class="flip-foot">
             <span class="flip-meta">${meta.join(' · ')}</span>
-            <button type="button" class="dialog-button flip-add" data-flip="${index}" aria-label="Add both trades to the cart" ?disabled=${inCart}>${inCart ? '✓ In cart' : '+ Cart'}</button>
+            <button type="button" class="dialog-button flip-add" data-flip="${index}"
+                title="${pairs > 1 ? 'Adds the nearest pair' : nothing}"
+                aria-label="${pairs > 1 ? 'Add the nearest pair of trades to the cart' : 'Add both trades to the cart'}"
+                ?disabled=${inCart}>${inCart ? '✓ In cart' : '+ Cart'}</button>
         </div>
     </li>`;
 }
 
 /**
- * Render the flips list into its panel.
+ * Render the flips list into its panel: one card per group of flips that
+ * read alike (valuation/flip-groups.ts), whose links and "+ Cart" take the
+ * nearest pair of shops.
  * @param panel - Panel element (its content is replaced)
  * @param deps - Host callbacks
  */
 export function renderFlipsPanel(panel: HTMLElement, deps: FlipsPanelDeps): void {
-    const flips = deps.getFlips().slice(0, MAX_FLIPS_SHOWN);
-    const list = flips.length === 0
+    const groups = groupFlips(deps.getFlips()).slice(0, MAX_FLIPS_SHOWN);
+    const list = groups.length === 0
         ? html`<p class="muted flips-empty">No flips right now. Check back after the next shop update.</p>`
         : html`<p class="flips-intro">Each card is one trip: buy at the first shop, sell at the second, keep the difference. Within stock.</p>
-            <ul class="flip-list">${flips.map((flip, index) => buildCard(flip, index, deps.isInCart(flip)))}</ul>`;
+            <ul class="flip-list">${groups.map((group, index) => buildCard(group, index, deps.isInCart(group.nearest)))}</ul>`;
     replaceContent(panel, html`<div class="flips-alert"></div>${list}`);
     const alertBar = panel.querySelector<HTMLElement>('.flips-alert');
     if (alertBar) { renderFlipAlertBar(alertBar, deps.alert); }
-    if (flips.length === 0) { return; }
+    if (groups.length === 0) { return; }
 
     panel.addEventListener('click', event => {
         if (!(event.target instanceof Element)) { return; }
         const button = event.target.closest<HTMLButtonElement>('button[data-flip]');
-        const flip = flips[Number(button?.dataset['flip'])];
+        const flip = groups[Number(button?.dataset['flip'])]?.nearest;
         if (!button || !flip) { return; }
 
         if (button.classList.contains('flip-add')) {
