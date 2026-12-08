@@ -128,6 +128,38 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   Safari honours both from 16; a JavaScript lock (fixed body) was not worth
   its code for older versions.
 - The map and navigation dialogs keep their own round, full-map layout.
+- **Tabs slide and swipe**: every tabbed dialog (the cart's Cart/Route, the help's
+  Table/Search/Keys; no other dialog has tabs, the maps are left out) uses
+  one shared mechanism, `attachTabSlide({ tablist, host })` in
+  `dialogs/tab-swipe.ts`, with the gesture rules pure in
+  `dialogs/tab-swipe-gesture.ts`. It only watches the tabs'
+  `aria-selected` (a MutationObserver), so each dialog keeps selecting its
+  tabs its own way (click, arrow keys, Home/End) and a swipe just clicks
+  the tab it leads to: `aria-selected`, `tabindex`, focus and the
+  announcement are those of a tab change.
+  - **Slide**: the new panel comes in from the side its tab lies on (a
+    later tab from the right) while the old one leaves the other way,
+    200 ms, ease-out, Web Animations on `transform` only. The old panel
+    stays shown (`.tab-slide-ghost`, `inert`, absolutely over the new
+    one's place, its scroll position kept) until it is out, so the body
+    keeps its height and nothing is laid out twice. The underline is each
+    tab's border, so it just switches. Instant with
+    `prefers-reduced-motion: reduce` and with the animations off in tests
+    (ADR-003).
+  - **Swipe**: Pointer Events, `pointerType` `touch` only (a mouse drag
+    still selects text). The panels' holder (`.tab-slide-host`) and the
+    panels have `touch-action: pan-y pinch-zoom`, so vertical scrolling and
+    zoom stay native and the scroll stays contained. A gesture is a tab
+    swipe only once it moves 10 px and clearly sideways (within 30° of
+    horizontal); it never starts in a field or in a part that scrolls
+    sideways (or has `data-no-tab-swipe`). The panel follows the finger,
+    its neighbour beside it, with resistance past the first or last tab; it
+    changes the tab past a quarter of the width or on a flick
+    (0.4 px/ms, at least 30 px), a flick back cancels, else it springs
+    back. The new tab takes the focus unless the focus is in a field that
+    stays shown.
+  - **Lazy**: the help chunk and the cart's `cart-lazy` chunk load it with
+    `import()`, so the initial chunk does not even list it.
 - The rule lives in AGENTS.md; `.github/skills/dialog-design/SKILL.md` is
   the checklist for creating or changing a modal and lists the justified
   exceptions. No lit helpers: the markup of each pattern is a few lines,
