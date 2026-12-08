@@ -52,9 +52,9 @@ export interface SyncStores {
     readonly adapters: readonly SyncAdapter[];
     /**
      * Start telling the client about the user's changes (once per page; the getters are read at each change).
-     * A change of the cart also publishes the route.
+     * A change of the cart also publishes the route, once the cart showed the account's (`syncedRoute` is defined).
      */
-    readonly listen: (client: () => SyncClient | undefined, syncedRoute: () => EntryMap) => void;
+    readonly listen: (client: () => SyncClient | undefined, syncedRoute: () => EntryMap | undefined) => void;
     /** The shop data is fresh: the cart and progress can be synced */
     readonly setCartReady: () => void;
     /** Synced cart entries this device can't show */
@@ -226,7 +226,8 @@ export function createSyncStores(deps: SyncStoresDeps): SyncStores {
                 // A cart shown from the account is published by the device that changed it
                 if (!current || current.isApplying()) { return; }
                 current.localChanged('cart');
-                current.queue(routeOps(syncedRoute()));
+                const synced = syncedRoute();
+                if (synced) { current.queue(routeOps(synced)); }
             });
             navigationStore.onProgressChange(changed('progress'));
             onFlipAlertChange(changed('prefs'));

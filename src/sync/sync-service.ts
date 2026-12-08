@@ -142,7 +142,7 @@ function createSyncService(app: App): SyncService {
         if (stores) { return stores; }
         const hiddenShops = await loadHiddenShops();
         const created = createSyncStores({ app, hiddenShops, queue: (ops) => { active?.client.queue(ops); } });
-        created.listen(() => active?.client, () => active?.engine.desired('route') ?? new Map());
+        created.listen(() => active?.client, () => (active?.engine.isReconciled('cart') ? active.engine.desired('route') : undefined));
         stores = created;
         return created;
     }
