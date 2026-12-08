@@ -1,6 +1,7 @@
 /**
  * The cheaper cart notice (ADR-041 section 6), wired when the cart dialog
- * first opens. Only cart-setup.ts imports this module, with `import()`, so
+ * first opens. Only app/cart-lazy.ts imports this module, and cart-setup.ts
+ * loads that with `import()`, so
  * the comparison, the planner and the currency graph stay out of the initial
  * bundle (ADR-021).
  *

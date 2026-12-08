@@ -4,7 +4,7 @@
  * drawn as in the app on the right. A row with more to tell is a button that
  * shows it under the row. Loaded on demand (ADR-021) by app/help-setup.ts;
  * its content is the data in help-content.ts, rendered on the first opening.
- * It opens on the tab it was left on.
+ * It opens on the tab it was left on; its tabs slide and swipe (dialogs/tab-swipe.ts).
  *
  * @module dialogs/help-dialog
  */
@@ -177,6 +177,12 @@ function renderOnce(): void {
     const content = getElement('help-content');
     replaceContent(content, contentTemplate());
     wireTabs(content);
+    const tablist = content.querySelector<HTMLElement>('[role="tablist"]');
+    // Its own chunk, shared with the cart: loaded from here, so the initial chunk does not list it
+    if (tablist) {
+        import('./tab-swipe.js').then(({ attachTabSlide }) => { attachTabSlide({ tablist, host: content }); })
+            .catch(() => { /* the tabs switch at once without it */ });
+    }
     content.addEventListener('click', toggleExplanation);
     getElement('close-help').addEventListener('click', () => { dialog.close(); });
 }
