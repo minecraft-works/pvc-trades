@@ -36,12 +36,17 @@ message (the URL carries only the account id, which grants nothing).
 
 `workers/sync` (`pvc-sync`) routes requests to a SQLite-backed Durable Object
 per account (`SyncAccount`; the Free plan has only SQLite-backed objects) and
-one `PairingDirectory` for the codes. The account's object holds:
+one `PairingDirectory` for the codes. An account's tables are created when it
+starts, so a request for an unknown id stores nothing (and connecting to a
+deleted account gets `revoked`). The account's object holds:
 
 - `entry (c, k, v, rev, at)`: the value of every entry as JSON (`''` once
   deleted: a tombstone, kept 30 days so a device that was away learns of it),
   and the revision of the `ops` message that last changed it;
 - `device`: id, secret hash, name, kind (`web` or `mod`), created, last used;
+- `applied`: the ids of each device's last 100 `ops` messages, so a message
+  sent again after a lost acknowledgement is not applied over a later change
+  of another device (ids are random: two tabs of one browser are one device);
 - the WebSockets of its devices, accepted with the Hibernation API: an idle
   object is not billed, and pings are answered by the runtime
   (`setWebSocketAutoResponse`) without waking it.
@@ -62,8 +67,7 @@ tombstones and deletes an account nobody used for a year.
 | `prefs` | `player`, `flipAlerts` | player name; `true` |
 
 Alert reference prices, notifications, recent searches and view settings stay
-per device. Values are absolute, so a message sent twice does no harm; the
-server applies messages in arrival order, last write wins per entry, and every
+per device. Values are absolute; the server applies messages in arrival order, last write wins per entry, and every
 message that changes something gets the next revision. A message is refused
 whole when a value is invalid or a collection would exceed its limit (cart 60,
 like share links; watchlist and hidden 500).
@@ -82,7 +86,8 @@ account. A store change sends only the difference from its baseline, so:
 - edits made offline, or before the sync code loaded, are sent on the next
   connection (`hello` carries the revision seen; the server answers with what
   changed since, or everything when that revision is unknown or older than
-  the pruned tombstones).
+  the pruned tombstones, and with the ids of the device's applied messages,
+  which are dropped instead of sent again).
 
 The stores show `known` with `pending` on top. Before showing remote data in a
 store, its own changes are taken first so they are not overwritten. The cart
@@ -144,7 +149,10 @@ Worker use (`src/sync/sync-protocol.ts`), so the three stay in step.
   section 3 and the device names; no email, IP address or Minecraft login.
   The Sync dialog says so, and offers deleting it.
 - A leaked token gives edit access to that account until the device is
-  removed.
+  removed. Connections beyond 30 per account push out sockets that never said
+  `hello` first, with code 4008 (reconnect), never 4001/4003 (forget the token).
+- Two tabs of one browser are one device and save the same sync state; the
+  last tab to save wins it, as with the stores themselves.
 - Exceeding the Free plan's daily Durable Object requests stops sync for
   everyone until 00:00 UTC; the page falls back to the map server's positions
   and keeps changes pending.

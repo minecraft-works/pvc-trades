@@ -215,6 +215,8 @@ export const ServerMessageSchema = v.variant('type', [
         rev: Revision,
         full: v.boolean(),
         entries: v.array(EntrySchema),
+        /** Ids of this device's last `ops` messages that were applied (up to 100): drop them from what is waiting */
+        applied: v.pipe(v.array(Count), v.maxLength(100)),
         watchers: Count,
     }),
     v.object({ type: v.literal('changes'), rev: Revision, by: DeviceId, entries: v.array(EntrySchema) }),

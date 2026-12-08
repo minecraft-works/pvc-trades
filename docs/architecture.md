@@ -491,8 +491,9 @@ stores ─onChange─► sync-stores (adapters) ─► sync-client ─► sync-e
 ```
 
 - **Out:** a store's change is diffed against its baseline (what it showed when
-  it last matched the account) and queued as `ops`; queued messages survive a
-  reload and are sent after each `welcome`.
+  it last matched the account) and queued as `ops` with a random id; queued
+  messages survive a reload and are sent after each `welcome`, except those the
+  welcome lists as applied (their acknowledgement was lost).
 - **In:** `welcome` and `changes` update the known entries; every store whose
   collection changed is shown `desired` (known with pending on top), after its
   own unsent changes were taken first. Writing a store is flagged, so its

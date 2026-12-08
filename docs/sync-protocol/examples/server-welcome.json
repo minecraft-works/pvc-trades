@@ -3,6 +3,9 @@
   "deviceId": "dGhpcyBpcyBhbg",
   "rev": 42,
   "full": false,
+  "applied": [
+    6
+  ],
   "watchers": 1,
   "entries": [
     {

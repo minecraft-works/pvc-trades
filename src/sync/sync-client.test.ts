@@ -164,6 +164,26 @@ describe('sync client', () => {
         expect(phone.sent.at(-1)).toMatchObject({ type: 'ops', ops: [{ c: 'watchlist', k: 'beacon' }] });
     });
 
+    test('a change applied before its acknowledgement was lost is not sent again over a later change', async () => {
+        const laptop = createDevice(SyncEngine.start('create'));
+        const phone = createDevice(SyncEngine.start('join'));
+        await connect(laptop, tokens.first);
+        await connect(phone, tokens.second);
+
+        const laptopSocket = laptop.socket;
+        if (laptopSocket) { laptopSocket.onSend = () => { /* the connection drops: the ack never arrives */ }; }
+        laptop.watchlist.set('elytra', { addedAt: 1, alert: true });
+        await settle();
+        disconnect(laptop);
+        phone.watchlist.set('elytra', { addedAt: 1, alert: false });
+        await settle();
+
+        await connect(laptop, tokens.first);
+        expect(laptop.engine.pending()).toEqual([]);
+        expect(laptop.watchlist.entries.get('elytra')).toEqual({ addedAt: 1, alert: false });
+        expect(phone.watchlist.entries.get('elytra')).toEqual({ addedAt: 1, alert: false });
+    });
+
     test('when two devices change the same entry, the last to reach the server wins on both', async () => {
         const laptop = createDevice(SyncEngine.start('create'));
         const phone = createDevice(SyncEngine.start('join'));
