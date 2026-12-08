@@ -46,6 +46,15 @@
     margin-right: 6px;
 }
 
+/* Between exploring the market (map, rates, flips) and your own data (sync, watchlist, cart) */
+.search-actions-divider {
+    align-self: center;
+    width: 1px;
+    height: 18px;
+    margin: 0 5px;
+    background: var(--color-border);
+}
+
 .search-box:focus-within {
     border-color: var(--color-accent);
 }

@@ -47,9 +47,9 @@ test.describe('CSS Layout - Search Container', () => {
         expect(display).toBe('flex');
     });
 
-    test('the header buttons come in order, each with its own name', async ({ page }) => {
-        const names = await page.locator('.search-actions > button').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')));
-        expect(names).toEqual(['Open help', 'Map of these results', 'Exchange rates', 'Flips: buy low, sell high', 'Open watchlist', 'Open shopping cart', 'Sync devices']);
+    test('the header buttons come in order, each with its own name: the market\'s, a divider, then your own data with the cart last', async ({ page }) => {
+        const names = await page.locator('.search-actions > :is(button, .search-actions-divider)').evaluateAll(items => items.map(item => item.getAttribute('aria-label') ?? '|'));
+        expect(names).toEqual(['Open help', 'Map of these results', 'Exchange rates', 'Flips: buy low, sell high', '|', 'Sync devices', 'Open watchlist', 'Open shopping cart']);
     });
 });
 
