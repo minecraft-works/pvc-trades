@@ -7,8 +7,11 @@
    is here.
    ============================================================================ */
 
+/* Wider than a form on a desktop: an item chip holds the variant's name and
+   its enchantments, which tell the variants apart and were cut at 460px
+   (ADR-036 content-driven width) */
 .bulk-dialog {
-    --dialog-width: 460px;
+    --dialog-width: 560px;
 }
 
 .bulk-hint {
