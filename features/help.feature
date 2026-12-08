@@ -73,6 +73,26 @@ Feature: Help and legend
   Scenario: The column headers explain themselves
     Then every column header should have a tooltip
 
+  @help @layout
+  Scenario Outline: On a phone the <tab> tab lines its captions up
+    When I open the help
+    And I view the dialog on a phone 390 pixels wide
+    And I open the "<tab>" help tab
+    Then every caption of the help tab should start at the same x
+    And every help sample should fit before its caption
+
+    Examples:
+      | tab    |
+      | Table  |
+      | Search |
+      | Keys   |
+
+  @help @layout
+  Scenario: On a phone the help's numbers end at their column's edge, as in the table
+    When I open the help
+    And I view the dialog on a phone 390 pixels wide
+    Then the help's numbers should end where their sample column ends
+
   @help @a11y
   Scenario Outline: The help's <tab> tab has no critical accessibility violations
     When I open the help

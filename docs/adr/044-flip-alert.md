@@ -5,6 +5,8 @@
 alerts' delivery (ADR-030, ADR-035). Written for the Flips tab of the
 exchange rates dialog; since Flips became a dialog of its own (header button),
 the option sits at the top of the Flips dialog and every alert opens it.
+Amended 2026-12: the flip cards tell each flip as one trip with totals in
+one unit (decision 7), and the alert names a flip the same way.
 
 ## Context
 
@@ -70,6 +72,37 @@ Constraints:
    bundle only gained about 100 bytes (41.82 kB). The hidden-tab refresh is
    shared (`favorites/hidden-refresh.ts`): it runs while price alerts or the
    flip alert are on.
+7. **A flip card is one trip, in totals of one unit**
+   (`valuation/flip-story.ts`, pure: `describeFlip()`; drawn by
+   `dialogs/flips-panel.ts`). The cards used to show each shop's lot and a
+   multiplier ("BUY 1,728 for 7 Diamond block ×1 / SELL 16 for 1 Diamond
+   ×108"): the player had to multiply, and convert Diamond into Diamond
+   block, to see what they gain. Now a card reads: the item (with its
+   seller-given name and enchantments) and the profit ("+5 Diamond block",
+   with a muted "+71%"), then two numbered steps, "Buy 1,728 Emerald block
+   at ORES … − 7 Diamond block" and "Sell them at Money Talks … + 12
+   Diamond block", then the distance (and any leftover the sell trade's
+   whole lots cannot take) and "+ Cart". Rules:
+   - Quantities are what one trip moves (the trade uses `findFlips` chose,
+     within stock), in the unit each shop trades. "Sell them" when the sell
+     shop takes exactly what was bought, else "Sell 4 Iron ingot".
+   - All money on a card is in one unit: the currency's block (block
+     conversions, reversible ones only) when the money paid, the money
+     received and the profit are all whole numbers of blocks, else the base
+     item ("− 48 Diamond … + 66 Diamond", never 5⅓ Diamond block). The
+     conversion is exact: amounts are counted in base units and only shown
+     in blocks when they divide evenly.
+   - A flip paid in one currency and paid out in another (the finder only
+     pairs one currency today, so this is defensive) shows each side in its
+     own currency, the profit as "≈ +…" and a muted line whose tooltip says
+     why.
+   - The shop's own lot and how often it is used ("108 × 16 Emerald block
+     for 1 Diamond") is the total's tooltip. Shop names stay text links to
+     the shop on the map.
+   - The alert names a flip as its card heads it: item and profit
+     (`formatFlipProfit(describeFlip(flip))`), so both use the same unit.
+   On a narrow card (a phone) each total goes under its step (a container
+   query), so the step text keeps its width.
 
 ## Alternatives
 
@@ -80,6 +113,8 @@ Constraints:
 | Identify a flip by its full trade keys | A repriced flip would count as one that left and one that entered |
 | Save the top 3 across visits | Alerts on changes that happened while away, mostly stale; two tabs would both alert |
 | A check of its own in the initial bundle | Over the 42 kB budget |
+| Cards with each shop's lot and a ×uses multiplier | The player multiplies and converts units in their head to see the gain |
+| Money always in blocks from 64 base units (the rates' rule, `presentAmount`) | Fractions of blocks ("5.3 Diamond block") next to whole base amounts on one card |
 
 ## Consequences
 

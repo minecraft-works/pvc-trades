@@ -53,7 +53,7 @@ function captionTemplate(item: HelpItem): TemplateResult {
  * @returns A term and its description
  */
 function chipTemplate(item: HelpItem): TemplateResult {
-    return html`<div class="help-item" title=${item.more ?? nothing}>
+    return html`<div class="help-item ${item.numeric === true ? 'help-item--numeric' : ''}" title=${item.more ?? nothing}>
         <dt class="help-sample">${sampleTemplate(item)}</dt>
         <dd class="help-caption ${item.more === undefined ? '' : 'help-caption--more'}">${captionTemplate(item)}</dd>
     </div>`;
@@ -77,7 +77,7 @@ function cellTemplate(item: HelpItem): TemplateResult {
  * @returns A list item
  */
 function actionTemplate(item: HelpItem): TemplateResult {
-    return html`<li title=${item.more ?? nothing}><span class="help-action">${sampleTemplate(item)}</span>: <span class=${item.more === undefined ? '' : 'help-caption--more'}>${captionTemplate(item)}</span></li>`;
+    return html`<li title=${item.more ?? nothing}><span class="help-action">${sampleTemplate(item)}</span><span class="help-action-colon">: </span><span class="help-action-caption ${item.more === undefined ? '' : 'help-caption--more'}">${captionTemplate(item)}</span></li>`;
 }
 
 /**
@@ -100,18 +100,37 @@ function groupBody(group: HelpGroup): TemplateResult {
 }
 
 /**
- * A group with its heading
- * @param group - Help group
- * @param id - ID for its heading
- * @returns The group
+ * The groups of a tab in sections: a group with a title starts one, a group without goes on in the one before
+ * @param groups - The tab's groups
+ * @returns The groups of each section
  */
-function groupTemplate(group: HelpGroup, id: string): TemplateResult {
-    if (group.title === undefined) {
-        return html`<div class="help-group help-group--${group.layout}">${groupBody(group)}</div>`;
+function sectionsOf(groups: readonly HelpGroup[]): HelpGroup[][] {
+    const sections: HelpGroup[][] = [];
+    for (const group of groups) {
+        const current = sections.at(-1);
+        if (current === undefined || group.title !== undefined) {
+            sections.push([group]);
+        } else {
+            current.push(group);
+        }
     }
-    return html`<section class="help-group help-group--${group.layout}" aria-labelledby=${id}>
-        <h3 id=${id} class="dialog-section-title">${group.title}</h3>
-        ${groupBody(group)}
+    return sections;
+}
+
+/**
+ * A section: its heading and the items of its groups, which share one sample column on a phone
+ * @param groups - The section's groups, the first with its title
+ * @param id - ID for its heading
+ * @returns The section
+ */
+function sectionTemplate(groups: readonly HelpGroup[], id: string): TemplateResult {
+    const title = groups[0]?.title;
+    if (title === undefined) {
+        return html`<div class="help-section">${groups.map(group => groupBody(group))}</div>`;
+    }
+    return html`<section class="help-section" aria-labelledby=${id}>
+        <h3 id=${id} class="dialog-section-title">${title}</h3>
+        ${groups.map(group => groupBody(group))}
     </section>`;
 }
 
@@ -123,7 +142,7 @@ function groupTemplate(group: HelpGroup, id: string): TemplateResult {
  */
 function panelTemplate(tab: HelpTab, first: boolean): TemplateResult {
     return html`<div id="help-panel-${tab.id}" class="dialog-body help-panel" role="tabpanel" aria-labelledby="help-tab-${tab.id}" tabindex="0" ?hidden=${!first} ?autofocus=${first}>
-        ${tab.groups.map((group, index) => groupTemplate(group, `help-${tab.id}-${String(index)}`))}
+        <div class="help-sections">${sectionsOf(tab.groups).map((groups, index) => sectionTemplate(groups, `help-${tab.id}-${String(index)}`))}</div>
         ${tab.note === undefined ? nothing : html`<p class="dialog-hint help-note">${tab.note}</p>`}
     </div>`;
 }

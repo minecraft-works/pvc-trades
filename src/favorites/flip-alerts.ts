@@ -6,10 +6,9 @@
  */
 
 import { ALERTS } from '../constants.js';
-import { getResultTitle } from '../formatting.js';
 import type { Trade } from '../types.js';
+import { describeFlip, formatFlipProfit } from '../valuation/flip-story.js';
 import { type Flip, getFlipKey } from '../valuation/flips.js';
-import { formatFlipProfit } from '../valuation/rate-presentation.js';
 import type { PriceTables } from '../valuation/valuation-model.js';
 import type { HiddenRefreshTarget } from './hidden-refresh.js';
 import { type AlertText, truncate } from './price-alerts.js';
@@ -50,16 +49,16 @@ export interface TopFlipChange {
 const FLIPS_URL_PARAM = 'flips';
 
 /**
- * The best flips an alert watches
+ * The best flips an alert watches, each named as its card heads it: item and profit
  * @param flips - All flips, best first
  * @param count - How many to watch
  * @returns The first `count`
  */
 export function selectTopFlips(flips: readonly Flip[], count: number = ALERTS.FLIP_TOP_COUNT): readonly TopFlip[] {
-    return flips.slice(0, count).map(flip => ({
-        key: getFlipKey(flip),
-        label: `${getResultTitle(flip.buy.trade)} ${formatFlipProfit(flip)}`,
-    }));
+    return flips.slice(0, count).map(flip => {
+        const story = describeFlip(flip);
+        return { key: getFlipKey(flip), label: `${story.item} ${formatFlipProfit(story)}` };
+    });
 }
 
 /**
