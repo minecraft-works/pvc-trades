@@ -27,6 +27,7 @@ A web application for viewing and analyzing Minecraft shop trades with exchange 
 - **Price History**: The trade details show the item's median price over the last 30 days and how it moved over the last hour, 24 hours and 7 days. Trades whose price moved at least 3 % since the previous hourly snapshot get a small arrow with the change after the item name (▼12% cheaper, ▲4% dearer) that opens the chart. See [ADR-029](docs/adr/029-price-history.md)
 - **New Trades**: Trades that appeared in the last 24 hours are marked 🆕 and the "New (24 h)" filter lists them; the same on every device and after a reload, from the hourly history. See [ADR-034](docs/adr/034-new-trades-24h.md)
 - **Share a Cart**: The Share button in the cart makes a link; whoever opens it sees the trades (and which prices changed) and chooses whether to import them. See [ADR-031](docs/adr/031-share-links.md)
+- **Sync Devices**: The Sync button (laptop and phone) keeps your cart, route, collected stops, watchlist, hidden shops and player name the same in every browser you use, live, and in the game with the PVC Trades mod (route in the game, stops ticked off on arrival, Nearby and navigation from your exact position). No account or password: turn it on, then **Add a device** shows a code (and a link) to enter on the other device or as `/pvctrades pair <code>` in the game. Joining replaces what that device held, after asking. See [ADR-045](docs/adr/045-device-sync.md) and the mod's [protocol](docs/sync-protocol.md)
 - **Installable and Offline**: Install the site as an app; it opens without a connection with the last shop data it saw, and says how old that data is. See [ADR-026](docs/adr/026-progressive-web-app.md)
 
 ### Keyboard Shortcuts
@@ -59,7 +60,7 @@ Put a name in double quotes (`"emerald"`) for an exact match: it matches Emerald
 - **Leaflet** for maps, loaded on demand
 - **Vitest** for unit tests, **Playwright-BDD** and Playwright for browser tests
 - **oxlint** (with type-aware rules) and **ESLint 10** (typescript-eslint, SonarJS, Unicorn), stylelint, htmlhint, knip, dependency-cruiser
-- **Cloudflare Workers**: CORS proxies for the map server's shop and player data, a price history and new trades API on D1, and an anonymous telemetry endpoint
+- **Cloudflare Workers**: CORS proxies for the map server's shop and player data, a price history and new trades API on D1, an anonymous telemetry endpoint, and device sync on Durable Objects
 
 ## Getting Started
 
@@ -97,7 +98,7 @@ E2E tests. See [AGENTS.md](AGENTS.md) for every command.
 ├── public/            # Static files copied as-is: config and data JSON, icons, manifest, favicon
 ├── features/          # Gherkin scenarios and step definitions
 ├── tests/             # Playwright specs and shared test helpers
-├── workers/           # Cloudflare Workers: shops, players, history, telemetry
+├── workers/           # Cloudflare Workers: shops, players, history, telemetry, sync
 ├── scripts/           # fetch-data, history snapshot job, telemetry report, build plugin, checks
 ├── tools/             # Offline tools (chat log parser)
 ├── docs/              # Architecture, glossary, ADRs
@@ -116,6 +117,7 @@ The JSON files in `public/` are served next to the app and validated on load.
   "dataUrl": "https://pvc-shops.minecraft-works.workers.dev/",
   "historyUrl": "https://pvc-history.minecraft-works.workers.dev/",
   "telemetryUrl": "https://pvc-telemetry.minecraft-works.workers.dev/",
+  "syncUrl": "https://pvc-sync.minecraft-works.workers.dev/",
   "dataRefreshMs": 60000,
   "squaremap": {
     "baseUrl": "https://web.peacefulvanilla.club/maps",
@@ -130,8 +132,8 @@ The JSON files in `public/` are served next to the app and validated on load.
 }
 ```
 
-`historyUrl` and `telemetryUrl` are optional: without them price history is hidden and
-no reports are sent. The players Worker URL is set at build time (`VITE_PLAYERS_URL`,
+`historyUrl`, `telemetryUrl` and `syncUrl` are optional: without them price history is
+hidden, no reports are sent and there is no Sync button. The players Worker URL is set at build time (`VITE_PLAYERS_URL`,
 default in `src/map/players.ts`). When a host changes, update the Content-Security-Policy
 in `index.html` too (`src/csp.test.ts` checks it).
 
@@ -184,6 +186,14 @@ Everything else (cart, watchlist, alerts, navigation progress) stays in your bro
 local storage. Shared cart links carry the cart in the part of the address after `#`,
 which browsers never send to a server.
 
+With **Sync** on, the sync server keeps your cart, route, collected stops, watchlist,
+hidden shops and player name, and the names of your devices ("Firefox on Android"), so
+your other devices and the game mod can show them. Nothing else: no email, password,
+Minecraft login or IP address. Each device holds a token that only works for your synced
+data; the server keeps only a hash of it. Removing a device ends its token; **Delete
+synced data** removes everything at once, and data nobody used for a year is deleted
+by itself ([ADR-045](docs/adr/045-device-sync.md)).
+
 ## Operations
 
 The site deploys itself: after CI passes on `main`, `deploy.yml` publishes the build CI
@@ -224,7 +234,10 @@ history stays hidden and telemetry reports are dropped while those Workers answe
    (`wrangler.toml`): the Pages site, and for the history Worker localhost too. The
    telemetry Worker accepts localhost only in its dev environment
    (`npx wrangler dev --env dev` in `workers/telemetry`), so Lighthouse CI and local
-   previews don't count as real users.
+   previews don't count as real users. The sync Worker accepts the Pages site and
+   localhost from browsers, and requests without an origin (the game mod); its Durable
+   Object classes are created by the deploy (`[[migrations]]` in its `wrangler.toml`), and
+   its rate limit `namespace_id` (`1003`) must be unique in the account too.
 6. **Keep scheduled workflows running:** GitHub's schedules are best effort (runs can be
    skipped for hours) and GitHub disables scheduled workflows in a public repository after
    60 days without activity, which stops the history snapshots (and the weekly CodeQL and

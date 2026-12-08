@@ -12,6 +12,7 @@ GitHub Pages (static: index.html, JS, CSS, sw.js, public/*.json, icons, manifest
 Browser ├── shop data ─► pvc-shops Worker ──► map server /shops/data.json + mapper admin shops (60 s refresh while visible, ETag/304)
         ├── players ───► pvc-players Worker ► map server /maps/tiles/players.json (SSE /stream while a map or Nearby from me is open, polling fallback)
         ├── history ───► pvc-history Worker ► D1 (written hourly by GitHub Actions) (trade details, row trend arrows, new trades; optional)
+        ├── sync ──────► pvc-sync Worker ───► a Durable Object per account (WebSocket while sync is on; the game mod connects too; optional)
         ├── reports ───► pvc-telemetry Worker ► Workers Analytics Engine            (one beacon per sampled view, optional)
         └── tiles ─────► map server /maps/tiles/minecraft_{world}/{zoom}/{x}_{z}.png (<img>, no referrer)
 ```
@@ -35,8 +36,9 @@ functions that wire the DOM. Handlers share one `App` object
 (`app/app.ts`) whose getters return the handlers; a handler only uses another
 one lazily, inside a callback, since it may be created later.
 
-Before anything else, `setupTelemetry()` installs the error buffer and
-`setupShare()` takes a cart link out of the address (below).
+Before anything else, `setupTelemetry()` installs the error buffer,
+`setupShare()` takes a cart link out of the address (below) and `setupSync()`
+takes a pairing link out of it (Device sync).
 
 ## Startup and data flow
 
@@ -366,7 +368,10 @@ retries the stream after a minute. It closes while the page is hidden. Each
 update goes to `playerPositionService.pushSample()` (ADR-011). The Worker
 shares one upstream request per second per isolate, asks Cloudflare to share
 it within a data centre, and its JSON list is cached at the edge for a second;
-streams are never cached (ADR-040).
+streams are never cached (ADR-040). Positions the game mod reports through
+device sync (`map/player-presence.ts`, ADR-045) go over the map server's for
+5 s: a reported position is delivered at once, and a player the map server
+hides is added, so live navigation and Nearby follow the mod's exact position.
 
 ## New trades
 
@@ -466,6 +471,52 @@ posts `open-search` with a `?flips=1` URL, which opens the Flips dialog
   new trades (see New trades above); an answer more than 6 hours old is
   dropped, leaving only the trades that appeared during the visit (ADR-034).
 
+## Device sync
+
+Optional (`syncUrl`), ADR-045; the protocol is in
+[sync-protocol.md](sync-protocol.md). The Sync button (initial bundle:
+`app/sync-setup.ts`) opens the `sync-lazy` chunk's dialog: **Turn on sync**
+creates an account with this browser's data, **Add a device** shows a pairing
+code with a `#pair=` link and the game command, and a code (or link) joins an
+account, replacing this browser's data after naming it. A paired device
+resumes after the first data load.
+
+```
+stores ─onChange─► sync-stores (adapters) ─► sync-client ─► sync-engine (known, pending, baseline)
+   ▲                                              │  ▲                 │ saved: shop-trades-sync-state
+   └──── write(desired) ◄─────────────────────────┘  │                 ▼
+                                   sync-connection (WebSocket: hello, ops, changes, ack, presence)
+                                                     │
+                       pvc-sync Worker ─► SyncAccount Durable Object (SQLite entries + device sockets)
+```
+
+- **Out:** a store's change is diffed against its baseline (what it showed when
+  it last matched the account) and queued as `ops`; queued messages survive a
+  reload and are sent after each `welcome`.
+- **In:** `welcome` and `changes` update the known entries; every store whose
+  collection changed is shown `desired` (known with pending on top), after its
+  own unsent changes were taken first. Writing a store is flagged, so its
+  change event is not taken for the user's.
+- **Cart:** waits for `whenFresh()`; trade keys become the trades sold now, a
+  changed price is swapped for the current trade (`resolveShare`) and synced;
+  a trade not sold any more stays in the account and is listed in the dialog.
+  Progress waits for the cart. After the user's own cart changes, and once the
+  cart shows the account's, the Route tab's order is published as `route.plan`
+  for the game mod.
+- **Presence** from the mod goes to `map/player-presence.ts` (Live players).
+- The socket pings every 50 s, closes after the page is hidden for a minute
+  and reconnects with backoff; 4001/4003 (token refused, device removed) turn
+  sync off with a toast.
+
+The Worker routes by account id to one SQLite-backed Durable Object per account
+(`workers/sync/sync-account.ts`: `account-store.ts` holds entries, revisions,
+tombstones and devices; `session.ts` handles a socket's messages) and to one
+`PairingDirectory`. Sockets use the Hibernation API. A daily alarm prunes
+tombstones older than 30 days and deletes accounts unused for a year. Tests run
+the real Worker on Node's SQLite (`tests/helpers/sync-worker-stub.ts`); the E2E
+scenarios (`features/device-sync.feature`) run it as a fake server shared by two
+browser contexts and a scripted mod (`tests/helpers/sync-server-mock.ts`).
+
 ## Progressive Web App
 
 `src/pwa/service-worker.ts` is built to `dist/sw.js` by
@@ -520,6 +571,8 @@ empty state):
 | `shop-trades-recent-searches` | Recent searches (URL query and time), newest first |
 | `shop-trades-hidden-shops` | Hidden owners and shops (by place), loaded entry by entry (ADR-042) |
 | `shop-trades-telemetry` | `off` when the visitor opted out of reports |
+| `shop-trades-sync-device` | This device's sync token and id (ADR-045) |
+| `shop-trades-sync-state` | The sync engine: known entries and revision, unsent changes, baselines |
 | `debug` | Debug log namespaces (see AGENTS.md) |
 
 The `shop-trades-snapshot*` keys of the removed dashboard and the
@@ -567,6 +620,7 @@ everything else loads on demand (ADR-021):
 | `nearby-runtime` (position store, origin words, Nearby submenu) | A Nearby filter in the scope, or a field menu opening |
 | `my-position-tracker` | Nearby measuring from a named player |
 | `share-lazy` (codec, resolver, import dialog, share) | First share, or a cart link in the address |
+| `sync-lazy` (device sync: engine, client, socket, store adapters, dialog; ADR-045) | The Sync button, a `#pair=` link, or after the first load on a paired device |
 | `alert-notifier` | Once an item has alerts on |
 | `flip-alert-notifier` | With the Flips dialog, or after a data change while the flip alert is on (ADR-044) |
 | `register` | After the first load (production builds) |
@@ -590,6 +644,8 @@ everything else loads on demand (ADR-021):
   `workers/**` changes on `main` (the deploy jobs wait for it and install only
   the runtime dependencies, without optional peers such as typescript, plus a
   global wrangler that wrangler-action picks up; the history Worker also
-  applies its D1 migrations); `history-snapshot.yml` runs the hourly snapshot job (GitHub's
+  applies its D1 migrations; the sync Worker's Durable Object classes are
+  created by its `[[migrations]]` on deploy, and it also deploys when
+  `src/sync/sync-protocol.ts`, which it bundles, changes); `history-snapshot.yml` runs the hourly snapshot job (GitHub's
   schedule, backed by the history Worker's Cron, ADR-029). Both are
   skipped without the Cloudflare secrets (README, Operations).
