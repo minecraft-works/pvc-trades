@@ -20,7 +20,7 @@ export interface HelpItem {
     readonly more?: string;
     /** In the sample row: the column header above the cell */
     readonly heading?: string;
-    /** In the sample row: a number column, aligned to the end like in the table */
+    /** A number (a Deal %, a stock, a distance): aligned to the end of the sample column, like in the table */
     readonly numeric?: boolean;
 }
 
