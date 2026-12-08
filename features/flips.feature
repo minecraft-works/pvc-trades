@@ -9,7 +9,8 @@ Feature: Flip finder
     When I open the Flips dialog
     Then I should see 1 flip
     And the flip should be for "Iron ingot" with a profit of "+10 Emerald"
-    And the flip should buy at "Iron Mine" 10 times and sell at "Smithy" 20 times
+    And step 1 of the flip should read "Buy 160 Iron ingot at Iron Mine" with "− 10 Emerald"
+    And step 2 of the flip should read "Sell them at Smithy" with "+ 20 Emerald"
     When I add the flip to the cart
     Then the cart badge should show 30
     And the cart should list the shops "Iron Mine" and "Smithy"

@@ -31,15 +31,19 @@
 
 .flip-list {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
+/* A card tells one trip: item and profit, step 1 buy, step 2 sell, then
+   distance and "+ Cart". Money is in one unit per card (valuation/flip-story.ts). */
 .flip-card {
-    padding: 8px 10px;
-    font-size: 0.8rem;
+    container: flip-card / inline-size;
+    padding: 10px 12px;
+    font-size: 0.85rem;
     background: var(--color-bg);
     border-radius: 6px;
 }
@@ -53,86 +57,130 @@
 }
 
 .flip-head {
+    flex-wrap: wrap;
+    row-gap: 2px;
     margin-bottom: 8px;
 }
 
-.flip-item,
-.flip-profit,
-.flip-leg-rate,
-.flip-shop {
+.flip-item {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: baseline;
+    min-width: 0;
+    font-weight: 600;
+}
+
+.flip-item-name {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.flip-item {
-    font-size: 0.85rem;
-    font-weight: 600;
+.flip-item .item-enchants {
+    font-weight: 400;
+}
+
+/* The profit never truncates: without room next to the item it takes its own line */
+.flip-gain {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-left: auto;
+    white-space: nowrap;
 }
 
 .flip-profit {
-    max-width: 55%;
+    font-size: 1rem;
     font-weight: 700;
     color: var(--color-good-deal);
 }
 
-/* Both legs share one grid so verb, rate, uses and shop line up */
-.flip-legs {
+.flip-percent,
+.flip-meta,
+.flip-note {
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+}
+
+.flip-steps {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 38%);
-    align-items: baseline;
-    gap: 4px 10px;
-    padding: 6px 8px;
+    gap: 6px;
+    margin: 0;
+    padding: 8px 10px;
+    list-style: none;
     background: var(--color-bg-secondary);
     border-radius: 6px;
 }
 
-.flip-leg {
-    display: contents;
+.flip-step {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "no text money";
+    align-items: baseline;
+    gap: 2px 10px;
+    line-height: 1.4;
 }
 
-.flip-leg-verb {
-    font-size: 0.68rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+.flip-step-no {
+    grid-area: no;
+    display: inline-grid;
+    place-items: center;
+    width: 1.4rem;
+    height: 1.4rem;
+    font-size: 0.72rem;
+    font-weight: 700;
     color: var(--color-text-muted);
+    background: var(--color-bg-tertiary);
+    border-radius: 50%;
 }
 
-.flip-leg-uses {
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
+.flip-step-text {
+    grid-area: text;
+}
+
+.flip-step-money {
+    grid-area: money;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
     text-align: right;
-    color: var(--color-accent);
+    white-space: nowrap;
 }
 
+/* On a narrow card (a phone) the total goes under its step, still on the right */
+@container flip-card (width < 22rem) {
+    .flip-step {
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-areas:
+            "no text"
+            ". money";
+    }
+}
+
+/* Shop names are text links inside the sentence (WCAG 2.5.8 inline exception, ADR-036) */
 .flip-shop {
-    justify-self: end;
-    max-width: 100%;
     padding: 0;
-    font-size: 0.78rem;
-    text-align: right;
+    font: inherit;
+    text-align: start;
     background: none;
     border: none;
-    color: var(--color-text-muted);
+    color: var(--color-accent);
     text-decoration: underline dotted;
     text-underline-offset: 3px;
     cursor: pointer;
 }
 
 .flip-shop:hover {
-    color: var(--color-accent);
+    text-decoration-style: solid;
+}
+
+.flip-note {
+    margin: 6px 0 0;
 }
 
 .flip-foot {
     align-items: center;
     margin-top: 8px;
-}
-
-.flip-meta {
-    font-size: 0.72rem;
-    color: var(--color-text-muted);
 }
 
 /* "+ Cart" is a .dialog-button (dialog.css): its size follows the pointer */
@@ -146,3 +194,4 @@
     opacity: 1;
     cursor: default;
 }
+

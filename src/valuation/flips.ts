@@ -21,8 +21,10 @@ export interface FlipLeg {
     readonly uses: number;
     /** Items bought or sold per use */
     readonly itemAmount: number;
-    /** Currency paid or received per use */
+    /** Currency paid or received per use, in base units of `currency` */
     readonly currencyAmount: number;
+    /** What the leg is paid in (valuation name, base unit, e.g. Diamond for Diamond block) */
+    readonly currency: string;
 }
 
 /** A profitable buy-here, sell-there round trip */
@@ -122,8 +124,8 @@ function evaluateFlip(seller: Offer, buyer: Offer, options: FlipOptions): Flip |
         currency,
         margin,
         item: seller.lot.resultName,
-        buy: { trade: seller.trade, uses: trip.buyUses, itemAmount: seller.lot.resultAmount, currencyAmount: seller.lot.costAmount },
-        sell: { trade: buyer.trade, uses: trip.sellUses, itemAmount: buyer.lot.costAmount, currencyAmount: buyer.lot.resultAmount },
+        buy: { trade: seller.trade, uses: trip.buyUses, itemAmount: seller.lot.resultAmount, currencyAmount: seller.lot.costAmount, currency },
+        sell: { trade: buyer.trade, uses: trip.sellUses, itemAmount: buyer.lot.costAmount, currencyAmount: buyer.lot.resultAmount, currency: buyer.lot.resultName },
         profit: trip.profit,
         profitValue: unitValue === undefined ? undefined : unitValue * trip.profit,
         distance: calculateRouteDistance(ax, az, aw, bx, bz, bw),
