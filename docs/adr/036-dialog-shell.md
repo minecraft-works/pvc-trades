@@ -173,8 +173,16 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
     still selects text). The panels' holder (`.tab-slide-host`) and the
     panels have `touch-action: pan-y pinch-zoom`, so vertical scrolling and
     zoom stay native and the scroll stays contained. A gesture is a tab
-    swipe only once it moves 10 px and clearly sideways (within 30° of
-    horizontal); it never starts in a field or in a part that scrolls
+    swipe only once it moves at least 16 px sideways and more than twice as
+    far as up or down (within about 27° of horizontal); nothing moves before.
+    One that moves 10 px up or down first is a scroll for good, even when
+    it drifts sideways: no drag, no tab change. Chrome decides `pan-y` on the
+    first movement, so a thumb that drifts sideways before going up gets no
+    native scroll; the page then scrolls the panel by the finger itself.
+    However a gesture ends (lift, `pointercancel`, `lostpointercapture` when
+    the finger's element is drawn again, the tab changed elsewhere, the page
+    hidden, the dialog closed), the panels go back and the neighbour is
+    hidden again. A swipe never starts in a field or in a part that scrolls
     sideways (or has `data-no-tab-swipe`). The panel follows the finger,
     its neighbour beside it, with resistance past the first or last tab; it
     changes the tab past a quarter of the width or on a flick
