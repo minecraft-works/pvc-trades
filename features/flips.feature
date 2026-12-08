@@ -15,6 +15,19 @@ Feature: Flip finder
     Then the cart badge should show 30
     And the cart should list the shops "Iron Mine" and "Smithy"
 
+  @flips
+  Scenario: The same flip at three pairs of shops is one card, and "+ Cart" adds the nearest pair
+    Given the app is loaded with the same flip at three pairs of shops
+    When I open the Flips dialog
+    Then I should see 1 flip
+    And the flip should be for "Iron ingot" with a profit of "+10 Emerald"
+    And the flip should show "×3" for "3 shop pairs with the same deal"
+    And the flip's footer should read "300 blocks apart · nearest of 3"
+    And the flip's "+ Cart" button should say "Adds the nearest pair"
+    When I add the flip to the cart
+    Then the cart badge should show 30
+    And the cart should list the shops "Iron Mine" and "Smithy"
+
   @flips @hide
   Scenario: Flips leave out the shops I hid
     Given the app is loaded with a profitable flip between two players

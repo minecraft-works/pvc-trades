@@ -127,6 +127,12 @@ When('the flip in {string} grows to {int} Emerald', async ({ page }, item: strin
     await refreshAndWaitForCheck(page);
 });
 
+When('the flip in {string} worth {int} Emerald opens at another pair of shops too', async ({ page }, item: string, profit: number) => {
+    // The same shop names and owners at new places: the same deal, so the same card
+    addFlipShops(page, item, profit);
+    await refreshAndWaitForCheck(page);
+});
+
 When('I turn on the flip alert', async ({ page }) => {
     await page.locator(FLIP_TOGGLE).click();
     await expect(page.locator(FLIP_TOGGLE)).toHaveAttribute('aria-pressed', 'true');

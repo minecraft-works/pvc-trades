@@ -401,9 +401,11 @@ worker post `open-search` to the page (ADR-030, ADR-035).
 
 The Flips dialog has an option at the top, off by default, "Alert me when the top 3 changes"
 (`stores/flip-alert-store.ts`, ADR-044). While it is on, every changed refresh
-(after the fresh data and the hidden shops are known) takes the first three
-flips of `getFlips()` (`app/flips-data.ts`), compares their identities
-(`getFlipKey()`: the two shops and what they swap) with the last check's
+(after the fresh data and the hidden shops are known) groups the flips of
+`getFlips()` (`app/flips-data.ts`) as the dialog's cards
+(`valuation/flip-groups.ts`: the same deal at several pairs of same-named
+shops is one card), takes the first three, compares their identities
+(`getFlipIdentity()`: the two shops by name and owner and what they swap) with the last check's
 (`favorites/flip-alerts.ts`, pure) and announces what entered or left the same way as a price drop (toast, sound, system notification). The check rides on
 the watchlist chunk's alert check (`favorites-dialog.ts`) and loads
 `app/flip-alert-notifier.ts` only while the option is on. A notification click

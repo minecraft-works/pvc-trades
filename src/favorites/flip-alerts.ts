@@ -7,8 +7,9 @@
 
 import { ALERTS } from '../constants.js';
 import type { Trade } from '../types.js';
-import { describeFlip, formatFlipProfit } from '../valuation/flip-story.js';
-import { type Flip, getFlipKey } from '../valuation/flips.js';
+import { groupFlips } from '../valuation/flip-groups.js';
+import { formatFlipProfit } from '../valuation/flip-story.js';
+import type { Flip } from '../valuation/flips.js';
 import type { PriceTables } from '../valuation/valuation-model.js';
 import type { HiddenRefreshTarget } from './hidden-refresh.js';
 import { type AlertText, truncate } from './price-alerts.js';
@@ -49,16 +50,23 @@ export interface TopFlipChange {
 const FLIPS_URL_PARAM = 'flips';
 
 /**
- * The best flips an alert watches, each named as its card heads it: item and profit
+ * The best flips an alert watches, counted as the Flips dialog's cards: the
+ * same deal at several pairs of places is one (valuation/flip-groups.ts), so
+ * those pairs selling out or reshuffling is no change. Each is named as its
+ * card heads it: item and profit.
  * @param flips - All flips, best first
  * @param count - How many to watch
- * @returns The first `count`
+ * @returns The first `count` flip groups with different identities
  */
 export function selectTopFlips(flips: readonly Flip[], count: number = ALERTS.FLIP_TOP_COUNT): readonly TopFlip[] {
-    return flips.slice(0, count).map(flip => {
-        const story = describeFlip(flip);
-        return { key: getFlipKey(flip), label: `${story.item} ${formatFlipProfit(story)}` };
-    });
+    const top = new Map<string, TopFlip>();
+    for (const group of groupFlips(flips)) {
+        if (top.size >= count) { break; }
+        if (!top.has(group.identity)) {
+            top.set(group.identity, { key: group.identity, label: `${group.story.item} ${formatFlipProfit(group.story)}` });
+        }
+    }
+    return [...top.values()];
 }
 
 /**

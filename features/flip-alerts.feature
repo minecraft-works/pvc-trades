@@ -46,6 +46,16 @@ Feature: Flip alert
     Then no flip alert is shown
 
   @flip-alerts
+  Scenario: The same flip at another pair of shops counts once and stays quiet
+    Given the flip alert is on
+    And I open the trade viewer
+    And the flip alert has recorded the best flips
+    When the flip in "Iron ingot" worth 10 Emerald opens at another pair of shops too
+    Then no flip alert is shown
+    When I open the Flips dialog
+    Then the Flips dialog shows 3 flips
+
+  @flip-alerts
   Scenario: Nothing alerts until the alert is turned on
     Given I open the trade viewer
     When the shop data changes with a new flip in "Coal" worth 12 Emerald
