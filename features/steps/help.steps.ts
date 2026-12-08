@@ -1,7 +1,7 @@
 /**
  * Step definitions for the help dialog and the column header tooltips
  */
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { Then, When } from './fixtures';
 
@@ -144,4 +144,50 @@ Then('every column header should have a tooltip', async ({ page }) => {
     for (const header of await headers.all()) {
         await expect(header).toHaveAttribute('title', /\S/);
     }
+});
+
+/** Each item of the open tab: a sample, then its caption */
+const ITEM = '.help-item, .help-cell, .help-actions li';
+const SAMPLE = ':scope > :is(dt, .help-action)';
+const CAPTION = ':scope > :is(dd, .help-action-caption)';
+
+/**
+ * How far apart the left edges of the open tab's captions are
+ * @param captions - The captions
+ */
+async function captionSpread(captions: Locator): Promise<number> {
+    const lefts = await captions.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().left));
+    return Math.max(...lefts) - Math.min(...lefts);
+}
+
+Then('every caption of the help tab should start at the same x', async ({ page }) => {
+    const captions = page.locator(PANEL).locator('dd, .help-action-caption');
+    await expect(captions.first()).toBeVisible();
+    // One x (±1px) for the whole tab
+    await expect.poll(() => captionSpread(captions)).toBeLessThanOrEqual(1);
+});
+
+Then('every help sample should fit before its caption', async ({ page }) => {
+    const items = page.locator(PANEL).locator(ITEM);
+    await expect(items.first()).toBeVisible();
+    const overflowing = await items.evaluateAll((nodes, selectors) => nodes.flatMap((item) => {
+        const sample = item.querySelector(selectors.sample);
+        const caption = item.querySelector(selectors.caption);
+        if (!sample || !caption) { return [`${item.textContent ?? ''}: no sample or caption`]; }
+        const fits = sample.scrollWidth <= sample.clientWidth + 1
+            && sample.getBoundingClientRect().right <= caption.getBoundingClientRect().left;
+        return fits ? [] : [item.textContent ?? ''];
+    }), { sample: SAMPLE, caption: CAPTION });
+    expect(overflowing).toEqual([]);
+});
+
+Then('the help\'s numbers should end where their sample column ends', async ({ page }) => {
+    const numbers = page.locator(PANEL).locator(':is(.help-cell--numeric, .help-item--numeric) .help-sample .col');
+    await expect(numbers.first()).toBeVisible();
+    const gaps = await numbers.evaluateAll(nodes => nodes.map((node) => {
+        const column = node.closest('.help-item, .help-cell')?.querySelector(':scope > dt');
+        return Math.abs((column?.getBoundingClientRect().right ?? 0) - node.getBoundingClientRect().right);
+    }));
+    expect(gaps.length).toBeGreaterThan(5);
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(1);
 });
