@@ -94,6 +94,9 @@
     margin: 0;
     padding: 4px 0;
     overflow-y: auto;
+
+    /* Scrolling past the end of a menu does not scroll the page behind it */
+    overscroll-behavior: contain;
     list-style: none;
     background: var(--color-bg-secondary);
     border: 1px solid var(--color-border);

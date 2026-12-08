@@ -13,7 +13,9 @@ the checklist.
 
 ## Checklist
 
-1. **Open** it with `openDialog()`; never `showModal()`.
+1. **Open** it with `openDialog()`; never `showModal()`. Popups contain
+   their scroll; the page is locked while a modal is open (dialog.css): a
+   scrolling part other than `.dialog-body` gets `overscroll-behavior: contain`.
 2. **Frame**: `<dialog class="app-dialog">` with `--dialog-width` in its own
    stylesheet. A list (rows that come and go) adds `.app-dialog--tall`, as
    does a long dialog whose tabs must not resize it (help); a form or
@@ -55,7 +57,8 @@ the checklist.
   full-map layout.
 - Flips keeps its cards: each tells one trip in two numbered steps (what
   to buy where, then where to sell it) with their totals on the right,
-  which a single row cannot do. Its shop names, like the wiki
+  which a single row cannot do; the same deal at several pairs of places is
+  one card with a muted "×3" chip (ADR-044). Its shop names, like the wiki
   links in Item Details, are text links inside the content, not 44px
   targets (WCAG 2.5.8's inline exception); every button is.
 - The cheaper cart's review rows keep their grid (the item over its

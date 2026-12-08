@@ -93,7 +93,7 @@ src/
 ├── named-items.ts       Pure: currencies and claim blocks known by type + name (their lens, and priced under their name; any other renamed item is "Dirt “Diamond”", ADR-018)
 ├── enchantments.ts      Pure: an item's real enchantments, their names, short labels and search text
 ├── tile-coords.ts       Pure tile coordinate maths (single source of truth)
-├── valuation/           Pure: buildValuation, valuation-model.ts (restoreValuation), rates (currency graph; rate-calculator.ts: the exchange rates dialog's calculator, ADR-019), price graph and yardsticks (ADR-037), flips and flip-story.ts (a flip as one trip with totals in one unit, ADR-044), item identity, market summary
+├── valuation/           Pure: buildValuation, valuation-model.ts (restoreValuation), rates (currency graph; rate-calculator.ts: the exchange rates dialog's calculator, ADR-019), price graph and yardsticks (ADR-037), flips and flip-story.ts (a flip as one trip with totals in one unit, ADR-044), flip-groups.ts (the same deal at several pairs of places as one card), item identity, market summary
 ├── routing/             Pure: distances (route-distance.ts, initial), route optimisation (nearest neighbour + 2-opt) and navigation helpers (lazy)
 ├── interpolation/       Pure: player position spring-damper maths
 ├── polling/             Pure: createVisibilityPoller()
@@ -139,6 +139,9 @@ Rules:
   (`navigation/nav-state.ts`).
 - Open a modal dialog only with `openDialog()` (`dialogs/dialog-utilities.ts`):
   initial focus, backdrop close and focus restore. Never call `showModal()`.
+  Popups contain their scroll; the page is locked while a modal is open
+  (`html:has(dialog:modal)` in `styles/dialog.css`): a new scrolling part of
+  a dialog or menu gets `overscroll-behavior: contain`.
 - Build every modal (other than the map dialogs) from the shared shell and
   patterns in `styles/dialog.css` and `styles/dialog-controls.css` (ADR-036;
   checklist: `.github/skills/dialog-design/SKILL.md`), so all dialogs are one
@@ -179,15 +182,20 @@ Rules:
     from `icon()` (`rendering/icons.ts`), not emoji.
 - Tell the user something with `showToast()` (`rendering/toast.ts`).
 - The help dialog explains every column, symbol, row action, search syntax
-  and shortcut, at a glance: tabs (Table, Search, Keys) of samples, each
-  with a caption of at most ~5 words. When you add or change one, add or
-  update its item in its group in `dialogs/help-content.ts` (and the column
-  header's `title` in `rendering/table-header.ts`); draw the sample with the
-  app's own classes (helpers in `dialogs/help-samples.ts`) and put any longer
-  explanation in `more` (tooltip and screen-reader text), never a paragraph.
-  Samples sit in one sample column per tab column, so captions line up (on a
-  phone, one x per tab); a number sample is `numeric` (end-aligned, as in the
-  table).
+  and shortcut, at a glance: tabs (Table, Search, Keys), each a legend of
+  rows (shared `.dialog-row` strips, 44px on touch): the caption (at most ~5
+  words) on the left, the sample on the right, in its real table styling.
+  When you add or change one, add or update its item in its group in
+  `dialogs/help-content.ts` (and the column header's `title` in
+  `rendering/table-header.ts`); draw the sample with the app's own classes
+  (helpers in `dialogs/help-samples.ts`) and put any longer explanation in
+  `more`, never a paragraph: its row becomes a button with a chevron that
+  shows it under the row when tapped (and its tooltip). Captions start at
+  one x and samples end at one x per column; two columns of lists on a wide
+  panel (`HelpTab.columns`), one on a phone. Words that differ by pointer
+  are `{ mouse, touch }` ("Click"/"Tap", "Right-click"/"Long press"; the
+  touch text leaves out hover-only tips), shown by `(pointer: coarse)`; an
+  item only a mouse can do (Ctrl-click) is `mouseOnly`.
 - Poll with `createVisibilityPoller()`: it pauses while the page is hidden,
   never overlaps polls and aborts slow ones. No `setInterval` for network.
 - Load what the first render does not need on demand (ADR-021): wrap the

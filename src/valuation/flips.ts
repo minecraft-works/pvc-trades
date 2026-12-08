@@ -158,26 +158,6 @@ function getPairOfTradesKey(a: Trade, b: Trade): string {
     return joinSorted(getTradeKey(a), getTradeKey(b));
 }
 
-/**
- * Where a trade is and what it swaps, whatever the price
- * @param trade - Trade
- * @returns `x,y,z,world,result,cost`
- */
-function getTradeSlot(trade: Trade): string {
-    return `${trade.x},${trade.y},${trade.z},${trade.world},${trade.resultName},${trade.costName}`;
-}
-
-/**
- * The identity of a flip: the two shops and what they swap, whichever way
- * round. The same shops with another price or stock are still that flip, so a
- * flip that only got more or less profitable is not a new one.
- * @param flip - Flip
- * @returns A key that is equal for the same flip in every data load
- */
-export function getFlipKey(flip: Flip): string {
-    return joinSorted(getTradeSlot(flip.buy.trade), getTradeSlot(flip.sell.trade));
-}
-
 function compareFlips(a: Flip, b: Flip): number {
     if (a.profitValue !== undefined && b.profitValue !== undefined && a.profitValue !== b.profitValue) {
         return b.profitValue - a.profitValue;
