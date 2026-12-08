@@ -13,6 +13,12 @@
  * out, so the body keeps its height. Instant with reduced motion, or with the
  * animations off in tests (ADR-003). Only touch swipes: a mouse drag selects text.
  *
+ * Nothing moves until a gesture is clearly sideways, and one that moves up or
+ * down first stays a scroll for good (scrolled here when the browser left it
+ * to the page). However a gesture ends (lift, cancel, the finger's element
+ * gone, the tab changed elsewhere, the page hidden, the dialog closed), the
+ * panels go back and the one beside is hidden again.
+ *
  * @module dialogs/tab-swipe
  */
 
@@ -35,6 +41,8 @@ interface Drag {
     readonly pointerId: number;
     readonly startX: number;
     readonly startY: number;
+    /** Where the finger went down */
+    readonly target: EventTarget | null;
     /** The finger's recent positions, for its speed */
     samples: readonly SwipeSample[];
     /** Set once the finger moves clearly sideways */
@@ -46,6 +54,14 @@ interface Drag {
         /** The panels before and after, shown beside it */
         readonly beside: readonly (HTMLElement | undefined)[];
         offset: number;
+    } | undefined;
+    /**
+     * Set once the finger moves up or down first, while the browser still leaves it to the page: it does when the
+     * finger drifted sideways first (`touch-action: pan-y`), so the gesture scrolls by hand
+     */
+    scroll: {
+        readonly element: Element | undefined;
+        lastY: number;
     } | undefined;
 }
 
@@ -69,7 +85,7 @@ const EASING = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 const FIELDS = 'input, textarea, select, [contenteditable]';
 /** Where a swipe never starts: fields, and anything that asks not to */
 const NO_SWIPE = `${FIELDS}, [data-no-tab-swipe]`;
-const SCROLLS_SIDEWAYS = new Set(['auto', 'scroll']);
+const SCROLLS = new Set(['auto', 'scroll']);
 
 const attached = new WeakSet<HTMLElement>();
 
@@ -167,6 +183,8 @@ function slide(slider: Slider, moves: readonly Move[]): void {
  * @param toTab - The tab selected now
  */
 function tabChanged(slider: Slider, fromTab: HTMLElement, toTab: HTMLElement): void {
+    // Changed by something else during a swipe: the panels settle below, and the finger moves nothing more
+    slider.drag = undefined;
     slider.finish?.();
     const offset = slider.startOffset;
     slider.startOffset = 0;
@@ -206,9 +224,23 @@ function watchSelection(slider: Slider): void {
 function belongsElsewhere(target: EventTarget | null, host: HTMLElement): boolean {
     if (!(target instanceof Element) || target.closest(NO_SWIPE)) { return true; }
     for (let element: Element | undefined = target; element && element !== host; element = element.parentElement ?? undefined) {
-        if (element.scrollWidth > element.clientWidth && SCROLLS_SIDEWAYS.has(getComputedStyle(element).overflowX)) { return true; }
+        if (element.scrollWidth > element.clientWidth && SCROLLS.has(getComputedStyle(element).overflowX)) { return true; }
     }
     return false;
+}
+
+/**
+ * What a finger moving up or down scrolls: the nearest part that scrolls vertically, up to the panels' holder
+ * @param target - Where the finger went down
+ * @param host - The panels' holder
+ * @returns The scrolling part, if any
+ */
+function scrollerOf(target: EventTarget | null, host: HTMLElement): Element | undefined {
+    for (let element = target instanceof Element ? target : undefined; element; element = element.parentElement ?? undefined) {
+        if (element.scrollHeight > element.clientHeight && SCROLLS.has(getComputedStyle(element).overflowY)) { return element; }
+        if (element === host) { return undefined; }
+    }
+    return undefined;
 }
 
 /**
@@ -230,17 +262,23 @@ function beginSwipe(slider: Slider, drag: Drag): void {
 }
 
 /**
- * A finger moved: decide what the gesture is, then move the panels with it
+ * A finger moved: decide what the gesture is, then move the panels with it, or scroll. Nothing moves sideways
+ * until the gesture is clearly a swipe, and a scroll never becomes one.
  * @param slider - The dialog's tabs
  * @param event - The move
  */
 function onPointerMove(slider: Slider, event: PointerEvent): void {
     const { drag } = slider;
     if (drag?.pointerId !== event.pointerId) { return; }
+    if (drag.scroll) {
+        drag.scroll.element?.scrollBy({ top: drag.scroll.lastY - event.clientY, behavior: 'instant' });
+        drag.scroll.lastY = event.clientY;
+        return;
+    }
     const dx = event.clientX - drag.startX;
     if (!drag.swipe) {
         const axis = lockAxis(dx, event.clientY - drag.startY);
-        if (axis === 'y') { slider.drag = undefined; }
+        if (axis === 'y') { drag.scroll = { element: scrollerOf(drag.target, slider.host), lastY: event.clientY }; }
         if (axis !== 'x') { return; }
         beginSwipe(slider, drag);
     }
@@ -256,7 +294,8 @@ function onPointerMove(slider: Slider, event: PointerEvent): void {
 }
 
 /**
- * The swipe stopped short (or the finger was taken over by the browser, or a second one came): put the panels back
+ * The gesture ended without a tab change (the finger lifted short, the browser took it over, a second finger
+ * came, or the finger's element went away): put the panels back. Does nothing when no swipe is under way.
  * @param slider - The dialog's tabs
  */
 function springBack(slider: Slider): void {
@@ -273,6 +312,17 @@ function springBack(slider: Slider): void {
     if (before) { moves.push([before, offset - width, -width]); }
     if (after) { moves.push([after, offset + width, width]); }
     slide(slider, moves);
+}
+
+/**
+ * Put every panel back at once and forget the finger: the dialog closed, or the page was hidden
+ * @param slider - The dialog's tabs
+ */
+function reset(slider: Slider): void {
+    slider.drag = undefined;
+    slider.startOffset = 0;
+    slider.finish?.();
+    for (const tab of tabsOf(slider.tablist)) { settle(panelOf(tab)); }
 }
 
 /**
@@ -313,16 +363,20 @@ export function attachTabSlide(options: TabSlideOptions): void {
         if (target instanceof HTMLElement && target.getAttribute('role') === 'tabpanel') { slider.scrollTops.set(target, target.scrollTop); }
     }, { capture: true, passive: true });
     host.addEventListener('pointerdown', (event) => {
-        if (slider.drag) { springBack(slider); return; }
+        if (slider.drag) { springBack(slider); }
         if (event.pointerType !== 'touch' || !event.isPrimary || belongsElsewhere(event.target, host)) { return; }
-        slider.drag = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, samples: [], swipe: undefined };
+        const { pointerId, clientX: startX, clientY: startY, target } = event;
+        slider.drag = { pointerId, startX, startY, target, samples: [], swipe: undefined, scroll: undefined };
     });
     host.addEventListener('pointermove', (event) => { onPointerMove(slider, event); });
     host.addEventListener('pointerup', (event) => { onPointerUp(slider, event); });
     host.addEventListener('pointercancel', () => { springBack(slider); });
-    host.closest('dialog')?.addEventListener('close', () => {
-        slider.drag = undefined;
-        slider.finish?.();
-        for (const tab of tabsOf(options.tablist)) { settle(panelOf(tab)); }
+    // At the document: when the finger's element is removed (a list drawn again), it fires there
+    document.addEventListener('lostpointercapture', (event) => {
+        if (slider.drag?.pointerId === event.pointerId) { springBack(slider); }
     });
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) { reset(slider); }
+    });
+    host.closest('dialog')?.addEventListener('close', () => { reset(slider); });
 }
