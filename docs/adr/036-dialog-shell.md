@@ -115,6 +115,18 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   takes the focus on opening (the arrow and page keys scroll it, Tab goes on
   to its first control) and no button lights up. A dialog that asks for a
   decision (the shared cart) still puts `autofocus` on its main button.
+- **Scroll stays inside**: popups contain their scroll, and the page is
+  locked while a modal is open. `html:has(dialog:modal)` gets
+  `overflow: hidden` (and `overscroll-behavior: none`, no pull to refresh),
+  so a wheel, swipe or page key that reaches the end of a dialog, or lands
+  on its backdrop, never scrolls the trade table behind it (the window), for
+  every modal, maps included, with no state to keep in sync. The page keeps
+  its scroll position, and its `scrollbar-gutter: stable` keeps the layout
+  from shifting. The `.dialog-body`, the modal itself and the non-modal
+  popups that scroll (the field menus' `.search-suggestions`, the row menu,
+  the shop map's group list) have `overscroll-behavior: contain`. iOS
+  Safari honours both from 16; a JavaScript lock (fixed body) was not worth
+  its code for older versions.
 - The map and navigation dialogs keep their own round, full-map layout.
 - The rule lives in AGENTS.md; `.github/skills/dialog-design/SKILL.md` is
   the checklist for creating or changing a modal and lists the justified
@@ -155,15 +167,26 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
 - **Cheaper cart** (in the Cart tab): Review, hide, Swap and Swap all use
   the shared sizes instead of a fixed 44px.
 - **Item details**: "What you get" or "What you pay" as the subtitle.
-- **Help**: tall instead of its own fixed height. Its samples and captions
-  share columns (subgrid) so the captions line up: on a wide panel, three
-  tiles a line, each column of tiles with one sample width down the tab; on
-  a phone, each tab is one list of rows (the sample row too) with one sample
-  column, numbers aligned to its end as in the table. The product owner
-  found the phone layout chaotic: boxed row cells beside full-width symbol
-  rows whose captions started wherever their sample ended. A mini table row
-  with numbered markers was considered and left out: at 390px the row's
-  seven cells barely fit, and a number to look up is not "at a glance".
+- **Help**: tall instead of its own fixed height. Each tab is a legend, like
+  a phone's settings list: rows in the shared strip look, the caption (what
+  you scan) on the left and its sample, drawn with the table's own classes,
+  on the right; every row keeps a chevron slot, so captions start at one x
+  and samples end at one x, the way the table's numbers line up. A row with
+  more to tell is a `button.dialog-row` (`aria-expanded`) whose chevron
+  turns as the explanation opens under it; the `title` tooltip stays for a
+  mouse. A wide panel shows two columns of these lists (each column grows on
+  its own, so opening a row never moves the other); a phone one. On a touch
+  screen it speaks of taps and long presses, leaves out what needs a mouse
+  (Ctrl- and Shift-click selection) and the hover-only tips; the Keys tab
+  stays, since a tablet or phone with a keyboard still reports a coarse
+  pointer and every shortcut works there. Earlier
+  layouts, a sample column beside the captions (subgrid tiles, then rows on
+  a phone), lined up in theory but read badly on a phone: samples
+  zig-zagged between the column's edges, a gap opened in the middle of most
+  rows, and the explanations hid behind a hover a touch screen doesn't
+  have. A mini table row with numbered markers was considered and left out:
+  at 390px the row's seven cells barely fit, and a number to look up is not
+  "at a glance".
 
 ### Exceptions
 

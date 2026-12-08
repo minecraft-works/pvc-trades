@@ -134,8 +134,11 @@ export function createMenuPopup(): MenuPopup {
             const current = list.findIndex(item => item === document.activeElement);
             list[(current + step + list.length) % list.length]?.focus();
         }, { signal });
-        // What the menu was opened on moves or disappears on scroll and resize
-        globalThis.addEventListener('scroll', () => { close(false); }, { signal, capture: true });
+        // What the menu was opened on moves or disappears on scroll and resize; a long menu's own scroll keeps it
+        globalThis.addEventListener('scroll', (event) => {
+            if (event.target instanceof Node && element.contains(event.target)) { return; }
+            close(false);
+        }, { signal, capture: true });
         globalThis.addEventListener('resize', () => { close(false); }, { signal });
         globalThis.addEventListener('blur', () => { close(false); }, { signal });
     }

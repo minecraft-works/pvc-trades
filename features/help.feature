@@ -16,6 +16,7 @@ Feature: Help and legend
     And the help should explain "Chest full" with a struck-through row
     And the help's deal samples should have the colours of good and bad deals
     And the help should tell more about "Estimate" in a tooltip
+    And the help's "Clicks" section should read "Shop on the map: Click, Row menu: Right-click, Select rows: Ctrl-click, Select a range: Shift-click, Sort: Click a header"
 
   @help
   Scenario: The other tabs explain the search and the keys
@@ -73,26 +74,40 @@ Feature: Help and legend
   Scenario: The column headers explain themselves
     Then every column header should have a tooltip
 
+  @help
+  Scenario: Tapping a row tells more, and tapping it again hides it
+    When I open the help
+    And I view the dialog on a phone 390 pixels wide
+    And I tap the "Estimate" help row
+    Then the "Estimate" help row should tell more
+    And the page should have no accessibility violations
+    When I tap the "Estimate" help row
+    Then the "Estimate" help row should tell no more
+    And the help should not ask to hover
+
+  @help @touch
+  Scenario: On a touch screen the help says tap and long press, and leaves out what needs a mouse
+    When I view the dialog on a phone 390 pixels wide
+    And I open the help
+    Then the help's "Taps" section should read "Shop on the map: Tap, Row menu: Long press, Sort: Tap a header"
+    When I tap the "vs. usual price" help row
+    Then the "vs. usual price" help row should tell more
+    And the "vs. usual price" help row's explanation should not say "Hover"
+
   @help @layout
-  Scenario Outline: On a phone the <tab> tab lines its captions up
+  Scenario Outline: On a phone the <tab> tab reads as a legend: captions on the left, samples on the right
     When I open the help
     And I view the dialog on a phone 390 pixels wide
     And I open the "<tab>" help tab
     Then every caption of the help tab should start at the same x
-    And every help sample should fit before its caption
+    And every sample of the help tab should end at the same x
+    And no help sample should run into its caption
 
     Examples:
       | tab    |
       | Table  |
       | Search |
       | Keys   |
-
-  @help @layout
-  Scenario: On a phone the help's numbers end at their column's edge, as in the table
-    When I open the help
-    And I view the dialog on a phone 390 pixels wide
-    Then the help's numbers should end where their sample column ends
-
   @help @a11y
   Scenario Outline: The help's <tab> tab has no critical accessibility violations
     When I open the help

@@ -107,7 +107,6 @@ export function createLiveNavigationHandler(state: NavState, deps: LiveNavigatio
         controls.renderViewWorldButtons();
 
         deps.getElement<HTMLDialogElement>(DIALOG_IDS.CART).close();
-        document.body.style.overflow = 'hidden';
         if (!document.querySelector(SELECTORS.NAV_DIALOG)) {
             console.error('nav-dialog element not found!');
             return;
@@ -136,7 +135,6 @@ export function createLiveNavigationHandler(state: NavState, deps: LiveNavigatio
         state.mapWorld = WORLDS.OVERWORLD;
 
         document.querySelector<HTMLDialogElement>(SELECTORS.NAV_DIALOG)?.close();
-        document.body.style.overflow = '';
 
         openDialog(DIALOG_IDS.CART, () => {
             deps.renderCartDialog();

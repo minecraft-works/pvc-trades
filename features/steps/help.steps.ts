@@ -15,7 +15,7 @@ const PANEL = `${DIALOG} [role="tabpanel"]:not([hidden])`;
  * @param text
  */
 function entry(page: Page, text: string) {
-    return page.locator(PANEL).locator('.help-item, .help-cell').filter({ has: page.locator('dd', { hasText: text }) });
+    return page.locator(PANEL).locator('.help-item').filter({ has: page.locator('.help-caption', { hasText: text }) });
 }
 
 /**
@@ -95,14 +95,14 @@ Then('the {string} help tab should be focused', async ({ page }, name: string) =
 });
 
 Then('the help should explain {string} with {string}', async ({ page }, sample: string, text: string) => {
-    const item = page.locator(PANEL).locator('.help-item, .help-cell').filter({ has: page.locator('.help-sample', { hasText: sample }) });
-    await expect(item.locator('dd')).toContainText(text);
+    const item = page.locator(PANEL).locator('.help-item').filter({ has: page.locator('.help-sample', { hasText: sample }) });
+    await expect(item.locator('.help-caption')).toContainText(text);
     await expect(item).toBeVisible();
 });
 
 Then('the help should draw the {string} button\'s icon for {string}', async ({ page }, button: string, caption: string) => {
     const icon = await page.locator(`.search-actions button[aria-label="${button}"] svg path`).getAttribute('d');
-    const item = page.locator(PANEL).locator('.help-item').filter({ has: page.locator('dd', { hasText: new RegExp(`^${caption}`) }) });
+    const item = page.locator(PANEL).locator('.help-item').filter({ has: page.locator('.help-caption', { hasText: new RegExp(`^${caption}`) }) });
     await expect(item.locator('.help-sample svg path')).toHaveAttribute('d', icon ?? 'no icon');
 });
 
@@ -119,11 +119,34 @@ Then('the help\'s deal samples should have the colours of good and bad deals', a
 });
 
 Then('the help should tell more about {string} in a tooltip', async ({ page }, caption: string) => {
-    const item = entry(page, caption);
-    const more = await item.getAttribute('title');
+    const row = entry(page, caption).locator('button.help-entry');
+    const more = await row.getAttribute('title');
     expect(more?.split(' ').length).toBeGreaterThan(3);
-    // Screen readers get the same words after the caption
-    await expect(item.locator('dd .visually-hidden')).toContainText(more ?? '');
+    // A tap shows the same words under the row
+    await expect(entry(page, caption).locator('.help-more')).toHaveText(more ?? '');
+});
+
+When('I tap the {string} help row', async ({ page }, caption: string) => {
+    await entry(page, caption).locator('button.help-entry').click();
+});
+
+Then('the {string} help row should tell more', async ({ page }, caption: string) => {
+    await expect(entry(page, caption).locator('button.help-entry')).toHaveAttribute('aria-expanded', 'true');
+    const more = entry(page, caption).locator('.help-more');
+    await expect(more).toBeVisible();
+    const text = await more.innerText();
+    expect(text.split(' ').length).toBeGreaterThan(3);
+});
+
+Then('the {string} help row should tell no more', async ({ page }, caption: string) => {
+    await expect(entry(page, caption).locator('button.help-entry')).toHaveAttribute('aria-expanded', 'false');
+    await expect(entry(page, caption).locator('.help-more')).toBeHidden();
+});
+
+Then('the help should not ask to hover', async ({ page }) => {
+    const notes = await page.locator(`${DIALOG} .help-note`).allTextContents();
+    expect(notes.filter(note => /hover|dotted/i.test(note))).toEqual([]);
+    await expect(page.locator(PANEL).locator('.help-caption').first()).toHaveCSS('text-decoration-line', 'none');
 });
 
 Then('the help\'s content should be focused', async ({ page }) => {
@@ -146,48 +169,60 @@ Then('every column header should have a tooltip', async ({ page }) => {
     }
 });
 
-/** Each item of the open tab: a sample, then its caption */
-const ITEM = '.help-item, .help-cell, .help-actions li';
-const SAMPLE = ':scope > :is(dt, .help-action)';
-const CAPTION = ':scope > :is(dd, .help-action-caption)';
-
 /**
- * How far apart the left edges of the open tab's captions are
- * @param captions - The captions
+ * How far apart the given edges of some elements of the open tab are
+ * @param elements - The elements
+ * @param edge - Which edge
  */
-async function captionSpread(captions: Locator): Promise<number> {
-    const lefts = await captions.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().left));
-    return Math.max(...lefts) - Math.min(...lefts);
+async function spread(elements: Locator, edge: 'left' | 'right'): Promise<number> {
+    const xs = await elements.evaluateAll((nodes, side) => nodes.map(node => node.getBoundingClientRect()[side]), edge);
+    return Math.max(...xs) - Math.min(...xs);
 }
 
 Then('every caption of the help tab should start at the same x', async ({ page }) => {
-    const captions = page.locator(PANEL).locator('dd, .help-action-caption');
+    const captions = page.locator(PANEL).locator('.help-caption');
     await expect(captions.first()).toBeVisible();
     // One x (±1px) for the whole tab
-    await expect.poll(() => captionSpread(captions)).toBeLessThanOrEqual(1);
+    await expect.poll(() => spread(captions, 'left')).toBeLessThanOrEqual(1);
 });
 
-Then('every help sample should fit before its caption', async ({ page }) => {
-    const items = page.locator(PANEL).locator(ITEM);
-    await expect(items.first()).toBeVisible();
-    const overflowing = await items.evaluateAll((nodes, selectors) => nodes.flatMap((item) => {
-        const sample = item.querySelector(selectors.sample);
-        const caption = item.querySelector(selectors.caption);
-        if (!sample || !caption) { return [`${item.textContent ?? ''}: no sample or caption`]; }
-        const fits = sample.scrollWidth <= sample.clientWidth + 1
-            && sample.getBoundingClientRect().right <= caption.getBoundingClientRect().left;
-        return fits ? [] : [item.textContent ?? ''];
-    }), { sample: SAMPLE, caption: CAPTION });
-    expect(overflowing).toEqual([]);
+Then('every sample of the help tab should end at the same x', async ({ page }) => {
+    const samples = page.locator(PANEL).locator('.help-sample');
+    await expect(samples.first()).toBeVisible();
+    await expect.poll(() => spread(samples, 'right')).toBeLessThanOrEqual(1);
 });
 
-Then('the help\'s numbers should end where their sample column ends', async ({ page }) => {
-    const numbers = page.locator(PANEL).locator(':is(.help-cell--numeric, .help-item--numeric) .help-sample .col');
-    await expect(numbers.first()).toBeVisible();
-    const gaps = await numbers.evaluateAll(nodes => nodes.map((node) => {
-        const column = node.closest('.help-item, .help-cell')?.querySelector(':scope > dt');
-        return Math.abs((column?.getBoundingClientRect().right ?? 0) - node.getBoundingClientRect().right);
+Then('no help sample should run into its caption', async ({ page }) => {
+    const rows = page.locator(PANEL).locator('.help-entry');
+    await expect(rows.first()).toBeVisible();
+    const crowded = await rows.evaluateAll(nodes => nodes.flatMap((row) => {
+        const caption = row.querySelector('.help-caption');
+        const sample = row.querySelector('.help-sample');
+        if (!caption || !sample) { return [`${row.textContent ?? ''}: no sample or caption`]; }
+        const captionFits = caption.scrollWidth <= caption.clientWidth + 1;
+        const apart = caption.getBoundingClientRect().right <= sample.getBoundingClientRect().left;
+        return captionFits && apart ? [] : [row.textContent ?? ''];
     }));
-    expect(gaps.length).toBeGreaterThan(5);
-    expect(Math.max(...gaps)).toBeLessThanOrEqual(1);
+    expect(crowded).toEqual([]);
+});
+
+Then('the help\'s {string} section should read {string}', async ({ page }, title: string, expected: string) => {
+    const section = page.locator(PANEL).locator('.help-section').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+    await expect(section).toBeVisible();
+    // What shows: the words for this pointer, without the rows it can't do
+    const rows: string[] = [];
+    for (const item of await section.locator('.help-item').all()) {
+        if (!await item.isVisible()) { continue; }
+        const caption = await item.locator('.help-caption').innerText();
+        const sample = await item.locator('.help-sample').innerText();
+        rows.push(`${caption}: ${sample}`);
+    }
+    expect(rows.join(', ')).toBe(expected);
+});
+
+Then('the {string} help row\'s explanation should not say {string}', async ({ page }, caption: string, words: string) => {
+    const more = entry(page, caption).locator('.help-more');
+    await expect(more).toBeVisible();
+    const text = await more.innerText();
+    expect(text).not.toContain(words);
 });
