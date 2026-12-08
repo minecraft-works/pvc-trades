@@ -37,11 +37,20 @@ const SnapshotSchema = v.object({
         id: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
         ops: v.array(v.object({ c: v.picklist(SYNC_COLLECTIONS), k: v.string(), v: v.optional(v.unknown()) })),
     })),
-    nextId: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
 });
 
 /** The engine's saved state */
 export type SyncSnapshot = v.InferOutput<typeof SnapshotSchema>;
+
+/**
+ * A random message id (53 bits). Ids are unique, not counted: two tabs of one browser are one
+ * device, and the server recognises a message sent again by its id
+ * @returns Id
+ */
+function randomId(): number {
+    const [high = 0, low = 0] = crypto.getRandomValues(new Uint32Array(2));
+    return (high & 0x1F_FF_FF) * 0x1_00_00_00_00 + low;
+}
 
 /** Room left in a message for its envelope (`{"type":"ops","id":…,"ops":[…]}`) */
 const ENVELOPE_BYTES = 64;
@@ -108,7 +117,6 @@ export class SyncEngine {
     readonly #known: Map<SyncCollection, Map<string, string>>;
     readonly #baseline: Map<SyncCollection, Map<string, string>>;
     #pending: PendingMessage[];
-    #nextId: number;
 
     /**
      * Restore the engine from its saved state
@@ -119,7 +127,6 @@ export class SyncEngine {
         this.#known = toMaps(snapshot.known);
         this.#baseline = toMaps(snapshot.baseline);
         this.#pending = snapshot.pending.map(message => ({ id: message.id, ops: [...message.ops] }));
-        this.#nextId = snapshot.nextId;
     }
 
     /**
@@ -130,7 +137,7 @@ export class SyncEngine {
      */
     static start(mode: 'create' | 'join'): SyncEngine {
         const baseline = mode === 'create' ? Object.fromEntries(SYNC_COLLECTIONS.map(collection => [collection, {}])) : {};
-        return new SyncEngine({ baseline, known: {}, pending: [], nextId: 1 });
+        return new SyncEngine({ baseline, known: {}, pending: [] });
     }
 
     /**
@@ -187,8 +194,7 @@ export class SyncEngine {
      */
     queue(ops: readonly SyncEntry[]): void {
         for (const group of chunk(ops)) {
-            this.#pending.push({ id: this.#nextId, ops: group });
-            this.#nextId += 1;
+            this.#pending.push({ id: randomId(), ops: group });
         }
     }
 
@@ -229,6 +235,9 @@ export class SyncEngine {
                 const before = message.full ? new Set(this.#known.keys()) : new Set<SyncCollection>();
                 if (message.full) { this.#known.clear(); }
                 this.#rev = message.rev;
+                // Applied before the connection dropped: sending them again could undo newer changes of other devices
+                const applied = new Set(message.applied);
+                this.#pending = this.#pending.filter(pending => !applied.has(pending.id));
                 return new Set([...before, ...this.#apply(message.entries)]);
             }
             case 'changes': {
@@ -264,7 +273,6 @@ export class SyncEngine {
             known: toRecord(this.#known),
             baseline: toRecord(this.#baseline),
             pending: this.#pending.map(message => ({ id: message.id, ops: [...message.ops] })),
-            nextId: this.#nextId,
         };
     }
 

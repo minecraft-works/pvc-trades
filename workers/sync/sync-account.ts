@@ -90,8 +90,8 @@ export class SyncAccount {
      */
     constructor(state: DurableObjectState, _env: unknown) {
         this.#ctx = state;
+        // The tables are created when the account starts: a request for an unknown id stores nothing
         this.#store = new AccountStore({ sql: state.storage.sql, transaction: work => state.storage.transactionSync(work), now: () => Date.now() });
-        this.#store.migrate();
         setAutoResponse(state, PING_MESSAGE, PONG_MESSAGE);
     }
 
@@ -119,10 +119,13 @@ export class SyncAccount {
         const now = Date.now();
         const sockets = this.#ctx.getWebSockets();
         const stale = sockets.filter(other => readAttachment(other).deviceId === undefined && now - readAttachment(other).opened > HELLO_TIMEOUT_MS);
-        for (const silent of stale) { close(silent, CLOSE_CODES.UNAUTHORIZED); }
-        if (sockets.length >= MAX_SOCKETS) {
-            const oldest = sockets.toSorted((a, b) => readAttachment(a).opened - readAttachment(b).opened)[0];
-            if (oldest) { close(oldest, CLOSE_CODES.REVOKED); }
+        for (const silent of stale) { close(silent, CLOSE_CODES.TRY_AGAIN); }
+        const open = sockets.filter(other => !stale.includes(other));
+        if (open.length >= MAX_SOCKETS) {
+            // Rather a socket that hasn't said hello; a device that is evicted reconnects later
+            const byAge = open.toSorted((a, b) => readAttachment(a).opened - readAttachment(b).opened);
+            const evicted = byAge.find(other => readAttachment(other).deviceId === undefined) ?? byAge[0];
+            if (evicted) { close(evicted, CLOSE_CODES.TRY_AGAIN); }
         }
         this.#ctx.acceptWebSocket(socket);
         socket.serializeAttachment({ opened: now } satisfies Attachment);
@@ -217,10 +220,16 @@ export class SyncAccount {
 
     #upgrade(request: Request): Response {
         if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') { return errorResponse(426, 'websocket-only'); }
-        if (this.#store.accountId() === undefined) { return errorResponse(404, 'unknown-account'); }
         const pair = createWebSocketPair();
         if (!pair) { return errorResponse(500, 'no-websockets'); }
-        this.acceptSocket(pair.server);
+        if (this.#store.accountId() === undefined) {
+            // Deleted (or never there): a failed handshake would only make the device retry
+            pair.server.accept?.();
+            send(pair.server, { type: 'revoked' });
+            close(pair.server, CLOSE_CODES.REVOKED);
+        } else {
+            this.acceptSocket(pair.server);
+        }
         const init: ResponseInit & { webSocket: unknown } = { status: 101, webSocket: pair.client };
         return new Response(undefined, init);
     }
@@ -250,7 +259,6 @@ export class SyncAccount {
         }
         await this.#ctx.storage.deleteAlarm();
         await this.#ctx.storage.deleteAll();
-        this.#store.migrate();
         return emptyResponse(204);
     }
 

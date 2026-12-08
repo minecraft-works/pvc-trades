@@ -22,17 +22,26 @@ import {
 } from '../../src/sync/sync-protocol.js';
 import type { SqlStorage, SqlValue } from './runtime.js';
 
-/** Tables; `entry.v` is the value's JSON, or '' for a deleted entry */
+/**
+ * Tables, created when the account starts (an object for an unknown id stays empty);
+ * `entry.v` is the value's JSON, or '' for a deleted entry; `applied` holds the ids of each device's
+ * last {@link APPLIED_KEPT} `ops` messages, so a message sent again is not applied twice
+ */
 const SCHEMA = [
     'CREATE TABLE IF NOT EXISTS meta (name TEXT PRIMARY KEY, value TEXT NOT NULL)',
     `CREATE TABLE IF NOT EXISTS device (id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
         kind TEXT NOT NULL, created INTEGER NOT NULL, seen INTEGER NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS applied (device TEXT NOT NULL, id INTEGER NOT NULL, at INTEGER NOT NULL,
+        PRIMARY KEY (device, id)) WITHOUT ROWID`,
     `CREATE TABLE IF NOT EXISTS entry (c TEXT NOT NULL, k TEXT NOT NULL, v TEXT NOT NULL, rev INTEGER NOT NULL,
         at INTEGER NOT NULL, PRIMARY KEY (c, k)) WITHOUT ROWID`,
     'CREATE INDEX IF NOT EXISTS entry_rev ON entry (rev)',
 ];
 
 const DELETED = '';
+
+/** Ids of applied messages kept per device: more than a device can have in flight when its connection drops */
+const APPLIED_KEPT = 100;
 
 /** A device's last use is written at most this often, to save writes */
 const TOUCH_INTERVAL_MS = 60 * 60 * 1000;
@@ -145,18 +154,14 @@ export class AccountStore {
         this.#now = options.now;
     }
 
-    /** Create the tables (again after everything was deleted) */
-    migrate(): void {
-        for (const statement of SCHEMA) { this.#sql.exec(statement); }
-    }
-
     /**
-     * Start the account
+     * Start the account, creating its tables
      * @param accountId - Its id, kept to check tokens
      * @returns False when it exists already
      */
     init(accountId: string): boolean {
         if (this.accountId() !== undefined) { return false; }
+        for (const statement of SCHEMA) { this.#sql.exec(statement); }
         this.#setMeta('account', accountId);
         this.#setMeta('active', String(this.#now()));
         return true;
@@ -164,10 +169,21 @@ export class AccountStore {
 
     /**
      * The account's id
-     * @returns The id, or undefined before {@link init}
+     * @returns The id, or undefined before {@link init} (every other method needs an account)
      */
     accountId(): string | undefined {
-        return this.#meta('account');
+        const hasTables = this.#sql.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta'").toArray().length > 0;
+        return hasTables ? this.#meta('account') : undefined;
+    }
+
+    /**
+     * The ids of a device's last applied `ops` messages
+     * @param deviceId - Device
+     * @returns Ids, at most {@link APPLIED_KEPT}
+     */
+    appliedIds(deviceId: string): number[] {
+        const rows = this.#sql.exec('SELECT id FROM applied WHERE device = ?', deviceId).toArray();
+        return rows.map(row => toNumber(row['id']));
     }
 
     /**
@@ -232,20 +248,35 @@ export class AccountStore {
      */
     removeDevice(id: string): boolean {
         const exists = this.#sql.exec('SELECT 1 FROM device WHERE id = ?', id).toArray().length > 0;
-        if (exists) { this.#sql.exec('DELETE FROM device WHERE id = ?', id); }
+        if (exists) {
+            this.#sql.exec('DELETE FROM device WHERE id = ?', id);
+            this.#sql.exec('DELETE FROM applied WHERE device = ?', id);
+        }
         return exists;
     }
 
     /**
-     * Apply a device's operations: all of them or, when one is invalid or a collection would hold too many entries, none
+     * Apply a device's operations: all of them or, when one is invalid or a collection would hold too many entries, none.
+     * A message whose id the device used before was applied before: it changes nothing.
      * @param ops - Operations; for one entry the last counts
+     * @param message - The device and the message's id
+     * @param message.deviceId - The device that sent it
+     * @param message.id - The message's id, unique per device
      * @returns The new revision and the entries that changed (none when nothing did), or why they were refused
      */
-    apply(ops: readonly SyncEntry[]): ApplyResult {
+    apply(ops: readonly SyncEntry[], message: { readonly deviceId: string; readonly id: number }): ApplyResult {
+        const seen = this.#sql.exec('SELECT 1 FROM applied WHERE device = ? AND id = ?', message.deviceId, message.id).toArray().length > 0;
+        if (seen) { return { ok: true, rev: this.revision(), entries: [] }; }
         const normalized = normalizeOps(ops);
         if (!normalized) { return { ok: false, code: 'invalid' }; }
         try {
-            return this.#transaction(() => this.#write(normalized));
+            return this.#transaction(() => {
+                const result = this.#write(normalized);
+                this.#sql.exec('INSERT INTO applied (device, id, at) VALUES (?, ?, ?)', message.deviceId, message.id, this.#now());
+                this.#sql.exec(`DELETE FROM applied WHERE device = ?1 AND id NOT IN
+                    (SELECT id FROM applied WHERE device = ?1 ORDER BY at DESC, id DESC LIMIT ?2)`, message.deviceId, APPLIED_KEPT);
+                return result;
+            });
         } catch (error) {
             if (error instanceof LimitExceeded) { return { ok: false, code: 'limit' }; }
             throw error;

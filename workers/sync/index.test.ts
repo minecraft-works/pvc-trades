@@ -306,6 +306,15 @@ describe('WebSocket session', () => {
         const silent = stub.connect(accountId);
         vi.setSystemTime(Date.now() + 31_000);
         stub.connect(accountId);
-        expect(silent.closeCode).toBe(4001);
+        expect(silent.closeCode).toBe(4008);
+    });
+
+    test('a flood of sockets without hello cannot push out a device: the silent ones go first, told to try again', async () => {
+        const { token, accountId } = await createAccount();
+        const device = await connect(accountId, token);
+        const flood = Array.from({ length: 40 }, () => stub.connect(accountId));
+
+        expect(device.closeCode).toBeUndefined();
+        expect(flood.filter(socket => socket.closeCode !== undefined).every(socket => socket.closeCode === 4008)).toBe(true);
     });
 });

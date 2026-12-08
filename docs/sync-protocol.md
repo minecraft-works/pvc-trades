@@ -61,16 +61,21 @@ seen. The server answers with
 current revision, and the entries changed after `since`, deletions included
 (`full: false`); or every entry (`full: true`) when `since` is missing, newer
 than the account or older than the deletions it still remembers (30 days).
-On `full: true`, drop every entry the device had. A wrong token closes the
-socket with code 4001; a removed device or deleted account gets
-[`revoked`](sync-protocol/examples/server-revoked.json) and code 4003. Don't
-reconnect after 4001 or 4003: forget the token and ask the player to pair again.
+On `full: true`, drop every entry the device had. `applied` lists the ids of
+the device's last 100 `ops` messages the server applied: drop them from what
+is waiting to be sent (their acknowledgement was lost with the connection).
+A wrong token closes the socket with code 4001; a removed device or deleted
+account gets [`revoked`](sync-protocol/examples/server-revoked.json) and code
+4003 (also when connecting to a deleted account). Don't reconnect after 4001
+or 4003: forget the token and ask the player to pair again. Code 4008 means
+the account has too many connections, or the socket was silent too long after
+opening: reconnect with backoff.
 
 ### Messages a device sends
 
 | Type | Fields | Answer |
 |------|--------|--------|
-| [`ops`](sync-protocol/examples/client-ops.json) | `id` (yours, increasing), `ops`: 1–100 entries | `ack { id, rev }`, or `error { code, id }` and nothing changed |
+| [`ops`](sync-protocol/examples/client-ops.json) | `id`: unique for the device (a random integer up to 2⁵³), `ops`: 1–100 entries | `ack { id, rev }`, or `error { code, id }` and nothing changed |
 | [`presence`](sync-protocol/examples/client-presence.json) | `player`, `x`, `y`, `z`, `world`, `yaw`? | none; passed on to the other devices |
 | [`ping`](sync-protocol/examples/client-ping.json) | | `pong`; send exactly `{"type":"ping"}` (answered without waking the server) |
 
@@ -78,7 +83,7 @@ reconnect after 4001 or 4003: forget the token and ask the player to pair again.
 
 | Type | When |
 |------|------|
-| [`welcome`](sync-protocol/examples/server-welcome.json) | After `hello`; `watchers` is the number of other connected devices |
+| [`welcome`](sync-protocol/examples/server-welcome.json) | After `hello`; `applied` (see above); `watchers` is the number of other connected devices |
 | [`changes`](sync-protocol/examples/server-changes.json) | Another device changed entries: `rev`, `by` (device id), `entries` |
 | [`ack`](sync-protocol/examples/server-ack.json) | Your `ops` were applied: the new revision (unchanged when nothing changed) |
 | [`presence`](sync-protocol/examples/server-presence.json) | Another device's position; `at` is the server's time (ms) |
@@ -90,8 +95,10 @@ reconnect after 4001 or 4003: forget the token and ask the player to pair again.
 
 An account holds entries `{ "c": collection, "k": key, "v": value }`. In
 `ops`, `changes` and `welcome`, an entry **without `v`** (or with `"v": null`)
-is deleted. Values are absolute: send the new value, not a difference, so
-sending a message twice does no harm. The server applies `ops` in the order it
+is deleted. Values are absolute: send the new value, not a difference. A
+message sent again with the same `id` is acknowledged without being applied
+again, so it can't undo a later change of another device; never reuse an id
+for different operations. The server applies `ops` in the order it
 receives them and the last write of an entry wins. An `ops` message that
 changes something gets the next revision; one with an invalid value, or that
 would put too many entries in a collection, is refused whole.
@@ -130,5 +137,5 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   navigation and Nearby instead of the map server's delayed positions. Faster
   messages are dropped.
 - **Reconnect** with backoff (1 s doubling to 60 s, with jitter), and send
-  `hello` with the last revision seen; resend `ops` that were not
-  acknowledged. Ping every 50 s so idle connections stay open.
+  `hello` with the last revision seen; drop the pending `ops` whose ids are in
+  `welcome.applied`, then resend the rest with their ids. Ping every 50 s so idle connections stay open.

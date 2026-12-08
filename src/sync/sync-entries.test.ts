@@ -68,13 +68,13 @@ describe('sync engine', () => {
     test('its saved state restores the same engine, and invalid saved state is refused', () => {
         const engine = SyncEngine.start('create');
         engine.localChanged('prefs', new Map([['player', 'Steve']]));
-        engine.receive({ type: 'welcome', deviceId: 'd', rev: 3, full: true, entries: [{ c: 'watchlist', k: 'elytra', v: { addedAt: 1 } }], watchers: 0 });
+        engine.receive({ type: 'welcome', deviceId: 'd', rev: 3, full: true, entries: [{ c: 'watchlist', k: 'elytra', v: { addedAt: 1 } }], applied: [], watchers: 0 });
 
         const restored = new SyncEngine(parseSnapshot(structuredClone(engine.snapshot())) ?? SyncEngine.start('join').snapshot());
         expect(restored.revision).toBe(3);
         expect([...restored.desired('watchlist')]).toEqual([['elytra', { addedAt: 1 }]]);
         expect(restored.pending()).toEqual(engine.pending());
-        expect(parseSnapshot({ known: 'none', baseline: {}, pending: [], nextId: 1 })).toBeUndefined();
+        expect(parseSnapshot({ known: 'none', baseline: {}, pending: [] })).toBeUndefined();
     });
 });
 

@@ -33,6 +33,8 @@ export interface DurableObjectStorage {
 
 /** A server-side WebSocket accepted with the Hibernation API */
 export interface HibernatingSocket {
+    /** Accept without the Hibernation API (a socket answered and closed at once) */
+    readonly accept?: () => void;
     readonly send: (message: string) => void;
     readonly close: (code?: number, reason?: string) => void;
     /** Keep a small value with the socket that survives hibernation */

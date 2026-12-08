@@ -24,8 +24,10 @@ export interface SocketState {
 export const CLOSE_CODES = {
     /** The token is wrong, or the first message wasn't `hello` */
     UNAUTHORIZED: 4001,
-    /** The device was removed, or the account deleted */
+    /** The device was removed, or the account deleted: the device forgets its token */
     REVOKED: 4003,
+    /** The account has too many sockets, or this one never said hello: reconnect later */
+    TRY_AGAIN: 4008,
 } as const;
 
 /** What to do after a message */
@@ -91,7 +93,7 @@ async function hello(context: SessionContext, message: Extract<ClientMessage, { 
     }
     const { rev, full, entries } = store.changesSince(message.since);
     return {
-        ...answer({ deviceId }, { deviceId, rev, full, type: 'welcome', entries: [...entries], watchers: context.watchers() }),
+        ...answer({ deviceId }, { deviceId, rev, full, type: 'welcome', entries: [...entries], applied: store.appliedIds(deviceId), watchers: context.watchers() }),
         joined: true,
     };
 }
@@ -107,7 +109,7 @@ function handleAuthenticated(context: SessionContext, message: Exclude<ClientMes
     const { store, state, now } = context;
     switch (message.type) {
         case 'ops': {
-            const result = store.apply(message.ops);
+            const result = store.apply(message.ops, { deviceId, id: message.id });
             if (!result.ok) { return answer(state, { type: 'error', code: result.code, id: message.id }); }
             const changes: ServerMessage[] = result.entries.length > 0 ? [{ type: 'changes', rev: result.rev, by: deviceId, entries: [...result.entries] }] : [];
             return { ...answer(state, { type: 'ack', id: message.id, rev: result.rev }), others: changes };

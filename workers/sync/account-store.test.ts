@@ -10,21 +10,25 @@ function createStore(): { store: AccountStore; clock: { now: number } } {
     const { storage } = createSyncWorkerStub().account('test').state;
     const clock = { now: 1_000_000 };
     const store = new AccountStore({ sql: storage.sql, transaction: work => storage.transactionSync(work), now: () => clock.now });
-    store.migrate();
     store.init('A'.repeat(22));
+    store.addDevice({ id: 'd0', hash: 'h0', name: 'Laptop', kind: 'web' });
     return { store, clock };
 }
 
 describe('AccountStore', () => {
     let store: AccountStore;
     let clock: { now: number };
+    let nextId: number;
+    // Apply operations as device d0, each message with the next id
+    const apply = (ops: Parameters<AccountStore['apply']>[0]): ReturnType<AccountStore['apply']> => store.apply(ops, { deviceId: 'd0', id: nextId++ });
 
     beforeEach(() => {
         ({ store, clock } = createStore());
+        nextId = 1;
     });
 
     test('applies operations under one new revision and returns what changed', () => {
-        const result = store.apply([
+        const result = apply([
             { c: 'cart', k: 'key-1', v: { q: 2, t: SNAPSHOT } },
             { c: 'watchlist', k: 'elytra', v: { addedAt: 5 } },
         ]);
@@ -38,15 +42,15 @@ describe('AccountStore', () => {
     });
 
     test('the last write of an entry wins, and writing the same value changes nothing', () => {
-        store.apply([{ c: 'prefs', k: 'player', v: 'Steve' }]);
-        store.apply([{ c: 'prefs', k: 'player', v: 'Alex' }, { c: 'prefs', k: 'player', v: 'Notch' }]);
+        apply([{ c: 'prefs', k: 'player', v: 'Steve' }]);
+        apply([{ c: 'prefs', k: 'player', v: 'Alex' }, { c: 'prefs', k: 'player', v: 'Notch' }]);
 
-        expect(store.apply([{ c: 'prefs', k: 'player', v: 'Notch' }])).toEqual({ ok: true, rev: 2, entries: [] });
+        expect(apply([{ c: 'prefs', k: 'player', v: 'Notch' }])).toEqual({ ok: true, rev: 2, entries: [] });
         expect(store.changesSince(undefined).entries).toEqual([{ c: 'prefs', k: 'player', v: 'Notch' }]);
     });
 
     test('refuses all operations of a message when one value is invalid', () => {
-        const result = store.apply([
+        const result = apply([
             { c: 'watchlist', k: 'elytra', v: { addedAt: 5 } },
             { c: 'progress', k: 'key-1', v: 'yes' },
         ]);
@@ -56,41 +60,41 @@ describe('AccountStore', () => {
     });
 
     test('refuses keys a collection does not have', () => {
-        expect(store.apply([{ c: 'route', k: 'other', v: { order: [], at: 1 } }])).toEqual({ ok: false, code: 'invalid' });
-        expect(store.apply([{ c: 'prefs', k: 'theme', v: 'dark' }])).toEqual({ ok: false, code: 'invalid' });
+        expect(apply([{ c: 'route', k: 'other', v: { order: [], at: 1 } }])).toEqual({ ok: false, code: 'invalid' });
+        expect(apply([{ c: 'prefs', k: 'theme', v: 'dark' }])).toEqual({ ok: false, code: 'invalid' });
     });
 
     test('refuses a message that would put too many entries in a collection, and keeps the rest unchanged', () => {
         const ops = Array.from({ length: 60 }, (_, index) => ({ c: 'progress' as const, k: `key-${index}`, v: true }));
-        expect(store.apply(ops)).toMatchObject({ ok: true });
+        expect(apply(ops)).toMatchObject({ ok: true });
 
-        expect(store.apply([{ c: 'progress', k: 'key-60', v: true }])).toEqual({ ok: false, code: 'limit' });
+        expect(apply([{ c: 'progress', k: 'key-60', v: true }])).toEqual({ ok: false, code: 'limit' });
         expect(store.changesSince(undefined).entries).toHaveLength(60);
         expect(store.revision()).toBe(1);
     });
 
     test('a deleted entry stops counting towards the limit', () => {
         const ops = Array.from({ length: 60 }, (_, index) => ({ c: 'progress' as const, k: `key-${index}`, v: true }));
-        store.apply(ops);
+        apply(ops);
 
-        expect(store.apply([{ c: 'progress', k: 'key-0' }, { c: 'progress', k: 'key-60', v: true }])).toMatchObject({ ok: true, rev: 2 });
+        expect(apply([{ c: 'progress', k: 'key-0' }, { c: 'progress', k: 'key-60', v: true }])).toMatchObject({ ok: true, rev: 2 });
     });
 
     test('deleting a missing entry changes nothing', () => {
-        expect(store.apply([{ c: 'hidden', k: 'owner:ann' }])).toEqual({ ok: true, rev: 0, entries: [] });
+        expect(apply([{ c: 'hidden', k: 'owner:ann' }])).toEqual({ ok: true, rev: 0, entries: [] });
     });
 
     test('sends the changes after a revision, deletions included', () => {
-        store.apply([{ c: 'watchlist', k: 'a', v: { addedAt: 1 } }, { c: 'watchlist', k: 'b', v: { addedAt: 2 } }]);
-        store.apply([{ c: 'watchlist', k: 'a' }]);
+        apply([{ c: 'watchlist', k: 'a', v: { addedAt: 1 } }, { c: 'watchlist', k: 'b', v: { addedAt: 2 } }]);
+        apply([{ c: 'watchlist', k: 'a' }]);
 
         expect(store.changesSince(1)).toEqual({ rev: 2, full: false, entries: [{ c: 'watchlist', k: 'a' }] });
         expect(store.changesSince(2)).toEqual({ rev: 2, full: false, entries: [] });
     });
 
     test('sends every entry when the revision is unknown, ahead or older than forgotten deletions', () => {
-        store.apply([{ c: 'watchlist', k: 'a', v: { addedAt: 1 } }, { c: 'watchlist', k: 'b', v: { addedAt: 2 } }]);
-        store.apply([{ c: 'watchlist', k: 'a' }]);
+        apply([{ c: 'watchlist', k: 'a', v: { addedAt: 1 } }, { c: 'watchlist', k: 'b', v: { addedAt: 2 } }]);
+        apply([{ c: 'watchlist', k: 'a' }]);
         const all = { rev: 2, full: true, entries: [{ c: 'watchlist', k: 'b', v: { addedAt: 2 } }] };
 
         expect(store.changesSince(undefined)).toEqual(all);
@@ -103,15 +107,15 @@ describe('AccountStore', () => {
     });
 
     test('pruning keeps recent deletions', () => {
-        store.apply([{ c: 'watchlist', k: 'a', v: { addedAt: 1 } }]);
-        store.apply([{ c: 'watchlist', k: 'a' }]);
+        apply([{ c: 'watchlist', k: 'a', v: { addedAt: 1 } }]);
+        apply([{ c: 'watchlist', k: 'a' }]);
         store.prune();
 
         expect(store.changesSince(1).entries).toEqual([{ c: 'watchlist', k: 'a' }]);
     });
 
     test('allows at most 10 devices and finds a device by the hash of its secret', () => {
-        for (let index = 0; index < SYNC_LIMITS.MAX_DEVICES; index++) {
+        for (let index = 1; index < SYNC_LIMITS.MAX_DEVICES; index++) {
             expect(store.addDevice({ id: `d${index}`, hash: `h${index}`, name: `Device ${index}`, kind: 'web' })).toBe(true);
         }
         expect(store.addDevice({ id: 'd10', hash: 'h10', name: 'One more', kind: 'mod' })).toBe(false);
@@ -124,15 +128,31 @@ describe('AccountStore', () => {
     });
 
     test('expires after a year without use; a device that connects keeps it', () => {
-        store.addDevice({ id: 'd1', hash: 'h1', name: 'Phone', kind: 'web' });
         clock.now += SYNC_LIMITS.ACCOUNT_TTL_MS - 1;
         expect(store.isExpired()).toBe(false);
-        store.authenticate('h1');
+        store.authenticate('h0');
 
         clock.now += SYNC_LIMITS.ACCOUNT_TTL_MS - 1;
         expect(store.isExpired()).toBe(false);
         clock.now += 2;
         expect(store.isExpired()).toBe(true);
+    });
+
+    test('a message sent again is not applied again, so it cannot undo a later change of another device', () => {
+        store.addDevice({ id: 'd1', hash: 'h1', name: 'Phone', kind: 'web' });
+        store.apply([{ c: 'prefs', k: 'player', v: 'Steve' }], { deviceId: 'd0', id: 5 });
+        store.apply([{ c: 'prefs', k: 'player', v: 'Alex' }], { deviceId: 'd1', id: 1 });
+
+        expect(store.apply([{ c: 'prefs', k: 'player', v: 'Steve' }], { deviceId: 'd0', id: 5 })).toEqual({ ok: true, rev: 2, entries: [] });
+        expect(store.changesSince(undefined).entries).toEqual([{ c: 'prefs', k: 'player', v: 'Alex' }]);
+        expect(store.appliedIds('d0')).toContain(5);
+    });
+
+    test('an object for an unknown id has no account and stores nothing', () => {
+        const { state } = createSyncWorkerStub().account('unknown');
+        const empty = new AccountStore({ sql: state.storage.sql, transaction: work => state.storage.transactionSync(work), now: () => 0 });
+        expect(empty.accountId()).toBeUndefined();
+        expect(state.rows("SELECT name FROM sqlite_master WHERE type = 'table'")).toEqual([]);
     });
 
     test('starts only once', () => {
