@@ -269,7 +269,7 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   changed prices and lists trades no longer sold. Limits are in
   `cart/share-limits.ts`.
 - **Cheaper cart** (ADR-041 section 6): when the cart dialog opens, the lazy
-  `cheaper-cart` chunk (`app/cheaper-cart.ts`, `cart/cheaper-cart-notice.ts`)
+  `cart-lazy` chunk (`app/cheaper-cart.ts`, `cart/cheaper-cart-notice.ts`)
   turns the cart into needs per item and plans them all with the bulk buy
   planner (`bulk/cheaper-cart.ts`, pure), cheapest in the currency the cart
   pays in, with offers paid in currency (as the bulk buy dialog); sales
@@ -551,7 +551,8 @@ everything else loads on demand (ADR-021):
 | `exchange-rates-dialog` (the Exchange rates and Flips dialogs: rates panel, flips; `app.exchangeRates.open('rates' \| 'flips')`) | Prefetched after the first load |
 | `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, the bulk dialog or the cheaper cart, or the `shop-pipeline` fallback |
 | `bulk-trade-dialog` (bulk planner, buying and selling, its wiring and the items a search names, ADR-041) | The bulk button of the Buying or Paying field |
-| `cheaper-cart` (cheaper cart notice and the planner, ADR-041) | Opening the cart dialog |
+| `cart-lazy` (cheaper cart notice and the planner, ADR-041; the Cart/Route tabs' slide and swipe) | Opening the cart dialog |
+| `tab-swipe` (tab slide and swipe of the tabbed dialogs, ADR-036; shared by `cart-lazy` and `help-dialog`) | With either of them |
 | `trade-details`, `favorites-dialog`, `trade-context-menu-view` | Prefetched after the first load |
 | `help-dialog` (Table, Search and Keys tabs, each a legend of short captions and their samples; content in `dialogs/help-content.ts`) | Pointer or focus on the help button, or its click |
 | `price-history-view` | With the trade details, when `historyUrl` is set |

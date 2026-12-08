@@ -255,6 +255,29 @@ dialog:modal {
     outline-offset: -2px;
 }
 
+/* Tabbed dialogs slide between their tabs and follow a finger
+   (dialogs/tab-swipe.ts): the holder of the panels clips them while they
+   slide; it and the panels (the help's scroll themselves) leave vertical
+   swipes (and zoom) to the browser and sideways ones to the tabs */
+.tab-slide-host {
+    position: relative;
+    overflow-x: clip;
+}
+
+.tab-slide-host,
+.tab-slide-host > [role="tabpanel"] {
+    touch-action: pan-y pinch-zoom;
+}
+
+/* A panel sliding out, or showing beside the one under the finger: over the
+   shown panel's place and out of the flow, so the body keeps its height */
+[role="tabpanel"].tab-slide-ghost {
+    position: absolute;
+    display: block;
+    box-sizing: border-box;
+    margin: 0;
+}
+
 /* Section headings: small capitals like the trade table's column headers */
 .dialog-section-title {
     margin: 0 0 6px;
