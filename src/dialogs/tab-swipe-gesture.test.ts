@@ -12,11 +12,25 @@ describe('lockAxis', () => {
     });
 
     it('locks sideways only when the movement is clearly horizontal', () => {
-        expect(lockAxis(-20, 5)).toBe('x');
-        expect(lockAxis(20, 11)).toBe('x');
-        expect(lockAxis(20, 12)).toBe('y');
+        expect(lockAxis(-TAB_SWIPE.SWIPE_MIN_PX, 0)).toBe('x');
+        expect(lockAxis(30, 14)).toBe('x');
+        expect(lockAxis(-20, -9)).toBe('x');
+        expect(lockAxis(TAB_SWIPE.SWIPE_MIN_PX - 1, 0)).toBeUndefined();
+    });
+
+    it('locks vertical once the finger moved up or down past the slop first', () => {
+        expect(lockAxis(2, -TAB_SWIPE.SLOP_PX)).toBe('y');
+        expect(lockAxis(0, 30)).toBe('y');
         expect(lockAxis(12, 12)).toBe('y');
-        expect(lockAxis(2, -30)).toBe('y');
+    });
+
+    it('keeps a scroll that drifts sideways a scroll', () => {
+        // Sideways drift before the slop decides nothing yet…
+        expect(lockAxis(12, -6)).toBeUndefined();
+        // …and once it moves up past the slop, a drift of 10–20 px is no swipe
+        expect(lockAxis(14, -10)).toBe('y');
+        expect(lockAxis(20, -10)).toBe('y');
+        expect(lockAxis(20, 11)).toBe('y');
     });
 });
 
