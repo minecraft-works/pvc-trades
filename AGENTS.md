@@ -17,7 +17,7 @@ Cloudflare Workers (`workers/`) and the map server:
 |------|--------|--------|
 | Shop trades | `workers/shops` (`pvc-shops`): proxies `…/shops/data.json` with CORS, ETag/304, and appends the admin shops from the mapper (ADR-024); edge-cached up to 15 s (`s-maxage`, ADR-040) | `dataUrl`, `dataRefreshMs` |
 | Live players | `workers/players` (`pvc-players`): `…/maps/tiles/players.json`; `GET /stream` pushes changes as SSE (ADR-027); JSON list edge-cached 1 s, stream never (ADR-040) | `VITE_PLAYERS_URL` (default in `src/map/players.ts`), `squaremap.playerRefreshMs` |
-| Price history, new trades | `workers/history` (`pvc-history`): read-only D1 API, written hourly by `scripts/history-snapshot.ts` (ADR-029, ADR-034) | `historyUrl` (optional: unset hides it) |
+| Price history, new trades, shop deals for the game mod | `workers/history` (`pvc-history`): read-only D1 API, written hourly by `scripts/history-snapshot.ts` (ADR-029, ADR-034, ADR-046: `docs/shop-deals.md`) | `historyUrl` (optional: unset hides it) |
 | Telemetry | `workers/telemetry` (`pvc-telemetry`): `POST /collect` into Analytics Engine (ADR-028) | `telemetryUrl` (optional: unset sends nothing) |
 | Device sync | `workers/sync` (`pvc-sync`): a SQLite Durable Object per account, WebSocket per device, pairing codes (ADR-045, protocol in `docs/sync-protocol.md`) | `syncUrl` (optional: unset hides Sync) |
 | Map tiles | Loaded by the browser straight from the map server as `<img>` | `squaremap.baseUrl` |
@@ -464,7 +464,8 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
     rates, 024 admin shops, 029 price history, 030 watchlist alerts, 032 shop
     data worker, 034 new trades in the last 24 hours, 035 watchlist drop
     alerts, 037 price graph and Deal % across currencies, 038 full chests,
-    044 flip alert and flip cards, 045 identical trades in one shop
+    044 flip alert and flip cards, 045 identical trades in one shop,
+    046 shop deals for the game mod
   - Search and UI: 007 virtual scrolling and grid keyboard access, 023 lenses
     and scopes, 031 share links, 036 dialog shell and patterns, 041 bulk buy and sell planner and
     cheaper cart, 042 exclusions and hidden shops, 043 Nearby filter,

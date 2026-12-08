@@ -6,16 +6,17 @@
  */
 
 import { HISTORY_SNAPSHOT } from '../../src/constants.js';
-import type { Trade } from '../../src/types.js';
+import type { DeviationResult, Trade } from '../../src/types.js';
 import { diffSnapshot, indexRows } from '../../src/valuation/history-diff.js';
 import { type MarketRow, summarizeMarket } from '../../src/valuation/market-summary.js';
 import { type D1Client, type D1Statement, runStatements } from './d1-client.js';
+import { buildShopDeals, recordShopDeals, SHOP_DEALS_TABLE } from './shop-deals.js';
 import { recordTrades, type RecordTradesResult, TRADE_SEEN_TABLE } from './trade-seen.js';
 
 const SECONDS_PER_HOUR = 3600;
 
 /** Tables the job reads and writes, created by workers/history/migrations */
-const TABLES = ['pair', 'price_point', 'snapshot', TRADE_SEEN_TABLE] as const;
+const TABLES = ['pair', 'price_point', 'snapshot', TRADE_SEEN_TABLE, SHOP_DEALS_TABLE] as const;
 
 /**
  * The job's tables that the database doesn't have yet: the migrations are
@@ -45,6 +46,11 @@ export interface SnapshotOptions {
     readonly maxRows?: number;
     /** Record the new trades too (ADR-034); false while the database lacks their table. Default true */
     readonly trackTrades?: boolean;
+    /**
+     * Each trade's deviation, in the order of the trades: given, the shop deals for the game mod are
+     * recorded too (ADR-046, shop-deals.ts). Left out while the database lacks their table
+     */
+    readonly deviations?: readonly (DeviationResult | undefined)[] | undefined;
 }
 
 /** What a snapshot wrote */
@@ -147,6 +153,7 @@ export async function runSnapshot(options: SnapshotOptions): Promise<SnapshotRes
     // Before the snapshot row, which the Worker takes as the latest complete snapshot: a run that fails in
     // here is completed by the next run of the hour, which finds the trades written so far as present
     const tradesResult = options.trackTrades === false ? undefined : await recordTrades({ client, trades, ts, keyframe });
+    if (options.deviations) { await recordShopDeals(client, buildShopDeals(trades, options.deviations, ts)); }
     const inStock = trades.filter(trade => trade.stock > 0).length;
     await client.query('INSERT OR IGNORE INTO snapshot(ts, model, trades, pairs, changed) VALUES (?1, ?2, ?3, ?4, ?5)',
         [ts, model, inStock, rows.length, changed.length]);
