@@ -509,7 +509,13 @@ mark {
     display: flex;
     flex-direction: column;
     min-width: 180px;
+    max-height: 100dvh;
     padding: 4px;
+
+    /* A long menu (a shulker box's items) scrolls rather than run off a phone's
+       screen, and its end does not scroll the page */
+    overflow: hidden auto;
+    overscroll-behavior: contain;
     background: var(--color-bg-secondary);
     border: 1px solid var(--color-border);
     border-radius: var(--border-radius);

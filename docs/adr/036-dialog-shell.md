@@ -115,6 +115,18 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   takes the focus on opening (the arrow and page keys scroll it, Tab goes on
   to its first control) and no button lights up. A dialog that asks for a
   decision (the shared cart) still puts `autofocus` on its main button.
+- **Scroll stays inside**: popups contain their scroll, and the page is
+  locked while a modal is open. `html:has(dialog:modal)` gets
+  `overflow: hidden` (and `overscroll-behavior: none`, no pull to refresh),
+  so a wheel, swipe or page key that reaches the end of a dialog, or lands
+  on its backdrop, never scrolls the trade table behind it (the window), for
+  every modal, maps included, with no state to keep in sync. The page keeps
+  its scroll position, and its `scrollbar-gutter: stable` keeps the layout
+  from shifting. The `.dialog-body`, the modal itself and the non-modal
+  popups that scroll (the field menus' `.search-suggestions`, the row menu,
+  the shop map's group list) have `overscroll-behavior: contain`. iOS
+  Safari honours both from 16; a JavaScript lock (fixed body) was not worth
+  its code for older versions.
 - The map and navigation dialogs keep their own round, full-map layout.
 - The rule lives in AGENTS.md; `.github/skills/dialog-design/SKILL.md` is
   the checklist for creating or changing a modal and lists the justified

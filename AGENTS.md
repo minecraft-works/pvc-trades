@@ -139,6 +139,9 @@ Rules:
   (`navigation/nav-state.ts`).
 - Open a modal dialog only with `openDialog()` (`dialogs/dialog-utilities.ts`):
   initial focus, backdrop close and focus restore. Never call `showModal()`.
+  Popups contain their scroll; the page is locked while a modal is open
+  (`html:has(dialog:modal)` in `styles/dialog.css`): a new scrolling part of
+  a dialog or menu gets `overscroll-behavior: contain`.
 - Build every modal (other than the map dialogs) from the shared shell and
   patterns in `styles/dialog.css` and `styles/dialog-controls.css` (ADR-036;
   checklist: `.github/skills/dialog-design/SKILL.md`), so all dialogs are one
