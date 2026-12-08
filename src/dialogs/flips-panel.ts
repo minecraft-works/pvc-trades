@@ -1,18 +1,18 @@
 /**
- * Body of the Flips dialog: profitable buy-here, sell-there
- * round trips as compact cards, each with a one-click "add both to cart".
+ * Body of the Flips dialog: profitable buy-here, sell-there round trips, each
+ * card told as one trip (valuation/flip-story.ts): buy N at shop A for a
+ * total, sell them at shop B for a total, the profit, all in one unit; with a
+ * one-click "add both to cart".
  *
  * @module dialogs/flips-panel
  */
 
-import { html, type TemplateResult } from 'lit-html';
+import { html, nothing, type TemplateResult } from 'lit-html';
 
-import { getResultTitle } from '../formatting.js';
 import { replaceContent } from '../rendering/render.js';
-import { getCostParts } from '../trade-cost.js';
 import type { Trade } from '../types.js';
-import type { Flip, FlipLeg } from '../valuation/flips.js';
-import { formatFlipProfit } from '../valuation/rate-presentation.js';
+import { describeFlip, type FlipStep, type FlipStory, formatFlipAmount, formatFlipProfit } from '../valuation/flip-story.js';
+import type { Flip } from '../valuation/flips.js';
 import { type FlipAlertDeps, renderFlipAlertBar } from './flip-alert-bar.js';
 
 /** Most flips listed; the rest are rarely worth a trip */
@@ -33,55 +33,59 @@ export interface FlipsPanelDeps {
 }
 
 function formatDistance(blocks: number): string {
-    return blocks < 1000 ? `${Math.round(blocks)} blocks` : `${(blocks / 1000).toFixed(1)}k blocks`;
-}
-
-function formatNumber(value: number): string {
-    return value.toLocaleString('en-US', { maximumFractionDigits: 2 });
-}
-
-function shopLabel(trade: Trade): string {
-    return trade.shopName ?? trade.shopOwner ?? `${trade.x}, ${trade.z}`;
+    return blocks < 1000 ? `${String(Math.round(blocks))} blocks` : `${(blocks / 1000).toFixed(1)}k blocks`;
 }
 
 /**
- * One aligned row: verb, rate, number of uses, shop. The rate is written as
- * the shop lists it, so a leg paid in blocks shows blocks.
- * @param verb - Buy or Sell
- * @param leg - The shop visit
+ * One step of the trip: what to do where, and the money it moves. The
+ * shop's own lot ("108 × 16 Emerald block for 1 Diamond") is in the tooltip.
+ * @param step - The step of the story
+ * @param total - Total paid or received, e.g. "− 7 Diamond block"
+ * @param leg - Which leg, for the shop link's click handler
  * @param index - Flip index, for the click handler
- * @returns Row template
+ * @returns Step template
  */
-function buildLeg(verb: 'Buy' | 'Sell', leg: FlipLeg, index: number): TemplateResult {
-    const cost = getCostParts(leg.trade)[0] ?? { amount: leg.trade.item1.amount, name: leg.trade.costName };
-    const result = { amount: leg.trade.resultAmount, name: getResultTitle(leg.trade) };
-    // Buying: the shop gives the item for currency; selling: the shop gives currency for the item
-    const [items, currency] = verb === 'Buy' ? [result, cost] : [cost, result];
-    const rate = `${formatNumber(items.amount)} for ${formatNumber(currency.amount)} ${currency.name}`;
-    const shop = shopLabel(leg.trade);
-    const owner = leg.trade.shopOwner && leg.trade.shopName ? ` by ${leg.trade.shopOwner}` : '';
-    return html`<div class="flip-leg">
-        <span class="flip-leg-verb">${verb}</span>
-        <span class="flip-leg-rate" title="${rate}">${rate}</span>
-        <span class="flip-leg-uses" title="Use this trade ${leg.uses} times">×${leg.uses}</span>
-        <button type="button" class="flip-shop" data-flip="${index}" data-leg="${verb.toLowerCase()}" title="${shop}${owner} · show on map">${shop}</button>
-    </div>`;
+function buildStep(step: FlipStep, total: string, leg: 'buy' | 'sell', index: number): TemplateResult {
+    return html`<li class="flip-step">
+        <span class="flip-step-no" aria-hidden="true">${leg === 'buy' ? '1' : '2'}</span>
+        <span class="flip-step-text">${step.action} at <button type="button" class="flip-shop" data-flip="${index}" data-leg="${leg}" title="${step.shopTitle} · show on map">${step.shop}</button></span>
+        <span class="flip-step-money flip-step-money--${leg}" title="The shop's trade: ${step.detail}">${total}</span>
+    </li>`;
+}
+
+function buildItem(trade: Trade, story: FlipStory): TemplateResult {
+    const label = trade.resultLabel !== undefined && trade.resultTypeName === undefined
+        ? html`<span class="item-label">“${trade.resultLabel}”</span>`
+        : nothing;
+    // The table's enchantment badge, drawn here: importing it would add an export to the initial chunk
+    const enchantments = trade.enchantments ?? [];
+    const enchants = enchantments.length === 0
+        ? nothing
+        : html`<span class="item-enchants" title="Enchantments: ${enchantments.map(enchantment => enchantment.label).join(', ')}">${enchantments.map(enchantment => enchantment.short).join(' · ')}</span>`;
+    return html`<span class="flip-item" title="${story.item}"><span class="flip-item-name">${story.item}</span>${label}${enchants}</span>`;
 }
 
 function buildCard(flip: Flip, index: number, inCart: boolean): TemplateResult {
-    const item = getResultTitle(flip.buy.trade);
-    const profit = formatFlipProfit(flip);
+    const story = describeFlip(flip);
+    const profit = formatFlipProfit(story);
+    const { percent } = story.profit;
+    const meta = [`${formatDistance(flip.distance)} apart`];
+    if (story.leftover) { meta.push(`${formatFlipAmount(story.leftover)} left over`); }
     return html`<li class="flip-card">
         <div class="flip-head">
-            <span class="flip-item" title="${item}">${item}</span>
-            <span class="flip-profit" title="${profit} per trip, after paying for everything bought">${profit}</span>
+            ${buildItem(flip.buy.trade, story)}
+            <span class="flip-gain">
+                <span class="flip-profit" title="Profit per trip, after paying for everything bought">${profit}</span>
+                <span class="flip-percent" title="Sells for ${String(percent)}% more than it costs">+${String(percent)}%</span>
+            </span>
         </div>
-        <div class="flip-legs">
-            ${buildLeg('Buy', flip.buy, index)}
-            ${buildLeg('Sell', flip.sell, index)}
-        </div>
+        <ol class="flip-steps">
+            ${buildStep(story.buy, `− ${formatFlipAmount(story.buy.pay)}`, 'buy', index)}
+            ${buildStep(story.sell, `+ ${formatFlipAmount(story.sell.get)}`, 'sell', index)}
+        </ol>
+        ${story.note === undefined ? nothing : html`<p class="flip-note" title="${story.note}">≈ Paid and paid out in different currencies</p>`}
         <div class="flip-foot">
-            <span class="flip-meta">+${Math.round(flip.margin * 100)}% · ${formatDistance(flip.distance)} apart</span>
+            <span class="flip-meta">${meta.join(' · ')}</span>
             <button type="button" class="dialog-button flip-add" data-flip="${index}" aria-label="Add both trades to the cart" ?disabled=${inCart}>${inCart ? '✓ In cart' : '+ Cart'}</button>
         </div>
     </li>`;
@@ -96,7 +100,7 @@ export function renderFlipsPanel(panel: HTMLElement, deps: FlipsPanelDeps): void
     const flips = deps.getFlips().slice(0, MAX_FLIPS_SHOWN);
     const list = flips.length === 0
         ? html`<p class="muted flips-empty">No flips right now. Check back after the next shop update.</p>`
-        : html`<p class="flips-intro">Buy at one shop, sell to another for more. Profit is per trip, within stock.</p>
+        : html`<p class="flips-intro">Each card is one trip: buy at the first shop, sell at the second, keep the difference. Within stock.</p>
             <ul class="flip-list">${flips.map((flip, index) => buildCard(flip, index, deps.isInCart(flip)))}</ul>`;
     replaceContent(panel, html`<div class="flips-alert"></div>${list}`);
     const alertBar = panel.querySelector<HTMLElement>('.flips-alert');

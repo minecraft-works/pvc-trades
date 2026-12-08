@@ -165,14 +165,10 @@ Then('the flip should be for {string} with a profit of {string}', async ({ page 
     await expect(card.locator('.flip-profit')).toHaveText(profit);
 });
 
-Then('the flip should buy at {string} {int} times and sell at {string} {int} times', async ({ page }, buyShop: string, buyUses: number, sellShop: string, sellUses: number) => {
-    const legs = page.locator('.flip-card').first().locator('.flip-leg');
-    await expect(legs.nth(0)).toContainText('Buy');
-    await expect(legs.nth(0).locator('.flip-shop')).toContainText(buyShop);
-    await expect(legs.nth(0).locator('.flip-leg-uses')).toHaveText(`×${buyUses}`);
-    await expect(legs.nth(1)).toContainText('Sell');
-    await expect(legs.nth(1).locator('.flip-shop')).toContainText(sellShop);
-    await expect(legs.nth(1).locator('.flip-leg-uses')).toHaveText(`×${sellUses}`);
+Then('step {int} of the flip should read {string} with {string}', async ({ page }, step: number, text: string, money: string) => {
+    const row = page.locator('.flip-card').first().locator('.flip-step').nth(step - 1);
+    await expect(row.locator('.flip-step-text')).toHaveText(text);
+    await expect(row.locator('.flip-step-money')).toHaveText(money);
 });
 
 When('I add the flip to the cart', async ({ page }) => {
