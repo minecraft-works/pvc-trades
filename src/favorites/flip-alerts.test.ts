@@ -40,6 +40,22 @@ describe('selectTopFlips', () => {
         expect(selectTopFlips(flips, 1)).toHaveLength(1);
         expect(selectTopFlips(flips).map(top => top.label)).toEqual(['Gold ingot +7 Emerald', 'Iron ingot +5 Emerald']);
     });
+
+    test('counts the same deal at several places once, so a pair selling out is no change', () => {
+        const iron = (x: number): Trade => makeTrade('Ann', x, [16, 'IRON_INGOT'], [1, 'EMERALD']);
+        const others = [
+            makeTrade('Ben', 3000, [1, 'EMERALD'], [8, 'IRON_INGOT']),
+            makeTrade('Cy', 600, [16, 'GOLD_INGOT'], [1, 'EMERALD']),
+            makeTrade('Di', 900, [1, 'EMERALD'], [4, 'GOLD_INGOT']),
+        ];
+        const options = { getValue: (name: string) => (name === 'Emerald' ? 1 : undefined) };
+        // Iron at three of Ann's shops: one entry of the top 3, not three
+        const before = selectTopFlips(findFlips([iron(0), iron(100), iron(200), ...others], options));
+        const after = selectTopFlips(findFlips([iron(100), ...others], options));
+
+        expect(before.map(top => top.label)).toEqual(['Gold ingot +7 Emerald', 'Iron ingot +5 Emerald']);
+        expect(diffTopFlips(before, after)).toEqual({ added: [], removed: [] });
+    });
 });
 
 describe('diffTopFlips', () => {

@@ -6,7 +6,9 @@ alerts' delivery (ADR-030, ADR-035). Written for the Flips tab of the
 exchange rates dialog; since Flips became a dialog of its own (header button),
 the option sits at the top of the Flips dialog and every alert opens it.
 Amended 2026-12: the flip cards tell each flip as one trip with totals in
-one unit (decision 7), and the alert names a flip the same way.
+one unit (decision 7), and the alert names a flip the same way. Amended
+again 2026-12: the same deal at several pairs of places is one card, and one
+flip of the top 3 (decision 8; decision 3 now names shops by name and owner).
 
 ## Context
 
@@ -35,15 +37,19 @@ Constraints:
    as the watchlist; the permission and the switch are shared with the price
    alerts (`ALERT_NOTIFY`).
 2. **What alerts: a flip enters or leaves the top 3** (`ALERTS.FLIP_TOP_COUNT`,
-   the first three cards of the list). Flips that only swap places inside the
+   the first three cards of the list, counted as groups: decision 8). Flips that only swap places inside the
    top 3, and anything below it, stay quiet. The text lists both sides:
    "Top 3 flips changed. New: Coal +12 Emerald. Gone: Copper ingot +6 Emerald"
    (`favorites/flip-alerts.ts`, pure).
-3. **A flip is its two shops and what they swap** (`getFlipKey()`: coordinates,
-   world, result and cost of both trades, whichever way round), not its price
-   or stock. A flip that gets more or less profitable is the same flip; a
+3. **A flip is its two shops and what they swap** (`getFlipIdentity()` in
+   `valuation/flip-groups.ts`: each shop's name and owner, with what it
+   gives, whichever way round; a shop with neither is its coordinates), not
+   its price, stock or place. A flip that gets more or less profitable is the
+   same flip, and so is the same deal at another pair of same-named shops; a
    flip whose shop changes the price so far that it stops being profitable,
-   sells out or is hidden (ADR-042) has left.
+   sells out or is hidden (ADR-042) has left. (It used to be the two shops'
+   coordinates, so the same deal at three pairs of places was three flips
+   of the top 3, and one pair selling out alerted.)
 4. **No alert for the first look.** The best flips are recorded in memory when
    the alert is turned on and at the first check after a load, and only later
    changes alert. The check waits for fresh data (`dataLoader.whenFresh()`):
@@ -103,6 +109,30 @@ Constraints:
      (`formatFlipProfit(describeFlip(flip))`), so both use the same unit.
    On a narrow card (a phone) each total goes under its step (a container
    query), so the step text keeps its width.
+8. **The same deal at several pairs of places is one card**
+   (`valuation/flip-groups.ts`, pure: `groupFlips()`). One owner often runs
+   several shops of the same name ("Wood", "Sell Wood"), so the list showed
+   cards that read word for word alike: in the live data (December 2026)
+   139 flips made 110 different cards, 17 of them shown two to four times. Flips are grouped
+   when their cards read alike: same item (valuation identity), same buy
+   shop and same sell shop (name and owner), same quantities, totals, profit
+   and leftover; only the places differ, so they are interchangeable trips,
+   each with its own stock. Rules:
+   - Groups keep the ranking: a group comes where its best flip came. Hidden
+     shops are left out before grouping (`findFlips`), and the list's 50
+     cards are 50 groups.
+   - The card tells the nearest pair (shortest distance): its story, its
+     shop links (the map opens that shop), "6.0k blocks apart · nearest of
+     3" and "+ Cart", which adds that one trip ("Adds the nearest pair").
+     A muted "×3" chip next to the profit says how many pairs there are
+     (tooltip "3 shop pairs with the same deal"). No list of the other
+     pairs: once the nearest is done or sold out, the next refresh shows the
+     next one.
+   - Different profits (a shop with less stock makes a smaller trip) or
+     owners never merge: those cards read differently.
+   - The flip alert's top 3 are the first three groups with different
+     identities (decision 3), so pairs of a group selling out, or the same
+     shops with a trip of another size, never alert on their own.
 
 ## Alternatives
 
@@ -111,6 +141,10 @@ Constraints:
 | Alert on every new flip | Dozens a day; the user would turn it off |
 | Alert on a minimum profit | Needs a number the user does not know, the problem ADR-035 removed for price alerts |
 | Identify a flip by its full trade keys | A repriced flip would count as one that left and one that entered |
+| Identify a flip by its shops' coordinates | The same deal at three pairs of same-named shops filled the top 3, and one pair selling out alerted |
+| Identify a flip group by its card (with the totals) | Totals follow the stock, so every sale would alert |
+| One card per pair of places | Cards that read word for word alike; the player cannot tell which to pick |
+| A group card listing every pair | Long cards for no gain: the pairs are interchangeable, the nearest is the one to take |
 | Save the top 3 across visits | Alerts on changes that happened while away, mostly stale; two tabs would both alert |
 | A check of its own in the initial bundle | Over the 42 kB budget |
 | Cards with each shop's lot and a ×uses multiplier | The player multiplies and converts units in their head to see the gain |
