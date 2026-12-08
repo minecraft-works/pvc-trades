@@ -10,10 +10,12 @@
 
 /** Thresholds of the swipe and the slide; here rather than in constants.ts so they stay out of the initial chunk */
 export const TAB_SWIPE = {
-    /** A finger has to move this far before the gesture is a swipe or a scroll */
+    /** A finger that moves this far up or down before the gesture is a swipe scrolls, for the rest of the gesture */
     SLOP_PX: 10,
-    /** Clearly sideways: the vertical movement is at most this share of the horizontal one (tan 30°) */
-    AXIS_RATIO: 0.58,
+    /** A swipe moves at least this far sideways… */
+    SWIPE_MIN_PX: 16,
+    /** …and more than this many times as far as up or down (within about 27° of horizontal) */
+    AXIS_RATIO: 2,
     /** Letting go past this share of the panel's width changes the tab */
     COMMIT_SHARE: 0.25,
     /** A flick this fast (px per ms) changes the tab whatever the distance… */
@@ -54,15 +56,17 @@ export interface SwipeState {
 }
 
 /**
- * The axis a gesture moves along, once it has moved past the slop: sideways only when clearly so
+ * The axis a gesture moves along, for good once decided: sideways only when clearly so, up or down as soon as it
+ * has moved past the slop that way without being clearly sideways. A scroll that drifts sideways at first stays a
+ * scroll.
  * @param dx - Horizontal distance moved (px)
  * @param dy - Vertical distance moved (px)
- * @returns The axis, or undefined while the finger has hardly moved
+ * @returns The axis, or undefined while it is not decided yet
  */
 export function lockAxis(dx: number, dy: number): SwipeAxis | undefined {
     const [x, y] = [Math.abs(dx), Math.abs(dy)];
-    if (Math.max(x, y) < TAB_SWIPE.SLOP_PX) { return undefined; }
-    return y <= x * TAB_SWIPE.AXIS_RATIO ? 'x' : 'y';
+    if (x >= TAB_SWIPE.SWIPE_MIN_PX && x > y * TAB_SWIPE.AXIS_RATIO) { return 'x'; }
+    return y >= TAB_SWIPE.SLOP_PX ? 'y' : undefined;
 }
 
 /**
