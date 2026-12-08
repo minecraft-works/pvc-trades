@@ -67,6 +67,20 @@
     background: rgb(0 0 0 / 60%);
 }
 
+/* Popups contain their scroll, and the page is locked while a modal is open
+   (the maps' too): a wheel, swipe or page key that reaches the end of a
+   dialog's scrolling part, or lands on the backdrop, never scrolls the trade
+   table behind it, nor pulls to refresh. The page keeps its scroll position,
+   and its scrollbar gutter (base.css), so nothing shifts when it unlocks. */
+html:has(dialog:modal) {
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+
+dialog:modal {
+    overscroll-behavior: contain;
+}
+
 .dialog-header {
     display: flex;
     align-items: center;
@@ -139,11 +153,13 @@
 }
 
 /* The body takes the focus when a dialog opens (autofocus), so the arrow and
-   page keys scroll it; Tab goes on to its first control. It needs no ring. */
+   page keys scroll it; Tab goes on to its first control. It needs no ring.
+   Its end does not hand the scroll on (see the lock above). */
 .dialog-body {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 12px 16px 16px;
 }
 
