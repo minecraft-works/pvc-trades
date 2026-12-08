@@ -34,7 +34,7 @@ export function isNether(world: string): boolean {
  * getWorldId('minecraft:the_nether') // 'the_nether'
  * getWorldId('world_the_end')      // 'the_end'
  */
-export function getWorldId(world: string): string {
+export function getWorldId(world: string): 'overworld' | 'the_nether' | 'the_end' {
     const lower = world.toLowerCase();
     if (lower.includes('nether')) {
         return 'the_nether';

@@ -4,7 +4,8 @@
  * configured `dataUrl`, compute the median unit price of every item per
  * currency with the app's own valuation code, and write the changed rows to
  * the `pvc-history` D1 database over the D1 HTTP API. Also records the trades
- * that appeared or went, keyed like the app's rows (ADR-034).
+ * that appeared or went, keyed like the app's rows (ADR-034), and the shop
+ * deals for the game mod (ADR-046).
  *
  * Environment: CLOUDFLARE_ACCOUNT_ID, HISTORY_DATABASE_ID, HISTORY_D1_TOKEN.
  * `--dry-run` computes the market summary and writes nothing (no credentials needed).
@@ -22,6 +23,7 @@ import { AppConfigSchema, BlockConversionsSchema, MappingRuleSchema } from '../s
 import { summarizeMarket } from '../src/valuation/market-summary';
 import { fetchBoundedText } from './history/bounded-fetch';
 import { createD1Client } from './history/d1-client';
+import { buildShopDeals, SHOP_DEALS_TABLE } from './history/shop-deals';
 import { missingTables, runSnapshot, type SnapshotResult } from './history/snapshot-job';
 import { inStockKeys, type RecordTradesResult, TRADE_SEEN_TABLE } from './history/trade-seen';
 
@@ -79,6 +81,8 @@ const minShops = config.analysis.minIndependentShopsPerItem ?? DEFAULT_MIN_ITEM_
 if (process.argv.includes('--dry-run')) {
     const rows = summarizeMarket(trades, { minShops, maxNameLength: HISTORY_SNAPSHOT.MAX_NAME_LENGTH });
     console.log(`Dry run: ${String(trades.length)} trades (${String(inStockKeys(trades).size)} in stock), ${String(rows.length)} pairs; nothing written`);
+    const deals = buildShopDeals(trades, processed.data.deviations, 0);
+    console.log(`Shop deals: ${String(deals.shops.length)} shops, ${String(JSON.stringify(deals).length)} bytes`);
 } else {
     const client = createD1Client({
         accountId: requireEnvironment('CLOUDFLARE_ACCOUNT_ID'),
@@ -86,7 +90,7 @@ if (process.argv.includes('--dry-run')) {
         token: requireEnvironment('HISTORY_D1_TOKEN'),
     });
     const missing = await missingTables(client);
-    const priceTablesMissing = missing.filter(name => name !== TRADE_SEEN_TABLE);
+    const priceTablesMissing = missing.filter(name => name !== TRADE_SEEN_TABLE && name !== SHOP_DEALS_TABLE);
     if (priceTablesMissing.length > 0) {
         // Secrets set before the first Worker deploy: not a failure, every hourly run would fail until then
         console.log(`::notice::The history database has no ${priceTablesMissing.join(', ')} table yet. Run the "Deploy Workers" workflow first (it applies the migrations); skipping.`);
@@ -96,7 +100,13 @@ if (process.argv.includes('--dry-run')) {
             // Migration 0003 not applied yet: record the prices, the new trades once "Deploy Workers" has run
             console.log(`::notice::The history database has no ${TRADE_SEEN_TABLE} table yet; recording prices only.`);
         }
-        const result = await runSnapshot({ client, trades, minShops, trackTrades, now: Date.now(), model: HISTORY_MODEL_VERSION });
+        const recordDeals = !missing.includes(SHOP_DEALS_TABLE);
+        if (!recordDeals) {
+            // Migration 0005 not applied yet: the shop deals for the game mod once "Deploy Workers" has run
+            console.log(`::notice::The history database has no ${SHOP_DEALS_TABLE} table yet; not recording the shop deals.`);
+        }
+        const deviations = recordDeals ? processed.data.deviations : undefined;
+        const result = await runSnapshot({ client, trades, deviations, minShops, trackTrades, now: Date.now(), model: HISTORY_MODEL_VERSION });
         for (const line of describeRun(result)) { console.log(line); }
     }
 }
