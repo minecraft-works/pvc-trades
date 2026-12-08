@@ -55,7 +55,7 @@ When('I open the exchange rates dialog', async ({ page }) => {
 Then('the calculator asks what {int} {string} is worth when {string}', async ({ page }, amount: number, source: string, side: string) => {
     await expect(page.locator('#rates-amount')).toHaveValue(String(amount));
     await expect(page.locator('#rates-source option:checked')).toHaveText(source);
-    await expect(page.locator('.calc-segment[aria-checked="true"]')).toHaveText(side);
+    await expect(page.locator('#rates-dialog .dialog-segment[aria-checked="true"]')).toHaveText(side);
 });
 
 Then('the side is explained as {string}', async ({ page }, hint: string) => {
@@ -119,14 +119,6 @@ Then('nothing in the exchange rates dialog scrolls sideways', async ({ page }) =
     await expect.poll(async () => panel.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
     const clipped = await page.locator('.calc-value').evaluateAll(cells => cells.filter(cell => cell.scrollWidth > cell.clientWidth).length);
     expect(clipped).toBe(0);
-});
-
-Then('its rows and fields are at least {int} pixels tall', async ({ page }, height: number) => {
-    for (const control of await page.locator('.calc-row, #rates-amount, #rates-source, .calc-segments').all()) {
-        const box = await control.boundingBox();
-        expect(box?.height).toBeGreaterThanOrEqual(height);
-    }
-    await expect(page.locator('#rates-amount')).toHaveCSS('font-size', /^(1[6-9]|[2-9]\d)/);
 });
 
 Then('the amount opens the number keypad', async ({ page }) => {

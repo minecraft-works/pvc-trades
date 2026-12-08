@@ -29,8 +29,10 @@ Then('the trade details dialog should be hidden', async ({ page }) => {
     await expect(page.locator(SELECTOR_TRADE_DETAILS_DIALOG)).not.toBeVisible();
 });
 
-Then('the dialog title should be {string}', async ({ page }, title: string) => {
-    await expect(page.locator('#trade-details-title')).toHaveText(title);
+Then('the dialog title should be {string} with {string}', async ({ page }, title: string, subtitle: string) => {
+    const heading = page.locator('#trade-details-title');
+    await expect(heading.locator('.dialog-subtitle')).toHaveText(subtitle);
+    await expect(heading).toHaveText(`${title}${subtitle}`);
 });
 
 Then('I should see the result item name', async ({ page }) => {

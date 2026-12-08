@@ -67,7 +67,7 @@ Feature: Share a cart as a link
     Given the app is loaded with mock shop data
     When I open a link to 2 of the "Emerald for Diamond" trade
     Then the import dialog should list 1 trade
-    And the import dialog should offer "Import" and "Cancel"
+    And the import dialog should offer "Cancel" and "Import"
     When I choose "Import" in the import dialog
     Then the cart dialog should be open
     And the cart should hold 2 of the "Emerald for Diamond" trade
@@ -78,7 +78,7 @@ Feature: Share a cart as a link
     Given the app is loaded with mock shop data
     And I add a trade to the cart
     When I open a link to 3 of the "Diamond sword" trade
-    Then the import dialog should offer "Replace cart (1)", "Add to cart" and "Cancel"
+    Then the import dialog should offer "Cancel", "Add to cart" and "Replace cart (1)"
     And the cart badge should show 1
     When I choose "Replace cart (1)" in the import dialog
     Then the cart should hold 3 of the "Diamond sword" trade

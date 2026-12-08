@@ -1,14 +1,14 @@
 /**
- * The bulk buy dialog's amount controls (ADR-041): a stepper (− field +)
- * with touch-sized buttons, and the unit as a segmented control (a radio
- * group: arrow keys move the choice). Loaded with the dialog.
+ * The bulk dialog's amount controls (ADR-041): the shared stepper (− field +)
+ * and the unit as the shared segmented control (a radio group: arrow keys
+ * move the choice), both from dialog-controls.css (ADR-036). Loaded with the dialog.
  *
  * @module bulk/bulk-amount-view
  */
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
-import { extraIcon } from '../rendering/icons-extra.js';
+import { icon } from '../rendering/icons.js';
 import { type AmountUnit, type AmountUnitOption, MAX_BULK_AMOUNT, parseBulkAmount, stepBulkAmount } from './bulk-item.js';
 
 /** The amount as typed and its unit, changed by the controls */
@@ -85,15 +85,15 @@ export function amountTemplate(input: AmountInput, options: AmountOptions): Temp
     const equivalent = unit && unit.items > 1 && amount > 0 ? `= ${(amount * unit.items).toLocaleString('en-US')} items` : undefined;
     return html`
         <div class="bulk-amount-row">
-            <div class="bulk-stepper" role="group" aria-label="Amount">
-                <button type="button" class="bulk-step" aria-label="Fewer" title="Fewer" ?disabled=${amount <= 1} @click=${step(-1)}>${extraIcon('minus')}</button>
-                <input id="bulk-amount" class="dialog-input bulk-amount" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off"
+            <div class="dialog-stepper" role="group" aria-label="Amount">
+                <button type="button" class="dialog-stepper-button" aria-label="Fewer" title="Fewer" ?disabled=${amount <= 1} @click=${step(-1)}>${icon('minus')}</button>
+                <input id="bulk-amount" class="dialog-stepper-value bulk-amount" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off"
                     maxlength=${String(MAX_BULK_AMOUNT).length} aria-label="Amount" ?autofocus=${options.autofocus} .value=${input.amount} @input=${onInput} @change=${onChange}>
-                <button type="button" class="bulk-step" aria-label="More" title="More" ?disabled=${amount >= MAX_BULK_AMOUNT} @click=${step(1)}>${extraIcon('plus')}</button>
+                <button type="button" class="dialog-stepper-button" aria-label="More" title="More" ?disabled=${amount >= MAX_BULK_AMOUNT} @click=${step(1)}>${icon('plus')}</button>
             </div>
-            <div class="bulk-units" role="radiogroup" aria-label="Unit" @keydown=${(event: KeyboardEvent) => { onUnitKey(event, units, choose); }}>
+            <div class="dialog-segmented bulk-units" role="radiogroup" aria-label="Unit" @keydown=${(event: KeyboardEvent) => { onUnitKey(event, units, choose); }}>
                 ${units.map(option => html`
-                    <button type="button" role="radio" class="bulk-unit" data-unit=${option.unit} aria-checked=${option.unit === input.unit ? 'true' : 'false'}
+                    <button type="button" role="radio" class="dialog-segment" data-unit=${option.unit} aria-checked=${option.unit === input.unit ? 'true' : 'false'}
                         tabindex=${option.unit === input.unit ? '0' : '-1'} title=${option.items > 1 ? `${option.items} items each` : nothing}
                         @click=${() => { choose(option.unit); }}>${option.label}</button>
                 `)}

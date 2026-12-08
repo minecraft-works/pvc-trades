@@ -139,15 +139,44 @@ Rules:
   (`navigation/nav-state.ts`).
 - Open a modal dialog only with `openDialog()` (`dialogs/dialog-utilities.ts`):
   initial focus, backdrop close and focus restore. Never call `showModal()`.
-- Build a dialog (other than the map dialogs) from the shared shell in
-  `styles/dialog.css` (ADR-036), so all dialogs look alike: `<dialog class="app-dialog">`
-  with `--dialog-width`, a `.dialog-header` (`.dialog-title`, `.dialog-close`),
-  `.dialog-tabs`/`.dialog-tab` (`aria-selected`), a scrolling `.dialog-body`
-  with `tabindex="-1" autofocus` (it takes the focus on opening, not the ✕),
-  `.dialog-footer`, `.dialog-rows`/`.dialog-row`, `.dialog-button`
-  (`--primary`, `--danger`), `.icon-button` and `.dialog-input`. Text is
-  0.85rem, secondary text 0.75–0.8rem. Controls get line icons from
-  `icon()` (`rendering/icons.ts`), not emoji.
+- Build every modal (other than the map dialogs) from the shared shell and
+  patterns in `styles/dialog.css` and `styles/dialog-controls.css` (ADR-036;
+  checklist: `.github/skills/dialog-design/SKILL.md`), so all dialogs are one
+  family; a dialog's own stylesheet only adds what is its own:
+  - Frame: `<dialog class="app-dialog">` with `--dialog-width`; its
+    stylesheet is imported into the `dialogs` layer (from a later layer its
+    rules would beat the shared touch sizes). A list dialog (cart, bulk,
+    flips, watchlist, rates) and the help (its tabs must not resize it) add
+    `.app-dialog--tall` and take the full height (body scrolls, header and
+    footer fixed); a form or detail dialog stays content-sized.
+  - Header: `.dialog-header` with one line `.dialog-title` (what it is:
+    "Buy in bulk"), any context as a muted `.dialog-subtitle` inside it on
+    the same line ("Elytra Mending · Unb III"), header actions, `.dialog-close`.
+    Then `.dialog-tabs`/`.dialog-tab` (`aria-selected`) and a scrolling
+    `.dialog-body` with `tabindex="-1" autofocus` (it takes the focus on
+    opening, not the ✕).
+  - Rows: `.dialog-rows` of `.dialog-row`: [`.dialog-row-lead` action]
+    [`.dialog-row-main`: `.dialog-row-title` over a muted `.dialog-row-meta`]
+    [`.dialog-row-figures`: `.dialog-row-figure` over a meta] [trailing
+    control: stepper, button]. Remove (`.icon-button--danger`), the
+    watchlist's ★ or a route stop's collected toggle leads the row, never
+    next to a +. A row or main part that is a button (pick a currency, show
+    a shop on the map) is a `button.dialog-row` or `button.dialog-row-main`,
+    as tall as the controls.
+  - Controls: one `.dialog-stepper` (`.dialog-stepper-button`,
+    `.dialog-stepper-value` span or input), `.dialog-segmented` of
+    `.dialog-segment` (`role="radio"`), `.dialog-chips` of `.dialog-chip`
+    that wrap (never an inner scrolling box), `.dialog-button` (`--primary`,
+    `--danger`), `.icon-button`, `.dialog-input`. Sizes come from
+    `--dialog-control` (32px) and `--dialog-control-small` (28px, icon
+    buttons and steppers on rows): compact with a mouse, all 44px on
+    `(pointer: coarse)`. Don't set fixed control sizes in a dialog's own CSS.
+  - Footer: `.dialog-footer`, left to right: a destructive action
+    (`--danger`, e.g. Clear Cart), `.dialog-summary` (`.dialog-summary-label`
+    muted over `.dialog-summary-total` bold) and the primary action
+    (`--primary`, full width on a phone).
+  - Text is 0.85rem, secondary text 0.75–0.8rem. Controls get line icons
+    from `icon()` (`rendering/icons.ts`), not emoji.
 - Tell the user something with `showToast()` (`rendering/toast.ts`).
 - The help dialog explains every column, symbol, row action, search syntax
   and shortcut, at a glance: tabs (Table, Search, Keys) of samples, each
@@ -399,7 +428,7 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
     alerts, 037 price graph and Deal % across currencies, 038 full chests,
     044 flip alert, 045 identical trades in one shop
   - Search and UI: 007 virtual scrolling and grid keyboard access, 023 lenses
-    and scopes, 031 share links, 036 dialog shell, 041 bulk buy and sell planner and
+    and scopes, 031 share links, 036 dialog shell and patterns, 041 bulk buy and sell planner and
     cheaper cart, 042 exclusions and hidden shops, 043 Nearby filter,
     distance from me and the results map
   - Maps and navigation: 004 route optimisation, 008 nether coordinates,

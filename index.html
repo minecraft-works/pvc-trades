@@ -69,8 +69,8 @@
     </main>
 
     <!-- Header and body drawn on opening: dialogs/rates-flips-dialogs.ts -->
-    <dialog id="rates-dialog" class="app-dialog" aria-labelledby="rates-title"></dialog>
-    <dialog id="flips-dialog" class="app-dialog" aria-labelledby="flips-title"></dialog>
+    <dialog id="rates-dialog" class="app-dialog app-dialog--tall" aria-labelledby="rates-title"></dialog>
+    <dialog id="flips-dialog" class="app-dialog app-dialog--tall" aria-labelledby="flips-title"></dialog>
 
     <dialog id="map-dialog">
         <div id="map-container"></div>
@@ -98,7 +98,7 @@
         <button id="close-nav" aria-label="Stop navigation">&times;</button>
     </dialog>
 
-    <dialog id="cart-dialog" class="app-dialog" aria-labelledby="cart-title">
+    <dialog id="cart-dialog" class="app-dialog app-dialog--tall" aria-labelledby="cart-title">
         <header class="dialog-header">
             <h2 id="cart-title" class="dialog-title">Shopping Cart</h2>
             <button id="share-cart" type="button" class="dialog-button share-cart-btn" title="Share this cart as a link" aria-label="Share cart"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5l3-3M7.5 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M8.5 11.5l-1 1A2.5 2.5 0 0 1 4 9l1-1"/></svg>Share</button>
@@ -134,26 +134,27 @@
                         <h3 class="dialog-section-title">Route</h3>
                         <div class="route-copy" role="group" aria-label="Copy the stops not yet complete">
                             <span class="route-copy-label" aria-hidden="true">Copy</span>
-                            <button id="copy-route-chat" type="button" class="dialog-button route-copy-btn" data-copy-route="chat" title="Copy the open stops as one chat message" aria-label="Copy route for chat" disabled><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3h11v7.5h-6l-3 2.5v-2.5h-2z"/></svg>Chat</button>
-                            <button id="copy-route-coordinates" type="button" class="dialog-button route-copy-btn" data-copy-route="coordinates" title="Copy the coordinates of the open stops, one per line" aria-label="Copy route coordinates" disabled><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.5s4.5-4 4.5-8a4.5 4.5 0 0 0-9 0c0 4 4.5 8 4.5 8zM8 6.5h.01"/></svg>Coordinates</button>
+                            <button id="copy-route-chat" type="button" class="dialog-button" data-copy-route="chat" title="Copy the open stops as one chat message" aria-label="Copy route for chat" disabled><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3h11v7.5h-6l-3 2.5v-2.5h-2z"/></svg>Chat</button>
+                            <button id="copy-route-coordinates" type="button" class="dialog-button" data-copy-route="coordinates" title="Copy the coordinates of the open stops, one per line" aria-label="Copy route coordinates" disabled><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.5s4.5-4 4.5-8a4.5 4.5 0 0 0-9 0c0 4 4.5 8 4.5 8zM8 6.5h.01"/></svg>Coordinates</button>
                         </div>
                     </div>
-                    <div id="nav-timeline" class="route-timeline"></div>
+                    <div id="nav-timeline" class="dialog-rows route-timeline"></div>
                     <p id="nav-distance" class="route-distance"></p>
                 </section>
             </div>
         </div>
         <div class="dialog-footer cart-footer">
             <button id="clear-cart" type="button" class="dialog-button dialog-button--danger clear-cart-btn hidden">Clear Cart</button>
-            <button id="start-navigation" type="button" class="dialog-button dialog-button--primary start-nav-btn hidden">Start Navigation</button>
+            <button id="start-navigation" type="button" class="dialog-button dialog-button--primary hidden">Start Navigation</button>
         </div>
     </dialog>
 
     <dialog id="cart-import-dialog" class="app-dialog" aria-labelledby="cart-import-title">
         <header class="dialog-header">
-            <h2 id="cart-import-title" class="dialog-title">Shared Cart</h2>
+            <h2 id="cart-import-title" class="dialog-title">Shared Cart<span id="cart-import-summary" class="dialog-subtitle"></span></h2>
         </header>
         <div id="cart-import-content" class="dialog-body cart-import-content"></div>
+        <div id="cart-import-actions" class="dialog-footer cart-import-actions"></div>
     </dialog>
 
     <dialog id="trade-details-dialog" class="app-dialog" aria-labelledby="trade-details-title">
@@ -164,7 +165,7 @@
         <div id="trade-details-content" class="dialog-body trade-details-content" tabindex="-1" autofocus></div>
     </dialog>
 
-    <dialog id="favorites-dialog" class="app-dialog" aria-labelledby="favorites-title">
+    <dialog id="favorites-dialog" class="app-dialog app-dialog--tall" aria-labelledby="favorites-title">
         <header class="dialog-header">
             <h2 id="favorites-title" class="dialog-title">Watchlist</h2>
             <button id="close-favorites" type="button" class="dialog-close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
@@ -179,7 +180,7 @@
         <div id="favorites-alerts-bar" class="dialog-footer favorites-alerts-bar hidden"></div>
     </dialog>
 
-    <dialog id="help-dialog" class="app-dialog" aria-labelledby="help-title">
+    <dialog id="help-dialog" class="app-dialog app-dialog--tall" aria-labelledby="help-title">
         <header class="dialog-header">
             <h2 id="help-title" class="dialog-title">Help</h2>
             <button id="close-help" type="button" class="dialog-close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>

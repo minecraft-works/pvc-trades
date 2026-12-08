@@ -100,9 +100,9 @@ function onSideKey(event: KeyboardEvent, ask: PanelContext['ask']): void {
 function sidesTemplate(context: PanelContext, question: RateQuestion): TemplateResult {
     const hint = SIDES.find(({ side }) => side === question.side)?.hint ?? '';
     return html`<div class="calc-sides">
-        <div class="calc-segments" role="radiogroup" aria-label="Prices" aria-describedby="rates-side-hint"
+        <div class="dialog-segmented" role="radiogroup" aria-label="Prices" aria-describedby="rates-side-hint"
              @keydown=${(event: KeyboardEvent) => { onSideKey(event, context.ask); }}>
-            ${SIDES.map(({ side, label }) => html`<button type="button" role="radio" class="calc-segment" data-side=${side}
+            ${SIDES.map(({ side, label }) => html`<button type="button" role="radio" class="dialog-segment" data-side=${side}
                 aria-checked=${side === question.side ? 'true' : 'false'} tabindex=${side === question.side ? '0' : '-1'}
                 @click=${() => { context.ask({ side }); }}>${label}</button>`)}
         </div>
@@ -111,7 +111,8 @@ function sidesTemplate(context: PanelContext, question: RateQuestion): TemplateR
 }
 
 /**
- * A currency's row: its name and what the amount is worth in it; tapping it makes it the source
+ * A currency's row: its name, and what the amount is worth in it as the
+ * figure ("1 per 72" over "Diamond" the other way round); tapping it makes it the source
  * @param context - What a tap does
  * @param row - Row
  * @param question - Current question
@@ -125,9 +126,9 @@ function rowTemplate(context: PanelContext, row: Equivalent, question: RateQuest
     return html`<li><button type="button" class="dialog-row calc-row" data-currency=${row.currency} data-kind=${shown.kind}
             ?data-estimate=${row.estimate} title=${`Show what ${formatRate(question.amount)} ${name} is worth`}
             @click=${() => { context.pick(row.currency); }}>
-        <span class="calc-name">${name}</span>
-        <span class="calc-value" title=${title === '' ? nothing : title}><span class="calc-number">${row.estimate ? '≈' : ''}${shown.text}</span>${shown.kind === 'ratio'
-            ? html` <span class="calc-unit">${currencyDisplayName(question.source)}</span>` : nothing}</span>
+        <span class="dialog-row-main"><span class="dialog-row-title calc-name">${name}</span></span>
+        <span class="dialog-row-figures calc-value" title=${title === '' ? nothing : title}><span class="dialog-row-figure">${row.estimate ? '≈' : ''}${shown.text}</span>${shown.kind === 'ratio'
+            ? html` <span class="dialog-row-meta">${currencyDisplayName(question.source)}</span>` : nothing}</span>
     </button></li>`;
 }
 
