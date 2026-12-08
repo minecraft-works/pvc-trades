@@ -378,6 +378,18 @@ export default tseslint.config(
             'functional/prefer-tacit': 'off'
         }
     },
+    // Device sync keeps state like the stores (ADR-005, ADR-045): the engine's entries, the socket, the dialog
+    {
+        files: ['src/sync/**/*.ts'],
+        ignores: ['src/sync/**/*.test.ts'],
+        rules: {
+            'functional/immutable-data': 'off',
+            'functional/no-let': 'off',
+            'functional/prefer-immutable-types': 'off',
+            'functional/prefer-tacit': 'off',
+            '@typescript-eslint/prefer-readonly': 'off'
+        }
+    },
     // UI/DOM modules legitimately mutate DOM elements and local state
     {
         files: [

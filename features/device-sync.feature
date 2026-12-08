@@ -1,0 +1,75 @@
+Feature: Sync my data between my devices and the game mod
+  As a player who plans on a laptop and shops with a phone or in the game
+  I want my cart, route, watchlist and hidden shops the same on every device
+  So that I can plan on one and shop with another
+
+  @sync
+  Scenario: Turning sync on and adding a second device with a code
+    Given the app is open on my laptop with sync available
+    And I add a trade to the cart on my laptop
+    When I turn on sync on my laptop
+    And I make a pairing code on my laptop
+    And I join with that code on my phone
+    Then my phone's cart badge should show 1
+    And my laptop should list 2 devices
+
+  @sync
+  Scenario: A change on one device shows on the other while both are open
+    Given my laptop and my phone are synced
+    When I add a trade to the cart on my laptop
+    Then my phone's cart badge should show 1
+    When I watch "Diamond" on my phone
+    Then my laptop's watchlist should hold "diamond"
+
+  @sync
+  Scenario: Joining asks before replacing what this browser holds
+    Given sync is on on my laptop
+    And I add a trade to the cart on my phone
+    When I make a pairing code on my laptop
+    And I enter that code on my phone
+    Then my phone should ask before replacing "the cart (1)"
+    When I confirm joining on my phone
+    Then my phone should be synced
+    And my phone's cart should be empty
+
+  @sync
+  Scenario: A wrong code is refused
+    Given sync is on on my laptop
+    When I enter the code "AAAA-AAAA" on my phone
+    Then my phone should say the code is wrong
+
+  @sync
+  Scenario: A pairing link joins without typing the code
+    Given sync is on on my laptop
+    When I make a pairing code on my laptop
+    And I open the pairing link on my phone
+    Then my phone should be synced
+    And the address on my phone should have no pairing code
+
+  @sync
+  Scenario: A removed device stops syncing
+    Given my laptop and my phone are synced
+    When I remove the other device on my laptop
+    Then my phone should show the message "this device was removed"
+
+  @sync
+  Scenario: The game mod sees the route and ticks off a stop
+    Given sync is on on my laptop
+    And I add a trade to the cart on my laptop
+    And I make a pairing code on my laptop
+    And I join with that code on my phone
+    When the game mod joins with a code from my laptop
+    Then the game mod should see 1 stop on the route
+    When the game mod marks the first stop collected
+    Then the first stop should be collected on my laptop
+
+  @sync
+  Scenario: Nearby measures from where the game mod says I am
+    Given my player name is "TestPlayer"
+    And the live stream sends only other players
+    And the app is open on my laptop with sync available at "?near=me-250"
+    And I turn on sync on my laptop
+    When the game mod joins with a code from my laptop
+    And the game mod reports "TestPlayer" in the overworld at (800, 400)
+    Then the Nearby pill reads "within 250 of me"
+    And the "Iron Ingot" trade is 0 blocks away

@@ -75,6 +75,10 @@ export const STORAGE_KEYS = {
     HIDDEN_SHOPS: 'shop-trades-hidden-shops',
     /** Where the player named in NAV_PLAYER was last seen, for the Nearby filter while they are offline (ADR-043) */
     MY_LAST_POSITION: 'shop-trades-my-last-position',
+    /** This device's sync token and id (src/sync, ADR-045); never sent anywhere but the sync Worker */
+    SYNC_DEVICE: 'shop-trades-sync-device',
+    /** What this device knows of the synced data, and its changes not yet sent (src/sync/sync-engine.ts) */
+    SYNC_STATE: 'shop-trades-sync-state',
 } as const;
 
 /**
@@ -225,6 +229,7 @@ export const DIALOG_IDS = {
     MAP: 'map-dialog',
     NAV: 'nav-dialog',
     RATES: 'rates-dialog',
+    SYNC: 'sync-dialog',
 } as const;
 
 // =====================================================================
