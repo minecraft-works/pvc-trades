@@ -13,7 +13,9 @@ import { waitForAnimationFrames } from './helpers/page';
 
 const FLIP_ALERTS_KEY = 'shop-trades-flip-alerts';
 const ALERT_TOAST = '.toast.toast-alert';
-const FLIP_TOGGLE = 'button.flips-alert-toggle';
+/** The bell in the Flips dialog's header */
+const FLIP_BELL = '#flips-dialog .dialog-header button.flips-alert-toggle';
+const FLIP_BELL_LABEL = 'Alert me when the top 3 flips change';
 
 /** Stock of the buyer: a trip sells that many times, so the profit is its earnings less the cost of the items */
 const SALES = 16;
@@ -134,10 +136,19 @@ When('the flip in {string} worth {int} Emerald opens at another pair of shops to
 });
 
 When('I turn on the flip alert', async ({ page }) => {
-    await page.locator(FLIP_TOGGLE).click();
-    await expect(page.locator(FLIP_TOGGLE)).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#flips-dialog .dialog-header').getByRole('button', { name: FLIP_BELL_LABEL }).click();
+    await expect(page.locator(FLIP_BELL)).toHaveAttribute('aria-pressed', 'true');
     // Turning it on records the best flips
     await expect.poll(() => checkCount(page), { message: 'flip alert checked' }).toBeGreaterThan(0);
+});
+
+When('I turn off the flip alert', async ({ page }) => {
+    await page.locator('#flips-dialog .dialog-header').getByRole('button', { name: FLIP_BELL_LABEL }).click();
+    await expect(page.locator(FLIP_BELL)).toHaveAttribute('aria-pressed', 'false');
+});
+
+When('I click {string} on the message', async ({ page }, label: string) => {
+    await page.locator('#toast-region .toast').getByRole('button', { name: label }).click();
 });
 
 When('I close the Flips dialog', async ({ page }) => {
@@ -174,8 +185,16 @@ Then('the flips were not checked', async ({ page }) => {
     expect(await checkCount(page)).toBe(0);
 });
 
-Then('the flip alert switch is on', async ({ page }) => {
-    await expect(page.locator(FLIP_TOGGLE)).toHaveAttribute('aria-pressed', 'true');
+Then('the flip alert bell is {word}', async ({ page }, state: string) => {
+    await expect(page.locator(FLIP_BELL)).toHaveAttribute('aria-pressed', state === 'on' ? 'true' : 'false');
+});
+
+Then('the flip alert bell says {string}', async ({ page }, tooltip: string) => {
+    await expect(page.locator(FLIP_BELL)).toHaveAttribute('title', tooltip);
+});
+
+Then('the flip alert is off for the next visit', async ({ page }) => {
+    expect(await page.evaluate((key) => localStorage.getItem(key), FLIP_ALERTS_KEY)).not.toBe('on');
 });
 
 Then('the Flips dialog shows {int} flips', async ({ page }, count: number) => {
