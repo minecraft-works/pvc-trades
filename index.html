@@ -49,7 +49,8 @@
             <button id="open-flips" type="button" title="Flips: buy low, sell high" aria-label="Flips: buy low, sell high"><span data-icon="trend"></span></button>
             <!-- Groups: help, exploring the market, your own data (the cart stays last) -->
             <span class="search-actions-divider" aria-hidden="true"></span>
-            <button id="open-sync" type="button" class="hidden" title="Sync: your cart, route, watchlist and hidden shops on all your devices and in the game mod" aria-label="Sync devices"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h9v6h-9zM4 12h4M6 9.5V12M12 6h2.5v7.5H12z"/></svg></button>
+            <!-- Disabled until the config says there is a sync server (removed when there is none), so the buttons don't shift -->
+            <button id="open-sync" type="button" disabled title="Sync: your cart, route, watchlist and hidden shops on all your devices and in the game mod" aria-label="Sync devices"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7a5.5 5.5 0 0 1 9.9-3.3M12.5 1.5V4H10M13.5 9a5.5 5.5 0 0 1-9.9 3.3M3.5 14.5V12H6"/></svg></button>
             <button id="open-watchlist" type="button" title="Watchlist: price drop alerts for the items you watch" aria-label="Open watchlist">
                 <span data-icon="star"></span><span id="favorites-badge" class="favorites-badge hidden"></span>
             </button>

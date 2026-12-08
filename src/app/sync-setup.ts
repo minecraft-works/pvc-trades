@@ -57,8 +57,14 @@ export function setupSync(app: App): void {
     });
     const button = document.querySelector('#open-sync');
     button?.addEventListener('click', () => { openSync(app); });
-    // With the config, not the shop data: the other header buttons are there from the start
-    configStore.onLoad(() => { button?.classList.toggle('hidden', getConfig().syncUrl === undefined); });
+    // The button is there from the start, disabled, so the header doesn't shift: with the config it
+    // becomes usable, or goes away when there is no sync server (forks, tests)
+    configStore.onLoad(() => {
+        if (!(button instanceof HTMLButtonElement)) { return; }
+        const available = getConfig().syncUrl !== undefined;
+        button.disabled = !available;
+        button.classList.toggle('hidden', !available);
+    });
 }
 
 /**
