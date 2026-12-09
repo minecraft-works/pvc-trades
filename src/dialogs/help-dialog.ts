@@ -111,16 +111,29 @@ function toggleExplanation(event: Event): void {
     explanation.hidden = !expanded;
 }
 /**
- * The tab buttons and their panels
+ * A tab button, on the header's line
+ * @param tab - The tab
+ * @param selected - Whether it is the tab shown
+ * @returns The button
+ */
+function tabTemplate(tab: HelpTab, selected: boolean): TemplateResult {
+    return html`<button type="button" id="help-tab-${tab.id}" class="dialog-tab" role="tab" aria-selected=${String(selected)} aria-controls="help-panel-${tab.id}" tabindex=${selected ? '0' : '-1'}>${tab.label}</button>`;
+}
+
+/**
+ * The tab buttons
+ * @returns The tabs
+ */
+function tabsTemplate(): TemplateResult {
+    return html`${HELP_TABS.map((tab, index) => tabTemplate(tab, index === 0))}`;
+}
+
+/**
+ * The tabs' panels
  * @returns The dialog's content under its header
  */
 function contentTemplate(): TemplateResult {
-    return html`
-        <div class="dialog-tabs" role="tablist" aria-label="Help topics">
-            ${HELP_TABS.map((tab, index) => html`<button type="button" id="help-tab-${tab.id}" class="dialog-tab" role="tab" aria-selected=${String(index === 0)} aria-controls="help-panel-${tab.id}" tabindex=${index === 0 ? '0' : '-1'}>${tab.label}</button>`)}
-        </div>
-        ${HELP_TABS.map((tab, index) => panelTemplate(tab, index === 0))}
-    `;
+    return html`${HELP_TABS.map((tab, index) => panelTemplate(tab, index === 0))}`;
 }
 
 /**
@@ -152,10 +165,10 @@ const TAB_KEYS: Readonly<Record<string, (index: number, count: number) => number
 
 /**
  * Wire the tabs: a click, the arrow keys, Home or End select a tab
- * @param container - The dialog's content
+ * @param tablist - The dialog's tabs
  */
-function wireTabs(container: HTMLElement): void {
-    const tabs = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+function wireTabs(tablist: HTMLElement): void {
+    const tabs = [...tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
     for (const [index, tab] of tabs.entries()) {
         tab.addEventListener('click', () => { selectTab(tabs, tab); });
         tab.addEventListener('keydown', (event) => {
@@ -175,14 +188,13 @@ function renderOnce(): void {
     rendered = true;
     const dialog = getElement<HTMLDialogElement>(DIALOG_IDS.HELP);
     const content = getElement('help-content');
+    const tablist = getElement('help-tabs');
+    replaceContent(tablist, tabsTemplate());
     replaceContent(content, contentTemplate());
-    wireTabs(content);
-    const tablist = content.querySelector<HTMLElement>('[role="tablist"]');
+    wireTabs(tablist);
     // Its own chunk, shared with the cart: loaded from here, so the initial chunk does not list it
-    if (tablist) {
-        import('./tab-swipe.js').then(({ attachTabSlide }) => { attachTabSlide({ tablist, host: content }); })
-            .catch(() => { /* the tabs switch at once without it */ });
-    }
+    import('./tab-swipe.js').then(({ attachTabSlide }) => { attachTabSlide({ tablist, host: content }); })
+        .catch(() => { /* the tabs switch at once without it */ });
     content.addEventListener('click', toggleExplanation);
     getElement('close-help').addEventListener('click', () => { dialog.close(); });
 }

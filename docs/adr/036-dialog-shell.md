@@ -60,7 +60,11 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   `.dialog-section-title` and `.dialog-hint`. A dialog's own stylesheet only
   styles its content.
 - **Header**: one line. `.dialog-title` says what the dialog is ("Buy in
-  bulk"); what it is about goes in a muted `.dialog-subtitle` inside the
+  bulk"); a tabbed dialog's tabs follow it on that line ("Shopping  Cart ·
+  Route", "Help  Table · Search · Keys"; they had a line of their own under
+  the header until the product owner asked for one line, and the cart's
+  title was "Shopping Cart"; on a phone the cart's Share shows only its
+  icon); what it is about goes in a muted `.dialog-subtitle` inside the
   title, on the same line ("Elytra Mending · Unb III"), cut off with an
   ellipsis (the full text is the title's tooltip and accessible name). No
   two-line title blocks. Header actions (Share) sit before the ✕.

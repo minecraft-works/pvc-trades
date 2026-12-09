@@ -89,6 +89,27 @@ async function leadingAction(row: Locator): Promise<{ readonly offset: number; r
     });
 }
 
+/**
+ * Whether a dialog's title, tabs and header buttons share one line and fit in the header
+ * @param dialog - An open dialog
+ * @returns 'one line', or what is off it
+ */
+async function headerLine(dialog: Locator): Promise<string> {
+    return dialog.locator('.dialog-header').evaluate((header) => {
+        const title = header.querySelector('.dialog-title')?.getBoundingClientRect();
+        const parts = [...header.querySelectorAll<HTMLElement>('[role="tab"], button:not([role="tab"])')].filter(part => part.offsetParent !== null);
+        if (!title || parts.length === 0) { return 'no title or tabs'; }
+        const middle = title.top + title.height / 2;
+        const off = parts.filter((part) => { const box = part.getBoundingClientRect(); return box.top > middle || box.bottom < middle; });
+        if (off.length > 0) { return `off the line: ${off.map(part => part.textContent.trim()).join(', ')}`; }
+        const cut = header.scrollWidth > header.clientWidth || [...header.querySelectorAll<HTMLElement>('.dialog-title, [role="tab"]')].some(part => part.scrollWidth > part.clientWidth);
+        return cut ? 'cut off' : 'one line';
+    });
+}
+
+/** A tabbed dialog's header, read at a glance: the title, then the tabs, then its buttons */
+const HEADER_WITH_TABS = '.dialog-header:has([role="tablist"])';
+
 test.describe('Dialog family', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockRoutes(page);
@@ -110,6 +131,17 @@ test.describe('Dialog family', () => {
             await expect(dialog).toBeHidden();
         }
         expect(new Set(widths.values()), JSON.stringify(Object.fromEntries(widths))).toEqual(new Set([640]));
+    });
+
+    test('a tabbed dialog\'s title and tabs share the header\'s line: the cart and the help', async ({ page }) => {
+        await CART.open(page);
+        const cart = page.locator('#cart-dialog');
+        await expect.poll(async () => headerLine(cart)).toBe('one line');
+        await page.keyboard.press('Escape');
+        await expect(cart).toBeHidden();
+
+        await page.locator('#open-help').click();
+        await expect.poll(async () => headerLine(page.locator('#help-dialog'))).toBe('one line');
     });
 
     test('a row\'s own action leads it: the cart, the watchlist and the route alike', async ({ page }) => {
@@ -298,6 +330,9 @@ test.describe('Dialog family on a touch screen', () => {
             await expect(dialog).toBeVisible();
             await expect(dialog.locator(CONTROLS).first()).toBeVisible();
             expect(await smallControls(dialog)).toEqual([]);
+            if (await dialog.locator(HEADER_WITH_TABS).count() > 0) {
+                await expect.poll(async () => headerLine(dialog)).toBe('one line');
+            }
         });
     }
 });

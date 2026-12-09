@@ -11,6 +11,20 @@
     display: none;
 }
 
+/* On a phone the header holds the title, the tabs, Share and the ✕ on one
+   line: Share is its icon there (its name stays its aria-label) */
+@media (width <= 600px) {
+    .share-cart-label {
+        display: none;
+    }
+
+    .share-cart-btn {
+        min-width: var(--dialog-control);
+        padding-inline: 0;
+        justify-content: center;
+    }
+}
+
 /* The cart reads as a shopping list: the lines and, under a rule, their
    totals share one grid, so the prices form one column and the totals sit
    under what they add up. Columns: remove, what you buy (over the shop),
