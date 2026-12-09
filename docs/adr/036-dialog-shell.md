@@ -89,15 +89,15 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
     rows (a line's amount, name and stepper; a currency and its worth; a
     watched item and its two icons) fit on one line already; wider would
     only move the figures away from their names.
-- **Two widths** (replaces the content-driven widths above). Side by side,
+- **One width** (replaces the content-driven widths above). Side by side,
   the list dialogs at five widths (400 to 640px, help 900) looked like
   different apps, and the product owner found the cart narrow next to
-  Flips. Every list dialog (`.app-dialog--tall`: cart, Flips, bulk, rates,
-  watchlist, help) is now as wide (`--dialog-width-list`), and so is the
-  shared cart, which shows the cart's lines; a form or detail dialog
-  (item details, sync) is 440px (`--dialog-width-form`). Both are set
-  once in dialog.css, and no dialog sets its own. The list width was
-  640px (Flips) at first, which put help in its one-column legend; the
+  Flips. First the list dialogs (`.app-dialog--tall`) and the shared cart
+  got one width and forms and details (item details, sync) a narrower
+  440px; the product owner then asked why sync was narrower, so now every
+  dialog has the one width, set once on `.app-dialog` in dialog.css, and
+  no dialog sets its own. The width was 640px (Flips) at first, which put
+  help in its one-column legend; the
   product owner found that cramped ("we have the space, help was
   better"), so it is 900px, help's old width: help has its two columns
   again, Flips' steps never wrap, and in the cart the prices sit in a
@@ -224,8 +224,8 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   item chips wrap; shared stepper and segmented control; rows in the
   anatomy (shop button as the main part, cost as figures); shared footer
   summary and primary button; 460px like Flips at first, 560px since the
-  width review, 900px with the other lists (see Two widths).
-- **Cart tab**: tall; 900px (480px until the two widths); remove leads each line; the line is a
+  width review, 900px with the others (see One width).
+- **Cart tab**: tall; 900px (480px until the one width); remove leads each line; the line is a
   shopping line: what you buy bold with its enchantments ("**1× Elytra**
   Mending · Unb III") over its meta (the shop), the price of one purchase
   on the right ("16× Diamond block", muted), then the shared stepper (−

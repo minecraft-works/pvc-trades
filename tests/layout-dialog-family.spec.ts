@@ -118,17 +118,30 @@ test.describe('Dialog family', () => {
         await showAllTrades(page);
     });
 
-    test('the list dialogs all take the full height and width, like Flips', async ({ page }) => {
+    test('the list dialogs all take the full height, and every dialog has the one width', async ({ page }) => {
         const widths = new Map<string, number>();
+        const width = async (name: string, dialog: Locator): Promise<void> => {
+            widths.set(name, await dialog.evaluate(element => Math.round(element.getBoundingClientRect().width)));
+            await page.keyboard.press('Escape');
+            await expect(dialog).toBeHidden();
+        };
         for (const { name, selector, open } of LIST_DIALOGS) {
             await open(page);
             const dialog = page.locator(selector);
             await expect(dialog).toBeVisible();
             await expect(dialog).toHaveClass(/\bapp-dialog--tall\b/);
             await expect.poll(async () => heightShare(dialog), { message: name }).toBeCloseTo(1, 2);
-            widths.set(name, await dialog.evaluate(element => Math.round(element.getBoundingClientRect().width)));
-            await page.keyboard.press('Escape');
-            await expect(dialog).toBeHidden();
+            await width(name, dialog);
+        }
+        // The other dialogs' width is their frame's, whatever they hold (opening sync needs a sync server)
+        for (const [name, selector] of [['Item details', '#trade-details-dialog'], ['Sync', '#sync-dialog']] as const) {
+            widths.set(name, await page.locator(selector).evaluate((dialog) => {
+                if (!(dialog instanceof HTMLDialogElement)) { return 0; }
+                dialog.show();
+                const box = Math.round(dialog.getBoundingClientRect().width);
+                dialog.close();
+                return box;
+            }));
         }
         expect(new Set(widths.values()), JSON.stringify(Object.fromEntries(widths))).toEqual(new Set([900]));
     });
