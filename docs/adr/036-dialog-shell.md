@@ -60,7 +60,11 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   `.dialog-section-title` and `.dialog-hint`. A dialog's own stylesheet only
   styles its content.
 - **Header**: one line. `.dialog-title` says what the dialog is ("Buy in
-  bulk"); what it is about goes in a muted `.dialog-subtitle` inside the
+  bulk"); a tabbed dialog's tabs follow it on that line ("Shopping  Cart ·
+  Route", "Help  Table · Search · Keys"; they had a line of their own under
+  the header until the product owner asked for one line, and the cart's
+  title was "Shopping Cart"; on a phone the cart's Share shows only its
+  icon); what it is about goes in a muted `.dialog-subtitle` inside the
   title, on the same line ("Elytra Mending · Unb III"), cut off with an
   ellipsis (the full text is the title's tooltip and accessible name). No
   two-line title blocks. Header actions (Share) sit before the ✕.
@@ -74,7 +78,10 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   - **Flips 640px** (was 460): a step such as "Buy 1,728 Emerald block
     “Nestor's Emeralds” at Spring Cleaning" wrapped, and its total and the
     card's profit took lines of their own. At 640 each step and its total
-    share one line (`tests/layout-dialog-family.spec.ts` checks it).
+    share one line (`tests/layout-dialog-family.spec.ts` checks it). Since
+    the steps read give → get ("8 Diamond block → 1,728 Emerald block
+    “Nestor's Emeralds” at Spring Cleaning", ADR-044) there is no total
+    column; the width keeps a step and its shop on one line.
   - **Buy / Sell in bulk 560px** (was 460): the item chips hold each
     variant's name and enchantments, which tell the variants apart; at 460
     most were cut off. Its shop rows read fine at any width, so not 640.
@@ -82,6 +89,21 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
     rows (a line's amount, name and stepper; a currency and its worth; a
     watched item and its two icons) fit on one line already; wider would
     only move the figures away from their names.
+- **One width** (replaces the content-driven widths above). Side by side,
+  the list dialogs at five widths (400 to 640px, help 900) looked like
+  different apps, and the product owner found the cart narrow next to
+  Flips. First the list dialogs (`.app-dialog--tall`) and the shared cart
+  got one width and forms and details (item details, sync) a narrower
+  440px; the product owner then asked why sync was narrower, so now every
+  dialog has the one width, set once on `.app-dialog` in dialog.css, and
+  no dialog sets its own. The width was 640px (Flips) at first, which put
+  help in its one-column legend; the
+  product owner found that cramped ("we have the space, help was
+  better"), so it is 900px, help's old width: help has its two columns
+  again, Flips' steps never wrap, and in the cart the prices sit in a
+  column by the stepper, like a receipt. A screen narrower than that gets
+  its width less 20px. Checked by
+  `tests/layout-dialog-family.spec.ts`.
 - **Header actions** sit before the ✕: a button with a label (the cart's
   Share), or an icon switch (the Flips alert's bell: `.icon-button` as
   large as the ✕, `aria-pressed`, the state in its tooltip and a toast to
@@ -202,15 +224,23 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   item chips wrap; shared stepper and segmented control; rows in the
   anatomy (shop button as the main part, cost as figures); shared footer
   summary and primary button; 460px like Flips at first, 560px since the
-  width review (see Width).
-- **Cart tab**: tall; 480px; remove leads each line; the line's title
-  (amount, name, enchantments) over its meta (← cost · shop); the shared
-  stepper (− disabled at 0). The ITEMS / TOTAL COST boxes stay in the body:
+  width review, 900px with the others (see One width).
+- **Cart tab**: tall; 900px (480px until the one width); remove leads each line; the line is a
+  shopping line: what you buy bold with its enchantments ("**1× Elytra**
+  Mending · Unb III") over its meta (the shop), the price of one purchase
+  on the right ("16× Diamond block", muted), then the shared stepper (−
+  disabled at 0). Lines and totals share one grid, so the prices are one
+  column and the totals sit under a rule in the same columns (ITEMS under
+  the products, TOTAL COST under the prices); on a phone the item takes
+  the top line and the price the line under it. It read "1728× Emerald
+  block" over "← 8× Diamond block · shop", right to left, then give → get
+  as a trade line, with the totals in two boxes (ADR-041). The totals stay in the body:
   they are lists that can be long, and the footer has to stay one compact
   line (Clear Cart left, Start Navigation right on the Route tab).
 - **Route tab**: each stop is a row: the button that marks it collected
   leads it (a ring, a check once collected, filled for the next stop while
-  navigating; it was a 12px dot), what to get there over the shop is the
+  navigating; it was a 12px dot), what to hand over and get there in all
+  (give → get) over the shop is the
   main part (shows it on the map), the overworld over the Nether
   coordinates are the figures, and the distance line shares that column.
   Shared copy buttons and player name field, no boxes around them.
@@ -227,9 +257,10 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   from `favorites.css` (overlays) to `favorites-dialog.css` (dialogs), and
   the add button follows `--dialog-control`, as tall as its field.
 - **Shared cart**: what the link holds is the subtitle ("Shared Cart  3
-  trades"); rows in the anatomy with the number of times as the figure;
+  trades"); rows in the anatomy (what you buy over its shop, the price
+  with "×3" under it as the figures, as in the cart);
   Cancel, Add to cart and Replace / Import in the footer, the main choice
-  last and full width on a phone; as wide as the cart.
+  last and full width on a phone; as wide as the cart (the list width).
 - **Cheaper cart** (in the Cart tab): Review, hide, Swap and Swap all use
   the shared sizes instead of a fixed 44px.
 - **Item details**: "What you get" or "What you pay" as the subtitle.

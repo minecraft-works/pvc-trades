@@ -21,8 +21,8 @@ Feature: Route Display
   Scenario: Timeline shows item details
     Given I add a trade for "Diamond" quantity 5 to my cart
     When I open the navigate tab
-    # Cart quantity (1) × result name - not the trade's result amount
-    Then the timeline should show "1× Diamond"
+    # What to hand over and what you get at the stop, in all: give → get
+    Then the timeline should show "10× Emerald → 5× Diamond"
 
   @route @timeline
   Scenario: Timeline shows both coordinate systems
@@ -57,7 +57,7 @@ Feature: Route Display
     When I open the navigate tab
     And I copy the route as "Chat"
     Then I should see the message "Copied 2 stops"
-    And the clipboard should hold "Route: 1) 1× Emerald from TestOwner at 100, 64, 200; 2) 1× Blaze rod from NetherCoordsOwner at 100, 64, 50 in the Nether"
+    And the clipboard should hold "Route: 1) 1× Diamond → 1× Emerald from TestOwner at 100, 64, 200; 2) 4× Emerald → 2× Blaze rod from NetherCoordsOwner at 100, 64, 50 in the Nether"
 
   @route @copy
   Scenario: Copying the coordinates of the stops not yet complete
@@ -68,7 +68,7 @@ Feature: Route Display
     And I mark the first stop complete
     And I copy the route as "Coordinates"
     Then I should see the message "Copied 1 remaining stop"
-    And the clipboard should hold "1. 1× Blaze rod — Nether Coords Shop (NetherCoordsOwner): 100 64 50 nether (overworld 800 400)"
+    And the clipboard should hold "1. 4× Emerald → 2× Blaze rod — Nether Coords Shop (NetherCoordsOwner): 100 64 50 nether (overworld 800 400)"
 
   @route @copy
   Scenario: The route cannot be copied once every stop is complete

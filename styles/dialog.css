@@ -5,12 +5,14 @@
    control), stepper, segmented control, chips, buttons and footer (summary
    left, primary action right), as compact as the trade table on a desktop
    and 44px touch targets on a touch screen (pointer: coarse).
-   A dialog sets its width with --dialog-width; a list dialog adds
-   .app-dialog--tall to take the full height. The map dialogs have their own.
+   One width for all of them, so the family looks alike: 900px on a desktop
+   (the help's two columns of legend fit), the screen's width less 20px on
+   anything narrower. A list dialog adds .app-dialog--tall to be as tall as
+   the screen allows. The map dialogs have their own.
    ============================================================================ */
 
 .app-dialog {
-    --dialog-width: 420px;
+    --dialog-width: 900px;
     --dialog-max-height: min(84dvh, 760px);
 
     /* Buttons, steppers, segments, chips and fields; icon buttons and the
@@ -46,9 +48,9 @@
     }
 }
 
-/* A list (cart, bulk plan, flips, watchlist, rates) takes all the height
-   there is, whatever it holds: the body scrolls between a fixed header and
-   footer, and the dialog never resizes as rows come and go */
+/* A list (cart, bulk plan, flips, watchlist, rates, help) takes all the
+   height there is, whatever it holds: the body scrolls between a fixed
+   header and footer, and the dialog never resizes as rows come and go */
 .app-dialog--tall {
     height: var(--dialog-max-height);
 }
@@ -255,6 +257,26 @@ dialog:modal {
     outline-offset: -2px;
 }
 
+/* Tabs on the header's line, after the title ("Shopping  Cart  Route"):
+   one line instead of two. They reach the frame's top and the header's
+   border, so the selected tab's underline sits on that border */
+.dialog-header:has(> .dialog-tabs) > .dialog-title {
+    flex: none;
+}
+
+.dialog-header > .dialog-tabs {
+    flex: 1 1 auto;
+    align-self: stretch;
+    min-width: 0;
+    margin: -8px 0 -9px;
+    padding: 0;
+    border-bottom: none;
+}
+
+.dialog-header > .dialog-tabs > .dialog-tab {
+    margin-bottom: 0;
+}
+
 /* Tabbed dialogs slide between their tabs and follow a finger
    (dialogs/tab-swipe.ts): the holder of the panels clips them while they
    slide; it and the panels (the help's scroll themselves) leave vertical
@@ -345,6 +367,23 @@ dialog:modal {
     color: var(--color-text-muted);
     font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
+}
+
+/* A trade line (rendering/trade-line-view.ts) reads give → get, left to
+   right; the get side is the stronger one, where the eye lands */
+.trade-give {
+    color: var(--color-text-muted);
+    font-weight: 400;
+}
+
+.trade-arrow {
+    color: var(--color-text-subtle);
+    font-weight: 400;
+}
+
+.trade-get {
+    color: var(--color-text);
+    font-weight: 600;
 }
 
 .dialog-row-figures {

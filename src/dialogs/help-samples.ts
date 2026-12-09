@@ -37,6 +37,11 @@ export interface HelpItem {
 export interface HelpGroup {
     readonly title: HelpText;
     readonly items: readonly HelpItem[];
+    /**
+     * `row`: its items are the columns of a trade row. On a desktop it is drawn as that row, across the panel, with
+     * the table's column headers over it and each caption under its cell; on a touch screen as a list like the rest
+     */
+    readonly layout?: 'row';
 }
 
 /** A tab of the help */

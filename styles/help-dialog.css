@@ -5,13 +5,10 @@
    colours exactly as in the app, right-aligned like the table's numbers, then
    a chevron when the row has more to tell: tapping the row shows it under it.
    Every row keeps the chevron's slot, so all samples end at one x and all
-   captions start at one x. Two columns of lists on a wide panel, one on a
-   phone. */
-
-/* Tall (.app-dialog--tall), so switching tabs never resizes it */
-#help-dialog {
-    --dialog-width: 900px;
-}
+   captions start at one x. Two columns of lists on a panel of 640px or more
+   (a desktop: the list dialogs' width, dialog.css), one on a narrower
+   screen and a phone. Tall (.app-dialog--tall), so switching tabs never
+   resizes it. */
 
 /* Holds the tabs and the panels: passes the dialog's column on to them */
 .help-content {
@@ -44,6 +41,120 @@
     .help-columns {
         grid-template-columns: minmax(0, 1fr);
     }
+}
+
+/* --- A row, on a desktop: drawn as the table draws it, across the panel,
+   the column headers over it and each column's caption under its cell (the
+   longer story is the tooltip). A touch screen or a narrow panel gets the
+   group as a list like the others instead. --- */
+
+.help-row-figure {
+    display: none;
+    margin: 0 0 20px;
+}
+
+@container help-panel (width >= 640px) {
+    @media (hover: hover) {
+        .help-row-figure {
+            display: block;
+        }
+
+        .help-section--row {
+            display: none;
+        }
+    }
+}
+
+/* ★, item, cost, deal, stock, dist, +: the narrow ones as wide as their
+   captions, which stay on one line */
+.help-row {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1.6fr) minmax(0, 1fr) 104px 84px 92px 84px;
+}
+
+.help-cell {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.help-cell--more {
+    cursor: help;
+}
+
+.help-cell-heading {
+    min-height: 20px;
+    padding: 0 10px;
+    color: var(--color-text-muted);
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.help-sample.help-cell-sample {
+    display: flex;
+    align-items: center;
+    height: 38px;
+    max-width: none;
+    padding: 0 10px;
+    background: var(--color-bg);
+    font-size: 0.85rem;
+}
+
+.help-cell:first-child > .help-cell-sample {
+    border-radius: 6px 0 0 6px;
+}
+
+.help-cell:last-child > .help-cell-sample {
+    border-radius: 0 6px 6px 0;
+}
+
+/* A short line from the cell down to its caption: what is what */
+.help-cell-caption {
+    position: relative;
+    padding: 12px 10px 0;
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.help-cell-caption::before {
+    content: "";
+    position: absolute;
+    top: 1px;
+    left: 14px;
+    width: 1px;
+    height: 9px;
+    background: var(--color-text-dimmed);
+}
+
+.help-cell:has(:is(.dev, .stock, .coord)) > .help-cell-caption::before {
+    right: 14px;
+    left: auto;
+}
+
+.help-cell:has(.help-button-cell) > .help-cell-caption::before {
+    left: 50%;
+}
+
+.help-cell--more > .help-cell-caption {
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+}
+
+/* Numbers end at the column's right edge, as in the table; the ★ and +
+   sit in the middle of theirs */
+.help-cell:has(:is(.dev, .stock, .coord)) > * {
+    justify-content: flex-end;
+    text-align: end;
+}
+
+.help-cell:has(.help-button-cell) > * {
+    justify-content: center;
+    text-align: center;
 }
 
 /* --- A row: caption, sample, chevron --- */

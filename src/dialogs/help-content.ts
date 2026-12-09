@@ -40,6 +40,7 @@ const COST_NAME = html`<span class="name-text">Diamond block</span>`;
 
 const SAMPLE_ROW: HelpGroup = {
     title: 'A row',
+    layout: 'row',
     items: [
         { sample: rowButton('favorite-star', '★'), name: 'Star', caption: 'Watch', more: 'Watch the item: an alert when its price drops' },
         {

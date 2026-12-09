@@ -11,12 +11,14 @@
 
 import { html, type TemplateResult } from 'lit-html';
 
-import { formatQuantity, getResultTitle } from '../formatting.js';
+import { getResultTitle } from '../formatting.js';
 import { getWorldId } from '../map/worlds.js';
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
+import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import { calculateRouteDistance } from '../routing/route-distance.js';
 import { getTradeKey } from '../trade-key.js';
+import { describeTradeLine } from '../trade-line.js';
 import type { RouteStop } from '../types.js';
 import { createNavPlayerMarker, type NavPlayerMarker, type NavPlayerMarkerDeps } from './nav-player-marker.js';
 import { createNavRouteLayers, type NavRouteLayers, type NavRouteLayersDeps } from './nav-route-layers.js';
@@ -82,7 +84,8 @@ function buildStopDistance(
     const coordsText = isNetherShop
         ? `${stop.x}, ${stop.y}, ${stop.z} (Nether → OW: ${stop.displayX}, ${stop.displayZ})`
         : `${stop.x}, ${stop.y}, ${stop.z}`;
-    const buyText = formatQuantity(quantity, itemName);
+    // What to hand over and get at the stop in all, give → get
+    const buyText = stop.cartItem ? tradeLineTemplate(describeTradeLine(stop.cartItem.trade, { times: quantity })) : itemName;
     const dialog = html`
         <div class="nav-info-row">
             <span class="nav-info-label">${icon('pin')}</span>

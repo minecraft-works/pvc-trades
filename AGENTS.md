@@ -85,6 +85,7 @@ src/
 ├── identical-trades.ts  Pure: merges the trades a shop lists twice, when the feed fully describes them (ADR-045)
 ├── trade-key.ts         Pure: getTradeKey(), the stable identity of a trade
 ├── trade-cost.ts        Pure: cost parts and text
+├── trade-line.ts        Pure: a trade as one line, give → get (drawn by rendering/trade-line-view.ts)
 ├── trade-share.ts       Pure: coordinates, chat sentence, advert text for selected trades
 ├── wiki-link.ts         Pure: Minecraft Wiki links, and the items of a trade the row menu lists (shulker contents)
 ├── types.ts             Types and Valibot schemas
@@ -149,20 +150,24 @@ Rules:
   patterns in `styles/dialog.css` and `styles/dialog-controls.css` (ADR-036;
   checklist: `.github/skills/dialog-design/SKILL.md`), so all dialogs are one
   family; a dialog's own stylesheet only adds what is its own:
-  - Frame: `<dialog class="app-dialog">` with `--dialog-width`; its
+  - Frame: `<dialog class="app-dialog">`; its
     stylesheet is imported into the `dialogs` layer (from a later layer its
-    rules would beat the shared touch sizes). The width follows the
-    content: 400–480px, up to 640px for a list whose rows would wrap or cut
-    at that width on a desktop (Flips 640, bulk 560); a phone always gets
-    the screen's width. A list dialog (cart, bulk,
+    rules would beat the shared touch sizes). One width for every dialog,
+    set once in dialog.css (`--dialog-width`, 900px: the help's two columns
+    fit); a narrower screen, a phone too, gets its width less 20px. Don't
+    set a width of your own. A list dialog (cart, bulk,
     flips, watchlist, rates) and the help (its tabs must not resize it) add
-    `.app-dialog--tall` and take the full height (body scrolls, header and
-    footer fixed); a form or detail dialog stays content-sized.
+    `.app-dialog--tall`, which gives it the full height
+    (body scrolls, header and footer fixed); a form or detail dialog stays
+    content-sized.
   - Header: `.dialog-header` with one line `.dialog-title` (what it is:
     "Buy in bulk"), any context as a muted `.dialog-subtitle` inside it on
     the same line ("Elytra Mending · Unb III"), header actions (Share, the
     Flips alert's bell: an `.icon-button` with `aria-pressed`), `.dialog-close`.
-    Then `.dialog-tabs`/`.dialog-tab` (`aria-selected`) and a scrolling
+    Tabs (`.dialog-tabs`/`.dialog-tab`, `aria-selected`) go in the header
+    too, right after the title, so title and tabs are one line ("Shopping
+    Cart · Route", "Help Table · Search · Keys"); on a phone the cart's
+    Share is its icon to make room. Then a scrolling
     `.dialog-body` with `tabindex="-1" autofocus` (it takes the focus on
     opening, not the ✕).
   - Tabbed dialogs use the shared tab slide + swipe: the dialog's lazy code
@@ -195,6 +200,20 @@ Rules:
   - Text is 0.85rem, secondary text 0.75–0.8rem. Controls get line icons
     from `icon()` (`rendering/icons.ts`), not emoji.
 - Tell the user something with `showToast()` (`rendering/toast.ts`).
+- A trade line reads give → get (left to right); the get side is the
+  stronger one. Every trade shown outside the trade table (cheaper cart,
+  route stops and copied route, navigation, map, Flips, share link texts)
+  says what you hand over, "→", then what you get:
+  `describeTradeLine()`/`formatTradeLine()` (`trade-line.ts`, `times` for a
+  stop's totals) and `tradeLineTemplate()` (`rendering/trade-line-view.ts`:
+  give muted, get bold). The cart and shared cart lines are shopping lines
+  instead: what you buy (bold) on the left, its price (the give side,
+  muted) on the right, under the product on a phone (ADR-041).
+  The trade table keeps its columns (# Item | # Cost:
+  a search result sorted by item), and texts that mirror the search fields
+  (Buying ← Paying: recent-search pills, the results map title) follow the
+  fields, not a trade. Sentences and adverts keep the words players use
+  ("Ann sells 1 Diamond for 9 Emerald", `trade-share.ts`).
 - The help dialog explains every column, symbol, row action, search syntax
   and shortcut, at a glance: tabs (Table, Search, Keys), each a legend of
   rows (shared `.dialog-row` strips, 44px on touch): the caption (at most ~5
@@ -206,7 +225,11 @@ Rules:
   `more`, never a paragraph: its row becomes a button with a chevron that
   shows it under the row when tapped (and its tooltip). Captions start at
   one x and samples end at one x per column; two columns of lists on a wide
-  panel (`HelpTab.columns`), one on a phone. Words that differ by pointer
+  panel (`HelpTab.columns`), one on a phone. A group with `layout: 'row'`
+  ("A row": the table's columns) is drawn on a desktop (a wide panel and a
+  mouse) as one trade row across the panel, the table's column headers
+  over it and each caption under its cell with a short line up to it; on a
+  touch screen it is a list like the others. Words that differ by pointer
   are `{ mouse, touch }` ("Click"/"Tap", "Right-click"/"Long press"; the
   touch text leaves out hover-only tips), shown by `(pointer: coarse)`; an
   item only a mouse can do (Ctrl-click) is `mouseOnly`.

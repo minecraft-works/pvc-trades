@@ -8,8 +8,8 @@ import { type LeafletWindow,MOBILE_VIEWPORT, setupMockRoutes, showAllTrades, VIE
 
 /** The header buttons and the dialogs they open, each without a tab bar; Flips is wider on a desktop for its steps (ADR-036) */
 const RATES_AND_FLIPS = [
-    { button: '#open-rates', dialog: '#rates-dialog', heading: 'Exchange Rates', width: 460 },
-    { button: '#open-flips', dialog: '#flips-dialog', heading: 'Flips', width: 640 },
+    { button: '#open-rates', dialog: '#rates-dialog', heading: 'Exchange Rates', width: 900 },
+    { button: '#open-flips', dialog: '#flips-dialog', heading: 'Flips', width: 900 },
 ] as const;
 
 for (const { button, dialog: selector, heading, width } of RATES_AND_FLIPS) {

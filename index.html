@@ -29,14 +29,14 @@
         <div class="search-box" role="search" aria-label="Search trades">
             <div class="search-input-wrapper">
                 <label for="searchWant" class="visually-hidden">Search for items to buy</label>
-                <input type="text" id="searchWant" placeholder="Buying..." autofocus aria-keyshortcuts="/ Control+F Alt+ArrowDown" title="Click or Alt+â†“: categories, shops and filters Â· Tab: go to Paying Â· Esc: clear Â· â†“: suggestions or results Â· / or Ctrl+F: jump here Â· Alt+1â€¦4: filters">
+                <input type="text" id="searchWant" placeholder="Buying..." autofocus aria-keyshortcuts="/ Control+F Alt+ArrowDown" title="Click or Alt+↓: categories, shops and filters · Tab: go to Paying · Esc: clear · ↓: suggestions or results · / or Ctrl+F: jump here · Alt+1…4: filters">
                 <button id="bulk-search-want" type="button" class="field-bulk-btn hidden" title="Buy a bulk amount"><svg class="field-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l5.5 2.75L8 8 2.5 5.25zM2.5 8L8 10.75 13.5 8M2.5 10.75L8 13.5l5.5-2.75"/></svg></button>
                 <button id="clear-search-want" type="button" class="clear-search-btn hidden" title="Clear search" aria-label="Clear buying search"><svg class="field-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
             </div>
             <button id="swap-search" type="button" title="Swap search terms and categories" aria-label="Swap search terms and categories"><span data-icon="swap"></span></button>
             <div class="search-input-wrapper">
                 <label for="searchGive" class="visually-hidden">Search by cost item</label>
-                <input type="text" id="searchGive" placeholder="Paying..." aria-keyshortcuts="Alt+ArrowDown" title="Click or Alt+â†“: categories Â· Esc: clear Â· â†“: suggestions or results Â· Quote a name (&quot;emerald&quot;) for an exact match">
+                <input type="text" id="searchGive" placeholder="Paying..." aria-keyshortcuts="Alt+ArrowDown" title="Click or Alt+↓: categories · Esc: clear · ↓: suggestions or results · Quote a name (&quot;emerald&quot;) for an exact match">
                 <button id="bulk-search-give" type="button" class="field-bulk-btn hidden" title="Sell a bulk amount"><svg class="field-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l5.5 2.75L8 8 2.5 5.25zM2.5 8L8 10.75 13.5 8M2.5 10.75L8 13.5l5.5-2.75"/></svg></button>
                 <button id="clear-search-give" type="button" class="clear-search-btn hidden" title="Clear search" aria-label="Clear paying search"><svg class="field-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
             </div>
@@ -105,34 +105,36 @@
 
     <dialog id="cart-dialog" class="app-dialog app-dialog--tall" aria-labelledby="cart-title">
         <header class="dialog-header">
-            <h2 id="cart-title" class="dialog-title">Shopping Cart</h2>
-            <button id="share-cart" type="button" class="dialog-button share-cart-btn" title="Share this cart as a link" aria-label="Share cart"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5l3-3M7.5 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M8.5 11.5l-1 1A2.5 2.5 0 0 1 4 9l1-1"/></svg>Share</button>
+            <h2 id="cart-title" class="dialog-title">Shopping</h2>
+            <div class="dialog-tabs cart-tabs" role="tablist" aria-label="Cart view">
+                <button id="tab-cart" type="button" class="dialog-tab cart-tab active" data-tab="cart" role="tab" aria-selected="true" aria-controls="tab-content-cart">Cart</button>
+                <button id="tab-navigate" type="button" class="dialog-tab cart-tab" data-tab="navigate" role="tab" aria-selected="false" aria-controls="tab-content-navigate" tabindex="-1">Route</button>
+            </div>
+            <button id="share-cart" type="button" class="dialog-button share-cart-btn" title="Share this cart as a link" aria-label="Share cart"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5l3-3M7.5 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M8.5 11.5l-1 1A2.5 2.5 0 0 1 4 9l1-1"/></svg><span class="share-cart-label">Share</span></button>
             <button id="close-cart" type="button" class="dialog-close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
         </header>
         <input id="share-cart-url" class="dialog-input share-cart-url" type="text" readonly hidden aria-label="Cart link, copy it to share">
-        <div class="dialog-tabs cart-tabs" role="tablist" aria-label="Cart view">
-            <button id="tab-cart" type="button" class="dialog-tab cart-tab active" data-tab="cart" role="tab" aria-selected="true" aria-controls="tab-content-cart">Cart</button>
-            <button id="tab-navigate" type="button" class="dialog-tab cart-tab" data-tab="navigate" role="tab" aria-selected="false" aria-controls="tab-content-navigate" tabindex="-1">Route</button>
-        </div>
         <div class="dialog-body cart-content" tabindex="-1" autofocus>
             <div id="tab-content-cart" class="tab-content active" role="tabpanel" aria-labelledby="tab-cart">
-                <div id="cart-items" class="dialog-rows cart-items"></div>
-                <div class="cart-lists">
-                    <section class="cart-list-section">
-                        <h3 class="dialog-section-title">Items</h3>
-                        <ul id="cart-gains"></ul>
-                    </section>
-                    <section class="cart-list-section">
-                        <h3 class="dialog-section-title">Total cost</h3>
-                        <ul id="cart-costs"></ul>
-                    </section>
+                <div class="cart-sheet">
+                    <div id="cart-items" class="dialog-rows cart-items"></div>
+                    <div class="cart-lists">
+                        <section class="cart-list-section cart-list-items">
+                            <h3 class="dialog-section-title">Items</h3>
+                            <ul id="cart-gains"></ul>
+                        </section>
+                        <section class="cart-list-section cart-list-costs">
+                            <h3 class="dialog-section-title">Total cost</h3>
+                            <ul id="cart-costs"></ul>
+                        </section>
+                    </div>
                 </div>
             </div>
 
             <div id="tab-content-navigate" class="tab-content" role="tabpanel" aria-labelledby="tab-navigate">
                 <div class="navigate-setup">
                     <p class="dialog-hint">Enter your player name to start live navigation with the route map.</p>
-                    <input type="text" id="player-name-input" class="dialog-input player-name-input" placeholder="Player nameâ€¦" aria-label="Minecraft player name">
+                    <input type="text" id="player-name-input" class="dialog-input player-name-input" placeholder="Player name…" aria-label="Minecraft player name">
                 </div>
                 <section class="cart-route-section">
                     <div class="route-header">
@@ -179,7 +181,7 @@
             <div id="favorites-list" class="dialog-rows favorites-list"></div>
             <div id="favorites-empty" class="favorites-empty hidden">
                 <p>No items in watchlist</p>
-                <p class="favorites-hint">Click â˜… on any trade to watch it, or add an item by name above</p>
+                <p class="favorites-hint">Click ★ on any trade to watch it, or add an item by name above</p>
             </div>
         </div>
         <div id="favorites-alerts-bar" class="dialog-footer favorites-alerts-bar hidden"></div>
@@ -188,9 +190,11 @@
     <dialog id="help-dialog" class="app-dialog app-dialog--tall" aria-labelledby="help-title">
         <header class="dialog-header">
             <h2 id="help-title" class="dialog-title">Help</h2>
+            <!-- Its tabs: dialogs/help-dialog.ts -->
+            <div id="help-tabs" class="dialog-tabs" role="tablist" aria-label="Help topics"></div>
             <button id="close-help" type="button" class="dialog-close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
         </header>
-        <!-- Tabs and their panels: dialogs/help-dialog.ts -->
+        <!-- The tabs' panels: dialogs/help-dialog.ts -->
         <div id="help-content" class="help-content"></div>
     </dialog>
 

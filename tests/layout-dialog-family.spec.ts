@@ -82,9 +82,33 @@ async function leadingAction(row: Locator): Promise<{ readonly offset: number; r
         const main = element.querySelector(':scope > .dialog-row-main');
         if (!lead || !main) { return { offset: Number.NaN, leads: false }; }
         const leadBox = lead.getBoundingClientRect();
-        return { offset: leadBox.left - element.getBoundingClientRect().left, leads: element.firstElementChild === lead && leadBox.right <= main.getBoundingClientRect().left };
+        // A main part laid out in its row's grid (display: contents) has no box of its own: its parts do
+        const parts = main.getClientRects().length > 0 ? [main] : [...main.children];
+        const mainLeft = Math.min(...parts.map(part => part.getBoundingClientRect().left));
+        return { offset: leadBox.left - element.getBoundingClientRect().left, leads: element.firstElementChild === lead && leadBox.right <= mainLeft };
     });
 }
+
+/**
+ * Whether a dialog's title, tabs and header buttons share one line and fit in the header
+ * @param dialog - An open dialog
+ * @returns 'one line', or what is off it
+ */
+async function headerLine(dialog: Locator): Promise<string> {
+    return dialog.locator('.dialog-header').evaluate((header) => {
+        const title = header.querySelector('.dialog-title')?.getBoundingClientRect();
+        const parts = [...header.querySelectorAll<HTMLElement>('[role="tab"], button:not([role="tab"])')].filter(part => part.offsetParent !== null);
+        if (!title || parts.length === 0) { return 'no title or tabs'; }
+        const middle = title.top + title.height / 2;
+        const off = parts.filter((part) => { const box = part.getBoundingClientRect(); return box.top > middle || box.bottom < middle; });
+        if (off.length > 0) { return `off the line: ${off.map(part => part.textContent.trim()).join(', ')}`; }
+        const cut = header.scrollWidth > header.clientWidth || [...header.querySelectorAll<HTMLElement>('.dialog-title, [role="tab"]')].some(part => part.scrollWidth > part.clientWidth);
+        return cut ? 'cut off' : 'one line';
+    });
+}
+
+/** A tabbed dialog's header, read at a glance: the title, then the tabs, then its buttons */
+const HEADER_WITH_TABS = '.dialog-header:has([role="tablist"])';
 
 test.describe('Dialog family', () => {
     test.beforeEach(async ({ page }) => {
@@ -94,16 +118,43 @@ test.describe('Dialog family', () => {
         await showAllTrades(page);
     });
 
-    test('the list dialogs all take the full height, like Flips', async ({ page }) => {
+    test('the list dialogs all take the full height, and every dialog has the one width', async ({ page }) => {
+        const widths = new Map<string, number>();
+        const width = async (name: string, dialog: Locator): Promise<void> => {
+            widths.set(name, await dialog.evaluate(element => Math.round(element.getBoundingClientRect().width)));
+            await page.keyboard.press('Escape');
+            await expect(dialog).toBeHidden();
+        };
         for (const { name, selector, open } of LIST_DIALOGS) {
             await open(page);
             const dialog = page.locator(selector);
             await expect(dialog).toBeVisible();
             await expect(dialog).toHaveClass(/\bapp-dialog--tall\b/);
             await expect.poll(async () => heightShare(dialog), { message: name }).toBeCloseTo(1, 2);
-            await page.keyboard.press('Escape');
-            await expect(dialog).toBeHidden();
+            await width(name, dialog);
         }
+        // The other dialogs' width is their frame's, whatever they hold (opening sync needs a sync server)
+        for (const [name, selector] of [['Item details', '#trade-details-dialog'], ['Sync', '#sync-dialog']] as const) {
+            widths.set(name, await page.locator(selector).evaluate((dialog) => {
+                if (!(dialog instanceof HTMLDialogElement)) { return 0; }
+                dialog.show();
+                const box = Math.round(dialog.getBoundingClientRect().width);
+                dialog.close();
+                return box;
+            }));
+        }
+        expect(new Set(widths.values()), JSON.stringify(Object.fromEntries(widths))).toEqual(new Set([900]));
+    });
+
+    test('a tabbed dialog\'s title and tabs share the header\'s line: the cart and the help', async ({ page }) => {
+        await CART.open(page);
+        const cart = page.locator('#cart-dialog');
+        await expect.poll(async () => headerLine(cart)).toBe('one line');
+        await page.keyboard.press('Escape');
+        await expect(cart).toBeHidden();
+
+        await page.locator('#open-help').click();
+        await expect.poll(async () => headerLine(page.locator('#help-dialog'))).toBe('one line');
     });
 
     test('a row\'s own action leads it: the cart, the watchlist and the route alike', async ({ page }) => {
@@ -243,7 +294,7 @@ const ALL_DIALOGS: readonly DialogOpener[] = [
 ];
 
 test.describe('Flips on a desktop', () => {
-    test('a long step and its total share one line, and the profit and "+ Cart" another', async ({ page }) => {
+    test('a long step and its shop share one line, and the profit and "+ Cart" another', async ({ page }) => {
         await mockShopData(page, NAMED_SHULKER_FLIP_DATA);
         await page.setViewportSize(VIEWPORT);
         await page.goto('./');
@@ -252,7 +303,7 @@ test.describe('Flips on a desktop', () => {
 
         const card = page.locator('#flips-dialog .flip-card').first();
         const step = card.locator('.flip-step').first();
-        await expect(step.locator('.flip-step-text')).toHaveText('Buy 1,728 Emerald block “Nestor\'s Emeralds” at Spring Cleaning');
+        await expect(step.locator('.flip-step-text')).toHaveText('8 Diamond block → 1,728 Emerald block “Nestor\'s Emeralds” at Spring Cleaning');
         // The wide desktop dialog (ADR-036) gives the step room to stay on one line
         const dialog = await page.locator('#flips-dialog').boundingBox();
         expect(dialog?.width ?? 0).toBeGreaterThanOrEqual(600);
@@ -268,9 +319,6 @@ test.describe('Flips on a desktop', () => {
             return { lines: Math.round(box.height / Number.parseFloat(getComputedStyle(node).lineHeight)), natural, width: box.width };
         });
         expect(lines === 1 || natural > width + 1, `wrapped to ${String(lines)} lines with ${String(Math.round(width))}px room for ${String(Math.round(natural))}px of text`).toBe(true);
-        const [text, money] = await Promise.all([step.locator('.flip-step-text').boundingBox(), step.locator('.flip-step-money').boundingBox()]);
-        // The total beside the step, not under it
-        expect(money?.y ?? Number.NaN).toBeLessThan((text?.y ?? Number.NaN) + (text?.height ?? Number.NaN) / 2);
 
         const [profit, add] = await Promise.all([card.locator('.flip-profit').boundingBox(), card.locator('.flip-add').boundingBox()]);
         const middle = (box: typeof profit): number => (box ? box.y + box.height / 2 : Number.NaN);
@@ -295,6 +343,9 @@ test.describe('Dialog family on a touch screen', () => {
             await expect(dialog).toBeVisible();
             await expect(dialog.locator(CONTROLS).first()).toBeVisible();
             expect(await smallControls(dialog)).toEqual([]);
+            if (await dialog.locator(HEADER_WITH_TABS).count() > 0) {
+                await expect.poll(async () => headerLine(dialog)).toBe('one line');
+            }
         });
     }
 });
