@@ -225,7 +225,11 @@ Rules:
   `more`, never a paragraph: its row becomes a button with a chevron that
   shows it under the row when tapped (and its tooltip). Captions start at
   one x and samples end at one x per column; two columns of lists on a wide
-  panel (`HelpTab.columns`), one on a phone. Words that differ by pointer
+  panel (`HelpTab.columns`), one on a phone. A group with `layout: 'row'`
+  ("A row": the table's columns) is drawn on a desktop (a wide panel and a
+  mouse) as one trade row across the panel, the table's column headers
+  over it and each caption under its cell with a short line up to it; on a
+  touch screen it is a list like the others. Words that differ by pointer
   are `{ mouse, touch }` ("Click"/"Tap", "Right-click"/"Long press"; the
   touch text leaves out hover-only tips), shown by `(pointer: coarse)`; an
   item only a mouse can do (Ctrl-click) is `mouseOnly`.

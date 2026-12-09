@@ -19,6 +19,12 @@ Feature: Help and legend
     And the help's "Clicks" section should read "Shop on the map: Click, Row menu: Right-click, Select rows: Ctrl-click, Select a range: Shift-click, Sort: Click a header"
 
   @help
+  Scenario: On a desktop a row is drawn as in the table, each caption pointing at its cell
+    When I open the help
+    Then the help's "A row" should be one row under the headers "# Item, # Cost, Deal, Stock, Dist"
+    And each caption of the help's row should sit under its own cell, with a line up to it
+
+  @help
   Scenario: The other tabs explain the search and the keys
     When I open the help
     And I open the "Search" help tab

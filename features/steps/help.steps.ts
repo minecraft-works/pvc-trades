@@ -187,7 +187,7 @@ Then('every caption of the help tab should start at the same x', async ({ page }
 });
 
 Then('every sample of the help tab should end at the same x', async ({ page }) => {
-    const samples = page.locator(PANEL).locator('.help-sample');
+    const samples = page.locator(PANEL).locator('.help-entry .help-sample');
     await expect(samples.first()).toBeVisible();
     await expect.poll(() => spread(samples, 'right')).toBeLessThanOrEqual(1);
 });
@@ -225,4 +225,29 @@ Then('the {string} help row\'s explanation should not say {string}', async ({ pa
     await expect(more).toBeVisible();
     const text = await more.innerText();
     expect(text).not.toContain(words);
+});
+const ROW_FIGURE = `${PANEL} .help-row-figure`;
+
+Then('the help\'s {string} should be one row under the headers {string}', async ({ page }, title: string, headers: string) => {
+    const figure = page.locator(ROW_FIGURE);
+    await expect(figure).toBeVisible();
+    await expect(figure.locator('figcaption')).toHaveText(title, { ignoreCase: true });
+    await expect(page.locator(PANEL).locator('.help-section--row')).toBeHidden();
+    const shown = await figure.locator('.help-cell-heading').allInnerTexts();
+    expect(shown.map(text => text.trim()).filter(Boolean)).toEqual(headers.toUpperCase().split(', '));
+    const tops = await figure.locator('.help-cell-sample').evaluateAll(cells => new Set(cells.map(cell => Math.round(cell.getBoundingClientRect().top))).size);
+    expect(tops).toBe(1);
+});
+
+Then('each caption of the help\'s row should sit under its own cell, with a line up to it', async ({ page }) => {
+    const misplaced = await page.locator(ROW_FIGURE).locator('.help-cell').evaluateAll(cells => cells.flatMap((cell) => {
+        const sample = cell.querySelector('.help-cell-sample')?.getBoundingClientRect();
+        const caption = cell.querySelector('.help-cell-caption');
+        if (!sample || !caption) { return ['missing']; }
+        const box = caption.getBoundingClientRect();
+        const line = getComputedStyle(caption, '::before');
+        const fits = caption.scrollWidth <= caption.clientWidth + 1 && box.left >= sample.left - 1 && box.right <= sample.right + 1;
+        return fits && box.top >= sample.bottom && line.content !== 'none' && Number.parseFloat(line.height) > 0 ? [] : [caption.textContent];
+    }));
+    expect(misplaced).toEqual([]);
 });
