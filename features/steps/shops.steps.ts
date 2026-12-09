@@ -1,7 +1,7 @@
 /**
  * Step definitions for the shop/owner filter, shop info on the map and the flip finder
  */
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 
 import { SHOPS_OR_DATA_ROUTE_REGEX } from '../../tests/helpers/endpoints';
@@ -199,10 +199,22 @@ Then('the Flips dialog should only hold the cards, without explanations', async 
     await expect(page.locator('#flips-dialog')).not.toContainText('Each card is one trip');
 });
 
-Then('step {int} of the flip should read {string} with {string}', async ({ page }, step: number, text: string, money: string) => {
+Then('step {int} of the flip should read {string}', async ({ page }, step: number, text: string) => {
     const row = page.locator('.flip-card').first().locator('.flip-step').nth(step - 1);
     await expect(row.locator('.flip-step-text')).toHaveText(text);
-    await expect(row.locator('.flip-step-money')).toHaveText(money);
+});
+
+Then('step {int} of the flip should stress what you get, {string}', async ({ page }, step: number, text: string) => {
+    const row = page.locator('.flip-card').first().locator('.flip-step').nth(step - 1);
+    await expect(row.locator('.trade-get')).toHaveText(text);
+    const weight = (locator: Locator): Promise<number> => locator.evaluate(node => Number(getComputedStyle(node).fontWeight));
+    const [give, get] = await Promise.all([weight(row.locator('.trade-give')), weight(row.locator('.trade-get'))]);
+    expect(get).toBeGreaterThan(give);
+});
+
+Then('step {int} of the flip should show the shop\'s trade {string} in its tooltip', async ({ page }, step: number, detail: string) => {
+    const row = page.locator('.flip-card').first().locator('.flip-step').nth(step - 1);
+    await expect(row.locator('.flip-step-trade')).toHaveAttribute('title', `The shop's trade: ${detail}`);
 });
 
 Then('the flip should show {string} for {string}', async ({ page }, count: string, tooltip: string) => {

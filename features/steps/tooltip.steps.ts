@@ -105,5 +105,5 @@ Then(/^the shop tooltip should list (\d+) items?$/, async ({ page }, count: stri
 });
 
 Then('the shop tooltip should list {string}', async ({ page }, itemName: string) => {
-    await expect(page.locator(SELECTOR_SHOP_TOOLTIP).locator('.item-name', { hasText: itemName })).toBeVisible();
+    await expect(page.locator(SELECTOR_SHOP_TOOLTIP).locator('.trade-get', { hasText: itemName })).toBeVisible();
 });

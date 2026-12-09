@@ -7,6 +7,7 @@
  */
 
 import { getTradeKey } from '../trade-key.js';
+import { joinTradeLine } from '../trade-line.js';
 import type { Trade } from '../types.js';
 import type { SharePayload } from './share-codec.js';
 
@@ -181,13 +182,15 @@ export function mergeCarts(cart: readonly SharedTrade[], shared: readonly Shared
 /**
  * Text for a trade key whose trade is gone or changed
  * @param key - Trade key (`x,y,z,world,result,cost|amounts#hash`)
- * @returns "result ← cost at x, y, z", for showing as text
+ * @returns "cost → result at x, y, z" (give → get), for showing as text
  */
 export function describeKey(key: string): string {
     const place = placeOf(key);
     const rest = key.slice(place?.length ?? 0).split(/[#|]/, 1)[0] ?? '';
     const where = place === undefined ? '' : ` at ${place.split(',').slice(0, 3).join(', ')}`;
-    return `${rest.replace(',', ' ← ')}${where}`;
+    const comma = rest.indexOf(',');
+    const items = comma === -1 ? rest : joinTradeLine(rest.slice(comma + 1), rest.slice(0, comma));
+    return `${items}${where}`;
 }
 
 /**

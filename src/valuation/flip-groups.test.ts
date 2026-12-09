@@ -49,7 +49,7 @@ describe('groupFlips', () => {
         expect(group?.flips).toHaveLength(3);
         expect(group?.nearest.distance).toBe(400);
         expect(group?.nearest.buy.trade.x).toBe(600);
-        expect(group?.story).toMatchObject({ buy: { action: 'Buy 160 Iron ingot', shop: 'Wood' }, profit: { amount: 10, unit: 'Emerald' } });
+        expect(group?.story).toMatchObject({ buy: { get: { amount: 160, unit: 'Iron ingot' }, shop: 'Wood' }, profit: { amount: 10, unit: 'Emerald' } });
     });
 
     test('never merges another profit or another owner', () => {

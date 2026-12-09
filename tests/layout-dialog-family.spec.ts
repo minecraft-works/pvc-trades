@@ -243,7 +243,7 @@ const ALL_DIALOGS: readonly DialogOpener[] = [
 ];
 
 test.describe('Flips on a desktop', () => {
-    test('a long step and its total share one line, and the profit and "+ Cart" another', async ({ page }) => {
+    test('a long step and its shop share one line, and the profit and "+ Cart" another', async ({ page }) => {
         await mockShopData(page, NAMED_SHULKER_FLIP_DATA);
         await page.setViewportSize(VIEWPORT);
         await page.goto('./');
@@ -252,7 +252,7 @@ test.describe('Flips on a desktop', () => {
 
         const card = page.locator('#flips-dialog .flip-card').first();
         const step = card.locator('.flip-step').first();
-        await expect(step.locator('.flip-step-text')).toHaveText('Buy 1,728 Emerald block “Nestor\'s Emeralds” at Spring Cleaning');
+        await expect(step.locator('.flip-step-text')).toHaveText('8 Diamond block → 1,728 Emerald block “Nestor\'s Emeralds” at Spring Cleaning');
         // The wide desktop dialog (ADR-036) gives the step room to stay on one line
         const dialog = await page.locator('#flips-dialog').boundingBox();
         expect(dialog?.width ?? 0).toBeGreaterThanOrEqual(600);
@@ -268,9 +268,6 @@ test.describe('Flips on a desktop', () => {
             return { lines: Math.round(box.height / Number.parseFloat(getComputedStyle(node).lineHeight)), natural, width: box.width };
         });
         expect(lines === 1 || natural > width + 1, `wrapped to ${String(lines)} lines with ${String(Math.round(width))}px room for ${String(Math.round(natural))}px of text`).toBe(true);
-        const [text, money] = await Promise.all([step.locator('.flip-step-text').boundingBox(), step.locator('.flip-step-money').boundingBox()]);
-        // The total beside the step, not under it
-        expect(money?.y ?? Number.NaN).toBeLessThan((text?.y ?? Number.NaN) + (text?.height ?? Number.NaN) / 2);
 
         const [profit, add] = await Promise.all([card.locator('.flip-profit').boundingBox(), card.locator('.flip-add').boundingBox()]);
         const middle = (box: typeof profit): number => (box ? box.y + box.height / 2 : Number.NaN);

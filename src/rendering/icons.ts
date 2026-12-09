@@ -1,5 +1,5 @@
 /**
- * Line icons drawn in the text colour, in the style of the search fields' âœ•:
+ * Line icons drawn in the text colour, in the style of the search fields' ✕:
  * one look for the controls in dialogs instead of colour emoji.
  *
  * @module rendering/icons

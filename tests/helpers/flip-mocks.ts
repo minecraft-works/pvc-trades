@@ -2,8 +2,8 @@
  * A flip as it reads in the live data (December 2026): Spring Cleaning sells
  * a shulker of 27 stacks of Emerald block named "Nestor's Emeralds" for 8
  * Diamond block, and Money Talks pays a Diamond for 16 Emerald block. Its
- * first step is long: "Buy 1,728 Emerald block “Nestor's Emeralds” at
- * Spring Cleaning", for the card's naming and the Flips dialog's width.
+ * first step is long: "8 Diamond block → 1,728 Emerald block “Nestor's
+ * Emeralds” at Spring Cleaning", for the card's naming and the Flips dialog's width.
  * Three banks trade Diamond for Emerald, so a Diamond is worth more than an
  * Emerald block and the flip counts its profit in Diamond block.
  */
