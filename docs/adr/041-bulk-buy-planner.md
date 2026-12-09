@@ -383,18 +383,26 @@ in the payout currency (in any currency: per currency, with one "≈ … in
 total" line when it is two, section 3). **Add to cart** works as when buying: the cart and its route
 plan the visit, and a cart line of a sale reads like any cart line,
 give → get: what is handed over, then what is received in bold
-("64× Golden carrot → **2× Emerald**").
+("64× Golden carrot → **2× Emerald**"). The cart and the shared cart
+later became shopping lists instead (below).
 
-Every cart line reads that way (`trade-line.ts`, drawn by
-`rendering/trade-line-view.ts`): one purchase, what you give (muted,
-regular) "→" what you buy (bold, the text colour) with its enchantment
-badge, the shop muted under it, and the stepper for how many times. The
-amounts stay per purchase, as the shop lists the trade and as the stepper
-counts it; the ITEMS / TOTAL COST boxes under the lines add them up. The
-shared cart's rows read the same, and the Route tab's stops, which are
-visits, give → get **in all** (amounts × purchases). They used to read
-"1728× Emerald block / ← 8× Diamond block · Spring Cleaning": what you
-get first, what you give after it, right to left.
+A cart line is a shopping line, as in a shop's basket: what you buy on the
+left, bold in the text colour with its enchantment badge ("**1× Elytra**
+Mending · Unb III"), the shop muted under it, the price on the right
+(muted, regular: "16× Diamond block"; once you buy it more than once, the
+total under it, "32× Diamond block in all"), then the stepper for how many
+times. On a phone the price has no room for a column: what you buy takes
+the top line, the price the next one and the shop the last, beside the
+stepper. The price stays per purchase, as the shop lists the trade and as
+the stepper counts it; the ITEMS / TOTAL COST boxes under the lines add
+them up. The shared cart's rows read the same, with "×3" under the price.
+The cart lines first read "1728× Emerald block / ← 8× Diamond block ·
+Spring Cleaning" (right to left), then as a trade line, give → get ("16×
+Diamond block → **1× Elytra**"); that read as an exchange, not as
+something you buy, and with enchantments it hid the product in the middle
+of the line. The Route tab's stops are visits and stay trade lines
+(`trade-line.ts`, `rendering/trade-line-view.ts`), give → get **in all**
+(amounts × purchases), as do Flips and the copied route.
 
 ## Consequences
 

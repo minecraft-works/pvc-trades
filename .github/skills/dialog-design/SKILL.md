@@ -48,6 +48,10 @@ the checklist.
    muted and regular, "→", the get side bold in the text colour, its
    enchantment badge after it, the shop muted after or under it
    ("8× Diamond block → **1728× Emerald block**" · Spring Cleaning).
+   **A shopping line (cart, shared cart) puts the product left and the
+   price right**: what you buy bold with its badge over the shop, the
+   price (the give side, muted) as the figures, then the stepper; on a
+   phone the price goes on the line under the product.
 5. **Controls**: `.dialog-stepper`, `.dialog-segmented`/`.dialog-segment`,
    `.dialog-chips`/`.dialog-chip` (they wrap; never a scrolling box),
    `.dialog-button` (`--primary`, `--danger`), `.icon-button`,

@@ -197,12 +197,15 @@ Rules:
     from `icon()` (`rendering/icons.ts`), not emoji.
 - Tell the user something with `showToast()` (`rendering/toast.ts`).
 - A trade line reads give → get (left to right); the get side is the
-  stronger one. Every trade shown outside the trade table (cart, shared
-  cart, cheaper cart, route stops and copied route, navigation, map, Flips,
-  share link texts) says what you hand over, "→", then what you get:
+  stronger one. Every trade shown outside the trade table (cheaper cart,
+  route stops and copied route, navigation, map, Flips, share link texts)
+  says what you hand over, "→", then what you get:
   `describeTradeLine()`/`formatTradeLine()` (`trade-line.ts`, `times` for a
   stop's totals) and `tradeLineTemplate()` (`rendering/trade-line-view.ts`:
-  give muted, get bold). The trade table keeps its columns (# Item | # Cost:
+  give muted, get bold). The cart and shared cart lines are shopping lines
+  instead: what you buy (bold) on the left, its price (the give side,
+  muted) on the right, under the product on a phone (ADR-041).
+  The trade table keeps its columns (# Item | # Cost:
   a search result sorted by item), and texts that mirror the search fields
   (Buying ← Paying: recent-search pills, the results map title) follow the
   fields, not a trade. Sentences and adverts keep the words players use

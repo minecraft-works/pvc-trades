@@ -206,12 +206,14 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   anatomy (shop button as the main part, cost as figures); shared footer
   summary and primary button; 460px like Flips at first, 560px since the
   width review (see Width).
-- **Cart tab**: tall; 480px; remove leads each line; the line's title is
-  the trade, give → get ("8× Diamond block → **1728× Emerald block**", the
-  bought item bold with its enchantments, the give side muted; it read
-  "1728× Emerald block" over "← 8× Diamond block · shop", right to left,
-  until the trade line rule in AGENTS.md) over its meta (the shop); the shared
-  stepper (− disabled at 0). The ITEMS / TOTAL COST boxes stay in the body:
+- **Cart tab**: tall; 480px; remove leads each line; the line is a
+  shopping line: what you buy bold with its enchantments ("**1× Elytra**
+  Mending · Unb III") over its meta (the shop), the price as the figures on
+  the right ("16× Diamond block", muted, with "32× … in all" under it when
+  bought more than once), then the shared stepper (− disabled at 0). On a
+  phone the item takes the top line and the price the line under it. It
+  read "1728× Emerald block" over "← 8× Diamond block · shop", right to
+  left, then give → get as a trade line (ADR-041). The ITEMS / TOTAL COST boxes stay in the body:
   they are lists that can be long, and the footer has to stay one compact
   line (Clear Cart left, Start Navigation right on the Route tab).
 - **Route tab**: each stop is a row: the button that marks it collected
@@ -234,8 +236,8 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   from `favorites.css` (overlays) to `favorites-dialog.css` (dialogs), and
   the add button follows `--dialog-control`, as tall as its field.
 - **Shared cart**: what the link holds is the subtitle ("Shared Cart  3
-  trades"); rows in the anatomy (the trade give → get over its shop, as in
-  the cart) with the number of times as the figure;
+  trades"); rows in the anatomy (what you buy over its shop, the price
+  with "×3" under it as the figures, as in the cart);
   Cancel, Add to cart and Replace / Import in the footer, the main choice
   last and full width on a phone; as wide as the cart.
 - **Cheaper cart** (in the Cart tab): Review, hide, Swap and Swap all use
