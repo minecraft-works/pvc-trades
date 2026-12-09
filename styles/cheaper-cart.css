@@ -1,6 +1,6 @@
 ﻿/* ============================================================================
    Cheaper cart (ADR-041): one line at the top of the cart dialog's Cart tab
-   ("Save 40 % on 1 item", Review, Ã—) and, on Review, one row per item like
+   ("Save 40 % on 1 item", Review, ×) and, on Review, one row per item like
    the bulk buy dialog's: the item, its cost now (struck) and suggested, with
    a chip. Its controls are the shared ones (dialog.css), sized by the
    pointer: 44px on a touch screen. The cart is cart-and-route.css.
