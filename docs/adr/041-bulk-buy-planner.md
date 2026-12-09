@@ -388,14 +388,18 @@ later became shopping lists instead (below).
 
 A cart line is a shopping line, as in a shop's basket: what you buy on the
 left, bold in the text colour with its enchantment badge ("**1× Elytra**
-Mending · Unb III"), the shop muted under it, the price on the right
-(muted, regular: "16× Diamond block"; once you buy it more than once, the
-total under it, "32× Diamond block in all"), then the stepper for how many
-times. On a phone the price has no room for a column: what you buy takes
-the top line, the price the next one and the shop the last, beside the
-stepper. The price stays per purchase, as the shop lists the trade and as
-the stepper counts it; the ITEMS / TOTAL COST boxes under the lines add
-them up. The shared cart's rows read the same, with "×3" under the price.
+Mending · Unb III"), the shop muted under it (it tells otherwise identical
+lines apart and says where to go), the price of one purchase on the right
+(muted, regular: "16× Diamond block"), then the stepper for how many
+times. The lines and the totals share one grid (`.cart-sheet`, CSS
+subgrid), so the prices form one column on the product's line, and the
+totals sit under a rule in the same columns: ITEMS under what you buy,
+TOTAL COST under the prices (they were two boxes side by side). A line
+has no total of its own: the stepper says how many, the totals add up.
+On a phone the price has no room for a column: what you buy takes the top
+line, the price the next one and the shop the last, beside the stepper,
+and the totals are two columns under the rule. The shared cart's rows
+read the same, with "×3" under the price.
 The cart lines first read "1728× Emerald block / ← 8× Diamond block ·
 Spring Cleaning" (right to left), then as a trade line, give → get ("16×
 Diamond block → **1× Elytra**"); that read as an exchange, not as

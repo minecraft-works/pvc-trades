@@ -73,19 +73,15 @@ export function createCartDialogHandler(): CartDialogHandler {
         const line = describeTradeLine(trade);
         const item = line.get;
         // Remove leads the row, as the ★ does on the watchlist: far from +, and undone from its toast.
-        // A shopping line: what you buy on the left, its price on the right (per purchase, and
-        // in all once you buy it more than once), then the stepper with how many times
-        const total = quantity > 1 ? describeTradeLine(trade, { times: quantity }).give : undefined;
+        // A shopping line: what you buy on the left, the price of one purchase in a column on the
+        // right, then the stepper with how many times; the totals under the lines add them up
         render(html`
             <button type="button" class="icon-button icon-button--danger dialog-row-lead remove-btn" aria-label="Remove ${item} from cart" title="Remove from cart" @click=${onRemove}>${icon('trash')}</button>
             <span class="dialog-row-main">
                 <span class="dialog-row-title"><strong class="trade-get">${line.get}</strong>${getEnchantBadge(trade.enchantments)}</span>
                 ${shopName ? html`<span class="dialog-row-meta"><span class="cart-item-shop">${shopName}</span></span>` : nothing}
             </span>
-            <span class="dialog-row-figures cart-item-price" title=${total ? `${line.give} each, ${total} in all` : `${line.give} each`}>
-                <span class="dialog-row-figure">${line.give}</span>
-                ${total ? html`<span class="dialog-row-meta">${total} in all</span>` : nothing}
-            </span>
+            <span class="cart-item-price" title="${line.give} each">${line.give}</span>
             <span class="dialog-stepper" role="group" aria-label="Quantity of ${item}">
                 <button type="button" class="dialog-stepper-button qty-btn qty-minus" aria-label="Decrease quantity" ?disabled=${quantity === 0} @click=${onMinus}>${icon('minus')}</button>
                 <span class="dialog-stepper-value qty-display">${quantity}</span>

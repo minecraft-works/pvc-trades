@@ -15,11 +15,64 @@
     display: none;
 }
 
-/* A trade, in the shared row (dialog.css), read as a shopping line: remove
-   first, what you buy (bold) over the shop, its price on the right, then the
-   quantity stepper (how many times) */
+/* The cart reads as a shopping list: the lines and, under a rule, their
+   totals share one grid, so the prices form one column and the totals sit
+   under what they add up. Columns: remove, what you buy (over the shop),
+   the price of one purchase, the stepper (how many times) */
+.cart-sheet {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) fit-content(45%) auto;
+    gap: 2px 12px;
+}
+
+.cart-sheet > #cart-items {
+    display: contents;
+}
+
+.cart-sheet .cart-empty {
+    grid-column: 1 / -1;
+}
+
+.cart-item {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    grid-template-rows: auto auto;
+    align-content: center;
+    gap: 0 normal;
+}
+
 .cart-item.zero-quantity {
     opacity: 0.5;
+}
+
+.cart-item > .dialog-row-lead {
+    grid-area: 1 / 1 / 3;
+    align-self: center;
+}
+
+.cart-item .dialog-row-main {
+    display: contents;
+}
+
+.cart-item .dialog-row-title {
+    grid-area: 1 / 2;
+    align-self: baseline;
+}
+
+.cart-item .dialog-row-main > .dialog-row-meta {
+    grid-area: 2 / 2;
+}
+
+.cart-item-price {
+    grid-area: 1 / 3;
+    align-self: baseline;
+    color: var(--color-text-muted);
+}
+
+.cart-item .dialog-stepper {
+    grid-area: 1 / 4 / 3;
+    align-self: center;
 }
 
 /* The enchantments after the name tell otherwise identical lines apart, so
@@ -33,27 +86,60 @@
     white-space: nowrap;
 }
 
-/* The price: what one purchase costs, and under it what they all cost */
-.cart-item-price {
+/* The shared cart's price, as the cart's, with the number of times under it */
+.cart-import-price {
     max-width: 40%;
 }
 
-.cart-item-price .dialog-row-figure {
+.cart-import-price .dialog-row-figure {
     color: var(--color-text-muted);
     font-weight: 400;
-    overflow-wrap: normal;
 }
 
-.cart-item-price .dialog-row-meta {
-    white-space: normal;
+.cart-item .item-enchants {
+    margin-left: 6px;
+    font-weight: 400;
+}
+
+/* The totals, under a rule: what you get under what you buy, what you pay
+   under the prices */
+.cart-lists {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    margin-top: 8px;
+    padding: 8px 4px 4px 0;
+    border-top: 1px solid var(--color-border);
+}
+
+.cart-list-items {
+    grid-column: 2;
+}
+
+.cart-list-costs {
+    grid-column: 3;
+}
+
+.cart-list-section ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cart-list-section li {
+    padding: 1px 0;
 }
 
 /* A phone has no room for a price column: what you buy takes the whole top
    line, the price goes under it and the shop under the price, next to the
-   stepper */
+   stepper; the totals are two columns under the rule */
 @media (width <= 600px) {
+    .cart-sheet {
+        display: flex;
+        flex-direction: column;
+    }
+
     .cart-item {
-        display: grid;
         grid-template:
             "lead title title" auto
             "lead price stepper" auto
@@ -66,11 +152,7 @@
         white-space: normal;
     }
 
-    .cart-item .dialog-row-main {
-        display: contents;
-    }
-
-    .cart-item .dialog-row-lead {
+    .cart-item > .dialog-row-lead {
         grid-area: lead;
     }
 
@@ -87,52 +169,20 @@
     }
 
     .cart-item-price {
-        flex-flow: row wrap;
         grid-area: price;
-        align-items: baseline;
-        column-gap: 4px;
-        max-width: none;
-        text-align: left;
-    }
-
-    .cart-item-price .dialog-row-figure {
         font-size: 0.8rem;
     }
 
-    .cart-item-price .dialog-row-meta::before {
-        content: "\00B7\00A0";
+    /* Under what you buy: past the remove button and its gap */
+    .cart-lists {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        padding-left: calc(2px + var(--dialog-control-small) + 8px);
     }
-}
 
-.cart-item .item-enchants {
-    margin-left: 6px;
-    font-weight: 400;
-}
-
-
-/* The shopping list: what you get and what you pay, side by side */
-.cart-lists {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    margin-top: 12px;
-}
-
-.cart-list-section {
-    padding: 8px 10px;
-    background: var(--color-bg);
-    border-radius: 6px;
-}
-
-.cart-list-section ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.cart-list-section li {
-    padding: 1px 0;
-    font-size: 0.8rem;
+    .cart-list-section {
+        grid-column: auto;
+    }
 }
 
 /* Tab panels; the tabs are .dialog-tab */

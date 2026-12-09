@@ -82,7 +82,10 @@ async function leadingAction(row: Locator): Promise<{ readonly offset: number; r
         const main = element.querySelector(':scope > .dialog-row-main');
         if (!lead || !main) { return { offset: Number.NaN, leads: false }; }
         const leadBox = lead.getBoundingClientRect();
-        return { offset: leadBox.left - element.getBoundingClientRect().left, leads: element.firstElementChild === lead && leadBox.right <= main.getBoundingClientRect().left };
+        // A main part laid out in its row's grid (display: contents) has no box of its own: its parts do
+        const parts = main.getClientRects().length > 0 ? [main] : [...main.children];
+        const mainLeft = Math.min(...parts.map(part => part.getBoundingClientRect().left));
+        return { offset: leadBox.left - element.getBoundingClientRect().left, leads: element.firstElementChild === lead && leadBox.right <= mainLeft };
     });
 }
 
