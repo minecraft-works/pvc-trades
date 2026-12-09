@@ -85,6 +85,7 @@ src/
 ├── identical-trades.ts  Pure: merges the trades a shop lists twice, when the feed fully describes them (ADR-045)
 ├── trade-key.ts         Pure: getTradeKey(), the stable identity of a trade
 ├── trade-cost.ts        Pure: cost parts and text
+├── trade-line.ts        Pure: a trade as one line, give → get (drawn by rendering/trade-line-view.ts)
 ├── trade-share.ts       Pure: coordinates, chat sentence, advert text for selected trades
 ├── wiki-link.ts         Pure: Minecraft Wiki links, and the items of a trade the row menu lists (shulker contents)
 ├── types.ts             Types and Valibot schemas
@@ -195,6 +196,17 @@ Rules:
   - Text is 0.85rem, secondary text 0.75–0.8rem. Controls get line icons
     from `icon()` (`rendering/icons.ts`), not emoji.
 - Tell the user something with `showToast()` (`rendering/toast.ts`).
+- A trade line reads give → get (left to right); the get side is the
+  stronger one. Every trade shown outside the trade table (cart, shared
+  cart, cheaper cart, route stops and copied route, navigation, map, Flips,
+  share link texts) says what you hand over, "→", then what you get:
+  `describeTradeLine()`/`formatTradeLine()` (`trade-line.ts`, `times` for a
+  stop's totals) and `tradeLineTemplate()` (`rendering/trade-line-view.ts`:
+  give muted, get bold). The trade table keeps its columns (# Item | # Cost:
+  a search result sorted by item), and texts that mirror the search fields
+  (Buying ← Paying: recent-search pills, the results map title) follow the
+  fields, not a trade. Sentences and adverts keep the words players use
+  ("Ann sells 1 Diamond for 9 Emerald", `trade-share.ts`).
 - The help dialog explains every column, symbol, row action, search syntax
   and shortcut, at a glance: tabs (Table, Search, Keys), each a legend of
   rows (shared `.dialog-row` strips, 44px on touch): the caption (at most ~5

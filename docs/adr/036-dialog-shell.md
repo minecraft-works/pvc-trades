@@ -74,7 +74,10 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   - **Flips 640px** (was 460): a step such as "Buy 1,728 Emerald block
     “Nestor's Emeralds” at Spring Cleaning" wrapped, and its total and the
     card's profit took lines of their own. At 640 each step and its total
-    share one line (`tests/layout-dialog-family.spec.ts` checks it).
+    share one line (`tests/layout-dialog-family.spec.ts` checks it). Since
+    the steps read give → get ("8 Diamond block → 1,728 Emerald block
+    “Nestor's Emeralds” at Spring Cleaning", ADR-044) there is no total
+    column; the width keeps a step and its shop on one line.
   - **Buy / Sell in bulk 560px** (was 460): the item chips hold each
     variant's name and enchantments, which tell the variants apart; at 460
     most were cut off. Its shop rows read fine at any width, so not 640.
@@ -203,14 +206,18 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   anatomy (shop button as the main part, cost as figures); shared footer
   summary and primary button; 460px like Flips at first, 560px since the
   width review (see Width).
-- **Cart tab**: tall; 480px; remove leads each line; the line's title
-  (amount, name, enchantments) over its meta (← cost · shop); the shared
+- **Cart tab**: tall; 480px; remove leads each line; the line's title is
+  the trade, give → get ("8× Diamond block → **1728× Emerald block**", the
+  bought item bold with its enchantments, the give side muted; it read
+  "1728× Emerald block" over "← 8× Diamond block · shop", right to left,
+  until the trade line rule in AGENTS.md) over its meta (the shop); the shared
   stepper (− disabled at 0). The ITEMS / TOTAL COST boxes stay in the body:
   they are lists that can be long, and the footer has to stay one compact
   line (Clear Cart left, Start Navigation right on the Route tab).
 - **Route tab**: each stop is a row: the button that marks it collected
   leads it (a ring, a check once collected, filled for the next stop while
-  navigating; it was a 12px dot), what to get there over the shop is the
+  navigating; it was a 12px dot), what to hand over and get there in all
+  (give → get) over the shop is the
   main part (shows it on the map), the overworld over the Nether
   coordinates are the figures, and the distance line shares that column.
   Shared copy buttons and player name field, no boxes around them.
@@ -227,7 +234,8 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   from `favorites.css` (overlays) to `favorites-dialog.css` (dialogs), and
   the add button follows `--dialog-control`, as tall as its field.
 - **Shared cart**: what the link holds is the subtitle ("Shared Cart  3
-  trades"); rows in the anatomy with the number of times as the figure;
+  trades"); rows in the anatomy (the trade give → get over its shop, as in
+  the cart) with the number of times as the figure;
   Cancel, Add to cart and Replace / Import in the footer, the main choice
   last and full width on a phone; as wide as the cart.
 - **Cheaper cart** (in the Cart tab): Review, hide, Swap and Swap all use
