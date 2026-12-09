@@ -73,10 +73,38 @@ function rowTemplate(item: HelpItem, id: string): TemplateResult {
  * @returns The section
  */
 function sectionTemplate(group: HelpGroup, id: string): TemplateResult {
-    return html`<section class="help-section" aria-labelledby=${id}>
+    return html`<section class="help-section ${group.layout === 'row' ? 'help-section--row' : ''}" aria-labelledby=${id}>
         <h3 id=${id} class="dialog-section-title">${pointerText(group.title)}</h3>
         <ul class="dialog-rows help-list">${group.items.map((item, index) => rowTemplate(item, `${id}-more-${String(index)}`))}</ul>
     </section>`;
+}
+
+/**
+ * A column of the trade row figure: the table's column header, the cell, and the caption under it, the longer
+ * story its tooltip (the figure is only shown to a mouse)
+ * @param item - Help item
+ * @returns The column
+ */
+function figureCellTemplate(item: HelpItem): TemplateResult {
+    const more = item.more === undefined ? undefined : mouseText(item.more);
+    const story = more === undefined ? nothing : html`<span class="visually-hidden">. ${more}</span>`;
+    return html`<div class="help-cell ${more === undefined ? '' : 'help-cell--more'}" title=${more ?? nothing}>
+        <span class="help-cell-heading">${item.heading ?? ''}</span>
+        <span class="help-sample help-cell-sample">${sampleTemplate(item)}</span>
+        <span class="help-cell-caption">${item.caption}${story}</span>
+    </div>`;
+}
+
+/**
+ * A `row` group as the table draws a row, across the panel: shown instead of its list on a desktop (help-dialog.css)
+ * @param group - Help group with the `row` layout
+ * @returns The figure
+ */
+function rowFigureTemplate(group: HelpGroup): TemplateResult {
+    return html`<figure class="help-row-figure">
+        <figcaption class="dialog-section-title">${pointerText(group.title)}</figcaption>
+        <div class="help-row">${group.items.map(item => figureCellTemplate(item))}</div>
+    </figure>`;
 }
 
 /**
@@ -91,7 +119,9 @@ function panelTemplate(tab: HelpTab, first: boolean): TemplateResult {
         section += 1;
         return sectionTemplate(group, `help-${tab.id}-${String(section)}`);
     })}</div>`);
+    const figures = tab.columns.flat().filter(group => group.layout === 'row').map(group => rowFigureTemplate(group));
     return html`<div id="help-panel-${tab.id}" class="dialog-body help-panel" role="tabpanel" aria-labelledby="help-tab-${tab.id}" tabindex="0" ?hidden=${!first} ?autofocus=${first}>
+        ${figures}
         <div class="help-columns">${columns}</div>
         ${tab.note === undefined ? nothing : html`<p class="dialog-hint help-note">${tab.note}</p>`}
     </div>`;
