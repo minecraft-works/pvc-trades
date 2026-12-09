@@ -427,12 +427,15 @@ posts `open-search` with a `?flips=1` URL, which opens the Flips dialog
   statements, a timeout and retries with backoff for transient failures, and a
   time and size bound on the feed download: ADR-029 §3). It also
   records the in-stock trades that appeared or went, keyed like the rows
-  (`scripts/history/trade-seen.ts`, ADR-034), before the snapshot row. Before
-  the migrations ran it ends with a notice instead of failing.
+  (`scripts/history/trade-seen.ts`, ADR-034), and the shop deals for the game
+  mod (`scripts/history/shop-deals.ts`, ADR-046), before the snapshot row.
+  Before the migrations ran it ends with a notice instead of failing.
 - **Worker** `workers/history`: read-only `GET /history?item=&currency=&days=`,
   `GET /trends` (every pair that moved at least 3 % since the previous
-  hourly snapshot, and over the last 24 hours and 7 days, `trends.ts`) and `GET /new-trades` (trades that appeared
-  in the 24 hours up to the latest snapshot, `new-trades.ts`), cached at the edge (Workers Caching) and in the browser (ETag per
+  hourly snapshot, and over the last 24 hours and 7 days, `trends.ts`), `GET /new-trades` (trades that appeared
+  in the 24 hours up to the latest snapshot, `new-trades.ts`) and `GET /shop-deals` (every shop's tradable
+  offers with their Deal % for the game mod, the stored JSON served unparsed, `shop-deals.ts`,
+  [shop-deals.md](shop-deals.md)), cached at the edge (Workers Caching) and in the browser (ETag per
   snapshot); an hourly Cron (:40) prunes points older than two years, the pairs that vanished before then and trades
   gone for 30 days (in its 03:xx
   UTC run) and, with the `GITHUB_DISPATCH_TOKEN` secret, starts the snapshot
