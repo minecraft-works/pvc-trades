@@ -150,14 +150,14 @@ Rules:
   patterns in `styles/dialog.css` and `styles/dialog-controls.css` (ADR-036;
   checklist: `.github/skills/dialog-design/SKILL.md`), so all dialogs are one
   family; a dialog's own stylesheet only adds what is its own:
-  - Frame: `<dialog class="app-dialog">` with `--dialog-width`; its
+  - Frame: `<dialog class="app-dialog">`; its
     stylesheet is imported into the `dialogs` layer (from a later layer its
-    rules would beat the shared touch sizes). Two widths on a desktop,
-    set in dialog.css: a list dialog is 900px (`--dialog-width-list`, the
-    help's two columns fit), a form or detail dialog 440px (`--dialog-width-form`); a phone
-    always gets the screen's width. A list dialog (cart, bulk,
+    rules would beat the shared touch sizes). One width for every dialog,
+    set once in dialog.css (`--dialog-width`, 900px: the help's two columns
+    fit); a narrower screen, a phone too, gets its width less 20px. Don't
+    set a width of your own. A list dialog (cart, bulk,
     flips, watchlist, rates) and the help (its tabs must not resize it) add
-    `.app-dialog--tall`, which gives the list width and the full height
+    `.app-dialog--tall`, which gives it the full height
     (body scrolls, header and footer fixed); a form or detail dialog stays
     content-sized.
   - Header: `.dialog-header` with one line `.dialog-title` (what it is:

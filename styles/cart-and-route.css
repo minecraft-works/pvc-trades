@@ -460,11 +460,7 @@
     font-size: 0.8rem;
 }
 
-/* Opening a shared cart (src/cart/cart-import-dialog.ts): the cart's lines,
-   so the list width, though it is content-sized */
-#cart-import-dialog {
-    --dialog-width: var(--dialog-width-list);
-}
+/* Opening a shared cart (src/cart/cart-import-dialog.ts) */
 
 .cart-import-item {
     padding-right: 10px;

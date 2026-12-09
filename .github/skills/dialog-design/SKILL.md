@@ -18,12 +18,10 @@ the checklist.
    scrolling part other than `.dialog-body` gets `overscroll-behavior: contain`.
 2. **Frame**: `<dialog class="app-dialog">`. A list (rows that come and
    go) adds `.app-dialog--tall`, as does a long dialog whose tabs must not
-   resize it (help); a form or detail dialog stays content-sized. **Two
-   widths, so the family looks alike on a desktop**: `.app-dialog--tall`
-   is 900px (`--dialog-width-list`: the help's two columns fit), any other dialog 440px
-   (`--dialog-width-form`), both in dialog.css. Don't set a width of your
-   own; a content-sized dialog that shows list rows (the shared cart) uses
-   `var(--dialog-width-list)`. A phone always gets the screen's width
+   resize it (help); a form or detail dialog stays content-sized. **One
+   width, so the family looks alike**: every dialog is 900px on a desktop
+   (`--dialog-width` on `.app-dialog`: the help's two columns fit). Don't
+   set a width of your own. A narrower screen, a phone too, gets its width
    (`min(--dialog-width, 100vw - 20px)` in dialog.css).
 3. **Header**: one line. `.dialog-title` says what it is; context goes in a
    muted `.dialog-subtitle` inside the title (same line). Header actions
