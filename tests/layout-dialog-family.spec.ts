@@ -130,7 +130,7 @@ test.describe('Dialog family', () => {
             await page.keyboard.press('Escape');
             await expect(dialog).toBeHidden();
         }
-        expect(new Set(widths.values()), JSON.stringify(Object.fromEntries(widths))).toEqual(new Set([640]));
+        expect(new Set(widths.values()), JSON.stringify(Object.fromEntries(widths))).toEqual(new Set([900]));
     });
 
     test('a tabbed dialog\'s title and tabs share the header\'s line: the cart and the help', async ({ page }) => {

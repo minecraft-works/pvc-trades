@@ -6,13 +6,13 @@
    left, primary action right), as compact as the trade table on a desktop
    and 44px touch targets on a touch screen (pointer: coarse).
    Two widths on a desktop, so the family looks alike: a list dialog adds
-   .app-dialog--tall and is as wide as Flips and as tall as the screen
-   allows; a form or detail dialog is narrower. A phone gets the screen's
-   width either way. The map dialogs have their own.
+   .app-dialog--tall and is wide (the help's two columns of legend fit) and
+   as tall as the screen allows; a form or detail dialog is narrower. A
+   phone gets the screen's width either way. The map dialogs have their own.
    ============================================================================ */
 
 .app-dialog {
-    --dialog-width-list: 640px;
+    --dialog-width-list: 900px;
     --dialog-width-form: 440px;
     --dialog-width: var(--dialog-width-form);
     --dialog-max-height: min(84dvh, 760px);
