@@ -1,7 +1,7 @@
 /* Exchange rates and Flips dialogs (frame, header, rows and segmented control
    in dialog.css and dialog-controls.css). Flips is wider on a desktop: its
-   steps ("Buy 1,728 Emerald block “Nestor's Emeralds” at Spring Cleaning"
-   and the total) read on one line there (ADR-036 content-driven width). */
+   steps ("8 Diamond block → 1,728 Emerald block “Nestor's Emeralds” at
+   Spring Cleaning") read on one line there (ADR-036 content-driven width). */
 #rates-dialog {
     --dialog-width: 460px;
 }

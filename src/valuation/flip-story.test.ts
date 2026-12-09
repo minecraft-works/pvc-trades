@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { processTrade } from '../library.js';
 import { blockConversionsStore } from '../stores/index.js';
 import type { Trade } from '../types.js';
-import { describeFlip, formatFlipProfit } from './flip-story.js';
+import { describeFlip, formatFlipProfit, formatFlipStep } from './flip-story.js';
 import { findFlips, type Flip } from './flips.js';
 
 interface Offer {
@@ -52,15 +52,18 @@ describe('describeFlip', () => {
 
         expect(story).toMatchObject({
             item: 'Emerald block',
-            buy: { action: 'Buy 1,728 Emerald block', shop: 'ORES', shopTitle: 'ORES by ORES owner', pay: { amount: 7, unit: 'Diamond block' } },
-            sell: { action: 'Sell them', shop: 'Money Talks', get: { amount: 12, unit: 'Diamond block' } },
+            buy: { give: { amount: 7, unit: 'Diamond block' }, get: { amount: 1728, unit: 'Emerald block' }, shop: 'ORES', shopTitle: 'ORES by ORES owner' },
+            sell: { give: { amount: 1728, unit: 'Emerald block' }, get: { amount: 12, unit: 'Diamond block' }, shop: 'Money Talks' },
             profit: { amount: 5, unit: 'Diamond block', percent: 71, estimated: false },
             leftover: undefined,
             note: undefined,
         });
-        // The shop's own lots stay in the tooltip
-        expect(story.buy.detail).toBe('1 × 1,728 Emerald block for 7 Diamond block');
-        expect(story.sell.detail).toBe('108 × 16 Emerald block for 1 Diamond');
+        // Each step reads give → get, left to right
+        expect(formatFlipStep(story.buy)).toBe('7 Diamond block → 1,728 Emerald block');
+        expect(formatFlipStep(story.sell)).toBe('1,728 Emerald block → 12 Diamond block');
+        // The shop's own lots stay in the tooltip, give → get too
+        expect(story.buy.detail).toBe('7 Diamond block → 1,728 Emerald block, once');
+        expect(story.sell.detail).toBe('16 Emerald block → 1 Diamond, 108 times');
         expect(formatFlipProfit(story)).toBe('+5 Diamond block');
     });
 
@@ -70,11 +73,9 @@ describe('describeFlip', () => {
         const buysForDiamonds = makeTrade({ shop: 'Creeper Farm', x: 300, gives: [12, 'DIAMOND'], takes: [64, 'GUNPOWDER'], stock: 5 });
         const story = describeFlip(onlyFlip([sellsForBlocks, buysForDiamonds]));
 
-        expect(story).toMatchObject({
-            buy: { action: 'Buy 320 Gunpowder', pay: { amount: 45, unit: 'Diamond' } },
-            sell: { action: 'Sell them', get: { amount: 60, unit: 'Diamond' } },
-            profit: { amount: 15, unit: 'Diamond', percent: 33, estimated: false },
-        });
+        expect(formatFlipStep(story.buy)).toBe('45 Diamond → 320 Gunpowder');
+        expect(formatFlipStep(story.sell)).toBe('320 Gunpowder → 60 Diamond');
+        expect(story.profit).toMatchObject({ amount: 15, unit: 'Diamond', percent: 33, estimated: false });
         expect(formatFlipProfit(story)).toBe('+15 Diamond');
     });
 
@@ -84,12 +85,10 @@ describe('describeFlip', () => {
         const buysTwo = makeTrade({ shop: 'Smithy', x: 50, gives: [1, 'EMERALD'], takes: [2, 'IRON_INGOT'], stock: 2 });
         const story = describeFlip(onlyFlip([sellsFive, buysTwo]));
 
-        expect(story).toMatchObject({
-            buy: { action: 'Buy 5 Iron ingot', pay: { amount: 1, unit: 'Emerald' } },
-            sell: { action: 'Sell 4 Iron ingot', get: { amount: 2, unit: 'Emerald' }, detail: '2 × 2 Iron ingot for 1 Emerald' },
-            leftover: { amount: 1, unit: 'Iron ingot' },
-            profit: { amount: 1, unit: 'Emerald', percent: 150 },
-        });
+        expect(formatFlipStep(story.buy)).toBe('1 Emerald → 5 Iron ingot');
+        expect(formatFlipStep(story.sell)).toBe('4 Iron ingot → 2 Emerald');
+        expect(story.sell.detail).toBe('2 Iron ingot → 1 Emerald, 2 times');
+        expect(story).toMatchObject({ leftover: { amount: 1, unit: 'Iron ingot' }, profit: { amount: 1, unit: 'Emerald', percent: 150 } });
     });
 
     test('keeps each side in its own currency and marks the profit ≈ when the currencies differ', () => {
@@ -108,7 +107,7 @@ describe('describeFlip', () => {
         const story = describeFlip(flip);
 
         expect(story).toMatchObject({
-            buy: { pay: { amount: 1, unit: 'Emerald block' } },
+            buy: { give: { amount: 1, unit: 'Emerald block' } },
             sell: { get: { amount: 2, unit: 'Diamond' } },
             profit: { amount: 1, unit: 'Emerald block', estimated: true },
         });

@@ -1,8 +1,9 @@
 /**
  * Body of the Flips dialog: profitable buy-here, sell-there round trips, each
  * card told as one trip (valuation/flip-story.ts): the profit and "+ Cart"
- * first, then buy N of the item at shop A for a total, sell them at shop B
- * for a total, all money in one unit. The same deal at several pairs of
+ * first, then two steps that read give → get ("7 Diamond block → 1,728
+ * Emerald block at ORES", "1,728 Emerald block → 12 Diamond block at Money
+ * Talks"), all money in one unit. The same deal at several pairs of
  * places is one card (valuation/flip-groups.ts) with a "×3" and the nearest
  * pair. The alert's bell is in the header (flip-alert-toggle.ts).
  *
@@ -12,6 +13,7 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { replaceContent } from '../rendering/render.js';
+import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import type { Trade } from '../types.js';
 import { type FlipGroup, groupFlips } from '../valuation/flip-groups.js';
 import { type FlipStep, formatFlipAmount, formatFlipProfit } from '../valuation/flip-story.js';
@@ -58,8 +60,6 @@ function itemExtras(trade: Trade): TemplateResult {
 interface StepOptions {
     /** The step of the story */
     readonly step: FlipStep;
-    /** Total paid or received, e.g. "− 7 Diamond block" */
-    readonly total: string;
     /** Which leg, for the shop link's click handler */
     readonly leg: 'buy' | 'sell';
     /** Flip index, for the click handler */
@@ -69,17 +69,21 @@ interface StepOptions {
 }
 
 /**
- * One step of the trip: what to do where, and the money it moves. The
- * shop's own lot ("108 × 16 Emerald block for 1 Diamond") is in the tooltip.
- * @param options - The step, its total, leg and flip index, and the item's extras
+ * One step of the trip, give → get, then the shop: the amounts are in the
+ * flow, so there is no money column (the profit heads the card). The
+ * shop's own lot ("16 Emerald block → 1 Diamond, 108 times") is in the
+ * tooltip. The shop stays on the step's line when it fits, else it wraps
+ * under it whole.
+ * @param options - The step, its leg and flip index, and the item's extras
  * @returns Step template
  */
 function buildStep(options: StepOptions): TemplateResult {
-    const { step, total, leg, index, extras } = options;
+    const { step, leg, index, extras } = options;
+    const line = { give: formatFlipAmount(step.give), get: formatFlipAmount(step.get) };
     return html`<li class="flip-step">
         <span class="flip-step-no" aria-hidden="true">${leg === 'buy' ? '1' : '2'}</span>
-        <span class="flip-step-text">${step.action}${extras ?? nothing} at <button type="button" class="flip-shop" data-flip="${index}" data-leg="${leg}" title="${step.shopTitle} · show on map">${step.shop}</button></span>
-        <span class="flip-step-money flip-step-money--${leg}" title="The shop's trade: ${step.detail}">${total}</span>
+        <span class="flip-step-text"><span class="flip-step-trade" title="The shop's trade: ${step.detail}">${tradeLineTemplate(line, extras ?? nothing)}</span>
+            <span class="flip-step-shop">at <button type="button" class="flip-shop" data-flip="${index}" data-leg="${leg}" title="${step.shopTitle} · show on map">${step.shop}</button></span></span>
     </li>`;
 }
 
@@ -105,8 +109,8 @@ function buildCard(group: FlipGroup, index: number, inCart: boolean): TemplateRe
                 ?disabled=${inCart}>${inCart ? '✓ In cart' : '+ Cart'}</button>
         </div>
         <ol class="flip-steps">
-            ${buildStep({ index, step: story.buy, total: `− ${formatFlipAmount(story.buy.pay)}`, leg: 'buy', extras: itemExtras(flip.buy.trade) })}
-            ${buildStep({ index, step: story.sell, total: `+ ${formatFlipAmount(story.sell.get)}`, leg: 'sell' })}
+            ${buildStep({ index, step: story.buy, leg: 'buy', extras: itemExtras(flip.buy.trade) })}
+            ${buildStep({ index, step: story.sell, leg: 'sell' })}
         </ol>
         ${story.note === undefined ? nothing : html`<p class="flip-note" title="${story.note}">≈ Paid and paid out in different currencies</p>`}
         <p class="flip-meta">${meta.join(' · ')}</p>
