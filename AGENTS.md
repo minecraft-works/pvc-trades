@@ -152,13 +152,14 @@ Rules:
   family; a dialog's own stylesheet only adds what is its own:
   - Frame: `<dialog class="app-dialog">` with `--dialog-width`; its
     stylesheet is imported into the `dialogs` layer (from a later layer its
-    rules would beat the shared touch sizes). The width follows the
-    content: 400–480px, up to 640px for a list whose rows would wrap or cut
-    at that width on a desktop (Flips 640, bulk 560); a phone always gets
-    the screen's width. A list dialog (cart, bulk,
+    rules would beat the shared touch sizes). Two widths on a desktop,
+    set in dialog.css: a list dialog is 640px (`--dialog-width-list`, as
+    Flips), a form or detail dialog 440px (`--dialog-width-form`); a phone
+    always gets the screen's width. A list dialog (cart, bulk,
     flips, watchlist, rates) and the help (its tabs must not resize it) add
-    `.app-dialog--tall` and take the full height (body scrolls, header and
-    footer fixed); a form or detail dialog stays content-sized.
+    `.app-dialog--tall`, which gives the list width and the full height
+    (body scrolls, header and footer fixed); a form or detail dialog stays
+    content-sized.
   - Header: `.dialog-header` with one line `.dialog-title` (what it is:
     "Buy in bulk"), any context as a muted `.dialog-subtitle` inside it on
     the same line ("Elytra Mending · Unb III"), header actions (Share, the

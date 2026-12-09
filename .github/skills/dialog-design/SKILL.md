@@ -16,15 +16,15 @@ the checklist.
 1. **Open** it with `openDialog()`; never `showModal()`. Popups contain
    their scroll; the page is locked while a modal is open (dialog.css): a
    scrolling part other than `.dialog-body` gets `overscroll-behavior: contain`.
-2. **Frame**: `<dialog class="app-dialog">` with `--dialog-width` in its own
-   stylesheet. A list (rows that come and go) adds `.app-dialog--tall`, as
-   does a long dialog whose tabs must not resize it (help); a form or
-   detail dialog stays content-sized. **Width follows the content**:
-   400–480px by default; a list whose rows would wrap or cut needlessly at
-   that width on a desktop may be wider, up to 640px (Flips 640: each step
-   and its shop on one line; bulk 560: the variant chips' enchantments).
-   Measure with real data before widening. A phone always gets the screen's
-   width (`min(--dialog-width, 100vw - 20px)` in dialog.css).
+2. **Frame**: `<dialog class="app-dialog">`. A list (rows that come and
+   go) adds `.app-dialog--tall`, as does a long dialog whose tabs must not
+   resize it (help); a form or detail dialog stays content-sized. **Two
+   widths, so the family looks alike on a desktop**: `.app-dialog--tall`
+   is 640px (`--dialog-width-list`, as Flips), any other dialog 440px
+   (`--dialog-width-form`), both in dialog.css. Don't set a width of your
+   own; a content-sized dialog that shows list rows (the shared cart) uses
+   `var(--dialog-width-list)`. A phone always gets the screen's width
+   (`min(--dialog-width, 100vw - 20px)` in dialog.css).
 3. **Header**: one line. `.dialog-title` says what it is; context goes in a
    muted `.dialog-subtitle` inside the title (same line). Header actions
    before `.dialog-close` (Share; a switch such as the Flips alert's bell is

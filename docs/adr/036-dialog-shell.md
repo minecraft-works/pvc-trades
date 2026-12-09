@@ -85,6 +85,17 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
     rows (a line's amount, name and stepper; a currency and its worth; a
     watched item and its two icons) fit on one line already; wider would
     only move the figures away from their names.
+- **Two widths** (replaces the content-driven widths above). Side by side,
+  the list dialogs at five widths (400 to 640px, help 900) looked like
+  different apps, and the product owner found the cart narrow next to
+  Flips. Every list dialog (`.app-dialog--tall`: cart, Flips, bulk, rates,
+  watchlist, help) is now 640px (`--dialog-width-list`), and so is the
+  shared cart, which shows the cart's lines; a form or detail dialog
+  (item details, sync) is 440px (`--dialog-width-form`). Both are set
+  once in dialog.css, and no dialog sets its own. In the cart the prices
+  then sit in a column by the stepper, like a receipt; help gets its one
+  column legend (two columns need a panel of 640px). Checked by
+  `tests/layout-dialog-family.spec.ts`.
 - **Header actions** sit before the ✕: a button with a label (the cart's
   Share), or an icon switch (the Flips alert's bell: `.icon-button` as
   large as the ✕, `aria-pressed`, the state in its tooltip and a toast to
@@ -205,8 +216,8 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   item chips wrap; shared stepper and segmented control; rows in the
   anatomy (shop button as the main part, cost as figures); shared footer
   summary and primary button; 460px like Flips at first, 560px since the
-  width review (see Width).
-- **Cart tab**: tall; 480px; remove leads each line; the line is a
+  width review, 640px with the other lists (see Two widths).
+- **Cart tab**: tall; 640px (480px until the two widths); remove leads each line; the line is a
   shopping line: what you buy bold with its enchantments ("**1× Elytra**
   Mending · Unb III") over its meta (the shop), the price of one purchase
   on the right ("16× Diamond block", muted), then the shared stepper (−
@@ -241,7 +252,7 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   trades"); rows in the anatomy (what you buy over its shop, the price
   with "×3" under it as the figures, as in the cart);
   Cancel, Add to cart and Replace / Import in the footer, the main choice
-  last and full width on a phone; as wide as the cart.
+  last and full width on a phone; as wide as the cart (the list width).
 - **Cheaper cart** (in the Cart tab): Review, hide, Swap and Swap all use
   the shared sizes instead of a fixed 44px.
 - **Item details**: "What you get" or "What you pay" as the subtitle.

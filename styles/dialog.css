@@ -5,12 +5,16 @@
    control), stepper, segmented control, chips, buttons and footer (summary
    left, primary action right), as compact as the trade table on a desktop
    and 44px touch targets on a touch screen (pointer: coarse).
-   A dialog sets its width with --dialog-width; a list dialog adds
-   .app-dialog--tall to take the full height. The map dialogs have their own.
+   Two widths on a desktop, so the family looks alike: a list dialog adds
+   .app-dialog--tall and is as wide as Flips and as tall as the screen
+   allows; a form or detail dialog is narrower. A phone gets the screen's
+   width either way. The map dialogs have their own.
    ============================================================================ */
 
 .app-dialog {
-    --dialog-width: 420px;
+    --dialog-width-list: 640px;
+    --dialog-width-form: 440px;
+    --dialog-width: var(--dialog-width-form);
     --dialog-max-height: min(84dvh, 760px);
 
     /* Buttons, steppers, segments, chips and fields; icon buttons and the
@@ -46,10 +50,12 @@
     }
 }
 
-/* A list (cart, bulk plan, flips, watchlist, rates) takes all the height
-   there is, whatever it holds: the body scrolls between a fixed header and
-   footer, and the dialog never resizes as rows come and go */
+/* A list (cart, bulk plan, flips, watchlist, rates, help) takes all the
+   height there is, whatever it holds: the body scrolls between a fixed
+   header and footer, and the dialog never resizes as rows come and go */
 .app-dialog--tall {
+    --dialog-width: var(--dialog-width-list);
+
     height: var(--dialog-max-height);
 }
 

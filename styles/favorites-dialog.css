@@ -4,10 +4,6 @@
    (44px on a touch screen) apply and only the watchlist's own rules are here.
    ============================================================================ */
 
-#favorites-dialog {
-    --dialog-width: 400px;
-}
-
 .favorites-empty {
     padding: 12px 8px 4px;
     text-align: center;
