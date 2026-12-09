@@ -31,7 +31,12 @@ the checklist.
    an `.icon-button` with `aria-pressed`, its state in the tooltip, and a
    toast to confirm, never a line of text in the body). The `.dialog-body` has `tabindex="-1" autofocus`
    (a dialog that asks for a decision puts `autofocus` on its main button).
-   **Tabbed dialogs use the shared tab slide + swipe**: `.dialog-tabs` of
+   **Tabbed dialogs put their tabs on the header's line**, right after
+   the title ("Shopping  Cart · Route  [Share] ✕", "Help  Table · Search ·
+   Keys  ✕"): `.dialog-tabs` inside `.dialog-header`, the selected tab's
+   underline on the header's border (dialog.css); a header action that
+   would not fit on a phone shows only its icon (the cart's Share).
+   **They use the shared tab slide + swipe**: `.dialog-tabs` of
    `.dialog-tab` (`role="tab"`, `aria-selected`, `aria-controls`), the
    dialog's own code selects them, and its lazy code calls
    `attachTabSlide({ tablist, host })` (`dialogs/tab-swipe.ts`, by

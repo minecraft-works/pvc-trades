@@ -105,15 +105,15 @@
 
     <dialog id="cart-dialog" class="app-dialog app-dialog--tall" aria-labelledby="cart-title">
         <header class="dialog-header">
-            <h2 id="cart-title" class="dialog-title">Shopping Cart</h2>
-            <button id="share-cart" type="button" class="dialog-button share-cart-btn" title="Share this cart as a link" aria-label="Share cart"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5l3-3M7.5 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M8.5 11.5l-1 1A2.5 2.5 0 0 1 4 9l1-1"/></svg>Share</button>
+            <h2 id="cart-title" class="dialog-title">Shopping</h2>
+            <div class="dialog-tabs cart-tabs" role="tablist" aria-label="Cart view">
+                <button id="tab-cart" type="button" class="dialog-tab cart-tab active" data-tab="cart" role="tab" aria-selected="true" aria-controls="tab-content-cart">Cart</button>
+                <button id="tab-navigate" type="button" class="dialog-tab cart-tab" data-tab="navigate" role="tab" aria-selected="false" aria-controls="tab-content-navigate" tabindex="-1">Route</button>
+            </div>
+            <button id="share-cart" type="button" class="dialog-button share-cart-btn" title="Share this cart as a link" aria-label="Share cart"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5l3-3M7.5 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M8.5 11.5l-1 1A2.5 2.5 0 0 1 4 9l1-1"/></svg><span class="share-cart-label">Share</span></button>
             <button id="close-cart" type="button" class="dialog-close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
         </header>
         <input id="share-cart-url" class="dialog-input share-cart-url" type="text" readonly hidden aria-label="Cart link, copy it to share">
-        <div class="dialog-tabs cart-tabs" role="tablist" aria-label="Cart view">
-            <button id="tab-cart" type="button" class="dialog-tab cart-tab active" data-tab="cart" role="tab" aria-selected="true" aria-controls="tab-content-cart">Cart</button>
-            <button id="tab-navigate" type="button" class="dialog-tab cart-tab" data-tab="navigate" role="tab" aria-selected="false" aria-controls="tab-content-navigate" tabindex="-1">Route</button>
-        </div>
         <div class="dialog-body cart-content" tabindex="-1" autofocus>
             <div id="tab-content-cart" class="tab-content active" role="tabpanel" aria-labelledby="tab-cart">
                 <div class="cart-sheet">
@@ -190,9 +190,11 @@
     <dialog id="help-dialog" class="app-dialog app-dialog--tall" aria-labelledby="help-title">
         <header class="dialog-header">
             <h2 id="help-title" class="dialog-title">Help</h2>
+            <!-- Its tabs: dialogs/help-dialog.ts -->
+            <div id="help-tabs" class="dialog-tabs" role="tablist" aria-label="Help topics"></div>
             <button id="close-help" type="button" class="dialog-close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
         </header>
-        <!-- Tabs and their panels: dialogs/help-dialog.ts -->
+        <!-- The tabs' panels: dialogs/help-dialog.ts -->
         <div id="help-content" class="help-content"></div>
     </dialog>
 

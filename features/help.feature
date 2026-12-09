@@ -35,6 +35,8 @@ Feature: Help and legend
   @help
   Scenario: The arrow keys move between the tabs, and the help opens again on the last one
     When I open the help from the keyboard
+    # Back from the body: the ✕, then the tabs, in the header's order
+    And I press "Shift+Tab"
     And I press "Shift+Tab"
     Then the "Table" help tab should be focused
     When I press "ArrowRight"

@@ -261,6 +261,26 @@ dialog:modal {
     outline-offset: -2px;
 }
 
+/* Tabs on the header's line, after the title ("Shopping  Cart  Route"):
+   one line instead of two. They reach the frame's top and the header's
+   border, so the selected tab's underline sits on that border */
+.dialog-header:has(> .dialog-tabs) > .dialog-title {
+    flex: none;
+}
+
+.dialog-header > .dialog-tabs {
+    flex: 1 1 auto;
+    align-self: stretch;
+    min-width: 0;
+    margin: -8px 0 -9px;
+    padding: 0;
+    border-bottom: none;
+}
+
+.dialog-header > .dialog-tabs > .dialog-tab {
+    margin-bottom: 0;
+}
+
 /* Tabbed dialogs slide between their tabs and follow a finger
    (dialogs/tab-swipe.ts): the holder of the panels clips them while they
    slide; it and the panels (the help's scroll themselves) leave vertical

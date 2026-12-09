@@ -164,7 +164,10 @@ Rules:
     "Buy in bulk"), any context as a muted `.dialog-subtitle` inside it on
     the same line ("Elytra Mending · Unb III"), header actions (Share, the
     Flips alert's bell: an `.icon-button` with `aria-pressed`), `.dialog-close`.
-    Then `.dialog-tabs`/`.dialog-tab` (`aria-selected`) and a scrolling
+    Tabs (`.dialog-tabs`/`.dialog-tab`, `aria-selected`) go in the header
+    too, right after the title, so title and tabs are one line ("Shopping
+    Cart · Route", "Help Table · Search · Keys"); on a phone the cart's
+    Share is its icon to make room. Then a scrolling
     `.dialog-body` with `tabindex="-1" autofocus` (it takes the focus on
     opening, not the ✕).
   - Tabbed dialogs use the shared tab slide + swipe: the dialog's lazy code
