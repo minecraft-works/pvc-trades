@@ -208,12 +208,14 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   width review (see Width).
 - **Cart tab**: tall; 480px; remove leads each line; the line is a
   shopping line: what you buy bold with its enchantments ("**1× Elytra**
-  Mending · Unb III") over its meta (the shop), the price as the figures on
-  the right ("16× Diamond block", muted, with "32× … in all" under it when
-  bought more than once), then the shared stepper (− disabled at 0). On a
-  phone the item takes the top line and the price the line under it. It
-  read "1728× Emerald block" over "← 8× Diamond block · shop", right to
-  left, then give → get as a trade line (ADR-041). The ITEMS / TOTAL COST boxes stay in the body:
+  Mending · Unb III") over its meta (the shop), the price of one purchase
+  on the right ("16× Diamond block", muted), then the shared stepper (−
+  disabled at 0). Lines and totals share one grid, so the prices are one
+  column and the totals sit under a rule in the same columns (ITEMS under
+  the products, TOTAL COST under the prices); on a phone the item takes
+  the top line and the price the line under it. It read "1728× Emerald
+  block" over "← 8× Diamond block · shop", right to left, then give → get
+  as a trade line, with the totals in two boxes (ADR-041). The totals stay in the body:
   they are lists that can be long, and the footer has to stay one compact
   line (Clear Cart left, Start Navigation right on the Route tab).
 - **Route tab**: each stop is a row: the button that marks it collected

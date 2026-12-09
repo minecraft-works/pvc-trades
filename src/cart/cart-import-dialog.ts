@@ -60,7 +60,7 @@ function tradeLine(item: SharedTrade, note: TemplateResult | typeof nothing): Te
                 ${shop ? html`<span class="dialog-row-meta cart-import-shop">${shop}</span>` : nothing}
                 ${note}
             </span>
-            <span class="dialog-row-figures cart-item-price">
+            <span class="dialog-row-figures cart-import-price">
                 <span class="dialog-row-figure">${line.give}</span>
                 <span class="dialog-row-meta cart-import-qty">×${quantity}</span>
             </span>

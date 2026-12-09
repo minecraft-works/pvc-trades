@@ -50,8 +50,10 @@ the checklist.
    ("8× Diamond block → **1728× Emerald block**" · Spring Cleaning).
    **A shopping line (cart, shared cart) puts the product left and the
    price right**: what you buy bold with its badge over the shop, the
-   price (the give side, muted) as the figures, then the stepper; on a
-   phone the price goes on the line under the product.
+   price (the give side, muted), then the stepper; in the cart the prices
+   form one column and the totals sit under a rule in the same columns
+   (one grid, `.cart-sheet`); on a phone the price goes on the line under
+   the product.
 5. **Controls**: `.dialog-stepper`, `.dialog-segmented`/`.dialog-segment`,
    `.dialog-chips`/`.dialog-chip` (they wrap; never a scrolling box),
    `.dialog-button` (`--primary`, `--danger`), `.icon-button`,
