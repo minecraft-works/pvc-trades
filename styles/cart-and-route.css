@@ -1,9 +1,5 @@
 /* Cart dialog (frame, header, tabs and footer in dialog.css): the cart's
    trades, the shopping list and the route */
-#cart-dialog {
-    --dialog-width: 480px;
-}
-
 .cart-empty {
     padding: 16px;
     text-align: center;
@@ -450,9 +446,10 @@
     font-size: 0.8rem;
 }
 
-/* Opening a shared cart (src/cart/cart-import-dialog.ts) */
+/* Opening a shared cart (src/cart/cart-import-dialog.ts): the cart's lines,
+   so the list width, though it is content-sized */
 #cart-import-dialog {
-    --dialog-width: 480px;
+    --dialog-width: var(--dialog-width-list);
 }
 
 .cart-import-item {

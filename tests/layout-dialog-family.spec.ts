@@ -97,16 +97,19 @@ test.describe('Dialog family', () => {
         await showAllTrades(page);
     });
 
-    test('the list dialogs all take the full height, like Flips', async ({ page }) => {
+    test('the list dialogs all take the full height and width, like Flips', async ({ page }) => {
+        const widths = new Map<string, number>();
         for (const { name, selector, open } of LIST_DIALOGS) {
             await open(page);
             const dialog = page.locator(selector);
             await expect(dialog).toBeVisible();
             await expect(dialog).toHaveClass(/\bapp-dialog--tall\b/);
             await expect.poll(async () => heightShare(dialog), { message: name }).toBeCloseTo(1, 2);
+            widths.set(name, await dialog.evaluate(element => Math.round(element.getBoundingClientRect().width)));
             await page.keyboard.press('Escape');
             await expect(dialog).toBeHidden();
         }
+        expect(new Set(widths.values()), JSON.stringify(Object.fromEntries(widths))).toEqual(new Set([640]));
     });
 
     test('a row\'s own action leads it: the cart, the watchlist and the route alike', async ({ page }) => {
