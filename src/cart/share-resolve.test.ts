@@ -211,8 +211,8 @@ describe('mergeCarts', () => {
 });
 
 describe('describeKey', () => {
-    test('shows the result, the cost and where', () => {
-        expect(describeKey(elytraKey)).toBe('Elytra ← Diamond at 100, 64, -200');
+    test('shows the cost, then the result (give → get), and where', () => {
+        expect(describeKey(elytraKey)).toBe('Diamond → Elytra at 100, 64, -200');
     });
 
     test('shows what it can of a key without a place', () => {
@@ -220,7 +220,7 @@ describe('describeKey', () => {
     });
 
     test('leaves out amounts and the hash of custom items', () => {
-        expect(describeKey('1,2,3,overworld,Book,Emerald|1:4#k2x9f1')).toBe('Book ← Emerald at 1, 2, 3');
+        expect(describeKey('1,2,3,overworld,Book,Emerald|1:4#k2x9f1')).toBe('Emerald → Book at 1, 2, 3');
     });
 });
 

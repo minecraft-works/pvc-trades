@@ -10,21 +10,24 @@ Feature: Flip finder
     Then I should see 1 flip
     And the Flips dialog should only hold the cards, without explanations
     And the flip's first line should read "+10 Emerald +100% + Cart"
-    And step 1 of the flip should read "Buy 160 Iron ingot at Iron Mine" with "− 10 Emerald"
-    And step 2 of the flip should read "Sell them at Smithy" with "+ 20 Emerald"
+    And step 1 of the flip should read "10 Emerald → 160 Iron ingot at Iron Mine"
+    And step 2 of the flip should read "160 Iron ingot → 20 Emerald at Smithy"
+    And step 1 of the flip should stress what you get, "160 Iron ingot"
+    And step 2 of the flip should stress what you get, "20 Emerald"
     And the flip's distance should read "300 blocks apart"
     When I add the flip to the cart
     Then the cart badge should show 30
     And the cart should list the shops "Iron Mine" and "Smithy"
 
   @flips
-  Scenario: Step 1 names the item as the table does, with the name the seller gave it
+  Scenario: Each step reads give → get, step 1 naming the item as the table does
     Given the app is loaded with a flip in a named shulker of emerald blocks
     When I open the Flips dialog
     Then I should see 1 flip
     And the flip's first line should read "+4 Diamond block +50% + Cart"
-    And step 1 of the flip should read "Buy 1,728 Emerald block “Nestor's Emeralds” at Spring Cleaning" with "− 8 Diamond block"
-    And step 2 of the flip should read "Sell them at Money Talks" with "+ 12 Diamond block"
+    And step 1 of the flip should read "8 Diamond block → 1,728 Emerald block “Nestor's Emeralds” at Spring Cleaning"
+    And step 2 of the flip should read "1,728 Emerald block → 12 Diamond block at Money Talks"
+    And step 2 of the flip should show the shop's trade "16 Emerald block → 1 Diamond, 108 times" in its tooltip
 
   @flips
   Scenario: The same flip at three pairs of shops is one card, and "+ Cart" adds the nearest pair

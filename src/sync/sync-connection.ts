@@ -56,7 +56,7 @@ export interface SyncConnection {
  * The WebSocket URL of an account
  * @param baseUrl - The Worker's URL
  * @param accountId - Account id
- * @returns `wss://â€¦/ws?a=<account id>`
+ * @returns `wss://…/ws?a=<account id>`
  */
 function socketUrl(baseUrl: string, accountId: string): string {
     const url = new URL('ws', baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`);

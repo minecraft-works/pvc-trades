@@ -98,10 +98,15 @@ Constraints:
    ×108"): the player had to multiply, and convert Diamond into Diamond
    block,    to see what they gain. Now a card reads: the profit ("+5 Diamond block",
    with a muted "+71%" and any "×3") and "+ Cart" on its first line, then
-   two numbered steps, "Buy 1,728 Emerald block “Nestor's Emeralds” at
-   Spring Cleaning … − 8 Diamond block" and "Sell them at Money Talks …
-   + 12 Diamond block", then a muted line with the distance (and any
-   leftover the sell trade's whole lots cannot take). Step 1 names the item
+   two numbered steps that read **give → get**, left to right in the order
+   the trip happens: "8 Diamond block → 1,728 Emerald block “Nestor's
+   Emeralds” at Spring Cleaning" and "1,728 Emerald block → 12 Diamond
+   block at Money Talks", then a muted line with the distance (and any
+   leftover the sell trade's whole lots cannot take). (They used to read
+   "Buy 1,728 Emerald block at Spring Cleaning … − 8 Diamond block" and
+   "Sell them at Money Talks … + 12 Diamond block": what you get came
+   first and what you gave sat in a money column on the right, so a step
+   was read right to left.) Step 1 names the item
    as the table does: its name, the name the seller gave it and the
    enchantment badge. The card used to start with the item as a title
    ("Emerald block “Nestor's Emeralds”") beside the profit, which step 1
@@ -112,30 +117,37 @@ Constraints:
    on a phone. (The distance on the first line with "+ Cart" in a row of
    its own was tried: a row taller per card, and the distance wrapped under
    the profit on a phone.) Rules:
+   - Each step is a trade line (`trade-line.ts`, AGENTS.md): what you hand
+     over, "→", what you get, the get side in bold and the give side muted,
+     so the eye lands on the result; then "at Shop", muted, on the same
+     line when it fits, else wrapped under the step whole. There is no
+     money column any more: the amounts are in the flow, and the profit,
+     the only total worth comparing between cards, heads the card. A
+     right-aligned total would repeat a number the line already says.
    - Quantities are what one trip moves (the trade uses `findFlips` chose,
-     within stock), in the unit each shop trades. "Sell them" when the sell
-     shop takes exactly what was bought, else "Sell 4 Iron ingot".
+     within stock), in the unit each shop trades. Step 2 gives what the
+     sell shop takes ("4 Iron ingot → 2 Emerald" when 5 were bought: the
+     leftover is named in the muted line).
    - All money on a card is in one unit: the currency's block (block
      conversions, reversible ones only) when the money paid, the money
      received and the profit are all whole numbers of blocks, else the base
-     item ("− 48 Diamond … + 66 Diamond", never 5⅓ Diamond block). The
+     item ("48 Diamond → … → 66 Diamond", never 5⅓ Diamond block). The
      conversion is exact: amounts are counted in base units and only shown
      in blocks when they divide evenly.
    - A flip paid in one currency and paid out in another (the finder only
      pairs one currency today, so this is defensive) shows each side in its
      own currency, the profit as "≈ +…" and a muted line whose tooltip says
      why.
-   - The shop's own lot and how often it is used ("108 × 16 Emerald block
-     for 1 Diamond") is the total's tooltip. Shop names stay text links to
-     the shop on the map.
+   - The shop's own lot and how often it is used ("16 Emerald block → 1
+     Diamond, 108 times") is the step's tooltip. Shop names stay text links
+     to the shop on the map.
    - The alert names a flip by its item and profit
      (`formatFlipProfit(describeFlip(flip))`), so both use the same unit;
      the card has no title, so the alert keeps the item name its step 1
      gives.
-   On a narrow card (a phone) each total goes under its step (a container
-   query), so the step text keeps its width. On a desktop the dialog is
-   640px wide (ADR-036, content-driven width), so a step and its total
-   share one line.
+   On a desktop the dialog is 640px wide (ADR-036, content-driven width),
+   so a step and its shop share one line; on a phone the shop wraps under
+   the step.
 8. **The same deal at several pairs of places is one card**
    (`valuation/flip-groups.ts`, pure: `groupFlips()`). One owner often runs
    several shops of the same name ("Wood", "Sell Wood"), so the list showed

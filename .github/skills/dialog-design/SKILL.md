@@ -21,8 +21,8 @@ the checklist.
    does a long dialog whose tabs must not resize it (help); a form or
    detail dialog stays content-sized. **Width follows the content**:
    400–480px by default; a list whose rows would wrap or cut needlessly at
-   that width on a desktop may be wider, up to 640px (Flips 640: its steps
-   and totals on one line; bulk 560: the variant chips' enchantments).
+   that width on a desktop may be wider, up to 640px (Flips 640: each step
+   and its shop on one line; bulk 560: the variant chips' enchantments).
    Measure with real data before widening. A phone always gets the screen's
    width (`min(--dialog-width, 100vw - 20px)` in dialog.css).
 3. **Header**: one line. `.dialog-title` says what it is; context goes in a
@@ -42,6 +42,12 @@ the checklist.
    [trailing control]. Remove (`.icon-button--danger`), ★ or a stop's
    collected toggle leads the row. A tappable row or main part is a
    `button.dialog-row` / `button.dialog-row-main` (touch height in dialog.css).
+   **A trade line reads give → get (left to right); the get side is the
+   stronger one**: `describeTradeLine()` (`trade-line.ts`) drawn by
+   `tradeLineTemplate()` (`rendering/trade-line-view.ts`): the give side
+   muted and regular, "→", the get side bold in the text colour, its
+   enchantment badge after it, the shop muted after or under it
+   ("8× Diamond block → **1728× Emerald block**" · Spring Cleaning).
 5. **Controls**: `.dialog-stepper`, `.dialog-segmented`/`.dialog-segment`,
    `.dialog-chips`/`.dialog-chip` (they wrap; never a scrolling box),
    `.dialog-button` (`--primary`, `--danger`), `.icon-button`,
@@ -69,15 +75,17 @@ the checklist.
 - The map, navigation and results map dialogs keep their own round,
   full-map layout.
 - Flips keeps its cards: each tells one trip, the profit and "+ Cart"
-  first, then two numbered steps (what to buy where, the item named as in
-  the table, then where to sell it) with their totals on the right, which a
+  first, then two numbered steps that are trade lines (give → get, the
+  item named as in the table, then "at Shop"; no money column: the amounts
+  are in the flow), which a
   single row cannot do; the same deal at several pairs of places is
   one card with a muted "×3" chip (ADR-044). No item title row and no
   explanatory text: the steps say it all. Its shop names, like the wiki
   links in Item Details, are text links inside the content, not 44px
   targets (WCAG 2.5.8's inline exception); every button is.
-- The cheaper cart's review rows keep their grid (the item over its
-  current and suggested shops, costs in columns); its controls are shared.
+- The cheaper cart's review rows keep their grid (the item, what you get,
+  over what you give now and suggested in a column, then the shops); its
+  controls are shared.
 - The cart's ITEMS / TOTAL COST lists stay in the body: they can be long,
   and the footer stays one compact line.
 - The shared cart has no ✕: it asks for a decision, so Cancel is in its

@@ -1,6 +1,6 @@
 ﻿/* ============================================================================
    Cheaper cart (ADR-041): one line at the top of the cart dialog's Cart tab
-   ("Save 40 % on 1 item", Review, Ã—) and, on Review, one row per item like
+   ("Save 40 % on 1 item", Review, ×) and, on Review, one row per item like
    the bulk buy dialog's: the item, its cost now (struck) and suggested, with
    a chip. Its controls are the shared ones (dialog.css), sized by the
    pointer: 44px on a touch screen. The cart is cart-and-route.css.
@@ -103,11 +103,12 @@
     white-space: nowrap;
 }
 
-/* Shop, cost and chip line up in columns across both lines */
+/* What you give (now struck, suggested), then the shop and the chip, in
+   columns across both lines: the costs compare at a glance, give first */
 .cheaper-swap-lines {
     display: grid;
     grid-area: 2 / 1;
-    grid-template-columns: minmax(4em, 1fr) auto auto;
+    grid-template-columns: auto minmax(4em, 1fr) auto;
     column-gap: 8px;
     row-gap: 1px;
     min-width: 0;
@@ -139,8 +140,11 @@
     white-space: nowrap;
 }
 
+.cheaper-swap-new .cheaper-swap-shop {
+    color: var(--color-text-muted);
+}
+
 .cheaper-swap-cost {
-    text-align: right;
     font-variant-numeric: tabular-nums;
 }
 

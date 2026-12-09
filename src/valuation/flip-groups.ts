@@ -11,7 +11,7 @@
  */
 
 import type { Trade } from '../types.js';
-import { describeFlip, type FlipStory, formatFlipAmount } from './flip-story.js';
+import { describeFlip, type FlipStory, formatFlipAmount, formatFlipStep } from './flip-story.js';
 import type { Flip } from './flips.js';
 
 /** Flips with the same story at different places: one card */
@@ -73,10 +73,8 @@ function getGroupKey(flip: Flip, story: FlipStory): string {
         flip.item,
         flip.currency,
         story.item,
-        story.buy.action,
-        formatFlipAmount(story.buy.pay),
-        story.sell.action,
-        formatFlipAmount(story.sell.get),
+        formatFlipStep(story.buy),
+        formatFlipStep(story.sell),
         formatFlipAmount(story.profit),
         String(story.profit.percent),
         String(story.profit.estimated),

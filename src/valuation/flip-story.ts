@@ -1,17 +1,19 @@
 /**
  * Flip Story
  *
- * A flip told as one trip (ADR-044): buy this many at one shop for a total,
- * sell them at another for a total, keep the difference. Money is counted in
- * one unit per card: the block of the currency when every total is a whole
- * number of blocks ("7 → 12 Diamond block"), otherwise the base item, so the
- * player never converts Diamond into Diamond block in their head.
+ * A flip told as one trip (ADR-044), each step give → get: hand over the
+ * money at one shop for this many of the item, hand those over at another
+ * for more money, keep the difference. Money is counted in one unit per
+ * card: the block of the currency when every total is a whole number of
+ * blocks ("7 → 12 Diamond block"), otherwise the base item, so the player
+ * never converts Diamond into Diamond block in their head.
  *
  * @module valuation/flip-story
  */
 
 import { currencyDisplayName, getResultTitle } from '../formatting.js';
 import { getCostParts } from '../trade-cost.js';
+import { joinTradeLine } from '../trade-line.js';
 import type { Trade } from '../types.js';
 import type { Flip, FlipLeg } from './flips.js';
 import { getBlockOf } from './rate-presentation.js';
@@ -22,17 +24,17 @@ export interface FlipAmount {
     readonly unit: string;
 }
 
-/** One shop visit of the trip */
+/** One shop visit of the trip, told give → get */
 export interface FlipStep {
-    /** e.g. "Buy 1,728 Emerald block", "Sell them" */
-    readonly action: string;
-    /** Items handed over or received in this visit, in the unit the shop trades */
-    readonly qty: FlipAmount;
+    /** What you hand over: the money on step 1, the items on step 2 (in the unit the shop trades them) */
+    readonly give: FlipAmount;
+    /** What you get: the items on step 1, the money on step 2 */
+    readonly get: FlipAmount;
     /** Shop name (owner or coordinates without one) */
     readonly shop: string;
     /** Shop with its owner, for a tooltip */
     readonly shopTitle: string;
-    /** The shop's own lot and how often it is used, e.g. "108 × 16 Emerald block for 1 Diamond" */
+    /** The shop's own lot and how often it is used, e.g. "16 Emerald block → 1 Diamond, 108 times" */
     readonly detail: string;
 }
 
@@ -40,10 +42,10 @@ export interface FlipStep {
 export interface FlipStory {
     /** Item bought and sold again, as the shop lists it */
     readonly item: string;
-    /** Step 1, with the total paid */
-    readonly buy: FlipStep & { readonly pay: FlipAmount };
-    /** Step 2, with the total received */
-    readonly sell: FlipStep & { readonly get: FlipAmount };
+    /** Step 1: the money in, the items out */
+    readonly buy: FlipStep;
+    /** Step 2: the items in, the money out */
+    readonly sell: FlipStep;
     /** Bought items that cannot be sold because the sell trade takes whole lots */
     readonly leftover: FlipAmount | undefined;
     readonly profit: FlipAmount & {
@@ -82,6 +84,15 @@ export function formatFlipAmount(amount: FlipAmount): string {
 }
 
 /**
+ * A step as one line, give → get
+ * @param step - The step's give and get
+ * @returns e.g. "7 Diamond block → 1,728 Emerald block"
+ */
+export function formatFlipStep(step: Pick<FlipStep, 'give' | 'get'>): string {
+    return joinTradeLine(formatFlipAmount(step.give), formatFlipAmount(step.get));
+}
+
+/**
  * The unit to count amounts of one currency in: its block when every amount
  * is a whole number of blocks, otherwise the base item
  * @param currency - Currency (valuation name, base unit)
@@ -103,22 +114,21 @@ function shopOf(trade: Readonly<Trade>): { readonly shop: string; readonly shopT
 }
 
 /**
- * What a leg's shop lists: the items and the money of one use
+ * What a leg's shop lists for one use, give → get: on either leg you hand
+ * over the trade's cost and get its result (money for items on step 1,
+ * items for money on step 2)
  * @param leg - Shop visit
- * @param side - Buy: the shop gives the item; sell: it gives the money
- * @returns Items and money of one use, as the shop lists them
+ * @returns What you give and get in one use, as the shop lists it
  */
-function listedLot(leg: FlipLeg, side: 'buy' | 'sell'): { readonly items: FlipAmount; readonly money: FlipAmount } {
+function listedLot(leg: FlipLeg): { readonly give: FlipAmount; readonly get: FlipAmount } {
     const { trade } = leg;
     const cost = getCostParts(trade)[0] ?? { amount: trade.item1.amount, name: trade.costName };
-    const result = { amount: trade.resultAmount, unit: getResultTitle(trade) };
-    const paid = { amount: cost.amount, unit: cost.name };
-    return side === 'buy' ? { items: result, money: paid } : { items: paid, money: result };
+    return { give: { amount: cost.amount, unit: cost.name }, get: { amount: trade.resultAmount, unit: getResultTitle(trade) } };
 }
 
-function lotDetail(leg: FlipLeg, side: 'buy' | 'sell'): string {
-    const { items, money } = listedLot(leg, side);
-    return `${formatFlipCount(leg.uses)} × ${formatFlipAmount(items)} for ${formatFlipAmount(money)}`;
+function lotDetail(leg: FlipLeg): string {
+    const uses = leg.uses === 1 ? 'once' : `${formatFlipCount(leg.uses)} times`;
+    return `${formatFlipStep(listedLot(leg))}, ${uses}`;
 }
 
 /**
@@ -153,11 +163,12 @@ function getMoney(flip: Flip): { readonly pay: FlipAmount; readonly get: FlipAmo
 }
 
 /**
- * Tell a flip as one trip: what to buy where and for how much in total, where
- * to sell it for how much, and the profit, all money in one unit (the
- * currency's block when every total is a whole number of blocks, else its base
- * item). A flip paid and paid out in different currencies keeps each side in
- * its own currency and marks the profit as an estimate.
+ * Tell a flip as one trip, each step give → get: hand over the money at one
+ * shop for this many of the item, hand those over at another for more
+ * money, and the profit, all money in one unit (the currency's block when
+ * every total is a whole number of blocks, else its base item). A flip paid
+ * and paid out in different currencies keeps each side in its own currency
+ * and marks the profit as an estimate.
  *
  * @param flip - Flip from findFlips
  * @returns The story the Flips card and the flip alert show
@@ -165,23 +176,21 @@ function getMoney(flip: Flip): { readonly pay: FlipAmount; readonly get: FlipAmo
  * @example
  * // ORES sells 1,728 Emerald block for 7 Diamond block; Money Talks pays 1 Diamond for 16 Emerald block
  * describeFlip(flip);
- * // buy:  { action: 'Buy 1,728 Emerald block', pay: { amount: 7, unit: 'Diamond block' } }
- * // sell: { action: 'Sell them', get: { amount: 12, unit: 'Diamond block' } }
+ * // buy:  { give: { amount: 7, unit: 'Diamond block' }, get: { amount: 1728, unit: 'Emerald block' } }
+ * // sell: { give: { amount: 1728, unit: 'Emerald block' }, get: { amount: 12, unit: 'Diamond block' } }
  * // profit: { amount: 5, unit: 'Diamond block', percent: 71, estimated: false }
  */
 export function describeFlip(flip: Flip): FlipStory {
-    const buyLot = listedLot(flip.buy, 'buy');
-    const sellLot = listedLot(flip.sell, 'sell');
-    const buyQty = { amount: flip.buy.uses * buyLot.items.amount, unit: buyLot.items.unit };
-    const sellQty = { amount: flip.sell.uses * sellLot.items.amount, unit: sellLot.items.unit };
-    const leftover = getLeftover(flip, buyQty);
-    const sellsAll = leftover === undefined && sellQty.unit.toLowerCase() === buyQty.unit.toLowerCase() && sellQty.amount === buyQty.amount;
+    const buyLot = listedLot(flip.buy);
+    const sellLot = listedLot(flip.sell);
+    const bought = { amount: flip.buy.uses * buyLot.get.amount, unit: buyLot.get.unit };
+    const sold = { amount: flip.sell.uses * sellLot.give.amount, unit: sellLot.give.unit };
     const money = getMoney(flip);
     return {
-        leftover,
+        leftover: getLeftover(flip, bought),
         item: getResultTitle(flip.buy.trade),
-        buy: { action: `Buy ${formatFlipAmount(buyQty)}`, qty: buyQty, ...shopOf(flip.buy.trade), pay: money.pay, detail: lotDetail(flip.buy, 'buy') },
-        sell: { action: sellsAll ? 'Sell them' : `Sell ${formatFlipAmount(sellQty)}`, qty: sellQty, ...shopOf(flip.sell.trade), get: money.get, detail: lotDetail(flip.sell, 'sell') },
+        buy: { give: money.pay, get: bought, ...shopOf(flip.buy.trade), detail: lotDetail(flip.buy) },
+        sell: { give: sold, get: money.get, ...shopOf(flip.sell.trade), detail: lotDetail(flip.sell) },
         profit: { ...money.profit, percent: Math.round(flip.margin * 100), estimated: money.estimated },
         note: money.estimated
             ? `Paid in ${currencyDisplayName(flip.buy.currency)}, paid out in ${currencyDisplayName(flip.sell.currency)}: the profit is ≈, at the exchange rate`

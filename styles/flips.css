@@ -34,11 +34,11 @@
     list-style: none;
 }
 
-/* A card tells one trip: the profit and "+ Cart", step 1 buy (the item named
-   as in the table), step 2 sell, then the distance. Money is in one unit per
-   card (valuation/flip-story.ts). */
+/* A card tells one trip: the profit and "+ Cart", then step 1 (the money →
+   the item, named as in the table) and step 2 (the item → more money), each
+   give → get with its shop after it, then the distance. Money is in one
+   unit per card (valuation/flip-story.ts). */
 .flip-card {
-    container: flip-card / inline-size;
     padding: 10px 12px;
     font-size: 0.85rem;
     background: var(--color-bg);
@@ -99,15 +99,13 @@
 
 .flip-step {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: "no text money";
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: baseline;
     gap: 2px 10px;
     line-height: 1.4;
 }
 
 .flip-step-no {
-    grid-area: no;
     display: inline-grid;
     place-items: center;
     width: 1.4rem;
@@ -119,31 +117,22 @@
     border-radius: 50%;
 }
 
-.flip-step-text {
-    grid-area: text;
+/* The step reads give → get (the shared .trade-* classes in dialog.css: the
+   get side stronger); the lot is in the trade's tooltip */
+.flip-step-trade {
+    cursor: help;
 }
 
-/* The item's label and enchantments read on in the sentence, as in the table */
+/* The item's label and enchantments read on after what you get, as in the table */
 .flip-step-text :is(.item-label, .item-enchants) {
     margin-left: 0;
 }
 
-.flip-step-money {
-    grid-area: money;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-    white-space: nowrap;
-}
-
-/* On a narrow card (a phone) the total goes under its step, still on the right */
-@container flip-card (width < 22rem) {
-    .flip-step {
-        grid-template-columns: auto minmax(0, 1fr);
-        grid-template-areas:
-            "no text"
-            ". money";
-    }
+/* "at Shop" follows the trade, muted; without room on the line it wraps under it whole */
+.flip-step-shop {
+    display: inline-block;
+    max-width: 100%;
+    color: var(--color-text-muted);
 }
 
 /* Shop names are text links inside the sentence (WCAG 2.5.8 inline exception, ADR-036) */
