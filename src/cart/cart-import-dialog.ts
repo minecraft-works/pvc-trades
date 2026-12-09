@@ -8,10 +8,10 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { openDialog } from '../dialogs/index.js';
-import { formatQuantity, getResultTitle } from '../formatting.js';
 import { getElement } from '../rendering/dom.js';
 import { replaceContent } from '../rendering/render.js';
-import { formatTradeCost } from '../trade-cost.js';
+import { tradeLineTemplate } from '../rendering/trade-line-view.js';
+import { describeTradeLine } from '../trade-line.js';
 import type { ChangedTrade, ResolvedShare, SharedTrade } from './share-resolve.js';
 import { describeKey, describeOldCost } from './share-resolve.js';
 
@@ -44,19 +44,20 @@ function summaryOf(options: CartImportOptions): string {
 }
 
 /**
- * A shared trade in the row anatomy: what you get over what it costs (and a
- * note), the number of times as the figure
+ * A shared trade in the row anatomy: one purchase as give → get over its
+ * shop (and a note), the number of times as the figure
  * @param item - Shared trade
- * @param note - Note under the cost, if any
+ * @param note - Note under the shop, if any
  * @returns Row
  */
 function tradeLine(item: SharedTrade, note: TemplateResult | typeof nothing): TemplateResult {
     const { trade, quantity } = item;
+    const shop = trade.shopName ?? trade.shopOwner;
     return html`
         <li class="dialog-row cart-import-item">
             <span class="dialog-row-main">
-                <span class="dialog-row-title">${formatQuantity(trade.resultAmount, getResultTitle(trade))}</span>
-                <span class="dialog-row-meta">← ${formatTradeCost(trade)}</span>
+                <span class="dialog-row-title trade-line">${tradeLineTemplate(describeTradeLine(trade))}</span>
+                ${shop ? html`<span class="dialog-row-meta cart-import-shop">${shop}</span>` : nothing}
                 ${note}
             </span>
             <span class="dialog-row-figures"><span class="dialog-row-figure cart-import-qty">×${quantity}</span></span>

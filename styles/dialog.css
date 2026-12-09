@@ -347,6 +347,23 @@ dialog:modal {
     font-variant-numeric: tabular-nums;
 }
 
+/* A trade line (rendering/trade-line-view.ts) reads give → get, left to
+   right; the get side is the stronger one, where the eye lands */
+.trade-give {
+    color: var(--color-text-muted);
+    font-weight: 400;
+}
+
+.trade-arrow {
+    color: var(--color-text-subtle);
+    font-weight: 400;
+}
+
+.trade-get {
+    color: var(--color-text);
+    font-weight: 600;
+}
+
 .dialog-row-figures {
     display: flex;
     flex: 0 1 auto;

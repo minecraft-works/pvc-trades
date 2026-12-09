@@ -3,8 +3,9 @@
  * Cart tab, one line when the same items can be had for clearly less, or
  * when some can't be bought in full any more: "Save 40 % on 1 item", with
  * Review and × (hide this suggestion). Review lists one row per item: its
- * name as the table shows it, its shops and cost now (struck) and
- * suggested, with a chip for the saving or the reason. One button makes the
+ * name as the table shows it (what you get), then what you give now
+ * (struck) and suggested, each before its shops, with a chip for the
+ * saving or the reason. One button makes the
  * swaps ("Swap 1 item", "Swap all 3 items"), and each row gets its own Swap
  * when there are several. A toast offers Undo, which restores the cart as
  * it was. The texts come from bulk/cheaper-cart-summary.ts.
@@ -96,12 +97,12 @@ function swapTemplate(swap: CartSwap, reference: string, index: number, actions:
             </p>
             <div class="cheaper-swap-lines">
                 <p class="cheaper-swap-line cheaper-swap-now">
-                    <span class="visually-hidden">Now: </span><span class="cheaper-swap-shop">${now.shops}</span>
-                    <span class="cheaper-swap-cost">${now.cost}</span>
+                    <span class="visually-hidden">Now: </span><span class="cheaper-swap-cost">${now.cost}</span>
+                    <span class="cheaper-swap-shop">${now.shops}</span>
                 </p>
                 <p class="cheaper-swap-line cheaper-swap-new">
-                    <span class="visually-hidden">Suggested: </span><span class="cheaper-swap-shop">${next.shops}</span>
-                    <span class="cheaper-swap-cost">${next.cost}</span>
+                    <span class="visually-hidden">Suggested: </span><span class="cheaper-swap-cost">${next.cost}</span>
+                    <span class="cheaper-swap-shop">${next.shops}</span>
                     <span class="cheaper-chip cheaper-chip--${chip.kind}" title=${chip.title}>${chip.text}</span>
                 </p>
             </div>

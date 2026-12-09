@@ -103,11 +103,12 @@
     white-space: nowrap;
 }
 
-/* Shop, cost and chip line up in columns across both lines */
+/* What you give (now struck, suggested), then the shop and the chip, in
+   columns across both lines: the costs compare at a glance, give first */
 .cheaper-swap-lines {
     display: grid;
     grid-area: 2 / 1;
-    grid-template-columns: minmax(4em, 1fr) auto auto;
+    grid-template-columns: auto minmax(4em, 1fr) auto;
     column-gap: 8px;
     row-gap: 1px;
     min-width: 0;
@@ -139,8 +140,11 @@
     white-space: nowrap;
 }
 
+.cheaper-swap-new .cheaper-swap-shop {
+    color: var(--color-text-muted);
+}
+
 .cheaper-swap-cost {
-    text-align: right;
     font-variant-numeric: tabular-nums;
 }
 

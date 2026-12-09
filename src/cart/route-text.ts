@@ -7,8 +7,8 @@
  */
 
 import { MINECRAFT_CHAT_MAX_LENGTH, WORLDS } from '../constants.js';
-import { formatQuantity, getResultTitle } from '../formatting.js';
 import { isNether } from '../map/worlds.js';
+import { formatTradeLine, type TradeLineTrade } from '../trade-line.js';
 import { describeLocation } from '../trade-share.js';
 import type { Trade } from '../types.js';
 
@@ -16,7 +16,7 @@ import type { Trade } from '../types.js';
 export interface RouteTextStop {
     /** How many times the trade is bought */
     readonly quantity: number;
-    readonly trade: Readonly<Pick<Trade, 'resultName' | 'resultTypeName' | 'resultLabel' | 'shopName' | 'shopOwner' | 'x' | 'y' | 'z' | 'world'>>;
+    readonly trade: TradeLineTrade & Readonly<Pick<Trade, 'shopName' | 'shopOwner' | 'x' | 'y' | 'z' | 'world'>>;
 }
 
 /** A route as one chat message */
@@ -31,16 +31,17 @@ const CHAT_PREFIX = 'Route: ';
 const CHAT_SEPARATOR = '; ';
 
 /**
- * A stop as the chat message names it, in the wording of the single-trade chat sentence
+ * A stop as the chat message names it: what to hand over and what it gets
+ * in all (give → get), in the wording of the single-trade chat sentence
  * @param stop - Route stop
  * @param number - Its place in the route, from 1
- * @returns e.g. "1) 2× Diamond from Valeria at 120, 64, -300"
+ * @returns e.g. "1) 2× Emerald → 2× Diamond from Valeria at 120, 64, -300"
  */
 function describeChatStop(stop: RouteTextStop, number: number): string {
     const { trade } = stop;
     const seller = trade.shopOwner ?? trade.shopName;
     const from = seller ? ` from ${seller}` : '';
-    return `${number}) ${formatQuantity(stop.quantity, getResultTitle(trade))}${from} at ${describeLocation(trade)}`;
+    return `${number}) ${formatTradeLine(trade, { times: stop.quantity })}${from} at ${describeLocation(trade)}`;
 }
 
 /**
@@ -62,7 +63,7 @@ function truncate(text: string, length: number): string {
  * @returns The message and how many stops it names
  * @example
  * formatRouteChat(stops).text
- * // "Route: 1) 1× Emerald from TestOwner at 100, 64, 200; 2) 1× Blaze Rod from Nether at 100, 64, 50 in the Nether"
+ * // "Route: 1) 1× Diamond → 1× Emerald from TestOwner at 100, 64, 200; 2) 3× Emerald → 3× Blaze Rod from Nether at 100, 64, 50 in the Nether"
  */
 export function formatRouteChat(stops: readonly RouteTextStop[], maxLength: number = MINECRAFT_CHAT_MAX_LENGTH): RouteChatMessage {
     if (stops.length === 0) { return { text: '', stopCount: 0 }; }
@@ -94,16 +95,17 @@ function describeStopCoordinates(trade: RouteTextStop['trade']): string {
 }
 
 /**
- * The route's coordinates, one numbered stop per line in route order
+ * The route's coordinates, one numbered stop per line in route order, each
+ * with what to hand over and what it gets in all (give → get)
  * @param stops - Stops in route order
- * @returns e.g. "1. 1× Elytra — enchant (xNightyy): -444 64 456 overworld (nether -55 57)"
+ * @returns e.g. "1. 12× Diamond block → 1× Elytra — enchant (xNightyy): -444 64 456 overworld (nether -55 57)"
  */
 export function formatRouteCoordinates(stops: readonly RouteTextStop[]): string {
     return stops.map((stop, index) => {
         const { shopName, shopOwner } = stop.trade;
         const shop = shopName && shopOwner ? `${shopName} (${shopOwner})` : shopName ?? shopOwner;
         const label = shop ? ` — ${shop}` : '';
-        return `${index + 1}. ${formatQuantity(stop.quantity, getResultTitle(stop.trade))}${label}: ${describeStopCoordinates(stop.trade)}`;
+        return `${index + 1}. ${formatTradeLine(stop.trade, { times: stop.quantity })}${label}: ${describeStopCoordinates(stop.trade)}`;
     }).join('\n');
 }
 

@@ -12,13 +12,14 @@
 import { html, nothing, render } from 'lit-html';
 
 import { CSS_CLASSES } from '../constants.js';
-import { formatQuantity, getResultTitle } from '../formatting.js';
+import { formatQuantity } from '../formatting.js';
 import { getElement } from '../rendering/dom.js';
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
 import { getEnchantBadge } from '../rendering/trade-cells.js';
+import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import { cartStore } from '../stores/index.js';
-import { formatTradeCost } from '../trade-cost.js';
+import { describeTradeLine } from '../trade-line.js';
 import type { Trade } from '../types.js';
 import { useCartUndo } from './cart-actions.js';
 import { aggregateShoppingList } from './shopping-list.js';
@@ -70,13 +71,15 @@ export function createCartDialogHandler(): CartDialogHandler {
         const onRemove = (): void => {
             useCartUndo((undo) => { undo.removeLine(trade, renderCartDialog); });
         };
-        const item = formatQuantity(trade.resultAmount, getResultTitle(trade));
-        // Remove leads the row, as the ★ does on the watchlist: far from +, and undone from its toast
+        const line = describeTradeLine(trade);
+        const item = line.get;
+        // Remove leads the row, as the ★ does on the watchlist: far from +, and undone from its toast.
+        // One purchase reads give → get; the stepper says how many times
         render(html`
             <button type="button" class="icon-button icon-button--danger dialog-row-lead remove-btn" aria-label="Remove ${item} from cart" title="Remove from cart" @click=${onRemove}>${icon('trash')}</button>
             <span class="dialog-row-main">
-                <span class="dialog-row-title"><strong>${item}</strong>${getEnchantBadge(trade.enchantments)}</span>
-                <span class="dialog-row-meta"><span class="cart-item-cost">← ${formatTradeCost(trade)}</span>${shopName ? html` · <span class="cart-item-shop">${shopName}</span>` : nothing}</span>
+                <span class="dialog-row-title trade-line">${tradeLineTemplate(line, getEnchantBadge(trade.enchantments))}</span>
+                ${shopName ? html`<span class="dialog-row-meta"><span class="cart-item-shop">${shopName}</span></span>` : nothing}
             </span>
             <span class="dialog-stepper" role="group" aria-label="Quantity of ${item}">
                 <button type="button" class="dialog-stepper-button qty-btn qty-minus" aria-label="Decrease quantity" ?disabled=${quantity === 0} @click=${onMinus}>${icon('minus')}</button>
