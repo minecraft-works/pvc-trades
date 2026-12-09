@@ -15,21 +15,93 @@
     display: none;
 }
 
-/* A trade, in the shared row (dialog.css): remove first, one purchase as
-   give → get over the shop, then the quantity stepper (how many times) */
+/* A trade, in the shared row (dialog.css), read as a shopping line: remove
+   first, what you buy (bold) over the shop, its price on the right, then the
+   quantity stepper (how many times) */
 .cart-item.zero-quantity {
     opacity: 0.5;
 }
 
 /* The enchantments after the name tell otherwise identical lines apart, so
-   the title wraps between the sides and before them rather than cut them
-   off; the shared cart's rows (cart-import-dialog.ts) wrap the same way */
+   the title wraps before them rather than cut them off; the shared cart's
+   rows (cart-import-dialog.ts) wrap the same way */
 :is(.cart-item, .cart-import-item) :is(.dialog-row-title, .dialog-row-meta) {
     white-space: normal;
 }
 
 :is(.cart-item, .cart-import-item) .trade-get {
     white-space: nowrap;
+}
+
+/* The price: what one purchase costs, and under it what they all cost */
+.cart-item-price {
+    max-width: 40%;
+}
+
+.cart-item-price .dialog-row-figure {
+    color: var(--color-text-muted);
+    font-weight: 400;
+    overflow-wrap: normal;
+}
+
+.cart-item-price .dialog-row-meta {
+    white-space: normal;
+}
+
+/* A phone has no room for a price column: what you buy takes the whole top
+   line, the price goes under it and the shop under the price, next to the
+   stepper */
+@media (width <= 600px) {
+    .cart-item {
+        display: grid;
+        grid-template:
+            "lead title title" auto
+            "lead price stepper" auto
+            "lead shop stepper" auto / auto minmax(0, 1fr) auto;
+        column-gap: 8px;
+        row-gap: 1px;
+    }
+
+    .cart-item :is(.trade-get, .item-enchants) {
+        white-space: normal;
+    }
+
+    .cart-item .dialog-row-main {
+        display: contents;
+    }
+
+    .cart-item .dialog-row-lead {
+        grid-area: lead;
+    }
+
+    .cart-item .dialog-row-title {
+        grid-area: title;
+    }
+
+    .cart-item .dialog-row-main > .dialog-row-meta {
+        grid-area: shop;
+    }
+
+    .cart-item .dialog-stepper {
+        grid-area: stepper;
+    }
+
+    .cart-item-price {
+        flex-flow: row wrap;
+        grid-area: price;
+        align-items: baseline;
+        column-gap: 4px;
+        max-width: none;
+        text-align: left;
+    }
+
+    .cart-item-price .dialog-row-figure {
+        font-size: 0.8rem;
+    }
+
+    .cart-item-price .dialog-row-meta::before {
+        content: "\00B7\00A0";
+    }
 }
 
 .cart-item .item-enchants {

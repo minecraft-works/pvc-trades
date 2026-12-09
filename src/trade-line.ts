@@ -1,8 +1,10 @@
 /**
  * A trade as one line, in the order it happens: what you give, an arrow,
- * what you get ("8× Diamond block → 1728× Emerald block"). Every trade line
- * outside the trade table reads this way (cart, shared cart, route, copied
- * route, navigation, map); the get side is the one to make stronger. Pure.
+ * what you get ("8× Diamond block → 1728× Emerald block"). Trade lines
+ * outside the trade table read this way (route, copied route, navigation,
+ * map, Flips); the get side is the one to make stronger. The cart's
+ * shopping lines use both sides apart: the get side as the product, the
+ * give side as its price. Pure.
  *
  * @module trade-line
  */

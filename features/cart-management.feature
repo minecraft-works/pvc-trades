@@ -124,3 +124,13 @@ Feature: Cart Management
     Given I add the "Diamond sword" trade to the cart
     When I open the cart dialog
     Then the cart line should show the enchantments "Sharp V · Unb III"
+
+  @cart @layout
+  Scenario: A cart line reads as a shopping line: what you buy on the left, its price on the right
+    Given I add the "Iron ingot" trade to the cart
+    When I open the cart dialog
+    And I raise the quantity of cart line 1 to 3
+    Then cart line 1 should buy "16× Iron ingot" for "1× Emerald", "3× Emerald in all"
+    And the price should be right of what you buy
+    When I view the dialog on a phone 390 pixels wide
+    Then the price should be under what you buy
