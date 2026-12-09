@@ -153,8 +153,8 @@ Rules:
   - Frame: `<dialog class="app-dialog">` with `--dialog-width`; its
     stylesheet is imported into the `dialogs` layer (from a later layer its
     rules would beat the shared touch sizes). Two widths on a desktop,
-    set in dialog.css: a list dialog is 640px (`--dialog-width-list`, as
-    Flips), a form or detail dialog 440px (`--dialog-width-form`); a phone
+    set in dialog.css: a list dialog is 900px (`--dialog-width-list`, the
+    help's two columns fit), a form or detail dialog 440px (`--dialog-width-form`); a phone
     always gets the screen's width. A list dialog (cart, bulk,
     flips, watchlist, rates) and the help (its tabs must not resize it) add
     `.app-dialog--tall`, which gives the list width and the full height

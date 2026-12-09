@@ -20,7 +20,7 @@ the checklist.
    go) adds `.app-dialog--tall`, as does a long dialog whose tabs must not
    resize it (help); a form or detail dialog stays content-sized. **Two
    widths, so the family looks alike on a desktop**: `.app-dialog--tall`
-   is 640px (`--dialog-width-list`, as Flips), any other dialog 440px
+   is 900px (`--dialog-width-list`: the help's two columns fit), any other dialog 440px
    (`--dialog-width-form`), both in dialog.css. Don't set a width of your
    own; a content-sized dialog that shows list rows (the shared cart) uses
    `var(--dialog-width-list)`. A phone always gets the screen's width

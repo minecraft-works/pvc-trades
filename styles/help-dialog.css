@@ -5,9 +5,10 @@
    colours exactly as in the app, right-aligned like the table's numbers, then
    a chevron when the row has more to tell: tapping the row shows it under it.
    Every row keeps the chevron's slot, so all samples end at one x and all
-   captions start at one x. Two columns of lists on a panel of 640px or more,
-   one in the list dialogs' width (dialog.css) and on a phone. Tall
-   (.app-dialog--tall), so switching tabs never resizes it. */
+   captions start at one x. Two columns of lists on a panel of 640px or more
+   (a desktop: the list dialogs' width, dialog.css), one on a narrower
+   screen and a phone. Tall (.app-dialog--tall), so switching tabs never
+   resizes it. */
 
 /* Holds the tabs and the panels: passes the dialog's column on to them */
 .help-content {
