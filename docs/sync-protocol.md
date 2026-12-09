@@ -126,6 +126,11 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   route lacks, order the open stops yourself (nearest first from the player,
   distances in overworld blocks). The web publishes the route after each cart
   change made there, from spawn; it re-plans from the player while navigating.
+- **Show a stop as a trade line**, as the web does: what to hand over, "→",
+  what you get, each in all (amounts × `q`), then the shop, e.g.
+  `7× Diamond block → 1728× Emerald block · ORES`; two costs join with
+  " + ". Left to right in the order it happens, the get side the stronger
+  one (AGENTS.md, `src/trade-line.ts`); never "get ← give".
 - **Tick off stops:** when the player is within 8 blocks of a stop (also
   vertically), send `ops` with `{ "c": "progress", "k": <trade key>, "v": true }`.
   Unticking deletes the entry.
