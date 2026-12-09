@@ -124,3 +124,14 @@ Feature: Cart Management
     Given I add the "Diamond sword" trade to the cart
     When I open the cart dialog
     Then the cart line should show the enchantments "Sharp V · Unb III"
+
+  @cart @layout
+  Scenario: The cart reads as a shopping list: what you buy on the left, the prices in one column, the totals under them
+    Given I add the "Emerald", "Iron ingot" and "Blaze rod" trades to the cart
+    When I open the cart dialog
+    And I raise the quantity of cart line 2 to 3
+    Then cart line 2 should buy "16× Iron ingot" for "1× Emerald"
+    And the prices should line up in one column, right of what you buy
+    And the totals should be under a rule, the items under what you buy and the costs under the prices
+    When I view the dialog on a phone 390 pixels wide
+    Then the price should be under what you buy

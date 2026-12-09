@@ -1,9 +1,5 @@
-/* Sync dialog (frame, header and footer in dialog.css): turning sync on,
-   joining with a code, adding a device and the device list (ADR-045) */
-.sync-dialog {
-    --dialog-width: 440px;
-}
-
+/* Sync dialog (frame, form width, header and footer in dialog.css): turning
+   sync on, joining with a code, adding a device and the device list (ADR-045) */
 .sync-content {
     display: flex;
     flex-direction: column;

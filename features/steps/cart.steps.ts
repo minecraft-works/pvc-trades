@@ -238,3 +238,50 @@ Then('the cart line should show the enchantments {string}', async ({ page }, bad
     const line = page.locator(CART_LINE_SELECTOR).first();
     await expect(line.locator('.item-enchants')).toHaveText(badge);
 });
+
+Then('cart line {int} should buy {string} for {string}', async ({ page }, line: number, item: string, price: string) => {
+    const cartLine = page.locator(CART_LINE_SELECTOR).nth(line - 1);
+    await expect(cartLine.locator('.dialog-row-title strong')).toHaveText(item);
+    await expect(cartLine.locator('.cart-item-price')).toHaveText(price);
+});
+
+/**
+ * Where the cart lines' prices and the totals sit against what the lines buy
+ * @param page - The page
+ * @returns 'right', 'under' or how else it is laid out
+ */
+async function pricePlacement(page: Page): Promise<string> {
+    const lines = await page.locator(CART_LINE_SELECTOR).all();
+    const boxes = await Promise.all(lines.map(async line => Promise.all(
+        [line.locator('.dialog-row-title strong'), line.locator('.cart-item-price')].map(async locator => locator.boundingBox()),
+    )));
+    const placements = new Set(boxes.map(([item, price]) => {
+        if (!item || !price) { return 'not laid out'; }
+        if (price.x >= item.x + item.width && price.y < item.y + item.height) { return `right at ${Math.round(price.x)}`; }
+        if (price.y >= item.y + item.height && Math.abs(price.x - item.x) <= 2) { return 'under'; }
+        return 'elsewhere';
+    }));
+    const [placement] = placements;
+    if (placements.size > 1) { return [...placements].join(', '); }
+    return placement?.startsWith('right') ? 'right' : (placement ?? 'no lines');
+}
+
+Then('the prices should line up in one column, right of what you buy', async ({ page }) => {
+    await expect.poll(async () => pricePlacement(page)).toBe('right');
+});
+
+Then('the price should be under what you buy', async ({ page }) => {
+    await expect.poll(async () => pricePlacement(page)).toBe('under');
+});
+
+Then('the totals should be under a rule, the items under what you buy and the costs under the prices', async ({ page }) => {
+    const line = page.locator(CART_LINE_SELECTOR).first();
+    await expect(page.locator('.cart-lists')).toHaveCSS('border-top-style', 'solid');
+    await expect.poll(async () => {
+        const [item, price, items, costs] = await Promise.all([
+            line.locator('.dialog-row-title strong'), line.locator('.cart-item-price'), page.locator('#cart-gains'), page.locator('#cart-costs'),
+        ].map(async locator => locator.boundingBox()));
+        if (!item || !price || !items || !costs) { return 'not laid out'; }
+        return Math.abs(items.x - item.x) <= 1 && Math.abs(costs.x - price.x) <= 1 && items.y > price.y ? 'aligned' : 'misaligned';
+    }).toBe('aligned');
+});

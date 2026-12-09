@@ -274,10 +274,14 @@ cheaper") and takes the warning colour. **Review** (`aria-expanded`)
 opens one row per item in the bulk dialog's row style
 (`bulk/cheaper-cart-summary.ts`, pure, writes the texts): the item as the
 table names it, with the enchantments' short badge ("1 Elytra Mending ·
-Unb III", never the valuation name's "[mending 1, unbreaking 3]"); its
-shops and cost now, muted and struck; the suggested shops and cost with a
+Unb III", never the valuation name's "[mending 1, unbreaking 3]"), which
+is what you get; under it what you give now, muted and struck, then its
+shops; what you give in the suggestion, then its shops and a
 chip, "−40 %" in the good-deal colour ("≈ −40 %" for an estimate) or
-"can't buy in full" in the warning colour. The chip's tooltip holds the
+"can't buy in full" in the warning colour. What you give comes first on
+both lines and lines up in a column, so the two costs compare at a glance
+(they used to follow the shops); the item is not repeated as "→ 1 Elytra"
+on each line, as the row's title already says it. The chip's tooltip holds the
 amount in the reference currency and what "≈" means, so there is no
 footnote. A change in stops shows only when there is one ("+1 stop").
 One primary button makes the swaps, "Swap 1 item" or "Swap all 3 items";
@@ -377,8 +381,32 @@ trades muted under it ("2 × 7", and "takes 128" when a trade takes a lot);
 the footer shows "Sell 128 Diamond · 3 shops" and what the plan brings in,
 in the payout currency (in any currency: per currency, with one "≈ … in
 total" line when it is two, section 3). **Add to cart** works as when buying: the cart and its route
-plan the visit, and a cart line of a sale shows what is handed over and
-received, as for any trade.
+plan the visit, and a cart line of a sale reads like any cart line,
+give → get: what is handed over, then what is received in bold
+("64× Golden carrot → **2× Emerald**"). The cart and the shared cart
+later became shopping lists instead (below).
+
+A cart line is a shopping line, as in a shop's basket: what you buy on the
+left, bold in the text colour with its enchantment badge ("**1× Elytra**
+Mending · Unb III"), the shop muted under it (it tells otherwise identical
+lines apart and says where to go), the price of one purchase on the right
+(muted, regular: "16× Diamond block"), then the stepper for how many
+times. The lines and the totals share one grid (`.cart-sheet`, CSS
+subgrid), so the prices form one column on the product's line, and the
+totals sit under a rule in the same columns: ITEMS under what you buy,
+TOTAL COST under the prices (they were two boxes side by side). A line
+has no total of its own: the stepper says how many, the totals add up.
+On a phone the price has no room for a column: what you buy takes the top
+line, the price the next one and the shop the last, beside the stepper,
+and the totals are two columns under the rule. The shared cart's rows
+read the same, with "×3" under the price.
+The cart lines first read "1728× Emerald block / ← 8× Diamond block ·
+Spring Cleaning" (right to left), then as a trade line, give → get ("16×
+Diamond block → **1× Elytra**"); that read as an exchange, not as
+something you buy, and with enchantments it hid the product in the middle
+of the line. The Route tab's stops are visits and stay trade lines
+(`trade-line.ts`, `rendering/trade-line-view.ts`), give → get **in all**
+(amounts × purchases), as do Flips and the copied route.
 
 ## Consequences
 

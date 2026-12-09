@@ -8,11 +8,12 @@
 import { html, nothing, render } from 'lit-html';
 
 import { WORLDS } from '../constants.js';
-import { formatQuantity, getResultTitle } from '../formatting.js';
 import { isNether } from '../map/worlds.js';
 import { extraIcon } from '../rendering/icons-extra.js';
+import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import { toOverworldEquivalent } from '../routing/route-distance.js';
 import { navigationStore } from '../stores/index.js';
+import { describeTradeLine } from '../trade-line.js';
 import type { RouteStop } from '../types.js';
 import { getStopStatus } from './cart-route.js';
 
@@ -71,7 +72,8 @@ function createDot(stop: RouteStop, status: string, onToggle: () => void): HTMLB
 export function createRouteTimeline(deps: RouteTimelineDeps): (stop: RouteStop, stopIndex: number, route: RouteStop[], forNavPanel?: boolean) => HTMLElement {
     /**
      * Create a timeline stop: a dialog row (ADR-036) of the collected toggle,
-     * what to get there over the shop, and the coordinates in both worlds
+     * what to hand over and get there in all (give → get) over the shop, and
+     * the coordinates in both worlds
      *
      * @param stop - Route stop data (shop or portal)
      * @param stopIndex - Index of this stop in the route array
@@ -101,7 +103,7 @@ export function createRouteTimeline(deps: RouteTimelineDeps): (stop: RouteStop, 
 
         render(html`
             <button type="button" class="dialog-row-main timeline-content" @click=${showOnMap}>
-                <span class="dialog-row-title stop-text">${formatQuantity(item.quantity, getResultTitle(item.trade))}</span>
+                <span class="dialog-row-title stop-text trade-line">${tradeLineTemplate(describeTradeLine(item.trade, { times: item.quantity }))}</span>
                 ${shopLabel ? html`<span class="dialog-row-meta stop-shop">${shopLabel}</span>` : nothing}
             </button>
             ${forNavPanel ? nothing : html`<span class="dialog-row-figures stop-coords">
