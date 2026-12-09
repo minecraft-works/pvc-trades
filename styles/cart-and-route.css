@@ -15,21 +15,20 @@
     display: none;
 }
 
-/* A trade, in the shared row (dialog.css): remove first, what you get over
-   what it costs and where, then the quantity stepper */
+/* A trade, in the shared row (dialog.css): remove first, one purchase as
+   give → get over the shop, then the quantity stepper (how many times) */
 .cart-item.zero-quantity {
     opacity: 0.5;
 }
 
 /* The enchantments after the name tell otherwise identical lines apart, so
-   the title wraps between the name and them rather than cut them off; the
-   shared cart's rows (cart-import-dialog.ts) wrap the same way */
+   the title wraps between the sides and before them rather than cut them
+   off; the shared cart's rows (cart-import-dialog.ts) wrap the same way */
 :is(.cart-item, .cart-import-item) :is(.dialog-row-title, .dialog-row-meta) {
     white-space: normal;
 }
 
-.cart-item .dialog-row-title strong {
-    font-weight: inherit;
+:is(.cart-item, .cart-import-item) .trade-get {
     white-space: nowrap;
 }
 
@@ -235,11 +234,26 @@
 }
 
 /* The route's stops (route-timeline.ts), in the shared row: the button that
-   marks a stop collected leads it, what to get there over the shop is the
-   main part (show it on the map), and its overworld coordinates over its
-   Nether ones are the figures */
+   marks a stop collected leads it, what to hand over and get there in all
+   (give → get) over the shop is the main part (show it on the map), and its
+   overworld coordinates over its Nether ones are the figures */
 .timeline-stop {
     padding-right: 10px;
+}
+
+/* The trade wraps between its sides rather than cut off what you get; the
+   coordinates keep their width */
+.timeline-stop .stop-text {
+    white-space: normal;
+}
+
+.timeline-stop .trade-get,
+.stop-coords > * {
+    white-space: nowrap;
+}
+
+.stop-coords {
+    flex-shrink: 0;
 }
 
 /* Open: a ring; the next stop during navigation: filled; collected: a check */
@@ -265,7 +279,7 @@
 }
 
 /* Nether shops in the Nether's colour; overworld shops keep the text colour */
-.timeline-stop-nether :is(.timeline-dot, .stop-text) {
+.timeline-stop-nether :is(.timeline-dot, .stop-text .trade-get) {
     color: var(--color-nether);
 }
 
