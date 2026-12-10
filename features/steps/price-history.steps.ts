@@ -37,8 +37,8 @@ async function mockHistory(page: Page, status: number, body: unknown, hold: Prom
     historyRequests.set(page, requests);
     await page.route(HISTORY_ROUTE_PATTERN, async route => {
         const url = new URL(route.request().url());
-        // The trends of all pairs and the new trades have their own mocks
-        if (url.pathname === '/trends' || url.pathname === '/new-trades') { return route.fallback(); }
+        // The trends of all pairs, the new trades and the map art have their own mocks
+        if (url.pathname === '/trends' || url.pathname === '/new-trades' || url.pathname.startsWith('/map-art')) { return route.fallback(); }
         requests.push(url);
         await hold;
         await route.fulfill({ status, headers: CORS_HEADERS, contentType: 'application/json', body: JSON.stringify(body) });

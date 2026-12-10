@@ -1,0 +1,57 @@
+# Map art pictures, version 1
+
+What map art looks like, reported from the game by the PVC Trades game mod
+(minecraft-works/pvc-trades-mod) and shown by the website next to the trades
+that sell it. Why it works this way: [ADR-049](adr/049-map-art-pictures.md).
+The mod sends pictures with `POST /map-art` of the sync Worker
+([sync-protocol.md](sync-protocol.md)); the history Worker serves them.
+
+**Compatibility:** a reader of version 1 (`"v": 1`) must ignore fields it
+doesn't know. A change it can't ignore gets a new version.
+
+## A picture
+
+A map is 128 × 128 **map colour indices**, row by row from the top left
+(`MapItemSavedData.colors` in the game): 16,384 bytes, each
+`base colour × 4 + shade`. Base colour 0 is transparent; the others are the
+game's `MapColor`s (1–61 in Minecraft 1.21: indices up to 247). The shades
+multiply each channel of the base colour by 180, 220, 255 and 135 (shade 0–3)
+and divide by 255. The website's table is `src/map-art/map-colors.ts`.
+
+A picture is known by the SHA-256 of its 16,384 indices, in lowercase hex.
+Copies of a map, whoever sends them, have one hash.
+
+On the wire a picture is **raw deflate** (RFC 1951, no zlib header:
+`new Deflater(level, true)` in Java, `deflate-raw` in browsers) of the 16,384
+indices: in `POST /map-art` as base64, from `GET /map-art/<hash>` as the bytes.
+Any compressor and level will do: only the inflated indices count, so two
+encodings of one picture are the same picture.
+
+## Requests
+
+From the history Worker (`historyUrl` of `public/config.json`,
+`https://pvc-history.minecraft-works.workers.dev/`):
+
+| Request | Answer |
+|---------|--------|
+| `GET /map-art` | The index below. `ETag`, `Cache-Control: public, max-age=300`: send `If-None-Match`, a 304 is the usual answer |
+| `GET /map-art/<hash>` | The picture, raw deflate (`application/octet-stream`), `Cache-Control: public, max-age=31536000, immutable`: a hash never changes its picture. 404 for a hash nobody published |
+
+## Index
+
+[Example](map-art/example-index.json), validated by
+`src/map-art/map-art-index.test.ts`.
+
+| Field | Value |
+|-------|-------|
+| `v` | `1` |
+| `shops` | One per shop with pictures |
+| `shops[].x`, `y`, `z`, `world` | The shop's place as the shop feed and the shop deals give it; `world` is `overworld`, `the_nether` or `the_end` |
+| `shops[].items` | The map art the shop sells that has pictures |
+| `items[].type` | `FILLED_MAP`, or a bundle of any colour (`BUNDLE`, `RED_BUNDLE`, …) |
+| `items[].name` | Its custom name as the feed writes it; empty for none |
+| `items[].pictures` | Hashes. A filled map: every picture seen under that name at that shop (at most 16, newest first: one name can be several parts of a large piece). A bundle: one per slot in the bundle's order, `null` for a slot nobody sent |
+
+Only published pictures are listed: those from the accounts the site owner
+trusts ([ADR-048](adr/048-reported-shops.md)). A picture nobody reported for
+180 days is dropped.

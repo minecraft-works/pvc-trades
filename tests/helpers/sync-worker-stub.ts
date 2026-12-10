@@ -11,6 +11,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { ServerMessage } from '../../src/sync/sync-protocol.js';
 import worker, { type Env as SyncEnvironment, PairingDirectory, ShopReports, SyncAccount } from '../../workers/sync/index.js';
 import type { DurableObjectState, HibernatingSocket, SqlStorage, SqlValue } from '../../workers/sync/runtime.js';
+import { createD1Stub, type D1Stub } from './d1-stub.js';
 
 /** A server-side socket that records what it is sent */
 export class FakeSocket implements HibernatingSocket {
@@ -128,6 +129,8 @@ export interface SyncWorkerStub {
     readonly env: SyncEnvironment;
     /** The admin shops' KV namespace (the shops the game mod reported), in memory */
     readonly kv: Map<string, string>;
+    /** The history database (the map art pictures the game mod reported), in memory */
+    readonly historyDatabase: D1Stub;
     /** Send a request to the Worker */
     readonly fetch: (path: string, init?: RequestInit) => Promise<Response>;
     /** The object of an account (created on first use) */
@@ -152,11 +155,16 @@ export const SYNC_TEST_ORIGIN = 'http://localhost:5173';
 export function createSyncWorkerStub(): SyncWorkerStub {
     const accounts = new Map<string, { object: SyncAccount; state: FakeState }>();
     const kv = new Map<string, string>();
+    const historyDatabase = createD1Stub(new URL('../../workers/history/migrations/', import.meta.url));
     let directory: PairingDirectory | undefined;
     let reports: { object: ShopReports; state: FakeState } | undefined;
+    const limiter = {
+        limit: () => (stub.rateLimit === 'fail' ? Promise.reject(new Error('limiter down')) : Promise.resolve({ success: stub.rateLimit === 'allow' })),
+    };
 
     const stub: SyncWorkerStub = {
         kv,
+        historyDatabase,
         rateLimit: 'allow',
         env: {
             ALLOWED_ORIGINS: SYNC_TEST_ORIGIN,
@@ -167,9 +175,9 @@ export function createSyncWorkerStub(): SyncWorkerStub {
                     return Promise.resolve();
                 },
             },
-            RATE_LIMITER: {
-                limit: () => (stub.rateLimit === 'fail' ? Promise.reject(new Error('limiter down')) : Promise.resolve({ success: stub.rateLimit === 'allow' })),
-            },
+            HISTORY_DB: historyDatabase,
+            RATE_LIMITER: limiter,
+            MAP_ART_LIMITER: limiter,
             SYNC_ACCOUNT: {
                 idFromName: name => name,
                 get: id => ({ fetch: request => stub.account(String(id)).object.fetch(request) }),

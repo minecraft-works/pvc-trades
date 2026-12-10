@@ -34,11 +34,11 @@ describe('buildShopDeals', () => {
             v: 1, at: AT,
             shops: [
                 { x: 100, y: 64, z: 200, world: 'overworld', owner: 'Ann', offers: [
-                    { item: 'Elytra', amount: 1, costs: [{ name: 'Emerald', amount: 14 }], stock: 3 },
-                    { item: 'Beacon', amount: 1, costs: [{ name: 'Emerald', amount: 14 }], stock: 3 },
+                    { item: 'Elytra', type: 'ELYTRA', amount: 1, costs: [{ name: 'Emerald', amount: 14 }], stock: 3 },
+                    { item: 'Beacon', type: 'ELYTRA', amount: 1, costs: [{ name: 'Emerald', amount: 14 }], stock: 3 },
                 ] },
                 { x: -40, y: 70, z: 15, world: 'the_nether', shop: 'Rods', owner: 'Bob', offers: [
-                    { item: 'Blaze rod', amount: 1, costs: [{ name: 'Emerald', amount: 14 }], stock: 3 },
+                    { item: 'Blaze rod', type: 'ELYTRA', amount: 1, costs: [{ name: 'Emerald', amount: 14 }], stock: 3 },
                 ] },
             ],
         });
@@ -68,6 +68,14 @@ describe('buildShopDeals', () => {
         const deals = buildShopDeals([trade({ shopOwner: ADMIN_SHOP_OWNER })], [], AT);
 
         expect(deals.shops[0]?.offers[0]).not.toHaveProperty('stock');
+    });
+
+    test('gives the feed\'s type and custom name, for the mod to match map art', () => {
+        const map = trade({ resultItem: { type: 'FILLED_MAP', name: 'Sunset', amount: 1 } });
+
+        const deals = buildShopDeals([map], [], AT);
+
+        expect(deals.shops[0]?.offers[0]).toMatchObject({ type: 'FILLED_MAP', name: 'Sunset' });
     });
 });
 

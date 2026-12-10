@@ -41,9 +41,10 @@ export function errorResponse(status: number, code: string): Response {
 /**
  * Read a JSON body, giving up as soon as it is larger than the limit (Content-Length can be missing or wrong)
  * @param request - Request
+ * @param maxBytes - Largest body
  * @returns The parsed body, or undefined when it is too large or not JSON
  */
-export async function readJson(request: Request): Promise<{ readonly value: unknown } | undefined> {
+export async function readJson(request: Request, maxBytes: number = SYNC_LIMITS.MAX_MESSAGE_BYTES): Promise<{ readonly value: unknown } | undefined> {
     const reader = request.body?.getReader();
     if (!reader) { return undefined; }
     const decoder = new TextDecoder();
@@ -53,7 +54,7 @@ export async function readJson(request: Request): Promise<{ readonly value: unkn
         const { done, value } = await reader.read();
         if (done) { break; }
         size += value.byteLength;
-        if (size > SYNC_LIMITS.MAX_MESSAGE_BYTES) {
+        if (size > maxBytes) {
             await reader.cancel();
             return undefined;
         }

@@ -238,7 +238,10 @@ history stays hidden and telemetry reports are dropped while those Workers answe
    previews don't count as real users. The sync Worker accepts the Pages site and
    localhost from browsers, and requests without an origin (the game mod); its Durable
    Object classes are created by the deploy (`[[migrations]]` in its `wrangler.toml`), and
-   its rate limit `namespace_id` (`1003`) must be unique in the account too.
+   its rate limit `namespace_id`s (`1003`, and `1004` for map art pictures) must be unique
+   in the account too. It writes the map art pictures players add from the game into the
+   history database (ADR-049): the deploy binds it with `HISTORY_DATABASE_ID`, and without
+   that variable `POST /map-art` answers 503.
 6. **Keep scheduled workflows running:** GitHub's schedules are best effort (runs can be
    skipped for hours) and GitHub disables scheduled workflows in a public repository after
    60 days without activity, which stops the history snapshots (and the weekly CodeQL and

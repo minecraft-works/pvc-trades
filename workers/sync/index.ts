@@ -19,6 +19,8 @@
  * - `POST /shops` (a game mod's token) → 204: a server shop seen in the game, kept by the
  *   `ShopReports` object and published to the admin shops' KV (ADR-048, shop-reports.ts);
  *   202 pending when the account is not in the `TRUSTED_SHOP_REPORTERS` secret
+ * - `POST /map-art` (a game mod's token) → 204: a map art picture seen in the game, written to
+ *   the history Worker's D1 database (ADR-049, map-art-reports.ts); 202 pending as for shops
  * - `GET /ws?a=<account id>` → WebSocket; the token comes in the first message
  * Tokens travel in `Authorization: Bearer`, never in a URL (Workers Logs keep URLs).
  *
@@ -27,13 +29,15 @@
 
 import * as v from 'valibot';
 
-import { DeviceRegistrationSchema, isAccountId, ReportedShopSchema, splitToken } from '../../src/sync/sync-protocol.js';
+import { DeviceRegistrationSchema, isAccountId, MapArtReportSchema, ReportedShopSchema, splitToken, SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
+import type { D1Database } from '../history/d1.js';
 import type { KvStore } from '../shops/kv-store.js';
 import { ACCOUNT_ID_BYTES, randomBase64Url } from './crypto.js';
 import { bearerToken, emptyResponse, errorResponse, internalRequest, jsonResponse, readJson } from './http.js';
+import { storeMapArt } from './map-art-reports.js';
 import { PAIRING_DIRECTORY_NAME } from './pairing-directory.js';
 import type { DurableObjectNamespace, DurableObjectStub, RateLimiter } from './runtime.js';
-import { SHOP_REPORTS_NAME } from './shop-reports.js';
+import { SHOP_REPORTS_NAME, trustedAccounts } from './shop-reports.js';
 
 export { PairingDirectory } from './pairing-directory.js';
 export { ShopReports } from './shop-reports.js';
@@ -48,10 +52,14 @@ export interface Env {
     SHOP_REPORTS: DurableObjectNamespace;
     /** Limits account creation and code claims per IP address, and shop reports per account and IP address (`[[ratelimits]]` in wrangler.toml) */
     RATE_LIMITER: RateLimiter;
+    /** Limits map art pictures per account and IP address: more than shops, as they come one at a time */
+    MAP_ART_LIMITER: RateLimiter;
     /** Comma-separated origins of the app; requests without an Origin (the game mod) are allowed too */
     ALLOWED_ORIGINS: string;
     /** The shops Worker's admin shops namespace, where `ShopReports` publishes the reported shops; `POST /shops` answers 503 without it */
     ADMIN_SHOPS_KV?: KvStore;
+    /** The history Worker's database, where map art pictures go; `POST /map-art` answers 503 without it */
+    HISTORY_DB?: D1Database;
     /** Secret: comma-separated account ids whose shop reports publish; anyone else's wait as pending (ADR-048) */
     TRUSTED_SHOP_REPORTERS?: string;
 }
@@ -86,13 +94,13 @@ function directory(env: Env): DurableObjectStub {
 
 /**
  * Whether a caller made too many requests of a kind; a failing limiter refuses (fail closed)
- * @param env - Bindings
+ * @param limiter - The limiter
  * @param key - What is counted, e.g. `account:<IP address>`
  * @returns True to refuse
  */
-async function isRateLimited(env: Env, key: string): Promise<boolean> {
+async function isRateLimited(limiter: RateLimiter, key: string): Promise<boolean> {
     try {
-        const { success } = await env.RATE_LIMITER.limit({ key });
+        const { success } = await limiter.limit({ key });
         return !success;
     } catch (error) {
         console.warn('Rate limiter failed, refusing:', error);
@@ -124,7 +132,7 @@ async function credentials(response: Response, accountId: string): Promise<Respo
 }
 
 async function createAccount(request: Request, env: Env): Promise<Response> {
-    if (await isRateLimited(env, ipKey(request, 'account'))) { return errorResponse(429, 'rate-limited'); }
+    if (await isRateLimited(env.RATE_LIMITER, ipKey(request, 'account'))) { return errorResponse(429, 'rate-limited'); }
     const body = await readJson(request);
     const registration = v.safeParse(DeviceRegistrationSchema, body?.value);
     if (!registration.success) { return errorResponse(400, 'invalid'); }
@@ -147,7 +155,7 @@ async function createPairingCode(request: Request, env: Env): Promise<Response> 
 }
 
 async function claimPairingCode(request: Request, env: Env): Promise<Response> {
-    if (await isRateLimited(env, ipKey(request, 'claim'))) { return errorResponse(429, 'rate-limited'); }
+    if (await isRateLimited(env.RATE_LIMITER, ipKey(request, 'claim'))) { return errorResponse(429, 'rate-limited'); }
     const body = await readJson(request);
     const registration = v.safeParse(DeviceRegistrationSchema, body?.value);
     if (!registration.success || registration.output.code === undefined) { return errorResponse(400, 'invalid'); }
@@ -176,6 +184,31 @@ async function forwardWithToken(request: Request, env: Env, path: string): Promi
 }
 
 /**
+ * The account of a game mod's report, within its kind's rate limit
+ * @param request - Request with the token
+ * @param env - Bindings
+ * @param limit - The kind of report and its limiter, which counts per account and per IP address
+ * @param limit.kind - What is limited (`shop`, `map-art`)
+ * @param limit.limiter - Its limiter
+ * @returns The account id, or the answer for a bad token (401), a browser's (403) or too many reports (429)
+ */
+async function gameReporter(request: Request, env: Env, limit: { readonly kind: string; readonly limiter: RateLimiter }): Promise<string | Response> {
+    const token = bearerToken(request) ?? '';
+    const parts = splitToken(token);
+    if (!parts) { return errorResponse(401, 'unauthorized'); }
+    const auth = await account(env, parts.accountId).fetch(internalRequest('/auth', { headers: { Authorization: `Bearer ${token}` } }));
+    if (!auth.ok) { return errorResponse(401, 'unauthorized'); }
+    const device = v.safeParse(AuthSchema, await auth.json());
+    if (!device.success) { return errorResponse(500, 'internal'); }
+    // A device says its own kind, so this keeps browsers out but proves no game: rate limits and trusted accounts bound the rest
+    if (device.output.kind !== 'mod') { return errorResponse(403, 'mod-only'); }
+    if (await isRateLimited(limit.limiter, `${limit.kind}:${parts.accountId}`) || await isRateLimited(limit.limiter, ipKey(request, limit.kind))) {
+        return errorResponse(429, 'rate-limited');
+    }
+    return parts.accountId;
+}
+
+/**
  * Take in a server shop a game mod saw (ADR-048): kept by the shop reports'
  * object, which publishes it for the shops Worker
  * @param request - `POST /shops` with a mod's token and the shop
@@ -184,24 +217,33 @@ async function forwardWithToken(request: Request, env: Env, path: string): Promi
  * 403 for a browser's, 429 above 10 a minute per account or IP address, 400 for an invalid shop
  */
 async function reportShop(request: Request, env: Env): Promise<Response> {
-    const token = bearerToken(request) ?? '';
-    const parts = splitToken(token);
-    if (!parts) { return errorResponse(401, 'unauthorized'); }
-    const auth = await account(env, parts.accountId).fetch(internalRequest('/auth', { headers: { Authorization: `Bearer ${token}` } }));
-    if (!auth.ok) { return errorResponse(401, 'unauthorized'); }
-    const device = v.safeParse(AuthSchema, await auth.json());
-    if (!device.success) { return errorResponse(500, 'internal'); }
-    // A device says its own kind, so this keeps browsers out but proves no game: the limits below bound the rest
-    if (device.output.kind !== 'mod') { return errorResponse(403, 'mod-only'); }
     if (!env.ADMIN_SHOPS_KV) { return errorResponse(503, 'unavailable'); }
-    if (await isRateLimited(env, `shop:${parts.accountId}`) || await isRateLimited(env, ipKey(request, 'shop'))) {
-        return errorResponse(429, 'rate-limited');
-    }
+    const accountId = await gameReporter(request, env, { kind: 'shop', limiter: env.RATE_LIMITER });
+    if (accountId instanceof Response) { return accountId; }
     const body = await readJson(request);
     const shop = v.safeParse(ReportedShopSchema, body?.value);
     if (!shop.success) { return errorResponse(400, 'invalid'); }
     const reports = env.SHOP_REPORTS.get(env.SHOP_REPORTS.idFromName(SHOP_REPORTS_NAME));
-    return reports.fetch(internalRequest('/report', { method: 'POST', body: JSON.stringify({ by: parts.accountId, shop: shop.output }) }));
+    return reports.fetch(internalRequest('/report', { method: 'POST', body: JSON.stringify({ by: accountId, shop: shop.output }) }));
+}
+
+/**
+ * Take in a map art picture a game mod saw (ADR-049), into the history database
+ * @param request - `POST /map-art` with a mod's token and the picture
+ * @param env - Bindings
+ * @returns 204 when published, 202 `{ status: "pending" }` from an account not trusted; 401 for a bad token,
+ * 403 for a browser's, 429 above 30 a minute per account or IP address, 400 for an invalid report or picture
+ */
+async function reportMapArt(request: Request, env: Env): Promise<Response> {
+    if (!env.HISTORY_DB) { return errorResponse(503, 'unavailable'); }
+    const accountId = await gameReporter(request, env, { kind: 'map-art', limiter: env.MAP_ART_LIMITER });
+    if (accountId instanceof Response) { return accountId; }
+    const body = await readJson(request, SYNC_LIMITS.MAX_MAP_ART_BYTES);
+    const report = v.safeParse(MapArtReportSchema, body?.value);
+    if (!report.success) { return errorResponse(400, 'invalid'); }
+    const outcome = await storeMapArt(env.HISTORY_DB, { by: accountId, report: report.output, trusted: trustedAccounts(env), now: Date.now() });
+    if (outcome === 'invalid') { return errorResponse(400, 'invalid'); }
+    return outcome === 'pending' ? jsonResponse(202, { status: 'pending' }) : emptyResponse(204);
 }
 
 async function upgrade(request: Request, env: Env, url: URL): Promise<Response> {
@@ -219,6 +261,7 @@ async function route(request: Request, env: Env, url: URL): Promise<Response> {
     if (call === 'POST /pairing') { return createPairingCode(request, env); }
     if (call === 'POST /pairing/claim') { return claimPairingCode(request, env); }
     if (call === 'POST /shops') { return reportShop(request, env); }
+    if (call === 'POST /map-art') { return reportMapArt(request, env); }
     if (call === 'GET /devices' || call === 'DELETE /account' || (request.method === 'DELETE' && /^\/devices\/[\w-]{1,32}$/u.test(pathname))) {
         return forwardWithToken(request, env, pathname);
     }

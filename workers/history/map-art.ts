@@ -1,0 +1,211 @@
+/**
+ * Map art pictures for the page and the game mod (ADR-049, docs/map-art.md):
+ * `GET /map-art`, the index of the published pictures by shop and item, and
+ * `GET /map-art/<hash>`, one picture as raw deflate. The sync Worker writes
+ * them (`POST /map-art`, workers/sync/map-art-reports.ts); the daily
+ * retention run here drops what nobody reported for a long time.
+ *
+ * @module workers/history/map-art
+ */
+
+import type { D1Database } from './d1.js';
+
+/** Version of the index's shape (docs/map-art.md) */
+const MAP_ART_VERSION = 1;
+
+/** The index changes when a trusted player adds a picture: five minutes is soon enough */
+const INDEX_CACHE_CONTROL = 'public, max-age=300, stale-while-revalidate=3600';
+
+/** A picture never changes under its hash */
+const PICTURE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
+
+const DAY_MS = 86_400_000;
+
+/** A published picture nobody reported for this long is dropped (the shop may have sold out or gone) */
+const PUBLISHED_TTL_MS = 180 * DAY_MS;
+
+/** A pending picture is dropped after this long (as the sync Worker does when it writes) */
+const PENDING_TTL_MS = 30 * DAY_MS;
+
+/** An item of a shop in the index */
+interface IndexItem {
+    readonly type: string;
+    readonly name: string;
+    /** Hashes; a bundle's slot nobody sent is undefined, which JSON writes as null */
+    readonly pictures: readonly (string | undefined)[];
+}
+
+/** A shop in the index */
+interface IndexShop {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly world: string;
+    readonly items: readonly IndexItem[];
+}
+
+/** A published row */
+interface PictureRow {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly world: string;
+    readonly type: string;
+    readonly name: string;
+    readonly part: number;
+    /** Maps in the bundle; 0 for a filled map */
+    readonly parts: number;
+    readonly hash: string;
+}
+
+/**
+ * A row's text column
+ * @param row - Row
+ * @param column - Column
+ * @returns Its text, or '' when it isn't text
+ */
+function text(row: Readonly<Record<string, unknown>>, column: string): string {
+    const value = row[column];
+    return typeof value === 'string' ? value : '';
+}
+
+/**
+ * A row's number column
+ * @param row - Row
+ * @param column - Column
+ * @returns Its number, or undefined when it isn't one
+ */
+function numberOf(row: Readonly<Record<string, unknown>>, column: string): number | undefined {
+    const value = row[column];
+    return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+/**
+ * A published row, typed
+ * @param row - Row of `map_art`
+ * @returns The row, or undefined when its place is not numbers
+ */
+function toPictureRow(row: Readonly<Record<string, unknown>>): PictureRow | undefined {
+    const [x, y, z] = [numberOf(row, 'x'), numberOf(row, 'y'), numberOf(row, 'z')];
+    if (x === undefined || y === undefined || z === undefined) { return undefined; }
+    return {
+        x, y, z,
+        world: text(row, 'world'), type: text(row, 'type'), name: text(row, 'name'),
+        part: numberOf(row, 'part') ?? 0, parts: numberOf(row, 'parts') ?? 0, hash: text(row, 'hash'),
+    };
+}
+
+/**
+ * Split a sorted list into runs of the same key
+ * @param items - Items, sorted so equal keys are together
+ * @param key - Key of an item
+ * @returns The runs, in order
+ */
+function runs<T>(items: readonly T[], key: (item: T) => string): readonly (readonly T[])[] {
+    const starts = items.flatMap((item, index) => {
+        const previous = items[index - 1];
+        return previous === undefined || key(previous) !== key(item) ? [index] : [];
+    });
+    return starts.map((start, index) => items.slice(start, starts[index + 1] ?? items.length));
+}
+
+/**
+ * One item of a shop: a filled map's pictures newest first, a bundle's by slot
+ * @param rows - The item's rows, ordered by part and newest first
+ * @returns The item, or undefined without rows
+ */
+function toItem(rows: readonly PictureRow[]): IndexItem | undefined {
+    const [first] = rows;
+    if (!first) { return undefined; }
+    if (first.type === 'FILLED_MAP') { return { type: first.type, name: first.name, pictures: rows.map(row => row.hash) }; }
+    const parts = first.parts || Math.max(...rows.map(row => row.part)) + 1;
+    return {
+        type: first.type,
+        name: first.name,
+        pictures: Array.from({ length: parts }, (_unused, part) => rows.find(row => row.part === part)?.hash),
+    };
+}
+
+/**
+ * Group the published rows by shop and item
+ * @param rows - Rows ordered by place, item, part and newest first
+ * @returns The index's shops
+ */
+function groupRows(rows: readonly Readonly<Record<string, unknown>>[]): IndexShop[] {
+    const pictures = rows.map(row => toPictureRow(row)).filter(row => row !== undefined);
+    return runs(pictures, row => [row.world, row.x, row.y, row.z].join(',')).flatMap((shop) => {
+        const [first] = shop;
+        if (!first) { return []; }
+        const items = runs(shop, row => `${row.type}\u0000${row.name}`).map(item => toItem(item)).filter(item => item !== undefined);
+        return [{ x: first.x, y: first.y, z: first.z, world: first.world, items }];
+    });
+}
+
+/**
+ * A short entity tag of a body
+ * @param body - Body text
+ * @returns Quoted tag
+ */
+async function entityTag(body: string): Promise<string> {
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(body)));
+    return `"m${String(MAP_ART_VERSION)}-${[...digest.subarray(0, 8)].map(byte => byte.toString(16).padStart(2, '0')).join('')}"`;
+}
+
+/**
+ * Answer `GET /map-art`, without CORS headers; index.ts adds them and answers 304 for a current copy
+ * @param database - Database
+ * @returns The index with its entity tag
+ */
+async function respondMapArtIndex(database: D1Database): Promise<Response> {
+    const { results } = await database.prepare(`SELECT world, x, y, z, type, name, part, parts, hash FROM map_art
+        ORDER BY world, x, y, z, type, name, part, reported_at DESC, hash`).all();
+    const body = JSON.stringify({ v: MAP_ART_VERSION, shops: groupRows(results) });
+    return new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': INDEX_CACHE_CONTROL, ETag: await entityTag(body) } });
+}
+
+/**
+ * Answer `GET /map-art/<hash>`: a published picture, raw deflate
+ * @param database - Database
+ * @param hash - SHA-256 of the picture's indices, lowercase hex
+ * @returns The picture, or 404 when no published row uses it
+ */
+async function respondMapArtPicture(database: D1Database, hash: string): Promise<Response> {
+    const { results } = await database.prepare(`SELECT colors FROM map_picture
+        WHERE hash = ?1 AND EXISTS (SELECT 1 FROM map_art WHERE hash = ?1)`).bind(hash).all();
+    const colors = results[0]?.['colors'];
+    if (typeof colors !== 'string') {
+        return Response.json({ error: 'Not found' }, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+    }
+    const bytes = Uint8Array.from(atob(colors), char => char.codePointAt(0) ?? 0);
+    return new Response(bytes, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': PICTURE_CACHE_CONTROL } });
+}
+
+/**
+ * The map art answer a request asks for
+ * @param url - Request URL
+ * @param database - Database
+ * @returns Reader of the answer, an error message with its status, or undefined for a path that isn't map art's
+ */
+export function routeMapArt(url: URL, database: D1Database): (() => Promise<Response>) | { readonly status: number; readonly message: string } | undefined {
+    if (url.pathname === '/map-art') {
+        return url.search === '' ? () => respondMapArtIndex(database) : { status: 400, message: 'map-art takes no query' };
+    }
+    const hash = /^\/map-art\/(?<hash>[0-9a-f]{64})$/u.exec(url.pathname)?.groups?.['hash'];
+    if (hash === undefined) { return undefined; }
+    return url.search === '' ? () => respondMapArtPicture(database, hash) : { status: 400, message: 'a map art picture takes no query' };
+}
+
+/**
+ * Drop pictures nobody reported for long, pending ones past their time, and the pictures no row uses
+ * @param database - Database
+ * @param now - Current time in unix seconds
+ */
+export async function deleteOldMapArt(database: D1Database, now: number): Promise<void> {
+    const nowMs = now * 1000;
+    await database.batch([
+        database.prepare('DELETE FROM map_art WHERE reported_at < ?1').bind(nowMs - PUBLISHED_TTL_MS),
+        database.prepare('DELETE FROM map_art_pending WHERE reported_at < ?1').bind(nowMs - PENDING_TTL_MS),
+        database.prepare(`DELETE FROM map_picture WHERE hash NOT IN (SELECT hash FROM map_art)
+            AND hash NOT IN (SELECT hash FROM map_art_pending)`),
+    ]);
+}

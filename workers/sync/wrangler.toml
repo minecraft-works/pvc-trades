@@ -41,6 +41,12 @@ name = "RATE_LIMITER"
 namespace_id = "1003"
 simple = { limit = 10, period = 60 }
 
+# 30 map art pictures per minute per account and per IP address: they are sent one at a time (ADR-049)
+[[ratelimits]]
+name = "MAP_ART_LIMITER"
+namespace_id = "1004"
+simple = { limit = 30, period = 60 }
+
 # Browsers from other origins are refused; the game mod sends no Origin and is allowed
 # TRUSTED_SHOP_REPORTERS (comma-separated account ids whose shop reports publish, ADR-048) is a
 # secret, not a var: set it with `npx wrangler secret put TRUSTED_SHOP_REPORTERS`.
@@ -52,3 +58,13 @@ ALLOWED_ORIGINS = "https://minecraft-works.github.io,http://localhost:5173,http:
 [[kv_namespaces]]
 binding = "ADMIN_SHOPS_KV"
 id = "6bf8acafe0614d5699a8d963eb005be2"
+
+# BEGIN history database
+# The history Worker's database: POST /map-art writes the map art pictures there, and the history
+# Worker serves them (ADR-049). The deploy workflow writes the real id from the HISTORY_DATABASE_ID
+# repository variable over this placeholder, and leaves this block out without it (503 then).
+[[d1_databases]]
+binding = "HISTORY_DB"
+database_name = "pvc-history"
+database_id = "00000000-0000-0000-0000-000000000000"
+# END history database

@@ -80,7 +80,7 @@ const SYMBOLS: HelpGroup = {
         },
         { sample: cell('stock no-stock', '0'), name: 'Orange 0', caption: 'Sold out' },
         { sample: cell('stock in-stock', '∞'), name: 'Infinity', caption: 'Admin shop', more: 'Unlimited stock' },
-        { sample: html`<span class="info-icon">${icon('info')}</span>`, name: 'Info icon', caption: 'Details', more: 'Lore, enchantments, price history' },
+        { sample: html`<span class="info-icon">${icon('info')}</span>`, name: 'Info icon', caption: 'Details', more: 'Lore, enchantments, price history, and what map art looks like when a player with the PVC Trades game mod saw it' },
         {
             sample: cell('result-name', html`Dirt<span class="item-label">“Diamond”</span>`), name: 'Dirt “Diamond”',
             caption: 'Renamed by the seller', more: 'Dirt the seller named “Diamond”: the shop deals only in that exact item. Priced as itself, never as a Diamond.',
