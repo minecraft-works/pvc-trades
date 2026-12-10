@@ -412,11 +412,17 @@ The Flips dialog's Chains tab (ADR-047) finds sequences of up to 20 trades
 that turn a currency into more value, without asking where to start:
 `scanChains()` (`valuation/chain-scan.ts`, pure) runs `searchChains()`
 (`valuation/chains.ts`, a beam search that yields after each trade) from
-every currency at budgets of 1 to 64 diamonds' worth and ranks all chains by
-their multiple. The scan takes about half a minute: `app/chains-data.ts` runs
-it as one background job in 40 ms slices, which the tab watches
-(`dialogs/chains-panel.ts`: a progress bar and the best chains so far); it
-goes on when the dialog closes and is kept until the shop data changes.
+the currencies players hold (`valuation/chain-lookups.ts`: diamonds,
+emeralds, coins, bank notes, tickets, certificates, netherite) at budgets of
+1 to 64 diamonds' worth and ranks all chains by their profit. The scan is
+about a minute of work: `app/chains-data.ts` splits the starts between up to
+4 module workers (`app/chain-scan.worker.ts`, Trusted Types policy
+`chain-scan-worker`), each restoring the valuation from the price tables, and
+merges what they post (trades travel as indexes); without workers it runs on
+the page in 40 ms slices with a narrower beam. The tab watches the job
+(`dialogs/chains-panel.ts`: a progress bar, the most profitable chains so
+far and a refresh button that scans again); it goes on when the dialog
+closes and is kept until the shop data changes.
 Currencies count at their sell rate (what shops pay in emeralds), so the
 profit can be cashed in; hidden shops are left out (`isHiddenTrade`). "+ Cart"
 adds every trade with its uses.

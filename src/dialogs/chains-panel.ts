@@ -1,9 +1,10 @@
 /**
- * Chains tab of the Flips dialog (ADR-047): from what the player holds,
- * sequences of trades at different shops that end in a currency worth more.
- * The search runs one leg per frame behind a progress bar, and the best
- * chains found so far show as it goes. A card reads like a flip's: its gain
- * and "+ Cart" first, then numbered steps that read give → get at a shop.
+ * Chains tab of the Flips dialog (ADR-047): sequences of trades at different
+ * shops that turn a currency into more. The scan of every likely start runs
+ * in the background behind a progress bar, and the most profitable chains
+ * found so far show as it goes; Refresh starts it again. A card reads like a
+ * flip's: its profit and "+ Cart" first, then numbered steps that read
+ * give → get at a shop.
  *
  * @module dialogs/chains-panel
  */
@@ -11,6 +12,7 @@
 import { html, nothing, render, type TemplateResult } from 'lit-html';
 
 import { currencyDisplayName } from '../formatting.js';
+import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import type { Trade } from '../types.js';
@@ -30,6 +32,8 @@ export interface ChainSearch {
      * The scan starts with the first watcher and runs on without one.
      */
     readonly watch: (listener: (step: ChainScanStep) => void) => () => void;
+    /** Scan again from the start, for the same watchers */
+    readonly refresh: () => void;
 }
 
 /** Dependencies from the host module */
@@ -96,7 +100,7 @@ function buildLeg(leg: ChainLeg, index: number, state: PanelState, startValue: n
 }
 
 /**
- * The multiple first (what the list is ranked by), then the profit in diamonds
+ * The profit first (what the list is ranked by), then the multiple
  * @param chain - Chain
  * @param search - Diamond value and names
  * @returns Template
@@ -107,8 +111,8 @@ function buildProfit(chain: Chain, search: ChainSearch): TemplateResult {
     const title = `Start: ${formatHolding(chain.start, search)} (${formatInDiamonds(chain.startValue, diamondValue)}). `
         + `End: worth ${formatInDiamonds(endValue, diamondValue)}, currencies counted at what shops pay for them.`;
     return html`<span class="flip-gain" title="${title}">
-        <span class="flip-profit chain-multiplier">${formatMultiplier(endValue, chain.startValue)}</span>
-        <span class="chain-profit">${formatInDiamonds(chain.profit, diamondValue)} profit</span>
+        <span class="flip-profit">${formatInDiamonds(chain.profit, diamondValue)} profit</span>
+        <span class="chain-multiplier">${formatMultiplier(endValue, chain.startValue)}</span>
     </span>`;
 }
 
@@ -147,15 +151,16 @@ function renderResults(state: PanelState, chains: readonly Chain[] | undefined):
         : html`<ul class="flip-list chain-list">${state.chains.map(chain => buildCard(chain, state))}</ul>`, state.results);
 }
 
-function statusTemplate(step: ChainScanStep): TemplateResult {
+function statusTemplate(step: ChainScanStep, search: ChainSearch): TemplateResult {
     const count = step.chains.length;
     const found = `${String(count)} chain${count === 1 ? '' : 's'}`;
+    const refresh = html`<button type="button" class="icon-button chains-refresh" title="Search again" aria-label="Search again" @click=${() => { search.refresh(); }}>${icon('refresh')}</button>`;
     if (!step.done) {
         return html`<progress class="chains-progress" max="${step.total}" value="${step.searched}" aria-label="Search progress"></progress>
-            <span class="chains-status-text">Searching ${String(Math.floor(step.searched))} of ${String(step.total)} starts · ${found}</span>`;
+            <span class="chains-status-text">Searching ${String(Math.floor(step.searched))} of ${String(step.total)} starts · ${found}</span>${refresh}`;
     }
-    if (count === 0) { return html`<span class="chains-status-text">No chain gains 2 diamonds or more right now.</span>`; }
-    return html`<span class="chains-status-text">${found}, best multiple first</span>`;
+    if (count === 0) { return html`<span class="chains-status-text">No chain gains 2 diamonds or more right now.</span>${refresh}`; }
+    return html`<span class="chains-status-text">${found}, most profit first</span>${refresh}`;
 }
 
 /**
@@ -169,7 +174,7 @@ function watchScan(state: PanelState): void {
             stop();
             return;
         }
-        render(statusTemplate(step), state.status);
+        render(statusTemplate(step, state.search), state.status);
         if (step.chains !== state.chains) { renderResults(state, step.chains); }
     });
 }
@@ -187,7 +192,7 @@ export function renderChainsPanel(panel: HTMLElement, deps: ChainsPanelDeps): vo
         return;
     }
 
-    replaceContent(panel, html`<p class="chains-intro">From coins, emeralds, iron, gold, diamonds or tickets worth 1 to 64 diamonds, trade at each shop in order. ×3 means you end with 3 times the value you started with.</p>
+    replaceContent(panel, html`<p class="chains-intro">Starts from diamonds, emerald blocks, Bb coins, bank notes, Sota, inactivity tickets or certificates worth 1 to 64 diamonds, or a playtime certificate or netherite ingot. Trade at each shop in order; ×3 means you end with 3 times the value you started with.</p>
         <div class="chains-status" role="status"></div>
         <div class="chains-results"></div>`);
 

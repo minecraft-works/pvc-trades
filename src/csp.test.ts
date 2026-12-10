@@ -49,6 +49,11 @@ describe('index.html Content-Security-Policy', () => {
         expect(directive('trusted-types')).toContain('shop-data-worker');
     });
 
+    test('allows the chain scan worker script URL policy', () => {
+        // src/app/chains-data.ts passes the worker URL through this Trusted Types policy
+        expect(directive('trusted-types')).toContain('chain-scan-worker');
+    });
+
     test('allows no image or connection to arbitrary hosts', () => {
         for (const name of ['img-src', 'connect-src']) {
             expect(directive(name)).not.toContain('https:');

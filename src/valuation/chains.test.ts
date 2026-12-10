@@ -65,10 +65,10 @@ describe('searchChains', () => {
         ]);
     });
 
-    test('keeps leftover currency, and lists but does not count leftover goods', () => {
+    test('needs only what the first trade spends, and lists but does not count leftover goods', () => {
         const annSells33 = makeTrade({ owner: 'Ann', x: 0, stock: 10, gives: [33, 'IRON_INGOT'], takes: [1, 'EMERALD'] });
         const [chain] = bestChains([annSells33, benBuysIron(), cyBuysDiamond()], options({ name: 'Emerald', amount: 13 }));
-        expect(chain).toMatchObject({ profit: 50, leftovers: [{ name: 'Emerald', amount: 3 }, { name: 'Iron ingot', amount: 10 }] });
+        expect(chain).toMatchObject({ start: { name: 'Emerald', amount: 10 }, startValue: 10, profit: 50, leftovers: [{ name: 'Iron ingot', amount: 10 }] });
     });
 
     test('counts the unspent start, but not the start item bought again later', () => {

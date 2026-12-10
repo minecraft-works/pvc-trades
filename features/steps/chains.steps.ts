@@ -26,9 +26,8 @@ function shop(shopName: string, shopOwner: string, x: number, { gives, takes, st
 
 /**
  * Emerald to iron to gold and back to more emeralds; no shop buys iron for
- * emeralds, so there is no flip. Iron Mine's 100 uses limit the chain: the
- * smallest budget, 1 diamond's worth (144 emeralds without a diamond price),
- * uses them all and multiplies most, ×3.4.
+ * emeralds, so there is no flip. Iron Mine's 100 uses limit the chain: every
+ * budget gets the same route, which needs 100 emeralds and ends with 450.
  * By distance from spawn the shops would be visited Forge, Gold Bank, Iron
  * Mine: the chain needs Iron Mine first.
  */
@@ -62,11 +61,17 @@ Then('the chain search should finish with {string}', async ({ page }, text: stri
     await expect(page.locator('.chains-status-text')).toContainText(text);
 });
 
-Then('the chain should end with {string} for {string}, {string}', async ({ page }, meta: string, multiplier: string, profit: string) => {
+Then('the chain should end with {string} for {string}, {string}', async ({ page }, meta: string, profit: string, multiplier: string) => {
     const card = page.locator(SELECTOR_CHAIN_CARD).first();
     await expect(card.locator('.flip-meta')).toContainText(meta);
+    await expect(card.locator('.flip-profit')).toHaveText(profit);
     await expect(card.locator('.chain-multiplier')).toHaveText(multiplier);
-    await expect(card.locator('.chain-profit')).toHaveText(profit);
+});
+
+When('I search for chains again', async ({ page }) => {
+    await expect(page.locator(SELECTOR_CHAIN_CARD)).toHaveCount(1);
+    await page.getByRole('button', { name: 'Search again' }).click();
+    await expect(page.locator('.chains-progress')).toHaveCount(0, { timeout: 20_000 });
 });
 
 Then('the chain should go through {string}', async ({ page }, visits: string) => {
