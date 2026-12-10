@@ -42,6 +42,8 @@ namespace_id = "1003"
 simple = { limit = 10, period = 60 }
 
 # Browsers from other origins are refused; the game mod sends no Origin and is allowed
+# TRUSTED_SHOP_REPORTERS (comma-separated account ids whose shop reports publish, ADR-048) is a
+# secret, not a var: set it with `npx wrangler secret put TRUSTED_SHOP_REPORTERS`.
 [vars]
 ALLOWED_ORIGINS = "https://minecraft-works.github.io,http://localhost:5173,http://localhost:4173"
 
