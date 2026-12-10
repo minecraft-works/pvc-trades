@@ -279,31 +279,48 @@
     color: var(--color-text-muted);
 }
 
-/* Player marker on navigation map */
+/* The navigating player on the navigation map: a dot in the colour of their
+   world at their exact position, ringed to stand out on any terrain, and a
+   soft beam the way they look (yaw: where they look, not where they go),
+   turned around the dot's centre. No beam while the direction is unknown. */
 .nav-player-marker {
+    --heading: 0deg;
+
     background: transparent;
+    pointer-events: none;
 
     /* Force GPU acceleration for smooth sub-pixel interpolation at all zoom levels */
     will-change: transform;
-    transform: translateZ(0);
 }
 
-/* Direction arrow - cone/wedge style pointing outward */
-.nav-player-arrow {
+.nav-player-beam {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(from -30deg, color-mix(in srgb, var(--color-text) 85%, transparent) 0deg 60deg, transparent 60deg);
+    mask: radial-gradient(circle, #000 15%, transparent 68%);
+    transform: rotate(var(--heading));
+}
+
+.nav-player-marker--no-heading .nav-player-beam {
+    display: none;
+}
+
+.nav-player-dot {
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 0;
-    height: 0;
-    border-left: 10px solid transparent;
-    border-right: 10px solid transparent;
-    border-bottom: 24px solid rgb(239 68 68 / 60%);
-    filter: drop-shadow(0 1px 4px rgb(0 0 0 / 40%));
-    transform-origin: center center;
+    width: 22px;
+    height: 22px;
+    margin: -11px 0 0 -11px;
+    background: var(--color-overworld);
+    border: 3px solid var(--color-text);
+    border-radius: 50%;
+    box-shadow: 0 1px 5px rgb(0 0 0 / 65%);
+}
 
-    /* Center the triangle: move left by half width (10px) and up by 2/3 height (16px) */
-    margin-left: -10px;
-    margin-top: -16px;
+.nav-player-marker--nether .nav-player-dot {
+    background: var(--color-nether);
 }
 
 /* Navigation Route Markers */
@@ -374,11 +391,6 @@
 .nav-route-marker--cross-world.nav-route-marker--nether .nav-marker {
     background: #b91c1c;
     border-color: #fcd34d;
-}
-
-/* Player marker nether styling */
-.nav-player-marker--nether .nav-player-arrow {
-    border-bottom-color: rgb(220 38 38 / 60%);
 }
 
 /* The route's stops (route-timeline.ts), in the shared row: the button that

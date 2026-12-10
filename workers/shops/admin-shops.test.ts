@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { getAdminShops, type KvStore, resetAdminShops } from './admin-shops.js';
+import { getAdminShops, resetAdminShops } from './admin-shops.js';
+import type { KvStore } from './kv-store.js';
 
 const URL_ = 'https://mapper.test/api/v2/fetch/all';
 const WEEK_MS = 7 * 24 * 3_600_000;

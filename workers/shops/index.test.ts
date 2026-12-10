@@ -244,4 +244,39 @@ describe('shops worker with admin shops', () => {
 
         expect(upstream.mock.calls.filter(([input]) => isMapperCall(input))).toHaveLength(1);
     });
+
+    test('merges the shops the game mod reported, and serves a new report within a minute', async () => {
+        const values = new Map<string, string>();
+        const kv = {
+            get: (key: string) => Promise.resolve(values.get(key)),
+            put: (key: string, value: string) => {
+                values.set(key, value);
+                return Promise.resolve();
+            },
+        };
+        values.set('reported-admin-shops', reportedShopsJson('Megatron'));
+
+        const first = await worker.fetch(request(), { ...adminEnv, ADMIN_SHOPS_KV: kv });
+        values.set('reported-admin-shops', reportedShopsJson('Megatron II'));
+        vi.advanceTimersByTime(61_000);
+        const second = await worker.fetch(request(), { ...adminEnv, ADMIN_SHOPS_KV: kv });
+
+        const before = await merged(first);
+        const after = await merged(second);
+        expect(before.data.map(shop => shop.shopName)).toEqual([undefined, 'Bimbus', 'Megatron']);
+        expect(after.data.at(-1)).toMatchObject({ shopName: 'Megatron II', shopOwner: 'Server Admins' });
+        expect(second.headers.get('ETag')).not.toBe(first.headers.get('ETag'));
+    });
 });
+
+/**
+ * The KV value of one reported shop, reported now
+ * @param name - The shopkeeper's name
+ * @returns The stored reported shops
+ */
+function reportedShopsJson(name: string): string {
+    return JSON.stringify({ shops: [{
+        name, x: 500, y: 64, z: 500, world: 'overworld', at: Date.now(),
+        trades: [{ costs: [{ type: 'DIAMOND', name: '', amount: 1 }], result: { type: 'DIRT', name: '', amount: 64 } }],
+    }] });
+}

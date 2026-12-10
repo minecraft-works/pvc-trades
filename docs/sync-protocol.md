@@ -42,6 +42,7 @@ The mod can make codes for other devices too (`POST /pairing` with its token).
 | `GET /devices` | token | [`{ devices, self }`](sync-protocol/examples/http-devices.json) |
 | `DELETE /devices/<id>` | token | 204; that device's token stops working |
 | `DELETE /account` | token | 204; everything is deleted, every device is signed out |
+| `POST /shops` [shop](sync-protocol/examples/http-shop.json) | a mod's token | 204; 403 `mod-only` for a browser's token, 400 `invalid`, 429 above 10 a minute per account or IP address |
 
 The token goes in `Authorization: Bearer <token>`, never in a URL. A token is
 `<account id>.<secret>`: 22 and 43 base64url characters. `name` is 1–40
@@ -141,6 +142,18 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   moved a block or more and only while `watchers > 0`. The web uses it for live
   navigation and Nearby instead of the map server's delayed positions. Faster
   messages are dropped.
+- **Report a server shop** the website doesn't list ([ADR-048](adr/048-reported-shops.md)):
+  only when the player asks (a button on its trade window), and only when no
+  shop of the shop deals is within a block of the shopkeeper. Send `POST /shops`
+  with the shopkeeper's name tag, block (whole numbers, `y` −64…320) and world,
+  and every offer of the window: 1–64 trades of 1–2 `costs` and a `result`.
+  An item is `type` (the item id in capitals without namespace: `PAPER`),
+  `name` (custom name as plain text, `""` for none), `lore` (plain text, at
+  most 16 lines of 256 characters), `enchant` (`{ "minecraft:efficiency": 1 }`,
+  at most 16) and `amount` (1–999); the whole body at most 16 kB (send fewer
+  trades rather than be refused). The website lists it among the admin shops
+  within about 5 minutes; at a place the mapper knows, it adds the trades the
+  mapper lacks.
 - **Reconnect** with backoff (1 s doubling to 60 s, with jitter), and send
   `hello` with the last revision seen; drop the pending `ops` whose ids are in
   `welcome.applied`, then resend the rest with their ids. Ping every 50 s so idle connections stay open.

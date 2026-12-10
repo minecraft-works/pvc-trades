@@ -62,7 +62,7 @@ A shopkeeper at specific coordinates that offers trades. The shop data gives mos
 Limits the results to one owner's shops, or to one named shop of that owner. Set by picking a shop or owner in the Buying field's menu (typed, or from **Shops & owners**), or with "All N trades →" on the map. Shown as a removable pill under the search and kept in the URL (`?owner=…&shop=…`).
 
 ### Admin Shop
-One of the server's own shops (the spawn villagers), which the shops Worker appends to the feed (ADR-024). Owner `Server Admins` (`ADMIN_SHOP_OWNER`), fixed prices and unlimited stock. The `stock` value is a placeholder, shown as ∞ and never used for ranking. Pick **Admin shops** in the Buying menu to see only them (`?owner=Server+Admins`). Together they count as one independent shop ([ADR-024](adr/024-admin-shops.md)).
+One of the server's own shops (the spawn villagers), which the shops Worker appends to the feed (ADR-024): from the community mapper, and the ones players added from the game mod's trade window (**reported shops**, [ADR-048](adr/048-reported-shops.md)). Owner `Server Admins` (`ADMIN_SHOP_OWNER`), fixed prices and unlimited stock. The `stock` value is a placeholder, shown as ∞ and never used for ranking. Pick **Admin shops** in the Buying menu to see only them (`?owner=Server+Admins`). Together they count as one independent shop ([ADR-024](adr/024-admin-shops.md)).
 
 ### Independent Shop
 A shop that is more than **16 blocks** away from other shops **and** has a different owner. Shops of one owner count as one source wherever they are, which prevents price manipulation through proximity or through one player's chain of shops (see [ADR-001](adr/001-price-aggregation-design.md)).
