@@ -42,13 +42,14 @@ export interface ChainLeg {
 
 /** A profitable sequence of trades from the starting holding to a currency */
 export interface Chain {
+    /** What the chain needs: the start the search was given, less what its first trade does not spend */
     readonly start: Holding;
     /** Emerald value of the start, as the profit counts it */
     readonly startValue: number;
     readonly legs: readonly ChainLeg[];
     /** What the last leg gives */
     readonly end: Holding;
-    /** What the legs did not spend, per item, in the order it was left */
+    /** What later legs did not spend, per item, in the order it was left */
     readonly leftovers: readonly Holding[];
     /** Emerald value gained: the end and the leftover currencies, less the start */
     readonly profit: number;
@@ -130,7 +131,7 @@ const DEFAULT_BEAM_WIDTH = 6;
 const DEFAULT_MAX_CHAINS = 30;
 const DEFAULT_MIN_GAIN = 0.01;
 /** What each trade costs by default, as a share of the chain's value (ChainSearchOptions.tradeCost) */
-export const DEFAULT_TRADE_COST = 0.05;
+const DEFAULT_TRADE_COST = 0.05;
 /** The search stops once the best chain has not changed for this many legs */
 const PATIENCE_LEGS = 4;
 /** Scores closer than this are the same (rounding of block and lot sizes) */
@@ -283,12 +284,14 @@ function toChain(state: State, context: SearchContext, profit: number): Chain {
         const next = legs[index + 1]?.trade;
         if (next) { distance += calculateRouteDistance(leg.trade.x, leg.trade.z, leg.trade.world, next.x, next.z, next.world); }
     }
-    const { start } = context.options;
+    // What the first trade does not spend of the start is not needed: it counts as much kept as held
+    const unspent = path[0]?.leftover?.amount ?? 0;
+    const start = { name: context.options.start.name, amount: context.options.start.amount - unspent };
     return {
         start, legs, distance, profit,
-        startValue: context.startValue,
+        startValue: context.startUnitValue * start.amount,
         end: { name: state.name, amount: state.amount },
-        leftovers: mergeLeftovers(path),
+        leftovers: mergeLeftovers(path.slice(1)),
     };
 }
 

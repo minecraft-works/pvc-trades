@@ -207,14 +207,13 @@
     flex-shrink: 0;
 }
 
-/* The card's headline: how many times its start the chain ends up worth (×62), what the list ranks by */
-.flip-profit.chain-multiplier {
-    padding: 1px 8px;
-    background: color-mix(in srgb, var(--color-good-deal) 15%, transparent);
-    border-radius: 999px;
+/* At the end of the line, whether the progress bar is there or not */
+.chains-refresh {
+    margin-left: auto;
 }
 
-.chain-profit {
+/* The card's headline is its profit, what the list ranks by; then how many times its start it ends up worth (×62) */
+.chain-multiplier {
     font-size: 0.8rem;
     color: var(--color-text-muted);
 }

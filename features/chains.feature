@@ -4,14 +4,22 @@ Feature: Trade chains
   So that I can grow my emeralds step by step, also through other items and currencies
 
   @chains
-  Scenario: The Chains tab finds the best chain by itself and adds it to the cart
+  Scenario: The Chains tab finds the most profitable chain by itself and adds it to the cart
     Given the app is loaded with a three-shop trade chain
     When I open the Chains tab of the Flips dialog
-    Then the chain search should finish with "1 chain, best multiple first"
-    And the chain should end with "Start with 144 Emerald · 3 trades to 450 Emerald" for "×3.4", "350 Emerald profit"
+    Then the chain search should finish with "1 chain, most profit first"
+    And the chain should end with "Start with 100 Emerald · 3 trades to 450 Emerald" for "350 Emerald profit", "×4.5"
     And the chain should go through "Iron Mine ×100, Forge ×100, Gold Bank ×50"
     When I add the chain to the cart
     Then the cart badge should show 250
+
+  @chains
+  Scenario: Refresh searches again
+    Given the app is loaded with a three-shop trade chain
+    When I open the Chains tab of the Flips dialog
+    And I search for chains again
+    Then the chain search should finish with "1 chain, most profit first"
+    And the chain should end with "Start with 100 Emerald · 3 trades to 450 Emerald" for "350 Emerald profit", "×4.5"
 
   @chains @route
   Scenario: The route keeps a chain's order until I ask for the shortest route

@@ -1,39 +1,102 @@
 /**
  * Trade chains of the current shop data (ADR-047): what the Chains tab
- * shows. The scan takes up to half a minute, so it runs as one job in the
- * background, in slices that leave the page responsive: closing the dialog
- * does not stop it, and the tab shows where it got to when opened again. A
- * finished scan is kept until the shop data changes. Lazy code only
- * (ADR-021): it pulls in the valuation.
+ * shows. The scan takes a minute or more, so it runs as one job in a few
+ * module workers, each searching a share of the starts; the page merges
+ * what they find. Closing the dialog does not stop it, and the tab shows
+ * where it got to when opened again. A finished scan is kept until the shop
+ * data changes or the player refreshes it. Where workers can't run, it runs
+ * on the main thread in slices that leave the page responsive, with a
+ * narrower search. Lazy code only (ADR-021): it pulls in the valuation.
  *
  * @module app/chains-data
  */
 
 import type { ChainSearch } from '../dialogs/chains-panel.js';
 import type { FlipDataSource } from '../favorites/flip-alerts.js';
+import { blockConversionsStore } from '../stores/block-conversions-store.js';
+import { getConfig } from '../stores/config-store.js';
+import { coreBlocksStore } from '../stores/core-blocks-store.js';
 import type { Trade } from '../types.js';
-import { type ChainScanOptions, type ChainScanStep, scanChains } from '../valuation/chain-scan.js';
-import { BASE_CURRENCY } from '../valuation/valuation-model.js';
+import { createChainLookups, findStartCurrencies } from '../valuation/chain-lookups.js';
+import { type ChainScanStep, fromWireChains, getChainStarts, mergeScannedChains, scanChains } from '../valuation/chain-scan.js';
+import type { Chain, Holding } from '../valuation/chains.js';
+import type { PriceTables } from '../valuation/valuation-model.js';
+import workerUrl from './chain-scan.worker.ts?worker&url';
+import type { ChainScanProgress, ChainScanRequest } from './chain-scan-protocol.js';
 import { isHiddenTrade } from './hidden-shops-setup.js';
 import { getRestoredValuation } from './restored-valuation.js';
 
 /** Emeralds a diamond is taken to be worth when the shop data has no diamond price, to size the budgets */
 const FALLBACK_DIAMOND_VALUE = 144;
-/** Ways to hold each item kept per trade: wider than a single search's, as the scan may take half a minute */
-const SCAN_BEAM_WIDTH = 12;
-/** How long the scan runs before it lets the page paint and react */
+/** Ways to hold each item kept per trade in a worker: wide, as nothing waits for it */
+const SCAN_BEAM_WIDTH = 32;
+/** Narrower on the main thread, where one trade of the search must fit between frames */
+const MAIN_THREAD_BEAM_WIDTH = 12;
+/** Most workers at once: each holds its own copy of the trades */
+const MAX_SCAN_WORKERS = 4;
+/** How long the main thread scan runs before it lets the page paint and react */
 const SLICE_MS = 40;
+
+/** What a scan searches */
+interface ScanInput {
+    /** Trades outside hidden shops */
+    readonly trades: readonly Trade[];
+    readonly tables: PriceTables;
+    readonly starts: readonly Holding[];
+    readonly diamondValue: number;
+    readonly getValue: (name: string) => number | undefined;
+    readonly getCashValue: (name: string) => number | undefined;
+}
 
 /** The scan of one set of trades and who watches it */
 interface ScanJob {
-    readonly trades: readonly Trade[];
+    /** The shop data's trades it was started for */
+    readonly source: readonly Trade[];
     latest: ChainScanStep | undefined;
     readonly listeners: Set<(step: ChainScanStep) => void>;
-    /** Set when newer shop data replaces it: it stops at its next slice */
-    cancelled: boolean;
+    /** Set when it is replaced: its workers end, its slices stop */
+    stopped: boolean;
+    workers: readonly Worker[];
 }
 
 let job: ScanJob | undefined;
+let workersFailed = typeof Worker === 'undefined';
+
+/** The part of the Trusted Types API used here (not in TypeScript's DOM typings) */
+interface TrustedTypesApi {
+    createPolicy: (name: string, rules: { createScriptURL: (value: string) => string }) => { createScriptURL: (value: string) => string };
+}
+
+/** The `chain-scan-worker` policy: a policy name can be created only once */
+let workerPolicy: { createScriptURL: (value: string) => string } | undefined;
+
+/**
+ * The worker URL as the page's CSP (`require-trusted-types-for`) accepts it:
+ * through the `chain-scan-worker` policy, which passes only this URL
+ * @returns Trusted script URL, or the plain URL in browsers without Trusted Types
+ */
+function trustedWorkerUrl(): string {
+    const { trustedTypes } = globalThis as { trustedTypes?: TrustedTypesApi };
+    workerPolicy ??= trustedTypes?.createPolicy('chain-scan-worker', {
+        createScriptURL: (value) => {
+            if (value !== workerUrl) { throw new TypeError(`Not the chain scan worker: ${value}`); }
+            return value;
+        },
+    });
+    return workerPolicy ? workerPolicy.createScriptURL(workerUrl) : workerUrl;
+}
+
+function publish(scan: ScanJob, step: ChainScanStep): void {
+    if (scan.stopped) { return; }
+    scan.latest = step;
+    for (const listener of scan.listeners) { listener(step); }
+}
+
+function stopJob(scan: ScanJob): void {
+    scan.stopped = true;
+    for (const worker of scan.workers) { worker.terminate(); }
+    scan.workers = [];
+}
 
 /**
  * Give the page a turn: a timeout, which, unlike an animation frame, also runs in a background tab
@@ -44,21 +107,98 @@ function nextTurn(): Promise<void> {
 }
 
 /**
- * Run a scan in slices, telling the listeners after each slice
+ * Run the scan on the main thread in slices, telling the listeners after each slice
  * @param scan - The job
- * @param options - Scan options
+ * @param input - What to search
  */
-async function runJob(scan: ScanJob, options: ChainScanOptions): Promise<void> {
+async function runOnMainThread(scan: ScanJob, input: ScanInput): Promise<void> {
+    const { trades, ...options } = input;
     let sliceStart = performance.now();
-    for (const step of scanChains(scan.trades, options)) {
-        scan.latest = step;
+    for (const step of scanChains(trades, { ...options, currencies: [], beamWidth: MAIN_THREAD_BEAM_WIDTH })) {
+        if (scan.stopped) { return; }
         if (!step.done && performance.now() - sliceStart < SLICE_MS) { continue; }
-        for (const listener of scan.listeners) { listener(step); }
+        publish(scan, step);
         if (step.done) { return; }
         await nextTurn();
-        if (scan.cancelled) { return; }
         sliceStart = performance.now();
     }
+}
+
+/**
+ * Deal the starts out to the workers in turn, so each gets cheap and dear ones
+ * @param starts - All starts
+ * @param count - Workers
+ * @returns Each worker's share
+ */
+function shareStarts(starts: readonly Holding[], count: number): readonly (readonly Holding[])[] {
+    const shares: Holding[][] = Array.from({ length: count }, () => []);
+    for (const [index, start] of starts.entries()) { shares[index % count]?.push(start); }
+    return shares.filter(share => share.length > 0);
+}
+
+/**
+ * Run the scan in workers, merging their progress; if one fails, the whole
+ * scan runs again on the main thread
+ * @param scan - The job
+ * @param input - What to search
+ */
+function runInWorkers(scan: ScanJob, input: ScanInput): void {
+    const settings = { config: getConfig(), coreBlocks: coreBlocksStore.get(), blockConversions: blockConversionsStore.get() };
+    const count = Math.min(MAX_SCAN_WORKERS, Math.max(1, navigator.hardwareConcurrency - 1));
+    const shares = shareStarts(input.starts, count);
+    const progress = shares.map(() => ({ searched: 0, chains: [] as readonly Chain[], done: false }));
+    let chains: readonly Chain[] = [];
+    const fail = (): void => {
+        if (scan.stopped) { return; }
+        workersFailed = true;
+        for (const worker of scan.workers) { worker.terminate(); }
+        scan.workers = [];
+        void runOnMainThread(scan, input);
+    };
+    const onProgress = (index: number, message: ChainScanProgress): void => {
+        const share = progress[index];
+        if (!share) { return; }
+        share.searched = message.searched;
+        share.done = message.done;
+        if (message.chains) {
+            share.chains = fromWireChains(message.chains, input.trades);
+            chains = mergeScannedChains(progress.map(entry => entry.chains));
+        }
+        const done = progress.every(entry => entry.done);
+        publish(scan, { searched: progress.reduce((sum, entry) => sum + entry.searched, 0), total: input.starts.length, chains, done });
+        if (done) { stopJob(scan); }
+    };
+    try {
+        scan.workers = shares.map((starts, index) => {
+            const worker = new Worker(trustedWorkerUrl(), { type: 'module', name: 'chain-scan' });
+            worker.addEventListener('message', (event: Readonly<MessageEvent<ChainScanProgress>>) => { onProgress(index, event.data); });
+            worker.addEventListener('error', fail);
+            worker.addEventListener('messageerror', fail);
+            const request: ChainScanRequest = { settings, starts, trades: input.trades, tables: input.tables, diamondValue: input.diamondValue, beamWidth: SCAN_BEAM_WIDTH };
+            worker.postMessage(request);
+            return worker;
+        });
+    } catch {
+        fail();
+    }
+}
+
+/**
+ * Start scanning, telling these listeners
+ * @param source - The shop data's trades
+ * @param input - What to search
+ * @param listeners - Who watches it
+ * @returns The job
+ */
+function startJob(source: readonly Trade[], input: ScanInput, listeners: Set<(step: ChainScanStep) => void>): ScanJob {
+    const started: ScanJob = { source, listeners, latest: undefined, stopped: false, workers: [] };
+    publish(started, { searched: 0, total: input.starts.length, chains: [], done: false });
+    if (workersFailed) {
+        void runOnMainThread(started, input);
+    } else {
+        runInWorkers(started, input);
+    }
+    return started;
 }
 
 /**
@@ -73,39 +213,35 @@ export function getChainSearch(
     dataLoader: Pick<FlipDataSource, 'getAllTrades' | 'getPriceTables'>,
     isHidden: (trade: Readonly<Trade>) => boolean = isHiddenTrade
 ): ChainSearch | undefined {
-    const valuation = getRestoredValuation(dataLoader.getPriceTables());
-    if (!valuation) { return undefined; }
-    const graph = valuation.currencies;
-    // Emerald is what values are counted in, so it is always a currency worth 1
-    const currencies = [BASE_CURRENCY, ...graph.currencies.filter(name => name.toLowerCase() !== BASE_CURRENCY.toLowerCase())];
-    const known = new Set(currencies.map(name => name.toLowerCase()));
-    const isCurrency = (name: string): boolean => known.has(name.toLowerCase());
-    const getCashValue = (name: string): number | undefined => {
-        if (name.toLowerCase() === BASE_CURRENCY.toLowerCase()) { return 1; }
-        return isCurrency(name) ? graph.quote(name, BASE_CURRENCY)?.sell : undefined;
+    const tables = dataLoader.getPriceTables();
+    const valuation = getRestoredValuation(tables);
+    if (!tables || !valuation) { return undefined; }
+    const { isCurrency, getValue, getCashValue, diamondValue } = createChainLookups(valuation);
+    const source = dataLoader.getAllTrades();
+    const currencies = findStartCurrencies(source, getValue);
+    const startNames = new Set(currencies.map(name => name.toLowerCase()));
+    const input = (): ScanInput => {
+        const trades = source.filter(trade => !isHidden(trade));
+        const shared = { getValue, getCashValue, diamondValue: diamondValue ?? FALLBACK_DIAMOND_VALUE };
+        return { ...shared, trades, tables, starts: getChainStarts({ ...shared, currencies }) };
     };
-    const diamondValue = valuation.getValue('Diamond');
-    const trades = dataLoader.getAllTrades();
+    const restart = (): ScanJob => {
+        const listeners = job?.listeners ?? new Set();
+        if (job) { stopJob(job); }
+        job = startJob(source, input(), listeners);
+        return job;
+    };
     return {
-        isCurrency,
         diamondValue,
+        // Bank notes and inactivity certificates have no sell rate, but are shown by their plain name too
+        isCurrency: name => isCurrency(name) || startNames.has(name.toLowerCase()),
+        refresh: () => { restart(); },
         watch: (listener) => {
-            if (job?.trades !== trades) {
-                if (job) { job.cancelled = true; }
-                const started: ScanJob = { trades, latest: undefined, listeners: new Set(), cancelled: false };
-                job = started;
-                void runJob(started, {
-                    isHidden, currencies, getCashValue,
-                    beamWidth: SCAN_BEAM_WIDTH,
-                    diamondValue: diamondValue ?? FALLBACK_DIAMOND_VALUE,
-                    getValue: name => valuation.getValue(name),
-                });
-            }
-            const watched = job;
-            watched.listeners.add(listener);
-            const { latest } = watched;
+            const current = job?.source === source ? job : restart();
+            current.listeners.add(listener);
+            const { latest } = current;
             if (latest) { queueMicrotask(() => { listener(latest); }); }
-            return () => { watched.listeners.delete(listener); };
+            return () => { current.listeners.delete(listener); };
         },
     };
 }
