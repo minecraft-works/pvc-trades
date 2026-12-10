@@ -27,14 +27,19 @@ have, then buy, sell, buy again, and end up richer. Measured on the live data
 1. **A Chains tab in the Flips dialog** (`dialogs/chains-panel.ts`): the
    dialog's header holds two tabs, Round trips (the flips) and Chains, which
    slide and swipe like the cart's and the help's (ADR-036). A chain card
-   reads like a flip card: the gain and "+ Cart" first, then numbered steps,
-   give → get at a shop, the trade's uses in its tooltip. The player says what they have ("I have 64
-   Emerald"); the search starts at once from 64 emeralds when the tab opens.
-   Start items are what some trade accepts as payment and has a value,
-   currencies first (`getChainStartItems()`), plus the block of each
-   currency (Diamond block, Emerald block, …): trades are priced in base
-   units, so a block start is searched as its base (5 Diamond block = 45
-   Diamond).
+   reads like a flip card: the multiple ("×38") and "+ Cart" first, then numbered steps,
+   give → get at a shop, the trade's uses in its tooltip, and under them
+   where it starts ("Start with 8 Bb coin").
+   **No input: the tab scans every likely start** (`valuation/chain-scan.ts`).
+   A start is a currency (emerald, iron, gold, diamond, coins, tickets,
+   certificates; diamond blocks are diamonds in base units) at a budget of
+   1, 2, 4, 8, 16, 32 or 64 diamonds' worth, as many units as the budget
+   buys, when one unit fits the budget: netherite, the playtime certificate
+   and the vote diamond (hundreds of diamonds each) are never a start, as
+   players rarely hold them. Plain goods are no start: cheap ones double
+   easily, for little. On the live data that is 52 searches.
+   An earlier version asked "I have [64] [Emerald ▾]"; players did not want to
+   choose, and which start pays best is what they want to find out.
 2. **A chain runs from that holding to a currency**, at most 20 trades
    (`valuation/chains.ts`, pure). Each trade is used a whole number of times,
    within its stock, and at most once per chain; what a trade does not spend
@@ -44,9 +49,12 @@ have, then buy, sell, buy again, and end up richer. Measured on the live data
 3. **Profit is what can be cashed in.** A currency counts at its sell rate in
    emeralds, what shops pay for it (`graph.quote(currency, 'Emerald').sell`).
    Emerald is always worth 1. A currency without a sell rate (gold and iron
-   today) is not where a chain ends. Leftover currencies and leftover start
-   items count; other leftovers are listed but count as lost. Profit = end +
-   kept leftovers − start, in emeralds.
+   today) is not where a chain ends. Leftover currencies count, and so does
+   what the first trade left of the start (it is what the player had); other
+   leftovers are listed but count as lost, the start item too when the chain
+   bought it again later (an early version counted 2,844 gold bought back
+   at gold's market value, though no shop pays emeralds for gold, and showed
+   ×62 for ×2.8). Profit = end + kept leftovers − start, in emeralds.
    **Each trade has to earn its trip.** Ranked by profit alone, the longest
    chain allowed always won, because every extra trade that gains anything
    adds to it (×109 in 20 trades, the last dozen adding little). Chains rank
@@ -56,7 +64,7 @@ have, then buy, sell, buy again, and end up richer. Measured on the live data
    trades (×73 in 10 trades scores above ×109 in 20). The search stops once
    the best chain has not changed for 4 trades (it rarely does afterwards:
    the same top chains with or without the stop), so it usually ends after
-   about 14 of the 20 trades, and the status says how long the chains are.
+   about 14 of the 20 trades.
 4. **Shown in diamonds and as a multiple.** Players count in diamonds, and
    emerald amounts run into thousands, so a card shows the profit in
    diamonds at the diamond's market value ("≈ 43 Diamond profit", in
@@ -66,16 +74,29 @@ have, then buy, sell, buy again, and end up richer. Measured on the live data
    uses are in its tooltip). A percentage was rejected: the best chains gain thousands
    of percent (`formatInDiamonds()`, `formatMultiplier()`,
    `valuation/rate-presentation.ts`).
-5. **Beam search, one trade per step.** After each trade the search keeps,
-   per item held, the 6 richest ways to hold it (a state as rich as one kept
+5. **Beam search, one trade per step.** After each trade a search keeps,
+   per item held, the 12 richest ways to hold it (a state as rich as one kept
    is a twin shop of the same owner and is dropped). Value lookups are cached
-   per search because a currency quote walks the currency graph. 20 trades
-   take about 0.5 s on the live data, at most ~50 ms per step.
-6. **Shown as found, with a progress bar.** `searchChains()` is a generator
-   that yields after each trade; the panel renders the progress and the best
-   chains so far, then waits for a frame. A new search, or closing the dialog,
-   stops the old one at its next step. It runs on the page, in the lazy
-   exchange rates and flips chunk; there is no worker.
+   per search because a currency quote walks the currency graph. A single
+   search takes about 0.5 s; 6 ways instead of 12 halve the scan but miss
+   good chains (×13 from 8 Bb coin, ×7.8 from 1 Inactivity ticket).
+   **Ranked by multiple across all searches** (`rankScannedChains()`): how
+   many times its start a chain ends up worth, discounted by the trade cost.
+   A chain must gain at least 2 diamonds, or tiny budgets win with gains of
+   a few emeralds. One route (the same steps and shops) found at several
+   budgets is one card, at the budget it multiplies most; a chain sharing
+   half its steps with a better one is a variant and left out.
+6. **Scanned in the background, shown as found.** The scan takes 25 to 35 s
+   on the live data. It runs on the page as one job (`app/chains-data.ts`)
+   in slices of 40 ms, each followed by a timeout so the page stays
+   responsive (a timeout, not an animation frame: those stop in a hidden
+   tab). The tab shows a progress bar ("Searching 23 of 52 starts") and the
+   best chains so far. Closing the dialog does not stop it, and opening the
+   tab again shows where it got to; a finished scan is kept until the shop
+   data changes, newer data starts a new one. It runs in the lazy exchange
+   rates and flips chunk; a worker would need its own Trusted Types policy
+   and the valuation sent over, for a job that blocks nothing longer than
+   about 90 ms.
 7. **No variants.** A chain is left out when it starts with all the trades of
    a better one (or the better one starts with all of its trades), or when
    half its trades are in a better one. Trades are compared by owner, amounts
