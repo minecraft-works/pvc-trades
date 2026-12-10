@@ -8,7 +8,7 @@
  * @module valuation/rate-presentation
  */
 
-import { SNAP_TOLERANCE } from '../formatting.js';
+import { formatAmount, SNAP_TOLERANCE } from '../formatting.js';
 import { blockConversionsStore } from '../stores/block-conversions-store.js';
 
 /** From this many base units, a price reads better in blocks */
@@ -65,4 +65,26 @@ export function presentAmount(amount: number, currency: string): { readonly amou
     const block = getBlockOf(currency);
     if (!block || !prefersBlock(amount, block.multiplier)) { return { amount, unit: currency }; }
     return { amount: amount / block.multiplier, unit: block.name };
+}
+
+/**
+ * An emerald value in diamonds, what players count in; in emeralds when
+ * diamonds have no value (trade chains, ADR-047)
+ * @param emeralds - Value in emeralds
+ * @param diamondValue - Emerald value of one diamond
+ * @returns e.g. '≈ 38 Diamond', '≈ 0.36 Diamond' or '6,885 Emerald'
+ */
+export function formatInDiamonds(emeralds: number, diamondValue: number | undefined): string {
+    if (diamondValue === undefined || diamondValue <= 0) { return `${formatAmount(emeralds)} Emerald`; }
+    return `≈ ${formatAmount(emeralds / diamondValue)} Diamond`;
+}
+
+/**
+ * How many times its start something is worth
+ * @param value - What it is worth now
+ * @param startValue - What it was worth at the start (same unit)
+ * @returns e.g. '×1.2', '×4.8' or '×109'
+ */
+export function formatMultiplier(value: number, startValue: number): string {
+    return `×${formatAmount(value / startValue)}`;
 }

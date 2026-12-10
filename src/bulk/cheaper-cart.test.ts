@@ -8,7 +8,7 @@ import { getTradeKey } from '../trade-key.js';
 import type { CartItem, Item, Trade } from '../types.js';
 import type { CurrencyGraph } from '../valuation/currency-graph.js';
 import { createCurrencyTest, type RateSource } from './bulk-rates.js';
-import { applySwaps, type CheaperCart, type CheaperCartInput, countStops, findCheaperCart, getCartNeeds } from './cheaper-cart.js';
+import { applySwaps, type CheaperCart, type CheaperCartInput, countStops, findCheaperCart, getCartNeeds, getPurchaseLines } from './cheaper-cart.js';
 
 beforeAll(() => {
     blockConversionsStore.set({
@@ -307,6 +307,34 @@ describe('applySwaps', () => {
         // The cart it was given restores it exactly (Undo)
         expect(items).toEqual(before);
         expect(items.map(item => item.trade)).toEqual([sand, dear, cheap, other]);
+    });
+
+    test('the swapped lines keep their place in the route order', () => {
+        const dear = offer({ gives: [64, CARROT], takes: [64, 'EMERALD'], stock: 10 });
+        const cheap = offer({ gives: [64, CARROT], takes: [16, 'EMERALD'], stock: 10 });
+        const sand = offer({ gives: [64, 'SAND'], takes: [9, 'EMERALD'], stock: 10 });
+        const items = [line(dear, 1), { ...line(sand, 1), step: 0 }];
+
+        const cheaper = compare(items, [dear, cheap, sand]);
+        expect(applySwaps(items, cheaper?.swaps ?? []).map(item => [item.trade, item.step])).toEqual([[cheap, undefined], [sand, 0]]);
+    });
+
+    test('leaves the steps of a flip or trade chain alone: they are no purchases', () => {
+        const buysCarrots = offer({ gives: [64, CARROT], takes: [1, 'DIAMOND'], stock: 10 });
+        const sellsCarrots = offer({ gives: [1, 'DIAMOND_BLOCK'], takes: [64, CARROT], stock: 10 });
+        const buysSand = offer({ gives: [64, 'SAND'], takes: [9, 'EMERALD'], stock: 10 });
+        const cheapCarrots = offer({ gives: [64, CARROT], takes: [1, 'EMERALD'], stock: 10 });
+        const cheapSand = offer({ gives: [64, 'SAND'], takes: [1, 'EMERALD'], stock: 10 });
+        const flip = [line(buysCarrots, 1), line(sellsCarrots, 1)];
+
+        expect(getPurchaseLines(flip)).toEqual([]);
+        expect(compare(flip, [buysCarrots, sellsCarrots, cheapCarrots])).toBeUndefined();
+        // A purchase next to it is still compared: it pays with emeralds, which the flip neither gives nor takes
+        const cheaper = compare([...flip, line(buysSand, 1)], [buysCarrots, sellsCarrots, buysSand, cheapCarrots, cheapSand]);
+        expect(cheaper?.swaps.map(swap => swap.name)).toEqual(['Sand']);
+        // Paid with diamonds, which the flip gives (as a block), it is a step of the sequence too
+        const withDiamonds = offer({ gives: [64, 'SAND'], takes: [1, 'DIAMOND'], stock: 10 });
+        expect(getPurchaseLines([...flip, line(withDiamonds, 1)])).toEqual([]);
     });
 
     test('countStops counts the shops of lines with a quantity', () => {

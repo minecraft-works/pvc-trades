@@ -7,6 +7,7 @@
  */
 
 import { computeRoute, getAllCartStops, getRemainingStops, syncNavProgressWithCart } from '../cart/cart-route.js';
+import { withRouteOrder } from '../cart/route-order.js';
 import { createRouteTimeline } from '../cart/route-timeline.js';
 import { DIALOG_IDS } from '../constants.js';
 import type { LiveNavigationHandler, NavMapHandler, NavUpdatesHandler } from '../navigation/index.js';
@@ -24,6 +25,15 @@ export interface NavigationHandlers {
     readonly navMapHandler: NavMapHandler;
     readonly navUpdatesHandler: NavUpdatesHandler;
     readonly liveNav: LiveNavigationHandler;
+}
+
+/**
+/**
+ * How many stops at the start of the route keep a set order (a flip or trade chain)
+ * @returns Items with a place in the route order and a quantity
+ */
+function countOrderedStops(): number {
+    return cartStore.items.filter(item => item.quantity > 0 && item.step !== undefined).length;
 }
 
 /**
@@ -106,9 +116,14 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
         getAllCartStops,
         syncNavProgressWithCart,
         getRemainingStops,
+        countOrderedStops,
         getElement,
         playerPositionService,
         updateNearbyShopTooltip,
+        clearRouteOrder: () => {
+            cartStore.replaceAll(withRouteOrder(cartStore.items, []));
+            liveNav.renderNavigateTab();
+        },
         switchTab: (tab) => { switchTab(app, tab); },
         createTimelineStop: (stop, stopIndex, route, _previousStop, forNavPanel) => createStop(stop, stopIndex, route, forNavPanel),
         renderCartDialog: () => app.cart.renderCartDialog(),

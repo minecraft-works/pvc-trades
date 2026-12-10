@@ -1,21 +1,25 @@
 /**
- * Exchange rates dialog and the flip finder's dialog. Loaded on demand
- * (ADR-021) through app/exchange-rates.ts, together with the rates and flips
- * modules.
+ * Exchange rates dialog and the flip finder's dialog, with the trade chains
+ * on its second tab (ADR-047). Loaded on demand (ADR-021) through
+ * app/exchange-rates.ts, together with the rates, flips and chains modules.
  *
  * @module app/exchange-rates-dialog
  */
 
 import { refreshCartButtonStates } from '../cart/index.js';
+import { appendToRouteOrder } from '../cart/route-order.js';
 import { DIALOG_IDS } from '../constants.js';
 import { openDialog } from '../dialogs/index.js';
 import { renderFlipsDialog, renderRatesDialog } from '../dialogs/rates-flips-dialogs.js';
 import type { FlipAlertContext } from '../favorites/flip-alerts.js';
 import { isFlipAlertOn } from '../stores/flip-alert-store.js';
 import { cartStore } from '../stores/index.js';
+import { getTradeKey } from '../trade-key.js';
+import type { Trade } from '../types.js';
 import type { Flip } from '../valuation/flips.js';
 import type { Valuation } from '../valuation/valuation-model.js';
 import type { App, ExchangeDialog } from './app.js';
+import { getChainSearch } from './chains-data.js';
 import { getElement } from './dom.js';
 import { setFlipAlert, syncFlipAlertRefresh } from './flip-alert-notifier.js';
 import { getFlips } from './flips-data.js';
@@ -44,29 +48,47 @@ export function openExchangeDialog(app: App, dialog: ExchangeDialog): void {
         return;
     }
     const alertContext: FlipAlertContext = { dataLoader: app.dataLoader, openFlips: () => { void app.exchangeRates.open('flips'); } };
+    const openShop = (trade: Trade): void => { app.shopMapDialog.openShop(trade.x, trade.y, trade.z, trade.world); };
     openDialog(DIALOG_IDS.FLIPS, () => {
         renderFlipsDialog(getElement<HTMLDialogElement>(DIALOG_IDS.FLIPS), {
+            openShop,
             getFlips: () => getFlips(app.dataLoader),
             addToCart: addFlipToCart,
             isInCart: flip => cartStore.has(flip.buy.trade) && cartStore.has(flip.sell.trade),
-            openShop: trade => { app.shopMapDialog.openShop(trade.x, trade.y, trade.z, trade.world); },
             alert: {
                 isOn: isFlipAlertOn,
                 setOn: (on) => { setFlipAlert(alertContext, on); },
                 onNotificationsEnabled: () => { syncFlipAlertRefresh(alertContext); },
+            },
+            chains: {
+                openShop,
+                getSearch: () => getChainSearch(app.dataLoader),
+                addToCart: chain => { addLegsToCart(chain.legs); },
+                isInCart: chain => chain.legs.every(leg => cartStore.has(leg.trade)),
             },
         });
     });
 }
 
 /**
- * Put both legs of a flip in the cart, using each trade as often as one trip needs
- * @param flip - Flip to add
+ * Put trades in the cart, each used as often as its leg says, and visit them
+ * in this order, after any order already set
+ * @param legs - Trades and their uses, in visiting order
  */
-function addFlipToCart(flip: Flip): void {
-    for (const leg of [flip.buy, flip.sell]) {
+function addLegsToCart(legs: readonly { readonly trade: Trade; readonly uses: number }[]): void {
+    for (const leg of legs) {
         if (!cartStore.has(leg.trade)) { cartStore.add(leg.trade); }
         cartStore.setQuantity(leg.trade, leg.uses);
     }
+    cartStore.replaceAll(appendToRouteOrder(cartStore.items, legs.map(leg => getTradeKey(leg.trade))));
     refreshCartButtonStates();
+}
+
+/**
+ * Put both legs of a flip in the cart, using each trade as often as one trip
+ * needs, the buy before the sell in the route
+ * @param flip - Flip to add
+ */
+function addFlipToCart(flip: Flip): void {
+    addLegsToCart([flip.buy, flip.sell]);
 }

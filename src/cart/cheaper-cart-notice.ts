@@ -211,7 +211,8 @@ export function createCheaperCartNotice(deps: CheaperCartNoticeDeps): CheaperCar
     }
 
     function swap(swaps: readonly CartSwap[], row?: number): void {
-        const previous = cartStore.items.map(({ trade, quantity }) => ({ trade, quantity }));
+        // Keep each item's place in the route order (ADR-047), also for Undo
+        const previous = cartStore.items.map(item => ({ ...item }));
         cartStore.replaceAll(applySwaps(previous, swaps));
         deps.renderCart();
         refocusAfterUpdate(row);

@@ -234,7 +234,13 @@ without a name, and lines of quantity 0, stay out, and so do **sales**:
 lines whose result is money and whose cost is not (`isCurrency`, the
 test of section 2), as Sell in bulk adds them. Their result is what the
 user is paid, not an item to buy, and comparing them would suggest
-"cheaper ways to get" the diamonds a sale brings in. All needs are planned at
+"cheaper ways to get" the diamonds a sale brings in. So do the steps of a
+sequence (`getPurchaseLines()`): a line whose item another line pays with,
+or that pays with an item another line gives, is part of a flip or trade
+chain (ADR-047), where what it gives only pays the next step; buying that
+elsewhere would save nothing and break the sequence. A purchase paid with
+what a sequence gives (sand bought with the diamonds a chain makes) counts
+as a step too. All needs are planned at
 once, so they share the shops' piles (section 4), cheapest only: distance
 is not weighed. The reference currency is the one most of the cart's
 trades are paid in (`rankReferenceCurrencies()`), so the saving reads in
