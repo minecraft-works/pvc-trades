@@ -61,6 +61,9 @@ A shop that is more than **16 blocks** away from other shops **and** has a diffe
 ### Flip
 A profitable round trip between two shops of different owners: buy an item at one shop and sell it to the other for more of the same currency. Listed in the **Flips** tab of the exchange-rates dialog with the profit per trip (trade uses limited by stock, leftovers counted as lost); "Add both to cart" hands it to the route planner.
 
+### Trade Chain
+A sequence of up to 20 trades, done in order, that turns what the player has (e.g. 64 Emerald) into a currency worth more: each shop takes what the one before gave, so a chain can go through other currencies and barter shops, which a **Flip** cannot. Profit counts the end and any leftover currency at its sell rate (what shops pay in emeralds), so it can be cashed in; a card shows it in diamonds ("≈ 43 Diamond profit") and as how many times the start the end is worth ("×109"). Listed in the **Chains** tab of the exchange-rates dialog, best first, found step by step behind a progress bar ([ADR-045](adr/045-trade-chains.md)).
+
 ### Bulk Buy / Need
 A **need** is an item and how many of it (`{ item, amount }`, a plain item by display name, valuation name or Minecraft id such as `minecraft:oak_log`; an item with a seller's name, lore or enchantments by its exact `stack`). The **bulk buy planner** (**Buy in bulk…** in a trade's row menu) turns a list of needs into a plan: the tradable offers of each item, cheapest per unit in the **reference currency** first, made as often as stock and whole lots allow. A lot can **overshoot** the need (a stack of 64 when 60 are missing); the **shortfall** is what no offer can supply. Plain items count in base units (1 Diamond block = 9 Diamond) and an unnamed shulker box of one item counts as its contents; a named, enchanted or lore-bearing stack is only ever itself, so a dirt named "Diamond" never fills a need for diamonds ([ADR-041](adr/041-bulk-buy-planner.md)).
 
@@ -115,7 +118,7 @@ A price value with high confidence, derived from independent shops with sufficie
 ## Navigation Concepts
 
 ### Route
-An optimized sequence of shop visits calculated using:
+The sequence of shop visits. Stops added as a flip or trade chain come first, in the order their trades must be done (the cart's **route order**, until "Shortest route" drops it); the rest is calculated using:
 1. **Nearest Neighbor** algorithm for initial ordering
 2. **2-opt optimization** to refine the path
 
@@ -164,7 +167,7 @@ Visual representation of the route with stops showing:
 - Trade details
 
 ### Matrix Dialog
-The exchange-rates dialog (💱) with two tabs. **Rates** shows key currency pairs in a table, the more valuable item first ("1 Netherite ingot = 17.4 Diamond blocks"), with both sides of the market side by side: **Buy** is what one item costs at a shop, **Sell** what a shop pays for it. A converter below works the same way for any two core currencies. **Flips** lists profitable round trips between shops. Ratios are derived from median emerald values via direct trades and transitive derivation (e.g., Netherite Ingot valued through Diamond Block → Emerald chains).
+The exchange-rates dialog (💱) with three tabs. **Rates** shows key currency pairs in a table, the more valuable item first ("1 Netherite ingot = 17.4 Diamond blocks"), with both sides of the market side by side: **Buy** is what one item costs at a shop, **Sell** what a shop pays for it. A converter below works the same way for any two core currencies. **Flips** lists profitable round trips between shops, **Chains** longer trade sequences from what you have. Ratios are derived from median emerald values via direct trades and transitive derivation (e.g., Netherite Ingot valued through Diamond Block → Emerald chains).
 
 ### Results Map
 The header's map button ("Map of these results"): the current results on the map, one dot per shop (not per trade), coloured by the shop's best Deal % among them, with the **Nearby** circle while that filter is on. A title names the search and the shop count; shops too close to tell apart share one dot with their count until you zoom in. It shows one world at a time and switches with a button; clicking a dot lists the shop's matching trades with a + for the cart. Clicking a trade row opens the same map on that row's shop, selected and zoomed in on its neighbourhood, in its world; a route stop or a flip shows its shop alone ([ADR-043](adr/043-nearby-and-results-map.md)).

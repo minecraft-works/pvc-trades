@@ -31,7 +31,12 @@ export interface FlipsPanelDeps {
     alert: FlipAlertDeps;
 }
 
-function formatDistance(blocks: number): string {
+/**
+ * A distance as a short text
+ * @param blocks - Distance in blocks
+ * @returns e.g. "640 blocks" or "12.3k blocks"
+ */
+export function formatDistance(blocks: number): string {
     return blocks < 1000 ? `${Math.round(blocks)} blocks` : `${(blocks / 1000).toFixed(1)}k blocks`;
 }
 
@@ -39,7 +44,12 @@ function formatNumber(value: number): string {
     return value.toLocaleString('en-US', { maximumFractionDigits: 2 });
 }
 
-function shopLabel(trade: Trade): string {
+/**
+ * What a shop is called in a card: its name, else its owner, else where it is
+ * @param trade - A trade of the shop
+ * @returns Label
+ */
+export function shopLabel(trade: Trade): string {
     return trade.shopName ?? trade.shopOwner ?? `${trade.x}, ${trade.z}`;
 }
 

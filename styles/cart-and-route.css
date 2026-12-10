@@ -173,6 +173,28 @@
     font-size: 0.75rem;
 }
 
+/* The stops of a flip or trade chain keep their order (ADR-045) */
+.route-order {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    margin: 0 0 10px;
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+}
+
+.route-order[hidden] {
+    display: none;
+}
+
+.route-order-clear {
+    min-height: 26px;
+    padding: 0 8px;
+    font-size: 0.75rem;
+}
+
 .nav-live-distance {
     display: flex;
     align-items: center;

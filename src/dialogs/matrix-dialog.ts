@@ -6,7 +6,8 @@
  * converter for any two currencies. Each rate shows both sides of the
  * market at once: Buy is what an item costs at a shop, Sell is what a shop
  * pays for it. Rates come from the currency graph (ADR-019), so Sell never
- * exceeds Buy. The Flips tab lists profitable round trips between shops.
+ * exceeds Buy. The Flips tab lists profitable round trips between shops, the
+ * Chains tab longer sequences of trades from what the player has (ADR-045).
  *
  * @module dialogs/matrix-dialog
  */
@@ -19,6 +20,7 @@ import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
 import type { CurrencyGraph } from '../valuation/currency-graph.js';
 import { type DisplayRate, getBlockOf, presentRate } from '../valuation/rate-presentation.js';
+import { type ChainsPanelDeps, renderChainsPanel } from './chains-panel.js';
 import { type FlipsPanelDeps, renderFlipsPanel } from './flips-panel.js';
 
 // ============================================================================
@@ -257,7 +259,7 @@ function wireConverter(container: HTMLElement, graph: CurrencyGraph): void {
 // ============================================================================
 
 /**
- * Wire the Rates/Flips tabs: a click or the arrow keys select a tab
+ * Wire the Rates/Flips/Chains tabs: a click or the arrow keys select a tab
  * (WAI-ARIA tabs pattern)
  * @param container - Dialog content
  * @param onSelect - Called with the selected tab's name
@@ -296,21 +298,55 @@ function selectFlipsTab(container: HTMLElement): void {
     container.querySelector('.matrix-flips')?.setAttribute('autofocus', '');
 }
 
+/** The tabs next to Rates; a tab is left out without its callbacks */
+export interface MatrixPanels {
+    readonly flips?: FlipsPanelDeps;
+    readonly chains?: ChainsPanelDeps;
+}
+
+const TRADE_TABS = [
+    { name: 'flips', label: 'Flips', title: 'Buy at one shop, sell to another for profit' },
+    { name: 'chains', label: 'Chains', title: 'Trade step by step from what you have to more' },
+] as const;
+
+/**
+ * Show the panel of the selected tab, rendering Flips and Chains the first
+ * time they are shown
+ * @param container - Dialog content
+ * @param panels - Tab callbacks
+ */
+function wirePanels(container: HTMLElement, panels: MatrixPanels): void {
+    const rendered = new Set<string>();
+    const renderPanel = (tab: string, panel: HTMLElement): void => {
+        if (rendered.has(tab)) { return; }
+        rendered.add(tab);
+        if (tab === 'flips' && panels.flips) { renderFlipsPanel(panel, panels.flips); }
+        if (tab === 'chains' && panels.chains) { renderChainsPanel(panel, panels.chains); }
+    };
+    wireTabs(container, (tab) => {
+        for (const panel of container.querySelectorAll<HTMLElement>('[role="tabpanel"]')) {
+            const shown = panel.dataset['tab'] === tab;
+            panel.classList.toggle('hidden', !shown);
+            if (shown && tab) { renderPanel(tab, panel); }
+        }
+    });
+}
+
 /**
  * Render the exchange rates dialog: Rates (key rates, other currencies and
- * converter) and Flips.
+ * converter), Flips and Chains.
  *
  * @param container - Container element for the dialog content
  * @param graph - Exchange rates between currencies, or undefined if not available
  * @param getElement - Helper function to get elements by ID
- * @param flips - Flips tab callbacks; the tab is left out without them
+ * @param panels - Flips and Chains tab callbacks; a tab is left out without them
  * @param initialTab - Tab to show first
  */
 export function renderExchangeMatrix(
     container: HTMLElement,
     graph: CurrencyGraph | undefined,
     getElement: <T extends HTMLElement = HTMLElement>(id: string) => T,
-    flips?: FlipsPanelDeps,
+    panels: MatrixPanels = {},
     initialTab: 'rates' | 'flips' = 'rates'
 ): void {
     const closeDialog = (): void => { getElement<HTMLDialogElement>(DIALOG_IDS.MATRIX).close(); };
@@ -320,7 +356,7 @@ export function renderExchangeMatrix(
         return;
     }
 
-    // Flips do not depend on exchange rates, so the tabs stay even without any rate
+    // Flips and chains do not depend on exchange rates, so the tabs stay even without any rate
     const hasRates = graph.currencies.length > 0;
     const ratesContent = hasRates
         ? html`${buildKeyRates(graph)}
@@ -328,18 +364,18 @@ export function renderExchangeMatrix(
             ${buildConverter(getConverterOptions(graph))}
             ${ESTIMATE_NOTE}`
         : html`<p class="dialog-hint">No exchange rates yet: too few shops trade currencies with each other.</p>`;
-    const flipsTab = flips
-        ? html`<button type="button" id="matrix-tab-flips" class="dialog-tab matrix-tab" data-tab="flips" role="tab" aria-selected="false" aria-controls="matrix-flips" tabindex="-1" title="Buy at one shop, sell to another for profit">Flips</button>`
-        : nothing;
+    const tradeTabs = TRADE_TABS.filter(tab => panels[tab.name] !== undefined);
+    const tabButtons = tradeTabs.map(tab => html`<button type="button" id="matrix-tab-${tab.name}" class="dialog-tab matrix-tab" data-tab="${tab.name}" role="tab" aria-selected="false" aria-controls="matrix-${tab.name}" tabindex="-1" title="${tab.title}">${tab.label}</button>`);
+    const tabPanels = tradeTabs.map(tab => html`<div id="matrix-${tab.name}" class="dialog-body matrix-${tab.name} hidden" data-tab="${tab.name}" role="tabpanel" aria-labelledby="matrix-tab-${tab.name}" tabindex="-1"></div>`);
     replaceContent(container, html`${DIALOG_HEADER}
         <div class="dialog-tabs matrix-tabs" role="tablist" aria-label="Exchange rates view">
             <button type="button" id="matrix-tab-rates" class="dialog-tab matrix-tab" data-tab="rates" role="tab" aria-selected="true" aria-controls="matrix-rates">Rates</button>
-            ${flipsTab}
+            ${tabButtons}
         </div>
-        <div id="matrix-rates" class="dialog-body matrix-rates" role="tabpanel" aria-labelledby="matrix-tab-rates" tabindex="-1" autofocus>
+        <div id="matrix-rates" class="dialog-body matrix-rates" data-tab="rates" role="tabpanel" aria-labelledby="matrix-tab-rates" tabindex="-1" autofocus>
             ${ratesContent}
         </div>
-        <div id="matrix-flips" class="dialog-body matrix-flips hidden" role="tabpanel" aria-labelledby="matrix-tab-flips" tabindex="-1"></div>`);
+        ${tabPanels}`);
 
     if (hasRates) {
         wireConverter(container, graph);
@@ -348,19 +384,7 @@ export function renderExchangeMatrix(
         if (note) { note.hidden = !container.querySelector('[data-estimate]'); }
     }
 
-    const ratesPanel = container.querySelector<HTMLElement>('.matrix-rates');
-    const flipsPanel = container.querySelector<HTMLElement>('.matrix-flips');
-    let flipsRendered = false;
-    wireTabs(container, (tab) => {
-        const showFlips = tab === 'flips';
-        ratesPanel?.classList.toggle('hidden', showFlips);
-        flipsPanel?.classList.toggle('hidden', !showFlips);
-        if (showFlips && flips && flipsPanel && !flipsRendered) {
-            flipsRendered = true;
-            renderFlipsPanel(flipsPanel, flips);
-        }
-    });
-
+    wirePanels(container, panels);
     if (initialTab === 'flips') { selectFlipsTab(container); }
 
     container.querySelector(SELECTORS.CLOSE_MATRIX)?.addEventListener('click', closeDialog);

@@ -216,7 +216,7 @@ export function createCheaperCartNotice(deps: CheaperCartNoticeDeps): CheaperCar
     }
 
     function use(swaps: readonly CartSwap[], message: string): void {
-        const previous = cartStore.items.map(({ trade, quantity }) => ({ trade, quantity }));
+        const previous = cartStore.items.map(item => ({ ...item }));
         cartStore.replaceAll(applySwaps(previous, swaps));
         deps.renderCart();
         // The button is gone with its swap: keep the focus in the dialog

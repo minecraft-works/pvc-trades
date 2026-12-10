@@ -67,7 +67,13 @@ interface Offer {
 const DEFAULT_MIN_MARGIN = 0.05;
 const DEFAULT_MAX_USES = 500;
 
-function isSameShopOrOwner(a: Trade, b: Trade): boolean {
+/**
+ * Whether two trades are in the same shop, or in shops of the same owner
+ * @param a - One trade
+ * @param b - The other trade
+ * @returns True for the same place or the same owner (any case)
+ */
+export function isSameShopOrOwner(a: Trade, b: Trade): boolean {
     if (a.x === b.x && a.y === b.y && a.z === b.z && a.world === b.world) { return true; }
     return a.shopOwner !== undefined && a.shopOwner.toLowerCase() === b.shopOwner?.toLowerCase();
 }

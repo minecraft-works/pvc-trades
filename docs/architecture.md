@@ -251,7 +251,11 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   shop data (`App.onShopData`) while the dialog is open on its Cart tab.
 - Routing (`src/routing/`): distances are normalised to overworld coordinates
   (nether × 8, ADR-008); the order is nearest-neighbour improved by 2-opt
-  (ADR-004).
+  (ADR-004), after the stops whose cart items carry a place in the route
+  order (`step`: a flip or trade chain added from the exchange rates
+  dialog, in its own order; `cart/cart-order.ts`, `cart/route-order.ts`,
+  ADR-045). The Route tab says how many stops come first and offers
+  "Shortest route" to sort them all by distance again.
 - Live navigation (`src/navigation/`) follows the player from the shared
   player feed, smooths the position with a spring-damper
   (`stores/player-position-service.ts`, ADR-011), marks stops done within
@@ -358,6 +362,17 @@ sound (`alert-sound.ts`, Web Audio) and, if the user enabled them, a system
 notification, in front or hidden (through the
 service worker when there is one). A notification click makes the service
 worker post `open-search` to the page (ADR-030, ADR-035).
+
+## Trade chains
+
+The exchange rates dialog's Chains tab (ADR-045) turns what the player has
+("I have 64 Emerald") into sequences of up to 20 trades that end in a
+currency worth more. `searchChains()` (`valuation/chains.ts`, pure) is a beam
+search that yields after each trade; `dialogs/chains-panel.ts` shows a
+progress bar and the best chains so far between frames. Currencies count at
+their sell rate (what shops pay in emeralds, `app/chains-data.ts`), so the
+profit can be cashed in; hidden shops are left out (`isHiddenTrade`). "+ Cart"
+adds every trade with its uses.
 
 ## Flip alert
 
@@ -467,7 +482,7 @@ empty state):
 
 | Key | Content |
 |-----|---------|
-| `shop-trades-cart` | Cart items and quantities |
+| `shop-trades-cart` | Cart items, quantities and each item's place in the route order (`step`, ADR-045) |
 | `shop-trades-favorites` | Watchlist: per item its alert flag (loaded entry by entry; unknown keys kept, such as the thresholds and target prices of ADR-030) |
 | `shop-trades-nav-progress` | Completed route stops |
 | `shop-trades-nav-player`, `-nav-tab`, `-nav-mode` | Player name (also "me" of Nearby), cart dialog tab, follow/manual mode |
@@ -508,7 +523,7 @@ everything else loads on demand (ADR-021):
 | `recent-menu` (recent searches, their store and rules) | First search, or a field menu |
 | `exclude-menu` (Exclude categories, hidden shops, their Undo toasts) | First Buying menu, a "not" pill or the hidden-shops hint (ADR-042) |
 | `hidden-shops-store` | At startup when something is hidden, or when a shop is first hidden (ADR-042) |
-| `exchange-rates-dialog` (matrix, flips) | Prefetched after the first load |
+| `exchange-rates-dialog` (matrix, flips, chains) | Prefetched after the first load |
 | `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, the bulk buy dialog or the cheaper cart, or the `shop-pipeline` fallback |
 | `bulk-buy-dialog` (bulk buy planner and its wiring, ADR-041) | **Buy in bulk…** in a trade's row menu |
 | `cheaper-cart` (cheaper cart notice and the planner, ADR-041) | Opening the cart dialog |
