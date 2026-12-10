@@ -26,14 +26,16 @@ function shop(shopName: string, shopOwner: string, x: number, { gives, takes, st
 
 /**
  * Emerald to iron to gold and back to more emeralds; no shop buys iron for
- * emeralds, so there is no flip. By distance from spawn the shops would be
- * visited Forge, Gold Bank, Iron Mine: the chain needs Iron Mine first.
+ * emeralds, so there is no flip. Iron Mine's 100 uses limit the chain: every
+ * budget gets the same route, which needs 100 emeralds and ends with 450.
+ * By distance from spawn the shops would be visited Forge, Gold Bank, Iron
+ * Mine: the chain needs Iron Mine first.
  */
 const CHAIN_SHOP_DATA = {
     data: [
-        shop('Iron Mine', 'Ann', 600, { gives: [16, 'IRON_INGOT'], takes: [1, 'EMERALD'], stock: 10 }),
-        shop('Forge', 'Ben', 0, { gives: [2, 'GOLD_INGOT'], takes: [16, 'IRON_INGOT'], stock: 10 }),
-        shop('Gold Bank', 'Cy', 300, { gives: [1, 'EMERALD'], takes: [1, 'GOLD_INGOT'], stock: 30 }),
+        shop('Iron Mine', 'Ann', 600, { gives: [16, 'IRON_INGOT'], takes: [1, 'EMERALD'], stock: 100 }),
+        shop('Forge', 'Ben', 0, { gives: [2, 'GOLD_INGOT'], takes: [16, 'IRON_INGOT'], stock: 100 }),
+        shop('Gold Bank', 'Cy', 300, { gives: [1, 'EMERALD_BLOCK'], takes: [4, 'GOLD_INGOT'], stock: 50 }),
     ],
 };
 
@@ -52,24 +54,24 @@ Given('the app is loaded with a three-shop trade chain', async ({ page }) => {
 When('I open the Chains tab of the Flips dialog', async ({ page }) => {
     await page.getByRole('button', { name: 'Flips: buy low, sell high' }).click();
     await page.locator('#flips-dialog').getByRole('tab', { name: 'Chains' }).click();
-});
-
-When('I search chains from {int} {string}', async ({ page }, amount: number, item: string) => {
-    await page.locator('.chains-amount').fill(String(amount));
-    await page.locator('.chains-item').selectOption(item);
-    await page.locator('.chains-find').click();
+    await expect(page.locator('.chains-progress')).toHaveCount(0, { timeout: 20_000 });
 });
 
 Then('the chain search should finish with {string}', async ({ page }, text: string) => {
     await expect(page.locator('.chains-status-text')).toContainText(text);
-    await expect(page.locator('.chains-progress')).toHaveCount(0);
 });
 
-Then('the chain should end with {string} for {string}, {string}', async ({ page }, end: string, profit: string, multiplier: string) => {
+Then('the chain should show {string} for {string}, {string}', async ({ page }, meta: string, profit: string, multiplier: string) => {
     const card = page.locator(SELECTOR_CHAIN_CARD).first();
-    await expect(card.locator('.flip-meta')).toContainText(end);
+    await expect(card.locator('.flip-meta')).toHaveText(meta);
     await expect(card.locator('.flip-profit')).toHaveText(profit);
     await expect(card.locator('.chain-multiplier')).toHaveText(multiplier);
+});
+
+When('I search for chains again', async ({ page }) => {
+    await expect(page.locator(SELECTOR_CHAIN_CARD)).toHaveCount(1);
+    await page.getByRole('button', { name: 'Search again' }).click();
+    await expect(page.locator('.chains-progress')).toHaveCount(0, { timeout: 20_000 });
 });
 
 Then('the chain should go through {string}', async ({ page }, visits: string) => {

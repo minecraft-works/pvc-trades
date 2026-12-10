@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { processTrade } from '../library.js';
 import { blockConversionsStore } from '../stores/index.js';
 import type { Trade } from '../types.js';
-import { type ChainSearchOptions, type ChainSearchStep, getChainStartItems, searchChains } from './chains.js';
+import { type ChainSearchOptions, type ChainSearchStep, searchChains } from './chains.js';
 
 interface Offer {
     readonly owner: string;
@@ -65,10 +65,21 @@ describe('searchChains', () => {
         ]);
     });
 
-    test('keeps leftover currency, and lists but does not count leftover goods', () => {
+    test('needs only what the first trade spends, and lists but does not count leftover goods', () => {
         const annSells33 = makeTrade({ owner: 'Ann', x: 0, stock: 10, gives: [33, 'IRON_INGOT'], takes: [1, 'EMERALD'] });
         const [chain] = bestChains([annSells33, benBuysIron(), cyBuysDiamond()], options({ name: 'Emerald', amount: 13 }));
-        expect(chain).toMatchObject({ profit: 50, leftovers: [{ name: 'Emerald', amount: 3 }, { name: 'Iron ingot', amount: 10 }] });
+        expect(chain).toMatchObject({ start: { name: 'Emerald', amount: 10 }, startValue: 10, profit: 50, leftovers: [{ name: 'Iron ingot', amount: 10 }] });
+    });
+
+    test('counts the unspent start, but not the start item bought again later', () => {
+        // 64 iron → 1 diamond → 150 iron → 3 diamonds, 50 iron left that no shop pays emeralds for
+        const trades = [
+            makeTrade({ owner: 'Dan', x: 0, stock: 1, gives: [1, 'DIAMOND'], takes: [64, 'IRON_INGOT'] }),
+            makeTrade({ owner: 'Eve', x: 300, stock: 1, gives: [150, 'IRON_INGOT'], takes: [1, 'DIAMOND'] }),
+            makeTrade({ owner: 'Fay', x: 600, stock: 1, gives: [3, 'DIAMOND'], takes: [100, 'IRON_INGOT'] }),
+        ];
+        const [chain] = bestChains(trades, options({ name: 'Iron ingot', amount: 64 }));
+        expect(chain).toMatchObject({ profit: 23, leftovers: [{ name: 'Iron ingot', amount: 50 }] });
     });
 
     test('skips hidden shops and trades out of stock', () => {
@@ -111,12 +122,5 @@ describe('searchChains', () => {
 
     test('finds nothing for a start without a value', () => {
         expect(search([annSellsIron()], options({ name: 'Dirt', amount: 64 }))).toEqual([{ legs: 0, maxLegs: 20, chains: [], done: true }]);
-    });
-});
-
-describe('getChainStartItems', () => {
-    test('lists what trades accept as payment, currencies with a sell rate first', () => {
-        const lookups = { getValue: (name: string) => VALUES[name], getCashValue: (name: string) => CASH[name] };
-        expect(getChainStartItems([annSellsIron(), benBuysIron(), cyBuysDiamond()], lookups)).toEqual(['Diamond', 'Emerald', 'Iron ingot']);
     });
 });

@@ -123,6 +123,13 @@
     cursor: help;
 }
 
+/* Each side wraps whole ("2,304 Emerald" never splits over two lines), at the
+   arrow; only a name longer than the line breaks inside */
+.flip-step-trade :is(.trade-give, .trade-get) {
+    display: inline-block;
+    max-width: 100%;
+}
+
 /* The item's label and enchantments read on after what you get, as in the table */
 .flip-step-text :is(.item-label, .item-enchants) {
     margin-left: 0;
@@ -133,6 +140,13 @@
     display: inline-block;
     max-width: 100%;
     color: var(--color-text-muted);
+}
+
+/* On a phone the shop always has its own line, as in the cart: every step the same two lines */
+@media (width <= 600px) {
+    .flip-step-shop {
+        display: block;
+    }
 }
 
 /* Shop names are text links inside the sentence (WCAG 2.5.8 inline exception, ADR-036) */
@@ -181,19 +195,6 @@
     min-height: 0;
 }
 
-.chains-form {
-    display: grid;
-    grid-template-columns: auto 72px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 8px;
-    font-size: 0.85rem;
-}
-
-.chains-amount {
-    appearance: textfield;
-}
-
 .chains-intro {
     margin: 0 0 10px;
     font-size: 0.75rem;
@@ -220,23 +221,44 @@
     flex-shrink: 0;
 }
 
-/* The gain's multiple of the start, as a badge after the profit (×109) */
-.chain-multiplier,
-.chain-gain {
-    padding: 1px 6px;
-    font-size: 0.72rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    color: var(--color-good-deal);
-    background: color-mix(in srgb, var(--color-good-deal) 15%, transparent);
-    border-radius: 999px;
+/* At the end of the line, whether the progress bar is there or not */
+.chains-refresh {
+    margin-left: auto;
+}
+
+/* The card's headline is its profit, what the list ranks by; then how many times its start it ends up worth (×62) */
+.chain-multiplier {
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+}
+
+/* A chain's steps share one grid: number, trade and shop, then the multiple
+   so far in a column of its own at the right, so the badges line up whatever
+   the trade's length (as the cart's controls do) */
+.chain-steps {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 10px;
+}
+
+.chain-steps .flip-step {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+}
+
+.chain-step-gain {
+    justify-self: end;
 }
 
 /* The same multiple so far, after a step that ends in a currency */
 .chain-gain {
     padding: 0 5px;
     font-size: 0.68rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
+    color: var(--color-good-deal);
+    background: color-mix(in srgb, var(--color-good-deal) 15%, transparent);
+    border-radius: 999px;
 }
 
 .chain-gain--down {

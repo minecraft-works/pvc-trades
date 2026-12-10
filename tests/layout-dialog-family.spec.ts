@@ -326,6 +326,30 @@ test.describe('Flips on a desktop', () => {
     });
 });
 
+test.describe('Flips on a phone', () => {
+    const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices['Pixel 7'];
+    test.use({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch });
+
+    test('a step shows its shop on a line of its own, and never splits what it gets', async ({ page }) => {
+        await mockShopData(page, NAMED_SHULKER_FLIP_DATA);
+        await page.goto('./');
+        await waitForTrades(page);
+        await FLIPS.open(page);
+
+        const step = page.locator('#flips-dialog .flip-step').first();
+        const [text, get, shop] = await Promise.all([
+            step.locator('.flip-step-text').boundingBox(),
+            step.locator('.trade-get').boundingBox(),
+            step.locator('.flip-step-shop').boundingBox(),
+        ]);
+        expect(shop?.x).toBeCloseTo(text?.x ?? Number.NaN, 0);
+        expect(shop?.y ?? 0).toBeGreaterThanOrEqual((get?.y ?? 0) + (get?.height ?? 0) - 1);
+        // "1,728 Emerald block" moves to the next line whole rather than wrapping inside
+        const lineHeight = await step.locator('.flip-step-text').evaluate(node => Number.parseFloat(getComputedStyle(node).lineHeight));
+        expect(get?.height ?? 0).toBeLessThan(lineHeight * 1.5);
+    });
+});
+
 test.describe('Dialog family on a touch screen', () => {
     // A phone: Playwright emulates the coarse pointer only for a mobile device (isMobile with touch)
     const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices['Pixel 7'];
