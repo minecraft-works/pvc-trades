@@ -10,8 +10,8 @@
 
 import type { Player } from './player-schema.js';
 
-/** A reported position counts for this long after it arrived (the mod reports every second while moving) */
-export const REPORTED_POSITION_FRESH_MS = 5000;
+/** A reported position counts for this long after it arrived (the mod reports up to 4 times a second while moving, and every 5 s while standing still) */
+export const REPORTED_POSITION_FRESH_MS = 15_000;
 
 /** A position reported by the game mod */
 export interface ReportedPosition {
