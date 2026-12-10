@@ -15,7 +15,7 @@ Cloudflare Workers (`workers/`) and the map server:
 
 | Data | Source | Config (`public/config.json`) |
 |------|--------|--------|
-| Shop trades | `workers/shops` (`pvc-shops`): proxies `…/shops/data.json` with CORS, ETag/304, and appends the admin shops from the mapper (ADR-024); edge-cached up to 15 s (`s-maxage`, ADR-040) | `dataUrl`, `dataRefreshMs` |
+| Shop trades | `workers/shops` (`pvc-shops`): proxies `…/shops/data.json` with CORS, ETag/304, and appends the admin shops from the mapper (ADR-024) and the ones reported from the game mod (ADR-048); edge-cached up to 15 s (`s-maxage`, ADR-040) | `dataUrl`, `dataRefreshMs` |
 | Live players | `workers/players` (`pvc-players`): `…/maps/tiles/players.json`; `GET /stream` pushes changes as SSE (ADR-027); JSON list edge-cached 1 s, stream never (ADR-040) | `VITE_PLAYERS_URL` (default in `src/map/players.ts`), `squaremap.playerRefreshMs` |
 | Price history, new trades, shop deals for the game mod | `workers/history` (`pvc-history`): read-only D1 API, written hourly by `scripts/history-snapshot.ts` (ADR-029, ADR-034, ADR-046: `docs/shop-deals.md`) | `historyUrl` (optional: unset hides it) |
 | Telemetry | `workers/telemetry` (`pvc-telemetry`): `POST /collect` into Analytics Engine (ADR-028) | `telemetryUrl` (optional: unset sends nothing) |
@@ -356,7 +356,9 @@ Rules:
   spawn shops. Their `stock` is a placeholder for unlimited: rank by
   `getRealStock()`, never `displayStock` (ADR-024). The shops Worker appends
   them from the mapper (`workers/shops/admin-shops.ts`: weekly, cached in KV,
-  mapper URL is the `ADMIN_SHOPS_URL` secret); tests use
+  mapper URL is the `ADMIN_SHOPS_URL` secret), merged with the shops players
+  reported from the game mod (`workers/shops/reported-shops.ts`, published by
+  the sync Worker's `ShopReports` object into the same KV, ADR-048); tests use
   `tests/helpers/admin-shop-mocks.ts`.
 - **Full chests** (ADR-038): a shop whose sold items fill 54 slots refuses
   payment. Its trades carry `chestFull`; they stay listed (row struck through) but
@@ -488,7 +490,8 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
     data worker, 034 new trades in the last 24 hours, 035 watchlist drop
     alerts, 037 price graph and Deal % across currencies, 038 full chests,
     044 flip alert and flip cards, 045 identical trades in one shop,
-    046 shop deals for the game mod, 047 trade chains
+    046 shop deals for the game mod, 047 trade chains, 048 server shops
+    reported from the game
   - Search and UI: 007 virtual scrolling and grid keyboard access, 023 lenses
     and scopes, 031 share links, 036 dialog shell and patterns, 041 bulk buy and sell planner and
     cheaper cart, 042 exclusions and hidden shops, 043 Nearby filter,

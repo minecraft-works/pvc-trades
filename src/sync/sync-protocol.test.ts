@@ -10,6 +10,7 @@ import {
     DeviceRegistrationSchema,
     PairingCodeSchema,
     parseValue,
+    ReportedShopSchema,
     ServerMessageSchema,
     SYNC_COLLECTIONS,
 } from './sync-protocol.js';
@@ -24,6 +25,7 @@ const SCHEMAS: Readonly<Record<string, v.GenericSchema>> = {
     'http-credentials': DeviceCredentialsSchema,
     'http-pairing-code': PairingCodeSchema,
     'http-devices': DeviceListSchema,
+    'http-shop': ReportedShopSchema,
 };
 
 const files = readdirSync(EXAMPLES).filter(name => name.endsWith('.json'));

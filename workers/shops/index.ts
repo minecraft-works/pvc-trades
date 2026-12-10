@@ -19,21 +19,24 @@
  * The map server's list only holds player shops. The admin shops (spawn
  * villagers etc.) are added from the community mapper (`ADMIN_SHOPS_URL`, see
  * admin-shops.ts): fetched once a week and kept in KV, and a mapper outage never
- * affects the player shops. When admin shops are merged in, the response
- * carries its own content-hash `ETag`.
+ * affects the player shops. Shops the game mod reported (reported-shops.ts,
+ * ADR-048) are merged into them, read from the same KV at most once a minute.
+ * When admin shops are merged in, the response carries its own content-hash `ETag`.
  *
  * Configure the upstreams in wrangler.toml.
  * Deploy: `cd workers/shops && npx wrangler deploy`
  */
 
-import { type AdminShops, getAdminShops, type KvStore, mergeAdminShops, resetAdminShops } from './admin-shops.js';
+import { type AdminShops, getAdminShops, mergeAdminShops, resetAdminShops } from './admin-shops.js';
+import type { KvStore } from './kv-store.js';
+import { getReportedShops, mergeReportedShops, resetReportedShops, type StoredReportedShop } from './reported-shops.js';
 
 export interface Env {
     /** URL of the map server's shop list, e.g. `https://example.com/shops/data.json` */
     SHOPS_UPSTREAM_URL: string;
     /** URL of the mapper API listing all shops (`…/api/v2/fetch/all`); admin shops are skipped when unset */
     ADMIN_SHOPS_URL?: string;
-    /** KV namespace keeping the admin shops between Worker restarts; optional */
+    /** KV namespace keeping the admin shops between Worker restarts, and the shops the game mod reported; optional */
     ADMIN_SHOPS_KV?: KvStore;
 }
 
@@ -68,6 +71,24 @@ interface CachedResponse {
 let cached: CachedResponse | undefined;
 let inFlight: Promise<CachedResponse> | undefined;
 
+/** The last merge of the mapper's and the reported admin shops, reused while neither changed */
+let combined: { readonly mapper: AdminShops | undefined; readonly reported: readonly StoredReportedShop[]; readonly value: AdminShops } | undefined;
+
+/**
+ * The admin shops to serve: the mapper's with the reported ones merged in
+ * @param mapper - The mapper's admin shops, if any
+ * @param reported - Shops reported from the game
+ * @returns Admin shops; the same object while its inputs are the same, so callers can compare by identity
+ */
+function combineAdminShops(mapper: AdminShops | undefined, reported: readonly StoredReportedShop[]): AdminShops | undefined {
+    if (reported.length === 0) { return mapper; }
+    if (combined !== undefined && combined.mapper === mapper && combined.reported === reported) { return combined.value; }
+    const shops = mergeReportedShops(mapper?.shops ?? [], reported);
+    const value = { shops, json: JSON.stringify(shops) };
+    combined = { mapper, reported, value };
+    return value;
+}
+
 /**
  * Cache-Control of a shop list: the edge keeps it only for what is left of
  * the isolate copy's lifetime, so no copy is ever older than {@link UPSTREAM_CACHE_MS}
@@ -100,10 +121,12 @@ async function contentTag(body: string): Promise<string> {
 
 async function fetchUpstream(env: Env): Promise<CachedResponse> {
     const etag = cached?.upstreamValidators['etag'];
-    const [upstream, admin] = await Promise.all([
+    const [upstream, mapperAdmin, reported] = await Promise.all([
         fetch(env.SHOPS_UPSTREAM_URL, etag ? { headers: { 'If-None-Match': etag } } : {}),
         getAdminShops({ url: env.ADMIN_SHOPS_URL, kv: env.ADMIN_SHOPS_KV }),
+        getReportedShops(env.ADMIN_SHOPS_KV),
     ]);
+    const admin = combineAdminShops(mapperAdmin, reported);
     if (upstream.status === 304 && cached) {
         return admin === cached.admin
             ? { ...cached, fetchedAt: Date.now() }
@@ -176,7 +199,9 @@ function isNotModified(request: Request, validators: Readonly<Record<string, str
 export function resetCache(): void {
     cached = undefined;
     inFlight = undefined;
+    combined = undefined;
     resetAdminShops();
+    resetReportedShops();
 }
 
 export default {

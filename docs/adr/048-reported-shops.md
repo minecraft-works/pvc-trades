@@ -1,0 +1,112 @@
+# ADR-048: Server shops reported from the game
+
+## Status
+**Implemented** - 2026-12
+
+## Context
+
+The admin shops come from the community mapper, fetched once a week (ADR-024).
+The mapper doesn't know every server shopkeeper: on 2026-12-10 a player stood at
+"Megatron" (−356, 99, 54), a spawn villager that trades inactivity tickets for
+playtime certificates, and no shop within 40 blocks was in the feed, admin or
+player. The website can't see inside the game, but the game mod can: a
+shopkeeper's trade window holds every offer exactly as the server sends it
+(items, amounts, custom names, lore, enchantments), and the client knows the
+shopkeeper's name tag, block and world.
+
+The players asked for such a shop to be added for everyone, as an admin shop,
+and counted in the prices like the mapper's.
+
+## Decision
+
+### 1. The mod offers to add a shop the website doesn't list
+
+When the player right-clicks an entity with a name tag and its trade window
+opens within 3 seconds, the mod compares the shopkeeper's block with the shops
+of the shop deals (ADR-046, player and admin shops). When none is within a
+block (two in height), the window gets an **Add to PVC Trades** button. Pressing
+it reports every offer the window shows; nothing is sent without it. A shop
+that is listed gets no button, so a player shop is never reported as an admin
+shop from a stocked shop's window.
+
+### 2. `POST /shops` of the sync Worker, game mods only
+
+The report is the body of `POST /shops` (docs/sync-protocol.md,
+`ReportedShopSchema` in `src/sync/sync-protocol.ts`): the name tag, the block,
+the world (`overworld`, `the_nether`, `the_end`) and 1–64 trades of 1–2 costs
+and a result, each item written as the shop feed writes items (`type`, `name`,
+`lore`, `enchant`, `amount`), the body within the sync Worker's 16 kB (the mod
+sends fewer trades rather than be refused). The sync Worker takes reports only
+with the token of a device of kind `mod` (403 `mod-only` for a browser's), at
+most 10 a minute per account **and** per IP address (the existing rate
+limiter), and refuses an invalid shop whole (400).
+
+A device says its own kind when it registers, and accounts are free, so the
+token keeps browsers out but proves no game: anyone who reads the protocol can
+report a shop. The design bounds what such a report can do instead (below).
+
+### 3. One Durable Object keeps them, KV publishes them
+
+A singleton Durable Object, `ShopReports` (`workers/sync/shop-reports.ts`),
+keeps the list in its SQLite, so reports from anywhere change it one at a time
+and none is lost: at most 200 shops, one per place, each with the time it was
+last reported. A report replaces the one at its place; a repeat of an unchanged
+report changes nothing; a shop nobody reported for 90 days is dropped (the
+shopkeeper may be gone).
+
+The object publishes the list to the shops Worker's KV namespace, one key
+(`reported-admin-shops`), at most every 5 minutes: a report within 5 minutes
+of the last write sets an alarm that publishes everything that came in since.
+That is at most 288 writes a day, within the Free plan's 1,000 whatever the
+reports. A failed write (quota, outage) is tried again 5 minutes later; the
+report already answered 204.
+
+### 4. Merged into the admin shops by the shops Worker
+
+The shops Worker reads the key at most once a minute (`workers/shops/reported-shops.ts`)
+and merges the reports into the mapper's admin shops before appending them to
+the feed:
+
+- **At a place the mapper knows** (within a block, two in height), a report
+  only **adds** the trades the mapper lacks. The mapper's trades stay exactly as
+  they are, so their trade keys, the carts holding them and their price history
+  stay the same, and a false report can't remove or replace a real admin trade.
+  The mapper's shop name stays.
+- **At a new place** the report becomes an admin shop: owner `Server Admins`,
+  the feed's world names, the admin stock placeholder (unlimited, ADR-024).
+- A reported shop **at the place of a player shop** is left out: the mod can't
+  tell a server shopkeeper from a player's, and an unstocked player shop isn't
+  in the shop deals the mod checks.
+
+Merged and added shops carry `reportedAt` (ms) for a later "seen in the game"
+mark; the app ignores it today. Everything else about admin shops is unchanged:
+they count in the prices as one independent shop (ADR-024, section 3).
+
+## Alternatives
+
+- **Personal shops, synced only to the player's own devices**: no risk from a
+  wrong report, but every player would have to add the same shops, and the
+  prices would miss them.
+- **Letting the game decide a mapper shop's trades** (remove what the window
+  didn't show): fresher, but anyone could wipe a real admin shop. The mapper
+  refreshes weekly, which removes its own stale trades.
+- **Read, change and write the KV key in the Worker**: KV is eventually
+  consistent, so two reports a minute apart from different places could lose
+  one, and every report would be a write.
+- **Reporting every shopkeeper automatically**: more coverage, but sends trades
+  of shops that are already listed, and a player never knows what was sent.
+
+## Consequences
+
+- An admin shop can appear without the mapper: the website lists a reported
+  shop within about 5 minutes (the publishing interval, KV's propagation, the
+  Worker's one-minute read and the edge's 15 s).
+- Anyone can add admin shops and admin trades, but not change or remove the
+  mapper's. The rate limits, the schema's limits and the 200-shop cap bound
+  the damage; a wrong shop goes when nobody reports it for 90 days, or by
+  editing the KV key and the object's row.
+- The sync Worker binds the shops Worker's KV namespace (`ADMIN_SHOPS_KV` in
+  both `wrangler.toml`s) and has a third Durable Object class (migration `v2`).
+  The dev server and the tests keep both in memory
+  (`tests/helpers/sync-worker-stub.ts`); the local app reads
+  `public/data.json`, so reported shops don't show there.

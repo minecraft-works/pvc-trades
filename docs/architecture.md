@@ -9,7 +9,7 @@ layout and conventions; this document explains how the parts work together.
 ```
 GitHub Pages (static: index.html, JS, CSS, sw.js, public/*.json, icons, manifest)
         │
-Browser ├── shop data ─► pvc-shops Worker ──► map server /shops/data.json + mapper admin shops (60 s refresh while visible, ETag/304)
+Browser ├── shop data ─► pvc-shops Worker ──► map server /shops/data.json + mapper admin shops + reported shops (60 s refresh while visible, ETag/304)
         ├── players ───► pvc-players Worker ► map server /maps/tiles/players.json (SSE /stream while a map or Nearby from me is open, polling fallback)
         ├── history ───► pvc-history Worker ► D1 (written hourly by GitHub Actions) (trade details, row trend arrows, new trades; optional)
         ├── sync ──────► pvc-sync Worker ───► a Durable Object per account (WebSocket while sync is on; the game mod connects too; optional)
@@ -207,7 +207,11 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
 - Admin shops (owner `ADMIN_SHOP_OWNER`) are the owner filter "Admin shops",
   pinned under "Browse by" with counts that follow the search
   (`createSearchMatcher('shop')`). Their stock is unlimited, so ranking uses
-  `getRealStock()` (`search/shop-filter.ts`, ADR-024).
+  `getRealStock()` (`search/shop-filter.ts`, ADR-024). Besides the mapper's,
+  they include the shops players added from the game mod (`POST /shops` of the
+  sync Worker, kept by its `ShopReports` Durable Object and published to the
+  shops Worker's KV at most every 5 minutes, merged in by
+  `workers/shops/reported-shops.ts`, ADR-048).
 - Sorting supports several columns at once (`search/sort-results.ts`, pure).
 - Ctrl/Cmd+click, Shift+click (or Ctrl+Space, Shift+arrows, Ctrl+A on a
   focused row) select rows (`trade-selection`). Right-clicking or

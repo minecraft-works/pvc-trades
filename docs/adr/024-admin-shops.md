@@ -113,3 +113,5 @@ shop.
 - Local development and the E2E tests add admin shops through fixtures
   (`tests/helpers/admin-shop-mocks.ts`, ADR-003). `public/admin-shops.json`
   is a gitignored local sample.
+- Shops the mapper doesn't know can be reported from the game mod; the
+  shops Worker merges them into these admin shops (ADR-048).

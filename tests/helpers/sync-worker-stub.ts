@@ -9,7 +9,7 @@
 import { DatabaseSync } from 'node:sqlite';
 
 import type { ServerMessage } from '../../src/sync/sync-protocol.js';
-import worker, { type Env as SyncEnvironment, PairingDirectory, SyncAccount } from '../../workers/sync/index.js';
+import worker, { type Env as SyncEnvironment, PairingDirectory, ShopReports, SyncAccount } from '../../workers/sync/index.js';
 import type { DurableObjectState, HibernatingSocket, SqlStorage, SqlValue } from '../../workers/sync/runtime.js';
 
 /** A server-side socket that records what it is sent */
@@ -126,6 +126,8 @@ class FakeState implements DurableObjectState {
 /** A sync Worker with its Durable Objects in memory */
 export interface SyncWorkerStub {
     readonly env: SyncEnvironment;
+    /** The admin shops' KV namespace (the shops the game mod reported), in memory */
+    readonly kv: Map<string, string>;
     /** Send a request to the Worker */
     readonly fetch: (path: string, init?: RequestInit) => Promise<Response>;
     /** The object of an account (created on first use) */
@@ -136,6 +138,8 @@ export interface SyncWorkerStub {
     readonly message: (accountId: string, socket: FakeSocket, message: unknown) => Promise<void>;
     /** Make the rate limiter refuse (`'limit'`) or throw (`'fail'`) */
     rateLimit: 'allow' | 'limit' | 'fail';
+    /** The shop reports' object and its state (created on first use) */
+    readonly shopReports: () => { readonly object: ShopReports; readonly state: FakeState };
 }
 
 /** Origin the stub's Worker allows */
@@ -147,12 +151,22 @@ export const SYNC_TEST_ORIGIN = 'http://localhost:5173';
  */
 export function createSyncWorkerStub(): SyncWorkerStub {
     const accounts = new Map<string, { object: SyncAccount; state: FakeState }>();
+    const kv = new Map<string, string>();
     let directory: PairingDirectory | undefined;
+    let reports: { object: ShopReports; state: FakeState } | undefined;
 
     const stub: SyncWorkerStub = {
+        kv,
         rateLimit: 'allow',
         env: {
             ALLOWED_ORIGINS: SYNC_TEST_ORIGIN,
+            ADMIN_SHOPS_KV: {
+                get: key => Promise.resolve(kv.get(key)),
+                put: (key, value) => {
+                    kv.set(key, value);
+                    return Promise.resolve();
+                },
+            },
             RATE_LIMITER: {
                 limit: () => (stub.rateLimit === 'fail' ? Promise.reject(new Error('limiter down')) : Promise.resolve({ success: stub.rateLimit === 'allow' })),
             },
@@ -169,6 +183,17 @@ export function createSyncWorkerStub(): SyncWorkerStub {
                     },
                 }),
             },
+            SHOP_REPORTS: {
+                idFromName: name => name,
+                get: () => ({ fetch: request => stub.shopReports().object.fetch(request) }),
+            },
+        },
+        shopReports: () => {
+            if (!reports) {
+                const state = new FakeState();
+                reports = { object: new ShopReports(state, stub.env), state };
+            }
+            return reports;
         },
         fetch: (path, init) => worker.fetch(new Request(`https://pvc-sync.test${path}`, init), stub.env),
         account: (accountId) => {
