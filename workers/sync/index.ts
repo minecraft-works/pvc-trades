@@ -17,7 +17,8 @@
  * - `GET /devices` (token) → `{ devices, self }`; `DELETE /devices/<id>` (token) → 204
  * - `DELETE /account` (token) → 204
  * - `POST /shops` (a game mod's token) → 204: a server shop seen in the game, kept by the
- *   `ShopReports` object and published to the admin shops' KV (ADR-048, shop-reports.ts)
+ *   `ShopReports` object and published to the admin shops' KV (ADR-048, shop-reports.ts);
+ *   202 pending when the account is not in the `TRUSTED_SHOP_REPORTERS` secret
  * - `GET /ws?a=<account id>` → WebSocket; the token comes in the first message
  * Tokens travel in `Authorization: Bearer`, never in a URL (Workers Logs keep URLs).
  *
@@ -51,6 +52,8 @@ export interface Env {
     ALLOWED_ORIGINS: string;
     /** The shops Worker's admin shops namespace, where `ShopReports` publishes the reported shops; `POST /shops` answers 503 without it */
     ADMIN_SHOPS_KV?: KvStore;
+    /** Secret: comma-separated account ids whose shop reports publish; anyone else's wait as pending (ADR-048) */
+    TRUSTED_SHOP_REPORTERS?: string;
 }
 
 /** What an account object answers for a new device */
@@ -177,7 +180,8 @@ async function forwardWithToken(request: Request, env: Env, path: string): Promi
  * object, which publishes it for the shops Worker
  * @param request - `POST /shops` with a mod's token and the shop
  * @param env - Bindings
- * @returns 204; 401 for a bad token, 403 for a browser's, 429 above 10 a minute per account or IP address, 400 for an invalid shop
+ * @returns 204 when published, 202 `{ status: "pending" }` from an account not trusted; 401 for a bad token,
+ * 403 for a browser's, 429 above 10 a minute per account or IP address, 400 for an invalid shop
  */
 async function reportShop(request: Request, env: Env): Promise<Response> {
     const token = bearerToken(request) ?? '';
@@ -197,7 +201,7 @@ async function reportShop(request: Request, env: Env): Promise<Response> {
     const shop = v.safeParse(ReportedShopSchema, body?.value);
     if (!shop.success) { return errorResponse(400, 'invalid'); }
     const reports = env.SHOP_REPORTS.get(env.SHOP_REPORTS.idFromName(SHOP_REPORTS_NAME));
-    return reports.fetch(internalRequest('/report', { method: 'POST', body: JSON.stringify(shop.output) }));
+    return reports.fetch(internalRequest('/report', { method: 'POST', body: JSON.stringify({ by: parts.accountId, shop: shop.output }) }));
 }
 
 async function upgrade(request: Request, env: Env, url: URL): Promise<Response> {

@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
 import { createSyncWorkerStub, type FakeSocket, SYNC_TEST_ORIGIN, type SyncWorkerStub } from '../../tests/helpers/sync-worker-stub.js';
-import { PUBLISH_INTERVAL_MS } from './shop-reports.js';
+import { internalRequest } from './http.js';
+import { MAX_PENDING_REPORTS, PUBLISH_INTERVAL_MS, ShopReports } from './shop-reports.js';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
@@ -327,13 +328,15 @@ const MEGATRON = readFileSync(new URL('../../docs/sync-protocol/examples/http-sh
 
 /**
  * An account with a browser and a game mod
- * @returns The browser's and the mod's tokens
+ * @param trusted - Whether the account's shop reports publish (`TRUSTED_SHOP_REPORTERS`)
+ * @returns The browser's and the mod's tokens, and the account id
  */
-async function pairedTokens(): Promise<{ web: string; mod: string }> {
-    const { token } = await createAccount();
+async function pairedTokens(trusted = true): Promise<{ web: string; mod: string; accountId: string }> {
+    const { token, accountId } = await createAccount();
     const response = await claim(await pairingCode(token));
     const joined = await response.json() as { token: string };
-    return { web: token, mod: joined.token };
+    if (trusted) { stub.env.TRUSTED_SHOP_REPORTERS = [stub.env.TRUSTED_SHOP_REPORTERS, accountId].filter(Boolean).join(','); }
+    return { web: token, mod: joined.token, accountId };
 }
 
 /**
@@ -419,5 +422,51 @@ describe('shops the game mod reports', () => {
 
         expect(response.status).toBe(429);
         limit.mockRestore();
+    });
+});
+
+describe('shop reports of accounts that are not trusted', () => {
+    test('wait as pending: answered 202, never published, and a published shop at the place stays', async () => {
+        const trusted = await pairedTokens();
+        const stranger = await pairedTokens(false);
+        await report(trusted.mod);
+        const shop = JSON.parse(MEGATRON) as { name: string };
+
+        const response = await report(stranger.mod, JSON.stringify({ ...shop, name: 'Fake' }));
+
+        expect(response.status).toBe(202);
+        expect(await response.json()).toEqual({ status: 'pending' });
+        expect(stub.kv.get('reported-admin-shops')).toContain('Megatron');
+        expect(stub.kv.get('reported-admin-shops')).not.toContain('Fake');
+        expect(stub.shopReports().state.rows('SELECT account FROM pending')).toEqual([{ account: stranger.accountId }]);
+    });
+
+    test('keep at most 50, so a flood can\'t grow without bound', async () => {
+        const { mod } = await pairedTokens(false);
+        const shop = JSON.parse(MEGATRON) as { x: number };
+
+        for (let index = 0; index < MAX_PENDING_REPORTS + 10; index += 1) {
+            await report(mod, JSON.stringify({ ...shop, x: index * 10 }));
+        }
+
+        expect(stub.shopReports().state.rows('SELECT count(*) AS n FROM pending')).toEqual([{ n: MAX_PENDING_REPORTS }]);
+        expect(stub.kv.size).toBe(0);
+    });
+
+    test('are published once the account is trusted, with the next report', async () => {
+        const later = await pairedTokens(false);
+        const owner = await pairedTokens(false);
+        await report(later.mod);
+        const { state } = stub.shopReports();
+        // A new secret means a new Worker version: the object starts again with the new list
+        const restarted = new ShopReports(state, { ...stub.env, TRUSTED_SHOP_REPORTERS: `${owner.accountId},${later.accountId}` });
+        const shop = JSON.parse(MEGATRON) as { x: number; name: string };
+
+        const response = await restarted.fetch(internalRequest('/report', { method: 'POST', body: JSON.stringify({ by: owner.accountId, shop: { ...shop, x: 800, name: 'Owner' } }) }));
+
+        expect(response.status).toBe(204);
+        expect(stub.kv.get('reported-admin-shops')).toContain('Megatron');
+        expect(stub.kv.get('reported-admin-shops')).toContain('Owner');
+        expect(state.rows('SELECT account FROM pending')).toEqual([]);
     });
 });
