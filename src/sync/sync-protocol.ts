@@ -45,6 +45,10 @@ export const SYNC_LIMITS = {
     MAX_PLAYER_CHARS: 16,
     /** Most trades of a shop the game mod reports (`POST /shops`) */
     MAX_SHOP_TRADES: 64,
+    /** Largest body of `POST /map-art`: one picture, ~22 kB in base64 when it doesn't compress */
+    MAX_MAP_ART_BYTES: 32_768,
+    /** Most maps in a bundle of map art (`POST /map-art`), a bundle's slots */
+    MAX_BUNDLE_MAPS: 64,
 } as const;
 
 /** The collections an account holds */
@@ -320,6 +324,52 @@ export const ReportedShopSchema = v.object({
 
 export type ReportedShop = v.InferOutput<typeof ReportedShopSchema>;
 export type ReportedShopItem = v.InferOutput<typeof ShopItemSchema>;
+
+// ============================================================================
+// Map art pictures the game mod reports (`POST /map-art`, ADR-049)
+// ============================================================================
+
+/** Item types that carry map art: a filled map, or a bundle of them, of any colour (`BUNDLE`, `RED_BUNDLE`) */
+const MAP_ART_TYPE: Readonly<RegExp> = /^(?:FILLED_MAP|(?:[A-Z]+_)*BUNDLE)$/u;
+
+/**
+ * Whether a map art item is a bundle, which holds its maps in slots
+ * @param type - Item type as the feed writes it
+ * @returns True for a bundle of any colour
+ */
+export function isBundleType(type: string): boolean {
+    return type.endsWith('BUNDLE');
+}
+
+/** Most base64 characters of a picture: 16,384 bytes that don't compress, deflated and encoded */
+const MAX_COLORS_CHARS = 24_000;
+
+/** Body of `POST /map-art`: one map art picture, linked to a listed shop's item */
+export const MapArtReportSchema = v.pipe(
+    v.object({
+        /** The listed shop's place, as the shop deals give it */
+        x: BlockXZ,
+        y: v.pipe(Integer, v.minValue(-64), v.maxValue(320)),
+        z: BlockXZ,
+        world: v.picklist(WORLD_IDS),
+        /** What the shop sells, as the feed writes it */
+        item: v.object({ type: v.pipe(v.string(), v.regex(MAP_ART_TYPE)), name: v.optional(Name128, '') }),
+        /** A bundle's slot (0 first), and how many maps the bundle holds; neither for a filled map */
+        part: v.optional(v.pipe(Integer, v.minValue(0), v.maxValue(SYNC_LIMITS.MAX_BUNDLE_MAPS - 1))),
+        parts: v.optional(v.pipe(Integer, v.minValue(1), v.maxValue(SYNC_LIMITS.MAX_BUNDLE_MAPS))),
+        map: v.object({
+            /** The map id in the game */
+            id: v.pipe(Integer, v.minValue(0)),
+            /** Base64 of the 16,384 map colour indices, raw deflate */
+            colors: v.pipe(v.string(), v.minLength(4), v.maxLength(MAX_COLORS_CHARS), v.regex(/^[A-Za-z0-9+/]+={0,2}$/u)),
+        }),
+    }),
+    v.check(({ item, part, parts }) => (isBundleType(item.type)
+        ? part !== undefined && parts !== undefined && part < parts
+        : part === undefined && parts === undefined), 'a bundle has a part and parts, a filled map neither'),
+);
+
+export type MapArtReport = v.InferOutput<typeof MapArtReportSchema>;
 
 // ============================================================================
 // Tokens and pairing codes

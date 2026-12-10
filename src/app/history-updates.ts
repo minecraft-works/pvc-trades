@@ -6,6 +6,8 @@
  * answered and the server's new trades once `/new-trades` has; both follow
  * each hourly snapshot. Without a Worker, or while `/new-trades` fails, only
  * the trades that appeared during the visit are new (data-loader/new-trade-keys.ts).
+ * Rows of map art with pictures players sent from the game get a details
+ * button once `/map-art` has answered (ADR-049, map-art/map-art-marks.ts).
  *
  * @module app/history-updates
  */
@@ -35,7 +37,7 @@ export function createHistoryUpdates(app: App): () => void {
         if (started || historyUrl === undefined) { return; }
         started = true;
         import('./history-lazy.js')
-            .then(({ startTrendUpdates, startNewTradeUpdates }) => {
+            .then(({ startTrendUpdates, startNewTradeUpdates, startMapArtMarks }) => {
                 startTrendUpdates({
                     baseUrl: historyUrl,
                     onChange: (update) => {
@@ -60,6 +62,8 @@ export function createHistoryUpdates(app: App): () => void {
                         if (app.dataLoader.newTrades.setServer(update)) { app.search.search(); }
                     },
                 });
+                // Rows of map art with pictures get a details button: once per page, the pictures change rarely
+                void startMapArtMarks(historyUrl, () => { app.renderer.refreshRows(); });
             })
             .catch(() => {
                 started = false;

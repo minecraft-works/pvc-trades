@@ -8,6 +8,7 @@ import {
     DeviceCredentialsSchema,
     DeviceListSchema,
     DeviceRegistrationSchema,
+    MapArtReportSchema,
     PairingCodeSchema,
     parseValue,
     ReportedShopSchema,
@@ -26,6 +27,7 @@ const SCHEMAS: Readonly<Record<string, v.GenericSchema>> = {
     'http-pairing-code': PairingCodeSchema,
     'http-devices': DeviceListSchema,
     'http-shop': ReportedShopSchema,
+    'http-map-art': MapArtReportSchema,
 };
 
 const files = readdirSync(EXAMPLES).filter(name => name.endsWith('.json'));
@@ -50,5 +52,22 @@ describe('sync protocol examples', () => {
         expect(new Set(types)).toEqual(new Set(['hello', 'ops', 'presence', 'ping', 'welcome', 'changes', 'ack', 'watchers', 'error', 'revoked', 'pong']));
         const collections = files.map(name => /^value-(?<collection>[a-z]+)/u.exec(name)?.groups?.['collection']).filter(Boolean);
         expect(new Set(collections)).toEqual(new Set(SYNC_COLLECTIONS));
+    });
+});
+
+describe('MapArtReportSchema', () => {
+    const example: unknown = JSON.parse(readFileSync(new URL('http-map-art.json', EXAMPLES), 'utf8'));
+    const report = { ...(example as object) };
+    const bundle = { item: { type: 'BUNDLE', name: 'Garden' } };
+
+    test.each([
+        ['a bundle\'s slot', { ...report, ...bundle, part: 2, parts: 4 }, true],
+        ['a coloured bundle\'s slot', { ...report, item: { type: 'RED_BUNDLE', name: 'Garden' }, part: 0, parts: 1 }, true],
+        ['a bundle without its slot', { ...report, ...bundle }, false],
+        ['a slot past the bundle', { ...report, ...bundle, part: 4, parts: 4 }, false],
+        ['a filled map with a slot', { ...report, part: 0, parts: 1 }, false],
+        ['another item type', { ...report, item: { type: 'PAPER', name: '' } }, false],
+    ])('%s', (_name, body, valid) => {
+        expect(v.safeParse(MapArtReportSchema, body).success).toBe(valid);
     });
 });

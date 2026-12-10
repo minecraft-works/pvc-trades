@@ -407,7 +407,11 @@ export default tseslint.config(
             'src/bulk/bulk-amount-view.ts',
             'src/bulk/bulk-plan-view.ts',
             'src/bulk/bulk-sell-view.ts',
-            'src/bulk/bulk-chips-view.ts'
+            'src/bulk/bulk-chips-view.ts',
+            // Map art (ADR-049): the view draws on canvases, the client caches, the marks hold the items with pictures
+            'src/map-art/map-art-view.ts',
+            'src/map-art/map-art-client.ts',
+            'src/map-art/map-art-marks.ts'
         ],
         rules: {
             'functional/immutable-data': 'off',
@@ -465,7 +469,9 @@ export default tseslint.config(
             'src/bulk/bulk-sell-summary.ts',
             'src/bulk/bulk-summary.ts',
             'src/bulk/bulk-variants.ts',
-            'src/bulk/cheaper-cart.ts'
+            'src/bulk/cheaper-cart.ts',
+            'src/map-art/map-art-index.ts',
+            'src/map-art/map-colors.ts'
         ],
         rules: {
             'functional/immutable-data': 'off',

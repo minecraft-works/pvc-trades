@@ -33,6 +33,7 @@ gains nothing. About 0.7 MB of JSON, 75 kB compressed (send
 | `shops[].shop`, `owner` | The shopkeeper's name tag and the owner, when known |
 | `shops[].offers` | The offers in stock whose chest is not full (ADR-038), in the shop's order |
 | `offers[].item`, `amount` | What one trade gives, as the app names it (a renamed item: `Dirt “Diamond”`) |
+| `offers[].type`, `name` | The same item as the shop feed writes it: its type (`FILLED_MAP`) and custom name (missing for none), to compare with items in the game ([ADR-049](adr/049-map-art-pictures.md)) |
 | `offers[].costs` | 1–2 `{ name, amount }`: what one trade costs |
 | `offers[].stock` | Items in stock; missing for the admin shops, which never run out (ADR-024) |
 | `offers[].deal` | Deal %: the price against the usual price, in whole percents (−18 is 18 % cheaper); missing when the app shows none |

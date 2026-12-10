@@ -17,7 +17,7 @@ Cloudflare Workers (`workers/`) and the map server:
 |------|--------|--------|
 | Shop trades | `workers/shops` (`pvc-shops`): proxies `…/shops/data.json` with CORS, ETag/304, and appends the admin shops from the mapper (ADR-024) and the ones reported from the game mod (ADR-048); edge-cached up to 15 s (`s-maxage`, ADR-040) | `dataUrl`, `dataRefreshMs` |
 | Live players | `workers/players` (`pvc-players`): `…/maps/tiles/players.json`; `GET /stream` pushes changes as SSE (ADR-027); JSON list edge-cached 1 s, stream never (ADR-040) | `VITE_PLAYERS_URL` (default in `src/map/players.ts`), `squaremap.playerRefreshMs` |
-| Price history, new trades, shop deals for the game mod | `workers/history` (`pvc-history`): read-only D1 API, written hourly by `scripts/history-snapshot.ts` (ADR-029, ADR-034, ADR-046: `docs/shop-deals.md`) | `historyUrl` (optional: unset hides it) |
+| Price history, new trades, shop deals for the game mod, map art pictures | `workers/history` (`pvc-history`): read-only D1 API, written hourly by `scripts/history-snapshot.ts` (ADR-029, ADR-034, ADR-046: `docs/shop-deals.md`); map art written by the sync Worker (ADR-049: `docs/map-art.md`) | `historyUrl` (optional: unset hides it) |
 | Telemetry | `workers/telemetry` (`pvc-telemetry`): `POST /collect` into Analytics Engine (ADR-028) | `telemetryUrl` (optional: unset sends nothing) |
 | Device sync | `workers/sync` (`pvc-sync`): a SQLite Durable Object per account, WebSocket per device, pairing codes (ADR-045, protocol in `docs/sync-protocol.md`) | `syncUrl` (optional: unset hides Sync) |
 | Map tiles | Loaded by the browser straight from the map server as `<img>` | `squaremap.baseUrl` |
@@ -110,6 +110,7 @@ src/
 ├── bulk/                Bulk buy and sell planner (ADR-041): pure bulk-item, bulk-rates, bulk-piles, bulk-plan (list of needs → plan), bulk-sell (amount → buyers), bulk-variants (the items a search names), bulk-summary and bulk-sell-summary (the dialog's texts), cheaper-cart (cart → cheaper swaps) and cheaper-cart-summary (the notice's texts); lazy dialog (opened from the search fields' bulk buttons), item picker, amount controls and plan views
 ├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy); flip alert text and identity (flip-alerts.ts pure, ADR-044), shared hidden-tab refresh
 ├── history/             Price history: client, pure trend and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)
+├── map-art/             Map art pictures from the game (ADR-049): pure map-colors (the game's palette, picture checks, inflate; shared with workers/sync) and map-art-index; lazy client, rows (marks the rows with pictures) and view (trade details); map-art-marks (the rows' check, initial)
 ├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, shop tooltip
 ├── map/                 leaflet.ts, shop map dialog (+tiles, markers, players, info) and results map (result-shops, results-map), tile pyramid, player feed (ADR-027) with the game mod's reported positions (player-presence.ts), my-position tracker (lazy, ADR-043)
 ├── sync/                Device sync (ADR-045), lazy: pure sync-protocol (shared with workers/sync), sync-entries, sync-engine, sync-client; sync-connection (WebSocket), sync-api, sync-stores (store adapters), sync-service, sync-dialog; pure map-math (projection, zoom: map code only) and worlds (world names, also needed by the page)
@@ -121,7 +122,7 @@ scripts/                 Node scripts: fetch-data, history snapshot job, telemet
 styles.css               Entry stylesheet: declares the cascade layers and imports styles/*.css into them
 features/                Gherkin scenarios; steps in features/steps/*.steps.ts, shared helpers in features/steps/helpers/
 tests/                   Playwright specs (*.spec.ts) and shared helpers (tests/helpers/)
-docs/                    architecture.md, glossary.md, sync-protocol.md (+ examples, the game mod's contract), ADRs (docs/adr/)
+docs/                    architecture.md, glossary.md, sync-protocol.md (+ examples, the game mod's contract), map-art.md (+ example index), ADRs (docs/adr/)
 ```
 
 Rules:
@@ -386,7 +387,14 @@ Rules:
   `isApplying()`). Keep `docs/sync-protocol.md` and its examples (validated
   by `sync-protocol.test.ts`) in step: the game mod builds against them, and
   protocol version 1 must keep working. Tokens never go in URLs or telemetry.
-- **Bundle budget:** initial JS ~46.6 kB gzip (~40.6 kB brotli); `size-limit`
+- **Map art pictures** (ADR-049) come from the game mod (`POST /map-art` of the
+  sync Worker, only trusted accounts publish) into the history Worker's D1,
+  which serves the index and the pictures (`docs/map-art.md`). A picture is
+  the game's 16,384 map colour indices; `map-art/map-colors.ts` holds the
+  game's palette (`MapColor`) and must grow with a Minecraft version that adds
+  map colours. Keep `docs/map-art.md` and its example index in step: the mod
+  reads them too.
+- **Bundle budget:** initial JS ~41.9 kB brotli; `size-limit`
   fails CI above 42 kB brotli, and above 3 kB for `sw.js` (~2.3 kB). A
   module lands whole in the chunk of its static importers, whatever exports
   they use: code only lazy code needs goes in its own module (as
@@ -492,7 +500,7 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
     alerts, 037 price graph and Deal % across currencies, 038 full chests,
     044 flip alert and flip cards, 045 identical trades in one shop,
     046 shop deals for the game mod, 047 trade chains, 048 server shops
-    reported from the game
+    reported from the game, 049 map art pictures from the game
   - Search and UI: 007 virtual scrolling and grid keyboard access, 023 lenses
     and scopes, 031 share links, 036 dialog shell and patterns, 041 bulk buy and sell planner and
     cheaper cart, 042 exclusions and hidden shops, 043 Nearby filter,

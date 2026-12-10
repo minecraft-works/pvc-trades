@@ -1,0 +1,281 @@
+# ADR-049: Map art pictures from the game
+
+## Status
+**Implemented** - 2026-12
+
+## Context
+
+About 400 trades in the feed sell a filled map, and more sell a named bundle,
+which is a map art set (ADR-023). The feed gives a map art trade a type, a name
+("Underville Dino-by Saelig", "Shelf"), an amount and a price, but not what the
+picture looks like, and a buyer mostly picks map art by its looks.
+
+The game mod (ADR-045) already reports server shops from their trade window
+(ADR-048). A filled map item holds its **map id** (`DataComponents.MAP_ID`);
+the picture is the map's saved data, 128 × 128 **map colour indices**
+(`MapItemSavedData.colors`, 16,384 bytes, each `base colour × 4 + shade`),
+which the client keeps per map id (`level.getMapData(id)`) for the session.
+
+But the client only has what the server sent it, and the protocol has no way to
+ask for a map. A vanilla (or Paper) server sends a map's picture in exactly two
+cases:
+
+- the map is in the player's **own inventory**, or
+- it hangs in an **item frame near the player**.
+
+A merchant's offers are not an inventory, so a trade window shows no pictures
+(the Show My Maps mod needs a plugin on the server for that; PeacefulVanilla
+runs none). But map art shops hang their art in item frames around the
+shopkeeper, players carry what they bought, and **copies of a map share its
+id**. A player walking through the shopping districts is sent many pictures;
+they are gone when the session ends.
+
+## Decision
+
+The mod keeps every map art picture the server sends, tells the player when it
+found new ones, and lets them look at each one and add it to the website, one
+at a time. Only pictures linked to a listed shop's map trade can be added.
+
+### 1. The mod collects pictures
+
+Once a second, on the trade server, the mod looks at the filled maps the client
+can see: the player's inventory (offhand included), the item frames and glow
+frames among the loaded entities, and the offers of an open trade window. For
+each map id whose saved data the client has, it takes the picture when:
+
+- the map is **locked** (made in a cartography table, as map art is), or
+- a trade window offers it,
+
+and the picture isn't all transparent (indices 0–3). The player's own
+exploration maps (unlocked, and changing as they walk) and unlocked wall maps
+are left out.
+
+A picture is kept by the SHA-256 of its 16,384 indices, so copies and a map
+seen again are one entry. With it the mod remembers its map ids, the item's
+custom name, the bundle that held it (name and slot) when a trade window showed
+one, where it was **seen** (frame: the frame's block; inventory or trade
+window: the player's block; the world) and when it was first and last seen.
+
+The cache lives on disk per server (`config/pvctrades/map-art/<server>/`): an
+index (JSON) and one file per picture (the indices, deflated: 2–10 kB for most
+art). At most 5,000 pictures; past that, the oldest that are neither linked
+nor sent go first. Nothing leaves the computer unless the player adds it.
+
+### 2. A notice tells the player
+
+When pictures the cache didn't have come in, the mod waits 5 seconds for more
+(a wall of frames arrives at once) and says it once in the chat, at most every
+30 seconds:
+
+> [PVC Trades] 6 new map art pictures, 4 for sale here and not on the website yet. **[View]**
+
+(with the mod's usual green prefix, as its other chat messages.)
+
+"For sale here" counts the new pictures linked to a trade (section 4); "not on
+the website yet" leaves out what the website shows already (section 6).
+**[View]** runs `/pvctrades maps`, which opens the gallery; the command works
+without the notice too. The notice has a setting (on by default) in the mod's
+settings screen.
+
+### 3. The gallery screen
+
+`/pvctrades maps` opens a screen with the collected pictures:
+
+- **Left**, a grid of thumbnails (64 px, drawn from a `DynamicTexture` made
+  from the indices with the game's own palette, only for the thumbnails in
+  view), newest first, with a filter: **For sale** (linked, the default),
+  **New** (since the gallery last opened) and **All**. A thumbnail's corner
+  says its state: new, on the website ✔, sent for review ⏳.
+- **Right**, the selected picture at 256 px, its name (or "Unnamed map"), where
+  and when it was seen ("item frame at −56 66 57, 3 minutes ago"), its link
+  ("3d maps (Ann): Shelf for 1 Diamond Block, Deal −12 %", from the shop
+  deals), and its buttons:
+  - **Add to PVC Trades**: sends this one picture (section 5); then "Added ✔"
+    or "Sent for review ✔". Off when it isn't linked, is on the website
+    already, or while not synced.
+  - **Link to…**: a list of the map and bundle trades of the listed shops
+    within 32 blocks of where it was seen (a bundle with each of its slots),
+    to link a picture by hand or change a wrong link.
+  - **Forget**: removes it from the cache (and from later notices).
+
+The trade window of a listed shop that offers map art gets a **Map art (3 of
+5)** button: the offers whose pictures the cache has, of all its map offers.
+It opens the gallery with that shop's pictures; its tooltip says that the
+rest show up once the player walks past their item frames. A listed shop never
+gets the shop report's button (ADR-048), so a window has one or the other.
+
+### 4. Linking a picture to a shop's trade
+
+A picture can be added only when it is linked to a listed shop (the shop deals,
+ADR-046) and an item that shop sells: a filled map, or a slot of a bundle. The
+mod links it itself when:
+
+1. **A trade window offered it**: an offer's result is the map, or a bundle
+   holding it, at a listed shop (within a block, two in height, of the
+   shopkeeper). The link is exact.
+2. **Its name matches**: its custom name equals the name of a filled map that
+   a listed shop within 16 blocks of where it was seen sells. With several
+   such shops, the nearest.
+
+Otherwise it stays unlinked until the player links it (**Link to…**) or opens
+that shop's trade window. Unnamed framed maps, and art sold only in bundles,
+mostly need one of those.
+
+For section 4.2 the shop deals give each offer the feed's own `type` and
+`name` beside the app's `item` (`offers[].type`, `offers[].name`), so the mod
+compares names as the feed writes them. Version 1 readers ignore fields they
+don't know (docs/shop-deals.md), so this is no new version. A shop with no
+tradable offer isn't in the shop deals, so its art can't be linked until it is
+in stock again.
+
+### 5. `POST /map-art` of the sync Worker, one picture each
+
+```json
+{
+  "x": -56, "y": 66, "z": 55, "world": "overworld",
+  "item": { "type": "FILLED_MAP", "name": "Shelf" },
+  "map": { "id": 4711, "colors": "<base64 of the deflated colour indices>" }
+}
+```
+
+- `x`, `y`, `z`, `world`: the **listed shop's** place as the shop deals give
+  it, so the website matches the feed exactly.
+- `item`: what the shop sells, as the feed writes it: `FILLED_MAP` or a bundle
+  of any colour (`BUNDLE`, `RED_BUNDLE`, …: the feed lists coloured bundles of
+  map art too) and the custom name (empty for none). A bundle's picture adds
+  `"part"`, its slot (0–63), and `"parts"`, how many maps the bundle holds.
+- `map.id`: the map id; `map.colors`: base64 of the 16,384 colour indices
+  compressed with raw deflate (`Deflater(…, true)` in Java; any level, only the
+  inflated indices count). The Worker
+  inflates it (`DecompressionStream('deflate-raw')`, stopping after 16,385
+  bytes) and refuses it unless it is exactly 16,384 bytes, every index below
+  the palette's size, and not all transparent.
+- The body may be up to 32 kB (an incompressible picture is ~22 kB in base64),
+  this route only; the rest of the sync Worker keeps its 16 kB.
+
+Same rules as `POST /shops` (ADR-048): a mod's token (403 `mod-only` for a
+browser's), 400 `invalid`, 204 published, 202 `{ "status": "pending" }` for an
+account not in `TRUSTED_SHOP_REPORTERS`. One by one is more requests than a
+shop at once, so this route has its own limiter, 30 a minute per account and
+per IP address (`MAP_ART_LIMITER`); the mod sends a picture when asked and
+says "wait a minute" on 429.
+
+Indices, not a PNG: they are what the game holds, so the Worker can check them
+exactly, copies hash alike whoever sends them, and dithered art compresses
+better than as RGB.
+
+### 6. Stored in the history database, served by the history Worker
+
+The sync Worker binds the history Worker's D1 database (`HISTORY_DB`,
+`workers/sync/map-art-reports.ts`), and migration 0006 adds:
+
+| Table | Row |
+|-------|-----|
+| `map_picture` | `hash` (SHA-256 of the 16,384 indices, hex), `colors` (the deflated bytes as sent, base64), `first_seen` |
+| `map_art` | one per published picture of an item: place, world, item type and name, `part` (a bundle's slot, 0 for a filled map), `parts` (0 for a filled map), picture hash, map id, the account that last reported it, `reported_at` |
+| `map_art_pending` | the same, per account, for accounts not trusted |
+
+A filled map's name keeps up to 16 pictures (one shop may sell several maps
+under one name, the parts of a large piece; the oldest goes past 16); a bundle's
+slot keeps one, replaced by a newer report, and a smaller bundle loses the
+slots past its size. A repeat only renews `reported_at`. Pictures of an
+untrusted account wait in `map_art_pending`: never served, at most 500 (the
+newest stay), dropped after 30 days, and published with the next report once
+its account is trusted (as ADR-048). Everything one report changes is one D1
+batch. The history Worker's daily retention run (03:40 UTC) drops published
+pictures nobody reported for 180 days, old pending ones, and pictures no row
+uses. Map art is a few thousand rows and some tens of MB, well inside D1's
+free 5 GB and 100k writes a day.
+
+- `GET /map-art`: the index (docs/map-art.md), `{ "v": 1, "shops": [{ x, y,
+  z, world, items: [{ type, name, pictures: [hash] }] }] }` (a filled map's
+  pictures newest first, a bundle's one per slot with `null` for a slot nobody
+  sent), published rows only, with an ETag and `max-age=300` (edge-cached,
+  ADR-040). The mod reads it too, to mark what is on the website already.
+- `GET /map-art/<hash>`: the picture as raw deflate, as the mod sent it
+  (`application/octet-stream`), `Cache-Control: public, max-age=31536000,
+  immutable`: a picture never changes under its hash, so each is fetched once.
+  The page inflates it and checks it hashes to its URL.
+
+### 7. Drawn by the page
+
+The pictures load on demand (ADR-021); the initial bundle only holds the
+rows' check (`map-art/map-art-marks.ts`, a function the lazy code replaces):
+
+- A plain filled map has no lore or enchantments, so its row had no details
+  button. After the first data load the history updates (`app/history-lazy.ts`,
+  `map-art/map-art-rows.ts`) load the index once and give the rows of map art
+  with pictures the result's info button.
+- `map-art/map-art-index.ts` (pure) validates the index and matches it to the
+  feed's trades by place, world, result type and name; `map-art/map-art-client.ts`
+  loads the index and each picture once (again after a failure). A row whose
+  item is no longer in the feed is ignored.
+- `map-art/map-colors.ts` (pure, shared with the sync Worker's checks): the
+  game's map palette, packed index → RGBA (the base colours times the shades
+  180, 220, 255 and 135, index 0–3 transparent), taken from `MapColor` of
+  Minecraft 1.21. It changes with Minecraft versions that add map colours: a
+  palette step in the mod's minecraft-update skill, and an index above the
+  page's palette drawn transparent, keep the two in step.
+- The trade details dialog (`map-art/map-art-view.ts`) draws the pictures of
+  what you get on `<canvas>`es at 2× with `image-rendering: pixelated`, under
+  "What it looks like, seen in the game"; a bundle's maps as a grid in slot
+  order (the arrangement on a wall is unknown), a missing slot as an empty
+  square; a name with several pictures says you get one of these. The help's
+  info icon item says where the pictures come from. Thumbnails in the table and
+  the Map Art lens are a later step: they would fetch many pictures at once.
+
+The picture is drawn from bytes the page fetched (`connect-src` already has
+the history Worker), so the CSP needs no new `img-src`.
+
+## Alternatives
+
+- **Pictures from the feed or the map server**: neither has them. squaremap
+  draws terrain, not map items.
+- **A server plugin** (Show My Maps' Paper half, `merchant-trades`): it would
+  send every offer's picture, but it is not our server.
+- **Sending every collected picture automatically**: more coverage, but a
+  player's own art (a base's wall) would leave the computer unasked, and a
+  picture without a shop's trade has nowhere to go on the website.
+- **One button per trade window** (an earlier draft): only the maps whose
+  pictures the client has at that moment, and the player never sees what is
+  sent. The cache keeps what the player passed on the way, and the gallery
+  shows it before it is sent.
+- **A mixin on the map data packet**: sees every picture the moment it
+  arrives, but not which item frame or item it belongs to, so no name and no
+  place to link it; scanning what the client shows has both.
+- **Linking by price as well** (the whole trade): a price change would orphan
+  the picture, and the name links from item frames have no price.
+- **A PNG from the mod**: the page could show it with `<img>`, but the Worker
+  could not check it is a map, copies would not deduplicate, and dithered art
+  is bigger as RGB.
+- **KV or the ShopReports object for storage**: KV allows 1,000 writes a day
+  and is eventually consistent; the object has no edge cache, so every view
+  would wake it. D1 is where the read-only history API already lives.
+- **Anyone may publish**: map art is user content, and a picture is easy to
+  abuse; it follows the shop reports' trusted accounts instead.
+
+## Consequences
+
+- Map art gets its looks for the shops trusted players walked past; others
+  keep their name only. The notice and the gallery's counts tell the player
+  what is missing and what they can add.
+- A wrong link (a name two pieces share) shows the wrong picture until the
+  player relinks and sends it again, or the owner deletes the row.
+- With pictures known, map art listings that ADR-045 keeps apart (they may
+  differ) could later be merged when their pictures are equal.
+- The shop deals gain `offers[].type` and `offers[].name`.
+- The sync Worker binds the history D1 database next to the shops Worker's KV
+  (ADR-048) and a second rate limiter (namespace 1004). The deploy workflow
+  writes the `HISTORY_DATABASE_ID` variable into both `wrangler.toml`s, and
+  leaves the sync Worker's binding out without it (`POST /map-art` answers
+  503). Both Workers deploy in parallel: until the history job has applied
+  migration 0006, `POST /map-art` fails (500) and the player tries again. The
+  dev server and tests use `tests/helpers/d1-stub.ts` (the sync stub's
+  `historyDatabase`).
+- The D1 binding types moved to `workers/history/d1.ts`, shared by both
+  Workers.
+- The mod keeps up to ~50 MB per server on disk and draws thumbnails from
+  textures it frees when the gallery closes.
+- The protocol is in `docs/sync-protocol.md` (`POST /map-art`, with an example
+  the tests validate) and `docs/map-art.md` (the picture format and the read
+  side, with an example index); the mod's tests read the same examples.
