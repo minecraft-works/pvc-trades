@@ -8,7 +8,7 @@ Feature: Trade chains
     Given the app is loaded with a three-shop trade chain
     When I open the Chains tab of the Flips dialog
     Then the chain search should finish with "1 chain, most profit first"
-    And the chain should end with "Start with 100 Emerald · 3 trades to 450 Emerald" for "350 Emerald profit", "×4.5"
+    And the chain should show "3 trades · 900 blocks" for "350 Emerald profit", "×4.5"
     And the chain should go through "Iron Mine ×100, Forge ×100, Gold Bank ×50"
     When I add the chain to the cart
     Then the cart badge should show 250
@@ -19,7 +19,7 @@ Feature: Trade chains
     When I open the Chains tab of the Flips dialog
     And I search for chains again
     Then the chain search should finish with "1 chain, most profit first"
-    And the chain should end with "Start with 100 Emerald · 3 trades to 450 Emerald" for "350 Emerald profit", "×4.5"
+    And the chain should show "3 trades · 900 blocks" for "350 Emerald profit", "×4.5"
 
   @chains @route
   Scenario: The route keeps a chain's order until I ask for the shortest route

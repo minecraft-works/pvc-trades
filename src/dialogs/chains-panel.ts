@@ -71,16 +71,16 @@ function formatDistance(blocks: number): string {
  * is worth by then, as a multiple of the start
  * @param gain - Emerald value gained so far, or undefined
  * @param startValue - Emerald value of the start
- * @returns Badge template, or nothing for a leg that ends in goods
+ * @returns Badge template, or an empty cell for a leg that ends in goods (the badges keep one column)
  */
-function buildGain(gain: number | undefined, startValue: number): TemplateResult | typeof nothing {
-    if (gain === undefined) { return nothing; }
-    return html` <span class="chain-gain ${gain < 0 ? 'chain-gain--down' : ''}" title="Worth this many times what you started with, so far">${formatMultiplier(startValue + gain, startValue)}</span>`;
+function buildGain(gain: number | undefined, startValue: number): TemplateResult {
+    if (gain === undefined) { return html`<span class="chain-step-gain"></span>`; }
+    return html`<span class="chain-step-gain"><span class="chain-gain ${gain < 0 ? 'chain-gain--down' : ''}" title="Worth this many times what you started with, so far">${formatMultiplier(startValue + gain, startValue)}</span></span>`;
 }
 
 /**
- * One step, give → get, then the shop, as a flip's steps read. The trade's
- * number of uses is in the tooltip.
+ * One step, give → get, then the shop, as a flip's steps read; the running
+ * multiplier in a column of its own. The trade's number of uses is in the tooltip.
  * @param leg - The step
  * @param index - Its place in the chain
  * @param state - Panel
@@ -94,8 +94,9 @@ function buildLeg(leg: ChainLeg, index: number, state: PanelState, startValue: n
     const shopTitle = trade.shopOwner && trade.shopName ? `${shop} by ${trade.shopOwner}` : shop;
     return html`<li class="flip-step">
         <span class="flip-step-no" aria-hidden="true">${index + 1}</span>
-        <span class="flip-step-text"><span class="flip-step-trade" title="Use this trade ${leg.uses} times">${tradeLineTemplate(line)}</span>${buildGain(leg.gain, startValue)}
+        <span class="flip-step-text"><span class="flip-step-trade" title="Use this trade ${leg.uses} times">${tradeLineTemplate(line)}</span>
             <span class="flip-step-shop">at <button type="button" class="flip-shop" title="${shopTitle} · show on map" @click=${() => { state.deps.openShop(trade); }}>${shop}</button></span></span>
+        ${buildGain(leg.gain, startValue)}
     </li>`;
 }
 
@@ -119,12 +120,8 @@ function buildProfit(chain: Chain, search: ChainSearch): TemplateResult {
 function buildCard(chain: Chain, state: PanelState): TemplateResult {
     const inCart = state.deps.isInCart(chain);
     const leftovers = chain.leftovers.map(holding => formatHolding(holding, state.search)).join(', ');
-    const meta = [
-        `Start with ${formatHolding(chain.start, state.search)}`,
-        `${String(chain.legs.length)} trades to ${formatHolding(chain.end, state.search)}`,
-        formatDistance(chain.distance),
-    ];
-    if (leftovers) { meta.push(`left over: ${leftovers}`); }
+    // What it starts with and ends in are the first step's give and the last step's get
+    const meta = `${String(chain.legs.length)} trades · ${formatDistance(chain.distance)}`;
     const add = (): void => {
         state.deps.addToCart(chain);
         renderResults(state, undefined);
@@ -134,8 +131,9 @@ function buildCard(chain: Chain, state: PanelState): TemplateResult {
             ${buildProfit(chain, state.search)}
             <button type="button" class="dialog-button flip-add" aria-label="Add all ${String(chain.legs.length)} trades to the cart" ?disabled=${inCart} @click=${add}>${inCart ? '✓ In cart' : '+ Cart'}</button>
         </div>
-        <ol class="flip-steps">${chain.legs.map((leg, index) => buildLeg(leg, index, state, chain.startValue))}</ol>
-        <p class="flip-meta" title="${meta.join(' · ')}">${meta.join(' · ')}</p>
+        <ol class="flip-steps chain-steps">${chain.legs.map((leg, index) => buildLeg(leg, index, state, chain.startValue))}</ol>
+        ${leftovers ? html`<p class="flip-note" title="Left over along the way, counted in the profit when it is a currency">Left over: ${leftovers}</p>` : nothing}
+        <p class="flip-meta">${meta}</p>
     </li>`;
 }
 

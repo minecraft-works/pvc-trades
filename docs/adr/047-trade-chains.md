@@ -30,7 +30,10 @@ have, then buy, sell, buy again, and end up richer. Measured on the live data
    reads like a flip card: the profit ("≈ 137 Diamond profit"), the multiple
    ("×2.9") and "+ Cart" first, then numbered steps,
    give → get at a shop, the trade's uses in its tooltip, and under them
-   what it needs ("Start with 1 Netherite ingot").
+   what was left over and "6 trades · 32.2k blocks" (what it starts with
+   and ends in are the first step's give and the last step's get). On a
+   phone every step of a flip or chain reads the same: "give →", what you
+   get, then "at Shop" on its own line; neither side splits over two lines.
    **No input: the tab scans every likely start** (`valuation/chain-scan.ts`).
    A start is what players hold to spend: diamonds, emeralds, Bb coins, Sota,
    inactivity tickets and certificates, playtime certificates, netherite
@@ -81,7 +84,8 @@ have, then buy, sell, buy again, and end up richer. Measured on the live data
    diamonds at the diamond's market value ("≈ 43 Diamond profit", in
    emeralds when diamonds have no value) and how many times the start the
    end is worth ("×109"). Every trade that ends in a currency shows that
-   multiple so far, as a small badge after the step's trade (the trade's
+   multiple so far, as a small badge in a column of its own at the right of
+   the steps, so the badges line up as the cart's controls do (the trade's
    uses are in its tooltip). A percentage was rejected: the best chains gain thousands
    of percent (`formatInDiamonds()`, `formatMultiplier()`,
    `valuation/rate-presentation.ts`).
