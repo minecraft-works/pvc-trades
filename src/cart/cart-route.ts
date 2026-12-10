@@ -6,10 +6,11 @@
  */
 
 import { isNether } from '../map/map-math.js';
-import { computeOptimalOrder, toOverworldEquivalent } from '../routing/route-optimizer.js';
+import { toOverworldEquivalent } from '../routing/route-optimizer.js';
 import { cartStore, navigationStore } from '../stores/index.js';
 import { getTradeKey } from '../trade-key.js';
 import type { CartItem, RouteStop } from '../types.js';
+import { orderCartItems } from './cart-order.js';
 
 /** Origin point for route optimization */
 export interface RouteOrigin {
@@ -39,11 +40,13 @@ function toShopStop(item: CartItem): RouteStop {
 }
 
 /**
- * Compute optimal route using nearest-neighbor + 2-opt optimization
+ * The route through the cart: stops in the cart's route order first (a flip
+ * or trade chain, done in its own order), then the rest in the shortest order
+ * found (nearest neighbour + 2-opt) from the last of those, or from the origin
  *
  * @param origin - Optional starting position (defaults to 0,0 in overworld)
  * @param excludeCompleted - If true, exclude items marked as collected
- * @returns Array of RouteStop objects in optimized visit order
+ * @returns Array of RouteStop objects in visit order
  */
 export function computeRoute(origin?: RouteOrigin, excludeCompleted = false): RouteStop[] {
     if (cartStore.isEmpty) { return []; }
@@ -56,16 +59,7 @@ export function computeRoute(origin?: RouteOrigin, excludeCompleted = false): Ro
 
     if (activeItems.length === 0) { return []; }
 
-    const points = activeItems.map(item => ({
-        x: item.trade.x,
-        z: item.trade.z,
-        world: item.trade.world,
-    }));
-
-    return computeOptimalOrder(points, origin).flatMap(index => {
-        const item = activeItems[index];
-        return item ? [toShopStop(item)] : [];
-    });
+    return orderCartItems(activeItems, origin).map(item => toShopStop(item));
 }
 
 /**

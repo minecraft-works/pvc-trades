@@ -85,7 +85,7 @@ src/
 ├── item-facts.ts        Pure: size/world facts from lore, lore cleaning, cosmetic enchantments
 ├── enchantments.ts      Pure: an item's real enchantments, their names, short labels and search text
 ├── tile-coords.ts       Pure tile coordinate maths (single source of truth)
-├── valuation/           Pure: buildValuation, valuation-model.ts (restoreValuation), rates, price graph and yardsticks (ADR-037), flips, item identity, market summary
+├── valuation/           Pure: buildValuation, valuation-model.ts (restoreValuation), rates, price graph and yardsticks (ADR-037), flips, trade chains (ADR-045), item identity, market summary
 ├── routing/             Pure: route optimisation (nearest neighbour + 2-opt), navigation helpers
 ├── interpolation/       Pure: player position spring-damper maths
 ├── polling/             Pure: createVisibilityPoller()
@@ -376,7 +376,7 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
     rates, 024 admin shops, 029 price history, 030 watchlist alerts, 032 shop
     data worker, 034 new trades in the last 24 hours, 035 watchlist drop
     alerts, 037 price graph and Deal % across currencies, 038 full chests,
-    044 flip alert
+    044 flip alert, 045 trade chains
   - Search and UI: 007 virtual scrolling and grid keyboard access, 023 lenses
     and scopes, 031 share links, 036 dialog shell, 041 bulk buy planner and
     cheaper cart, 042 exclusions and hidden shops, 043 Nearby filter,

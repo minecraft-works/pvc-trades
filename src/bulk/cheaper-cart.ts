@@ -20,7 +20,7 @@
 import { isTradable } from '../library.js';
 import { isAdminShop } from '../search/shop-filter.js';
 import { getTradeKey } from '../trade-key.js';
-import type { CartItem, Trade } from '../types.js';
+import type { CartItem, Item, Trade } from '../types.js';
 import type { ItemComponent } from '../valuation/item-identity.js';
 import { BASE_CURRENCY } from '../valuation/valuation-model.js';
 import { getSoldStack } from './bulk-item.js';
@@ -135,6 +135,43 @@ export function getCartNeeds(items: readonly CartItem[]): readonly CartNeed[] {
 }
 
 /**
+ * How the cart needs count an item stack, to see one line's item in another
+ * @param item - Item stack, or none
+ * @returns Its need key, or nothing when it cannot be told apart
+ */
+function stackKeys(item: Readonly<Item> | undefined): readonly string[] {
+    const key = item ? getSoldStack(item)?.key : undefined;
+    return key === undefined ? [] : [key];
+}
+
+/**
+ * The lines the cheaper cart may replace: the purchases. A line that passes
+ * its item on to another line, or pays with an item another line gives, is a
+ * step of a sequence (a flip or trade chain, ADR-045): what it gives is only
+ * there to pay the next step, so buying it elsewhere saves nothing and breaks
+ * the sequence. Items are compared as the cart needs count them.
+ * @param items - The cart
+ * @returns The lines that are no step of a sequence
+ *
+ * @example
+ * // Buy iron for emeralds, sell it for more emeralds: neither line is a purchase
+ * getPurchaseLines([buyIron, sellIron]); // []
+ */
+export function getPurchaseLines(items: readonly CartItem[]): readonly CartItem[] {
+    const flows = items.filter(line => line.quantity > 0).map(line => ({
+        line,
+        gives: stackKeys(line.trade.resultItem),
+        takes: [...stackKeys(line.trade.item1), ...stackKeys(line.trade.item2)],
+    }));
+    return items.filter((line) => {
+        const own = flows.find(flow => flow.line === line);
+        if (!own) { return true; }
+        return !flows.some(other => other !== own
+            && (own.gives.some(key => other.takes.includes(key)) || own.takes.some(key => other.gives.includes(key))));
+    });
+}
+
+/**
  * The cart's stops: the shops with a line of quantity above 0
  * @param items - The cart
  * @returns Number of distinct shop locations
@@ -220,7 +257,8 @@ function isWorthIt(swap: CartSwap): boolean {
 /**
  * Replace the cart lines of some items with their plans. A plan's trades
  * take the place of the item's first line, in plan order, with their
- * purchases as quantities; the other lines keep their order. Returns new
+ * purchases as quantities; the other lines keep their order and their place
+ * in the route order (ADR-045). Returns new
  * cart items: the input stays as it is, so it can restore the cart (Undo).
  * @param items - The cart
  * @param swaps - Swaps to make
@@ -230,7 +268,7 @@ function isWorthIt(swap: CartSwap): boolean {
  * cartStore.replaceAll(applySwaps(cartStore.items, cheaper.swaps));
  */
 export function applySwaps(items: readonly CartItem[], swaps: readonly CartSwap[]): readonly CartItem[] {
-    let cart: readonly CartItem[] = items.map(({ trade, quantity }) => ({ trade, quantity }));
+    let cart: readonly CartItem[] = items.map(item => ({ ...item }));
     for (const swap of swaps) {
         const removed = new Set(swap.current.lines.map(line => getTradeKey(line.trade)));
         const added = swap.suggested.lines.map(line => ({ trade: line.trade, quantity: line.purchases }));
@@ -300,7 +338,7 @@ function toSwap(need: CartNeed, plan: BulkNeedPlan, context: SwapContext): CartS
  * cheaper?.saving; // 14, in cheaper.reference
  */
 export function findCheaperCart(input: CheaperCartInput): CheaperCart | undefined {
-    const needs = getCartNeeds(input.items);
+    const needs = getCartNeeds(getPurchaseLines(input.items));
     if (needs.length === 0) { return undefined; }
     const cartTrades = needs.flatMap(need => need.lines.map(line => input.getTrade(getTradeKey(line.trade)) ?? line.trade));
     const reference = rankReferenceCurrencies(cartTrades, input.rates)[0] ?? BASE_CURRENCY;

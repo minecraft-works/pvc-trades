@@ -51,6 +51,13 @@ function createMockTrade(overrides: Partial<Trade> = {}): Trade {
     };
 }
 
+/**
+ * Each cart item's place in the route order, by its trade's x
+ * @returns Steps by x
+ */
+const stepsByX = (): Record<number, number | undefined> =>
+    Object.fromEntries(cartStore.items.map(item => [item.trade.x, item.step]));
+
 describe('CartStore', () => {
     beforeEach(() => {
         // Reset store before each test
@@ -413,6 +420,20 @@ describe('CartStore', () => {
 
             expect(cartStore.has(createMockTrade({ x: 1 }))).toBe(false);
             expect(cartStore.has(createMockTrade({ x: 2 }))).toBe(true);
+        });
+    });
+
+    describe('route order', () => {
+        test('keeps each item\'s place through replace and a reload, and forgets it when the item leaves', () => {
+            const [a, b] = [1, 2].map(x => createMockTrade({ x })) as [Trade, Trade];
+            cartStore.replaceAll([{ trade: a, quantity: 1, step: 1 }, { trade: b, quantity: 1, step: 0 }]);
+            cartStore._reset();
+            cartStore.load();
+            expect(stepsByX()).toEqual({ 1: 1, 2: 0 });
+
+            cartStore.remove(b);
+            cartStore.add(b);
+            expect(stepsByX()).toEqual({ 1: 1, 2: undefined });
         });
     });
 

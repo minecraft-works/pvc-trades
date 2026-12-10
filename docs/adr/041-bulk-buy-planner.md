@@ -141,7 +141,13 @@ needs: per item the amount its lines receive, `quantity × resultAmount`,
 lines of one item summed. Items are told apart as in section 2: a plain
 item in base units, anything else as its exact stack, so only the very
 same stack can replace it. Lines that give a mix (a shulker box of several items) or an item
-without a name, and lines of quantity 0, stay out. All needs are planned at
+without a name, and lines of quantity 0, stay out. So do the steps of a
+sequence (`getPurchaseLines()`): a line whose item another line pays with,
+or that pays with an item another line gives, is part of a flip or trade
+chain (ADR-045), where what it gives only pays the next step; buying that
+elsewhere would save nothing and break the sequence. A purchase paid with
+what a sequence gives (sand bought with the diamonds a chain makes) counts
+as a step too. All needs are planned at
 once, so they share the shops' piles (section 4), cheapest only: distance
 is not weighed. The reference currency is the one most of the cart's
 trades are paid in (`rankReferenceCurrencies()`), so the saving reads in
