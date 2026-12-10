@@ -123,6 +123,13 @@
     cursor: help;
 }
 
+/* Each side wraps whole ("2,304 Emerald" never splits over two lines), at the
+   arrow; only a name longer than the line breaks inside */
+.flip-step-trade :is(.trade-give, .trade-get) {
+    display: inline-block;
+    max-width: 100%;
+}
+
 /* The item's label and enchantments read on after what you get, as in the table */
 .flip-step-text :is(.item-label, .item-enchants) {
     margin-left: 0;
@@ -133,6 +140,13 @@
     display: inline-block;
     max-width: 100%;
     color: var(--color-text-muted);
+}
+
+/* On a phone the shop always has its own line, as in the cart: every step the same two lines */
+@media (width <= 600px) {
+    .flip-step-shop {
+        display: block;
+    }
 }
 
 /* Shop names are text links inside the sentence (WCAG 2.5.8 inline exception, ADR-036) */
@@ -216,6 +230,23 @@
 .chain-multiplier {
     font-size: 0.8rem;
     color: var(--color-text-muted);
+}
+
+/* A chain's steps share one grid: number, trade and shop, then the multiple
+   so far in a column of its own at the right, so the badges line up whatever
+   the trade's length (as the cart's controls do) */
+.chain-steps {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 10px;
+}
+
+.chain-steps .flip-step {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+}
+
+.chain-step-gain {
+    justify-self: end;
 }
 
 /* The same multiple so far, after a step that ends in a currency */

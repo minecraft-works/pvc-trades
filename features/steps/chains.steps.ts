@@ -61,9 +61,9 @@ Then('the chain search should finish with {string}', async ({ page }, text: stri
     await expect(page.locator('.chains-status-text')).toContainText(text);
 });
 
-Then('the chain should end with {string} for {string}, {string}', async ({ page }, meta: string, profit: string, multiplier: string) => {
+Then('the chain should show {string} for {string}, {string}', async ({ page }, meta: string, profit: string, multiplier: string) => {
     const card = page.locator(SELECTOR_CHAIN_CARD).first();
-    await expect(card.locator('.flip-meta')).toContainText(meta);
+    await expect(card.locator('.flip-meta')).toHaveText(meta);
     await expect(card.locator('.flip-profit')).toHaveText(profit);
     await expect(card.locator('.chain-multiplier')).toHaveText(multiplier);
 });
