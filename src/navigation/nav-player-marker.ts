@@ -1,25 +1,29 @@
 /**
- * The navigating player's arrow on the navigation map, the frame loop that
- * moves it smoothly, and keeping the map centred on the player.
+ * The navigating player's marker on the navigation map (a dot at their
+ * position and a beam the way they look), the frame loop that moves it
+ * smoothly, and keeping the map centred on the player.
  *
  * @module navigation/nav-player-marker
  */
+
+import { html } from 'lit-html';
 
 import { debugInterpolation } from '../debug.js';
 import { leaflet } from '../map/leaflet.js';
 import { toLeafletCoordsRelative } from '../map/map-math.js';
 import { TILE_CONFIG } from '../map/tile-loader.js';
 import { isNether } from '../map/worlds.js';
+import { renderToElement } from '../rendering/render.js';
 import { getZoomForHeight } from '../routing/navigation-helpers.js';
 import { toViewCoords } from '../routing/route-optimizer.js';
 import type { NavState } from './nav-state.js';
 
-/** Player arrow, in pixels */
-const ARROW_SIZE = 26;
-/** Player arrow stacks above the route markers */
-const ARROW_Z_INDEX = 1000;
-/** Minecraft yaw 0 faces south; the arrow points up (north) at 0° */
-const YAW_TO_ARROW_DEGREES = 180;
+/** Player marker, in pixels: the reach of the view beam around the dot */
+const MARKER_SIZE = 88;
+/** Player marker stacks above the route markers */
+const MARKER_Z_INDEX = 1000;
+/** Minecraft yaw 0 faces south; the beam points up (north) at 0° */
+const YAW_TO_BEAM_DEGREES = 180;
 
 /** Dependencies of {@link createNavPlayerMarker} */
 export interface NavPlayerMarkerDeps {
@@ -56,38 +60,45 @@ export function createNavPlayerMarker(state: NavState, deps: NavPlayerMarkerDeps
         return toLeafletCoordsRelative(viewX, viewZ, state.centerTileX, state.centerTileZ, TILE_CONFIG.tileSize);
     }
 
+    /**
+     * Point the view beam the way the player looks, or hide it
+     * @param yaw - Minecraft yaw in degrees; undefined when the direction is unknown
+     */
+    function showHeading(yaw: number | undefined): void {
+        const element = state.playerMarker?.getElement();
+        if (!element) { return; }
+        element.classList.toggle('nav-player-marker--no-heading', yaw === undefined);
+        if (yaw !== undefined) { element.style.setProperty('--heading', `${yaw + YAW_TO_BEAM_DEGREES}deg`); }
+    }
+
     function updatePlayerMarker(): void {
         const playerPos = navigationStore.playerPosition;
         if (!state.map || !playerPos) { return; }
 
         const displayCoords = toViewCoords(playerPos.x, playerPos.z, playerPos.world, navigationStore.viewWorld);
         const { lat, lng } = toLatLng(displayCoords.x, displayCoords.z);
-        const rotation = playerPos.yaw === undefined ? 0 : playerPos.yaw + YAW_TO_ARROW_DEGREES;
-        const icon = leaflet().divIcon({
-            className: `nav-player-marker${isNether(playerPos.world) ? ' nav-player-marker--nether' : ''}`,
-            html: `<div class="nav-player-arrow" style="transform: rotate(${rotation}deg)"></div>`,
-            iconSize: [ARROW_SIZE, ARROW_SIZE],
-            iconAnchor: [ARROW_SIZE / 2, ARROW_SIZE / 2],
-        });
-
+        // Made once and then only moved: a new icon would replace the element and lose the heading for a frame
         if (state.playerMarker) {
             state.playerMarker.setLatLng([lat, lng]);
             state.playerMarker.setOpacity(1);
-            state.playerMarker.setIcon(icon);
         } else {
-            state.playerMarker = leaflet().marker([lat, lng], { icon, zIndexOffset: ARROW_Z_INDEX }).addTo(state.map);
+            const icon = leaflet().divIcon({
+                className: 'nav-player-marker',
+                html: renderToElement(html`<span class="nav-player-beam"></span><span class="nav-player-dot"></span>`),
+                iconSize: [MARKER_SIZE, MARKER_SIZE],
+                iconAnchor: [MARKER_SIZE / 2, MARKER_SIZE / 2],
+            });
+            state.playerMarker = leaflet().marker([lat, lng], { icon, interactive: false, keyboard: false, zIndexOffset: MARKER_Z_INDEX }).addTo(state.map);
         }
+        state.playerMarker.getElement()?.classList.toggle('nav-player-marker--nether', isNether(playerPos.world));
+        showHeading(playerPos.yaw);
     }
 
     function updatePlayerMarkerPosition(displayX: number, displayZ: number, yaw?: number): void {
         if (!state.playerMarker || !state.map) { return; }
         const { lat, lng } = toLatLng(displayX, displayZ);
         state.playerMarker.setLatLng([lat, lng]);
-
-        if (yaw !== undefined) {
-            const arrow = state.playerMarker.getElement()?.querySelector<HTMLElement>('.nav-player-arrow');
-            if (arrow) { arrow.style.transform = `rotate(${yaw + YAW_TO_ARROW_DEGREES}deg)`; }
-        }
+        if (yaw !== undefined) { showHeading(yaw); }
     }
 
     function moveToInterpolatedPosition(): void {
