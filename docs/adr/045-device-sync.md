@@ -109,12 +109,13 @@ The web publishes `route.plan` after the user's own cart changes, and once its
 cart shows the account's (never from a cart it is still loading). The mod
 reads `cart`, `route` and `progress`, writes `progress` when the player
 arrives (and may change the cart), and sends `presence` (player, position,
-world, yaw) once a second while moving and while a web page listens (the
-server sends `watchers` counts). Presence is relayed, never stored, and
-dropped above one a second per device. The page puts a fresh reported
-position over the map server's player list in the player feed
-(`map/player-presence.ts`), so live navigation and Nearby use the mod's exact
-position and fall back to the map server's.
+world, yaw) while a web page listens (the server sends `watchers` counts): up
+to four a second while moving or turning, every 5 s while standing still.
+Presence is relayed, never stored, and dropped above four a second per
+device. The page puts a reported position (fresh for 15 s) over the map
+server's player list in the player feed (`map/player-presence.ts`), so live
+navigation, its starting position and Nearby use the mod's exact position and
+fall back to the map server's.
 
 ### 6. Lazy code and the Free plan
 
@@ -124,8 +125,9 @@ and resuming on a paired device after the first data load. The rest is the
 `sync-lazy` chunk. The socket pings every 50 s and closes after the page is
 hidden for a minute; it reconnects with backoff, on `online`, and when the
 page is shown. Incoming WebSocket messages bill 20:1, so an hour of mod
-presence is about 180 Durable Object requests: some 550 mod-hours a day fit in
-the 100k. Workers Logs sample 10 % (every message is an invocation).
+presence is at most 720 Durable Object requests (four a second while moving):
+some 140 mod-hours of non-stop moving a day fit in the 100k, far more than a
+few players use. Workers Logs sample 10 % (every message is an invocation).
 
 The protocol is documented for the mod in `docs/sync-protocol.md`, with an
 example of every message and value in `docs/sync-protocol/examples/`; the
