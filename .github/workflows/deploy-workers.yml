@@ -85,6 +85,19 @@ jobs:
           npm ci --omit=dev --omit=optional --omit=peer --ignore-scripts
           npm install --global --ignore-scripts wrangler@4
 
+      - name: Bind the history database
+        # The sync Worker writes map art pictures to the history database (ADR-049); without its id
+        # the binding is left out and POST /map-art answers 503
+        if: env.CLOUDFLARE_CONFIGURED == 'true' && matrix.worker == 'sync'
+        env:
+          HISTORY_DATABASE_ID: ${{ vars.HISTORY_DATABASE_ID }}
+        run: |
+          if [ -n "$HISTORY_DATABASE_ID" ]; then
+            sed -i "s/^database_id = .*/database_id = \"${HISTORY_DATABASE_ID}\"/" workers/sync/wrangler.toml
+          else
+            sed -i '/^# BEGIN history database/,/^# END history database/d' workers/sync/wrangler.toml
+          fi
+
       - name: Deploy
         if: env.CLOUDFLARE_CONFIGURED == 'true'
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3

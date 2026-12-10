@@ -30,6 +30,10 @@ const Name = v.pipe(v.string(), v.minLength(1));
 
 const ShopDealsOfferSchema = v.object({
     item: Name,
+    /** The feed's own item type and custom name, for the game mod to compare with items in the game (ADR-049) */
+    type: Name,
+    /** Missing: the item has no custom name */
+    name: v.optional(Name),
     amount: Count,
     costs: v.pipe(v.array(v.object({ name: Name, amount: Count })), v.minLength(1), v.maxLength(2)),
     /** Missing: unlimited (admin shops, ADR-024) */
@@ -73,6 +77,8 @@ function toOffer(trade: Readonly<Trade>, deviation: Readonly<DeviationResult> | 
     const stock = getRealStock(trade);
     return {
         item: getResultTitle(trade),
+        type: trade.resultItem.type,
+        ...(trade.resultItem.name && { name: trade.resultItem.name }),
         amount: trade.resultAmount,
         costs: getCostParts(trade).map(part => ({ name: part.name, amount: part.amount })),
         ...(stock !== undefined && { stock }),

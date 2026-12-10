@@ -167,6 +167,40 @@ function startPriceHistory(content: Element, trade: Trade): void {
 }
 
 // ============================================================================
+// Map Art
+// ============================================================================
+
+/** Items whose looks players can send from the game (ADR-049): a filled map, a bundle of them */
+const MAP_ART_TYPES: ReadonlySet<string> = new Set(['FILLED_MAP', 'BUNDLE']);
+
+/**
+ * A hidden slot for the pictures of map art the trade gives, shown once
+ * pictures are found. Keyed per opening, like the history slot.
+ * @param trade - Trade shown
+ * @param isResult - Whether the dialog shows what you get
+ * @param opening - Number of this opening of the dialog
+ * @returns Slot template, or nothing
+ */
+function mapArtSlot(trade: Trade, isResult: boolean, opening: number): DirectiveResult | typeof nothing {
+    if (!isResult || configStore.get().historyUrl === undefined || !MAP_ART_TYPES.has(trade.resultItem.type)) { return nothing; }
+    return keyed(opening, html`<section class="trade-detail-map-art" aria-label="Map art" hidden></section>`);
+}
+
+/**
+ * Fill the slot from {@link mapArtSlot}, if the content has one, loading its code on demand
+ * @param content - Dialog content
+ * @param trade - Trade shown
+ */
+function startMapArt(content: Element, trade: Trade): void {
+    const { historyUrl } = configStore.get();
+    const slot = content.querySelector<HTMLElement>('.trade-detail-map-art');
+    if (historyUrl === undefined || !slot) { return; }
+    void import('../map-art/map-art-view.js')
+        .then(({ renderMapArt }) => renderMapArt(slot, trade, historyUrl))
+        .catch((error: unknown) => { console.warn('Failed to show the map art:', error); });
+}
+
+// ============================================================================
 // Trade Details Popover
 // ============================================================================
 
@@ -207,7 +241,8 @@ export function createTradeDetailsHandler(options: TradeDetailsOptions): (row: H
 
         const items = isResult ? [trade.resultItem] : [trade.item1, ...(trade.item2 ? [trade.item2] : [])];
         openings++;
-        replaceContent(contentElement, html`${items.map(item => renderItemDetails(item))}${historySlot(trade, openings)}`);
+        replaceContent(contentElement, html`${items.map(item => renderItemDetails(item))}${mapArtSlot(trade, isResult, openings)}${historySlot(trade, openings)}`);
+        startMapArt(contentElement, trade);
         startPriceHistory(contentElement, trade);
 
         // Set up close button

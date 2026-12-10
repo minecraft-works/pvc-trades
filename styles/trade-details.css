@@ -139,6 +139,50 @@
     margin-top: var(--spacing-sm);
 }
 
+/* Map art pictures players sent from the game (src/map-art/map-art-view.ts, ADR-049): the game's
+   pixels at twice their size, a bundle's maps as a square grid */
+.trade-detail-map-art {
+    margin-top: var(--spacing-md);
+    padding-top: var(--spacing-md);
+    border-top: 1px solid var(--color-border);
+}
+
+.map-art-heading {
+    margin: 0 0 var(--spacing-sm);
+    color: var(--color-text);
+    font-size: 0.9rem;
+    font-weight: normal;
+}
+
+.map-art-source,
+.map-art-caption {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+.map-art-caption {
+    margin: var(--spacing-sm) 0 0;
+}
+
+.map-art-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--map-art-columns, 1), 1fr);
+    gap: 2px;
+    width: min(100%, calc(256px * min(var(--map-art-columns, 1), 2)));
+}
+
+.map-art-picture,
+.map-art-missing {
+    width: 100%;
+    aspect-ratio: 1;
+    image-rendering: pixelated;
+    background: color-mix(in srgb, var(--color-border) 40%, transparent);
+}
+
+.map-art-failed {
+    opacity: 0.4;
+}
+
 /* The help dialog's legend draws the info icon and trend arrows with the same rules */
 :is(.trade-row, .help-sample) .info-icon {
     display: inline-flex;

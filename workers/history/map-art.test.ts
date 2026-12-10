@@ -1,0 +1,133 @@
+import { deflateRawSync } from 'node:zlib';
+
+import * as v from 'valibot';
+import { beforeEach, describe, expect, test } from 'vitest';
+
+import { MapArtIndexSchema } from '../../src/map-art/map-art-index.js';
+import { MAP_PICTURE_BYTES } from '../../src/map-art/map-colors.js';
+import { createD1Stub, type D1Stub } from '../../tests/helpers/d1-stub.js';
+import worker from './index.js';
+
+const SITE = 'https://minecraft-works.github.io';
+const DAY_MS = 86_400_000;
+const NOW_MS = 1_800_000_000_000;
+
+let database: D1Stub;
+let env: { DB: D1Stub; ALLOWED_ORIGINS: string };
+
+beforeEach(() => {
+    database = createD1Stub(new URL('migrations', import.meta.url));
+    env = { DB: database, ALLOWED_ORIGINS: SITE };
+});
+
+/**
+ * A stored picture of one colour
+ * @param index - Colour index of every pixel
+ * @returns Base64 of the raw deflate
+ */
+function colors(index: number): string {
+    return deflateRawSync(new Uint8Array(MAP_PICTURE_BYTES).fill(index)).toString('base64');
+}
+
+interface Row {
+    readonly type?: string;
+    readonly name?: string;
+    readonly part?: number;
+    readonly parts?: number;
+    readonly hash: string;
+    readonly reportedAt?: number;
+    readonly pending?: boolean;
+}
+
+function insert(row: Row): void {
+    database.rows('INSERT OR IGNORE INTO map_picture (hash, colors, first_seen) VALUES (?, ?, ?)', row.hash, colors(5), NOW_MS);
+    const table = row.pending ? 'map_art_pending' : 'map_art';
+    database.rows(`INSERT INTO ${table} (world, x, y, z, type, name, part, hash, parts, map_id, account, reported_at)
+        VALUES ('overworld', -56, 66, 55, ?, ?, ?, ?, ?, 1, 'acct', ?)`,
+    row.type ?? 'FILLED_MAP', row.name ?? 'Sunset', row.part ?? 0, row.hash, row.parts ?? 0, row.reportedAt ?? NOW_MS);
+}
+
+async function statusOf(request: Promise<Response>): Promise<number> {
+    const response = await request;
+    return response.status;
+}
+
+function get(path: string, headers: Record<string, string> = {}): Promise<Response> {
+    return worker.fetch(new Request(`https://pvc-history.test${path}`, { headers }), env);
+}
+
+const A = 'a'.repeat(64);
+const B = 'b'.repeat(64);
+const C = 'c'.repeat(64);
+
+describe('GET /map-art', () => {
+    test('lists the published pictures by shop and item: a name newest first, a bundle by slot', async () => {
+        insert({ hash: A, reportedAt: NOW_MS - 1000 });
+        insert({ hash: B });
+        insert({ type: 'BUNDLE', name: 'Garden', part: 2, parts: 3, hash: C });
+        insert({ hash: C, name: 'Hidden', pending: true });
+
+        const response = await get('/map-art');
+        const body: unknown = await response.json();
+
+        expect(body).toEqual({ v: 1, shops: [{ x: -56, y: 66, z: 55, world: 'overworld', items: [
+            { type: 'BUNDLE', name: 'Garden', pictures: [null, null, C] },
+            { type: 'FILLED_MAP', name: 'Sunset', pictures: [B, A] },
+        ] }] });
+        expect(v.safeParse(MapArtIndexSchema, body).success).toBe(true);
+        expect(response.headers.get('Cache-Control')).toContain('max-age=300');
+    });
+
+    test('answers 304 for a current copy, and a new picture changes the entity tag', async () => {
+        insert({ hash: A });
+        const first = await get('/map-art');
+        const etag = first.headers.get('ETag') ?? '';
+
+        expect(await statusOf(get('/map-art', { 'If-None-Match': etag }))).toBe(304);
+        insert({ hash: B });
+        expect(await statusOf(get('/map-art', { 'If-None-Match': etag }))).toBe(200);
+    });
+
+    test('an empty index before any picture', async () => {
+        const response = await get('/map-art');
+
+        expect(await response.json()).toEqual({ v: 1, shops: [] });
+    });
+});
+
+describe('GET /map-art/<hash>', () => {
+    test('serves a published picture as raw deflate, cached for good', async () => {
+        insert({ hash: A });
+
+        const response = await get(`/map-art/${A}`);
+
+        expect(response.status).toBe(200);
+        expect(response.headers.get('Cache-Control')).toContain('immutable');
+        expect(Buffer.from(await response.arrayBuffer()).toString('base64')).toBe(colors(5));
+    });
+
+    test('404 for a pending or unknown picture', async () => {
+        insert({ hash: A, pending: true });
+
+        expect(await statusOf(get(`/map-art/${A}`))).toBe(404);
+        expect(await statusOf(get(`/map-art/${B}`))).toBe(404);
+        expect(await statusOf(get('/map-art/not-a-hash'))).toBe(404);
+    });
+});
+
+test('the daily retention drops pictures nobody reported for 180 days, old pending ones and unused pictures', async () => {
+    insert({ hash: A, reportedAt: NOW_MS - 181 * DAY_MS });
+    insert({ hash: B, reportedAt: NOW_MS - 179 * DAY_MS });
+    insert({ hash: C, pending: true, reportedAt: NOW_MS - 31 * DAY_MS });
+    // 03:00 UTC, when the retention runs
+    const scheduledTime = Date.UTC(2027, 0, 15, 3, 40);
+    const offset = scheduledTime - NOW_MS;
+    database.rows('UPDATE map_art SET reported_at = reported_at + ?', offset);
+    database.rows('UPDATE map_art_pending SET reported_at = reported_at + ?', offset);
+
+    await worker.scheduled({ scheduledTime }, { ...env, GITHUB_REPOSITORY: 'minecraft-works/pvc-trades' });
+
+    expect(database.rows('SELECT hash FROM map_art')).toEqual([{ hash: B }]);
+    expect(database.rows('SELECT hash FROM map_art_pending')).toEqual([]);
+    expect(database.rows('SELECT hash FROM map_picture')).toEqual([{ hash: B }]);
+});

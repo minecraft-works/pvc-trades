@@ -69,7 +69,7 @@ function isKvStore(value: unknown): value is KvStore {
  * @param env - The Worker's bindings
  * @returns Account ids of `TRUSTED_SHOP_REPORTERS`; none when unset
  */
-function trustedAccounts(env: unknown): ReadonlySet<string> {
+export function trustedAccounts(env: unknown): ReadonlySet<string> {
     const value: unknown = typeof env === 'object' && env !== null ? Reflect.get(env, 'TRUSTED_SHOP_REPORTERS') : undefined;
     if (typeof value !== 'string') { return new Set(); }
     return new Set(value.split(',').map(id => id.trim()).filter(id => isAccountId(id)));
