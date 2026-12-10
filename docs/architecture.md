@@ -530,7 +530,9 @@ what nobody reported for 180 days (`workers/history/map-art.ts`).
   turned on by the `history-lazy` chunk, opens the `map-art-gallery` dialog:
   a row per picture, newest first, with its name, where it was seen, and the
   trade and shop that sell it when one does; pictures are drawn as they scroll
-  into view.
+  into view. Maps seen side by side on a wall (`POST /map-art/piece`, migration
+  0008, the index's `pieces`) show as one larger picture, there and in the
+  trade details of its maps.
 
 ## Device sync
 

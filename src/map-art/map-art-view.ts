@@ -11,8 +11,8 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { replaceContent } from '../rendering/render.js';
 import type { Trade } from '../types.js';
-import { loadMapArtLookup, loadMapPicture } from './map-art-client.js';
-import { findMapArt, type MapArtPictures } from './map-art-index.js';
+import { loadMapArtIndex, loadMapArtLookup, loadMapPicture } from './map-art-client.js';
+import { findMapArt, findPiece, type MapArtPictures, type MapArtPiece } from './map-art-index.js';
 import { MAP_SIZE, mapPictureRgba } from './map-colors.js';
 
 /**
@@ -22,6 +22,42 @@ import { MAP_SIZE, mapPictureRgba } from './map-colors.js';
  */
 export function paintMapPicture(canvas: HTMLCanvasElement, indices: Uint8Array): void {
     canvas.getContext('2d')?.putImageData(new ImageData(mapPictureRgba(indices), MAP_SIZE, MAP_SIZE), 0, 0);
+}
+
+/**
+ * Draw a larger picture: each map in its place on the wall, turned as in its frame
+ * @param canvas - The canvas, `width × 128` by `height × 128`
+ * @param piece - Its layout
+ * @param historyUrl - The history Worker
+ */
+export async function paintPiece(canvas: HTMLCanvasElement, piece: MapArtPiece, historyUrl: string): Promise<void> {
+    const context = canvas.getContext('2d');
+    if (!context) { return; }
+    context.imageSmoothingEnabled = false;
+    const half = MAP_SIZE / 2;
+    await Promise.all(piece.cells.map(async (cell, index) => {
+        const indices = cell && await loadMapPicture(historyUrl, cell.hash);
+        if (!cell || !indices) { return; }
+        const tile = await createImageBitmap(new ImageData(mapPictureRgba(indices), MAP_SIZE, MAP_SIZE));
+        context.save();
+        context.translate((index % piece.width) * MAP_SIZE + half, Math.floor(index / piece.width) * MAP_SIZE + half);
+        context.rotate(cell.rotation * Math.PI / 2);
+        context.drawImage(tile, -half, -half);
+        context.restore();
+    }));
+}
+
+/**
+ * A canvas for a larger picture, drawn by {@link paintPiece}
+ * @param picture - The piece
+ * @param className - Its class
+ * @param label - What it shows, for screen readers
+ * @returns Template
+ */
+export function pieceCanvas(picture: Readonly<{ hash: string; piece: MapArtPiece }>, className: string, label: string): TemplateResult {
+    const { width, height } = picture.piece;
+    return html`<canvas class=${className} width=${width * MAP_SIZE} height=${height * MAP_SIZE} data-piece=${picture.hash}
+        role="img" aria-label="${label}, ${width} × ${height} maps"></canvas>`;
 }
 
 /**
@@ -62,17 +98,26 @@ function caption(found: MapArtPictures): TemplateResult | typeof nothing {
  * @param historyUrl - Base URL of the history Worker
  */
 export async function renderMapArt(slot: HTMLElement, trade: Trade, historyUrl: string): Promise<void> {
-    const lookup = await loadMapArtLookup(historyUrl);
+    const [lookup, index] = await Promise.all([loadMapArtLookup(historyUrl), loadMapArtIndex(historyUrl)]);
     const found = lookup && findMapArt(lookup, trade);
     if (!found || !slot.isConnected) { return; }
     const label = trade.resultItem.name ? `Map art “${trade.resultItem.name}”` : 'Map art';
+    const piece = index && findPiece(index, found.pictures);
+    const whole = piece
+        ? html`<h3 class="map-art-heading">Part of a larger picture <span class="map-art-source">${piece.piece.width} × ${piece.piece.height} maps on a wall</span></h3>
+            <div class="map-art-whole">${pieceCanvas(piece, 'map-art-piece', piece.name || label)}</div>`
+        : nothing;
     replaceContent(slot, html`
         <h3 class="map-art-heading">What it looks like <span class="map-art-source">seen in the game</span></h3>
-        ${pictureGrid(found, label)}${caption(found)}
+        ${pictureGrid(found, label)}${caption(found)}${whole}
     `);
     slot.hidden = false;
-    await Promise.all([...slot.querySelectorAll<HTMLCanvasElement>('canvas[data-hash]')].map(async (canvas) => {
-        const indices = await loadMapPicture(historyUrl, canvas.dataset['hash'] ?? '');
-        if (indices) { paintMapPicture(canvas, indices); } else { canvas.classList.add('map-art-failed'); }
-    }));
+    const wholeCanvas = slot.querySelector<HTMLCanvasElement>('canvas[data-piece]');
+    await Promise.all([
+        ...[...slot.querySelectorAll<HTMLCanvasElement>('canvas[data-hash]')].map(async (canvas) => {
+            const indices = await loadMapPicture(historyUrl, canvas.dataset['hash'] ?? '');
+            if (indices) { paintMapPicture(canvas, indices); } else { canvas.classList.add('map-art-failed'); }
+        }),
+        ...(piece && wholeCanvas ? [paintPiece(wholeCanvas, piece.piece, historyUrl)] : []),
+    ]);
 }

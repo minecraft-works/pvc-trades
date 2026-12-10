@@ -12,7 +12,7 @@
 import { html, render, type TemplateResult } from 'lit-html';
 
 import { CSS_CLASSES } from '../constants.js';
-import { hasMapArt } from '../map-art/map-art-marks.js';
+import { mapArtMarks } from '../map-art/map-art-marks.js';
 import type { DeviationResult } from '../search/index.js';
 import { distanceFrom, type DistanceOrigin, SPAWN_ORIGIN } from '../search/nearby.js';
 import { cartStore } from '../stores/index.js';
@@ -233,7 +233,7 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
             giveRegex: currentGiveRegex,
             deal: getDealDisplay(t, deps.getDeviation()(t)),
             trend: getRowTrend(t, deps.getTrendWindow()),
-            hasMapArt: hasMapArt(t),
+            hasMapArt: mapArtMarks.has(t),
             isFavorite: favorite.isFavorite,
             starClass: favorite.starClass,
             inCartClass: cartStore.has(t) ? ' in-cart' : '',

@@ -43,6 +43,14 @@ function plain(index: number): Buffer {
     return deflateRawSync(new Uint8Array(16_384).fill(index));
 }
 
+/** A larger picture: maps side by side on a wall */
+interface MockPiece {
+    readonly name: string;
+    readonly width: number;
+    readonly height: number;
+    readonly cells: readonly ({ readonly picture: Buffer; readonly rotation: number } | null)[];
+}
+
 /** A picture in the gallery: sent with or without a link */
 interface GalleryPicture {
     readonly picture: Buffer;
@@ -55,8 +63,9 @@ interface GalleryPicture {
  * @param page - Page
  * @param items - The shop's items with pictures; null for a bundle's missing slot
  * @param gallery - Every picture, newest first
+ * @param pieces - Larger pictures
  */
-async function mockMapArt(page: Page, items: readonly { type: string; name: string; pictures: readonly (Buffer | null)[] }[], gallery: readonly GalleryPicture[] = []): Promise<void> {
+async function mockMapArt(page: Page, items: readonly { type: string; name: string; pictures: readonly (Buffer | null)[] }[], gallery: readonly GalleryPicture[] = [], pieces: readonly MockPiece[] = []): Promise<void> {
     const pictures = new Map<string, Buffer>();
     const hashOf = (picture: Buffer): string => {
         const { hash, bytes } = served(picture);
@@ -71,6 +80,10 @@ async function mockMapArt(page: Page, items: readonly { type: string; name: stri
             pictures: item.pictures.map(picture => (picture ? hashOf(picture) : null)),
         })) }],
         gallery: gallery.map(({ picture, name, seen }, order) => ({ hash: hashOf(picture), name, ...(seen && { seen }), at: Math.floor(Date.now() / 1000) - order * 86_400 })),
+        pieces: pieces.map(({ name, width, height, cells }) => ({
+            key: 'e'.repeat(64), name, width, height, at: Math.floor(Date.now() / 1000) + 60,
+            cells: cells.map(cell => (cell ? [hashOf(cell.picture), cell.rotation] : null)),
+        })),
     };
     await page.route(HISTORY_MAP_ART_ROUTE_PATTERN, async (route) => {
         const hash = new URL(route.request().url()).pathname.split('/', 3)[2];
@@ -196,4 +209,26 @@ Then('the gallery draws its pictures', async ({ page }) => {
     const alphas = (): Promise<(number | undefined)[]> => page.locator(`${GALLERY} canvas.map-art-thumb`)
         .evaluateAll(canvases => canvases.map(canvas => (canvas as HTMLCanvasElement).getContext('2d')?.getImageData(0, 0, 1, 1).data[3]));
     await expect.poll(alphas).toEqual([255, 255]);
+});
+
+Given('players saw {string} twice side by side on a wall, the right one upside down, and {string} on its own', async ({ page }, linked: string, alone: string) => {
+    await mockMapArt(page, [], [
+        { picture: plain(29 * 4 + 1), name: alone },
+        { picture: SUNSET, name: linked },
+    ], [{ name: 'Wall', width: 2, height: 1, cells: [{ picture: SUNSET, rotation: 0 }, { picture: SUNSET, rotation: 2 }] }]);
+});
+
+Then('the gallery shows the wall as one picture of {int} × {int} maps', async ({ page }, width: number, height: number) => {
+    const wall = galleryRow(page, 'Wall');
+    await expect(wall.locator('.dialog-row-meta').first()).toHaveText(new RegExp(`^${String(width)} × ${String(height)} maps · `, 'u'));
+    await expect(wall.locator('canvas')).toHaveAttribute('width', String(width * 128));
+    await expect(wall.locator('canvas')).toHaveAttribute('height', String(height * 128));
+});
+
+Then('the right map is drawn upside down', async ({ page }) => {
+    const pixel = (x: number): Promise<number[]> => galleryRow(page, 'Wall').locator('canvas')
+        .evaluate((canvas: HTMLCanvasElement, at: number) => [...(canvas.getContext('2d')?.getImageData(at, 0, 1, 1).data ?? [])], x);
+    // The left map's top is sky; the right one, turned half round, shows its sea at the top
+    await expect.poll(() => pixel(0)).toEqual(SKY);
+    await expect.poll(() => pixel(128)).toEqual([55, 55, 220, 255]);
 });

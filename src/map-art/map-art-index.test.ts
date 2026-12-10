@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 
 import { createTrade } from '../test-fixtures.js';
 import type { Trade } from '../types.js';
-import { buildGallery, buildMapArtLookup, describeAge, describeSeen, findMapArt, type MapArtIndex, MapArtIndexSchema } from './map-art-index.js';
+import { buildGallery, buildMapArtLookup, describeAge, describeSeen, findMapArt, findPiece, type MapArtIndex, MapArtIndexSchema } from './map-art-index.js';
 
 const HASH = 'a'.repeat(64);
 const OTHER = 'b'.repeat(64);
@@ -21,6 +21,7 @@ const INDEX: MapArtIndex = {
         ],
     }],
     gallery: [],
+    pieces: [],
 };
 
 function sold(type: string, name: string, overrides: { world?: string; x?: number } = {}): Parameters<typeof findMapArt>[1] {
@@ -94,5 +95,36 @@ describe('the rows\' words', () => {
         [70 * 86_400, '2 months ago'],
     ])('%i seconds is %s', (seconds, text) => {
         expect(describeAge(1_000_000 - seconds, 1_000_000)).toBe(text);
+    });
+});
+
+describe('larger pictures', () => {
+    const KEY = 'd'.repeat(64);
+    const CHESS = 'c'.repeat(64);
+    const index: MapArtIndex = {
+        ...INDEX,
+        gallery: [
+            { hash: CHESS, name: 'Chess', at: 30 },
+            { hash: HASH, name: 'Sunset', at: 20 },
+            { hash: OTHER, name: 'Lone', at: 5 },
+        ],
+        pieces: [{ key: KEY, name: 'Wall', at: 10, width: 2, height: 1, cells: [[HASH, 0], [CHESS, 1]] }],
+    };
+
+    test('a piece is one gallery entry in its place by time, and its maps are not listed alone', () => {
+        const gallery = buildGallery(index, [shop({ type: 'FILLED_MAP', name: 'Sunset' })]);
+
+        expect(gallery.map(picture => picture.name)).toEqual(['Wall', 'Lone']);
+        expect(gallery[0]?.piece).toEqual({ width: 2, height: 1, cells: [{ hash: HASH, rotation: 0 }, { hash: CHESS, rotation: 1 }] });
+        expect(gallery[0]?.sale).toBeDefined();
+    });
+
+    test('finds the piece a map is part of', () => {
+        expect(findPiece(index, [CHESS])?.hash).toBe(KEY);
+        expect(findPiece(index, [OTHER, undefined])).toBeUndefined();
+    });
+
+    test('refuses a piece whose cells don\'t fill its grid', () => {
+        expect(v.safeParse(MapArtIndexSchema, { ...index, pieces: [{ ...index.pieces[0], width: 3 }] }).success).toBe(false);
     });
 });
