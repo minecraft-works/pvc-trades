@@ -181,19 +181,6 @@
     min-height: 0;
 }
 
-.chains-form {
-    display: grid;
-    grid-template-columns: auto 72px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 8px;
-    font-size: 0.85rem;
-}
-
-.chains-amount {
-    appearance: textfield;
-}
-
 .chains-intro {
     margin: 0 0 10px;
     font-size: 0.75rem;
@@ -220,23 +207,28 @@
     flex-shrink: 0;
 }
 
-/* The gain's multiple of the start, as a badge after the profit (×109) */
-.chain-multiplier,
-.chain-gain {
-    padding: 1px 6px;
-    font-size: 0.72rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    color: var(--color-good-deal);
+/* The card's headline: how many times its start the chain ends up worth (×62), what the list ranks by */
+.flip-profit.chain-multiplier {
+    padding: 1px 8px;
     background: color-mix(in srgb, var(--color-good-deal) 15%, transparent);
     border-radius: 999px;
+}
+
+.chain-profit {
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
 }
 
 /* The same multiple so far, after a step that ends in a currency */
 .chain-gain {
     padding: 0 5px;
     font-size: 0.68rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
+    color: var(--color-good-deal);
+    background: color-mix(in srgb, var(--color-good-deal) 15%, transparent);
+    border-radius: 999px;
 }
 
 .chain-gain--down {

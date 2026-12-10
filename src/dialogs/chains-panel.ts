@@ -14,24 +14,27 @@ import { currencyDisplayName } from '../formatting.js';
 import { replaceContent } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import type { Trade } from '../types.js';
-import type { Chain, ChainLeg, ChainSearchStep, Holding } from '../valuation/chains.js';
+import type { ChainScanStep } from '../valuation/chain-scan.js';
+import type { Chain, ChainLeg, Holding } from '../valuation/chains.js';
 import { formatInDiamonds, formatMultiplier } from '../valuation/rate-presentation.js';
 
-/** A chain search over the current shop data */
+/** A chain scan over the current shop data */
 export interface ChainSearch {
-    /** Items a chain can start from, currencies first */
-    readonly startItems: readonly string[];
     /** Whether an item is a currency, to show it by its plain name */
     readonly isCurrency: (name: string) => boolean;
     /** Emerald value of a diamond: gains are shown in diamonds, what players count in */
     readonly diamondValue: number | undefined;
-    /** Search from a holding, one step per leg */
-    readonly search: (start: Holding) => Iterable<ChainSearchStep>;
+    /**
+     * Watch the scan of every likely start: the listener hears its progress
+     * and best chains as it goes (at once when it has some), until unwatched.
+     * The scan starts with the first watcher and runs on without one.
+     */
+    readonly watch: (listener: (step: ChainScanStep) => void) => () => void;
 }
 
 /** Dependencies from the host module */
 export interface ChainsPanelDeps {
-    /** The search, or undefined before the first data load */
+    /** The scan, or undefined before the first data load */
     readonly getSearch: () => ChainSearch | undefined;
     /** Put every leg in the cart with its number of uses */
     readonly addToCart: (chain: Chain) => void;
@@ -41,24 +44,13 @@ export interface ChainsPanelDeps {
     readonly openShop: (trade: Trade) => void;
 }
 
-/** What the search starts from until the player picks something else */
-const DEFAULT_START: Holding = { name: 'Emerald', amount: 64 };
-
 interface PanelState {
     readonly deps: ChainsPanelDeps;
     readonly search: ChainSearch;
     readonly status: HTMLElement;
     readonly results: HTMLElement;
-    /** Increased by every search; an older search stops at its next step */
-    run: number;
     /** The chains on screen */
     chains: readonly Chain[];
-}
-
-function nextFrame(): Promise<void> {
-    return new Promise((resolve) => {
-        requestAnimationFrame(() => { setTimeout(resolve, 0); });
-    });
 }
 
 function formatHolding({ amount, name }: Holding, search: ChainSearch): string {
@@ -104,7 +96,7 @@ function buildLeg(leg: ChainLeg, index: number, state: PanelState, startValue: n
 }
 
 /**
- * The gain in diamonds and as a multiple of the start
+ * The multiple first (what the list is ranked by), then the profit in diamonds
  * @param chain - Chain
  * @param search - Diamond value and names
  * @returns Template
@@ -115,15 +107,19 @@ function buildProfit(chain: Chain, search: ChainSearch): TemplateResult {
     const title = `Start: ${formatHolding(chain.start, search)} (${formatInDiamonds(chain.startValue, diamondValue)}). `
         + `End: worth ${formatInDiamonds(endValue, diamondValue)}, currencies counted at what shops pay for them.`;
     return html`<span class="flip-gain" title="${title}">
-        <span class="flip-profit">${formatInDiamonds(chain.profit, diamondValue)} profit</span>
-        <span class="chain-multiplier">${formatMultiplier(endValue, chain.startValue)}</span>
+        <span class="flip-profit chain-multiplier">${formatMultiplier(endValue, chain.startValue)}</span>
+        <span class="chain-profit">${formatInDiamonds(chain.profit, diamondValue)} profit</span>
     </span>`;
 }
 
 function buildCard(chain: Chain, state: PanelState): TemplateResult {
     const inCart = state.deps.isInCart(chain);
     const leftovers = chain.leftovers.map(holding => formatHolding(holding, state.search)).join(', ');
-    const meta = [`${String(chain.legs.length)} trades to ${formatHolding(chain.end, state.search)}`, formatDistance(chain.distance)];
+    const meta = [
+        `Start with ${formatHolding(chain.start, state.search)}`,
+        `${String(chain.legs.length)} trades to ${formatHolding(chain.end, state.search)}`,
+        formatDistance(chain.distance),
+    ];
     if (leftovers) { meta.push(`left over: ${leftovers}`); }
     const add = (): void => {
         state.deps.addToCart(chain);
@@ -151,74 +147,52 @@ function renderResults(state: PanelState, chains: readonly Chain[] | undefined):
         : html`<ul class="flip-list chain-list">${state.chains.map(chain => buildCard(chain, state))}</ul>`, state.results);
 }
 
-function statusTemplate(step: ChainSearchStep, start: Holding, search: ChainSearch): TemplateResult {
+function statusTemplate(step: ChainScanStep): TemplateResult {
     const count = step.chains.length;
-    const found = `${count} chain${count === 1 ? '' : 's'}`;
+    const found = `${String(count)} chain${count === 1 ? '' : 's'}`;
     if (!step.done) {
-        return html`<progress class="chains-progress" max="${step.maxLegs}" value="${step.legs}" aria-label="Search progress"></progress>
-            <span class="chains-status-text">Trade ${step.legs} of ${step.maxLegs} · ${found}</span>`;
+        return html`<progress class="chains-progress" max="${step.total}" value="${step.searched}" aria-label="Search progress"></progress>
+            <span class="chains-status-text">Searching ${String(Math.floor(step.searched))} of ${String(step.total)} starts · ${found}</span>`;
     }
-    if (count === 0) { return html`<span class="chains-status-text">No chain gains from ${formatHolding(start, search)} right now.</span>`; }
-    const lengths = step.chains.map(chain => chain.legs.length);
-    const shortest = Math.min(...lengths);
-    const longest = Math.max(...lengths);
-    const span = shortest === longest ? `${longest}` : `${shortest} to ${longest}`;
-    return html`<span class="chains-status-text">${found} from ${formatHolding(start, search)}, ${span} trades long</span>`;
-}
-
-async function runSearch(state: PanelState, start: Holding): Promise<void> {
-    state.run += 1;
-    const run = state.run;
-    renderResults(state, []);
-    for (const step of state.search.search(start)) {
-        if (run !== state.run || !state.results.isConnected) { return; }
-        render(statusTemplate(step, start, state.search), state.status);
-        renderResults(state, step.chains);
-        if (!step.done) { await nextFrame(); }
-    }
-}
-
-function readStart(form: HTMLFormElement): Holding | undefined {
-    const amount = Number.parseInt(form.querySelector<HTMLInputElement>('.chains-amount')?.value ?? '', 10);
-    const name = form.querySelector<HTMLSelectElement>('.chains-item')?.value ?? '';
-    return amount > 0 && name ? { amount, name } : undefined;
+    if (count === 0) { return html`<span class="chains-status-text">No chain gains 2 diamonds or more right now.</span>`; }
+    return html`<span class="chains-status-text">${found}, best multiple first</span>`;
 }
 
 /**
- * Render the chains search into its panel and start a search from 64
- * emeralds (or the first item a chain can start from)
+ * Show the scan's progress and, whenever the best chains change, the cards;
+ * stop watching once the panel is gone (the dialog drawn again)
+ * @param state - Panel
+ */
+function watchScan(state: PanelState): void {
+    const stop = state.search.watch((step) => {
+        if (!state.results.isConnected) {
+            stop();
+            return;
+        }
+        render(statusTemplate(step), state.status);
+        if (step.chains !== state.chains) { renderResults(state, step.chains); }
+    });
+}
+
+/**
+ * Render the chains panel and scan every likely start for the best chains
+ * (ADR-047): no input, results show as they are found
  * @param panel - Panel element (its content is replaced)
  * @param deps - Host callbacks
  */
 export function renderChainsPanel(panel: HTMLElement, deps: ChainsPanelDeps): void {
     const search = deps.getSearch();
-    const firstItem = search?.startItems.find(name => name.toLowerCase() === DEFAULT_START.name.toLowerCase()) ?? search?.startItems[0];
-    if (!search || firstItem === undefined) {
+    if (!search) {
         replaceContent(panel, html`<p class="muted flips-empty">No trades to chain yet. Check back after the next shop update.</p>`);
         return;
     }
 
-    replaceContent(panel, html`<form class="chains-form">
-            <label class="chains-have" for="chains-amount">I have</label>
-            <input id="chains-amount" type="number" class="dialog-input chains-amount" min="1" step="1" inputmode="numeric" required value="${DEFAULT_START.amount}">
-            <select class="dialog-input chains-item" aria-label="Item I have">
-                ${search.startItems.map(name => html`<option value="${name}" ?selected=${name === firstItem}>${search.isCurrency(name) ? currencyDisplayName(name) : name}</option>`)}
-            </select>
-            <button type="submit" class="dialog-button dialog-button--primary chains-find">Find</button>
-        </form>
-        <p class="chains-intro">Trade at each shop in order. ×3 means you end with 3 times the value you started with.</p>
+    replaceContent(panel, html`<p class="chains-intro">From coins, emeralds, iron, gold, diamonds or tickets worth 1 to 64 diamonds, trade at each shop in order. ×3 means you end with 3 times the value you started with.</p>
         <div class="chains-status" role="status"></div>
         <div class="chains-results"></div>`);
 
-    const form = panel.querySelector<HTMLFormElement>('.chains-form');
     const status = panel.querySelector<HTMLElement>('.chains-status');
     const results = panel.querySelector<HTMLElement>('.chains-results');
-    if (!form || !status || !results) { return; }
-    const state: PanelState = { deps, search, status, results, run: 0, chains: [] };
-    form.addEventListener('submit', (event) => {
-        event.preventDefault();
-        const start = readStart(form);
-        if (start) { void runSearch(state, start); }
-    });
-    void runSearch(state, { name: firstItem, amount: DEFAULT_START.amount });
+    if (!status || !results) { return; }
+    watchScan({ deps, search, status, results, chains: [] });
 }
