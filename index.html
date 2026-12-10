@@ -47,6 +47,8 @@
             <button id="open-results-map" type="button" title="Map of these results: their shops, coloured by price" aria-label="Map of these results"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4l4-1.5 5 2 4-1.5v9l-4 1.5-5-2-4 1.5zM5.5 2.5v9M10.5 4.5v9"/></svg></button>
             <button id="open-rates" type="button" title="Exchange rates: every currency in one unit" aria-label="Exchange rates"><span data-icon="scale"></span></button>
             <button id="open-flips" type="button" title="Flips: buy low, sell high" aria-label="Flips: buy low, sell high"><span data-icon="trend"></span></button>
+<!-- Disabled until the history updates load (map-art/map-art-rows.ts): the gallery needs the history Worker -->
+<button id="open-map-art" type="button" disabled title="Map Art: the pictures players saw in the game" aria-label="Map Art gallery"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3h11v10h-11zM2.5 10.5l3.5-3.5 3 3 2-2 2.5 2.5M10.5 6h.01"/></svg></button>
             <!-- Groups: help, exploring the market, your own data (the cart stays last) -->
             <span class="search-actions-divider" aria-hidden="true"></span>
             <!-- Disabled until the config says there is a sync server (removed when there is none), so the buttons don't shift -->
@@ -76,6 +78,8 @@
     <!-- Header and body drawn on opening: dialogs/rates-flips-dialogs.ts -->
     <dialog id="rates-dialog" class="app-dialog app-dialog--tall" aria-labelledby="rates-title"></dialog>
     <dialog id="flips-dialog" class="app-dialog app-dialog--tall" aria-labelledby="flips-title"></dialog>
+<!-- Drawn on opening: map-art/map-art-gallery.ts -->
+<dialog id="map-art-dialog" class="app-dialog app-dialog--tall" aria-labelledby="map-art-title"></dialog>
 
     <dialog id="map-dialog">
         <div id="map-container"></div>

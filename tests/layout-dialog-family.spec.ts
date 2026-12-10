@@ -13,6 +13,7 @@ import { mockShopData, waitForTrades } from './helpers/app';
 import { NAMED_SHULKER_FLIP_DATA } from './helpers/flip-mocks';
 import { expect, test } from './helpers/global-setup';
 import { setupMockRoutes, showAllTrades, VIEWPORT } from './helpers/layout-fixtures';
+import { mockConfigRoute } from './helpers/test-config';
 
 /** How to open a dialog with something in it */
 interface DialogOpener {
@@ -43,6 +44,18 @@ const FLIPS: DialogOpener = { name: 'Flips', selector: '#flips-dialog', open: as
 
 const RATES: DialogOpener = { name: 'Exchange Rates', selector: '#rates-dialog', open: async (page) => { await page.locator('#open-rates').click(); } };
 
+/** The Map Art gallery: its button works once the history Worker's updates load, so this one has the Worker */
+const MAP_ART: DialogOpener = {
+    name: 'Map Art',
+    selector: '#map-art-dialog',
+    open: async (page) => {
+        await mockConfigRoute(page, { historyUrl: 'https://pvc-history.minecraft-works.workers.dev/' });
+        await page.reload();
+        await waitForTrades(page);
+        await page.locator('#open-map-art:enabled').click();
+    },
+};
+
 /**
  * The bulk buy dialog for an item in the shop data
  * @param item - What to type into Buying
@@ -60,7 +73,7 @@ function bulkBuy(item: string): DialogOpener {
 }
 
 /** The list dialogs */
-const LIST_DIALOGS: readonly DialogOpener[] = [FLIPS, CART, bulkBuy('Iron ingot'), RATES, WATCHLIST];
+const LIST_DIALOGS: readonly DialogOpener[] = [FLIPS, CART, bulkBuy('Iron ingot'), RATES, WATCHLIST, MAP_ART];
 
 /**
  * The dialog's height as a share of the most a dialog may take (min(84dvh, 760px))
@@ -251,6 +264,7 @@ const DEARER_FARM = '.trade-row:has([title*="Farm 1"]) .add-to-cart-btn';
 const ALL_DIALOGS: readonly DialogOpener[] = [
     FLIPS,
     RATES,
+    MAP_ART,
     WATCHLIST,
     bulkBuy('Golden carrot'),
     {

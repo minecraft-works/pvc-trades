@@ -20,6 +20,7 @@
 @import url("./styles/map-dialog.css") layer(dialogs);
 @import url("./styles/navigation-dialog.css") layer(dialogs);
 @import url("./styles/sync-dialog.css") layer(dialogs);
+@import url("./styles/map-art-dialog.css") layer(dialogs);
 @import url("./styles/quick-search.css") layer(components);
 @import url("./styles/flips.css") layer(components);
 @import url("./styles/mobile.css") layer(mobile);

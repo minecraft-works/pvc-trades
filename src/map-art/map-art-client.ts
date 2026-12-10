@@ -2,18 +2,25 @@
  * Loads map art from the history Worker (ADR-049, docs/map-art.md): the
  * index once per page (and again after a failure), each picture once,
  * checked against its hash. Lazy: the history updates mark the rows with it
- * after the first data load, and the trade details draw the pictures.
+ * after the first data load, the trade details draw the pictures, and the
+ * Map Art gallery lists them.
  *
  * @module map-art/map-art-client
  */
 
 import * as v from 'valibot';
 
-import { buildMapArtLookup, MapArtIndexSchema, type MapArtLookup } from './map-art-index.js';
+import { buildMapArtLookup, type MapArtIndex, MapArtIndexSchema, type MapArtLookup } from './map-art-index.js';
 import { inflateMapPicture, isMapPicture, mapPictureHash } from './map-colors.js';
 
+/** The index and its lookup by shop item */
+interface LoadedIndex {
+    readonly index: MapArtIndex;
+    readonly lookup: MapArtLookup;
+}
+
 /** The index, per history Worker URL */
-const indexes = new Map<string, Promise<MapArtLookup | undefined>>();
+const indexes = new Map<string, Promise<LoadedIndex | undefined>>();
 
 /** Pictures by Worker URL and hash */
 const pictures = new Map<string, Promise<Uint8Array | undefined>>();
@@ -49,11 +56,11 @@ async function cached<T>(cache: Map<string, Promise<T | undefined>>, key: string
     return value;
 }
 
-async function requestIndex(baseUrl: string): Promise<MapArtLookup | undefined> {
+async function requestIndex(baseUrl: string): Promise<LoadedIndex | undefined> {
     const response = await fetch(new URL('map-art', baseUrl));
     if (!response.ok) { return undefined; }
     const parsed = v.safeParse(MapArtIndexSchema, await response.json());
-    return parsed.success ? buildMapArtLookup(parsed.output) : undefined;
+    return parsed.success ? { index: parsed.output, lookup: buildMapArtLookup(parsed.output) } : undefined;
 }
 
 async function requestPicture(baseUrl: string, hash: string): Promise<Uint8Array | undefined> {
@@ -64,12 +71,23 @@ async function requestPicture(baseUrl: string, hash: string): Promise<Uint8Array
 }
 
 /**
+ * The map art index, loaded once per page
+ * @param baseUrl - The history Worker (`historyUrl`)
+ * @returns The index, or undefined when the Worker fails or answers nonsense
+ */
+export async function loadMapArtIndex(baseUrl: string): Promise<MapArtIndex | undefined> {
+    const loaded = await cached(indexes, baseUrl, () => requestIndex(baseUrl));
+    return loaded?.index;
+}
+
+/**
  * The pictures players sent, by shop item
  * @param baseUrl - The history Worker (`historyUrl`)
  * @returns The lookup, or undefined when the Worker fails or answers nonsense
  */
-export function loadMapArtLookup(baseUrl: string): Promise<MapArtLookup | undefined> {
-    return cached(indexes, baseUrl, () => requestIndex(baseUrl));
+export async function loadMapArtLookup(baseUrl: string): Promise<MapArtLookup | undefined> {
+    const loaded = await cached(indexes, baseUrl, () => requestIndex(baseUrl));
+    return loaded?.lookup;
 }
 
 /**

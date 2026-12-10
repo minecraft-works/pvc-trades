@@ -47,6 +47,22 @@ function insert(row: Row): void {
     row.type ?? 'FILLED_MAP', row.name ?? 'Sunset', row.part ?? 0, row.hash, row.parts ?? 0, row.reportedAt ?? NOW_MS);
 }
 
+interface GalleryRow {
+    readonly hash: string;
+    readonly name: string;
+    readonly seen?: readonly [number, number, number];
+    readonly reportedAt?: number;
+    readonly pending?: boolean;
+}
+
+function addToGallery(row: GalleryRow): void {
+    database.rows('INSERT OR IGNORE INTO map_picture (hash, colors, first_seen) VALUES (?, ?, ?)', row.hash, colors(5), NOW_MS);
+    const [x, y, z] = row.seen ?? [0, 0, 0];
+    database.rows(`INSERT INTO map_gallery (hash, name, world, x, y, z, map_id, account, reported_at, pending)
+        VALUES (?, ?, ?, ?, ?, ?, 1, 'acct', ?, ?)`,
+    row.hash, row.name, row.seen ? 'overworld' : '', x, y, z, row.reportedAt ?? NOW_MS, row.pending ? 1 : 0);
+}
+
 async function statusOf(request: Promise<Response>): Promise<number> {
     const response = await request;
     return response.status;
@@ -73,7 +89,7 @@ describe('GET /map-art', () => {
         expect(body).toEqual({ v: 1, shops: [{ x: -56, y: 66, z: 55, world: 'overworld', items: [
             { type: 'BUNDLE', name: 'Garden', pictures: [null, null, C] },
             { type: 'FILLED_MAP', name: 'Sunset', pictures: [B, A] },
-        ] }] });
+        ] }], gallery: [] });
         expect(v.safeParse(MapArtIndexSchema, body).success).toBe(true);
         expect(response.headers.get('Cache-Control')).toContain('max-age=300');
     });
@@ -91,7 +107,24 @@ describe('GET /map-art', () => {
     test('an empty index before any picture', async () => {
         const response = await get('/map-art');
 
-        expect(await response.json()).toEqual({ v: 1, shops: [] });
+        expect(await response.json()).toEqual({ v: 1, shops: [], gallery: [] });
+    });
+
+    test('the gallery lists every published picture, newest first, with where it was seen', async () => {
+        addToGallery({ hash: A, name: 'Chess', seen: [812, 70, -1204], reportedAt: NOW_MS - 5000 });
+        addToGallery({ hash: B, name: '', reportedAt: NOW_MS });
+        addToGallery({ hash: C, name: 'Hidden', pending: true });
+
+        const response = await get('/map-art');
+        const body: unknown = await response.json();
+
+        expect(body).toMatchObject({ gallery: [
+            { hash: B, name: '', at: NOW_MS / 1000 },
+            { hash: A, name: 'Chess', seen: { x: 812, y: 70, z: -1204, world: 'overworld' }, at: (NOW_MS - 5000) / 1000 },
+        ] });
+        expect(v.safeParse(MapArtIndexSchema, body).success).toBe(true);
+        expect(await statusOf(get(`/map-art/${A}`))).toBe(200);
+        expect(await statusOf(get(`/map-art/${C}`))).toBe(404);
     });
 });
 
@@ -119,15 +152,19 @@ test('the daily retention drops pictures nobody reported for 180 days, old pendi
     insert({ hash: A, reportedAt: NOW_MS - 181 * DAY_MS });
     insert({ hash: B, reportedAt: NOW_MS - 179 * DAY_MS });
     insert({ hash: C, pending: true, reportedAt: NOW_MS - 31 * DAY_MS });
+    addToGallery({ hash: A, name: 'Old', reportedAt: NOW_MS - 181 * DAY_MS });
+    addToGallery({ hash: B, name: 'Kept', reportedAt: NOW_MS - 179 * DAY_MS });
     // 03:00 UTC, when the retention runs
     const scheduledTime = Date.UTC(2027, 0, 15, 3, 40);
     const offset = scheduledTime - NOW_MS;
     database.rows('UPDATE map_art SET reported_at = reported_at + ?', offset);
     database.rows('UPDATE map_art_pending SET reported_at = reported_at + ?', offset);
+    database.rows('UPDATE map_gallery SET reported_at = reported_at + ?', offset);
 
     await worker.scheduled({ scheduledTime }, { ...env, GITHUB_REPOSITORY: 'minecraft-works/pvc-trades' });
 
     expect(database.rows('SELECT hash FROM map_art')).toEqual([{ hash: B }]);
     expect(database.rows('SELECT hash FROM map_art_pending')).toEqual([]);
+    expect(database.rows('SELECT hash FROM map_gallery')).toEqual([{ hash: B }]);
     expect(database.rows('SELECT hash FROM map_picture')).toEqual([{ hash: B }]);
 });

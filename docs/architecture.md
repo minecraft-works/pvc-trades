@@ -525,6 +525,12 @@ what nobody reported for 180 days (`workers/history/map-art.ts`).
   dialog loads `map-art-view` and draws the pictures on canvases from the
   game's palette, a bundle's maps as a grid in slot order. Without pictures
   the section stays hidden.
+- **Gallery:** linking is optional, so every picture is in the index's
+  `gallery` (migration 0007, `map_gallery`). The header's Map Art button,
+  turned on by the `history-lazy` chunk, opens the `map-art-gallery` dialog:
+  a row per picture, newest first, with its name, where it was seen, and the
+  trade and shop that sell it when one does; pictures are drawn as they scroll
+  into view.
 
 ## Device sync
 
@@ -668,6 +674,7 @@ everything else loads on demand (ADR-021):
 | `price-history-view` | With the trade details, when `historyUrl` is set |
 | `history-lazy` (trend arrows, new trades, the rows with map art pictures) | After the first load, when `historyUrl` is set |
 | `map-art-view` (map art pictures in the trade details, ADR-049) | With the trade details of a filled map or a bundle, when `historyUrl` is set |
+| `map-art-gallery` (the Map Art dialog, ADR-049) | The header's Map Art button, which the `history-lazy` chunk turns on |
 | `toast-view` | First toast |
 | `route-copy` | First click on a Route tab copy button |
 | `cart-route` (the cart's route and the route optimiser, shared by `maps-lazy` and `route-copy`) | With either of them |

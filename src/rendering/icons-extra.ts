@@ -25,6 +25,8 @@ const EXTRA_ICON_PATHS = {
     eyeOff: 'M1.5 8C3 5 5.3 3.5 8 3.5S13 5 14.5 8C13 11 10.7 12.5 8 12.5S3 11 1.5 8zM6 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0M2.5 2.5l11 11',
     tag: 'M2.5 3.5v4l6 6 5-5-6-6h-4a1 1 0 0 0-1 1zM5 5.75a.75.75 0 1 0 1.5 0a.75.75 0 1 0-1.5 0',
     chevronDown: 'M4 6l4 4 4-4',
+    // A framed picture: the Map Art gallery's header button (index.html draws the same path)
+    picture: 'M2.5 3h11v10h-11zM2.5 10.5l3.5-3.5 3 3 2-2 2.5 2.5M10.5 6h.01',
 } as const;
 
 /** Name of an icon in this file */
