@@ -43,6 +43,8 @@ export const SYNC_LIMITS = {
     ACCOUNT_TTL_MS: 365 * 24 * 60 * 60 * 1000,
     /** Longest Minecraft player name in `presence` */
     MAX_PLAYER_CHARS: 16,
+    /** Most trades of a shop the game mod reports (`POST /shops`) */
+    MAX_SHOP_TRADES: 64,
 } as const;
 
 /** The collections an account holds */
@@ -268,6 +270,56 @@ export type SyncDevice = v.InferOutput<typeof DeviceSchema>;
 
 /** Answer of `GET /devices`: the devices, and which one asked */
 export const DeviceListSchema = v.object({ devices: v.array(DeviceSchema), self: DeviceId });
+
+// ============================================================================
+// Shops the game mod reports (`POST /shops`)
+// ============================================================================
+
+/** Worlds of a reported shop */
+const WORLD_IDS = ['overworld', 'the_nether', 'the_end'] as const;
+
+/** Farthest block from 0 in x and z (the world border) */
+const WORLD_BORDER = 30_000_000;
+
+/** Most enchantments on one item of a reported trade */
+const MAX_ITEM_ENCHANTMENTS = 16;
+
+const BlockXZ = v.pipe(Integer, v.minValue(-WORLD_BORDER), v.maxValue(WORLD_BORDER));
+
+/** An item of a reported trade, written as the shop feed writes items */
+const ShopItemSchema = v.object({
+    /** Item id in capitals without namespace: `PAPER`, `DIAMOND_BLOCK` */
+    type: v.pipe(v.string(), v.regex(/^[A-Z0-9_]{1,64}$/u)),
+    /** Custom name as plain text; empty for none */
+    name: v.optional(Name128, ''),
+    lore: v.optional(v.pipe(v.array(v.pipe(v.string(), v.maxLength(256))), v.maxLength(16))),
+    /** Enchantment id to level: `{ "minecraft:efficiency": 1 }` */
+    enchant: v.optional(v.pipe(
+        v.record(v.pipe(v.string(), v.maxLength(64), v.regex(/^[a-z0-9_.-]+:[a-z0-9_./-]+$/u)), v.pipe(Integer, v.minValue(1), v.maxValue(255))),
+        v.check(enchant => Object.keys(enchant).length <= MAX_ITEM_ENCHANTMENTS),
+    )),
+    amount: v.pipe(Integer, v.minValue(1), v.maxValue(999)),
+});
+
+/** One trade of a reported shop: what you hand over (1–2 items) and what you get */
+const ShopTradeSchema = v.object({
+    costs: v.pipe(v.array(ShopItemSchema), v.minLength(1), v.maxLength(2)),
+    result: ShopItemSchema,
+});
+
+/** Body of `POST /shops`: a server shop the game mod saw, with every trade its window offered */
+export const ReportedShopSchema = v.object({
+    /** The shopkeeper's name tag */
+    name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(64)),
+    x: BlockXZ,
+    y: v.pipe(Integer, v.minValue(-64), v.maxValue(320)),
+    z: BlockXZ,
+    world: v.picklist(WORLD_IDS),
+    trades: v.pipe(v.array(ShopTradeSchema), v.minLength(1), v.maxLength(SYNC_LIMITS.MAX_SHOP_TRADES)),
+});
+
+export type ReportedShop = v.InferOutput<typeof ReportedShopSchema>;
+export type ReportedShopItem = v.InferOutput<typeof ShopItemSchema>;
 
 // ============================================================================
 // Tokens and pairing codes

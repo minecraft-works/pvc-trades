@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
+
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
 import { createSyncWorkerStub, type FakeSocket, SYNC_TEST_ORIGIN, type SyncWorkerStub } from '../../tests/helpers/sync-worker-stub.js';
+import { PUBLISH_INTERVAL_MS } from './shop-reports.js';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
@@ -316,5 +319,105 @@ describe('WebSocket session', () => {
 
         expect(device.closeCode).toBeUndefined();
         expect(flood.filter(socket => socket.closeCode !== undefined).every(socket => socket.closeCode === 4008)).toBe(true);
+    });
+});
+
+/** The protocol's example of a reported shop */
+const MEGATRON = readFileSync(new URL('../../docs/sync-protocol/examples/http-shop.json', import.meta.url), 'utf8');
+
+/**
+ * An account with a browser and a game mod
+ * @returns The browser's and the mod's tokens
+ */
+async function pairedTokens(): Promise<{ web: string; mod: string }> {
+    const { token } = await createAccount();
+    const response = await claim(await pairingCode(token));
+    const joined = await response.json() as { token: string };
+    return { web: token, mod: joined.token };
+}
+
+/**
+ * Report a shop
+ * @param token - The device's token; none to send none
+ * @param body - The shop
+ * @returns The Worker's answer
+ */
+function report(token: string | undefined, body = MEGATRON): Promise<Response> {
+    return stub.fetch('/shops', { method: 'POST', headers: { ...JSON_HEADERS, ...(token !== undefined && { Authorization: `Bearer ${token}` }) }, body });
+}
+
+describe('shops the game mod reports', () => {
+    test('keeps a shop a mod reports for the shops Worker', async () => {
+        const { mod } = await pairedTokens();
+
+        const response = await report(mod);
+
+        expect(response.status).toBe(204);
+        expect(JSON.parse(stub.kv.get('reported-admin-shops') ?? '{}')).toMatchObject({
+            shops: [{ name: 'Megatron', x: -356, y: 99, z: 54, world: 'overworld', trades: [{ result: { name: 'Playtime Certificate' } }, {}] }],
+        });
+    });
+
+    test('takes reports from mods only, with a valid token', async () => {
+        const { web } = await pairedTokens();
+
+        expect(await statusOf(report(web))).toBe(403);
+        expect(await statusOf(report(undefined))).toBe(401);
+        expect(await statusOf(report(`${web.slice(0, 23)}${'x'.repeat(43)}`))).toBe(401);
+        expect(stub.kv.size).toBe(0);
+    });
+
+    test('refuses an invalid shop and too many reports', async () => {
+        const { mod } = await pairedTokens();
+        const shop = JSON.parse(MEGATRON) as { trades: unknown[] };
+
+        expect(await statusOf(report(mod, JSON.stringify({ ...shop, trades: [] })))).toBe(400);
+        expect(await statusOf(report(mod, JSON.stringify({ ...shop, world: 'World' })))).toBe(400);
+        expect(await statusOf(report(mod, 'not json'))).toBe(400);
+        stub.rateLimit = 'limit';
+        expect(await statusOf(report(mod))).toBe(429);
+        expect(stub.kv.size).toBe(0);
+    });
+
+    test('publishes reports at most every five minutes: later ones wait for the alarm, and none is lost', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const { mod } = await pairedTokens();
+        const shop = JSON.parse(MEGATRON) as { x: number; name: string };
+        const published = (): unknown[] => (JSON.parse(stub.kv.get('reported-admin-shops') ?? '{"shops":[]}') as { shops: unknown[] }).shops;
+
+        await report(mod);
+        await report(mod, JSON.stringify({ ...shop, x: 800, name: 'Second' }));
+        await report(mod, JSON.stringify({ ...shop, x: 900, name: 'Third' }));
+
+        expect(published()).toHaveLength(1);
+        const { object, state } = stub.shopReports();
+        expect(state.alarm).toBe(Date.now() + PUBLISH_INTERVAL_MS);
+        vi.setSystemTime(Date.now() + PUBLISH_INTERVAL_MS);
+        await object.alarm();
+        expect(published()).toHaveLength(3);
+    });
+
+    test('keeps a report when KV refuses the write, and publishes it later', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const { mod } = await pairedTokens();
+        const kv = stub.env.ADMIN_SHOPS_KV;
+        if (!kv) { throw new Error('no KV'); }
+        const put = vi.spyOn(kv, 'put').mockRejectedValueOnce(new Error('quota'));
+
+        expect(await statusOf(report(mod))).toBe(204);
+        expect(stub.kv.size).toBe(0);
+        put.mockRestore();
+        await stub.shopReports().object.alarm();
+        expect(stub.kv.get('reported-admin-shops')).toContain('Megatron');
+    });
+
+    test('limits reports per IP address too: free accounts don\'t lift the limit', async () => {
+        const { mod } = await pairedTokens();
+        const limit = vi.spyOn(stub.env.RATE_LIMITER, 'limit').mockImplementation(({ key }) => Promise.resolve({ success: !key.startsWith('shop:test-ip') }));
+
+        const response = await stub.fetch('/shops', { method: 'POST', headers: { ...JSON_HEADERS, Authorization: `Bearer ${mod}`, 'CF-Connecting-IP': 'test-ip' }, body: MEGATRON });
+
+        expect(response.status).toBe(429);
+        limit.mockRestore();
     });
 });
