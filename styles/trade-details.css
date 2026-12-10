@@ -183,6 +183,18 @@
     opacity: 0.4;
 }
 
+/* The larger picture a map is part of, under the item's own pictures */
+.map-art-whole {
+    margin-top: var(--spacing-sm);
+}
+
+.map-art-piece {
+    max-width: 100%;
+    max-height: 320px;
+    image-rendering: pixelated;
+    background: color-mix(in srgb, var(--color-border) 40%, transparent);
+}
+
 /* The help dialog's legend draws the info icon and trend arrows with the same rules */
 :is(.trade-row, .help-sample) .info-icon {
     display: inline-flex;

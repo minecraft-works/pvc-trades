@@ -18,7 +18,7 @@ import { configStore } from '../stores/config-store.js';
 import { describeTradeLine } from '../trade-line.js';
 import { loadMapArtIndex, loadMapPicture } from './map-art-client.js';
 import { buildGallery, describeAge, describeSeen, type GalleryPicture } from './map-art-index.js';
-import { paintMapPicture } from './map-art-view.js';
+import { paintMapPicture, paintPiece, pieceCanvas } from './map-art-view.js';
 import { MAP_SIZE } from './map-colors.js';
 
 /** Which pictures the gallery shows */
@@ -33,23 +33,39 @@ const FILTERS: readonly { readonly filter: GalleryFilter; readonly label: string
 let observer: IntersectionObserver | undefined;
 
 /**
- * Draw a row's picture once it scrolls into view
- * @param body - The scrolling body
+ * Draw a canvas's picture or larger picture
+ * @param canvas - A row's canvas
+ * @param pictures - The shown pictures, for a piece's layout
  * @param historyUrl - The history Worker
  */
-function paintInView(body: HTMLElement, historyUrl: string): void {
+function paint(canvas: HTMLCanvasElement, pictures: readonly GalleryPicture[], historyUrl: string): void {
+    const key = canvas.dataset['piece'];
+    const piece = key === undefined ? undefined : pictures.find(picture => picture.hash === key)?.piece;
+    if (piece) {
+        void paintPiece(canvas, piece, historyUrl);
+        return;
+    }
+    void loadMapPicture(historyUrl, canvas.dataset['hash'] ?? '').then((indices) => {
+        if (indices) { paintMapPicture(canvas, indices); } else { canvas.classList.add('map-art-failed'); }
+    });
+}
+
+/**
+ * Draw a row's picture once it scrolls into view
+ * @param body - The scrolling body
+ * @param pictures - The shown pictures
+ * @param historyUrl - The history Worker
+ */
+function paintInView(body: HTMLElement, pictures: readonly GalleryPicture[], historyUrl: string): void {
     observer?.disconnect();
     observer = new IntersectionObserver((entries) => {
         for (const entry of entries) {
             if (!entry.isIntersecting || !(entry.target instanceof HTMLCanvasElement)) { continue; }
-            const canvas = entry.target;
-            observer?.unobserve(canvas);
-            void loadMapPicture(historyUrl, canvas.dataset['hash'] ?? '').then((indices) => {
-                if (indices) { paintMapPicture(canvas, indices); } else { canvas.classList.add('map-art-failed'); }
-            });
+            observer?.unobserve(entry.target);
+            paint(entry.target, pictures, historyUrl);
         }
     }, { root: body, rootMargin: '200px 0px' });
-    for (const canvas of body.querySelectorAll('canvas[data-hash]')) { observer.observe(canvas); }
+    for (const canvas of body.querySelectorAll('canvas.map-art-thumb')) { observer.observe(canvas); }
 }
 
 /**
@@ -73,13 +89,18 @@ function saleTemplate(sale: GalleryPicture['sale']): TemplateResult | typeof not
  */
 function rowTemplate(picture: GalleryPicture, now: number, showShop: (picture: GalleryPicture) => void): TemplateResult {
     const title = picture.name || 'Unnamed map';
-    const seen = [describeSeen(picture.seen), describeAge(picture.at, now)].filter(Boolean).join(' · ');
+    const { piece } = picture;
+    const size = piece ? `${String(piece.width)} × ${String(piece.height)} maps` : '';
+    const seen = [size, describeSeen(picture.seen), describeAge(picture.at, now)].filter(Boolean).join(' · ');
+    const thumb = piece
+        ? pieceCanvas({ hash: picture.hash, piece }, 'map-art-thumb map-art-thumb--piece', title)
+        : html`<canvas class="map-art-thumb" width=${MAP_SIZE} height=${MAP_SIZE} data-hash=${picture.hash} role="img" aria-label=${title}></canvas>`;
     const button = picture.sale
         ? html`<button type="button" class="icon-button" title="Show the shop on the map" aria-label="Show the shop of ${title} on the map"
             @click=${() => { showShop(picture); }}>${icon('pin')}</button>`
         : nothing;
     return html`<li class="dialog-row map-art-row">
-        <canvas class="map-art-thumb" width=${MAP_SIZE} height=${MAP_SIZE} data-hash=${picture.hash} role="img" aria-label=${title}></canvas>
+        ${thumb}
         <div class="dialog-row-main">
             <span class="dialog-row-title">${title}</span>
             <span class="dialog-row-meta">${seen}</span>
@@ -135,7 +156,7 @@ function drawBody(context: { body: HTMLElement; pictures: readonly GalleryPictur
         ? emptyTemplate(empty)
         : html`<ul class="dialog-rows">${shown.map(picture => rowTemplate(picture, now, showShop))}</ul>`;
     replaceContent(body, html`${filterTemplate(filter, (next) => { drawBody(context, next); body.querySelector<HTMLElement>('[aria-checked="true"]')?.focus(); })}${rows}`);
-    paintInView(body, historyUrl);
+    paintInView(body, shown, historyUrl);
 }
 
 /**

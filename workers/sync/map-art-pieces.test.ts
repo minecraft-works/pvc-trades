@@ -1,0 +1,101 @@
+import { readFileSync } from 'node:fs';
+
+import * as v from 'valibot';
+import { beforeEach, describe, expect, test } from 'vitest';
+
+import { MapArtIndexSchema } from '../../src/map-art/map-art-index.js';
+import { createSyncWorkerStub, type SyncWorkerStub } from '../../tests/helpers/sync-worker-stub.js';
+import worker from '../history/index.js';
+
+const JSON_HEADERS = { 'Content-Type': 'application/json' };
+
+const example = (name: string): Record<string, unknown> =>
+    JSON.parse(readFileSync(new URL(`../../docs/sync-protocol/examples/${name}`, import.meta.url), 'utf8')) as Record<string, unknown>;
+
+/** A 2 × 2 wall of the two example pictures, one turned, one frame empty */
+const PIECE = example('http-map-art-piece.json');
+const SUNSET = example('http-map-art.json');
+const CHESS = example('http-map-art-unlinked.json');
+const PIECE_KEY = '3b4183f22a7d3ce5defcf354e0d1b2cf25cdc7a8589fce34a7bd4ea37ae3b3ea';
+const CHESS_HASH = '754c159b5fdda4c0c54aaac33846db852cf544e1c9b35c6868172434556e42db';
+
+let stub: SyncWorkerStub;
+
+beforeEach(() => {
+    stub = createSyncWorkerStub();
+});
+
+async function moduleToken(trusted = true): Promise<string> {
+    const created = await stub.fetch('/accounts', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ name: 'Fabric mod', kind: 'mod' }) });
+    const { token } = await created.json() as { token: string };
+    if (trusted) { stub.env.TRUSTED_SHOP_REPORTERS = [stub.env.TRUSTED_SHOP_REPORTERS, token.split('.', 1)[0]].filter(Boolean).join(','); }
+    return token;
+}
+
+function post(path: string, token: string, body: unknown): Promise<Response> {
+    return stub.fetch(path, { method: 'POST', headers: { ...JSON_HEADERS, Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+}
+
+/**
+ * The history Worker's index, over the same database
+ * @returns `GET /map-art`
+ */
+async function index(): Promise<unknown> {
+    const response = await worker.fetch(new Request('https://pvc-history.test/map-art'), { DB: stub.historyDatabase, ALLOWED_ORIGINS: '' });
+    return response.json();
+}
+
+describe('larger pictures the game mod reports', () => {
+    test('lays out pictures sent before, known by the hash of its layout, and lists it in the index', async () => {
+        const token = await moduleToken();
+        await post('/map-art', token, SUNSET);
+        await post('/map-art', token, CHESS);
+
+        const response = await post('/map-art/piece', token, PIECE);
+
+        expect(response.status).toBe(204);
+        const body = await index();
+        expect(v.safeParse(MapArtIndexSchema, body).success).toBe(true);
+        expect(body).toMatchObject({ pieces: [{ key: PIECE_KEY, name: 'Sunset', width: 2, height: 2, seen: PIECE['seen'] }] });
+        const picture = await worker.fetch(new Request(`https://pvc-history.test/map-art/${CHESS_HASH}`), { DB: stub.historyDatabase, ALLOWED_ORIGINS: '' });
+        expect(picture.status).toBe(200);
+    });
+
+    test('names the pictures to send first', async () => {
+        const token = await moduleToken();
+        await post('/map-art', token, SUNSET);
+
+        const response = await post('/map-art/piece', token, PIECE);
+
+        expect(response.status).toBe(409);
+        expect(await response.json()).toEqual({ error: 'missing-pictures', missing: [CHESS_HASH] });
+        expect(stub.historyDatabase.rows('SELECT key FROM map_piece')).toEqual([]);
+    });
+
+    test.each([
+        ['cells that don\'t fill the grid', { ...PIECE, width: 3 }],
+        ['a single map', { ...PIECE, cells: [(PIECE['cells'] as unknown[])[0], null, null, null] }],
+        ['a turn past three quarters', { ...PIECE, cells: [{ hash: CHESS_HASH, rotation: 4 }, ...(PIECE['cells'] as unknown[]).slice(1)] }],
+    ])('refuses %s', async (_name, body) => {
+        const token = await moduleToken();
+
+        const response = await post('/map-art/piece', token, body);
+
+        expect(response.status).toBe(400);
+    });
+
+    test('an untrusted account\'s piece waits, and can\'t rename a published one', async () => {
+        const trusted = await moduleToken();
+        const stranger = await moduleToken(false);
+        await post('/map-art', trusted, SUNSET);
+        await post('/map-art', trusted, CHESS);
+
+        const waiting = await post('/map-art/piece', stranger, PIECE);
+        expect(waiting.status).toBe(202);
+        expect(await index()).toMatchObject({ pieces: [] });
+        await post('/map-art/piece', trusted, PIECE);
+        await post('/map-art/piece', stranger, { ...PIECE, name: 'Rude' });
+
+        expect(await index()).toMatchObject({ pieces: [{ key: PIECE_KEY, name: 'Sunset' }] });
+    });
+});

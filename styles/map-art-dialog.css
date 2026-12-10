@@ -20,6 +20,14 @@
     background: color-mix(in srgb, var(--color-border) 40%, transparent);
 }
 
+/* A larger picture keeps its shape, within the room a row has for it */
+.map-art-thumb--piece {
+    width: auto;
+    height: auto;
+    max-width: min(320px, 50%);
+    max-height: 240px;
+}
+
 /* The trade that sells it may be long: it wraps instead of being cut */
 .map-art-sale {
     white-space: normal;
@@ -34,5 +42,12 @@
     .map-art-thumb {
         width: 96px;
         height: 96px;
+    }
+
+    .map-art-thumb--piece {
+        width: auto;
+        height: auto;
+        max-width: 45%;
+        max-height: 160px;
     }
 }
