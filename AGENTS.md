@@ -110,7 +110,7 @@ src/
 ├── bulk/                Bulk buy and sell planner (ADR-041): pure bulk-item, bulk-rates, bulk-piles, bulk-plan (list of needs → plan), bulk-sell (amount → buyers), bulk-variants (the items a search names), bulk-summary and bulk-sell-summary (the dialog's texts), cheaper-cart (cart → cheaper swaps) and cheaper-cart-summary (the notice's texts); lazy dialog (opened from the search fields' bulk buttons), item picker, amount controls and plan views
 ├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy); flip alert text and identity (flip-alerts.ts pure, ADR-044), shared hidden-tab refresh
 ├── history/             Price history: client, pure trend and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)
-├── map-art/             Map art pictures from the game (ADR-049): pure map-colors (the game's palette, picture checks, inflate; shared with workers/sync) and map-art-index; lazy client, rows (marks the rows with pictures) and view (trade details); map-art-marks (the rows' check, initial)
+├── map-art/             Map art pictures from the game (ADR-049): pure map-colors (the game's palette, picture checks, inflate; shared with workers/sync) and map-art-index (lookup, gallery entries); lazy client, rows (marks the rows with pictures, turns on the gallery button), view (trade details) and gallery (the Map Art dialog); map-art-marks (the rows' check, initial)
 ├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, shop tooltip
 ├── map/                 leaflet.ts, shop map dialog (+tiles, markers, players, info) and results map (result-shops, results-map), tile pyramid, player feed (ADR-027) with the game mod's reported positions (player-presence.ts), my-position tracker (lazy, ADR-043)
 ├── sync/                Device sync (ADR-045), lazy: pure sync-protocol (shared with workers/sync), sync-entries, sync-engine, sync-client; sync-connection (WebSocket), sync-api, sync-stores (store adapters), sync-service, sync-dialog; pure map-math (projection, zoom: map code only) and worlds (world names, also needed by the page)
@@ -388,8 +388,9 @@ Rules:
   by `sync-protocol.test.ts`) in step: the game mod builds against them, and
   protocol version 1 must keep working. Tokens never go in URLs or telemetry.
 - **Map art pictures** (ADR-049) come from the game mod (`POST /map-art` of the
-  sync Worker, only trusted accounts publish) into the history Worker's D1,
-  which serves the index and the pictures (`docs/map-art.md`). A picture is
+  sync Worker, only trusted accounts publish; linking a picture to a shop's
+  item is optional) into the history Worker's D1, which serves the index (with
+  the gallery of every picture) and the pictures (`docs/map-art.md`). A picture is
   the game's 16,384 map colour indices; `map-art/map-colors.ts` holds the
   game's palette (`MapColor`) and must grow with a Minecraft version that adds
   map colours. Keep `docs/map-art.md` and its example index in step: the mod

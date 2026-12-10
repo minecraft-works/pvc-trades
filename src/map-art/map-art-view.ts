@@ -20,7 +20,7 @@ import { MAP_SIZE, mapPictureRgba } from './map-colors.js';
  * @param canvas - The canvas, 128 × 128
  * @param indices - The picture's colour indices
  */
-function paint(canvas: HTMLCanvasElement, indices: Uint8Array): void {
+export function paintMapPicture(canvas: HTMLCanvasElement, indices: Uint8Array): void {
     canvas.getContext('2d')?.putImageData(new ImageData(mapPictureRgba(indices), MAP_SIZE, MAP_SIZE), 0, 0);
 }
 
@@ -73,6 +73,6 @@ export async function renderMapArt(slot: HTMLElement, trade: Trade, historyUrl: 
     slot.hidden = false;
     await Promise.all([...slot.querySelectorAll<HTMLCanvasElement>('canvas[data-hash]')].map(async (canvas) => {
         const indices = await loadMapPicture(historyUrl, canvas.dataset['hash'] ?? '');
-        if (indices) { paint(canvas, indices); } else { canvas.classList.add('map-art-failed'); }
+        if (indices) { paintMapPicture(canvas, indices); } else { canvas.classList.add('map-art-failed'); }
     }));
 }

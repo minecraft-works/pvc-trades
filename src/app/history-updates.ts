@@ -62,8 +62,8 @@ export function createHistoryUpdates(app: App): () => void {
                         if (app.dataLoader.newTrades.setServer(update)) { app.search.search(); }
                     },
                 });
-                // Rows of map art with pictures get a details button: once per page, the pictures change rarely
-                void startMapArtMarks(historyUrl, () => { app.renderer.refreshRows(); });
+                // The Map Art gallery, and a details button on rows of map art with pictures: once per page, the pictures change rarely
+                void startMapArtMarks(app, historyUrl);
             })
             .catch(() => {
                 started = false;

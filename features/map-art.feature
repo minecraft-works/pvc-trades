@@ -29,3 +29,15 @@ Feature: Map art pictures in the trade details
     Given a player sent the picture of "Sunset" from the game
     And the app is open
     Then the row of "Unsent" has no details button
+
+  @map-art
+  Scenario: The Map Art gallery lists every picture, sold in a shop or not
+    Given players sent "Sunset" from a shop and "Chess" on its own
+    And the app is open
+    When I open the Map Art gallery
+    Then the gallery lists "Chess" then "Sunset"
+    And "Chess" says where it was seen
+    And "Sunset" shows the trade that sells it
+    And the gallery draws its pictures
+    When I show only the map art for sale
+    Then the gallery lists only "Sunset"

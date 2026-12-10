@@ -8,8 +8,9 @@
 
 import * as v from 'valibot';
 
+import { isTradable } from '../library.js';
 import { getWorldId } from '../map/worlds.js';
-import type { Item } from '../types.js';
+import type { Item, Trade } from '../types.js';
 
 /** Where a trade is sold and what it gives */
 export interface MapArtTrade {
@@ -49,6 +50,14 @@ export const MapArtIndexSchema = v.looseObject({
             pictures: v.array(v.nullable(HashSchema)),
         })),
     })),
+    /** Every published picture, newest first; an index from before the gallery has none */
+    gallery: v.optional(v.array(v.looseObject({
+        hash: HashSchema,
+        name: v.optional(v.string(), ''),
+        seen: v.optional(v.looseObject({ x: Coordinate, y: Coordinate, z: Coordinate, world: v.string() })),
+        /** Last sent, unix seconds */
+        at: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
+    })), []),
 });
 
 export type MapArtIndex = v.InferOutput<typeof MapArtIndexSchema>;
@@ -94,4 +103,65 @@ export function buildMapArtLookup(index: Readonly<MapArtIndex>): MapArtLookup {
  */
 export function findMapArt(lookup: MapArtLookup, trade: Readonly<MapArtTrade>): MapArtPictures | undefined {
     return lookup.get(mapArtKey(trade));
+}
+
+/** A picture in the Map Art gallery */
+export interface GalleryPicture {
+    readonly hash: string;
+    /** The map's custom name; empty for none */
+    readonly name: string;
+    /** Where a player last saw it */
+    readonly seen?: { readonly x: number; readonly y: number; readonly z: number; readonly world: string } | undefined;
+    /** Last sent, unix seconds */
+    readonly at: number;
+    /** A trade that sells it, in stock when one is */
+    readonly sale?: Trade | undefined;
+}
+
+/**
+ * The gallery: every published picture, newest first, with a trade that sells it
+ * @param index - The document, already validated
+ * @param trades - The trades on sale now
+ * @returns The pictures
+ */
+export function buildGallery(index: Readonly<MapArtIndex>, trades: readonly Trade[]): readonly GalleryPicture[] {
+    const lookup = buildMapArtLookup(index);
+    const sales = new Map<string, Trade>();
+    for (const trade of trades) {
+        for (const hash of findMapArt(lookup, trade)?.pictures ?? []) {
+            if (hash === undefined) { continue; }
+            const known = sales.get(hash);
+            if (!known || (!isTradable(known) && isTradable(trade))) { sales.set(hash, trade); }
+        }
+    }
+    return index.gallery.map(({ hash, name, seen, at }) => ({ hash, name, seen, at, sale: sales.get(hash) }));
+}
+
+/** What a place outside the overworld adds after its coordinates */
+const WORLD_SUFFIXES: Readonly<Record<string, string>> = { the_nether: ' in the Nether', the_end: ' in the End' };
+
+/**
+ * Where a picture was seen, as a row says it
+ * @param seen - Its place, if known
+ * @returns e.g. "Seen at 812, 70, −1204", "… in the Nether", or '' when unknown
+ */
+export function describeSeen(seen: GalleryPicture['seen']): string {
+    if (!seen) { return ''; }
+    const place = [seen.x, seen.y, seen.z].map(value => String(value).replace('-', '\u2212')).join(', ');
+    return `Seen at ${place}${WORLD_SUFFIXES[getWorldId(seen.world)] ?? ''}`;
+}
+
+/**
+ * How long ago a picture was sent, roughly
+ * @param at - When (unix seconds)
+ * @param now - Current time (unix seconds)
+ * @returns e.g. "just now", "5 minutes ago", "3 days ago"
+ */
+export function describeAge(at: number, now: number): string {
+    const minutes = Math.max(0, Math.floor((now - at) / 60));
+    const units: readonly (readonly [number, string])[] = [[60 * 24 * 30, 'month'], [60 * 24, 'day'], [60, 'hour'], [1, 'minute']];
+    const unit = units.find(([size]) => minutes >= size);
+    if (!unit) { return 'just now'; }
+    const count = Math.floor(minutes / unit[0]);
+    return `${String(count)} ${unit[1]}${count === 1 ? '' : 's'} ago`;
 }

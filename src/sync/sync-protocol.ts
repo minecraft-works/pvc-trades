@@ -344,19 +344,32 @@ export function isBundleType(type: string): boolean {
 /** Most base64 characters of a picture: 16,384 bytes that don't compress, deflated and encoded */
 const MAX_COLORS_CHARS = 24_000;
 
-/** Body of `POST /map-art`: one map art picture, linked to a listed shop's item */
+const BlockY = v.pipe(Integer, v.minValue(-64), v.maxValue(320));
+
+/** A block in a world */
+const MapPlaceSchema = v.object({ x: BlockXZ, y: BlockY, z: BlockXZ, world: v.picklist(WORLD_IDS) });
+
+/**
+ * Body of `POST /map-art`: one map art picture. Linking it to a listed
+ * shop's item (`x`, `y`, `z`, `world`, `item`, and `part`/`parts` for a
+ * bundle) is optional; a picture without a link says where it was `seen`.
+ */
 export const MapArtReportSchema = v.pipe(
     v.object({
-        /** The listed shop's place, as the shop deals give it */
-        x: BlockXZ,
-        y: v.pipe(Integer, v.minValue(-64), v.maxValue(320)),
-        z: BlockXZ,
-        world: v.picklist(WORLD_IDS),
+        /** The listed shop's place, as the shop deals give it (with `item`, or none of them) */
+        x: v.optional(BlockXZ),
+        y: v.optional(BlockY),
+        z: v.optional(BlockXZ),
+        world: v.optional(v.picklist(WORLD_IDS)),
         /** What the shop sells, as the feed writes it */
-        item: v.object({ type: v.pipe(v.string(), v.regex(MAP_ART_TYPE)), name: v.optional(Name128, '') }),
+        item: v.optional(v.object({ type: v.pipe(v.string(), v.regex(MAP_ART_TYPE)), name: v.optional(Name128, '') })),
         /** A bundle's slot (0 first), and how many maps the bundle holds; neither for a filled map */
         part: v.optional(v.pipe(Integer, v.minValue(0), v.maxValue(SYNC_LIMITS.MAX_BUNDLE_MAPS - 1))),
         parts: v.optional(v.pipe(Integer, v.minValue(1), v.maxValue(SYNC_LIMITS.MAX_BUNDLE_MAPS))),
+        /** The map's own custom name as plain text; empty for none */
+        name: v.optional(Name128, ''),
+        /** Where the player saw it: the item frame's block, or the player's for a map in the inventory or a trade window */
+        seen: v.optional(MapPlaceSchema),
         map: v.object({
             /** The map id in the game */
             id: v.pipe(Integer, v.minValue(0)),
@@ -364,12 +377,41 @@ export const MapArtReportSchema = v.pipe(
             colors: v.pipe(v.string(), v.minLength(4), v.maxLength(MAX_COLORS_CHARS), v.regex(/^[A-Za-z0-9+/]+={0,2}$/u)),
         }),
     }),
-    v.check(({ item, part, parts }) => (isBundleType(item.type)
+    v.check(({ x, y, z, world, item }) => {
+        const given = [x, y, z, world, item].filter(value => value !== undefined).length;
+        return given === 0 || given === 5;
+    }, 'a link has the shop\'s place and item, or none of them'),
+    v.check(({ item, part, parts }) => (item !== undefined && isBundleType(item.type)
         ? part !== undefined && parts !== undefined && part < parts
-        : part === undefined && parts === undefined), 'a bundle has a part and parts, a filled map neither'),
+        : part === undefined && parts === undefined), 'a bundle has a part and parts, anything else neither'),
+    v.check(({ item, seen }) => item !== undefined || seen !== undefined, 'a picture without a link says where it was seen'),
 );
 
 export type MapArtReport = v.InferOutput<typeof MapArtReportSchema>;
+
+/** The listed shop's item a picture shows */
+export interface MapArtLink {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly world: (typeof WORLD_IDS)[number];
+    readonly type: string;
+    readonly name: string;
+    /** A bundle's slot, and the maps it holds */
+    readonly part?: number | undefined;
+    readonly parts?: number | undefined;
+}
+
+/**
+ * The shop's item a report links its picture to
+ * @param report - A valid report
+ * @returns The link, or undefined for a picture sent on its own
+ */
+export function mapArtLink(report: MapArtReport): MapArtLink | undefined {
+    const { x, y, z, world, item, part, parts } = report;
+    if (x === undefined || y === undefined || z === undefined || world === undefined || item === undefined) { return undefined; }
+    return { x, y, z, world, part, parts, type: item.type, name: item.name };
+}
 
 // ============================================================================
 // Tokens and pairing codes

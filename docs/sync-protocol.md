@@ -43,7 +43,7 @@ The mod can make codes for other devices too (`POST /pairing` with its token).
 | `DELETE /devices/<id>` | token | 204; that device's token stops working |
 | `DELETE /account` | token | 204; everything is deleted, every device is signed out |
 | `POST /shops` [shop](sync-protocol/examples/http-shop.json) | a mod's token | 204 published; 202 `{ "status": "pending" }` when the account is not trusted yet (shown once the site owner trusts it); 403 `mod-only` for a browser's token, 400 `invalid`, 429 above 10 a minute per account or IP address |
-| `POST /map-art` [picture](sync-protocol/examples/http-map-art.json) | a mod's token | Same answers as `POST /shops`; 429 above 30 a minute per account or IP address |
+| `POST /map-art` [linked](sync-protocol/examples/http-map-art.json), [on its own](sync-protocol/examples/http-map-art-unlinked.json) | a mod's token | Same answers as `POST /shops`; 429 above 30 a minute per account or IP address |
 
 The token goes in `Authorization: Bearer <token>`, never in a URL. A token is
 `<account id>.<secret>`: 22 and 43 base64url characters. `name` is 1–40
@@ -161,16 +161,24 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   `pending`: tell the player it waits for review.
 - **Add map art pictures** ([ADR-049](adr/049-map-art-pictures.md),
   [map-art.md](map-art.md)): keep the pictures of locked maps the server sent
-  (in the inventory, in item frames, offered in a trade window), link each to
-  a listed shop's `FILLED_MAP` or bundle offer (`BUNDLE`, `RED_BUNDLE`, …; the
-  shop deals' `type` and `name`), and only when the player asks, send `POST /map-art`, one picture
-  each: the **shop deals'** place of the shop, `item` `{ type, name }` as the
-  feed writes it, for a bundle `part` (its slot, 0 first) and `parts` (how many
-  maps it holds), and `map` `{ id, colors }`: the map id and base64 of the
-  16,384 colour indices, raw deflate (any level: only the inflated indices
-  count). The body at most 32 kB. The Worker
-  refuses (400) a picture that isn't 16,384 indices below 248, or is all
-  transparent. 204 published, 202 `pending` as for shops.
+  (in the inventory, in item frames, offered in a trade window), and only when
+  the player asks, send `POST /map-art`, one picture each: `map` `{ id, colors }`
+  (the map id and base64 of the 16,384 colour indices, raw deflate; any level:
+  only the inflated indices count), `name` (the map's own custom name, `""` for
+  none) and `seen` `{ x, y, z, world }` (where the player saw it: the item
+  frame's block, or the player's for a map carried or in a trade window).
+  **Linking is optional:** when the picture is a listed shop's `FILLED_MAP` or
+  bundle offer (`BUNDLE`, `RED_BUNDLE`, …; the shop deals' `type` and `name`),
+  add the **shop deals'** place of the shop (`x`, `y`, `z`, `world`), `item`
+  `{ type, name }` as the feed writes it, and for a bundle `part` (its slot, 0
+  first) and `parts` (how many maps it holds): all of them or none
+  ([linked](sync-protocol/examples/http-map-art.json),
+  [on its own](sync-protocol/examples/http-map-art-unlinked.json)). A picture
+  without a link must have `seen`. Every published picture is in the website's
+  Map Art gallery; a linked one also shows with the trade. Sending a picture
+  again with a link (after sending it on its own) adds the link. The body at
+  most 32 kB. The Worker refuses (400) a picture that isn't 16,384 indices
+  below 248, or is all transparent. 204 published, 202 `pending` as for shops.
 - **Reconnect** with backoff (1 s doubling to 60 s, with jitter), and send
   `hello` with the last revision seen; drop the pending `ops` whose ids are in
   `welcome.applied`, then resend the rest with their ids. Ping every 50 s so idle connections stay open.

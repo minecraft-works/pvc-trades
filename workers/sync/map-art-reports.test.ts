@@ -13,6 +13,10 @@ const JSON_HEADERS = { 'Content-Type': 'application/json' };
 const EXAMPLE = JSON.parse(readFileSync(new URL('../../docs/sync-protocol/examples/http-map-art.json', import.meta.url), 'utf8')) as Record<string, unknown>;
 const EXAMPLE_HASH = 'ed5e7a45bbc6c29b347d378dbef18583daada6d07991abdb5ba81a1ef6617ed7';
 
+/** The example of a picture sent without a link: "Chess", seen at 812, 70, -1204 */
+const UNLINKED = JSON.parse(readFileSync(new URL('../../docs/sync-protocol/examples/http-map-art-unlinked.json', import.meta.url), 'utf8')) as Record<string, unknown>;
+const UNLINKED_HASH = '754c159b5fdda4c0c54aaac33846db852cf544e1c9b35c6868172434556e42db';
+
 let stub: SyncWorkerStub;
 
 beforeEach(() => {
@@ -71,6 +75,10 @@ function slot(part: number, parts: number, index: number): unknown {
 
 function published(): Record<string, unknown>[] {
     return stub.historyDatabase.rows('SELECT type, name, part, parts, hash, map_id FROM map_art ORDER BY type, part, reported_at');
+}
+
+function gallery(): Record<string, unknown>[] {
+    return stub.historyDatabase.rows('SELECT hash, name, world, pending FROM map_gallery ORDER BY name');
 }
 
 describe('map art pictures the game mod reports', () => {
@@ -156,11 +164,56 @@ describe('map art of accounts that are not trusted', () => {
         expect(response.status).toBe(202);
         expect(await response.json()).toEqual({ status: 'pending' });
         expect(published()).toEqual([]);
+        expect(gallery()).toEqual([{ hash: EXAMPLE_HASH, name: 'Sunset', world: 'overworld', pending: 1 }]);
 
         trust(stranger.accountId);
         await post(stranger.mod, slot(0, 1, 20));
 
         expect(published().map(row => row['name'])).toEqual(['Garden', 'Sunset']);
         expect(stub.historyDatabase.rows('SELECT * FROM map_art_pending')).toEqual([]);
+        expect(gallery().map(row => row['pending'])).toEqual([0, 0]);
+    });
+
+    test('can\'t rename or move a published picture', async () => {
+        const trusted = await pairedTokens();
+        const stranger = await pairedTokens(false);
+        await post(trusted.mod, UNLINKED);
+
+        await post(stranger.mod, { ...UNLINKED, name: 'Rude', seen: { x: 0, y: 64, z: 0, world: 'the_end' } });
+
+        expect(gallery()).toEqual([{ hash: UNLINKED_HASH, name: 'Chess', world: 'overworld', pending: 0 }]);
+    });
+});
+
+describe('map art without a link', () => {
+    test('goes to the gallery only, with its name and where it was seen', async () => {
+        const { mod } = await pairedTokens();
+
+        expect(await statusOf(post(mod, UNLINKED))).toBe(204);
+
+        expect(published()).toEqual([]);
+        expect(stub.historyDatabase.rows('SELECT name, world, x, y, z, map_id FROM map_gallery'))
+            .toEqual([{ name: 'Chess', world: 'overworld', x: 812, y: 70, z: -1204, map_id: 902 }]);
+    });
+
+    test('a link sent later adds it to the shop\'s item and keeps where it was seen', async () => {
+        const { mod } = await pairedTokens();
+        const linkedWithoutPlace = { ...EXAMPLE, seen: undefined };
+        await post(mod, { name: 'Sunset', seen: EXAMPLE['seen'], map: EXAMPLE['map'] });
+
+        await post(mod, linkedWithoutPlace);
+
+        expect(published()).toHaveLength(1);
+        expect(gallery()).toEqual([{ hash: EXAMPLE_HASH, name: 'Sunset', world: 'overworld', pending: 0 }]);
+    });
+
+    test.each([
+        ['without where it was seen', { map: UNLINKED['map'] }],
+        ['with half a link', { ...UNLINKED, item: { type: 'FILLED_MAP', name: 'Chess' } }],
+    ])('refuses a picture %s', async (_name, body) => {
+        const { mod } = await pairedTokens();
+
+        expect(await statusOf(post(mod, body))).toBe(400);
+        expect(gallery()).toEqual([]);
     });
 });
