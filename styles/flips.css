@@ -170,3 +170,76 @@
     cursor: default;
 }
 
+
+/* --- Chains tab: what the player has, the search's progress, the chains (ADR-047) --- */
+
+/* Holds the Round trips and Chains panels, as the help's content does: they slide between the tabs */
+.flips-content {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.chains-form {
+    display: grid;
+    grid-template-columns: auto 72px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    font-size: 0.85rem;
+}
+
+.chains-amount {
+    appearance: textfield;
+}
+
+.chains-intro {
+    margin: 0 0 10px;
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+}
+
+.chains-status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 1.5rem;
+    margin-bottom: 8px;
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+}
+
+.chains-progress {
+    flex: 1 1 auto;
+    height: 6px;
+    accent-color: var(--color-accent);
+}
+
+.chains-status-text {
+    flex-shrink: 0;
+}
+
+/* The gain's multiple of the start, as a badge after the profit (×109) */
+.chain-multiplier,
+.chain-gain {
+    padding: 1px 6px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-good-deal);
+    background: color-mix(in srgb, var(--color-good-deal) 15%, transparent);
+    border-radius: 999px;
+}
+
+/* The same multiple so far, after a step that ends in a currency */
+.chain-gain {
+    padding: 0 5px;
+    font-size: 0.68rem;
+    white-space: nowrap;
+}
+
+.chain-gain--down {
+    color: var(--color-bad-deal);
+    background: color-mix(in srgb, var(--color-bad-deal) 15%, transparent);
+}

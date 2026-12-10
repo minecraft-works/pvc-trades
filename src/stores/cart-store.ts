@@ -176,11 +176,12 @@ class CartStore {
     }
 
     /**
-     * Replace the whole cart (one save, one change notification)
+     * Replace the whole cart (one save, one change notification); items keep
+     * their place in the route order
      * @param items - The new cart contents
      */
     replaceAll(items: readonly CartItem[]): void {
-        this._setItemsAndIndex(items.map(({ trade, quantity }) => ({ trade, quantity })));
+        this._setItemsAndIndex(items.map(item => ({ ...item })));
         this._save();
         this._notifyChange();
     }

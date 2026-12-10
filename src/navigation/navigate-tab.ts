@@ -20,6 +20,27 @@ export interface NavigateTabDeps {
     createTimelineStop: (stop: RouteStop, index: number, route: RouteStop[], previous: RouteStop | undefined, forNavPanel?: boolean) => HTMLElement;
     /** The route's stops not yet complete: without any, the route cannot be copied */
     getRemainingStops: (route: readonly RouteStop[]) => readonly RouteStop[];
+    /** How many stops at the start of the route keep a set order (a flip or trade chain) */
+    countOrderedStops: () => number;
+    /** Sort the whole route by distance again */
+    clearRouteOrder: () => void;
+}
+
+/**
+ * Say which stops keep their order, with a button to sort them all by distance
+ * @param element - Note element
+ * @param ordered - Stops in a set order at the start of the route
+ * @param clear - Sorts the whole route by distance
+ */
+function renderOrderNote(element: HTMLElement, ordered: number, clear: () => void): void {
+    element.hidden = ordered === 0;
+    if (ordered === 0) {
+        element.replaceChildren();
+        return;
+    }
+    const stops = ordered === 1 ? 'Stop 1 comes' : `Stops 1\u2013${ordered} come`;
+    replaceContent(element, html`<span>${stops} first, in trade order.</span>
+        <button type="button" class="dialog-button route-order-clear" title="Sort every stop by distance instead" @click=${clear}>Shortest route</button>`);
 }
 
 /**
@@ -63,8 +84,10 @@ export function createNavigateTabRenderer(state: NavState, deps: NavigateTabDeps
         const route = deps.computeRoute();
         const navTimeline = document.querySelector('#nav-timeline');
         const navDistance = document.querySelector('#nav-distance');
+        const orderNote = document.querySelector('#route-order');
         if (navTimeline instanceof HTMLElement) { renderTimeline(navTimeline, route); }
         if (navDistance) { renderDistance(navDistance, route); }
+        if (orderNote instanceof HTMLElement) { renderOrderNote(orderNote, route.length > 0 ? deps.countOrderedStops() : 0, deps.clearRouteOrder); }
         const nothingToCopy = deps.getRemainingStops(route).length === 0;
         for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy-route]')) {
             button.disabled = nothingToCopy;

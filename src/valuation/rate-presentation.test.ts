@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { blockConversionsStore } from '../stores/index.js';
-import { getBlockOf, presentAmount } from './rate-presentation.js';
+import { formatInDiamonds, formatMultiplier, getBlockOf, presentAmount } from './rate-presentation.js';
 
 beforeAll(() => {
     blockConversionsStore.set({
@@ -21,5 +21,18 @@ describe('rate presentation', () => {
     test('finds the block that crafts back into a currency', () => {
         expect(getBlockOf('Diamond')).toEqual({ name: 'Diamond block', multiplier: 9 });
         expect(getBlockOf('Nether quartz')).toBeUndefined();
+    });
+});
+
+describe('chain gains', () => {
+    test('counts emeralds in diamonds, or in emeralds when diamonds have no value', () => {
+        expect(formatInDiamonds(6885, 180)).toBe('≈ 38 Diamond');
+        expect(formatInDiamonds(64, 180)).toBe('≈ 0.36 Diamond');
+        expect(formatInDiamonds(6885, undefined)).toBe('6,885 Emerald');
+    });
+
+    test('shows a multiplier with two significant digits below 10 and whole numbers from 10', () => {
+        expect([formatMultiplier(74, 64), formatMultiplier(310, 64), formatMultiplier(6949, 64), formatMultiplier(58, 64)])
+            .toEqual(['×1.2', '×4.8', '×109', '×0.91']);
     });
 });

@@ -193,7 +193,7 @@ Then('the flip\'s first line should read {string}', async ({ page }, text: strin
 });
 
 Then('the Flips dialog should only hold the cards, without explanations', async ({ page }) => {
-    const body = page.locator('#flips-dialog .dialog-body');
+    const body = page.locator('#flips-body');
     await expect(body.locator(':scope > *')).toHaveCount(1);
     await expect(body.locator(':scope > .flip-list')).toBeVisible();
     await expect(page.locator('#flips-dialog')).not.toContainText('Each card is one trip');

@@ -6,13 +6,16 @@
 import { expect, test } from './helpers/global-setup';
 import { type LeafletWindow,MOBILE_VIEWPORT, setupMockRoutes, showAllTrades, VIEWPORT, waitForAppReady, waitForShopMap } from './helpers/layout-fixtures';
 
-/** The header buttons and the dialogs they open, each without a tab bar; Flips is wider on a desktop for its steps (ADR-036) */
+/**
+ * The header buttons and the dialogs they open: Rates without a tab bar, Flips with its Round trips and Chains tabs
+ * (ADR-047); Flips is wider on a desktop for its steps (ADR-036)
+ */
 const RATES_AND_FLIPS = [
-    { button: '#open-rates', dialog: '#rates-dialog', heading: 'Exchange Rates', width: 900 },
-    { button: '#open-flips', dialog: '#flips-dialog', heading: 'Flips', width: 900 },
+    { button: '#open-rates', dialog: '#rates-dialog', heading: 'Exchange Rates', width: 900, tabs: [] },
+    { button: '#open-flips', dialog: '#flips-dialog', heading: 'Flips', width: 900, tabs: ['Round trips', 'Chains'] },
 ] as const;
 
-for (const { button, dialog: selector, heading, width } of RATES_AND_FLIPS) {
+for (const { button, dialog: selector, heading, width, tabs } of RATES_AND_FLIPS) {
     test.describe(`CSS Layout - ${heading} Dialog`, () => {
         test.beforeEach(async ({ page }) => {
             await setupMockRoutes(page);
@@ -25,13 +28,13 @@ for (const { button, dialog: selector, heading, width } of RATES_AND_FLIPS) {
             await expect(page.locator(selector)).not.toBeVisible();
         });
 
-        test('opens from its own header button, with its heading and no tabs', async ({ page }) => {
+        test(`opens from its own header button, with its heading and ${tabs.length === 0 ? 'no tabs' : 'its tabs'}`, async ({ page }) => {
             await page.click(button);
             const dialog = page.locator(selector);
             await expect(dialog).toBeVisible();
             await expect(dialog.getByRole('heading', { level: 2 })).toHaveText(heading);
             await expect(dialog).toHaveAccessibleName(heading);
-            await expect(dialog.locator('[role="tablist"], .dialog-tabs')).toHaveCount(0);
+            await expect(dialog.getByRole('tab')).toHaveText([...tabs]);
         });
 
         test(`has the dialog shell styling, ${String(width)}px wide on a desktop and the screen's width on a phone`, async ({ page }) => {
