@@ -15,14 +15,13 @@ const TAG = /(?<tag><[^<>]*>)/;
 
 /**
  * The only tags the default policy lets through: plain `div`/`span` elements with a class
- * and a rotation style at most, which is what Leaflet's zoom buttons and the app's marker
- * icons (`divIcon({ html })`) are made of.
+ * at most, which is what Leaflet's zoom buttons and the app's marker icons
+ * (`divIcon({ html })`) are made of.
  */
 const ALLOWED_TAGS = [
     /^<\/(?:div|span)>$/,
     /^<(?:div|span)(?: class="[\w -]*")?>$/,
     /^<span aria-hidden="true">$/,
-    /^<div class="[\w -]*" style="transform: rotate\(-?[\d.]+deg\)">$/,
 ];
 
 function escapeAngleBrackets(text: string): string {

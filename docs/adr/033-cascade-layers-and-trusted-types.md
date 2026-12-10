@@ -69,8 +69,8 @@ trusted-types lit-html default service-worker shop-data-worker;
 - **`default`** (`src/rendering/render.ts`): the browser calls it for any
   string assigned to a markup sink without a policy, which in this app is
   only Leaflet. `restrictMarkup()` keeps the tags Leaflet and our marker
-  icons are made of (plain `div`/`span` with a class, `aria-hidden` spans,
-  and a `div` with a rotation style) and escapes every other `<` and `>`,
+  icons are made of (plain `div`/`span` with a class and `aria-hidden`
+  spans) and escapes every other `<` and `>`,
   so an injected `<img onerror>` becomes text. It is a safety net, not an
   API: our code still never assigns markup.
 - **`service-worker`** (`src/pwa/register.ts`) and **`shop-data-worker`**
