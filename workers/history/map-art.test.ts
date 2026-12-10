@@ -89,7 +89,7 @@ describe('GET /map-art', () => {
         expect(body).toEqual({ v: 1, shops: [{ x: -56, y: 66, z: 55, world: 'overworld', items: [
             { type: 'BUNDLE', name: 'Garden', pictures: [null, null, C] },
             { type: 'FILLED_MAP', name: 'Sunset', pictures: [B, A] },
-        ] }], gallery: [] });
+        ] }], gallery: [], pieces: [] });
         expect(v.safeParse(MapArtIndexSchema, body).success).toBe(true);
         expect(response.headers.get('Cache-Control')).toContain('max-age=300');
     });
@@ -107,7 +107,7 @@ describe('GET /map-art', () => {
     test('an empty index before any picture', async () => {
         const response = await get('/map-art');
 
-        expect(await response.json()).toEqual({ v: 1, shops: [], gallery: [] });
+        expect(await response.json()).toEqual({ v: 1, shops: [], gallery: [], pieces: [] });
     });
 
     test('the gallery lists every published picture, newest first, with where it was seen', async () => {
