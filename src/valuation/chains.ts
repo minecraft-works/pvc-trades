@@ -42,13 +42,14 @@ export interface ChainLeg {
 
 /** A profitable sequence of trades from the starting holding to a currency */
 export interface Chain {
+    /** What the chain needs: the start the search was given, less what its first trade does not spend */
     readonly start: Holding;
     /** Emerald value of the start, as the profit counts it */
     readonly startValue: number;
     readonly legs: readonly ChainLeg[];
     /** What the last leg gives */
     readonly end: Holding;
-    /** What the legs did not spend, per item, in the order it was left */
+    /** What later legs did not spend, per item, in the order it was left */
     readonly leftovers: readonly Holding[];
     /** Emerald value gained: the end and the leftover currencies, less the start */
     readonly profit: number;
@@ -129,6 +130,7 @@ const DEFAULT_MAX_LEGS = 20;
 const DEFAULT_BEAM_WIDTH = 6;
 const DEFAULT_MAX_CHAINS = 30;
 const DEFAULT_MIN_GAIN = 0.01;
+/** What each trade costs by default, as a share of the chain's value (ChainSearchOptions.tradeCost) */
 const DEFAULT_TRADE_COST = 0.05;
 /** The search stops once the best chain has not changed for this many legs */
 const PATIENCE_LEGS = 4;
@@ -169,17 +171,19 @@ function collectEdges(trades: readonly Trade[], isHidden: ChainSearchOptions['is
 
 /**
  * Emerald value of leftovers the player can count on: a currency at its sell
- * rate, or the start item at its own value (it is what they had). Anything
- * else counts as lost.
+ * rate, or what the first trade did not spend of the start, at its own value
+ * (it is what they had). Anything else counts as lost, the start item too
+ * when it was bought again later: gold no shop pays emeralds for is no gain.
  * @param holding - Leftover
  * @param context - Start and lookups
+ * @param fromStart - Whether it is the unspent part of the start
  * @returns Value, 0 when lost
  */
-function keptValue(holding: Holding, context: SearchContext): number {
+function keptValue(holding: Holding, context: SearchContext, fromStart: boolean): number {
     if (holding.amount <= 0) { return 0; }
     const cash = context.options.getCashValue(holding.name);
     if (cash !== undefined) { return cash * holding.amount; }
-    return holding.name.toLowerCase() === context.startKey ? context.startUnitValue * holding.amount : 0;
+    return fromStart ? context.startUnitValue * holding.amount : 0;
 }
 
 /**
@@ -222,7 +226,7 @@ function extend(state: State, edge: Edge, context: SearchContext): State | undef
     const got = { name: edge.lot.resultName, amount: uses * edge.lot.resultAmount };
     const left = state.amount - paid.amount;
     const leftover = left > 0 ? { name: state.name, amount: left } : undefined;
-    const banked = state.banked + (leftover ? keptValue(leftover, context) : 0);
+    const banked = state.banked + (leftover ? keptValue(leftover, context, state.leg === undefined) : 0);
     const gain = gainAt(got, banked, context);
     const value = context.options.getValue(got.name);
     let score = got.amount;
@@ -280,12 +284,14 @@ function toChain(state: State, context: SearchContext, profit: number): Chain {
         const next = legs[index + 1]?.trade;
         if (next) { distance += calculateRouteDistance(leg.trade.x, leg.trade.z, leg.trade.world, next.x, next.z, next.world); }
     }
-    const { start } = context.options;
+    // What the first trade does not spend of the start is not needed: it counts as much kept as held
+    const unspent = path[0]?.leftover?.amount ?? 0;
+    const start = { name: context.options.start.name, amount: context.options.start.amount - unspent };
     return {
         start, legs, distance, profit,
-        startValue: context.startValue,
+        startValue: context.startUnitValue * start.amount,
         end: { name: state.name, amount: state.amount },
-        leftovers: mergeLeftovers(path),
+        leftovers: mergeLeftovers(path.slice(1)),
     };
 }
 
@@ -460,23 +466,4 @@ export function* searchChains(trades: readonly Trade[], searchOptions: ChainSear
         yield { legs, maxLegs, done, chains: kept.map(candidate => candidate.chain) };
         if (done) { return; }
     }
-}
-
-/**
- * Items a chain can start from: what some trade accepts as payment and that
- * has an emerald value. Currencies with a sell rate first, then the rest by name.
- *
- * @param trades - All trades
- * @param options - Value lookups and hidden shops
- * @returns Valuation names (base units)
- */
-export function getChainStartItems(
-    trades: readonly Trade[],
-    options: Pick<ChainSearchOptions, 'getValue' | 'getCashValue' | 'isHidden'>
-): readonly string[] {
-    const isCash = (name: string): boolean => options.getCashValue(name) !== undefined;
-    const names = [...collectEdges(trades, options.isHidden).values()]
-        .map(edges => edges[0]?.lot.costName)
-        .filter((name): name is string => name !== undefined && (isCash(name) || options.getValue(name) !== undefined));
-    return names.toSorted((a, b) => Number(isCash(b)) - Number(isCash(a)) || a.localeCompare(b));
 }
