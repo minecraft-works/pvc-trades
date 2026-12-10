@@ -93,7 +93,7 @@ If cart sizes grow significantly (>50 shops), consider:
 
 ## Update (2026-12): a given order first
 
-A cart can carry a route order (ADR-045): items a flip or trade chain must
+A cart can carry a route order (ADR-047): items a flip or trade chain must
 visit in sequence have a `step`. `orderCartItems()` (`cart/cart-order.ts`)
 keeps those first, in step order, and runs nearest neighbour + 2-opt on the
 rest from the last of them. Without steps the route is computed as above.

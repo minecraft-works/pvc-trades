@@ -12,8 +12,9 @@
  * @module search/biomes
  */
 
+import { normalizeItemId } from '../named-items.js';
 import type { Item, Trade } from '../types.js';
-import { getStackTypes, isNamedLensItem, normalizeItemId } from './lenses.js';
+import { getStackTypes, isNamedLensItem } from './lenses.js';
 
 /** Identifier of a biome, also used in the URL */
 export type BiomeId =

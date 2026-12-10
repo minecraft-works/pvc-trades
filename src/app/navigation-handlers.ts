@@ -6,12 +6,7 @@
  * @module app/navigation-handlers
  */
 
-import { getRemainingStops } from '../cart/cart-route.js';
-import {
-    computeRoute,
-    getAllCartStops,
-    syncNavProgressWithCart,
-} from '../cart/index.js';
+import { computeRoute, getAllCartStops, getRemainingStops, syncNavProgressWithCart } from '../cart/cart-route.js';
 import { withRouteOrder } from '../cart/route-order.js';
 import { createRouteTimeline } from '../cart/route-timeline.js';
 import { DIALOG_IDS } from '../constants.js';
@@ -20,6 +15,7 @@ import { createLiveNavigationHandler, createNavMapHandler, createNavState, creat
 import { cartStore, getConfig, navigationStore } from '../stores/index.js';
 import { playerPositionService } from '../stores/player-position-service.js';
 import { getTradeKey } from '../trade-key.js';
+import type { RouteStop } from '../types.js';
 import type { App } from './app.js';
 import { switchTab } from './cart-tabs.js';
 import { getElement } from './dom.js';
@@ -32,11 +28,39 @@ export interface NavigationHandlers {
 }
 
 /**
+/**
  * How many stops at the start of the route keep a set order (a flip or trade chain)
  * @returns Items with a place in the route order and a quantity
  */
 function countOrderedStops(): number {
     return cartStore.items.filter(item => item.quantity > 0 && item.step !== undefined).length;
+}
+
+/**
+ * Mark a route stop collected, or not, and redraw what shows it: the cart, the
+ * Route tab and, while navigating, the route from the player
+ * @param app - The app's handlers
+ * @param stop - The stop
+ * @param route - The route it is on
+ */
+function toggleStopCompletion(app: App, stop: RouteStop, route: RouteStop[]): void {
+    if (stop.type !== 'shop' || !stop.cartItem) { return; }
+
+    const key = getTradeKey(stop.cartItem.trade);
+    if (navigationStore.progress.completedKeys.has(key)) {
+        navigationStore.unmarkStopComplete(key);
+    } else {
+        navigationStore.markStopComplete(key);
+    }
+    syncNavProgressWithCart(route);
+
+    app.cart.renderCartDialog();
+    app.navigation.renderNavigateTab();
+    if (navigationStore.isActive) {
+        app.navigation.recalculateRouteFromPlayer();
+        app.navigation.updatePlayerToNextLine();
+        app.navigation.updateLiveDistance();
+    }
 }
 
 /**
@@ -49,7 +73,7 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
 
     // The stops of the Route tab and the nav panel: only navigation draws them
     const createStop = createRouteTimeline({
-        toggleStopCompletion: (stop, route) => { app.cart.toggleStopCompletion(stop, route); },
+        toggleStopCompletion: (stop, route) => { toggleStopCompletion(app, stop, route); },
         showOnMap: (stop, y) => {
             app.mapOpenedFromCart = true;
             getElement<HTMLDialogElement>(DIALOG_IDS.CART).close();
@@ -70,7 +94,7 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
 
     const navMapHandler = createNavMapHandler(navState, {
         navigationStore,
-        toggleStopCompletion: (stop, route) => app.cart.toggleStopCompletion(stop, route),
+        toggleStopCompletion: (stop, route) => { toggleStopCompletion(app, stop, route); },
         onMapDrag: () => liveNav.switchToManualMode(),
     });
 

@@ -5,7 +5,8 @@
  * @module trade-share
  */
 
-import { isNether } from './map/map-math.js';
+import { getResultTitle } from './formatting.js';
+import { isNether } from './map/worlds.js';
 import { getCostParts } from './trade-cost.js';
 import type { FilterResult, Trade } from './types.js';
 
@@ -48,7 +49,8 @@ export function describeLocation(trade: Readonly<Pick<Trade, 'x' | 'y' | 'z' | '
  * @returns e.g. "ValeriaShares sells 1 Diamond for 1 Emerald at 120, 64, -300"
  */
 export function formatChatMessage(result: SharedTrade): string {
-    const { trade, displayName, displayAmount } = result;
+    const { trade, displayAmount } = result;
+    const displayName = getResultTitle(trade, result.displayName);
     const cost = getCostParts(trade).map(part => `${part.amount} ${part.name}`).join(' + ');
     const seller = trade.shopOwner ? `${trade.shopOwner} sells` : 'Selling';
     return `${seller} ${displayAmount} ${displayName} for ${cost} at ${describeLocation(trade)}`;
@@ -86,7 +88,7 @@ function formatOfferLines(results: readonly SharedTrade[]): readonly string[] {
         const extra = rest.map(part => ` + ${part.amount} ${part.name}`).join('');
         return {
             amount: String(displayAmount),
-            item: displayName,
+            item: getResultTitle(trade, displayName),
             costAmount: String(first?.amount ?? ''),
             cost: `${first?.name ?? ''}${extra}`,
         };

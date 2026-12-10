@@ -1,5 +1,5 @@
 /**
- * Trade chains of the current shop data (ADR-045): what the Chains tab
+ * Trade chains of the current shop data (ADR-047): what the Chains tab
  * searches. Lazy code only (ADR-021): it pulls in the valuation.
  *
  * @module app/chains-data

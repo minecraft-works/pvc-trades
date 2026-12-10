@@ -3,8 +3,10 @@
  * Tests computed CSS and DOM rather than screenshots, to avoid false positives.
  */
 
+import { SYNC_URL } from './helpers/endpoints';
 import { expect, test } from './helpers/global-setup';
 import { MOBILE_VIEWPORT, setupMockRoutes, showAllTrades,VIEWPORT, waitForAppReady } from './helpers/layout-fixtures';
+import { mockConfigRoute } from './helpers/test-config';
 
 test.describe('CSS Layout - Search Container', () => {
     test.beforeEach(async ({ page }) => {
@@ -43,6 +45,11 @@ test.describe('CSS Layout - Search Container', () => {
         const searchBox = page.locator('.search-box');
         const display = await searchBox.evaluate(element => getComputedStyle(element).display);
         expect(display).toBe('flex');
+    });
+
+    test('the header buttons come in order, each with its own name, in groups: help, the market\'s, your own data with the cart last', async ({ page }) => {
+        const names = await page.locator('.search-actions > :is(button, .search-actions-divider)').evaluateAll(items => items.map(item => item.getAttribute('aria-label') ?? '|'));
+        expect(names).toEqual(['Open help', '|', 'Map of these results', 'Exchange rates', 'Flips: buy low, sell high', '|', 'Sync devices', 'Open watchlist', 'Open shopping cart']);
     });
 });
 
@@ -101,7 +108,7 @@ test.describe('CSS Layout - Mobile Responsiveness', () => {
 
         const wantBox = await page.locator('#searchWant').boundingBox();
         const giveBox = await page.locator('#searchGive').boundingBox();
-        const buttonBox = await page.locator('#open-matrix').boundingBox();
+        const buttonBox = await page.locator('#open-rates').boundingBox();
         const pillsBox = await page.locator('#scope-pills').boundingBox();
         
         expect(wantBox).toBeTruthy();
@@ -116,6 +123,24 @@ test.describe('CSS Layout - Mobile Responsiveness', () => {
         const buttonCenter = buttonBox!.y + buttonBox!.height / 2;
         expect(buttonCenter).toBeGreaterThan(pillsBox!.y);
         expect(buttonCenter).toBeLessThan(pillsBox!.y + pillsBox!.height);
+    });
+
+    test('the seven header buttons (Sync too) share one row on a phone, without overlapping', async ({ page }) => {
+        // The Sync button shows when a sync server is configured
+        await mockConfigRoute(page, { syncUrl: SYNC_URL });
+        await page.reload();
+        await waitForAppReady(page);
+        await expect(page.locator('#open-sync')).toBeVisible();
+        const boxes = await page.locator('.search-actions > button').evaluateAll(buttons => buttons.map(button => {
+            const { top, left, right } = button.getBoundingClientRect();
+            return { top, left, right };
+        }));
+        expect(boxes).toHaveLength(7);
+        for (const [index, box] of boxes.entries()) {
+            expect(Math.abs(box.top - boxes[0]!.top)).toBeLessThanOrEqual(1);
+            expect(box.right).toBeLessThanOrEqual(MOBILE_VIEWPORT.width);
+            if (index > 0) { expect(box.left).toBeGreaterThanOrEqual(boxes[index - 1]!.right); }
+        }
     });
 
     test('table header adjusts columns for mobile', async ({ page }) => {

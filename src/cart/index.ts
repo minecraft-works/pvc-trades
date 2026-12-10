@@ -10,8 +10,3 @@ export type {
 export {
     createCartDialogHandler,
 } from './cart-dialog.js';
-export {
-    computeRoute,
-    getAllCartStops,
-    syncNavProgressWithCart,
-} from './cart-route.js';

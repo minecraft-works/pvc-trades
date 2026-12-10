@@ -111,6 +111,13 @@ describe('findCheapestOffers', () => {
         expect(findCheapestOffers([full, open], [watch()]).map(offer => offer.price)).toEqual([6]);
     });
 
+    test('a renamed item is not the item it is named after: a dirt named "Elytra" never alerts', () => {
+        const fake = makeTrade({ takes: [1, 'DIAMOND'] });
+        const renamed = processTrade({ resultItem: { type: 'DIRT', name: 'Elytra', amount: 1 }, item1: fake.item1, stock: 5 }, { shopOwner: 'Scam', location: '10.0, 64.0, 20.0', world: 'World', recipes: [] }, []);
+        expect(renamed.resultName).toBe('Elytra');
+        expect(findCheapestOffers([renamed, makeTrade({ takes: [11, 'DIAMOND'], x: 30 })], [watch()]).map(offer => offer.owner)).toEqual(['Ann']);
+    });
+
     test('items with alerts turned off and items not watched are ignored; alerts are on unless turned off', () => {
         const trades = [makeTrade({ takes: [1, 'DIAMOND'] }), makeTrade({ gives: [1, 'BEACON'], takes: [1, 'DIAMOND'] })];
         expect(findCheapestOffers(trades, [watch('elytra', { alert: false })])).toEqual([]);

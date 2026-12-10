@@ -40,11 +40,20 @@ The items a player must provide to complete a trade. Can be one or two different
 ### Result / Want
 The items a player receives from completing a trade.
 
+### Trade Line
+A trade written in the order it happens: what you give, "→", what you get, e.g. **8× Diamond block → 1728× Emerald block**. Every trade outside the trade table reads this way (cart, shared cart, route stops and the copied route, navigation, the results map, Flips), with the get side the stronger one (`src/trade-line.ts`). The table keeps its Item | Cost columns, and the search fields stay Buying | Paying.
+
+### Renamed Item
+An item the seller renamed in an anvil, e.g. dirt named "Diamond". A shop takes only that exact stack, so the app shows and prices it as its type with the name in quotes, **Dirt “Diamond”**, on both sides of a trade (in the Item column: "Dirt" with the quoted name as its label): it never counts as the item it is named after (no Diamond medians, rates, flips, price alerts or Deal % from it), though searching "diamond" still finds it. A name that only repeats the type is the plain item. Server and community currencies and claim blocks (BB Coin, Sponsor Token, SoTA, protection blocks) are named items that keep their name, but only on their own item type (`src/named-items.ts`); filled shulker boxes and bundles show their name as a label ([ADR-018](adr/018-trade-deviation-model.md)).
+
 ### Stock
 The number of times a trade can be completed. `0` means out of stock (displayed with special styling).
 
 ### Full Chest
-A shop whose sold items, counted from their stock, fill every slot of a double chest (54): there is no room for the payment, so the game refuses the trade. Its trades stay listed with their stock struck through, but count nowhere: no prices, deals, best offers, alerts, flips or history ([ADR-038](adr/038-full-chests.md)).
+A shop whose sold items, counted from their stock, fill every slot of a double chest (54): there is no room for the payment, so the game refuses the trade. Its trades stay listed, struck through, but count nowhere: no prices, deals, best offers, alerts, flips or history ([ADR-038](adr/038-full-chests.md)).
+
+### Identical Trades
+Trades that one shop lists more than once: the same items (type, name, amount, enchantments, lore) for the same payment. They hand out one pile, so the shop data pipeline shows them as **one** trade with the highest of their stocks (never the sum). Only items the feed **fully describes** are merged; items whose differences the feed leaves out (potions, written books, map art, enchanted books without their enchantments, fish and axolotl buckets, goat horns, banners, bundles, dyed armour, a shulker box of any of these, …) look alike but may differ in game, so each listing keeps its own row ([ADR-045](adr/045-identical-trades.md)).
 
 ### Shop
 A shopkeeper at specific coordinates that offers trades. The shop data gives most shops a **name** (the shopkeeper's name tag, e.g. "End Item Vendor") and an **owner** (the player). Both are kept out of the trade table and shown where a player looks for the shop: the map dialog, route stops, the cart, the navigation tooltip, and the distance cell's tooltip.
@@ -59,19 +68,22 @@ One of the server's own shops (the spawn villagers), which the shops Worker appe
 A shop that is more than **16 blocks** away from other shops **and** has a different owner. Shops of one owner count as one source wherever they are, which prevents price manipulation through proximity or through one player's chain of shops (see [ADR-001](adr/001-price-aggregation-design.md)).
 
 ### Flip
-A profitable round trip between two shops of different owners: buy an item at one shop and sell it to the other for more of the same currency. Listed in the **Flips** tab of the exchange-rates dialog with the profit per trip (trade uses limited by stock, leftovers counted as lost); "Add both to cart" hands it to the route planner.
+A profitable round trip between two shops of different owners: buy an item at one shop and sell it to the other for more of the same currency. Listed in the **Flips** dialog (its own header button, a rising arrow), each card told as one trip: the profit per trip (with the price difference in %), then two steps that read give → get, **1** "7 Diamond block → 1,728 Emerald block at ORES" and **2** "1,728 Emerald block → 12 Diamond block at Money Talks" (trade uses limited by stock, leftovers counted as lost and named). All money on a card is in one unit: the currency's block when every total is a whole number of blocks, else its base item; the shop's own lots ("16 Emerald block → 1 Diamond, 108 times") are in the tooltip. "+ Cart" hands both trades to the route planner. The same deal at several pairs of same-named shops (same owners, quantities and totals, other places) is one card with a muted "×3" by the profit; it tells, links to and adds the nearest pair ("6.0k blocks apart · nearest of 3"), and counts once in the flip alert's top 3 ([ADR-044](adr/044-flip-alert.md)).
 
 ### Trade Chain
-A sequence of up to 20 trades, done in order, that turns what the player has (e.g. 64 Emerald) into a currency worth more: each shop takes what the one before gave, so a chain can go through other currencies and barter shops, which a **Flip** cannot. Profit counts the end and any leftover currency at its sell rate (what shops pay in emeralds), so it can be cashed in; a card shows it in diamonds ("≈ 43 Diamond profit") and as how many times the start the end is worth ("×109"). Listed in the **Chains** tab of the exchange-rates dialog, best first, found step by step behind a progress bar ([ADR-045](adr/045-trade-chains.md)).
+A sequence of up to 20 trades, done in order, that turns what the player has (e.g. 64 Emerald) into a currency worth more: each shop takes what the one before gave, so a chain can go through other currencies and barter shops, which a **Flip** cannot. Profit counts the end and any leftover currency at its sell rate (what shops pay in emeralds), so it can be cashed in; a card shows it in diamonds ("≈ 43 Diamond profit") and as how many times the start the end is worth ("×109"). Listed in the **Chains** tab of the **Flips** dialog (next to Round trips), best first, found step by step behind a progress bar ([ADR-047](adr/047-trade-chains.md)).
 
 ### Bulk Buy / Need
-A **need** is an item and how many of it (`{ item, amount }`, a plain item by display name, valuation name or Minecraft id such as `minecraft:oak_log`; an item with a seller's name, lore or enchantments by its exact `stack`). The **bulk buy planner** (**Buy in bulk…** in a trade's row menu) turns a list of needs into a plan: the tradable offers of each item, cheapest per unit in the **reference currency** first, made as often as stock and whole lots allow. A lot can **overshoot** the need (a stack of 64 when 60 are missing); the **shortfall** is what no offer can supply. Plain items count in base units (1 Diamond block = 9 Diamond) and an unnamed shulker box of one item counts as its contents; a named, enchanted or lore-bearing stack is only ever itself, so a dirt named "Diamond" never fills a need for diamonds ([ADR-041](adr/041-bulk-buy-planner.md)).
+A **need** is an item and how many of it (`{ item, amount }`, a plain item by display name, valuation name or Minecraft id such as `minecraft:oak_log`; an item with a seller's name, lore or enchantments by its exact `stack`). The **bulk buy planner** (the **Buy in bulk** button in the Buying field, before its ✕) turns a list of needs into a plan: the tradable offers of each item, cheapest per unit in the **reference currency** first, made as often as stock and whole lots allow. A lot can **overshoot** the need (a stack of 64 when 60 are missing); the **shortfall** is what no offer can supply. Plain items count in base units (1 Diamond block = 9 Diamond) and an unnamed shulker box of one item counts as its contents; a named, enchanted or lore-bearing stack is only ever itself, so a dirt named "Diamond" never fills a need for diamonds. The dialog only plans with offers **paid in currency** (core currencies, Admin or Community Currency), and with offers paid in goods only when nothing else sells the item ([ADR-041](adr/041-bulk-buy-planner.md)). When the search finds several items (an Elytra with and without Mending), the dialog starts with a chip per **variant** to pick from.
+
+### Sell in Bulk / Leftover
+"I have N of X: where do I get the most for it?" The **Sell in bulk** button in the Paying field (what you hand over) plans selling an amount of the item: the trades that take exactly that item (the same identity rules as buying) and pay the **payout currency** you pick ("Get paid in", the currency most buyers pay in by default), best paying per unit first, exactly (or, with "Any currency", compared at the exchange rates, ≈), in whole trades within what each shop can still pay (its stock, shared by its trades that pay the same, ADR-038 full chests left out, admin shops unlimited). A trade takes its whole lot, so the plan never sells more than you have; what no buyer takes is the **leftover** ("No buyer for 12 left"). Add to cart puts the sales in the cart for the route ([ADR-041](adr/041-bulk-buy-planner.md)).
 
 ### Reference Currency
-The one currency the bulk buy planner compares offers in: each offer's cost is converted at the exchange rates. The conversion is firm for the currency itself and between currencies with a tight emerald rate (ADR-037), and an estimate (≈) through a composed rate or emerald values otherwise.
+The one currency the bulk planner compares offers in: each offer's cost (or, when selling, its payout) is converted at the exchange rates. The conversion is firm for the currency itself and between currencies with a tight emerald rate (ADR-037), and an estimate (≈) through a composed rate or emerald values otherwise.
 
 ### Cheaper Cart / Swap
-The cart's offer of the same items for less. The cart's lines become needs (per item, `quantity × resultAmount` in base units) and the bulk buy planner plans them together; a **swap** replaces an item's cart lines with its plan when that saves at least 5 % and at least one unit of the reference currency (the currency most of the cart pays in), or when some of its lines **can't be made in full** (gone, sold out, full chest or too little stock) and the plan gets more. Shown as a notice on the Cart tab, with Review, per-item Use, Use cheaper cart and Undo ([ADR-041](adr/041-bulk-buy-planner.md)).
+The cart's offer of the same items for less. The cart's lines become needs (per item, `quantity × resultAmount` in base units) and the bulk buy planner plans them together; a **swap** replaces an item's cart lines with its plan when that saves at least 5 % and at least one unit of the reference currency (the currency most of the cart pays in), or when some of its lines **can't be made in full** (gone, sold out, full chest or too little stock) and the plan gets more. Only offers paid in currency are suggested, unless nobody sells the item for currency; sales in the cart are left out. Shown as one line on the Cart tab ("Save 40 % on 1 item"), with Review (a row per item), Swap and Undo ([ADR-041](adr/041-bulk-buy-planner.md)).
 
 ## Economic Concepts
 
@@ -110,7 +122,7 @@ Only in-stock trades count (ADR-019).
 ### Currency Graph
 Exchange rates between currencies (ADR-019): the core currencies plus any item used to pay for at least 5 different goods at 3 or more independent shops (coins, certificates). Buy and Sell come from the direct market between two currencies when it is trusted; otherwise they are composed through other currencies (buy along buy rates, sell along sell rates). Sell is never above Buy: a crossed market shows the mid rate.
 
-Used by `buildCurrencyGraph()` for the 💱 Rates tab and converter, to value currencies in emeralds for flips, and to compare the Deal % across currencies (see **Yardstick**).
+Used by `buildCurrencyGraph()` for the exchange rates dialog (its calculator), to value currencies in emeralds for flips, and to compare the Deal % across currencies (see **Yardstick**).
 
 ### Trusted Value
 A price value with high confidence, derived from independent shops with sufficient data points. For core currencies, requires ≥3 independent shops (>16 blocks apart, different owners). Values can come from direct trades, block conversions (ingot × 9), or transitive derivation through known intermediaries.
@@ -166,8 +178,8 @@ Visual representation of the route with stops showing:
 - Coordinates (Overworld and Nether equivalent)
 - Trade details
 
-### Matrix Dialog
-The exchange-rates dialog (💱) with three tabs. **Rates** shows key currency pairs in a table, the more valuable item first ("1 Netherite ingot = 17.4 Diamond blocks"), with both sides of the market side by side: **Buy** is what one item costs at a shop, **Sell** what a shop pays for it. A converter below works the same way for any two core currencies. **Flips** lists profitable round trips between shops, **Chains** longer trade sequences from what you have. Ratios are derived from median emerald values via direct trades and transitive derivation (e.g., Netherite Ingot valued through Diamond Block → Emerald chains).
+### Exchange Rates Dialog
+The exchange rates dialog (header button with a scale; until 2026-12 it also had a Flips tab, now the **Flips** dialog) is a calculator: "[1] [Diamond ▾] is worth" (Diamond by default, the last amount and currency kept while the page is open), **Buying** or **Selling**, and under it every other currency, blocks people pay with included, with one number each: what that amount is worth in it. **Buying** is what shops ask for the amount (you pay it), **Selling** what shops pay for it (you get it), whichever way the shops list the trade: 1 Netherite ingot is worth 144 Diamond buying and 72 selling. The core currencies come first, the server's own (coins, certificates) under a divider, each group most valuable first, rows without shops on that side ("—", muted) last. A value below 1 is turned round ("1 per 72 Diamond": 72 of the source for 1) or read as ½, ⅓, ⅔, ¼ or ¾; a rate that goes through other currencies is an estimate (≈, in italics, explained in its tooltip). Tapping a row makes its currency the source, keeping the amount. The rates come from the currency graph (`valuation/rate-calculator.ts`, ADR-019).
 
 ### Results Map
 The header's map button ("Map of these results"): the current results on the map, one dot per shop (not per trade), coloured by the shop's best Deal % among them, with the **Nearby** circle while that filter is on. A title names the search and the shop count; shops too close to tell apart share one dot with their count until you zoom in. It shows one world at a time and switches with a button; clicking a dot lists the shop's matching trades with a + for the cart. Clicking a trade row opens the same map on that row's shop, selected and zoomed in on its neighbourhood, in its world; a route stop or a flip shows its shop alone ([ADR-043](adr/043-nearby-and-results-map.md)).
@@ -217,7 +229,7 @@ A search term with a leading `-` (`sword -netherite`, `-"map art"`): it leaves o
 A **lens** ticked under *Exclude categories ›* in the Buying menu: trades whose received item is in it are left out. Shown as a "not Map Art" pill and kept in the URL (`?notlens=mapart`) ([ADR-042](adr/042-exclusions-and-hidden-shops.md)).
 
 ### Hidden Shop
-A shop (by its place) or an owner (all their shops, the admin shops included) a player hid from the row menu because they don't trust it. Hidden trades are left out of the results, the menu counts, the watchlist price alerts, the Flips tab, bulk buy plans and the cheaper cart's suggestions, but not out of the prices or the Deal %, and the cart and route keep what was added; picking that shop or owner in the shop filter still shows them. Kept in localStorage on this device, listed under *Hidden shops & owners ›* in the Buying menu to show them again ([ADR-042](adr/042-exclusions-and-hidden-shops.md)).
+A shop (by its place) or an owner (all their shops, the admin shops included) a player hid from the row menu because they don't trust it. Hidden trades are left out of the results, the menu counts, the watchlist price alerts, the Flips dialog, bulk buy and sell plans and the cheaper cart's suggestions, but not out of the prices or the Deal %, and the cart and route keep what was added; picking that shop or owner in the shop filter still shows them. Kept in localStorage on this device, listed under *Hidden shops & owners ›* in the Buying menu to show them again ([ADR-042](adr/042-exclusions-and-hidden-shops.md)).
 
 ### New Trades
 Trades in stock that appeared in the last 24 hours, marked 🆕 in the rows and listed by the "New (24 h)" filter. The history Worker's `/new-trades` provides them, the same on every device and after a reload: the hourly snapshot job records when each trade (by its **trade key**) was first seen; a trade back after being gone for 24 hours or more counts as new again, and the trades of the first run are a **baseline** that is never new. Trades a refresh adds during the visit are new at once; without a history Worker, or while it fails, those are the only new trades ([ADR-034](adr/034-new-trades-24h.md)).
@@ -285,6 +297,24 @@ A page view picked at random (25 %) to report Core Web Vitals. Errors are report
 
 ### Leaflet Coordinates
 Leaflet uses `[latitude, longitude]` (y, x) format, while Minecraft uses `(x, z)`. Conversion functions handle this mapping.
+
+### Sync Account
+The cart, route, collected stops, watchlist, hidden shops and player name a player keeps the same on their devices (ADR-045). It has no name, email or password: only its devices know it.
+
+### Device / Device Token
+A browser or the game mod in a sync account. Each holds its own token (`<account id>.<secret>`), its only credential; removing the device ends the token.
+
+### Pairing Code
+Eight characters (`ABCD-EFGH`) a synced device shows so another one can join: typed in Sync, opened as a `#pair=` link, or entered in the game as `/pvctrades pair`. It works once, for five minutes. Joining replaces what the new device held.
+
+### Game Mod
+The PVC Trades client mod (Fabric, its own repository): a synced device that shows the route in the game, ticks off stops on arrival and reports the player's position (presence). It builds against `docs/sync-protocol.md`.
+
+### Presence
+The position the game mod reports, once a second while moving. Relayed to the other devices, never stored; the page uses it over the map server's position for live navigation and Nearby.
+
+### Baseline (sync)
+What a store held when it last matched the sync account. Only the difference from it is sent, so a device never deletes what it can't show, such as a synced cart trade it can't find.
 
 ## Abbreviations
 

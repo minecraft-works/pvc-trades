@@ -1,0 +1,106 @@
+/* ============================================================================
+   Watchlist dialog (ADR-030, ADR-036). Frame, header, rows and footer are in
+   dialog.css; this file is in the same layer, so the shared control sizes
+   (44px on a touch screen) apply and only the watchlist's own rules are here.
+   ============================================================================ */
+
+.favorites-empty {
+    padding: 12px 8px 4px;
+    text-align: center;
+    color: var(--color-text-muted);
+}
+
+.favorites-hint {
+    margin-top: 4px;
+    font-size: 0.75rem;
+}
+
+.favorites-item.highlighted {
+    animation: highlight-pulse 2s ease-out;
+}
+
+@keyframes highlight-pulse {
+    0% {
+        background: color-mix(in srgb, var(--color-accent) 25%, var(--color-bg));
+        box-shadow: 0 0 8px color-mix(in srgb, var(--color-accent) 40%, transparent);
+    }
+
+    100% {
+        background: var(--color-bg);
+        box-shadow: none;
+    }
+}
+
+/* The ★ that leads the row and stops watching, like a watched item's star on the trade rows */
+.remove-favorite {
+    color: var(--color-accent);
+    font-size: 0.9rem;
+}
+
+.remove-favorite:hover {
+    color: var(--color-text-muted);
+}
+
+/* Shown like the trade table: a capital first letter */
+.favorites-item-name::first-letter {
+    text-transform: uppercase;
+}
+
+.favorites-item-name-input {
+    width: 100%;
+}
+
+.favorites-item-actions {
+    display: flex;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+/* An item with its alert on shows a lit bell */
+.alert-favorite.active {
+    color: var(--color-accent);
+}
+
+/* The row that adds an item: a field with suggestions that open in place
+   (the list scrolls and the dialog clips anything that floats out of it),
+   and its + as tall as the field */
+.favorites-item-add {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    margin-bottom: 6px;
+}
+
+.favorites-name-field {
+    gap: 4px;
+}
+
+.favorites-name-field .search-suggestions {
+    position: static;
+    max-height: 180px;
+    box-shadow: none;
+}
+
+.icon-button.add-favorite-btn {
+    width: var(--dialog-control);
+    height: var(--dialog-control);
+}
+
+/* The footer: what triggers an alert, and the switch for system notifications */
+.favorites-alerts-note {
+    flex-basis: 12rem;
+    font-size: 0.75rem;
+    line-height: 1.45;
+    color: var(--color-text-muted);
+}
+
+.favorites-alerts-bar > .dialog-button {
+    margin-left: auto;
+}
+
+@media (width <= 600px) {
+    .favorites-alerts-bar > .dialog-button {
+        flex: 1 1 100%;
+        justify-content: center;
+    }
+}

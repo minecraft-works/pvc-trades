@@ -41,6 +41,24 @@
     min-width: 30px;
 }
 
+/* The Sync button waits, dimmed, until the config is known */
+.search-actions button:disabled,
+.search-actions button:disabled:hover {
+    opacity: 0.35;
+    cursor: default;
+    color: var(--color-text-muted);
+    transform: none;
+}
+
+/* Between the groups: help, exploring the market (map, rates, flips), your own data (sync, watchlist, cart) */
+.search-actions-divider {
+    align-self: center;
+    width: 1px;
+    height: 18px;
+    margin: 0 5px;
+    background: var(--color-border);
+}
+
 .search-box:focus-within {
     border-color: var(--color-accent);
 }
@@ -89,6 +107,9 @@
     margin: 0;
     padding: 4px 0;
     overflow-y: auto;
+
+    /* Scrolling past the end of a menu does not scroll the page behind it */
+    overscroll-behavior: contain;
     list-style: none;
     background: var(--color-bg-secondary);
     border: 1px solid var(--color-border);
@@ -185,11 +206,14 @@
 }
 
 /* Full opacity while focused, so the focus ring keeps its real color */
-.clear-search-btn:focus-visible {
+.clear-search-btn:focus-visible,
+.field-bulk-btn:focus-visible {
     opacity: 1;
 }
 
-.clear-search-btn {
+/* The bulk button (buy or sell a bulk amount of the item, ADR-041) looks like the ✕ next to it */
+.clear-search-btn,
+.field-bulk-btn {
     background: transparent;
     border: none;
     color: var(--color-text-muted);
@@ -199,12 +223,14 @@
     transition: opacity 0.2s, color 0.2s;
 }
 
-.clear-search-btn:hover {
+.clear-search-btn:hover,
+.field-bulk-btn:hover {
     opacity: 1;
     color: var(--color-text);
 }
 
-.clear-search-btn.hidden {
+.clear-search-btn.hidden,
+.field-bulk-btn.hidden {
     display: none;
 }
 

@@ -9,7 +9,7 @@
  */
 
 import { isTradable } from '../library.js';
-import { calculateRouteDistance } from '../routing/route-optimizer.js';
+import { calculateRouteDistance } from '../routing/route-distance.js';
 import { getTradeKey } from '../trade-key.js';
 import type { Trade } from '../types.js';
 import { getPairKey, getPairPrice, type PairLot } from './item-identity.js';
@@ -21,8 +21,10 @@ export interface FlipLeg {
     readonly uses: number;
     /** Items bought or sold per use */
     readonly itemAmount: number;
-    /** Currency paid or received per use */
+    /** Currency paid or received per use, in base units of `currency` */
     readonly currencyAmount: number;
+    /** What the leg is paid in (valuation name, base unit, e.g. Diamond for Diamond block) */
+    readonly currency: string;
 }
 
 /** A profitable buy-here, sell-there round trip */
@@ -128,8 +130,8 @@ function evaluateFlip(seller: Offer, buyer: Offer, options: FlipOptions): Flip |
         currency,
         margin,
         item: seller.lot.resultName,
-        buy: { trade: seller.trade, uses: trip.buyUses, itemAmount: seller.lot.resultAmount, currencyAmount: seller.lot.costAmount },
-        sell: { trade: buyer.trade, uses: trip.sellUses, itemAmount: buyer.lot.costAmount, currencyAmount: buyer.lot.resultAmount },
+        buy: { trade: seller.trade, uses: trip.buyUses, itemAmount: seller.lot.resultAmount, currencyAmount: seller.lot.costAmount, currency },
+        sell: { trade: buyer.trade, uses: trip.sellUses, itemAmount: buyer.lot.costAmount, currencyAmount: buyer.lot.resultAmount, currency: buyer.lot.resultName },
         profit: trip.profit,
         profitValue: unitValue === undefined ? undefined : unitValue * trip.profit,
         distance: calculateRouteDistance(ax, az, aw, bx, bz, bw),
@@ -160,26 +162,6 @@ function joinSorted(a: string, b: string): string {
 
 function getPairOfTradesKey(a: Trade, b: Trade): string {
     return joinSorted(getTradeKey(a), getTradeKey(b));
-}
-
-/**
- * Where a trade is and what it swaps, whatever the price
- * @param trade - Trade
- * @returns `x,y,z,world,result,cost`
- */
-function getTradeSlot(trade: Trade): string {
-    return `${trade.x},${trade.y},${trade.z},${trade.world},${trade.resultName},${trade.costName}`;
-}
-
-/**
- * The identity of a flip: the two shops and what they swap, whichever way
- * round. The same shops with another price or stock are still that flip, so a
- * flip that only got more or less profitable is not a new one.
- * @param flip - Flip
- * @returns A key that is equal for the same flip in every data load
- */
-export function getFlipKey(flip: Flip): string {
-    return joinSorted(getTradeSlot(flip.buy.trade), getTradeSlot(flip.sell.trade));
 }
 
 function compareFlips(a: Flip, b: Flip): number {

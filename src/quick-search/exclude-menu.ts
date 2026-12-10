@@ -14,7 +14,8 @@ import type { HiddenShop } from '../search/hidden-shops.js';
 import { describeHiddenShop } from '../search/hide-shop.js';
 import { LENSES } from '../search/lenses.js';
 import { getExcludedLensLabels } from '../search/scope.js';
-import { countPerOption, type FieldMenuDeps, lensCheck } from './field-menu.js';
+import { countPerOption, lensCheck } from './field-menu.js';
+import type { FieldMenuDeps } from './field-menu-deps.js';
 import type { MenuEntry, Submenu } from './menu-model.js';
 import { EXCLUDE_SUBMENU_ID, HIDDEN_SUBMENU_ID } from './submenu-ids.js';
 

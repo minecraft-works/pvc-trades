@@ -6,7 +6,6 @@
  * @module app/app
  */
 
-import type { BulkItem } from '../bulk/bulk-item.js';
 import type { CartDialogHandler } from '../cart/index.js';
 import type { DataLoaderHandler } from '../data-loader/index.js';
 import type { FavoritesUIHandler } from '../favorites/index.js';
@@ -38,18 +37,21 @@ export interface QuickSearch {
     readonly showHiddenShops: () => void;
 }
 
-/** The exchange rates dialog, see `createExchangeRates` (app/exchange-rates.ts) */
+/** A dialog of the exchange rates chunk: the Exchange rates or the Flips dialog */
+export type ExchangeDialog = 'rates' | 'flips';
+
+/** The Exchange rates and Flips dialogs, see `createExchangeRates` (app/exchange-rates.ts) */
 export interface ExchangeRates {
-    /** Load the dialog's code (once) without opening it */
+    /** Load the dialogs' code (once) without opening one */
     readonly load: () => Promise<unknown>;
-    /** Open the dialog (on the Rates tab unless told otherwise), loading its code first if needed */
-    readonly open: (tab?: 'rates' | 'flips') => Promise<void>;
+    /** Open one of the dialogs, loading their code first if needed */
+    readonly open: (dialog: ExchangeDialog) => Promise<void>;
 }
 
-/** The bulk buy planner, see `createBulkBuy` (app/bulk-buy.ts); its code loads on demand */
-export interface BulkBuy {
-    /** Open the planner for an item, loading the code first if needed */
-    readonly open: (item: BulkItem) => void;
+/** The bulk planner, see `createBulkTrade` (app/bulk-trade.ts); its code loads on demand */
+export interface BulkTrade {
+    /** Plan buying an item of the Buying field's results ("buy"), or selling one of the Paying field's ("pay"), loading the code first if needed */
+    readonly openFromSearch: (side: SearchSide) => void;
 }
 
 /** The trade details dialog, see `createTradeDetailsLoader` (app/trade-details-loader.ts) */
@@ -99,7 +101,7 @@ export interface App {
     readonly favoritesUI: FavoritesUIHandler;
     readonly shopMapDialog: ShopMap;
     readonly exchangeRates: ExchangeRates;
-    readonly bulkBuy: BulkBuy;
+    readonly bulk: BulkTrade;
     readonly tradeDetails: TradeDetails;
     readonly cart: CartDialogHandler;
     readonly navigation: Navigation;

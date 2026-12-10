@@ -9,7 +9,7 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { getItemFacts, withoutLeadingSize } from '../item-facts.js';
-import { getWorldId } from '../map/map-math.js';
+import { getWorldId } from '../map/worlds.js';
 import { getRealStock, isAdminShop } from '../search/shop-filter.js';
 import { highlightSegments } from '../search/text-match.js';
 import { getCostDisplayInfo } from '../trade-cost.js';
@@ -115,7 +115,7 @@ function getFactBadge(items: readonly (Item | undefined)[], kind: 'size' | 'rest
  * @param regex - Search highlight, if the query matched this cell
  * @returns The badge, or nothing without enchantments
  */
-function getEnchantBadge(enchantments: readonly TradeEnchantment[] | undefined, matched: readonly string[] | undefined, regex: RegExp | undefined): TemplateResult | typeof nothing {
+export function getEnchantBadge(enchantments: readonly TradeEnchantment[] | undefined, matched?: readonly string[], regex?: RegExp): TemplateResult | typeof nothing {
     if (!enchantments || enchantments.length === 0) { return nothing; }
     const isMatched = (enchantment: TradeEnchantment): boolean => matched?.includes(enchantment.id) === true;
     const ordered = [...enchantments.filter(enchantment => isMatched(enchantment)), ...enchantments.filter(enchantment => !isMatched(enchantment))];
@@ -193,8 +193,10 @@ export function buildTradeRowTemplate(result: FilterResult, view: TradeRowView):
     const { trade: t, matchResult, matchCost, displayName, displayAmount } = result;
     const { costAmt, costName, costTitle } = getCostDisplayInfo(t);
     const wantRegex = matchResult ? view.wantRegex : undefined;
-    const resultName = highlight(withoutLeadingSize(displayName, getItemFacts(t.resultItem).size), wantRegex);
-    const resultLabel = getResultLabel(t.resultLabel, displayName, wantRegex);
+    // A renamed item shows as its type with the seller's name (the label): dirt named "Diamond" is Dirt “Diamond”
+    const shownName = t.resultTypeName ?? displayName;
+    const resultName = highlight(withoutLeadingSize(shownName, getItemFacts(t.resultItem).size), wantRegex);
+    const resultLabel = getResultLabel(t.resultLabel, shownName, wantRegex);
     const giveRegex = matchCost ? view.giveRegex : undefined;
     const costDisplay = highlight(withoutLeadingSize(costName, getItemFacts(t.item1).size), giveRegex);
     const costItems = [t.item1, t.item2];
@@ -218,6 +220,6 @@ export function buildTradeRowTemplate(result: FilterResult, view: TradeRowView):
         <span class="col dev ${devClass}" role="gridcell" title="${dealTitle}">${devText}</span>
         <span class="col stock ${stockClass}" ?data-full=${full} role="gridcell" title=${stockTitle}>${realStock ?? '∞'}</span>
         <span class="col coord distance" role="gridcell" title="${getDistanceTitle(t)}">${Math.round(view.distance)}</span>
-        <button class="col add-to-cart-btn${view.inCartClass}" role="gridcell" data-trade-key="${view.tradeKey}" data-qty=${view.cartQuantity > 0 ? String(view.cartQuantity) : nothing} title="Add to cart (+ on a focused row); right-click removes one" aria-label="Add ${t.resultName} to cart" @click=${view.onCartClick} @contextmenu=${view.onCartContextMenu}><span class="row-glyph">+</span></button>
+        <button class="col add-to-cart-btn${view.inCartClass}" role="gridcell" data-trade-key="${view.tradeKey}" data-qty=${view.cartQuantity > 0 ? String(view.cartQuantity) : nothing} title="Add to cart (+ on a focused row); right-click removes one" aria-label="Add ${resultLabel.title} to cart" @click=${view.onCartClick} @contextmenu=${view.onCartContextMenu}><span class="row-glyph">+</span></button>
     `;
 }

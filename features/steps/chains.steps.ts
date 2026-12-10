@@ -1,5 +1,5 @@
 /**
- * Step definitions for the trade chains (Chains tab of the exchange rates dialog, ADR-045)
+ * Step definitions for the trade chains (Chains tab of the Flips dialog, ADR-047)
  */
 import { expect } from '@playwright/test';
 
@@ -49,9 +49,9 @@ Given('the app is loaded with a three-shop trade chain', async ({ page }) => {
     await page.waitForSelector('.trade-row', { state: 'visible', timeout: 5000 });
 });
 
-When('I open the Chains tab of the exchange rates dialog', async ({ page }) => {
-    await page.locator('#open-matrix').click();
-    await page.locator('.matrix-tab[data-tab="chains"]').click();
+When('I open the Chains tab of the Flips dialog', async ({ page }) => {
+    await page.getByRole('button', { name: 'Flips: buy low, sell high' }).click();
+    await page.locator('#flips-dialog').getByRole('tab', { name: 'Chains' }).click();
 });
 
 When('I search chains from {int} {string}', async ({ page }, amount: number, item: string) => {
@@ -67,15 +67,17 @@ Then('the chain search should finish with {string}', async ({ page }, text: stri
 
 Then('the chain should end with {string} for {string}, {string}', async ({ page }, end: string, profit: string, multiplier: string) => {
     const card = page.locator(SELECTOR_CHAIN_CARD).first();
-    await expect(card.locator('.flip-item')).toHaveText(end);
+    await expect(card.locator('.flip-meta')).toContainText(end);
     await expect(card.locator('.flip-profit')).toHaveText(profit);
     await expect(card.locator('.chain-multiplier')).toHaveText(multiplier);
 });
 
 Then('the chain should go through {string}', async ({ page }, visits: string) => {
-    const legs = page.locator(SELECTOR_CHAIN_CARD).first().locator('.chain-leg');
-    const shown = await legs.evaluateAll(rows => rows.map(row =>
-        `${row.querySelector('.flip-shop')?.textContent ?? ''} ${row.querySelector('.flip-leg-uses')?.textContent ?? ''}`));
+    const steps = page.locator(SELECTOR_CHAIN_CARD).first().locator('.flip-step');
+    const shown = await steps.evaluateAll(rows => rows.map((row) => {
+        const uses = /\d+/.exec(row.querySelector('.flip-step-trade')?.getAttribute('title') ?? '')?.[0] ?? '?';
+        return `${row.querySelector('.flip-shop')?.textContent ?? ''} ×${uses}`;
+    }));
     expect(shown.join(', ')).toBe(visits);
 });
 

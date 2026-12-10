@@ -1,28 +1,24 @@
-/* --- Flips tab of the exchange-rates dialog --- */
+/* --- Flips dialog (its frame and width: dialog.css, rates-dialog.css) --- */
 
-/* The flip alert: its switch, a line of explanation and the notifications button */
+/* The flip alert's bell (dialogs/flip-alert-toggle.ts) sits in the header,
+   before the ? and as large: an outline while off, filled in the accent while on */
 .flips-alert {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-    margin-bottom: 10px;
+    display: contents;
 }
 
-.flips-alert-toggle.active {
-    border-color: var(--color-accent);
+.flips-alert-toggle {
+    width: var(--dialog-control);
+    height: var(--dialog-control);
+}
+
+.flips-alert-toggle[aria-pressed="true"] {
     color: var(--color-accent);
 }
 
-.flips-alert-note {
-    flex: 1 1 12rem;
-    margin: 0;
-    font-size: 0.72rem;
-    line-height: 1.45;
-    color: var(--color-text-muted);
+.flips-alert-toggle[aria-pressed="true"] .icon {
+    fill: currentcolor;
 }
 
-.flips-intro,
 .flips-empty {
     margin: 0 0 10px;
     font-size: 0.75rem;
@@ -31,135 +27,159 @@
 
 .flip-list {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
+/* A card tells one trip: the profit and "+ Cart", then step 1 (the money →
+   the item, named as in the table) and step 2 (the item → more money), each
+   give → get with its shop after it, then the distance. Money is in one
+   unit per card (valuation/flip-story.ts). */
 .flip-card {
-    padding: 8px 10px;
-    font-size: 0.8rem;
+    padding: 10px 12px;
+    font-size: 0.85rem;
     background: var(--color-bg);
     border-radius: 6px;
 }
 
-.flip-head,
-.flip-foot {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 12px;
-}
-
+/* The profit never truncates: without room beside it, "+ Cart" takes its own line */
 .flip-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px 12px;
     margin-bottom: 8px;
 }
 
-.flip-item,
-.flip-profit,
-.flip-leg-rate,
-.flip-shop {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+.flip-gain {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
     white-space: nowrap;
 }
 
-.flip-item {
-    font-size: 0.85rem;
-    font-weight: 600;
-}
-
 .flip-profit {
-    max-width: 55%;
+    font-size: 1rem;
     font-weight: 700;
     color: var(--color-good-deal);
 }
 
-/* Both legs share one grid so verb, rate, uses and shop line up */
-.flip-legs {
+.flip-percent,
+.flip-meta,
+.flip-note {
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+}
+
+/* "×3": the same deal at three pairs of shops, shown once (valuation/flip-groups.ts) */
+.flip-count {
+    padding: 0 6px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+    background: var(--color-bg-tertiary);
+    border-radius: 999px;
+    cursor: help;
+}
+
+.flip-steps {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 38%);
-    align-items: baseline;
-    gap: 4px 10px;
-    padding: 6px 8px;
+    gap: 6px;
+    margin: 0;
+    padding: 8px 10px;
+    list-style: none;
     background: var(--color-bg-secondary);
     border-radius: 6px;
 }
 
-.flip-leg {
-    display: contents;
+.flip-step {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 2px 10px;
+    line-height: 1.4;
 }
 
-.flip-leg-verb {
-    font-size: 0.68rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+.flip-step-no {
+    display: inline-grid;
+    place-items: center;
+    width: 1.4rem;
+    height: 1.4rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--color-text-muted);
+    background: var(--color-bg-tertiary);
+    border-radius: 50%;
+}
+
+/* The step reads give → get (the shared .trade-* classes in dialog.css: the
+   get side stronger); the lot is in the trade's tooltip */
+.flip-step-trade {
+    cursor: help;
+}
+
+/* The item's label and enchantments read on after what you get, as in the table */
+.flip-step-text :is(.item-label, .item-enchants) {
+    margin-left: 0;
+}
+
+/* "at Shop" follows the trade, muted; without room on the line it wraps under it whole */
+.flip-step-shop {
+    display: inline-block;
+    max-width: 100%;
     color: var(--color-text-muted);
 }
 
-.flip-leg-uses {
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    text-align: right;
-    color: var(--color-accent);
-}
-
+/* Shop names are text links inside the sentence (WCAG 2.5.8 inline exception, ADR-036) */
 .flip-shop {
-    justify-self: end;
-    max-width: 100%;
     padding: 0;
-    font-size: 0.78rem;
-    text-align: right;
+    font: inherit;
+    text-align: start;
     background: none;
     border: none;
-    color: var(--color-text-muted);
+    color: var(--color-accent);
     text-decoration: underline dotted;
     text-underline-offset: 3px;
     cursor: pointer;
 }
 
 .flip-shop:hover {
-    color: var(--color-accent);
+    text-decoration-style: solid;
 }
 
-.flip-foot {
-    align-items: center;
-    margin-top: 8px;
-}
-
+.flip-note,
 .flip-meta {
-    font-size: 0.72rem;
-    color: var(--color-text-muted);
+    margin: 6px 0 0;
 }
 
+/* "+ Cart" is a .dialog-button (dialog.css): its size follows the pointer */
 .flip-add {
     flex-shrink: 0;
-    min-height: 26px;
-    padding: 0 10px;
-    font-size: 0.75rem;
-    font-weight: 500;
-    border: 1px solid var(--color-border);
-    border-radius: var(--border-radius);
-    background: transparent;
-    color: var(--color-text);
-    cursor: pointer;
-}
-
-.flip-add:hover:not(:disabled) {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
+    margin-left: auto;
 }
 
 .flip-add:disabled {
     border-color: transparent;
     color: var(--color-good-deal);
+    opacity: 1;
     cursor: default;
 }
 
-/* --- Chains tab: what the player has, the search's progress, the chains (ADR-045) --- */
+
+/* --- Chains tab: what the player has, the search's progress, the chains (ADR-047) --- */
+
+/* Holds the Round trips and Chains panels, as the help's content does: they slide between the tabs */
+.flips-content {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
 
 .chains-form {
     display: grid;
@@ -172,6 +192,12 @@
 
 .chains-amount {
     appearance: textfield;
+}
+
+.chains-intro {
+    margin: 0 0 10px;
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
 }
 
 .chains-status {
@@ -194,47 +220,9 @@
     flex-shrink: 0;
 }
 
-/* Like the legs of a flip: step, swap, gain so far, uses and shop line up across the legs */
-.chain-legs {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto minmax(0, 28%);
-    align-items: baseline;
-    gap: 4px 10px;
-    padding: 6px 8px;
-    background: var(--color-bg-secondary);
-    border-radius: 6px;
-}
-
-.chain-leg {
-    display: contents;
-}
-
-.chain-leg-step {
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    color: var(--color-text-muted);
-}
-
-.chain-leg-swap {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-/* The gain in diamonds, then a badge with the multiple of the start */
-.chain-profit {
-    display: flex;
-    flex-shrink: 0;
-    align-items: baseline;
-    gap: 8px;
-}
-
-.chain-profit .flip-profit {
-    max-width: none;
-}
-
-.chain-multiplier {
+/* The gain's multiple of the start, as a badge after the profit (×109) */
+.chain-multiplier,
+.chain-gain {
     padding: 1px 6px;
     font-size: 0.72rem;
     font-weight: 600;
@@ -244,31 +232,14 @@
     border-radius: 999px;
 }
 
-/* The running multiplier: the header's badge, smaller, so it reads apart from the uses (×6) */
-.chain-gain:not(:empty) {
-    justify-self: end;
+/* The same multiple so far, after a step that ends in a currency */
+.chain-gain {
     padding: 0 5px;
     font-size: 0.68rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    color: var(--color-good-deal);
-    background: color-mix(in srgb, var(--color-good-deal) 15%, transparent);
-    border-radius: 999px;
+    white-space: nowrap;
 }
 
-.chain-gain--down:not(:empty) {
+.chain-gain--down {
     color: var(--color-bad-deal);
     background: color-mix(in srgb, var(--color-bad-deal) 15%, transparent);
-}
-
-/* Long swaps and leftovers are cut short, not widening the cards */
-.chain-list {
-    grid-template-columns: minmax(0, 1fr);
-}
-
-.chain-card .flip-meta {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }

@@ -6,7 +6,7 @@
     <!-- The map server only serves tiles to requests without a foreign Referer -->
     <meta name="referrer" content="no-referrer">
     <!-- Keep the hosts in sync with config.json and src/map/players.ts (csp.test.ts checks them) -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://pvc-players.minecraft-works.workers.dev https://pvc-shops.minecraft-works.workers.dev https://pvc-history.minecraft-works.workers.dev https://pvc-telemetry.minecraft-works.workers.dev; img-src 'self' data: https://web.peacefulvanilla.club; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; require-trusted-types-for 'script'; trusted-types lit-html default service-worker shop-data-worker;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://pvc-players.minecraft-works.workers.dev https://pvc-shops.minecraft-works.workers.dev https://pvc-history.minecraft-works.workers.dev https://pvc-telemetry.minecraft-works.workers.dev https://pvc-sync.minecraft-works.workers.dev wss://pvc-sync.minecraft-works.workers.dev; img-src 'self' data: https://web.peacefulvanilla.club; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; require-trusted-types-for 'script'; trusted-types lit-html default service-worker shop-data-worker;">
     <meta name="color-scheme" content="dark">
     <meta name="theme-color" content="#1f1b1a">
     <meta name="description" content="Search, compare and plan shopping routes for thousands of PeacefulVanilla Minecraft shop trades.">
@@ -30,19 +30,27 @@
             <div class="search-input-wrapper">
                 <label for="searchWant" class="visually-hidden">Search for items to buy</label>
                 <input type="text" id="searchWant" placeholder="Buying..." autofocus aria-keyshortcuts="/ Control+F Alt+ArrowDown" title="Click or Alt+↓: categories, shops and filters · Tab: go to Paying · Esc: clear · ↓: suggestions or results · / or Ctrl+F: jump here · Alt+1…4: filters">
+                <button id="bulk-search-want" type="button" class="field-bulk-btn hidden" title="Buy a bulk amount"><svg class="field-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l5.5 2.75L8 8 2.5 5.25zM2.5 8L8 10.75 13.5 8M2.5 10.75L8 13.5l5.5-2.75"/></svg></button>
                 <button id="clear-search-want" type="button" class="clear-search-btn hidden" title="Clear search" aria-label="Clear buying search"><svg class="field-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
             </div>
             <button id="swap-search" type="button" title="Swap search terms and categories" aria-label="Swap search terms and categories"><span data-icon="swap"></span></button>
             <div class="search-input-wrapper">
                 <label for="searchGive" class="visually-hidden">Search by cost item</label>
                 <input type="text" id="searchGive" placeholder="Paying..." aria-keyshortcuts="Alt+ArrowDown" title="Click or Alt+↓: categories · Esc: clear · ↓: suggestions or results · Quote a name (&quot;emerald&quot;) for an exact match">
+                <button id="bulk-search-give" type="button" class="field-bulk-btn hidden" title="Sell a bulk amount"><svg class="field-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l5.5 2.75L8 8 2.5 5.25zM2.5 8L8 10.75 13.5 8M2.5 10.75L8 13.5l5.5-2.75"/></svg></button>
                 <button id="clear-search-give" type="button" class="clear-search-btn hidden" title="Clear search" aria-label="Clear paying search"><svg class="field-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
             </div>
         </div>
         <div class="search-actions">
-            <button id="open-results-map" type="button" title="Map of these results: their shops, coloured by price" aria-label="Map of these results"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4l4-1.5 5 2 4-1.5v9l-4 1.5-5-2-4 1.5zM5.5 2.5v9M10.5 4.5v9"/></svg></button>
             <button id="open-help" type="button" title="Help (?): what the columns and symbols mean, search and keys" aria-label="Open help"><span data-icon="help"></span></button>
-            <button id="open-matrix" type="button" title="Exchange rates and flips" aria-label="Open exchange rates and flips"><span data-icon="trend"></span></button>
+            <span class="search-actions-divider" aria-hidden="true"></span>
+            <button id="open-results-map" type="button" title="Map of these results: their shops, coloured by price" aria-label="Map of these results"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4l4-1.5 5 2 4-1.5v9l-4 1.5-5-2-4 1.5zM5.5 2.5v9M10.5 4.5v9"/></svg></button>
+            <button id="open-rates" type="button" title="Exchange rates: every currency in one unit" aria-label="Exchange rates"><span data-icon="scale"></span></button>
+            <button id="open-flips" type="button" title="Flips: buy low, sell high" aria-label="Flips: buy low, sell high"><span data-icon="trend"></span></button>
+            <!-- Groups: help, exploring the market, your own data (the cart stays last) -->
+            <span class="search-actions-divider" aria-hidden="true"></span>
+            <!-- Disabled until the config says there is a sync server (removed when there is none), so the buttons don't shift -->
+            <button id="open-sync" type="button" disabled title="Sync: your cart, route, watchlist and hidden shops on all your devices and in the game mod" aria-label="Sync devices"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 12.5a3 3 0 0 1-.3-6A4 4 0 0 1 11.9 5.6 3.5 3.5 0 0 1 11.5 12.5z"/></svg></button>
             <button id="open-watchlist" type="button" title="Watchlist: price drop alerts for the items you watch" aria-label="Open watchlist">
                 <span data-icon="star"></span><span id="favorites-badge" class="favorites-badge hidden"></span>
             </button>
@@ -65,9 +73,9 @@
         <p id="results-status" class="visually-hidden" role="status"></p>
     </main>
 
-    <dialog id="matrix-dialog" class="app-dialog" aria-labelledby="matrix-title">
-        <div id="matrix-container"></div>
-    </dialog>
+    <!-- Header and body drawn on opening: dialogs/rates-flips-dialogs.ts -->
+    <dialog id="rates-dialog" class="app-dialog app-dialog--tall" aria-labelledby="rates-title"></dialog>
+    <dialog id="flips-dialog" class="app-dialog app-dialog--tall" aria-labelledby="flips-title"></dialog>
 
     <dialog id="map-dialog">
         <div id="map-container"></div>
@@ -95,29 +103,31 @@
         <button id="close-nav" aria-label="Stop navigation">&times;</button>
     </dialog>
 
-    <dialog id="cart-dialog" class="app-dialog" aria-labelledby="cart-title">
+    <dialog id="cart-dialog" class="app-dialog app-dialog--tall" aria-labelledby="cart-title">
         <header class="dialog-header">
-            <h2 id="cart-title" class="dialog-title">Shopping Cart</h2>
-            <button id="share-cart" type="button" class="dialog-button share-cart-btn" title="Share this cart as a link" aria-label="Share cart"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5l3-3M7.5 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M8.5 11.5l-1 1A2.5 2.5 0 0 1 4 9l1-1"/></svg>Share</button>
+            <h2 id="cart-title" class="dialog-title">Shopping</h2>
+            <div class="dialog-tabs cart-tabs" role="tablist" aria-label="Cart view">
+                <button id="tab-cart" type="button" class="dialog-tab cart-tab active" data-tab="cart" role="tab" aria-selected="true" aria-controls="tab-content-cart">Cart</button>
+                <button id="tab-navigate" type="button" class="dialog-tab cart-tab" data-tab="navigate" role="tab" aria-selected="false" aria-controls="tab-content-navigate" tabindex="-1">Route</button>
+            </div>
+            <button id="share-cart" type="button" class="dialog-button share-cart-btn" title="Share this cart as a link" aria-label="Share cart"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5l3-3M7.5 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M8.5 11.5l-1 1A2.5 2.5 0 0 1 4 9l1-1"/></svg><span class="share-cart-label">Share</span></button>
             <button id="close-cart" type="button" class="dialog-close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
         </header>
         <input id="share-cart-url" class="dialog-input share-cart-url" type="text" readonly hidden aria-label="Cart link, copy it to share">
-        <div class="dialog-tabs cart-tabs" role="tablist" aria-label="Cart view">
-            <button id="tab-cart" type="button" class="dialog-tab cart-tab active" data-tab="cart" role="tab" aria-selected="true" aria-controls="tab-content-cart">Cart</button>
-            <button id="tab-navigate" type="button" class="dialog-tab cart-tab" data-tab="navigate" role="tab" aria-selected="false" aria-controls="tab-content-navigate" tabindex="-1">Route</button>
-        </div>
         <div class="dialog-body cart-content" tabindex="-1" autofocus>
             <div id="tab-content-cart" class="tab-content active" role="tabpanel" aria-labelledby="tab-cart">
-                <div id="cart-items" class="dialog-rows cart-items"></div>
-                <div class="cart-lists">
-                    <section class="cart-list-section">
-                        <h3 class="dialog-section-title">Items</h3>
-                        <ul id="cart-gains"></ul>
-                    </section>
-                    <section class="cart-list-section">
-                        <h3 class="dialog-section-title">Total cost</h3>
-                        <ul id="cart-costs"></ul>
-                    </section>
+                <div class="cart-sheet">
+                    <div id="cart-items" class="dialog-rows cart-items"></div>
+                    <div class="cart-lists">
+                        <section class="cart-list-section cart-list-items">
+                            <h3 class="dialog-section-title">Items</h3>
+                            <ul id="cart-gains"></ul>
+                        </section>
+                        <section class="cart-list-section cart-list-costs">
+                            <h3 class="dialog-section-title">Total cost</h3>
+                            <ul id="cart-costs"></ul>
+                        </section>
+                    </div>
                 </div>
             </div>
 
@@ -131,27 +141,28 @@
                         <h3 class="dialog-section-title">Route</h3>
                         <div class="route-copy" role="group" aria-label="Copy the stops not yet complete">
                             <span class="route-copy-label" aria-hidden="true">Copy</span>
-                            <button id="copy-route-chat" type="button" class="dialog-button route-copy-btn" data-copy-route="chat" title="Copy the open stops as one chat message" aria-label="Copy route for chat" disabled><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3h11v7.5h-6l-3 2.5v-2.5h-2z"/></svg>Chat</button>
-                            <button id="copy-route-coordinates" type="button" class="dialog-button route-copy-btn" data-copy-route="coordinates" title="Copy the coordinates of the open stops, one per line" aria-label="Copy route coordinates" disabled><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.5s4.5-4 4.5-8a4.5 4.5 0 0 0-9 0c0 4 4.5 8 4.5 8zM8 6.5h.01"/></svg>Coordinates</button>
+                            <button id="copy-route-chat" type="button" class="dialog-button" data-copy-route="chat" title="Copy the open stops as one chat message" aria-label="Copy route for chat" disabled><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3h11v7.5h-6l-3 2.5v-2.5h-2z"/></svg>Chat</button>
+                            <button id="copy-route-coordinates" type="button" class="dialog-button" data-copy-route="coordinates" title="Copy the coordinates of the open stops, one per line" aria-label="Copy route coordinates" disabled><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.5s4.5-4 4.5-8a4.5 4.5 0 0 0-9 0c0 4 4.5 8 4.5 8zM8 6.5h.01"/></svg>Coordinates</button>
                         </div>
                     </div>
                     <div id="route-order" class="route-order" role="status" hidden></div>
-                    <div id="nav-timeline" class="route-timeline"></div>
+                    <div id="nav-timeline" class="dialog-rows route-timeline"></div>
                     <p id="nav-distance" class="route-distance"></p>
                 </section>
             </div>
         </div>
         <div class="dialog-footer cart-footer">
             <button id="clear-cart" type="button" class="dialog-button dialog-button--danger clear-cart-btn hidden">Clear Cart</button>
-            <button id="start-navigation" type="button" class="dialog-button dialog-button--primary start-nav-btn hidden">Start Navigation</button>
+            <button id="start-navigation" type="button" class="dialog-button dialog-button--primary hidden">Start Navigation</button>
         </div>
     </dialog>
 
     <dialog id="cart-import-dialog" class="app-dialog" aria-labelledby="cart-import-title">
         <header class="dialog-header">
-            <h2 id="cart-import-title" class="dialog-title">Shared Cart</h2>
+            <h2 id="cart-import-title" class="dialog-title">Shared Cart<span id="cart-import-summary" class="dialog-subtitle"></span></h2>
         </header>
         <div id="cart-import-content" class="dialog-body cart-import-content"></div>
+        <div id="cart-import-actions" class="dialog-footer cart-import-actions"></div>
     </dialog>
 
     <dialog id="trade-details-dialog" class="app-dialog" aria-labelledby="trade-details-title">
@@ -162,7 +173,7 @@
         <div id="trade-details-content" class="dialog-body trade-details-content" tabindex="-1" autofocus></div>
     </dialog>
 
-    <dialog id="favorites-dialog" class="app-dialog" aria-labelledby="favorites-title">
+    <dialog id="favorites-dialog" class="app-dialog app-dialog--tall" aria-labelledby="favorites-title">
         <header class="dialog-header">
             <h2 id="favorites-title" class="dialog-title">Watchlist</h2>
             <button id="close-favorites" type="button" class="dialog-close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
@@ -177,13 +188,25 @@
         <div id="favorites-alerts-bar" class="dialog-footer favorites-alerts-bar hidden"></div>
     </dialog>
 
-    <dialog id="help-dialog" class="app-dialog" aria-labelledby="help-title">
+    <dialog id="help-dialog" class="app-dialog app-dialog--tall" aria-labelledby="help-title">
         <header class="dialog-header">
             <h2 id="help-title" class="dialog-title">Help</h2>
+            <!-- Its tabs: dialogs/help-dialog.ts -->
+            <div id="help-tabs" class="dialog-tabs" role="tablist" aria-label="Help topics"></div>
             <button id="close-help" type="button" class="dialog-close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
         </header>
-        <!-- Tabs and their panels: dialogs/help-dialog.ts -->
+        <!-- The tabs' panels: dialogs/help-dialog.ts -->
         <div id="help-content" class="help-content"></div>
+    </dialog>
+
+    <dialog id="sync-dialog" class="app-dialog sync-dialog" aria-labelledby="sync-title">
+        <header class="dialog-header">
+            <h2 id="sync-title" class="dialog-title">Sync devices</h2>
+            <button id="close-sync" type="button" class="dialog-close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+        </header>
+        <!-- Drawn on opening: sync/sync-dialog.ts -->
+        <div id="sync-content" class="dialog-body sync-content" tabindex="-1" autofocus></div>
+        <div id="sync-actions" class="dialog-footer sync-actions"></div>
     </dialog>
 
     <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>

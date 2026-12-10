@@ -18,7 +18,7 @@ Feature: Flip alert
     When a flip in "Coal" worth 12 Emerald appears
     Then I see the flip alert "🔔 Top 3 flips changed. New: Coal +12 Emerald. Gone: Copper ingot +6 Emerald"
     When I click "Show" on the flip alert
-    Then the Flips tab shows 4 flips
+    Then the Flips dialog shows 4 flips
 
   @flip-alerts
   Scenario: A flip that leaves the top 3 alerts
@@ -46,27 +46,53 @@ Feature: Flip alert
     Then no flip alert is shown
 
   @flip-alerts
+  Scenario: The same flip at another pair of shops counts once and stays quiet
+    Given the flip alert is on
+    And I open the trade viewer
+    And the flip alert has recorded the best flips
+    When the flip in "Iron ingot" worth 10 Emerald opens at another pair of shops too
+    Then no flip alert is shown
+    When I open the Flips dialog
+    Then the Flips dialog shows 3 flips
+
+  @flip-alerts
   Scenario: Nothing alerts until the alert is turned on
     Given I open the trade viewer
     When the shop data changes with a new flip in "Coal" worth 12 Emerald
     Then no flip alert is shown
     And the flips were not checked
 
-  @flip-alerts
-  Scenario: Turn the flip alert on in the Flips tab
-    Given I open the trade viewer
-    When I open the Flips tab of the exchange rates dialog
-    And I turn on the flip alert
-    And I close the exchange rates dialog
+  @flip-alerts @notifications
+  Scenario: Turn the flip alert on with the bell in the Flips dialog's header
+    Given the browser can show notifications
+    And I open the trade viewer
+    When I open the Flips dialog
+    Then the flip alert bell is off
+    When I turn on the flip alert
+    Then I should see the message "Flip alert on: shown in this page when a flip enters or leaves the top 3."
+    And the flip alert bell says "Alerts on — in this page only"
+    When I close the Flips dialog
     And a flip in "Coal" worth 12 Emerald appears
     Then I see the flip alert "🔔 Top 3 flips changed. New: Coal +12 Emerald. Gone: Copper ingot +6 Emerald"
 
   @flip-alerts
-  Scenario: A flip alert turned on in an earlier visit shows as on
+  Scenario: A flip alert turned on in an earlier visit shows as on, and the bell turns it off
     Given the flip alert is on
     And I open the trade viewer
-    When I open the Flips tab of the exchange rates dialog
-    Then the flip alert switch is on
+    When I open the Flips dialog
+    Then the flip alert bell is on
+    When I turn off the flip alert
+    Then the flip alert bell is off
+    And the flip alert is off for the next visit
+
+  @flip-alerts @notifications
+  Scenario: Turning the flip alert on offers system notifications
+    Given the browser can show notifications
+    And I open the trade viewer
+    When I open the Flips dialog
+    And I turn on the flip alert
+    And I click "Enable notifications" on the message
+    Then the flip alert bell says "Alerts on — system notification with sound"
 
   @flip-alerts @notifications
   Scenario: An alert in the tab in front also shows a system notification and plays a sound
@@ -76,7 +102,7 @@ Feature: Flip alert
     And I open the trade viewer
     And the flip alert has recorded the best flips
     When a flip in "Coal" worth 12 Emerald appears
-    Then a system notification "Top 3 flips changed" opens the Flips tab
+    Then a system notification "Top 3 flips changed" opens the Flips dialog
     And the alert sound played once
 
   @flip-alerts @notifications
@@ -88,13 +114,13 @@ Feature: Flip alert
     And the flip alert has recorded the best flips
     When the tab goes to the background
     And a flip in "Coal" worth 12 Emerald appears
-    Then a system notification "Top 3 flips changed" opens the Flips tab
+    Then a system notification "Top 3 flips changed" opens the Flips dialog
 
   @flip-alerts @notifications
-  Scenario: Clicking a flip notification in another window opens the Flips tab
+  Scenario: Clicking a flip notification in another window opens the Flips dialog
     Given the flip alert is on
     And I open the trade viewer
     And the flip alert has recorded the best flips
-    When the service worker asks to open the Flips tab
-    Then the Flips tab shows 3 flips
+    When the service worker asks to open the Flips dialog
+    Then the Flips dialog shows 3 flips
     And the Buying search is empty

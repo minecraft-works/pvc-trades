@@ -8,41 +8,48 @@
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
+/** Words that differ by pointer: what a mouse does, and what a finger does on a touch screen */
+export interface ByPointer {
+    readonly mouse: string;
+    readonly touch: string;
+}
+
+/** Text that reads the same for every pointer, or differs by pointer */
+export type HelpText = string | ByPointer;
+
 /** One thing the help explains: a symbol, control, search or key, and what it means */
 export interface HelpItem {
     /** The symbol, drawn as it appears in the app */
-    readonly sample: TemplateResult | string;
+    readonly sample: TemplateResult | HelpText;
     /** Read by screen readers instead of the sample, for samples that are icons, colours or symbols */
     readonly name?: string;
     /** What it means, in a few words */
     readonly caption: string;
-    /** The longer story: a tooltip, and read by screen readers after the caption */
-    readonly more?: string;
-    /** In the sample row: the column header above the cell */
+    /** The longer story: shown under the row when it is tapped, and (the mouse's words) its tooltip */
+    readonly more?: HelpText;
+    /** In the sample row: the column header, a muted line under the caption */
     readonly heading?: string;
-    /** In the sample row: a number column, aligned to the end like in the table */
-    readonly numeric?: boolean;
+    /** Only a mouse or keyboard can do it (Ctrl-click): left out on a touch screen */
+    readonly mouseOnly?: boolean;
 }
 
-/**
- * How a group is drawn: `row` the annotated sample row, `chips` a grid of
- * sample and caption, `actions` a single line ("Click: map · Right-click: menu")
- */
-export type HelpLayout = 'row' | 'chips' | 'actions';
-
-/** A group of items in a tab */
+/** A group of items in a tab: a heading over a list of rows */
 export interface HelpGroup {
-    /** Its heading; without one it goes on from the group before */
-    readonly title?: string;
-    readonly layout: HelpLayout;
+    readonly title: HelpText;
     readonly items: readonly HelpItem[];
+    /**
+     * `row`: its items are the columns of a trade row. On a desktop it is drawn as that row, across the panel, with
+     * the table's column headers over it and each caption under its cell; on a touch screen as a list like the rest
+     */
+    readonly layout?: 'row';
 }
 
 /** A tab of the help */
 export interface HelpTab {
     readonly id: string;
     readonly label: string;
-    readonly groups: readonly HelpGroup[];
+    /** Its groups in two columns on a wide screen, one after the other on a phone */
+    readonly columns: readonly (readonly HelpGroup[])[];
     /** One short line at the bottom, e.g. where to find more */
     readonly note?: string;
 }
@@ -146,4 +153,31 @@ export function menuEntry(label: string, submenu = false): TemplateResult {
  */
 export function muted(content: TemplateResult | string): TemplateResult {
     return html`<span class="help-icon">${content}</span>`;
+}
+
+/**
+ * Whether a sample or text differs by pointer
+ * @param value - Sample or text
+ * @returns Whether it has mouse and touch words
+ */
+export function isByPointer(value: TemplateResult | HelpText): value is ByPointer {
+    return typeof value === 'object' && 'mouse' in value;
+}
+
+/**
+ * Text for the pointer in hand: with a mouse the mouse's words, on a touch screen (pointer: coarse) the finger's
+ * @param text - Help text
+ * @returns The text, or both in spans that CSS shows by pointer
+ */
+export function pointerText(text: HelpText): TemplateResult | string {
+    return isByPointer(text) ? html`<span class="help-mouse">${text.mouse}</span><span class="help-touch">${text.touch}</span>` : text;
+}
+
+/**
+ * The mouse's words, for a tooltip (a touch screen shows none)
+ * @param text - Help text
+ * @returns The text
+ */
+export function mouseText(text: HelpText): string {
+    return isByPointer(text) ? text.mouse : text;
 }

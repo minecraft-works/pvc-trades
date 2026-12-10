@@ -161,7 +161,7 @@ When('I remove one item from the cart', async ({ page }) => {
         await page.locator('#open-cart').click();
         await page.waitForSelector('#cart-dialog', { state: 'visible' });
     }
-    const removeButton = page.locator('.cart-item .qty-btn').filter({ hasText: '−' }).first();
+    const removeButton = page.locator('.cart-item .qty-minus').first();
     await removeButton.click();
 });
 
@@ -180,14 +180,14 @@ When('I add a 3rd item closer to the start', async ({ page }) => {
 When('I remove the middle item', async ({ page }) => {
     await page.locator('#open-cart').click();
     await page.waitForSelector('#cart-dialog', { state: 'visible' });
-    const removeButton = page.locator('.cart-item .qty-btn').filter({ hasText: '−' }).nth(1);
+    const removeButton = page.locator('.cart-item .qty-minus').nth(1);
     await removeButton.click();
 });
 
 When('I decrease one item\'s quantity to zero', async ({ page }) => {
     await page.locator('#open-cart').click();
     await page.waitForSelector('#cart-dialog', { state: 'visible' });
-    const minusButton = page.locator('.cart-item .qty-btn').filter({ hasText: '−' }).first();
+    const minusButton = page.locator('.cart-item .qty-minus').first();
     await minusButton.click();
 });
 
@@ -250,7 +250,8 @@ Then('the completed stop should show a checkmark', async ({ page }) => {
     // The completed class is on the parent stop element as timeline-status-completed
     const completedDot = page.locator('.timeline-status-completed .timeline-dot');
     await expect(completedDot).toBeVisible();
-    await expect(completedDot).toContainText('✓');
+    await expect(completedDot).toHaveAttribute('aria-label', 'Mark incomplete');
+    await expect(completedDot.locator('svg')).toBeVisible();
 });
 
 Then('it should have completed styling', async ({ page }) => {

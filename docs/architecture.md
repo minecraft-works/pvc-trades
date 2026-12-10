@@ -12,6 +12,7 @@ GitHub Pages (static: index.html, JS, CSS, sw.js, public/*.json, icons, manifest
 Browser ├── shop data ─► pvc-shops Worker ──► map server /shops/data.json + mapper admin shops (60 s refresh while visible, ETag/304)
         ├── players ───► pvc-players Worker ► map server /maps/tiles/players.json (SSE /stream while a map or Nearby from me is open, polling fallback)
         ├── history ───► pvc-history Worker ► D1 (written hourly by GitHub Actions) (trade details, row trend arrows, new trades; optional)
+        ├── sync ──────► pvc-sync Worker ───► a Durable Object per account (WebSocket while sync is on; the game mod connects too; optional)
         ├── reports ───► pvc-telemetry Worker ► Workers Analytics Engine            (one beacon per sampled view, optional)
         └── tiles ─────► map server /maps/tiles/minecraft_{world}/{zoom}/{x}_{z}.png (<img>, no referrer)
 ```
@@ -35,8 +36,9 @@ functions that wire the DOM. Handlers share one `App` object
 (`app/app.ts`) whose getters return the handlers; a handler only uses another
 one lazily, inside a callback, since it may be created later.
 
-Before anything else, `setupTelemetry()` installs the error buffer and
-`setupShare()` takes a cart link out of the address (below).
+Before anything else, `setupTelemetry()` installs the error buffer,
+`setupShare()` takes a cart link out of the address (below) and `setupSync()`
+takes a pairing link out of it (Device sync).
 
 ## Startup and data flow
 
@@ -55,7 +57,10 @@ Before anything else, `setupTelemetry()` installs the error buffer and
    `data-loader/shop-fetch.ts`).
 3. **Worker pipeline** (ADR-032). The response body goes to a module worker
    (`data-loader/shop-data.worker.ts`, started when the loader is created).
-   `shop-pipeline.ts` parses and validates the payload, turns each recipe into
+   `shop-pipeline.ts` parses and validates the payload, merges the trades a
+   shop lists more than once into one (`mergeIdenticalRecipes()`,
+   `identical-trades.ts`, ADR-045: highest stock, only items the feed fully
+   describes), turns each recipe into
    a `Trade` (`processTrade()`, `library.ts`), marks the trades of a shop
    whose chest is full (`isChestFull()`, `chest-space.ts`, ADR-038), computes its key
    (`getTradeKey()`), builds the valuation and every trade's deviation. The
@@ -90,11 +95,14 @@ Before anything else, `setupTelemetry()` installs the error buffer and
    **independent shops** (clustered by distance and owner).
    On the page, `createDeviationLookup()` (`search/deviation.ts`) only looks
    up the worker's deviations, and the data loader keeps the posted price
-   tables; the exchange rates dialog and the bulk buy planner (lazy chunks)
+   tables; the exchange rates dialog and the bulk planner (lazy chunks)
    rebuild the currency graph from them with `restoreValuation()`
    (`valuation/valuation-model.ts`, once per data load:
    `app/restored-valuation.ts`) when they open. So the price graph, the
-   calculator and the currency graph never load in the initial bundle.
+   calculator and the currency graph never load in the initial bundle. The
+   exchange rates dialog is itself a calculator: `calculateEquivalents()`
+   (`valuation/rate-calculator.ts`) turns an amount of one currency into
+   every other, on the Buying or the Selling side of the graph.
 5. **First render.** `search-sort` filters and sorts, and `trade-renderer` renders
    the rows into the virtual list (ADR-007; an ARIA grid with
    `aria-rowcount`/`aria-rowindex`, the header is row 1). The search callback
@@ -151,8 +159,10 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   cannot be found by enchantment.
 - The search scope (lenses, biomes, shop/owner, trade filters and the price change, ADR-023) is
   chosen from each field's menu (`quick-search/`: `menu-model.ts` is the pure
-  model, `menu-list.ts` and `menu-keys.ts` the DOM and keys,
-  `autocomplete.ts` the combobox, `field-menu.ts` the offers), shown as pills
+  model, `menu-listbox.ts`, `menu-list.ts`, `menu-view.ts` and `menu-keys.ts`
+  the DOM, open list and keys, `menu-accept.ts` what a pick does,
+  `autocomplete.ts` the combobox, `field-menu.ts` the offers, built from
+  sections: `filter-menu.ts`, `biome-menu.ts`, `shop-menu.ts`), shown as pills
   (`scope-pills.ts`) and held by `searchScopeStore`. Lenses and biomes match
   on item IDs (`search/lenses.ts`, `search/biomes.ts`; the biome item rules
   are a lazy chunk) and intersect (`createItemScopeMatcher`); the whole
@@ -209,14 +219,31 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   that search the item by its exact name in the Buying or Paying field, disabled
   when that search would find nothing
   (`wiki-link.ts`, `quickSearch.searchItem`). The trade details dialog links
-  a shulker box's contents to the wiki the same way. Under the sold item the
-  menu offers **Buy in bulk…** (ADR-041): the lazy `bulk-dialog` chunk asks how
-  many (items, stacks, shulker boxes), and the pure planner
-  (`bulk/bulk-plan.ts`) fills the need from the tradable offers, cheapest per
-  unit in one reference currency (`bulk/bulk-rates.ts`, converted at the
-  exchange rates restored by `app/restored-valuation.ts`), in whole purchases
-  within stock. **Add all to cart** sets the cart quantities for the Route tab.
-  The planner takes a list of needs, so a material list can use it too.
+  a shulker box's contents to the wiki the same way.
+- **Buy and sell in bulk** (ADR-041): each search field has a bulk button
+  before its ✕ (in `index.html`), shown while the field's text has results
+  (`updateBulkButtons()` in `app/search-setup.ts`, from the result count
+  alone, so typing costs nothing). Its click loads the lazy
+  `bulk-trade-dialog` chunk (`app/bulk-trade.ts`), which tells the items of
+  the field's current results apart (`bulk/bulk-variants.ts`, pure: the sold
+  items for Buying, the cost items the query names for Paying) and opens the
+  dialog on the best match, with chips to pick another. It asks how many (a
+  stepper, in items, stacks or shulker boxes). **Buy in bulk**: the pure
+  planner (`bulk/bulk-plan.ts`) fills the need from the tradable offers paid
+  in currency (core currencies and the currency lenses; goods only when
+  nothing else sells the item), cheapest per unit in one reference currency
+  (`bulk/bulk-rates.ts`, converted at the exchange rates restored by
+  `app/restored-valuation.ts`), in whole purchases within stock. **Sell in
+  bulk**: `bulk/bulk-sell.ts` (pure) sells the amount to the trades that take
+  the item and pay in the chosen payout currency ("Get paid in" chips: the
+  currencies its buyers pay in, most buyers first, or "Any currency" at the
+  exchange rates), best paying per unit first, in whole trades
+  within what each shop can pay (`bulk/bulk-piles.ts`: its stock, and its
+  pile of what it pays with), and says what no buyer takes. The dialog lists
+  one row per shop (its name opens the shop map) with the texts of
+  `bulk/bulk-summary.ts` and `bulk/bulk-sell-summary.ts`; **Add to cart** in
+  its footer sets the cart quantities for the Route tab.
+  The buy planner takes a list of needs, so a material list can use it too.
 
 ## Cart, route and navigation
 
@@ -229,6 +256,14 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   characters (`MINECRAFT_CHAT_MAX_LENGTH`), with "+N more" for stops that do
   not fit; Coordinates lists every stop with its other-world equivalent. The
   buttons are disabled while no stop is open.
+- **Removing lines** can be undone: a line's remove button (a bin, set apart
+  from the quantity buttons) and Clear Cart go through the lazy
+  `cart/cart-undo.ts` (`useCartUndo()` in `cart/cart-actions.ts`; prefetched
+  when the cart opens). It snapshots the cart and route progress before and
+  after the removal and shows a toast whose **Undo** puts back exactly the
+  removed lines, with their quantities, places and collected stops
+  (`cart/cart-restore.ts`, pure). A line taken down to 0 with − stays
+  (greyed) until the dialog closes.
 - **Share links** (ADR-031): the Share button puts the cart in a
   `#cart=1z.<base64url deflate-raw JSON>` fragment (`1j.` without
   `CompressionStream`). Opening one always asks first: the import dialog
@@ -236,13 +271,18 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   changed prices and lists trades no longer sold. Limits are in
   `cart/share-limits.ts`.
 - **Cheaper cart** (ADR-041 section 6): when the cart dialog opens, the lazy
-  `cheaper-cart` chunk (`app/cheaper-cart.ts`, `cart/cheaper-cart-notice.ts`)
+  `cart-lazy` chunk (`app/cheaper-cart.ts`, `cart/cheaper-cart-notice.ts`)
   turns the cart into needs per item and plans them all with the bulk buy
   planner (`bulk/cheaper-cart.ts`, pure), cheapest in the currency the cart
-  pays in. A one-line notice at the top of the Cart tab says what a cheaper
-  cart saves, or that trades of the cart can no longer be made in full
-  (looked up by key in the current data); **Review** lists the swaps per
-  item with **Use**, **Use cheaper cart** makes them all, and the toast's
+  pays in, with offers paid in currency (as the bulk buy dialog); sales
+  in the cart (goods handed over for currency, from Sell in bulk) are no
+  items to buy and stay out. A
+  one-line notice at the top of the Cart tab says what share the swaps save
+  ("Save 40 % on 1 item"), or that items of the cart can no longer be
+  bought in full (looked up by key in the current data); **Review** lists
+  one row per item (texts from `bulk/cheaper-cart-summary.ts`, pure), one
+  button makes the swaps ("Swap 1 item", "Swap all 3 items", plus a Swap
+  per row when there are several), × hides the suggestion, and the toast's
   **Undo** puts the old cart back. Only the same item replaces a line: a
   plain item (or its block or an unnamed box of it), else the exact stack
   (`bulk/bulk-item.ts` `getSoldStack()`). Nothing is compared before
@@ -254,7 +294,7 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   (ADR-004), after the stops whose cart items carry a place in the route
   order (`step`: a flip or trade chain added from the exchange rates
   dialog, in its own order; `cart/cart-order.ts`, `cart/route-order.ts`,
-  ADR-045). The Route tab says how many stops come first and offers
+  ADR-047). The Route tab says how many stops come first and offers
   "Shortest route" to sort them all by distance again.
 - Live navigation (`src/navigation/`) follows the player from the shared
   player feed, smooths the position with a spring-damper
@@ -332,7 +372,10 @@ retries the stream after a minute. It closes while the page is hidden. Each
 update goes to `playerPositionService.pushSample()` (ADR-011). The Worker
 shares one upstream request per second per isolate, asks Cloudflare to share
 it within a data centre, and its JSON list is cached at the edge for a second;
-streams are never cached (ADR-040).
+streams are never cached (ADR-040). Positions the game mod reports through
+device sync (`map/player-presence.ts`, ADR-045) go over the map server's for
+5 s: a reported position is delivered at once, and a player the map server
+hides is added, so live navigation and Nearby follow the mod's exact position.
 
 ## New trades
 
@@ -365,7 +408,7 @@ worker post `open-search` to the page (ADR-030, ADR-035).
 
 ## Trade chains
 
-The exchange rates dialog's Chains tab (ADR-045) turns what the player has
+The Flips dialog's Chains tab (ADR-047) turns what the player has
 ("I have 64 Emerald") into sequences of up to 20 trades that end in a
 currency worth more. `searchChains()` (`valuation/chains.ts`, pure) is a beam
 search that yields after each trade; `dialogs/chains-panel.ts` shows a
@@ -376,15 +419,18 @@ adds every trade with its uses.
 
 ## Flip alert
 
-The Flips tab has an option, off by default, "Alert me when the top 3 changes"
+The Flips dialog has a bell in its header (`dialogs/flip-alert-toggle.ts`), off by default,
+"Alert me when the top 3 flips change"
 (`stores/flip-alert-store.ts`, ADR-044). While it is on, every changed refresh
-(after the fresh data and the hidden shops are known) takes the first three
-flips of `getFlips()` (`app/flips-data.ts`), compares their identities
-(`getFlipKey()`: the two shops and what they swap) with the last check's
+(after the fresh data and the hidden shops are known) groups the flips of
+`getFlips()` (`app/flips-data.ts`) as the dialog's cards
+(`valuation/flip-groups.ts`: the same deal at several pairs of same-named
+shops is one card), takes the first three, compares their identities
+(`getFlipIdentity()`: the two shops by name and owner and what they swap) with the last check's
 (`favorites/flip-alerts.ts`, pure) and announces what entered or left the same way as a price drop (toast, sound, system notification). The check rides on
 the watchlist chunk's alert check (`favorites-dialog.ts`) and loads
 `app/flip-alert-notifier.ts` only while the option is on. A notification click
-posts `open-search` with a `?flips=1` URL, which opens the Flips tab
+posts `open-search` with a `?flips=1` URL, which opens the Flips dialog
 (`isFlipsAlertUrl()`).
 
 ## Price history
@@ -396,12 +442,15 @@ posts `open-search` with a `?flips=1` URL, which opens the Flips tab
   statements, a timeout and retries with backoff for transient failures, and a
   time and size bound on the feed download: ADR-029 §3). It also
   records the in-stock trades that appeared or went, keyed like the rows
-  (`scripts/history/trade-seen.ts`, ADR-034), before the snapshot row. Before
-  the migrations ran it ends with a notice instead of failing.
+  (`scripts/history/trade-seen.ts`, ADR-034), and the shop deals for the game
+  mod (`scripts/history/shop-deals.ts`, ADR-046), before the snapshot row.
+  Before the migrations ran it ends with a notice instead of failing.
 - **Worker** `workers/history`: read-only `GET /history?item=&currency=&days=`,
   `GET /trends` (every pair that moved at least 3 % since the previous
-  hourly snapshot, and over the last 24 hours and 7 days, `trends.ts`) and `GET /new-trades` (trades that appeared
-  in the 24 hours up to the latest snapshot, `new-trades.ts`), cached at the edge (Workers Caching) and in the browser (ETag per
+  hourly snapshot, and over the last 24 hours and 7 days, `trends.ts`), `GET /new-trades` (trades that appeared
+  in the 24 hours up to the latest snapshot, `new-trades.ts`) and `GET /shop-deals` (every shop's tradable
+  offers with their Deal % for the game mod, the stored JSON served unparsed, `shop-deals.ts`,
+  [shop-deals.md](shop-deals.md)), cached at the edge (Workers Caching) and in the browser (ETag per
   snapshot); an hourly Cron (:40) prunes points older than two years, the pairs that vanished before then and trades
   gone for 30 days (in its 03:xx
   UTC run) and, with the `GITHUB_DISPATCH_TOKEN` secret, starts the snapshot
@@ -439,6 +488,53 @@ posts `open-search` with a `?flips=1` URL, which opens the Flips tab
   (`history/new-trades-client.ts`) and hands the keys to the data loader's
   new trades (see New trades above); an answer more than 6 hours old is
   dropped, leaving only the trades that appeared during the visit (ADR-034).
+
+## Device sync
+
+Optional (`syncUrl`), ADR-045; the protocol is in
+[sync-protocol.md](sync-protocol.md). The Sync button (initial bundle:
+`app/sync-setup.ts`) opens the `sync-lazy` chunk's dialog: **Turn on sync**
+creates an account with this browser's data, **Add a device** shows a pairing
+code with a `#pair=` link and the game command, and a code (or link) joins an
+account, replacing this browser's data after naming it. A paired device
+resumes after the first data load.
+
+```
+stores ─onChange─► sync-stores (adapters) ─► sync-client ─► sync-engine (known, pending, baseline)
+   ▲                                              │  ▲                 │ saved: shop-trades-sync-state
+   └──── write(desired) ◄─────────────────────────┘  │                 ▼
+                                   sync-connection (WebSocket: hello, ops, changes, ack, presence)
+                                                     │
+                       pvc-sync Worker ─► SyncAccount Durable Object (SQLite entries + device sockets)
+```
+
+- **Out:** a store's change is diffed against its baseline (what it showed when
+  it last matched the account) and queued as `ops` with a random id; queued
+  messages survive a reload and are sent after each `welcome`, except those the
+  welcome lists as applied (their acknowledgement was lost).
+- **In:** `welcome` and `changes` update the known entries; every store whose
+  collection changed is shown `desired` (known with pending on top), after its
+  own unsent changes were taken first. Writing a store is flagged, so its
+  change event is not taken for the user's.
+- **Cart:** waits for `whenFresh()`; trade keys become the trades sold now, a
+  changed price is swapped for the current trade (`resolveShare`) and synced;
+  a trade not sold any more stays in the account and is listed in the dialog.
+  Progress waits for the cart. After the user's own cart changes, and once the
+  cart shows the account's, the Route tab's order is published as `route.plan`
+  for the game mod.
+- **Presence** from the mod goes to `map/player-presence.ts` (Live players).
+- The socket pings every 50 s, closes after the page is hidden for a minute
+  and reconnects with backoff; 4001/4003 (token refused, device removed) turn
+  sync off with a toast.
+
+The Worker routes by account id to one SQLite-backed Durable Object per account
+(`workers/sync/sync-account.ts`: `account-store.ts` holds entries, revisions,
+tombstones and devices; `session.ts` handles a socket's messages) and to one
+`PairingDirectory`. Sockets use the Hibernation API. A daily alarm prunes
+tombstones older than 30 days and deletes accounts unused for a year. Tests run
+the real Worker on Node's SQLite (`tests/helpers/sync-worker-stub.ts`); the E2E
+scenarios (`features/device-sync.feature`) run it as a fake server shared by two
+browser contexts and a scripted mod (`tests/helpers/sync-server-mock.ts`).
 
 ## Progressive Web App
 
@@ -482,7 +578,7 @@ empty state):
 
 | Key | Content |
 |-----|---------|
-| `shop-trades-cart` | Cart items, quantities and each item's place in the route order (`step`, ADR-045) |
+| `shop-trades-cart` | Cart items, quantities and each item's place in the route order (`step`, ADR-047) |
 | `shop-trades-favorites` | Watchlist: per item its alert flag (loaded entry by entry; unknown keys kept, such as the thresholds and target prices of ADR-030) |
 | `shop-trades-nav-progress` | Completed route stops |
 | `shop-trades-nav-player`, `-nav-tab`, `-nav-mode` | Player name (also "me" of Nearby), cart dialog tab, follow/manual mode |
@@ -494,6 +590,8 @@ empty state):
 | `shop-trades-recent-searches` | Recent searches (URL query and time), newest first |
 | `shop-trades-hidden-shops` | Hidden owners and shops (by place), loaded entry by entry (ADR-042) |
 | `shop-trades-telemetry` | `off` when the visitor opted out of reports |
+| `shop-trades-sync-device` | This device's sync token and id (ADR-045) |
+| `shop-trades-sync-state` | The sync engine: known entries and revision, unsent changes, baselines |
 | `debug` | Debug log namespaces (see AGENTS.md) |
 
 The `shop-trades-snapshot*` keys of the removed dashboard and the
@@ -517,29 +615,33 @@ everything else loads on demand (ADR-021):
 | `leaflet-src` | Idle after the first load, or when a map opens |
 | `maps-lazy` (shop map dialog and results map, live navigation with the route timeline) | Prefetched after the first load; a map, navigation or the Route tab |
 | `biome-rules` | Idle after the first load, a field menu or a biome in the URL |
-| `field-menu` (the field menus' rows, price change submenu) | Starts loading as the search fields are set up, beside the first data load |
+| `field-menu` (the field menus' rows: categories, filters, biomes, shops and owners, price change submenu) | Starts loading as the search fields are set up, beside the first data load |
 | `menu-list` (renders the field menus and the watchlist's suggestions) | Starts loading as a search field is set up; until then a list stays closed and opens when it arrives |
 | `scope-pills` | Starts loading with the field menus; drawn once a scope narrows the results (also from the URL) |
 | `recent-menu` (recent searches, their store and rules) | First search, or a field menu |
 | `exclude-menu` (Exclude categories, hidden shops, their Undo toasts) | First Buying menu, a "not" pill or the hidden-shops hint (ADR-042) |
 | `hidden-shops-store` | At startup when something is hidden, or when a shop is first hidden (ADR-042) |
-| `exchange-rates-dialog` (matrix, flips, chains) | Prefetched after the first load |
-| `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, the bulk buy dialog or the cheaper cart, or the `shop-pipeline` fallback |
-| `bulk-buy-dialog` (bulk buy planner and its wiring, ADR-041) | **Buy in bulk…** in a trade's row menu |
-| `cheaper-cart` (cheaper cart notice and the planner, ADR-041) | Opening the cart dialog |
+| `exchange-rates-dialog` (the Exchange rates and Flips dialogs: rates panel, flips, trade chains on the Flips dialog's Chains tab; `app.exchangeRates.open('rates' \| 'flips')`) | Prefetched after the first load |
+| `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, the bulk dialog or the cheaper cart, or the `shop-pipeline` fallback |
+| `bulk-trade-dialog` (bulk planner, buying and selling, its wiring and the items a search names, ADR-041) | The bulk button of the Buying or Paying field |
+| `cart-lazy` (cheaper cart notice and the planner, ADR-041; the Cart/Route tabs' slide and swipe) | Opening the cart dialog |
+| `tab-swipe` (tab slide and swipe of the tabbed dialogs, ADR-036; shared by `cart-lazy`, `help-dialog` and the Flips dialog) | With any of them |
 | `trade-details`, `favorites-dialog`, `trade-context-menu-view` | Prefetched after the first load |
-| `help-dialog` (Table, Search and Keys tabs of samples with short captions; content in `dialogs/help-content.ts`) | Pointer or focus on the help button, or its click |
+| `help-dialog` (Table, Search and Keys tabs, each a legend of short captions and their samples; content in `dialogs/help-content.ts`) | Pointer or focus on the help button, or its click |
 | `price-history-view` | With the trade details, when `historyUrl` is set |
 | `history-lazy` (trend arrows, new trades) | After the first load, when `historyUrl` is set |
 | `toast-view` | First toast |
 | `route-copy` | First click on a Route tab copy button |
+| `cart-route` (the cart's route and the route optimiser, shared by `maps-lazy` and `route-copy`) | With either of them |
+| `cart-undo` (removing a cart line or clearing the cart, with the Undo toast) | Opening the cart dialog, or the first Clear from the cart button's menu |
 | `virtual-list-focus` (grid roving tab stop, Home/End/Page keys, ADR-007) | First focus inside the results |
 | `player-feed` | With a map, or Nearby from me |
 | `nearby-runtime` (position store, origin words, Nearby submenu) | A Nearby filter in the scope, or a field menu opening |
 | `my-position-tracker` | Nearby measuring from a named player |
 | `share-lazy` (codec, resolver, import dialog, share) | First share, or a cart link in the address |
+| `sync-lazy` (device sync: engine, client, socket, store adapters, dialog; ADR-045) | The Sync button, a `#pair=` link, or after the first load on a paired device |
 | `alert-notifier` | Once an item has alerts on |
-| `flip-alert-notifier` | With the exchange rates dialog, or after a data change while the flip alert is on (ADR-044) |
+| `flip-alert-notifier` | With the Flips dialog, or after a data change while the flip alert is on (ADR-044) |
 | `register` | After the first load (production builds) |
 | `session`, `rum`, `web-vitals` | Telemetry, see above |
 | `shop-data.worker` (+ `shop-pipeline` fallback) | Worker started with the data loader; fallback only without a worker |
@@ -561,6 +663,8 @@ everything else loads on demand (ADR-021):
   `workers/**` changes on `main` (the deploy jobs wait for it and install only
   the runtime dependencies, without optional peers such as typescript, plus a
   global wrangler that wrangler-action picks up; the history Worker also
-  applies its D1 migrations); `history-snapshot.yml` runs the hourly snapshot job (GitHub's
+  applies its D1 migrations; the sync Worker's Durable Object classes are
+  created by its `[[migrations]]` on deploy, and it also deploys when
+  `src/sync/sync-protocol.ts`, which it bundles, changes); `history-snapshot.yml` runs the hourly snapshot job (GitHub's
   schedule, backed by the history Worker's Cron, ADR-029). Both are
   skipped without the Cloudflare secrets (README, Operations).

@@ -292,9 +292,18 @@
     color: var(--color-bad-deal);
 }
 
-/* A full chest refuses payment (ADR-038): its stock is there but can't be bought */
-.stock[data-full] {
+/* A full chest refuses payment (ADR-038): its stock is there but can't be bought,
+   so the whole row is struck through. The ★ and + still work, and the stock keeps
+   its orange as the reason */
+.stock[data-full],
+.trade-row.chest-full > .col:not(.favorite-star, .add-to-cart-btn),
+.help-full-row > .col {
     text-decoration: line-through;
+}
+
+.trade-row.chest-full > .col:not(.favorite-star, .add-to-cart-btn, .stock),
+.help-full-row > .col:not(.stock) {
+    color: var(--color-text-muted);
 }
 
 mark {
@@ -358,18 +367,20 @@ mark {
 
 
 
-/* Results map, help, exchange rates, watchlist and cart buttons: dimmed line icons, brighter on hover */
-#open-results-map,
+/* Help, results map, exchange rates, flips, watchlist and cart buttons: dimmed line icons, brighter on hover */
 #open-help,
-#open-matrix,
+#open-results-map,
+#open-rates,
+#open-flips,
 #open-watchlist,
 #open-cart {
     opacity: 0.6;
 }
 
-#open-results-map:hover,
 #open-help:hover,
-#open-matrix:hover,
+#open-results-map:hover,
+#open-rates:hover,
+#open-flips:hover,
 #open-watchlist:hover,
 #open-cart:hover {
     opacity: 1;
@@ -498,7 +509,13 @@ mark {
     display: flex;
     flex-direction: column;
     min-width: 180px;
+    max-height: 100dvh;
     padding: 4px;
+
+    /* A long menu (a shulker box's items) scrolls rather than run off a phone's
+       screen, and its end does not scroll the page */
+    overflow: hidden auto;
+    overscroll-behavior: contain;
     background: var(--color-bg-secondary);
     border: 1px solid var(--color-border);
     border-radius: var(--border-radius);

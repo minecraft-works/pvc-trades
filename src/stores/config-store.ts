@@ -29,6 +29,7 @@ import { type AppConfig, AppConfigSchema, DEFAULT_CONFIG } from '../types.js';
 class ConfigStore {
     private config: AppConfig = DEFAULT_CONFIG;
     private loaded = false;
+    private loadListeners: (() => void)[] = [];
 
     get(): AppConfig {
         return this.config;
@@ -36,6 +37,19 @@ class ConfigStore {
 
     isLoaded(): boolean {
         return this.loaded;
+    }
+
+    /**
+     * Run a callback once the config is loaded (at once when it is), e.g. to show
+     * what an optional URL enables without waiting for the shop data
+     * @param listener - Called with the loaded config in place
+     */
+    onLoad(listener: () => void): void {
+        if (this.loaded) {
+            listener();
+        } else {
+            this.loadListeners.push(listener);
+        }
     }
 
     async load(): Promise<AppConfig> {
@@ -61,11 +75,11 @@ class ConfigStore {
             } else {
                 console.warn('Invalid config format, using defaults:', parsed.issues);
             }
-            this.loaded = true;
+            this.markLoaded();
             return this.config;
         } catch (error) {
             console.warn('Error loading config, using defaults:', error);
-            this.loaded = true;
+            this.markLoaded();
             return this.config;
         }
     }
@@ -77,6 +91,13 @@ class ConfigStore {
     set(config: AppConfig): void {
         this.config = config;
         this.loaded = true;
+    }
+
+    private markLoaded(): void {
+        this.loaded = true;
+        const listeners = this.loadListeners;
+        this.loadListeners = [];
+        for (const listener of listeners) { listener(); }
     }
 }
 

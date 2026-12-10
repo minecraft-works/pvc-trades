@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
 import { pwaServiceWorker } from './scripts/vite-plugin-pwa.ts';
+import { localSyncWorker } from './scripts/vite-plugin-sync.ts';
 import playersWorker from './workers/players/index.ts';
 
 const BASE = '/pvc-trades/';
@@ -48,6 +49,8 @@ export default defineConfig({
     base: BASE,
     plugins: [
         localPlayersWorker(),
+        // Device sync on the dev server: `npm run dev:sync`
+        localSyncWorker(BASE),
         // Builds sw.js after each production build (ADR-026)
         pwaServiceWorker({ entry: 'src/pwa/service-worker.ts' }),
     ]

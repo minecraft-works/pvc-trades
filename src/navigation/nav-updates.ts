@@ -11,17 +11,28 @@
 
 import { html, type TemplateResult } from 'lit-html';
 
-import { NAVIGATION } from '../constants.js';
-import { formatQuantity } from '../formatting.js';
-import { getWorldId } from '../map/map-math.js';
+import { getResultTitle } from '../formatting.js';
+import { getWorldId } from '../map/worlds.js';
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
-import { calculateRouteDistance } from '../routing/route-optimizer.js';
+import { tradeLineTemplate } from '../rendering/trade-line-view.js';
+import { calculateRouteDistance } from '../routing/route-distance.js';
 import { getTradeKey } from '../trade-key.js';
+import { describeTradeLine } from '../trade-line.js';
 import type { RouteStop } from '../types.js';
 import { createNavPlayerMarker, type NavPlayerMarker, type NavPlayerMarkerDeps } from './nav-player-marker.js';
 import { createNavRouteLayers, type NavRouteLayers, type NavRouteLayersDeps } from './nav-route-layers.js';
 import type { NavState } from './nav-state.js';
+
+/** Navigation-related thresholds and timing */
+const NAVIGATION = {
+    /** Distance in blocks to auto-complete a shop stop */
+    ARRIVAL_THRESHOLD: 8,
+    /** Distance in blocks to show nearby shop tooltip */
+    NEARBY_THRESHOLD: 100,
+    /** Distance in blocks to trigger route recalculation */
+    RECALCULATION_THRESHOLD: 10,
+} as const;
 
 // ============================================================================
 // Dependencies and handler interface
@@ -64,7 +75,7 @@ function buildStopDistance(
         playerPos.x, playerPos.z, playerPos.world,
         stop.x, stop.z, stop.world,
     );
-    const itemName = stop.cartItem?.trade.resultName ?? 'Next stop';
+    const itemName = stop.cartItem ? getResultTitle(stop.cartItem.trade) : 'Next stop';
     const quantity = stop.cartItem?.quantity ?? 1;
     const distanceText = Math.round(distance).toLocaleString();
     const worldIndicator = isNetherShop ? '🔥 ' : '';
@@ -73,7 +84,8 @@ function buildStopDistance(
     const coordsText = isNetherShop
         ? `${stop.x}, ${stop.y}, ${stop.z} (Nether → OW: ${stop.displayX}, ${stop.displayZ})`
         : `${stop.x}, ${stop.y}, ${stop.z}`;
-    const buyText = formatQuantity(quantity, itemName);
+    // What to hand over and get at the stop in all, give → get
+    const buyText = stop.cartItem ? tradeLineTemplate(describeTradeLine(stop.cartItem.trade, { times: quantity })) : itemName;
     const dialog = html`
         <div class="nav-info-row">
             <span class="nav-info-label">${icon('pin')}</span>

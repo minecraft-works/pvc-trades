@@ -2,7 +2,7 @@
  * players — Cloudflare Worker
  *
  * Proxies the live player list of the map server and reshapes it into the
- * format the app validates with `PlayersDataSchema` (src/types.ts).
+ * format the app validates with `PlayersDataSchema` (src/map/player-schema.ts).
  * The map server sends no CORS headers, so browsers cannot read it directly.
  *
  * Routes (ADR-027):

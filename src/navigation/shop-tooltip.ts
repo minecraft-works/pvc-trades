@@ -11,8 +11,10 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
-import { calculateRouteDistance } from '../routing/route-optimizer.js';
+import { tradeLineTemplate } from '../rendering/trade-line-view.js';
+import { calculateRouteDistance } from '../routing/route-distance.js';
 import type { PlayerPosition } from '../stores/navigation-store.js';
+import { describeTradeLine } from '../trade-line.js';
 import type { CartItem,RouteStop } from '../types.js';
 
 // ============================================================================
@@ -95,13 +97,14 @@ export function findNearestShop(
 }
 
 /**
- * Render the shopping list tooltip content
+ * Render the shopping list tooltip content: per trade what to hand over and
+ * what it gets in all, give → get
  * @param items - Shopping cart items to render in the tooltip
  * @returns Template for the tooltip content
  */
 function renderTooltipContent(items: CartItem[]): TemplateResult {
     const itemRows = items.map(cartItem =>
-        html`<li><span class="item-name">${cartItem.trade.resultName}</span><span class="item-qty">×${cartItem.quantity}</span></li>`
+        html`<li>${tradeLineTemplate(describeTradeLine(cartItem.trade, { times: cartItem.quantity }))}</li>`
     );
     // All items are at the same location, so they share the shop
     const shop = items[0]?.trade;

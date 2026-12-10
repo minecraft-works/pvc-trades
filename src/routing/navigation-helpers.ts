@@ -1,52 +1,31 @@
 /**
- * Shopping & Navigation Helper Functions
+ * Navigation Helper Functions
  *
- * Pure functions for aggregating shopping lists, calculating route
- * distances, building marker content, and height-based zoom.
+ * Pure functions for live navigation: route distances, marker content and
+ * height-based zoom. The cart's shopping list is in cart/shopping-list.ts.
  *
  * @module routing/navigation-helpers
  */
 
-import { ZOOM_HEIGHT } from '../constants.js';
-import { formatQuantity } from '../formatting.js';
-import { type RouteStop,type ShoppingList, type Trade } from '../types.js';
-import { describeItemStack } from '../valuation/item-identity.js';
-import { calculateRouteDistance } from './route-optimizer.js';
+import { formatQuantity, getResultTitle } from '../formatting.js';
+import type { RouteStop } from '../types.js';
+import { calculateRouteDistance } from './route-distance.js';
+
+/** Height-based zoom configuration for navigation map */
+const ZOOM_HEIGHT = {
+    /** Player Y coordinate at which zoom is at maximum (ground level) */
+    MIN_HEIGHT: 63,
+    /** Player Y coordinate at which zoom is at minimum (high altitude) */
+    MAX_HEIGHT: 300,
+    /** Zoom level at MIN_HEIGHT (closest / most detail) */
+    MAX_ZOOM: 2,
+    /** Zoom level at MAX_HEIGHT (furthest / most overview) */
+    MIN_ZOOM: -3,
+} as const;
 
 // ============================================================================
 // Public API
 // ============================================================================
-
-/**
- * Aggregate shopping list costs and gains from cart items.
- * Pure function - takes cart items, returns aggregated totals.
- *
- * @param cartItems - Array of cart items with trade and quantity
- * @returns ShoppingList with costs and gains maps
- *
- * @example
- * const list = aggregateShoppingList(cart);
- * console.log(list.costs.get('Diamond')); // Total diamonds needed
- */
-export function aggregateShoppingList(cartItems: readonly { readonly trade: Readonly<Trade>; readonly quantity: number }[]): Readonly<ShoppingList> {
-    const costs = new Map<string, number>();
-    const gains = new Map<string, number>();
-
-    for (const cartItem of cartItems) {
-        const { trade, quantity } = cartItem;
-        // Aggregate costs (a filled shulker counts as its contents)
-        for (const item of trade.item2 ? [trade.item1, trade.item2] : [trade.item1]) {
-            const { amount, name } = describeItemStack(item);
-            costs.set(name, (costs.get(name) ?? 0) + amount * quantity);
-        }
-
-        // Aggregate gains
-        const gainAmount = trade.resultAmount * quantity;
-        gains.set(trade.resultName, (gains.get(trade.resultName) ?? 0) + gainAmount);
-    }
-
-    return { costs, gains };
-}
 
 /**
  * Calculate total route distance across all stops.
@@ -112,7 +91,7 @@ export function buildMarkerContent(isCompleted: boolean, index: number, isNether
  */
 export function buildStopTooltip(stop: Readonly<RouteStop>, isCompleted: boolean): string {
     let text = stop.cartItem
-        ? formatQuantity(stop.cartItem.quantity, stop.cartItem.trade.resultName)
+        ? formatQuantity(stop.cartItem.quantity, getResultTitle(stop.cartItem.trade))
         : 'Stop';
 
     if (isCompleted) {

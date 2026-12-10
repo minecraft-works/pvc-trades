@@ -17,8 +17,9 @@ Cloudflare Workers (`workers/`) and the map server:
 |------|--------|--------|
 | Shop trades | `workers/shops` (`pvc-shops`): proxies `…/shops/data.json` with CORS, ETag/304, and appends the admin shops from the mapper (ADR-024); edge-cached up to 15 s (`s-maxage`, ADR-040) | `dataUrl`, `dataRefreshMs` |
 | Live players | `workers/players` (`pvc-players`): `…/maps/tiles/players.json`; `GET /stream` pushes changes as SSE (ADR-027); JSON list edge-cached 1 s, stream never (ADR-040) | `VITE_PLAYERS_URL` (default in `src/map/players.ts`), `squaremap.playerRefreshMs` |
-| Price history, new trades | `workers/history` (`pvc-history`): read-only D1 API, written hourly by `scripts/history-snapshot.ts` (ADR-029, ADR-034) | `historyUrl` (optional: unset hides it) |
+| Price history, new trades, shop deals for the game mod | `workers/history` (`pvc-history`): read-only D1 API, written hourly by `scripts/history-snapshot.ts` (ADR-029, ADR-034, ADR-046: `docs/shop-deals.md`) | `historyUrl` (optional: unset hides it) |
 | Telemetry | `workers/telemetry` (`pvc-telemetry`): `POST /collect` into Analytics Engine (ADR-028) | `telemetryUrl` (optional: unset sends nothing) |
+| Device sync | `workers/sync` (`pvc-sync`): a SQLite Durable Object per account, WebSocket per device, pairing codes (ADR-045, protocol in `docs/sync-protocol.md`) | `syncUrl` (optional: unset hides Sync) |
 | Map tiles | Loaded by the browser straight from the map server as `<img>` | `squaremap.baseUrl` |
 
 Static data sits next to the config in `public/` (`core_currencies.json`,
@@ -33,6 +34,7 @@ valuation. All of it is validated with the schemas in `types.ts`. On
 |---------|--------------|
 | `npm run dev` | Dev server at http://localhost:5173/pvc-trades/ |
 | `npm run dev:players` | Dev server that also serves the players Worker (and its stream) locally |
+| `npm run dev:sync` | Dev server that also runs the sync Worker (HTTP and WebSocket, in memory on Node's SQLite) and points `syncUrl` at it: try device sync with two browser profiles |
 | `npm run fetch-data` | Download live shop data to `public/data.json` (gitignored) |
 | `npm test` | Unit tests (Vitest: src, tools, workers, scripts) |
 | `npm run typecheck` | Incremental TypeScript 7 `tsc` (`@typescript/native`, ~1 s warm) over src, tests, features, scripts, tools, workers, plus `src/pwa/tsconfig.json` (service worker) |
@@ -54,7 +56,13 @@ Windows, run a `--grep` containing `|` as
 `curl.exe -H "If-None-Match: $etag"` loses the double quotes of the entity
 tag (no 304 then); escape them as `\"` and check with `curl -v` (ADR-040). If typed lint reports
 unresolved types after a merge or branch switch, delete
-`node_modules/.cache/eslint`.
+`node_modules/.cache/eslint`. Where Windows Smart App Control blocks
+`tsgolint.exe`, `run-oxlint.ts` says so and has ESLint check oxlint's
+type-aware rules instead (slower; CI is unchanged, ADR-025). Where it blocks
+oxc-parser's native binding, knip (`scripts/run-knip.ts`) says so and parses
+with `@oxc-parser/binding-wasm32-wasi`; that devDependency must equal the
+installed oxc-parser version exactly (`lint:lockfile` checks it and prints the
+`npm install -D -E` to run; Dependabot leaves it alone).
 
 Feedback tiers (ADR-025):
 
@@ -74,42 +82,46 @@ src/
 ├── app/                 Feature wiring sharing one App object (app.ts): *-setup.ts, lazy loaders, load-once.ts
 ├── library.ts           Pure: trade processing (mapping rules, shulker contents, location)
 ├── chest-space.ts       Pure: full chests deduced from stock, isTradable() (ADR-038)
+├── identical-trades.ts  Pure: merges the trades a shop lists twice, when the feed fully describes them (ADR-045)
 ├── trade-key.ts         Pure: getTradeKey(), the stable identity of a trade
 ├── trade-cost.ts        Pure: cost parts and text
+├── trade-line.ts        Pure: a trade as one line, give → get (drawn by rendering/trade-line-view.ts)
 ├── trade-share.ts       Pure: coordinates, chat sentence, advert text for selected trades
 ├── wiki-link.ts         Pure: Minecraft Wiki links, and the items of a trade the row menu lists (shulker contents)
 ├── types.ts             Types and Valibot schemas
-├── constants.ts         Storage keys, CSS classes, selectors, thresholds (all in the initial bundle)
+├── constants.ts         Storage keys, CSS classes, selectors, thresholds the initial code uses (all in the initial bundle)
 ├── debug.ts             Namespaced debug loggers (see Debugging)
 ├── formatting.ts        Pure: formatName(), formatQuantity()
 ├── item-facts.ts        Pure: size/world facts from lore, lore cleaning, cosmetic enchantments
+├── named-items.ts       Pure: currencies and claim blocks known by type + name (their lens, and priced under their name; any other renamed item is "Dirt “Diamond”", ADR-018)
 ├── enchantments.ts      Pure: an item's real enchantments, their names, short labels and search text
 ├── tile-coords.ts       Pure tile coordinate maths (single source of truth)
-├── valuation/           Pure: buildValuation, valuation-model.ts (restoreValuation), rates, price graph and yardsticks (ADR-037), flips, trade chains (ADR-045), item identity, market summary
-├── routing/             Pure: route optimisation (nearest neighbour + 2-opt), navigation helpers
+├── valuation/           Pure: buildValuation, valuation-model.ts (restoreValuation), rates (currency graph; rate-calculator.ts: the exchange rates dialog's calculator, ADR-019), price graph and yardsticks (ADR-037), flips and flip-story.ts (a flip as one trip with totals in one unit, ADR-044), flip-groups.ts (the same deal at several pairs of places as one card), trade chains (chains.ts, ADR-047), item identity, market summary
+├── routing/             Pure: distances (route-distance.ts, initial), route optimisation (nearest neighbour + 2-opt) and navigation helpers (lazy)
 ├── interpolation/       Pure: player position spring-damper maths
 ├── polling/             Pure: createVisibilityPoller()
 ├── search/              Pure: query, text-match, enchant-match, trade-filter, sort-results, deviation (page lookup) and deviation-calculator (worker), shop-filter, lenses, biomes, scope, price-change, recent-searches, exclusion (`-term`), hidden-shops (+ hide-shop for lazy code), nearby (+ nearby-origin, lazy); search-sort.ts (DOM)
 ├── stores/              Class-based state stores with localStorage persistence (ADR-005); obsolete-storage.ts deletes the keys of removed features on load
 ├── data-loader/         Fetches and refreshes shop data; processes it in a module worker (shop-data.worker.ts, ADR-032); new-trade-keys.ts (pure, ADR-034)
 ├── rendering/           render.ts (lit helpers, Trusted Types default policy), icons.ts (line icons), trade table, virtual-list.ts (+ virtual-list-focus.ts: lazy roving tab stop and Home/End keys, ADR-007), toast, context menu
-├── quick-search/        Field menus (menu-model.ts pure, menu-keys, autocomplete; lazy: field-menu + price-change-menu via lazy-field-menu.ts, menu-list, recent-menu, exclude-menu), scope pills (lazy, IDs in submenu-ids.ts), URL sync
-├── dialogs/             openDialog(), exchange-rate matrix, flips panel, trade details, help (lazy; its legend is data in help-content.ts)
-├── cart/                Cart dialog, route and timeline, route copy (route-text.ts pure), share links (share-*.ts, cart-share, import dialog)
-├── bulk/                Bulk buy planner (ADR-041): pure bulk-item, bulk-rates, bulk-plan (list of needs → plan), cheaper-cart (cart → cheaper swaps); lazy dialog and plan view
+├── quick-search/        Field menus (menu-model.ts pure, menu-keys, menu-listbox, menu-view, menu-accept, autocomplete; lazy: field-menu (sections filter-menu, biome-menu, shop-menu; host types in field-menu-deps.ts) + price-change-menu via lazy-field-menu.ts, menu-list, recent-menu, exclude-menu), scope pills (lazy, IDs in submenu-ids.ts), URL sync
+├── dialogs/             openDialog(), Exchange rates and Flips dialogs (rates-flips-dialogs, each with its own header button; rates-panel: the calculator, an amount of one currency in every other; flips-panel; flip-alert-toggle: the alert's bell in the Flips header), trade details, help (lazy; its legend is data in help-content.ts), the tabs' slide and swipe (tab-swipe.ts, lazy; its gesture rules pure in tab-swipe-gesture.ts)
+├── cart/                Cart dialog, shopping list (pure), route and timeline, route copy (route-text.ts pure), removal undo (cart-restore.ts pure, cart-undo lazy), share links (share-*.ts, cart-share, import dialog)
+├── bulk/                Bulk buy and sell planner (ADR-041): pure bulk-item, bulk-rates, bulk-piles, bulk-plan (list of needs → plan), bulk-sell (amount → buyers), bulk-variants (the items a search names), bulk-summary and bulk-sell-summary (the dialog's texts), cheaper-cart (cart → cheaper swaps) and cheaper-cart-summary (the notice's texts); lazy dialog (opened from the search fields' bulk buttons), item picker, amount controls and plan views
 ├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy); flip alert text and identity (flip-alerts.ts pure, ADR-044), shared hidden-tab refresh
 ├── history/             Price history: client, pure trend and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)
 ├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, shop tooltip
-├── map/                 leaflet.ts, shop map dialog (+tiles, markers, players, info) and results map (result-shops, results-map), tile pyramid, player feed (ADR-027), my-position tracker (lazy, ADR-043)
+├── map/                 leaflet.ts, shop map dialog (+tiles, markers, players, info) and results map (result-shops, results-map), tile pyramid, player feed (ADR-027) with the game mod's reported positions (player-presence.ts), my-position tracker (lazy, ADR-043)
+├── sync/                Device sync (ADR-045), lazy: pure sync-protocol (shared with workers/sync), sync-entries, sync-engine, sync-client; sync-connection (WebSocket), sync-api, sync-stores (store adapters), sync-service, sync-dialog; pure map-math (projection, zoom: map code only) and worlds (world names, also needed by the page)
 ├── pwa/                 Service worker (own tsconfig), pure sw-routes/sw-cache, lazy register.ts (ADR-026)
 └── telemetry/           Error buffer (initial), pure consent/batch/vitals-queue, lazy session/rum
 tools/chatlog/           Offline chat log parser (CLI)
-workers/                 Cloudflare Workers shops, players, history (D1 migrations), telemetry; each with wrangler.toml
+workers/                 Cloudflare Workers shops, players, history (D1 migrations), telemetry, sync (Durable Objects); each with wrangler.toml
 scripts/                 Node scripts: fetch-data, history snapshot job, telemetry report, run-oxlint, PWA Vite plugin, checks
 styles.css               Entry stylesheet: declares the cascade layers and imports styles/*.css into them
 features/                Gherkin scenarios; steps in features/steps/*.steps.ts, shared helpers in features/steps/helpers/
 tests/                   Playwright specs (*.spec.ts) and shared helpers (tests/helpers/)
-docs/                    architecture.md, glossary.md, ADRs (docs/adr/)
+docs/                    architecture.md, glossary.md, sync-protocol.md (+ examples, the game mod's contract), ADRs (docs/adr/)
 ```
 
 Rules:
@@ -131,23 +143,96 @@ Rules:
   (`navigation/nav-state.ts`).
 - Open a modal dialog only with `openDialog()` (`dialogs/dialog-utilities.ts`):
   initial focus, backdrop close and focus restore. Never call `showModal()`.
-- Build a dialog (other than the map dialogs) from the shared shell in
-  `styles/dialog.css` (ADR-036), so all dialogs look alike: `<dialog class="app-dialog">`
-  with `--dialog-width`, a `.dialog-header` (`.dialog-title`, `.dialog-close`),
-  `.dialog-tabs`/`.dialog-tab` (`aria-selected`), a scrolling `.dialog-body`
-  with `tabindex="-1" autofocus` (it takes the focus on opening, not the ✕),
-  `.dialog-footer`, `.dialog-rows`/`.dialog-row`, `.dialog-button`
-  (`--primary`, `--danger`), `.icon-button` and `.dialog-input`. Text is
-  0.85rem, secondary text 0.75–0.8rem. Controls get line icons from
-  `icon()` (`rendering/icons.ts`), not emoji.
+  Popups contain their scroll; the page is locked while a modal is open
+  (`html:has(dialog:modal)` in `styles/dialog.css`): a new scrolling part of
+  a dialog or menu gets `overscroll-behavior: contain`.
+- Build every modal (other than the map dialogs) from the shared shell and
+  patterns in `styles/dialog.css` and `styles/dialog-controls.css` (ADR-036;
+  checklist: `.github/skills/dialog-design/SKILL.md`), so all dialogs are one
+  family; a dialog's own stylesheet only adds what is its own:
+  - Frame: `<dialog class="app-dialog">`; its
+    stylesheet is imported into the `dialogs` layer (from a later layer its
+    rules would beat the shared touch sizes). One width for every dialog,
+    set once in dialog.css (`--dialog-width`, 900px: the help's two columns
+    fit); a narrower screen, a phone too, gets its width less 20px. Don't
+    set a width of your own. A list dialog (cart, bulk,
+    flips, watchlist, rates) and the help (its tabs must not resize it) add
+    `.app-dialog--tall`, which gives it the full height
+    (body scrolls, header and footer fixed); a form or detail dialog stays
+    content-sized.
+  - Header: `.dialog-header` with one line `.dialog-title` (what it is:
+    "Buy in bulk"), any context as a muted `.dialog-subtitle` inside it on
+    the same line ("Elytra Mending · Unb III"), header actions (Share, the
+    Flips alert's bell: an `.icon-button` with `aria-pressed`), `.dialog-close`.
+    Tabs (`.dialog-tabs`/`.dialog-tab`, `aria-selected`) go in the header
+    too, right after the title, so title and tabs are one line ("Shopping
+    Cart · Route", "Help Table · Search · Keys"); on a phone the cart's
+    Share is its icon to make room. Then a scrolling
+    `.dialog-body` with `tabindex="-1" autofocus` (it takes the focus on
+    opening, not the ✕).
+  - Tabbed dialogs use the shared tab slide + swipe: the dialog's lazy code
+    calls `attachTabSlide({ tablist, host })` (`dialogs/tab-swipe.ts`,
+    through `import()`: never in the initial chunk) and keeps selecting its
+    own tabs (`aria-selected`, `aria-controls` to its `role="tabpanel"`).
+    The panel slides in from the tab's side (instant with reduced motion
+    and in tests) and a touch swipe on the panels changes the tab; a part
+    that scrolls sideways or must keep sideways drags gets `data-no-tab-swipe`.
+  - Rows: `.dialog-rows` of `.dialog-row`: [`.dialog-row-lead` action]
+    [`.dialog-row-main`: `.dialog-row-title` over a muted `.dialog-row-meta`]
+    [`.dialog-row-figures`: `.dialog-row-figure` over a meta] [trailing
+    control: stepper, button]. Remove (`.icon-button--danger`), the
+    watchlist's ★ or a route stop's collected toggle leads the row, never
+    next to a +. A row or main part that is a button (pick a currency, show
+    a shop on the map) is a `button.dialog-row` or `button.dialog-row-main`,
+    as tall as the controls.
+  - Controls: one `.dialog-stepper` (`.dialog-stepper-button`,
+    `.dialog-stepper-value` span or input), `.dialog-segmented` of
+    `.dialog-segment` (`role="radio"`), `.dialog-chips` of `.dialog-chip`
+    that wrap (never an inner scrolling box), `.dialog-button` (`--primary`,
+    `--danger`), `.icon-button`, `.dialog-input`. Sizes come from
+    `--dialog-control` (32px) and `--dialog-control-small` (28px, icon
+    buttons and steppers on rows): compact with a mouse, all 44px on
+    `(pointer: coarse)`. Don't set fixed control sizes in a dialog's own CSS.
+  - Footer: `.dialog-footer`, left to right: a destructive action
+    (`--danger`, e.g. Clear Cart), `.dialog-summary` (`.dialog-summary-label`
+    muted over `.dialog-summary-total` bold) and the primary action
+    (`--primary`, full width on a phone).
+  - Text is 0.85rem, secondary text 0.75–0.8rem. Controls get line icons
+    from `icon()` (`rendering/icons.ts`), not emoji.
 - Tell the user something with `showToast()` (`rendering/toast.ts`).
+- A trade line reads give → get (left to right); the get side is the
+  stronger one. Every trade shown outside the trade table (cheaper cart,
+  route stops and copied route, navigation, map, Flips, share link texts)
+  says what you hand over, "→", then what you get:
+  `describeTradeLine()`/`formatTradeLine()` (`trade-line.ts`, `times` for a
+  stop's totals) and `tradeLineTemplate()` (`rendering/trade-line-view.ts`:
+  give muted, get bold). The cart and shared cart lines are shopping lines
+  instead: what you buy (bold) on the left, its price (the give side,
+  muted) on the right, under the product on a phone (ADR-041).
+  The trade table keeps its columns (# Item | # Cost:
+  a search result sorted by item), and texts that mirror the search fields
+  (Buying ← Paying: recent-search pills, the results map title) follow the
+  fields, not a trade. Sentences and adverts keep the words players use
+  ("Ann sells 1 Diamond for 9 Emerald", `trade-share.ts`).
 - The help dialog explains every column, symbol, row action, search syntax
-  and shortcut, at a glance: tabs (Table, Search, Keys) of samples, each
-  with a caption of at most ~5 words. When you add or change one, add or
-  update its item in its group in `dialogs/help-content.ts` (and the column
-  header's `title` in `rendering/table-header.ts`); draw the sample with the
-  app's own classes (helpers in `dialogs/help-samples.ts`) and put any longer
-  explanation in `more` (tooltip and screen-reader text), never a paragraph.
+  and shortcut, at a glance: tabs (Table, Search, Keys), each a legend of
+  rows (shared `.dialog-row` strips, 44px on touch): the caption (at most ~5
+  words) on the left, the sample on the right, in its real table styling.
+  When you add or change one, add or update its item in its group in
+  `dialogs/help-content.ts` (and the column header's `title` in
+  `rendering/table-header.ts`); draw the sample with the app's own classes
+  (helpers in `dialogs/help-samples.ts`) and put any longer explanation in
+  `more`, never a paragraph: its row becomes a button with a chevron that
+  shows it under the row when tapped (and its tooltip). Captions start at
+  one x and samples end at one x per column; two columns of lists on a wide
+  panel (`HelpTab.columns`), one on a phone. A group with `layout: 'row'`
+  ("A row": the table's columns) is drawn on a desktop (a wide panel and a
+  mouse) as one trade row across the panel, the table's column headers
+  over it and each caption under its cell with a short line up to it; on a
+  touch screen it is a list like the others. Words that differ by pointer
+  are `{ mouse, touch }` ("Click"/"Tap", "Right-click"/"Long press"; the
+  touch text leaves out hover-only tips), shown by `(pointer: coarse)`; an
+  item only a mouse can do (Ctrl-click) is `mouseOnly`.
 - Poll with `createVisibilityPoller()`: it pauses while the page is hidden,
   never overlaps polls and aborts slow ones. No `setInterval` for network.
 - Load what the first render does not need on demand (ADR-021): wrap the
@@ -186,7 +271,9 @@ Rules:
 - `camelCase` functions/variables, `PascalCase` types/classes,
   `SCREAMING_SNAKE_CASE` constants, `_prefix` for unused parameters.
 - JSDoc on every exported function. Max 5 parameters; use an options object.
-- Magic numbers go in `constants.ts`.
+- Magic numbers go in `constants.ts`, which is all in the initial bundle: a
+  constant only lazy code uses goes in its lazy module instead (as
+  `NAVIGATION` in `navigation/nav-updates.ts`).
 - Non-ASCII characters in a CSS `content` string are written as escapes
   (`content: " \2713"`, not `" ✓"`): the dev server's hot reload serves
   `text/css` without a charset, which turns a raw ✓ into `âœ“`.
@@ -272,29 +359,50 @@ Rules:
   mapper URL is the `ADMIN_SHOPS_URL` secret); tests use
   `tests/helpers/admin-shop-mocks.ts`.
 - **Full chests** (ADR-038): a shop whose sold items fill 54 slots refuses
-  payment. Its trades carry `chestFull`; they stay listed (stock struck through) but
+  payment. Its trades carry `chestFull`; they stay listed (row struck through) but
   anything that counts prices (valuation, history, flips, alerts, Deals,
   Best per item) uses `isTradable()` or skips them, never `stock > 0` alone.
+- **Identical trades** (ADR-045): a trade one shop lists more than once is
+  merged into one in the pipeline (`mergeIdenticalRecipes()`, highest stock,
+  never the sum), but only when the feed fully describes its items
+  (`isFullyDescribed()`): potions, written books, map art, enchanted books
+  without enchantments and the like keep a row each.
 - **Hidden shops** (ADR-042) are a personal view (`hiddenShopsStore`, loaded
-  on demand): the search, price alerts, flips, bulk buy plans and the
+  on demand): the search, price alerts, flips, bulk buy and sell plans and the
   cheaper cart leave them out through
   `isHiddenTrade()` / `whenHiddenShopsKnown()` (`app/hidden-shops-setup.ts`);
   never send them to the shop data worker or let them change prices, the
-  Deal % or anything shared in a URL.
-- **Bundle budget:** initial JS ~48 kB gzip (~41.8 kB brotli); `size-limit`
-  fails CI above 42 kB brotli, and above 3 kB for `sw.js` (~2.3 kB). Prefer
+  Deal % or anything shared in a URL. Device sync carries them only between
+  the player's own devices.
+- **Device sync** (ADR-045): a store that syncs is a collection in
+  `src/sync/sync-protocol.ts` (schema and limit; the Worker bundles the same
+  file, so a change there redeploys it) with an adapter in
+  `sync/sync-stores.ts` (read as entries, write from entries, its change
+  listener). A store must tell listeners about every change (`onChange`), and
+  writing it from sync must not count as the user's change (the client's
+  `isApplying()`). Keep `docs/sync-protocol.md` and its examples (validated
+  by `sync-protocol.test.ts`) in step: the game mod builds against them, and
+  protocol version 1 must keep working. Tokens never go in URLs or telemetry.
+- **Bundle budget:** initial JS ~46.6 kB gzip (~40.6 kB brotli); `size-limit`
+  fails CI above 42 kB brotli, and above 3 kB for `sw.js` (~2.3 kB). A
+  module lands whole in the chunk of its static importers, whatever exports
+  they use: code only lazy code needs goes in its own module (as
+  `routing/route-distance.ts` beside the route optimiser), and is never
+  reached through a barrel (`index.ts`) the initial code imports. Prefer
   small in-house code over new runtime dependencies, and load features on
   demand (ADR-021). Line icons used only by lazy code (watchlist, row menu)
   go in `rendering/icons-extra.ts`, not `icons.ts`, so their path data stays
   out of the initial chunk. The shop map and live navigation are one lazy
   chunk (`app/maps-lazy.ts`): reach them through `app.shopMapDialog` and
   `app.navigation`, never import `map/` or `navigation/` handlers statically
-  (pure helpers such as `map/map-math.ts` are fine). The Deal % is
+  (pure helpers are fine: `map/worlds.ts` from anywhere, `map/map-math.ts`
+  only from code that loads with a map, so it stays out of the initial chunk). The Deal % is
   calculated in the shop data worker; the page only looks it up
   (`search/deviation.ts`), so keep valuation maths out of the page: the exchange rates dialog restores the valuation from the price
   tables (`restoreValuation()`) only when it opens.
-- Thresholds live in `constants.ts`, e.g. `NAVIGATION.ARRIVAL_THRESHOLD`
-  (auto-advance at 8 blocks). Search input is debounced to one search per
+- Thresholds live in `constants.ts` or, when only lazy code uses them, in
+  their module, e.g. `NAVIGATION.ARRIVAL_THRESHOLD` (`navigation/nav-updates.ts`,
+  auto-advance at 8 blocks). Search input is debounced to one search per
   animation frame. Player positions come from the stream, with polling every
   `squaremap.playerRefreshMs` as the fallback.
 
@@ -304,7 +412,7 @@ Rules:
 |-----------------|------|----------|
 | Pure function | Vitest unit test | `src/**/x.test.ts` next to `x.ts` (also `tools/`, `scripts/`) |
 | Broad input domains | fast-check property test | `src/library.property.test.ts` |
-| Worker | Vitest with stubbed `fetch`; D1 via `tests/helpers/d1-stub.ts` (node:sqlite) | `workers/*/index.test.ts` |
+| Worker | Vitest with stubbed `fetch`; D1 via `tests/helpers/d1-stub.ts` (node:sqlite); Durable Objects via `tests/helpers/sync-worker-stub.ts` | `workers/*/index.test.ts` |
 | User-visible behaviour | Gherkin scenario + steps | `features/*.feature`, `features/steps/` |
 | Layout/CSS invariants, perf, request budgets | Playwright spec | `tests/*.spec.ts` |
 | Service worker | Playwright spec on a preview build | `tests/pwa.spec.ts` (`npm run test:e2e:pwa`) |
@@ -324,7 +432,10 @@ Rules:
   `tests/helpers/endpoints.ts`; config via `mockConfigRoute()` in
   `tests/helpers/test-config.ts` (pass `historyUrl`/`telemetryUrl` to enable
   those features); players via `tests/helpers/player-mocks.ts`
-  (`mockPlayerStream()` for SSE); tiles via `tests/helpers/tile-map-mocks.ts`.
+  (`mockPlayerStream()` for SSE); tiles via `tests/helpers/tile-map-mocks.ts`;
+  device sync via the `syncServer` fixture (`tests/helpers/sync-server-mock.ts`:
+  the real sync Worker in the test process, shared by `page` and the `phone`
+  fixture, a second browser context, and a scripted game mod).
 - Never sleep: `waitForTimeout` is a lint error in `tests/` and `features/`.
   Wait for conditions (`expect(...).toBeVisible()`, `expect.poll`). For
   timers, `page.clock.install()` before the page loads, then the
@@ -376,9 +487,10 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
     rates, 024 admin shops, 029 price history, 030 watchlist alerts, 032 shop
     data worker, 034 new trades in the last 24 hours, 035 watchlist drop
     alerts, 037 price graph and Deal % across currencies, 038 full chests,
-    044 flip alert, 045 trade chains
+    044 flip alert and flip cards, 045 identical trades in one shop,
+    046 shop deals for the game mod, 047 trade chains
   - Search and UI: 007 virtual scrolling and grid keyboard access, 023 lenses
-    and scopes, 031 share links, 036 dialog shell, 041 bulk buy planner and
+    and scopes, 031 share links, 036 dialog shell and patterns, 041 bulk buy and sell planner and
     cheaper cart, 042 exclusions and hidden shops, 043 Nearby filter,
     distance from me and the results map
   - Maps and navigation: 004 route optimisation, 008 nether coordinates,
@@ -389,4 +501,5 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
     and lazy chunks, 022 agent feedback loop, 025 tiered tooling, 026 PWA,
     028 real-user monitoring, 033 cascade layers and Trusted Types,
     039 Valibot for runtime validation, 040 Workers edge caching,
-    compatibility date and logs
+    compatibility date and logs, 045 device sync (accounts without login,
+    Durable Objects, the game mod's protocol)

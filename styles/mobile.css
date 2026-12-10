@@ -53,6 +53,10 @@
         font-size: 1rem;
     }
 
+    .search-actions-divider {
+        margin: 0 3px;
+    }
+
     /* Touch targets without changing what is drawn: an invisible extension of the
        button, which only reaches into free space around it (44px tall; as wide as
        the 2px gap between the action buttons allows) */
@@ -79,6 +83,11 @@
     .search-input-wrapper button {
         min-width: 28px;
         padding: 0 6px;
+    }
+
+    /* The field in use has room for a bulk button as wide as its touch area is tall */
+    .search-input-wrapper:focus-within > .field-bulk-btn {
+        min-width: 44px;
     }
 
     /* The field in use grows so its text has room; both are equal otherwise */
@@ -212,6 +221,12 @@
     .item-enchants {
         margin-left: 3px;
         font-size: 0.6rem;
+    }
+
+    /* A cart line has room for the enchantments in the line's own text size */
+    .cart-item .item-enchants {
+        margin-left: 6px;
+        font-size: 0.7rem;
     }
 
     /* The size badge is smaller on a phone, and the restriction is left to the details */

@@ -16,8 +16,8 @@
 import * as v from 'valibot';
 
 import { createVisibilityPoller, type VisibilityPoller, type VisibilitySource } from '../polling/visibility-poller.js';
-import type { Player } from '../types.js';
-import { PlayersDataSchema } from '../types.js';
+import { hasReportedPositions, onReportedPosition, withReportedPositions } from './player-presence.js';
+import { type Player, PlayersDataSchema } from './player-schema.js';
 import { fetchPlayers, PLAYER_FETCH_TIMEOUT_MS, PLAYERS_API_URL } from './players.js';
 
 /** Timing of the stream watchdogs */
@@ -98,7 +98,9 @@ export function createPlayerFeed(options: PlayerFeedOptions): PlayerFeed {
     const { createEventSource } = options;
     const visibility = options.document ?? document;
     const listeners = new Set<PlayerListener>();
+    /** The latest list from the map server (positions the game mod reports go over it when delivered) */
     let latest: Player[] | undefined;
+    let stopReported: (() => void) | undefined;
     let stream: EventSourceLike | undefined;
     let poller: VisibilityPoller | undefined;
     let watchdog: ReturnType<typeof setTimeout> | undefined;
@@ -106,8 +108,9 @@ export function createPlayerFeed(options: PlayerFeedOptions): PlayerFeed {
     /** The stream failed: poll instead until this time (ms since the epoch) */
     let pollUntil = 0;
 
-    function emit(players: Player[]): void {
-        latest = players;
+    function deliver(): void {
+        if (!latest && !hasReportedPositions()) { return; }
+        const players = withReportedPositions(latest ?? []);
         for (const listener of listeners) {
             try {
                 listener(players);
@@ -115,6 +118,11 @@ export function createPlayerFeed(options: PlayerFeedOptions): PlayerFeed {
                 console.warn('Player feed listener failed:', error);
             }
         }
+    }
+
+    function emit(players: Player[]): void {
+        latest = players;
+        deliver();
     }
 
     function startPolling(): void {
@@ -224,13 +232,16 @@ export function createPlayerFeed(options: PlayerFeedOptions): PlayerFeed {
             listeners.add(listener);
             if (listeners.size === 1) {
                 visibility.addEventListener('visibilitychange', onVisibilityChange);
+                stopReported = onReportedPosition(deliver);
                 if (visibility.visibilityState !== 'hidden') { connect(); }
             } else if (latest) {
-                listener(latest);
+                listener(withReportedPositions(latest));
             }
             return () => {
                 if (!listeners.delete(listener) || listeners.size > 0) { return; }
                 visibility.removeEventListener('visibilitychange', onVisibilityChange);
+                stopReported?.();
+                stopReported = undefined;
                 disconnect();
             };
         },

@@ -1,0 +1,252 @@
+/**
+ * The app's stores as synced collections (ADR-045): how each is read as
+ * entries, shown from entries and watched for the user's changes.
+ * - cart: entries become trades of the current shop data, once it is fresh;
+ *   a trade whose price changed is replaced by the current one (and the
+ *   replacement synced); one not sold any more stays in the account, unshown;
+ * - progress: waits for the cart, whose keys it refers to;
+ * - route: only published, after every cart change: the Route tab's order;
+ * - watchlist, hidden shops and the preferences: as they are.
+ *
+ * @module sync/sync-stores
+ */
+
+import * as v from 'valibot';
+
+import type { App } from '../app/app.js';
+import { computeRoute } from '../cart/cart-route.js';
+import { resolveShare } from '../cart/share-resolve.js';
+import { DIALOG_IDS, SELECTORS, STORAGE_KEYS } from '../constants.js';
+import { isFlipAlertOn, onFlipAlertChange, setFlipAlertOn } from '../stores/flip-alert-store.js';
+import type { HiddenShopsStore } from '../stores/hidden-shops-store.js';
+import { cartStore, favoritesStore, navigationStore } from '../stores/index.js';
+import { myPositionStore } from '../stores/my-position-store.js';
+import { getTradeKey } from '../trade-key.js';
+import type { CartItem } from '../types.js';
+import type { SyncAdapter, SyncClient } from './sync-client.js';
+import {
+    canonicalJson,
+    cartEntries,
+    cartQuantity,
+    type EntryMap,
+    hiddenEntries,
+    hiddenItems,
+    prefsEntries,
+    prefsOf,
+    progressEntries,
+    tradeSnapshot,
+    watchlistEntries,
+    watchlistItems,
+} from './sync-entries.js';
+import { CartValueSchema, ROUTE_KEY, type SyncCollection, type SyncEntry } from './sync-protocol.js';
+
+/** A synced cart entry this device can't show: its trade isn't sold any more */
+export interface UnresolvedCartEntry {
+    readonly key: string;
+    /** "Elytra at 10, 64, -20" */
+    readonly label: string;
+}
+
+/** The stores, ready to sync */
+export interface SyncStores {
+    readonly adapters: readonly SyncAdapter[];
+    /**
+     * Start telling the client about the user's changes (once per page; the getters are read at each change).
+     * A change of the cart also publishes the route, once the cart showed the account's (`syncedRoute` is defined).
+     */
+    readonly listen: (client: () => SyncClient | undefined, syncedRoute: () => EntryMap | undefined) => void;
+    /** The shop data is fresh: the cart and progress can be synced */
+    readonly setCartReady: () => void;
+    /** Synced cart entries this device can't show */
+    readonly unresolvedCart: (desired: EntryMap) => UnresolvedCartEntry[];
+    /** The planned route as an operation, when it differs from the synced one */
+    readonly routeOps: (synced: EntryMap) => SyncEntry[];
+}
+
+/** What the stores need */
+export interface SyncStoresDeps {
+    readonly app: App;
+    readonly hiddenShops: HiddenShopsStore;
+    /** Operations to send that no store holds (cart trades replaced after a price change) */
+    readonly queue: (ops: readonly SyncEntry[]) => void;
+}
+
+/**
+ * Redraw what shows the cart and the route, as ticking a stop does (app/navigation-handlers.ts)
+ * @param app - The app's handlers
+ */
+function refreshCartViews(app: App): void {
+    const dialog = document.querySelector<HTMLDialogElement>(`#${DIALOG_IDS.CART}`);
+    if (dialog?.open) {
+        app.cart.renderCartDialog();
+        if (document.querySelector('#tab-navigate')?.getAttribute('aria-selected') === 'true') { app.navigation.renderNavigateTab(); }
+    }
+    if (navigationStore.isActive) {
+        app.navigation.recalculateRouteFromPlayer();
+        app.navigation.updatePlayerToNextLine();
+        app.navigation.updateLiveDistance();
+    }
+}
+
+/**
+ * Whether two carts hold the same trades in the same amounts and order
+ * @param a - Cart
+ * @param b - Cart
+ * @returns True when equal
+ */
+function sameCart(a: readonly CartItem[], b: readonly CartItem[]): boolean {
+    return a.length === b.length && a.every((item, index) => item.trade === b[index]?.trade && item.quantity === b[index].quantity);
+}
+
+/**
+ * The cart for synced entries: the cart's own trades first (in their order), then the
+ * new ones from the shop data, then replacements of trades whose price changed
+ * @param entries - Synced cart entries
+ * @param app - The app (its shop data)
+ * @returns Items, and the operations that sync the replacements
+ */
+function cartFromEntries(entries: EntryMap, app: App): { items: CartItem[]; ops: SyncEntry[] } {
+    const current = new Map(cartStore.items.map(item => [getTradeKey(item.trade), item]));
+    const items: CartItem[] = [];
+    for (const [key, item] of current) {
+        const quantity = cartQuantity(entries.get(key));
+        if (quantity !== undefined) { items.push({ trade: item.trade, quantity }); }
+    }
+    const missing: [string, number][] = [];
+    for (const [key, value] of entries) {
+        const quantity = cartQuantity(value);
+        if (current.has(key) || quantity === undefined) { continue; }
+        const trade = app.dataLoader.getTradeByKey(key);
+        if (trade) { items.push({ trade, quantity }); } else { missing.push([key, quantity]); }
+    }
+    if (missing.length === 0) { return { items, ops: [] }; }
+    const { changed } = resolveShare({ i: missing.map(([key, quantity]) => [key, Math.max(1, quantity)]) }, {
+        byKey: key => app.dataLoader.getTradeByKey(key),
+        all: () => app.dataLoader.getAllTrades(),
+    });
+    const ops = changed.flatMap(({ key, trade, quantity }): SyncEntry[] => [
+        { c: 'cart', k: key },
+        { c: 'cart', k: getTradeKey(trade), v: { q: quantity, t: tradeSnapshot(trade) } },
+    ]);
+    return { items: [...items, ...changed.map(({ trade, quantity }) => ({ trade, quantity }))], ops };
+}
+
+/**
+ * The player name saved for live navigation
+ * @returns Name, or '' without one
+ */
+function savedPlayerName(): string {
+    try {
+        return localStorage.getItem(STORAGE_KEYS.NAV_PLAYER) ?? '';
+    } catch {
+        return '';
+    }
+}
+
+/**
+ * Change the player name the way the Route tab's field does, so Nearby and navigation follow
+ * @param name - New name
+ */
+function setPlayerName(name: string): void {
+    const input = document.querySelector<HTMLInputElement>(SELECTORS.PLAYER_NAME_INPUT);
+    if (input) {
+        input.value = name;
+        input.dispatchEvent(new Event('input'));
+    }
+    myPositionStore.setPlayerName(name);
+}
+
+/**
+ * Set up the stores for syncing
+ * @param deps - The app, the hidden shops store and a queue for extra operations
+ * @returns Adapters and their wiring
+ */
+export function createSyncStores(deps: SyncStoresDeps): SyncStores {
+    const { app, hiddenShops } = deps;
+    let cartReady = false;
+
+    function routeOps(synced: EntryMap): SyncEntry[] {
+        if (!cartReady) { return []; }
+        const order = computeRoute().flatMap(stop => (stop.cartItem ? [getTradeKey(stop.cartItem.trade)] : []));
+        const current: unknown = synced.get(ROUTE_KEY);
+        const currentOrder: unknown = typeof current === 'object' && current !== null ? Reflect.get(current, 'order') : undefined;
+        if (canonicalJson(currentOrder) === canonicalJson(order)) { return []; }
+        return [{ c: 'route', k: ROUTE_KEY, v: { order, at: Date.now() } }];
+    }
+
+    const adapters: SyncAdapter[] = [
+        {
+            collection: 'watchlist',
+            read: () => watchlistEntries(favoritesStore.getAll()),
+            write: (entries) => {
+                favoritesStore.replaceAll(watchlistItems(entries));
+                // The watchlist's badge and the rows' stars follow its own actions only, not the store
+                app.favoritesUI.updateFavoritesBadge();
+                app.search.search();
+            },
+        },
+        {
+            collection: 'hidden',
+            read: () => hiddenEntries(hiddenShops.getAll()),
+            write: (entries) => { hiddenShops.replaceAll(hiddenItems(entries)); },
+        },
+        {
+            collection: 'prefs',
+            read: () => prefsEntries({ player: savedPlayerName(), flipAlerts: isFlipAlertOn() }),
+            write: (entries) => {
+                const prefs = prefsOf(entries);
+                if (savedPlayerName().trim() !== prefs.player) { setPlayerName(prefs.player); }
+                if (isFlipAlertOn() !== prefs.flipAlerts) { setFlipAlertOn(prefs.flipAlerts); }
+            },
+        },
+        {
+            collection: 'cart',
+            read: () => (cartReady ? cartEntries(cartStore.items) : undefined),
+            write: (entries) => {
+                const { items, ops } = cartFromEntries(entries, app);
+                if (!sameCart(items, cartStore.items)) { cartStore.replaceAll(items); }
+                deps.queue(ops);
+                refreshCartViews(app);
+            },
+        },
+        {
+            collection: 'progress',
+            read: () => (cartReady ? progressEntries(navigationStore.progress.completedKeys) : undefined),
+            write: (entries) => {
+                navigationStore.syncProgress(new Set(entries.keys()), navigationStore.progress.currentIndex);
+                refreshCartViews(app);
+            },
+        },
+    ];
+
+    return {
+        adapters,
+        routeOps,
+        listen: (client, syncedRoute) => {
+            const changed = (collection: SyncCollection) => (): void => { client()?.localChanged(collection); };
+            favoritesStore.onChange(changed('watchlist'));
+            hiddenShops.onChange(changed('hidden'));
+            cartStore.onChange(() => {
+                const current = client();
+                // A cart shown from the account is published by the device that changed it
+                if (!current || current.isApplying()) { return; }
+                current.localChanged('cart');
+                const synced = syncedRoute();
+                if (synced) { current.queue(routeOps(synced)); }
+            });
+            navigationStore.onProgressChange(changed('progress'));
+            onFlipAlertChange(changed('prefs'));
+            myPositionStore.onChange(changed('prefs'));
+            document.querySelector(SELECTORS.PLAYER_NAME_INPUT)?.addEventListener('input', changed('prefs'));
+        },
+        setCartReady: () => { cartReady = true; },
+        unresolvedCart: (desired) => {
+            const shown = new Set(cartStore.items.map(item => getTradeKey(item.trade)));
+            return [...desired].filter(([key]) => !shown.has(key)).map(([key, value]) => {
+                const parsed = v.safeParse(CartValueSchema, value);
+                const label = parsed.success ? `${parsed.output.t.result} at ${parsed.output.t.x}, ${parsed.output.t.y}, ${parsed.output.t.z}` : key;
+                return { key, label };
+            });
+        },
+    };
+}

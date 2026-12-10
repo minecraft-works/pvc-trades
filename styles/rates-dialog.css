@@ -1,0 +1,108 @@
+/* Exchange rates and Flips dialogs (frame, header, rows, segmented control
+   and the list width in dialog.css and dialog-controls.css) */
+
+/* --- Rates: the question, "[1] [Diamond] is worth" --- */
+
+.calc-question {
+    display: grid;
+    grid-template-columns: 5em minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+}
+
+.calc-question .dialog-input {
+    font-weight: 600;
+}
+
+.calc-amount {
+    appearance: textfield;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.calc-amount::-webkit-outer-spin-button,
+.calc-amount::-webkit-inner-spin-button {
+    appearance: none;
+    margin: 0;
+}
+
+.calc-source {
+    padding-right: 4px;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+.calc-worth {
+    color: var(--color-text-muted);
+    white-space: nowrap;
+}
+
+/* --- Rates: Buying · Selling, and what the chosen side means --- */
+
+.calc-sides {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 12px 0;
+}
+
+.calc-sides .dialog-segment {
+    min-width: 5.5em;
+}
+
+/* Beside the switch, wrapping in its own room, so a long source name never moves the list */
+.calc-hint {
+    flex: 1 1 0;
+    min-width: 0;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    line-height: 1.25;
+    text-wrap: balance;
+}
+
+/* --- Rates: every other currency, its worth as the row's figure; a tap makes it the source --- */
+
+.calc-row {
+    width: 100%;
+    padding-right: 10px;
+}
+
+.calc-row .dialog-row-main {
+    min-width: 6.5em;
+}
+
+.calc-row .dialog-row-figure {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+/* "1 per 72" over "Diamond": the other way round, a step quieter than an amount */
+.calc-row[data-kind="ratio"] .dialog-row-figure {
+    color: var(--color-text-muted);
+    font-weight: 500;
+}
+
+/* An estimate: lighter, in italics, explained in its tooltip */
+.calc-row[data-estimate] .calc-value {
+    color: var(--color-text-subtle);
+    font-style: italic;
+    cursor: help;
+}
+
+.calc-row[data-estimate] .dialog-row-figure {
+    color: inherit;
+    font-weight: 400;
+}
+
+/* No shops on this side: the row stays, muted, at the end of its group */
+.calc-row[data-kind="none"] * {
+    color: var(--color-text-dimmed);
+    font-weight: 400;
+}
+
+/* The server's own currencies (coins, certificates) under the core ones */
+.calc-other {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--color-border);
+}

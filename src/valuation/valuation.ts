@@ -5,7 +5,7 @@
  * in base units feed one market (pair prices), the currency graph derives
  * exchange rates from it, and item values in emeralds are anchored to those
  * rates. The price graph gives every market a reference price and every good
- * a yardstick across currencies (ADR-037). Deal %, the Rates tab and flips
+ * a yardstick across currencies (ADR-037). Deal %, the exchange rates and flips
  * all read from the result.
  *
  * @module valuation/valuation

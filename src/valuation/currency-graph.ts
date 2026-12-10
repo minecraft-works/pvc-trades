@@ -70,7 +70,7 @@ const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text
  * Core currencies in base units, in the order of core_currencies.json
  * @returns Valuation names, e.g. ['Netherite ingot', 'Diamond', 'Emerald', 'Gold ingot', 'Iron ingot']
  */
-function getCoreCurrencies(): readonly string[] {
+export function getCoreCurrencies(): readonly string[] {
     const names = coreBlocksStore.get().map(block => capitalize(toBaseUnit(block, 1).name));
     return [...new Set(names)];
 }

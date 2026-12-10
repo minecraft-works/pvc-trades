@@ -12,17 +12,18 @@
  * - `app/navigation-setup.ts`   — live navigation (loaded on demand)
  * - `app/dialogs-setup.ts`      — watchlist, shop map (loaded on demand), header dialogs
  * - `app/exchange-rates.ts`     — exchange rates dialog (loaded on demand)
- * - `app/bulk-buy.ts`          — bulk buy planner (loaded on demand)
+ * - `app/bulk-trade.ts`        — bulk buy and sell planner (loaded on demand)
  * - `app/trade-details-loader.ts` — trade details dialog (loaded on demand)
  * - `app/help-setup.ts`         — help dialog (loaded on demand)
  * - `app/history-updates.ts`   — trend arrows and new trades from the history Worker (fetched on demand)
+ * - `app/sync-setup.ts`         — device sync (loaded on demand, ADR-045)
  * - `app/pwa-setup.ts`          — service worker registration (production builds)
  *
  * @module main
  */
 
 import type { App } from './app/app.js';
-import { createBulkBuy } from './app/bulk-buy.js';
+import { createBulkTrade } from './app/bulk-trade.js';
 import { createCart, setupCartDialog } from './app/cart-setup.js';
 import { setupCartTabs, setupPlayerNameInput } from './app/cart-tabs.js';
 import { createFavorites, createShopMap, setupDialogs } from './app/dialogs-setup.js';
@@ -37,6 +38,7 @@ import { setupPwa } from './app/pwa-setup.js';
 import { createQuickSearch } from './app/quick-search-setup.js';
 import { createRenderer, createSearch, setupSearchInputs } from './app/search-setup.js';
 import { setupShare } from './app/share-setup.js';
+import { setupSync, startSync } from './app/sync-setup.js';
 import { setupTelemetry } from './app/telemetry-setup.js';
 import { createTradeDetailsLoader } from './app/trade-details-loader.js';
 import { setupTradeRows } from './app/trade-rows.js';
@@ -87,6 +89,7 @@ function prefetchAfterLoad(app: App): void {
     loadTradeContextMenu().catch(() => { /* retried when the menu opens */ });
     loadHeaderMenu().catch(() => { /* retried when the menu opens */ });
     setupPwa();
+    startSync(app);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -103,7 +106,7 @@ document.addEventListener('DOMContentLoaded', () => {
         get favoritesUI() { return favoritesUI; },
         get shopMapDialog() { return shopMapDialog; },
         get exchangeRates() { return exchangeRates; },
-        get bulkBuy() { return bulkBuy; },
+        get bulk() { return bulk; },
         get tradeDetails() { return tradeDetails; },
         get cart() { return cart; },
         get navigation() { return navigation; },
@@ -112,6 +115,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Before anything reads the URL: a cart link is taken out of it so that no history entry keeps it
     setupShare(app);
+    setupSync(app);
 
     // Initialize data loader (owns trade state, item values, deviation calculator)
     const dataLoader = createDataLoaderHandler({
@@ -128,7 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     const quickSearch = createQuickSearch(app);
     const exchangeRates = createExchangeRates(app);
-    const bulkBuy = createBulkBuy(app);
+    const bulk = createBulkTrade(app);
     const tradeDetails = createTradeDetailsLoader(app);
     const startHistoryUpdates = createHistoryUpdates(app);
     void dataLoader.loadShops().then(() => {
@@ -149,7 +153,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const favoritesUI = createFavorites(app);
     const shopMapDialog = createShopMap(app);
     const renderer = createRenderer(app);
-    const cart = createCart(app);
+    const cart = createCart();
     const navigation = createNavigation(app);
 
     quickSearch.setup();

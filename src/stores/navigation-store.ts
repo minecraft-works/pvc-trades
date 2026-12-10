@@ -62,6 +62,7 @@ class NavigationStore {
     };
     private _route: RouteStop[] = [];
     private _worldRoute: RouteStop[] = [];
+    private _progressListeners: (() => void)[] = [];
 
     // View world state (which world's tiles/coords are displayed)
     private _viewWorld: string = WORLDS.OVERWORLD;
@@ -291,7 +292,7 @@ class NavigationStore {
     // ========================================================================
 
     /**
-     * Save progress to localStorage
+     * Save progress to localStorage, and tell the progress listeners
      */
     saveProgress(): void {
         try {
@@ -303,6 +304,15 @@ class NavigationStore {
         } catch {
             // Storage unavailable - ignore
         }
+        for (const listener of this._progressListeners) { listener(); }
+    }
+
+    /**
+     * Register a callback for changes of the progress (device sync, ADR-045)
+     * @param listener - Called after every change of the completed stops or the current stop
+     */
+    onProgressChange(listener: () => void): void {
+        this._progressListeners.push(listener);
     }
 
     /** Schema for validating persisted navigation progress */

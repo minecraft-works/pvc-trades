@@ -7,7 +7,7 @@
  * @module formatting
  */
 
-import type { Item } from './types.js';
+import type { Item, Trade } from './types.js';
 
 /**
  * Format an item's display name from its type or name field.
@@ -37,6 +37,19 @@ export function formatName(item: Readonly<Item>): string {
  */
 export function formatQuantity(amount: number, name: string): string {
     return `${amount}× ${name}`;
+}
+
+/**
+ * The name a trade's sold item is shown under in text (cart, route, copied
+ * lines, tooltips): a renamed item as its type with the seller's name,
+ * "Dirt “Diamond”", though its `resultName` (which keys the trade) is "Diamond"
+ *
+ * @param trade - Trade
+ * @param shownName - Name otherwise shown, e.g. the shulker content a search found
+ * @returns Display name
+ */
+export function getResultTitle(trade: Readonly<Pick<Trade, 'resultName' | 'resultTypeName' | 'resultLabel'>>, shownName = trade.resultName): string {
+    return trade.resultTypeName ? `${trade.resultTypeName} “${trade.resultLabel ?? ''}”` : shownName;
 }
 
 /** Relative distance to a whole number that still counts as that whole number */

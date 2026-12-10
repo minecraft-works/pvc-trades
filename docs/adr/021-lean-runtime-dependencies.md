@@ -46,15 +46,18 @@ Keep the initial bundle small and load heavy features on demand.
    `fetch(url, { cache: 'no-cache' })` and skips processing when the body is
    unchanged.
 8. **Exchange rates dialog on demand** (added 2026-11-28, when the initial
-   bundle hit the 56 kB brotli limit). The Rates/Flips dialog
-   (`dialogs/matrix-dialog.ts` with `flips-panel.ts` and
+   bundle hit the 56 kB brotli limit). The Exchange rates and Flips dialogs
+   (`dialogs/rates-flips-dialogs.ts` with `rates-panel.ts`, `flips-panel.ts` and
    `valuation/rate-presentation.ts`) and `valuation/flips.ts` are only needed
    once the dialog opens, so they are a separate chunk
    (`exchange-rates-dialog`, ~4.5 kB gzip). `createExchangeRates()`
    (`app/exchange-rates.ts`) imports it once; the dialog opens when it has
    loaded. It is prefetched right after the first data load, so in practice
    the dialog opens without a wait. Like Leaflet, other modules may only
-   type-import these modules.
+   type-import these modules. (Amended 2026-12: Rates and Flips, first two
+   tabs of one dialog, are two dialogs with their own header buttons; they
+   still share this chunk, opened with `app.exchangeRates.open('rates')` or
+   `open('flips')`.)
 9. **Biome item rules on demand** (added 2026-11-28, ADR-023). The item
    lists of the 29 biomes (`search/biome-rules.ts`, ~1.6 kB gzip) load via
    `loadBiomeRules()` when the browser is idle after the first data load, or
@@ -78,6 +81,7 @@ Keep the initial bundle small and load heavy features on demand.
     |-------|----------|--------|
     | `leaflet-src` | Leaflet | Idle after the first load, or when a map opens |
     | `maps-lazy` | Shop map dialog and live navigation (item 11) | Prefetched after the first load; a map, navigation or the Route tab |
+    | `cart-route` | The cart's route and the route optimiser (item 13) | With `maps-lazy` or `route-copy` |
     | `biome-rules` | Biome item rules (item 9) | Idle, a field menu, or a biome in the URL |
     | `exchange-rates-dialog` | Rates and flips (item 8) | Prefetched after the first load |
     | `valuation-model` | Currency graph and `restoreValuation()` (item 11) | With the exchange rates dialog or `shop-pipeline` |
@@ -125,7 +129,7 @@ Keep the initial bundle small and load heavy features on demand.
     (`scope-pills.ts`, drawn once a scope narrows the results, also from
     the URL; the submenu IDs moved to `submenu-ids.ts`); the list renderer
     (`menu-list.ts`, 42.19 kB); the bulk planner's wiring
-    (`app/bulk-buy-dialog.ts`) with one shared `toastLoadFailure()`
+    (`app/bulk-trade-dialog.ts`, then named `bulk-buy-dialog.ts`) with one shared `toastLoadFailure()`
     (42.06 kB); and the route timeline, which only navigation draws, into
     `maps-lazy` (41.6 kB brotli, 48 kB gzip). The menus, the list renderer
     and the pills start loading as the search fields are set up, beside the
@@ -134,6 +138,23 @@ Keep the initial bundle small and load heavy features on demand.
     list stays closed (the keys act as for a closed list) and opens when it
     arrives; a failed load of the menus or the pills is told in a toast and
     tried again at the next use (41.76 kB brotli).
+13. **Lazy-only code out of initial modules** (added 2026-12-07, when the
+    initial chunk was 41.93 of 42 kB brotli). A module lands whole in the
+    chunk of its static importers, whatever exports they use, so code that
+    only lazy chunks call still rode along: the cart barrel
+    (`cart/index.ts`) re-exported `cart-route.ts`, which pulled in the route
+    optimiser (41.71 kB); the Dist column and the Nearby filter took
+    `calculateRouteDistance()` from `route-optimizer.ts` and the cart dialog
+    its shopping list from `navigation-helpers.ts`, so the 2-opt optimiser
+    and the nav map helpers came too; they are now
+    `routing/route-distance.ts` and `cart/shopping-list.ts`, and the route
+    and the optimiser are a `cart-route` chunk shared by `maps-lazy` and
+    `route-copy` (40.86 kB). Constants only one lazy module reads moved
+    into it (`NAVIGATION`, `ZOOM_HEIGHT`, `DEVIATION`, `RECENT_SEARCHES`,
+    `TOAST`, `PWA_UPDATE_CHECK_MS`; 40.74 kB), and the shop data and player
+    schemas left `types.ts` (`data-loader/shop-data-schema.ts`,
+    `map/player-schema.ts`; 40.62 kB brotli, 46.6 kB gzip). Nothing the
+    first render uses waits for a chunk it did not wait for before.
 
 `size-limit` (package.json) enforces the budget in CI: 42 kB brotli for the
 initial chunk (lowered from 59 kB in 2026-12 when Valibot replaced zod/mini
@@ -158,7 +179,8 @@ for the flat line icons and the row cart badge), 3 kB for the service worker.
   Eight features merged together (copy route, help, enchantment search,
   recent searches, exclusions and hidden shops, Nearby and the results
   map, the bulk planner and cheaper cart) took it to 44.98 kB brotli; item
-  12 brought it back to 41.6 kB brotli (48 kB gzip).
+  12 brought it back to 41.6 kB brotli (48 kB gzip). More features took it
+  to 41.93 kB brotli; item 13 brought it to 40.62 kB brotli (46.6 kB gzip).
 - A new runtime dependency needs a size check (`npm run build` prints gzip
   sizes) and should be loaded on demand if it is not needed for the first
   render.
