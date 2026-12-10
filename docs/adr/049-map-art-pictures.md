@@ -67,7 +67,9 @@ When pictures the cache didn't have come in, the mod waits 5 seconds for more
 (a wall of frames arrives at once) and says it once in the chat, at most every
 30 seconds:
 
-> PVC Trades: 6 new map art pictures, 4 for sale here and not on the website yet. **[View]**
+> [PVC Trades] 6 new map art pictures, 4 for sale here and not on the website yet. **[View]**
+
+(with the mod's usual green prefix, as its other chat messages.)
 
 "For sale here" counts the new pictures linked to a trade (section 4); "not on
 the website yet" leaves out what the website shows already (section 6).
@@ -138,11 +140,13 @@ in stock again.
 
 - `x`, `y`, `z`, `world`: the **listed shop's** place as the shop deals give
   it, so the website matches the feed exactly.
-- `item`: what the shop sells, as the feed writes it: `FILLED_MAP` or `BUNDLE`
-  and the custom name (empty for none). A bundle's picture adds `"part"`, its
-  slot (0–63), and `"parts"`, how many maps the bundle holds.
+- `item`: what the shop sells, as the feed writes it: `FILLED_MAP` or a bundle
+  of any colour (`BUNDLE`, `RED_BUNDLE`, …: the feed lists coloured bundles of
+  map art too) and the custom name (empty for none). A bundle's picture adds
+  `"part"`, its slot (0–63), and `"parts"`, how many maps the bundle holds.
 - `map.id`: the map id; `map.colors`: base64 of the 16,384 colour indices
-  compressed with raw deflate (`Deflater(…, true)` in Java). The Worker
+  compressed with raw deflate (`Deflater(…, true)` in Java; any level, only the
+  inflated indices count). The Worker
   inflates it (`DecompressionStream('deflate-raw')`, stopping after 16,385
   bytes) and refuses it unless it is exactly 16,384 bytes, every index below
   the palette's size, and not all transparent.

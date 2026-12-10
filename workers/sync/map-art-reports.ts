@@ -10,7 +10,7 @@
  */
 
 import { inflateMapPicture, isMapPicture, mapPictureHash } from '../../src/map-art/map-colors.js';
-import type { MapArtReport } from '../../src/sync/sync-protocol.js';
+import { isBundleType, type MapArtReport } from '../../src/sync/sync-protocol.js';
 import type { D1Database, D1PreparedStatement } from '../history/d1.js';
 
 /** Most pending pictures kept; the newest stay */
@@ -72,7 +72,7 @@ function fromBase64(text: string): Uint8Array<ArrayBuffer> | undefined {
  */
 function publish(database: D1Database, report: MapArtReport, row: readonly (string | number)[]): D1PreparedStatement[] {
     const upsert = database.prepare(`INSERT INTO map_art (${COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12) ${UPSERT}`).bind(...row);
-    if (report.item.type !== 'BUNDLE' || report.parts === undefined) { return [upsert]; }
+    if (!isBundleType(report.item.type) || report.parts === undefined) { return [upsert]; }
     const item = [report.world, report.x, report.y, report.z, report.item.type, report.item.name] as const;
     return [
         upsert,
@@ -104,7 +104,7 @@ function promote(database: D1Database, trusted: ReadonlySet<string>): D1Prepared
  */
 function tidy(database: D1Database): D1PreparedStatement[] {
     return [
-        database.prepare(`DELETE FROM map_art WHERE type = 'BUNDLE'
+        database.prepare(`DELETE FROM map_art WHERE type <> 'FILLED_MAP'
             AND EXISTS (SELECT 1 FROM map_art n WHERE ${SAME_SLOT} AND ${NEWER})`),
         database.prepare(`DELETE FROM map_art WHERE type = 'FILLED_MAP'
             AND (SELECT count(*) FROM map_art n WHERE ${SAME_SLOT} AND ${NEWER}) >= ?1`).bind(MAX_PICTURES_PER_NAME),

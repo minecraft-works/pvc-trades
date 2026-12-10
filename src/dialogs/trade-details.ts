@@ -170,8 +170,14 @@ function startPriceHistory(content: Element, trade: Trade): void {
 // Map Art
 // ============================================================================
 
-/** Items whose looks players can send from the game (ADR-049): a filled map, a bundle of them */
-const MAP_ART_TYPES: ReadonlySet<string> = new Set(['FILLED_MAP', 'BUNDLE']);
+/**
+ * Whether players can send the looks of an item from the game (ADR-049): a filled map, a bundle of any colour
+ * @param type - Item type
+ * @returns True for map art
+ */
+function isMapArtType(type: string): boolean {
+    return type === 'FILLED_MAP' || type.endsWith('BUNDLE');
+}
 
 /**
  * A hidden slot for the pictures of map art the trade gives, shown once
@@ -182,7 +188,7 @@ const MAP_ART_TYPES: ReadonlySet<string> = new Set(['FILLED_MAP', 'BUNDLE']);
  * @returns Slot template, or nothing
  */
 function mapArtSlot(trade: Trade, isResult: boolean, opening: number): DirectiveResult | typeof nothing {
-    if (!isResult || configStore.get().historyUrl === undefined || !MAP_ART_TYPES.has(trade.resultItem.type)) { return nothing; }
+    if (!isResult || configStore.get().historyUrl === undefined || !isMapArtType(trade.resultItem.type)) { return nothing; }
     return keyed(opening, html`<section class="trade-detail-map-art" aria-label="Map art" hidden></section>`);
 }
 

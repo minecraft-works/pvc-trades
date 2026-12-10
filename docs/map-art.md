@@ -24,6 +24,8 @@ Copies of a map, whoever sends them, have one hash.
 On the wire a picture is **raw deflate** (RFC 1951, no zlib header:
 `new Deflater(level, true)` in Java, `deflate-raw` in browsers) of the 16,384
 indices: in `POST /map-art` as base64, from `GET /map-art/<hash>` as the bytes.
+Any compressor and level will do: only the inflated indices count, so two
+encodings of one picture are the same picture.
 
 ## Requests
 
@@ -46,7 +48,7 @@ From the history Worker (`historyUrl` of `public/config.json`,
 | `shops` | One per shop with pictures |
 | `shops[].x`, `y`, `z`, `world` | The shop's place as the shop feed and the shop deals give it; `world` is `overworld`, `the_nether` or `the_end` |
 | `shops[].items` | The map art the shop sells that has pictures |
-| `items[].type` | `FILLED_MAP` or `BUNDLE` |
+| `items[].type` | `FILLED_MAP`, or a bundle of any colour (`BUNDLE`, `RED_BUNDLE`, …) |
 | `items[].name` | Its custom name as the feed writes it; empty for none |
 | `items[].pictures` | Hashes. A filled map: every picture seen under that name at that shop (at most 16, newest first: one name can be several parts of a large piece). A bundle: one per slot in the bundle's order, `null` for a slot nobody sent |
 

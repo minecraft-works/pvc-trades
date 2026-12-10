@@ -329,8 +329,17 @@ export type ReportedShopItem = v.InferOutput<typeof ShopItemSchema>;
 // Map art pictures the game mod reports (`POST /map-art`, ADR-049)
 // ============================================================================
 
-/** Item types that carry map art: a filled map, or a bundle of them */
-const MAP_ART_TYPES = ['FILLED_MAP', 'BUNDLE'] as const;
+/** Item types that carry map art: a filled map, or a bundle of them, of any colour (`BUNDLE`, `RED_BUNDLE`) */
+const MAP_ART_TYPE: Readonly<RegExp> = /^(?:FILLED_MAP|(?:[A-Z]+_)*BUNDLE)$/u;
+
+/**
+ * Whether a map art item is a bundle, which holds its maps in slots
+ * @param type - Item type as the feed writes it
+ * @returns True for a bundle of any colour
+ */
+export function isBundleType(type: string): boolean {
+    return type.endsWith('BUNDLE');
+}
 
 /** Most base64 characters of a picture: 16,384 bytes that don't compress, deflated and encoded */
 const MAX_COLORS_CHARS = 24_000;
@@ -344,7 +353,7 @@ export const MapArtReportSchema = v.pipe(
         z: BlockXZ,
         world: v.picklist(WORLD_IDS),
         /** What the shop sells, as the feed writes it */
-        item: v.object({ type: v.picklist(MAP_ART_TYPES), name: v.optional(Name128, '') }),
+        item: v.object({ type: v.pipe(v.string(), v.regex(MAP_ART_TYPE)), name: v.optional(Name128, '') }),
         /** A bundle's slot (0 first), and how many maps the bundle holds; neither for a filled map */
         part: v.optional(v.pipe(Integer, v.minValue(0), v.maxValue(SYNC_LIMITS.MAX_BUNDLE_MAPS - 1))),
         parts: v.optional(v.pipe(Integer, v.minValue(1), v.maxValue(SYNC_LIMITS.MAX_BUNDLE_MAPS))),
@@ -355,7 +364,7 @@ export const MapArtReportSchema = v.pipe(
             colors: v.pipe(v.string(), v.minLength(4), v.maxLength(MAX_COLORS_CHARS), v.regex(/^[A-Za-z0-9+/]+={0,2}$/u)),
         }),
     }),
-    v.check(({ item, part, parts }) => (item.type === 'BUNDLE'
+    v.check(({ item, part, parts }) => (isBundleType(item.type)
         ? part !== undefined && parts !== undefined && part < parts
         : part === undefined && parts === undefined), 'a bundle has a part and parts, a filled map neither'),
 );
