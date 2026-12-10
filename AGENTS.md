@@ -358,7 +358,8 @@ Rules:
   them from the mapper (`workers/shops/admin-shops.ts`: weekly, cached in KV,
   mapper URL is the `ADMIN_SHOPS_URL` secret), merged with the shops players
   reported from the game mod (`workers/shops/reported-shops.ts`, published by
-  the sync Worker's `ShopReports` object into the same KV, ADR-048); tests use
+  the sync Worker's `ShopReports` object into the same KV, only from the
+  accounts in its `TRUSTED_SHOP_REPORTERS` secret, ADR-048); tests use
   `tests/helpers/admin-shop-mocks.ts`.
 - **Full chests** (ADR-038): a shop whose sold items fill 54 slots refuses
   payment. Its trades carry `chestFull`; they stay listed (row struck through) but

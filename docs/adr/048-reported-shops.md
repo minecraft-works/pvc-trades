@@ -43,7 +43,16 @@ limiter), and refuses an invalid shop whole (400).
 
 A device says its own kind when it registers, and accounts are free, so the
 token keeps browsers out but proves no game: anyone who reads the protocol can
-report a shop. The design bounds what such a report can do instead (below).
+report a shop. So only **trusted accounts** publish: the `TRUSTED_SHOP_REPORTERS`
+secret of the sync Worker lists their account ids (the part of a token before
+the dot), comma-separated. Anyone else's report is answered 202
+`{ "status": "pending" }` and kept apart: never published, unable to push out
+or replace a published shop, at most 50 (the newest stay) and dropped after
+30 days. When its account is added to the secret, its pending reports are
+published with the next report. With few players, a list the owner keeps is
+the whole defence; proving a Minecraft account (Mojang's session server) or
+checking the reporter stood at the shop (the map server's player list) can let
+others publish later.
 
 ### 3. One Durable Object keeps them, KV publishes them
 
@@ -101,10 +110,12 @@ they count in the prices as one independent shop (ADR-024, section 3).
 - An admin shop can appear without the mapper: the website lists a reported
   shop within about 5 minutes (the publishing interval, KV's propagation, the
   Worker's one-minute read and the edge's 15 s).
-- Anyone can add admin shops and admin trades, but not change or remove the
-  mapper's. The rate limits, the schema's limits and the 200-shop cap bound
-  the damage; a wrong shop goes when nobody reports it for 90 days, or by
-  editing the KV key and the object's row.
+- Only trusted accounts add admin shops and admin trades, and never change or
+  remove the mapper's. A new player's reports wait until the owner adds their
+  account id: `cd workers/sync && npx wrangler secret put TRUSTED_SHOP_REPORTERS`
+  (the whole list), which starts a new version of the Worker. A wrong shop goes
+  when nobody reports it for 90 days, or by editing the KV key and the object's
+  row.
 - The sync Worker binds the shops Worker's KV namespace (`ADMIN_SHOPS_KV` in
   both `wrangler.toml`s) and has a third Durable Object class (migration `v2`).
   The dev server and the tests keep both in memory
