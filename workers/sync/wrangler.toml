@@ -21,9 +21,18 @@ class_name = "SyncAccount"
 name = "PAIRING"
 class_name = "PairingDirectory"
 
+# The shops reported from the game mod, one object (ADR-048)
+[[durable_objects.bindings]]
+name = "SHOP_REPORTS"
+class_name = "ShopReports"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["SyncAccount", "PairingDirectory"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["ShopReports"]
 
 # 10 new accounts or code claims per minute per IP address (the address is only the counter's key).
 # Namespace ids are per Cloudflare account: telemetry has 1001 and 1002.
@@ -35,3 +44,9 @@ simple = { limit = 10, period = 60 }
 # Browsers from other origins are refused; the game mod sends no Origin and is allowed
 [vars]
 ALLOWED_ORIGINS = "https://minecraft-works.github.io,http://localhost:5173,http://localhost:4173"
+
+# The shops Worker's admin shops namespace: the ShopReports object publishes the shops the game mod
+# reported there, at most every 5 minutes, and the shops Worker merges them into the admin shops (ADR-048)
+[[kv_namespaces]]
+binding = "ADMIN_SHOPS_KV"
+id = "6bf8acafe0614d5699a8d963eb005be2"

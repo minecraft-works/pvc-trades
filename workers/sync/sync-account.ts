@@ -185,7 +185,9 @@ export class SyncAccount {
     }
 
     #withDevice(method: string, pathname: string, deviceId: string): Response | Promise<Response> {
-        if (method === 'GET' && pathname === '/auth') { return jsonResponse(200, { deviceId }); }
+        if (method === 'GET' && pathname === '/auth') {
+            return jsonResponse(200, { deviceId, kind: this.#store.devices().find(device => device.id === deviceId)?.kind ?? 'web' });
+        }
         if (method === 'GET' && pathname === '/devices') { return jsonResponse(200, { devices: this.#store.devices(), self: deviceId }); }
         if (method === 'DELETE' && pathname.startsWith('/devices/')) {
             return this.#removeDevice(decodeURIComponent(pathname.slice('/devices/'.length)));

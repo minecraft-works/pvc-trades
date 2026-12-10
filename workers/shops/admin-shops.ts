@@ -10,11 +10,8 @@
 
 import * as v from 'valibot';
 
-/** The part of a Workers KV namespace this module uses */
-export interface KvStore {
-    readonly get: (key: string) => Promise<string | null | undefined>;
-    readonly put: (key: string, value: string) => Promise<void>;
-}
+import type { KvStore } from './kv-store.js';
+import { withoutPlayerShopPlaces } from './reported-shops.js';
 
 export interface AdminShopsSource {
     /** Mapper API URL listing all shops (`…/api/v2/fetch/all`); no admin shops when unset */
@@ -157,7 +154,8 @@ export async function getAdminShops(source: AdminShopsSource): Promise<AdminShop
 }
 
 /**
- * Append admin shops to an upstream shop list.
+ * Append admin shops to an upstream shop list. A shop reported from the game
+ * at the place of a player shop is left out (reported-shops.ts).
  * @param body - Upstream response body
  * @param admin - Admin shops to add
  * @returns The merged body, or the upstream body unchanged when it is not a shop list
@@ -166,7 +164,7 @@ export function mergeAdminShops(body: string, admin: AdminShops): string {
     try {
         const parsed = v.safeParse(UpstreamSchema, JSON.parse(body));
         if (!parsed.success) { return body; }
-        return JSON.stringify({ ...parsed.output, data: [...parsed.output.data, ...admin.shops] });
+        return JSON.stringify({ ...parsed.output, data: [...parsed.output.data, ...withoutPlayerShopPlaces(admin.shops, parsed.output.data)] });
     } catch {
         return body;
     }
