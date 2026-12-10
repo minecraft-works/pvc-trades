@@ -31,7 +31,7 @@ function paint(canvas: HTMLCanvasElement, indices: Uint8Array): void {
  * @returns Template
  */
 function pictureGrid(found: MapArtPictures, label: string): TemplateResult {
-    const columns = found.type === 'BUNDLE' ? Math.ceil(Math.sqrt(found.pictures.length)) : Math.min(found.pictures.length, 2);
+    const columns = found.type === 'FILLED_MAP' ? Math.min(found.pictures.length, 2) : Math.ceil(Math.sqrt(found.pictures.length));
     const squares = found.pictures.map((hash, index) => (hash === undefined
         ? html`<div class="map-art-missing" title="Nobody sent this map yet"></div>`
         : html`<canvas class="map-art-picture" width=${MAP_SIZE} height=${MAP_SIZE} data-hash=${hash}
@@ -45,7 +45,7 @@ function pictureGrid(found: MapArtPictures, label: string): TemplateResult {
  * @returns The caption
  */
 function caption(found: MapArtPictures): TemplateResult | typeof nothing {
-    if (found.type === 'BUNDLE') {
+    if (found.type !== 'FILLED_MAP') {
         return html`<p class="map-art-caption">The maps in the bundle, in its order: they may hang differently on a wall.</p>`;
     }
     if (found.pictures.length > 1) {

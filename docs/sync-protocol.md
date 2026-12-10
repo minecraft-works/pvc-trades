@@ -162,12 +162,13 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
 - **Add map art pictures** ([ADR-049](adr/049-map-art-pictures.md),
   [map-art.md](map-art.md)): keep the pictures of locked maps the server sent
   (in the inventory, in item frames, offered in a trade window), link each to
-  a listed shop's `FILLED_MAP` or `BUNDLE` offer (the shop deals' `type` and
-  `name`), and only when the player asks, send `POST /map-art`, one picture
+  a listed shop's `FILLED_MAP` or bundle offer (`BUNDLE`, `RED_BUNDLE`, …; the
+  shop deals' `type` and `name`), and only when the player asks, send `POST /map-art`, one picture
   each: the **shop deals'** place of the shop, `item` `{ type, name }` as the
   feed writes it, for a bundle `part` (its slot, 0 first) and `parts` (how many
   maps it holds), and `map` `{ id, colors }`: the map id and base64 of the
-  16,384 colour indices, raw deflate. The body at most 32 kB. The Worker
+  16,384 colour indices, raw deflate (any level: only the inflated indices
+  count). The body at most 32 kB. The Worker
   refuses (400) a picture that isn't 16,384 indices below 248, or is all
   transparent. 204 published, 202 `pending` as for shops.
 - **Reconnect** with backoff (1 s doubling to 60 s, with jitter), and send

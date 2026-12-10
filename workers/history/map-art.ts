@@ -117,7 +117,7 @@ function runs<T>(items: readonly T[], key: (item: T) => string): readonly (reado
 function toItem(rows: readonly PictureRow[]): IndexItem | undefined {
     const [first] = rows;
     if (!first) { return undefined; }
-    if (first.type !== 'BUNDLE') { return { type: first.type, name: first.name, pictures: rows.map(row => row.hash) }; }
+    if (first.type === 'FILLED_MAP') { return { type: first.type, name: first.name, pictures: rows.map(row => row.hash) }; }
     const parts = first.parts || Math.max(...rows.map(row => row.part)) + 1;
     return {
         type: first.type,

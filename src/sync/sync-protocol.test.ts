@@ -62,6 +62,7 @@ describe('MapArtReportSchema', () => {
 
     test.each([
         ['a bundle\'s slot', { ...report, ...bundle, part: 2, parts: 4 }, true],
+        ['a coloured bundle\'s slot', { ...report, item: { type: 'RED_BUNDLE', name: 'Garden' }, part: 0, parts: 1 }, true],
         ['a bundle without its slot', { ...report, ...bundle }, false],
         ['a slot past the bundle', { ...report, ...bundle, part: 4, parts: 4 }, false],
         ['a filled map with a slot', { ...report, part: 0, parts: 1 }, false],
