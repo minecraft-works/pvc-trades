@@ -462,9 +462,9 @@ posts `open-search` with a `?flips=1` URL, which opens the Flips dialog
 - **Worker** `workers/history`: read-only `GET /history?item=&currency=&days=`,
   `GET /trends` (every pair that moved at least 3 % since the previous
   hourly snapshot, and over the last 24 hours and 7 days, `trends.ts`), `GET /new-trades` (trades that appeared
-  in the 24 hours up to the latest snapshot, `new-trades.ts`) and `GET /shop-deals` (every shop's tradable
+  in the 24 hours up to the latest snapshot, `new-trades.ts`), `GET /shop-deals` (every shop's tradable
   offers with their Deal % for the game mod, the stored JSON served unparsed, `shop-deals.ts`,
-  [shop-deals.md](shop-deals.md)), cached at the edge (Workers Caching) and in the browser (ETag per
+  [shop-deals.md](shop-deals.md)) and the map art pictures (`GET /map-art`, see Map art pictures), cached at the edge (Workers Caching) and in the browser (ETag per
   snapshot); an hourly Cron (:40) prunes points older than two years, the pairs that vanished before then and trades
   gone for 30 days (in its 03:xx
   UTC run) and, with the `GITHUB_DISPATCH_TOKEN` secret, starts the snapshot
@@ -502,6 +502,29 @@ posts `open-search` with a `?flips=1` URL, which opens the Flips dialog
   (`history/new-trades-client.ts`) and hands the keys to the data loader's
   new trades (see New trades above); an answer more than 6 hours old is
   dropped, leaving only the trades that appeared during the visit (ADR-034).
+
+## Map art pictures
+
+ADR-049, [map-art.md](map-art.md). The game mod keeps the map art pictures
+the server sends it (inventory, item frames, trade windows), links each to a
+listed shop's `FILLED_MAP` or `BUNDLE` offer (by the shop deals' `type` and
+`name`) and, when the player asks, sends one with `POST /map-art` of the sync
+Worker. The Worker checks it is a picture (16,384 known colour indices,
+`map-art/map-colors.ts`) and writes it to the history database
+(`workers/sync/map-art-reports.ts`, migration 0006): published from the
+trusted accounts of `TRUSTED_SHOP_REPORTERS`, pending otherwise. The history
+Worker serves `GET /map-art` (the index by shop and item) and
+`GET /map-art/<hash>` (a picture, immutable), and its daily retention drops
+what nobody reported for 180 days (`workers/history/map-art.ts`).
+
+- **Rows:** after the first data load the `history-lazy` chunk loads the index
+  once (`map-art/map-art-rows.ts`, `map-art-client.ts`) and replaces the rows'
+  check (`map-art/map-art-marks.ts`, the only part in the initial bundle): the
+  rows of map art with pictures get the result's ℹ button.
+- **Trade details:** for a trade that gives a filled map or a bundle, the
+  dialog loads `map-art-view` and draws the pictures on canvases from the
+  game's palette, a bundle's maps as a grid in slot order. Without pictures
+  the section stays hidden.
 
 ## Device sync
 
@@ -643,7 +666,8 @@ everything else loads on demand (ADR-021):
 | `trade-details`, `favorites-dialog`, `trade-context-menu-view` | Prefetched after the first load |
 | `help-dialog` (Table, Search and Keys tabs, each a legend of short captions and their samples; content in `dialogs/help-content.ts`) | Pointer or focus on the help button, or its click |
 | `price-history-view` | With the trade details, when `historyUrl` is set |
-| `history-lazy` (trend arrows, new trades) | After the first load, when `historyUrl` is set |
+| `history-lazy` (trend arrows, new trades, the rows with map art pictures) | After the first load, when `historyUrl` is set |
+| `map-art-view` (map art pictures in the trade details, ADR-049) | With the trade details of a filled map or a bundle, when `historyUrl` is set |
 | `toast-view` | First toast |
 | `route-copy` | First click on a Route tab copy button |
 | `cart-route` (the cart's route and the route optimiser, shared by `maps-lazy` and `route-copy`) | With either of them |

@@ -21,6 +21,8 @@
  * appeared in the 24 hours up to the latest snapshot (new-trades.ts, ADR-034).
  * `GET /shop-deals` → every shop's tradable offers with their Deal %, for the game mod
  * (shop-deals.ts, ADR-046, docs/shop-deals.md).
+ * `GET /map-art` → the map art pictures players sent from the game, by shop and item;
+ * `GET /map-art/<hash>` → one picture (map-art.ts, ADR-049, docs/map-art.md).
  *
  * Caching: answers carry `Cache-Control` and an `ETag` per snapshot, with
  * `Vary: Origin` (CORS is echoed per origin). Browsers cache and revalidate
@@ -31,23 +33,12 @@
  * Deploy: `cd workers/history && npx wrangler d1 migrations apply pvc-history --remote && npx wrangler deploy`
  */
 
+import type { D1Database } from './d1.js';
 import { type KeepAliveOutcome, keepSnapshotsRunning } from './keep-alive.js';
+import { deleteOldMapArt, routeMapArt } from './map-art.js';
 import { deleteGoneTrades, loadNewTrades, NEW_TRADES_CACHE_CONTROL } from './new-trades.js';
 import { respondShopDeals } from './shop-deals.js';
 import { loadTrends, TRENDS_CACHE_CONTROL, TRENDS_SHAPE } from './trends.js';
-
-/** The part of a D1 prepared statement used here */
-export interface D1PreparedStatement {
-    bind: (...values: readonly (string | number)[]) => D1PreparedStatement;
-    all: () => Promise<{ results: readonly Record<string, unknown>[] }>;
-    run: () => Promise<unknown>;
-}
-
-/** The part of a D1 database binding used here */
-export interface D1Database {
-    prepare: (query: string) => D1PreparedStatement;
-    batch: (statements: readonly D1PreparedStatement[]) => Promise<unknown>;
-}
 
 export interface Env {
     DB: D1Database;
@@ -365,6 +356,8 @@ function route(request: Request, env: Env): (() => Promise<Response>) | { readon
         if (url.search !== '') { return { status: 400, message: 'shop-deals takes no query' }; }
         return () => respondShopDeals(env.DB);
     }
+    const mapArt = routeMapArt(url, env.DB);
+    if (mapArt !== undefined) { return mapArt; }
     if (url.pathname !== '/history') { return { status: 404, message: 'Not found' }; }
     const query = parseQuery(url);
     if (typeof query === 'string') { return { status: 400, message: query }; }
@@ -449,6 +442,7 @@ export default {
         if (new Date(controller.scheduledTime).getUTCHours() === RETENTION_HOUR_UTC) {
             await deleteGoneTrades(env.DB, now);
             await applyRetention(env.DB, now);
+            await deleteOldMapArt(env.DB, now);
         }
     },
 };
