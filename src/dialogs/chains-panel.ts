@@ -1,8 +1,9 @@
 /**
- * Chains panel of the exchange-rates dialog (ADR-045): from what the player
- * holds, sequences of trades at different shops that end in a currency worth
- * more. The search runs one leg per frame behind a progress bar, and the best
- * chains found so far show as it goes.
+ * Chains tab of the Flips dialog (ADR-047): from what the player holds,
+ * sequences of trades at different shops that end in a currency worth more.
+ * The search runs one leg per frame behind a progress bar, and the best
+ * chains found so far show as it goes. A card reads like a flip's: its gain
+ * and "+ Cart" first, then numbered steps that read give → get at a shop.
  *
  * @module dialogs/chains-panel
  */
@@ -11,10 +12,10 @@ import { html, nothing, render, type TemplateResult } from 'lit-html';
 
 import { currencyDisplayName } from '../formatting.js';
 import { replaceContent } from '../rendering/render.js';
+import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import type { Trade } from '../types.js';
 import type { Chain, ChainLeg, ChainSearchStep, Holding } from '../valuation/chains.js';
 import { formatInDiamonds, formatMultiplier } from '../valuation/rate-presentation.js';
-import { formatDistance, shopLabel } from './flips-panel.js';
 
 /** A chain search over the current shop data */
 export interface ChainSearch {
@@ -65,29 +66,41 @@ function formatHolding({ amount, name }: Holding, search: ChainSearch): string {
     return `${amount.toLocaleString('en-US')} ${shown}`;
 }
 
+function formatDistance(blocks: number): string {
+    return blocks < 1000 ? `${String(Math.round(blocks))} blocks` : `${(blocks / 1000).toFixed(1)}k blocks`;
+}
+
 /**
  * The running multiplier after a leg that ends in a currency: what the chain
  * is worth by then, as a multiple of the start
  * @param gain - Emerald value gained so far, or undefined
  * @param startValue - Emerald value of the start
- * @returns Cell template (empty without a gain, so the columns line up)
+ * @returns Badge template, or nothing for a leg that ends in goods
  */
-function buildGain(gain: number | undefined, startValue: number): TemplateResult {
-    if (gain === undefined) { return html`<span class="chain-gain"></span>`; }
-    return html`<span class="chain-gain ${gain < 0 ? 'chain-gain--down' : ''}" title="Worth this many times what you started with, so far">${formatMultiplier(startValue + gain, startValue)}</span>`;
+function buildGain(gain: number | undefined, startValue: number): TemplateResult | typeof nothing {
+    if (gain === undefined) { return nothing; }
+    return html` <span class="chain-gain ${gain < 0 ? 'chain-gain--down' : ''}" title="Worth this many times what you started with, so far">${formatMultiplier(startValue + gain, startValue)}</span>`;
 }
 
+/**
+ * One step, give → get, then the shop, as a flip's steps read. The trade's
+ * number of uses is in the tooltip.
+ * @param leg - The step
+ * @param index - Its place in the chain
+ * @param state - Panel
+ * @param startValue - Emerald value of the start, for the running multiplier
+ * @returns Step template
+ */
 function buildLeg(leg: ChainLeg, index: number, state: PanelState, startValue: number): TemplateResult {
-    const swap = `${formatHolding(leg.paid, state.search)} \u2192 ${formatHolding(leg.got, state.search)}`;
-    const shop = shopLabel(leg.trade);
-    const owner = leg.trade.shopOwner && leg.trade.shopName ? ` by ${leg.trade.shopOwner}` : '';
-    return html`<div class="chain-leg">
-        <span class="chain-leg-step">${index + 1}</span>
-        <span class="chain-leg-swap" title="${swap}">${swap}</span>
-        ${buildGain(leg.gain, startValue)}
-        <span class="flip-leg-uses" title="Use this trade ${leg.uses} times">×${leg.uses}</span>
-        <button type="button" class="flip-shop" title="${shop}${owner} · show on map" @click=${() => { state.deps.openShop(leg.trade); }}>${shop}</button>
-    </div>`;
+    const line = { give: formatHolding(leg.paid, state.search), get: formatHolding(leg.got, state.search) };
+    const { trade } = leg;
+    const shop = trade.shopName ?? trade.shopOwner ?? `${String(trade.x)}, ${String(trade.z)}`;
+    const shopTitle = trade.shopOwner && trade.shopName ? `${shop} by ${trade.shopOwner}` : shop;
+    return html`<li class="flip-step">
+        <span class="flip-step-no" aria-hidden="true">${index + 1}</span>
+        <span class="flip-step-text"><span class="flip-step-trade" title="Use this trade ${leg.uses} times">${tradeLineTemplate(line)}</span>${buildGain(leg.gain, startValue)}
+            <span class="flip-step-shop">at <button type="button" class="flip-shop" title="${shopTitle} · show on map" @click=${() => { state.deps.openShop(trade); }}>${shop}</button></span></span>
+    </li>`;
 }
 
 /**
@@ -101,7 +114,7 @@ function buildProfit(chain: Chain, search: ChainSearch): TemplateResult {
     const endValue = chain.startValue + chain.profit;
     const title = `Start: ${formatHolding(chain.start, search)} (${formatInDiamonds(chain.startValue, diamondValue)}). `
         + `End: worth ${formatInDiamonds(endValue, diamondValue)}, currencies counted at what shops pay for them.`;
-    return html`<span class="chain-profit" title="${title}">
+    return html`<span class="flip-gain" title="${title}">
         <span class="flip-profit">${formatInDiamonds(chain.profit, diamondValue)} profit</span>
         <span class="chain-multiplier">${formatMultiplier(endValue, chain.startValue)}</span>
     </span>`;
@@ -110,20 +123,19 @@ function buildProfit(chain: Chain, search: ChainSearch): TemplateResult {
 function buildCard(chain: Chain, state: PanelState): TemplateResult {
     const inCart = state.deps.isInCart(chain);
     const leftovers = chain.leftovers.map(holding => formatHolding(holding, state.search)).join(', ');
+    const meta = [`${String(chain.legs.length)} trades to ${formatHolding(chain.end, state.search)}`, formatDistance(chain.distance)];
+    if (leftovers) { meta.push(`left over: ${leftovers}`); }
     const add = (): void => {
         state.deps.addToCart(chain);
         renderResults(state, undefined);
     };
     return html`<li class="flip-card chain-card">
         <div class="flip-head">
-            <span class="flip-item">${chain.legs.length} trades to ${formatHolding(chain.end, state.search)}</span>
             ${buildProfit(chain, state.search)}
+            <button type="button" class="dialog-button flip-add" aria-label="Add all ${String(chain.legs.length)} trades to the cart" ?disabled=${inCart} @click=${add}>${inCart ? '✓ In cart' : '+ Cart'}</button>
         </div>
-        <div class="chain-legs">${chain.legs.map((leg, index) => buildLeg(leg, index, state, chain.startValue))}</div>
-        <div class="flip-foot">
-            <span class="flip-meta" title="${leftovers ? `Left over: ${leftovers}` : 'Nothing left over'}">${formatDistance(chain.distance)}${leftovers ? ` · left over: ${leftovers}` : ''}</span>
-            <button type="button" class="flip-add" aria-label="Add all trades to the cart" ?disabled=${inCart} @click=${add}>${inCart ? '✓ In cart' : '+ Cart'}</button>
-        </div>
+        <ol class="flip-steps">${chain.legs.map((leg, index) => buildLeg(leg, index, state, chain.startValue))}</ol>
+        <p class="flip-meta" title="${meta.join(' · ')}">${meta.join(' · ')}</p>
     </li>`;
 }
 
@@ -194,7 +206,7 @@ export function renderChainsPanel(panel: HTMLElement, deps: ChainsPanelDeps): vo
             </select>
             <button type="submit" class="dialog-button dialog-button--primary chains-find">Find</button>
         </form>
-        <p class="flips-intro">Trade at each shop in order. ×3 means you end with 3 times the value you started with.</p>
+        <p class="chains-intro">Trade at each shop in order. ×3 means you end with 3 times the value you started with.</p>
         <div class="chains-status" role="status"></div>
         <div class="chains-results"></div>`);
 

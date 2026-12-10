@@ -7,8 +7,10 @@
  * @module pwa/register
  */
 
-import { PWA_UPDATE_CHECK_MS } from '../constants.js';
 import type { ToastOptions } from '../rendering/toast-model.js';
+
+/** Check for a new version when the page becomes visible and the last check is older than this */
+const PWA_UPDATE_CHECK_MS = 3_600_000;
 
 /** Dependencies of {@link registerServiceWorker} */
 export interface RegisterDeps {

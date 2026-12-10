@@ -22,7 +22,6 @@ import { getTileCoords } from '../tile-coords.js';
 import type { ShopFilter } from '../types.js';
 import { shouldDisableAnimations } from '../types.js';
 import { leaflet, loadLeaflet, removeMap } from './leaflet.js';
-import { getWorldDisplayName, getWorldId } from './map-math.js';
 import { setupOutsideGestures } from './outside-gestures.js';
 import type { PlayerFeed } from './player-feed.js';
 import { loadPlayerFeed } from './player-feed-loader.js';
@@ -34,6 +33,7 @@ import { createShopMapPlayers, type ShopMapPlayers } from './shop-map-players.js
 import { createShopMapTiles } from './shop-map-tiles.js';
 import { TILE_CONFIG } from './tile-loader.js';
 import type { CenterTile } from './tile-pyramid.js';
+import { getWorldDisplayName, getWorldId } from './worlds.js';
 
 /** Dependencies for shop map dialog */
 export interface ShopMapDialogDependencies {

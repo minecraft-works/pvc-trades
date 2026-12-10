@@ -11,43 +11,9 @@ import type { SortDirection } from './types.js';
 
 // =====================================================================
 // ============================================================================
-// Navigation Constants
-// =====================================================================
-// ============================================================================
-
-/** Navigation-related thresholds and timing */
-export const NAVIGATION = {
-    /** Distance in blocks to auto-complete a shop stop */
-    ARRIVAL_THRESHOLD: 8,
-    /** Distance in blocks to show nearby shop tooltip */
-    NEARBY_THRESHOLD: 100,
-    /** Distance in blocks to trigger route recalculation */
-    RECALCULATION_THRESHOLD: 10,
-} as const;
-
-/** Height-based zoom configuration for navigation map */
-export const ZOOM_HEIGHT = {
-    /** Player Y coordinate at which zoom is at maximum (ground level) */
-    MIN_HEIGHT: 63,
-    /** Player Y coordinate at which zoom is at minimum (high altitude) */
-    MAX_HEIGHT: 300,
-    /** Zoom level at MIN_HEIGHT (closest / most detail) */
-    MAX_ZOOM: 2,
-    /** Zoom level at MAX_HEIGHT (furthest / most overview) */
-    MIN_ZOOM: -3,
-} as const;
-
-// =====================================================================
-// ============================================================================
 // Deviation Constants
 // =====================================================================
 // ============================================================================
-
-/** Price deviation display limits */
-export const DEVIATION = {
-    MIN_PERCENT: -99,
-    MAX_PERCENT: 999,
-} as const;
 
 /** The price graph and the cross-currency yardstick of the Deal % (ADR-037) */
 export const PRICE_GRAPH = {
@@ -109,6 +75,10 @@ export const STORAGE_KEYS = {
     HIDDEN_SHOPS: 'shop-trades-hidden-shops',
     /** Where the player named in NAV_PLAYER was last seen, for the Nearby filter while they are offline (ADR-043) */
     MY_LAST_POSITION: 'shop-trades-my-last-position',
+    /** This device's sync token and id (src/sync, ADR-045); never sent anywhere but the sync Worker */
+    SYNC_DEVICE: 'shop-trades-sync-device',
+    /** What this device knows of the synced data, and its changes not yet sent (src/sync/sync-engine.ts) */
+    SYNC_STATE: 'shop-trades-sync-state',
 } as const;
 
 /**
@@ -175,16 +145,6 @@ export const QUICK_SEARCH = {
     BIOME_PREFETCH_TIMEOUT_MS: 5000,
 } as const;
 
-/** Recent searches at the top of the search field menus (search/recent-searches.ts) */
-export const RECENT_SEARCHES = {
-    /** Searches kept and offered */
-    MAX_ENTRIES: 5,
-    /** A search with results left unchanged this long counts as made, without a pick or a click */
-    SETTLE_MS: 4000,
-    /** A search that only adds letters to the newest entry this soon after it replaces it ("ely" → "elytra") */
-    REFINE_WINDOW_MS: 30_000,
-} as const;
-
 /** The Nearby filter and the distance origin (ADR-043) */
 export const NEARBY = {
     /** Radii the Nearby menu offers, in overworld blocks */
@@ -221,14 +181,6 @@ export const CONTEXT_MENU = {
     MAX_SHULKER_ITEMS: 4,
 } as const;
 
-/** Toast notifications (src/rendering/toast.ts) */
-export const TOAST = {
-    /** How long a toast stays visible unless the call sets its own timeout */
-    DEFAULT_TIMEOUT_MS: 6000,
-    /** Toasts shown at once; a new one beyond this closes the oldest */
-    MAX_VISIBLE: 3,
-} as const;
-
 /** The + (add to cart) button of a trade row */
 export const CART_BUTTON = {
     /** How long the button shows the "added" flash */
@@ -258,7 +210,6 @@ export const SELECTORS = {
     MAP_DIALOG: '#map-dialog',
     NAV_DIALOG: '#nav-dialog',
     PLAYER_NAME_INPUT: '#player-name-input',
-    CLOSE_MATRIX: '#close-matrix',
     RECENTER_MAP: '#recenter-map',
     NAV_VIEW_MODE_TOGGLE: '#nav-view-mode-toggle',
     NAV_WORLD_TOGGLE: '#nav-world-toggle',
@@ -273,10 +224,12 @@ export const SELECTORS = {
 /** Dialog element IDs (without #) */
 export const DIALOG_IDS = {
     CART: 'cart-dialog',
+    FLIPS: 'flips-dialog',
     HELP: 'help-dialog',
     MAP: 'map-dialog',
-    MATRIX: 'matrix-dialog',
     NAV: 'nav-dialog',
+    RATES: 'rates-dialog',
+    SYNC: 'sync-dialog',
 } as const;
 
 // =====================================================================
@@ -417,8 +370,6 @@ export const PWA_STORED_AT_HEADER = 'X-PVC-Stored-At';
 /** Shop data older than this shows its date as well as its time */
 export const PWA_SHOW_DATE_AFTER_MS = 86_400_000;
 
-/** Check for a new version when the page becomes visible and the last check is older than this (src/pwa/register.ts) */
-export const PWA_UPDATE_CHECK_MS = 3_600_000;
 /** Only the service worker uses these (src/pwa/service-worker.ts), so they stay out of the app's bundle */
 export const SERVICE_WORKER = {
     /** A shop data refresh that gets no answer within this falls back to the stored copy */

@@ -22,8 +22,10 @@ import { beforeAll,describe, expect, test } from 'vitest';
 
 import { formatName } from './formatting.js';
 import { parseLocation } from './library.js';
-import { clampToCircle, getTileOffset, getWorldId, isNether } from './map/map-math.js';
-import { buildDistanceMatrix, calculateOrderDistance, calculateRouteDistance, nearestNeighborOrder, type RoutePoint, toOverworldEquivalent, twoOptOptimize } from './routing/route-optimizer.js';
+import { clampToCircle, getTileOffset } from './map/map-math.js';
+import { getWorldId, isNether } from './map/worlds.js';
+import { calculateRouteDistance, toOverworldEquivalent } from './routing/route-distance.js';
+import { buildDistanceMatrix, calculateOrderDistance, nearestNeighborOrder, type RoutePoint, twoOptOptimize } from './routing/route-optimizer.js';
 import { sortResults } from './search/sort-results.js';
 import { getRegex, highlightSegments, matchesQuery } from './search/text-match.js';
 import { filterTrade } from './search/trade-filter.js';

@@ -6,9 +6,8 @@
 import * as v from 'valibot';
 
 import { WORLDS } from '../constants.js';
-import type { Player } from '../types.js';
-import { PlayersDataSchema } from '../types.js';
-import { getWorldId } from './map-math.js';
+import { type Player, PlayersDataSchema } from './player-schema.js';
+import { getWorldId } from './worlds.js';
 
 /** API endpoint for player positions (the players Worker unless overridden for local dev) */
 export const PLAYERS_API_URL = import.meta.env.VITE_PLAYERS_URL ?? 'https://pvc-players.minecraft-works.workers.dev';

@@ -7,8 +7,9 @@
 
 import { ALERTS } from '../constants.js';
 import type { Trade } from '../types.js';
-import { type Flip, getFlipKey } from '../valuation/flips.js';
-import { formatFlipProfit } from '../valuation/rate-presentation.js';
+import { groupFlips } from '../valuation/flip-groups.js';
+import { formatFlipProfit } from '../valuation/flip-story.js';
+import type { Flip } from '../valuation/flips.js';
 import type { PriceTables } from '../valuation/valuation-model.js';
 import type { HiddenRefreshTarget } from './hidden-refresh.js';
 import { type AlertText, truncate } from './price-alerts.js';
@@ -26,7 +27,7 @@ export interface FlipDataSource extends HiddenRefreshTarget {
 /** What the flip alert needs of the app */
 export interface FlipAlertContext {
     readonly dataLoader: FlipDataSource;
-    /** Show the Flips tab of the exchange rates dialog */
+    /** Open the Flips dialog */
     readonly openFlips: () => void;
 }
 
@@ -45,20 +46,27 @@ export interface TopFlipChange {
     readonly removed: readonly TopFlip[];
 }
 
-/** Query parameter that marks the page a flip notification opens: the Flips tab */
+/** Query parameter that marks the page a flip notification opens: the Flips dialog */
 const FLIPS_URL_PARAM = 'flips';
 
 /**
- * The best flips an alert watches
+ * The best flips an alert watches, counted as the Flips dialog's cards: the
+ * same deal at several pairs of places is one (valuation/flip-groups.ts), so
+ * those pairs selling out or reshuffling is no change. Each is named as its
+ * card heads it: item and profit.
  * @param flips - All flips, best first
  * @param count - How many to watch
- * @returns The first `count`
+ * @returns The first `count` flip groups with different identities
  */
 export function selectTopFlips(flips: readonly Flip[], count: number = ALERTS.FLIP_TOP_COUNT): readonly TopFlip[] {
-    return flips.slice(0, count).map(flip => ({
-        key: getFlipKey(flip),
-        label: `${flip.buy.trade.resultName} ${formatFlipProfit(flip)}`,
-    }));
+    const top = new Map<string, TopFlip>();
+    for (const group of groupFlips(flips)) {
+        if (top.size >= count) { break; }
+        if (!top.has(group.identity)) {
+            top.set(group.identity, { key: group.identity, label: `${group.story.item} ${formatFlipProfit(group.story)}` });
+        }
+    }
+    return [...top.values()];
 }
 
 /**
@@ -103,7 +111,7 @@ export function describeTopFlipChange(change: TopFlipChange): AlertText {
 }
 
 /**
- * The page a flip notification opens: the app, marked to show the Flips tab
+ * The page a flip notification opens: the app, marked to open the Flips dialog
  * @param appUrl - The app's absolute URL
  * @returns The URL to put in the notification
  */
@@ -114,7 +122,7 @@ export function flipsAlertUrl(appUrl: string): string {
 }
 
 /**
- * Whether a notification click asks for the Flips tab rather than a search
+ * Whether a notification click asks for the Flips dialog rather than a search
  * @param url - Absolute URL from a service worker message
  * @returns True for a URL made by {@link flipsAlertUrl}
  */

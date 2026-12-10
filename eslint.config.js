@@ -14,6 +14,9 @@ import { spawnSync } from 'node:child_process';
 // binary; scripts/run-oxlint.ts then skips it, and ESLint keeps oxlint's rules on instead (ADR-025).
 const oxlintRuns = process.env.CI !== undefined
     || spawnSync(process.execPath, ['node_modules/oxlint/bin/oxlint', '--version'], { stdio: 'ignore' }).status === 0;
+// Set by scripts/eslint-type-aware.ts, which scripts/run-oxlint.ts runs when Smart App Control blocks
+// only tsgolint: ESLint then checks oxlint's type-aware rules (ADR-025)
+const oxlintTypeAware = process.env.OXLINT_TYPE_AWARE_IN_ESLINT !== '1';
 
 // Mutation guards — ban common AI drift patterns
 const MUTATION_GUARD_SELECTORS = [
@@ -375,6 +378,18 @@ export default tseslint.config(
             'functional/prefer-tacit': 'off'
         }
     },
+    // Device sync keeps state like the stores (ADR-005, ADR-045): the engine's entries, the socket, the dialog
+    {
+        files: ['src/sync/**/*.ts'],
+        ignores: ['src/sync/**/*.test.ts'],
+        rules: {
+            'functional/immutable-data': 'off',
+            'functional/no-let': 'off',
+            'functional/prefer-immutable-types': 'off',
+            'functional/prefer-tacit': 'off',
+            '@typescript-eslint/prefer-readonly': 'off'
+        }
+    },
     // UI/DOM modules legitimately mutate DOM elements and local state
     {
         files: [
@@ -389,7 +404,10 @@ export default tseslint.config(
             'src/quick-search/**/*.ts',
             'src/history/price-history-view.ts',
             'src/bulk/bulk-dialog.ts',
-            'src/bulk/bulk-plan-view.ts'
+            'src/bulk/bulk-amount-view.ts',
+            'src/bulk/bulk-plan-view.ts',
+            'src/bulk/bulk-sell-view.ts',
+            'src/bulk/bulk-chips-view.ts'
         ],
         rules: {
             'functional/immutable-data': 'off',
@@ -428,6 +446,7 @@ export default tseslint.config(
         files: [
             'src/library.ts',
             'src/chest-space.ts',
+            'src/identical-trades.ts',
             'src/routing/**/*.ts',
             'src/valuation/**/*.ts',
             'src/search/**/*.ts',
@@ -439,8 +458,13 @@ export default tseslint.config(
             'src/tile-coords.ts',
             'src/trade-key.ts',
             'src/bulk/bulk-item.ts',
+            'src/bulk/bulk-piles.ts',
             'src/bulk/bulk-plan.ts',
             'src/bulk/bulk-rates.ts',
+            'src/bulk/bulk-sell.ts',
+            'src/bulk/bulk-sell-summary.ts',
+            'src/bulk/bulk-summary.ts',
+            'src/bulk/bulk-variants.ts',
             'src/bulk/cheaper-cart.ts'
         ],
         rules: {
@@ -754,7 +778,7 @@ export default tseslint.config(
     },
     // Last: switch off the ESLint rules that oxlint (.oxlintrc.json) already enforces, per file override,
     // including the type-aware typescript-eslint rules (oxlint's `options.typeAware`, run by tsgolint).
-    // The typed rules above stay configured for when oxlint cannot run; the type information is still
-    // needed by the functional and sonarjs rules.
-    ...(oxlintRuns ? await oxlint.buildFromConfigFile('./.oxlintrc.json') : [])
+    // The typed rules above stay configured for when oxlint or tsgolint cannot run; the type information
+    // is still needed by the functional and sonarjs rules.
+    ...(oxlintRuns ? await oxlint.buildFromConfigFile('./.oxlintrc.json', { typeAware: oxlintTypeAware }) : [])
 );

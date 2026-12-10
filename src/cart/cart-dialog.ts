@@ -1,9 +1,10 @@
 /**
- * Cart dialog: the cart's items with quantity controls, the shopping list
- * and the route timeline's stop completion.
+ * Cart dialog: the cart's items with quantity controls and the shopping list.
  *
  * The route itself is computed in cart-route.ts, cart-wide actions and the
- * badge live in cart-actions.ts and timeline stops in route-timeline.ts.
+ * badge live in cart-actions.ts, removing lines in the lazy cart-undo.ts and
+ * timeline stops in route-timeline.ts (their completion is navigation's,
+ * app/navigation-handlers.ts).
  *
  * @module cart/cart-dialog
  */
@@ -15,32 +16,17 @@ import { formatQuantity } from '../formatting.js';
 import { getElement } from '../rendering/dom.js';
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
-import { aggregateShoppingList } from '../routing/navigation-helpers.js';
-import { cartStore, navigationStore } from '../stores/index.js';
-import { formatTradeCost } from '../trade-cost.js';
-import { getTradeKey } from '../trade-key.js';
-import type { RouteStop, Trade } from '../types.js';
-import { refreshCartButtonStates } from './cart-actions.js';
-import { syncNavProgressWithCart } from './cart-route.js';
-
-/** Late-bound dependencies for cart dialog UI */
-export interface CartDialogDeps {
-    /** Re-render navigate tab after stop completion toggle */
-    renderNavigateTab: () => void;
-    /** Recalculate route from player position */
-    recalculateRouteFromPlayer: () => void;
-    /** Update player-to-next line on map */
-    updatePlayerToNextLine: () => void;
-    /** Update live distance display */
-    updateLiveDistance: () => void;
-}
+import { getEnchantBadge } from '../rendering/trade-cells.js';
+import { cartStore } from '../stores/index.js';
+import { describeTradeLine } from '../trade-line.js';
+import type { Trade } from '../types.js';
+import { useCartUndo } from './cart-actions.js';
+import { aggregateShoppingList } from './shopping-list.js';
 
 /** Public API returned by createCartDialogHandler */
 export interface CartDialogHandler {
     /** Render the cart dialog contents */
     renderCartDialog: () => void;
-    /** Toggle completion status of a route stop */
-    toggleStopCompletion: (stop: RouteStop, route: RouteStop[]) => void;
 }
 
 /**
@@ -59,10 +45,9 @@ function renderTotals(container: HTMLElement, totals: ReadonlyMap<string, number
 /**
  * Create the cart dialog handler.
  *
- * @param deps Late-bound callbacks from main.ts
- * @returns Handler object with cart rendering and stop management functions
+ * @returns Handler object with cart rendering
  */
-export function createCartDialogHandler(deps: CartDialogDeps): CartDialogHandler {
+export function createCartDialogHandler(): CartDialogHandler {
     function createCartItemElement(trade: Trade, quantity: number): HTMLElement {
         const itemElement = document.createElement('div');
         itemElement.className = 'dialog-row cart-item';
@@ -83,48 +68,28 @@ export function createCartDialogHandler(deps: CartDialogDeps): CartDialogHandler
             renderCartDialog();
         };
         const onRemove = (): void => {
-            cartStore.remove(trade);
-            refreshCartButtonStates();
-            renderCartDialog();
+            useCartUndo((undo) => { undo.removeLine(trade, renderCartDialog); });
         };
+        const line = describeTradeLine(trade);
+        const item = line.get;
+        // Remove leads the row, as the ★ does on the watchlist: far from +, and undone from its toast.
+        // A shopping line: what you buy on the left, the price of one purchase in a column on the
+        // right, then the stepper with how many times; the totals under the lines add them up
         render(html`
-            <span class="cart-item-info">
-                <strong>${formatQuantity(trade.resultAmount, trade.resultName)}</strong>
-                <span class="cart-item-cost">← ${formatTradeCost(trade)}</span>
-                ${shopName ? html`<span class="cart-item-shop">${shopName}</span>` : nothing}
+            <button type="button" class="icon-button icon-button--danger dialog-row-lead remove-btn" aria-label="Remove ${item} from cart" title="Remove from cart" @click=${onRemove}>${icon('trash')}</button>
+            <span class="dialog-row-main">
+                <span class="dialog-row-title"><strong class="trade-get">${line.get}</strong>${getEnchantBadge(trade.enchantments)}</span>
+                ${shopName ? html`<span class="dialog-row-meta"><span class="cart-item-shop">${shopName}</span></span>` : nothing}
             </span>
-            <span class="cart-item-controls">
-                <button type="button" class="qty-btn qty-minus" aria-label="Decrease quantity" @click=${onMinus}>−</button>
-                <span class="qty-display">${quantity}</span>
-                <button type="button" class="qty-btn qty-plus" aria-label="Increase quantity" @click=${onPlus}>+</button>
-                <button type="button" class="icon-button remove-btn" aria-label="Remove from cart" title="Remove" @click=${onRemove}>${icon('close')}</button>
+            <span class="cart-item-price" title="${line.give} each">${line.give}</span>
+            <span class="dialog-stepper" role="group" aria-label="Quantity of ${item}">
+                <button type="button" class="dialog-stepper-button qty-btn qty-minus" aria-label="Decrease quantity" ?disabled=${quantity === 0} @click=${onMinus}>${icon('minus')}</button>
+                <span class="dialog-stepper-value qty-display">${quantity}</span>
+                <button type="button" class="dialog-stepper-button qty-btn qty-plus" aria-label="Increase quantity" @click=${onPlus}>${icon('plus')}</button>
             </span>
         `, itemElement);
 
         return itemElement;
-    }
-
-    function toggleStopCompletion(stop: RouteStop, route: RouteStop[]): void {
-        if (stop.type !== 'shop' || !stop.cartItem) { return; }
-
-        const key = getTradeKey(stop.cartItem.trade);
-
-        if (navigationStore.progress.completedKeys.has(key)) {
-            navigationStore.unmarkStopComplete(key);
-        } else {
-            navigationStore.markStopComplete(key);
-        }
-
-        syncNavProgressWithCart(route);
-
-        renderCartDialog();
-        deps.renderNavigateTab();
-
-        if (navigationStore.isActive) {
-            deps.recalculateRouteFromPlayer();
-            deps.updatePlayerToNextLine();
-            deps.updateLiveDistance();
-        }
     }
 
     function renderCartDialog(): void {
@@ -159,6 +124,5 @@ export function createCartDialogHandler(deps: CartDialogDeps): CartDialogHandler
 
     return {
         renderCartDialog,
-        toggleStopCompletion,
     };
 }

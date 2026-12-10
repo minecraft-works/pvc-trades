@@ -1,85 +1,222 @@
-/* ============================================================================
-   Cheaper cart (ADR-041): a line at the top of the cart dialog's Cart tab and,
-   on Review, the swaps per item. The shell is dialog.css, the cart
-   cart-and-route.css.
+﻿/* ============================================================================
+   Cheaper cart (ADR-041): one line at the top of the cart dialog's Cart tab
+   ("Save 40 % on 1 item", Review, ×) and, on Review, one row per item like
+   the bulk buy dialog's: the item, its cost now (struck) and suggested, with
+   a chip. Its controls are the shared ones (dialog.css), sized by the
+   pointer: 44px on a touch screen. The cart is cart-and-route.css.
    ============================================================================ */
 
 .cheaper-cart {
+    --cheaper-tone: var(--color-good-deal);
+
     margin-bottom: 10px;
+    border: 1px solid color-mix(in srgb, var(--cheaper-tone) 35%, transparent);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--cheaper-tone) 7%, transparent);
 }
 
-.cheaper-cart[hidden] {
+.cheaper-cart:has(.cheaper-cart-bar--fix) {
+    --cheaper-tone: var(--color-warning);
+}
+
+.cheaper-cart[hidden],
+.cheaper-cart-panel[hidden] {
     display: none;
 }
 
-.cheaper-cart-notice {
+.cheaper-cart-bar {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 6px 6px 6px 10px;
-    border: 1px solid color-mix(in srgb, var(--color-good-deal) 45%, transparent);
-    border-radius: 6px;
-    background: color-mix(in srgb, var(--color-good-deal) 10%, transparent);
+    gap: 2px;
+    min-height: max(36px, var(--dialog-control));
+    padding: 2px 2px 2px 12px;
+}
+
+.cheaper-cart-icon {
+    display: grid;
+    flex-shrink: 0;
+    margin-right: 8px;
+    color: var(--cheaper-tone);
+}
+
+.cheaper-cart-icon svg {
+    width: 16px;
+    height: 16px;
 }
 
 .cheaper-cart-summary {
     flex: 1;
     min-width: 0;
     margin: 0;
-    font-size: 0.8rem;
-}
-
-.cheaper-cart-review {
-    flex-shrink: 0;
-}
-
-.cheaper-swaps {
-    margin-top: 6px;
-}
-
-.cheaper-swap {
-    align-items: center;
-}
-
-.cheaper-swap-info {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-width: 0;
-    font-size: 0.8rem;
-}
-
-.cheaper-swap-info strong {
+    font-size: 0.85rem;
     font-weight: 500;
 }
 
-.cheaper-swap-now,
-.cheaper-swap-new {
+.cheaper-cart-review {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 4px;
+    min-height: var(--dialog-control);
+    padding: 0 8px 0 12px;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    color: var(--color-accent);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.cheaper-cart-review:hover {
+    background: var(--color-bg-hover);
+}
+
+.cheaper-cart-review svg {
+    width: 14px;
+    height: 14px;
+}
+
+.cheaper-cart-review[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+}
+
+.cheaper-cart-panel {
+    padding: 0 6px 6px;
+}
+
+/* The item over its two lines, Swap (with several rows) beside them */
+.dialog-row.cheaper-swap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1px 0;
+    padding: 6px 6px 6px 10px;
+}
+
+.cheaper-swap-item {
+    grid-area: 1 / 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* What you give (now struck, suggested), then the shop and the chip, in
+   columns across both lines: the costs compare at a glance, give first */
+.cheaper-swap-lines {
+    display: grid;
+    grid-area: 2 / 1;
+    grid-template-columns: auto minmax(4em, 1fr) auto;
+    column-gap: 8px;
+    row-gap: 1px;
+    min-width: 0;
+}
+
+.cheaper-swap-line {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: baseline;
+    margin: 0;
+    font-size: 0.8rem;
+}
+
+.cheaper-swap-name {
+    font-weight: 500;
+}
+
+.cheaper-swap-enchants {
+    margin-left: 8px;
     color: var(--color-text-muted);
     font-size: 0.75rem;
 }
 
-.cheaper-swap-new {
-    color: var(--color-text);
-}
-
-.cheaper-swap-saving {
-    flex-shrink: 0;
-    color: var(--color-good-deal);
-    font-size: 0.8rem;
-    font-weight: 600;
+.cheaper-swap-shop {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.cheaper-swap-saving--dearer {
-    color: var(--color-bad-deal);
+.cheaper-swap-new .cheaper-swap-shop {
+    color: var(--color-text-muted);
+}
+
+.cheaper-swap-cost {
+    font-variant-numeric: tabular-nums;
+}
+
+.cheaper-swap-now {
+    color: var(--color-text-subtle);
+}
+
+.cheaper-swap-now .cheaper-swap-cost {
+    text-decoration: line-through;
+}
+
+.cheaper-swap-stops {
+    margin-left: 8px;
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+}
+
+.cheaper-chip {
+    justify-self: end;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-good-deal) 16%, transparent);
+    color: var(--color-good-deal);
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: help;
+}
+
+.cheaper-chip--fix {
+    background: color-mix(in srgb, var(--color-warning) 16%, transparent);
+    color: var(--color-warning);
+}
+
+.dialog-button.cheaper-swap-use {
+    grid-area: 1 / 2 / 3;
+    justify-content: center;
+    margin-left: 10px;
 }
 
 .cheaper-cart-actions {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
     justify-content: flex-end;
-    gap: 8px;
     margin-top: 6px;
+}
+
+.dialog-button.cheaper-cart-use {
+    justify-content: center;
+    padding: 0 16px;
+    font-size: 0.85rem;
+}
+
+/* A phone: Swap goes beside the item, so the lines take the whole width;
+   the button that makes them all takes the whole width too */
+@media (width <= 600px) {
+    .dialog-button.cheaper-swap-use {
+        grid-area: 1 / 2;
+    }
+
+    /* The lines flow and wrap rather than squeeze into columns */
+    .cheaper-swap-lines {
+        display: block;
+        grid-column: 1 / -1;
+    }
+
+    .cheaper-swap-line {
+        display: flex;
+        flex-wrap: wrap;
+        column-gap: 8px;
+    }
+
+    .dialog-button.cheaper-cart-use {
+        flex: 1 1 100%;
+    }
 }

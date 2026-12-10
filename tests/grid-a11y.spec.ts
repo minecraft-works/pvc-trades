@@ -74,7 +74,7 @@ test.describe('Trade grid accessibility', () => {
         expect(await axeViolations(page, 'body')).toEqual([]);
     });
 
-    for (const [button, dialog] of [['#open-cart', '#cart-dialog'], ['#open-matrix', '#matrix-dialog'], ['#open-watchlist', '#favorites-dialog']] as const) {
+    for (const [button, dialog] of [['#open-cart', '#cart-dialog'], ['#open-rates', '#rates-dialog'], ['#open-flips', '#flips-dialog'], ['#open-watchlist', '#favorites-dialog']] as const) {
         test(`the ${dialog} dialog has no axe violations`, async ({ page }) => {
             await page.locator(button).click();
             await expect(page.locator(dialog)).toBeVisible();

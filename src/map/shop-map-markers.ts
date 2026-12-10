@@ -12,10 +12,11 @@ import { html } from 'lit-html';
 import { renderToElement } from '../rendering/render.js';
 import { isAdminShop, type ShopLocation } from '../search/shop-filter.js';
 import { leaflet } from './leaflet.js';
-import { getMarkerScale, getWorldId, toLeafletCoordsRelative } from './map-math.js';
+import { getMarkerScale, toLeafletCoordsRelative } from './map-math.js';
 import { createShopDotGroups, type ShopDot, type ShopDotGroups } from './shop-map-groups.js';
 import { TILE_CONFIG } from './tile-loader.js';
 import type { CenterTile } from './tile-pyramid.js';
+import { getWorldId } from './worlds.js';
 
 /** Shop dot marker: a 22 px click area with the dot drawn inside it */
 const SHOP_DOT_ICON_SIZE = 22;

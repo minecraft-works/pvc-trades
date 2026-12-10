@@ -1,5 +1,5 @@
 /**
- * The cart's route order (ADR-045): the items a flip or trade chain must
+ * The cart's route order (ADR-047): the items a flip or trade chain must
  * visit in sequence carry their place (`step`); the route visits them first
  * and sorts the rest by distance (cart-route.ts). Only lazy code changes the
  * order, through `cartStore.replaceAll()`.

@@ -1,0 +1,326 @@
+/**
+ * The device sync protocol, version 1 (ADR-045, docs/sync-protocol.md):
+ * collections, their values, the WebSocket messages and the HTTP bodies,
+ * with their limits. Shared by the web client (src/sync) and the sync Worker
+ * (workers/sync), and checked against the examples in
+ * docs/sync-protocol/examples, which the game mod's repository uses too.
+ * Only lazy code imports it (ADR-021).
+ *
+ * Compatibility promise: a server keeps accepting version 1 clients; a change
+ * that breaks them gets a new `v` in `hello`.
+ *
+ * @module sync/sync-protocol
+ */
+
+import * as v from 'valibot';
+
+/** Version a client sends in `hello` */
+export const SYNC_PROTOCOL_VERSION = 1;
+
+/** Limits of the protocol; the Worker enforces them, clients stay within them */
+export const SYNC_LIMITS = {
+    /** Largest WebSocket message or HTTP body, in bytes */
+    MAX_MESSAGE_BYTES: 16_384,
+    /** Most operations in one `ops` message */
+    MAX_OPS_PER_MESSAGE: 100,
+    /** Longest entry key (a trade key) */
+    MAX_KEY_CHARS: 200,
+    /** Largest entry value, in bytes of JSON */
+    MAX_VALUE_BYTES: 1024,
+    /** Most devices (browsers and mods) of an account */
+    MAX_DEVICES: 10,
+    /** Longest device name */
+    MAX_DEVICE_NAME_CHARS: 40,
+    /** A device's `presence` messages faster than this are dropped */
+    PRESENCE_MIN_INTERVAL_MS: 1000,
+    /** A pairing code works this long, and once */
+    PAIRING_CODE_TTL_MS: 5 * 60 * 1000,
+    /** Characters of a pairing code */
+    PAIRING_CODE_LENGTH: 8,
+    /** Deleted entries are remembered this long, so a device that was away gets the deletion */
+    TOMBSTONE_TTL_MS: 30 * 24 * 60 * 60 * 1000,
+    /** An account nobody used for this long is deleted */
+    ACCOUNT_TTL_MS: 365 * 24 * 60 * 60 * 1000,
+    /** Longest Minecraft player name in `presence` */
+    MAX_PLAYER_CHARS: 16,
+} as const;
+
+/** The collections an account holds */
+export const SYNC_COLLECTIONS = ['cart', 'route', 'progress', 'watchlist', 'hidden', 'prefs'] as const;
+
+/** A collection of an account */
+export type SyncCollection = (typeof SYNC_COLLECTIONS)[number];
+
+/** Most entries of each collection (deleted ones not counted) */
+export const COLLECTION_LIMITS: Readonly<Record<SyncCollection, number>> = {
+    cart: 60,
+    route: 1,
+    progress: 60,
+    watchlist: 500,
+    hidden: 500,
+    prefs: 2,
+};
+
+/** The one key of the `route` collection */
+export const ROUTE_KEY = 'plan';
+
+/** Kinds of device: a browser, or the game mod */
+const DEVICE_KINDS = ['web', 'mod'] as const;
+
+const Integer = v.pipe(v.number(), v.safeInteger());
+const Coordinate = v.pipe(v.number(), v.finite());
+const Count = v.pipe(Integer, v.minValue(0));
+const Name64 = v.pipe(v.string(), v.maxLength(64));
+const Name128 = v.pipe(v.string(), v.maxLength(128));
+const PlayerName = v.pipe(v.string(), v.minLength(1), v.maxLength(SYNC_LIMITS.MAX_PLAYER_CHARS));
+
+/** What a device without shop data needs to show a cart entry (the game mod) */
+const TradeSnapshotSchema = v.object({
+    x: Coordinate,
+    y: Coordinate,
+    z: Coordinate,
+    world: Name64,
+    result: Name128,
+    resultAmount: Count,
+    costs: v.pipe(v.array(v.object({ name: Name128, amount: Count })), v.minLength(1), v.maxLength(2)),
+    shop: v.optional(Name64),
+    owner: v.optional(Name64),
+});
+
+/** A cart entry, keyed by trade key: quantity and the trade as it was added */
+export const CartValueSchema = v.object({ q: v.pipe(Count, v.maxValue(9999)), t: TradeSnapshotSchema });
+
+/** The planned route, key `plan`: trade keys of the cart in visiting order */
+const RouteValueSchema = v.object({
+    order: v.pipe(v.array(v.pipe(v.string(), v.maxLength(SYNC_LIMITS.MAX_KEY_CHARS))), v.maxLength(COLLECTION_LIMITS.cart)),
+    at: Count,
+});
+
+/** A collected stop, keyed by trade key; not collected is no entry */
+const ProgressValueSchema = v.literal(true);
+
+/** A watched item, keyed by its lowercase name */
+export const WatchlistValueSchema = v.object({ addedAt: v.pipe(Integer, v.minValue(1)), alert: v.optional(v.boolean()) });
+
+/** A hidden owner (`owner` only) or shop (`place` is `x,y,z,world`), keyed as `owner:<name>` or `shop:<place>` */
+const HiddenValueSchema = v.object({ owner: Name64, name: v.optional(Name128), place: v.optional(v.pipe(v.string(), v.maxLength(100))) });
+
+/** The player name for live navigation and Nearby */
+const PlayerPrefSchema = v.pipe(v.string(), v.maxLength(32));
+
+/** Whether the flip alert is on */
+const FlipAlertsPrefSchema = v.boolean();
+
+export type TradeSnapshot = v.InferOutput<typeof TradeSnapshotSchema>;
+export type CartValue = v.InferOutput<typeof CartValueSchema>;
+export type WatchlistValue = v.InferOutput<typeof WatchlistValueSchema>;
+export type HiddenValue = v.InferOutput<typeof HiddenValueSchema>;
+
+/**
+ * The schema of an entry's value, or undefined for a key the collection doesn't have
+ * @param collection - Collection
+ * @param key - Entry key
+ * @returns Value schema
+ */
+function valueSchema(collection: SyncCollection, key: string): v.GenericSchema | undefined {
+    switch (collection) {
+        case 'cart': { return CartValueSchema; }
+        case 'route': { return key === ROUTE_KEY ? RouteValueSchema : undefined; }
+        case 'progress': { return ProgressValueSchema; }
+        case 'watchlist': { return WatchlistValueSchema; }
+        case 'hidden': { return HiddenValueSchema; }
+        case 'prefs': {
+            if (key === 'player') { return PlayerPrefSchema; }
+            return key === 'flipAlerts' ? FlipAlertsPrefSchema : undefined;
+        }
+    }
+}
+
+/**
+ * Validate an entry's value
+ * @param collection - Collection
+ * @param key - Entry key
+ * @param value - Value as received
+ * @returns The value, or undefined when it is not valid for this key
+ */
+export function parseValue(collection: SyncCollection, key: string, value: unknown): unknown {
+    const schema = valueSchema(collection, key);
+    if (!schema) { return undefined; }
+    const parsed = v.safeParse(schema, value);
+    if (!parsed.success) { return undefined; }
+    return new TextEncoder().encode(JSON.stringify(parsed.output)).byteLength <= SYNC_LIMITS.MAX_VALUE_BYTES ? parsed.output : undefined;
+}
+
+/** An entry, or an operation on one: a value sets it, no value (or null) deletes it */
+const EntrySchema = v.object({
+    c: v.picklist(SYNC_COLLECTIONS),
+    k: v.pipe(v.string(), v.minLength(1), v.maxLength(SYNC_LIMITS.MAX_KEY_CHARS)),
+    v: v.optional(v.unknown()),
+});
+
+/** An entry or operation; `v` undefined deletes */
+export interface SyncEntry {
+    readonly c: SyncCollection;
+    readonly k: string;
+    readonly v?: unknown;
+}
+
+/**
+ * Whether an entry deletes (no value, or null from a JSON library that writes nulls)
+ * @param entry - Entry or operation
+ * @returns True for a deletion
+ */
+export function isDeletion(entry: SyncEntry): boolean {
+    return entry.v === undefined || entry.v === null;
+}
+
+const Revision = Count;
+const DeviceId = v.pipe(v.string(), v.regex(/^[\w-]{1,32}$/u));
+
+/** Messages a device sends over the WebSocket */
+export const ClientMessageSchema = v.variant('type', [
+    v.object({
+        type: v.literal('hello'),
+        v: v.literal(SYNC_PROTOCOL_VERSION),
+        token: v.pipe(v.string(), v.maxLength(100)),
+        since: v.optional(Revision),
+    }),
+    v.object({
+        type: v.literal('ops'),
+        id: Count,
+        ops: v.pipe(v.array(EntrySchema), v.minLength(1), v.maxLength(SYNC_LIMITS.MAX_OPS_PER_MESSAGE)),
+    }),
+    v.object({
+        type: v.literal('presence'),
+        player: PlayerName,
+        x: Coordinate,
+        y: Coordinate,
+        z: Coordinate,
+        world: Name64,
+        yaw: v.optional(Coordinate),
+    }),
+    v.object({ type: v.literal('ping') }),
+]);
+
+export type ClientMessage = v.InferOutput<typeof ClientMessageSchema>;
+
+/** Why the server refused something */
+const SYNC_ERROR_CODES = ['unauthorized', 'invalid', 'limit', 'too-large', 'hello-first'] as const;
+
+/** Messages the server sends over the WebSocket */
+export const ServerMessageSchema = v.variant('type', [
+    v.object({
+        type: v.literal('welcome'),
+        deviceId: DeviceId,
+        rev: Revision,
+        full: v.boolean(),
+        entries: v.array(EntrySchema),
+        /** Ids of this device's last `ops` messages that were applied (up to 100): drop them from what is waiting */
+        applied: v.pipe(v.array(Count), v.maxLength(100)),
+        watchers: Count,
+    }),
+    v.object({ type: v.literal('changes'), rev: Revision, by: DeviceId, entries: v.array(EntrySchema) }),
+    v.object({ type: v.literal('ack'), id: Count, rev: Revision }),
+    v.object({
+        type: v.literal('presence'),
+        deviceId: DeviceId,
+        player: PlayerName,
+        x: Coordinate,
+        y: Coordinate,
+        z: Coordinate,
+        world: Name64,
+        yaw: v.optional(Coordinate),
+        at: Count,
+    }),
+    v.object({ type: v.literal('watchers'), count: Count }),
+    v.object({ type: v.literal('error'), code: v.picklist(SYNC_ERROR_CODES), id: v.optional(Count) }),
+    v.object({ type: v.literal('revoked') }),
+    v.object({ type: v.literal('pong') }),
+]);
+
+export type ServerMessage = v.InferOutput<typeof ServerMessageSchema>;
+
+/** Body of `POST /accounts` and `POST /pairing/claim` (with `code`): the new device */
+export const DeviceRegistrationSchema = v.object({
+    name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(SYNC_LIMITS.MAX_DEVICE_NAME_CHARS)),
+    kind: v.picklist(DEVICE_KINDS),
+    code: v.optional(v.pipe(v.string(), v.maxLength(20))),
+});
+
+/** Answer of `POST /accounts` and `POST /pairing/claim` */
+export const DeviceCredentialsSchema = v.object({ token: v.pipe(v.string(), v.maxLength(100)), deviceId: DeviceId });
+
+export type DeviceCredentials = v.InferOutput<typeof DeviceCredentialsSchema>;
+
+/** Answer of `POST /pairing` */
+export const PairingCodeSchema = v.object({ code: v.string(), expiresAt: Count });
+
+/** A device of the account */
+const DeviceSchema = v.object({
+    id: DeviceId,
+    name: v.string(),
+    kind: v.picklist(DEVICE_KINDS),
+    created: Count,
+    seen: Count,
+});
+
+export type SyncDevice = v.InferOutput<typeof DeviceSchema>;
+
+/** Answer of `GET /devices`: the devices, and which one asked */
+export const DeviceListSchema = v.object({ devices: v.array(DeviceSchema), self: DeviceId });
+
+// ============================================================================
+// Tokens and pairing codes
+// ============================================================================
+
+/** An account id: 128 random bits, base64url */
+const ACCOUNT_ID: Readonly<RegExp> = /^[\w-]{22}$/u;
+
+/** A device token: `<account id>.<secret>`, the secret 256 random bits, base64url */
+const TOKEN: Readonly<RegExp> = /^(?<account>[\w-]{22})\.(?<secret>[\w-]{43})$/u;
+
+/** Characters of a pairing code (Crockford base32: no I, L, O or U) */
+export const PAIRING_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+/**
+ * Whether a text is an account id
+ * @param text - Text
+ * @returns True for 22 base64url characters
+ */
+export function isAccountId(text: string): boolean {
+    return ACCOUNT_ID.test(text);
+}
+
+/**
+ * Split a device token
+ * @param token - `<account id>.<secret>`
+ * @returns Account id and secret, or undefined for a malformed token
+ */
+export function splitToken(token: string): { readonly accountId: string; readonly secret: string } | undefined {
+    const groups = TOKEN.exec(token)?.groups;
+    const accountId = groups?.['account'];
+    const secret = groups?.['secret'];
+    return accountId !== undefined && secret !== undefined ? { accountId, secret } : undefined;
+}
+
+/** A normalised pairing code: 8 characters of {@link PAIRING_ALPHABET} */
+const PAIRING_CODE: Readonly<RegExp> = /^[0-9A-HJKMNP-TV-Z]{8}$/u;
+
+/**
+ * Read a pairing code as typed: case, spaces and dashes don't matter, and O, I and L read as 0, 1 and 1
+ * @param input - Code as typed or from a link
+ * @returns The code's 8 characters, or undefined when it can't be one
+ */
+export function normalizePairingCode(input: string): string | undefined {
+    const code = input.toUpperCase().replaceAll(/[\s-]/gu, '').replaceAll('O', '0').replaceAll(/[IL]/gu, '1');
+    return PAIRING_CODE.test(code) ? code : undefined;
+}
+
+/**
+ * Show a pairing code in two groups of four
+ * @param code - Normalised code
+ * @returns e.g. `ABCD-EFGH`
+ */
+export function formatPairingCode(code: string): string {
+    return `${code.slice(0, 4)}-${code.slice(4)}`;
+}

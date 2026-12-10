@@ -8,7 +8,7 @@
 import { DIALOG_IDS, SELECTORS } from '../constants.js';
 import type { Autocomplete } from '../quick-search/autocomplete.js';
 import { createAutocomplete } from '../quick-search/autocomplete.js';
-import type { FieldMenuDeps } from '../quick-search/field-menu.js';
+import type { FieldMenuDeps } from '../quick-search/field-menu-deps.js';
 import { createLazyFieldMenu, type FieldMenuModule } from '../quick-search/lazy-field-menu.js';
 import { onMenuVisibilityChange } from '../quick-search/menu-backdrop.js';
 import type { ScopePills } from '../quick-search/scope-pills.js';
@@ -108,7 +108,8 @@ export function createQuickSearch(app: App): QuickSearch {
         // Leaving the map for the results, not returning to the cart
         app.mapOpenedFromCart = false;
         document.querySelector<HTMLDialogElement>(SELECTORS.MAP_DIALOG)?.close();
-        document.querySelector<HTMLDialogElement>(`#${DIALOG_IDS.MATRIX}`)?.close();
+        // A flip's shop opens the map over the Flips dialog
+        document.querySelector<HTMLDialogElement>(`#${DIALOG_IDS.FLIPS}`)?.close();
         applySearchState({ buy: '', pay: '', scope: { ...EMPTY_SCOPE, shop: filter } }, true);
     }
 

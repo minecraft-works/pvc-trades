@@ -10,6 +10,7 @@ import { createBdd,test as base } from 'playwright-bdd';
 import { mockDefaultEndpoints } from '../../tests/helpers/default-endpoint-mocks';
 import { disableAnimations } from '../../tests/helpers/disable-animations';
 import { createMultiPlayerMock, createPlayerMock, type MultiPlayerMock,type PlayerMock } from '../../tests/helpers/player-mocks';
+import { SyncServerMock } from '../../tests/helpers/sync-server-mock';
 
 /**
  * Custom fixtures for BDD tests
@@ -23,6 +24,10 @@ export interface BddFixtures {
     tileRequests: string[];
     /** Bodies of the telemetry beacons the page sent (mocked, see mockDefaultEndpoints) */
     telemetryBeacons: string[];
+    /** The fake sync server the devices of a scenario share (device sync, ADR-045) */
+    syncServer: SyncServerMock;
+    /** A second device: a page in a browser context of its own (its own localStorage), created on first use */
+    phone: Page;
 }
 
 const consoleErrorsByPage = new WeakMap<Page, string[]>();
@@ -73,6 +78,25 @@ export const test = base.extend<BddFixtures>({
     // eslint-disable-next-line no-empty-pattern
     telemetryBeacons: async ({}, use) => {
         await use([]);
+    },
+    // eslint-disable-next-line no-empty-pattern
+    syncServer: async ({}, use) => {
+        await use(new SyncServerMock());
+    },
+    phone: async ({ browser, baseURL }, use) => {
+        const context = await browser.newContext(baseURL === undefined ? {} : { baseURL });
+        const phone = await context.newPage();
+        await mockDefaultEndpoints(phone, []);
+        await disableAnimations(phone);
+        await use(phone);
+        await context.close();
+    },
+    // A scenario tagged @touch runs on a touch screen: Chromium only emulates the coarse pointer with isMobile and touch
+    isMobile: async ({ $tags, isMobile }, use) => {
+        await use(isMobile || $tags.includes('@touch'));
+    },
+    hasTouch: async ({ $tags, hasTouch }, use) => {
+        await use(hasTouch || $tags.includes('@touch'));
     },
 });
 

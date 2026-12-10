@@ -4,7 +4,7 @@
 
 import { afterEach,beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Player } from '../types.js';
+import type { Player } from './player-schema.js';
 import { fetchPlayers, filterPlayersByWorld,getPlayerWorld } from './players.js';
 
 // Mock the dependencies

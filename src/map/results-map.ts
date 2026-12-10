@@ -14,11 +14,12 @@ import type { DistanceOrigin } from '../search/nearby.js';
 import { getTileCoords } from '../tile-coords.js';
 import type { DeviationResult, Trade } from '../types.js';
 import { leaflet } from './leaflet.js';
-import { calculateFitZoom, getWorldDisplayName, getWorldId, isNether, toLeafletCoordsRelative } from './map-math.js';
+import { calculateFitZoom, toLeafletCoordsRelative } from './map-math.js';
 import type { ResultShop } from './result-shops.js';
 import { Z_BELOW_SHOP_DOTS } from './shop-map-markers.js';
 import { TILE_CONFIG } from './tile-loader.js';
 import type { CenterTile } from './tile-pyramid.js';
+import { getWorldDisplayName, getWorldId, isNether } from './worlds.js';
 
 /** Share of the round map's width kept free around the fitted shops */
 const FIT_PADDING = 0.18;

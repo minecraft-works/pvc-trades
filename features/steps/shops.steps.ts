@@ -1,9 +1,11 @@
 /**
  * Step definitions for the shop/owner filter, shop info on the map and the flip finder
  */
+import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 
 import { SHOPS_OR_DATA_ROUTE_REGEX } from '../../tests/helpers/endpoints';
+import { NAMED_SHULKER_FLIP_DATA } from '../../tests/helpers/flip-mocks';
 import { mockConfigRoute } from '../../tests/helpers/test-config';
 import { setupColoredTileMocks, setupMultiWorldDataMock } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
@@ -38,6 +40,24 @@ const FLIP_SHOP_DATA = {
     ]
 };
 
+/** The same flip at three places: Ann runs three alike Iron Mines, the nearest 300 blocks from Ben's Smithy */
+const GROUPED_FLIP_SHOP_DATA = {
+    data: [
+        ...[-3000, 0, 3000].map(x => ({ ...FLIP_SHOP_DATA.data[0], location: `${String(x)}.0, 64.0, 0.0` })),
+        FLIP_SHOP_DATA.data[1],
+    ]
+};
+
+async function loadFlipShopData(page: Page, data: unknown): Promise<void> {
+    await setupColoredTileMocks(page);
+    await mockConfigRoute(page);
+    await page.route(SHOPS_OR_DATA_ROUTE_REGEX, async route => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) });
+    });
+    await page.goto('./');
+    await page.waitForSelector(SELECTOR_TRADE_ROW, { state: 'visible', timeout: 5000 });
+}
+
 // ============================================================================
 // GIVEN Steps
 // ============================================================================
@@ -50,13 +70,15 @@ Given('the app is opened at {string} with mock shop data', async ({ page }, quer
 });
 
 Given('the app is loaded with a profitable flip between two players', async ({ page }) => {
-    await setupColoredTileMocks(page);
-    await mockConfigRoute(page);
-    await page.route(SHOPS_OR_DATA_ROUTE_REGEX, async route => {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(FLIP_SHOP_DATA) });
-    });
-    await page.goto('./');
-    await page.waitForSelector(SELECTOR_TRADE_ROW, { state: 'visible', timeout: 5000 });
+    await loadFlipShopData(page, FLIP_SHOP_DATA);
+});
+
+Given('the app is loaded with the same flip at three pairs of shops', async ({ page }) => {
+    await loadFlipShopData(page, GROUPED_FLIP_SHOP_DATA);
+});
+
+Given('the app is loaded with a flip in a named shulker of emerald blocks', async ({ page }) => {
+    await loadFlipShopData(page, NAMED_SHULKER_FLIP_DATA);
 });
 
 // ============================================================================
@@ -150,29 +172,63 @@ Then('the map coordinates should read {string}', async ({ page }, text: string) 
 // Flip finder
 // ============================================================================
 
-When('I open the Flips tab of the exchange rates dialog', async ({ page }) => {
-    await page.locator('#open-matrix').click();
-    await page.locator('.matrix-tab[data-tab="flips"]').click();
+When('I open the Flips dialog', async ({ page }) => {
+    await page.getByRole('button', { name: 'Flips: buy low, sell high' }).click();
+    await expect(page.getByRole('dialog', { name: 'Flips' })).toBeVisible();
 });
 
 Then('I should see {int} flip(s)', async ({ page }, count: number) => {
     await expect(page.locator('.flip-card')).toHaveCount(count);
 });
 
-Then('the flip should be for {string} with a profit of {string}', async ({ page }, item: string, profit: string) => {
-    const card = page.locator('.flip-card').first();
-    await expect(card.locator('.flip-item')).toHaveText(item);
-    await expect(card.locator('.flip-profit')).toHaveText(profit);
+Then('the flip\'s first line should read {string}', async ({ page }, text: string) => {
+    // What the card shows, without the text only a screen reader reads
+    const head = page.locator('.flip-card').first().locator('.flip-head');
+    await expect.poll(() => head.evaluate((element) => {
+        const shown = element.cloneNode(true);
+        if (!(shown instanceof Element)) { return ''; }
+        for (const hidden of shown.querySelectorAll('.visually-hidden')) { hidden.remove(); }
+        return (shown.textContent ?? '').replaceAll(/\s+/g, ' ').trim();
+    })).toBe(text);
 });
 
-Then('the flip should buy at {string} {int} times and sell at {string} {int} times', async ({ page }, buyShop: string, buyUses: number, sellShop: string, sellUses: number) => {
-    const legs = page.locator('.flip-card').first().locator('.flip-leg');
-    await expect(legs.nth(0)).toContainText('Buy');
-    await expect(legs.nth(0).locator('.flip-shop')).toContainText(buyShop);
-    await expect(legs.nth(0).locator('.flip-leg-uses')).toHaveText(`×${buyUses}`);
-    await expect(legs.nth(1)).toContainText('Sell');
-    await expect(legs.nth(1).locator('.flip-shop')).toContainText(sellShop);
-    await expect(legs.nth(1).locator('.flip-leg-uses')).toHaveText(`×${sellUses}`);
+Then('the Flips dialog should only hold the cards, without explanations', async ({ page }) => {
+    const body = page.locator('#flips-body');
+    await expect(body.locator(':scope > *')).toHaveCount(1);
+    await expect(body.locator(':scope > .flip-list')).toBeVisible();
+    await expect(page.locator('#flips-dialog')).not.toContainText('Each card is one trip');
+});
+
+Then('step {int} of the flip should read {string}', async ({ page }, step: number, text: string) => {
+    const row = page.locator('.flip-card').first().locator('.flip-step').nth(step - 1);
+    await expect(row.locator('.flip-step-text')).toHaveText(text);
+});
+
+Then('step {int} of the flip should stress what you get, {string}', async ({ page }, step: number, text: string) => {
+    const row = page.locator('.flip-card').first().locator('.flip-step').nth(step - 1);
+    await expect(row.locator('.trade-get')).toHaveText(text);
+    const weight = (locator: Locator): Promise<number> => locator.evaluate(node => Number(getComputedStyle(node).fontWeight));
+    const [give, get] = await Promise.all([weight(row.locator('.trade-give')), weight(row.locator('.trade-get'))]);
+    expect(get).toBeGreaterThan(give);
+});
+
+Then('step {int} of the flip should show the shop\'s trade {string} in its tooltip', async ({ page }, step: number, detail: string) => {
+    const row = page.locator('.flip-card').first().locator('.flip-step').nth(step - 1);
+    await expect(row.locator('.flip-step-trade')).toHaveAttribute('title', `The shop's trade: ${detail}`);
+});
+
+Then('the flip should show {string} for {string}', async ({ page }, count: string, tooltip: string) => {
+    const chip = page.locator('.flip-card').first().locator('.flip-count');
+    await expect(chip.locator('[aria-hidden="true"]')).toHaveText(count);
+    await expect(chip).toHaveAttribute('title', tooltip);
+});
+
+Then('the flip\'s distance should read {string}', async ({ page }, text: string) => {
+    await expect(page.locator('.flip-card').first().locator('.flip-meta')).toHaveText(text);
+});
+
+Then('the flip\'s {string} button should say {string}', async ({ page }, label: string, tooltip: string) => {
+    await expect(page.locator('.flip-card').first().locator('.flip-add', { hasText: label })).toHaveAttribute('title', tooltip);
 });
 
 When('I add the flip to the cart', async ({ page }) => {

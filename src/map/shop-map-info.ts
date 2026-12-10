@@ -9,9 +9,11 @@
 import { html, nothing, render, type TemplateResult } from 'lit-html';
 
 import { RESULTS_MAP } from '../constants.js';
+import { getResultTitle } from '../formatting.js';
 import { createAddToCartHandler } from '../rendering/cart-button.js';
+import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import { isAdminShop, type ShopSummary } from '../search/shop-filter.js';
-import { formatTradeCost } from '../trade-cost.js';
+import { describeTradeLine } from '../trade-line.js';
 import type { DeviationResult, FilterResult, ShopFilter, Trade } from '../types.js';
 import type { ResultShop } from './result-shops.js';
 
@@ -94,18 +96,20 @@ export function renderPlayerInfo(element: HTMLElement, name: string, shops: Shop
 }
 
 /**
- * One matching trade of a shop on the results map
+ * One matching trade of a shop on the results map, give → get
  * @param result - The result
  * @param deviation - Its Deal %, if known
  * @returns List item with the trade, its deal and a + for the cart
  */
 function resultItem(result: FilterResult, deviation: DeviationResult | undefined): TemplateResult {
-    const { trade, displayAmount, displayName } = result;
+    const { trade, displayAmount } = result;
+    const displayName = getResultTitle(trade, result.displayName);
     let tone = '';
     if (deviation?.isGood !== undefined) { tone = deviation.isGood ? 'good-deal' : 'bad-deal'; }
     const label = `Add ${displayName} to cart`;
+    const line = describeTradeLine(trade, { get: { amount: displayAmount, name: result.displayName } });
     return html`<li>
-        <span class="map-result-text">${displayAmount} ${displayName} <span class="map-result-cost">for ${formatTradeCost(trade)}</span></span>
+        <span class="map-result-text trade-line">${tradeLineTemplate(line)}</span>
         <span class="map-result-deal ${tone}">${deviation?.text ?? ''}</span>
         <button type="button" class="map-result-add" title="Add to cart" aria-label=${label} @click=${createAddToCartHandler(trade)}>+</button>
     </li>`;

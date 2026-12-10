@@ -4,13 +4,14 @@
  * renamed items still count; a filled shulker box counts by its contents.
  * An item can sit in several lenses (elytra: Gear and Collectibles &
  * Rarities). Currencies and named claim blocks are the exception: they
- * match on type and name and sit in their own lens only.
+ * match on type and name (named-items.ts) and sit in their own lens only.
  *
  * See ADR-023.
  *
  * @module search/lenses
  */
 
+import { findNamedItemLens, normalizeItemId } from '../named-items.js';
 import type { Item, Trade } from '../types.js';
 import { isFilledShulker, isNamedBundle, parseShulkerContents } from '../valuation/item-identity.js';
 
@@ -50,15 +51,6 @@ interface LensRule {
     readonly namedBundles?: boolean;
 }
 
-/** A named item that belongs to one lens, whatever its vanilla type says */
-interface NamedItemRule {
-    readonly lens: LensId;
-    /** Vanilla item ID, lowercase without namespace */
-    readonly type: RegExp;
-    /** Name without colour codes, lowercase */
-    readonly name: RegExp;
-}
-
 /** The built-in lenses (the menu lists them by name) */
 export const LENSES: readonly Lens[] = [
     { id: 'mapart', label: 'Map Art' },
@@ -86,35 +78,6 @@ const LENS_ALIASES: Readonly<Record<string, LensId>> = {
 
 /** Placing one of these ores claims land on this server */
 const CLAIM_ORES: readonly string[] = ['coal_ore', 'lapis_ore', 'redstone_ore', 'diamond_ore', 'nether_gold_ore'];
-
-/**
- * Named items with a lens of their own: currencies and claim blocks. Admin
- * Currency is what the server issues (earned by playing or voting, or from
- * admin shops and the bank); Community Currency is what players and unions
- * issue. Diamonds and emeralds are neither.
- */
-const NAMED_ITEMS: readonly NamedItemRule[] = [
-    { lens: 'currency', type: /^book$/, name: /playtime certificate|inactivity certificate/ },
-    { lens: 'currency', type: /^paper$/, name: /inactivity ticket|bank-?o['’]?-?note|bulk totem voucher/ },
-    { lens: 'currency', type: /^diamond$/, name: /votes? (?:certificate|diamond)/ },
-    { lens: 'currency', type: /^diamond_block$/, name: /big fat diamond/ },
-    { lens: 'currency', type: /^emerald$/, name: /(?:super|hyper|uber)-?emerald|sponsor token/ },
-    { lens: 'currency', type: /^amethyst_shard$/, name: /caddozzo/ },
-    { lens: 'currency', type: /^light$/, name: /^lux$/ },
-    { lens: 'currency', type: /^charcoal$/, name: /nepero|quarry extractor fuel/ },
-    { lens: 'currency', type: /^sunflower$/, name: /^event coin$/ },
-    { lens: 'currency', type: /^jack_o_lantern$/, name: /trick or treat coin/ },
-    { lens: 'currency', type: /^golden_apple$/, name: /notch apple/ },
-    { lens: 'currency', type: /^apple$/, name: /(?:youtuber|influencer)'s apple/ },
-    { lens: 'currency', type: /^feather$/, name: /writer's quill/ },
-    { lens: 'currency', type: /^(?:flint|lime_wool)$/, name: /^voucher credits/ },
-    { lens: 'community', type: /^end_crystal$/, name: /bb coin/ },
-    { lens: 'community', type: /^heart_of_the_sea$/, name: /llamacoin/ },
-    { lens: 'community', type: /^magma_cream$/, name: /gcu coin/ },
-    { lens: 'community', type: /^sunflower$/, name: /investigation coin|red eye coin/ },
-    // Also ores outside CLAIM_ORES: the Chunk Protection Block is copper ore
-    { lens: 'claims', type: /_ore$/, name: /protection block|claim block/ },
-];
 
 const LENS_RULES: Readonly<Record<LensId, LensRule>> = {
     // Single maps, and sets as named bundles; blank maps are a supply, not art
@@ -206,39 +169,6 @@ const LENS_RULES: Readonly<Record<LensId, LensRule>> = {
 const RULE_IDS: ReadonlyMap<LensId, ReadonlySet<string>> = new Map(
     LENSES.map(lens => [lens.id, new Set(LENS_RULES[lens.id].ids)])
 );
-
-/**
- * Normalize an item ID or shulker content key: "minecraft:HOPPER" and
- * "Redstone torch" become "hopper" and "redstone_torch".
- * @param type - Item type or content key
- * @returns Lowercase vanilla ID without namespace
- */
-export function normalizeItemId(type: string): string {
-    return type.trim().replace(/^minecraft:/i, '').toLowerCase().replaceAll(/\s+/g, '_');
-}
-
-/**
- * Normalize a display name or content key for the named-item patterns:
- * "§a§oBank§e§o-§a§oO'§e§o-§a§oNote" becomes "bank-o'-note".
- * @param name - Item name or shulker content key
- * @returns Lowercase name without colour codes
- */
-function normalizeName(name: string): string {
-    return name.replaceAll(/§./g, '').replaceAll('_', ' ').trim().toLowerCase();
-}
-
-/**
- * The lens a named item belongs to (see NAMED_ITEMS).
- * @param name - Item name, or a shulker content key: the key of a named
- *   item is its name, and it carries no type
- * @param type - Vanilla item ID (normalized), or undefined to match any type
- * @returns The lens, or undefined for any other item
- */
-function findNamedItemLens(name: string, type: string | undefined): LensId | undefined {
-    const normalized = normalizeName(name);
-    if (normalized === '') { return undefined; }
-    return NAMED_ITEMS.find(rule => (type === undefined || rule.type.test(type)) && rule.name.test(normalized))?.lens;
-}
 
 const namedItemLensCache = new WeakMap<Readonly<Item>, { readonly lens: LensId | undefined }>();
 const namedKeyLensCache = new Map<string, { readonly lens: LensId | undefined }>();
@@ -337,13 +267,13 @@ export function getStackTypes(item: Readonly<Item>): readonly string[] {
 /**
  * Whether an item stack is in a lens: by its type (a filled shulker box by
  * its contents), or as a named bundle for a lens that takes those. A named
- * item (NAMED_ITEMS) is in its own lens only, not in the lens of its vanilla
+ * item (named-items.ts) is in its own lens only, not in the lens of its vanilla
  * type: a Vote Certificate is a diamond, Lux a light block.
  * @param item - Item stack
  * @param lens - Lens to check
  * @returns True if the stack is in the lens
  */
-function isStackInLens(item: Readonly<Item>, lens: Lens): boolean {
+export function isStackInLens(item: Readonly<Item>, lens: Lens): boolean {
     const named = getNamedItemLens(item);
     if (named !== undefined) { return named === lens.id; }
     if (LENS_RULES[lens.id].namedBundles === true && isNamedBundle(item)) { return true; }

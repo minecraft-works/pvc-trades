@@ -1,6 +1,6 @@
 /**
- * Route timeline: one compact line per stop with a dot that marks it
- * collected, used by the cart dialog's route tab and the navigation panel.
+ * Route timeline: one dialog row per stop (ADR-036), led by the button that
+ * marks it collected, used by the cart dialog's route tab.
  *
  * @module cart/route-timeline
  */
@@ -8,10 +8,12 @@
 import { html, nothing, render } from 'lit-html';
 
 import { WORLDS } from '../constants.js';
-import { formatQuantity } from '../formatting.js';
-import { isNether } from '../map/map-math.js';
-import { toOverworldEquivalent } from '../routing/route-optimizer.js';
+import { isNether } from '../map/worlds.js';
+import { extraIcon } from '../rendering/icons-extra.js';
+import { tradeLineTemplate } from '../rendering/trade-line-view.js';
+import { toOverworldEquivalent } from '../routing/route-distance.js';
 import { navigationStore } from '../stores/index.js';
+import { describeTradeLine } from '../trade-line.js';
 import type { RouteStop } from '../types.js';
 import { getStopStatus } from './cart-route.js';
 
@@ -37,20 +39,21 @@ function getStopCoords(stop: RouteStop): { overworld: string; nether: string } {
 }
 
 /**
- * The dot and line column of a stop
+ * The stop's leading action: marks a shop stop collected or not. A dot
+ * while open (filled for the next stop during navigation), a check when collected.
  * @param stop - Route stop
  * @param status - Whether it is collected, next or still to come
  * @param onToggle - Marks a shop stop collected or not
- * @returns The connector element
+ * @returns The button
  */
-function createConnector(stop: RouteStop, status: string, onToggle: () => void): HTMLElement {
-    const connector = document.createElement('div');
-    connector.className = 'timeline-connector';
-
+function createDot(stop: RouteStop, status: string, onToggle: () => void): HTMLButtonElement {
     const dot = document.createElement('button');
-    dot.className = 'timeline-dot';
-    dot.setAttribute('aria-label', status === 'completed' ? 'Mark incomplete' : 'Mark complete');
-    dot.textContent = status === 'completed' ? '✓' : '';
+    dot.type = 'button';
+    dot.className = 'icon-button dialog-row-lead timeline-dot';
+    const completed = status === 'completed';
+    dot.setAttribute('aria-label', completed ? 'Mark incomplete' : 'Mark complete');
+    dot.title = completed ? 'Collected: mark it not collected' : 'Mark collected';
+    render(completed ? extraIcon('check') : html`<span class="timeline-mark"></span>`, dot);
 
     if (stop.type === 'shop') {
         dot.addEventListener('click', (event) => {
@@ -58,11 +61,7 @@ function createConnector(stop: RouteStop, status: string, onToggle: () => void):
             onToggle();
         });
     }
-
-    const line = document.createElement('div');
-    line.className = 'timeline-line';
-    connector.append(dot, line);
-    return connector;
+    return dot;
 }
 
 /**
@@ -72,7 +71,9 @@ function createConnector(stop: RouteStop, status: string, onToggle: () => void):
  */
 export function createRouteTimeline(deps: RouteTimelineDeps): (stop: RouteStop, stopIndex: number, route: RouteStop[], forNavPanel?: boolean) => HTMLElement {
     /**
-     * Create a timeline stop element – compact single-line style.
+     * Create a timeline stop: a dialog row (ADR-036) of the collected toggle,
+     * what to hand over and get there in all (give → get) over the shop, and
+     * the coordinates in both worlds
      *
      * @param stop - Route stop data (shop or portal)
      * @param stopIndex - Index of this stop in the route array
@@ -85,33 +86,31 @@ export function createRouteTimeline(deps: RouteTimelineDeps): (stop: RouteStop, 
 
         const element = document.createElement('div');
         const netherClass = isNether(stop.world) ? ' timeline-stop-nether' : '';
-        element.className = `timeline-stop timeline-stop-${stop.type}${netherClass} timeline-status-${status}`;
-        element.append(createConnector(stop, status, () => { deps.toggleStopCompletion(stop, route); }));
+        element.className = `dialog-row timeline-stop timeline-stop-${stop.type}${netherClass} timeline-status-${status}`;
+        element.append(createDot(stop, status, () => { deps.toggleStopCompletion(stop, route); }));
 
         if (!stop.cartItem) { return element; }
         const item = stop.cartItem;
         const coords = getStopCoords(stop);
-
-        const content = document.createElement('div');
-        content.className = 'timeline-content';
-        // Shop name trails the item so narrow screens cut it first
         const shopLabel = item.trade.shopName ?? item.trade.shopOwner;
-        const shopText = shopLabel ? html`<span class="stop-shop"> · ${shopLabel}</span>` : nothing;
-        const stopText = html`<span class="stop-text">${formatQuantity(item.quantity, item.trade.resultName)}${shopText}</span>`;
-        render(forNavPanel
-            ? stopText
-            : html`${stopText}<span class="coord-ow">${coords.overworld}</span><span class="coord-nether">${coords.nether}</span>`, content);
-
-        content.classList.add('clickable');
-        content.addEventListener('click', () => {
+        const showOnMap = (): void => {
             if (navigationStore.isActive) {
                 deps.toggleStopCompletion(stop, route);
             } else {
                 deps.showOnMap(stop, item.trade.y);
             }
-        });
+        };
 
-        element.append(content);
+        render(html`
+            <button type="button" class="dialog-row-main timeline-content" @click=${showOnMap}>
+                <span class="dialog-row-title stop-text trade-line">${tradeLineTemplate(describeTradeLine(item.trade, { times: item.quantity }))}</span>
+                ${shopLabel ? html`<span class="dialog-row-meta stop-shop">${shopLabel}</span>` : nothing}
+            </button>
+            ${forNavPanel ? nothing : html`<span class="dialog-row-figures stop-coords">
+                <span class="dialog-row-figure coord-ow" title="Overworld">${coords.overworld}</span>
+                <span class="dialog-row-meta coord-nether" title="Nether">${coords.nether}</span>
+            </span>`}
+        `, element);
         return element;
     };
 }

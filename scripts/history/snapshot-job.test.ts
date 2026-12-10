@@ -2,7 +2,7 @@
 
 import { processTrade } from '../../src/library.js';
 import { setupTestStores } from '../../src/test-fixtures.js';
-import type { Recipe, Trade } from '../../src/types.js';
+import type { DeviationResult, Recipe, Trade } from '../../src/types.js';
 import { createD1Stub, type D1Stub } from '../../tests/helpers/d1-stub.js';
 import type { D1Client } from './d1-client.js';
 import { D1_REQUEST } from './job-constants.js';
@@ -25,6 +25,11 @@ function market(entries: readonly (readonly [string, number, number?])[]): Trade
         processTrade(recipe(type, 'DIAMOND', price), { shopOwner: 'Ann', location: '0, 64, 0', world: 'world', recipes: [] }, []),
         processTrade(recipe(type, 'DIAMOND', secondPrice), { shopOwner: 'Bob', location: '500, 64, 0', world: 'world', recipes: [] }, []),
     ]);
+}
+
+// No deviations: the job only needs one per trade, in the trades' order
+function noDeviations(trades: readonly Trade[]): (DeviationResult | undefined)[] {
+    return Array.from({ length: trades.length });
 }
 
 function points(database: D1Stub): Record<string, unknown>[] {
@@ -220,11 +225,36 @@ describe('runSnapshot', () => {
     });
 });
 
+describe('shop deals', () => {
+    test('records the shop deals of the first complete run of an hour, when given the deviations', async () => {
+        const database = createD1Stub(MIGRATIONS);
+        const client = stubClient(database);
+        const trades = market([['ELYTRA', 14]]);
+        const first = await runSnapshot({ client, trades, deviations: noDeviations(trades), now: NOW, model: 1, minShops: 2 });
+
+        const moved = market([['ELYTRA', 30]]);
+        await runSnapshot({ client, trades: moved, deviations: noDeviations(moved), now: NOW + 1000, model: 1, minShops: 2 });
+
+        const [row] = database.rows('SELECT ts, body FROM shop_deals');
+        expect(row?.['ts']).toBe(first.ts);
+        const body: unknown = JSON.parse(String(row?.['body']));
+        expect(body).toMatchObject({ v: 1, at: first.ts, shops: [{ owner: 'Ann', offers: [{ item: 'Elytra', costs: [{ name: 'Diamond', amount: 14 }] }] }, { owner: 'Bob' }] });
+    });
+
+    test('records no shop deals without the deviations (the database lacks their table)', async () => {
+        const database = createD1Stub(MIGRATIONS);
+
+        await runSnapshot({ client: stubClient(database), trades: market([['ELYTRA', 14]]), now: NOW, model: 1, minShops: 2 });
+
+        expect(database.executed.filter(sql => sql.includes('shop_deals'))).toEqual([]);
+    });
+});
+
 describe('missingTables', () => {
     test('names the tables a database without the migrations lacks, and none after them', async () => {
         // This directory has no .sql files: an empty database, as before "Deploy Workers" ran
         const empty = createD1Stub(new URL('.', import.meta.url));
-        await expect(missingTables(stubClient(empty))).resolves.toEqual(['pair', 'price_point', 'snapshot', 'trade_seen']);
+        await expect(missingTables(stubClient(empty))).resolves.toEqual(['pair', 'price_point', 'snapshot', 'trade_seen', 'shop_deals']);
 
         await expect(missingTables(stubClient(createD1Stub(MIGRATIONS)))).resolves.toEqual([]);
     });

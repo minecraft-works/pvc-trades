@@ -22,9 +22,10 @@ export default defineConfig({
                 // DOM/Leaflet code is covered by the browser tests; pure modules in these folders stay in
                 'src/map/{index,leaflet,outside-gestures,player-layer,shop-map-*,tile-loader,tile-types}.ts',
                 'src/search/search-sort.ts',
-                'src/dialogs/**/*.ts',
+                // tab-swipe-gesture.ts is pure and stays in
+                'src/dialogs/**/!(tab-swipe-gesture).ts',
                 'src/history/price-history-view.ts',
-                'src/bulk/{bulk-dialog,bulk-plan-view}.ts',
+                'src/bulk/{bulk-dialog,bulk-amount-view,bulk-plan-view,bulk-sell-view,bulk-chips-view}.ts',
                 'src/favorites/**/*.ts',
                 'src/navigation/**/*.ts',
                 'src/rendering/**/*.ts',
@@ -33,6 +34,9 @@ export default defineConfig({
                 'src/quick-search/!(menu-model).ts',
                 // Service worker events and registration: covered by tests/pwa.spec.ts
                 'src/pwa/{service-worker,register}.ts',
+                // Device sync's socket, requests, stores and dialog: covered by features/device-sync.feature;
+                // its protocol, entries, engine and client stay in
+                'src/sync/{sync-api,sync-connection,sync-dialog,sync-service,sync-stores}.ts',
                 'src/test-globals.d.ts'
             ],
             thresholds: {

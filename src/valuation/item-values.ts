@@ -4,7 +4,7 @@
  * Calculates emerald-equivalent values for all items using direct trades
  * and iterative transitive derivation. Currencies can be anchored to fixed
  * values from the currency graph (ADR-019), so every item priced in any
- * currency is valued at the same exchange rates the Rates tab shows.
+ * currency is valued at the same exchange rates the exchange rates dialog shows.
  *
  * @module valuation/item-values
  */

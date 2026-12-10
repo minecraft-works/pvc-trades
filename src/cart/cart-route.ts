@@ -5,8 +5,8 @@
  * @module cart/cart-route
  */
 
-import { isNether } from '../map/map-math.js';
-import { toOverworldEquivalent } from '../routing/route-optimizer.js';
+import { isNether } from '../map/worlds.js';
+import { toOverworldEquivalent } from '../routing/route-distance.js';
 import { cartStore, navigationStore } from '../stores/index.js';
 import { getTradeKey } from '../trade-key.js';
 import type { CartItem, RouteStop } from '../types.js';

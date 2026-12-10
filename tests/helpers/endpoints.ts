@@ -24,6 +24,15 @@ export const HISTORY_NEW_TRADES_ROUTE_PATTERN = '**/pvc-history.minecraft-works.
 /** Glob matching the real-user monitoring Worker (config `telemetryUrl`). */
 export const TELEMETRY_ROUTE_PATTERN = '**/pvc-telemetry.minecraft-works.workers.dev/**';
 
+/** The device sync Worker (config `syncUrl`, ADR-045) */
+export const SYNC_URL = 'https://pvc-sync.minecraft-works.workers.dev/';
+
+/** Glob matching the sync Worker's HTTP endpoints. */
+export const SYNC_ROUTE_PATTERN = '**/pvc-sync.minecraft-works.workers.dev/**';
+
+/** Matches the sync Worker's WebSocket (`page.routeWebSocket`). */
+export const SYNC_SOCKET_ROUTE_PATTERN = /pvc-sync\.minecraft-works\.workers\.dev\/ws/;
+
 /** Glob matching the shops data endpoint. */
 export const SHOPS_ROUTE_PATTERN = '**/pvc-shops.minecraft-works.workers.dev/**';
 

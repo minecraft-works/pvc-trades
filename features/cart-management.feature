@@ -86,3 +86,52 @@ Feature: Cart Management
     When I open the cart dialog
     Then I should see total costs showing "3× Diamond"
 
+  @cart @remove @undo
+  Scenario: Removing a cart line can be undone
+    Given I add the "Emerald", "Iron ingot" and "Blaze rod" trades to the cart
+    And I open the cart dialog
+    And I raise the quantity of cart line 2 to 3
+    When I remove cart line 2
+    Then the cart lines should be "1× Emerald", "2× Blaze rod"
+    And a toast should say "Removed 16× Iron ingot (quantity 3)" with an Undo button
+    When I click Undo in the toast
+    Then the cart lines should be "1× Emerald", "16× Iron ingot", "2× Blaze rod"
+    And cart line 2 should have the quantity 3
+
+  @cart @clear @undo
+  Scenario: Clearing the cart can be undone
+    Given I add the "Emerald", "Iron ingot" and "Blaze rod" trades to the cart
+    And I open the cart dialog
+    When I clear the cart
+    Then the cart badge should be hidden
+    And a toast should say "Cleared the cart (3 trades)" with an Undo button
+    When I click Undo in the toast
+    Then the cart badge should show 3
+    When I open the cart dialog
+    Then the cart lines should be "1× Emerald", "16× Iron ingot", "2× Blaze rod"
+
+  @cart @remove
+  Scenario: The remove button leads the line, as on the watchlist, far from the quantity buttons
+    Given I add a trade to the cart
+    When I open the cart dialog
+    Then the remove button should be labelled "Remove 1× Emerald from cart"
+    And the remove button should lead the cart line, at least 16 pixels left of the minus button
+    When I view the dialog on a phone 390 pixels wide
+    Then the remove button should lead the cart line, at least 16 pixels left of the minus button
+
+  @cart @enchantments
+  Scenario: A cart line shows the item's enchantments
+    Given I add the "Diamond sword" trade to the cart
+    When I open the cart dialog
+    Then the cart line should show the enchantments "Sharp V · Unb III"
+
+  @cart @layout
+  Scenario: The cart reads as a shopping list: what you buy on the left, the prices in one column, the totals under them
+    Given I add the "Emerald", "Iron ingot" and "Blaze rod" trades to the cart
+    When I open the cart dialog
+    And I raise the quantity of cart line 2 to 3
+    Then cart line 2 should buy "16× Iron ingot" for "1× Emerald"
+    And the prices should line up in one column, right of what you buy
+    And the totals should be under a rule, the items under what you buy and the costs under the prices
+    When I view the dialog on a phone 390 pixels wide
+    Then the price should be under what you buy

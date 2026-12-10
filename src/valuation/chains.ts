@@ -3,7 +3,7 @@
  *
  * Finds sequences of trades that turn what the player holds into a currency
  * worth more: pay A for B at one shop, B for C at another, and so on, ending
- * in emeralds, diamonds or another currency (ADR-045). Unlike a flip, a chain
+ * in emeralds, diamonds or another currency (ADR-047). Unlike a flip, a chain
  * may cross currencies and go through barter shops. Each leg uses a trade a
  * whole number of times, within its stock; what a leg does not spend is left
  * over.
@@ -16,7 +16,7 @@
  */
 
 import { isTradable } from '../library.js';
-import { calculateRouteDistance } from '../routing/route-optimizer.js';
+import { calculateRouteDistance } from '../routing/route-distance.js';
 import type { Trade } from '../types.js';
 import { isSameShopOrOwner } from './flips.js';
 import { getPairPrice, type PairLot } from './item-identity.js';

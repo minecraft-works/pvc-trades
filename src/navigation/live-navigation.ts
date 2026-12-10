@@ -14,9 +14,9 @@ import { DIALOG_IDS, SELECTORS, WORLDS } from '../constants.js';
 import { debugNavigation } from '../debug.js';
 import { openDialog } from '../dialogs/dialog-utilities.js';
 import { loadLeaflet } from '../map/leaflet.js';
-import { getWorldId } from '../map/map-math.js';
 import type { PlayerFeed } from '../map/player-feed.js';
 import { loadPlayerFeed } from '../map/player-feed-loader.js';
+import { getWorldId } from '../map/worlds.js';
 import type { RouteStop } from '../types.js';
 import { createNavControls, type NavControlsDeps } from './nav-controls.js';
 import type { NavMapHandler } from './nav-map.js';
@@ -107,7 +107,6 @@ export function createLiveNavigationHandler(state: NavState, deps: LiveNavigatio
         controls.renderViewWorldButtons();
 
         deps.getElement<HTMLDialogElement>(DIALOG_IDS.CART).close();
-        document.body.style.overflow = 'hidden';
         if (!document.querySelector(SELECTORS.NAV_DIALOG)) {
             console.error('nav-dialog element not found!');
             return;
@@ -136,7 +135,6 @@ export function createLiveNavigationHandler(state: NavState, deps: LiveNavigatio
         state.mapWorld = WORLDS.OVERWORLD;
 
         document.querySelector<HTMLDialogElement>(SELECTORS.NAV_DIALOG)?.close();
-        document.body.style.overflow = '';
 
         openDialog(DIALOG_IDS.CART, () => {
             deps.renderCartDialog();

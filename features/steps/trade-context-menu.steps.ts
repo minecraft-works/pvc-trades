@@ -126,6 +126,12 @@ Then('the context menu should offer no Minecraft Wiki link', async ({ page }) =>
     await expect(page.locator(`${MENU} a[data-wiki]`)).toHaveCount(0);
 });
 
+// Bulk buying and selling start from the search fields (ADR-041)
+Then('the context menu should not offer to buy in bulk', async ({ page }) => {
+    await expect(page.locator(MENU)).toBeVisible();
+    await expect(page.locator(MENU).getByRole('menuitem', { name: /bulk/i })).toHaveCount(0);
+});
+
 /** The item a Buy or Sell search was chosen for, per page */
 const searchedItems = new WeakMap<Page, string>();
 

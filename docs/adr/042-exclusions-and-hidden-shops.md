@@ -57,7 +57,7 @@ localStorage (`shop-trades-hidden-shops`); hiding shows a toast with Undo.
   count (`createSearchMatcher`), so the New, Deals and Best per item views
   follow. Picking a hidden shop or owner in the shop filter shows its trades:
   an explicit pick wins.
-- The watchlist price alerts and the Flips tab leave hidden trades out too
+- The watchlist price alerts and the Flips dialog leave hidden trades out too
   (`findCheapestOffers(trades, favorites, isHidden)`, `findFlips(trades, { isHidden })`): a
   hidden shop's price never alerts and is never a flip leg. The alerts wait
   for the store when something was hidden (`whenHiddenShopsKnown()`), so a

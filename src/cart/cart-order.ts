@@ -1,5 +1,5 @@
 /**
- * The order the route visits the cart's items in (ADR-045): items a flip or
+ * The order the route visits the cart's items in (ADR-047): items a flip or
  * trade chain added carry their place (`step`) and come first, in that order;
  * the rest is sorted by distance. Pure, used by cart-route.ts.
  *

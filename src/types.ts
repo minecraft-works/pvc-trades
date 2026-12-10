@@ -60,7 +60,9 @@ export const AppConfigSchema = v.object({
     /** Price history Worker; unset hides price history (localhost, tests, forks) */
     historyUrl: v.optional(v.pipe(v.string(), v.trim(), v.url())),
     /** Real-user monitoring Worker; unset disables telemetry */
-    telemetryUrl: v.optional(v.pipe(v.string(), v.trim(), v.url()))
+    telemetryUrl: v.optional(v.pipe(v.string(), v.trim(), v.url())),
+    /** Device sync Worker (ADR-045); unset hides sync */
+    syncUrl: v.optional(v.pipe(v.string(), v.trim(), v.url()))
 });
 
 export type AppConfig = v.InferOutput<typeof AppConfigSchema>;
@@ -113,30 +115,10 @@ export interface ShulkerParseResult {
 // Shop & Recipe Types
 
 /** Schema for validating Item from external data */
-const ItemSchema = v.looseObject({
+export const ItemSchema = v.looseObject({
     type: v.string(),
     name: v.optional(v.string(), ''),
     amount: v.number()
-});
-
-const RecipeSchema = v.looseObject({
-    resultItem: ItemSchema,
-    item1: ItemSchema,
-    item2: v.optional(ItemSchema),
-    stock: v.number()
-});
-
-const ShopSchema = v.looseObject({
-    shopName: v.optional(v.string()),
-    shopOwner: v.optional(v.string()),
-    location: v.string(),
-    world: v.string(),
-    recipes: v.array(RecipeSchema)
-});
-
-/** Schema for validating external shop data JSON */
-export const ShopDataSchema = v.object({
-    data: v.array(ShopSchema)
 });
 
 export interface Recipe {
@@ -197,8 +179,13 @@ export interface Trade {
     readonly shulkerItems: readonly ShulkerItem[] | undefined;
     readonly resultName: string;
     readonly resultAmount: number;
-    /** Name the seller gave a filled shulker box, e.g. "mending" on a box of books */
+    /** Name the seller gave a filled shulker box ("mending" on a box of books), a bundle or a renamed item */
     readonly resultLabel?: string | undefined;
+    /**
+     * Type of a renamed sold item, shown before its seller's name (`resultLabel`):
+     * "Dirt" for dirt named "Diamond", whose `resultName` (in the trade key) stays "Diamond"
+     */
+    readonly resultTypeName?: string | undefined;
     readonly costName: string;
     /** Name tag of the shopkeeper, if it has one */
     readonly shopName?: string | undefined;
@@ -278,7 +265,7 @@ export interface Coordinates {
 export interface CartItem {
     trade: Trade;
     quantity: number;
-    /** Place in the route's set order (a flip or trade chain, ADR-045); items without one are sorted by distance */
+    /** Place in the route's set order (a flip or trade chain, ADR-047); items without one are sorted by distance */
     step?: number;
 }
 
@@ -484,42 +471,6 @@ export interface DeviationResult {
     /** The cheaper currency the offer was compared with, if not its own */
     readonly yardstick?: DealYardstick;
 }
-
-// ============================================================================
-// Player Types
-// ============================================================================
-
-const PlayerPositionSchema = v.object({
-    x: v.number(),
-    y: v.number(),
-    z: v.number()
-});
-
-const PlayerRotationSchema = v.object({
-    pitch: v.number(),
-    yaw: v.number(),
-    roll: v.number()
-});
-
-const PlayerSchema = v.object({
-    uuid: v.string(),
-    name: v.string(),
-    foreign: v.boolean(),
-    position: PlayerPositionSchema,
-    rotation: v.optional(PlayerRotationSchema),
-    world: v.optional(v.string())
-});
-
-/** Schema for validating external player API response */
-export const PlayersDataSchema = v.object({
-    players: v.array(PlayerSchema)
-});
-
-/**
- * Player's look direction.
- * pitch: vertical (-90 to 90), yaw: horizontal heading, roll: usually 0
- */
-export type Player = v.InferOutput<typeof PlayerSchema>;
 
 // ============================================================================
 // Default Configuration

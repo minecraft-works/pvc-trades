@@ -3,7 +3,7 @@
  * flips with the ones at the last check and announces what entered or left
  * them (favorites/alert-delivery.ts: toast, sound, system notification). The
  * first check after the alert is turned on or the page loads only records the
- * best flips. Loaded on demand (ADR-021): by the exchange rates dialog, which
+ * best flips. Loaded on demand (ADR-021): by the Flips dialog, which
  * turns the alert on or off, and (through the watchlist's alert check) after
  * a data change while the alert is on.
  *
@@ -28,10 +28,10 @@ let baseline: readonly TopFlip[] | undefined;
 let listening = false;
 
 /**
- * Show the Flips tab when a notification is clicked: the PWA service worker
+ * Show the Flips dialog when a notification is clicked: the PWA service worker
  * focuses this window and posts `{ type: 'open-search', url }`. Inert without
  * a service worker.
- * @param context - The app's data and Flips tab
+ * @param context - The app's data and Flips dialog
  */
 function listenForNotificationClicks(context: FlipAlertContext): void {
     if (listening || !('serviceWorker' in navigator)) { return; }
@@ -45,7 +45,7 @@ function listenForNotificationClicks(context: FlipAlertContext): void {
 
 /**
  * Refresh in the background only while an alert is on and notifications work
- * @param context - The app's data and Flips tab
+ * @param context - The app's data and Flips dialog
  */
 export function syncFlipAlertRefresh(context: FlipAlertContext): void {
     syncHiddenRefresh(context.dataLoader, favoritesStore.getAll().some(favorite => isAlerting(favorite)));
@@ -53,7 +53,7 @@ export function syncFlipAlertRefresh(context: FlipAlertContext): void {
 
 /**
  * Announce a change: a toast, a sound and, with notifications on, a system notification
- * @param context - The app's data and Flips tab
+ * @param context - The app's data and Flips dialog
  * @param change - What entered and left the best flips (not both empty)
  */
 function announce(context: FlipAlertContext, change: TopFlipChange): void {
@@ -69,7 +69,7 @@ function announce(context: FlipAlertContext, change: TopFlipChange): void {
 
 /**
  * Compare the best flips with the last check's and announce the difference
- * @param context - The app's data and Flips tab
+ * @param context - The app's data and Flips dialog
  * @param isHidden - Trades in hidden shops, left out
  */
 function checkFlips(context: FlipAlertContext, isHidden: (trade: Readonly<Trade>) => boolean): void {
@@ -86,7 +86,7 @@ function checkFlips(context: FlipAlertContext, isHidden: (trade: Readonly<Trade>
 
 /**
  * Check the flip alert after the shop data changed, or right after it was turned on
- * @param context - The app's data and Flips tab
+ * @param context - The app's data and Flips dialog
  */
 export function checkFlipAlert(context: FlipAlertContext): void {
     if (!isFlipAlertOn()) { return; }
@@ -102,7 +102,7 @@ export function checkFlipAlert(context: FlipAlertContext): void {
 /**
  * Turn the flip alert on or off. Turning it on records the best flips now, so
  * only later changes alert.
- * @param context - The app's data and Flips tab
+ * @param context - The app's data and Flips dialog
  * @param on - Whether to alert
  */
 export function setFlipAlert(context: FlipAlertContext, on: boolean): void {

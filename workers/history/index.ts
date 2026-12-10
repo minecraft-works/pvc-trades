@@ -19,6 +19,8 @@
  * the change since the previous snapshot of every pair that moved, and over the last 24 hours and 7 days (trends.ts).
  * `GET /new-trades` → `{ since, to, keys: [<trade key>, …] }`: the trades in stock that
  * appeared in the 24 hours up to the latest snapshot (new-trades.ts, ADR-034).
+ * `GET /shop-deals` → every shop's tradable offers with their Deal %, for the game mod
+ * (shop-deals.ts, ADR-046, docs/shop-deals.md).
  *
  * Caching: answers carry `Cache-Control` and an `ETag` per snapshot, with
  * `Vary: Origin` (CORS is echoed per origin). Browsers cache and revalidate
@@ -31,6 +33,7 @@
 
 import { type KeepAliveOutcome, keepSnapshotsRunning } from './keep-alive.js';
 import { deleteGoneTrades, loadNewTrades, NEW_TRADES_CACHE_CONTROL } from './new-trades.js';
+import { respondShopDeals } from './shop-deals.js';
 import { loadTrends, TRENDS_CACHE_CONTROL, TRENDS_SHAPE } from './trends.js';
 
 /** The part of a D1 prepared statement used here */
@@ -357,6 +360,10 @@ function route(request: Request, env: Env): (() => Promise<Response>) | { readon
     if (url.pathname === '/new-trades') {
         if (url.search !== '') { return { status: 400, message: 'new-trades takes no query' }; }
         return () => buildResponse(request, env, { days: 0, cacheControl: NEW_TRADES_CACHE_CONTROL, load: window => loadNewTrades(env.DB, window) });
+    }
+    if (url.pathname === '/shop-deals') {
+        if (url.search !== '') { return { status: 400, message: 'shop-deals takes no query' }; }
+        return () => respondShopDeals(env.DB);
     }
     if (url.pathname !== '/history') { return { status: 404, message: 'Not found' }; }
     const query = parseQuery(url);
