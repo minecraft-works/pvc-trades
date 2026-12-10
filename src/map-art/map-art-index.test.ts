@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import * as v from 'valibot';
 import { describe, expect, test } from 'vitest';
 
-import { buildMapArtLookup, findMapArt, type MapArtIndex, MapArtIndexSchema } from './map-art-index.js';
+import { createTrade } from '../test-fixtures.js';
+import type { Trade } from '../types.js';
+import { buildGallery, buildMapArtLookup, describeAge, describeSeen, findMapArt, type MapArtIndex, MapArtIndexSchema } from './map-art-index.js';
 
 const HASH = 'a'.repeat(64);
 const OTHER = 'b'.repeat(64);
@@ -18,6 +20,7 @@ const INDEX: MapArtIndex = {
             { type: 'FILLED_MAP', name: 'Gone', pictures: [null] },
         ],
     }],
+    gallery: [],
 };
 
 function sold(type: string, name: string, overrides: { world?: string; x?: number } = {}): Parameters<typeof findMapArt>[1] {
@@ -46,4 +49,50 @@ test('the example in docs/map-art.md matches the schema', () => {
     const example: unknown = JSON.parse(readFileSync(new URL('../../docs/map-art/example-index.json', import.meta.url), 'utf8'));
 
     expect(v.safeParse(MapArtIndexSchema, example).issues).toBeUndefined();
+});
+
+function shop(resultItem: { type: string; name: string }, overrides: Partial<Trade> = {}): Trade {
+    return { ...createTrade(1, 2, 'Sunset', 3), x: -56, y: 66, z: 55, world: 'world', resultItem: { ...resultItem, amount: 1 }, ...overrides };
+}
+
+describe('buildGallery', () => {
+
+    test('lists every picture with a trade that sells it, preferring one in stock', () => {
+        const index: MapArtIndex = { ...INDEX, gallery: [
+            { hash: OTHER, name: 'Sunset', at: 2 },
+            { hash: 'c'.repeat(64), name: 'Chess', seen: { x: 812, y: 70, z: -1204, world: 'overworld' }, at: 1 },
+        ] };
+        const soldOut = shop({ type: 'FILLED_MAP', name: 'Sunset' }, { stock: 0 });
+        const inStock = shop({ type: 'FILLED_MAP', name: 'Sunset' });
+
+        const gallery = buildGallery(index, [soldOut, inStock]);
+
+        expect(gallery.map(picture => [picture.name, picture.sale])).toEqual([['Sunset', inStock], ['Chess', undefined]]);
+    });
+
+    test('an index from before the gallery has none', () => {
+        const parsed = v.safeParse(MapArtIndexSchema, { v: 1, shops: [] });
+
+        expect(parsed.success && buildGallery(parsed.output, [])).toEqual([]);
+    });
+});
+
+describe('the rows\' words', () => {
+    test.each([
+        [{ x: 812, y: 70, z: -1204, world: 'overworld' }, 'Seen at 812, 70, \u22121204'],
+        [{ x: 10, y: 64, z: 3, world: 'the_nether' }, 'Seen at 10, 64, 3 in the Nether'],
+        [undefined, ''],
+    ])('where it was seen: %o', (seen, text) => {
+        expect(describeSeen(seen)).toBe(text);
+    });
+
+    test.each([
+        [30, 'just now'],
+        [5 * 60, '5 minutes ago'],
+        [3600, '1 hour ago'],
+        [3 * 86_400, '3 days ago'],
+        [70 * 86_400, '2 months ago'],
+    ])('%i seconds is %s', (seconds, text) => {
+        expect(describeAge(1_000_000 - seconds, 1_000_000)).toBe(text);
+    });
 });
