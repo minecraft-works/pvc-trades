@@ -31,8 +31,8 @@ export const SYNC_LIMITS = {
     MAX_DEVICES: 10,
     /** Longest device name */
     MAX_DEVICE_NAME_CHARS: 40,
-    /** A device's `presence` messages faster than this are dropped */
-    PRESENCE_MIN_INTERVAL_MS: 1000,
+    /** A device's `presence` messages faster than this are dropped (four a second) */
+    PRESENCE_MIN_INTERVAL_MS: 250,
     /** A pairing code works this long, and once */
     PAIRING_CODE_TTL_MS: 5 * 60 * 1000,
     /** Characters of a pairing code */
