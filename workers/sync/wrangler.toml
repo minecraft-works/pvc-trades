@@ -5,7 +5,7 @@ compatibility_date = "2026-12-01"
 workers_dev = true
 preview_urls = false
 
-# Workers Logs, sampled: every WebSocket message (a mod sends its position every second) is an
+# Workers Logs, sampled: every WebSocket message (a mod sends its position up to four times a second) is an
 # invocation of the account's Durable Object, and the Free plan keeps 200k log events a day
 [observability]
 enabled = true

@@ -138,10 +138,13 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
 - **Cart changes** are allowed (`q` changes, deletions); send the whole value.
 - **The player name:** set `prefs.player` to the player's name after pairing
   (when it differs), so the web knows who "me" is.
-- **Presence:** send the player's position at most once a second, only when it
-  moved a block or more and only while `watchers > 0`. The web uses it for live
-  navigation and Nearby instead of the map server's delayed positions. Faster
-  messages are dropped.
+- **Presence:** only while `watchers > 0`, send the player's whole position
+  (never a difference): when it moved half a block, turned 10° or changed
+  world, at most every 250 ms (four a second), and every 5 s while standing
+  still, so the web knows the game is still there; send at once when
+  `watchers` goes from 0 to more. The web uses it for live navigation and
+  Nearby instead of the map server's delayed positions, and falls back to the
+  map server 15 s after the last one. Faster messages are dropped.
 - **Report a server shop** the website doesn't list ([ADR-048](adr/048-reported-shops.md)):
   only when the player asks (a button on its trade window), and only when no
   shop of the shop deals is within a block of the shopkeeper. Send `POST /shops`

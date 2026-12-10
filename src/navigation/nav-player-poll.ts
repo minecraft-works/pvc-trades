@@ -10,6 +10,7 @@
 import { SELECTORS } from '../constants.js';
 import { debugInterpolation, debugNavigation, debugPlayerPoll } from '../debug.js';
 import type { PlayerFeed } from '../map/player-feed.js';
+import { withReportedPositions } from '../map/player-presence.js';
 import type { Player } from '../map/player-schema.js';
 import { fetchPlayers, getPlayerWorld } from '../map/players.js';
 import { hasPositionMoved } from '../routing/navigation-helpers.js';
@@ -193,7 +194,8 @@ export function createNavPlayerPoll(state: NavState, deps: NavPlayerPollDeps): N
 
     async function fetchInitialPlayerPosition(playerName: string): Promise<void> {
         try {
-            const players = await fetchPlayers();
+            // The game mod's position, when it reports, over the map server's
+            const players = withReportedPositions(await fetchPlayers());
             const player = players.find(candidate => candidate.name.toLowerCase() === playerName);
             if (!player) { return; }
 
