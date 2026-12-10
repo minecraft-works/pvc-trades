@@ -265,6 +265,37 @@ shop never matches. So any collected picture can be added (2026-12):
 The seen place is a player's word for where art hangs, which may be someone's
 base: it is published like the picture, only from trusted accounts.
 
+### 9. Larger pictures: maps side by side on a wall
+
+Much map art is several maps that make one picture: a wall of 2 × 2 or 4 × 3
+frames. Each map knows only its own 128 × 128 pixels, and the server never
+sends where a map lies in the world (the map data packet holds its id, scale,
+lock, markers and colours, no centre), so the tiles can't be put together from
+the maps. The wall can: the mod sees every item frame's block, which way it
+faces and how far the map in it is turned.
+
+- **The mod** groups the frames holding locked maps by facing and plane and
+  takes each 4-connected group of two or more as a **piece**: its bounding box
+  as a grid, row by row from the top left as seen facing the wall, an empty
+  frame as an empty cell, each map's turn in quarter turns clockwise. At most
+  16 × 16.
+- **`POST /map-art/piece`** lays out pictures sent before with `POST /map-art`:
+  `{ name, seen, width, height, cells }`; 409 `missing-pictures` names the
+  hashes to send first. It counts towards the same 30 a minute. A piece is
+  known by the SHA-256 of its layout text (`mapArtPieceKeyText`), the same for
+  whoever sends it. Migration 0008: `map_piece` and `map_piece_cell` (which
+  keeps its pictures from retention). Trusted, pending and retention as the
+  gallery (section 8); a published piece's pictures are served even when only
+  an untrusted account sent them, as the trusted account vouched for the wall.
+- **`GET /map-art`** adds `pieces` (docs/map-art.md).
+- **The page:** the gallery shows a piece as one row with the whole picture
+  (each map drawn in its place, turned as in its frame; at most 320 × 240 px)
+  and "3 × 2 maps", and its maps aren't listed on their own. The trade details
+  of a map or bundle that is part of a piece show the piece under its own
+  pictures, as "Part of a larger picture".
+- Maps that are never framed together (sold separately, kept in chests) stay
+  separate: names ("1/4") and matching edges were left out as guesses.
+
 ## Alternatives
 
 - **Pictures from the feed or the map server**: neither has them. squaremap

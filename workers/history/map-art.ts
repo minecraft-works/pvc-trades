@@ -181,18 +181,40 @@ function toGallery(rows: readonly Readonly<Record<string, unknown>>[]): readonly
 }
 
 /**
+ * The larger pictures: every published piece, newest first
+ * @param rows - Rows of `map_piece`
+ * @returns The index's pieces
+ */
+function toPieces(rows: readonly Readonly<Record<string, unknown>>[]): readonly unknown[] {
+    return rows.flatMap((row) => {
+        const [width, height, x, y, z, at] = ['width', 'height', 'x', 'y', 'z', 'reported_at'].map(column => numberOf(row, column));
+        if (width === undefined || height === undefined || x === undefined || y === undefined || z === undefined || at === undefined) { return []; }
+        let cells: unknown;
+        try {
+            cells = JSON.parse(text(row, 'cells'));
+        } catch {
+            return [];
+        }
+        if (!Array.isArray(cells) || cells.length !== width * height) { return []; }
+        return [{ key: text(row, 'key'), name: text(row, 'name'), seen: { x, y, z, world: text(row, 'world') }, at: Math.floor(at / 1000), width, height, cells }];
+    });
+}
+
+/**
  * Answer `GET /map-art`, without CORS headers; index.ts adds them and answers 304 for a current copy
  * @param database - Database
  * @returns The index with its entity tag
  */
 async function respondMapArtIndex(database: D1Database): Promise<Response> {
-    const [linked, gallery] = await Promise.all([
+    const [linked, gallery, pieces] = await Promise.all([
         database.prepare(`SELECT world, x, y, z, type, name, part, parts, hash FROM map_art
             ORDER BY world, x, y, z, type, name, part, reported_at DESC, hash`).all(),
         database.prepare(`SELECT hash, name, world, x, y, z, reported_at FROM map_gallery
             WHERE pending = 0 ORDER BY reported_at DESC, hash`).all(),
+        database.prepare(`SELECT key, width, height, cells, name, world, x, y, z, reported_at FROM map_piece
+            WHERE pending = 0 ORDER BY reported_at DESC, key`).all(),
     ]);
-    const body = JSON.stringify({ v: MAP_ART_VERSION, shops: groupRows(linked.results), gallery: toGallery(gallery.results) });
+    const body = JSON.stringify({ v: MAP_ART_VERSION, shops: groupRows(linked.results), gallery: toGallery(gallery.results), pieces: toPieces(pieces.results) });
     return new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': INDEX_CACHE_CONTROL, ETag: await entityTag(body) } });
 }
 
@@ -204,7 +226,8 @@ async function respondMapArtIndex(database: D1Database): Promise<Response> {
  */
 async function respondMapArtPicture(database: D1Database, hash: string): Promise<Response> {
     const { results } = await database.prepare(`SELECT colors FROM map_picture WHERE hash = ?1
-        AND (EXISTS (SELECT 1 FROM map_art WHERE hash = ?1) OR EXISTS (SELECT 1 FROM map_gallery WHERE hash = ?1 AND pending = 0))`).bind(hash).all();
+        AND (EXISTS (SELECT 1 FROM map_art WHERE hash = ?1) OR EXISTS (SELECT 1 FROM map_gallery WHERE hash = ?1 AND pending = 0)
+            OR EXISTS (SELECT 1 FROM map_piece_cell c JOIN map_piece p ON p.key = c.key WHERE c.hash = ?1 AND p.pending = 0))`).bind(hash).all();
     const colors = results[0]?.['colors'];
     if (typeof colors !== 'string') {
         return Response.json({ error: 'Not found' }, { status: 404, headers: { 'Cache-Control': 'no-store' } });
@@ -240,7 +263,11 @@ export async function deleteOldMapArt(database: D1Database, now: number): Promis
         database.prepare('DELETE FROM map_art_pending WHERE reported_at < ?1').bind(nowMs - PENDING_TTL_MS),
         database.prepare('DELETE FROM map_gallery WHERE reported_at < CASE pending WHEN 0 THEN ?1 ELSE ?2 END')
             .bind(nowMs - PUBLISHED_TTL_MS, nowMs - PENDING_TTL_MS),
+        database.prepare('DELETE FROM map_piece WHERE reported_at < CASE pending WHEN 0 THEN ?1 ELSE ?2 END')
+            .bind(nowMs - PUBLISHED_TTL_MS, nowMs - PENDING_TTL_MS),
+        database.prepare('DELETE FROM map_piece_cell WHERE key NOT IN (SELECT key FROM map_piece)'),
         database.prepare(`DELETE FROM map_picture WHERE hash NOT IN (SELECT hash FROM map_art)
-            AND hash NOT IN (SELECT hash FROM map_art_pending) AND hash NOT IN (SELECT hash FROM map_gallery)`),
+            AND hash NOT IN (SELECT hash FROM map_art_pending) AND hash NOT IN (SELECT hash FROM map_gallery)
+            AND hash NOT IN (SELECT hash FROM map_piece_cell)`),
     ]);
 }

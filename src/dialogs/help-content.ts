@@ -206,7 +206,7 @@ const BUTTONS: HelpGroup = {
         },
         {
             sample: muted(extraIcon('picture')), name: 'Picture button', caption: 'Map Art gallery',
-            more: 'Every map art picture players with the PVC Trades game mod saw in the game, newest first, with where it was seen. One a shop sells shows its trade, and the pin shows that shop on the map.',
+            more: 'Every map art picture players with the PVC Trades game mod saw in the game, newest first, with where it was seen. Maps seen side by side on a wall show as one larger picture. One a shop sells shows its trade, and the pin shows that shop on the map.',
         },
         {
             sample: muted(extraIcon('sync')), name: 'Cloud button', caption: 'Sync devices',

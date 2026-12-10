@@ -21,6 +21,8 @@
  *   202 pending when the account is not in the `TRUSTED_SHOP_REPORTERS` secret
  * - `POST /map-art` (a game mod's token) → 204: a map art picture seen in the game, written to
  *   the history Worker's D1 database (ADR-049, map-art-reports.ts); 202 pending as for shops
+ * - `POST /map-art/piece` (a game mod's token) → 204: a larger picture, maps side by side on a
+ *   wall, laid out from pictures sent before (map-art-pieces.ts); 409 names the missing ones
  * - `GET /ws?a=<account id>` → WebSocket; the token comes in the first message
  * Tokens travel in `Authorization: Bearer`, never in a URL (Workers Logs keep URLs).
  *
@@ -29,11 +31,12 @@
 
 import * as v from 'valibot';
 
-import { DeviceRegistrationSchema, isAccountId, MapArtReportSchema, ReportedShopSchema, splitToken, SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
+import { DeviceRegistrationSchema, isAccountId, MapArtPieceSchema, MapArtReportSchema, ReportedShopSchema, splitToken, SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
 import type { D1Database } from '../history/d1.js';
 import type { KvStore } from '../shops/kv-store.js';
 import { ACCOUNT_ID_BYTES, randomBase64Url } from './crypto.js';
 import { bearerToken, emptyResponse, errorResponse, internalRequest, jsonResponse, readJson } from './http.js';
+import { storeMapArtPiece } from './map-art-pieces.js';
 import { storeMapArt } from './map-art-reports.js';
 import { PAIRING_DIRECTORY_NAME } from './pairing-directory.js';
 import type { DurableObjectNamespace, DurableObjectStub, RateLimiter } from './runtime.js';
@@ -246,6 +249,24 @@ async function reportMapArt(request: Request, env: Env): Promise<Response> {
     return outcome === 'pending' ? jsonResponse(202, { status: 'pending' }) : emptyResponse(204);
 }
 
+/**
+ * Take in a larger map art picture a game mod saw on a wall (ADR-049): the layout of pictures it sent before
+ * @param request - `POST /map-art/piece` with a mod's token and the piece
+ * @param env - Bindings
+ * @returns 204 when published, 202 pending, 409 `missing-pictures` with the hashes to send first; else as `POST /map-art`
+ */
+async function reportMapArtPiece(request: Request, env: Env): Promise<Response> {
+    if (!env.HISTORY_DB) { return errorResponse(503, 'unavailable'); }
+    const accountId = await gameReporter(request, env, { kind: 'map-art', limiter: env.MAP_ART_LIMITER });
+    if (accountId instanceof Response) { return accountId; }
+    const body = await readJson(request, SYNC_LIMITS.MAX_MAP_ART_BYTES);
+    const piece = v.safeParse(MapArtPieceSchema, body?.value);
+    if (!piece.success) { return errorResponse(400, 'invalid'); }
+    const outcome = await storeMapArtPiece(env.HISTORY_DB, { by: accountId, piece: piece.output, trusted: trustedAccounts(env), now: Date.now() });
+    if (outcome.status === 'missing') { return jsonResponse(409, { error: 'missing-pictures', missing: outcome.missing }); }
+    return outcome.status === 'pending' ? jsonResponse(202, { status: 'pending' }) : emptyResponse(204);
+}
+
 async function upgrade(request: Request, env: Env, url: URL): Promise<Response> {
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') { return errorResponse(426, 'websocket-only'); }
     const accountId = url.searchParams.get('a') ?? '';
@@ -262,6 +283,7 @@ async function route(request: Request, env: Env, url: URL): Promise<Response> {
     if (call === 'POST /pairing/claim') { return claimPairingCode(request, env); }
     if (call === 'POST /shops') { return reportShop(request, env); }
     if (call === 'POST /map-art') { return reportMapArt(request, env); }
+    if (call === 'POST /map-art/piece') { return reportMapArtPiece(request, env); }
     if (call === 'GET /devices' || call === 'DELETE /account' || (request.method === 'DELETE' && /^\/devices\/[\w-]{1,32}$/u.test(pathname))) {
         return forwardWithToken(request, env, pathname);
     }

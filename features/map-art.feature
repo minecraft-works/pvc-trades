@@ -41,3 +41,12 @@ Feature: Map art pictures in the trade details
     And the gallery draws its pictures
     When I show only the map art for sale
     Then the gallery lists only "Sunset"
+
+  @map-art
+  Scenario: Maps seen side by side on a wall show as one larger picture
+    Given players saw "Sunset" twice side by side on a wall, the right one upside down, and "Chess" on its own
+    And the app is open
+    When I open the Map Art gallery
+    Then the gallery lists "Wall" then "Chess"
+    And the gallery shows the wall as one picture of 2 × 1 maps
+    And the right map is drawn upside down

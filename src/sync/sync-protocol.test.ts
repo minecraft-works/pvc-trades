@@ -8,6 +8,7 @@ import {
     DeviceCredentialsSchema,
     DeviceListSchema,
     DeviceRegistrationSchema,
+    MapArtPieceSchema,
     MapArtReportSchema,
     PairingCodeSchema,
     parseValue,
@@ -27,6 +28,8 @@ const SCHEMAS: Readonly<Record<string, v.GenericSchema>> = {
     'http-pairing-code': PairingCodeSchema,
     'http-devices': DeviceListSchema,
     'http-shop': ReportedShopSchema,
+    // Before http-map-art: the first prefix that matches decides
+    'http-map-art-piece': MapArtPieceSchema,
     'http-map-art': MapArtReportSchema,
 };
 

@@ -49,6 +49,8 @@ export const SYNC_LIMITS = {
     MAX_MAP_ART_BYTES: 32_768,
     /** Most maps in a bundle of map art (`POST /map-art`), a bundle's slots */
     MAX_BUNDLE_MAPS: 64,
+    /** Most frames across or down of a larger picture (`POST /map-art/piece`) */
+    MAX_PIECE_SIDE: 16,
 } as const;
 
 /** The collections an account holds */
@@ -388,6 +390,48 @@ export const MapArtReportSchema = v.pipe(
 );
 
 export type MapArtReport = v.InferOutput<typeof MapArtReportSchema>;
+
+/** A picture's SHA-256, lowercase hex */
+const PictureHash = v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/u));
+
+/** One frame of a piece: its picture and how far it is turned, in quarter turns clockwise as seen; null for an empty frame */
+const PieceCellSchema = v.nullable(v.object({ hash: PictureHash, rotation: v.pipe(Integer, v.minValue(0), v.maxValue(3)) }));
+
+/**
+ * Body of `POST /map-art/piece`: a larger picture made of maps in item
+ * frames side by side on one wall, as the player saw it. Its maps are sent
+ * first with `POST /map-art`; this only lays them out.
+ */
+export const MapArtPieceSchema = v.pipe(
+    v.object({
+        /** The name its maps carry most; empty for none */
+        name: v.optional(Name128, ''),
+        /** The top-left frame's block */
+        seen: MapPlaceSchema,
+        width: v.pipe(Integer, v.minValue(1), v.maxValue(SYNC_LIMITS.MAX_PIECE_SIDE)),
+        height: v.pipe(Integer, v.minValue(1), v.maxValue(SYNC_LIMITS.MAX_PIECE_SIDE)),
+        /** Row by row from the top left, as seen facing the wall */
+        cells: v.array(PieceCellSchema),
+    }),
+    v.check(({ width, height, cells }) => cells.length === width * height, 'cells holds width × height frames'),
+    v.check(({ cells }) => cells.filter(cell => cell !== null).length >= 2, 'a piece has at least two maps'),
+);
+
+export type MapArtPiece = v.InferOutput<typeof MapArtPieceSchema>;
+
+/**
+ * The text a piece is known by: its size and its frames in order. The SHA-256
+ * of it (hex) is the piece's key, the same for whoever sends that layout
+ * @param piece - Its size and frames
+ * @param piece.width - Frames across
+ * @param piece.height - Frames down
+ * @param piece.cells - Its frames
+ * @returns e.g. "2x1:ab…/0,-"
+ */
+export function mapArtPieceKeyText(piece: Readonly<Pick<MapArtPiece, 'width' | 'height' | 'cells'>>): string {
+    const cells = piece.cells.map(cell => (cell === null ? '-' : `${cell.hash}/${String(cell.rotation)}`));
+    return `${String(piece.width)}x${String(piece.height)}:${cells.join(',')}`;
+}
 
 /** The listed shop's item a picture shows */
 export interface MapArtLink {

@@ -44,6 +44,7 @@ The mod can make codes for other devices too (`POST /pairing` with its token).
 | `DELETE /account` | token | 204; everything is deleted, every device is signed out |
 | `POST /shops` [shop](sync-protocol/examples/http-shop.json) | a mod's token | 204 published; 202 `{ "status": "pending" }` when the account is not trusted yet (shown once the site owner trusts it); 403 `mod-only` for a browser's token, 400 `invalid`, 429 above 10 a minute per account or IP address |
 | `POST /map-art` [linked](sync-protocol/examples/http-map-art.json), [on its own](sync-protocol/examples/http-map-art-unlinked.json) | a mod's token | Same answers as `POST /shops`; 429 above 30 a minute per account or IP address |
+| `POST /map-art/piece` [piece](sync-protocol/examples/http-map-art-piece.json) | a mod's token | Same answers; 409 `{ "error": "missing-pictures", "missing": [hash] }` when a cell's picture wasn't sent yet. Counts towards the same 30 a minute |
 
 The token goes in `Authorization: Bearer <token>`, never in a URL. A token is
 `<account id>.<secret>`: 22 and 43 base64url characters. `name` is 1–40
@@ -179,6 +180,15 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   again with a link (after sending it on its own) adds the link. The body at
   most 32 kB. The Worker refuses (400) a picture that isn't 16,384 indices
   below 248, or is all transparent. 204 published, 202 `pending` as for shops.
+- **Larger pictures** (pieces): maps in item frames side by side on one wall
+  (frames facing the same way, on neighbouring blocks of one plane) are one
+  picture. Send each map with `POST /map-art` first, then `POST /map-art/piece`
+  with `width`, `height` (1–16), `cells` row by row from the top left as seen
+  facing the wall (`{ hash, rotation }`, rotation the map's quarter turns
+  clockwise in its frame, 0–3, or `null` for an empty frame), at least two
+  maps, `seen` (the top-left frame's block) and `name` (the name its maps carry
+  most). 409 `missing-pictures` lists the hashes the Worker doesn't have yet:
+  send those and try again. On 429, wait a minute and go on.
 - **Reconnect** with backoff (1 s doubling to 60 s, with jitter), and send
   `hello` with the last revision seen; drop the pending `ops` whose ids are in
   `welcome.applied`, then resend the rest with their ids. Ping every 50 s so idle connections stay open.
