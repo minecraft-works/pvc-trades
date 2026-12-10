@@ -205,6 +205,10 @@ const BUTTONS: HelpGroup = {
             more: 'Buy low at one shop, sell high to another: the profit per trip, and + Cart plans the route. The bell in its header alerts you when the top 3 change.',
         },
         {
+            sample: muted(extraIcon('picture')), name: 'Picture button', caption: 'Map Art gallery',
+            more: 'Every map art picture players with the PVC Trades game mod saw in the game, newest first, with where it was seen. One a shop sells shows its trade, and the pin shows that shop on the map.',
+        },
+        {
             sample: muted(extraIcon('sync')), name: 'Cloud button', caption: 'Sync devices',
             more: 'Keep your cart, route, watchlist and hidden shops the same in every browser and in the game mod. Turn it on, then Add a device shows a code to enter on the other one. No account or password.',
         },

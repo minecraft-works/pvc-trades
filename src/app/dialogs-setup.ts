@@ -68,6 +68,7 @@ export function createShopMap(app: App): ShopMap {
 
 /**
  * Set up the dialogs opened from the header: exchange rates, flips and map
+ * (the Map Art gallery's button is wired by the history updates, map-art/map-art-rows.ts)
  * @param app - The app's handlers
  */
 export function setupDialogs(app: App): void {

@@ -34,7 +34,8 @@ they are gone when the session ends.
 
 The mod keeps every map art picture the server sends, tells the player when it
 found new ones, and lets them look at each one and add it to the website, one
-at a time. Only pictures linked to a listed shop's map trade can be added.
+at a time. Any picture can be added; linking it to a listed shop's map trade is
+optional and makes it show with that trade too (section 8).
 
 ### 1. The mod collects pictures
 
@@ -226,6 +227,43 @@ rows' check (`map-art/map-art-marks.ts`, a function the lazy code replaces):
 
 The picture is drawn from bytes the page fetched (`connect-src` already has
 the history Worker), so the CSP needs no new `img-src`.
+
+### 8. Linking is optional: the Map Art gallery
+
+Map art is worth seeing even where nobody sells it (a wall at spawn, a base),
+and linking needed the shop deals' feed names, which a picture seen far from a
+shop never matches. So any collected picture can be added (2026-12):
+
+- `POST /map-art` takes the link fields (`x`, `y`, `z`, `world`, `item`,
+  `part`/`parts`) all or none, and always `name` (the map's own custom name)
+  and `seen` (where the player saw it); a picture without a link must have
+  `seen`. A body from before (linked, without `name` and `seen`) stays valid.
+- Every picture goes into `map_gallery` (migration 0007): one row per picture,
+  its name (a picture without its own takes the name of the filled map it is
+  linked to), where it was last seen and who sent it, pending like the rest
+  until its account is trusted. A trusted report publishes it and keeps an
+  earlier name or place when it has none; an untrusted one only changes a
+  picture that isn't published, so it can't rename or move one. Retention
+  drops published rows after 180 days without a report, pending ones after 30.
+- `GET /map-art` adds `gallery`: every published picture, newest first, with
+  `hash`, `name`, `seen` and `at` (docs/map-art.md). Readers of the earlier
+  index ignore it. `GET /map-art/<hash>` serves gallery pictures too.
+- A picture sent on its own and linked later is sent again with its link; the
+  Worker adds it to the shop's item and keeps where it was seen.
+- **The page:** a Map Art button in the header (with the market's, after
+  Flips) opens the gallery (`map-art/map-art-gallery.ts`, a tall list dialog):
+  a row per picture, the picture leading at the game's 128 px (96 on a phone),
+  its name over where and when it was seen, and for one a shop sells, its trade
+  line and shop with a pin that shows the shop on the map. All / For sale
+  filter it. Pictures are drawn as their rows scroll into view. The button is
+  disabled until the history updates load (`map-art/map-art-rows.ts`), so the
+  initial bundle carries none of it; without `historyUrl` it stays disabled.
+- **The mod:** Add to PVC Trades needs only a pairing; the gallery opens on
+  All; a picture sent on its own that is linked later offers "Add link to PVC
+  Trades"; a picture in the index's `gallery` shows as on the website.
+
+The seen place is a player's word for where art hangs, which may be someone's
+base: it is published like the picture, only from trusted accounts.
 
 ## Alternatives
 

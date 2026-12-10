@@ -1,7 +1,8 @@
 # Map art pictures, version 1
 
 What map art looks like, reported from the game by the PVC Trades game mod
-(minecraft-works/pvc-trades-mod) and shown by the website next to the trades
+(minecraft-works/pvc-trades-mod) and shown by the website: every picture in
+its Map Art gallery, and the ones linked to a shop's item next to the trades
 that sell it. Why it works this way: [ADR-049](adr/049-map-art-pictures.md).
 The mod sends pictures with `POST /map-art` of the sync Worker
 ([sync-protocol.md](sync-protocol.md)); the history Worker serves them.
@@ -51,7 +52,13 @@ From the history Worker (`historyUrl` of `public/config.json`,
 | `items[].type` | `FILLED_MAP`, or a bundle of any colour (`BUNDLE`, `RED_BUNDLE`, …) |
 | `items[].name` | Its custom name as the feed writes it; empty for none |
 | `items[].pictures` | Hashes. A filled map: every picture seen under that name at that shop (at most 16, newest first: one name can be several parts of a large piece). A bundle: one per slot in the bundle's order, `null` for a slot nobody sent |
+| `gallery` | Every published picture, linked or not, newest first |
+| `gallery[].hash` | The picture |
+| `gallery[].name` | The map's own custom name; for a picture sent without one, the name of the filled map it is linked to; empty for none |
+| `gallery[].seen` | `{ x, y, z, world }`: where a player last saw it (an item frame's block, or the player's for a map they carried); missing when nobody said |
+| `gallery[].at` | When it was last sent (unix seconds) |
 
-Only published pictures are listed: those from the accounts the site owner
-trusts ([ADR-048](adr/048-reported-shops.md)). A picture nobody reported for
-180 days is dropped.
+A picture in `gallery` whose hash is also in a shop's `items[].pictures` is
+for sale there. Only published pictures are listed: those from the accounts
+the site owner trusts ([ADR-048](adr/048-reported-shops.md)). A picture
+nobody reported for 180 days is dropped.

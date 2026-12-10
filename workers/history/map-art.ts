@@ -1,6 +1,7 @@
 /**
  * Map art pictures for the page and the game mod (ADR-049, docs/map-art.md):
- * `GET /map-art`, the index of the published pictures by shop and item, and
+ * `GET /map-art`, the index of the published pictures (by shop and item, and
+ * the gallery of every picture), and
  * `GET /map-art/<hash>`, one picture as raw deflate. The sync Worker writes
  * them (`POST /map-art`, workers/sync/map-art-reports.ts); the daily
  * retention run here drops what nobody reported for a long time.
@@ -42,6 +43,15 @@ interface IndexShop {
     readonly z: number;
     readonly world: string;
     readonly items: readonly IndexItem[];
+}
+
+/** A picture in the index's gallery */
+interface GalleryEntry {
+    readonly hash: string;
+    readonly name: string;
+    readonly seen?: { readonly x: number; readonly y: number; readonly z: number; readonly world: string };
+    /** Last sent, unix seconds */
+    readonly at: number;
 }
 
 /** A published row */
@@ -152,14 +162,37 @@ async function entityTag(body: string): Promise<string> {
 }
 
 /**
+ * The gallery: every published picture, newest first
+ * @param rows - Rows of `map_gallery`
+ * @returns The index's gallery entries
+ */
+function toGallery(rows: readonly Readonly<Record<string, unknown>>[]): readonly GalleryEntry[] {
+    return rows.flatMap((row) => {
+        const [x, y, z, at] = [numberOf(row, 'x'), numberOf(row, 'y'), numberOf(row, 'z'), numberOf(row, 'reported_at')];
+        if (x === undefined || y === undefined || z === undefined || at === undefined) { return []; }
+        const world = text(row, 'world');
+        return [{
+            hash: text(row, 'hash'),
+            name: text(row, 'name'),
+            ...(world !== '' && { seen: { x, y, z, world } }),
+            at: Math.floor(at / 1000),
+        }];
+    });
+}
+
+/**
  * Answer `GET /map-art`, without CORS headers; index.ts adds them and answers 304 for a current copy
  * @param database - Database
  * @returns The index with its entity tag
  */
 async function respondMapArtIndex(database: D1Database): Promise<Response> {
-    const { results } = await database.prepare(`SELECT world, x, y, z, type, name, part, parts, hash FROM map_art
-        ORDER BY world, x, y, z, type, name, part, reported_at DESC, hash`).all();
-    const body = JSON.stringify({ v: MAP_ART_VERSION, shops: groupRows(results) });
+    const [linked, gallery] = await Promise.all([
+        database.prepare(`SELECT world, x, y, z, type, name, part, parts, hash FROM map_art
+            ORDER BY world, x, y, z, type, name, part, reported_at DESC, hash`).all(),
+        database.prepare(`SELECT hash, name, world, x, y, z, reported_at FROM map_gallery
+            WHERE pending = 0 ORDER BY reported_at DESC, hash`).all(),
+    ]);
+    const body = JSON.stringify({ v: MAP_ART_VERSION, shops: groupRows(linked.results), gallery: toGallery(gallery.results) });
     return new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': INDEX_CACHE_CONTROL, ETag: await entityTag(body) } });
 }
 
@@ -170,8 +203,8 @@ async function respondMapArtIndex(database: D1Database): Promise<Response> {
  * @returns The picture, or 404 when no published row uses it
  */
 async function respondMapArtPicture(database: D1Database, hash: string): Promise<Response> {
-    const { results } = await database.prepare(`SELECT colors FROM map_picture
-        WHERE hash = ?1 AND EXISTS (SELECT 1 FROM map_art WHERE hash = ?1)`).bind(hash).all();
+    const { results } = await database.prepare(`SELECT colors FROM map_picture WHERE hash = ?1
+        AND (EXISTS (SELECT 1 FROM map_art WHERE hash = ?1) OR EXISTS (SELECT 1 FROM map_gallery WHERE hash = ?1 AND pending = 0))`).bind(hash).all();
     const colors = results[0]?.['colors'];
     if (typeof colors !== 'string') {
         return Response.json({ error: 'Not found' }, { status: 404, headers: { 'Cache-Control': 'no-store' } });
@@ -205,7 +238,9 @@ export async function deleteOldMapArt(database: D1Database, now: number): Promis
     await database.batch([
         database.prepare('DELETE FROM map_art WHERE reported_at < ?1').bind(nowMs - PUBLISHED_TTL_MS),
         database.prepare('DELETE FROM map_art_pending WHERE reported_at < ?1').bind(nowMs - PENDING_TTL_MS),
+        database.prepare('DELETE FROM map_gallery WHERE reported_at < CASE pending WHEN 0 THEN ?1 ELSE ?2 END')
+            .bind(nowMs - PUBLISHED_TTL_MS, nowMs - PENDING_TTL_MS),
         database.prepare(`DELETE FROM map_picture WHERE hash NOT IN (SELECT hash FROM map_art)
-            AND hash NOT IN (SELECT hash FROM map_art_pending)`),
+            AND hash NOT IN (SELECT hash FROM map_art_pending) AND hash NOT IN (SELECT hash FROM map_gallery)`),
     ]);
 }
