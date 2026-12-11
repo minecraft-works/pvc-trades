@@ -81,6 +81,10 @@ the checklist.
 
 ## Exceptions (all other modals are aligned)
 
+- The Map Art viewer (`#map-art-dialog`) is a full-screen photo viewer:
+  the picture as large as it fits on a dark stage, ‹ › and the arrow keys,
+  the details in a panel beside it (under it on a phone); its controls are
+  the shared ones.
 - The map, navigation and results map dialogs keep their own round,
   full-map layout.
 - Flips keeps its cards: each tells one trip, the profit and "+ Cart"

@@ -110,7 +110,7 @@ src/
 ├── bulk/                Bulk buy and sell planner (ADR-041): pure bulk-item, bulk-rates, bulk-piles, bulk-plan (list of needs → plan), bulk-sell (amount → buyers), bulk-variants (the items a search names), bulk-summary and bulk-sell-summary (the dialog's texts), cheaper-cart (cart → cheaper swaps) and cheaper-cart-summary (the notice's texts); lazy dialog (opened from the search fields' bulk buttons), item picker, amount controls and plan views
 ├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy); flip alert text and identity (flip-alerts.ts pure, ADR-044), shared hidden-tab refresh
 ├── history/             Price history: client, pure trend and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)
-├── map-art/             Map art pictures from the game (ADR-049): pure map-colors (the game's palette, picture checks, inflate; shared with workers/sync) and map-art-index (lookup, the page's pictures with their places and sales); lazy client, rows (marks the rows with pictures, turns on the Map Art button and follows `#map-art`), view (trade details), page and cards (the Map Art page over the trades), arrange (a trusted player drags maps into a larger picture: pure map-art-arrange-model, lazy dialog, mode and api); map-art-marks (the rows' check, initial)
+├── map-art/             Map art pictures from the game (ADR-049): pure map-colors (the game's palette, picture checks, inflate; shared with workers/sync) and map-art-index (lookup, the page's pictures with their places and sales); lazy client, rows (marks the rows with pictures, turns on the Map Art button and follows `#map-art`), view (trade details), page, cards and viewer (the Map Art page over the trades: photos in justified rows, a click opens one full screen), arrange (a trusted player drags maps into a larger picture: pure map-art-arrange-model, lazy dialog, mode and api); map-art-marks (the rows' check, initial)
 ├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, shop tooltip
 ├── map/                 leaflet.ts, shop map dialog (+tiles, markers, players, info) and results map (result-shops, results-map), tile pyramid, player feed (ADR-027) with the game mod's reported positions (player-presence.ts), my-position tracker (lazy, ADR-043)
 ├── sync/                Device sync (ADR-045), lazy: pure sync-protocol (shared with workers/sync), sync-entries, sync-engine, sync-client; sync-connection (WebSocket), sync-api, sync-stores (store adapters), sync-service, sync-dialog; pure map-math (projection, zoom: map code only) and worlds (world names, also needed by the page)
@@ -147,7 +147,8 @@ Rules:
   Popups contain their scroll; the page is locked while a modal is open
   (`html:has(dialog:modal)` in `styles/dialog.css`): a new scrolling part of
   a dialog or menu gets `overscroll-behavior: contain`.
-- Build every modal (other than the map dialogs) from the shared shell and
+- Build every modal (other than the map dialogs and the Map Art viewer, a
+  full-screen photo viewer) from the shared shell and
   patterns in `styles/dialog.css` and `styles/dialog-controls.css` (ADR-036;
   checklist: `.github/skills/dialog-design/SKILL.md`), so all dialogs are one
   family; a dialog's own stylesheet only adds what is its own:

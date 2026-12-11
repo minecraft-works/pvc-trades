@@ -287,7 +287,10 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
 
 ### Exceptions
 
-The map, navigation and results map dialogs keep their own round layout.
+The map, navigation and results map dialogs keep their own round layout,
+and the Map Art viewer (`#map-art-dialog`, ADR-049) is a full-screen photo
+viewer: the picture is the point, so it fills a dark stage with the details
+in a panel beside it; its controls are the shared ones, 44px on touch.
 Flips keeps its cards (each tells one trip in two numbered steps with
 their totals, ADR-044) and the cheaper cart its review grid (current and suggested
 shops in columns); their buttons are the shared ones. Text links inside

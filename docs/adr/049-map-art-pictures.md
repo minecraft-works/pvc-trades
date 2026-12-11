@@ -303,7 +303,8 @@ maps named "TL", "TR" are guessed wrong or not at all (2026-12). A trusted
 player fixes them on the Map Art page:
 
 - **Arrange** (shown only in a browser paired with Sync) turns on picking:
-  each card gets a pick button, a larger picture Fix layout and Remove. Arrange…
+  each photo gets a pick circle, and the viewer offers Fix layout and Remove
+  for a larger picture. Arrange…
   opens `#map-art-arrange-dialog` with the picked maps; one larger picture
   among them starts from its layout, the other maps waiting under the grid.
 - **Drag and drop**, by pointer (mouse and touch alike): drop a map on a
@@ -329,7 +330,7 @@ player fixes them on the Map Art page:
   hand-made one. Retention keeps it while its maps are kept. The mod needs no
   change: it keeps reporting what it sees.
 - **A combined picture keeps its trades**: shops, prices and the Deal % are
-  the maps' own; the card lists every trade that sells any of its maps.
+  the maps' own; the viewer lists every trade that sells any of its maps.
 
 ### 10. Where it hangs: places, and the Map Art page
 
@@ -363,15 +364,19 @@ in is kept (2026-12):
 - **The Map Art page** replaces the gallery dialog. The header's Map Art
   button opens a page at `#map-art` (Back returns to the trades, and the
   address opens it directly); it covers the trades, which stay as they were
-  underneath (inert). A card per picture or piece: the picture large, its name,
-  size and the day it was sent, **Seen at**: its newest 3 places with the day each was last seen, the rest behind Show more (each a button that shows it on the map,
-  titled with the picture's name; the last seen place when it has no frame
-  place), and **For sale**: every trade that sells it, tradable first, with
-  the shop (shown on the map) and + Cart. All / For sale filter it, and S / M /
-  L set the card size (kept for next time): small cards show the picture and
-  name and open their details in a dialog (`#map-art-dialog`) when clicked,
-  so the grid never moves and many pictures fit on one
-  scrolling page (no paging). It is lazy
+  underneath (inert). Like a photo gallery it is about the pictures (2026-12):
+  every picture or piece is a photo in justified rows, as wide as its shape
+  (a wall stays wide), nothing cropped and no text; a picture a shop has in
+  stock gets a faint cart button that adds the first such trade. All / For
+  sale filter it, and S / M / L set the rows' height only (kept for next
+  time); many pictures fit on one scrolling page (no paging). A click opens
+  the photo full screen (`#map-art-dialog`, map-art-viewer.ts): the picture as
+  large as it fits on a dark stage, ‹ › and the arrow keys through the photos
+  shown, and a panel with its name, size and the day it was sent, **Seen at**
+  (its newest 3 places with the day each was last seen, the rest behind Show
+  more; each shows on the map, titled with the picture's name; the last seen
+  place when it has no frame place), and **For sale** (every trade that sells
+  it, tradable first, with the shop and + Cart). It is lazy
   like the gallery was (`map-art/map-art-page.ts`, opened by the history
   chunk), so the initial bundle only gains `openShop`'s optional title.
 

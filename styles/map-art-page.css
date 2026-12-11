@@ -68,126 +68,123 @@ html:has(#map-art-page:not([hidden])) {
     outline: none;
 }
 
-/* The card size (the bar's S M L) is the narrowest a column may be: more
-   pictures a row when small, the page keeps scrolling */
-.map-art-cards {
-    --map-art-card-min: 300px;
+/* The photos, like a photo gallery: justified rows, each photo as wide as its
+   picture's shape (a wall stays wide), nothing cropped, no text. The bar's
+   S M L sets the rows' height, nothing else */
+.map-art-photos {
+    --map-art-row: 260px;
 
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--map-art-card-min)), 1fr));
-    grid-auto-flow: row dense;
-    gap: var(--spacing-md);
-    max-width: 1600px;
-    margin: 0 auto;
-    padding: var(--spacing-md);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0;
+    padding: 4px;
     list-style: none;
 }
 
-[data-size="medium"] .map-art-cards {
-    --map-art-card-min: 220px;
-
-    gap: 12px;
+[data-size="medium"] .map-art-photos {
+    --map-art-row: 180px;
 }
 
-/* Small: the pictures and their names; a card opens across the row, its picture beside its details */
-[data-size="small"] .map-art-cards {
-    --map-art-card-min: 140px;
-
-    gap: 10px;
+[data-size="small"] .map-art-photos {
+    --map-art-row: 110px;
 }
 
-[data-size="small"] .map-art-card-picture {
-    padding: var(--spacing-sm);
-    cursor: pointer;
+@media (width <= 600px) {
+    .map-art-photos {
+        --map-art-row: 170px;
+    }
+
+    [data-size="medium"] .map-art-photos {
+        --map-art-row: 120px;
+    }
+
+    [data-size="small"] .map-art-photos {
+        --map-art-row: 76px;
+    }
 }
 
-[data-size="small"] .map-art-card-text {
-    padding: 8px 10px 10px;
-}
-
-[data-size="small"] .map-art-card-title {
-    font-size: 0.85rem;
-}
-
-[data-size="small"] .map-art-card-meta {
-    font-size: 0.75rem;
-}
-
-/* A small card's details open in a dialog (#map-art-dialog), so the grid never moves */
-[data-size="small"] .map-art-card-details {
-    display: none;
-}
-
-[data-size="small"] .map-art-card-open {
-    display: grid;
-}
-
-.map-art-card {
-    container-type: inline-size;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    background: var(--color-bg-secondary);
-    border: 1px solid var(--color-border);
-    border-radius: var(--border-radius-lg);
-}
-
-/* The picture fills a square at the game's pixels, a wall keeps its shape inside it;
-   its inset is the text's, so picture and text share one edge */
-.map-art-card-picture {
+.map-art-photo {
     position: relative;
-    display: grid;
-    place-items: center;
-    aspect-ratio: 1;
-    padding: var(--spacing-md);
+    flex: var(--ratio) 1 calc(var(--ratio) * var(--map-art-row));
+    min-width: 0;
+    aspect-ratio: var(--ratio);
+}
+
+/* Takes the rest of the last row, so its photos keep the rows' height */
+.map-art-photos-end {
+    flex: 1000 1 0;
+}
+
+.map-art-photo-open {
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    overflow: hidden;
     background: color-mix(in srgb, var(--color-border) 40%, transparent);
+    border: none;
+    border-radius: 2px;
+    cursor: zoom-in;
+    transition: filter 120ms ease;
+}
+
+.map-art-photo-open:hover {
+    filter: brightness(1.08);
+}
+
+.map-art-photo-open:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
 }
 
 .map-art-thumb {
+    display: block;
     width: 100%;
     height: 100%;
     object-fit: contain;
     image-rendering: pixelated;
 }
 
-/* A wall wider than tall takes two columns where there are two */
-@media (width >= 700px) {
-    .map-art-card--wide {
-        grid-column: span 2;
+/* For sale: a faint cart in the corner, clear on hover; a tick once in the cart */
+.map-art-photo-buy {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    display: grid;
+    place-items: center;
+    width: var(--dialog-control-small);
+    height: var(--dialog-control-small);
+    padding: 0;
+    color: #fff;
+    background: rgb(0 0 0 / 55%);
+    border: none;
+    border-radius: 50%;
+    opacity: 0.6;
+    cursor: pointer;
+    transition: opacity 120ms ease, background-color 120ms ease;
+}
+
+.map-art-photo:hover .map-art-photo-buy,
+.map-art-photo-buy:focus-visible {
+    opacity: 1;
+}
+
+.map-art-photo-buy:hover,
+.map-art-photo-buy.is-in-cart {
+    color: var(--color-bg);
+    background: var(--color-accent);
+    opacity: 1;
+}
+
+.map-art-photo-buy.is-in-cart {
+    cursor: default;
+}
+
+@media (pointer: coarse) {
+    .map-art-photo-buy {
+        opacity: 0.8;
     }
-
-    .map-art-card--wide .map-art-card-picture {
-        aspect-ratio: 2;
-    }
-}
-
-.map-art-card-text {
-    display: flex;
-    flex-direction: column;
-    padding: 12px var(--spacing-md) var(--spacing-md);
-}
-
-/* Name and meta, and the small cards' details chevron at the end */
-.map-art-card-header {
-    display: flex;
-    gap: var(--spacing-sm);
-    align-items: flex-start;
-}
-
-.map-art-card-name {
-    flex: 1;
-    min-width: 0;
-}
-
-.map-art-card-open {
-    display: none;
-}
-
-.map-art-card-title {
-    margin: 0;
-    font-size: 0.95rem;
-    font-weight: 600;
-    overflow-wrap: anywhere;
 }
 
 .map-art-card-meta,
@@ -306,7 +303,7 @@ html:has(#map-art-page:not([hidden])) {
     grid-area: add;
 }
 
-/* A narrow card (medium size, a phone) puts + Cart under the shop, where the text starts */
+/* A narrow panel (a phone) puts + Cart under the shop, where the text starts */
 @container (width < 300px) {
     .map-art-sale {
         grid-template-areas: "line" "shop" "add";
@@ -325,58 +322,176 @@ html:has(#map-art-page:not([hidden])) {
     color: var(--color-text-muted);
 }
 
-/* The details dialog of a small card: the picture beside where it hangs and
-   who sells it, one above the other on a narrow screen */
-.map-art-dialog-body {
+/* The viewer (#map-art-dialog, map-art-viewer.ts): full screen, like a photo
+   viewer: the picture as large as it fits on a dark stage, ‹ › beside it, the
+   details in a panel on the right (under it on a phone). Not the dialog
+   shell: the picture is the point (AGENTS.md, ADR-036's exceptions) */
+.map-art-viewer {
+    --dialog-control: 32px;
+    --dialog-control-small: 28px;
+
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    color: var(--color-text);
+    font-size: 0.85rem;
+    line-height: 1.4;
+    background: color-mix(in srgb, var(--color-bg) 30%, #000);
+    border: none;
+}
+
+.map-art-viewer[open] {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    gap: var(--spacing-md);
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) 380px;
 }
 
-.map-art-dialog-body .map-art-card-picture {
-    border-radius: var(--border-radius);
+.map-art-viewer::backdrop {
+    background: rgb(0 0 0 / 85%);
 }
 
-.map-art-dialog-details {
-    container-type: inline-size;
-}
-
-.map-art-dialog-details > .map-art-card-section:first-child {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: none;
-}
-
-@media (width <= 600px) {
-    .map-art-dialog-body {
-        grid-template-columns: minmax(0, 1fr);
+@media (pointer: coarse) {
+    .map-art-viewer {
+        --dialog-control: 44px;
+        --dialog-control-small: 44px;
     }
 }
 
-/* Arrange mode (map-art-arrange-mode.ts): a pick button on each picture, Fix
-   layout and Remove on the larger pictures, and a bar at the bottom */
-.map-art-card-select,
-.map-art-card-arrange {
+.map-art-viewer-stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    container-type: size;
+}
+
+/* As large as fits, leaving room for ‹ › and ✕ */
+.map-art-viewer-frame {
+    width: min(100cqw - 128px, (100cqh - 96px) * var(--ratio));
+    aspect-ratio: var(--ratio);
+}
+
+.map-art-viewer-picture {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    image-rendering: pixelated;
+}
+
+.map-art-viewer-close,
+.map-art-viewer-step {
+    position: absolute;
+    color: #fff;
+    background: rgb(255 255 255 / 8%);
+    border-radius: 50%;
+}
+
+.map-art-viewer-close:hover,
+.map-art-viewer-step:hover {
+    background: rgb(255 255 255 / 18%);
+}
+
+.map-art-viewer-close {
+    top: 12px;
+    left: 12px;
+}
+
+.map-art-viewer-step {
+    top: 50%;
+    translate: 0 -50%;
+}
+
+.map-art-viewer-step--previous {
+    left: 12px;
+    rotate: 90deg;
+}
+
+.map-art-viewer-step--next {
+    right: 12px;
+    rotate: -90deg;
+}
+
+.map-art-viewer-info {
+    min-height: 0;
+    padding: 20px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: var(--color-bg-secondary);
+    border-left: 1px solid var(--color-border);
+    outline: none;
+    container-type: inline-size;
+}
+
+.map-art-viewer-title {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+/* A phone: the picture on top, the details under it, the whole viewer scrolls */
+@media (width <= 760px) {
+    .map-art-viewer[open] {
+        grid-template-rows: 62dvh auto;
+        grid-template-columns: minmax(0, 1fr);
+        overflow: auto;
+        overscroll-behavior: contain;
+    }
+
+    .map-art-viewer-frame {
+        width: min(100cqw - 24px, (100cqh - 72px) * var(--ratio));
+    }
+
+    .map-art-viewer-step {
+        top: auto;
+        bottom: 8px;
+        translate: none;
+    }
+
+    .map-art-viewer-info {
+        overflow: visible;
+        border-top: 1px solid var(--color-border);
+        border-left: none;
+    }
+}
+
+/* Arrange mode (map-art-arrange-mode.ts): a pick circle on each photo, as a
+   photo gallery selects, and a bar at the bottom; Fix layout and Remove are
+   in the viewer */
+.map-art-card-select {
     display: none;
 }
 
-[data-arranging="true"] .map-art-card-picture {
+.map-art-card-arrange {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-sm);
+    margin-top: var(--spacing-sm);
+}
+
+[data-arranging="true"] .map-art-photo-open {
     cursor: pointer;
+}
+
+[data-arranging="true"] .map-art-photo-buy {
+    display: none;
 }
 
 [data-arranging="true"] .map-art-card-select {
     position: absolute;
-    top: var(--spacing-sm);
-    right: var(--spacing-sm);
+    top: 6px;
+    left: 6px;
     display: grid;
     place-items: center;
-    width: var(--dialog-control);
-    height: var(--dialog-control);
+    width: var(--dialog-control-small);
+    height: var(--dialog-control-small);
     padding: 0;
     color: transparent;
-    background: color-mix(in srgb, var(--color-bg) 80%, transparent);
-    border: 2px solid var(--color-text-muted);
+    background: rgb(0 0 0 / 30%);
+    border: 2px solid #fff;
     border-radius: 50%;
     cursor: pointer;
 }
@@ -387,16 +502,10 @@ html:has(#map-art-page:not([hidden])) {
     border-color: var(--color-accent);
 }
 
-[data-arranging="true"] .map-art-card:has(.map-art-card-select[aria-pressed="true"]) {
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 2px var(--color-accent);
-}
-
-[data-arranging="true"] .map-art-card-arrange {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--spacing-sm);
-    margin-top: var(--spacing-sm);
+/* A picked photo shrinks a little inside an accent edge */
+[data-arranging="true"] .map-art-photo:has(.map-art-card-select[aria-pressed="true"]) .map-art-photo-open {
+    outline: 3px solid var(--color-accent);
+    outline-offset: -3px;
 }
 
 .map-art-arrange-toggle[aria-pressed="true"] {

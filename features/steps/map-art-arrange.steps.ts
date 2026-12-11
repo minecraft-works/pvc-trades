@@ -27,8 +27,14 @@ const requests = new WeakMap<Page, SyncRequests>();
  */
 const lastDrop = new WeakMap<Page, number>();
 
+/**
+ * A photo of the Map Art page, by its picture's name
+ * @param page - Page
+ * @param name - The picture's name
+ * @returns Locator
+ */
 function card(page: Page, name: string): Locator {
-    return page.locator(`${PAGE} .map-art-card`).filter({ has: page.locator('.map-art-card-title', { hasText: name }) });
+    return page.locator(`${PAGE} .map-art-photo`).filter({ has: page.locator(`.map-art-photo-open[aria-label="${name}"]`) });
 }
 
 /**
@@ -117,12 +123,15 @@ Then('the sync Worker saved {string} as {int} × {int} maps', async ({ page }, n
 });
 
 Then('the page shows {string} as one picture of {int} × {int} maps', async ({ page }, name: string, width: number, height: number) => {
-    await expect(card(page, name).locator('.map-art-card-meta')).toHaveText(new RegExp(`^${String(width)} × ${String(height)} maps · `, 'u'));
     await expect(card(page, name).locator('canvas')).toHaveAttribute('width', String(width * 128));
+    await expect(card(page, name).locator('canvas')).toHaveAttribute('height', String(height * 128));
 });
 
 When('I remove {string} from the website', async ({ page }, name: string) => {
-    const remove = card(page, name).getByRole('button', { name: 'Remove' });
+    // Remove is in the viewer, for a larger picture, in a trusted player's browser
+    await page.locator(`${PAGE} .map-art-arrange-bar`).getByRole('button', { name: 'Done' }).click();
+    await card(page, name).locator('.map-art-photo-open').click();
+    const remove = page.locator('#map-art-dialog').getByRole('button', { name: 'Remove' });
     await remove.click();
     await expect(remove).toHaveText('Remove? Click again');
     await remove.click();

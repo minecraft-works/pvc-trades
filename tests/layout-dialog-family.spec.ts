@@ -60,9 +60,9 @@ const MAP_ART: DialogOpener = {
     },
 };
 
-/** A small Map Art card's details: one picture, seen in a frame, at small size */
+/** The Map Art viewer: one photo opened large with its details, seen in a frame */
 const MAP_ART_DETAILS: DialogOpener = {
-    name: 'Map Art details',
+    name: 'Map Art viewer',
     selector: '#map-art-dialog',
     open: async (page) => {
         const indices = new Uint8Array(16_384).fill(29 * 4 + 1);
@@ -71,9 +71,8 @@ const MAP_ART_DETAILS: DialogOpener = {
         await page.route(HISTORY_MAP_ART_ROUTE_PATTERN, route => route.fulfill(route.request().url().endsWith('/map-art')
             ? { headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: JSON.stringify(index) }
             : { headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/octet-stream', body: deflateRawSync(indices) }));
-        await page.evaluate(() => { localStorage.setItem('shop-trades-map-art-size', 'small'); });
         await MAP_ART.open(page);
-        await page.getByRole('button', { name: 'Details of Chess' }).click();
+        await page.locator('.map-art-photo-open[aria-label="Chess"]').click();
     },
 };
 
