@@ -55,6 +55,15 @@ Feature: Map art pictures
     Then the map shows "Chess" in the Nether
 
   @map-art
+  Scenario: A picture seen in many frames shows the newest 3, the rest on request
+    Given players saw "Chess" in 5 item frames
+    And the app is open
+    When I open the Map Art page
+    Then "Chess" shows 3 places and "Show 2 more"
+    When I show more places of "Chess"
+    Then "Chess" shows all 5 places, newest first
+
+  @map-art
   Scenario: Maps seen side by side on a wall show as one larger picture
     Given players saw "Sunset" twice side by side on a wall, the right one upside down, and "Chess" on its own
     And the app is open

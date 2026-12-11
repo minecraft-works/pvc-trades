@@ -10,6 +10,7 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { isTradable } from '../library.js';
 import { icon } from '../rendering/icons.js';
+import { extraIcon } from '../rendering/icons-extra.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import { describeTradeLine } from '../trade-line.js';
 import type { Trade } from '../types.js';
@@ -58,9 +59,39 @@ function pictureTemplate(picture: GalleryPicture, title: string): TemplateResult
         : html`<canvas class="map-art-thumb" width=${MAP_SIZE} height=${MAP_SIZE} data-hash=${picture.hash} role="img" aria-label=${title}></canvas>`;
 }
 
+/** Places a card shows before "Show more": the newest */
+const PLACES_SHOWN = 3;
+
 /**
- * Where it hangs: every item frame, each a button that shows it on the map;
- * without one, where a player last saw it
+ * A place's row: pin, coordinates and the day it was last seen, a button that shows it on the map
+ * @param place - The place
+ * @param title - The picture's title, for the map
+ * @param context - Its actions and the time
+ * @returns Template
+ */
+function placeTemplate(place: MapArtPlace, title: string, context: CardContext): TemplateResult {
+    const where = describePlace(place);
+    return html`<li><button type="button" class="map-art-row-button" title="Show ${where} on the map" @click=${() => { context.actions.showPlace(place, title); }}>
+        ${icon('pin')}<span class="map-art-row-text">${where}</span>${place.at === undefined ? nothing : html`<span class="map-art-row-aside">seen ${describeDay(place.at, context.now)}</span>`}
+    </button></li>`;
+}
+
+/**
+ * Show or hide a card's older places
+ * @param button - The "Show more" button
+ */
+function togglePlaces(button: HTMLButtonElement): void {
+    const more = document.querySelector<HTMLElement>(`#${button.getAttribute('aria-controls') ?? ''}`);
+    if (!more) { return; }
+    more.hidden = !more.hidden;
+    button.setAttribute('aria-expanded', String(!more.hidden));
+    const label = button.querySelector('.map-art-row-text');
+    if (label) { label.textContent = more.hidden ? button.dataset['more'] ?? '' : 'Show fewer'; }
+}
+
+/**
+ * Where it hangs: the newest item frames, the rest behind "Show more"; each a
+ * button that shows it on the map. Without a frame, where a player last saw it
  * @param picture - The picture
  * @param context - Its actions and the time
  * @returns Template
@@ -70,19 +101,27 @@ function placesTemplate(picture: GalleryPicture, context: CardContext): Template
     const places = picture.places.length > 0 ? picture.places : [picture.seen].filter(place => place !== undefined);
     const heading = picture.places.length > 0 ? 'Seen at' : 'Last seen at';
     if (places.length === 0) {
-        return html`<p class="map-art-card-none">Nobody said where it hangs yet.</p>`;
+        return html`<section class="map-art-card-section"><p class="map-art-card-none">Nobody said where it hangs yet.</p></section>`;
     }
-    return html`<h3 class="map-art-card-heading">${heading}</h3>
-        <ul class="map-art-places">${places.map((place) => {
-        const where = describePlace(place);
-        return html`<li><button type="button" class="map-art-place" title="Show ${where} on the map" @click=${() => { context.actions.showPlace(place, title); }}>
-            ${icon('pin')}<span class="map-art-place-where">${where}</span>${place.at === undefined ? nothing : html`<span class="map-art-muted">seen ${describeDay(place.at, context.now)}</span>`}
-        </button></li>`;
-    })}</ul>`;
+    const hidden = places.slice(PLACES_SHOWN);
+    const id = `map-art-places-${picture.hash.slice(0, 16)}`;
+    const more = `Show ${String(hidden.length)} more`;
+    const toggle = hidden.length === 0 ? nothing : html`
+        <ul id=${id} class="map-art-rows" hidden>${hidden.map(place => placeTemplate(place, title, context))}</ul>
+        <button type="button" class="map-art-row-button map-art-more" aria-expanded="false" aria-controls=${id} data-more=${more}
+            @click=${(event: Event) => { if (event.currentTarget instanceof HTMLButtonElement) { togglePlaces(event.currentTarget); } }}>
+            ${extraIcon('chevronDown')}<span class="map-art-row-text">${more}</span>
+        </button>
+    `;
+    return html`<section class="map-art-card-section">
+        <h3 class="map-art-card-heading">${heading}</h3>
+        <ul class="map-art-rows">${places.slice(0, PLACES_SHOWN).map(place => placeTemplate(place, title, context))}</ul>
+        ${toggle}
+    </section>`;
 }
 
 /**
- * A trade that sells it: the trade line, its shop (shown on the map) and + Cart
+ * A trade that sells it: the trade line over its shop (shown on the map), + Cart at the end
  * @param trade - The trade
  * @param actions - The card's actions
  * @returns Template
@@ -91,14 +130,12 @@ function saleTemplate(trade: Trade, actions: CardActions): TemplateResult {
     const shop = trade.shopName ?? trade.shopOwner ?? 'Shop';
     const inCart = actions.isInCart(trade);
     const line = describeTradeLine(trade);
-    const stock = isTradable(trade) ? nothing : html`<span class="map-art-muted"> · out of stock</span>`;
+    const stock = isTradable(trade) ? nothing : html`<span class="map-art-row-aside">out of stock</span>`;
     return html`<li class="map-art-sale">
-        <div class="map-art-sale-main">
-            <span class="map-art-sale-line">${tradeLineTemplate(line)}</span>
-            <button type="button" class="map-art-place map-art-shop" title="Show ${shop} on the map" @click=${() => { actions.showShop(trade); }}>
-                ${icon('pin')}<span class="map-art-place-where">${shop}</span>${stock}
-            </button>
-        </div>
+        <span class="map-art-sale-line">${tradeLineTemplate(line)}</span>
+        <button type="button" class="map-art-row-button map-art-shop" title="Show ${shop} on the map" @click=${() => { actions.showShop(trade); }}>
+            ${icon('pin')}<span class="map-art-row-text">${shop}</span>${stock}
+        </button>
         <button type="button" class="dialog-button map-art-add" ?disabled=${inCart} aria-label="Add ${line.get} from ${shop} to the cart"
             @click=${(event: Event) => { if (event.currentTarget instanceof HTMLButtonElement) { actions.addToCart(trade, event.currentTarget); } }}>${inCart ? '\u2713 In cart' : '+ Cart'}</button>
     </li>`;
@@ -116,13 +153,15 @@ function cardTemplate(picture: GalleryPicture, context: CardContext): TemplateRe
     const meta = [piece ? `${String(piece.width)} \u00D7 ${String(piece.height)} maps` : '', `sent ${describeDay(picture.at, context.now)}`].filter(Boolean).join(' \u00B7 ');
     const wide = piece !== undefined && piece.width > piece.height;
     const sales = picture.sales.length > 0
-        ? html`<h3 class="map-art-card-heading">For sale</h3><ul class="map-art-sales">${picture.sales.map(trade => saleTemplate(trade, context.actions))}</ul>`
+        ? html`<section class="map-art-card-section"><h3 class="map-art-card-heading">For sale</h3><ul class="map-art-rows">${picture.sales.map(trade => saleTemplate(trade, context.actions))}</ul></section>`
         : nothing;
     return html`<li class="map-art-card ${wide ? 'map-art-card--wide' : ''}">
         <div class="map-art-card-picture">${pictureTemplate(picture, title)}</div>
         <div class="map-art-card-text">
-            <h2 class="map-art-card-title">${title}</h2>
-            <p class="map-art-muted">${meta}</p>
+            <header class="map-art-card-header">
+                <h2 class="map-art-card-title">${title}</h2>
+                <p class="map-art-card-meta">${meta}</p>
+            </header>
             ${placesTemplate(picture, context)}
             ${sales}
         </div>
