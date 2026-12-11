@@ -115,10 +115,13 @@ describe('where map art hangs', () => {
         await post('/map-art/seen', token, seenAt(CHESS_HASH, { x: 820, y: 70, z: -1200, world: 'overworld' }));
         await post('/map-art/seen', token, seenAt(CHESS_HASH, { x: 820, y: 70, z: -1200, world: 'the_nether' }));
 
-        expect(await placesOf(CHESS_HASH)).toEqual([
+        // Two reports in one millisecond tie on time: the order is not the point here
+        const listed = await placesOf(CHESS_HASH);
+        expect(listed).toHaveLength(2);
+        expect(listed).toEqual(expect.arrayContaining([
             { x: 820, y: 70, z: -1200, world: 'the_nether' },
             { x: 820, y: 70, z: -1200, world: 'overworld' },
-        ]);
+        ]));
     });
 
     test('keeps the newest 10 places of a picture', async () => {
