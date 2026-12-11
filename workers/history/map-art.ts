@@ -1,7 +1,8 @@
 /**
  * Map art pictures for the page and the game mod (ADR-049, docs/map-art.md):
- * `GET /map-art`, the index of the published pictures (by shop and item, and
- * the gallery of every picture), and
+ * `GET /map-art`, the index of the published pictures (by shop and item, the
+ * gallery of every picture, the larger pictures, and the item frames each
+ * hangs in), and
  * `GET /map-art/<hash>`, one picture as raw deflate. The sync Worker writes
  * them (`POST /map-art`, workers/sync/map-art-reports.ts); the daily
  * retention run here drops what nobody reported for a long time.
@@ -45,11 +46,22 @@ interface IndexShop {
     readonly items: readonly IndexItem[];
 }
 
+/** A place in the index: a frame a picture or piece hangs in */
+interface IndexPlace {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly world: string;
+    /** Last reported, unix seconds */
+    readonly at: number;
+}
+
 /** A picture in the index's gallery */
 interface GalleryEntry {
     readonly hash: string;
     readonly name: string;
     readonly seen?: { readonly x: number; readonly y: number; readonly z: number; readonly world: string };
+    readonly places: readonly IndexPlace[];
     /** Last sent, unix seconds */
     readonly at: number;
 }
@@ -162,19 +174,36 @@ async function entityTag(body: string): Promise<string> {
 }
 
 /**
+ * The published places by key, newest first
+ * @param rows - Rows of `map_place`, ordered by key and newest first
+ * @returns Places by picture hash or piece key
+ */
+function toPlaces(rows: readonly Readonly<Record<string, unknown>>[]): ReadonlyMap<string, readonly IndexPlace[]> {
+    const places = rows.flatMap((row) => {
+        const [x, y, z, at] = [numberOf(row, 'x'), numberOf(row, 'y'), numberOf(row, 'z'), numberOf(row, 'reported_at')];
+        if (x === undefined || y === undefined || z === undefined || at === undefined) { return []; }
+        return [{ key: text(row, 'key'), place: { x, y, z, world: text(row, 'world'), at: Math.floor(at / 1000) } }];
+    });
+    return new Map(runs(places, entry => entry.key).map(run => [run[0]?.key ?? '', run.map(entry => entry.place)]));
+}
+
+/**
  * The gallery: every published picture, newest first
  * @param rows - Rows of `map_gallery`
+ * @param places - The published places by hash
  * @returns The index's gallery entries
  */
-function toGallery(rows: readonly Readonly<Record<string, unknown>>[]): readonly GalleryEntry[] {
+function toGallery(rows: readonly Readonly<Record<string, unknown>>[], places: ReadonlyMap<string, readonly IndexPlace[]>): readonly GalleryEntry[] {
     return rows.flatMap((row) => {
         const [x, y, z, at] = [numberOf(row, 'x'), numberOf(row, 'y'), numberOf(row, 'z'), numberOf(row, 'reported_at')];
         if (x === undefined || y === undefined || z === undefined || at === undefined) { return []; }
         const world = text(row, 'world');
+        const hash = text(row, 'hash');
         return [{
-            hash: text(row, 'hash'),
+            hash,
             name: text(row, 'name'),
             ...(world !== '' && { seen: { x, y, z, world } }),
+            places: places.get(hash) ?? [],
             at: Math.floor(at / 1000),
         }];
     });
@@ -183,9 +212,10 @@ function toGallery(rows: readonly Readonly<Record<string, unknown>>[]): readonly
 /**
  * The larger pictures: every published piece, newest first
  * @param rows - Rows of `map_piece`
+ * @param places - The published places by key
  * @returns The index's pieces
  */
-function toPieces(rows: readonly Readonly<Record<string, unknown>>[]): readonly unknown[] {
+function toPieces(rows: readonly Readonly<Record<string, unknown>>[], places: ReadonlyMap<string, readonly IndexPlace[]>): readonly unknown[] {
     return rows.flatMap((row) => {
         const [width, height, x, y, z, at] = ['width', 'height', 'x', 'y', 'z', 'reported_at'].map(column => numberOf(row, column));
         if (width === undefined || height === undefined || x === undefined || y === undefined || z === undefined || at === undefined) { return []; }
@@ -196,7 +226,8 @@ function toPieces(rows: readonly Readonly<Record<string, unknown>>[]): readonly 
             return [];
         }
         if (!Array.isArray(cells) || cells.length !== width * height) { return []; }
-        return [{ key: text(row, 'key'), name: text(row, 'name'), seen: { x, y, z, world: text(row, 'world') }, at: Math.floor(at / 1000), width, height, cells }];
+        const key = text(row, 'key');
+        return [{ name: text(row, 'name'), seen: { x, y, z, world: text(row, 'world') }, places: places.get(key) ?? [], at: Math.floor(at / 1000), key, width, height, cells }];
     });
 }
 
@@ -206,15 +237,18 @@ function toPieces(rows: readonly Readonly<Record<string, unknown>>[]): readonly 
  * @returns The index with its entity tag
  */
 async function respondMapArtIndex(database: D1Database): Promise<Response> {
-    const [linked, gallery, pieces] = await Promise.all([
+    const [linked, gallery, pieces, places] = await Promise.all([
         database.prepare(`SELECT world, x, y, z, type, name, part, parts, hash FROM map_art
             ORDER BY world, x, y, z, type, name, part, reported_at DESC, hash`).all(),
         database.prepare(`SELECT hash, name, world, x, y, z, reported_at FROM map_gallery
             WHERE pending = 0 ORDER BY reported_at DESC, hash`).all(),
         database.prepare(`SELECT key, width, height, cells, name, world, x, y, z, reported_at FROM map_piece
             WHERE pending = 0 ORDER BY reported_at DESC, key`).all(),
+        database.prepare(`SELECT key, world, x, y, z, reported_at FROM map_place
+            WHERE pending = 0 ORDER BY key, reported_at DESC, world, x, y, z`).all(),
     ]);
-    const body = JSON.stringify({ v: MAP_ART_VERSION, shops: groupRows(linked.results), gallery: toGallery(gallery.results), pieces: toPieces(pieces.results) });
+    const byKey = toPlaces(places.results);
+    const body = JSON.stringify({ v: MAP_ART_VERSION, shops: groupRows(linked.results), gallery: toGallery(gallery.results, byKey), pieces: toPieces(pieces.results, byKey) });
     return new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': INDEX_CACHE_CONTROL, ETag: await entityTag(body) } });
 }
 
@@ -252,6 +286,15 @@ export function routeMapArt(url: URL, database: D1Database): (() => Promise<Resp
 }
 
 /**
+ * A condition: a picture or piece was seen in an item frame lately, however long ago it was sent
+ * @param column - The column with its hash or key
+ * @returns SQL, with the cutoff as `?1`
+ */
+function seenLately(column: string): string {
+    return `EXISTS (SELECT 1 FROM map_place p WHERE p.key = ${column} AND p.pending = 0 AND p.reported_at >= ?1)`;
+}
+
+/**
  * Drop pictures nobody reported for long, pending ones past their time, and the pictures no row uses
  * @param database - Database
  * @param now - Current time in unix seconds
@@ -261,11 +304,14 @@ export async function deleteOldMapArt(database: D1Database, now: number): Promis
     await database.batch([
         database.prepare('DELETE FROM map_art WHERE reported_at < ?1').bind(nowMs - PUBLISHED_TTL_MS),
         database.prepare('DELETE FROM map_art_pending WHERE reported_at < ?1').bind(nowMs - PENDING_TTL_MS),
-        database.prepare('DELETE FROM map_gallery WHERE reported_at < CASE pending WHEN 0 THEN ?1 ELSE ?2 END')
+        database.prepare('DELETE FROM map_place WHERE reported_at < CASE pending WHEN 0 THEN ?1 ELSE ?2 END')
             .bind(nowMs - PUBLISHED_TTL_MS, nowMs - PENDING_TTL_MS),
-        database.prepare('DELETE FROM map_piece WHERE reported_at < CASE pending WHEN 0 THEN ?1 ELSE ?2 END')
-            .bind(nowMs - PUBLISHED_TTL_MS, nowMs - PENDING_TTL_MS),
+        database.prepare(`DELETE FROM map_gallery WHERE reported_at < CASE pending WHEN 0 THEN ?1 ELSE ?2 END
+            AND NOT ${seenLately('map_gallery.hash')}`).bind(nowMs - PUBLISHED_TTL_MS, nowMs - PENDING_TTL_MS),
+        database.prepare(`DELETE FROM map_piece WHERE reported_at < CASE pending WHEN 0 THEN ?1 ELSE ?2 END
+            AND NOT ${seenLately('map_piece.key')}`).bind(nowMs - PUBLISHED_TTL_MS, nowMs - PENDING_TTL_MS),
         database.prepare('DELETE FROM map_piece_cell WHERE key NOT IN (SELECT key FROM map_piece)'),
+        database.prepare('DELETE FROM map_place WHERE key NOT IN (SELECT hash FROM map_gallery) AND key NOT IN (SELECT key FROM map_piece)'),
         database.prepare(`DELETE FROM map_picture WHERE hash NOT IN (SELECT hash FROM map_art)
             AND hash NOT IN (SELECT hash FROM map_art_pending) AND hash NOT IN (SELECT hash FROM map_gallery)
             AND hash NOT IN (SELECT hash FROM map_piece_cell)`),

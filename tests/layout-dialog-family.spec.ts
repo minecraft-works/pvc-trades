@@ -44,10 +44,10 @@ const FLIPS: DialogOpener = { name: 'Flips', selector: '#flips-dialog', open: as
 
 const RATES: DialogOpener = { name: 'Exchange Rates', selector: '#rates-dialog', open: async (page) => { await page.locator('#open-rates').click(); } };
 
-/** The Map Art gallery: its button works once the history Worker's updates load, so this one has the Worker */
+/** The Map Art page (not a dialog, but its controls are the dialogs'): its button works once the history Worker's updates load, so this one has the Worker */
 const MAP_ART: DialogOpener = {
     name: 'Map Art',
-    selector: '#map-art-dialog',
+    selector: '#map-art-page',
     open: async (page) => {
         await mockConfigRoute(page, { historyUrl: 'https://pvc-history.minecraft-works.workers.dev/' });
         await page.reload();
@@ -73,7 +73,7 @@ function bulkBuy(item: string): DialogOpener {
 }
 
 /** The list dialogs */
-const LIST_DIALOGS: readonly DialogOpener[] = [FLIPS, CART, bulkBuy('Iron ingot'), RATES, WATCHLIST, MAP_ART];
+const LIST_DIALOGS: readonly DialogOpener[] = [FLIPS, CART, bulkBuy('Iron ingot'), RATES, WATCHLIST];
 
 /**
  * The dialog's height as a share of the most a dialog may take (min(84dvh, 760px))

@@ -168,3 +168,38 @@ test('the daily retention drops pictures nobody reported for 180 days, old pendi
     expect(database.rows('SELECT hash FROM map_gallery')).toEqual([{ hash: B }]);
     expect(database.rows('SELECT hash FROM map_picture')).toEqual([{ hash: B }]);
 });
+
+test('the daily retention keeps a picture seen in an item frame lately, and drops old places', async () => {
+    addToGallery({ hash: A, name: 'Framed', reportedAt: NOW_MS - 300 * DAY_MS });
+    addToGallery({ hash: B, name: 'Gone', reportedAt: NOW_MS - 300 * DAY_MS });
+    const place = (hash: string, x: number, reportedAt: number): void => {
+        database.rows('INSERT INTO map_place (key, world, x, y, z, account, reported_at, pending) VALUES (?, \'overworld\', ?, 64, 0, \'acct\', ?, 0)', hash, x, reportedAt);
+    };
+    place(A, 10, NOW_MS - 10 * DAY_MS);
+    place(A, 500, NOW_MS - 200 * DAY_MS);
+    place(B, 10, NOW_MS - 200 * DAY_MS);
+    const scheduledTime = Date.UTC(2027, 0, 15, 3, 40);
+    const offset = scheduledTime - NOW_MS;
+    database.rows('UPDATE map_gallery SET reported_at = reported_at + ?', offset);
+    database.rows('UPDATE map_place SET reported_at = reported_at + ?', offset);
+
+    await worker.scheduled({ scheduledTime }, { ...env, GITHUB_REPOSITORY: 'minecraft-works/pvc-trades' });
+
+    expect(database.rows('SELECT hash FROM map_gallery')).toEqual([{ hash: A }]);
+    expect(database.rows('SELECT key, x FROM map_place')).toEqual([{ key: A, x: 10 }]);
+});
+
+test('the index lists the item frames each picture hangs in, newest first', async () => {
+    addToGallery({ hash: A, name: 'Framed' });
+    database.rows(`INSERT INTO map_place (key, world, x, y, z, account, reported_at, pending) VALUES
+        (?1, 'overworld', 10, 64, 0, 'acct', ?2, 0), (?1, 'the_nether', 3, 70, 1, 'acct', ?3, 0), (?1, 'overworld', 99, 64, 0, 'acct', ?3, 1)`,
+    A, NOW_MS - DAY_MS, NOW_MS);
+
+    const response = await get('/map-art');
+    const body: unknown = await response.json();
+
+    expect(body).toMatchObject({ gallery: [{ hash: A, places: [
+        { x: 3, y: 70, z: 1, world: 'the_nether', at: NOW_MS / 1000 },
+        { x: 10, y: 64, z: 0, world: 'overworld', at: (NOW_MS - DAY_MS) / 1000 },
+    ] }] });
+});

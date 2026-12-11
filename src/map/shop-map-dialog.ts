@@ -59,8 +59,8 @@ export interface ShopMapDialogDependencies {
 export interface ShopMapDialogHandler {
     /** Open the results map on the shop at these coordinates, selected, among the current results (a row) */
     open: (x: number, y: number, z: number, world: string) => void;
-    /** Open the map on the shop at these coordinates alone, selected (a route stop, a flip) */
-    openShop: (x: number, y: number, z: number, world: string) => void;
+    /** Open the map on the shop at these coordinates alone, selected (a route stop, a flip); `title` names a place that isn't a shop (map art) */
+    openShop: (x: number, y: number, z: number, world: string, title?: string) => void;
     /** Open the map of the current results */
     openResults: () => void;
     /** Get the current Leaflet map instance (for testing) */
@@ -374,10 +374,11 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
         showResultsWorld(elements, { view, focus, shops, title: describeResultsTitle(view) }, getWorldId(world));
     }
 
-    function openShop(x: number, y: number, z: number, world: string): void {
+    function openShop(x: number, y: number, z: number, world: string, title?: string): void {
         const elements = findMapElements();
         if (!elements) { return; }
-        const focus = shopAt({ x, y, z, world });
+        // A titled place (where map art hangs) is no shop: its dot carries the title
+        const focus = title === undefined ? shopAt({ x, y, z, world }) : toShopWithoutResults({ x, y, z, world, shopName: title, shopOwner: undefined });
         // Only this shop: the current search has nothing to do with a route stop or a flip
         const view = viewOfShop(focus);
         showResultsWorld(elements, { view, focus, shops: view.shops, title: describeShopTitle(focus) }, getWorldId(world));

@@ -23,6 +23,8 @@
  *   the history Worker's D1 database (ADR-049, map-art-reports.ts); 202 pending as for shops
  * - `POST /map-art/piece` (a game mod's token) → 204: a larger picture, maps side by side on a
  *   wall, laid out from pictures sent before (map-art-pieces.ts); 409 names the missing ones
+ * - `POST /map-art/seen` (a game mod's token) → 204: item frames where pictures and pieces sent
+ *   before hang (map-art-places.ts); 202 pending as for shops
  * - `GET /ws?a=<account id>` → WebSocket; the token comes in the first message
  * Tokens travel in `Authorization: Bearer`, never in a URL (Workers Logs keep URLs).
  *
@@ -31,12 +33,13 @@
 
 import * as v from 'valibot';
 
-import { DeviceRegistrationSchema, isAccountId, MapArtPieceSchema, MapArtReportSchema, ReportedShopSchema, splitToken, SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
+import { DeviceRegistrationSchema, isAccountId, MapArtPieceSchema, MapArtReportSchema, MapArtSeenSchema, ReportedShopSchema, splitToken, SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
 import type { D1Database } from '../history/d1.js';
 import type { KvStore } from '../shops/kv-store.js';
 import { ACCOUNT_ID_BYTES, randomBase64Url } from './crypto.js';
 import { bearerToken, emptyResponse, errorResponse, internalRequest, jsonResponse, readJson } from './http.js';
 import { storeMapArtPiece } from './map-art-pieces.js';
+import { storeMapArtSeen } from './map-art-places.js';
 import { storeMapArt } from './map-art-reports.js';
 import { PAIRING_DIRECTORY_NAME } from './pairing-directory.js';
 import type { DurableObjectNamespace, DurableObjectStub, RateLimiter } from './runtime.js';
@@ -267,12 +270,36 @@ async function reportMapArtPiece(request: Request, env: Env): Promise<Response> 
     return outcome.status === 'pending' ? jsonResponse(202, { status: 'pending' }) : emptyResponse(204);
 }
 
+/**
+ * Take in item frames where a game mod saw map art it sent before (ADR-049 section 10)
+ * @param request - `POST /map-art/seen` with a mod's token and the places
+ * @param env - Bindings
+ * @returns 204 when published, 202 pending; else as `POST /map-art`
+ */
+async function reportMapArtSeen(request: Request, env: Env): Promise<Response> {
+    if (!env.HISTORY_DB) { return errorResponse(503, 'unavailable'); }
+    const accountId = await gameReporter(request, env, { kind: 'map-art', limiter: env.MAP_ART_LIMITER });
+    if (accountId instanceof Response) { return accountId; }
+    const body = await readJson(request, SYNC_LIMITS.MAX_MESSAGE_BYTES);
+    const seen = v.safeParse(MapArtSeenSchema, body?.value);
+    if (!seen.success) { return errorResponse(400, 'invalid'); }
+    const outcome = await storeMapArtSeen(env.HISTORY_DB, { by: accountId, seen: seen.output, trusted: trustedAccounts(env), now: Date.now() });
+    return outcome === 'pending' ? jsonResponse(202, { status: 'pending' }) : emptyResponse(204);
+}
+
 async function upgrade(request: Request, env: Env, url: URL): Promise<Response> {
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') { return errorResponse(426, 'websocket-only'); }
     const accountId = url.searchParams.get('a') ?? '';
     if (!isAccountId(accountId)) { return errorResponse(400, 'invalid'); }
     return account(env, accountId).fetch(new Request(internalRequest('/ws'), request));
 }
+
+/** The game mod's map art calls */
+const MAP_ART_CALLS: Readonly<Record<string, (request: Request, env: Env) => Promise<Response>>> = {
+    'POST /map-art': reportMapArt,
+    'POST /map-art/piece': reportMapArtPiece,
+    'POST /map-art/seen': reportMapArtSeen,
+};
 
 async function route(request: Request, env: Env, url: URL): Promise<Response> {
     const { pathname } = url;
@@ -282,8 +309,8 @@ async function route(request: Request, env: Env, url: URL): Promise<Response> {
     if (call === 'POST /pairing') { return createPairingCode(request, env); }
     if (call === 'POST /pairing/claim') { return claimPairingCode(request, env); }
     if (call === 'POST /shops') { return reportShop(request, env); }
-    if (call === 'POST /map-art') { return reportMapArt(request, env); }
-    if (call === 'POST /map-art/piece') { return reportMapArtPiece(request, env); }
+    const mapArt = MAP_ART_CALLS[call];
+    if (mapArt) { return mapArt(request, env); }
     if (call === 'GET /devices' || call === 'DELETE /account' || (request.method === 'DELETE' && /^\/devices\/[\w-]{1,32}$/u.test(pathname))) {
         return forwardWithToken(request, env, pathname);
     }

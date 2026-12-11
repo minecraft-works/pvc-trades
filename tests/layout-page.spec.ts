@@ -49,7 +49,7 @@ test.describe('CSS Layout - Search Container', () => {
 
     test('the header buttons come in order, each with its own name, in groups: help, the market\'s, your own data with the cart last', async ({ page }) => {
         const names = await page.locator('.search-actions > :is(button, .search-actions-divider)').evaluateAll(items => items.map(item => item.getAttribute('aria-label') ?? '|'));
-        expect(names).toEqual(['Open help', '|', 'Map of these results', 'Exchange rates', 'Flips: buy low, sell high', 'Map Art gallery', '|', 'Sync devices', 'Open watchlist', 'Open shopping cart']);
+        expect(names).toEqual(['Open help', '|', 'Map of these results', 'Exchange rates', 'Flips: buy low, sell high', 'Map Art', '|', 'Sync devices', 'Open watchlist', 'Open shopping cart']);
     });
 });
 

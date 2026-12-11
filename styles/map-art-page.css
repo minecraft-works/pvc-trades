@@ -1,0 +1,221 @@
+/* The Map Art page (src/map-art/map-art-page.ts, ADR-049 section 10): over the
+   trades, a bar (back, title, filter, cart) and a scrolling grid of cards,
+   each a picture at the game's pixels, where it hangs and who sells it. Its
+   controls are the dialogs' shared ones, at the same sizes. */
+
+/* The trades stay underneath, as they were: they don't scroll while it shows */
+html:has(#map-art-page:not([hidden])) {
+    overflow: hidden;
+}
+
+.map-art-page {
+    --dialog-control: 32px;
+    --dialog-control-small: 28px;
+
+    position: fixed;
+    inset: 0;
+
+    /* Above the page's own overlays (up to 1003), below the toasts (2000); modals are on top */
+    z-index: 1500;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-size: 0.85rem;
+    line-height: 1.4;
+}
+
+.map-art-page[hidden] {
+    display: none;
+}
+
+@media (pointer: coarse) {
+    .map-art-page {
+        --dialog-control: 44px;
+        --dialog-control-small: 44px;
+    }
+}
+
+.map-art-page-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-sm);
+    align-items: center;
+    padding: var(--spacing-sm) var(--spacing-md);
+    background: var(--color-bg-secondary);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.map-art-page-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.map-art-page-count {
+    margin-left: var(--spacing-sm);
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    font-weight: 400;
+}
+
+.map-art-page-body {
+    flex: 1;
+    overflow: auto;
+    overscroll-behavior: contain;
+    outline: none;
+}
+
+.map-art-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: var(--spacing-md);
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: var(--spacing-md);
+    list-style: none;
+}
+
+.map-art-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius-lg);
+}
+
+/* The picture fills a square at the game's pixels, a wall keeps its shape inside it */
+.map-art-card-picture {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    padding: var(--spacing-sm);
+    background: color-mix(in srgb, var(--color-border) 40%, transparent);
+}
+
+.map-art-thumb {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    image-rendering: pixelated;
+}
+
+/* A wall wider than tall takes two columns where there are two */
+@media (width >= 700px) {
+    .map-art-card--wide {
+        grid-column: span 2;
+    }
+
+    .map-art-card--wide .map-art-card-picture {
+        aspect-ratio: 2;
+    }
+}
+
+.map-art-card-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: var(--spacing-sm) var(--spacing-md) var(--spacing-md);
+}
+
+.map-art-card-title {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.map-art-card-heading {
+    margin: var(--spacing-sm) 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.map-art-muted,
+.map-art-card-none {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+.map-art-places,
+.map-art-sales {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* A place or a shop: a text button that shows it on the map */
+.map-art-place {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    min-height: var(--dialog-control-small);
+    padding: 0 6px;
+    margin-left: -6px;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.map-art-place:hover {
+    background: var(--color-bg-tertiary);
+}
+
+.map-art-place .icon {
+    flex: none;
+    color: var(--color-text-muted);
+}
+
+.map-art-place-where {
+    overflow-wrap: anywhere;
+}
+
+.map-art-sale {
+    display: flex;
+    gap: var(--spacing-sm);
+    align-items: center;
+    padding: 4px 0;
+}
+
+.map-art-sale + .map-art-sale {
+    border-top: 1px solid var(--color-border);
+}
+
+.map-art-sale-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.map-art-sale-line {
+    overflow-wrap: anywhere;
+}
+
+.map-art-shop {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+.map-art-add {
+    flex: none;
+}
+
+.map-art-empty {
+    margin: var(--spacing-lg) var(--spacing-md);
+    color: var(--color-text-muted);
+}
