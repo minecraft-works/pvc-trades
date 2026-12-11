@@ -528,16 +528,17 @@ what nobody reported for 180 days (`workers/history/map-art.ts`).
 - **Map Art page:** linking is optional, so every picture is in the index's
   `gallery` (migration 0007, `map_gallery`). The header's Map Art button,
   turned on by the `history-lazy` chunk, opens the Map Art page at `#map-art`
-  (`map-art/map-art-page.ts` and `map-art-cards.ts`, loaded on demand; Back,
-  ✕ or Esc returns, and the address opens it directly): a section over the
-  trades, which stay as they were underneath (inert). A card per picture,
-  newest first: the picture large, its name, **Seen at** the item frames it
+  (`map-art/map-art-page.ts`, `map-art-cards.ts` and `map-art-viewer.ts`,
+  loaded on demand; Back, ✕ or Esc returns, and the address opens it
+  directly): a section over the trades, which stay as they were underneath
+  (inert). The pictures as photos in justified rows, newest first, no text,
+  a faint cart on those in stock; a click opens one full screen (the
+  viewer, `#map-art-dialog`, ‹ › to the next) with its name, **Seen at** the item frames it
   hangs in (the newest 3, the rest behind Show more; each shows on the shop
   map, titled with its name: `openShop`'s
   optional title) and **For sale** every trade that sells it, with its shop
-  and + Cart; hidden shops are left out. The bar's S / M / L set the card size
-  (in localStorage, read only by this chunk); small cards open their details
-  in a dialog over the page (`#map-art-dialog`), so the grid stays. Pictures are drawn as they scroll
+  and + Cart; hidden shops are left out. The bar's S / M / L set the photos'
+  height (in localStorage, read only by this chunk). Pictures are drawn as they scroll
   into view. Maps seen side by side on a wall (`POST /map-art/piece`,
   migration 0008, the index's `pieces`) show as one larger picture, there and
   in the trade details of its maps. The frames come from the mod

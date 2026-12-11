@@ -17,7 +17,7 @@ const HISTORY_URL = 'https://pvc-history.minecraft-works.workers.dev/';
 const CORS_HEADERS = { 'Access-Control-Allow-Origin': '*' };
 const DETAILS = '#trade-details-dialog';
 const PAGE = '#map-art-page';
-const DETAILS_DIALOG = '#map-art-dialog';
+const VIEWER = '#map-art-dialog';
 const PLACE = { x: -56, y: 66, z: 55, world: 'overworld' };
 
 /** The picture of docs/sync-protocol.md's example: a sun over the sea */
@@ -103,18 +103,61 @@ async function mockMapArt(page: Page, items: readonly { type: string; name: stri
     });
 }
 
-function card(page: Page, name: string): Locator {
-    return page.locator(`${PAGE} .map-art-card`).filter({ has: page.locator('.map-art-card-title', { hasText: name }) });
-}
-
 /**
- * The places a card shows: the coordinates of its "Seen at" rows that are visible
+ * A photo of the Map Art page, by its picture's name
  * @param page - Page
  * @param name - The picture's name
  * @returns Locator
  */
-function placeRows(page: Page, name: string): Locator {
-    return card(page, name).locator('.map-art-card-section').first().locator('li .map-art-row-text').filter({ visible: true });
+function photo(page: Page, name: string): Locator {
+    return page.locator(`${PAGE} .map-art-photo`).filter({ has: page.locator(`.map-art-photo-open[aria-label="${name}"]`) });
+}
+
+/**
+ * The names of the photos shown, in their order
+ * @param page - Page
+ * @returns Their pictures' names
+ */
+function photoNames(page: Page): Promise<(string | null)[]> {
+    return page.locator(`${PAGE} .map-art-photo-open`).evaluateAll(photos => photos.map(open => open.getAttribute('aria-label')));
+}
+
+/**
+ * The viewer showing a picture: its photo is opened when the viewer shows another or none
+ * @param page - Page
+ * @param name - The picture's name
+ * @returns The viewer
+ */
+async function details(page: Page, name: string): Promise<Locator> {
+    const viewer = page.locator(VIEWER);
+    if (!(await viewer.isVisible()) || (await viewer.locator('.map-art-viewer-title').textContent()) !== name) {
+        await closeViewer(page);
+        await photo(page, name).locator('.map-art-photo-open').click();
+    }
+    await expect(viewer.locator('.map-art-viewer-title')).toHaveText(name);
+    return viewer;
+}
+
+/**
+ * Close the viewer, if it shows
+ * @param page - Page
+ */
+async function closeViewer(page: Page): Promise<void> {
+    if (await page.locator(VIEWER).isVisible()) {
+        await page.keyboard.press('Escape');
+        await expect(page.locator(VIEWER)).toBeHidden();
+    }
+}
+
+/**
+ * The places the viewer shows for a picture: the coordinates of its "Seen at" rows that are visible
+ * @param page - Page
+ * @param name - The picture's name
+ * @returns Locator
+ */
+async function placeRows(page: Page, name: string): Promise<Locator> {
+    const viewer = await details(page, name);
+    return viewer.locator('.map-art-card-section').first().locator('li .map-art-row-text').filter({ visible: true });
 }
 
 function row(page: Page, name: string): Locator {
@@ -214,29 +257,33 @@ When('I open the Map Art page', async ({ page }) => {
 });
 
 When('I show only the map art for sale', async ({ page }) => {
+    await closeViewer(page);
     await page.locator(`${PAGE} .dialog-segment`, { hasText: 'For sale' }).click();
 });
 
 Then('the page lists {string} then {string}', async ({ page }, first: string, second: string) => {
-    await expect(page.locator(`${PAGE} .map-art-card-title`)).toHaveText([first, second]);
+    await expect.poll(() => photoNames(page)).toEqual([first, second]);
     await expect(page.locator(`${PAGE} .map-art-page-count`)).toHaveText('2 pictures seen in the game');
 });
 
 Then('the page lists only {string}', async ({ page }, name: string) => {
-    await expect(page.locator(`${PAGE} .map-art-card-title`)).toHaveText([name]);
+    await expect.poll(() => photoNames(page)).toEqual([name]);
 });
 
 Then('{string} is seen at {string} and {string}', async ({ page }, name: string, first: string, second: string) => {
-    await expect(placeRows(page, name)).toHaveText([first, second]);
+    const rows = await placeRows(page, name);
+    await expect(rows).toHaveText([first, second]);
 });
 
 Then('{string} is for sale at {string}', async ({ page }, name: string, shop: string) => {
-    const sale = card(page, name).locator('.map-art-sale');
+    const viewer = await details(page, name);
+    const sale = viewer.locator('.map-art-sale');
     await expect(sale.locator('.map-art-sale-line')).toHaveText('2× Diamond → 1× Filled map “Sunset”');
     await expect(sale.locator('.map-art-shop')).toHaveText(shop);
 });
 
 Then('the page draws its pictures', async ({ page }) => {
+    await closeViewer(page);
     // Drawn as they scroll into view: the top left of each is opaque once its picture is in
     const alphas = (): Promise<(number | undefined)[]> => page.locator(`${PAGE} canvas.map-art-thumb`)
         .evaluateAll(canvases => canvases.map(canvas => (canvas as HTMLCanvasElement).getContext('2d')?.getImageData(0, 0, 1, 1).data[3]));
@@ -244,15 +291,20 @@ Then('the page draws its pictures', async ({ page }) => {
 });
 
 When('I add {string} to the cart from the Map Art page', async ({ page }, name: string) => {
-    await card(page, name).getByRole('button', { name: /to the cart$/u }).click();
+    await closeViewer(page);
+    // The photo's faint cart button: the first shop that has it in stock
+    await photo(page, name).getByRole('button', { name: /^Add to the cart: 2× Diamond → 1× Filled map “Sunset” at Gallery$/u }).click();
 });
 
 Then('{string} is in the cart', async ({ page }, name: string) => {
-    await expect(card(page, name).locator('.map-art-add')).toHaveText('\u2713 In cart');
+    await expect(photo(page, name).locator('.map-art-photo-buy')).toHaveAccessibleName('In the cart');
+    const viewer = await details(page, name);
+    await expect(viewer.locator('.map-art-add')).toHaveText('\u2713 In cart');
     await expect.poll(() => page.evaluate(() => globalThis.__cartStore.items.length)).toBe(1);
 });
 
 When('I go back from the Map Art page', async ({ page }) => {
+    await closeViewer(page);
     await page.keyboard.press('Escape');
 });
 
@@ -265,7 +317,8 @@ Then('the trades show again', async ({ page }) => {
 
 When('I show where {string} hangs in the Nether on the map', async ({ page }, name: string) => {
     await setupColoredTileMocks(page);
-    await card(page, name).getByRole('button', { name: /in the Nether/u }).click();
+    const viewer = await details(page, name);
+    await viewer.getByRole('button', { name: /in the Nether/u }).click();
 });
 
 Then('the map shows {string} in the Nether', async ({ page }, name: string) => {
@@ -274,14 +327,19 @@ Then('the map shows {string} in the Nether', async ({ page }, name: string) => {
 });
 
 Then('the page shows the wall as one picture of {int} × {int} maps', async ({ page }, width: number, height: number) => {
-    const wall = card(page, 'Wall');
-    await expect(wall.locator('.map-art-card-meta')).toHaveText(new RegExp(`^${String(width)} × ${String(height)} maps · `, 'u'));
+    const wall = photo(page, 'Wall');
     await expect(wall.locator('canvas')).toHaveAttribute('width', String(width * 128));
     await expect(wall.locator('canvas')).toHaveAttribute('height', String(height * 128));
+    // A photo as wide as its picture's shape
+    const box = await wall.boundingBox();
+    expect(Math.round((box?.width ?? 0) / (box?.height ?? 1))).toBe(width / height);
+    const viewer = await details(page, 'Wall');
+    await expect(viewer.locator('.map-art-card-meta')).toHaveText(new RegExp(`^${String(width)} × ${String(height)} maps · `, 'u'));
+    await closeViewer(page);
 });
 
 Then('the right map is drawn upside down', async ({ page }) => {
-    const pixel = (x: number): Promise<number[]> => card(page, 'Wall').locator('canvas')
+    const pixel = (x: number): Promise<number[]> => photo(page, 'Wall').locator('canvas')
         .evaluate((canvas: HTMLCanvasElement, at: number) => [...(canvas.getContext('2d')?.getImageData(at, 0, 1, 1).data ?? [])], x);
     // The left map's top is sky; the right one, turned half round, shows its sea at the top
     await expect.poll(() => pixel(0)).toEqual(SKY);
@@ -293,66 +351,83 @@ Given('players saw {string} in {int} item frames', async ({ page }, name: string
 });
 
 Then('{string} shows {int} places and {string}', async ({ page }, name: string, count: number, more: string) => {
-    await expect(placeRows(page, name)).toHaveCount(count);
-    await expect(card(page, name).getByRole('button', { name: more })).toHaveAttribute('aria-expanded', 'false');
+    const rows = await placeRows(page, name);
+    await expect(rows).toHaveCount(count);
+    const viewer = await details(page, name);
+    await expect(viewer.getByRole('button', { name: more })).toHaveAttribute('aria-expanded', 'false');
 });
 
 When('I show more places of {string}', async ({ page }, name: string) => {
-    await card(page, name).getByRole('button', { name: /^Show \d+ more$/u }).click();
+    const viewer = await details(page, name);
+    await viewer.getByRole('button', { name: /^Show \d+ more$/u }).click();
 });
 
 Then('{string} shows all {int} places, newest first', async ({ page }, name: string, count: number) => {
-    await expect(placeRows(page, name)).toHaveText(Array.from({ length: count }, (_unused, index) => `${String((index + 1) * 100)}, 64, 0`));
-    await expect(card(page, name).getByRole('button', { name: 'Show fewer' })).toHaveAttribute('aria-expanded', 'true');
-});
-When('I choose small cards', async ({ page }) => {
-    await page.locator(`${PAGE} [aria-label="Card size"] .dialog-segment`, { hasText: 'S' }).click();
+    const rows = await placeRows(page, name);
+    await expect(rows).toHaveText(Array.from({ length: count }, (_unused, index) => `${String((index + 1) * 100)}, 64, 0`));
+    const viewer = await details(page, name);
+    await expect(viewer.getByRole('button', { name: 'Show fewer' })).toHaveAttribute('aria-expanded', 'true');
 });
 
-Then('the cards are small and show no places', async ({ page }) => {
+When('I choose small photos', async ({ page }) => {
+    await page.locator(`${PAGE} [aria-label="Photo size"] .dialog-segment`, { hasText: 'S' }).click();
+});
+
+Then('the photos are small and show no text', async ({ page }) => {
     await expect(page.locator(`${PAGE} .map-art-page-body`)).toHaveAttribute('data-size', 'small');
-    await expect(page.locator(`${PAGE} [aria-label="Card size"] [aria-checked="true"]`)).toHaveText('S');
-    await expect(page.locator(`${PAGE} .map-art-card`)).toHaveCount(2);
-    const widths = await page.locator(`${PAGE} .map-art-card`).evaluateAll(cards => cards.map(card => card.getBoundingClientRect().width));
-    expect(Math.max(...widths)).toBeLessThan(250);
-    await expect(page.locator(`${PAGE} .map-art-card-details`).filter({ visible: true })).toHaveCount(0);
+    await expect(page.locator(`${PAGE} [aria-label="Photo size"] [aria-checked="true"]`)).toHaveText('S');
+    await expect(page.locator(`${PAGE} .map-art-photo`)).toHaveCount(2);
+    const heights = await page.locator(`${PAGE} .map-art-photo`).evaluateAll(photos => photos.map(each => each.getBoundingClientRect().height));
+    expect(Math.max(...heights)).toBeLessThan(150);
+    await expect(page.locator(`${PAGE} .map-art-photos`)).toHaveText('');
 });
 
-/** Where the cards were before a small card opened, and how to measure them again */
-const cardsBefore = new WeakMap<Page, { readonly before: string; readonly boxes: () => Promise<string> }>();
+/** Where the photos were before one opened, and how to measure them again */
+const photosBefore = new WeakMap<Page, { readonly before: string; readonly boxes: () => Promise<string> }>();
 
-When('I open the small card {string}', async ({ page }, name: string) => {
-    const boxes = (): Promise<string> => page.locator(`${PAGE} .map-art-card`).evaluateAll(cards => JSON.stringify(cards.map((card) => {
-        const { x, y, width, height } = card.getBoundingClientRect();
+When('I open the photo {string}', async ({ page }, name: string) => {
+    const boxes = (): Promise<string> => page.locator(`${PAGE} .map-art-photo`).evaluateAll(photos => JSON.stringify(photos.map((each) => {
+        const { x, y, width, height } = each.getBoundingClientRect();
         return [x, y, width, height];
     })));
     const before = await boxes();
-    await card(page, name).getByRole('button', { name: `Details of ${name}` }).click();
-    await expect(page.locator(DETAILS_DIALOG)).toBeVisible();
-    cardsBefore.set(page, { before, boxes });
+    await photo(page, name).locator('.map-art-photo-open').click();
+    await expect(page.locator(VIEWER)).toBeVisible();
+    photosBefore.set(page, { before, boxes });
 });
 
-Then('the details of {string} show it is seen at {string} and {string}', async ({ page }, name: string, first: string, second: string) => {
-    const dialog = page.locator(DETAILS_DIALOG);
-    await expect(dialog.locator('.dialog-title')).toContainText(name);
-    await expect(dialog.locator('.map-art-card-section').first().locator('li .map-art-row-text')).toHaveText([first, second]);
-    // Drawn once its picture is in
-    await expect.poll(() => dialog.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.getContext('2d')?.getImageData(4, 4, 1, 1).data[3])).toBe(255);
+Then('the viewer shows {string} large, seen at {string} and {string}', async ({ page }, name: string, first: string, second: string) => {
+    const viewer = page.locator(VIEWER);
+    await expect(viewer.locator('.map-art-viewer-title')).toHaveText(name);
+    await expect(viewer.locator('.map-art-card-section').first().locator('li .map-art-row-text')).toHaveText([first, second]);
+    // Drawn once its picture is in, and far larger than its photo
+    const canvas = viewer.locator('canvas.map-art-viewer-picture');
+    await expect.poll(() => canvas.evaluate((element: HTMLCanvasElement) => element.getContext('2d')?.getImageData(4, 4, 1, 1).data[3])).toBe(255);
+    const box = await canvas.boundingBox();
+    expect(box?.height).toBeGreaterThan(400);
 });
 
-Then('the cards stayed where they were', async ({ page }) => {
-    const measured = cardsBefore.get(page);
+Then('the photos stayed where they were', async ({ page }) => {
+    const measured = photosBefore.get(page);
     expect(measured).toBeDefined();
     expect(await measured?.boxes()).toBe(measured?.before);
 });
 
-When('I close the details', async ({ page }) => {
+When('I go to the next photo', async ({ page }) => {
+    await page.keyboard.press('ArrowRight');
+});
+
+Then('the viewer shows {string}', async ({ page }, name: string) => {
+    await expect(page.locator(`${VIEWER} .map-art-viewer-title`)).toHaveText(name);
+});
+
+When('I close the viewer', async ({ page }) => {
     await page.keyboard.press('Escape');
-    await expect(page.locator(DETAILS_DIALOG)).toBeHidden();
+    await expect(page.locator(VIEWER)).toBeHidden();
     await expect(page.locator(PAGE)).toBeVisible();
 });
 
 When('I open the Map Art page again', async ({ page }) => {
     await page.reload();
-    await expect(page.locator(`${PAGE} .map-art-card`).first()).toBeVisible();
+    await expect(page.locator(`${PAGE} .map-art-photo`).first()).toBeVisible();
 });
