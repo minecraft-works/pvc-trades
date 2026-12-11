@@ -7,7 +7,7 @@
  * @module map-art/map-art-page
  */
 
-import { html, type TemplateResult } from 'lit-html';
+import { html, nothing, type TemplateResult } from 'lit-html';
 
 import type { App } from '../app/app.js';
 import { openCartDialog } from '../app/cart-setup.js';
@@ -28,10 +28,22 @@ import { paintMapPicture, paintPiece } from './map-art-view.js';
 /** Which pictures the page shows */
 type PageFilter = 'all' | 'sale';
 
-const FILTERS: readonly { readonly filter: PageFilter; readonly label: string }[] = [
-    { filter: 'all', label: 'All' },
-    { filter: 'sale', label: 'For sale' },
+/** How large the cards are: small ones show the picture and name until opened */
+type CardSize = 'small' | 'medium' | 'large';
+
+const FILTERS: readonly { readonly value: PageFilter; readonly label: string }[] = [
+    { value: 'all', label: 'All' },
+    { value: 'sale', label: 'For sale' },
 ];
+
+const SIZES: readonly { readonly value: CardSize; readonly label: string; readonly name: string }[] = [
+    { value: 'small', label: 'S', name: 'Small cards: the pictures only, click one for its details' },
+    { value: 'medium', label: 'M', name: 'Medium cards' },
+    { value: 'large', label: 'L', name: 'Large cards' },
+];
+
+/** Where the card size is kept; only this lazy page reads it, so it stays out of the initial bundle's STORAGE_KEYS */
+const SIZE_KEY = 'shop-trades-map-art-size';
 
 /** The parts of the page the Map Art page covers: inert while it shows */
 const COVERED = 'body > header, body > main';
@@ -47,6 +59,33 @@ let leave: () => void = () => { /* not shown yet */ };
 
 /** What the title says after "Map Art": how many pictures, once known */
 let count = '';
+
+/** The card size: the player's last choice, read when the page shows */
+let cardSize: CardSize = 'large';
+
+/**
+ * The card size the player chose last time
+ * @returns It, large at first
+ */
+function savedSize(): CardSize {
+    try {
+        return SIZES.find(({ value }) => value === localStorage.getItem(SIZE_KEY))?.value ?? 'large';
+    } catch {
+        return 'large';
+    }
+}
+
+/**
+ * Keep the card size for next time
+ * @param size - The chosen size
+ */
+function saveSize(size: CardSize): void {
+    try {
+        localStorage.setItem(SIZE_KEY, size);
+    } catch {
+        // Private mode: it lasts this visit
+    }
+}
 
 /**
  * The page's element
@@ -92,22 +131,36 @@ function paintInView(body: HTMLElement, pictures: readonly GalleryPicture[], his
     for (const canvas of body.querySelectorAll('canvas.map-art-thumb')) { observer.observe(canvas); }
 }
 
+/** A segmented control's options */
+interface Segments<T extends string> {
+    readonly label: string;
+    readonly options: readonly { readonly value: T; readonly label: string; readonly name?: string }[];
+    readonly current: T;
+    readonly choose: (value: T) => void;
+}
+
 /**
- * The filter: all pictures, or those for sale
- * @param current - The chosen filter
- * @param choose - Chooses another
+ * A segmented control: one option chosen, the arrow keys move along
+ * @param segments - Its label, options, the chosen one and how to choose another
  * @returns Template
  */
-function filterTemplate(current: PageFilter, choose: (filter: PageFilter) => void): TemplateResult {
+function segmentedTemplate<T extends string>(segments: Segments<T>): TemplateResult {
+    const { label, options, current, choose } = segments;
     const onKey = (event: KeyboardEvent): void => {
-        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') { return; }
+        const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+        if (step === undefined || !(event.currentTarget instanceof HTMLElement)) { return; }
         event.preventDefault();
-        choose(current === 'all' ? 'sale' : 'all');
+        // The chosen option as the control shows it now (a size changes in place)
+        const radios = [...event.currentTarget.querySelectorAll('[role="radio"]')];
+        const index = radios.findIndex(radio => radio.getAttribute('aria-checked') === 'true');
+        const next = options[(index + step + options.length) % options.length];
+        if (next) { choose(next.value); }
     };
-    return html`<div class="dialog-segmented" role="radiogroup" aria-label="Show" @keydown=${onKey}>
-        ${FILTERS.map(({ filter, label }) => html`<button type="button" role="radio" class="dialog-segment"
-            aria-checked=${filter === current ? 'true' : 'false'} tabindex=${filter === current ? '0' : '-1'}
-            @click=${() => { choose(filter); }}>${label}</button>`)}
+    return html`<div class="dialog-segmented" role="radiogroup" aria-label=${label} @keydown=${onKey}>
+        ${options.map(option => html`<button type="button" role="radio" class="dialog-segment"
+            aria-checked=${option.value === current ? 'true' : 'false'} tabindex=${option.value === current ? '0' : '-1'}
+            aria-label=${option.name ?? nothing} title=${option.name ?? nothing}
+            @click=${() => { choose(option.value); }}>${option.label}</button>`)}
     </div>`;
 }
 
@@ -120,23 +173,32 @@ function emptyTemplate(text: string): TemplateResult {
     return html`<p class="map-art-empty">${text}</p>`;
 }
 
+/** What the bar's controls do */
+interface PageView {
+    readonly filter: PageFilter;
+    readonly chooseFilter: (filter: PageFilter) => void;
+    readonly chooseSize: (size: CardSize) => void;
+}
+
 /**
- * Draw the page's frame: its bar (back, title, filter, cart) and a scrolling body
+ * Draw the page's frame: its bar (back, title, filter, card size, cart) and a scrolling body
  * @param page - The page's element
  * @param app - The app's handlers
- * @param filter - The filter and how to change it, once the pictures are in
- * @param filter.current - The chosen filter
- * @param filter.choose - Chooses another
+ * @param view - The filter and what the controls do, once the pictures are in
  * @returns The body
  */
-function drawFrame(page: HTMLElement, app: App, filter?: { readonly current: PageFilter; readonly choose: (filter: PageFilter) => void }): HTMLElement | undefined {
+function drawFrame(page: HTMLElement, app: App, view?: PageView): HTMLElement | undefined {
+    const controls = view
+        ? html`${segmentedTemplate({ label: 'Show', options: FILTERS, current: view.filter, choose: view.chooseFilter })}
+            ${segmentedTemplate({ label: 'Card size', options: SIZES, current: cardSize, choose: view.chooseSize })}`
+        : nothing;
     replaceContent(page, html`<header class="map-art-page-bar">
             <button type="button" class="icon-button map-art-back" title="Back to the trades (Esc)" aria-label="Back to the trades" @click=${() => { leave(); }}>${icon('close')}</button>
             <h1 id="map-art-page-title" class="map-art-page-title">Map Art<span class="map-art-page-count">${count}</span></h1>
-            ${filter ? filterTemplate(filter.current, filter.choose) : ''}
+            ${controls}
             <button type="button" class="icon-button map-art-cart" title="Shopping cart" aria-label="Open shopping cart" @click=${() => { openCartDialog(app, true); }}>${icon('cart')}</button>
         </header>
-        <div class="map-art-page-body" tabindex="-1"></div>`);
+        <div class="map-art-page-body" tabindex="-1" data-size=${cardSize}></div>`);
     return page.querySelector<HTMLElement>('.map-art-page-body') ?? undefined;
 }
 
@@ -160,25 +222,63 @@ function cardActions(app: App): CardActions {
     };
 }
 
+/** The page, the app and every picture */
+interface PageContext {
+    readonly page: HTMLElement;
+    readonly app: App;
+    readonly pictures: readonly GalleryPicture[];
+}
+
 /**
- * Draw the cards for a filter
+ * Give the focus back to a segmented control's chosen option after drawing
  * @param page - The page's element
- * @param app - The app's handlers
- * @param pictures - Every picture
- * @param filter - Which to show
+ * @param group - The control's label
  */
-function drawCards(page: HTMLElement, app: App, pictures: readonly GalleryPicture[], filter: PageFilter): void {
+function focusChosen(page: HTMLElement, group: string): void {
+    page.querySelector<HTMLElement>(`[aria-label="${group}"] .dialog-segment[aria-checked="true"]`)?.focus();
+}
+
+/**
+ * Show the cards at another size, in place: the cards stay as they are, and so
+ * do the scroll and the drawn pictures
+ * @param page - The page's element
+ * @param size - The new size
+ */
+function resizeCards(page: HTMLElement, size: CardSize): void {
+    cardSize = size;
+    saveSize(size);
+    page.querySelector<HTMLElement>('.map-art-page-body')?.setAttribute('data-size', size);
+    const radios = page.querySelectorAll(':scope [aria-label="Card size"] [role="radio"]');
+    for (const [index, radio] of [...radios].entries()) {
+        const chosen = SIZES[index]?.value === size;
+        radio.setAttribute('aria-checked', String(chosen));
+        radio.setAttribute('tabindex', chosen ? '0' : '-1');
+    }
+    focusChosen(page, 'Card size');
+}
+
+/**
+ * Draw the cards for a filter, at the chosen size
+ * @param context - The page, the app and every picture
+ * @param filter - All pictures, or those for sale
+ */
+function drawCards(context: PageContext, filter: PageFilter): void {
+    const { page, app, pictures } = context;
     const historyUrl = configStore.get().historyUrl ?? '';
-    const choose = (next: PageFilter): void => {
-        drawCards(page, app, pictures, next);
-        page.querySelector<HTMLElement>('.dialog-segment[aria-checked="true"]')?.focus();
+    const view: PageView = {
+        filter,
+        chooseFilter: (next) => {
+            drawCards(context, next);
+            focusChosen(page, 'Show');
+        },
+        chooseSize: (size) => { resizeCards(page, size); },
     };
-    const body = drawFrame(page, app, { current: filter, choose });
+    const body = drawFrame(page, app, view);
     if (!body) { return; }
-    const shown = filter === 'sale' ? pictures.filter(picture => picture.sales.length > 0) : pictures;
+    const listed = filter === 'sale' ? pictures.filter(picture => picture.sales.length > 0) : pictures;
     const empty = filter === 'sale' ? 'None of these pictures is for sale in a shop right now.' : 'No map art yet.';
-    replaceContent(body, shown.length === 0 ? emptyTemplate(empty) : cardsTemplate(shown, cardActions(app)));
-    paintInView(body, shown, historyUrl);
+    replaceContent(body, listed.length === 0 ? emptyTemplate(empty) : cardsTemplate(listed, cardActions(app)));
+    paintInView(body, listed, historyUrl);
 }
 
 /**
@@ -213,6 +313,7 @@ export function showMapArtPage(app: App, onLeave: () => void): void {
     for (const covered of document.querySelectorAll<HTMLElement>(COVERED)) { covered.inert = true; }
     page.hidden = false;
     count = '';
+    cardSize = savedSize();
     const body = drawFrame(page, app);
     body?.focus();
     const { historyUrl } = configStore.get();
@@ -230,7 +331,7 @@ export function showMapArtPage(app: App, onLeave: () => void): void {
         const trades = app.dataLoader.getAllTrades().filter(trade => !isHiddenTrade(trade));
         const pictures = buildGallery(index, trades);
         count = `${String(pictures.length)} picture${pictures.length === 1 ? '' : 's'} seen in the game`;
-        drawCards(page, app, pictures, 'all');
+        drawCards({ page, app, pictures }, 'all');
         page.querySelector<HTMLElement>('.map-art-page-body')?.focus();
     });
 }

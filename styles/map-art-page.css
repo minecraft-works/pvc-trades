@@ -68,9 +68,14 @@ html:has(#map-art-page:not([hidden])) {
     outline: none;
 }
 
+/* The card size (the bar's S M L) is the narrowest a column may be: more
+   pictures a row when small, the page keeps scrolling */
 .map-art-cards {
+    --map-art-card-min: 300px;
+
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--map-art-card-min)), 1fr));
+    grid-auto-flow: row dense;
     gap: var(--spacing-md);
     max-width: 1600px;
     margin: 0 auto;
@@ -78,7 +83,77 @@ html:has(#map-art-page:not([hidden])) {
     list-style: none;
 }
 
+[data-size="medium"] .map-art-cards {
+    --map-art-card-min: 220px;
+
+    gap: 12px;
+}
+
+/* Small: the pictures and their names; a card opens across the row, its picture beside its details */
+[data-size="small"] .map-art-cards {
+    --map-art-card-min: 140px;
+
+    gap: 10px;
+}
+
+[data-size="small"] .map-art-card-picture {
+    padding: var(--spacing-sm);
+    cursor: pointer;
+}
+
+[data-size="small"] .map-art-card-text {
+    padding: 8px 10px 10px;
+}
+
+[data-size="small"] .map-art-card-title {
+    font-size: 0.85rem;
+}
+
+[data-size="small"] .map-art-card-meta {
+    font-size: 0.75rem;
+}
+
+[data-size="small"] .map-art-card[data-open="false"] .map-art-card-details {
+    display: none;
+}
+
+[data-size="small"] .map-art-card-toggle {
+    display: grid;
+}
+
+[data-size="small"] .map-art-card[data-open="true"] {
+    grid-column: 1 / -1;
+    flex-direction: row;
+}
+
+[data-size="small"] .map-art-card[data-open="true"] .map-art-card-picture {
+    flex: none;
+    width: min(320px, 45%);
+    align-self: start;
+}
+
+[data-size="small"] .map-art-card[data-open="true"] .map-art-card-text {
+    flex: 1;
+    min-width: 0;
+    padding: 12px var(--spacing-md) var(--spacing-md);
+}
+
+.map-art-card[data-open="true"] .map-art-card-toggle .icon {
+    transform: rotate(180deg);
+}
+
+@media (width <= 600px) {
+    [data-size="small"] .map-art-card[data-open="true"] {
+        flex-direction: column;
+    }
+
+    [data-size="small"] .map-art-card[data-open="true"] .map-art-card-picture {
+        width: auto;
+    }
+}
+
 .map-art-card {
+    container-type: inline-size;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -119,6 +194,22 @@ html:has(#map-art-page:not([hidden])) {
     display: flex;
     flex-direction: column;
     padding: 12px var(--spacing-md) var(--spacing-md);
+}
+
+/* Name and meta, and the small cards' details chevron at the end */
+.map-art-card-header {
+    display: flex;
+    gap: var(--spacing-sm);
+    align-items: flex-start;
+}
+
+.map-art-card-name {
+    flex: 1;
+    min-width: 0;
+}
+
+.map-art-card-toggle {
+    display: none;
 }
 
 .map-art-card-title {
@@ -242,6 +333,20 @@ html:has(#map-art-page:not([hidden])) {
 
 .map-art-add {
     grid-area: add;
+}
+
+/* A narrow card (medium size, a phone) puts + Cart under the shop, where the text starts */
+@container (width < 300px) {
+    .map-art-sale {
+        grid-template-areas: "line" "shop" "add";
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 4px;
+    }
+
+    .map-art-add {
+        justify-self: start;
+        margin-left: 24px;
+    }
 }
 
 .map-art-empty {

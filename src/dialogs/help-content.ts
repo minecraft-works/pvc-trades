@@ -206,7 +206,7 @@ const BUTTONS: HelpGroup = {
         },
         {
             sample: muted(extraIcon('picture')), name: 'Picture button', caption: 'Map Art',
-            more: 'A page of every map art picture players with the PVC Trades game mod saw in the game, newest first. Maps side by side on a wall show as one larger picture. Seen at lists the item frames it hangs in, and For sale the shops that sell it, with + Cart; a pin shows the place or shop on the map. Esc or ✕ goes back.',
+            more: 'A page of every map art picture players with the PVC Trades game mod saw in the game, newest first. Maps side by side on a wall show as one larger picture. Seen at lists the item frames it hangs in, and For sale the shops that sell it, with + Cart; a pin shows the place or shop on the map. S M L sets the card size: small cards show the pictures only, and open their details when clicked. Esc or ✕ goes back.',
         },
         {
             sample: muted(extraIcon('sync')), name: 'Cloud button', caption: 'Sync devices',

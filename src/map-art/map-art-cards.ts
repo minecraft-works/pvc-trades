@@ -142,6 +142,16 @@ function saleTemplate(trade: Trade, actions: CardActions): TemplateResult {
 }
 
 /**
+ * Open or close a small card's details: it then spans the row, picture beside its details
+ * @param card - The card
+ */
+function toggleCard(card: HTMLElement): void {
+    const open = card.dataset['open'] !== 'true';
+    card.dataset['open'] = String(open);
+    card.querySelector('.map-art-card-toggle')?.setAttribute('aria-expanded', String(open));
+}
+
+/**
  * A picture's card
  * @param picture - The picture
  * @param context - Its actions and the time
@@ -155,15 +165,27 @@ function cardTemplate(picture: GalleryPicture, context: CardContext): TemplateRe
     const sales = picture.sales.length > 0
         ? html`<section class="map-art-card-section"><h3 class="map-art-card-heading">For sale</h3><ul class="map-art-rows">${picture.sales.map(trade => saleTemplate(trade, context.actions))}</ul></section>`
         : nothing;
-    return html`<li class="map-art-card ${wide ? 'map-art-card--wide' : ''}">
-        <div class="map-art-card-picture">${pictureTemplate(picture, title)}</div>
+    const id = `map-art-details-${picture.hash.slice(0, 16)}`;
+    // Small cards (the page's S size) show the picture and name; the picture or the chevron opens the details
+    const openSmall = (event: Event): void => {
+        const card = event.currentTarget instanceof HTMLElement ? event.currentTarget.closest<HTMLElement>('.map-art-card') : undefined;
+        if (card?.closest('[data-size="small"]')) { toggleCard(card); }
+    };
+    return html`<li class="map-art-card ${wide ? 'map-art-card--wide' : ''}" data-open="false">
+        <div class="map-art-card-picture" @click=${openSmall}>${pictureTemplate(picture, title)}</div>
         <div class="map-art-card-text">
             <header class="map-art-card-header">
-                <h2 class="map-art-card-title">${title}</h2>
-                <p class="map-art-card-meta">${meta}</p>
+                <div class="map-art-card-name">
+                    <h2 class="map-art-card-title">${title}</h2>
+                    <p class="map-art-card-meta">${meta}</p>
+                </div>
+                <button type="button" class="icon-button map-art-card-toggle" aria-expanded="false" aria-controls=${id}
+                    aria-label="Details of ${title}" title="Where it hangs and who sells it" @click=${openSmall}>${extraIcon('chevronDown')}</button>
             </header>
-            ${placesTemplate(picture, context)}
-            ${sales}
+            <div id=${id} class="map-art-card-details">
+                ${placesTemplate(picture, context)}
+                ${sales}
+            </div>
         </div>
     </li>`;
 }
