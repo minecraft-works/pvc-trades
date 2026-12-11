@@ -418,8 +418,8 @@ export const MapArtPieceSchema = v.pipe(
     v.object({
         /** The name its maps carry most; empty for none */
         name: v.optional(Name128, ''),
-        /** The top-left frame's block */
-        seen: MapPlaceSchema,
+        /** The top-left frame's block; a layout arranged by hand in a trusted account's browser may have none */
+        seen: v.optional(MapPlaceSchema),
         width: v.pipe(Integer, v.minValue(1), v.maxValue(SYNC_LIMITS.MAX_PIECE_SIDE)),
         height: v.pipe(Integer, v.minValue(1), v.maxValue(SYNC_LIMITS.MAX_PIECE_SIDE)),
         /** Row by row from the top left, as seen facing the wall */
@@ -440,8 +440,8 @@ export type MapArtPiece = v.InferOutput<typeof MapArtPieceSchema>;
  * @param piece.cells - Its frames
  * @returns e.g. "2x1:ab…/0,-"
  */
-export function mapArtPieceKeyText(piece: Readonly<Pick<MapArtPiece, 'width' | 'height' | 'cells'>>): string {
-    const cells = piece.cells.map(cell => (cell === null ? '-' : `${cell.hash}/${String(cell.rotation)}`));
+export function mapArtPieceKeyText(piece: Readonly<{ width: number; height: number; cells: readonly (Readonly<{ hash: string; rotation: number }> | null | undefined)[] }>): string {
+    const cells = piece.cells.map(cell => (cell ? `${cell.hash}/${String(cell.rotation)}` : '-'));
     return `${String(piece.width)}x${String(piece.height)}:${cells.join(',')}`;
 }
 

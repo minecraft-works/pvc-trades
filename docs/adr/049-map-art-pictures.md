@@ -296,6 +296,33 @@ faces and how far the map in it is turned.
 - Maps that are never framed together (sold separately, kept in chests) stay
   separate: names ("1/4") and matching edges were left out as guesses.
 
+### 11. Arranged by hand on the website
+
+The mod finds most walls, but maps bought from a shop, a wall on a floor or
+maps named "TL", "TR" are guessed wrong or not at all (2026-12). A trusted
+player fixes them on the Map Art page:
+
+- **Arrange** (shown only in a browser paired with Sync) turns on picking:
+  each card gets a pick button, a larger picture Fix layout and Remove. Arrange…
+  opens `#map-art-arrange-dialog` with the picked maps; one larger picture
+  among them starts from its layout, the other maps waiting under the grid.
+- **Drag and drop**, by pointer (mouse and touch alike): drop a map on a
+  square (a map there swaps), back on "Not placed", or on the bin (left out of
+  this picture). A click turns a placed map, or puts a waiting one on the
+  first free square; Enter, Space and Delete do the same by keyboard. The grid
+  keeps one free row and column around the maps, and is sized so the maps
+  waiting and the bin stay in view. Position names (TL…BR, "1_0", "row 2
+  col 1") lay the maps out to start.
+- **Saving** sends `POST /map-art/piece` with the browser's own device token
+  (a browser of a `TRUSTED_SHOP_REPORTERS` account; `seen` left out keeps the
+  piece's place). A changed layout is a new key: the old piece is removed
+  (`DELETE /map-art/piece/<key>`: `pending = 2`, kept 180 days, never served).
+  A removed piece comes back only when laid out by hand again, never from a
+  mod's report, so a wrong guess stays fixed. The page's loaded index
+  changes at once; the edge-cached index follows within minutes.
+- **A combined picture keeps its trades**: shops, prices and the Deal % are
+  the maps' own; the card lists every trade that sells any of its maps.
+
 ### 10. Where it hangs: places, and the Map Art page
 
 The gallery said where a picture was last seen, which could be a player's

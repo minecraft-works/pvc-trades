@@ -13,7 +13,7 @@ import { devices, type Locator, type Page } from '@playwright/test';
 
 import { encodeShare } from '../src/cart/share-codec';
 import { mockShopData, waitForTrades } from './helpers/app';
-import { HISTORY_MAP_ART_ROUTE_PATTERN } from './helpers/endpoints';
+import { HISTORY_MAP_ART_ROUTE_PATTERN, SYNC_ROUTE_PATTERN, SYNC_URL } from './helpers/endpoints';
 import { NAMED_SHULKER_FLIP_DATA } from './helpers/flip-mocks';
 import { expect, test } from './helpers/global-setup';
 import { setupMockRoutes, showAllTrades, VIEWPORT } from './helpers/layout-fixtures';
@@ -74,6 +74,34 @@ const MAP_ART_DETAILS: DialogOpener = {
         await page.evaluate(() => { localStorage.setItem('shop-trades-map-art-size', 'small'); });
         await MAP_ART.open(page);
         await page.getByRole('button', { name: 'Details of Chess' }).click();
+    },
+};
+
+/** The arrange dialog of a trusted, paired browser: two maps, one placed on the grid */
+const MAP_ART_ARRANGE: DialogOpener = {
+    name: 'Map Art arrange',
+    selector: '#map-art-arrange-dialog',
+    open: async (page) => {
+        const pictures = [29 * 4 + 1, 13 * 4 + 1].map(colour => new Uint8Array(16_384).fill(colour));
+        const hashes = pictures.map(indices => createHash('sha256').update(indices).digest('hex'));
+        const index = { v: 1, shops: [], pieces: [], gallery: hashes.map((hash, order) => ({ hash, name: `Chess ${String(order + 1)}`, places: [], at: 0 })) };
+        await page.route(HISTORY_MAP_ART_ROUTE_PATTERN, (route) => {
+            const bytes = pictures[hashes.findIndex(hash => route.request().url().endsWith(hash))];
+            return route.fulfill(bytes
+                ? { headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/octet-stream', body: deflateRawSync(bytes) }
+                : { headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: JSON.stringify(index) });
+        });
+        await mockConfigRoute(page, { historyUrl: 'https://pvc-history.minecraft-works.workers.dev/', syncUrl: SYNC_URL });
+        await page.route(SYNC_ROUTE_PATTERN, route => route.fulfill({ status: 503 }));
+        await page.evaluate(() => { localStorage.setItem('shop-trades-sync-device', JSON.stringify({ token: 'trusted-token', deviceId: 'browser' })); });
+        await page.reload();
+        await waitForTrades(page);
+        await page.locator('#open-map-art:enabled').click();
+        await page.locator('.map-art-arrange-toggle').click();
+        for (const card of await page.locator('.map-art-card-select').all()) { await card.click(); }
+        await page.locator('.map-art-arrange-go').click();
+        await page.locator('#map-art-arrange-dialog .map-art-arrange-map').first().click();
+        await expect(page.locator('#map-art-arrange-dialog .map-art-arrange-cell--map')).toHaveCount(1);
     },
 };
 
@@ -287,6 +315,7 @@ const ALL_DIALOGS: readonly DialogOpener[] = [
     RATES,
     MAP_ART,
     MAP_ART_DETAILS,
+    MAP_ART_ARRANGE,
     WATCHLIST,
     bulkBuy('Golden carrot'),
     {

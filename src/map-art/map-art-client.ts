@@ -91,6 +91,23 @@ export async function loadMapArtLookup(baseUrl: string): Promise<MapArtLookup | 
 }
 
 /**
+ * Change the loaded index in place, so the page shows a larger picture saved or
+ * removed by hand at once (the Worker's copy is cached for minutes). The new
+ * index goes through JSON and the schema, as one from the Worker would
+ * @param baseUrl - The history Worker (`historyUrl`)
+ * @param change - Gives the new index from the loaded one
+ */
+export async function changeMapArtIndex(baseUrl: string, change: (index: MapArtIndex) => unknown): Promise<void> {
+    const loaded = await indexes.get(baseUrl);
+    if (!loaded) { return; }
+    // Through JSON as the Worker's answer is: an empty square's undefined becomes null there
+    const text = JSON.stringify(change(loaded.index));
+    const parsed = v.safeParse(MapArtIndexSchema, JSON.parse(text));
+    if (!parsed.success) { return; }
+    indexes.set(baseUrl, Promise.resolve({ index: parsed.output, lookup: buildMapArtLookup(parsed.output) }));
+}
+
+/**
  * A picture's colour indices
  * @param baseUrl - The history Worker (`historyUrl`)
  * @param hash - The picture's hash

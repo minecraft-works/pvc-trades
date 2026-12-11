@@ -85,3 +85,23 @@ Feature: Map art pictures
     Then the page lists "Wall" then "Chess"
     And the page shows the wall as one picture of 2 × 1 maps
     And the right map is drawn upside down
+
+  @map-art
+  Scenario: A trusted player drags maps together into one picture, and removes it again
+    Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
+    And this browser is paired with a trusted account
+    And the app is open
+    When I open the Map Art page
+    And I pick "Chess" and "Sunset" to arrange
+    And I drag the first map onto the middle of the grid
+    And I drag the next map onto the bin
+    Then the picture needs another map
+    When I cancel and arrange the picked maps again
+    And I drag the first map onto the middle of the grid
+    And I drag the next map to the right of it
+    And I save the picture as "Chess at sunset"
+    Then the sync Worker saved "Chess at sunset" as 2 × 1 maps
+    And the page shows "Chess at sunset" as one picture of 2 × 1 maps
+    When I remove "Chess at sunset" from the website
+    Then the sync Worker removed it
+    And the page no longer shows "Chess at sunset"
