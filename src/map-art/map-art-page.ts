@@ -13,6 +13,7 @@ import type { App } from '../app/app.js';
 import { openCartDialog } from '../app/cart-setup.js';
 import { isHiddenTrade } from '../app/hidden-shops-setup.js';
 import { refreshCartButtonStates } from '../cart/cart-actions.js';
+import { openDialog } from '../dialogs/dialog-utilities.js';
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
@@ -20,7 +21,7 @@ import { configStore } from '../stores/config-store.js';
 import { cartStore } from '../stores/index.js';
 import { describeTradeLine } from '../trade-line.js';
 import type { Trade } from '../types.js';
-import { type CardActions, cardsTemplate } from './map-art-cards.js';
+import { type CardActions, cardsTemplate, detailsDialogTemplate } from './map-art-cards.js';
 import { loadMapArtIndex, loadMapPicture } from './map-art-client.js';
 import { buildGallery, type GalleryPicture } from './map-art-index.js';
 import { paintMapPicture, paintPiece } from './map-art-view.js';
@@ -203,12 +204,28 @@ function drawFrame(page: HTMLElement, app: App, view?: PageView): HTMLElement | 
 }
 
 /**
+ * Show a small card's details in a dialog over the page, with its picture
+ * @param picture - The picture
+ * @param actions - What its buttons do
+ */
+function openDetails(picture: GalleryPicture, actions: CardActions): void {
+    const dialog = document.querySelector<HTMLDialogElement>('#map-art-dialog');
+    if (!dialog) { return; }
+    replaceContent(dialog, detailsDialogTemplate(picture, actions, () => { dialog.close(); }));
+    openDialog(dialog);
+    const historyUrl = configStore.get().historyUrl ?? '';
+    for (const canvas of dialog.querySelectorAll('canvas.map-art-thumb')) {
+        if (canvas instanceof HTMLCanvasElement) { paint(canvas, [picture], historyUrl); }
+    }
+}
+
+/**
  * What the cards' buttons do
  * @param app - The app's handlers
  * @returns The actions
  */
 function cardActions(app: App): CardActions {
-    return {
+    const actions: CardActions = {
         showPlace: (place, title) => { app.shopMapDialog.openShop(place.x, place.y, place.z, place.world, title); },
         showShop: (trade) => { app.shopMapDialog.openShop(trade.x, trade.y, trade.z, trade.world); },
         isInCart: trade => cartStore.has(trade),
@@ -219,7 +236,9 @@ function cardActions(app: App): CardActions {
             refreshCartButtonStates();
             showToast({ message: `${describeTradeLine(trade).get} is in the cart`, action: { label: 'Open cart', run: () => { openCartDialog(app, false); } } });
         },
+        openDetails: (picture) => { openDetails(picture, actions); },
     };
+    return actions;
 }
 
 /** The page, the app and every picture */

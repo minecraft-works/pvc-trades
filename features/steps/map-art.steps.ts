@@ -17,6 +17,7 @@ const HISTORY_URL = 'https://pvc-history.minecraft-works.workers.dev/';
 const CORS_HEADERS = { 'Access-Control-Allow-Origin': '*' };
 const DETAILS = '#trade-details-dialog';
 const PAGE = '#map-art-page';
+const DETAILS_DIALOG = '#map-art-dialog';
 const PLACE = { x: -56, y: 66, z: 55, world: 'overworld' };
 
 /** The picture of docs/sync-protocol.md's example: a sun over the sea */
@@ -317,9 +318,38 @@ Then('the cards are small and show no places', async ({ page }) => {
     await expect(page.locator(`${PAGE} .map-art-card-details`).filter({ visible: true })).toHaveCount(0);
 });
 
+/** Where the cards were before a small card opened, and how to measure them again */
+const cardsBefore = new WeakMap<Page, { readonly before: string; readonly boxes: () => Promise<string> }>();
+
 When('I open the small card {string}', async ({ page }, name: string) => {
+    const boxes = (): Promise<string> => page.locator(`${PAGE} .map-art-card`).evaluateAll(cards => JSON.stringify(cards.map((card) => {
+        const { x, y, width, height } = card.getBoundingClientRect();
+        return [x, y, width, height];
+    })));
+    const before = await boxes();
     await card(page, name).getByRole('button', { name: `Details of ${name}` }).click();
-    await expect(card(page, name).getByRole('button', { name: `Details of ${name}` })).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator(DETAILS_DIALOG)).toBeVisible();
+    cardsBefore.set(page, { before, boxes });
+});
+
+Then('the details of {string} show it is seen at {string} and {string}', async ({ page }, name: string, first: string, second: string) => {
+    const dialog = page.locator(DETAILS_DIALOG);
+    await expect(dialog.locator('.dialog-title')).toContainText(name);
+    await expect(dialog.locator('.map-art-card-section').first().locator('li .map-art-row-text')).toHaveText([first, second]);
+    // Drawn once its picture is in
+    await expect.poll(() => dialog.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.getContext('2d')?.getImageData(4, 4, 1, 1).data[3])).toBe(255);
+});
+
+Then('the cards stayed where they were', async ({ page }) => {
+    const measured = cardsBefore.get(page);
+    expect(measured).toBeDefined();
+    expect(await measured?.boxes()).toBe(measured?.before);
+});
+
+When('I close the details', async ({ page }) => {
+    await page.keyboard.press('Escape');
+    await expect(page.locator(DETAILS_DIALOG)).toBeHidden();
+    await expect(page.locator(PAGE)).toBeVisible();
 });
 
 When('I open the Map Art page again', async ({ page }) => {

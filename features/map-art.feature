@@ -71,7 +71,9 @@ Feature: Map art pictures
     And I choose small cards
     Then the cards are small and show no places
     When I open the small card "Chess"
-    Then "Chess" is seen at "812, 70, −1204" and "13, 79, −96 in the Nether"
+    Then the details of "Chess" show it is seen at "812, 70, −1204" and "13, 79, −96 in the Nether"
+    And the cards stayed where they were
+    When I close the details
     When I open the Map Art page again
     Then the cards are small and show no places
 
