@@ -51,6 +51,12 @@ export const SYNC_LIMITS = {
     MAX_BUNDLE_MAPS: 64,
     /** Most frames across or down of a larger picture (`POST /map-art/piece`) */
     MAX_PIECE_SIDE: 16,
+    /** Most places in one `POST /map-art/seen` */
+    MAX_SEEN_PLACES: 32,
+    /** Most places a picture or larger picture keeps; the newest stay */
+    MAX_PLACES_PER_PICTURE: 10,
+    /** A place this close (blocks, on each axis, same world) to one already known is that place */
+    PLACE_NEAR_BLOCKS: 8,
 } as const;
 
 /** The collections an account holds */
@@ -351,6 +357,12 @@ const BlockY = v.pipe(Integer, v.minValue(-64), v.maxValue(320));
 /** A block in a world */
 const MapPlaceSchema = v.object({ x: BlockXZ, y: BlockY, z: BlockXZ, world: v.picklist(WORLD_IDS) });
 
+/** How a player saw a picture: in an item frame, in their inventory or in a trade window */
+const MAP_SEEN_KINDS = ['frame', 'inventory', 'trade'] as const;
+
+/** Where a player saw a picture; only a frame's place is where others can see it too */
+const SeenPlaceSchema = v.object({ ...MapPlaceSchema.entries, kind: v.optional(v.picklist(MAP_SEEN_KINDS)) });
+
 /**
  * Body of `POST /map-art`: one map art picture. Linking it to a listed
  * shop's item (`x`, `y`, `z`, `world`, `item`, and `part`/`parts` for a
@@ -371,7 +383,7 @@ export const MapArtReportSchema = v.pipe(
         /** The map's own custom name as plain text; empty for none */
         name: v.optional(Name128, ''),
         /** Where the player saw it: the item frame's block, or the player's for a map in the inventory or a trade window */
-        seen: v.optional(MapPlaceSchema),
+        seen: v.optional(SeenPlaceSchema),
         map: v.object({
             /** The map id in the game */
             id: v.pipe(Integer, v.minValue(0)),
@@ -432,6 +444,25 @@ export function mapArtPieceKeyText(piece: Readonly<Pick<MapArtPiece, 'width' | '
     const cells = piece.cells.map(cell => (cell === null ? '-' : `${cell.hash}/${String(cell.rotation)}`));
     return `${String(piece.width)}x${String(piece.height)}:${cells.join(',')}`;
 }
+
+/**
+ * Body of `POST /map-art/seen`: item frames where the player saw pictures and
+ * larger pictures that are on the website already, so the page can say where
+ * each can be seen. Sent only for a place more than `PLACE_NEAR_BLOCKS` from
+ * the places sent before for that picture
+ */
+export const MapArtSeenSchema = v.pipe(
+    v.object({
+        /** Pictures, by hash: the frame's block */
+        pictures: v.optional(v.array(v.object({ hash: PictureHash, seen: MapPlaceSchema })), []),
+        /** Larger pictures, by key: the top-left frame's block */
+        pieces: v.optional(v.array(v.object({ key: PictureHash, seen: MapPlaceSchema })), []),
+    }),
+    v.check(({ pictures, pieces }) => pictures.length + pieces.length >= 1, 'at least one place'),
+    v.check(({ pictures, pieces }) => pictures.length + pieces.length <= SYNC_LIMITS.MAX_SEEN_PLACES, 'too many places'),
+);
+
+export type MapArtSeen = v.InferOutput<typeof MapArtSeenSchema>;
 
 /** The listed shop's item a picture shows */
 export interface MapArtLink {

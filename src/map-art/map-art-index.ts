@@ -42,6 +42,9 @@ const SeenSchema = v.looseObject({ x: Coordinate, y: Coordinate, z: Coordinate, 
 /** Unix seconds */
 const Time = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
 
+/** The item frames a picture hangs in, newest first; an index from before them has none */
+const PlacesSchema = v.optional(v.array(v.looseObject({ x: Coordinate, y: Coordinate, z: Coordinate, world: v.string(), at: Time })), []);
+
 /** Most frames across or down of a larger picture (`MAX_PIECE_SIDE` of the sync protocol) */
 const MAX_PIECE_SIDE = 16;
 
@@ -64,6 +67,7 @@ export const MapArtIndexSchema = v.looseObject({
         hash: HashSchema,
         name: v.optional(v.string(), ''),
         seen: v.optional(SeenSchema),
+        places: PlacesSchema,
         /** Last sent, unix seconds */
         at: Time,
     })), []),
@@ -73,6 +77,7 @@ export const MapArtIndexSchema = v.looseObject({
             key: HashSchema,
             name: v.optional(v.string(), ''),
             seen: v.optional(SeenSchema),
+            places: PlacesSchema,
             at: Time,
             width: v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue(MAX_PIECE_SIDE)),
             height: v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue(MAX_PIECE_SIDE)),
@@ -127,18 +132,29 @@ export function findMapArt(lookup: MapArtLookup, trade: Readonly<MapArtTrade>): 
     return lookup.get(mapArtKey(trade));
 }
 
-/** A picture in the Map Art gallery: one map, or a larger picture of several */
+/** A block where a picture was seen; `at` (unix seconds) when it was last reported, for an item frame */
+export interface MapArtPlace {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly world: string;
+    readonly at?: number | undefined;
+}
+
+/** A picture in the Map Art page: one map, or a larger picture of several */
 export interface GalleryPicture {
     /** The picture's hash, or a piece's key */
     readonly hash: string;
     /** The map's custom name; empty for none */
     readonly name: string;
-    /** Where a player last saw it */
-    readonly seen?: { readonly x: number; readonly y: number; readonly z: number; readonly world: string } | undefined;
+    /** Where a player last saw it: a frame, or where they carried it */
+    readonly seen?: MapArtPlace | undefined;
+    /** The item frames it hangs in, newest first */
+    readonly places: readonly MapArtPlace[];
     /** Last sent, unix seconds */
     readonly at: number;
-    /** A trade that sells it (for a piece, one of its maps), in stock when one is */
-    readonly sale?: Trade | undefined;
+    /** The trades that sell it (for a piece, any of its maps), those in stock first */
+    readonly sales: readonly Trade[];
     /** A larger picture: its maps' layout */
     readonly piece?: MapArtPiece | undefined;
 }
@@ -154,12 +170,13 @@ export interface MapArtPiece {
 /**
  * The published pieces as layouts
  * @param index - The document, already validated
- * @returns Its pieces, newest first, with their name, place and time
+ * @returns Its pieces, newest first, with their name, places and time, and no sales yet
  */
 function readPieces(index: Readonly<MapArtIndex>): readonly (GalleryPicture & { readonly piece: MapArtPiece })[] {
-    return index.pieces.map(({ key, name, seen, at, width, height, cells }) => ({
-        name, seen, at,
+    return index.pieces.map(({ key, name, seen, places, at, width, height, cells }) => ({
+        name, seen, places, at,
         hash: key,
+        sales: [],
         piece: { width, height, cells: cells.map(cell => (cell ? { hash: cell[0], rotation: cell[1] } : undefined)) },
     }));
 }
@@ -176,30 +193,40 @@ export function findPiece(index: Readonly<MapArtIndex>, hashes: readonly (string
 }
 
 /**
- * The gallery: every published picture, newest first, with a trade that sells
- * it. A larger picture is one entry, and its maps aren't listed on their own
+ * The trades that sell any of some pictures, once each, those in stock first
+ * @param sales - The trades by picture hash
+ * @param hashes - The pictures
+ * @returns The trades
+ */
+function salesOf(sales: ReadonlyMap<string, readonly Trade[]>, hashes: readonly string[]): readonly Trade[] {
+    const trades = [...new Set(hashes.flatMap(hash => sales.get(hash) ?? []))];
+    return [...trades.filter(trade => isTradable(trade)), ...trades.filter(trade => !isTradable(trade))];
+}
+
+/**
+ * The Map Art page's pictures: every published picture, newest first, with
+ * the trades that sell it. A larger picture is one entry, and its maps aren't
+ * listed on their own
  * @param index - The document, already validated
  * @param trades - The trades on sale now
  * @returns The pictures
  */
 export function buildGallery(index: Readonly<MapArtIndex>, trades: readonly Trade[]): readonly GalleryPicture[] {
     const lookup = buildMapArtLookup(index);
-    const sales = new Map<string, Trade>();
+    const sales = new Map<string, Trade[]>();
     for (const trade of trades) {
-        for (const hash of findMapArt(lookup, trade)?.pictures ?? []) {
-            if (hash === undefined) { continue; }
-            const known = sales.get(hash);
-            if (!known || (!isTradable(known) && isTradable(trade))) { sales.set(hash, trade); }
+        for (const hash of new Set(findMapArt(lookup, trade)?.pictures)) {
+            if (hash !== undefined) { sales.set(hash, [...(sales.get(hash) ?? []), trade]); }
         }
     }
-    const pieces = readPieces(index).map((entry) => {
-        const sold = entry.piece.cells.map(cell => cell && sales.get(cell.hash)).filter(trade => trade !== undefined);
-        return { ...entry, sale: sold.find(trade => isTradable(trade)) ?? sold[0] };
-    });
+    const pieces = readPieces(index).map(entry => ({
+        ...entry,
+        sales: salesOf(sales, entry.piece.cells.flatMap(cell => (cell ? [cell.hash] : []))),
+    }));
     const inPieces = new Set(pieces.flatMap(({ piece }) => piece.cells.flatMap(cell => (cell ? [cell.hash] : []))));
     const pictures = index.gallery
         .filter(({ hash }) => !inPieces.has(hash))
-        .map(({ hash, name, seen, at }) => ({ hash, name, seen, at, sale: sales.get(hash) }));
+        .map(({ hash, name, seen, places, at }) => ({ hash, name, seen, places, at, sales: salesOf(sales, [hash]) }));
     return [...pieces, ...pictures].toSorted((a, b) => b.at - a.at);
 }
 
@@ -207,14 +234,13 @@ export function buildGallery(index: Readonly<MapArtIndex>, trades: readonly Trad
 const WORLD_SUFFIXES: Readonly<Record<string, string>> = { the_nether: ' in the Nether', the_end: ' in the End' };
 
 /**
- * Where a picture was seen, as a row says it
- * @param seen - Its place, if known
- * @returns e.g. "Seen at 812, 70, −1204", "… in the Nether", or '' when unknown
+ * A place as the page says it
+ * @param place - The block
+ * @returns e.g. "812, 70, −1204", "13, 79, −96 in the Nether"
  */
-export function describeSeen(seen: GalleryPicture['seen']): string {
-    if (!seen) { return ''; }
-    const place = [seen.x, seen.y, seen.z].map(value => String(value).replace('-', '\u2212')).join(', ');
-    return `Seen at ${place}${WORLD_SUFFIXES[getWorldId(seen.world)] ?? ''}`;
+export function describePlace(place: MapArtPlace): string {
+    const coordinates = [place.x, place.y, place.z].map(value => String(value).replace('-', '\u2212')).join(', ');
+    return `${coordinates}${WORLD_SUFFIXES[getWorldId(place.world)] ?? ''}`;
 }
 
 /**

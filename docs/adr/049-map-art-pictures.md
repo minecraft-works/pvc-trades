@@ -296,6 +296,43 @@ faces and how far the map in it is turned.
 - Maps that are never framed together (sold separately, kept in chests) stay
   separate: names ("1/4") and matching edges were left out as guesses.
 
+### 10. Where it hangs: places, and the Map Art page
+
+The gallery said where a picture was last seen, which could be a player's
+pocket, and a picture that hangs at spawn and in three shops showed one place.
+To answer "where can I see this?", every item frame a picture or piece hangs
+in is kept (2026-12):
+
+- **`seen.kind`** (`frame`, `inventory`, `trade`) in `POST /map-art`: only a
+  frame's place is a place others can visit. A body without it stays valid and
+  adds no place.
+- **`POST /map-art/seen`** `{ pictures: [{ hash, seen }], pieces: [{ key, seen }] }`
+  (1–32 places): the mod sends a frame's place for a picture or piece it sent
+  before, when it sees it more than 8 blocks from the places it sent for it,
+  at most once a minute. Unknown hashes and keys are ignored. Trusted, pending
+  and the rate limit as `POST /map-art`. A picture's first frame (`POST
+  /map-art` with `kind: frame`) and a piece's top-left frame (`POST
+  /map-art/piece`) are places too.
+- **`map_place`** (migration 0009): `(key, world, x, y, z)`, `key` a picture's
+  hash or a piece's key. A trusted place replaces the one within 8 blocks of
+  it (a frame moved along a wall); each key keeps its newest 10 published
+  places. An untrusted place can't change a published one and waits, as the
+  rest, until its account is trusted. Retention: 180 days for a published
+  place, 30 for a pending one; a picture or piece with a place reported within
+  180 days stays.
+- **`GET /map-art`** adds `places` to `gallery[]` and `pieces[]` (newest first,
+  with `at`); `seen` stays for readers of before.
+- **The Map Art page** replaces the gallery dialog. The header's Map Art
+  button opens a page at `#map-art` (Back returns to the trades, and the
+  address opens it directly); it covers the trades, which stay as they were
+  underneath (inert). A card per picture or piece: the picture large, its name,
+  size and age, **Seen at**: every place (a button that shows it on the map,
+  titled with the picture's name; the last seen place when it has no frame
+  place), and **For sale**: every trade that sells it, tradable first, with
+  the shop (shown on the map) and + Cart. All / For sale filter it. It is lazy
+  like the gallery was (`map-art/map-art-page.ts`, opened by the history
+  chunk), so the initial bundle only gains `openShop`'s optional title.
+
 ## Alternatives
 
 - **Pictures from the feed or the map server**: neither has them. squaremap

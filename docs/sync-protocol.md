@@ -45,6 +45,7 @@ The mod can make codes for other devices too (`POST /pairing` with its token).
 | `POST /shops` [shop](sync-protocol/examples/http-shop.json) | a mod's token | 204 published; 202 `{ "status": "pending" }` when the account is not trusted yet (shown once the site owner trusts it); 403 `mod-only` for a browser's token, 400 `invalid`, 429 above 10 a minute per account or IP address |
 | `POST /map-art` [linked](sync-protocol/examples/http-map-art.json), [on its own](sync-protocol/examples/http-map-art-unlinked.json) | a mod's token | Same answers as `POST /shops`; 429 above 30 a minute per account or IP address |
 | `POST /map-art/piece` [piece](sync-protocol/examples/http-map-art-piece.json) | a mod's token | Same answers; 409 `{ "error": "missing-pictures", "missing": [hash] }` when a cell's picture wasn't sent yet. Counts towards the same 30 a minute |
+| `POST /map-art/seen` [places](sync-protocol/examples/http-map-art-seen.json) | a mod's token | Same answers as `POST /map-art`; places of pictures and pieces the Worker doesn't have are ignored. Counts towards the same 30 a minute |
 
 The token goes in `Authorization: Bearer <token>`, never in a URL. A token is
 `<account id>.<secret>`: 22 and 43 base64url characters. `name` is 1–40
@@ -166,8 +167,10 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   the player asks, send `POST /map-art`, one picture each: `map` `{ id, colors }`
   (the map id and base64 of the 16,384 colour indices, raw deflate; any level:
   only the inflated indices count), `name` (the map's own custom name, `""` for
-  none) and `seen` `{ x, y, z, world }` (where the player saw it: the item
-  frame's block, or the player's for a map carried or in a trade window).
+  none) and `seen` `{ x, y, z, world, kind }` (where the player saw it: the item
+  frame's block, or the player's for a map carried or in a trade window; `kind`
+  is `frame`, `inventory` or `trade`: only a frame's place is listed as where
+  the picture can be seen).
   **Linking is optional:** when the picture is a listed shop's `FILLED_MAP` or
   bundle offer (`BUNDLE`, `RED_BUNDLE`, …; the shop deals' `type` and `name`),
   add the **shop deals'** place of the shop (`x`, `y`, `z`, `world`), `item`
@@ -189,6 +192,18 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   maps, `seen` (the top-left frame's block) and `name` (the name its maps carry
   most). 409 `missing-pictures` lists the hashes the Worker doesn't have yet:
   send those and try again. On 429, wait a minute and go on.
+- **Places** (where map art can be seen): the website lists up to 10 item
+  frames per picture and per piece, newest first. Once a picture or piece is
+  sent (published or pending), whenever the player sees it in an item frame
+  more than 8 blocks (on any axis, or in another world) from every frame place
+  sent for it before, send that place with `POST /map-art/seen`: `pictures`
+  `[{ hash, seen }]` and `pieces` `[{ key, seen }]` (`key` as the piece's key
+  above, `seen` `{ x, y, z, world }`: the frame's block, a piece's top-left
+  frame), 1–32 places in all
+  ([example](sync-protocol/examples/http-map-art-seen.json)). The first
+  `POST /map-art` with a frame's `seen` and every `POST /map-art/piece` count
+  as places too, so don't send those again. Collect new places and send them
+  at most once a minute; keep them for the next try after a failure or 429.
 - **Reconnect** with backoff (1 s doubling to 60 s, with jitter), and send
   `hello` with the last revision seen; drop the pending `ops` whose ids are in
   `welcome.applied`, then resend the rest with their ids. Ping every 50 s so idle connections stay open.

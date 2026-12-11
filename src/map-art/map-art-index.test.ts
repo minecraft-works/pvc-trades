@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 
 import { createTrade } from '../test-fixtures.js';
 import type { Trade } from '../types.js';
-import { buildGallery, buildMapArtLookup, describeAge, describeSeen, findMapArt, findPiece, type MapArtIndex, MapArtIndexSchema } from './map-art-index.js';
+import { buildGallery, buildMapArtLookup, describeAge, describePlace, findMapArt, findPiece, type MapArtIndex, MapArtIndexSchema } from './map-art-index.js';
 
 const HASH = 'a'.repeat(64);
 const OTHER = 'b'.repeat(64);
@@ -58,17 +58,27 @@ function shop(resultItem: { type: string; name: string }, overrides: Partial<Tra
 
 describe('buildGallery', () => {
 
-    test('lists every picture with a trade that sells it, preferring one in stock', () => {
+    test('lists every picture with every trade that sells it, those in stock first', () => {
         const index: MapArtIndex = { ...INDEX, gallery: [
-            { hash: OTHER, name: 'Sunset', at: 2 },
-            { hash: 'c'.repeat(64), name: 'Chess', seen: { x: 812, y: 70, z: -1204, world: 'overworld' }, at: 1 },
+            { hash: OTHER, name: 'Sunset', places: [], at: 2 },
+            { hash: 'c'.repeat(64), name: 'Chess', seen: { x: 812, y: 70, z: -1204, world: 'overworld' }, places: [], at: 1 },
         ] };
         const soldOut = shop({ type: 'FILLED_MAP', name: 'Sunset' }, { stock: 0 });
         const inStock = shop({ type: 'FILLED_MAP', name: 'Sunset' });
 
         const gallery = buildGallery(index, [soldOut, inStock]);
 
-        expect(gallery.map(picture => [picture.name, picture.sale])).toEqual([['Sunset', inStock], ['Chess', undefined]]);
+        expect(gallery.map(picture => [picture.name, picture.sales])).toEqual([['Sunset', [inStock, soldOut]], ['Chess', []]]);
+    });
+
+    test('keeps the item frames a picture hangs in, and an index from before them has none', () => {
+        const place = { x: 13, y: 79, z: -96, world: 'the_nether', at: 5 };
+        const parsed = v.safeParse(MapArtIndexSchema, { v: 1, shops: [], gallery: [
+            { hash: HASH, name: 'Framed', places: [place], at: 2 },
+            { hash: OTHER, name: 'Old', at: 1 },
+        ] });
+
+        expect(parsed.success && buildGallery(parsed.output, []).map(picture => picture.places)).toEqual([[place], []]);
     });
 
     test('an index from before the gallery has none', () => {
@@ -78,13 +88,13 @@ describe('buildGallery', () => {
     });
 });
 
-describe('the rows\' words', () => {
+describe('the page\'s words', () => {
     test.each([
-        [{ x: 812, y: 70, z: -1204, world: 'overworld' }, 'Seen at 812, 70, \u22121204'],
-        [{ x: 10, y: 64, z: 3, world: 'the_nether' }, 'Seen at 10, 64, 3 in the Nether'],
-        [undefined, ''],
-    ])('where it was seen: %o', (seen, text) => {
-        expect(describeSeen(seen)).toBe(text);
+        [{ x: 812, y: 70, z: -1204, world: 'overworld' }, '812, 70, \u22121204'],
+        [{ x: 10, y: 64, z: 3, world: 'the_nether' }, '10, 64, 3 in the Nether'],
+        [{ x: 0, y: 64, z: 0, world: 'world_the_end' }, '0, 64, 0 in the End'],
+    ])('a place: %o', (place, text) => {
+        expect(describePlace(place)).toBe(text);
     });
 
     test.each([
@@ -104,11 +114,11 @@ describe('larger pictures', () => {
     const index: MapArtIndex = {
         ...INDEX,
         gallery: [
-            { hash: CHESS, name: 'Chess', at: 30 },
-            { hash: HASH, name: 'Sunset', at: 20 },
-            { hash: OTHER, name: 'Lone', at: 5 },
+            { hash: CHESS, name: 'Chess', places: [], at: 30 },
+            { hash: HASH, name: 'Sunset', places: [], at: 20 },
+            { hash: OTHER, name: 'Lone', places: [], at: 5 },
         ],
-        pieces: [{ key: KEY, name: 'Wall', at: 10, width: 2, height: 1, cells: [[HASH, 0], [CHESS, 1]] }],
+        pieces: [{ key: KEY, name: 'Wall', places: [], at: 10, width: 2, height: 1, cells: [[HASH, 0], [CHESS, 1]] }],
     };
 
     test('a piece is one gallery entry in its place by time, and its maps are not listed alone', () => {
@@ -116,7 +126,7 @@ describe('larger pictures', () => {
 
         expect(gallery.map(picture => picture.name)).toEqual(['Wall', 'Lone']);
         expect(gallery[0]?.piece).toEqual({ width: 2, height: 1, cells: [{ hash: HASH, rotation: 0 }, { hash: CHESS, rotation: 1 }] });
-        expect(gallery[0]?.sale).toBeDefined();
+        expect(gallery[0]?.sales).toHaveLength(1);
     });
 
     test('finds the piece a map is part of', () => {
