@@ -10,6 +10,7 @@ import {
     DeviceRegistrationSchema,
     MapArtPieceSchema,
     MapArtReportSchema,
+    MapArtSeenSchema,
     PairingCodeSchema,
     parseValue,
     ReportedShopSchema,
@@ -30,6 +31,7 @@ const SCHEMAS: Readonly<Record<string, v.GenericSchema>> = {
     'http-shop': ReportedShopSchema,
     // Before http-map-art: the first prefix that matches decides
     'http-map-art-piece': MapArtPieceSchema,
+    'http-map-art-seen': MapArtSeenSchema,
     'http-map-art': MapArtReportSchema,
 };
 

@@ -1,5 +1,5 @@
 /**
- * Step definitions for map art pictures in the trade details (ADR-049)
+ * Step definitions for map art pictures (ADR-049): in the trade details and on the Map Art page
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -10,12 +10,13 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { mockShopData, openApp } from '../../tests/helpers/app';
 import { HISTORY_MAP_ART_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
 import { mockConfigRoute } from '../../tests/helpers/test-config';
+import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
 
 const HISTORY_URL = 'https://pvc-history.minecraft-works.workers.dev/';
 const CORS_HEADERS = { 'Access-Control-Allow-Origin': '*' };
 const DETAILS = '#trade-details-dialog';
-const GALLERY = '#map-art-dialog';
+const PAGE = '#map-art-page';
 const PLACE = { x: -56, y: 66, z: 55, world: 'overworld' };
 
 /** The picture of docs/sync-protocol.md's example: a sun over the sea */
@@ -56,6 +57,8 @@ interface GalleryPicture {
     readonly picture: Buffer;
     readonly name: string;
     readonly seen?: { readonly x: number; readonly y: number; readonly z: number; readonly world: string };
+    /** The item frames it hangs in, newest first */
+    readonly places?: readonly { readonly x: number; readonly y: number; readonly z: number; readonly world: string }[];
 }
 
 /**
@@ -79,7 +82,10 @@ async function mockMapArt(page: Page, items: readonly { type: string; name: stri
             name: item.name,
             pictures: item.pictures.map(picture => (picture ? hashOf(picture) : null)),
         })) }],
-        gallery: gallery.map(({ picture, name, seen }, order) => ({ hash: hashOf(picture), name, ...(seen && { seen }), at: Math.floor(Date.now() / 1000) - order * 86_400 })),
+        gallery: gallery.map(({ picture, name, seen, places = [] }, order) => {
+            const at = Math.floor(Date.now() / 1000) - order * 86_400;
+            return { hash: hashOf(picture), name, ...(seen && { seen }), places: places.map(place => ({ ...place, at })), at };
+        }),
         pieces: pieces.map(({ name, width, height, cells }) => ({
             key: 'e'.repeat(64), name, width, height, at: Math.floor(Date.now() / 1000) + 60,
             cells: cells.map(cell => (cell ? [hashOf(cell.picture), cell.rotation] : null)),
@@ -96,8 +102,8 @@ async function mockMapArt(page: Page, items: readonly { type: string; name: stri
     });
 }
 
-function galleryRow(page: Page, name: string): Locator {
-    return page.locator(' .map-art-row').filter({ has: page.locator('.dialog-row-title', { hasText: name }) });
+function card(page: Page, name: string): Locator {
+    return page.locator(`${PAGE} .map-art-card`).filter({ has: page.locator('.map-art-card-title', { hasText: name }) });
 }
 
 function row(page: Page, name: string): Locator {
@@ -169,46 +175,12 @@ Then('the row of {string} has no details button', async ({ page }, name: string)
     await expect(row(page, name).locator('.info-icon')).toHaveCount(0);
 });
 
-Given('players sent {string} from a shop and {string} on its own', async ({ page }, linked: string, alone: string) => {
+Given('players sent {string} from a shop and {string} on its own, seen in two item frames', async ({ page }, linked: string, alone: string) => {
+    const frame = { x: 812, y: 70, z: -1204, world: 'overworld' };
     await mockMapArt(page, [{ type: 'FILLED_MAP', name: linked, pictures: [SUNSET] }], [
-        { picture: plain(29 * 4 + 1), name: alone, seen: { x: 812, y: 70, z: -1204, world: 'overworld' } },
+        { picture: plain(29 * 4 + 1), name: alone, seen: frame, places: [frame, { x: 13, y: 79, z: -96, world: 'the_nether' }] },
         { picture: SUNSET, name: linked },
     ]);
-});
-
-When('I open the Map Art gallery', async ({ page }) => {
-    await page.locator('#open-map-art').click();
-    await expect(page.locator(GALLERY)).toBeVisible();
-});
-
-When('I show only the map art for sale', async ({ page }) => {
-    await page.locator(`${GALLERY} .dialog-segment`, { hasText: 'For sale' }).click();
-});
-
-Then('the gallery lists {string} then {string}', async ({ page }, first: string, second: string) => {
-    await expect(page.locator(`${GALLERY} .map-art-row .dialog-row-title`)).toHaveText([first, second]);
-    await expect(page.locator(`${GALLERY} .dialog-subtitle`)).toHaveText('2 pictures seen in the game');
-});
-
-Then('{string} says where it was seen', async ({ page }, name: string) => {
-    await expect(galleryRow(page, name).locator('.dialog-row-meta').first()).toHaveText(/^Seen at 812, 70, \u22121204 · /u);
-});
-
-Then('{string} shows the trade that sells it', async ({ page }, name: string) => {
-    const item = galleryRow(page, name);
-    await expect(item.locator('.map-art-sale')).toHaveText('2× Diamond → 1× Filled map “Sunset” · Gallery');
-    await expect(item.getByRole('button', { name: `Show the shop of ${name} on the map` })).toBeVisible();
-});
-
-Then('the gallery lists only {string}', async ({ page }, name: string) => {
-    await expect(page.locator(`${GALLERY} .map-art-row .dialog-row-title`)).toHaveText([name]);
-});
-
-Then('the gallery draws its pictures', async ({ page }) => {
-    // Drawn as they scroll into view: the top left of each is opaque once its picture is in
-    const alphas = (): Promise<(number | undefined)[]> => page.locator(`${GALLERY} canvas.map-art-thumb`)
-        .evaluateAll(canvases => canvases.map(canvas => (canvas as HTMLCanvasElement).getContext('2d')?.getImageData(0, 0, 1, 1).data[3]));
-    await expect.poll(alphas).toEqual([255, 255]);
 });
 
 Given('players saw {string} twice side by side on a wall, the right one upside down, and {string} on its own', async ({ page }, linked: string, alone: string) => {
@@ -218,15 +190,87 @@ Given('players saw {string} twice side by side on a wall, the right one upside d
     ], [{ name: 'Wall', width: 2, height: 1, cells: [{ picture: SUNSET, rotation: 0 }, { picture: SUNSET, rotation: 2 }] }]);
 });
 
-Then('the gallery shows the wall as one picture of {int} × {int} maps', async ({ page }, width: number, height: number) => {
-    const wall = galleryRow(page, 'Wall');
-    await expect(wall.locator('.dialog-row-meta').first()).toHaveText(new RegExp(`^${String(width)} × ${String(height)} maps · `, 'u'));
+Given('the app is open at the Map Art page', async ({ page }) => {
+    await openApp(page, '#map-art');
+    // The page opens once the history updates have loaded
+    await expect(page.locator(PAGE)).toBeVisible();
+});
+
+When('I open the Map Art page', async ({ page }) => {
+    await page.locator('#open-map-art').click();
+    await expect(page.locator(PAGE)).toBeVisible();
+    await expect(page).toHaveURL(/#map-art$/u);
+});
+
+When('I show only the map art for sale', async ({ page }) => {
+    await page.locator(`${PAGE} .dialog-segment`, { hasText: 'For sale' }).click();
+});
+
+Then('the page lists {string} then {string}', async ({ page }, first: string, second: string) => {
+    await expect(page.locator(`${PAGE} .map-art-card-title`)).toHaveText([first, second]);
+    await expect(page.locator(`${PAGE} .map-art-page-count`)).toHaveText('2 pictures seen in the game');
+});
+
+Then('the page lists only {string}', async ({ page }, name: string) => {
+    await expect(page.locator(`${PAGE} .map-art-card-title`)).toHaveText([name]);
+});
+
+Then('{string} is seen at {string} and {string}', async ({ page }, name: string, first: string, second: string) => {
+    await expect(card(page, name).locator('.map-art-places .map-art-place-where')).toHaveText([first, second]);
+});
+
+Then('{string} is for sale at {string}', async ({ page }, name: string, shop: string) => {
+    const sale = card(page, name).locator('.map-art-sale');
+    await expect(sale.locator('.map-art-sale-line')).toHaveText('2× Diamond → 1× Filled map “Sunset”');
+    await expect(sale.locator('.map-art-shop')).toHaveText(shop);
+});
+
+Then('the page draws its pictures', async ({ page }) => {
+    // Drawn as they scroll into view: the top left of each is opaque once its picture is in
+    const alphas = (): Promise<(number | undefined)[]> => page.locator(`${PAGE} canvas.map-art-thumb`)
+        .evaluateAll(canvases => canvases.map(canvas => (canvas as HTMLCanvasElement).getContext('2d')?.getImageData(0, 0, 1, 1).data[3]));
+    await expect.poll(alphas).toEqual([255, 255]);
+});
+
+When('I add {string} to the cart from the Map Art page', async ({ page }, name: string) => {
+    await card(page, name).getByRole('button', { name: /to the cart$/u }).click();
+});
+
+Then('{string} is in the cart', async ({ page }, name: string) => {
+    await expect(card(page, name).locator('.map-art-add')).toHaveText('\u2713 In cart');
+    await expect.poll(() => page.evaluate(() => globalThis.__cartStore.items.length)).toBe(1);
+});
+
+When('I go back from the Map Art page', async ({ page }) => {
+    await page.keyboard.press('Escape');
+});
+
+Then('the trades show again', async ({ page }) => {
+    await expect(page.locator(PAGE)).toBeHidden();
+    await expect(page).not.toHaveURL(/#/u);
+    await expect(page.locator('#open-map-art')).toBeFocused();
+    await expect(page.locator('main')).not.toHaveAttribute('inert');
+});
+
+When('I show where {string} hangs in the Nether on the map', async ({ page }, name: string) => {
+    await setupColoredTileMocks(page);
+    await card(page, name).getByRole('button', { name: /in the Nether/u }).click();
+});
+
+Then('the map shows {string} in the Nether', async ({ page }, name: string) => {
+    await expect(page.locator('#map-title')).toHaveText(name);
+    await expect(page.locator('#map-coords')).toContainText('13, 79, -96');
+});
+
+Then('the page shows the wall as one picture of {int} × {int} maps', async ({ page }, width: number, height: number) => {
+    const wall = card(page, 'Wall');
+    await expect(wall.locator('.map-art-muted').first()).toHaveText(new RegExp(`^${String(width)} × ${String(height)} maps · `, 'u'));
     await expect(wall.locator('canvas')).toHaveAttribute('width', String(width * 128));
     await expect(wall.locator('canvas')).toHaveAttribute('height', String(height * 128));
 });
 
 Then('the right map is drawn upside down', async ({ page }) => {
-    const pixel = (x: number): Promise<number[]> => galleryRow(page, 'Wall').locator('canvas')
+    const pixel = (x: number): Promise<number[]> => card(page, 'Wall').locator('canvas')
         .evaluate((canvas: HTMLCanvasElement, at: number) => [...(canvas.getContext('2d')?.getImageData(at, 0, 1, 1).data ?? [])], x);
     // The left map's top is sky; the right one, turned half round, shows its sea at the top
     await expect.poll(() => pixel(0)).toEqual(SKY);

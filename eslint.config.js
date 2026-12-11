@@ -408,12 +408,13 @@ export default tseslint.config(
             'src/bulk/bulk-plan-view.ts',
             'src/bulk/bulk-sell-view.ts',
             'src/bulk/bulk-chips-view.ts',
-            // Map art (ADR-049): the view draws on canvases, the client caches, the marks hold the rows' check, the gallery is a dialog
+            // Map art (ADR-049): the view draws on canvases, the client caches, the marks hold the rows' check, the page shows over the trades
             'src/map-art/map-art-view.ts',
             'src/map-art/map-art-client.ts',
             'src/map-art/map-art-marks.ts',
             'src/map-art/map-art-rows.ts',
-            'src/map-art/map-art-gallery.ts'
+            'src/map-art/map-art-page.ts',
+            'src/map-art/map-art-cards.ts'
         ],
         rules: {
             'functional/immutable-data': 'off',

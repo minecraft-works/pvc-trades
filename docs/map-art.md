@@ -56,10 +56,11 @@ From the history Worker (`historyUrl` of `public/config.json`,
 | `gallery[].hash` | The picture |
 | `gallery[].name` | The map's own custom name; for a picture sent without one, the name of the filled map it is linked to; empty for none |
 | `gallery[].seen` | `{ x, y, z, world }`: where a player last saw it (an item frame's block, or the player's for a map they carried); missing when nobody said |
+| `gallery[].places` | The item frames where players saw it, newest first, at most 10: `{ x, y, z, world, at }` (`at`: when last reported, unix seconds); empty when it was only carried or traded |
 | `gallery[].at` | When it was last sent (unix seconds) |
 | `pieces` | Larger pictures: maps players saw side by side in item frames on one wall, newest first |
 | `pieces[].key` | SHA-256 (hex) of `<width>x<height>:` followed by its cells joined with `,`, each `<hash>/<rotation>` or `-` for an empty frame |
-| `pieces[].name`, `seen`, `at` | As in `gallery`; `seen` is the top-left frame's block |
+| `pieces[].name`, `seen`, `places`, `at` | As in `gallery`; `seen` and `places` are the top-left frame's block |
 | `pieces[].width`, `height` | Frames across and down (1–16) |
 | `pieces[].cells` | `width × height` entries, row by row from the top left as seen facing the wall: `[hash, rotation]` (rotation: quarter turns clockwise, 0–3) or `null` for an empty frame |
 
@@ -67,4 +68,5 @@ A picture in `gallery` whose hash is also in a shop's `items[].pictures` is
 for sale there; one that is a cell of a piece is part of that larger picture
 (the website's gallery shows the piece instead). Only published pictures are listed: those from the accounts
 the site owner trusts ([ADR-048](adr/048-reported-shops.md)). A picture
-nobody reported for 180 days is dropped.
+nobody reported or saw for 180 days is dropped, as is a place nobody reported
+for 180 days.

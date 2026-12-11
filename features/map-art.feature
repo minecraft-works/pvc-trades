@@ -1,6 +1,6 @@
-Feature: Map art pictures in the trade details
+Feature: Map art pictures
   As a player buying map art
-  I want to see what a map looks like
+  I want to see what a map looks like, where it hangs and who sells it
   So that I can pick map art by its looks, not only its name
 
   Pictures come from players with the PVC Trades game mod, who saw the maps
@@ -31,22 +31,34 @@ Feature: Map art pictures in the trade details
     Then the row of "Unsent" has no details button
 
   @map-art
-  Scenario: The Map Art gallery lists every picture, sold in a shop or not
-    Given players sent "Sunset" from a shop and "Chess" on its own
+  Scenario: The Map Art page shows every picture, where it hangs and who sells it
+    Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
     And the app is open
-    When I open the Map Art gallery
-    Then the gallery lists "Chess" then "Sunset"
-    And "Chess" says where it was seen
-    And "Sunset" shows the trade that sells it
-    And the gallery draws its pictures
+    When I open the Map Art page
+    Then the page lists "Chess" then "Sunset"
+    And "Chess" is seen at "812, 70, −1204" and "13, 79, −96 in the Nether"
+    And "Sunset" is for sale at "Gallery"
+    And the page draws its pictures
+    When I add "Sunset" to the cart from the Map Art page
+    Then "Sunset" is in the cart
     When I show only the map art for sale
-    Then the gallery lists only "Sunset"
+    Then the page lists only "Sunset"
+    When I go back from the Map Art page
+    Then the trades show again
+
+  @map-art
+  Scenario: The address opens the Map Art page, and a place shows on the map
+    Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
+    And the app is open at the Map Art page
+    Then the page lists "Chess" then "Sunset"
+    When I show where "Chess" hangs in the Nether on the map
+    Then the map shows "Chess" in the Nether
 
   @map-art
   Scenario: Maps seen side by side on a wall show as one larger picture
     Given players saw "Sunset" twice side by side on a wall, the right one upside down, and "Chess" on its own
     And the app is open
-    When I open the Map Art gallery
-    Then the gallery lists "Wall" then "Chess"
-    And the gallery shows the wall as one picture of 2 × 1 maps
+    When I open the Map Art page
+    Then the page lists "Wall" then "Chess"
+    And the page shows the wall as one picture of 2 × 1 maps
     And the right map is drawn upside down
