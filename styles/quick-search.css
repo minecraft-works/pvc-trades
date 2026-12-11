@@ -528,9 +528,11 @@
     filter: brightness(1.12);
 }
 
-/* The selected shop's matching trades on the results map */
+/* The selected shop's matching trades on the results map; min-width lets a
+   long line wrap rather than widen the list past the card */
 .map-shop-results {
     flex-basis: 100%;
+    min-width: 0;
     margin: 2px 0 0;
     padding: 0;
     list-style: none;
@@ -544,16 +546,20 @@
     padding: 2px 0;
 }
 
+/* A long line wraps: the item got is the point, so it is never cut short */
 .map-result-text {
     flex: 1;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: break-word;
 }
 
 .map-result-more {
     color: #c8c8c8;
+}
+
+.map-result-deal {
+    flex-shrink: 0;
+    white-space: nowrap;
 }
 
 .map-result-deal.good-deal {

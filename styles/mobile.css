@@ -277,10 +277,15 @@
         max-height: none;
     }
 
+    /* Centred, clear of the close button (40px + a 10px gap on each side), and
+       no taller than the room above the map: more trades scroll */
     #map-dialog .map-shop-info {
         top: auto;
         bottom: calc(100% + 24px);
-        max-width: calc(100% - 88px);
+        max-width: calc(100% - 100px);
+        max-height: calc((100dvh - 100%) / 2 - 32px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
     }
 
     #close-map {
@@ -291,23 +296,42 @@
         height: 40px;
     }
 
-    #map-coords {
-        bottom: auto;
+    /* Label, legend and world toggle in one column under the map: a label
+       that wraps pushes the rest down instead of being covered, and the
+       toggle keeps off the map (a phone's square dialog has no free corner) */
+    #map-dialog .map-footer {
+        position: absolute;
         top: calc(100% + 24px);
-        font-size: 0.8rem;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 1002;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        width: max-content;
+        max-width: calc(100vw - 16px);
+    }
+
+    #map-coords,
+    .map-legend,
+    .map-world-toggle {
+        position: static;
+        transform: none;
+        max-width: 100%;
     }
 
     .map-legend {
-        bottom: auto;
-        top: calc(100% + 56px);
-        transform: translateX(-50%);
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 2px 10px;
     }
 
     /* Above the map like the shop pill, which hides it */
     #map-title {
         top: auto;
         bottom: calc(100% + 24px);
-        max-width: calc(100% - 88px);
+        max-width: calc(100% - 100px);
     }
 
     /* Navigation dialog mobile responsive */
