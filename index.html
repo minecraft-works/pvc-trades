@@ -86,14 +86,17 @@
         <div id="map-container"></div>
         <div id="map-shop-info" class="map-shop-info hidden"></div>
         <p id="map-title"></p>
-        <button id="map-world-toggle" type="button" class="map-world-toggle hidden"></button>
         <button id="close-map" aria-label="Close">&times;</button>
-        <ul id="map-coords"></ul>
-        <ul class="map-legend" aria-label="Shop dot colours">
-            <li><span class="map-legend-dot map-legend-dot--good"></span>Below market</li>
-            <li><span class="map-legend-dot map-legend-dot--bad"></span>Above market</li>
-            <li><span class="map-legend-dot"></span>Not judged</li>
-        </ul>
+        <!-- Each placed on the map on a desktop; stacked under the map on a phone -->
+        <div class="map-footer">
+            <ul id="map-coords"></ul>
+            <ul class="map-legend" aria-label="Shop dot colours">
+                <li><span class="map-legend-dot map-legend-dot--good"></span>Below market</li>
+                <li><span class="map-legend-dot map-legend-dot--bad"></span>Above market</li>
+                <li><span class="map-legend-dot"></span>Not judged</li>
+            </ul>
+            <button id="map-world-toggle" type="button" class="map-world-toggle hidden"></button>
+        </div>
     </dialog>
 
     <dialog id="nav-dialog">

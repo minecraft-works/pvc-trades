@@ -60,6 +60,12 @@
     color: #fff;
 }
 
+/* The label, legend and world toggle are each placed on the round map; a
+   phone stacks them under the map instead (mobile.css) */
+.map-footer {
+    display: contents;
+}
+
 /* Inside the round map, mirroring the shop pill, clear of the player markers on the rim.
    The title has the same look, at the top. */
 #map-coords,
