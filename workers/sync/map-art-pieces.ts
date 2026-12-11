@@ -11,6 +11,7 @@
 
 import { type MapArtPiece, mapArtPieceKeyText } from '../../src/sync/sync-protocol.js';
 import type { D1Database, D1PreparedStatement } from '../history/d1.js';
+import { placeStatements, tidyPlaces } from './map-art-places.js';
 
 /** Most pending pieces kept; the newest stay */
 const MAX_PENDING_PIECES = 200;
@@ -101,6 +102,9 @@ export async function storeMapArtPiece(database: D1Database, submission: PieceSu
         ]),
         ...(trusted.size > 0 ? [promotePieces(database, trusted)] : []),
         database.prepare('DELETE FROM map_piece_cell WHERE key NOT IN (SELECT key FROM map_piece)'),
+        // Its top-left frame is a place it hangs
+        ...placeStatements(database, [{ key, ...seen }], { by, isTrusted, now }),
+        ...tidyPlaces(database, trusted, now),
     ]);
     return { status: isTrusted ? 'published' : 'pending' };
 }

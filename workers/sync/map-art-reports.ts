@@ -14,6 +14,7 @@
 import { inflateMapPicture, isMapPicture, mapPictureHash } from '../../src/map-art/map-colors.js';
 import { isBundleType, type MapArtLink, mapArtLink, type MapArtReport } from '../../src/sync/sync-protocol.js';
 import type { D1Database, D1PreparedStatement } from '../history/d1.js';
+import { placeStatements, tidyPlaces } from './map-art-places.js';
 
 /** Most pending pictures kept; the newest stay */
 const MAX_PENDING_PICTURES = 500;
@@ -202,12 +203,16 @@ export async function storeMapArt(database: D1Database, submission: MapArtSubmis
     // A picture sent without its own name is called what the filled map it is sold as is called
     const linkedName = link?.type === 'FILLED_MAP' ? link.name : '';
     const picture = { by, now, isTrusted, hash: await mapPictureHash(indices), name: report.name || linkedName, seen: report.seen, mapId: report.map.id };
+    // Only an item frame is a place others can see it too
+    const places = report.seen?.kind === 'frame' ? [{ key: picture.hash, ...report.seen }] : [];
     await database.batch([
         database.prepare('INSERT INTO map_picture (hash, colors, first_seen) VALUES (?1, ?2, ?3) ON CONFLICT (hash) DO NOTHING')
             .bind(picture.hash, report.map.colors, now),
         ...addToGallery(database, picture),
         ...linkStatements(database, { ...picture, link }),
+        ...placeStatements(database, places, { by, isTrusted, now }),
         ...(trusted.size > 0 ? [...promote(database, trusted), ...tidy(database)] : []),
+        ...tidyPlaces(database, trusted, now),
     ]);
     return isTrusted ? 'published' : 'pending';
 }
