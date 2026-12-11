@@ -33,6 +33,16 @@ describe('getBulkItem', () => {
     });
 });
 
+/**
+ * The key of an Inactivity Ticket stack
+ * @param name - Its name
+ * @param line - Its lore
+ * @returns The sold stack's key
+ */
+function ticketKey(name: string, line: string): string | undefined {
+    return getSoldStack({ name, type: 'PAPER', amount: 64, lore: [line], enchant: { 'minecraft:efficiency': 1 } })?.key;
+}
+
 describe('getSoldStack', () => {
     test('a plain item, its block and an unnamed shulker box of it are one item in base units', () => {
         const plain = getSoldStack({ type: 'DIAMOND', name: '', amount: 5 });
@@ -66,6 +76,11 @@ describe('getSoldStack', () => {
     test('the same enchantments in another order are the same stack', () => {
         expect(getSoldStack({ type: 'BOW', name: '', amount: 1, enchant: { power: 5, mending: 1 } })?.key)
             .toBe(getSoldStack({ type: 'BOW', name: '', amount: 1, enchant: { mending: 1, power: 5 } })?.key);
+    });
+
+    test('colour codes in the name or lore leave the stack the same: the mapper drops them, the shops keep them', () => {
+        expect(ticketKey('§bInactivity Ticket', 'every §6§o30 Minutes §5§oof AFK time.')).toBe(ticketKey('Inactivity Ticket', 'every 30 Minutes of AFK time.'));
+        expect(ticketKey('Inactivity Ticket', 'every 30 Minutes of AFK time.')).not.toBe(ticketKey('Inactivity Ticket', 'every 4 Hours of AFK time.'));
     });
 });
 

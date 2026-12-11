@@ -15,6 +15,7 @@
  */
 
 import { getMaxStackSize } from '../chest-space.js';
+import { withoutFormatCodes } from '../item-facts.js';
 import type { Item, Trade } from '../types.js';
 import { getItemLabel, getValuationName, isFilledShulker, isShulkerContentLine, parseShulkerContents, toBaseUnit } from '../valuation/item-identity.js';
 
@@ -137,7 +138,9 @@ function isPlainBox(item: Readonly<Item>): boolean {
 }
 
 /**
- * A stack that is only itself: type, name, enchantments (in any order) and lore
+ * A stack that is only itself: type, name, enchantments (in any order) and
+ * lore, the name and lore without colour codes (the mapper's admin shops
+ * lack them, the players' shops keep them: still the same item)
  * @param item - Item stack that is not plain
  * @returns The sold stack, or undefined when it cannot be priced (named bundles)
  */
@@ -145,7 +148,8 @@ function exactStack(item: Readonly<Item>): SoldStack | undefined {
     const name = getValuationName(item);
     if (name === undefined || item.amount <= 0) { return undefined; }
     const enchant = Object.entries(item.enchant ?? {}).toSorted(([a], [b]) => a.localeCompare(b));
-    const stack = `stack:${JSON.stringify([normalizeType(item.type), item.name.trim(), enchant, item.lore ?? []])}`;
+    const lore = (item.lore ?? []).map(line => withoutFormatCodes(line));
+    const stack = `stack:${JSON.stringify([normalizeType(item.type), withoutFormatCodes(item.name).trim(), enchant, lore])}`;
     return { name, stack, key: stack, units: item.amount };
 }
 

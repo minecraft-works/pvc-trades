@@ -29,6 +29,20 @@ const CHUNK_PATTERN: Readonly<RegExp> = /protects?\s+an\s+entire\s+(?:world\s+)?
 const NETHER_ONLY_PATTERN: Readonly<RegExp> = /does\s+not\s+work\s+in\s+the\s+overworld/i;
 
 /**
+ * Text without Minecraft colour and style codes (`§6`, `§o`): sources differ in
+ * whether they keep them (the mapper drops them), while the item is the same
+ *
+ * @param text - Raw name or lore line
+ * @returns The text as the game shows it, uncoloured
+ *
+ * @example
+ * withoutFormatCodes('every §6§o30 Minutes §5§oof AFK time.') // 'every 30 Minutes of AFK time.'
+ */
+export function withoutFormatCodes(text: string): string {
+    return text.replaceAll(FORMAT_CODE, '');
+}
+
+/**
  * Lore line without Minecraft colour codes (`§6`) and the leading bullet
  *
  * @param line - Raw lore line
@@ -38,7 +52,7 @@ const NETHER_ONLY_PATTERN: Readonly<RegExp> = /does\s+not\s+work\s+in\s+the\s+ov
  * cleanLoreLine('§7• §6Will protect 32x32 blocks.') // 'Will protect 32x32 blocks.'
  */
 export function cleanLoreLine(line: string): string {
-    return line.replaceAll(FORMAT_CODE, '').replace(LEADING_BULLET, '').trim();
+    return withoutFormatCodes(line).replace(LEADING_BULLET, '').trim();
 }
 
 function getProtectedArea(text: string): string | undefined {
