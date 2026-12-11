@@ -71,7 +71,9 @@ from it.
 
 A picture in `gallery` whose hash is also in a shop's `items[].pictures` is
 for sale there; one that is a cell of a piece is part of that larger picture
-(the website's gallery shows the piece instead). Only published pictures are listed: those from the accounts
+(the website's gallery shows the piece instead). A piece all of whose maps are
+in a piece with more maps is a part of that one (a wall's column found before
+the whole wall): the website shows only the bigger. Only published pictures are listed: those from the accounts
 the site owner trusts ([ADR-048](adr/048-reported-shops.md)). A picture
 nobody reported or saw for 180 days is dropped, as is a place nobody reported
 for 180 days.

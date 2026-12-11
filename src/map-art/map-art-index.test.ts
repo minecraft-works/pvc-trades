@@ -137,6 +137,21 @@ describe('larger pictures', () => {
         expect(findPiece(index, [OTHER, undefined])).toBeUndefined();
     });
 
+    test('a piece that is part of a bigger one (a wall\'s column) is left out; of two with the same maps the newest stays', () => {
+        const D = 'f'.repeat(64);
+        const wall: MapArtIndex = {
+            ...index,
+            gallery: [],
+            pieces: [
+                { key: '1'.repeat(64), name: 'Column', places: [], at: 30, width: 1, height: 2, cells: [[HASH, 0], [CHESS, 0]] },
+                { key: '2'.repeat(64), name: 'Wall', places: [], at: 20, width: 2, height: 2, cells: [[HASH, 0], [OTHER, 0], [CHESS, 0], [D, 0]] },
+                { key: '3'.repeat(64), name: 'Wall again', places: [], at: 10, width: 2, height: 2, cells: [[OTHER, 0], [HASH, 0], [D, 0], [CHESS, 0]] },
+            ],
+        };
+
+        expect(buildGallery(wall, []).map(picture => picture.name)).toEqual(['Wall']);
+    });
+
     test('refuses a piece whose cells don\'t fill its grid', () => {
         expect(v.safeParse(MapArtIndexSchema, { ...index, pieces: [{ ...index.pieces[0], width: 3 }] }).success).toBe(false);
     });
