@@ -6,10 +6,14 @@
  * screenshots.
  */
 
+import { createHash } from 'node:crypto';
+import { deflateRawSync } from 'node:zlib';
+
 import { devices, type Locator, type Page } from '@playwright/test';
 
 import { encodeShare } from '../src/cart/share-codec';
 import { mockShopData, waitForTrades } from './helpers/app';
+import { HISTORY_MAP_ART_ROUTE_PATTERN } from './helpers/endpoints';
 import { NAMED_SHULKER_FLIP_DATA } from './helpers/flip-mocks';
 import { expect, test } from './helpers/global-setup';
 import { setupMockRoutes, showAllTrades, VIEWPORT } from './helpers/layout-fixtures';
@@ -53,6 +57,23 @@ const MAP_ART: DialogOpener = {
         await page.reload();
         await waitForTrades(page);
         await page.locator('#open-map-art:enabled').click();
+    },
+};
+
+/** A small Map Art card's details: one picture, seen in a frame, at small size */
+const MAP_ART_DETAILS: DialogOpener = {
+    name: 'Map Art details',
+    selector: '#map-art-dialog',
+    open: async (page) => {
+        const indices = new Uint8Array(16_384).fill(29 * 4 + 1);
+        const hash = createHash('sha256').update(indices).digest('hex');
+        const index = { v: 1, shops: [], pieces: [], gallery: [{ hash, name: 'Chess', places: [{ x: 1, y: 64, z: 1, world: 'overworld', at: 0 }], at: 0 }] };
+        await page.route(HISTORY_MAP_ART_ROUTE_PATTERN, route => route.fulfill(route.request().url().endsWith('/map-art')
+            ? { headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: JSON.stringify(index) }
+            : { headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/octet-stream', body: deflateRawSync(indices) }));
+        await page.evaluate(() => { localStorage.setItem('shop-trades-map-art-size', 'small'); });
+        await MAP_ART.open(page);
+        await page.getByRole('button', { name: 'Details of Chess' }).click();
     },
 };
 
@@ -265,6 +286,7 @@ const ALL_DIALOGS: readonly DialogOpener[] = [
     FLIPS,
     RATES,
     MAP_ART,
+    MAP_ART_DETAILS,
     WATCHLIST,
     bulkBuy('Golden carrot'),
     {
