@@ -5,6 +5,9 @@
  * every picture it names must be in the history database already. Known by
  * the SHA-256 of its layout, whoever sends it. Published from trusted
  * accounts; anyone else's waits as pending and can't change a published piece.
+ * A piece laid out by hand on the website (`by_hand`) owns its maps while it
+ * is shown: a mod's report keeps its name, and a mod's other layout with any
+ * of its maps isn't published (its frame becomes a place of the hand-made one).
  *
  * @module workers/sync/map-art-pieces
  */
@@ -60,6 +63,33 @@ async function missingPictures(database: D1Database, hashes: readonly string[]):
 }
 
 /**
+ * The shown piece laid out by hand that has any of these maps, other than this one
+ * @param database - Database
+ * @param key - The piece reported
+ * @param hashes - Its pictures
+ * @returns Its key, or undefined
+ */
+async function handMadeOwner(database: D1Database, key: string, hashes: readonly string[]): Promise<string | undefined> {
+    const { results } = await database.prepare(`SELECT p.key FROM map_piece_cell c JOIN map_piece p ON p.key = c.key
+        WHERE p.by_hand = 1 AND p.pending = 0 AND p.key <> ?1 AND c.hash IN (SELECT value FROM json_each(?2))
+        ORDER BY p.reported_at DESC LIMIT 1`).bind(key, JSON.stringify(hashes)).all();
+    const owner = results[0]?.['key'];
+    return typeof owner === 'string' ? owner : undefined;
+}
+
+/**
+ * Take every other shown piece with any of these maps off the website: a layout saved by hand replaces them
+ * @param database - Database
+ * @param key - The piece saved by hand
+ * @param hashes - Its pictures
+ * @returns Statement
+ */
+function replaceOverlapping(database: D1Database, key: string, hashes: readonly string[]): D1PreparedStatement {
+    return database.prepare(`UPDATE map_piece SET pending = 2 WHERE pending = 0 AND key <> ?1
+        AND key IN (SELECT key FROM map_piece_cell WHERE hash IN (SELECT value FROM json_each(?2)))`).bind(key, JSON.stringify(hashes));
+}
+
+/**
  * Publish the pending pieces of trusted accounts
  * @param database - Database
  * @param trusted - Trusted accounts
@@ -85,18 +115,21 @@ function upsertPiece(database: D1Database, submission: PieceSubmission, context:
     const { by, piece, now } = submission;
     const cells = JSON.stringify(piece.cells.map(cell => cell && [cell.hash, cell.rotation]));
     const place = piece.seen ?? { world: '', x: 0, y: 0, z: 0 };
-    const revives = submission.byHand === true ? '' : 'map_piece.pending <> 2 AND';
-    return database.prepare(`INSERT INTO map_piece (key, width, height, cells, name, world, x, y, z, account, reported_at, pending)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+    const byHand = submission.byHand === true;
+    const revives = byHand ? '' : 'map_piece.pending <> 2 AND';
+    // A mod's report of a layout made by hand only adds where it hangs: the name and account stay
+    return database.prepare(`INSERT INTO map_piece (key, width, height, cells, name, world, x, y, z, account, reported_at, pending, by_hand)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
         ON CONFLICT (key) DO UPDATE SET
-            name = CASE WHEN excluded.name <> '' THEN excluded.name ELSE map_piece.name END,
+            name = CASE WHEN excluded.name <> '' AND (excluded.by_hand = 1 OR map_piece.by_hand = 0) THEN excluded.name ELSE map_piece.name END,
             world = CASE WHEN excluded.world <> '' THEN excluded.world ELSE map_piece.world END,
             x = CASE WHEN excluded.world <> '' THEN excluded.x ELSE map_piece.x END,
             y = CASE WHEN excluded.world <> '' THEN excluded.y ELSE map_piece.y END,
             z = CASE WHEN excluded.world <> '' THEN excluded.z ELSE map_piece.z END,
-            account = excluded.account, reported_at = excluded.reported_at, pending = excluded.pending
+            account = CASE WHEN excluded.by_hand = 1 OR map_piece.by_hand = 0 THEN excluded.account ELSE map_piece.account END,
+            reported_at = excluded.reported_at, pending = excluded.pending, by_hand = max(map_piece.by_hand, excluded.by_hand)
         WHERE ${revives} (excluded.pending = 0 OR map_piece.pending = 1)`)
-        .bind(context.key, piece.width, piece.height, cells, piece.name, place.world, place.x, place.y, place.z, by, now, context.isTrusted ? 0 : 1);
+        .bind(context.key, piece.width, piece.height, cells, piece.name, place.world, place.x, place.y, place.z, by, now, context.isTrusted ? 0 : 1, byHand ? 1 : 0);
 }
 
 /**
@@ -113,8 +146,16 @@ export async function storeMapArtPiece(database: D1Database, submission: PieceSu
     const key = await pieceKey(piece);
     const isTrusted = trusted.has(by);
     const { seen } = piece;
+    const byHand = submission.byHand === true;
+    const owner = byHand ? undefined : await handMadeOwner(database, key, hashes);
+    if (owner !== undefined) {
+        // Its maps are in a picture laid out by hand: not shown, but the frame is a place of that picture
+        if (seen) { await database.batch(placeStatements(database, [{ key: owner, ...seen }], { by, isTrusted, now })); }
+        return { status: isTrusted ? 'published' : 'pending' };
+    }
     const upsert = upsertPiece(database, submission, { key, isTrusted });
     await database.batch([
+        ...(byHand ? [replaceOverlapping(database, key, hashes)] : []),
         upsert,
         database.prepare('INSERT OR IGNORE INTO map_piece_cell (key, hash) SELECT ?1, value FROM json_each(?2)').bind(key, JSON.stringify(hashes)),
         ...(isTrusted ? [] : [

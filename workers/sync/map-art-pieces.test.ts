@@ -176,3 +176,42 @@ describe('larger pictures arranged by hand', () => {
         expect(await index()).toMatchObject({ pieces: [{ key: PIECE_KEY }] });
     });
 });
+
+/** The mod's other guess at the same maps: side by side, seen in another frame */
+const GUESS = { name: 'Guess', seen: { x: 400, y: 70, z: 400, world: 'overworld' }, width: 2, height: 1, cells: (PIECE['cells'] as unknown[]).slice(0, 2) };
+
+describe('a mod never undoes a layout made by hand', () => {
+    test('a layout saved by hand replaces the mod\'s guesses at its maps', async () => {
+        const module_ = await moduleToken();
+        await post('/map-art', module_, SUNSET);
+        await post('/map-art', module_, CHESS);
+        await post('/map-art/piece', module_, GUESS);
+
+        await post('/map-art/piece', await browserToken(true), { ...ARRANGED, name: 'By hand' });
+
+        expect(await index()).toMatchObject({ pieces: [{ key: PIECE_KEY, name: 'By hand' }] });
+    });
+
+    test('the mod\'s report of the same layout keeps the name given by hand, and adds where it hangs', async () => {
+        const module_ = await moduleToken();
+        await post('/map-art', module_, SUNSET);
+        await post('/map-art', module_, CHESS);
+        await post('/map-art/piece', await browserToken(true), { ...ARRANGED, name: 'By hand' });
+
+        await post('/map-art/piece', module_, PIECE);
+
+        expect(await index()).toMatchObject({ pieces: [{ key: PIECE_KEY, name: 'By hand', places: [PIECE['seen']] }] });
+    });
+
+    test('the mod\'s other layout with its maps isn\'t shown: its frame becomes a place of the one made by hand', async () => {
+        const module_ = await moduleToken();
+        await post('/map-art', module_, SUNSET);
+        await post('/map-art', module_, CHESS);
+        await post('/map-art/piece', await browserToken(true), { ...ARRANGED, name: 'By hand' });
+
+        expect(await statusOf(post('/map-art/piece', module_, GUESS))).toBe(204);
+
+        expect(await index()).toMatchObject({ pieces: [{ key: PIECE_KEY, name: 'By hand', places: [GUESS.seen] }] });
+        expect(stub.historyDatabase.rows('SELECT key FROM map_piece')).toHaveLength(1);
+    });
+});

@@ -15,6 +15,7 @@ import { configStore } from '../stores/config-store.js';
 import { DeviceCredentialsSchema, mapArtPieceKeyText } from '../sync/sync-protocol.js';
 import type { Cell } from './map-art-arrange-model.js';
 import { changeMapArtIndex } from './map-art-client.js';
+import type { MapArtIndex } from './map-art-index.js';
 
 /** A larger picture to save */
 export interface ArrangedPiece {
@@ -89,7 +90,9 @@ async function send(path: string, init: { readonly method: string; readonly body
 }
 
 /**
- * Save a larger picture arranged by hand, and show it on the page at once
+ * Save a larger picture arranged by hand, and show it on the page at once in
+ * place of every other larger picture with any of its maps (the Worker
+ * replaces those too)
  * @param historyUrl - The history Worker, whose loaded index gains it
  * @param piece - Its name, size and cells
  * @returns How it went
@@ -99,11 +102,13 @@ export async function savePiece(historyUrl: string, piece: ArrangedPiece): Promi
     if (outcome !== 'done') { return outcome; }
     const key = await pieceKey(piece);
     const at = Math.floor(Date.now() / 1000);
+    const maps = new Set(piece.cells.flatMap(cell => (cell ? [cell.hash] : [])));
+    const overlaps = (cells: MapArtIndex['pieces'][number]['cells']): boolean => cells.some(cell => (cell ? maps.has(cell[0]) : false));
     await changeMapArtIndex(historyUrl, index => ({
         ...index,
         pieces: [
             { key, at, name: piece.name, places: [], width: piece.width, height: piece.height, cells: piece.cells.map(cell => cell && [cell.hash, cell.rotation]) },
-            ...index.pieces.filter(entry => entry.key !== key),
+            ...index.pieces.filter(entry => entry.key !== key && !overlaps(entry.cells)),
         ],
     }));
     return 'done';

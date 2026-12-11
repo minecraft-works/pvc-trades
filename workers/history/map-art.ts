@@ -319,8 +319,9 @@ export async function deleteOldMapArt(database: D1Database, now: number): Promis
             .bind(nowMs - PUBLISHED_TTL_MS, nowMs - PENDING_TTL_MS),
         database.prepare(`DELETE FROM map_gallery WHERE reported_at < CASE pending WHEN 0 THEN ?1 ELSE ?2 END
             AND NOT ${seenLately('map_gallery.hash')}`).bind(nowMs - PUBLISHED_TTL_MS, nowMs - PENDING_TTL_MS),
+        // A shown piece laid out by hand stays while its maps do: nobody may report its frames
         database.prepare(`DELETE FROM map_piece WHERE reported_at < CASE pending WHEN 1 THEN ?2 ELSE ?1 END
-            AND NOT ${seenLately('map_piece.key')}`).bind(nowMs - PUBLISHED_TTL_MS, nowMs - PENDING_TTL_MS),
+            AND NOT (by_hand = 1 AND pending = 0) AND NOT ${seenLately('map_piece.key')}`).bind(nowMs - PUBLISHED_TTL_MS, nowMs - PENDING_TTL_MS),
         database.prepare('DELETE FROM map_piece_cell WHERE key NOT IN (SELECT key FROM map_piece)'),
         database.prepare('DELETE FROM map_place WHERE key NOT IN (SELECT hash FROM map_gallery) AND key NOT IN (SELECT key FROM map_piece)'),
         database.prepare(`DELETE FROM map_picture WHERE hash NOT IN (SELECT hash FROM map_art)

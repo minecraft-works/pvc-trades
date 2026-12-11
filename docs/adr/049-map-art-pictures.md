@@ -320,6 +320,14 @@ player fixes them on the Map Art page:
   A removed piece comes back only when laid out by hand again, never from a
   mod's report, so a wrong guess stays fixed. The page's loaded index
   changes at once; the edge-cached index follows within minutes.
+- **A layout made by hand owns its maps** while it is shown (migration 0010,
+  `map_piece.by_hand`): saving it takes every other shown piece with any of
+  its maps off the website (the mod's guesses, an older layout); a mod's
+  report of the same layout keeps the name and account given by hand and
+  only adds its frame as a place; a mod's other layout with any of its maps
+  is answered 204 but not stored, and its frame becomes a place of the
+  hand-made one. Retention keeps it while its maps are kept. The mod needs no
+  change: it keeps reporting what it sees.
 - **A combined picture keeps its trades**: shops, prices and the Deal % are
   the maps' own; the card lists every trade that sells any of its maps.
 
