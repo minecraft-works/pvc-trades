@@ -189,7 +189,32 @@ function readPieces(index: Readonly<MapArtIndex>): readonly (GalleryPicture & { 
  */
 export function findPiece(index: Readonly<MapArtIndex>, hashes: readonly (string | undefined)[]): (GalleryPicture & { readonly piece: MapArtPiece }) | undefined {
     const wanted = new Set(hashes);
-    return readPieces(index).find(({ piece }) => piece.cells.some(cell => cell !== undefined && wanted.has(cell.hash)));
+    return withoutParts(readPieces(index)).find(({ piece }) => piece.cells.some(cell => cell !== undefined && wanted.has(cell.hash)));
+}
+
+/**
+ * The maps of a piece
+ * @param piece - Its layout
+ * @returns Their hashes
+ */
+function mapsOf(piece: MapArtPiece): ReadonlySet<string> {
+    return new Set(piece.cells.flatMap(cell => (cell ? [cell.hash] : [])));
+}
+
+/**
+ * Leave out pieces that are part of a bigger one: all their maps are in a
+ * piece with more maps (a wall's column, found before the whole wall). Of
+ * pieces with the same maps, the newest stays
+ * @param pieces - The pieces, newest first
+ * @returns The ones to show
+ */
+function withoutParts<T extends { readonly piece: MapArtPiece }>(pieces: readonly T[]): readonly T[] {
+    const sets = pieces.map(({ piece }) => mapsOf(piece));
+    return pieces.filter((_entry, index) => {
+        const own = sets[index] ?? new Set<string>();
+        return !sets.some((other, at) => at !== index && [...own].every(hash => other.has(hash))
+            && (other.size > own.size || at < index));
+    });
 }
 
 /**
@@ -219,7 +244,7 @@ export function buildGallery(index: Readonly<MapArtIndex>, trades: readonly Trad
             if (hash !== undefined) { sales.set(hash, [...(sales.get(hash) ?? []), trade]); }
         }
     }
-    const pieces = readPieces(index).map(entry => ({
+    const pieces = withoutParts(readPieces(index)).map(entry => ({
         ...entry,
         sales: salesOf(sales, entry.piece.cells.flatMap(cell => (cell ? [cell.hash] : []))),
     }));
