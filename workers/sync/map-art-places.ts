@@ -12,6 +12,7 @@
 
 import { type MapArtSeen, SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
 import type { D1Database, D1PreparedStatement } from '../history/d1.js';
+import { trimPlaces } from '../history/map-place-trim.js';
 
 /** Most pending places kept; the newest stay */
 const MAX_PENDING_PLACES = 1000;
@@ -76,22 +77,22 @@ export function placeStatements(database: D1Database, places: readonly MapPlace[
 }
 
 /**
- * Publish the pending places of trusted accounts, keep each key's newest
- * published places, and drop pending ones past their time or count
+ * Publish the pending places of trusted accounts, keep the newest published
+ * places of the keys just reported, and drop pending ones past their time or count
  * @param database - Database
  * @param trusted - Trusted accounts
- * @param now - Current time (ms since the epoch)
+ * @param context - The time and the keys just reported
+ * @param context.now - Current time (ms since the epoch)
+ * @param context.keys - The pictures' hashes and pieces' keys this report touched
  * @returns Statements
  */
-export function tidyPlaces(database: D1Database, trusted: ReadonlySet<string>, now: number): D1PreparedStatement[] {
+export function tidyPlaces(database: D1Database, trusted: ReadonlySet<string>, context: { readonly now: number; readonly keys: readonly string[] }): D1PreparedStatement[] {
+    const { now, keys } = context;
     return [
         ...(trusted.size > 0
             ? [database.prepare('UPDATE map_place SET pending = 0 WHERE pending = 1 AND account IN (SELECT value FROM json_each(?1))').bind(JSON.stringify([...trusted]))]
             : []),
-        database.prepare(`DELETE FROM map_place WHERE pending = 0 AND (SELECT count(*) FROM map_place n
-            WHERE n.key = map_place.key AND n.pending = 0
-            AND (n.reported_at > map_place.reported_at OR (n.reported_at = map_place.reported_at AND n.rowid > map_place.rowid))) >= ?1`)
-            .bind(SYNC_LIMITS.MAX_PLACES_PER_PICTURE),
+        ...(keys.length > 0 ? [trimPlaces(database, SYNC_LIMITS.MAX_PLACES_PER_PICTURE, keys)] : []),
         database.prepare('DELETE FROM map_place WHERE pending = 1 AND reported_at <= ?1').bind(now - PENDING_TTL_MS),
         database.prepare('DELETE FROM map_place WHERE pending = 1 AND rowid NOT IN (SELECT rowid FROM map_place WHERE pending = 1 ORDER BY reported_at DESC LIMIT ?1)')
             .bind(MAX_PENDING_PLACES),
@@ -112,6 +113,6 @@ export async function storeMapArtSeen(database: D1Database, submission: SeenSubm
         ...seen.pictures.map(({ hash, seen: place }) => ({ key: hash, ...place })),
         ...seen.pieces.map(({ key, seen: place }) => ({ key, ...place })),
     ];
-    await database.batch([...placeStatements(database, places, { by, isTrusted, now }), ...tidyPlaces(database, trusted, now)]);
+    await database.batch([...placeStatements(database, places, { by, isTrusted, now }), ...tidyPlaces(database, trusted, { now, keys: places.map(place => place.key) })]);
     return isTrusted ? 'published' : 'pending';
 }

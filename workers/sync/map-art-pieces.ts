@@ -167,7 +167,7 @@ export async function storeMapArtPiece(database: D1Database, submission: PieceSu
         database.prepare('DELETE FROM map_piece_cell WHERE key NOT IN (SELECT key FROM map_piece)'),
         // Its top-left frame is a place it hangs; a layout arranged by hand may have none
         ...placeStatements(database, seen ? [{ key, ...seen }] : [], { by, isTrusted, now }),
-        ...tidyPlaces(database, trusted, now),
+        ...tidyPlaces(database, trusted, { now, keys: seen ? [key] : [] }),
     ]);
     return { status: isTrusted ? 'published' : 'pending' };
 }

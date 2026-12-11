@@ -212,7 +212,7 @@ export async function storeMapArt(database: D1Database, submission: MapArtSubmis
         ...linkStatements(database, { ...picture, link }),
         ...placeStatements(database, places, { by, isTrusted, now }),
         ...(trusted.size > 0 ? [...promote(database, trusted), ...tidy(database)] : []),
-        ...tidyPlaces(database, trusted, now),
+        ...tidyPlaces(database, trusted, { now, keys: places.map(place => place.key) }),
     ]);
     return isTrusted ? 'published' : 'pending';
 }
