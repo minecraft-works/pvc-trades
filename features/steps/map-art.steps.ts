@@ -106,6 +106,16 @@ function card(page: Page, name: string): Locator {
     return page.locator(`${PAGE} .map-art-card`).filter({ has: page.locator('.map-art-card-title', { hasText: name }) });
 }
 
+/**
+ * The places a card shows: the coordinates of its "Seen at" rows that are visible
+ * @param page - Page
+ * @param name - The picture's name
+ * @returns Locator
+ */
+function placeRows(page: Page, name: string): Locator {
+    return card(page, name).locator('.map-art-card-section').first().locator('li .map-art-row-text').filter({ visible: true });
+}
+
 function row(page: Page, name: string): Locator {
     return page.locator('.trade-row').filter({ has: page.locator('.result-name', { hasText: name }) });
 }
@@ -216,7 +226,7 @@ Then('the page lists only {string}', async ({ page }, name: string) => {
 });
 
 Then('{string} is seen at {string} and {string}', async ({ page }, name: string, first: string, second: string) => {
-    await expect(card(page, name).locator('.map-art-places .map-art-place-where')).toHaveText([first, second]);
+    await expect(placeRows(page, name)).toHaveText([first, second]);
 });
 
 Then('{string} is for sale at {string}', async ({ page }, name: string, shop: string) => {
@@ -264,7 +274,7 @@ Then('the map shows {string} in the Nether', async ({ page }, name: string) => {
 
 Then('the page shows the wall as one picture of {int} × {int} maps', async ({ page }, width: number, height: number) => {
     const wall = card(page, 'Wall');
-    await expect(wall.locator('.map-art-muted').first()).toHaveText(new RegExp(`^${String(width)} × ${String(height)} maps · `, 'u'));
+    await expect(wall.locator('.map-art-card-meta')).toHaveText(new RegExp(`^${String(width)} × ${String(height)} maps · `, 'u'));
     await expect(wall.locator('canvas')).toHaveAttribute('width', String(width * 128));
     await expect(wall.locator('canvas')).toHaveAttribute('height', String(height * 128));
 });
@@ -275,4 +285,22 @@ Then('the right map is drawn upside down', async ({ page }) => {
     // The left map's top is sky; the right one, turned half round, shows its sea at the top
     await expect.poll(() => pixel(0)).toEqual(SKY);
     await expect.poll(() => pixel(128)).toEqual([55, 55, 220, 255]);
+});
+Given('players saw {string} in {int} item frames', async ({ page }, name: string, count: number) => {
+    const places = Array.from({ length: count }, (_unused, index) => ({ x: (index + 1) * 100, y: 64, z: 0, world: 'overworld' }));
+    await mockMapArt(page, [], [{ picture: plain(29 * 4 + 1), name, places }]);
+});
+
+Then('{string} shows {int} places and {string}', async ({ page }, name: string, count: number, more: string) => {
+    await expect(placeRows(page, name)).toHaveCount(count);
+    await expect(card(page, name).getByRole('button', { name: more })).toHaveAttribute('aria-expanded', 'false');
+});
+
+When('I show more places of {string}', async ({ page }, name: string) => {
+    await card(page, name).getByRole('button', { name: /^Show \d+ more$/u }).click();
+});
+
+Then('{string} shows all {int} places, newest first', async ({ page }, name: string, count: number) => {
+    await expect(placeRows(page, name)).toHaveText(Array.from({ length: count }, (_unused, index) => `${String((index + 1) * 100)}, 64, 0`));
+    await expect(card(page, name).getByRole('button', { name: 'Show fewer' })).toHaveAttribute('aria-expanded', 'true');
 });

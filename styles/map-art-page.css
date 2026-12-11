@@ -87,12 +87,13 @@ html:has(#map-art-page:not([hidden])) {
     border-radius: var(--border-radius-lg);
 }
 
-/* The picture fills a square at the game's pixels, a wall keeps its shape inside it */
+/* The picture fills a square at the game's pixels, a wall keeps its shape inside it;
+   its inset is the text's, so picture and text share one edge */
 .map-art-card-picture {
     display: grid;
     place-items: center;
     aspect-ratio: 1;
-    padding: var(--spacing-sm);
+    padding: var(--spacing-md);
     background: color-mix(in srgb, var(--color-border) 40%, transparent);
 }
 
@@ -117,8 +118,7 @@ html:has(#map-art-page:not([hidden])) {
 .map-art-card-text {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: var(--spacing-sm) var(--spacing-md) var(--spacing-md);
+    padding: 12px var(--spacing-md) var(--spacing-md);
 }
 
 .map-art-card-title {
@@ -128,40 +128,47 @@ html:has(#map-art-page:not([hidden])) {
     overflow-wrap: anywhere;
 }
 
-.map-art-card-heading {
-    margin: var(--spacing-sm) 0 0;
-    color: var(--color-text-muted);
-    font-size: 0.75rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-}
-
-.map-art-muted,
+.map-art-card-meta,
 .map-art-card-none {
-    margin: 0;
+    margin: 2px 0 0;
     color: var(--color-text-muted);
     font-size: 0.8rem;
 }
 
-.map-art-places,
-.map-art-sales {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+/* Seen at, For sale: each under a hairline, its heading over its rows */
+.map-art-card-section {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
+}
+
+.map-art-card-heading {
+    margin: 0 0 4px;
+    color: var(--color-text-muted);
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.map-art-rows {
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
-/* A place or a shop: a text button that shows it on the map */
-.map-art-place {
-    display: inline-flex;
-    gap: 6px;
+/* A row's three columns, the same in every row: icon, text, and an aside
+   (a day, out of stock) on the right edge. Its hover background reaches past
+   the text's edge, so the icons stay on the heading's edge */
+.map-art-row-button {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    column-gap: 8px;
     align-items: center;
+    width: calc(100% + 12px);
     min-height: var(--dialog-control-small);
-    padding: 0 6px;
-    margin-left: -6px;
+    margin-inline: -6px;
+    padding: 2px 6px;
     border: none;
     border-radius: 6px;
     background: none;
@@ -171,48 +178,70 @@ html:has(#map-art-page:not([hidden])) {
     cursor: pointer;
 }
 
-.map-art-place:hover {
+.map-art-row-button:hover {
     background: var(--color-bg-tertiary);
 }
 
-.map-art-place .icon {
-    flex: none;
+.map-art-row-button .icon {
+    justify-self: center;
     color: var(--color-text-muted);
 }
 
-.map-art-place-where {
+/* Coordinates line up digit for digit */
+.map-art-row-text {
     overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
 }
 
+.map-art-row-aside {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.map-art-more {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+.map-art-more .icon {
+    transition: transform 0.15s;
+}
+
+.map-art-more[aria-expanded="true"] .icon {
+    transform: rotate(180deg);
+}
+
+/* A sale: the trade line over its shop, + Cart on the right edge where the
+   days are; the line starts where the rows' text does */
 .map-art-sale {
-    display: flex;
-    gap: var(--spacing-sm);
+    display: grid;
+    grid-template-areas: "line add" "shop add";
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
     align-items: center;
-    padding: 4px 0;
+    padding: 6px 0;
 }
 
 .map-art-sale + .map-art-sale {
-    border-top: 1px solid var(--color-border);
-}
-
-.map-art-sale-main {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-width: 0;
+    border-top: 1px solid color-mix(in srgb, var(--color-border) 50%, transparent);
 }
 
 .map-art-sale-line {
+    grid-area: line;
+    padding-left: 24px;
     overflow-wrap: anywhere;
 }
 
 .map-art-shop {
+    grid-area: shop;
     color: var(--color-text-muted);
     font-size: 0.8rem;
 }
 
 .map-art-add {
-    flex: none;
+    grid-area: add;
 }
 
 .map-art-empty {
