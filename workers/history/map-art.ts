@@ -23,6 +23,16 @@ const PICTURE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 
 const DAY_MS = 86_400_000;
 
+/**
+ * A time as the index gives it: the day only, so the public index doesn't say
+ * to the second when a player stood at a frame (the database keeps the time)
+ * @param ms - Time (ms since the epoch)
+ * @returns The start of its UTC day, unix seconds
+ */
+function toDay(ms: number): number {
+    return Math.floor(ms / DAY_MS) * (DAY_MS / 1000);
+}
+
 /** A published picture nobody reported for this long is dropped (the shop may have sold out or gone) */
 const PUBLISHED_TTL_MS = 180 * DAY_MS;
 
@@ -182,7 +192,7 @@ function toPlaces(rows: readonly Readonly<Record<string, unknown>>[]): ReadonlyM
     const places = rows.flatMap((row) => {
         const [x, y, z, at] = [numberOf(row, 'x'), numberOf(row, 'y'), numberOf(row, 'z'), numberOf(row, 'reported_at')];
         if (x === undefined || y === undefined || z === undefined || at === undefined) { return []; }
-        return [{ key: text(row, 'key'), place: { x, y, z, world: text(row, 'world'), at: Math.floor(at / 1000) } }];
+        return [{ key: text(row, 'key'), place: { x, y, z, world: text(row, 'world'), at: toDay(at) } }];
     });
     return new Map(runs(places, entry => entry.key).map(run => [run[0]?.key ?? '', run.map(entry => entry.place)]));
 }
@@ -204,7 +214,7 @@ function toGallery(rows: readonly Readonly<Record<string, unknown>>[], places: R
             name: text(row, 'name'),
             ...(world !== '' && { seen: { x, y, z, world } }),
             places: places.get(hash) ?? [],
-            at: Math.floor(at / 1000),
+            at: toDay(at),
         }];
     });
 }
@@ -227,7 +237,7 @@ function toPieces(rows: readonly Readonly<Record<string, unknown>>[], places: Re
         }
         if (!Array.isArray(cells) || cells.length !== width * height) { return []; }
         const key = text(row, 'key');
-        return [{ name: text(row, 'name'), seen: { x, y, z, world: text(row, 'world') }, places: places.get(key) ?? [], at: Math.floor(at / 1000), key, width, height, cells }];
+        return [{ name: text(row, 'name'), seen: { x, y, z, world: text(row, 'world') }, places: places.get(key) ?? [], at: toDay(at), key, width, height, cells }];
     });
 }
 

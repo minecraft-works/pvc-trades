@@ -321,12 +321,15 @@ in is kept (2026-12):
   place, 30 for a pending one; a picture or piece with a place reported within
   180 days stays.
 - **`GET /map-art`** adds `places` to `gallery[]` and `pieces[]` (newest first,
-  with `at`); `seen` stays for readers of before.
+  with `at`); `seen` stays for readers of before. Every `at` in the index is
+  the day only (the start of its UTC day): when a player stood at a frame is
+  nobody's business to the minute. The database keeps the exact time, for the
+  order and retention.
 - **The Map Art page** replaces the gallery dialog. The header's Map Art
   button opens a page at `#map-art` (Back returns to the trades, and the
   address opens it directly); it covers the trades, which stay as they were
   underneath (inert). A card per picture or piece: the picture large, its name,
-  size and age, **Seen at**: every place (a button that shows it on the map,
+  size and the day it was sent, **Seen at**: every place with the day it was last seen (a button that shows it on the map,
   titled with the picture's name; the last seen place when it has no frame
   place), and **For sale**: every trade that sells it, tradable first, with
   the shop (shown on the map) and + Cart. All / For sale filter it. It is lazy

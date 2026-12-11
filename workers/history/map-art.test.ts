@@ -12,6 +12,15 @@ const SITE = 'https://minecraft-works.github.io';
 const DAY_MS = 86_400_000;
 const NOW_MS = 1_800_000_000_000;
 
+/**
+ * A time as the index gives it
+ * @param ms - Time (ms since the epoch)
+ * @returns The start of its UTC day, unix seconds
+ */
+function day(ms: number): number {
+    return Math.floor(ms / DAY_MS) * 86_400;
+}
+
 let database: D1Stub;
 let env: { DB: D1Stub; ALLOWED_ORIGINS: string };
 
@@ -119,8 +128,8 @@ describe('GET /map-art', () => {
         const body: unknown = await response.json();
 
         expect(body).toMatchObject({ gallery: [
-            { hash: B, name: '', at: NOW_MS / 1000 },
-            { hash: A, name: 'Chess', seen: { x: 812, y: 70, z: -1204, world: 'overworld' }, at: (NOW_MS - 5000) / 1000 },
+            { hash: B, name: '', at: day(NOW_MS) },
+            { hash: A, name: 'Chess', seen: { x: 812, y: 70, z: -1204, world: 'overworld' }, at: day(NOW_MS - 5000) },
         ] });
         expect(v.safeParse(MapArtIndexSchema, body).success).toBe(true);
         expect(await statusOf(get(`/map-art/${A}`))).toBe(200);
@@ -199,7 +208,7 @@ test('the index lists the item frames each picture hangs in, newest first', asyn
     const body: unknown = await response.json();
 
     expect(body).toMatchObject({ gallery: [{ hash: A, places: [
-        { x: 3, y: 70, z: 1, world: 'the_nether', at: NOW_MS / 1000 },
-        { x: 10, y: 64, z: 0, world: 'overworld', at: (NOW_MS - DAY_MS) / 1000 },
+        { x: 3, y: 70, z: 1, world: 'the_nether', at: day(NOW_MS) },
+        { x: 10, y: 64, z: 0, world: 'overworld', at: day(NOW_MS - DAY_MS) },
     ] }] });
 });

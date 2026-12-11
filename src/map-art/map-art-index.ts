@@ -243,17 +243,23 @@ export function describePlace(place: MapArtPlace): string {
     return `${coordinates}${WORLD_SUFFIXES[getWorldId(place.world)] ?? ''}`;
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+const DAY_SECONDS = 86_400;
+
 /**
- * How long ago a picture was sent, roughly
- * @param at - When (unix seconds)
+ * The day of a time, as the page says it: the index gives the day only (its
+ * start, UTC), so the page never says more than the day
+ * @param at - A time in that day (unix seconds)
  * @param now - Current time (unix seconds)
- * @returns e.g. "just now", "5 minutes ago", "3 days ago"
+ * @returns "today", "yesterday", "9 Dec", or "9 Dec 2025" in another year
  */
-export function describeAge(at: number, now: number): string {
-    const minutes = Math.max(0, Math.floor((now - at) / 60));
-    const units: readonly (readonly [number, string])[] = [[60 * 24 * 30, 'month'], [60 * 24, 'day'], [60, 'hour'], [1, 'minute']];
-    const unit = units.find(([size]) => minutes >= size);
-    if (!unit) { return 'just now'; }
-    const count = Math.floor(minutes / unit[0]);
-    return `${String(count)} ${unit[1]}${count === 1 ? '' : 's'} ago`;
+export function describeDay(at: number, now: number): string {
+    const day = Math.floor(at / DAY_SECONDS);
+    const today = Math.floor(now / DAY_SECONDS);
+    if (day >= today) { return 'today'; }
+    if (day === today - 1) { return 'yesterday'; }
+    const date = new Date(day * DAY_SECONDS * 1000);
+    const year = date.getUTCFullYear() === new Date(now * 1000).getUTCFullYear() ? '' : ` ${String(date.getUTCFullYear())}`;
+    return `${String(date.getUTCDate())} ${MONTHS[date.getUTCMonth()] ?? ''}${year}`;
 }
