@@ -329,7 +329,7 @@ in is kept (2026-12):
   button opens a page at `#map-art` (Back returns to the trades, and the
   address opens it directly); it covers the trades, which stay as they were
   underneath (inert). A card per picture or piece: the picture large, its name,
-  size and the day it was sent, **Seen at**: every place with the day it was last seen (a button that shows it on the map,
+  size and the day it was sent, **Seen at**: its newest 3 places with the day each was last seen, the rest behind Show more (each a button that shows it on the map,
   titled with the picture's name; the last seen place when it has no frame
   place), and **For sale**: every trade that sells it, tradable first, with
   the shop (shown on the map) and + Cart. All / For sale filter it. It is lazy
