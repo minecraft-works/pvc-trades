@@ -531,8 +531,9 @@ what nobody reported for 180 days (`workers/history/map-art.ts`).
   (`map-art/map-art-page.ts` and `map-art-cards.ts`, loaded on demand; Back,
   ✕ or Esc returns, and the address opens it directly): a section over the
   trades, which stay as they were underneath (inert). A card per picture,
-  newest first: the picture large, its name, **Seen at** every item frame it
-  hangs in (each shows on the shop map, titled with its name: `openShop`'s
+  newest first: the picture large, its name, **Seen at** the item frames it
+  hangs in (the newest 3, the rest behind Show more; each shows on the shop
+  map, titled with its name: `openShop`'s
   optional title) and **For sale** every trade that sells it, with its shop
   and + Cart; hidden shops are left out. Pictures are drawn as they scroll
   into view. Maps seen side by side on a wall (`POST /map-art/piece`,
