@@ -304,3 +304,25 @@ Then('{string} shows all {int} places, newest first', async ({ page }, name: str
     await expect(placeRows(page, name)).toHaveText(Array.from({ length: count }, (_unused, index) => `${String((index + 1) * 100)}, 64, 0`));
     await expect(card(page, name).getByRole('button', { name: 'Show fewer' })).toHaveAttribute('aria-expanded', 'true');
 });
+When('I choose small cards', async ({ page }) => {
+    await page.locator(`${PAGE} [aria-label="Card size"] .dialog-segment`, { hasText: 'S' }).click();
+});
+
+Then('the cards are small and show no places', async ({ page }) => {
+    await expect(page.locator(`${PAGE} .map-art-page-body`)).toHaveAttribute('data-size', 'small');
+    await expect(page.locator(`${PAGE} [aria-label="Card size"] [aria-checked="true"]`)).toHaveText('S');
+    await expect(page.locator(`${PAGE} .map-art-card`)).toHaveCount(2);
+    const widths = await page.locator(`${PAGE} .map-art-card`).evaluateAll(cards => cards.map(card => card.getBoundingClientRect().width));
+    expect(Math.max(...widths)).toBeLessThan(250);
+    await expect(page.locator(`${PAGE} .map-art-card-details`).filter({ visible: true })).toHaveCount(0);
+});
+
+When('I open the small card {string}', async ({ page }, name: string) => {
+    await card(page, name).getByRole('button', { name: `Details of ${name}` }).click();
+    await expect(card(page, name).getByRole('button', { name: `Details of ${name}` })).toHaveAttribute('aria-expanded', 'true');
+});
+
+When('I open the Map Art page again', async ({ page }) => {
+    await page.reload();
+    await expect(page.locator(`${PAGE} .map-art-card`).first()).toBeVisible();
+});

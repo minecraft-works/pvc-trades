@@ -332,7 +332,10 @@ in is kept (2026-12):
   size and the day it was sent, **Seen at**: its newest 3 places with the day each was last seen, the rest behind Show more (each a button that shows it on the map,
   titled with the picture's name; the last seen place when it has no frame
   place), and **For sale**: every trade that sells it, tradable first, with
-  the shop (shown on the map) and + Cart. All / For sale filter it. It is lazy
+  the shop (shown on the map) and + Cart. All / For sale filter it, and S / M /
+  L set the card size (kept for next time): small cards show the picture and
+  name and open across their row when clicked, so many pictures fit on one
+  scrolling page (no paging). It is lazy
   like the gallery was (`map-art/map-art-page.ts`, opened by the history
   chunk), so the initial bundle only gains `openShop`'s optional title.
 

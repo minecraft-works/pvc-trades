@@ -64,6 +64,18 @@ Feature: Map art pictures
     Then "Chess" shows all 5 places, newest first
 
   @map-art
+  Scenario: Small cards fit more pictures, open their details on request, and stay small
+    Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
+    And the app is open
+    When I open the Map Art page
+    And I choose small cards
+    Then the cards are small and show no places
+    When I open the small card "Chess"
+    Then "Chess" is seen at "812, 70, −1204" and "13, 79, −96 in the Nether"
+    When I open the Map Art page again
+    Then the cards are small and show no places
+
+  @map-art
   Scenario: Maps seen side by side on a wall show as one larger picture
     Given players saw "Sunset" twice side by side on a wall, the right one upside down, and "Chess" on its own
     And the app is open
