@@ -194,7 +194,9 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   most). 409 `missing-pictures` lists the hashes the Worker doesn't have yet:
   send those and try again. On 429, wait a minute and go on. A piece a
   player removed or laid out again on the website stays as they left it: a
-  mod may send its pieces again whenever it likes.
+  mod may send its pieces again whenever it likes. A piece with any map of a
+  picture laid out by hand is answered as usual but not shown; its `seen`
+  becomes a place of that picture.
 - **Places** (where map art can be seen): the website lists up to 10 item
   frames per picture and per piece, newest first. Once a picture or piece is
   sent (published or pending), whenever the player sees it in an item frame
