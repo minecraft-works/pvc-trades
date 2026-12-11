@@ -13,7 +13,7 @@ import { icon } from '../rendering/icons.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import { describeTradeLine } from '../trade-line.js';
 import type { Trade } from '../types.js';
-import { describeAge, describePlace, type GalleryPicture, type MapArtPlace } from './map-art-index.js';
+import { describeDay, describePlace, type GalleryPicture, type MapArtPlace } from './map-art-index.js';
 import { pieceCanvas } from './map-art-view.js';
 import { MAP_SIZE } from './map-colors.js';
 
@@ -76,7 +76,7 @@ function placesTemplate(picture: GalleryPicture, context: CardContext): Template
         <ul class="map-art-places">${places.map((place) => {
         const where = describePlace(place);
         return html`<li><button type="button" class="map-art-place" title="Show ${where} on the map" @click=${() => { context.actions.showPlace(place, title); }}>
-            ${icon('pin')}<span class="map-art-place-where">${where}</span>${place.at === undefined ? nothing : html`<span class="map-art-muted">${describeAge(place.at, context.now)}</span>`}
+            ${icon('pin')}<span class="map-art-place-where">${where}</span>${place.at === undefined ? nothing : html`<span class="map-art-muted">seen ${describeDay(place.at, context.now)}</span>`}
         </button></li>`;
     })}</ul>`;
 }
@@ -113,7 +113,7 @@ function saleTemplate(trade: Trade, actions: CardActions): TemplateResult {
 function cardTemplate(picture: GalleryPicture, context: CardContext): TemplateResult {
     const title = pictureTitle(picture);
     const { piece } = picture;
-    const meta = [piece ? `${String(piece.width)} \u00D7 ${String(piece.height)} maps` : '', describeAge(picture.at, context.now)].filter(Boolean).join(' \u00B7 ');
+    const meta = [piece ? `${String(piece.width)} \u00D7 ${String(piece.height)} maps` : '', `sent ${describeDay(picture.at, context.now)}`].filter(Boolean).join(' \u00B7 ');
     const wide = piece !== undefined && piece.width > piece.height;
     const sales = picture.sales.length > 0
         ? html`<h3 class="map-art-card-heading">For sale</h3><ul class="map-art-sales">${picture.sales.map(trade => saleTemplate(trade, context.actions))}</ul>`

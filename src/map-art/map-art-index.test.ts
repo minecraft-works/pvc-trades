@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 
 import { createTrade } from '../test-fixtures.js';
 import type { Trade } from '../types.js';
-import { buildGallery, buildMapArtLookup, describeAge, describePlace, findMapArt, findPiece, type MapArtIndex, MapArtIndexSchema } from './map-art-index.js';
+import { buildGallery, buildMapArtLookup, describeDay, describePlace, findMapArt, findPiece, type MapArtIndex, MapArtIndexSchema } from './map-art-index.js';
 
 const HASH = 'a'.repeat(64);
 const OTHER = 'b'.repeat(64);
@@ -97,14 +97,17 @@ describe('the page\'s words', () => {
         expect(describePlace(place)).toBe(text);
     });
 
+    const NOW = Date.UTC(2026, 11, 11, 13, 30) / 1000;
+    const dayOf = (year: number, month: number, date: number): number => Date.UTC(year, month, date) / 1000;
+
     test.each([
-        [30, 'just now'],
-        [5 * 60, '5 minutes ago'],
-        [3600, '1 hour ago'],
-        [3 * 86_400, '3 days ago'],
-        [70 * 86_400, '2 months ago'],
-    ])('%i seconds is %s', (seconds, text) => {
-        expect(describeAge(1_000_000 - seconds, 1_000_000)).toBe(text);
+        [dayOf(2026, 11, 11), 'today'],
+        [dayOf(2026, 11, 10), 'yesterday'],
+        [dayOf(2026, 11, 9), '9 Dec'],
+        [dayOf(2026, 0, 1), '1 Jan'],
+        [dayOf(2025, 11, 31), '31 Dec 2025'],
+    ])('the day %i is %s', (at, text) => {
+        expect(describeDay(at, NOW)).toBe(text);
     });
 });
 
