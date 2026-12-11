@@ -414,7 +414,11 @@ export default tseslint.config(
             'src/map-art/map-art-marks.ts',
             'src/map-art/map-art-rows.ts',
             'src/map-art/map-art-page.ts',
-            'src/map-art/map-art-cards.ts'
+            'src/map-art/map-art-cards.ts',
+            // Arranging by hand: a dialog's state, the page's arrange mode, the requests with this browser's token
+            'src/map-art/map-art-arrange.ts',
+            'src/map-art/map-art-arrange-mode.ts',
+            'src/map-art/map-art-arrange-api.ts'
         ],
         rules: {
             'functional/immutable-data': 'off',

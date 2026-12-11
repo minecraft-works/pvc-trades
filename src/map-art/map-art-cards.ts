@@ -30,6 +30,12 @@ export interface CardActions {
     readonly isInCart: (trade: Trade) => boolean;
     /** Show a small card's details in a dialog over the page, so the grid stays as it is */
     readonly openDetails: (picture: GalleryPicture) => void;
+    /** Arrange mode: add a picture to the maps to arrange, or take it off */
+    readonly toggleSelect: (picture: GalleryPicture, button: HTMLButtonElement) => void;
+    /** Arrange mode: lay out a larger picture again */
+    readonly rearrange: (picture: GalleryPicture) => void;
+    /** Arrange mode: take a larger picture off the website (its button asks once more first) */
+    readonly removePiece: (picture: GalleryPicture, button: HTMLButtonElement) => void;
 }
 
 /** A card's picture and what it is drawn from */
@@ -178,12 +184,32 @@ function detailsTemplate(picture: GalleryPicture, context: CardContext): Templat
 function cardTemplate(picture: GalleryPicture, context: CardContext): TemplateResult {
     const title = pictureTitle(picture);
     const { piece } = picture;
+    const { actions } = context;
     const wide = piece !== undefined && piece.width > piece.height;
     const openSmall = (event: Event): void => {
-        if (event.currentTarget instanceof HTMLElement && event.currentTarget.closest('[data-size="small"]')) { context.actions.openDetails(picture); }
+        if (event.currentTarget instanceof HTMLElement && event.currentTarget.closest('[data-size="small"]')) { actions.openDetails(picture); }
     };
+    // In arrange mode a click on the picture picks it; otherwise a small card's picture opens its details
+    const clickPicture = (event: Event): void => {
+        const select = event.currentTarget instanceof HTMLElement ? event.currentTarget.querySelector<HTMLButtonElement>('.map-art-card-select') : undefined;
+        if (select && event.currentTarget instanceof HTMLElement && event.currentTarget.closest('[data-arranging="true"]')) {
+            if (event.target !== select) { actions.toggleSelect(picture, select); }
+            return;
+        }
+        openSmall(event);
+    };
+    const pieceActions = piece
+        ? html`<div class="map-art-card-arrange">
+            <button type="button" class="dialog-button" @click=${() => { actions.rearrange(picture); }}>Fix layout</button>
+            <button type="button" class="dialog-button dialog-button--danger" @click=${(event: Event) => { if (event.currentTarget instanceof HTMLButtonElement) { actions.removePiece(picture, event.currentTarget); } }}>Remove</button>
+        </div>`
+        : nothing;
     return html`<li class="map-art-card ${wide ? 'map-art-card--wide' : ''}">
-        <div class="map-art-card-picture" @click=${openSmall}>${pictureTemplate(picture, title)}</div>
+        <div class="map-art-card-picture" @click=${clickPicture}>
+            ${pictureTemplate(picture, title)}
+            <button type="button" class="map-art-card-select" aria-pressed="false" aria-label="Pick ${title} to arrange"
+                @click=${(event: Event) => { if (event.currentTarget instanceof HTMLButtonElement) { actions.toggleSelect(picture, event.currentTarget); } }}>${extraIcon('check')}</button>
+        </div>
         <div class="map-art-card-text">
             <header class="map-art-card-header">
                 <div class="map-art-card-name">
@@ -193,6 +219,7 @@ function cardTemplate(picture: GalleryPicture, context: CardContext): TemplateRe
                 <button type="button" class="icon-button map-art-card-open" aria-haspopup="dialog"
                     aria-label="Details of ${title}" title="Where it hangs and who sells it" @click=${openSmall}>${icon('info')}</button>
             </header>
+            ${pieceActions}
             <div class="map-art-card-details">${detailsTemplate(picture, context)}</div>
         </div>
     </li>`;

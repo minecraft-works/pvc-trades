@@ -543,6 +543,10 @@ what nobody reported for 180 days (`workers/history/map-art.ts`).
   in the trade details of its maps. The frames come from the mod
   (`POST /map-art/seen`, migration 0009 `map_place`,
   `workers/sync/map-art-places.ts`): up to 10 per picture, newest first.
+  A trusted account's paired browser can arrange maps by hand (Arrange on
+  the page: pick pictures, drag their maps into a grid, `map-art-arrange*.ts`,
+  `#map-art-arrange-dialog`), fix a larger picture's layout, or remove it,
+  through the sync Worker (`POST /map-art/piece`, `DELETE /map-art/piece/<key>`).
 
 ## Device sync
 

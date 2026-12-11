@@ -135,6 +135,7 @@ html:has(#map-art-page:not([hidden])) {
 /* The picture fills a square at the game's pixels, a wall keeps its shape inside it;
    its inset is the text's, so picture and text share one edge */
 .map-art-card-picture {
+    position: relative;
     display: grid;
     place-items: center;
     aspect-ratio: 1;
@@ -350,5 +351,261 @@ html:has(#map-art-page:not([hidden])) {
 @media (width <= 600px) {
     .map-art-dialog-body {
         grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Arrange mode (map-art-arrange-mode.ts): a pick button on each picture, Fix
+   layout and Remove on the larger pictures, and a bar at the bottom */
+.map-art-card-select,
+.map-art-card-arrange {
+    display: none;
+}
+
+[data-arranging="true"] .map-art-card-picture {
+    cursor: pointer;
+}
+
+[data-arranging="true"] .map-art-card-select {
+    position: absolute;
+    top: var(--spacing-sm);
+    right: var(--spacing-sm);
+    display: grid;
+    place-items: center;
+    width: var(--dialog-control);
+    height: var(--dialog-control);
+    padding: 0;
+    color: transparent;
+    background: color-mix(in srgb, var(--color-bg) 80%, transparent);
+    border: 2px solid var(--color-text-muted);
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+[data-arranging="true"] .map-art-card-select[aria-pressed="true"] {
+    color: var(--color-bg);
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+}
+
+[data-arranging="true"] .map-art-card:has(.map-art-card-select[aria-pressed="true"]) {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+[data-arranging="true"] .map-art-card-arrange {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-sm);
+    margin-top: var(--spacing-sm);
+}
+
+.map-art-arrange-toggle[aria-pressed="true"] {
+    color: var(--color-bg);
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+}
+
+.map-art-arrange-bar {
+    display: flex;
+    gap: var(--spacing-sm);
+    align-items: center;
+    padding: var(--spacing-sm) var(--spacing-md);
+    background: var(--color-bg-secondary);
+    border-top: 1px solid var(--color-border);
+}
+
+.map-art-arrange-bar[hidden] {
+    display: none;
+}
+
+.map-art-arrange-count {
+    flex: 1;
+    min-width: 0;
+    color: var(--color-text-muted);
+}
+
+/* The arrange dialog (map-art-arrange.ts): a name, the grid, and under it the
+   maps not placed beside the bin. Maps are dragged by pointer (mouse or
+   touch), so they take no browser gestures */
+.map-art-arrange-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
+}
+
+.map-art-arrange-name {
+    display: flex;
+    gap: var(--spacing-sm);
+    align-items: center;
+}
+
+.map-art-arrange-name .dialog-input {
+    flex: 1;
+    min-width: 0;
+}
+
+.map-art-arrange-grid {
+    --map-art-columns: 3;
+    --map-art-rows: 3;
+
+    /* The window's height around the grid: header, name, tray, footer */
+    --map-art-arrange-chrome: 440px;
+
+    display: grid;
+    grid-template-columns: repeat(var(--map-art-columns), minmax(0, 1fr));
+    gap: 3px;
+
+    /* At most the game's pixels, and short enough that the tray and the bin stay in view under it */
+    width: min(100%, calc(var(--map-art-columns) * 128px), max(160px, calc((100dvh - var(--map-art-arrange-chrome)) * var(--map-art-columns) / var(--map-art-rows))));
+    margin: 0 auto;
+    padding: 3px;
+    background: color-mix(in srgb, var(--color-border) 40%, transparent);
+    border-radius: var(--border-radius);
+}
+
+.map-art-arrange-cell {
+    display: block;
+    aspect-ratio: 1;
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    background: transparent;
+    border: 1px dashed color-mix(in srgb, var(--color-text-muted) 50%, transparent);
+    border-radius: 2px;
+    transition: background-color 120ms ease, box-shadow 120ms ease, opacity 120ms ease;
+}
+
+.map-art-arrange-cell--map {
+    border: none;
+}
+
+.map-art-arrange-cell--map,
+.map-art-arrange-map {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.map-art-arrange-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    pointer-events: none;
+    transition: transform 150ms ease;
+}
+
+.map-art-arrange-cell.is-over {
+    background: color-mix(in srgb, var(--color-accent) 30%, transparent);
+    box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+
+.map-art-arrange-cell--map.is-over {
+    opacity: 0.6;
+}
+
+.is-lifted {
+    opacity: 0.25;
+}
+
+.map-art-arrange-dock {
+    display: flex;
+    gap: var(--spacing-md);
+    align-items: stretch;
+}
+
+.map-art-arrange-tray {
+    flex: 1;
+    min-width: 0;
+    padding: var(--spacing-sm);
+    border: 1px dashed var(--color-border);
+    border-radius: var(--border-radius);
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.map-art-arrange-tray .map-art-card-heading {
+    margin-top: 0;
+}
+
+.map-art-arrange-maps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-sm);
+}
+
+.map-art-arrange-map {
+    width: 72px;
+    aspect-ratio: 1;
+    padding: 0;
+    overflow: hidden;
+    background: transparent;
+    border: 1px solid var(--color-border);
+    border-radius: 2px;
+}
+
+.map-art-arrange-bin {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: 4px;
+    align-items: center;
+    justify-content: center;
+    width: 96px;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    border: 1px dashed var(--color-border);
+    border-radius: var(--border-radius);
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, scale 120ms ease;
+}
+
+.map-art-arrange-bin .icon {
+    width: 22px;
+    height: 22px;
+}
+
+.map-art-arrange-tray.is-over {
+    background: color-mix(in srgb, var(--color-accent) 15%, transparent);
+    border-color: var(--color-accent);
+}
+
+.map-art-arrange-bin.is-over {
+    color: var(--color-bad-deal);
+    background: color-mix(in srgb, var(--color-bad-deal) 15%, transparent);
+    border-color: var(--color-bad-deal);
+    scale: 1.05;
+}
+
+/* The map under the pointer: lifted a little, with a shadow; it lets the
+   pointer through to find the square below */
+.map-art-arrange-ghost {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    image-rendering: pixelated;
+    pointer-events: none;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+    opacity: 0.9;
+    scale: 1.08;
+    cursor: grabbing;
+}
+
+@media (pointer: coarse) {
+    .map-art-arrange-grid {
+        --map-art-arrange-chrome: 620px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .map-art-arrange-cell,
+    .map-art-arrange-canvas,
+    .map-art-arrange-tray,
+    .map-art-arrange-bin {
+        transition: none;
+    }
+
+    .map-art-arrange-ghost {
+        scale: none;
     }
 }

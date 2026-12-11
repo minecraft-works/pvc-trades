@@ -44,7 +44,8 @@ The mod can make codes for other devices too (`POST /pairing` with its token).
 | `DELETE /account` | token | 204; everything is deleted, every device is signed out |
 | `POST /shops` [shop](sync-protocol/examples/http-shop.json) | a mod's token | 204 published; 202 `{ "status": "pending" }` when the account is not trusted yet (shown once the site owner trusts it); 403 `mod-only` for a browser's token, 400 `invalid`, 429 above 10 a minute per account or IP address |
 | `POST /map-art` [linked](sync-protocol/examples/http-map-art.json), [on its own](sync-protocol/examples/http-map-art-unlinked.json) | a mod's token | Same answers as `POST /shops`; 429 above 30 a minute per account or IP address |
-| `POST /map-art/piece` [piece](sync-protocol/examples/http-map-art-piece.json) | a mod's token | Same answers; 409 `{ "error": "missing-pictures", "missing": [hash] }` when a cell's picture wasn't sent yet. Counts towards the same 30 a minute |
+| `POST /map-art/piece` [piece](sync-protocol/examples/http-map-art-piece.json) | a mod's token, or a trusted account's browser (laid out by hand: `seen` may be left out) | Same answers; 409 `{ "error": "missing-pictures", "missing": [hash] }` when a cell's picture wasn't sent yet. Counts towards the same 30 a minute |
+| `DELETE /map-art/piece/<key>` | a trusted account's token | 204: the larger picture is off the website (its maps stay); 403 `not-trusted`, 404 when there is no such piece. A mod's report doesn't bring it back; laying it out by hand on the website does |
 | `POST /map-art/seen` [places](sync-protocol/examples/http-map-art-seen.json) | a mod's token | Same answers as `POST /map-art`; places of pictures and pieces the Worker doesn't have are ignored. Counts towards the same 30 a minute |
 
 The token goes in `Authorization: Bearer <token>`, never in a URL. A token is
@@ -191,7 +192,9 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   clockwise in its frame, 0–3, or `null` for an empty frame), at least two
   maps, `seen` (the top-left frame's block) and `name` (the name its maps carry
   most). 409 `missing-pictures` lists the hashes the Worker doesn't have yet:
-  send those and try again. On 429, wait a minute and go on.
+  send those and try again. On 429, wait a minute and go on. A piece a
+  player removed or laid out again on the website stays as they left it: a
+  mod may send its pieces again whenever it likes.
 - **Places** (where map art can be seen): the website lists up to 10 item
   frames per picture and per piece, newest first. Once a picture or piece is
   sent (published or pending), whenever the player sees it in an item frame

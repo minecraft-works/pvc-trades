@@ -21,8 +21,11 @@
  *   202 pending when the account is not in the `TRUSTED_SHOP_REPORTERS` secret
  * - `POST /map-art` (a game mod's token) → 204: a map art picture seen in the game, written to
  *   the history Worker's D1 database (ADR-049, map-art-reports.ts); 202 pending as for shops
- * - `POST /map-art/piece` (a game mod's token) → 204: a larger picture, maps side by side on a
- *   wall, laid out from pictures sent before (map-art-pieces.ts); 409 names the missing ones
+ * - `POST /map-art/piece` (a game mod's token, or a trusted account's browser arranging maps by
+ *   hand) → 204: a larger picture, maps side by side, laid out from pictures sent before
+ *   (map-art-pieces.ts); 409 names the missing ones
+ * - `DELETE /map-art/piece/<key>` (a trusted account's token) → 204: takes a larger picture off
+ *   the website for good (a mod's report doesn't bring it back; a layout saved by hand does)
  * - `POST /map-art/seen` (a game mod's token) → 204: item frames where pictures and pieces sent
  *   before hang (map-art-places.ts); 202 pending as for shops
  * - `GET /ws?a=<account id>` → WebSocket; the token comes in the first message
@@ -38,7 +41,7 @@ import type { D1Database } from '../history/d1.js';
 import type { KvStore } from '../shops/kv-store.js';
 import { ACCOUNT_ID_BYTES, randomBase64Url } from './crypto.js';
 import { bearerToken, emptyResponse, errorResponse, internalRequest, jsonResponse, readJson } from './http.js';
-import { storeMapArtPiece } from './map-art-pieces.js';
+import { hideMapArtPiece, storeMapArtPiece } from './map-art-pieces.js';
 import { storeMapArtSeen } from './map-art-places.js';
 import { storeMapArt } from './map-art-reports.js';
 import { PAIRING_DIRECTORY_NAME } from './pairing-directory.js';
@@ -189,6 +192,12 @@ async function forwardWithToken(request: Request, env: Env, path: string): Promi
     return account(env, parts.accountId).fetch(internalRequest(path, { method: request.method, headers: { Authorization: `Bearer ${token}` } }));
 }
 
+/** The account of an accepted report, and the kind of device that sent it */
+interface Reporter {
+    readonly accountId: string;
+    readonly kind: 'web' | 'mod';
+}
+
 /**
  * The account of a game mod's report, within its kind's rate limit
  * @param request - Request with the token
@@ -196,9 +205,10 @@ async function forwardWithToken(request: Request, env: Env, path: string): Promi
  * @param limit - The kind of report and its limiter, which counts per account and per IP address
  * @param limit.kind - What is limited (`shop`, `map-art`)
  * @param limit.limiter - Its limiter
- * @returns The account id, or the answer for a bad token (401), a browser's (403) or too many reports (429)
+ * @param limit.trustedBrowsers - A browser of a trusted account may send it too (arranging map art by hand)
+ * @returns The account and its device's kind, or the answer for a bad token (401), a browser's (403) or too many reports (429)
  */
-async function gameReporter(request: Request, env: Env, limit: { readonly kind: string; readonly limiter: RateLimiter }): Promise<string | Response> {
+async function gameReporter(request: Request, env: Env, limit: { readonly kind: string; readonly limiter: RateLimiter; readonly trustedBrowsers?: boolean }): Promise<Reporter | Response> {
     const token = bearerToken(request) ?? '';
     const parts = splitToken(token);
     if (!parts) { return errorResponse(401, 'unauthorized'); }
@@ -207,11 +217,12 @@ async function gameReporter(request: Request, env: Env, limit: { readonly kind: 
     const device = v.safeParse(AuthSchema, await auth.json());
     if (!device.success) { return errorResponse(500, 'internal'); }
     // A device says its own kind, so this keeps browsers out but proves no game: rate limits and trusted accounts bound the rest
-    if (device.output.kind !== 'mod') { return errorResponse(403, 'mod-only'); }
+    const browserAllowed = limit.trustedBrowsers === true && trustedAccounts(env).has(parts.accountId);
+    if (device.output.kind !== 'mod' && !browserAllowed) { return errorResponse(403, 'mod-only'); }
     if (await isRateLimited(limit.limiter, `${limit.kind}:${parts.accountId}`) || await isRateLimited(limit.limiter, ipKey(request, limit.kind))) {
         return errorResponse(429, 'rate-limited');
     }
-    return parts.accountId;
+    return { accountId: parts.accountId, kind: device.output.kind };
 }
 
 /**
@@ -224,8 +235,9 @@ async function gameReporter(request: Request, env: Env, limit: { readonly kind: 
  */
 async function reportShop(request: Request, env: Env): Promise<Response> {
     if (!env.ADMIN_SHOPS_KV) { return errorResponse(503, 'unavailable'); }
-    const accountId = await gameReporter(request, env, { kind: 'shop', limiter: env.RATE_LIMITER });
-    if (accountId instanceof Response) { return accountId; }
+    const reporter = await gameReporter(request, env, { kind: 'shop', limiter: env.RATE_LIMITER });
+    if (reporter instanceof Response) { return reporter; }
+    const { accountId } = reporter;
     const body = await readJson(request);
     const shop = v.safeParse(ReportedShopSchema, body?.value);
     if (!shop.success) { return errorResponse(400, 'invalid'); }
@@ -242,8 +254,9 @@ async function reportShop(request: Request, env: Env): Promise<Response> {
  */
 async function reportMapArt(request: Request, env: Env): Promise<Response> {
     if (!env.HISTORY_DB) { return errorResponse(503, 'unavailable'); }
-    const accountId = await gameReporter(request, env, { kind: 'map-art', limiter: env.MAP_ART_LIMITER });
-    if (accountId instanceof Response) { return accountId; }
+    const reporter = await gameReporter(request, env, { kind: 'map-art', limiter: env.MAP_ART_LIMITER });
+    if (reporter instanceof Response) { return reporter; }
+    const { accountId } = reporter;
     const body = await readJson(request, SYNC_LIMITS.MAX_MAP_ART_BYTES);
     const report = v.safeParse(MapArtReportSchema, body?.value);
     if (!report.success) { return errorResponse(400, 'invalid'); }
@@ -260,12 +273,12 @@ async function reportMapArt(request: Request, env: Env): Promise<Response> {
  */
 async function reportMapArtPiece(request: Request, env: Env): Promise<Response> {
     if (!env.HISTORY_DB) { return errorResponse(503, 'unavailable'); }
-    const accountId = await gameReporter(request, env, { kind: 'map-art', limiter: env.MAP_ART_LIMITER });
-    if (accountId instanceof Response) { return accountId; }
+    const reporter = await gameReporter(request, env, { kind: 'map-art', limiter: env.MAP_ART_LIMITER, trustedBrowsers: true });
+    if (reporter instanceof Response) { return reporter; }
     const body = await readJson(request, SYNC_LIMITS.MAX_MAP_ART_BYTES);
     const piece = v.safeParse(MapArtPieceSchema, body?.value);
     if (!piece.success) { return errorResponse(400, 'invalid'); }
-    const outcome = await storeMapArtPiece(env.HISTORY_DB, { by: accountId, piece: piece.output, trusted: trustedAccounts(env), now: Date.now() });
+    const outcome = await storeMapArtPiece(env.HISTORY_DB, { by: reporter.accountId, byHand: reporter.kind === 'web', piece: piece.output, trusted: trustedAccounts(env), now: Date.now() });
     if (outcome.status === 'missing') { return jsonResponse(409, { error: 'missing-pictures', missing: outcome.missing }); }
     return outcome.status === 'pending' ? jsonResponse(202, { status: 'pending' }) : emptyResponse(204);
 }
@@ -278,13 +291,32 @@ async function reportMapArtPiece(request: Request, env: Env): Promise<Response> 
  */
 async function reportMapArtSeen(request: Request, env: Env): Promise<Response> {
     if (!env.HISTORY_DB) { return errorResponse(503, 'unavailable'); }
-    const accountId = await gameReporter(request, env, { kind: 'map-art', limiter: env.MAP_ART_LIMITER });
-    if (accountId instanceof Response) { return accountId; }
+    const reporter = await gameReporter(request, env, { kind: 'map-art', limiter: env.MAP_ART_LIMITER });
+    if (reporter instanceof Response) { return reporter; }
+    const { accountId } = reporter;
     const body = await readJson(request, SYNC_LIMITS.MAX_MESSAGE_BYTES);
     const seen = v.safeParse(MapArtSeenSchema, body?.value);
     if (!seen.success) { return errorResponse(400, 'invalid'); }
     const outcome = await storeMapArtSeen(env.HISTORY_DB, { by: accountId, seen: seen.output, trusted: trustedAccounts(env), now: Date.now() });
     return outcome === 'pending' ? jsonResponse(202, { status: 'pending' }) : emptyResponse(204);
+}
+
+/**
+ * Take a larger map art picture off the website (a wrong wall, a layout arranged badly): only a trusted
+ * account, from its browser or its mod. The picture stays removed when a mod reports the wall again; a layout
+ * saved by hand brings it back
+ * @param request - `DELETE /map-art/piece/<key>` with a token
+ * @param env - Bindings
+ * @param key - The piece's key
+ * @returns 204 when removed, 404 for a piece the database doesn't have, 403 `not-trusted`; else as `POST /map-art`
+ */
+async function removeMapArtPiece(request: Request, env: Env, key: string): Promise<Response> {
+    if (!env.HISTORY_DB) { return errorResponse(503, 'unavailable'); }
+    const reporter = await gameReporter(request, env, { kind: 'map-art', limiter: env.MAP_ART_LIMITER, trustedBrowsers: true });
+    if (reporter instanceof Response) { return reporter; }
+    if (!trustedAccounts(env).has(reporter.accountId)) { return errorResponse(403, 'not-trusted'); }
+    const removed = await hideMapArtPiece(env.HISTORY_DB, { key, by: reporter.accountId, now: Date.now() });
+    return removed ? emptyResponse(204) : errorResponse(404, 'not-found');
 }
 
 async function upgrade(request: Request, env: Env, url: URL): Promise<Response> {
@@ -301,6 +333,20 @@ const MAP_ART_CALLS: Readonly<Record<string, (request: Request, env: Env) => Pro
     'POST /map-art/seen': reportMapArtSeen,
 };
 
+/**
+ * Answer a map art call: the mod's reports, and removing a larger picture
+ * @param request - Request
+ * @param env - Bindings
+ * @param pathname - Its path
+ * @returns The answer, or undefined for a call that isn't map art's
+ */
+function routeMapArt(request: Request, env: Env, pathname: string): Promise<Response> | undefined {
+    const report = MAP_ART_CALLS[`${request.method} ${pathname}`];
+    if (report) { return report(request, env); }
+    const pieceKey = request.method === 'DELETE' ? /^\/map-art\/piece\/(?<key>[0-9a-f]{64})$/u.exec(pathname)?.groups?.['key'] : undefined;
+    return pieceKey === undefined ? undefined : removeMapArtPiece(request, env, pieceKey);
+}
+
 async function route(request: Request, env: Env, url: URL): Promise<Response> {
     const { pathname } = url;
     const call = `${request.method} ${pathname}`;
@@ -309,8 +355,8 @@ async function route(request: Request, env: Env, url: URL): Promise<Response> {
     if (call === 'POST /pairing') { return createPairingCode(request, env); }
     if (call === 'POST /pairing/claim') { return claimPairingCode(request, env); }
     if (call === 'POST /shops') { return reportShop(request, env); }
-    const mapArt = MAP_ART_CALLS[call];
-    if (mapArt) { return mapArt(request, env); }
+    const mapArt = routeMapArt(request, env, pathname);
+    if (mapArt) { return mapArt; }
     if (call === 'GET /devices' || call === 'DELETE /account' || (request.method === 'DELETE' && /^\/devices\/[\w-]{1,32}$/u.test(pathname))) {
         return forwardWithToken(request, env, pathname);
     }

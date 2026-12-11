@@ -37,6 +37,9 @@ export default defineConfig({
                 // Device sync's socket, requests, stores and dialog: covered by features/device-sync.feature;
                 // its protocol, entries, engine and client stay in
                 'src/sync/{sync-api,sync-connection,sync-dialog,sync-service,sync-stores}.ts',
+                // Arranging map art by hand (dialog, page mode, requests): covered by features/map-art.feature;
+                // its model stays in
+                'src/map-art/{map-art-arrange,map-art-arrange-mode,map-art-arrange-api}.ts',
                 'src/test-globals.d.ts'
             ],
             thresholds: {

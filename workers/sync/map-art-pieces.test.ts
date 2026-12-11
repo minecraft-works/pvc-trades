@@ -32,6 +32,16 @@ async function moduleToken(trusted = true): Promise<string> {
     return token;
 }
 
+/**
+ * The status of an answer
+ * @param response - The answer, on its way
+ * @returns Its HTTP status
+ */
+async function statusOf(response: Promise<Response>): Promise<number> {
+    const answer = await response;
+    return answer.status;
+}
+
 function post(path: string, token: string, body: unknown): Promise<Response> {
     return stub.fetch(path, { method: 'POST', headers: { ...JSON_HEADERS, Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
 }
@@ -97,5 +107,72 @@ describe('larger pictures the game mod reports', () => {
         await post('/map-art/piece', stranger, { ...PIECE, name: 'Rude' });
 
         expect(await index()).toMatchObject({ pieces: [{ key: PIECE_KEY, name: 'Sunset' }] });
+    });
+});
+
+/**
+ * A browser's device token
+ * @param trusted - Its account is trusted
+ * @returns The token
+ */
+async function browserToken(trusted: boolean): Promise<string> {
+    const created = await stub.fetch('/accounts', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ name: 'Chrome on Windows', kind: 'web' }) });
+    const { token } = await created.json() as { token: string };
+    if (trusted) { stub.env.TRUSTED_SHOP_REPORTERS = [stub.env.TRUSTED_SHOP_REPORTERS, token.split('.', 1)[0]].filter(Boolean).join(','); }
+    return token;
+}
+
+/**
+ * Take a larger picture off the website
+ * @param token - A device's token
+ * @param key - The piece's key
+ * @returns The answer
+ */
+function remove(token: string, key: string): Promise<Response> {
+    return stub.fetch(`/map-art/piece/${key}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+}
+
+/** The example piece as a browser arranges it: no frame it was seen in */
+const ARRANGED = Object.fromEntries(Object.entries(PIECE).filter(([field]) => field !== 'seen'));
+
+describe('larger pictures arranged by hand', () => {
+    test('a trusted account\'s browser saves a layout without a place; anyone else\'s browser may not', async () => {
+        const module_ = await moduleToken();
+        await post('/map-art', module_, SUNSET);
+        await post('/map-art', module_, CHESS);
+
+        expect(await statusOf(post('/map-art/piece', await browserToken(false), ARRANGED))).toBe(403);
+        expect(await statusOf(post('/map-art/piece', await browserToken(true), ARRANGED))).toBe(204);
+
+        const body = await index() as { pieces: readonly Record<string, unknown>[] };
+        expect(body.pieces).toMatchObject([{ key: PIECE_KEY, name: 'Sunset', places: [] }]);
+        expect(body.pieces[0]).not.toHaveProperty('seen');
+    });
+
+    test('a removed piece stays removed when a mod reports the wall again, and a layout saved by hand brings it back', async () => {
+        const module_ = await moduleToken();
+        const browser = await browserToken(true);
+        await post('/map-art', module_, SUNSET);
+        await post('/map-art', module_, CHESS);
+        await post('/map-art/piece', module_, PIECE);
+
+        expect(await statusOf(remove(browser, PIECE_KEY))).toBe(204);
+        expect(await index()).toMatchObject({ pieces: [] });
+        await post('/map-art/piece', module_, PIECE);
+        expect(await index()).toMatchObject({ pieces: [] });
+        await post('/map-art/piece', browser, ARRANGED);
+        expect(await index()).toMatchObject({ pieces: [{ key: PIECE_KEY }] });
+    });
+
+    test('only a trusted account removes a piece, and only one the database has', async () => {
+        const module_ = await moduleToken();
+        await post('/map-art', module_, SUNSET);
+        await post('/map-art', module_, CHESS);
+        await post('/map-art/piece', module_, PIECE);
+
+        expect(await statusOf(remove(await moduleToken(false), PIECE_KEY))).toBe(403);
+        expect(await statusOf(remove(await browserToken(false), PIECE_KEY))).toBe(403);
+        expect(await statusOf(remove(module_, 'a'.repeat(64)))).toBe(404);
+        expect(await index()).toMatchObject({ pieces: [{ key: PIECE_KEY }] });
     });
 });

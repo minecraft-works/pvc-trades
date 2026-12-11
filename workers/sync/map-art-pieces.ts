@@ -29,6 +29,8 @@ export interface PieceSubmission {
     readonly by: string;
     /** The piece, validated against `MapArtPieceSchema` */
     readonly piece: MapArtPiece;
+    /** Arranged by hand in a trusted account's browser: it brings back a piece that was removed */
+    readonly byHand?: boolean;
     readonly trusted: ReadonlySet<string>;
     /** Current time (ms since the epoch) */
     readonly now: number;
@@ -69,6 +71,35 @@ function promotePieces(database: D1Database, trusted: ReadonlySet<string>): D1Pr
 }
 
 /**
+ * Write a piece: a trusted report publishes it; anyone else's only touches a piece
+ * that isn't published. A piece a trusted account removed (pending 2) stays removed
+ * when a mod reports it again; a layout saved by hand brings it back
+ * @param database - The history database
+ * @param submission - The piece, its account and the time
+ * @param context - Its key, and whether its account is trusted
+ * @param context.key - The piece's key
+ * @param context.isTrusted - Whether its account is trusted
+ * @returns The statement
+ */
+function upsertPiece(database: D1Database, submission: PieceSubmission, context: { readonly key: string; readonly isTrusted: boolean }): D1PreparedStatement {
+    const { by, piece, now } = submission;
+    const cells = JSON.stringify(piece.cells.map(cell => cell && [cell.hash, cell.rotation]));
+    const place = piece.seen ?? { world: '', x: 0, y: 0, z: 0 };
+    const revives = submission.byHand === true ? '' : 'map_piece.pending <> 2 AND';
+    return database.prepare(`INSERT INTO map_piece (key, width, height, cells, name, world, x, y, z, account, reported_at, pending)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+        ON CONFLICT (key) DO UPDATE SET
+            name = CASE WHEN excluded.name <> '' THEN excluded.name ELSE map_piece.name END,
+            world = CASE WHEN excluded.world <> '' THEN excluded.world ELSE map_piece.world END,
+            x = CASE WHEN excluded.world <> '' THEN excluded.x ELSE map_piece.x END,
+            y = CASE WHEN excluded.world <> '' THEN excluded.y ELSE map_piece.y END,
+            z = CASE WHEN excluded.world <> '' THEN excluded.z ELSE map_piece.z END,
+            account = excluded.account, reported_at = excluded.reported_at, pending = excluded.pending
+        WHERE ${revives} (excluded.pending = 0 OR map_piece.pending = 1)`)
+        .bind(context.key, piece.width, piece.height, cells, piece.name, place.world, place.x, place.y, place.z, by, now, context.isTrusted ? 0 : 1);
+}
+
+/**
  * Check a reported piece and store it: published from a trusted account, else pending
  * @param database - The history database
  * @param submission - The piece, its account, the trusted accounts and the time
@@ -81,17 +112,8 @@ export async function storeMapArtPiece(database: D1Database, submission: PieceSu
     if (missing.length > 0) { return { status: 'missing', missing }; }
     const key = await pieceKey(piece);
     const isTrusted = trusted.has(by);
-    const cells = JSON.stringify(piece.cells.map(cell => cell && [cell.hash, cell.rotation]));
     const { seen } = piece;
-    // A trusted report publishes it; anyone else's only touches a piece that isn't published
-    const upsert = database.prepare(`INSERT INTO map_piece (key, width, height, cells, name, world, x, y, z, account, reported_at, pending)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
-        ON CONFLICT (key) DO UPDATE SET
-            name = CASE WHEN excluded.name <> '' THEN excluded.name ELSE map_piece.name END,
-            world = excluded.world, x = excluded.x, y = excluded.y, z = excluded.z,
-            account = excluded.account, reported_at = excluded.reported_at, pending = excluded.pending
-        WHERE excluded.pending = 0 OR map_piece.pending = 1`)
-        .bind(key, piece.width, piece.height, cells, piece.name, seen.world, seen.x, seen.y, seen.z, by, now, isTrusted ? 0 : 1);
+    const upsert = upsertPiece(database, submission, { key, isTrusted });
     await database.batch([
         upsert,
         database.prepare('INSERT OR IGNORE INTO map_piece_cell (key, hash) SELECT ?1, value FROM json_each(?2)').bind(key, JSON.stringify(hashes)),
@@ -102,9 +124,30 @@ export async function storeMapArtPiece(database: D1Database, submission: PieceSu
         ]),
         ...(trusted.size > 0 ? [promotePieces(database, trusted)] : []),
         database.prepare('DELETE FROM map_piece_cell WHERE key NOT IN (SELECT key FROM map_piece)'),
-        // Its top-left frame is a place it hangs
-        ...placeStatements(database, [{ key, ...seen }], { by, isTrusted, now }),
+        // Its top-left frame is a place it hangs; a layout arranged by hand may have none
+        ...placeStatements(database, seen ? [{ key, ...seen }] : [], { by, isTrusted, now }),
         ...tidyPlaces(database, trusted, now),
     ]);
     return { status: isTrusted ? 'published' : 'pending' };
+}
+
+/** A piece a trusted account takes off the website */
+export interface PieceRemoval {
+    readonly key: string;
+    readonly by: string;
+    /** Current time (ms since the epoch) */
+    readonly now: number;
+}
+
+/**
+ * Take a piece off the website for good: it is kept as removed (pending 2), so a mod
+ * reporting the same wall again doesn't publish it; its maps stay in the gallery
+ * @param database - The history database
+ * @param removal - Its key, who removed it and when
+ * @returns Whether the database had it
+ */
+export async function hideMapArtPiece(database: D1Database, removal: PieceRemoval): Promise<boolean> {
+    const { results } = await database.prepare('UPDATE map_piece SET pending = 2, account = ?2, reported_at = ?3 WHERE key = ?1 RETURNING key')
+        .bind(removal.key, removal.by, removal.now).all();
+    return results.length > 0;
 }

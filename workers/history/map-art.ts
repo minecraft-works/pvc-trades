@@ -237,7 +237,8 @@ function toPieces(rows: readonly Readonly<Record<string, unknown>>[], places: Re
         }
         if (!Array.isArray(cells) || cells.length !== width * height) { return []; }
         const key = text(row, 'key');
-        return [{ name: text(row, 'name'), seen: { x, y, z, world: text(row, 'world') }, places: places.get(key) ?? [], at: toDay(at), key, width, height, cells }];
+        const world = text(row, 'world');
+        return [{ name: text(row, 'name'), ...(world !== '' && { seen: { x, y, z, world } }), places: places.get(key) ?? [], at: toDay(at), key, width, height, cells }];
     });
 }
 
@@ -318,7 +319,7 @@ export async function deleteOldMapArt(database: D1Database, now: number): Promis
             .bind(nowMs - PUBLISHED_TTL_MS, nowMs - PENDING_TTL_MS),
         database.prepare(`DELETE FROM map_gallery WHERE reported_at < CASE pending WHEN 0 THEN ?1 ELSE ?2 END
             AND NOT ${seenLately('map_gallery.hash')}`).bind(nowMs - PUBLISHED_TTL_MS, nowMs - PENDING_TTL_MS),
-        database.prepare(`DELETE FROM map_piece WHERE reported_at < CASE pending WHEN 0 THEN ?1 ELSE ?2 END
+        database.prepare(`DELETE FROM map_piece WHERE reported_at < CASE pending WHEN 1 THEN ?2 ELSE ?1 END
             AND NOT ${seenLately('map_piece.key')}`).bind(nowMs - PUBLISHED_TTL_MS, nowMs - PENDING_TTL_MS),
         database.prepare('DELETE FROM map_piece_cell WHERE key NOT IN (SELECT key FROM map_piece)'),
         database.prepare('DELETE FROM map_place WHERE key NOT IN (SELECT hash FROM map_gallery) AND key NOT IN (SELECT key FROM map_piece)'),

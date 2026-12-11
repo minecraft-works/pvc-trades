@@ -21,6 +21,8 @@ import { configStore } from '../stores/config-store.js';
 import { cartStore } from '../stores/index.js';
 import { describeTradeLine } from '../trade-line.js';
 import type { Trade } from '../types.js';
+import { canArrange } from './map-art-arrange-api.js';
+import { arrangeBarTemplate, arrangeToggleTemplate, clearSelection, isArranging, rearrange, removeClicked, toggleSelect } from './map-art-arrange-mode.js';
 import { type CardActions, cardsTemplate, detailsDialogTemplate } from './map-art-cards.js';
 import { loadMapArtIndex, loadMapPicture } from './map-art-client.js';
 import { buildGallery, type GalleryPicture } from './map-art-index.js';
@@ -46,6 +48,9 @@ const SIZES: readonly { readonly value: CardSize; readonly label: string; readon
 /** Where the card size is kept; only this lazy page reads it, so it stays out of the initial bundle's STORAGE_KEYS */
 const SIZE_KEY = 'shop-trades-map-art-size';
 
+/** The page's scrolling body, which holds the cards */
+const BODY = '.map-art-page-body';
+
 /** The parts of the page the Map Art page covers: inert while it shows */
 const COVERED = 'body > header, body > main';
 
@@ -63,6 +68,9 @@ let count = '';
 
 /** The card size: the player's last choice, read when the page shows */
 let cardSize: CardSize = 'large';
+
+/** The filter shown, kept when the cards are drawn again after an arrangement */
+let currentFilter: PageFilter = 'all';
 
 /**
  * The card size the player chose last time
@@ -197,10 +205,12 @@ function drawFrame(page: HTMLElement, app: App, view?: PageView): HTMLElement | 
             <button type="button" class="icon-button map-art-back" title="Back to the trades (Esc)" aria-label="Back to the trades" @click=${() => { leave(); }}>${icon('close')}</button>
             <h1 id="map-art-page-title" class="map-art-page-title">Map Art<span class="map-art-page-count">${count}</span></h1>
             ${controls}
+            ${view && canArrange() ? arrangeToggleTemplate(page) : nothing}
             <button type="button" class="icon-button map-art-cart" title="Shopping cart" aria-label="Open shopping cart" @click=${() => { openCartDialog(app, true); }}>${icon('cart')}</button>
         </header>
-        <div class="map-art-page-body" tabindex="-1" data-size=${cardSize}></div>`);
-    return page.querySelector<HTMLElement>('.map-art-page-body') ?? undefined;
+        <div class="map-art-page-body" tabindex="-1" data-size=${cardSize} data-arranging=${String(isArranging())}></div>
+        ${view ? arrangeBarTemplate(page, configStore.get().historyUrl ?? '', () => { refreshPage(page, app); }) : nothing}`);
+    return page.querySelector<HTMLElement>(BODY) ?? undefined;
 }
 
 /**
@@ -222,9 +232,12 @@ function openDetails(picture: GalleryPicture, actions: CardActions): void {
 /**
  * What the cards' buttons do
  * @param app - The app's handlers
+ * @param page - The page's element
  * @returns The actions
  */
-function cardActions(app: App): CardActions {
+function cardActions(app: App, page: HTMLElement): CardActions {
+    const historyUrl = configStore.get().historyUrl ?? '';
+    const refresh = (): void => { refreshPage(page, app); };
     const actions: CardActions = {
         showPlace: (place, title) => { app.shopMapDialog.openShop(place.x, place.y, place.z, place.world, title); },
         showShop: (trade) => { app.shopMapDialog.openShop(trade.x, trade.y, trade.z, trade.world); },
@@ -237,6 +250,9 @@ function cardActions(app: App): CardActions {
             showToast({ message: `${describeTradeLine(trade).get} is in the cart`, action: { label: 'Open cart', run: () => { openCartDialog(app, false); } } });
         },
         openDetails: (picture) => { openDetails(picture, actions); },
+        toggleSelect: (picture, button) => { toggleSelect(page, picture, button); },
+        rearrange: (picture) => { rearrange(picture, historyUrl, refresh); },
+        removePiece: (picture, button) => { removeClicked(picture, button, { historyUrl, refresh }); },
     };
     return actions;
 }
@@ -266,7 +282,7 @@ function focusChosen(page: HTMLElement, group: string): void {
 function resizeCards(page: HTMLElement, size: CardSize): void {
     cardSize = size;
     saveSize(size);
-    page.querySelector<HTMLElement>('.map-art-page-body')?.setAttribute('data-size', size);
+    page.querySelector<HTMLElement>(BODY)?.setAttribute('data-size', size);
     const radios = page.querySelectorAll(':scope [aria-label="Card size"] [role="radio"]');
     for (const [index, radio] of [...radios].entries()) {
         const chosen = SIZES[index]?.value === size;
@@ -296,7 +312,9 @@ function drawCards(context: PageContext, filter: PageFilter): void {
     if (!body) { return; }
     const listed = filter === 'sale' ? pictures.filter(picture => picture.sales.length > 0) : pictures;
     const empty = filter === 'sale' ? 'None of these pictures is for sale in a shop right now.' : 'No map art yet.';
-    replaceContent(body, listed.length === 0 ? emptyTemplate(empty) : cardsTemplate(listed, cardActions(app)));
+    clearSelection();
+    currentFilter = filter;
+    replaceContent(body, listed.length === 0 ? emptyTemplate(empty) : cardsTemplate(listed, cardActions(app, page)));
     paintInView(body, listed, historyUrl);
 }
 
@@ -341,16 +359,30 @@ export function showMapArtPage(app: App, onLeave: () => void): void {
         return;
     }
     replaceContent(body, emptyTemplate('Loading map art\u2026'));
+    currentFilter = 'all';
+    refreshPage(page, app, () => { page.querySelector<HTMLElement>(BODY)?.focus(); });
+}
+
+/**
+ * Load the pictures (the index as loaded, or as an arrangement changed it) and draw the cards again, with the filter shown
+ * @param page - The page's element
+ * @param app - The app's handlers
+ * @param drawn - Called once the cards are drawn
+ */
+function refreshPage(page: HTMLElement, app: App, drawn?: () => void): void {
+    const { historyUrl } = configStore.get();
+    if (historyUrl === undefined) { return; }
     void loadMapArtIndex(historyUrl).then((index) => {
         if (page.hidden) { return; }
         if (!index) {
-            replaceContent(body, emptyTemplate('Couldn\'t load the map art. Check your connection and try again.'));
+            const body = page.querySelector<HTMLElement>(BODY);
+            if (body) { replaceContent(body, emptyTemplate('Couldn\'t load the map art. Check your connection and try again.')); }
             return;
         }
         const trades = app.dataLoader.getAllTrades().filter(trade => !isHiddenTrade(trade));
         const pictures = buildGallery(index, trades);
         count = `${String(pictures.length)} picture${pictures.length === 1 ? '' : 's'} seen in the game`;
-        drawCards({ page, app, pictures }, 'all');
-        page.querySelector<HTMLElement>('.map-art-page-body')?.focus();
+        drawCards({ page, app, pictures }, currentFilter);
+        drawn?.();
     });
 }
