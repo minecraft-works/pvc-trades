@@ -334,7 +334,8 @@ in is kept (2026-12):
   place), and **For sale**: every trade that sells it, tradable first, with
   the shop (shown on the map) and + Cart. All / For sale filter it, and S / M /
   L set the card size (kept for next time): small cards show the picture and
-  name and open across their row when clicked, so many pictures fit on one
+  name and open their details in a dialog (`#map-art-dialog`) when clicked,
+  so the grid never moves and many pictures fit on one
   scrolling page (no paging). It is lazy
   like the gallery was (`map-art/map-art-page.ts`, opened by the history
   chunk), so the initial bundle only gains `openShop`'s optional title.

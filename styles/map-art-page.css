@@ -113,43 +113,13 @@ html:has(#map-art-page:not([hidden])) {
     font-size: 0.75rem;
 }
 
-[data-size="small"] .map-art-card[data-open="false"] .map-art-card-details {
+/* A small card's details open in a dialog (#map-art-dialog), so the grid never moves */
+[data-size="small"] .map-art-card-details {
     display: none;
 }
 
-[data-size="small"] .map-art-card-toggle {
+[data-size="small"] .map-art-card-open {
     display: grid;
-}
-
-[data-size="small"] .map-art-card[data-open="true"] {
-    grid-column: 1 / -1;
-    flex-direction: row;
-}
-
-[data-size="small"] .map-art-card[data-open="true"] .map-art-card-picture {
-    flex: none;
-    width: min(320px, 45%);
-    align-self: start;
-}
-
-[data-size="small"] .map-art-card[data-open="true"] .map-art-card-text {
-    flex: 1;
-    min-width: 0;
-    padding: 12px var(--spacing-md) var(--spacing-md);
-}
-
-.map-art-card[data-open="true"] .map-art-card-toggle .icon {
-    transform: rotate(180deg);
-}
-
-@media (width <= 600px) {
-    [data-size="small"] .map-art-card[data-open="true"] {
-        flex-direction: column;
-    }
-
-    [data-size="small"] .map-art-card[data-open="true"] .map-art-card-picture {
-        width: auto;
-    }
 }
 
 .map-art-card {
@@ -208,7 +178,7 @@ html:has(#map-art-page:not([hidden])) {
     min-width: 0;
 }
 
-.map-art-card-toggle {
+.map-art-card-open {
     display: none;
 }
 
@@ -352,4 +322,33 @@ html:has(#map-art-page:not([hidden])) {
 .map-art-empty {
     margin: var(--spacing-lg) var(--spacing-md);
     color: var(--color-text-muted);
+}
+
+/* The details dialog of a small card: the picture beside where it hangs and
+   who sells it, one above the other on a narrow screen */
+.map-art-dialog-body {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: var(--spacing-md);
+    align-items: start;
+}
+
+.map-art-dialog-body .map-art-card-picture {
+    border-radius: var(--border-radius);
+}
+
+.map-art-dialog-details {
+    container-type: inline-size;
+}
+
+.map-art-dialog-details > .map-art-card-section:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+}
+
+@media (width <= 600px) {
+    .map-art-dialog-body {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }

@@ -537,7 +537,7 @@ what nobody reported for 180 days (`workers/history/map-art.ts`).
   optional title) and **For sale** every trade that sells it, with its shop
   and + Cart; hidden shops are left out. The bar's S / M / L set the card size
   (in localStorage, read only by this chunk); small cards open their details
-  across the row. Pictures are drawn as they scroll
+  in a dialog over the page (`#map-art-dialog`), so the grid stays. Pictures are drawn as they scroll
   into view. Maps seen side by side on a wall (`POST /map-art/piece`,
   migration 0008, the index's `pieces`) show as one larger picture, there and
   in the trade details of its maps. The frames come from the mod

@@ -28,6 +28,8 @@ export interface CardActions {
     readonly addToCart: (trade: Trade, button: HTMLButtonElement) => void;
     /** Whether a trade is in the cart */
     readonly isInCart: (trade: Trade) => boolean;
+    /** Show a small card's details in a dialog over the page, so the grid stays as it is */
+    readonly openDetails: (picture: GalleryPicture) => void;
 }
 
 /** A card's picture and what it is drawn from */
@@ -142,17 +144,33 @@ function saleTemplate(trade: Trade, actions: CardActions): TemplateResult {
 }
 
 /**
- * Open or close a small card's details: it then spans the row, picture beside its details
- * @param card - The card
+ * What a picture is: its size in maps, when it was sent
+ * @param picture - The picture
+ * @param now - Current time (unix seconds)
+ * @returns e.g. "2 × 2 maps · sent today"
  */
-function toggleCard(card: HTMLElement): void {
-    const open = card.dataset['open'] !== 'true';
-    card.dataset['open'] = String(open);
-    card.querySelector('.map-art-card-toggle')?.setAttribute('aria-expanded', String(open));
+function describeMeta(picture: GalleryPicture, now: number): string {
+    const { piece } = picture;
+    return [piece ? `${String(piece.width)} \u00D7 ${String(piece.height)} maps` : '', `sent ${describeDay(picture.at, now)}`].filter(Boolean).join(' \u00B7 ');
 }
 
 /**
- * A picture's card
+ * Where it hangs and who sells it: a card's details, and the details dialog's
+ * @param picture - The picture
+ * @param context - Its actions and the time
+ * @returns Template
+ */
+function detailsTemplate(picture: GalleryPicture, context: CardContext): TemplateResult {
+    const sales = picture.sales.length > 0
+        ? html`<section class="map-art-card-section"><h3 class="map-art-card-heading">For sale</h3><ul class="map-art-rows">${picture.sales.map(trade => saleTemplate(trade, context.actions))}</ul></section>`
+        : nothing;
+    return html`${placesTemplate(picture, context)}${sales}`;
+}
+
+/**
+ * A picture's card. A small card (the page's S size) shows the picture and
+ * name; its picture or info button opens the details in a dialog, so the grid
+ * never moves
  * @param picture - The picture
  * @param context - Its actions and the time
  * @returns Template
@@ -160,32 +178,22 @@ function toggleCard(card: HTMLElement): void {
 function cardTemplate(picture: GalleryPicture, context: CardContext): TemplateResult {
     const title = pictureTitle(picture);
     const { piece } = picture;
-    const meta = [piece ? `${String(piece.width)} \u00D7 ${String(piece.height)} maps` : '', `sent ${describeDay(picture.at, context.now)}`].filter(Boolean).join(' \u00B7 ');
     const wide = piece !== undefined && piece.width > piece.height;
-    const sales = picture.sales.length > 0
-        ? html`<section class="map-art-card-section"><h3 class="map-art-card-heading">For sale</h3><ul class="map-art-rows">${picture.sales.map(trade => saleTemplate(trade, context.actions))}</ul></section>`
-        : nothing;
-    const id = `map-art-details-${picture.hash.slice(0, 16)}`;
-    // Small cards (the page's S size) show the picture and name; the picture or the chevron opens the details
     const openSmall = (event: Event): void => {
-        const card = event.currentTarget instanceof HTMLElement ? event.currentTarget.closest<HTMLElement>('.map-art-card') : undefined;
-        if (card?.closest('[data-size="small"]')) { toggleCard(card); }
+        if (event.currentTarget instanceof HTMLElement && event.currentTarget.closest('[data-size="small"]')) { context.actions.openDetails(picture); }
     };
-    return html`<li class="map-art-card ${wide ? 'map-art-card--wide' : ''}" data-open="false">
+    return html`<li class="map-art-card ${wide ? 'map-art-card--wide' : ''}">
         <div class="map-art-card-picture" @click=${openSmall}>${pictureTemplate(picture, title)}</div>
         <div class="map-art-card-text">
             <header class="map-art-card-header">
                 <div class="map-art-card-name">
                     <h2 class="map-art-card-title">${title}</h2>
-                    <p class="map-art-card-meta">${meta}</p>
+                    <p class="map-art-card-meta">${describeMeta(picture, context.now)}</p>
                 </div>
-                <button type="button" class="icon-button map-art-card-toggle" aria-expanded="false" aria-controls=${id}
-                    aria-label="Details of ${title}" title="Where it hangs and who sells it" @click=${openSmall}>${extraIcon('chevronDown')}</button>
+                <button type="button" class="icon-button map-art-card-open" aria-haspopup="dialog"
+                    aria-label="Details of ${title}" title="Where it hangs and who sells it" @click=${openSmall}>${icon('info')}</button>
             </header>
-            <div id=${id} class="map-art-card-details">
-                ${placesTemplate(picture, context)}
-                ${sales}
-            </div>
+            <div class="map-art-card-details">${detailsTemplate(picture, context)}</div>
         </div>
     </li>`;
 }
@@ -199,4 +207,25 @@ function cardTemplate(picture: GalleryPicture, context: CardContext): TemplateRe
 export function cardsTemplate(pictures: readonly GalleryPicture[], actions: CardActions): TemplateResult {
     const context = { actions, now: Math.floor(Date.now() / 1000) };
     return html`<ul class="map-art-cards">${pictures.map(picture => cardTemplate(picture, context))}</ul>`;
+}
+
+/**
+ * The details dialog of a small card: its name and meta in the header, the
+ * picture beside where it hangs and who sells it
+ * @param picture - The picture
+ * @param actions - What its buttons do
+ * @param close - Closes the dialog
+ * @returns Template
+ */
+export function detailsDialogTemplate(picture: GalleryPicture, actions: CardActions, close: () => void): TemplateResult {
+    const context = { actions, now: Math.floor(Date.now() / 1000) };
+    const title = pictureTitle(picture);
+    return html`<header class="dialog-header">
+            <h2 id="map-art-dialog-title" class="dialog-title">${title}<span class="dialog-subtitle">${describeMeta(picture, context.now)}</span></h2>
+            <button type="button" class="dialog-close" aria-label="Close" @click=${close}>${icon('close')}</button>
+        </header>
+        <div class="dialog-body map-art-dialog-body" tabindex="-1" autofocus>
+            <div class="map-art-card-picture">${pictureTemplate(picture, title)}</div>
+            <div class="map-art-dialog-details">${detailsTemplate(picture, context)}</div>
+        </div>`;
 }
