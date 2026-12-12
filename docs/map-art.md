@@ -35,7 +35,7 @@ From the history Worker (`historyUrl` of `public/config.json`,
 
 | Request | Answer |
 |---------|--------|
-| `GET /map-art` | The index below. `ETag`, `Cache-Control: public, max-age=300`: send `If-None-Match`, a 304 is the usual answer |
+| `GET /map-art` | The index below. `ETag`, `Cache-Control: public, max-age=900`: send `If-None-Match`, a 304 is the usual answer |
 | `GET /map-art/<hash>` | The picture, raw deflate (`application/octet-stream`), `Cache-Control: public, max-age=31536000, immutable`: a hash never changes its picture. 404 for a hash nobody published |
 
 ## Index

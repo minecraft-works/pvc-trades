@@ -191,7 +191,7 @@ free 5 GB and 100k writes a day.
 - `GET /map-art`: the index (docs/map-art.md), `{ "v": 1, "shops": [{ x, y,
   z, world, items: [{ type, name, pictures: [hash] }] }] }` (a filled map's
   pictures newest first, a bundle's one per slot with `null` for a slot nobody
-  sent), published rows only, with an ETag and `max-age=300` (edge-cached,
+  sent), published rows only, with an ETag and `max-age=900` (edge-cached,
   ADR-040). The mod reads it too, to mark what is on the website already.
 - `GET /map-art/<hash>`: the picture as raw deflate, as the mod sent it
   (`application/octet-stream`), `Cache-Control: public, max-age=31536000,
@@ -379,6 +379,28 @@ in is kept (2026-12):
   it, tradable first, with the shop and + Cart). It is lazy
   like the gallery was (`map-art/map-art-page.ts`, opened by the history
   chunk), so the initial bundle only gains `openShop`'s optional title.
+
+### 12. Staying within D1's free reads
+
+D1's free plan reads 5 million rows a day. On the first evening of the mod
+collecting on its own (2026-12) one query read 121 million: keeping each
+picture's newest 10 places counted, for every place, the places of its
+picture, on every report. The history Worker then answered 503 to every
+picture the edge didn't hold until midnight UTC; the mod kept what it found
+and sent it the next morning. Since then:
+
+- Places are trimmed per key reported (`workers/history/map-place-trim.ts`),
+  each through the primary key's index.
+- `map_art (hash)` is indexed (migration 0011), so serving a picture reads a
+  few rows; a picture is then edge-cached for a year.
+- The index is edge-cached 15 minutes (`max-age=900`): each rebuild reads
+  every published picture, piece and place (about 4,000 rows at 300
+  pictures), so it is the cost that grows with the collection. A layout made
+  by hand shows at once on the page that made it; the mod reads the index
+  every 5 minutes and gets the cached copy.
+- Check the reads per query with Cloudflare's GraphQL
+  `d1QueriesAdaptiveGroups` (`sum { rowsRead }` by `dimensions { query }`).
+  Workers Paid (5 USD a month, 25 billion rows a month) lifts the limit.
 
 ## Alternatives
 
