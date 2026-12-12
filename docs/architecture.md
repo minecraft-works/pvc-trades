@@ -521,7 +521,7 @@ what nobody reported for 180 days (`workers/history/map-art.ts`).
   once (`map-art/map-art-rows.ts`, `map-art-client.ts`) and replaces the rows'
   check and opener (`map-art/map-art-marks.ts`, the only part in the initial
   bundle): a map art row gets a picture icon after its name that opens the
-  picture in the Map Art viewer, greyed on a filled map nobody sent yet.
+  picture in the Map Art viewer, greyed on a filled map (or a bundle of maps a trade window showed) nobody sent yet; a bundle nobody sent takes the pictures of its name hanging near its shop.
 - **Trade details:** for a trade that gives a filled map or a bundle, the
   dialog loads `map-art-view` and draws the pictures on canvases from the
   game's palette, a bundle's maps as a grid in slot order. Without pictures

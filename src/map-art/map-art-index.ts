@@ -95,33 +95,113 @@ export type MapArtIndex = v.InferOutput<typeof MapArtIndexSchema>;
 export interface MapArtPictures {
     /** `FILLED_MAP`: every picture seen under its name; `BUNDLE`: one per slot */
     readonly type: string;
-    /** Hashes; a bundle's slot nobody sent is undefined */
+    /** Hashes; a bundle's slot nobody sent is undefined (all of them for a bundle a trade window showed) */
     readonly pictures: readonly (string | undefined)[];
+    /** A bundle matched by name: pictures of its name hang near the shop, in no known order */
+    readonly byName?: true;
 }
 
-/** Pictures by {@link mapArtKey} */
-export type MapArtLookup = ReadonlyMap<string, MapArtPictures>;
+/** Pictures with a name and the blocks where they hang */
+interface NamedArt {
+    /** A picture's hash, or a piece's maps */
+    readonly hashes: readonly string[];
+    readonly places: readonly MapArtPlace[];
+}
+
+/** The pictures of the index by shop item, and the named ones for bundles nobody linked */
+export interface MapArtLookup {
+    /** Pictures by {@link mapArtKey} */
+    readonly items: ReadonlyMap<string, MapArtPictures>;
+    /** Named pictures and pieces by {@link nameKey} */
+    readonly named: ReadonlyMap<string, readonly NamedArt[]>;
+}
+
+/** A bundle is linked by name to pictures of its name that hang this close to its shop (blocks, as the game mod links a map) */
+const NAME_DISTANCE = 16;
 
 /**
- * Index the pictures by shop place and item
+ * Whether an item type is a bundle, of any colour
+ * @param type - Item type as the feed writes it
+ * @returns True for `BUNDLE`, `RED_BUNDLE`…
+ */
+function isBundle(type: string): boolean {
+    return type.endsWith('BUNDLE');
+}
+
+/**
+ * A name as names are compared: case and spaces don't count
+ * @param name - A custom name
+ * @returns Key, empty for no name
+ */
+function nameKey(name: string): string {
+    return name.trim().replaceAll(/\s+/gu, ' ').toLowerCase();
+}
+
+/**
+ * The named pictures and pieces, with where they hang
+ * @param index - The document, already validated
+ * @returns Them by name
+ */
+function indexNames(index: Readonly<MapArtIndex>): ReadonlyMap<string, readonly NamedArt[]> {
+    const named = new Map<string, NamedArt[]>();
+    const add = (name: string, art: NamedArt): void => {
+        const key = nameKey(name);
+        if (key !== '') { named.set(key, [...(named.get(key) ?? []), art]); }
+    };
+    for (const { hash, name, seen, places } of index.gallery) {
+        add(name, { hashes: [hash], places: seen ? [...places, seen] : places });
+    }
+    for (const { name, seen, places, piece } of readPieces(index)) {
+        add(name, { hashes: piece.cells.flatMap(cell => (cell ? [cell.hash] : [])), places: seen ? [...places, seen] : places });
+    }
+    return named;
+}
+
+/**
+ * Index the pictures by shop place and item: a filled map with pictures, a
+ * bundle a trade window showed even without them
  * @param index - The document, already validated
  * @returns Lookup for {@link findMapArt}
  */
 export function buildMapArtLookup(index: Readonly<MapArtIndex>): MapArtLookup {
-    const lookup = new Map<string, MapArtPictures>();
+    const items = new Map<string, MapArtPictures>();
     for (const shop of index.shops) {
         for (const item of shop.items) {
             const pictures = item.pictures.map(hash => hash ?? undefined);
-            if (pictures.some(hash => hash !== undefined)) {
-                lookup.set(mapArtKey({ ...shop, resultItem: item }), { type: item.type, pictures });
+            if (isBundle(item.type) || pictures.some(hash => hash !== undefined)) {
+                items.set(mapArtKey({ ...shop, resultItem: item }), { type: item.type, pictures });
             }
         }
     }
-    return lookup;
+    return { items, named: indexNames(index) };
 }
 
 /**
- * The pictures of what a trade gives, when it is map art somebody sent from the game
+ * Whether a place is within {@link NAME_DISTANCE} of a shop
+ * @param place - Where a picture hangs
+ * @param shop - The shop
+ * @returns True when close, in the same world
+ */
+function isNear(place: MapArtPlace, shop: Readonly<MapArtTrade>): boolean {
+    return getWorldId(place.world) === getWorldId(shop.world)
+        && Math.hypot(place.x - shop.x, place.y - shop.y, place.z - shop.z) <= NAME_DISTANCE;
+}
+
+/**
+ * The pictures of a bundle's name that hang near its shop
+ * @param lookup - From {@link buildMapArtLookup}
+ * @param trade - A trade that gives a bundle
+ * @returns Their hashes, once each
+ */
+function namedNear(lookup: MapArtLookup, trade: Readonly<MapArtTrade>): readonly string[] {
+    const near = (lookup.named.get(nameKey(trade.resultItem.name)) ?? []).filter(art => art.places.some(place => isNear(place, trade)));
+    return [...new Set(near.flatMap(art => art.hashes))];
+}
+
+/**
+ * The pictures of what a trade gives, when it is map art somebody sent from
+ * the game. A bundle nobody sent pictures of takes those of its name that
+ * hang near its shop
  * @param lookup - From {@link buildMapArtLookup}
  * @param trade - The trade: shop place and received item
  * @returns Its pictures, or undefined
@@ -131,7 +211,10 @@ export function buildMapArtLookup(index: Readonly<MapArtIndex>): MapArtLookup {
  * // { type: 'FILLED_MAP', pictures: ['ed5e…'] }
  */
 export function findMapArt(lookup: MapArtLookup, trade: Readonly<MapArtTrade>): MapArtPictures | undefined {
-    return lookup.get(mapArtKey(trade));
+    const found = lookup.items.get(mapArtKey(trade));
+    if (!isBundle(trade.resultItem.type) || found?.pictures.some(hash => hash !== undefined)) { return found; }
+    const named = namedNear(lookup, trade);
+    return named.length > 0 ? { type: trade.resultItem.type, pictures: named, byName: true } : found;
 }
 
 /** A block where a picture was seen; `at` (unix seconds) when it was last reported, for an item frame */

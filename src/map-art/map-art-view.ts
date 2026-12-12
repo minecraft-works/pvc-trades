@@ -81,6 +81,12 @@ function pictureGrid(found: MapArtPictures, label: string): TemplateResult {
  * @returns The caption
  */
 function caption(found: MapArtPictures): TemplateResult | typeof nothing {
+    if (found.byName) {
+        return html`<p class="map-art-caption">Map art of this name hangs near the shop: likely what the bundle holds.</p>`;
+    }
+    if (found.type !== 'FILLED_MAP' && found.pictures.every(hash => hash === undefined)) {
+        return html`<p class="map-art-caption">The bundle holds ${found.pictures.length} maps; nobody sent their pictures yet.</p>`;
+    }
     if (found.type !== 'FILLED_MAP') {
         return html`<p class="map-art-caption">The maps in the bundle, in its order: they may hang differently on a wall.</p>`;
     }

@@ -28,6 +28,8 @@
  *   the website for good (a mod's report doesn't bring it back; a layout saved by hand does)
  * - `POST /map-art/seen` (a game mod's token) → 204: item frames where pictures and pieces sent
  *   before hang (map-art-places.ts); 202 pending as for shops
+ * - `POST /map-art/bundles` (a game mod's token) → 204: the bundles of maps a listed shop's trade
+ *   window offers, and how many maps each holds (map-art-bundles.ts); 202 pending as for shops
  * - `GET /ws?a=<account id>` → WebSocket; the token comes in the first message
  * Tokens travel in `Authorization: Bearer`, never in a URL (Workers Logs keep URLs).
  *
@@ -36,11 +38,12 @@
 
 import * as v from 'valibot';
 
-import { DeviceRegistrationSchema, isAccountId, MapArtPieceSchema, MapArtReportSchema, MapArtSeenSchema, ReportedShopSchema, splitToken, SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
+import { DeviceRegistrationSchema, isAccountId, MapArtBundlesSchema, MapArtPieceSchema, MapArtReportSchema, MapArtSeenSchema, ReportedShopSchema, splitToken, SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
 import type { D1Database } from '../history/d1.js';
 import type { KvStore } from '../shops/kv-store.js';
 import { ACCOUNT_ID_BYTES, randomBase64Url } from './crypto.js';
 import { bearerToken, emptyResponse, errorResponse, internalRequest, jsonResponse, readJson } from './http.js';
+import { storeMapArtBundles } from './map-art-bundles.js';
 import { hideMapArtPiece, storeMapArtPiece } from './map-art-pieces.js';
 import { storeMapArtSeen } from './map-art-places.js';
 import { storeMapArt } from './map-art-reports.js';
@@ -302,6 +305,23 @@ async function reportMapArtSeen(request: Request, env: Env): Promise<Response> {
 }
 
 /**
+ * Take in the bundles of maps a listed shop's trade window offers (ADR-049 section 13)
+ * @param request - `POST /map-art/bundles` with a mod's token, the shop's place and its bundles
+ * @param env - Bindings
+ * @returns 204 when published, 202 pending; else as `POST /map-art`
+ */
+async function reportMapArtBundles(request: Request, env: Env): Promise<Response> {
+    if (!env.HISTORY_DB) { return errorResponse(503, 'unavailable'); }
+    const reporter = await gameReporter(request, env, { kind: 'map-art', limiter: env.MAP_ART_LIMITER });
+    if (reporter instanceof Response) { return reporter; }
+    const body = await readJson(request, SYNC_LIMITS.MAX_MESSAGE_BYTES);
+    const report = v.safeParse(MapArtBundlesSchema, body?.value);
+    if (!report.success) { return errorResponse(400, 'invalid'); }
+    const outcome = await storeMapArtBundles(env.HISTORY_DB, { by: reporter.accountId, report: report.output, trusted: trustedAccounts(env), now: Date.now() });
+    return outcome === 'pending' ? jsonResponse(202, { status: 'pending' }) : emptyResponse(204);
+}
+
+/**
  * Take a larger map art picture off the website (a wrong wall, a layout arranged badly): only a trusted
  * account, from its browser or its mod. The picture stays removed when a mod reports the wall again; a layout
  * saved by hand brings it back
@@ -331,6 +351,7 @@ const MAP_ART_CALLS: Readonly<Record<string, (request: Request, env: Env) => Pro
     'POST /map-art': reportMapArt,
     'POST /map-art/piece': reportMapArtPiece,
     'POST /map-art/seen': reportMapArtSeen,
+    'POST /map-art/bundles': reportMapArtBundles,
 };
 
 /**

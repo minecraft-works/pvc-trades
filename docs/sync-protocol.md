@@ -47,6 +47,7 @@ The mod can make codes for other devices too (`POST /pairing` with its token).
 | `POST /map-art/piece` [piece](sync-protocol/examples/http-map-art-piece.json) | a mod's token, or a trusted account's browser (laid out by hand: `seen` may be left out) | Same answers; 409 `{ "error": "missing-pictures", "missing": [hash] }` when a cell's picture wasn't sent yet. Counts towards the same 30 a minute |
 | `DELETE /map-art/piece/<key>` | a trusted account's token | 204: the larger picture is off the website (its maps stay); 403 `not-trusted`, 404 when there is no such piece. A mod's report doesn't bring it back; laying it out by hand on the website does |
 | `POST /map-art/seen` [places](sync-protocol/examples/http-map-art-seen.json) | a mod's token | Same answers as `POST /map-art`; places of pictures and pieces the Worker doesn't have are ignored. Counts towards the same 30 a minute |
+| `POST /map-art/bundles` [bundles](sync-protocol/examples/http-map-art-bundles.json) | a mod's token | Same answers as `POST /map-art`. Counts towards the same 30 a minute |
 
 The token goes in `Authorization: Bearer <token>`, never in a URL. A token is
 `<account id>.<secret>`: 22 and 43 base64url characters. `name` is 1–40
@@ -209,6 +210,15 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   `POST /map-art` with a frame's `seen` and every `POST /map-art/piece` count
   as places too, so don't send those again. Collect new places and send them
   at most once a minute; keep them for the next try after a failure or 429.
+- **Bundles of map art**: when a listed shop's trade window offers bundles
+  (any colour) holding filled maps, send `POST /map-art/bundles` with the
+  shop deals' place of the shop (`x`, `y`, `z`, `world`) and `bundles`
+  `[{ type, name, maps }]` (as the feed writes `type` and `name`; `maps` how
+  many filled maps it holds, 1–64, the `parts` of its slots), 1–64 bundles
+  ([example](sync-protocol/examples/http-map-art-bundles.json)), whether or not
+  their pictures are known: the website then marks them as map art nobody sent
+  yet. Once per shop and game session, and again when its bundles change.
+  A trusted report drops the pictures of slots past a bundle's `maps`.
 - **Reconnect** with backoff (1 s doubling to 60 s, with jitter), and send
   `hello` with the last revision seen; drop the pending `ops` whose ids are in
   `welcome.applied`, then resend the rest with their ids. Ping every 50 s so idle connections stay open.

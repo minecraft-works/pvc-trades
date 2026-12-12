@@ -208,7 +208,8 @@ rows' check (`map-art/map-art-marks.ts`, a function the lazy code replaces):
   subtle picture icon after its name (2026-12): it opens the picture large in
   the Map Art viewer (a bundle's maps in its order, each as the larger
   picture it is part of), or is greyed on a filled map nobody sent yet. A
-  bundle without pictures gets none (it may hold anything). The icon is
+  bundle gets it when it is known to hold maps (section 13), else none (it
+  may hold anything). The icon is
   drawn in CSS and its click goes to `mapArtMarks.open`, so the initial
   bundle gains little; the info button is back to lore and enchantments only
   (the trade details still show map art when opened).
@@ -408,6 +409,31 @@ and sent it the next morning. Since then:
 - Check the reads per query with Cloudflare's GraphQL
   `d1QueriesAdaptiveGroups` (`sum { rowsRead }` by `dimensions { query }`).
   Workers Paid (5 USD a month, 25 billion rows a month) lifts the limit.
+
+### 13. Bundles of map art
+
+The feed lists 136 bundles (2026-12), most of them sets of map art ("Long
+Cat", "Honey Bees"), but says nothing of what they hold. A trade window does,
+yet the first collection held no bundle link: the user walked past display
+walls and never opened one, and maps in a trade window come without their
+pixels (only a map in a frame or the inventory gets them; a copy shares its
+map id, so a bundle's maps are mostly known from the shop's wall). So:
+
+- **The mod reports the bundles a listed shop's trade window offers**
+  (`POST /map-art/bundles`: the shop's place, and per bundle its type, name
+  and how many filled maps it holds), once per shop and session unless they
+  change, into `map_bundle` (migration 0012; pending and promoted like the
+  gallery). A trusted report also drops the pictures of slots the bundle no
+  longer has. The index lists such a bundle with its slots, `null` until
+  pictures come, so its row gets a greyed icon: map art, nobody sent it yet.
+  The mod also says in chat what map art a trade window holds.
+- **The page matches a bundle by name** when nobody sent its slots: the
+  pictures and larger pictures of the same name (case and spaces aside) that
+  hang within 16 blocks of its shop, as the mod links a single map by name.
+  The page does it, not the mod, because the index already holds everyone's
+  pictures and where they hang: it works for bundles nobody opened, without a
+  new mod. Its details say the bundle likely holds them; their order is
+  unknown. A filled map is never matched this way here (the mod does).
 
 ## Alternatives
 

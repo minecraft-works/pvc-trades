@@ -464,6 +464,32 @@ export const MapArtSeenSchema = v.pipe(
 
 export type MapArtSeen = v.InferOutput<typeof MapArtSeenSchema>;
 
+/**
+ * Body of `POST /map-art/bundles`: the bundles of filled maps a listed shop's
+ * trade window offers, and how many maps each holds, whether or not their
+ * pictures are known, so the page can tell a bundle of map art from any other
+ */
+export const MapArtBundlesSchema = v.object({
+    /** The listed shop's place, as the shop deals give it */
+    x: BlockXZ,
+    y: BlockY,
+    z: BlockXZ,
+    world: v.picklist(WORLD_IDS),
+    bundles: v.pipe(
+        v.array(v.object({
+            /** As the feed writes it: `BUNDLE`, `RED_BUNDLE`… */
+            type: v.pipe(v.string(), v.check(isBundleType, 'a bundle'), v.regex(MAP_ART_TYPE)),
+            name: v.optional(Name128, ''),
+            /** The filled maps it holds: its slots */
+            maps: v.pipe(Integer, v.minValue(1), v.maxValue(SYNC_LIMITS.MAX_BUNDLE_MAPS)),
+        })),
+        v.minLength(1),
+        v.maxLength(SYNC_LIMITS.MAX_SHOP_TRADES),
+    ),
+});
+
+export type MapArtBundles = v.InferOutput<typeof MapArtBundlesSchema>;
+
 /** The listed shop's item a picture shows */
 export interface MapArtLink {
     readonly x: number;

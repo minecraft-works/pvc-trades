@@ -46,6 +46,44 @@ describe('findMapArt', () => {
     });
 });
 
+describe('bundles nobody sent pictures of', () => {
+    const CAT = 'c'.repeat(64);
+    const TAIL = 'd'.repeat(64);
+    const near = { x: -50, y: 70, z: 60, world: 'overworld', at: 1 };
+    const index: MapArtIndex = {
+        v: 1,
+        shops: [{ x: -56, y: 66, z: 55, world: 'overworld', items: [
+            { type: 'BUNDLE', name: 'Shown', pictures: [null, null, null] },
+            { type: 'RED_BUNDLE', name: 'Long Cat', pictures: [null, null] },
+        ] }],
+        gallery: [
+            { hash: OTHER, name: 'long  cat', places: [near], at: 1 },
+            { hash: HASH, name: 'Far Away', places: [{ ...near, x: -30 }], at: 1 },
+            { hash: HASH, name: 'Nether', places: [{ ...near, world: 'the_nether' }], at: 1 },
+        ],
+        pieces: [{ key: 'e'.repeat(64), name: 'Long Cat', seen: near, places: [], at: 1, width: 2, height: 1, cells: [[CAT, 0], [TAIL, 1]] }],
+    };
+    const lookup = buildMapArtLookup(index);
+
+    test('a bundle a trade window showed has empty slots', () => {
+        expect(findMapArt(lookup, sold('BUNDLE', 'Shown'))).toEqual({ type: 'BUNDLE', pictures: [undefined, undefined, undefined] });
+    });
+
+    test('takes the pictures of its name that hang within 16 blocks of its shop', () => {
+        expect(findMapArt(lookup, sold('RED_BUNDLE', 'Long Cat'))).toEqual({ type: 'RED_BUNDLE', pictures: [OTHER, CAT, TAIL], byName: true });
+        expect(findMapArt(lookup, sold('BUNDLE', 'long cat'))).toEqual({ type: 'BUNDLE', pictures: [OTHER, CAT, TAIL], byName: true });
+    });
+
+    test.each([
+        ['a picture farther away', sold('BUNDLE', 'Far Away')],
+        ['a picture in another world', sold('BUNDLE', 'Nether')],
+        ['a filled map', sold('FILLED_MAP', 'Long Cat')],
+        ['a bundle without a name', sold('BUNDLE', '')],
+    ])('never by name for %s', (_name, trade) => {
+        expect(findMapArt(lookup, trade)).toBeUndefined();
+    });
+});
+
 test('the example in docs/map-art.md matches the schema', () => {
     const example: unknown = JSON.parse(readFileSync(new URL('../../docs/map-art/example-index.json', import.meta.url), 'utf8'));
 

@@ -47,6 +47,7 @@ function plain(index: number): Buffer {
 /** A larger picture: maps side by side on a wall */
 interface MockPiece {
     readonly name: string;
+    readonly seen?: { readonly x: number; readonly y: number; readonly z: number; readonly world: string };
     readonly width: number;
     readonly height: number;
     readonly cells: readonly ({ readonly picture: Buffer; readonly rotation: number } | null)[];
@@ -86,8 +87,8 @@ async function mockMapArt(page: Page, items: readonly { type: string; name: stri
             const at = Math.floor(Date.now() / 1000) - order * 86_400;
             return { hash: hashOf(picture), name, ...(seen && { seen }), places: places.map(place => ({ ...place, at })), at };
         }),
-        pieces: pieces.map(({ name, width, height, cells }) => ({
-            key: 'e'.repeat(64), name, width, height, at: Math.floor(Date.now() / 1000) + 60,
+        pieces: pieces.map(({ name, seen, width, height, cells }) => ({
+            key: 'e'.repeat(64), name, ...(seen && { seen }), width, height, at: Math.floor(Date.now() / 1000) + 60,
             cells: cells.map(cell => (cell ? [hashOf(cell.picture), cell.rotation] : null)),
         })),
     };
@@ -190,6 +191,17 @@ Given('a player sent the picture of {string} from the game', async ({ page }, na
 Given('a player sent the first and last of the {int} maps of the bundle {string}', async ({ page }, parts: number, name: string) => {
     const pictures = Array.from({ length: parts }, (_unused, part) => (part === 0 || part === parts - 1 ? plain(4 * (part + 2) + 1) : null));
     await mockMapArt(page, [{ type: 'BUNDLE', name, pictures }]);
+});
+
+Given('a player sent the picture of {string} and saw the bundle {string} with {int} maps in its trade window', async ({ page }, name: string, bundle: string, maps: number) => {
+    await mockMapArt(page, [
+        { type: 'FILLED_MAP', name, pictures: [SUNSET] },
+        { type: 'BUNDLE', name: bundle, pictures: Array.from({ length: maps }, () => null) },
+    ]);
+});
+
+Given('players saw {string} side by side on a wall next to the shop', async ({ page }, name: string) => {
+    await mockMapArt(page, [], [], [{ name, seen: { ...PLACE, x: PLACE.x + 3 }, width: 2, height: 1, cells: [{ picture: SUNSET, rotation: 0 }, { picture: plain(29 * 4 + 1), rotation: 0 }] }]);
 });
 
 Given('the app is open', async ({ page }) => {
