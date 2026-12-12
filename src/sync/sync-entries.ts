@@ -8,6 +8,7 @@
 
 import * as v from 'valibot';
 
+import { getWorldId } from '../map/worlds.js';
 import { type HiddenShop, hiddenShopKey, parseHiddenShop } from '../search/hidden-shops.js';
 import { getCostParts } from '../trade-cost.js';
 import { getTradeKey } from '../trade-key.js';
@@ -62,7 +63,8 @@ export function tradeSnapshot(trade: Readonly<Trade>): TradeSnapshot {
         x: trade.x,
         y: trade.y,
         z: trade.z,
-        world: trade.world,
+        // The protocol's world (`overworld`), not the feed's (`World`): the mod compares it with where the player is
+        world: getWorldId(trade.world),
         result: trade.resultName,
         resultAmount: trade.resultAmount,
         costs: getCostParts(trade).map(({ name, amount }) => ({ name, amount })),
