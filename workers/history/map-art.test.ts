@@ -119,7 +119,7 @@ describe('GET /map-art', () => {
         expect(await response.json()).toEqual({ v: 1, shops: [], gallery: [], pieces: [] });
     });
 
-    test('the gallery lists every published picture, newest first, with where it was seen', async () => {
+    test('the gallery lists every published picture, newest first, with where it was seen and the day it was first found', async () => {
         addToGallery({ hash: A, name: 'Chess', seen: [812, 70, -1204], reportedAt: NOW_MS - 5000 });
         addToGallery({ hash: B, name: '', reportedAt: NOW_MS });
         addToGallery({ hash: C, name: 'Hidden', pending: true });
@@ -128,8 +128,8 @@ describe('GET /map-art', () => {
         const body: unknown = await response.json();
 
         expect(body).toMatchObject({ gallery: [
-            { hash: B, name: '', at: day(NOW_MS) },
-            { hash: A, name: 'Chess', seen: { x: 812, y: 70, z: -1204, world: 'overworld' }, at: day(NOW_MS - 5000) },
+            { hash: B, name: '', at: day(NOW_MS), first: day(NOW_MS) },
+            { hash: A, name: 'Chess', seen: { x: 812, y: 70, z: -1204, world: 'overworld' }, at: day(NOW_MS - 5000), first: day(NOW_MS) },
         ] });
         expect(v.safeParse(MapArtIndexSchema, body).success).toBe(true);
         expect(await statusOf(get(`/map-art/${A}`))).toBe(200);

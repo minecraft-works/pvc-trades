@@ -419,7 +419,8 @@ export default tseslint.config(
             'src/map-art/map-art-arrange.ts',
             'src/map-art/map-art-arrange-mode.ts',
             'src/map-art/map-art-arrange-api.ts',
-            'src/map-art/map-art-viewer.ts'
+            'src/map-art/map-art-viewer.ts',
+            'src/map-art/map-art-sort-menu.ts'
         ],
         rules: {
             'functional/immutable-data': 'off',

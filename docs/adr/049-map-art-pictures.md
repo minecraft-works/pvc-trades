@@ -368,7 +368,9 @@ in is kept (2026-12):
   every picture or piece is a photo in justified rows, as wide as its shape
   (a wall stays wide), nothing cropped and no text; a picture a shop has in
   stock gets a faint cart button that adds the first such trade. All / For
-  sale filter it, and S / M / L set the rows' height only (kept for next
+  sale filter it, Sort orders it (Newest found, Name, Last seen, First seen,
+  Size in maps; the index's `first`, a larger picture's earliest map; kept
+  for next time, `map-art-sort.ts`), and S / M / L set the rows' height only (kept for next
   time); many pictures fit on one scrolling page (no paging). A click opens
   the photo full screen (`#map-art-dialog`, map-art-viewer.ts): the picture as
   large as it fits on a dark stage, ‹ › and the arrow keys through the photos

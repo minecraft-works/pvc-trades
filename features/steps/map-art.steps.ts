@@ -256,6 +256,11 @@ When('I open the Map Art page', async ({ page }) => {
     await expect(page).toHaveURL(/#map-art$/u);
 });
 
+When('I sort the map art by {string}', async ({ page }, order: string) => {
+    await closeViewer(page);
+    await page.locator(`${PAGE} .map-art-sort-select`).selectOption({ label: order });
+});
+
 When('I show only the map art for sale', async ({ page }) => {
     await closeViewer(page);
     await page.locator(`${PAGE} .dialog-segment`, { hasText: 'For sale' }).click();

@@ -74,6 +74,8 @@ interface GalleryEntry {
     readonly places: readonly IndexPlace[];
     /** Last sent, unix seconds */
     readonly at: number;
+    /** First found, unix seconds (the day) */
+    readonly first?: number;
 }
 
 /** A published row */
@@ -209,12 +211,14 @@ function toGallery(rows: readonly Readonly<Record<string, unknown>>[], places: R
         if (x === undefined || y === undefined || z === undefined || at === undefined) { return []; }
         const world = text(row, 'world');
         const hash = text(row, 'hash');
+        const first = numberOf(row, 'first_seen');
         return [{
             hash,
             name: text(row, 'name'),
             ...(world !== '' && { seen: { x, y, z, world } }),
             places: places.get(hash) ?? [],
             at: toDay(at),
+            ...(first !== undefined && { first: toDay(first) }),
         }];
     });
 }
@@ -251,8 +255,8 @@ async function respondMapArtIndex(database: D1Database): Promise<Response> {
     const [linked, gallery, pieces, places] = await Promise.all([
         database.prepare(`SELECT world, x, y, z, type, name, part, parts, hash FROM map_art
             ORDER BY world, x, y, z, type, name, part, reported_at DESC, hash`).all(),
-        database.prepare(`SELECT hash, name, world, x, y, z, reported_at FROM map_gallery
-            WHERE pending = 0 ORDER BY reported_at DESC, hash`).all(),
+        database.prepare(`SELECT g.hash, g.name, g.world, g.x, g.y, g.z, g.reported_at, p.first_seen FROM map_gallery g
+            JOIN map_picture p ON p.hash = g.hash WHERE g.pending = 0 ORDER BY g.reported_at DESC, g.hash`).all(),
         database.prepare(`SELECT key, width, height, cells, name, world, x, y, z, reported_at FROM map_piece
             WHERE pending = 0 ORDER BY reported_at DESC, key`).all(),
         database.prepare(`SELECT key, world, x, y, z, reported_at FROM map_place
