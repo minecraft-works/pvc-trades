@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 
 import { createTrade } from '../test-fixtures.js';
 import type { RouteStop } from '../types.js';
-import { buildMarkerContent, buildStopTooltip, calculateTotalRouteDistance, getZoomForHeight } from './navigation-helpers.js';
+import { ARRIVAL_DWELL_MS, buildMarkerContent, buildStopTooltip, calculateTotalRouteDistance, getZoomForHeight, trackArrival } from './navigation-helpers.js';
 
 // String constants to avoid duplication
 const OVERWORLD = 'overworld';
@@ -179,5 +179,40 @@ describe('getZoomForHeight', () => {
     test('handles negative Y values (below bedrock)', () => {
         expect(getZoomForHeight(-64)).toBe(2);
         expect(getZoomForHeight(-1)).toBe(2);
+    });
+});
+
+/**
+ * The next stop at a distance
+ * @param distance - Blocks horizontally
+ * @param height - Blocks up or down
+ * @param key - The stop
+ * @returns What trackArrival takes
+ */
+function at(distance: number, height = 0, key = 'a'): { key: string; distance: number; height: number } {
+    return { key, distance, height };
+}
+
+describe('trackArrival', () => {
+    test('a stop is reached after standing within 4 blocks of it for 5 seconds', () => {
+        const { arrival } = trackArrival(undefined, at(3.9), 1000);
+        expect(trackArrival(arrival, at(1), 1000 + ARRIVAL_DWELL_MS - 100).reached).toBe(false);
+        expect(trackArrival(arrival, at(1), 1000 + ARRIVAL_DWELL_MS).reached).toBe(true);
+    });
+
+    test('leaving, or another next stop, starts over', () => {
+        const { arrival } = trackArrival(undefined, at(2), 0);
+        const left = trackArrival(arrival, at(4.5), 3000);
+        expect(left.arrival).toBeUndefined();
+        const back = trackArrival(left.arrival, at(2), 4000);
+        expect(trackArrival(back.arrival, at(2), 6000).reached).toBe(false);
+        expect(trackArrival(back.arrival, at(2), 9000).reached).toBe(true);
+        expect(trackArrival(arrival, at(2, 0, 'b'), 6000)).toEqual({ arrival: { key: 'b', since: 6000 }, reached: false });
+    });
+
+    test('4 or more blocks away, or 4 or more up or down, is not at the stop', () => {
+        expect(trackArrival(undefined, at(4), 0).arrival).toBeUndefined();
+        expect(trackArrival(undefined, at(0, 4), 0).arrival).toBeUndefined();
+        expect(trackArrival({ key: 'a', since: 0 }, undefined, 9000)).toEqual({ arrival: undefined, reached: false });
     });
 });

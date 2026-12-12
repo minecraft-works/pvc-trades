@@ -16,8 +16,23 @@ const SELECTOR_COMPLETED_STOP = '.timeline-stop.timeline-status-completed';
 const SELECTOR_NAV_DIALOG_OPEN = '#nav-dialog[open]';
 const SELECTOR_PLAYER_LINE = 'path.leaflet-interactive[stroke="#22c55e"]';
 
-/** Within the 8-block arrival radius of the Overworld Shop at (100, 200) */
+/** Within the 4-block arrival radius of the Overworld Shop at (100, 200) */
 const ARRIVAL_POSITION = { x: 100, z: 197 };
+
+/** A stop counts as reached after standing at it 5 s (ARRIVAL_DWELL_MS): wait longer than that for it */
+const DWELL_TIMEOUT_MS = 10_000;
+
+/**
+ * Wait until standing at a shop has ticked off a stop (navigation must stay open meanwhile)
+ * @param page
+ * @param count - Stops ticked off by then
+ */
+async function waitForStopsReached(page: Page, count: number): Promise<void> {
+    await expect.poll(() => page.evaluate(() => {
+        const stored = JSON.parse(localStorage.getItem('shop-trades-nav-progress') ?? '{}') as { completedKeys?: unknown[] };
+        return stored.completedKeys?.length ?? 0;
+    }), { timeout: DWELL_TIMEOUT_MS }).toBe(count);
+}
 
 /**
  * Add the first trade rows to the cart.
@@ -81,6 +96,7 @@ async function showRouteTimeline(page: Page): Promise<void> {
 async function arriveAtOverworldShop(page: Page, playerMock: { setPosition: (x: number, z: number) => void }): Promise<void> {
     playerMock.setPosition(ARRIVAL_POSITION.x, ARRIVAL_POSITION.z);
     await waitForPlayerPosition(page, ARRIVAL_POSITION);
+    await waitForStopsReached(page, 1);
 }
 
 // ============================================================================
@@ -106,6 +122,10 @@ When('I auto-complete the first shop', async ({ page, playerMock }) => {
 
 When('I auto-complete the last shop', async ({ page, playerMock }) => {
     await arriveAtOverworldShop(page, playerMock);
+});
+
+When('I stay at the shop for 5 seconds', async ({ page }) => {
+    await waitForStopsReached(page, 1);
 });
 
 When(String.raw`player moves to \({int}, {int})`, async ({ page, playerMock }, x: number, z: number) => {

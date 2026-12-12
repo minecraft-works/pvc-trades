@@ -110,6 +110,7 @@ Feature: Live Navigation
     Given I am navigating as "TestPlayer" at (0, 0)
     And the next shop is at (100, 200)
     When player moves to (100, 197)
+    And I stay at the shop for 5 seconds
     Then the first shop should be marked as completed
     And the next shop should become the current target
 

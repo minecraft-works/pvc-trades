@@ -302,9 +302,10 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   "Shortest route" to sort them all by distance again.
 - Live navigation (`src/navigation/`) follows the player from the shared
   player feed, smooths the position with a spring-damper
-  (`stores/player-position-service.ts`, ADR-011), marks stops done within
-  `NAVIGATION.ARRIVAL_THRESHOLD` blocks, and recalculates the route after
-  moving. `navigationStore` holds only plain and persisted state (progress,
+  (`stores/player-position-service.ts`, ADR-011), marks the next stop done
+  once the player has stood within `ARRIVAL_DISTANCE` (4) blocks of it for
+  `ARRIVAL_DWELL_MS` (5 s; `routing/navigation-helpers.ts`, ADR-050), and
+  recalculates the route every 10 blocks walked. `navigationStore` holds only plain and persisted state (progress,
   player name, mode, view world); the runtime state (map, layers, frame loop,
   feed subscription) is `navigation/nav-state.ts`. The nav map shows every
   stop of the viewed world, completed ones included (`currentWorldRoute`;

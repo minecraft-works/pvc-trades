@@ -154,7 +154,7 @@ How the map behaves during live navigation:
 - `manual`: User controls map position
 
 ### Auto-Advance
-Automatic completion of stops when the player comes within **8 blocks** of a shop during live navigation (`NAVIGATION.ARRIVAL_THRESHOLD`).
+Automatic completion of a stop once the player has stood within **4 blocks** of its shop for **5 seconds** during live navigation (`ARRIVAL_DISTANCE`, `ARRIVAL_DWELL_MS`, ADR-050); walking past doesn't count. The game mod does the same.
 
 ### Live Navigation
 Real-time tracking mode that follows the player's position from the player feed and updates the route display.

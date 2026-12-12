@@ -107,7 +107,7 @@ shop.
 - On the first visit after the Worker change, the admin trades were new once
   for the dashboard (removed since, ADR-034); the "New (24 h)" filter lists
   them the same way.
-- Navigation auto-advances a stop within 8 blocks (`ARRIVAL_THRESHOLD`). With
+- Navigation auto-advanced a stop within 8 blocks (since ADR-050: 4 blocks for 5 seconds). With
   several admin shops 1–7 blocks apart, a route through them completes them
   one per position update. That already happened in dense player areas.
 - Local development and the E2E tests add admin shops through fixtures
