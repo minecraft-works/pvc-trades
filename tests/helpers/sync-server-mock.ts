@@ -33,10 +33,31 @@ export interface FakeGameClient {
  * @returns Trade keys in visiting order; empty without a route
  */
 export function routeOrder(game: FakeGameClient): string[] {
+    const order = routeField(game, 'order');
+    return Array.isArray(order) ? order.filter((key): key is string => typeof key === 'string') : [];
+}
+
+/**
+ * The mode of the route the game mod knows (ADR-050)
+ * @param game - The mod
+ * @returns `dynamic` or `static`; undefined without a route
+ */
+export function routeMode(game: FakeGameClient): string | undefined {
+    if (routeField(game, 'at') === undefined) { return undefined; }
+    const mode = routeField(game, 'mode');
+    return typeof mode === 'string' ? mode : 'dynamic';
+}
+
+/**
+ * A field of the last `route` entry the server sent the mod
+ * @param game - The mod
+ * @param field - Field of the route's value
+ * @returns Its value
+ */
+function routeField(game: FakeGameClient, field: string): unknown {
     const entries = game.messages().flatMap(message => (message.type === 'welcome' || message.type === 'changes' ? message.entries : []));
     const route = entries.findLast(entry => entry.c === 'route');
-    const order: unknown = typeof route?.v === 'object' && route.v !== null ? Reflect.get(route.v, 'order') : undefined;
-    return Array.isArray(order) ? order.filter((key): key is string => typeof key === 'string') : [];
+    return typeof route?.v === 'object' && route.v !== null ? Reflect.get(route.v, field) : undefined;
 }
 
 /** The server several pages share */

@@ -106,7 +106,7 @@ src/
 ├── rendering/           render.ts (lit helpers, Trusted Types default policy), icons.ts (line icons), trade table, virtual-list.ts (+ virtual-list-focus.ts: lazy roving tab stop and Home/End keys, ADR-007), toast, context menu
 ├── quick-search/        Field menus (menu-model.ts pure, menu-keys, menu-listbox, menu-view, menu-accept, autocomplete; lazy: field-menu (sections filter-menu, biome-menu, shop-menu; host types in field-menu-deps.ts) + price-change-menu via lazy-field-menu.ts, menu-list, recent-menu, exclude-menu), scope pills (lazy, IDs in submenu-ids.ts), URL sync
 ├── dialogs/             openDialog(), Exchange rates and Flips dialogs (rates-flips-dialogs, each with its own header button; rates-panel: the calculator, an amount of one currency in every other; flips-panel; flip-alert-toggle: the alert's bell in the Flips header), trade details, help (lazy; its legend is data in help-content.ts), the tabs' slide and swipe (tab-swipe.ts, lazy; its gesture rules pure in tab-swipe-gesture.ts)
-├── cart/                Cart dialog, shopping list (pure), route and timeline, route copy (route-text.ts pure), removal undo (cart-restore.ts pure, cart-undo lazy), share links (share-*.ts, cart-share, import dialog)
+├── cart/                Cart dialog, shopping list (pure), route and timeline (modes, ADR-050: dynamic or static, static-route.ts pure; the mode in stores/route-plan-store.ts, synced with the game mod), route copy (route-text.ts pure), removal undo (cart-restore.ts pure, cart-undo lazy), share links (share-*.ts, cart-share, import dialog)
 ├── bulk/                Bulk buy and sell planner (ADR-041): pure bulk-item, bulk-rates, bulk-piles, bulk-plan (list of needs → plan), bulk-sell (amount → buyers), bulk-variants (the items a search names), bulk-summary and bulk-sell-summary (the dialog's texts), cheaper-cart (cart → cheaper swaps) and cheaper-cart-summary (the notice's texts); lazy dialog (opened from the search fields' bulk buttons), item picker, amount controls and plan views
 ├── favorites/           Watchlist (dialog lazy) and price alerts (price-alerts.ts pure, notifier lazy); flip alert text and identity (flip-alerts.ts pure, ADR-044), shared hidden-tab refresh
 ├── history/             Price history: client, pure trend and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)
@@ -388,6 +388,9 @@ Rules:
   `isApplying()`). Keep `docs/sync-protocol.md` and its examples (validated
   by `sync-protocol.test.ts`) in step: the game mod builds against them, and
   protocol version 1 must keep working. Tokens never go in URLs or telemetry.
+  The route's order (ADR-050) is computed the same way in the mod: a change
+  to `routing/route-optimizer.ts`, `cart/cart-order.ts` or
+  `cart/static-route.ts` needs the same change in the mod's port.
 - **Map art pictures** (ADR-049) come from the game mod (`POST /map-art` of the
   sync Worker, only trusted accounts publish; linking a picture to a shop's
   item is optional; `POST /map-art/seen` adds the item frames it hangs in, `POST /map-art/bundles` the bundles of maps a trade window shows, which the rows mark even without pictures; a bundle nobody sent also takes the pictures of its name hanging near its shop) into
@@ -512,7 +515,7 @@ state (`__navMapWorld`, `__navMapCenterTileX/Z`, `__navCurrentRoute`,
     and scopes, 031 share links, 036 dialog shell and patterns, 041 bulk buy and sell planner and
     cheaper cart, 042 exclusions and hidden shops, 043 Nearby filter,
     distance from me and the results map
-  - Maps and navigation: 004 route optimisation, 008 nether coordinates,
+  - Maps and navigation: 004 route optimisation, 050 route modes (dynamic and static, shared with the game mod), 008 nether coordinates,
     009 tiles from the map server, 010 map server requests, 011 player
     interpolation, 027 player stream
   - Platform and tooling: 002 BDD tests, 003 animations off in tests,

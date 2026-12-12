@@ -63,6 +63,17 @@ Feature: Sync my data between my devices and the game mod
     When the game mod marks the first stop collected
     Then the first stop should be collected on my laptop
 
+  @sync @route
+  Scenario: The game mod and the site share the route's mode
+    Given sync is on on my laptop
+    And I add a trade to the cart on my laptop
+    When the game mod joins with a code from my laptop
+    Then the game mod should see a dynamic route
+    When I choose the static route on my laptop
+    Then the game mod should see a static route
+    When the game mod switches the route to dynamic
+    Then my laptop's route should be dynamic
+
   @sync
   Scenario: Nearby measures from where the game mod says I am
     Given my player name is "TestPlayer"

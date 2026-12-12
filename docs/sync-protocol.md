@@ -112,7 +112,7 @@ would put too many entries in a collection, is refused whole.
 | Collection | Key | Value | Most |
 |------------|-----|-------|------|
 | [`cart`](sync-protocol/examples/value-cart.json) | trade key | `{ q, t }`: quantity (0–9999) and the trade: `x`, `y`, `z`, `world`, `result`, `resultAmount`, `costs` (1–2 of `{ name, amount }`), `shop`?, `owner`? | 60 |
-| [`route`](sync-protocol/examples/value-route.json) | `plan` | `{ order, at }`: cart trade keys in visiting order, and when it was planned (ms) | 1 |
+| [`route`](sync-protocol/examples/value-route.json) | `plan` | `{ order, at, mode, fixed }`: cart trade keys in visiting order, when it was planned (ms), the route's mode (`dynamic` or `static`; missing: `dynamic`) and how many keys at the start of `order` are a flip's or chain's steps (missing: 0) | 1 |
 | [`progress`](sync-protocol/examples/value-progress.json) | trade key | `true`: collected. Not collected: no entry | 60 |
 | [`watchlist`](sync-protocol/examples/value-watchlist.json) | lowercase item name | `{ addedAt, alert? }` | 500 |
 | `hidden` | [`owner:<lowercase name>`](sync-protocol/examples/value-hidden-owner.json) or [`shop:<x,y,z,world>`](sync-protocol/examples/value-hidden-shop.json) | `{ owner, name?, place? }` | 500 |
@@ -126,12 +126,28 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
 
 ## What the mod does
 
-- **Show the route:** the open stops are the `route.plan.order` keys that have
-  a `cart` entry with `q > 0` and no `progress` entry. Keys missing from the
-  cart are stale: skip them. Without a route, or when the cart has trades the
-  route lacks, order the open stops yourself (nearest first from the player,
-  distances in overworld blocks). The web publishes the route after each cart
-  change made there, from spawn; it re-plans from the player while navigating.
+- **Show the route** ([ADR-050](adr/050-route-modes.md)): the open stops are
+  the cart keys with `q > 0` and no `progress` entry, ordered by the route's
+  `mode`, exactly as the web does, so both name the same next stop:
+  - `static`: in `route.plan.order` (every cart key, collected ones too, so
+    unticking keeps a stop's place); open keys missing from it go after them,
+    ordered as below from the last of them.
+  - `dynamic` (or no `mode`): first the open stops among the first `fixed`
+    keys of `order`, in that order (a flip's or chain's steps); then the
+    other open stops in the shortest order from the last of those, or from
+    the player: nearest neighbour from that start (the earlier cart entry wins
+    a tie) improved by 2-opt on the open path (a swap must save more than
+    0.001), distances the 2D distance of x and z with nether coordinates × 8
+    (`src/routing/route-optimizer.ts`). Plan again when the player has moved
+    more than 10 blocks on x or z since the last plan, changes world, or the
+    cart, progress or route changes.
+  Keys missing from the cart are stale: skip them. The web publishes the
+  route after each cart change made there and when the player changes the
+  mode; a static route's `order` keeps its stops' places as the cart changes.
+- **Change the mode** (the player asks): send the whole `plan` with `at` =
+  now. To `static`, freeze what the player sees: `order` the collected cart
+  keys first (in the old order), then the open stops in the current order,
+  `fixed` 0. To `dynamic`, keep `order` and `fixed`.
 - **Show a stop as a trade line**, as the web does: what to hand over, "→",
   what you get, each in all (amounts × `q`), then the shop, e.g.
   `7× Diamond block → 1728× Emerald block · ORES`; two costs join with

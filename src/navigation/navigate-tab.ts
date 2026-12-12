@@ -5,11 +5,12 @@
  * @module navigation/navigate-tab
  */
 
-import { html } from 'lit-html';
+import { html, nothing } from 'lit-html';
 
 import { CSS_CLASSES, WORLDS } from '../constants.js';
 import { replaceContent } from '../rendering/render.js';
 import { calculateTotalRouteDistance } from '../routing/navigation-helpers.js';
+import type { RouteMode } from '../stores/route-plan-store.js';
 import type { RouteStop } from '../types.js';
 import type { NavState } from './nav-state.js';
 
@@ -24,6 +25,50 @@ export interface NavigateTabDeps {
     countOrderedStops: () => number;
     /** Sort the whole route by distance again */
     clearRouteOrder: () => void;
+    /** The route's mode (ADR-050) */
+    routeMode: () => RouteMode;
+    /** Choose the mode: static keeps the order shown now */
+    setRouteMode: (mode: RouteMode) => void;
+    /** Plan a static route again: the shortest order now, kept */
+    replanRoute: () => void;
+}
+
+/** The modes as the Route tab offers them */
+const MODES: readonly { readonly mode: RouteMode; readonly label: string; readonly title: string; readonly hint: string }[] = [
+    { mode: 'dynamic', label: 'Dynamic', title: 'Planned again from where you are as you move: always the shortest', hint: 'Shortest from where you are' },
+    { mode: 'static', label: 'Static', title: 'Keeps its order (a chain\u2019s, or as it is now); collected stops are skipped', hint: 'Keeps its order' },
+];
+
+/**
+ * The mode switch: dynamic or static, the game mod follows the same
+ * @param element - Its element
+ * @param deps - The mode and how to change it
+ * @param hasRoute - Whether the cart has stops
+ */
+function renderMode(element: HTMLElement, deps: Pick<NavigateTabDeps, 'routeMode' | 'setRouteMode' | 'replanRoute'>, hasRoute: boolean): void {
+    element.hidden = !hasRoute;
+    if (!hasRoute) {
+        element.replaceChildren();
+        return;
+    }
+    const current = deps.routeMode();
+    const onKey = (event: KeyboardEvent): void => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') { return; }
+        event.preventDefault();
+        deps.setRouteMode(current === 'dynamic' ? 'static' : 'dynamic');
+        element.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+    };
+    replaceContent(element, html`
+        <div class="dialog-segmented" role="radiogroup" aria-label="Route order" @keydown=${onKey}>
+            ${MODES.map(({ mode, label, title }) => html`<button type="button" role="radio" class="dialog-segment" title=${title}
+                aria-checked=${mode === current ? 'true' : 'false'} tabindex=${mode === current ? '0' : '-1'}
+                @click=${() => { deps.setRouteMode(mode); }}>${label}</button>`)}
+        </div>
+        <span class="route-mode-hint">${MODES.find(({ mode }) => mode === current)?.hint ?? ''}</span>
+        ${current === 'static'
+            ? html`<button type="button" class="dialog-button route-replan" title="Plan the shortest order now and keep it" @click=${deps.replanRoute}>Re-plan</button>`
+            : nothing}
+    `);
 }
 
 /**
@@ -85,9 +130,13 @@ export function createNavigateTabRenderer(state: NavState, deps: NavigateTabDeps
         const navTimeline = document.querySelector('#nav-timeline');
         const navDistance = document.querySelector('#nav-distance');
         const orderNote = document.querySelector('#route-order');
+        const modeSwitch = document.querySelector('#route-mode');
         if (navTimeline instanceof HTMLElement) { renderTimeline(navTimeline, route); }
         if (navDistance) { renderDistance(navDistance, route); }
-        if (orderNote instanceof HTMLElement) { renderOrderNote(orderNote, route.length > 0 ? deps.countOrderedStops() : 0, deps.clearRouteOrder); }
+        if (modeSwitch instanceof HTMLElement) { renderMode(modeSwitch, deps, route.length > 0); }
+        // A static route keeps its own order: the chain's note only explains a dynamic one
+        const ordered = route.length > 0 && deps.routeMode() === 'dynamic' ? deps.countOrderedStops() : 0;
+        if (orderNote instanceof HTMLElement) { renderOrderNote(orderNote, ordered, deps.clearRouteOrder); }
         const nothingToCopy = deps.getRemainingStops(route).length === 0;
         for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy-route]')) {
             button.disabled = nothingToCopy;

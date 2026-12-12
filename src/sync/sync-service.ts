@@ -180,6 +180,9 @@ function createSyncService(app: App): SyncService {
             save: (snapshot) => { write(STORAGE_KEYS.SYNC_STATE, snapshot); },
             onPresence: ({ player, x, y, z, world, yaw }) => { reportPosition({ player, x, y, z, world, yaw, at: Date.now() }); },
             onChange: notify,
+            onReceived: (collections) => {
+                if (collections.includes('route')) { ready.applyRoute(engine.desired('route')); }
+            },
             onWelcome: () => { publishRoute(); },
         });
         const connection = createSyncConnection({
