@@ -31,12 +31,12 @@ const UPSERT = `ON CONFLICT (world, x, y, z, type, name, part, hash) DO UPDATE S
     parts = excluded.parts, map_id = excluded.map_id, account = excluded.account, reported_at = excluded.reported_at
     WHERE excluded.reported_at >= map_art.reported_at`;
 
-/** Rows of the same shop item and slot as `map_art`'s row */
-const SAME_SLOT = `n.world = map_art.world AND n.x = map_art.x AND n.y = map_art.y AND n.z = map_art.z
-    AND n.type = map_art.type AND n.name = map_art.name AND n.part = map_art.part`;
+/** The rows of one shop item: through the primary key's index, so a tidy reads that item's rows only */
+const ITEM = 'world = ?1 AND x = ?2 AND y = ?3 AND z = ?4 AND type = ?5 AND name = ?6';
 
-/** `n` is newer than `map_art`'s row (the hash breaks ties) */
-const NEWER = '(n.reported_at > map_art.reported_at OR (n.reported_at = map_art.reported_at AND n.hash > map_art.hash))';
+/** The newest row of each slot of one item (the hash breaks ties) */
+const NEWEST_PER_SLOT = `SELECT rowid FROM (SELECT rowid, row_number() OVER (PARTITION BY part ORDER BY reported_at DESC, hash DESC) AS r
+    FROM map_art WHERE ${ITEM}) WHERE r = 1`;
 
 /** What a report came to */
 export type MapArtOutcome = 'published' | 'pending' | 'invalid';
@@ -142,18 +142,21 @@ function addToGallery(database: D1Database, picture: GalleryPicture): D1Prepared
 }
 
 /**
- * Keep what the published pictures may hold: a bundle's slot its newest
- * picture, a filled map's name its newest {@link MAX_PICTURES_PER_NAME}
+ * Keep what the item a picture was linked to may hold: a bundle's slot its
+ * newest picture, a filled map's name its newest {@link MAX_PICTURES_PER_NAME}.
+ * Only that item's rows are read (ADR-049 section 12: tidying every item on
+ * every report read most of the day's free rows)
  * @param database - Database
+ * @param link - The item, if the picture is linked to one
  * @returns Statements
  */
-function tidy(database: D1Database): D1PreparedStatement[] {
-    return [
-        database.prepare(`DELETE FROM map_art WHERE type <> 'FILLED_MAP'
-            AND EXISTS (SELECT 1 FROM map_art n WHERE ${SAME_SLOT} AND ${NEWER})`),
-        database.prepare(`DELETE FROM map_art WHERE type = 'FILLED_MAP'
-            AND (SELECT count(*) FROM map_art n WHERE ${SAME_SLOT} AND ${NEWER}) >= ?1`).bind(MAX_PICTURES_PER_NAME),
-    ];
+function tidy(database: D1Database, link: MapArtLink | undefined): D1PreparedStatement[] {
+    if (!link) { return []; }
+    const item = [link.world, link.x, link.y, link.z, link.type, link.name] as const;
+    return [isBundleType(link.type)
+        ? database.prepare(`DELETE FROM map_art WHERE ${ITEM} AND rowid NOT IN (${NEWEST_PER_SLOT})`).bind(...item)
+        : database.prepare(`DELETE FROM map_art WHERE ${ITEM} AND rowid NOT IN
+            (SELECT rowid FROM map_art WHERE ${ITEM} ORDER BY reported_at DESC, hash DESC LIMIT ?7)`).bind(...item, MAX_PICTURES_PER_NAME)];
 }
 
 /**
@@ -211,7 +214,8 @@ export async function storeMapArt(database: D1Database, submission: MapArtSubmis
         ...addToGallery(database, picture),
         ...linkStatements(database, { ...picture, link }),
         ...placeStatements(database, places, { by, isTrusted, now }),
-        ...(trusted.size > 0 ? [...promote(database, trusted), ...tidy(database)] : []),
+        ...(trusted.size > 0 ? promote(database, trusted) : []),
+        ...(isTrusted ? tidy(database, link) : []),
         ...tidyPlaces(database, trusted, { now, keys: places.map(place => place.key) }),
     ]);
     return isTrusted ? 'published' : 'pending';

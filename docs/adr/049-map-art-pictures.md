@@ -399,6 +399,11 @@ and sent it the next morning. Since then:
 
 - Places are trimmed per key reported (`workers/history/map-place-trim.ts`),
   each through the primary key's index.
+- A linked picture tidies only its own item (a bundle's slot keeps its
+  newest picture, a filled map's name its newest 16), through `map_art`'s
+  primary key. Tidying every item on every report read about 650 rows a
+  picture, over half of a busy day's reads (2026-12-12: 1.4 of 2.6
+  million); orphaned piece cells are only swept where pieces are deleted.
 - `map_art (hash)` is indexed (migration 0011), so serving a picture reads a
   few rows; a picture is then edge-cached for a year.
 - The index is edge-cached 15 minutes (`max-age=900`): each rebuild reads
