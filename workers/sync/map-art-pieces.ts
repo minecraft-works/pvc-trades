@@ -162,9 +162,10 @@ export async function storeMapArtPiece(database: D1Database, submission: PieceSu
             database.prepare('DELETE FROM map_piece WHERE pending = 1 AND reported_at <= ?1').bind(now - PENDING_TTL_MS),
             database.prepare(`DELETE FROM map_piece WHERE pending = 1
                 AND key NOT IN (SELECT key FROM map_piece WHERE pending = 1 ORDER BY reported_at DESC LIMIT ?1)`).bind(MAX_PENDING_PIECES),
+            // Only the deletions above leave cells without a piece (the daily retention catches any other); it reads every cell
+            database.prepare('DELETE FROM map_piece_cell WHERE key NOT IN (SELECT key FROM map_piece)'),
         ]),
         ...(trusted.size > 0 ? [promotePieces(database, trusted)] : []),
-        database.prepare('DELETE FROM map_piece_cell WHERE key NOT IN (SELECT key FROM map_piece)'),
         // Its top-left frame is a place it hangs; a layout arranged by hand may have none
         ...placeStatements(database, seen ? [{ key, ...seen }] : [], { by, isTrusted, now }),
         ...tidyPlaces(database, trusted, { now, keys: seen ? [key] : [] }),
