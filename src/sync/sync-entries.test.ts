@@ -21,6 +21,11 @@ describe('sync entries', () => {
         }]);
     });
 
+    test('a cart entry names its world as the protocol does, not as the feed does', () => {
+        const worlds = ['World', 'World_nether'].map(world => [...cartEntries([{ trade: { ...TRADE, world }, quantity: 1 }]).values()]);
+        expect(worlds.map(([value]) => (value as { t: { world: string } } | undefined)?.t.world)).toEqual(['overworld', 'the_nether']);
+    });
+
     test('leaves out entries the server would refuse', () => {
         const longKey = { ...TRADE, resultName: 'x'.repeat(SYNC_LIMITS.MAX_KEY_CHARS) } as Trade;
         expect(cartEntries([{ trade: longKey, quantity: 1 }]).size).toBe(0);
