@@ -104,10 +104,17 @@ const TradeSnapshotSchema = v.object({
 /** A cart entry, keyed by trade key: quantity and the trade as it was added */
 export const CartValueSchema = v.object({ q: v.pipe(Count, v.maxValue(9999)), t: TradeSnapshotSchema });
 
-/** The planned route, key `plan`: trade keys of the cart in visiting order */
-const RouteValueSchema = v.object({
+/**
+ * The planned route, key `plan`: trade keys of the cart in visiting order,
+ * and its mode (ADR-050): `dynamic` (missing: an older device) plans the open
+ * stops again from where the player is, keeping the first `fixed` keys (a
+ * flip's or chain's steps) first; `static` keeps `order`, collected stops skipped
+ */
+export const RouteValueSchema = v.object({
     order: v.pipe(v.array(v.pipe(v.string(), v.maxLength(SYNC_LIMITS.MAX_KEY_CHARS))), v.maxLength(COLLECTION_LIMITS.cart)),
     at: Count,
+    mode: v.optional(v.picklist(['dynamic', 'static'])),
+    fixed: v.optional(v.pipe(Count, v.maxValue(COLLECTION_LIMITS.cart))),
 });
 
 /** A collected stop, keyed by trade key; not collected is no entry */

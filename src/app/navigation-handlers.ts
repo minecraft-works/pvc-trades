@@ -6,6 +6,7 @@
  * @module app/navigation-handlers
  */
 
+import { orderCartItems } from '../cart/cart-order.js';
 import { computeRoute, getAllCartStops, getRemainingStops, syncNavProgressWithCart } from '../cart/cart-route.js';
 import { withRouteOrder } from '../cart/route-order.js';
 import { createRouteTimeline } from '../cart/route-timeline.js';
@@ -14,6 +15,7 @@ import type { LiveNavigationHandler, NavMapHandler, NavUpdatesHandler } from '..
 import { createLiveNavigationHandler, createNavMapHandler, createNavState, createNavUpdatesHandler, createShopTooltipHandler } from '../navigation/index.js';
 import { cartStore, getConfig, navigationStore } from '../stores/index.js';
 import { playerPositionService } from '../stores/player-position-service.js';
+import { getRoutePlan, type RouteMode, setRoutePlan } from '../stores/route-plan-store.js';
 import { getTradeKey } from '../trade-key.js';
 import type { RouteStop } from '../types.js';
 import type { App } from './app.js';
@@ -34,6 +36,45 @@ export interface NavigationHandlers {
  */
 function countOrderedStops(): number {
     return cartStore.items.filter(item => item.quantity > 0 && item.step !== undefined).length;
+}
+
+/**
+ * The shortest route now, to keep as a static one: the collected stops first,
+ * then the open ones planned from the player (or spawn), steps first
+ * @returns Trade keys
+ */
+function shortestOrder(): string[] {
+    const { completedKeys } = navigationStore.progress;
+    const active = cartStore.items.filter(item => item.quantity > 0);
+    const isDone = (key: string): boolean => completedKeys.has(key);
+    const open = orderCartItems(active.filter(item => !isDone(getTradeKey(item.trade))), navigationStore.playerPosition);
+    return [...active.filter(item => isDone(getTradeKey(item.trade))), ...open].map(item => getTradeKey(item.trade));
+}
+
+/**
+ * Redraw what shows the route after its mode or order changed
+ * @param app - The app's handlers
+ */
+function refreshRoute(app: App): void {
+    app.navigation.renderNavigateTab();
+    if (navigationStore.isActive) {
+        app.navigation.recalculateRouteFromPlayer();
+        app.navigation.updatePlayerToNextLine();
+        app.navigation.updateLiveDistance();
+    }
+}
+
+/**
+ * Choose the route's mode: static keeps the order shown now (from the player
+ * while navigating), dynamic plans it again as the player moves
+ * @param app - The app's handlers
+ * @param mode - The mode
+ */
+function chooseRouteMode(app: App, mode: RouteMode): void {
+    if (getRoutePlan().mode === mode) { return; }
+    // The dynamic route as shown now: from the player while navigating
+    setRoutePlan({ mode, order: mode === 'static' ? shortestOrder() : [] });
+    refreshRoute(app);
 }
 
 /**
@@ -123,6 +164,12 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
         clearRouteOrder: () => {
             cartStore.replaceAll(withRouteOrder(cartStore.items, []));
             liveNav.renderNavigateTab();
+        },
+        routeMode: () => getRoutePlan().mode,
+        setRouteMode: (mode) => { chooseRouteMode(app, mode); },
+        replanRoute: () => {
+            setRoutePlan({ mode: 'static', order: shortestOrder() });
+            refreshRoute(app);
         },
         switchTab: (tab) => { switchTab(app, tab); },
         createTimelineStop: (stop, stopIndex, route, _previousStop, forNavPanel) => createStop(stop, stopIndex, route, forNavPanel),

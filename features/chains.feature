@@ -33,3 +33,17 @@ Feature: Trade chains
     When I ask for the shortest route
     Then the route should visit "Forge, Gold Bank, Iron Mine"
     And the route should keep no order
+
+  @chains @route
+  Scenario: A static route keeps the order it had, chain or not
+    Given the app is loaded with a three-shop trade chain
+    When I open the Chains tab of the Flips dialog
+    And I add the chain to the cart
+    And I close the Flips dialog
+    And I open the navigate tab
+    And I choose the static route
+    Then the route should visit "Iron Mine, Forge, Gold Bank"
+    And the route should keep no order
+    When I ask for the dynamic route
+    Then the route should visit "Iron Mine, Forge, Gold Bank"
+    And the route should say "Stops 1–3 come first, in trade order."

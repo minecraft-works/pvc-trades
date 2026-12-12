@@ -7,7 +7,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { waitForTrades } from '../../tests/helpers/app';
 import { SYNC_URL } from '../../tests/helpers/endpoints';
-import { routeOrder, type SyncServerMock } from '../../tests/helpers/sync-server-mock';
+import { routeMode, routeOrder, type SyncServerMock } from '../../tests/helpers/sync-server-mock';
 import { mockConfigRoute } from '../../tests/helpers/test-config';
 import { setupMultiWorldDataMock } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
@@ -180,6 +180,18 @@ When('the game mod marks the first stop collected', async ({ syncServer }) => {
     await game.send({ type: 'ops', id: 1, ops: [{ c: 'progress', k: key, v: true }] });
 });
 
+When('the game mod switches the route to {word}', async ({ syncServer }, mode: string) => {
+    const { game } = syncServer;
+    if (!game) { throw new Error('The game mod is not paired'); }
+    await game.send({ type: 'ops', id: 2, ops: [{ c: 'route', k: 'plan', v: { order: routeOrder(game), at: Date.now(), mode, fixed: 0 } }] });
+});
+
+When('I choose the {word} route on my laptop', async ({ page }, mode: string) => {
+    await page.locator('#open-cart').click();
+    await page.locator('#tab-navigate').click();
+    await page.locator('#route-mode').getByRole('radio', { name: mode, exact: false }).click();
+});
+
 When(String.raw`the game mod reports {string} in the overworld at \({int}, {int})`, async ({ syncServer }, player: string, x: number, z: number) => {
     await syncServer.game?.send({ player, x, z, type: 'presence', y: 64, world: 'overworld' });
 });
@@ -228,6 +240,14 @@ Then('my phone should show the message {string}', async ({ phone }, message: str
 
 Then('the game mod should see {int} stop(s) on the route', async ({ syncServer }, count: number) => {
     await expect.poll(() => (syncServer.game ? routeOrder(syncServer.game).length : 0)).toBe(count);
+});
+
+Then('the game mod should see a {word} route', async ({ syncServer }, mode: string) => {
+    await expect.poll(() => (syncServer.game ? routeMode(syncServer.game) : undefined)).toBe(mode);
+});
+
+Then('my laptop\'s route should be {word}', async ({ page }, mode: string) => {
+    await expect(page.locator('#route-mode').getByRole('radio', { checked: true })).toHaveText(new RegExp(mode, 'iu'));
 });
 
 Then('the first stop should be collected on my laptop', async ({ page }) => {

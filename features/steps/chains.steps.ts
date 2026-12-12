@@ -106,6 +106,12 @@ When('I ask for the shortest route', async ({ page }) => {
     await page.locator('#route-order').getByRole('button', { name: 'Shortest route' }).click();
 });
 
+When(/^I (?:choose|ask for) the (static|dynamic) route$/u, async ({ page }, mode: unknown) => {
+    const radio = page.locator('#route-mode').getByRole('radio', { name: String(mode), exact: false });
+    await radio.click();
+    await expect(radio).toHaveAttribute('aria-checked', 'true');
+});
+
 Then('the route should keep no order', async ({ page }) => {
     await expect(page.locator('#route-order')).toBeHidden();
 });

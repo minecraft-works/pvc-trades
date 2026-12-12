@@ -9,7 +9,7 @@
 
 import type { SyncEngine, SyncSnapshot } from './sync-engine.js';
 import { type EntryMap, sameEntries } from './sync-entries.js';
-import type { ClientMessage, ServerMessage, SyncCollection, SyncEntry } from './sync-protocol.js';
+import { type ClientMessage, type ServerMessage, SYNC_COLLECTIONS, type SyncCollection, type SyncEntry } from './sync-protocol.js';
 
 /** A store as one collection of entries */
 export interface SyncAdapter {
@@ -36,6 +36,8 @@ export interface SyncClientOptions {
     readonly onChange?: () => void;
     /** The stores show the account's data after a (re)connection */
     readonly onWelcome?: () => void;
+    /** The account's data of these collections came in (all of them after a welcome): for data no adapter shows (the route) */
+    readonly onReceived?: (collections: readonly SyncCollection[]) => void;
 }
 
 /** Public API */
@@ -113,21 +115,28 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
         flush();
     }
 
+    function welcome(message: Extract<ServerMessage, { type: 'welcome' }>): void {
+        engine.receive(message);
+        online = true;
+        sent.clear();
+        save();
+        // Every store: after a full snapshot, a join, or offline edits
+        for (const collection of adapters.keys()) { apply(collection); }
+        options.onReceived?.(SYNC_COLLECTIONS);
+        options.onWelcome?.();
+        flush();
+    }
+
     function receive(message: ServerMessage): void {
         switch (message.type) {
             case 'welcome': {
-                engine.receive(message);
-                online = true;
-                sent.clear();
-                save();
-                // Every store: after a full snapshot, a join, or offline edits
-                for (const collection of adapters.keys()) { apply(collection); }
-                options.onWelcome?.();
-                flush();
+                welcome(message);
                 return;
             }
             case 'changes': {
-                for (const collection of engine.receive(message)) { apply(collection); }
+                const changed = engine.receive(message);
+                for (const collection of changed) { apply(collection); }
+                options.onReceived?.([...changed]);
                 save();
                 return;
             }

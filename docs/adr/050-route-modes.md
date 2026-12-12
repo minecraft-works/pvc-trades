@@ -1,0 +1,67 @@
+# ADR-050: Route Modes, Dynamic and Static
+
+## Status
+**Implemented** - 2026-12. Shared by the website and the game mod through
+device sync (ADR-045).
+
+## Context
+
+On 2026-12-12 the game mod and the live map sent the player to different
+shops. Three orders were in use:
+
+- the site's distance readout and arrival check: the open stops, planned
+  from the player;
+- the site's dotted line to the next stop: every stop, collected ones too,
+  planned from the player, then the first open one (a collected stop nearby
+  bent the order);
+- the game mod: `route.plan.order`, which the site published at each cart
+  change, planned from spawn, and never planned again.
+
+The site also only re-planned when the player moved more than 10 blocks
+between two position updates, which a walking player never does.
+
+## Decision
+
+The route has a mode, kept on each device (`stores/route-plan-store.ts`) and
+in the synced route value (`{ order, at, mode, fixed }`,
+docs/sync-protocol.md). The site and the mod order the open stops (cart
+quantity above zero, not collected) the same way:
+
+- **Dynamic** (the default; also a value without `mode`): the stops a flip
+  or trade chain put first (`step`, ADR-047; `fixed` keys at the start of
+  `order` for the mod) in their order, then the rest in the shortest order
+  from the last of those or from the player: nearest neighbour (the earlier
+  cart item wins a tie) and 2-opt on the open path (ADR-004). It is planned
+  again when the player has moved more than 10 blocks on x or z since the
+  last plan, changes world, or the cart, progress or route changes. Without a
+  position it starts at spawn. Collected stops come first, unnumbered.
+- **Static**: the saved order holds, collected stops in their place (so
+  unticking a stop keeps it). A trade the cart gains goes where it adds the
+  least walking, after the chain's stops; a chain's new steps follow its
+  steps (`cart/static-route.ts`). Removing a trade never reorders the rest.
+
+Choosing static keeps the route as shown at that moment (the dynamic order
+from the player while navigating). **Re-plan** makes a static route the
+shortest now and keeps it. The Route tab shows the switch; the chain's note
+("Stops 1–3 come first…", with Shortest route) only explains a dynamic
+route. The mod switches with `/pvctrades route dynamic|static`.
+
+Every view takes the next stop from one list (`currentRoute`): the distance,
+the arrival check and the dotted line. A mode or static order from another
+device or the mod is taken in when it arrives (`onReceived` of the sync
+client); the site publishes the route after every cart change, mode change
+and re-plan, a static one with the order the cart's changes gave it.
+
+## Alternatives
+
+- **The site publishes the live order while navigating**: the mod would
+  follow only while a browser navigates.
+- **Dynamic without the chain's order**: the shortest route overall, but a
+  chain's step needs what the step before it gave.
+
+## Consequences
+
+- Both sides must keep the same optimiser: a change to
+  `src/routing/route-optimizer.ts` needs the same change in the mod's port.
+- Old mods read `order` as before; for a dynamic route that is the from-spawn
+  plan, as it was.

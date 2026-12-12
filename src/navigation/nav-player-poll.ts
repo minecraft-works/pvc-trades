@@ -17,7 +17,7 @@ import { hasPositionMoved } from '../routing/navigation-helpers.js';
 import type { RouteStop } from '../types.js';
 import type { NavState } from './nav-state.js';
 
-/** The player moved this far (blocks) since the last update: optimise the route again */
+/** The player moved this far (blocks, on x or z) since the route was last planned: plan it again (ADR-050) */
 const REROUTE_DISTANCE = 10;
 
 /** A player's position as the navigation store keeps it */
@@ -101,6 +101,8 @@ function toNavPosition(player: Player): NavPlayerPosition {
  */
 export function createNavPlayerPoll(state: NavState, deps: NavPlayerPollDeps): NavPlayerPoll {
     const { navigationStore, playerPositionService } = deps;
+    /** Where the route was last planned from: walking past REROUTE_DISTANCE plans it again, however slowly */
+    let plannedFrom: NavPlayerPosition | undefined;
 
     function setPosition(position: NavPlayerPosition): void {
         navigationStore.setPlayerPosition(position);
@@ -164,7 +166,8 @@ export function createNavPlayerPoll(state: NavState, deps: NavPlayerPollDeps): N
 
         const currentPos = navigationStore.playerPosition;
         if (!currentPos) { return; }
-        if (hasPositionMoved(previousPosition, currentPos, REROUTE_DISTANCE)) {
+        if (plannedFrom?.world !== currentPos.world || hasPositionMoved(plannedFrom, currentPos, REROUTE_DISTANCE)) {
+            plannedFrom = currentPos;
             updates.recalculateRouteFromPlayer();
         }
         updates.updatePlayerToNextLine();

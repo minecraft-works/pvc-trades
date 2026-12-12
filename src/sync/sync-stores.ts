@@ -5,7 +5,9 @@
  *   a trade whose price changed is replaced by the current one (and the
  *   replacement synced); one not sold any more stays in the account, unshown;
  * - progress: waits for the cart, whose keys it refers to;
- * - route: only published, after every cart change: the Route tab's order;
+ * - route: published after every cart change and mode change (ADR-050): the
+ *   mode, and the order (a static route's, or a dynamic one's from spawn);
+ *   another device's mode and static order are taken in;
  * - watchlist, hidden shops and the preferences: as they are.
  *
  * @module sync/sync-stores
@@ -14,13 +16,15 @@
 import * as v from 'valibot';
 
 import type { App } from '../app/app.js';
-import { computeRoute } from '../cart/cart-route.js';
+import { orderCartItems } from '../cart/cart-order.js';
+import { orderRouteItems } from '../cart/cart-route.js';
 import { resolveShare } from '../cart/share-resolve.js';
 import { DIALOG_IDS, SELECTORS, STORAGE_KEYS } from '../constants.js';
 import { isFlipAlertOn, onFlipAlertChange, setFlipAlertOn } from '../stores/flip-alert-store.js';
 import type { HiddenShopsStore } from '../stores/hidden-shops-store.js';
 import { cartStore, favoritesStore, navigationStore } from '../stores/index.js';
 import { myPositionStore } from '../stores/my-position-store.js';
+import { getRoutePlan, onRoutePlanChange, rememberRoutePlan, setRoutePlan } from '../stores/route-plan-store.js';
 import { getTradeKey } from '../trade-key.js';
 import type { CartItem } from '../types.js';
 import type { SyncAdapter, SyncClient } from './sync-client.js';
@@ -38,7 +42,7 @@ import {
     watchlistEntries,
     watchlistItems,
 } from './sync-entries.js';
-import { CartValueSchema, ROUTE_KEY, type SyncCollection, type SyncEntry } from './sync-protocol.js';
+import { CartValueSchema, ROUTE_KEY, RouteValueSchema, type SyncCollection, type SyncEntry } from './sync-protocol.js';
 
 /** A synced cart entry this device can't show: its trade isn't sold any more */
 export interface UnresolvedCartEntry {
@@ -61,6 +65,8 @@ export interface SyncStores {
     readonly unresolvedCart: (desired: EntryMap) => UnresolvedCartEntry[];
     /** The planned route as an operation, when it differs from the synced one */
     readonly routeOps: (synced: EntryMap) => SyncEntry[];
+    /** Take in the account's route: its mode and a static route's order */
+    readonly applyRoute: (synced: EntryMap) => void;
 }
 
 /** What the stores need */
@@ -132,6 +138,21 @@ function cartFromEntries(entries: EntryMap, app: App): { items: CartItem[]; ops:
 }
 
 /**
+ * The route to publish (ADR-050): a static one's order (kept as the cart changed it), or a dynamic one's from spawn
+ * @returns Mode, order and the flip's or chain's steps at its start
+ */
+function plannedRoute(): { readonly mode: 'dynamic' | 'static'; readonly order: string[]; readonly fixed: number } {
+    const { mode } = getRoutePlan();
+    if (mode === 'static') {
+        const order = orderRouteItems().map(item => getTradeKey(item.trade));
+        rememberRoutePlan({ mode, order });
+        return { mode, order, fixed: 0 };
+    }
+    const items = orderCartItems(cartStore.items.filter(item => item.quantity > 0));
+    return { mode, order: items.map(item => getTradeKey(item.trade)), fixed: items.filter(item => item.step !== undefined).length };
+}
+
+/**
  * The player name saved for live navigation
  * @returns Name, or '' without one
  */
@@ -165,13 +186,27 @@ export function createSyncStores(deps: SyncStoresDeps): SyncStores {
     const { app, hiddenShops } = deps;
     let cartReady = false;
 
+    let applyingRoute = false;
+
     function routeOps(synced: EntryMap): SyncEntry[] {
         if (!cartReady) { return []; }
-        const order = computeRoute().flatMap(stop => (stop.cartItem ? [getTradeKey(stop.cartItem.trade)] : []));
-        const current: unknown = synced.get(ROUTE_KEY);
-        const currentOrder: unknown = typeof current === 'object' && current !== null ? Reflect.get(current, 'order') : undefined;
-        if (canonicalJson(currentOrder) === canonicalJson(order)) { return []; }
-        return [{ c: 'route', k: ROUTE_KEY, v: { order, at: Date.now() } }];
+        const planned = plannedRoute();
+        const current = v.safeParse(RouteValueSchema, synced.get(ROUTE_KEY));
+        const same = current.success && canonicalJson(current.output.order) === canonicalJson(planned.order)
+            && (current.output.mode ?? 'dynamic') === planned.mode && (current.output.fixed ?? 0) === planned.fixed;
+        return same ? [] : [{ c: 'route', k: ROUTE_KEY, v: { ...planned, at: Date.now() } }];
+    }
+
+    function applyRoute(synced: EntryMap): void {
+        const parsed = v.safeParse(RouteValueSchema, synced.get(ROUTE_KEY));
+        if (!parsed.success) { return; }
+        const mode = parsed.output.mode ?? 'dynamic';
+        applyingRoute = true;
+        try {
+            setRoutePlan({ mode, order: mode === 'static' ? parsed.output.order : [] });
+        } finally {
+            applyingRoute = false;
+        }
     }
 
     const adapters: SyncAdapter[] = [
@@ -222,6 +257,7 @@ export function createSyncStores(deps: SyncStoresDeps): SyncStores {
     return {
         adapters,
         routeOps,
+        applyRoute,
         listen: (client, syncedRoute) => {
             const changed = (collection: SyncCollection) => (): void => { client()?.localChanged(collection); };
             favoritesStore.onChange(changed('watchlist'));
@@ -233,6 +269,13 @@ export function createSyncStores(deps: SyncStoresDeps): SyncStores {
                 current.localChanged('cart');
                 const synced = syncedRoute();
                 if (synced) { current.queue(routeOps(synced)); }
+            });
+            onRoutePlanChange(() => {
+                // The page that changed the mode redraws itself; another device's change is shown here
+                if (applyingRoute) { refreshCartViews(app); }
+                const current = client();
+                const synced = syncedRoute();
+                if (current && synced && !applyingRoute) { current.queue(routeOps(synced)); }
             });
             navigationStore.onProgressChange(changed('progress'));
             onFlipAlertChange(changed('prefs'));

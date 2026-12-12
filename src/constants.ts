@@ -63,6 +63,8 @@ export const STORAGE_KEYS = {
     NAV_MODE: 'shop-trades-nav-mode',
     NAV_VIEW_WORLD: 'shop-trades-nav-view-world',
     NAV_VIEW_WORLD_MODE: 'shop-trades-nav-view-world-mode',
+    /** The route's mode (dynamic or static) and a static route's order (stores/route-plan-store.ts) */
+    ROUTE_PLAN: 'shop-trades-route-plan',
     /** Reference prices of the watchlist drop alerts, so a drop alerts once */
     ALERT_PRICES: 'shop-trades-alert-prices',
     /** Whether price alerts may show system notifications */

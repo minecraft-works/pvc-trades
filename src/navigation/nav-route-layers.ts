@@ -81,8 +81,8 @@ export function createNavRouteLayers(state: NavState, deps: NavRouteLayersDeps):
         const playerPos = navigationStore.playerPosition;
 
         state.currentRoute = deps.computeRoute(playerPos, true);
-        // All stops in optimized order for display (completed ones give visual context);
-        // without a position the drawn order stays
+        // Every stop for display, the open ones in the same order as currentRoute (completed ones
+        // first and unnumbered, or in their place in a static route); without a position the drawn order stays
         const allStopsOrdered = playerPos ? deps.computeRoute(playerPos, false) : state.currentWorldRoute;
         const completionChanged = completedSignature(navigationStore.progress.completedKeys) !== state.drawnCompleted;
         if (!completionChanged && !stopsChanged(state.currentWorldRoute, allStopsOrdered)) { return; }
@@ -108,7 +108,8 @@ export function createNavRouteLayers(state: NavState, deps: NavRouteLayersDeps):
         state.playerToNextLine?.remove();
         state.playerToNextLine = undefined;
 
-        const nextStop = state.currentWorldRoute.find(stop =>
+        // The stop the distance and the arrival check aim at: the first open one of the route from the player
+        const nextStop = state.currentRoute.find(stop =>
             stop.cartItem && !navigationStore.progress.completedKeys.has(getTradeKey(stop.cartItem.trade)),
         );
         if (!nextStop) { return; }
