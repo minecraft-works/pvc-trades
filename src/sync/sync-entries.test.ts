@@ -106,4 +106,10 @@ describe('sync protocol', () => {
         expect(new TextEncoder().encode(JSON.stringify(big)).byteLength).toBeLessThan(SYNC_LIMITS.MAX_VALUE_BYTES);
         expect(parseValue('cart', 'k', big)).toBeDefined();
     });
+
+    test('takes a route of a full cart of the longest keys', () => {
+        const order = Array.from({ length: 60 }, (_unused, index) => String(index).padEnd(SYNC_LIMITS.MAX_KEY_CHARS, 'k'));
+        expect(parseValue('route', 'plan', { order, at: 1_796_735_000_000, mode: 'static', fixed: 60 })).toBeDefined();
+        expect(parseValue('cart', 'k', { q: 1, t: { x: 1, y: 1, z: 1, world: 'overworld', result: 'r', resultAmount: 1, costs: [{ name: 'c'.repeat(2000), amount: 1 }] } })).toBeUndefined();
+    });
 });
