@@ -26,6 +26,8 @@ import { arrangeBarTemplate, arrangeToggleTemplate, clearSelection, isArranging,
 import { type CardActions, cardsTemplate } from './map-art-cards.js';
 import { loadMapArtIndex, loadMapPicture } from './map-art-client.js';
 import { buildGallery, type GalleryPicture } from './map-art-index.js';
+import { type MapArtSort, sortPictures } from './map-art-sort.js';
+import { savedSort, sortMenuTemplate } from './map-art-sort-menu.js';
 import { paintMapPicture, paintPiece } from './map-art-view.js';
 import { closeViewer, openViewer } from './map-art-viewer.js';
 
@@ -69,6 +71,9 @@ let count = '';
 
 /** The card size: the player's last choice, read when the page shows */
 let cardSize: CardSize = 'large';
+
+/** The order of the photos: the player's last choice, read when the page shows */
+let currentSort: MapArtSort = 'newest';
 
 /** The filter shown, kept when the cards are drawn again after an arrangement */
 let currentFilter: PageFilter = 'all';
@@ -188,6 +193,7 @@ interface PageView {
     readonly filter: PageFilter;
     readonly chooseFilter: (filter: PageFilter) => void;
     readonly chooseSize: (size: CardSize) => void;
+    readonly chooseSort: (sort: MapArtSort) => void;
 }
 
 /**
@@ -200,6 +206,7 @@ interface PageView {
 function drawFrame(page: HTMLElement, app: App, view?: PageView): HTMLElement | undefined {
     const controls = view
         ? html`${segmentedTemplate({ label: 'Show', options: FILTERS, current: view.filter, choose: view.chooseFilter })}
+            ${sortMenuTemplate(currentSort, view.chooseSort)}
             ${segmentedTemplate({ label: 'Photo size', options: SIZES, current: cardSize, choose: view.chooseSize })}`
         : nothing;
     replaceContent(page, html`<header class="map-art-page-bar">
@@ -293,10 +300,15 @@ function drawCards(context: PageContext, filter: PageFilter): void {
             focusChosen(page, 'Show');
         },
         chooseSize: (size) => { resizeCards(page, size); },
+        chooseSort: (sort) => {
+            currentSort = sort;
+            drawCards(context, filter);
+            page.querySelector<HTMLElement>('.map-art-sort-select')?.focus();
+        },
     };
     const body = drawFrame(page, app, view);
     if (!body) { return; }
-    const listed = filter === 'sale' ? pictures.filter(picture => picture.sales.length > 0) : pictures;
+    const listed = sortPictures(filter === 'sale' ? pictures.filter(picture => picture.sales.length > 0) : pictures, currentSort);
     const empty = filter === 'sale' ? 'None of these pictures is for sale in a shop right now.' : 'No map art yet.';
     clearSelection();
     currentFilter = filter;
@@ -337,6 +349,7 @@ export function showMapArtPage(app: App, onLeave: () => void): void {
     page.hidden = false;
     count = '';
     cardSize = savedSize();
+    currentSort = savedSort();
     const body = drawFrame(page, app);
     body?.focus();
     const { historyUrl } = configStore.get();

@@ -68,6 +68,51 @@ html:has(#map-art-page:not([hidden])) {
     outline: none;
 }
 
+/* A phone: ✕, the title and the cart on the first line, the controls under them */
+@media (width <= 600px) {
+    .map-art-page-bar > * {
+        order: 2;
+    }
+
+    .map-art-back,
+    .map-art-page-title {
+        order: 0;
+    }
+
+    .map-art-cart {
+        order: 1;
+    }
+
+    .map-art-page-title {
+        flex-basis: calc(100% - 2 * var(--dialog-control) - 2 * var(--spacing-sm));
+    }
+}
+
+/* The bar's Sort menu: a compact select beside the photo size */
+.map-art-sort {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.map-art-sort-label {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+.map-art-sort-select {
+    width: auto;
+    height: var(--dialog-control);
+    padding-block: 0;
+    cursor: pointer;
+}
+
+@media (width <= 600px) {
+    .map-art-sort-label {
+        display: none;
+    }
+}
+
 /* The photos, like a photo gallery: justified rows, each photo as wide as its
    picture's shape (a wall stays wide), nothing cropped, no text. The bar's
    S M L sets the rows' height, nothing else */

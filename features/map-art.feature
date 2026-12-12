@@ -80,10 +80,12 @@ Feature: Map art pictures
     Then the photos are small and show no text
 
   @map-art
-  Scenario: Maps seen side by side on a wall show as one larger picture
+  Scenario: Maps seen side by side on a wall show as one larger picture, sorted as asked
     Given players saw "Sunset" twice side by side on a wall, the right one upside down, and "Chess" on its own
     And the app is open
     When I open the Map Art page
+    Then the page lists "Chess" then "Wall"
+    When I sort the map art by "Size"
     Then the page lists "Wall" then "Chess"
     And the page shows the wall as one picture of 2 × 1 maps
     And the right map is drawn upside down

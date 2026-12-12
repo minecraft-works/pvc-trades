@@ -70,6 +70,8 @@ export const MapArtIndexSchema = v.looseObject({
         places: PlacesSchema,
         /** Last sent, unix seconds */
         at: Time,
+        /** First found, unix seconds; an index from before it has none */
+        first: v.optional(Time),
     })), []),
     /** Larger pictures: maps seen side by side on a wall; an index from before them has none */
     pieces: v.optional(v.array(v.pipe(
@@ -153,6 +155,8 @@ export interface GalleryPicture {
     readonly places: readonly MapArtPlace[];
     /** Last sent, unix seconds */
     readonly at: number;
+    /** First found, unix seconds: a larger picture's earliest map */
+    readonly first: number;
     /** The trades that sell it (for a piece, any of its maps), those in stock first */
     readonly sales: readonly Trade[];
     /** A larger picture: its maps' layout */
@@ -173,8 +177,10 @@ export interface MapArtPiece {
  * @returns Its pieces, newest first, with their name, places and time, and no sales yet
  */
 function readPieces(index: Readonly<MapArtIndex>): readonly (GalleryPicture & { readonly piece: MapArtPiece })[] {
+    const firsts = new Map(index.gallery.map(entry => [entry.hash, entry.first ?? entry.at]));
     return index.pieces.map(({ key, name, seen, places, at, width, height, cells }) => ({
         name, seen, places, at,
+        first: Math.min(at, ...cells.flatMap(cell => (cell ? [firsts.get(cell[0]) ?? at] : []))),
         hash: key,
         sales: [],
         piece: { width, height, cells: cells.map(cell => (cell ? { hash: cell[0], rotation: cell[1] } : undefined)) },
@@ -251,7 +257,7 @@ export function buildGallery(index: Readonly<MapArtIndex>, trades: readonly Trad
     const inPieces = new Set(pieces.flatMap(({ piece }) => piece.cells.flatMap(cell => (cell ? [cell.hash] : []))));
     const pictures = index.gallery
         .filter(({ hash }) => !inPieces.has(hash))
-        .map(({ hash, name, seen, places, at }) => ({ hash, name, seen, places, at, sales: salesOf(sales, [hash]) }));
+        .map(({ hash, name, seen, places, at, first }) => ({ hash, name, seen, places, at, first: first ?? at, sales: salesOf(sales, [hash]) }));
     return [...pieces, ...pictures].toSorted((a, b) => b.at - a.at);
 }
 

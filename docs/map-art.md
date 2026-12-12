@@ -58,6 +58,7 @@ From the history Worker (`historyUrl` of `public/config.json`,
 | `gallery[].seen` | `{ x, y, z, world }`: where a player last saw it (an item frame's block, or the player's for a map they carried); missing when nobody said |
 | `gallery[].places` | The item frames where players saw it, newest first, at most 10: `{ x, y, z, world, at }` (`at`: the day it was last reported); empty when it was only carried or traded |
 | `gallery[].at` | The day it was last sent |
+| `gallery[].first` | The day it was first found (optional: an index from before it has none) |
 | `pieces` | Larger pictures: maps players saw side by side in item frames on one wall, newest first |
 | `pieces[].key` | SHA-256 (hex) of `<width>x<height>:` followed by its cells joined with `,`, each `<hash>/<rotation>` or `-` for an empty frame |
 | `pieces[].name`, `seen`, `places`, `at` | As in `gallery`; `seen` and `places` are the top-left frame's block |
