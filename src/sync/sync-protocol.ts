@@ -27,6 +27,8 @@ export const SYNC_LIMITS = {
     MAX_KEY_CHARS: 200,
     /** Largest entry value, in bytes of JSON */
     MAX_VALUE_BYTES: 1024,
+    /** Largest route value: every cart key (60 of up to 200 characters) in visiting order */
+    MAX_ROUTE_VALUE_BYTES: 12_288,
     /** Most devices (browsers and mods) of an account */
     MAX_DEVICES: 10,
     /** Longest device name */
@@ -169,7 +171,8 @@ export function parseValue(collection: SyncCollection, key: string, value: unkno
     if (!schema) { return undefined; }
     const parsed = v.safeParse(schema, value);
     if (!parsed.success) { return undefined; }
-    return new TextEncoder().encode(JSON.stringify(parsed.output)).byteLength <= SYNC_LIMITS.MAX_VALUE_BYTES ? parsed.output : undefined;
+    const limit = collection === 'route' ? SYNC_LIMITS.MAX_ROUTE_VALUE_BYTES : SYNC_LIMITS.MAX_VALUE_BYTES;
+    return new TextEncoder().encode(JSON.stringify(parsed.output)).byteLength <= limit ? parsed.output : undefined;
 }
 
 /** An entry, or an operation on one: a value sets it, no value (or null) deletes it */

@@ -118,7 +118,7 @@ would put too many entries in a collection, is refused whole.
 | `hidden` | [`owner:<lowercase name>`](sync-protocol/examples/value-hidden-owner.json) or [`shop:<x,y,z,world>`](sync-protocol/examples/value-hidden-shop.json) | `{ owner, name?, place? }` | 500 |
 | `prefs` | [`player`](sync-protocol/examples/value-prefs-player.json), [`flipAlerts`](sync-protocol/examples/value-prefs-flip-alerts.json) | player name (≤ 32); `true` (off: no entry) | 2 |
 
-Keys are at most 200 characters, values at most 1 kB of JSON. A trade key is
+Keys are at most 200 characters, values at most 1 kB of JSON (the route's 12 kB: it lists every cart key). A trade key is
 `x,y,z,world,result,cost` plus `|amounts` and `#hash` of lore and
 enchantments: treat it as an opaque id (item names may contain commas) and
 read the place and items from the cart entry's `t`. Worlds are `overworld`,
