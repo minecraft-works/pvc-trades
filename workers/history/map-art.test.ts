@@ -100,7 +100,7 @@ describe('GET /map-art', () => {
             { type: 'FILLED_MAP', name: 'Sunset', pictures: [B, A] },
         ] }], gallery: [], pieces: [] });
         expect(v.safeParse(MapArtIndexSchema, body).success).toBe(true);
-        expect(response.headers.get('Cache-Control')).toContain('max-age=300');
+        expect(response.headers.get('Cache-Control')).toContain('max-age=900');
     });
 
     test('answers 304 for a current copy, and a new picture changes the entity tag', async () => {

@@ -92,7 +92,7 @@ export function tidyPlaces(database: D1Database, trusted: ReadonlySet<string>, c
         ...(trusted.size > 0
             ? [database.prepare('UPDATE map_place SET pending = 0 WHERE pending = 1 AND account IN (SELECT value FROM json_each(?1))').bind(JSON.stringify([...trusted]))]
             : []),
-        ...(keys.length > 0 ? [trimPlaces(database, SYNC_LIMITS.MAX_PLACES_PER_PICTURE, keys)] : []),
+        ...trimPlaces(database, SYNC_LIMITS.MAX_PLACES_PER_PICTURE, keys),
         database.prepare('DELETE FROM map_place WHERE pending = 1 AND reported_at <= ?1').bind(now - PENDING_TTL_MS),
         database.prepare('DELETE FROM map_place WHERE pending = 1 AND rowid NOT IN (SELECT rowid FROM map_place WHERE pending = 1 ORDER BY reported_at DESC LIMIT ?1)')
             .bind(MAX_PENDING_PLACES),

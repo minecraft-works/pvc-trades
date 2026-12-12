@@ -9,16 +9,17 @@
 import type { D1Database, D1PreparedStatement } from './d1.js';
 
 /**
- * Keep the newest published places of some keys: a window over the primary key's index, so it reads only their rows. The
- * per-row count it replaced read every place for every place, and used up
- * D1's free daily row reads in an evening of map art (2026-12)
+ * Keep the newest published places of some keys: one statement per key, each
+ * reading only that key's rows through the primary key's index. A per-row
+ * count over the whole table used up D1's free daily row reads in an evening
+ * of map art (2026-12), and a window over all keys still scanned the table
+ * (`+pending` keeps the planner on the key's index, not the one on pending)
  * @param database - Database
  * @param max - Places kept per key
  * @param keys - The pictures' hashes and pieces' keys just reported
- * @returns Statement
+ * @returns Statements, one per key
  */
-export function trimPlaces(database: D1Database, max: number, keys: readonly string[]): D1PreparedStatement {
-    return database.prepare(`DELETE FROM map_place WHERE rowid IN (SELECT rowid FROM (
-        SELECT rowid, row_number() OVER (PARTITION BY key ORDER BY reported_at DESC, rowid DESC) AS newest
-        FROM map_place WHERE pending = 0 AND key IN (SELECT value FROM json_each(?2))) WHERE newest > ?1)`).bind(max, JSON.stringify(keys));
+export function trimPlaces(database: D1Database, max: number, keys: readonly string[]): D1PreparedStatement[] {
+    return [...new Set(keys)].map(key => database.prepare(`DELETE FROM map_place WHERE key = ?1 AND +pending = 0 AND rowid NOT IN (
+        SELECT rowid FROM map_place WHERE key = ?1 AND +pending = 0 ORDER BY reported_at DESC, rowid DESC LIMIT ?2)`).bind(key, max));
 }

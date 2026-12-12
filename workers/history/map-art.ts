@@ -16,7 +16,7 @@ import type { D1Database } from './d1.js';
 const MAP_ART_VERSION = 1;
 
 /** The index changes when a trusted player adds a picture: five minutes is soon enough */
-const INDEX_CACHE_CONTROL = 'public, max-age=300, stale-while-revalidate=3600';
+const INDEX_CACHE_CONTROL = 'public, max-age=900, stale-while-revalidate=3600';
 
 /** A picture never changes under its hash */
 const PICTURE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
@@ -272,7 +272,7 @@ async function respondMapArtIndex(database: D1Database): Promise<Response> {
 async function respondMapArtPicture(database: D1Database, hash: string): Promise<Response> {
     const { results } = await database.prepare(`SELECT colors FROM map_picture WHERE hash = ?1
         AND (EXISTS (SELECT 1 FROM map_art WHERE hash = ?1) OR EXISTS (SELECT 1 FROM map_gallery WHERE hash = ?1 AND pending = 0)
-            OR EXISTS (SELECT 1 FROM map_piece_cell c JOIN map_piece p ON p.key = c.key WHERE c.hash = ?1 AND p.pending = 0))`).bind(hash).all();
+            OR EXISTS (SELECT 1 FROM map_piece_cell c CROSS JOIN map_piece p ON p.key = c.key WHERE c.hash = ?1 AND p.pending = 0))`).bind(hash).all();
     const colors = results[0]?.['colors'];
     if (typeof colors !== 'string') {
         return Response.json({ error: 'Not found' }, { status: 404, headers: { 'Cache-Control': 'no-store' } });
