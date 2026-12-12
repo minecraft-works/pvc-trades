@@ -32,6 +32,19 @@ Feature: Map art pictures
     And the row of "Garden" has no picture icon
 
   @map-art
+  Scenario: A bundle of maps a trade window showed has a greyed picture icon
+    Given a player sent the picture of "Sunset" and saw the bundle "Garden" with 3 maps in its trade window
+    And the app is open
+    Then the row of "Garden" has a greyed picture icon
+
+  @map-art
+  Scenario: A bundle opens the picture of its name that hangs near its shop
+    Given players saw "Garden" side by side on a wall next to the shop
+    And the app is open
+    When I open the picture of "Garden" from its row
+    Then the viewer shows "Garden"
+
+  @map-art
   Scenario: The Map Art page shows every picture, where it hangs and who sells it
     Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
     And the app is open

@@ -83,7 +83,7 @@ const SYMBOLS: HelpGroup = {
         { sample: html`<span class="info-icon">${icon('info')}</span>`, name: 'Info icon', caption: 'Details', more: 'Lore, enchantments and price history' },
         {
             sample: html`<span class="map-art-icon"></span><span class="map-art-icon is-off"></span>`, name: 'Picture icons',
-            caption: 'Map art picture', more: 'A filled map\u2019s picture, as a player with the PVC Trades game mod saw it in the game: opens it large, with where it hangs and who sells it. Greyed: nobody sent this map\u2019s picture yet.',
+            caption: 'Map art picture', more: 'A map\u2019s or a bundle\u2019s pictures, as a player with the PVC Trades game mod saw them in the game: opens them large, with where they hang and who sells them. Greyed: map art nobody sent the pictures of yet.',
         },
         {
             sample: cell('result-name', html`Dirt<span class="item-label">“Diamond”</span>`), name: 'Dirt “Diamond”',

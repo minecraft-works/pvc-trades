@@ -1,8 +1,8 @@
 /**
  * Map art pictures for the page and the game mod (ADR-049, docs/map-art.md):
- * `GET /map-art`, the index of the published pictures (by shop and item, the
- * gallery of every picture, the larger pictures, and the item frames each
- * hangs in), and
+ * `GET /map-art`, the index of the published pictures (by shop and item, with
+ * the bundles of maps trade windows showed, the gallery of every picture, the
+ * larger pictures, and the item frames each hangs in), and
  * `GET /map-art/<hash>`, one picture as raw deflate. The sync Worker writes
  * them (`POST /map-art`, workers/sync/map-art-reports.ts); the daily
  * retention run here drops what nobody reported for a long time.
@@ -176,6 +176,33 @@ function groupRows(rows: readonly Readonly<Record<string, unknown>>[]): IndexSho
 }
 
 /**
+ * Add the bundles of maps trade windows showed that have no pictures yet:
+ * their slots, all empty, so the page knows they are map art
+ * @param shops - The index's shops from the published pictures
+ * @param rows - Rows of `map_bundle`
+ * @returns The shops with those bundles
+ */
+function addBundles(shops: readonly IndexShop[], rows: readonly Readonly<Record<string, unknown>>[]): readonly IndexShop[] {
+    const placeOf = (shop: Readonly<{ world: string; x: number; y: number; z: number }>): string => [shop.world, shop.x, shop.y, shop.z].join(',');
+    const bundles = rows.flatMap((row) => {
+        const [x, y, z, maps] = [numberOf(row, 'x'), numberOf(row, 'y'), numberOf(row, 'z'), numberOf(row, 'maps')];
+        if (x === undefined || y === undefined || z === undefined || maps === undefined) { return []; }
+        const shop = { x, y, z, world: text(row, 'world') };
+        return [{ shop, place: placeOf(shop), item: { type: text(row, 'type'), name: text(row, 'name'), pictures: Array.from<string | undefined>({ length: maps }) } }];
+    });
+    const extended = shops.map((shop) => {
+        const place = placeOf(shop);
+        const added = bundles.filter(bundle => bundle.place === place
+            && !shop.items.some(item => item.type === bundle.item.type && item.name === bundle.item.name));
+        return added.length === 0 ? shop : { ...shop, items: [...shop.items, ...added.map(bundle => bundle.item)] };
+    });
+    const known = new Set(shops.map(shop => placeOf(shop)));
+    const others = runs(bundles.filter(bundle => !known.has(bundle.place)), bundle => bundle.place)
+        .flatMap(run => (run[0] ? [{ ...run[0].shop, items: run.map(bundle => bundle.item) }] : []));
+    return [...extended, ...others];
+}
+
+/**
  * A short entity tag of a body
  * @param body - Body text
  * @returns Quoted tag
@@ -252,7 +279,7 @@ function toPieces(rows: readonly Readonly<Record<string, unknown>>[], places: Re
  * @returns The index with its entity tag
  */
 async function respondMapArtIndex(database: D1Database): Promise<Response> {
-    const [linked, gallery, pieces, places] = await Promise.all([
+    const [linked, gallery, pieces, places, bundles] = await Promise.all([
         database.prepare(`SELECT world, x, y, z, type, name, part, parts, hash FROM map_art
             ORDER BY world, x, y, z, type, name, part, reported_at DESC, hash`).all(),
         database.prepare(`SELECT g.hash, g.name, g.world, g.x, g.y, g.z, g.reported_at, p.first_seen FROM map_gallery g
@@ -261,9 +288,10 @@ async function respondMapArtIndex(database: D1Database): Promise<Response> {
             WHERE pending = 0 ORDER BY reported_at DESC, key`).all(),
         database.prepare(`SELECT key, world, x, y, z, reported_at FROM map_place
             WHERE pending = 0 ORDER BY key, reported_at DESC, world, x, y, z`).all(),
+        database.prepare('SELECT world, x, y, z, type, name, maps FROM map_bundle WHERE pending = 0 ORDER BY world, x, y, z, type, name').all(),
     ]);
     const byKey = toPlaces(places.results);
-    const body = JSON.stringify({ v: MAP_ART_VERSION, shops: groupRows(linked.results), gallery: toGallery(gallery.results, byKey), pieces: toPieces(pieces.results, byKey) });
+    const body = JSON.stringify({ v: MAP_ART_VERSION, shops: addBundles(groupRows(linked.results), bundles.results), gallery: toGallery(gallery.results, byKey), pieces: toPieces(pieces.results, byKey) });
     return new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': INDEX_CACHE_CONTROL, ETag: await entityTag(body) } });
 }
 
@@ -319,6 +347,8 @@ export async function deleteOldMapArt(database: D1Database, now: number): Promis
     await database.batch([
         database.prepare('DELETE FROM map_art WHERE reported_at < ?1').bind(nowMs - PUBLISHED_TTL_MS),
         database.prepare('DELETE FROM map_art_pending WHERE reported_at < ?1').bind(nowMs - PENDING_TTL_MS),
+        database.prepare('DELETE FROM map_bundle WHERE reported_at < CASE pending WHEN 0 THEN ?1 ELSE ?2 END')
+            .bind(nowMs - PUBLISHED_TTL_MS, nowMs - PENDING_TTL_MS),
         database.prepare('DELETE FROM map_place WHERE reported_at < CASE pending WHEN 0 THEN ?1 ELSE ?2 END')
             .bind(nowMs - PUBLISHED_TTL_MS, nowMs - PENDING_TTL_MS),
         database.prepare(`DELETE FROM map_gallery WHERE reported_at < CASE pending WHEN 0 THEN ?1 ELSE ?2 END

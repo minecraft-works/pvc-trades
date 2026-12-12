@@ -390,7 +390,7 @@ Rules:
   protocol version 1 must keep working. Tokens never go in URLs or telemetry.
 - **Map art pictures** (ADR-049) come from the game mod (`POST /map-art` of the
   sync Worker, only trusted accounts publish; linking a picture to a shop's
-  item is optional; `POST /map-art/seen` adds the item frames it hangs in) into
+  item is optional; `POST /map-art/seen` adds the item frames it hangs in, `POST /map-art/bundles` the bundles of maps a trade window shows, which the rows mark even without pictures; a bundle nobody sent also takes the pictures of its name hanging near its shop) into
   the history Worker's D1, which serves the index (with every picture and
   where it hangs) and the pictures (`docs/map-art.md`); the Map Art page
   (`#map-art`) shows them over the trades; a trusted account's paired browser

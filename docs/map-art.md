@@ -48,10 +48,10 @@ From the history Worker (`historyUrl` of `public/config.json`,
 | `v` | `1` |
 | `shops` | One per shop with pictures |
 | `shops[].x`, `y`, `z`, `world` | The shop's place as the shop feed and the shop deals give it; `world` is `overworld`, `the_nether` or `the_end` |
-| `shops[].items` | The map art the shop sells that has pictures |
+| `shops[].items` | The map art the shop sells that has pictures, and the bundles of maps a trade window showed (`POST /map-art/bundles`), with or without pictures |
 | `items[].type` | `FILLED_MAP`, or a bundle of any colour (`BUNDLE`, `RED_BUNDLE`, …) |
 | `items[].name` | Its custom name as the feed writes it; empty for none |
-| `items[].pictures` | Hashes. A filled map: every picture seen under that name at that shop (at most 16, newest first: one name can be several parts of a large piece). A bundle: one per slot in the bundle's order, `null` for a slot nobody sent |
+| `items[].pictures` | Hashes. A filled map: every picture seen under that name at that shop (at most 16, newest first: one name can be several parts of a large piece). A bundle: one per slot in the bundle's order, `null` for a slot nobody sent (all `null`: a bundle of maps a trade window showed, nobody sent their pictures yet) |
 | `gallery` | Every published picture, linked or not, newest first |
 | `gallery[].hash` | The picture |
 | `gallery[].name` | The map's own custom name; for a picture sent without one, the name of the filled map it is linked to; empty for none |

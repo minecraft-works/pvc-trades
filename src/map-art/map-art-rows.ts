@@ -76,7 +76,8 @@ function enablePage(app: App): void {
 
 /**
  * Turn on the Map Art page, then load the map art index once and give the
- * rows their map art icon: a picture to open, or greyed for a map nobody sent
+ * rows their map art icon: a picture to open, or greyed for a map (or a
+ * bundle of maps a trade window showed) nobody sent
  * @param app - The app's handlers
  * @param baseUrl - The history Worker (`historyUrl`)
  */
@@ -85,7 +86,8 @@ export async function startMapArtMarks(app: App, baseUrl: string): Promise<void>
     const lookup = await loadMapArtLookup(baseUrl);
     if (!lookup) { return; }
     mapArtMarks.has = (trade) => {
-        if (findMapArt(lookup, trade)) { return true; }
+        const found = findMapArt(lookup, trade);
+        if (found) { return found.pictures.some(hash => hash !== undefined); }
         return trade.resultItem.type === 'FILLED_MAP' ? false : undefined;
     };
     mapArtMarks.open = (tradeKey) => {
