@@ -422,8 +422,9 @@ Rules:
   (`search/deviation.ts`), so keep valuation maths out of the page: the exchange rates dialog restores the valuation from the price
   tables (`restoreValuation()`) only when it opens.
 - Thresholds live in `constants.ts` or, when only lazy code uses them, in
-  their module, e.g. `NAVIGATION.ARRIVAL_THRESHOLD` (`navigation/nav-updates.ts`,
-  auto-advance at 8 blocks). Search input is debounced to one search per
+  their module, e.g. `ARRIVAL_DISTANCE` and `ARRIVAL_DWELL_MS`
+  (`routing/navigation-helpers.ts`: a stop is reached after 5 s within 4
+  blocks, the same in the game mod). Search input is debounced to one search per
   animation frame. Player positions come from the stream, with polling every
   `squaremap.playerRefreshMs` as the fallback.
 

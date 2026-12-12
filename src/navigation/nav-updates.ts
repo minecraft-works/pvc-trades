@@ -16,6 +16,7 @@ import { getWorldId } from '../map/worlds.js';
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
+import { type Arrival, ARRIVAL_DWELL_MS, trackArrival } from '../routing/navigation-helpers.js';
 import { calculateRouteDistance } from '../routing/route-distance.js';
 import { getTradeKey } from '../trade-key.js';
 import { describeTradeLine } from '../trade-line.js';
@@ -23,16 +24,6 @@ import type { RouteStop } from '../types.js';
 import { createNavPlayerMarker, type NavPlayerMarker, type NavPlayerMarkerDeps } from './nav-player-marker.js';
 import { createNavRouteLayers, type NavRouteLayers, type NavRouteLayersDeps } from './nav-route-layers.js';
 import type { NavState } from './nav-state.js';
-
-/** Navigation-related thresholds and timing */
-const NAVIGATION = {
-    /** Distance in blocks to auto-complete a shop stop */
-    ARRIVAL_THRESHOLD: 8,
-    /** Distance in blocks to show nearby shop tooltip */
-    NEARBY_THRESHOLD: 100,
-    /** Distance in blocks to trigger route recalculation */
-    RECALCULATION_THRESHOLD: 10,
-} as const;
 
 // ============================================================================
 // Dependencies and handler interface
@@ -136,24 +127,43 @@ export function createNavUpdatesHandler(state: NavState, deps: NavUpdatesDeps): 
         if (dialogDistance) { replaceContent(dialogDistance, dialog); }
     }
 
-    function checkAutoAdvance(): void {
+    /** The next stop the player stands at, and since when */
+    let arrival: Arrival | undefined;
+    /** Checks again once the player has stood long enough: the feed sends nothing while they stand still */
+    let dwellTimer: ReturnType<typeof setTimeout> | undefined;
+
+    /**
+     * The next stop and how far the player is from it
+     * @returns Its key and distances, or undefined without a position or an open stop
+     */
+    function nextStopDistance(): { key: string; distance: number; height: number } | undefined {
         const playerPos = navigationStore.playerPosition;
-        if (!playerPos || state.currentRoute.length === 0) { return; }
-
-        const currentStop = state.currentRoute.find(stop =>
-            stop.cartItem && !navigationStore.progress.completedKeys.has(getTradeKey(stop.cartItem.trade)),
+        if (!playerPos || !state.map) { return undefined; }
+        const stop = state.currentRoute.find(candidate =>
+            candidate.cartItem && !navigationStore.progress.completedKeys.has(getTradeKey(candidate.cartItem.trade)),
         );
-        if (!currentStop?.cartItem) { return; }
+        if (!stop?.cartItem) { return undefined; }
+        return {
+            key: getTradeKey(stop.cartItem.trade),
+            distance: calculateRouteDistance(playerPos.x, playerPos.z, playerPos.world, stop.x, stop.z, stop.world),
+            height: Math.abs(playerPos.y - stop.y),
+        };
+    }
 
-        const distance = calculateRouteDistance(
-            playerPos.x, playerPos.z, playerPos.world,
-            currentStop.x, currentStop.z, currentStop.world,
-        );
-        const yDistance = Math.abs(playerPos.y - currentStop.y);
-        if (distance >= NAVIGATION.ARRIVAL_THRESHOLD || yDistance >= NAVIGATION.ARRIVAL_THRESHOLD) { return; }
+    function checkAutoAdvance(): void {
+        const tracked = trackArrival(arrival, nextStopDistance(), Date.now());
+        const started = tracked.arrival !== undefined && tracked.arrival !== arrival;
+        arrival = tracked.arrival;
+        if (started || !arrival) {
+            clearTimeout(dwellTimer);
+            dwellTimer = arrival ? setTimeout(checkAutoAdvance, ARRIVAL_DWELL_MS) : undefined;
+        }
+        if (!tracked.reached || !arrival) { return; }
 
-        navigationStore.markStopComplete(getTradeKey(currentStop.cartItem.trade));
-        routeLayers.updateRouteMarkersForCompletion();
+        navigationStore.markStopComplete(arrival.key);
+        arrival = undefined;
+        // The open stops without this one, redrawn: the next stop is now the first of them
+        routeLayers.recalculateRouteFromPlayer();
         routeLayers.updatePlayerToNextLine();
         updateLiveDistance();
         deps.renderCartDialog();

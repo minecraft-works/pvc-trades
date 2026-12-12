@@ -153,8 +153,10 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   `7× Diamond block → 1728× Emerald block · ORES`; two costs join with
   " + ". Left to right in the order it happens, the get side the stronger
   one (AGENTS.md, `src/trade-line.ts`); never "get ← give".
-- **Tick off stops:** when the player is within 8 blocks of a stop (also
-  vertically), send `ops` with `{ "c": "progress", "k": <trade key>, "v": true }`.
+- **Tick off stops:** when the player has stayed within 4 blocks of a stop
+  (horizontally and vertically, same world) for 5 seconds without leaving,
+  send `ops` with `{ "c": "progress", "k": <trade key>, "v": true }`
+  ([ADR-050](adr/050-route-modes.md): walking past a shop doesn't tick it off).
   Unticking deletes the entry.
 - **Cart changes** are allowed (`q` changes, deletions); send the whole value.
 - **The player name:** set `prefs.player` to the player's name after pairing

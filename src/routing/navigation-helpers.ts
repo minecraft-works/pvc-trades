@@ -159,3 +159,37 @@ export function hasPositionMoved(
     if (!previous) { return true; }
     return Math.abs(previous.x - current.x) > threshold || Math.abs(previous.z - current.z) > threshold;
 }
+/** A stop the player is standing at, and since when (ms) */
+export interface Arrival {
+    readonly key: string;
+    readonly since: number;
+}
+
+/** Within this many blocks of a stop, horizontally and vertically, the player is at it (ADR-050) */
+const ARRIVAL_DISTANCE = 4;
+
+/** The player must stay at a stop this long (ms) before it counts as reached, so walking past doesn't tick it off */
+export const ARRIVAL_DWELL_MS = 5000;
+
+/**
+ * Follow the player standing at the next stop: it is reached once they have
+ * stayed within {@link ARRIVAL_DISTANCE} of it for {@link ARRIVAL_DWELL_MS};
+ * leaving, or another next stop, starts over
+ * @param previous - What the last check found
+ * @param stop - The next stop: its key, and how far the player is from it (blocks, horizontally and vertically); undefined without one
+ * @param now - Current time (ms)
+ * @returns The stop the player stands at (undefined when none), and whether it is reached now
+ *
+ * @example
+ * trackArrival(undefined, { key: 'a', distance: 2, height: 0 }, 0)          // { arrival: { key: 'a', since: 0 }, reached: false }
+ * trackArrival({ key: 'a', since: 0 }, { key: 'a', distance: 2, height: 0 }, 5000) // { arrival: …, reached: true }
+ */
+export function trackArrival(
+    previous: Arrival | undefined,
+    stop: Readonly<{ key: string; distance: number; height: number }> | undefined,
+    now: number,
+): { readonly arrival: Arrival | undefined; readonly reached: boolean } {
+    if (!stop || stop.distance >= ARRIVAL_DISTANCE || stop.height >= ARRIVAL_DISTANCE) { return { arrival: undefined, reached: false }; }
+    const arrival = previous?.key === stop.key ? previous : { key: stop.key, since: now };
+    return { arrival, reached: now - arrival.since >= ARRIVAL_DWELL_MS };
+}

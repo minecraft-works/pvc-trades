@@ -47,7 +47,15 @@ shortest now and keeps it. The Route tab shows the switch; the chain's note
 route. The mod switches with `/pvctrades route dynamic|static`.
 
 Every view takes the next stop from one list (`currentRoute`): the distance,
-the arrival check and the dotted line. A mode or static order from another
+the arrival check and the dotted line.
+
+A stop is reached once the player has stood within 4 blocks of it
+(horizontally and vertically) for 5 seconds without leaving (it was 8
+blocks at once, which ticked off shops the player only walked past in dense
+areas). The site checks the next stop again 5 seconds after arriving, as
+the player feed sends nothing while the player stands still; the mod checks
+every open stop the same way. While the mod reports the player's position,
+only the mod ticks stops off. A mode or static order from another
 device or the mod is taken in when it arrives (`onReceived` of the sync
 client); the site publishes the route after every cart change, mode change
 and re-plan, a static one with the order the cart's changes gave it.
