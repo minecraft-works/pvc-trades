@@ -10,25 +10,26 @@ Feature: Map art pictures
     Given a map art shop sells "Sunset", "Unsent" and the bundle "Garden"
 
   @map-art
-  Scenario: Trade details show a map's picture sent from the game
+  Scenario: A map's picture icon opens its picture large, in the game's colours
     Given a player sent the picture of "Sunset" from the game
     And the app is open
-    When I open the details of "Sunset"
-    Then the details show 1 map art picture
+    When I open the picture of "Sunset" from its row
+    Then the viewer shows "Sunset"
     And the picture is drawn in the game's colours
 
   @map-art
-  Scenario: A bundle shows its maps in its order, an empty square for a map nobody sent
+  Scenario: A bundle's picture icon goes through its maps
     Given a player sent the first and last of the 3 maps of the bundle "Garden"
     And the app is open
-    When I open the details of "Garden"
-    Then the details show 2 map art pictures and 1 empty square
+    When I open the picture of "Garden" from its row
+    Then the viewer goes through 2 pictures
 
   @map-art
-  Scenario: Map art nobody sent has no details to open
+  Scenario: A map nobody sent has a greyed picture icon
     Given a player sent the picture of "Sunset" from the game
     And the app is open
-    Then the row of "Unsent" has no details button
+    Then the row of "Unsent" has a greyed picture icon
+    And the row of "Garden" has no picture icon
 
   @map-art
   Scenario: The Map Art page shows every picture, where it hangs and who sells it

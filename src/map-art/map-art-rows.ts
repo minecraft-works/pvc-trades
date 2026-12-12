@@ -1,7 +1,8 @@
 /**
- * Map art on the page once the history Worker's updates load (ADR-049): marks
- * the rows of map art that has pictures players sent from the game
- * (map-art-marks.ts), and turns on the header's Map Art button, which opens
+ * Map art on the page once the history Worker's updates load (ADR-049): gives
+ * the rows of map art their icon (map-art-marks.ts: a picture players sent
+ * from the game opens large in the viewer, a map nobody sent is greyed), and
+ * turns on the header's Map Art button, which opens
  * the Map Art page at `#map-art` (map-art-page.ts, loaded on demand). Lazy,
  * with the history updates (app/history-lazy.ts).
  *
@@ -74,14 +75,27 @@ function enablePage(app: App): void {
 }
 
 /**
- * Turn on the Map Art page, then load the map art index once and mark the rows that have pictures
+ * Turn on the Map Art page, then load the map art index once and give the
+ * rows their map art icon: a picture to open, or greyed for a map nobody sent
  * @param app - The app's handlers
  * @param baseUrl - The history Worker (`historyUrl`)
  */
 export async function startMapArtMarks(app: App, baseUrl: string): Promise<void> {
     enablePage(app);
     const lookup = await loadMapArtLookup(baseUrl);
-    if (!lookup?.size) { return; }
-    mapArtMarks.has = trade => findMapArt(lookup, trade) !== undefined;
+    if (!lookup) { return; }
+    mapArtMarks.has = (trade) => {
+        if (findMapArt(lookup, trade)) { return true; }
+        return trade.resultItem.type === 'FILLED_MAP' ? false : undefined;
+    };
+    mapArtMarks.open = (tradeKey) => {
+        const trade = app.dataLoader.getTradeByKey(tradeKey);
+        if (!trade) { return; }
+        const pictures = findMapArt(lookup, trade)?.pictures.filter(hash => hash !== undefined) ?? [];
+        import('./map-art-page.js').then((loaded) => {
+            page = loaded;
+            loaded.openMapArtOf(app, { hashes: pictures, name: trade.resultItem.name });
+        }).catch(toastLoadFailure('the map art'));
+    };
     app.renderer.refreshRows();
 }

@@ -161,6 +161,10 @@ initial chunk (lowered from 59 kB in 2026-12 when Valibot replaced zod/mini
 and the maps and the currency graph moved out, items 2 and 11: the measured
 size plus ~1 kB; it had been raised from 58 kB earlier that month
 for the flat line icons and the row cart badge), 3 kB for the service worker.
+It was raised to 42.5 kB in 2026-12 for the map art icon on the rows (the
+chunk was 42.0 kB): the initial chunk names the lazy chunks by their content
+hashes, so its size varies by ~50 bytes between builds, and a budget with no
+room fails CI on that noise alone.
 
 ## Consequences
 

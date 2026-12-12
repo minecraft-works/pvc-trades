@@ -7,6 +7,7 @@
  */
 
 import { CSS_CLASSES, WORLDS } from '../constants.js';
+import { mapArtMarks } from '../map-art/map-art-marks.js';
 import type { App } from './app.js';
 import { focusSearchField, getElement, SEARCH_WANT_ID } from './dom.js';
 import { loadOnce } from './load-once.js';
@@ -19,7 +20,6 @@ const loadRowFocus = loadOnce(async () => import('../rendering/virtual-list-focu
  * @param app - The app's handlers
  */
 export function setupTradeRows(app: App): void {
-    const openTradeDetailsPopover = app.tradeDetails.open;
     const results = getElement('results');
     results.addEventListener('click', (event) => {
         if (!(event.target instanceof HTMLElement)) { return; }
@@ -32,13 +32,7 @@ export function setupTradeRows(app: App): void {
         const z = Number.parseInt(row.dataset['z'] ?? '0', 10);
         const world = row.dataset['world'] ?? WORLDS.OVERWORLD;
 
-        // Click on info icon or trend arrow → open trade details popover
-        const infoIcon = target.closest('.info-icon, .trend-icon');
-        if (infoIcon instanceof HTMLElement) {
-            const isResult = infoIcon.dataset['info'] === 'result';
-            openTradeDetailsPopover(row, isResult);
-            return;
-        }
+        if (openFromIcon(app, row, target)) { return; }
 
         // Click on add-to-cart button is handled separately
         if (target.closest('.add-to-cart-btn')) {
@@ -83,6 +77,25 @@ export function setupTradeRows(app: App): void {
         });
     };
     results.addEventListener('focusin', onFirstFocus);
+}
+
+/**
+ * A click on a row's icon: an info icon or trend arrow opens the trade
+ * details, the map art icon the pictures large (a greyed one fires no click)
+ * @param app - The app's handlers
+ * @param row - The trade row
+ * @param target - What was clicked
+ * @returns True when an icon was clicked
+ */
+function openFromIcon(app: App, row: HTMLElement, target: HTMLElement): boolean {
+    const infoIcon = target.closest('.info-icon, .trend-icon');
+    if (infoIcon instanceof HTMLElement) {
+        app.tradeDetails.open(row, infoIcon.dataset['info'] === 'result');
+        return true;
+    }
+    if (!target.closest('.map-art-icon')) { return false; }
+    mapArtMarks.open(row.dataset['tradeKey'] ?? '');
+    return true;
 }
 
 /**

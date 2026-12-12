@@ -31,8 +31,8 @@ export interface TradeRowView {
     readonly deal: DealDisplay;
     /** The pair's change over the last hour, if it moved */
     readonly trend: RowTrend | undefined;
-    /** Players sent pictures of the map art it gives: its details show them (ADR-049) */
-    readonly hasMapArt: boolean;
+    /** The map art it gives: its picture was sent (true), nobody sent it yet (false), not map art (undefined) (ADR-049) */
+    readonly hasMapArt: boolean | undefined;
     readonly isFavorite: boolean;
     readonly starClass: string;
     /** ' in-cart' when the trade is in the cart, else '' */
@@ -145,14 +145,13 @@ function itemHasDetails(item: Item): boolean {
 }
 
 /**
- * A details button, when the items have lore or enchantments, or the details have more to show
+ * A details button, when the items have lore or enchantments
  * @param items - Items of the cell
  * @param side - Which side's details it opens
- * @param hasMore - The details show more than the items: map art pictures (ADR-049)
  * @returns The button, or nothing
  */
-function infoButton(items: readonly (Item | undefined)[], side: 'result' | 'cost', hasMore = false): TemplateResult | typeof nothing {
-    return hasMore || items.some(item => item !== undefined && itemHasDetails(item))
+function infoButton(items: readonly (Item | undefined)[], side: 'result' | 'cost'): TemplateResult | typeof nothing {
+    return items.some(item => item !== undefined && itemHasDetails(item))
         ? html`<button class="info-icon" data-info="${side}" title="View details" aria-label="View details">${icon('info')}</button>`
         : nothing;
 }
@@ -217,7 +216,7 @@ export function buildTradeRowTemplate(result: FilterResult, view: TradeRowView):
     return html`
         <button class="col ${view.starClass}" role="gridcell" data-item="${t.resultName}" title="${starTitle}" aria-label="${starTitle}: ${t.resultName}" @click=${view.onStarClick}><span class="row-glyph">★</span></button>
         <span class="col result-amt" role="gridcell">${displayAmount}</span>
-        <span class="col result-name" role="gridcell" title="${resultLabel.title}">${getFactBadge([t.resultItem], 'size')}<span class="name-text">${resultName}</span>${resultLabel.content}${getEnchantBadge(t.enchantments, result.resultEnchantMatches, wantRegex)}${trendButton(view.trend)}${getFactBadge([t.resultItem], 'restriction')}${infoButton([t.resultItem], 'result', view.hasMapArt)}</span>
+        <span class="col result-name" role="gridcell" title="${resultLabel.title}">${getFactBadge([t.resultItem], 'size')}<span class="name-text">${resultName}</span>${resultLabel.content}${getEnchantBadge(t.enchantments, result.resultEnchantMatches, wantRegex)}${trendButton(view.trend)}${getFactBadge([t.resultItem], 'restriction')}${infoButton([t.resultItem], 'result')}${view.hasMapArt === undefined ? nothing : html`<button class="map-art-icon" ?disabled=${!view.hasMapArt} title="Map art picture"></button>`}</span>
         <span class="col cost-amt" role="gridcell">${costAmt}</span>
         <span class="col cost-name" role="gridcell" title="${costTitle}">${getFactBadge(costItems, 'size')}<span class="name-text">${costDisplay}</span>${getEnchantBadge(t.costEnchantments, result.costEnchantMatches, giveRegex)}${getFactBadge(costItems, 'restriction')}${infoButton(costItems, 'cost')}</span>
         <span class="col dev ${devClass}" role="gridcell" title="${dealTitle}">${devText}</span>

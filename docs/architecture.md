@@ -519,8 +519,9 @@ what nobody reported for 180 days (`workers/history/map-art.ts`).
 
 - **Rows:** after the first data load the `history-lazy` chunk loads the index
   once (`map-art/map-art-rows.ts`, `map-art-client.ts`) and replaces the rows'
-  check (`map-art/map-art-marks.ts`, the only part in the initial bundle): the
-  rows of map art with pictures get the result's ℹ button.
+  check and opener (`map-art/map-art-marks.ts`, the only part in the initial
+  bundle): a map art row gets a picture icon after its name that opens the
+  picture in the Map Art viewer, greyed on a filled map nobody sent yet.
 - **Trade details:** for a trade that gives a filled map or a bundle, the
   dialog loads `map-art-view` and draws the pictures on canvases from the
   game's palette, a bundle's maps as a grid in slot order. Without pictures
@@ -712,7 +713,7 @@ everything else loads on demand (ADR-021):
 ## Build and deploy
 
 - `vite build` → `dist/`: the initial chunk, the lazy chunks above, one CSS
-  file, `sw.js`. `size-limit` guards the initial chunk (42 kB brotli) and
+  file, `sw.js`. `size-limit` guards the initial chunk (42.5 kB brotli) and
   `sw.js` (3 kB).
 - CI (`.github/workflows/ci.yml`) runs static checks, unit tests with
   coverage, E2E in shards against a `--mode e2e` preview build
