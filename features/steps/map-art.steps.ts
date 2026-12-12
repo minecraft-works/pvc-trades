@@ -1,5 +1,5 @@
 /**
- * Step definitions for map art pictures (ADR-049): in the trade details and on the Map Art page
+ * Step definitions for map art pictures (ADR-049): the trade rows' picture icons and the Map Art page
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -15,7 +15,6 @@ import { Given, Then, When } from './fixtures';
 
 const HISTORY_URL = 'https://pvc-history.minecraft-works.workers.dev/';
 const CORS_HEADERS = { 'Access-Control-Allow-Origin': '*' };
-const DETAILS = '#trade-details-dialog';
 const PAGE = '#map-art-page';
 const VIEWER = '#map-art-dialog';
 const PLACE = { x: -56, y: 66, z: 55, world: 'overworld' };
@@ -197,38 +196,46 @@ Given('the app is open', async ({ page }) => {
     await openApp(page);
 });
 
-When('I open the details of {string}', async ({ page }, name: string) => {
-    // The details button comes once the history updates have loaded the map art index
-    const button = row(page, name).locator('.result-name .info-icon');
-    await expect(button).toBeVisible();
+When('I open the picture of {string} from its row', async ({ page }, name: string) => {
+    // The icon comes once the history updates have loaded the map art index
+    const button = row(page, name).locator('.map-art-icon');
+    await expect(button).toBeEnabled();
     await button.click();
-    await expect(page.locator(DETAILS)).toBeVisible();
-});
-
-Then('the details show {int} map art picture(s)', async ({ page }, count: number) => {
-    await expect(page.locator(`${DETAILS} .map-art-picture`)).toHaveCount(count);
-});
-
-Then('the details show {int} map art pictures and {int} empty square(s)', async ({ page }, pictures: number, empty: number) => {
-    await expect(page.locator(`${DETAILS} .map-art-picture`)).toHaveCount(pictures);
-    await expect(page.locator(`${DETAILS} .map-art-grid > *`).nth(1)).toHaveClass('map-art-missing');
-    await expect(page.locator(`${DETAILS} .map-art-missing`)).toHaveCount(empty);
+    await expect(page.locator(VIEWER)).toBeVisible();
 });
 
 Then('the picture is drawn in the game\'s colours', async ({ page }) => {
-    const canvas = page.locator(`${DETAILS} .map-art-picture`).first();
-    await expect(canvas).toHaveAccessibleName('Map art “Sunset”, map 1 of 1');
+    const canvas = page.locator(`${VIEWER} canvas.map-art-viewer-picture`);
+    await expect(canvas).toHaveAccessibleName('Sunset');
     // Drawn once the picture has loaded: the top left is sky
     await expect.poll(() => canvas.evaluate((element: HTMLCanvasElement) => [...(element.getContext('2d')?.getImageData(0, 0, 1, 1).data ?? [])])).toEqual(SKY);
 });
 
-Then('the row of {string} has no details button', async ({ page }, name: string) => {
-    // The map art index has loaded once the row of the sent picture has its button
-    await expect(row(page, 'Sunset').locator('.info-icon')).toBeVisible();
-    await expect(row(page, name)).toBeVisible();
-    await expect(row(page, name).locator('.info-icon')).toHaveCount(0);
+Then('the viewer goes through {int} pictures', async ({ page }, count: number) => {
+    const shown = (): Promise<string | null> => page.locator(`${VIEWER} canvas.map-art-viewer-picture`).getAttribute('data-hash');
+    const first = await shown();
+    const seen = new Set([first]);
+    for (let step = 1; step < count; step++) {
+        await page.keyboard.press('ArrowRight');
+        await expect.poll(shown).not.toBe(first);
+        seen.add(await shown());
+    }
+    expect(seen.size).toBe(count);
+    // and round again to the first
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(shown).toBe(first);
 });
 
+Then('the row of {string} has a greyed picture icon', async ({ page }, name: string) => {
+    // The map art index has loaded once the row of the sent picture has its icon
+    await expect(row(page, 'Sunset').locator('.map-art-icon')).toBeEnabled();
+    await expect(row(page, name).locator('.map-art-icon')).toBeDisabled();
+});
+
+Then('the row of {string} has no picture icon', async ({ page }, name: string) => {
+    await expect(row(page, name)).toBeVisible();
+    await expect(row(page, name).locator('.map-art-icon')).toHaveCount(0);
+});
 Given('players sent {string} from a shop and {string} on its own, seen in two item frames', async ({ page }, linked: string, alone: string) => {
     const frame = { x: 812, y: 70, z: -1204, world: 'overworld' };
     await mockMapArt(page, [{ type: 'FILLED_MAP', name: linked, pictures: [SUNSET] }], [

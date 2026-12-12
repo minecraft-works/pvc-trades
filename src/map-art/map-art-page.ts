@@ -385,3 +385,40 @@ function refreshPage(page: HTMLElement, app: App, drawn?: () => void): void {
         drawn?.();
     });
 }
+
+/**
+ * Whether a photo is a picture or holds it, as a larger picture
+ * @param picture - The photo
+ * @param hash - The picture's hash
+ * @returns True when it is or holds it
+ */
+function holds(picture: GalleryPicture, hash: string): boolean {
+    return picture.hash === hash || (picture.piece?.cells.some(cell => cell?.hash === hash) ?? false);
+}
+
+/**
+ * Show the pictures of what a trade gives in the viewer, from a trade row's
+ * map art icon: a map, a bundle's maps in its order, each as the larger
+ * picture it is part of. A picture the gallery doesn't list (an older index)
+ * shows on its own
+ * @param app - The app's handlers
+ * @param item - The pictures' hashes, and the item's name for one without its own
+ * @param item.hashes - The pictures' hashes, in the item's order
+ * @param item.name - The item's name
+ */
+export function openMapArtOf(app: App, item: { readonly hashes: readonly string[]; readonly name: string }): void {
+    const { historyUrl } = configStore.get();
+    const page = pageElement();
+    if (historyUrl === undefined || !page || item.hashes.length === 0) { return; }
+    void loadMapArtIndex(historyUrl).then((index) => {
+        if (!index) {
+            showToast({ message: 'Couldn\u2019t load the map art. Check your connection and try again.', tone: 'alert' });
+            return;
+        }
+        const gallery = buildGallery(index, app.dataLoader.getAllTrades().filter(trade => !isHiddenTrade(trade)));
+        const pictures = [...new Set(item.hashes.map(hash => gallery.find(picture => holds(picture, hash))
+            ?? { hash, name: item.name, places: [], at: 0, first: 0, sales: [] }))];
+        const historyBase = historyUrl;
+        openViewer({ pictures, actions: cardActions(app, page, pictures), index: 0, arrangeable: canArrange(), paint: (canvas) => { paint(canvas, pictures, historyBase); } });
+    });
+}

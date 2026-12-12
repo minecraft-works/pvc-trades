@@ -218,6 +218,46 @@
     height: 12px;
 }
 
+/* The map art icon after a map's name (ADR-049): its picture was sent (opens
+   it large), or greyed for a map nobody sent yet. Drawn here, not in the row's
+   code, to keep the initial bundle small: the header's Map Art picture icon */
+:is(.trade-row, .help-sample) .map-art-icon {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 12px;
+    height: 12px;
+    margin-left: 0.4rem;
+    padding: 0;
+    vertical-align: middle;
+    background: var(--color-accent);
+    border: none;
+    opacity: 0.7;
+    cursor: pointer;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 3h11v10h-11zM2.5 10.5l3.5-3.5 3 3 2-2 2.5 2.5M10.5 6h.01'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.trade-row .map-art-icon:hover {
+    opacity: 1;
+}
+
+:is(.trade-row, .help-sample) .map-art-icon:is(:disabled, .is-off) {
+    background: var(--color-text-muted);
+    opacity: 0.3;
+    cursor: default;
+}
+
+/* A larger target on touch, the icon the same size */
+@media (pointer: coarse) {
+    .trade-row .map-art-icon {
+        box-sizing: content-box;
+        padding: 6px;
+        margin-block: -6px;
+        background-clip: content-box;
+        mask-origin: content-box;
+        mask-clip: content-box;
+    }
+}
+
 /* Trend arrow after the result name (ADR-029): a falling price is good for the buyer */
 :is(.trade-row, .help-sample) .trend-icon {
     flex-shrink: 0;

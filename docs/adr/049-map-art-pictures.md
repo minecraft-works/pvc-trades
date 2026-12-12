@@ -203,10 +203,15 @@ free 5 GB and 100k writes a day.
 The pictures load on demand (ADR-021); the initial bundle only holds the
 rows' check (`map-art/map-art-marks.ts`, a function the lazy code replaces):
 
-- A plain filled map has no lore or enchantments, so its row had no details
-  button. After the first data load the history updates (`app/history-lazy.ts`,
-  `map-art/map-art-rows.ts`) load the index once and give the rows of map art
-  with pictures the result's info button.
+- After the first data load the history updates (`app/history-lazy.ts`,
+  `map-art/map-art-rows.ts`) load the index once and give each map art row a
+  subtle picture icon after its name (2026-12): it opens the picture large in
+  the Map Art viewer (a bundle's maps in its order, each as the larger
+  picture it is part of), or is greyed on a filled map nobody sent yet. A
+  bundle without pictures gets none (it may hold anything). The icon is
+  drawn in CSS and its click goes to `mapArtMarks.open`, so the initial
+  bundle gains little; the info button is back to lore and enchantments only
+  (the trade details still show map art when opened).
 - `map-art/map-art-index.ts` (pure) validates the index and matches it to the
   feed's trades by place, world, result type and name; `map-art/map-art-client.ts`
   loads the index and each picture once (again after a failure). A row whose

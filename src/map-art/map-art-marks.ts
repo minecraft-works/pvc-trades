@@ -1,14 +1,20 @@
 /**
- * Whether players sent pictures of the map art a trade gives (ADR-049), so
- * its row offers the details that show them: a plain map has no lore or
- * enchantments to show otherwise. Only this check is in the initial bundle;
- * the lazy history updates replace `has` once the map art index is in
- * (map-art/map-art-rows.ts, `findMapArt` in map-art-index.ts).
+ * The map art icon of a trade row (ADR-049): whether players sent the picture
+ * of the map art a trade gives, and what the icon does. Only this is in the
+ * initial bundle; the lazy history updates replace `has` and `open` once the
+ * map art index is in (map-art/map-art-rows.ts).
  *
  * @module map-art/map-art-marks
  */
 
 import type { Trade } from '../types.js';
 
-/** The rows' check: no row has pictures until the index is in */
-export const mapArtMarks: { has: (trade: Readonly<Trade>) => boolean } = { has: () => false };
+/**
+ * The rows' map art: `has` is true when its picture was sent, false for a map
+ * nobody sent yet (a greyed icon), undefined when it isn't map art or the
+ * index isn't in; `open` shows the pictures of a row's trade (by its key) large
+ */
+export const mapArtMarks: { has: (trade: Readonly<Trade>) => boolean | undefined; open: (tradeKey: string) => void } = {
+    has: () => { /* not map art, until the index is in */ },
+    open: () => { /* until the index is in */ },
+};
