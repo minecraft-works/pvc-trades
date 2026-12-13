@@ -31,177 +31,177 @@ export interface MenuKeyContext {
     readonly refresh: () => void;
 }
 
+/** A key's handler: true if the event was fully handled */
+type KeyHandler = (context: MenuKeyContext, event: KeyboardEvent) => boolean;
+
+function highlightedRow({ view: { state } }: MenuKeyContext): Suggestion | undefined {
+    return state.suggestions[state.highlighted];
+}
+
+/**
+ * Backspace with nothing typed goes back from a submenu, or removes the field's last pill
+ * @param context - The menu's state and actions
+ * @param event - Keydown in the field
+ * @returns True if it went back or removed a pill
+ */
+function handleBackspace(context: MenuKeyContext, event: KeyboardEvent): boolean {
+    const { input, menu, view: { state }, getSubmenuQuery, goBack, refresh } = context;
+    const inSubmenu = state.mode.kind === 'submenu';
+    if (inSubmenu && getSubmenuQuery() === '') {
+        event.preventDefault();
+        goBack();
+        return true;
+    }
+    // A held key (auto-repeat after clearing the text) must not remove every pill
+    if (input.value || event.repeat) { return false; }
+    if (inSubmenu) {
+        event.preventDefault();
+        goBack();
+        return true;
+    }
+    if (menu.removeLast?.()) {
+        event.preventDefault();
+        refresh();
+        return true;
+    }
+    return false;
+}
+
+/**
+ * → on a submenu row opens it
+ * @param context - The menu's state and actions
+ * @param event - Keydown in the field
+ * @returns True if a submenu was opened
+ */
+function enterSubmenu(context: MenuKeyContext, event: KeyboardEvent): boolean {
+    const current = highlightedRow(context);
+    if (current?.kind !== 'submenu') { return false; }
+    event.preventDefault();
+    context.accept(current);
+    return true;
+}
+
+/**
+ * ← in a submenu with nothing typed in it goes back
+ * @param context - The menu's state and actions
+ * @param event - Keydown in the field
+ * @returns True if the menu went back
+ */
+function leaveSubmenu(context: MenuKeyContext, event: KeyboardEvent): boolean {
+    if (context.view.state.mode.kind !== 'submenu' || context.getSubmenuQuery()) { return false; }
+    event.preventDefault();
+    context.goBack();
+    return true;
+}
+
+/**
+ * Enter finishes with the list: it picks the highlighted row, if any, and
+ * closes the list, also after a pick that a click makes in place (a
+ * category or filter: a click keeps the menu for the next pick). Rows that
+ * navigate (a submenu, back) keep it open.
+ * @param context - The menu's state and actions
+ * @param event - Keydown in the field
+ * @returns True if Enter was used for a row; without one the field may still use it
+ */
+function acceptHighlighted(context: MenuKeyContext, event: KeyboardEvent): boolean {
+    const current = highlightedRow(context);
+    if (current === undefined) {
+        context.view.close();
+        return false;
+    }
+    event.preventDefault();
+    context.accept(current);
+    if (current.kind === 'action' || current.kind === 'toggle') { context.view.close(); }
+    return true;
+}
+
+/**
+ * Tab accepts a highlighted suggestion (not a menu row) and lets focus move on
+ * @param context - The menu's state and actions
+ * @param event - Keydown in the field
+ * @returns False: the field still moves the focus
+ */
+function acceptOnTab(context: MenuKeyContext, event: KeyboardEvent): boolean {
+    const current = highlightedRow(context);
+    if (current !== undefined && !event.shiftKey && (current.kind === 'name' || current.kind === 'action')) { context.accept(current); }
+    context.view.close();
+    return false;
+}
+
+/**
+ * ↓/↑ move the highlight; with no item name to complete, ↓ from the field
+ * still goes into the results (the menu under typed text closes)
+ * @param context - The menu's state and actions
+ * @param event - Keydown in the field
+ * @returns True if the highlight moved
+ */
+function moveOrLeave(context: MenuKeyContext, event: KeyboardEvent): boolean {
+    const { state, close, moveHighlight } = context.view;
+    const down = event.key === 'ArrowDown';
+    const hasNames = state.suggestions.some(suggestion => suggestion.kind === 'name');
+    if (down && state.highlighted === -1 && state.mode.kind === 'typing' && !hasNames) {
+        close();
+        return false;
+    }
+    event.preventDefault();
+    moveHighlight(down ? 1 : -1);
+    return true;
+}
+
+/**
+ * Esc goes back one step: out of a submenu to the menu, then it closes
+ * the menu or the suggestions and keeps the search; the next Esc clears the field
+ * @param context - The menu's state and actions
+ * @param event - Keydown in the field
+ * @returns True if the field should not handle Esc itself
+ */
+function closeOnEscape(context: MenuKeyContext, event: KeyboardEvent): boolean {
+    const kind = context.view.state.mode.kind;
+    if (kind === 'submenu') {
+        event.preventDefault();
+        context.goBack();
+        return true;
+    }
+    context.view.close();
+    const wasOpen = kind !== 'closed';
+    if (wasOpen) { event.preventDefault(); }
+    return wasOpen;
+}
+
+/**
+ * Delete on a recent search forgets it (the list redraws from the store,
+ * keeping the highlight in place); elsewhere it edits the text as usual
+ * @param context - The menu's state and actions
+ * @param event - Keydown in the field
+ * @returns True if a recent search was forgotten
+ */
+function forgetHighlighted(context: MenuKeyContext, event: KeyboardEvent): boolean {
+    const current = highlightedRow(context);
+    if (current?.kind !== 'recent') { return false; }
+    event.preventDefault();
+    current.forget();
+    return true;
+}
+
+/** What each key does while the list is open */
+const LIST_KEYS: ReadonlyMap<string, KeyHandler> = new Map([
+    ['ArrowDown', moveOrLeave],
+    ['ArrowUp', moveOrLeave],
+    ['ArrowRight', enterSubmenu],
+    ['ArrowLeft', leaveSubmenu],
+    ['Enter', acceptHighlighted],
+    ['Tab', acceptOnTab],
+    ['Escape', closeOnEscape],
+    ['Delete', forgetHighlighted],
+]);
+
 /**
  * Create the keydown handler of a field menu
  * @param context - The menu's state and actions
  * @returns Handler that returns true if the event was fully handled
  */
 export function createMenuKeyHandler(context: MenuKeyContext): (event: KeyboardEvent) => boolean {
-    const { input, menu, view: { state, moveHighlight, close }, getSubmenuQuery, accept, goBack, openRoot, refresh } = context;
-
-    function highlightedRow(): Suggestion | undefined {
-        return state.suggestions[state.highlighted];
-    }
-
-    function handleBackspace(event: KeyboardEvent): boolean {
-        const inSubmenu = state.mode.kind === 'submenu';
-        if (inSubmenu && getSubmenuQuery() === '') {
-            event.preventDefault();
-            goBack();
-            return true;
-        }
-        // A held key (auto-repeat after clearing the text) must not remove every pill
-        if (input.value || event.repeat) { return false; }
-        if (inSubmenu) {
-            event.preventDefault();
-            goBack();
-            return true;
-        }
-        if (menu.removeLast?.()) {
-            event.preventDefault();
-            refresh();
-            return true;
-        }
-        return false;
-    }
-
-    /**
-     * → on a submenu row opens it
-     * @param event - Keydown in the field
-     * @returns True if a submenu was opened
-     */
-    function enterSubmenu(event: KeyboardEvent): boolean {
-        const current = highlightedRow();
-        if (current?.kind !== 'submenu') { return false; }
-        event.preventDefault();
-        accept(current);
-        return true;
-    }
-
-    /**
-     * ← in a submenu with nothing typed in it goes back
-     * @param event - Keydown in the field
-     * @returns True if the menu went back
-     */
-    function leaveSubmenu(event: KeyboardEvent): boolean {
-        if (state.mode.kind !== 'submenu' || getSubmenuQuery()) { return false; }
-        event.preventDefault();
-        goBack();
-        return true;
-    }
-
-    /**
-     * Enter finishes with the list: it picks the highlighted row, if any, and
-     * closes the list, also after a pick that a click makes in place (a
-     * category or filter: a click keeps the menu for the next pick). Rows that
-     * navigate (a submenu, back) keep it open.
-     * @param event - Keydown in the field
-     * @returns True if Enter was used for a row; without one the field may still use it
-     */
-    function acceptHighlighted(event: KeyboardEvent): boolean {
-        const current = highlightedRow();
-        if (current === undefined) {
-            close();
-            return false;
-        }
-        event.preventDefault();
-        accept(current);
-        if (current.kind === 'action' || current.kind === 'toggle') { close(); }
-        return true;
-    }
-
-    /**
-     * Tab accepts a highlighted suggestion (not a menu row) and lets focus move on
-     * @param event - Keydown in the field
-     */
-    function acceptOnTab(event: KeyboardEvent): void {
-        const current = highlightedRow();
-        if (current !== undefined && !event.shiftKey && (current.kind === 'name' || current.kind === 'action')) { accept(current); }
-        close();
-    }
-
-    /**
-     * ↓/↑ move the highlight; with no item name to complete, ↓ from the field
-     * still goes into the results (the menu under typed text closes)
-     * @param event - Keydown in the field
-     * @returns True if the highlight moved
-     */
-    function moveOrLeave(event: KeyboardEvent): boolean {
-        const down = event.key === 'ArrowDown';
-        const hasNames = state.suggestions.some(suggestion => suggestion.kind === 'name');
-        if (down && state.highlighted === -1 && state.mode.kind === 'typing' && !hasNames) {
-            close();
-            return false;
-        }
-        event.preventDefault();
-        moveHighlight(down ? 1 : -1);
-        return true;
-    }
-
-    /**
-     * Esc goes back one step: out of a submenu to the menu, then it closes
-     * the menu or the suggestions and keeps the search; the next Esc clears the field
-     * @param event - Keydown in the field
-     * @returns True if the field should not handle Esc itself
-     */
-    function closeOnEscape(event: KeyboardEvent): boolean {
-        const kind = state.mode.kind;
-        if (kind === 'submenu') {
-            event.preventDefault();
-            goBack();
-            return true;
-        }
-        close();
-        const wasOpen = kind !== 'closed';
-        if (wasOpen) { event.preventDefault(); }
-        return wasOpen;
-    }
-
-    /**
-     * Delete on a recent search forgets it (the list redraws from the store,
-     * keeping the highlight in place); elsewhere it edits the text as usual
-     * @param event - Keydown in the field
-     * @returns True if a recent search was forgotten
-     */
-    function forgetHighlighted(event: KeyboardEvent): boolean {
-        const current = highlightedRow();
-        if (current?.kind !== 'recent') { return false; }
-        event.preventDefault();
-        current.forget();
-        return true;
-    }
-
-    function handleListKey(event: KeyboardEvent): boolean {
-        switch (event.key) {
-            case 'ArrowDown':
-            case 'ArrowUp': {
-                return moveOrLeave(event);
-            }
-            case 'ArrowRight': {
-                return enterSubmenu(event);
-            }
-            case 'ArrowLeft': {
-                return leaveSubmenu(event);
-            }
-            case 'Enter': {
-                return acceptHighlighted(event);
-            }
-            case 'Tab': {
-                acceptOnTab(event);
-                return false;
-            }
-            case 'Escape': {
-                return closeOnEscape(event);
-            }
-            case 'Delete': {
-                return forgetHighlighted(event);
-            }
-            default: {
-                return false;
-            }
-        }
-    }
-
+    const { view: { state }, openRoot } = context;
     return (event: KeyboardEvent): boolean => {
         if (event.isComposing) { return false; }
         if (event.key === 'ArrowDown' && event.altKey) {
@@ -209,8 +209,8 @@ export function createMenuKeyHandler(context: MenuKeyContext): (event: KeyboardE
             if (state.mode.kind === 'closed') { openRoot(); }
             return true;
         }
-        if (event.key === 'Backspace') { return handleBackspace(event); }
+        if (event.key === 'Backspace') { return handleBackspace(context, event); }
         if (state.suggestions.length === 0) { return false; }
-        return handleListKey(event);
+        return LIST_KEYS.get(event.key)?.(context, event) ?? false;
     };
 }
