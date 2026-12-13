@@ -84,6 +84,20 @@ describe('publishing', () => {
         expect(stub.kv.size).toBe(0);
     });
 
+    test('a report KV refuses to write is kept and published later', async () => {
+        const kv = stub.env.ADMIN_SHOPS_KV;
+        if (!kv) { throw new Error('no KV'); }
+        const put = vi.spyOn(kv, 'put').mockRejectedValueOnce(new Error('quota'));
+        const object = restart(ANN);
+
+        expect(await report(object, ANN)).toBe(204);
+        expect(stub.kv.size).toBe(0);
+        expect(stub.shopReports().state.alarm).toBe(Date.now() + PUBLISH_INTERVAL_MS);
+        put.mockRestore();
+        await object.alarm();
+        expect(published()).toEqual(['Megatron']);
+    });
+
     test('after a publish the object checks daily whether the trusted accounts changed', async () => {
         const object = restart(ANN);
         await report(object, ANN);

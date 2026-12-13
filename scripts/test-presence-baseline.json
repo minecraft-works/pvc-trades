@@ -21,10 +21,5 @@
   "src/sync/sync-service.ts",
   "workers/history/keep-alive.ts",
   "workers/history/map-place-trim.ts",
-  "workers/history/trends.ts",
-  "workers/sync/http.ts",
-  "workers/sync/pairing-directory.ts",
-  "workers/sync/runtime.ts",
-  "workers/sync/session.ts",
-  "workers/sync/sync-account.ts"
+  "workers/history/trends.ts"
 ]
