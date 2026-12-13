@@ -1,0 +1,80 @@
+{
+  "files": {},
+  "functions": {
+    "src/app/quick-search-setup.ts": {
+      "createQuickSearch": 214
+    },
+    "src/data-loader/data-loader.ts": {
+      "createDataLoaderHandler": 174
+    },
+    "src/data-loader/shop-processor.ts": {
+      "createShopProcessor": 91
+    },
+    "src/favorites/favorites-list-input.ts": {
+      "createFavoritesListInput": 90
+    },
+    "src/map/outside-gestures.ts": {
+      "setupOutsideGestures": 80
+    },
+    "src/map/player-feed.ts": {
+      "createPlayerFeed": 137
+    },
+    "src/map/player-layer.ts": {
+      "createPlayerLayer": 122
+    },
+    "src/map/shop-map-dialog.ts": {
+      "createShopMapDialogHandler": 157
+    },
+    "src/navigation/live-navigation.ts": {
+      "createLiveNavigationHandler": 88
+    },
+    "src/navigation/nav-map.ts": {
+      "createNavMapHandler": 78
+    },
+    "src/navigation/nav-player-poll.ts": {
+      "createNavPlayerPoll": 98
+    },
+    "src/quick-search/autocomplete.ts": {
+      "createAutocomplete": 94
+    },
+    "src/quick-search/field-menu.ts": {
+      "createFieldMenu": 77
+    },
+    "src/quick-search/menu-accept.ts": {
+      "createMenuAccept": 85
+    },
+    "src/quick-search/menu-keys.ts": {
+      "createMenuKeyHandler": 126
+    },
+    "src/quick-search/menu-view.ts": {
+      "createMenuView": 107
+    },
+    "src/quick-search/scope-pills.ts": {
+      "createScopePills": 119
+    },
+    "src/rendering/trade-renderer.ts": {
+      "createTradeRendererHandler": 141
+    },
+    "src/rendering/virtual-list-focus.ts": {
+      "manageRowFocus": 86
+    },
+    "src/rendering/virtual-list.ts": {
+      "createVirtualList": 86
+    },
+    "src/search/search-sort.ts": {
+      "createSearchSortHandler": 172
+    },
+    "src/sync/sync-client.ts": {
+      "createSyncClient": 104
+    },
+    "src/sync/sync-connection.ts": {
+      "createSyncConnection": 97
+    },
+    "src/sync/sync-service.ts": {
+      "createSyncService": 149
+    },
+    "src/sync/sync-stores.ts": {
+      "createSyncStores": 103
+    }
+  }
+}
