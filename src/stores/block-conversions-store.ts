@@ -10,6 +10,7 @@
 import * as v from 'valibot';
 
 import { type BlockConversions, BlockConversionsSchema } from '../types.js';
+import { getBlockConversionTable, setBlockConversionTable } from '../valuation/block-conversion-table.js';
 
 // ============================================================================
 // Block Conversions Store
@@ -29,18 +30,15 @@ import { type BlockConversions, BlockConversionsSchema } from '../types.js';
  * ```
  */
 class BlockConversionsStore {
-    private conversions: BlockConversions = {};
-
-    get(): BlockConversions {
-        return this.conversions;
-    }
+    /** The page's block conversion table (valuation/block-conversion-table.ts) */
+    readonly get = getBlockConversionTable;
 
     async load(): Promise<BlockConversions> {
         try {
             const response = await fetch('block_conversions.json');
             if (!response.ok) {
                 console.warn('Failed to load fixed ratios, using defaults');
-                return this.conversions;
+                return this.get();
             }
             const data: unknown = await response.json();
             const parsed = v.safeParse(BlockConversionsSchema, data);
@@ -49,19 +47,21 @@ class BlockConversionsStore {
             } else {
                 console.warn('Invalid block conversions format:', parsed.issues);
             }
-            return this.conversions;
+            return this.get();
         } catch (error) {
             console.warn('Error loading block conversions:', error);
-            return this.conversions;
+            return this.get();
         }
     }
 
     /**
-     * Use conversions without fetching them, e.g. read from disk by a Node script or in tests
+     * Use conversions without fetching them, e.g. in tests. They are the page's
+     * block conversion table (valuation/block-conversion-table.ts), which the item
+     * identity helpers read.
      * @param conversions - Conversions validated with `BlockConversionsSchema`
      */
     set(conversions: BlockConversions): void {
-        this.conversions = conversions;
+        setBlockConversionTable(conversions);
     }
 }
 

@@ -1,10 +1,12 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { processTrade } from '../library.js';
-import { blockConversionsStore, coreBlocksStore } from '../stores/index.js';
-import type { Trade } from '../types.js';
+import { DEFAULT_CONFIG, type Trade } from '../types.js';
+import { setBlockConversionTable } from './block-conversion-table.js';
 import { toBaseUnit } from './item-identity.js';
-import { buildValuation } from './valuation.js';
+import { buildValuation as buildValuationWith } from './valuation.js';
+import type { Valuation } from './valuation-model.js';
+import type { ValuationSettings } from './valuation-settings.js';
 
 let shopCount = 0;
 
@@ -42,13 +44,21 @@ const diamondMarket = (): Trade[] => [
     ...atShops(3, () => offer([9, 'EMERALD'], [1, 'DIAMOND'])),
 ];
 
-beforeAll(() => {
-    blockConversionsStore.set({
+const SETTINGS: ValuationSettings = {
+    config: DEFAULT_CONFIG,
+    coreBlocks: ['Netherite Ingot', 'Diamond Block', 'Diamond', 'Emerald Block'],
+    blockConversions: {
         'diamond block': { base: 'diamond', multiplier: 9 },
         'emerald block': { base: 'emerald', multiplier: 9 },
         'quartz block': { base: 'nether quartz', multiplier: 4, reversible: false },
-    });
-    coreBlocksStore.set(['Netherite Ingot', 'Diamond Block', 'Diamond', 'Emerald Block']);
+    },
+};
+
+const buildValuation = (trades: readonly Trade[]): Valuation => buildValuationWith(trades, SETTINGS);
+
+beforeAll(() => {
+    // The trades' item identity (toValuationInput) reads the thread's table
+    setBlockConversionTable(SETTINGS.blockConversions);
 });
 
 describe('currency graph', () => {
@@ -89,7 +99,7 @@ describe('currency graph', () => {
         const valuation = buildValuation(trades);
         expect(valuation.currencies.quote('Diamond block', 'Diamond')).toMatchObject({ buy: 9, sell: 9 });
         expect(valuation.getValue('Diamond block')).toBe(90);
-        expect(toBaseUnit('Quartz block', 2)).toEqual({ name: 'Quartz block', amount: 2 });
+        expect(toBaseUnit('Quartz block', 2, SETTINGS.blockConversions)).toEqual({ name: 'Quartz block', amount: 2 });
     });
 
     test('items paid for many different goods at several shops become currencies', () => {

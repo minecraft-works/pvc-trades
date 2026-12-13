@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 
 import { describe, expect, test } from 'vitest';
 
-import { setupTestStores } from '../test-fixtures.js';
+import { setupTestStores, TEST_SETTINGS } from '../test-fixtures.js';
 import { summarizeMarket } from '../valuation/market-summary.js';
 import { buildValuation } from '../valuation/valuation.js';
 import { restoreValuation } from '../valuation/valuation-model.js';
@@ -110,11 +110,11 @@ const digest = (value: unknown): string => createHash('sha256').update(JSON.stri
 
 describe('golden market', () => {
     test('prices a generated market exactly as before', () => {
-        const result = processShopPayload(generateMarket(20_261_213, 120), []);
+        const result = processShopPayload(generateMarket(20_261_213, 120), TEST_SETTINGS);
         if (result.kind !== 'processed') { throw new Error('expected processed data'); }
         const { trades, deviations, prices } = result.data;
-        const valuation = buildValuation(trades);
-        const restored = restoreValuation(prices);
+        const valuation = buildValuation(trades, TEST_SETTINGS);
+        const restored = restoreValuation(prices, TEST_SETTINGS);
         const { currencies } = valuation.currencies;
         const quotes = currencies.flatMap(a => currencies.map(b => valuation.currencies.quote(a, b)));
         const values = [...valuation.itemValues.keys()].map(name => [valuation.getValue(name), restored.getValue(name)]);
@@ -135,7 +135,7 @@ describe('golden market', () => {
             prices: digest(prices),
             quotes: digest(quotes),
             values: digest(values),
-            summary: digest(summarizeMarket(trades, { minShops: 2, maxNameLength: 128 })),
+            summary: digest(summarizeMarket(trades, TEST_SETTINGS, { minShops: 2, maxNameLength: 128 })),
         }).toEqual({
             deviations: 'e5e569e2d69f213e',
             prices: 'c74cdded9dae7ca0',

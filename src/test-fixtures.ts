@@ -9,6 +9,7 @@
 
 import { beforeAll, vi } from 'vitest';
 
+import type { PipelineSettings } from './data-loader/shop-worker-protocol.js';
 import { loadBaseItems, loadConfig, loadFixedRatios } from './stores/index.js';
 import type { AppConfig, BlockConversions, Item, Recipe, Trade } from './types.js';
 import { DEFAULT_CONFIG } from './types.js';
@@ -117,6 +118,17 @@ const TEST_CONFIG: Readonly<AppConfig> = {
         ...DEFAULT_CONFIG.squaremap,
         baseUrl: 'https://test.example.com/maps'
     }
+};
+
+/**
+ * The settings of the pipeline and the valuation in tests: the same config,
+ * core blocks and block conversions that {@link setupTestStores} loads, and no mapping rules
+ */
+export const TEST_SETTINGS: PipelineSettings = {
+    config: TEST_CONFIG,
+    coreBlocks: TEST_CORE_BLOCKS,
+    blockConversions: TEST_BLOCK_CONVERSIONS,
+    rules: []
 };
 
 /**

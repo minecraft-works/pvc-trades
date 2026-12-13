@@ -20,7 +20,7 @@ import {
     quantile, type RateEdge, type ShopLocation, verdictOf,
 } from './price-index/price-index';
 
-const { config, trades, valuation, rates, countShops } = loadMarket();
+const { config, settings, trades, valuation, rates, countShops } = loadMarket();
 
 const DEALS = QUICK_SEARCH.DEALS_ONLY_MAX_PERCENT;
 const minShops = config.analysis.minIndependentShopsPerItem ?? 2;
@@ -60,7 +60,7 @@ function stats(values: readonly number[]): string {
 // The app's own judgement and rates
 // ---------------------------------------------------------------------------
 
-const getDeviation = createDeviationCalculator(valuation);
+const getDeviation = createDeviationCalculator(valuation, settings);
 /** Widest buy / sell spread of a currency's emerald rate that still counts as a reliable conversion */
 const MAX_SPREAD = 1.5;
 const spreadOf = (currency: string): number | undefined => {
@@ -147,7 +147,7 @@ for (const [i, a] of currencies.entries()) {
         edges.push({
             from: a, to: b,
             buy: appMedian(buyPrices), sell: appMedian(sellPrices),
-            shops: Math.min(...[buyPrices, sellPrices].filter(side => side.length > 0).map(side => countIndependentShops(side))),
+            shops: Math.min(...[buyPrices, sellPrices].filter(side => side.length > 0).map(side => countIndependentShops(side, settings))),
         });
     }
 }
