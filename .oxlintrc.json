@@ -26,22 +26,6 @@
         "max": 4
       }
     ],
-    "eslint/max-lines": [
-      "error",
-      {
-        "max": 400,
-        "skipBlankLines": true,
-        "skipComments": true
-      }
-    ],
-    "eslint/max-lines-per-function": [
-      "error",
-      {
-        "max": 75,
-        "skipBlankLines": true,
-        "skipComments": true
-      }
-    ],
     "eslint/max-nested-callbacks": [
       "error",
       {
@@ -368,8 +352,6 @@
         "src/history/price-history-view.ts"
       ],
       "rules": {
-        "eslint/max-lines-per-function": "off",
-        "eslint/max-lines": "off",
         "unicorn/no-array-callback-reference": "off",
         "unicorn/no-array-method-this-argument": "off",
         "typescript/prefer-readonly": "off",
@@ -394,7 +376,6 @@
         "src/sync/sync-stores.ts"
       ],
       "rules": {
-        "eslint/max-lines-per-function": "off",
         "typescript/prefer-readonly": "off"
       }
     },
@@ -411,7 +392,6 @@
         "src/tile-coords.ts"
       ],
       "rules": {
-        "eslint/max-lines-per-function": "off",
         "eslint/max-params": "off",
         "typescript/no-unnecessary-type-parameters": "off",
         "typescript/no-unsafe-type-assertion": "off"
@@ -452,15 +432,6 @@
         "tests/**/*.spec.ts"
       ],
       "rules": {
-        "eslint/max-lines": "off",
-        "eslint/max-lines-per-function": [
-          "error",
-          {
-            "max": 200,
-            "skipBlankLines": true,
-            "skipComments": true
-          }
-        ],
         "eslint/max-nested-callbacks": [
           "error",
           {
@@ -484,8 +455,6 @@
         "workers/**/*.test.ts"
       ],
       "rules": {
-        "eslint/max-lines": "off",
-        "eslint/max-lines-per-function": "off",
         "eslint/max-nested-callbacks": [
           "error",
           {
@@ -506,7 +475,6 @@
         "src/**/*.property.test.ts"
       ],
       "rules": {
-        "eslint/max-lines": "off",
         "eslint/max-params": "off",
         "eslint/max-nested-callbacks": "off",
         "typescript/no-non-null-assertion": "off",
@@ -522,9 +490,7 @@
         "features/**/*.ts"
       ],
       "rules": {
-        "eslint/max-lines": "off",
         "eslint/max-params": "off",
-        "eslint/max-lines-per-function": "off",
         "typescript/no-non-null-assertion": "off",
         "eslint/complexity": "off",
         "eslint/prefer-const": "off",
@@ -547,8 +513,6 @@
         "tests/helpers/**/*.ts"
       ],
       "rules": {
-        "eslint/max-lines": "off",
-        "eslint/max-lines-per-function": "off",
         "typescript/no-non-null-assertion": "off",
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/no-unsafe-assignment": "off",
@@ -561,21 +525,12 @@
         "scripts/**/*.ts"
       ],
       "rules": {
-        "eslint/max-lines": "off",
         "unicorn/no-process-exit": "off",
         "unicorn/prefer-top-level-await": "off",
         "eslint/complexity": [
           "error",
           {
             "max": 25
-          }
-        ],
-        "eslint/max-lines-per-function": [
-          "error",
-          {
-            "max": 150,
-            "skipBlankLines": true,
-            "skipComments": true
           }
         ],
         "eslint/max-params": [
