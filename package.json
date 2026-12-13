@@ -47,13 +47,119 @@
   },
   "size-limit": [
     {
-      "path": "dist/assets/index-*.js",
-      "limit": "42.5 kB"
+      "name": "initial chunk",
+      "path": "dist/assets/index-????????.js",
+      "limit": "40.3 kB"
     },
     {
       "name": "service worker",
       "path": "dist/sw.js",
+      "limit": "2.7 kB"
+    },
+    {
+      "name": "lazy: maps and live navigation (maps-lazy)",
+      "path": "dist/assets/maps-lazy-????????.js",
+      "limit": "18.8 kB"
+    },
+    {
+      "name": "lazy: Leaflet (leaflet-src)",
+      "path": "dist/assets/leaflet-src-????????.js",
+      "limit": "39.2 kB"
+    },
+    {
+      "name": "lazy: map art page (map-art-page)",
+      "path": "dist/assets/map-art-page-????????.js",
+      "limit": "13.6 kB"
+    },
+    {
+      "name": "lazy: map art client (map-art-client)",
+      "path": "dist/assets/map-art-client-????????.js",
+      "limit": "3.1 kB"
+    },
+    {
+      "name": "worker: shop data (shop-data.worker)",
+      "path": "dist/assets/shop-data.worker-????????.js",
+      "limit": "11.8 kB"
+    },
+    {
+      "name": "lazy: shop data pipeline fallback (shop-pipeline)",
+      "path": "dist/assets/shop-pipeline-????????.js",
+      "limit": "3.8 kB"
+    },
+    {
+      "name": "lazy: exchange rates and flips (exchange-rates-dialog)",
+      "path": "dist/assets/exchange-rates-dialog-????????.js",
+      "limit": "10 kB"
+    },
+    {
+      "name": "worker: trade chains (chain-scan.worker)",
+      "path": "dist/assets/chain-scan.worker-????????.js",
+      "limit": "8.2 kB"
+    },
+    {
+      "name": "lazy: valuation model (valuation-model)",
+      "path": "dist/assets/valuation-model-????????.js",
+      "limit": "2.2 kB"
+    },
+    {
+      "name": "lazy: device sync (sync-lazy)",
+      "path": "dist/assets/sync-lazy-????????.js",
+      "limit": "8.5 kB"
+    },
+    {
+      "name": "lazy: sync protocol (sync-protocol)",
+      "path": "dist/assets/sync-protocol-????????.js",
+      "limit": "2.6 kB"
+    },
+    {
+      "name": "lazy: bulk planner dialog (bulk-trade-dialog)",
+      "path": "dist/assets/bulk-trade-dialog-????????.js",
+      "limit": "7.2 kB"
+    },
+    {
+      "name": "lazy: bulk plan (bulk-plan)",
+      "path": "dist/assets/bulk-plan-????????.js",
+      "limit": "4.1 kB"
+    },
+    {
+      "name": "lazy: help dialog (help-dialog)",
+      "path": "dist/assets/help-dialog-????????.js",
+      "limit": "6.4 kB"
+    },
+    {
+      "name": "lazy: cart dialog parts (cart-lazy)",
+      "path": "dist/assets/cart-lazy-????????.js",
+      "limit": "4.2 kB"
+    },
+    {
+      "name": "lazy: share links (share-lazy)",
+      "path": "dist/assets/share-lazy-????????.js",
       "limit": "3 kB"
+    },
+    {
+      "name": "lazy: search menus (autocomplete)",
+      "path": "dist/assets/autocomplete-????????.js",
+      "limit": "3.4 kB"
+    },
+    {
+      "name": "lazy: search menu rows (field-menu)",
+      "path": "dist/assets/field-menu-????????.js",
+      "limit": "2.6 kB"
+    },
+    {
+      "name": "lazy: watchlist dialog (favorites-dialog)",
+      "path": "dist/assets/favorites-dialog-????????.js",
+      "limit": "2.4 kB"
+    },
+    {
+      "name": "lazy: price history chart (price-history-view)",
+      "path": "dist/assets/price-history-view-????????.js",
+      "limit": "2.7 kB"
+    },
+    {
+      "name": "lazy: tab slide and swipe (tab-swipe)",
+      "path": "dist/assets/tab-swipe-????????.js",
+      "limit": "2.5 kB"
     }
   ],
   "lint-staged": {

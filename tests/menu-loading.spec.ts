@@ -22,6 +22,9 @@ const MENU_LIST_CHUNK = /\/menu-list(?:\.ts|-[\w-]+\.js)(?:\?|$)/;
 /** The pill row's chunk, on the dev server and in a build */
 const SCOPE_PILLS_CHUNK = /\/scope-pills(?:\.ts|-[\w-]+\.js)(?:\?|$)/;
 
+/** The menus' own chunk (autocomplete.ts with its view and keys), on the dev server and in a build */
+const AUTOCOMPLETE_CHUNK = /\/autocomplete(?:\.ts|-[\w-]+\.js)(?:\?|$)/;
+
 const SHOP_DATA = {
     data: [{
         shopName: 'Farm',
@@ -36,14 +39,15 @@ const SHOP_DATA = {
 };
 
 /**
- * Hold the list renderer's chunk until released
+ * Hold a chunk until released
  * @param page - Page
+ * @param chunk - URL pattern of the chunk
  * @returns Lets the chunk through
  */
-async function holdMenuList(page: Page): Promise<() => Promise<void>> {
+async function holdChunk(page: Page, chunk: RegExp): Promise<() => Promise<void>> {
     const held: Route[] = [];
     let holding = true;
-    await page.route(MENU_LIST_CHUNK, async (route) => {
+    await page.route(chunk, async (route) => {
         if (holding) {
             held.push(route);
             return;
@@ -54,6 +58,15 @@ async function holdMenuList(page: Page): Promise<() => Promise<void>> {
         holding = false;
         for (const route of held) { await route.continue(); }
     };
+}
+
+/**
+ * Hold the list renderer's chunk until released
+ * @param page - Page
+ * @returns Lets the chunk through
+ */
+function holdMenuList(page: Page): Promise<() => Promise<void>> {
+    return holdChunk(page, MENU_LIST_CHUNK);
 }
 
 test.describe('Search menu before its code is in', () => {
@@ -110,5 +123,49 @@ test.describe('Search menu before its code is in', () => {
         await openApp(page, '?lens=food');
 
         await expect(page.locator('#toast-region')).toContainText("Couldn't load the search filters");
+    });
+});
+
+test.describe('Search menus before their own code is in', () => {
+    test('typing searches, and the suggestions open once the code arrives', async ({ page }) => {
+        const release = await holdChunk(page, AUTOCOMPLETE_CHUNK);
+        await mockShopData(page, SHOP_DATA);
+        await openApp(page);
+
+        await page.locator(WANT).click();
+        await page.locator(WANT).fill('beef');
+        await expect(page.locator('.trade-row')).toHaveCount(1);
+        await expect(page.locator(WANT_MENU)).toHaveCount(0);
+
+        await release();
+        await expect(page.locator(WANT_MENU)).toBeVisible();
+        await expect(page.locator(WANT)).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    test('a fresh Backspace in the empty field still removes its last pill', async ({ page }) => {
+        await holdChunk(page, AUTOCOMPLETE_CHUNK);
+        await mockShopData(page, SHOP_DATA);
+        await openApp(page, '?lens=food');
+        await expect(page.locator('#scope-pills')).toBeVisible();
+
+        await page.locator(WANT).focus();
+        await page.keyboard.press('Backspace');
+        await expect(page.locator('#scope-pills')).toBeHidden();
+        await expect.poll(() => new URL(page.url()).searchParams.has('lens')).toBe(false);
+    });
+
+    test('menus whose code fails to load are reported', async ({ page }) => {
+        await page.route(AUTOCOMPLETE_CHUNK, route => route.abort('internetdisconnected'));
+        await mockShopData(page, SHOP_DATA);
+        await openApp(page);
+
+        await page.locator(WANT).click();
+        await expect(page.locator('#toast-region')).toContainText("Couldn't load the search menu");
+
+        // Typing still searches, and Escape still clears the field
+        await page.locator(WANT).fill('bread');
+        await expect(page.locator('.trade-row')).toHaveCount(1);
+        await page.keyboard.press('Escape');
+        await expect(page.locator(WANT)).toHaveValue('');
     });
 });
