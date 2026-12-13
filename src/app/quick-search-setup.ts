@@ -8,7 +8,6 @@
 import { DIALOG_IDS, SELECTORS } from '../constants.js';
 import type { Autocomplete } from '../quick-search/autocomplete.js';
 import type { FieldMenuDeps } from '../quick-search/field-menu-deps.js';
-import { createLazyAutocomplete } from '../quick-search/lazy-autocomplete.js';
 import { createLazyFieldMenu, type FieldMenuModule } from '../quick-search/lazy-field-menu.js';
 import type { ScopePills } from '../quick-search/scope-pills.js';
 import { EXCLUDE_SUBMENU_ID, HIDDEN_SUBMENU_ID } from '../quick-search/submenu-ids.js';
@@ -26,9 +25,8 @@ import type { ShopFilter, Trade } from '../types.js';
 import type { App, QuickSearch } from './app.js';
 import { CLEAR_SEARCH_GIVE_ID, CLEAR_SEARCH_WANT_ID, getElement, SEARCH_GIVE_ID, SEARCH_WANT_ID } from './dom.js';
 import { setupHiddenShops } from './hidden-shops-setup.js';
-import { createReportingUse } from './lazy-feature.js';
-import { loadOnceKeeping } from './load-once.js';
 import { describeNearbyFilter, getDistanceOrigin, getNearbySubmenu, loadNearby, setupNearby } from './nearby-setup.js';
+import { createQuickSearchChunks } from './quick-search-chunks.js';
 import { createRecentSearches } from './recent-searches-setup.js';
 
 /**
@@ -66,20 +64,7 @@ export function createQuickSearch(app: App): QuickSearch {
     let lastOriginKey = '';
     let suggestionSource: { trades: readonly Trade[]; names: ReturnType<typeof collectItemNames> } | undefined;
     let shopSuggestionSource: { trades: readonly Trade[]; suggestions: readonly ShopSuggestion[] } | undefined;
-    const fieldMenus = loadOnceKeeping((): Promise<FieldMenuModule> => import('../quick-search/field-menu.js'));
-    // The menus themselves; once in, they tell when one opens or closes
-    const searchMenus = loadOnceKeeping(async () => {
-        const module = await import('./search-menu-lazy.js');
-        module.onMenuVisibilityChange(onMenuVisibilityChanged);
-        return module;
-    });
-    const excludeMenu = loadOnceKeeping(() => import('../quick-search/exclude-menu.js'));
-    const scopePillsModule = loadOnceKeeping(() => import('../quick-search/scope-pills.js'));
-    // What the user is waiting for: a failed load is told in a toast and tried again at the next use
-    const useFieldMenus = createReportingUse(fieldMenus, 'the search menu');
-    const useSearchMenus = createReportingUse(searchMenus, 'the search menu');
-    const useExcludeMenu = createReportingUse(excludeMenu, 'the search menu');
-    const useScopePills = createReportingUse(scopePillsModule, 'the search filters');
+    const { fieldMenus, excludeMenu, useFieldMenus, useExcludeMenu, useScopePills, attachMenu, prefetch } = createQuickSearchChunks(onMenuVisibilityChanged);
 
     /**
      * Item names for autocomplete, recomputed only when the trade list changes
@@ -245,13 +230,6 @@ export function createQuickSearch(app: App): QuickSearch {
         return module;
     }
 
-    /** Start loading the menus, their rows and the pills, before anyone waits for them */
-    function prefetchMenus(): void {
-        searchMenus.load().then(refreshMenus).catch(() => { /* tried again when a menu opens */ });
-        fieldMenus.load().then(refreshMenus).catch(() => { /* tried again when a menu opens */ });
-        scopePillsModule.load().catch(() => { /* tried again at the next change of the scope */ });
-    }
-
     /**
      * A field menu opened or closed: Back closes an open one (url-sync.ts)
      * @param open - Whether a menu is open now
@@ -328,15 +306,8 @@ export function createQuickSearch(app: App): QuickSearch {
             toggleExcludedLens: (lens) => { searchScopeStore.toggleExcludedLens(lens); },
         };
         const fieldMenu = (side: SearchSide): ReturnType<typeof createLazyFieldMenu> => recentSearches.withRecent(createLazyFieldMenu(side, menuDeps, getFieldMenus));
-        const attachMenu = (input: HTMLInputElement, kind: 'want' | 'give', side: SearchSide): Autocomplete => createLazyAutocomplete({
-            input,
-            getNames: () => getSuggestionNames(kind),
-            menu: fieldMenu(side),
-            loaded: searchMenus.loaded,
-            use: useSearchMenus,
-        });
-        wantAutocomplete = attachMenu(wantInput, 'want', 'buy');
-        giveAutocomplete = attachMenu(giveInput, 'give', 'pay');
+        wantAutocomplete = attachMenu(wantInput, () => getSuggestionNames('want'), fieldMenu('buy'));
+        giveAutocomplete = attachMenu(giveInput, () => getSuggestionNames('give'), fieldMenu('pay'));
         recentSearches.watch([wantInput, giveInput], getElement('results'));
 
         renderPills();
@@ -358,7 +329,7 @@ export function createQuickSearch(app: App): QuickSearch {
         // After the URL's scope is in: loads Nearby when it is used
         setupNearby(app, onPositionChanged);
         // Not needed for the first render, but ready before the first menu opens
-        prefetchMenus();
+        prefetch(refreshMenus);
     }
 
     return {
