@@ -9,7 +9,7 @@
  * @module scripts/history/trade-seen
  */
 
-import { HISTORY_SNAPSHOT } from '../../src/constants.js';
+import { HISTORY_SNAPSHOT } from '../../src/constants/history-snapshot.js';
 import { getTradeKey } from '../../src/trade-key.js';
 import type { Trade } from '../../src/types.js';
 import { type D1Client, type D1Statement, runStatements } from './d1-client.js';

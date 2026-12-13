@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { STORAGE_KEYS } from '../constants.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
 import { configStore } from '../stores/config-store.js';
 import { type ArrangedPiece, canArrange, moveToGroup, pieceKey, removePiece, savePiece, ungroup } from './map-art-arrange-api.js';
 import { loadMapArtGroups, loadMapArtIndex } from './map-art-client.js';

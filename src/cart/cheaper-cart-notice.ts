@@ -29,7 +29,8 @@ import { extraIcon } from '../rendering/icons-extra.js';
 import { showToast } from '../rendering/toast.js';
 import { cartStore } from '../stores/index.js';
 import { getTradeKey } from '../trade-key.js';
-import type { CartItem, Item, Trade } from '../types.js';
+import type { Item, Trade } from '../types.js';
+import type { CartItem } from './cart-item.js';
 
 const CONTAINER_ID = 'cheaper-cart';
 const PANEL_ID = 'cheaper-cart-swaps';

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest';
 
-import { DEFAULT_CONFIG } from '../types.js';
+import { DEFAULT_CONFIG } from '../app-config.js';
 import { getBlockConversionTable } from '../valuation/block-conversion-table.js';
 import { blockConversionsStore } from './block-conversions-store.js';
 import { configStore } from './config-store.js';

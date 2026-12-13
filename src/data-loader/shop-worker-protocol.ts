@@ -10,9 +10,13 @@
  * @module data-loader/shop-worker-protocol
  */
 
-import type { AppConfig, BlockConversions, DeviationResult, MappingRule, Trade } from '../types.js';
+import type { AppConfig } from '../app-config.js';
+import type { DeviationResult } from '../search/deviation.js';
+import type { Trade } from '../types.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
 import type { PriceTables } from '../valuation/valuation-model.js';
 import type { ValuationSettings } from '../valuation/valuation-settings.js';
+import type { MappingRule } from './mapping-rules.js';
 
 /** Trades, their keys, prices and deviations of one version of the shop data */
 export interface ProcessedShopData {

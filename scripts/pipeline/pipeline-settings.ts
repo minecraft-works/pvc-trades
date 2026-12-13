@@ -11,9 +11,11 @@ import { readFileSync } from 'node:fs';
 
 import * as v from 'valibot';
 
+import { AppConfigSchema } from '../../src/app-config.js';
+import { MappingRuleSchema } from '../../src/data-loader/mapping-rules.js';
 import type { PipelineSettings } from '../../src/data-loader/shop-worker-protocol.js';
-import { AppConfigSchema, BlockConversionsSchema, MappingRuleSchema } from '../../src/types.js';
 import { setBlockConversionTable } from '../../src/valuation/block-conversion-table.js';
+import { BlockConversionsSchema } from '../../src/valuation/block-conversions.js';
 
 /**
  * Read a JSON file and validate it

@@ -9,14 +9,13 @@
  * @module search/recent-searches
  */
 
-import type { ShopFilter } from '../types.js';
 import { findBiome } from './biomes.js';
 import { findLens } from './lenses.js';
 import { formatRadius } from './nearby.js';
 import { priceChangePillLabel } from './price-change.js';
 import { buildSearchHref, readSearchTerms } from './query.js';
 import { buildScopeHref, getExcludedLensLabels, isScopeActive, readScope, type SearchScope, type SearchSide, TRADE_FILTERS } from './scope.js';
-import { ADMIN_SHOPS_LABEL, isAdminFilter } from './shop-filter.js';
+import { ADMIN_SHOPS_LABEL, isAdminFilter, type ShopFilter } from './shop-filter.js';
 
 /** Recent searches at the top of the search field menus */
 export const RECENT_SEARCHES = {

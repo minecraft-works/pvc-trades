@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { App } from '../app/app.js';
-import { STORAGE_KEYS } from '../constants.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
 import type { SyncApiError } from './sync-api.js';
 import type { SyncConnectionOptions, SyncConnectionStatus } from './sync-connection.js';
 import type { SyncService } from './sync-service.js';

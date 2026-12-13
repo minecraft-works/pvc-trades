@@ -6,7 +6,7 @@
  * @module data-loader/shop-data.worker
  */
 
-import { SHOP_WORKER } from '../constants.js';
+import { SHOP_WORKER } from '../constants/thresholds.js';
 import { setBlockConversionTable } from '../valuation/block-conversion-table.js';
 import { processShopPayload } from './shop-pipeline.js';
 import { type PipelineSettings, type ShopWorkerRequest, type ShopWorkerResponse, toWorkerMessages } from './shop-worker-protocol.js';

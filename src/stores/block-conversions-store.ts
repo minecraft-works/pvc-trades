@@ -7,8 +7,8 @@
  * @module stores/block-conversions-store
  */
 
-import { type BlockConversions, BlockConversionsSchema } from '../types.js';
 import { getBlockConversionTable, setBlockConversionTable } from '../valuation/block-conversion-table.js';
+import { type BlockConversions, BlockConversionsSchema } from '../valuation/block-conversions.js';
 import { fetchSettingsFile } from './settings-file.js';
 
 // ============================================================================

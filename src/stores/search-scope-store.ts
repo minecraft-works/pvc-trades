@@ -9,8 +9,9 @@
 import type { BiomeId } from '../search/biomes.js';
 import type { LensId } from '../search/lenses.js';
 import type { NearbyFilter } from '../search/nearby.js';
-import { EMPTY_SCOPE, type SearchScope, type SearchSide, toggleExcludedLens } from '../search/scope.js';
-import type { PriceChange, QuickFilters, ShopFilter } from '../types.js';
+import type { PriceChange } from '../search/price-change.js';
+import { EMPTY_SCOPE, type QuickFilters, type SearchScope, type SearchSide, toggleExcludedLens } from '../search/scope.js';
+import type { ShopFilter } from '../search/shop-filter.js';
 
 /**
  * Holds the current search scope and tells listeners when it changes.

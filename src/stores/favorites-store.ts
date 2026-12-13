@@ -9,9 +9,15 @@
 
 import * as v from 'valibot';
 
-import { STORAGE_KEYS } from '../constants.js';
-import type { FavoriteItem } from '../types.js';
-import { FavoriteItemSchema } from '../types.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
+import type { FavoriteItem } from '../favorites/favorite-item.js';
+
+/** One saved watchlist entry; unknown keys are kept, so settings of another version survive a save */
+const FavoriteItemSchema = v.looseObject({
+    itemName: v.pipe(v.string(), v.minLength(1)),
+    addedAt: v.pipe(v.number(), v.safeInteger(), v.gtValue(0)),
+    alert: v.optional(v.boolean()),
+});
 
 // ============================================================================
 // Constants

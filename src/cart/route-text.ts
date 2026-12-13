@@ -6,7 +6,7 @@
  * @module cart/route-text
  */
 
-import { MINECRAFT_CHAT_MAX_LENGTH, WORLDS } from '../constants.js';
+import { MINECRAFT_CHAT_MAX_LENGTH, WORLDS } from '../constants/game.js';
 import { isNether } from '../map/worlds.js';
 import { formatTradeLine, type TradeLineTrade } from '../trade-line.js';
 import { describeLocation } from '../trade-share.js';

@@ -10,7 +10,7 @@
  * @module pwa/sw-cache
  */
 
-import { PWA_STORED_AT_HEADER } from '../constants.js';
+import { PWA_STORED_AT_HEADER } from '../constants/pwa.js';
 
 /** The bits of a `Cache` the shop data needs */
 export interface DataStore {

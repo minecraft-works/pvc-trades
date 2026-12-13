@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
+import { DEFAULT_CONFIG } from '../app-config.js';
 import { processTrade } from '../library.js';
-import { DEFAULT_CONFIG, type Trade } from '../types.js';
+import type { Trade } from '../types.js';
 import { setBlockConversionTable } from './block-conversion-table.js';
 import { toBaseUnit } from './item-identity.js';
 import { buildValuation as buildValuationWith } from './valuation.js';

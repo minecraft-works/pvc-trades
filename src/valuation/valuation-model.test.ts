@@ -2,7 +2,8 @@ import { describe, expect, test } from 'vitest';
 
 import { processTrade } from '../library.js';
 import { setupTestStores, TEST_SETTINGS } from '../test-fixtures.js';
-import type { PairPrices, Trade } from '../types.js';
+import type { Trade } from '../types.js';
+import type { PairPrices } from './item-values.js';
 import { buildValuation } from './valuation.js';
 import { assembleValuation, buildRates, restoreValuation, toPriceTables } from './valuation-model.js';
 

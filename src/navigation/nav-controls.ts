@@ -5,10 +5,11 @@
  * @module navigation/nav-controls
  */
 
-import { SELECTORS, WORLDS } from '../constants.js';
+import { WORLDS } from '../constants/game.js';
+import { SELECTORS } from '../constants/selectors.js';
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
-import type { RouteStop } from '../types.js';
+import type { RouteStop } from '../routing/route-stop.js';
 import type { NavState } from './nav-state.js';
 
 /** Dependencies of {@link createNavControls} */

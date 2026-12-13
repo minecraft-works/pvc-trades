@@ -6,8 +6,8 @@
  * @module search/shop-summary
  */
 
-import type { ShopFilter, Trade } from '../types.js';
-import { matchesShopFilter } from './shop-filter.js';
+import type { Trade } from '../types.js';
+import { matchesShopFilter, type ShopFilter } from './shop-filter.js';
 
 /** The shop at one location, for the map dialog */
 export interface ShopSummary {

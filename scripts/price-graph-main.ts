@@ -7,7 +7,7 @@
  *
  * Usage: npx tsx scripts/price-graph-main.ts
  */
-import { QUICK_SEARCH } from '../src/constants';
+import { QUICK_SEARCH } from '../src/constants/thresholds';
 import { formatName } from '../src/formatting';
 import { isEstimate } from '../src/search/deviation';
 import { createDeviationCalculator } from '../src/search/deviation-calculator';

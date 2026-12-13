@@ -4,7 +4,8 @@
  * @module app/cart-tabs
  */
 
-import { SELECTORS, STORAGE_KEYS } from '../constants.js';
+import { SELECTORS } from '../constants/selectors.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
 import { cartStore } from '../stores/index.js';
 import type { App } from './app.js';
 

@@ -8,7 +8,7 @@
  * @module valuation/history-diff
  */
 
-import { HISTORY_SNAPSHOT } from '../constants.js';
+import { HISTORY_SNAPSHOT } from '../constants/history-snapshot.js';
 import { getPairKey } from './item-identity.js';
 import type { MarketRow } from './market-summary.js';
 

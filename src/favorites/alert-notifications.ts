@@ -7,7 +7,7 @@
  * @module favorites/alert-notifications
  */
 
-import { STORAGE_KEYS } from '../constants.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
 
 /** Whether alerts may show system notifications */
 export type NotificationState = 'on' | 'off' | 'blocked' | 'unsupported';

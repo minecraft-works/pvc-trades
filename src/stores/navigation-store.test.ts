@@ -6,7 +6,7 @@
 
 import { afterEach,beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { STORAGE_KEYS } from '../constants.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
 import { navigationStore, type PlayerPosition } from './navigation-store.js';
 
 // Mock localStorage

@@ -43,7 +43,7 @@ import { setupTelemetry } from './app/telemetry-setup.js';
 import { createTradeDetailsLoader } from './app/trade-details-loader.js';
 import { setupTradeRows } from './app/trade-rows.js';
 import { refreshCartButtonStates, updateCartBadge } from './cart/index.js';
-import { QUICK_SEARCH } from './constants.js';
+import { QUICK_SEARCH } from './constants/thresholds.js';
 import { createDataLoaderHandler } from './data-loader/index.js';
 import { debugNavigation } from './debug.js';
 import { prefetchLeaflet } from './map/leaflet.js';

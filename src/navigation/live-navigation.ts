@@ -10,14 +10,15 @@
  * @module navigation/live-navigation
  */
 
-import { DIALOG_IDS, SELECTORS, WORLDS } from '../constants.js';
+import { WORLDS } from '../constants/game.js';
+import { DIALOG_IDS, SELECTORS } from '../constants/selectors.js';
 import { debugNavigation } from '../debug.js';
 import { openDialog } from '../dialogs/dialog-utilities.js';
 import { loadLeaflet } from '../map/leaflet.js';
 import type { PlayerFeed } from '../map/player-feed.js';
 import { loadPlayerFeed } from '../map/player-feed-loader.js';
 import { getWorldId } from '../map/worlds.js';
-import type { RouteStop } from '../types.js';
+import type { RouteStop } from '../routing/route-stop.js';
 import { createNavControls, type NavControls, type NavControlsDeps } from './nav-controls.js';
 import type { NavMapHandler } from './nav-map.js';
 import { createNavPlayerPoll, type NavPlayerPoll, type NavPlayerPollDeps } from './nav-player-poll.js';

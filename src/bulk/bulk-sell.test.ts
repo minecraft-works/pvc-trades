@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { ADMIN_SHOP_OWNER } from '../constants.js';
+import { ADMIN_SHOP_OWNER } from '../constants/game.js';
 import { processTrade } from '../library.js';
 import { blockConversionsStore } from '../stores/index.js';
 import type { Item, Trade } from '../types.js';

@@ -7,8 +7,7 @@
 
 import { html } from 'lit-html';
 
-import { COLUMNS, SORT } from '../constants.js';
-import type { SortColumn, SortDirection } from '../types.js';
+import { COLUMNS, SORT, type SortColumn, type SortDirection } from '../search/sort-results.js';
 import { getElement } from './dom.js';
 import { icon } from './icons.js';
 import { replaceContent } from './render.js';

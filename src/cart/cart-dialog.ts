@@ -11,7 +11,7 @@
 
 import { html, nothing, render } from 'lit-html';
 
-import { CSS_CLASSES } from '../constants.js';
+import { CSS_CLASSES } from '../constants/selectors.js';
 import { formatQuantity } from '../formatting.js';
 import { getElement } from '../rendering/dom.js';
 import { icon } from '../rendering/icons.js';

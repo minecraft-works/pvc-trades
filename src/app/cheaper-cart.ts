@@ -18,7 +18,7 @@
 
 import { createCurrencyTest, NO_RATES } from '../bulk/bulk-rates.js';
 import { createCheaperCartNotice } from '../cart/cheaper-cart-notice.js';
-import { DIALOG_IDS } from '../constants.js';
+import { DIALOG_IDS } from '../constants/selectors.js';
 import { cartStore } from '../stores/index.js';
 import { getValuationSettings } from '../stores/valuation-settings.js';
 import type { Item } from '../types.js';

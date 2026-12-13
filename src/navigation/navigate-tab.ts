@@ -7,11 +7,12 @@
 
 import { html, nothing } from 'lit-html';
 
-import { CSS_CLASSES, WORLDS } from '../constants.js';
+import { WORLDS } from '../constants/game.js';
+import { CSS_CLASSES } from '../constants/selectors.js';
 import { replaceContent } from '../rendering/render.js';
 import { calculateTotalRouteDistance } from '../routing/navigation-helpers.js';
+import type { RouteStop } from '../routing/route-stop.js';
 import type { RouteMode } from '../stores/route-plan-store.js';
-import type { RouteStop } from '../types.js';
 import type { NavState } from './nav-state.js';
 
 /** Dependencies of {@link createNavigateTabRenderer} */

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { ADMIN_SHOP_OWNER } from '../constants.js';
+import { ADMIN_SHOP_OWNER } from '../constants/game.js';
 import { createTrade } from '../test-fixtures.js';
 import { drawFrom, getAvailable, getPileSizes, toPileDraw } from './bulk-piles.js';
 

@@ -6,7 +6,7 @@
 
 import { afterEach,beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { STORAGE_KEYS } from '../constants.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
 import { routeProgressStore } from './route-progress-store.js';
 
 // Mock localStorage

@@ -11,8 +11,13 @@
  * @module stores/navigation-store
  */
 
-import { STORAGE_KEYS, WORLDS } from '../constants.js';
-import type { NavigationMode, ViewWorldMode } from '../types.js';
+import { WORLDS } from '../constants/game.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
+
+export type NavigationMode = 'follow' | 'manual';
+
+/** Controls whether the navigation map view auto-switches with player world transitions */
+export type ViewWorldMode = 'auto' | 'manual';
 
 // ============================================================================
 // Types

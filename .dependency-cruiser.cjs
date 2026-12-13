@@ -10,7 +10,8 @@ const MIXED_FOLDERS = {
     },
     cart: {
         pure: [
-            'cart-order', 'cart-restore', 'route-order', 'route-text', 'share-codec', 'share-limits',
+            'cart-item', 'cart-order', 'cart-restore', 'route-order', 'route-text', 'share-codec',
+            'share-limits',
             'share-resolve', 'shopping-list', 'static-route'
         ]
     },
@@ -26,12 +27,13 @@ const MIXED_FOLDERS = {
             'map-art-signature', 'map-art-similarity', 'map-art-sort', 'map-colors'
         ]
     },
+    favorites: { pure: ['favorite-item'] },
     sync: { pure: ['sync-client', 'sync-engine', 'sync-entries', 'sync-protocol'] },
     search: { ui: ['index', 'search-sort'] }
 };
 
 // UI folders: everything in them touches the DOM or wires the page
-const UI_FOLDERS = ['app', 'dialogs', 'favorites', 'navigation', 'quick-search', 'rendering'];
+const UI_FOLDERS = ['app', 'dialogs', 'navigation', 'quick-search', 'rendering'];
 // Pure folders: nothing in them touches the DOM
 const PURE_FOLDERS = ['routing', 'valuation'];
 
@@ -155,10 +157,10 @@ module.exports = {
         // Stores must not import dialog/UI modules
         {
             name: 'stores-no-ui',
-            comment: 'Store modules must not import UI/dialog modules',
+            comment: 'Store modules must not import UI code (UI_PATHS: the UI folders and the UI files of the mixed ones)',
             severity: 'error',
             from: { path: '^src/stores/' },
-            to: { path: '^src/(dialogs|favorites|rendering|cart)/' }
+            to: { path: UI_PATHS }
         },
         // Pure code and the shop data pipeline run in the shop data worker, Node scripts and Workers:
         // they are given their settings (src/valuation/valuation-settings.ts) and never read a store
@@ -223,10 +225,10 @@ module.exports = {
         // The service worker and its helpers run without the page: no DOM, stores or UI
         {
             name: 'sw-pure',
-            comment: 'src/pwa/service-worker.ts and sw-*.ts may only import sw-*.ts and src/constants.ts',
+            comment: 'src/pwa/service-worker.ts and sw-*.ts may only import sw-*.ts and src/constants/pwa.ts',
             severity: 'error',
             from: { path: '^src/pwa/(service-worker|sw-[^/]+)\\.ts$', pathNot: '\\.test\\.ts$' },
-            to: { pathNot: '^src/(pwa/sw-[^/]+|constants)\\.ts$' }
+            to: { pathNot: '^src/(pwa/sw-[^/]+|constants/pwa)\\.ts$' }
         },
         // ---- end of the general rules: add a new rule block above this line ----
         // ---- BEGIN contracts (ADR-051) ----

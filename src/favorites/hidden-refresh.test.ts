@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { ALERTS, STORAGE_KEYS } from '../constants.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
+import { ALERTS } from '../constants/thresholds.js';
 import { syncHiddenRefresh } from './hidden-refresh.js';
 
 /**

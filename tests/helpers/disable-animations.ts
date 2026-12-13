@@ -13,7 +13,7 @@ import type { Page } from '@playwright/test';
  */
 export async function disableAnimations(page: Page): Promise<void> {
     await page.addInitScript(() => {
-        // JS flag checked by shouldDisableAnimations() in types.ts
+        // JS flag checked by shouldDisableAnimations() in src/rendering/animations.ts
         Reflect.set(globalThis, '__animationsDisabled', true);
 
         // CSS attribute checked by the [data-animations-disabled] rules in styles/test-mode.css.

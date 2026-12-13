@@ -6,12 +6,12 @@
  *
  * Usage: npx tsx scripts/price-index.ts [--item "golden carrot"]
  */
-import { QUICK_SEARCH } from '../src/constants';
+import { QUICK_SEARCH } from '../src/constants/thresholds';
 import { formatName } from '../src/formatting';
-import { isEstimate } from '../src/search/deviation';
+import { type DeviationResult, isEstimate } from '../src/search/deviation';
 import { createDeviationCalculator } from '../src/search/deviation-calculator';
 import { getRealStock } from '../src/search/shop-filter';
-import { type DeviationResult, type Trade } from '../src/types';
+import type { Trade } from '../src/types';
 import { getPairKey, getPairPrice, toBaseUnit } from '../src/valuation/item-identity';
 import { countIndependentShops, median as appMedian } from '../src/valuation/statistics';
 import { loadMarket } from './price-index/load-market';

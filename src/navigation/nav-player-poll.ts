@@ -7,14 +7,14 @@
  * @module navigation/nav-player-poll
  */
 
-import { SELECTORS } from '../constants.js';
+import { SELECTORS } from '../constants/selectors.js';
 import { debugInterpolation, debugNavigation, debugPlayerPoll } from '../debug.js';
 import type { PlayerFeed } from '../map/player-feed.js';
 import { withReportedPositions } from '../map/player-presence.js';
 import type { Player } from '../map/player-schema.js';
 import { fetchPlayers, getPlayerWorld } from '../map/players.js';
 import { hasPositionMoved } from '../routing/navigation-helpers.js';
-import type { RouteStop } from '../types.js';
+import type { RouteStop } from '../routing/route-stop.js';
 import type { NavState } from './nav-state.js';
 
 /** The player moved this far (blocks, on x or z) since the route was last planned: plan it again (ADR-050) */

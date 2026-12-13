@@ -10,17 +10,22 @@
  */
 
 import { formatName } from '../formatting.js';
-import {
-    type ItemValueEntry,
-    type ItemValues,
-    type NormalizeResult,
-    type PairPrices,
-    type PriceEntry,
-    type TradeInput,
-} from '../types.js';
 import { getPairKey } from './item-identity.js';
-import { countIndependentShops,getTrustedItemValue } from './statistics.js';
+import { countIndependentShops, getTrustedItemValue, type ItemValueEntry, type ItemValues, type PriceEntry } from './statistics.js';
+import type { TradeInput } from './trade-input.js';
 import type { ValuationSettings } from './valuation-settings.js';
+
+/**
+ * Per-unit prices keyed by (result, cost) pair in base units, e.g. "hanging roots|diamond".
+ * Lets a trade be compared with others paid in the same currency, and is the
+ * market the currency graph reads exchange rates from.
+ */
+export type PairPrices = ReadonlyMap<string, readonly PriceEntry[]>;
+
+export interface NormalizeResult {
+    readonly matches: boolean;
+    readonly amount: number;
+}
 
 // ============================================================================
 // Public API

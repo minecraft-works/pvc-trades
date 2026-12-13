@@ -10,10 +10,10 @@
 
 import { html, nothing, render, type TemplateResult } from 'lit-html';
 
-import type { RowTrend, Trade } from '../types.js';
+import type { Trade } from '../types.js';
 import { getPairPrice, type PairLot } from '../valuation/item-identity.js';
 import { fetchHistory, type PriceHistory } from './history-client.js';
-import { HISTORY, hourChange, trendOf, valueAt } from './price-trend.js';
+import { HISTORY, hourChange, type RowTrend, trendOf, valueAt } from './price-trend.js';
 import { buildSparkline } from './sparkline.js';
 
 /** Options for {@link renderPriceHistory} */

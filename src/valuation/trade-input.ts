@@ -7,8 +7,22 @@
  * @module valuation/trade-input
  */
 
-import type { Item, Trade, TradeInput } from '../types.js';
+import type { Item, Trade } from '../types.js';
 import { getItemComponents, getSingleComponent } from './item-identity.js';
+
+export interface TradeInput {
+    readonly resultName: string;
+    readonly resultAmount: number;
+    readonly costName: string;
+    readonly costAmount: number;
+    readonly item1Name: string;
+    readonly item2?: Item | undefined;
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    /** Shop owner, if known */
+    readonly owner?: string | undefined;
+}
 
 /**
  * Value an item stack in emeralds by summing the value of its components.

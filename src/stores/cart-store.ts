@@ -9,10 +9,28 @@
 
 import * as v from 'valibot';
 
-import { STORAGE_KEYS } from '../constants.js';
+import type { CartItem } from '../cart/cart-item.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
 import { getTradeKey } from '../trade-key.js';
-import type { CartItem, Trade } from '../types.js';
-import { CartItemArraySchema } from '../types.js';
+import { ItemSchema, type Trade } from '../types.js';
+
+const CartItemSchema = v.object({
+    trade: v.looseObject({
+        x: v.number(),
+        y: v.number(),
+        z: v.number(),
+        world: v.string(),
+        item1: ItemSchema,
+        resultItem: ItemSchema,
+        stock: v.number(),
+        resultName: v.string(),
+        costName: v.string()
+    }),
+    quantity: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
+    step: v.optional(v.number()),
+});
+
+const CartItemArraySchema = v.array(CartItemSchema);
 
 // ============================================================================
 // Cart Store

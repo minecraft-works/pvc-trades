@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { STORAGE_KEYS } from '../constants.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
 import type { getRoutePlan, onRoutePlanChange, rememberRoutePlan, setRoutePlan } from './route-plan-store.js';
 
 /** The store's functions */

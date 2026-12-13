@@ -4,12 +4,37 @@
  * @module search/sort-results
  */
 
-import { COLUMNS, SORT } from '../constants.js';
 import { formatTradeCostNames, getTotalCostAmount } from '../trade-cost.js';
-import type { DeviationResult, FilterResult, SortColumn, SortDirection, Trade } from '../types.js';
-import { isEstimate } from './deviation.js';
+import type { Trade } from '../types.js';
+import { type DeviationResult, isEstimate } from './deviation.js';
 import { distanceFrom, type DistanceOrigin, SPAWN_ORIGIN } from './nearby.js';
 import { getRealStock } from './shop-filter.js';
+import type { FilterResult } from './trade-filter.js';
+
+export type SortColumn = 
+    | 'result-amt' 
+    | 'result-name' 
+    | 'cost-amt' 
+    | 'cost-name' 
+    | 'stock' 
+    | 'dev'
+    | 'distance';
+
+export type SortDirection = 'asc' | 'desc';
+
+/** Sort direction values */
+export const SORT = {
+    ASC: 'asc' as SortDirection,
+    DESC: 'desc' as SortDirection,
+} as const;
+
+/** Sort column identifiers */
+export const COLUMNS = {
+    COST_NAME: 'cost-name',
+    RESULT_NAME: 'result-name',
+    COST_AMT: 'cost-amt',
+    RESULT_AMT: 'result-amt',
+} as const;
 
 /** A trade's price compared with other shops, if known */
 export type DeviationLookup = (trade: Readonly<Trade>) => Readonly<DeviationResult> | undefined;

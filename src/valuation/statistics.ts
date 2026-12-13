@@ -7,16 +7,34 @@
  * @module valuation/statistics
  */
 
-import {
-    type BlockConversions,
-    type Coordinates,
-    type ItemValueEntry,
-    type ItemValues,
-    type PriceEntry,
-    type TrustedValueOptions,
-} from '../types.js';
+import type { Coordinates } from '../types.js';
+import type { BlockConversions } from './block-conversions.js';
 import { toBaseUnit } from './item-identity.js';
 import type { ValuationSettings } from './valuation-settings.js';
+
+export interface PriceEntry {
+    readonly price: number;
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    /** Shop owner; prices from one owner count as a single independent source */
+    readonly owner?: string | undefined;
+}
+
+export interface ItemValueEntry {
+    readonly name: string;
+    readonly buyPrices: PriceEntry[];
+    readonly sellPrices: PriceEntry[];
+}
+
+export type ItemValues = ReadonlyMap<string, ItemValueEntry>;
+
+export interface TrustedValueOptions {
+    /** Independent shops required for core blocks (default 3) */
+    minShops?: number;
+    /** Independent shops required for all other items (default from config, else 2) */
+    minItemShops?: number;
+}
 
 /** Default independent shops required for non-core items */
 const DEFAULT_MIN_ITEM_SHOPS = 2;

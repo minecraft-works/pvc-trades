@@ -13,7 +13,7 @@ import {
     createCartDialogHandler,
 } from '../cart/index.js';
 import type { RouteCopyFormat } from '../cart/route-copy.js';
-import { DIALOG_IDS } from '../constants.js';
+import { DIALOG_IDS } from '../constants/selectors.js';
 import { openDialog } from '../dialogs/index.js';
 import { toastLoadFailure } from '../rendering/toast.js';
 import { navigationStore } from '../stores/index.js';

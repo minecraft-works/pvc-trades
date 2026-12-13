@@ -5,8 +5,13 @@
  */
 
 import { getResultTitle } from '../formatting.js';
-import type { ShoppingList, Trade } from '../types.js';
+import type { Trade } from '../types.js';
 import { describeItemStack } from '../valuation/item-names.js';
+
+export interface ShoppingList {
+    costs: Map<string, number>;   // itemName -> totalAmount
+    gains: Map<string, number>;   // itemName -> totalAmount
+}
 
 /**
  * Aggregate shopping list costs and gains from cart items.

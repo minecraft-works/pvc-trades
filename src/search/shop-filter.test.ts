@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { ADMIN_SHOP_OWNER } from '../constants.js';
+import { ADMIN_SHOP_OWNER } from '../constants/game.js';
 import { processTrade } from '../library.js';
 import type { Recipe, Shop, Trade } from '../types.js';
 import {

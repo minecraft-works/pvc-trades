@@ -6,7 +6,7 @@
 
 import type { Page } from '@playwright/test';
 
-import { QUICK_SEARCH } from '../src/constants';
+import { QUICK_SEARCH } from '../src/constants/thresholds';
 import { mockShopData, openApp as openAppAt } from './helpers/app';
 import { expect, test } from './helpers/global-setup';
 

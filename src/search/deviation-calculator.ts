@@ -13,13 +13,14 @@
  * @module search/deviation-calculator
  */
 
-import { PRICE_GRAPH } from '../constants.js';
-import type { DealYardstick, DeviationResult, Trade } from '../types.js';
+import { PRICE_GRAPH } from '../constants/thresholds.js';
+import type { Trade } from '../types.js';
 import { getPairKey, getPairPrice } from '../valuation/item-identity.js';
 import { getRequiredShops } from '../valuation/statistics.js';
 import { valueItemStack } from '../valuation/trade-input.js';
 import type { Valuation } from '../valuation/valuation-model.js';
 import type { ValuationSettings } from '../valuation/valuation-settings.js';
+import type { DealYardstick, DeviationResult } from './deviation.js';
 
 /** Price deviation display limits */
 const DEVIATION = {

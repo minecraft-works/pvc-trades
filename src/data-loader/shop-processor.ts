@@ -6,9 +6,9 @@
  * @module data-loader/shop-processor
  */
 
-import { SHOP_WORKER } from '../constants.js';
+import { SHOP_WORKER } from '../constants/thresholds.js';
 import { getValuationSettings } from '../stores/valuation-settings.js';
-import type { MappingRule } from '../types.js';
+import type { MappingRule } from './mapping-rules.js';
 import workerUrl from './shop-data.worker.ts?worker&url';
 import { createResultCollector, isSameSettings, type PipelineResult, type PipelineSettings, type ShopWorkerRequest, type ShopWorkerResponse, type ShopWorkerResult } from './shop-worker-protocol.js';
 

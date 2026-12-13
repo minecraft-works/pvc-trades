@@ -11,8 +11,12 @@
 
 import * as v from 'valibot';
 
-import { STORAGE_KEYS } from '../constants.js';
-import type { NavigationProgress } from '../types.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
+
+export interface NavigationProgress {
+    completedKeys: Set<string>;  // trade keys that are marked complete
+    currentIndex: number;        // index of current stop in route
+}
 
 /** Schema for validating persisted navigation progress */
 const NavProgressSchema = v.object({

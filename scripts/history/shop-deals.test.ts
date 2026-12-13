@@ -1,10 +1,11 @@
 import * as v from 'valibot';
 import { describe, expect, test } from 'vitest';
 
-import { ADMIN_SHOP_OWNER } from '../../src/constants.js';
+import { ADMIN_SHOP_OWNER } from '../../src/constants/game.js';
 import { ShopDealsSchema } from '../../src/contracts/shop-deals.js';
+import type { DeviationResult } from '../../src/search/deviation.js';
 import { createTrade } from '../../src/test-fixtures.js';
-import type { DeviationResult, Trade } from '../../src/types.js';
+import type { Trade } from '../../src/types.js';
 import { buildShopDeals } from './shop-deals.js';
 
 const AT = 1_800_000_000;

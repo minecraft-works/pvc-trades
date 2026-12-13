@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { getMaxStackSize, getMinimumSlots, isChestFull } from './chest-space.js';
-import { ADMIN_SHOP_OWNER } from './constants.js';
+import { ADMIN_SHOP_OWNER } from './constants/game.js';
 import type { Item, Recipe } from './types.js';
 
 const item = (type: string, amount: number, extra: Partial<Item> = {}): Item => ({ type, name: '', amount, ...extra });

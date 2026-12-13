@@ -2,8 +2,9 @@ import { describe, expect, test, vi } from 'vitest';
 
 import type { MyPosition, NearbyFilter } from '../search/nearby.js';
 import { EMPTY_SCOPE } from '../search/scope.js';
+import type { FilterResult } from '../search/trade-filter.js';
 import { createTrade } from '../test-fixtures.js';
-import type { FilterResult, Trade } from '../types.js';
+import type { Trade } from '../types.js';
 import type { ActionSuggestion } from './menu-model.js';
 import { createNearbySubmenu, type NearbyMenuDeps } from './nearby-menu.js';
 

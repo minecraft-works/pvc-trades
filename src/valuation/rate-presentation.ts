@@ -9,8 +9,8 @@
  */
 
 import { formatAmount, SNAP_TOLERANCE } from '../formatting.js';
-import type { BlockConversions } from '../types.js';
 import { getBlockConversionTable } from './block-conversion-table.js';
+import type { BlockConversions } from './block-conversions.js';
 
 /** From this many base units, a price reads better in blocks */
 const BLOCK_DISPLAY_THRESHOLD = 64;

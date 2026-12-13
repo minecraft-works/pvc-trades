@@ -10,7 +10,7 @@ import { html, render } from 'lit-html';
 import { icon } from '../rendering/icons.js';
 import { extraIcon } from '../rendering/icons-extra.js';
 import type { FavoritesStore } from '../stores/favorites-store.js';
-import type { FavoriteItem } from '../types.js';
+import type { FavoriteItem } from './favorite-item.js';
 import { alertToggleTemplate } from './favorites-alert-fields.js';
 
 /** CSS class for hiding elements */

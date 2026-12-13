@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+import type { RowTrend } from '../history/price-trend.js';
 import type { TrendHistory } from '../search/price-window-availability.js';
 import { EMPTY_SCOPE } from '../search/scope.js';
-import type { FilterResult, RowTrend } from '../types.js';
+import type { FilterResult } from '../search/trade-filter.js';
 import { createPriceChangeSubmenu, type PriceChangeMenuDeps } from './price-change-menu.js';
 
 /** 2026-12-02 05:00 UTC: the history starts */
