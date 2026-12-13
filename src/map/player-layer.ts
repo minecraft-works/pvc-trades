@@ -15,7 +15,7 @@ import { html } from 'lit-html';
 import { renderToElement } from '../rendering/render.js';
 import { leaflet } from './leaflet.js';
 import { getEdgeMarkerSize } from './map-math.js';
-import { getRadialLabelRotation, pickNamedRimMarkers, resolvePlayerLabelPositions, spreadAngles } from './player-labels.js';
+import { getRadialLabelRotation, pickNamedRimMarkers, resolvePlayerLabelPositions, type RimSplit, splitAtRim, spreadRimAngles } from './player-labels.js';
 import type { Player } from './player-schema.js';
 
 /** Height of a player name label */
@@ -58,12 +58,8 @@ interface Entry {
     labelClass: string;
 }
 
-/** A player off the round map, shown on its rim */
-interface RimPlayer {
-    readonly entry: Entry;
-    readonly coords: L.LatLngLiteral;
-    readonly angle: number;
-}
+/** Where the round map is on screen: the edge markers' geometry */
+type RimGeometry = Omit<EdgeMarkerParameters, 'player' | 'angle' | 'playerCoords'>;
 
 /** Where an edge marker for an off-map player goes */
 interface EdgeMarkerParameters {
@@ -139,18 +135,110 @@ function setVisible(element: HTMLElement | undefined, visible: boolean): void {
 }
 
 /**
- * Spread a subset of rim angles apart, leaving the others as they are
- * @param target - Angles to write the spread ones into
- * @param angles - Original angles
- * @param include - Which angles belong to the subset
- * @param minSeparation - Smallest gap in radians
+ * Create the markers of a player who came online: on the map, and on its rim
+ * @param player - The player
+ * @param layer - Layer of the map markers
+ * @param rim - Element that holds the rim markers
+ * @param zIndexOffset - Stacking of player markers relative to other markers
+ * @returns The player's entry, both markers hidden until placed
  */
-function spreadWhere(target: number[], angles: readonly number[], include: readonly boolean[], minSeparation: number): void {
-    const indexes = angles.flatMap((_angle, index) => (include[index] ? [index] : []));
-    const spread = spreadAngles(indexes.map(index => angles[index] ?? 0), minSeparation);
-    for (const [position, index] of indexes.entries()) {
-        target[index] = spread[position] ?? target[index] ?? 0;
+function createEntry(player: Player, layer: L.LayerGroup, rim: HTMLElement, zIndexOffset: number): Entry {
+    const marker = leaflet().marker([0, 0], {
+        icon: leaflet().divIcon({
+            className: 'leaflet-player-marker',
+            html: renderToElement(html`<span class="player-dot"></span><span class="player-name">${player.name}</span>`),
+            iconSize: [12, 12],
+            iconAnchor: [6, 6],
+        }),
+        title: `Go to ${player.name}`,
+        zIndexOffset,
+    }).addTo(layer);
+    const markerElement = marker.getElement();
+    if (markerElement) {
+        markerElement.dataset['player'] = player.name;
+        setVisible(markerElement, false);
     }
+
+    const edge = createEdgeMarker({
+        player, angle: 0, centerX: 0, centerY: 0, edgeRadius: 0, visibleRadiusMapUnits: 1,
+        playerCoords: { lat: 0, lng: 0 }, mapCenter: { lat: 0, lng: 0 },
+    });
+    edge.title = `Go to ${player.name}`;
+    edge.dataset['player'] = player.name;
+    setVisible(edge, false);
+    rim.append(edge);
+    return { player, marker, edge, labelClass: '' };
+}
+
+/**
+ * Show whether an entry's player is the selected one
+ * @param entry - Player entry
+ * @param selected - Name of the selected player, if any
+ */
+function applySelection(entry: Entry, selected: string | undefined): void {
+    const isSelected = entry.player.name === selected;
+    entry.marker.getElement()?.classList.toggle('is-selected', isSelected);
+    entry.edge.classList.toggle('is-selected', isSelected);
+}
+
+/**
+ * Show the players on the round map at their place, names placed so they don't overlap
+ * @param map - Leaflet map
+ * @param onMap - Players on the map and where they are
+ */
+function placeOnMap(map: L.Map, onMap: RimSplit<Entry>['onMap']): void {
+    const layouts = resolvePlayerLabelPositions(onMap.map(({ item, coords }) => {
+        const point = map.latLngToContainerPoint(coords);
+        return { name: item.player.name, screenX: point.x, screenY: point.y };
+    }));
+    for (const [index, { item: entry, coords }] of onMap.entries()) {
+        entry.marker.setLatLng(coords);
+        setVisible(entry.marker.getElement(), true);
+        setVisible(entry.edge, false);
+        const labelClass = layouts[index]?.cssClass ?? '';
+        if (labelClass !== entry.labelClass) {
+            entry.labelClass = labelClass;
+            const label = entry.marker.getElement()?.querySelector('.player-name');
+            if (label) { label.className = labelClass ? `player-name ${labelClass}` : 'player-name'; }
+        }
+    }
+}
+
+/**
+ * Show the players off the round map on its rim, the nearest (and the selected one) named
+ * @param onRim - Players off the map, where they are and in which direction
+ * @param geometry - Where the round map is
+ * @param selected - Name of the selected player, if any
+ */
+function placeOnRim(onRim: RimSplit<Entry>['onRim'], geometry: RimGeometry, selected: string | undefined): void {
+    const { mapCenter, edgeRadius } = geometry;
+    const named = pickNamedRimMarkers(
+        onRim.map(({ coords }) => Math.hypot(coords.lat - mapCenter.lat, coords.lng - mapCenter.lng)),
+        edgeRadius - EDGE_OFFSET_PX,
+    ).map((isNamed, index) => isNamed || onRim[index]?.item.player.name === selected);
+    // Names point inward, so neighbours converge: named markers are spread so their
+    // names are a label height apart at their inner end; unnamed dots by a dot
+    const innerRadius = Math.max(edgeRadius - EDGE_LABEL_REACH_PX, edgeRadius / 2);
+    const spread = spreadRimAngles(onRim.map(edge => edge.angle), named, { named: EDGE_LABEL_HEIGHT_PX / innerRadius, dot: EDGE_DOT_GAP_PX / edgeRadius });
+    for (const [index, { item: entry, coords, angle }] of onRim.entries()) {
+        setVisible(entry.marker.getElement(), false);
+        updateEdgeMarker(entry.edge, { ...geometry, player: entry.player, angle: spread[index] ?? angle, playerCoords: coords });
+        const unnamed = !named[index];
+        if (entry.edge.classList.contains('is-unnamed') !== unnamed) { entry.edge.classList.toggle('is-unnamed', unnamed); }
+        setVisible(entry.edge, true);
+    }
+}
+
+/**
+ * Where the round map is now
+ * @param map - Leaflet map
+ * @returns Its centre, radius and rim on screen and in map units
+ */
+function measureRim(map: L.Map): RimGeometry {
+    const size = map.getSize();
+    // CRS.Simple: one map unit is 2^zoom pixels
+    const visibleRadiusMapUnits = Math.min(size.x, size.y) / 2 / 2 ** map.getZoom();
+    return { visibleRadiusMapUnits, centerX: size.x / 2, centerY: size.y / 2, edgeRadius: size.x / 2 + EDGE_OFFSET_PX, mapCenter: map.getCenter() };
 }
 
 /**
@@ -163,40 +251,6 @@ export function createPlayerLayer(options: PlayerLayerOptions): PlayerLayer {
     const layer = leaflet().layerGroup().addTo(map);
     const entries = new Map<string, Entry>();
     let selected: string | undefined;
-
-    function createEntry(player: Player): Entry {
-        const marker = leaflet().marker([0, 0], {
-            icon: leaflet().divIcon({
-                className: 'leaflet-player-marker',
-                html: renderToElement(html`<span class="player-dot"></span><span class="player-name">${player.name}</span>`),
-                iconSize: [12, 12],
-                iconAnchor: [6, 6],
-            }),
-            title: `Go to ${player.name}`,
-            zIndexOffset,
-        }).addTo(layer);
-        const markerElement = marker.getElement();
-        if (markerElement) {
-            markerElement.dataset['player'] = player.name;
-            setVisible(markerElement, false);
-        }
-
-        const edge = createEdgeMarker({
-            player, angle: 0, centerX: 0, centerY: 0, edgeRadius: 0, visibleRadiusMapUnits: 1,
-            playerCoords: { lat: 0, lng: 0 }, mapCenter: { lat: 0, lng: 0 },
-        });
-        edge.title = `Go to ${player.name}`;
-        edge.dataset['player'] = player.name;
-        setVisible(edge, false);
-        rim.append(edge);
-        return { player, marker, edge, labelClass: '' };
-    }
-
-    function applySelection(entry: Entry): void {
-        const isSelected = entry.player.name === selected;
-        entry.marker.getElement()?.classList.toggle('is-selected', isSelected);
-        entry.edge.classList.toggle('is-selected', isSelected);
-    }
 
     function setPlayers(players: readonly Player[]): void {
         const names = new Set(players.map(player => player.name));
@@ -211,80 +265,24 @@ export function createPlayerLayer(options: PlayerLayerOptions): PlayerLayer {
             if (entry) {
                 entry.player = player;
             } else {
-                const created = createEntry(player);
-                applySelection(created);
+                const created = createEntry(player, layer, rim, zIndexOffset);
+                applySelection(created, selected);
                 entries.set(player.name, created);
             }
         }
     }
 
-    function update(): void {
-        const size = map.getSize();
-        const center = map.getCenter();
-        // CRS.Simple: one map unit is 2^zoom pixels
-        const visibleRadiusMapUnits = Math.min(size.x, size.y) / 2 / 2 ** map.getZoom();
-        const geometry = { visibleRadiusMapUnits, centerX: size.x / 2, centerY: size.y / 2, edgeRadius: size.x / 2 + EDGE_OFFSET_PX, mapCenter: center };
-
-        const onMap: { entry: Entry; coords: L.LatLngLiteral }[] = [];
-        const onRim: RimPlayer[] = [];
-        for (const entry of entries.values()) {
-            const coords = getCoords(entry.player);
-            const dLat = coords.lat - center.lat;
-            const dLng = coords.lng - center.lng;
-            if (Math.hypot(dLat, dLng) <= visibleRadiusMapUnits) {
-                onMap.push({ entry, coords });
-            } else {
-                onRim.push({ entry, coords, angle: Math.atan2(dLat, dLng) });
-            }
-        }
-
-        const layouts = resolvePlayerLabelPositions(onMap.map(({ entry, coords }) => {
-            const point = map.latLngToContainerPoint(coords);
-            return { name: entry.player.name, screenX: point.x, screenY: point.y };
-        }));
-        for (const [index, { entry, coords }] of onMap.entries()) {
-            entry.marker.setLatLng(coords);
-            setVisible(entry.marker.getElement(), true);
-            setVisible(entry.edge, false);
-            const labelClass = layouts[index]?.cssClass ?? '';
-            if (labelClass !== entry.labelClass) {
-                entry.labelClass = labelClass;
-                const label = entry.marker.getElement()?.querySelector('.player-name');
-                if (label) { label.className = labelClass ? `player-name ${labelClass}` : 'player-name'; }
-            }
-        }
-
-        updateRim(onRim, geometry);
-    }
-
-    function updateRim(onRim: readonly RimPlayer[], geometry: Omit<EdgeMarkerParameters, 'player' | 'angle' | 'playerCoords'>): void {
-        const { mapCenter, edgeRadius } = geometry;
-        const named = pickNamedRimMarkers(
-            onRim.map(({ coords }) => Math.hypot(coords.lat - mapCenter.lat, coords.lng - mapCenter.lng)),
-            edgeRadius - EDGE_OFFSET_PX,
-        ).map((isNamed, index) => isNamed || onRim[index]?.entry.player.name === selected);
-        // Names point inward, so neighbours converge: named markers are spread so their
-        // names are a label height apart at their inner end; unnamed dots by a dot
-        const innerRadius = Math.max(edgeRadius - EDGE_LABEL_REACH_PX, edgeRadius / 2);
-        const angles = onRim.map(edge => edge.angle);
-        const spread = [...angles];
-        spreadWhere(spread, angles, named, EDGE_LABEL_HEIGHT_PX / innerRadius);
-        spreadWhere(spread, angles, named.map(isNamed => !isNamed), EDGE_DOT_GAP_PX / edgeRadius);
-        for (const [index, { entry, coords, angle }] of onRim.entries()) {
-            setVisible(entry.marker.getElement(), false);
-            updateEdgeMarker(entry.edge, { ...geometry, player: entry.player, angle: spread[index] ?? angle, playerCoords: coords });
-            const unnamed = !named[index];
-            if (entry.edge.classList.contains('is-unnamed') !== unnamed) { entry.edge.classList.toggle('is-unnamed', unnamed); }
-            setVisible(entry.edge, true);
-        }
-    }
-
     return {
         setPlayers,
-        update,
+        update() {
+            const geometry = measureRim(map);
+            const { onMap, onRim } = splitAtRim(entries.values(), entry => getCoords(entry.player), geometry.mapCenter, geometry.visibleRadiusMapUnits);
+            placeOnMap(map, onMap);
+            placeOnRim(onRim, geometry, selected);
+        },
         setSelected(name) {
             selected = name;
-            for (const entry of entries.values()) { applySelection(entry); }
+            for (const entry of entries.values()) { applySelection(entry, selected); }
         },
         remove() {
             for (const entry of entries.values()) { entry.edge.remove(); }
