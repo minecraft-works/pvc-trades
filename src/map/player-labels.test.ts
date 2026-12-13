@@ -9,7 +9,9 @@ import {
     positionToCssClass,
     rectsOverlap,
     resolvePlayerLabelPositions,
-    spreadAngles
+    splitAtRim,
+    spreadAngles,
+    spreadRimAngles
 } from './player-labels.js';
 
 // ============================================================================
@@ -59,6 +61,37 @@ describe('spreadAngles', () => {
             const next = sorted[(index + 1) % sorted.length] ?? angle;
             expect((next - angle + 2 * Math.PI) % (2 * Math.PI)).toBeGreaterThanOrEqual(0.05 - 1e-9);
         }
+    });
+});
+
+describe('spreadRimAngles', () => {
+    test('spreads names by the name gap and dots by the dot gap, each among themselves', () => {
+        const spread = spreadRimAngles([1, 1, 1, 1], [true, false, true, false], { named: 0.2, dot: 0.05 });
+        const rounded = spread.map(angle => Number(angle.toFixed(6)));
+        expect([rounded[0] ?? 0, rounded[2] ?? 0].toSorted((a, b) => a - b)).toEqual([0.9, 1.1]);
+        expect([rounded[1] ?? 0, rounded[3] ?? 0].toSorted((a, b) => a - b)).toEqual([0.975, 1.025]);
+    });
+
+    test('leaves markers that are far enough apart alone', () => {
+        expect(spreadRimAngles([0, 2], [true, false], { named: 0.2, dot: 0.05 })).toEqual([0, 2]);
+    });
+});
+
+describe('splitAtRim', () => {
+    const center = { lat: 10, lng: 10 };
+
+    test('keeps what is within the radius on the map, and gives the rest its direction', () => {
+        const points = [{ lat: 10, lng: 12 }, { lat: 10, lng: 15 }, { lat: 16, lng: 10 }, { lat: 10, lng: 4 }];
+        const { onMap, onRim } = splitAtRim(points, point => point, center, 2);
+
+        expect(onMap.map(({ item }) => item)).toEqual([{ lat: 10, lng: 12 }]);
+        expect(onRim.map(({ coords, angle }) => [coords.lng, Number(angle.toFixed(6))]))
+            .toEqual([[15, 0], [10, Number((Math.PI / 2).toFixed(6))], [4, Number(Math.PI.toFixed(6))]]);
+    });
+
+    test('reads each position through the lookup', () => {
+        const players = [{ name: 'Ann', at: { lat: 30, lng: 10 } }];
+        expect(splitAtRim(players, player => player.at, center, 5).onRim[0]?.item.name).toBe('Ann');
     });
 });
 

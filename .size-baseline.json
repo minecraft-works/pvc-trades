@@ -13,9 +13,6 @@
     "src/favorites/favorites-list-input.ts": {
       "createFavoritesListInput": 90
     },
-    "src/map/player-layer.ts": {
-      "createPlayerLayer": 122
-    },
     "src/map/shop-map-dialog.ts": {
       "createShopMapDialogHandler": 157
     },

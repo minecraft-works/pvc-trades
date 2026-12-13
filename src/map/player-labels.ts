@@ -274,3 +274,73 @@ export function pickNamedRimMarkers(distances: readonly number[], mapRadiusPx: n
     for (const { index } of nearestFirst.slice(0, budget)) { named[index] = true; }
     return named;
 }
+
+/**
+ * Spread a subset of rim angles apart, leaving the others as they are
+ * @param target - Angles to write the spread ones into
+ * @param angles - Original angles
+ * @param include - Which angles belong to the subset
+ * @param minSeparation - Smallest gap in radians
+ */
+function spreadWhere(target: number[], angles: readonly number[], include: readonly boolean[], minSeparation: number): void {
+    const indexes = angles.flatMap((_angle, index) => (include[index] ? [index] : []));
+    const spread = spreadAngles(indexes.map(index => angles[index] ?? 0), minSeparation);
+    for (const [position, index] of indexes.entries()) {
+        target[index] = spread[position] ?? target[index] ?? 0;
+    }
+}
+
+/**
+ * Spread the rim markers apart: named ones among themselves, unnamed dots
+ * among themselves, each by its own gap.
+ * @param angles - Marker angles in radians
+ * @param named - Whether each marker shows its name
+ * @param gaps - Smallest gap in radians between names and between dots
+ * @param gaps.named - Between named markers
+ * @param gaps.dot - Between unnamed dots
+ * @returns Adjusted angles in the same order as the input
+ */
+export function spreadRimAngles(angles: readonly number[], named: readonly boolean[], gaps: { readonly named: number; readonly dot: number }): number[] {
+    const spread = [...angles];
+    spreadWhere(spread, angles, named, gaps.named);
+    spreadWhere(spread, angles, named.map(isNamed => !isNamed), gaps.dot);
+    return spread;
+}
+
+/** A position in map units (CRS.Simple: lat is -z, lng is x) */
+export interface MapPoint {
+    readonly lat: number;
+    readonly lng: number;
+}
+
+/** Things on the round map, and those off it with the direction from its centre */
+export interface RimSplit<T> {
+    readonly onMap: { readonly item: T; readonly coords: MapPoint }[];
+    readonly onRim: { readonly item: T; readonly coords: MapPoint; readonly angle: number }[];
+}
+
+/**
+ * Split things into those on the round map and those on its rim (off the map).
+ * @param items - Things with a position
+ * @param coordsOf - Where each one is
+ * @param center - The map's centre
+ * @param radius - The round map's radius, in map units
+ * @returns The ones within the radius, and the others with their angle (radians, counter-clockwise from east)
+ *
+ * @example
+ * splitAtRim([{ lat: 0, lng: 5 }], point => point, { lat: 0, lng: 0 }, 2).onRim[0].angle // 0
+ */
+export function splitAtRim<T>(items: Iterable<T>, coordsOf: (item: T) => MapPoint, center: MapPoint, radius: number): RimSplit<T> {
+    const split: { onMap: RimSplit<T>['onMap']; onRim: RimSplit<T>['onRim'] } = { onMap: [], onRim: [] };
+    for (const item of items) {
+        const coords = coordsOf(item);
+        const dLat = coords.lat - center.lat;
+        const dLng = coords.lng - center.lng;
+        if (Math.hypot(dLat, dLng) <= radius) {
+            split.onMap.push({ item, coords });
+        } else {
+            split.onRim.push({ item, coords, angle: Math.atan2(dLat, dLng) });
+        }
+    }
+    return split;
+}
