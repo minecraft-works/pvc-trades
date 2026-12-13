@@ -458,7 +458,9 @@ posts `open-search` with a `?flips=1` URL, which opens the Flips dialog
   time and size bound on the feed download: ADR-029 §3). It also
   records the in-stock trades that appeared or went, keyed like the rows
   (`scripts/history/trade-seen.ts`, ADR-034), and the shop deals for the game
-  mod (`scripts/history/shop-deals.ts`, ADR-046), before the snapshot row.
+  mod (`scripts/history/shop-deals.ts`, ADR-046), before the snapshot row,
+  and after it signs the new map art pictures for the Map Art page's Similar
+  order (`scripts/history/map-signatures.ts`, ADR-049 ?14).
   Before the migrations ran it ends with a notice instead of failing.
 - **Worker** `workers/history`: read-only `GET /history?item=&currency=&days=`,
   `GET /trends` (every pair that moved at least 3 % since the previous
@@ -514,8 +516,9 @@ Worker. The Worker checks it is a picture (16,384 known colour indices,
 `map-art/map-colors.ts`) and writes it to the history database
 (`workers/sync/map-art-reports.ts`, migration 0006): published from the
 trusted accounts of `TRUSTED_SHOP_REPORTERS`, pending otherwise. The history
-Worker serves `GET /map-art` (the index by shop and item) and
-`GET /map-art/<hash>` (a picture, immutable), and its daily retention drops
+Worker serves `GET /map-art` (the index by shop and item),
+`GET /map-art/<hash>` (a picture, immutable) and `GET /map-art/signatures`
+(the pictures' colour signatures, for the Similar order), and its daily retention drops
 what nobody reported for 180 days (`workers/history/map-art.ts`).
 
 - **Rows:** after the first data load the `history-lazy` chunk loads the index
@@ -540,7 +543,8 @@ what nobody reported for 180 days (`workers/history/map-art.ts`).
   map, titled with its name: `openShop`'s
   optional title) and **For sale** every trade that sells it, with its shop
   and + Cart; hidden shops are left out. The bar's Sort (newest found, name,
-  last seen, first seen, size) orders the photos and S / M / L set their
+  last seen, first seen, size, similar: by colour, the signatures loaded
+  when chosen, `map-art-similarity.ts`, `map-art-seriation.ts`) orders the photos and S / M / L set their
   height (both in localStorage, read only by this chunk). Pictures are drawn as they scroll
   into view. Maps seen side by side on a wall (`POST /map-art/piece`,
   migration 0008, the index's `pieces`) show as one larger picture, there and

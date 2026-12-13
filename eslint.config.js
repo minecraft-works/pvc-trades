@@ -480,6 +480,10 @@ export default tseslint.config(
             'src/bulk/bulk-variants.ts',
             'src/bulk/cheaper-cart.ts',
             'src/map-art/map-art-index.ts',
+            'src/map-art/map-art-seriation.ts',
+            'src/map-art/map-art-signature.ts',
+            'src/map-art/map-art-similarity.ts',
+            'src/map-art/map-art-sort.ts',
             'src/map-art/map-colors.ts'
         ],
         rules: {

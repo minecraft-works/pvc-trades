@@ -3,7 +3,9 @@
  * `GET /map-art`, the index of the published pictures (by shop and item, with
  * the bundles of maps trade windows showed, the gallery of every picture, the
  * larger pictures, and the item frames each hangs in), and
- * `GET /map-art/<hash>`, one picture as raw deflate. The sync Worker writes
+ * `GET /map-art/<hash>`, one picture as raw deflate, and
+ * `GET /map-art/signatures`, the published pictures' colour signatures for the
+ * page's Similar order (written by the hourly snapshot job). The sync Worker writes
  * them (`POST /map-art`, workers/sync/map-art-reports.ts); the daily
  * retention run here drops what nobody reported for a long time.
  *
@@ -17,6 +19,9 @@ const MAP_ART_VERSION = 1;
 
 /** The index changes when a trusted player adds a picture: five minutes is soon enough */
 const INDEX_CACHE_CONTROL = 'public, max-age=900, stale-while-revalidate=3600';
+
+/** Signatures come with the hourly snapshot job, and the page puts a picture without one last: an hour is soon enough */
+const SIGNATURES_CACHE_CONTROL = 'public, max-age=3600, stale-while-revalidate=86400';
 
 /** A picture never changes under its hash */
 const PICTURE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
@@ -296,6 +301,23 @@ async function respondMapArtIndex(database: D1Database): Promise<Response> {
 }
 
 /**
+ * Answer `GET /map-art/signatures`: the colour signature of every published
+ * picture that has one (in the gallery or a shown larger picture), by hash
+ * @param database - Database
+ * @returns The signatures with their entity tag
+ */
+async function respondMapArtSignatures(database: D1Database): Promise<Response> {
+    const { results } = await database.prepare(`SELECT p.hash, p.signature FROM map_gallery g JOIN map_picture p ON p.hash = g.hash
+            WHERE g.pending = 0 AND p.signature <> ''
+        UNION SELECT p.hash, p.signature FROM map_piece k JOIN map_piece_cell c ON c.key = k.key JOIN map_picture p ON p.hash = c.hash
+            WHERE k.pending = 0 AND p.signature <> ''
+        ORDER BY 1`).all();
+    const signatures = Object.fromEntries(results.flatMap(row => (text(row, 'signature') === '' ? [] : [[text(row, 'hash'), text(row, 'signature')]])));
+    const body = JSON.stringify({ v: MAP_ART_VERSION, signatures });
+    return new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': SIGNATURES_CACHE_CONTROL, ETag: await entityTag(body) } });
+}
+
+/**
  * Answer `GET /map-art/<hash>`: a published picture, raw deflate
  * @param database - Database
  * @param hash - SHA-256 of the picture's indices, lowercase hex
@@ -322,6 +344,9 @@ async function respondMapArtPicture(database: D1Database, hash: string): Promise
 export function routeMapArt(url: URL, database: D1Database): (() => Promise<Response>) | { readonly status: number; readonly message: string } | undefined {
     if (url.pathname === '/map-art') {
         return url.search === '' ? () => respondMapArtIndex(database) : { status: 400, message: 'map-art takes no query' };
+    }
+    if (url.pathname === '/map-art/signatures') {
+        return url.search === '' ? () => respondMapArtSignatures(database) : { status: 400, message: 'map-art/signatures takes no query' };
     }
     const hash = /^\/map-art\/(?<hash>[0-9a-f]{64})$/u.exec(url.pathname)?.groups?.['hash'];
     if (hash === undefined) { return undefined; }

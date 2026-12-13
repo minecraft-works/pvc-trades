@@ -4,8 +4,9 @@
  * configured `dataUrl`, compute the median unit price of every item per
  * currency with the app's own valuation code, and write the changed rows to
  * the `pvc-history` D1 database over the D1 HTTP API. Also records the trades
- * that appeared or went, keyed like the app's rows (ADR-034), and the shop
- * deals for the game mod (ADR-046).
+ * that appeared or went, keyed like the app's rows (ADR-034), the shop
+ * deals for the game mod (ADR-046), and the colour signatures of new map art
+ * pictures (ADR-049 section 14).
  *
  * Environment: CLOUDFLARE_ACCOUNT_ID, HISTORY_DATABASE_ID, HISTORY_D1_TOKEN.
  * `--dry-run` computes the market summary and writes nothing (no credentials needed).
@@ -22,7 +23,8 @@ import { coreBlocksStore } from '../src/stores/core-blocks-store';
 import { AppConfigSchema, BlockConversionsSchema, MappingRuleSchema } from '../src/types';
 import { summarizeMarket } from '../src/valuation/market-summary';
 import { fetchBoundedText } from './history/bounded-fetch';
-import { createD1Client } from './history/d1-client';
+import { createD1Client, type D1Client } from './history/d1-client';
+import { canSignMapPictures, signMapPictures } from './history/map-signatures';
 import { buildShopDeals, SHOP_DEALS_TABLE } from './history/shop-deals';
 import { missingTables, runSnapshot, type SnapshotResult } from './history/snapshot-job';
 import { inStockKeys, type RecordTradesResult, TRADE_SEEN_TABLE } from './history/trade-seen';
@@ -46,6 +48,21 @@ function describeRun(result: SnapshotResult): string[] {
     const kind = result.keyframe ? ' (keyframe)' : '';
     const lines = [`Snapshot ${String(result.ts)}${kind}: ${String(result.pairs)} pairs, ${String(result.changed)} rows written`];
     return result.trades ? [...lines, describeTrades(result.trades)] : lines;
+}
+
+/**
+ * Sign the new map art pictures for the Map Art page's Similar order (ADR-049 section 14)
+ * @param client - D1 client
+ */
+async function signMapArt(client: D1Client): Promise<void> {
+    if (!await canSignMapPictures(client)) {
+        // Migration 0013 not applied yet: the signatures once "Deploy Workers" has run
+        console.log('::notice::The history database has no map_picture.signature column yet; not signing map art.');
+        return;
+    }
+    const { signed, invalid } = await signMapPictures(client);
+    const notPictures = invalid > 0 ? `, ${String(invalid)} not pictures` : '';
+    if (signed + invalid > 0) { console.log(`Map art: ${String(signed)} pictures signed${notPictures}`); }
 }
 
 function readJson<T>(path: string, schema: v.GenericSchema<unknown, T>): T {
@@ -108,5 +125,6 @@ if (process.argv.includes('--dry-run')) {
         const deviations = recordDeals ? processed.data.deviations : undefined;
         const result = await runSnapshot({ client, trades, deviations, minShops, trackTrades, now: Date.now(), model: HISTORY_MODEL_VERSION });
         for (const line of describeRun(result)) { console.log(line); }
+        await signMapArt(client);
     }
 }

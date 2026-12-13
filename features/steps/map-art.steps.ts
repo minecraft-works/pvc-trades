@@ -7,6 +7,7 @@ import { deflateRawSync, inflateRawSync } from 'node:zlib';
 
 import { expect, type Locator, type Page } from '@playwright/test';
 
+import { computeMapSignature, encodeMapSignature } from '../../src/map-art/map-art-signature';
 import { mockShopData, openApp } from '../../tests/helpers/app';
 import { HISTORY_MAP_ART_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
 import { mockConfigRoute } from '../../tests/helpers/test-config';
@@ -42,6 +43,15 @@ function served(deflated: Buffer): { readonly hash: string; readonly bytes: Buff
  */
 function plain(index: number): Buffer {
     return deflateRawSync(new Uint8Array(16_384).fill(index));
+}
+
+/**
+ * A picture of one colour with dots of its darker shade, like dithering
+ * @param index - Colour index of most pixels
+ * @returns Raw deflate of its indices
+ */
+function dotted(index: number): Buffer {
+    return deflateRawSync(Uint8Array.from({ length: 16_384 }, (_unused, pixel) => (pixel % 3 === 0 ? index - 1 : index)));
 }
 
 /** A larger picture: maps side by side on a wall */
@@ -96,6 +106,12 @@ async function mockMapArt(page: Page, items: readonly { type: string; name: stri
         const hash = new URL(route.request().url()).pathname.split('/', 3)[2];
         if (hash === undefined) {
             await route.fulfill({ headers: CORS_HEADERS, contentType: 'application/json', body: JSON.stringify(index) });
+            return;
+        }
+        if (hash === 'signatures') {
+            // As the hourly snapshot job signs them (ADR-049 section 14)
+            const signatures = Object.fromEntries([...pictures].map(([key, bytes]) => [key, encodeMapSignature(computeMapSignature(inflateRawSync(bytes)))]));
+            await route.fulfill({ headers: CORS_HEADERS, contentType: 'application/json', body: JSON.stringify({ v: 1, signatures }) });
             return;
         }
         const bytes = pictures.get(hash);
@@ -263,6 +279,14 @@ Given('players saw {string} twice side by side on a wall, the right one upside d
     ], [{ name: 'Wall', width: 2, height: 1, cells: [{ picture: SUNSET, rotation: 0 }, { picture: SUNSET, rotation: 2 }] }]);
 });
 
+Given('players sent {string}, {string}, {string} and {string}, newest first, in two colours', async ({ page }, first: string, second: string, third: string, fourth: string) => {
+    const names = [first, second, third, fourth];
+    // Water, fire, then water and fire with darker dots: like colours not next to each other
+    const [water, fire] = [4 * 12 + 2, 4 * 4 + 2];
+    const pictures = [plain(water), plain(fire), dotted(water), dotted(fire)];
+    await mockMapArt(page, [], names.map((name, at) => ({ picture: pictures[at] ?? plain(water), name })));
+});
+
 Given('the app is open at the Map Art page', async ({ page }) => {
     await openApp(page, '#map-art');
     // The page opens once the history updates have loaded
@@ -288,6 +312,10 @@ When('I show only the map art for sale', async ({ page }) => {
 Then('the page lists {string} then {string}', async ({ page }, first: string, second: string) => {
     await expect.poll(() => photoNames(page)).toEqual([first, second]);
     await expect(page.locator(`${PAGE} .map-art-page-count`)).toHaveText('2 pictures seen in the game');
+});
+
+Then('the page lists {string}, {string}, {string} and {string}', async ({ page }, first: string, second: string, third: string, fourth: string) => {
+    await expect.poll(() => photoNames(page)).toEqual([first, second, third, fourth]);
 });
 
 Then('the page lists only {string}', async ({ page }, name: string) => {

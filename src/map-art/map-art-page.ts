@@ -24,8 +24,9 @@ import type { Trade } from '../types.js';
 import { canArrange } from './map-art-arrange-api.js';
 import { arrangeBarTemplate, arrangeToggleTemplate, clearSelection, isArranging, rearrange, removeClicked, toggleSelect } from './map-art-arrange-mode.js';
 import { type CardActions, cardsTemplate } from './map-art-cards.js';
-import { loadMapArtIndex, loadMapPicture } from './map-art-client.js';
+import { loadMapArtIndex, loadMapArtSignatures, loadMapPicture } from './map-art-client.js';
 import { buildGallery, type GalleryPicture } from './map-art-index.js';
+import type { MapSignature } from './map-art-signature.js';
 import { type MapArtSort, sortPictures } from './map-art-sort.js';
 import { savedSort, sortMenuTemplate } from './map-art-sort-menu.js';
 import { paintMapPicture, paintPiece } from './map-art-view.js';
@@ -75,6 +76,9 @@ let cardSize: CardSize = 'large';
 /** The order of the photos: the player's last choice, read when the page shows */
 let currentSort: MapArtSort = 'newest';
 
+/** The maps' colour signatures, loaded the first time the photos are sorted by Similar */
+let signatures: ReadonlyMap<string, MapSignature> | undefined;
+
 /** The filter shown, kept when the cards are drawn again after an arrangement */
 let currentFilter: PageFilter = 'all';
 
@@ -100,6 +104,17 @@ function saveSize(size: CardSize): void {
     } catch {
         // Private mode: it lasts this visit
     }
+}
+
+/**
+ * Load the colour signatures when the photos are sorted by Similar and they
+ * aren't in yet; a failure is told, and the photos stay newest first
+ */
+async function loadSignaturesIfSimilar(): Promise<void> {
+    const { historyUrl } = configStore.get();
+    if (signatures || currentSort !== 'similar' || historyUrl === undefined) { return; }
+    signatures = await loadMapArtSignatures(historyUrl);
+    if (!signatures) { showToast({ message: 'Couldn\u2019t load the colours to sort by. Check your connection and try again.', tone: 'alert' }); }
 }
 
 /**
@@ -302,13 +317,16 @@ function drawCards(context: PageContext, filter: PageFilter): void {
         chooseSize: (size) => { resizeCards(page, size); },
         chooseSort: (sort) => {
             currentSort = sort;
-            drawCards(context, filter);
-            page.querySelector<HTMLElement>('.map-art-sort-select')?.focus();
+            void loadSignaturesIfSimilar().then(() => {
+                if (page.hidden || currentSort !== sort) { return; }
+                drawCards(context, filter);
+                page.querySelector<HTMLElement>('.map-art-sort-select')?.focus();
+            });
         },
     };
     const body = drawFrame(page, app, view);
     if (!body) { return; }
-    const listed = sortPictures(filter === 'sale' ? pictures.filter(picture => picture.sales.length > 0) : pictures, currentSort);
+    const listed = sortPictures(filter === 'sale' ? pictures.filter(picture => picture.sales.length > 0) : pictures, currentSort, signatures);
     const empty = filter === 'sale' ? 'None of these pictures is for sale in a shop right now.' : 'No map art yet.';
     clearSelection();
     currentFilter = filter;
@@ -371,7 +389,7 @@ export function showMapArtPage(app: App, onLeave: () => void): void {
 function refreshPage(page: HTMLElement, app: App, drawn?: () => void): void {
     const { historyUrl } = configStore.get();
     if (historyUrl === undefined) { return; }
-    void loadMapArtIndex(historyUrl).then((index) => {
+    void Promise.all([loadMapArtIndex(historyUrl), loadSignaturesIfSimilar()]).then(([index]) => {
         if (page.hidden) { return; }
         if (!index) {
             const body = page.querySelector<HTMLElement>(BODY);

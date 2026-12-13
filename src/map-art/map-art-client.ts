@@ -3,7 +3,8 @@
  * index once per page (and again after a failure), each picture once,
  * checked against its hash. Lazy: the history updates mark the rows with it
  * after the first data load, the trade details draw the pictures, and the
- * Map Art gallery lists them.
+ * Map Art gallery lists them; the colour signatures once, when the page
+ * is sorted by Similar.
  *
  * @module map-art/map-art-client
  */
@@ -11,6 +12,7 @@
 import * as v from 'valibot';
 
 import { buildMapArtLookup, type MapArtIndex, MapArtIndexSchema, type MapArtLookup } from './map-art-index.js';
+import { decodeMapSignature, type MapSignature } from './map-art-signature.js';
 import { inflateMapPicture, isMapPicture, mapPictureHash } from './map-colors.js';
 
 /** The index and its lookup by shop item */
@@ -21,6 +23,15 @@ interface LoadedIndex {
 
 /** The index, per history Worker URL */
 const indexes = new Map<string, Promise<LoadedIndex | undefined>>();
+
+/** The colour signatures, per history Worker URL */
+const signatures = new Map<string, Promise<ReadonlyMap<string, MapSignature> | undefined>>();
+
+/** The document of `GET /map-art/signatures`: a signature per published picture's hash (docs/map-art.md) */
+const SignaturesSchema = v.looseObject({
+    v: v.literal(1),
+    signatures: v.record(v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/u)), v.string()),
+});
 
 /** Pictures by Worker URL and hash */
 const pictures = new Map<string, Promise<Uint8Array | undefined>>();
@@ -78,6 +89,26 @@ async function requestPicture(baseUrl: string, hash: string): Promise<Uint8Array
 export async function loadMapArtIndex(baseUrl: string): Promise<MapArtIndex | undefined> {
     const loaded = await cached(indexes, baseUrl, () => requestIndex(baseUrl));
     return loaded?.index;
+}
+
+async function requestSignatures(baseUrl: string): Promise<ReadonlyMap<string, MapSignature> | undefined> {
+    const response = await fetch(new URL('map-art/signatures', baseUrl));
+    if (!response.ok) { return undefined; }
+    const parsed = v.safeParse(SignaturesSchema, await response.json());
+    if (!parsed.success) { return undefined; }
+    return new Map(Object.entries(parsed.output.signatures).flatMap(([hash, text]) => {
+        const signature = decodeMapSignature(text);
+        return signature ? [[hash, signature] as const] : [];
+    }));
+}
+
+/**
+ * The pictures' colour signatures, for the Similar order, loaded once per page
+ * @param baseUrl - The history Worker (`historyUrl`)
+ * @returns Signatures by picture hash (a picture signed later has none), or undefined when the Worker fails
+ */
+export function loadMapArtSignatures(baseUrl: string): Promise<ReadonlyMap<string, MapSignature> | undefined> {
+    return cached(signatures, baseUrl, () => requestSignatures(baseUrl));
 }
 
 /**

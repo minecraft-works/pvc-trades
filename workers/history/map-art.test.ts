@@ -157,6 +157,30 @@ describe('GET /map-art/<hash>', () => {
     });
 });
 
+describe('GET /map-art/signatures', () => {
+    test('the signatures of the published pictures, in the gallery or a shown larger picture', async () => {
+        const D = 'd'.repeat(64);
+        const E = 'e'.repeat(64);
+        addToGallery({ hash: A, name: 'Signed' });
+        addToGallery({ hash: B, name: 'Hidden', pending: true });
+        addToGallery({ hash: C, name: 'Not signed yet' });
+        addToGallery({ hash: D, name: 'Not a picture' });
+        insert({ hash: E, pending: true });
+        database.rows(`INSERT INTO map_piece (key, width, height, cells, name, world, x, y, z, account, reported_at, pending)
+            VALUES (?1, 1, 1, ?2, 'Wall', 'overworld', 0, 64, 0, 'acct', ?3, 0)`, 'f'.repeat(64), JSON.stringify([[E, 0]]), NOW_MS);
+        database.rows('INSERT INTO map_piece_cell (key, hash) VALUES (?, ?)', 'f'.repeat(64), E);
+        database.rows('UPDATE map_picture SET signature = ? WHERE hash IN (?, ?, ?)', 'c2ln', A, B, E);
+        database.rows('UPDATE map_picture SET signature = \'\' WHERE hash = ?', D);
+
+        const response = await get('/map-art/signatures');
+
+        expect(await response.json()).toEqual({ v: 1, signatures: { [A]: 'c2ln', [E]: 'c2ln' } });
+        expect(response.headers.get('Cache-Control')).toContain('max-age=3600');
+        expect(await statusOf(get('/map-art/signatures', { 'If-None-Match': response.headers.get('ETag') ?? '' }))).toBe(304);
+        expect(await statusOf(get('/map-art/signatures?all'))).toBe(400);
+    });
+});
+
 test('the daily retention drops pictures nobody reported for 180 days, old pending ones and unused pictures', async () => {
     insert({ hash: A, reportedAt: NOW_MS - 181 * DAY_MS });
     insert({ hash: B, reportedAt: NOW_MS - 179 * DAY_MS });

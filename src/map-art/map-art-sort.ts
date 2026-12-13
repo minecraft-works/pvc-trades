@@ -1,14 +1,17 @@
 /**
  * The orders of the Map Art page's photos (ADR-049 section 10): newest found,
- * name, last seen, first found and size. Pure; the page keeps the choice.
+ * name, last seen, first found, size, and similar (by colour, section 14).
+ * Pure; the page keeps the choice.
  *
  * @module map-art/map-art-sort
  */
 
 import type { GalleryPicture } from './map-art-index.js';
+import type { MapSignature } from './map-art-signature.js';
+import { photoColors, similarOrder } from './map-art-similarity.js';
 
 /** How the photos are ordered */
-export type MapArtSort = 'newest' | 'name' | 'last-seen' | 'first-seen' | 'size';
+export type MapArtSort = 'newest' | 'name' | 'last-seen' | 'first-seen' | 'size' | 'similar';
 
 /** The orders, as the page offers them */
 export const MAP_ART_SORTS: readonly { readonly value: MapArtSort; readonly label: string }[] = [
@@ -17,6 +20,7 @@ export const MAP_ART_SORTS: readonly { readonly value: MapArtSort; readonly labe
     { value: 'last-seen', label: 'Last seen' },
     { value: 'first-seen', label: 'First seen' },
     { value: 'size', label: 'Size' },
+    { value: 'similar', label: 'Similar' },
 ];
 
 /** Compares two photos */
@@ -53,7 +57,7 @@ function byName(a: GalleryPicture, b: GalleryPicture): number {
     return names.compare(a.name, b.name);
 }
 
-const COMPARE: Readonly<Record<MapArtSort, Compare>> = {
+const COMPARE: Readonly<Record<Exclude<MapArtSort, 'similar'>, Compare>> = {
     'newest': (a, b) => b.first - a.first,
     'name': byName,
     'last-seen': (a, b) => lastSeen(b) - lastSeen(a),
@@ -61,13 +65,37 @@ const COMPARE: Readonly<Record<MapArtSort, Compare>> = {
     'size': (a, b) => mapCount(b) - mapCount(a),
 };
 
+/** The last Similar order, for the signatures and photos it was made of: drawing the cards again doesn't redo it */
+let lastSimilar: { readonly signatures: ReadonlyMap<string, MapSignature>; readonly key: string; readonly order: readonly GalleryPicture[] } | undefined;
+
+/**
+ * The photos in the Similar order, starting from the newest
+ * @param pictures - The pictures
+ * @param signatures - The maps' colour signatures
+ * @returns A sorted copy
+ */
+function similar(pictures: readonly GalleryPicture[], signatures: ReadonlyMap<string, MapSignature>): readonly GalleryPicture[] {
+    const newest = sortPictures(pictures, 'newest');
+    const key = newest.map(picture => picture.hash).join(',');
+    if (lastSimilar?.signatures !== signatures || lastSimilar.key !== key) {
+        lastSimilar = { signatures, key, order: similarOrder(newest, picture => photoColors(picture, signatures)) };
+    }
+    const byHash = new Map(newest.map(picture => [picture.hash, picture]));
+    return lastSimilar.order.flatMap((picture) => {
+        const current = byHash.get(picture.hash);
+        return current ? [current] : [];
+    });
+}
+
 /**
  * The photos in an order; ties go by name, then the newest sent
  * @param pictures - The pictures
  * @param sort - The order
+ * @param signatures - The maps' colour signatures, for the Similar order; without them it is the newest first
  * @returns A sorted copy
  */
-export function sortPictures(pictures: readonly GalleryPicture[], sort: MapArtSort): readonly GalleryPicture[] {
+export function sortPictures(pictures: readonly GalleryPicture[], sort: MapArtSort, signatures?: ReadonlyMap<string, MapSignature>): readonly GalleryPicture[] {
+    if (sort === 'similar') { return signatures ? similar(pictures, signatures) : sortPictures(pictures, 'newest'); }
     const compare = COMPARE[sort];
     return pictures.toSorted((a, b) => compare(a, b) || byName(a, b) || b.at - a.at || a.hash.localeCompare(b.hash));
 }
