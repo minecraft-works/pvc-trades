@@ -1,9 +1,14 @@
 /**
  * A path through items by their distances (ADR-049 section 14): from the
  * first, each time the nearest not yet visited, then shortened by 2-opt with
- * neighbour lists (a stretch is reversed only when it may start after an
- * item and end at one of that item's nearest others: as good here as trying
- * every pair, and far faster). Pure; lazy, with the Map Art page.
+ * neighbour lists. Reversing a stretch swaps its two ends' links for two new
+ * ones, and it can only gain when one new link is shorter than the old link
+ * it replaces at the same item: so a stretch is tried when it starts after
+ * an item and ends at one of that item's nearest others, or ends before an
+ * item and starts at one of its nearest others. Only the second finds
+ * anything on a nearest-neighbour path, which has already visited every
+ * item nearer than the next one. As good here as trying every pair, and far
+ * faster. Pure; lazy, with the Map Art page.
  *
  * @module map-art/map-art-seriation
  */
@@ -88,12 +93,14 @@ function nearestOf(distances: Distances, item: number, size: number): readonly n
 }
 
 /**
- * Where reversing the path from a place on shortens it
+ * Where reversing the path from a place on shortens it: the stretch's new
+ * first link, from the item before it to its last item, is one of that
+ * item's nearest
  * @param state - The path
  * @param start - The first place reversed
  * @returns The last place reversed, or -1 when no stretch from here shortens it
  */
-function shorterStretch(state: PathState, start: number): number {
+function shorterStretchFrom(state: PathState, start: number): number {
     const [before, first] = [state.path[start - 1] ?? 0, state.path[start] ?? 0];
     const current = between(state, before, first);
     for (let rank = 0; rank < state.size; rank++) {
@@ -109,18 +116,55 @@ function shorterStretch(state: PathState, start: number): number {
 }
 
 /**
+ * Where reversing the path up to a place shortens it: the stretch's new
+ * last link, from its first item to the item after it, is one of that
+ * item's nearest
+ * @param state - The path
+ * @param end - The last place reversed; an item follows it
+ * @returns The first place reversed, or -1 when no stretch up to here shortens it
+ */
+function shorterStretchTo(state: PathState, end: number): number {
+    const [last, after] = [state.path[end] ?? 0, state.path[end + 1] ?? 0];
+    const current = between(state, last, after);
+    for (let rank = 0; rank < state.size; rank++) {
+        const first = state.near[after * state.size + rank] ?? 0;
+        // The others are farther still: no stretch up to here gains
+        if (between(state, first, after) >= current) { return -1; }
+        const start = state.position[first] ?? 0;
+        const before = state.path[start - 1] ?? 0;
+        const gain = current - between(state, first, after) + between(state, before, first) - between(state, before, last);
+        if (start >= 1 && start < end && gain > EPSILON) { return start; }
+    }
+    return -1;
+}
+
+/**
+ * Reverse a stretch of the path
+ * @param state - The path; changed in place
+ * @param start - Its first place
+ * @param end - Its last place
+ */
+function reverseStretch(state: PathState, start: number, end: number): void {
+    state.path.subarray(start, end + 1).reverse();
+    for (let at = start; at <= end; at++) { state.position[state.path[at] ?? 0] = at; }
+}
+
+/**
  * Shorten a path by reversing stretches of it, keeping its start
  * @param state - The path; changed in place
  */
 function twoOpt(state: PathState): void {
     for (let pass = 0; pass < MAX_PASSES; pass++) {
         let improved = false;
-        for (let start = 1; start < state.count - 1; start++) {
-            const end = shorterStretch(state, start);
-            if (end < 0) { continue; }
-            state.path.subarray(start, end + 1).reverse();
-            for (let at = start; at <= end; at++) { state.position[state.path[at] ?? 0] = at; }
-            improved = true;
+        for (let place = 1; place < state.count - 1; place++) {
+            const end = shorterStretchFrom(state, place);
+            const start = end < 0 ? shorterStretchTo(state, place) : -1;
+            if (end >= 0) {
+                reverseStretch(state, place, end);
+            } else if (start >= 0) {
+                reverseStretch(state, start, place);
+            }
+            improved ||= end >= 0 || start >= 0;
         }
         if (!improved) { return; }
     }
