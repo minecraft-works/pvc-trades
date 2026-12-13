@@ -20,9 +20,10 @@ import * as v from 'valibot';
 
 import { type ReportedShop, ReportedShopSchema } from '../../src/contracts/reported-shops.js';
 import { isAccountId } from '../../src/contracts/sync-tokens.js';
+import { error } from '../shared/http.js';
 import type { KvStore } from '../shops/kv-store.js';
 import { addReportedShop, type StoredReportedShop, writeReportedShops } from '../shops/reported-shops.js';
-import { emptyResponse, errorResponse, jsonResponse, readJson } from './http.js';
+import { emptyResponse, jsonResponse, readJson } from './http.js';
 import type { DurableObjectState, DurableObjectStorage } from './runtime.js';
 
 /** The name of the one object */
@@ -131,10 +132,10 @@ export class ShopReports {
      */
     async fetch(request: Request): Promise<Response> {
         const { pathname } = new URL(request.url);
-        if (request.method !== 'POST' || pathname !== '/report') { return errorResponse(404, 'not-found'); }
+        if (request.method !== 'POST' || pathname !== '/report') { return error(404, 'not-found'); }
         const body = await readJson(request);
         const report = v.safeParse(ReportRequestSchema, body?.value);
-        if (!report.success) { return errorResponse(400, 'invalid'); }
+        if (!report.success) { return error(400, 'invalid'); }
         const now = Date.now();
         const { by, shop } = report.output;
         const promoted = this.#promoteTrusted(now);

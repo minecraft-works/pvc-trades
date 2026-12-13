@@ -40,7 +40,7 @@ function call(path: string, init: RequestInit = {}, environment: Env = stub.env)
 async function token(kind: 'web' | 'mod' = 'web', trusted = false): Promise<string> {
     const response = await stub.fetch('/accounts', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ kind, name: 'Device' }) });
     const { token: value } = await response.json() as { token: string };
-    if (trusted) { stub.env.TRUSTED_SHOP_REPORTERS = value.split('.', 1)[0]; }
+    if (trusted) { stub.env.TRUSTED_SHOP_REPORTERS = value.split('.', 1)[0] ?? ''; }
     return value;
 }
 
