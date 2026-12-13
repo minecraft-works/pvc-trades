@@ -13,7 +13,7 @@
 import { CONTEXT_MENU } from './constants.js';
 import { formatName } from './formatting.js';
 import type { Item, ShulkerItem, Trade } from './types.js';
-import { getItemName, isFilledShulker, parseShulkerContents } from './valuation/item-identity.js';
+import { getItemName, isFilledShulker, parseShulkerContents } from './valuation/item-names.js';
 
 const WIKI_SEARCH_URL = 'https://minecraft.wiki/w/Special:Search';
 
