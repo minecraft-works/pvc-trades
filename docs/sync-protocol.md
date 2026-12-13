@@ -138,8 +138,8 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
     keys of `order`, in that order (a flip's or chain's steps); then the
     other open stops in the shortest order from the last of those, or from
     the player: nearest neighbour from that start (the earlier cart entry wins
-    a tie) improved by 2-opt on the open path (a swap must save more than
-    0.001), distances the 2D distance of x and z with nether coordinates × 8
+    a tie) improved by 2-opt on the open path that keeps the first stop (a
+    swap must save more than 0.001), distances the 2D distance of x and z with nether coordinates × 8
     (`src/routing/route-optimizer.ts`). Plan again when the player has moved
     more than 10 blocks on x or z since the last plan, changes world, or the
     cart, progress or route changes.

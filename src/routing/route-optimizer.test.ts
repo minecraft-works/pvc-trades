@@ -231,6 +231,14 @@ describe('twoOptOptimize', () => {
 });
 
 describe('computeOptimalOrder', () => {
+    test('starts with the nearest stop, even where a shorter route would start elsewhere', () => {
+        // Visiting the stop 20 blocks away later makes the whole route shorter, but a
+        // player standing near it must not be sent 117 blocks away first (ADR-050)
+        const points: RoutePoint[] = [[-20, 0], [-10, 50], [-100, 60], [60, -100]].map(([x = 0, z = 0]) => ({ x, z, world: 'overworld' }));
+
+        expect(computeOptimalOrder(points, { x: 0, z: 0, world: 'overworld' })).toEqual([0, 1, 2, 3]);
+    });
+
     test('returns empty array for empty points', () => {
         const order = computeOptimalOrder([]);
         expect(order).toEqual([]);
