@@ -96,6 +96,53 @@ export interface VirtualList<T> {
 /** Rows before the list inside its grid: the column header row */
 const HEADER_ROWS = 1;
 
+/** Half-open index range [start, end) of rows */
+interface RowRange {
+    readonly start: number;
+    readonly end: number;
+}
+
+/**
+ * Bring the rendered rows from one range to another, keeping the rows that are in both
+ * @param container - The list's container, holding the rows of `from`
+ * @param move - The ranges, and how to create the rows of a range
+ * @param move.from - Rows rendered now
+ * @param move.to - Rows to show
+ * @param move.renderRows - Creates the rows of a range
+ */
+function moveRows(container: HTMLElement, move: { from: RowRange; to: RowRange; renderRows: (start: number, end: number) => HTMLElement[] }): void {
+    const { from, to: { start, end }, renderRows } = move;
+    if (start >= from.end || end <= from.start) {
+        container.replaceChildren(...renderRows(start, end));
+        return;
+    }
+    for (let index = from.start; index < start; index++) { container.firstElementChild?.remove(); }
+    for (let index = end; index < from.end; index++) { container.lastElementChild?.remove(); }
+    container.prepend(...renderRows(start, Math.min(from.start, end)));
+    container.append(...renderRows(Math.max(from.end, start), end));
+}
+
+/**
+ * Measure the first row's natural height and fix every row to it, in whole
+ * device pixels, with the list starting on one
+ * @param container - The list's container
+ * @returns The row height in CSS px; undefined (and nothing fixed) without a measurable row
+ */
+function fixRowHeight(container: HTMLElement): number | undefined {
+    const row = container.firstElementChild;
+    if (!(row instanceof HTMLElement)) { return undefined; }
+    const scale = globalThis.devicePixelRatio;
+    container.style.removeProperty(ROW_HEIGHT_PROPERTY);
+    container.style.removeProperty('top');
+    const natural = row.getBoundingClientRect().height;
+    if (natural <= 0) { return undefined; }
+    const rowHeight = snapToDevicePixels(natural, scale);
+    container.style.setProperty(ROW_HEIGHT_PROPERTY, `${String(rowHeight)}px`);
+    const documentTop = container.getBoundingClientRect().top + globalThis.scrollY;
+    container.style.setProperty('top', `${String(alignToDevicePixels(documentTop, scale))}px`);
+    return rowHeight;
+}
+
 /**
  * Render a long list into `container`, which scrolls with the window.
  * When the container sits in an ARIA grid, the grid gets `aria-rowcount` and
@@ -113,18 +160,7 @@ export function createVirtualList<T>(container: HTMLElement, renderItem: (item: 
     const grid = container.closest('[role="grid"]');
 
     function measureRowHeight(): void {
-        const row = container.firstElementChild;
-        if (!(row instanceof HTMLElement)) { return; }
-        const scale = globalThis.devicePixelRatio;
-        // The natural height, fixed to whole device pixels, with the list starting on one
-        container.style.removeProperty(ROW_HEIGHT_PROPERTY);
-        container.style.removeProperty('top');
-        const natural = row.getBoundingClientRect().height;
-        if (natural <= 0) { return; }
-        rowHeight = snapToDevicePixels(natural, scale);
-        container.style.setProperty(ROW_HEIGHT_PROPERTY, `${String(rowHeight)}px`);
-        const documentTop = container.getBoundingClientRect().top + globalThis.scrollY;
-        container.style.setProperty('top', `${String(alignToDevicePixels(documentTop, scale))}px`);
+        rowHeight = fixRowHeight(container) ?? rowHeight;
     }
 
     function currentRange(): { start: number; end: number } {
@@ -155,14 +191,10 @@ export function createVirtualList<T>(container: HTMLElement, renderItem: (item: 
      */
     function apply(range: { start: number; end: number }, reset: boolean): void {
         const { start, end } = range;
-        const overlaps = !reset && start < rendered.end && end > rendered.start;
-        if (overlaps) {
-            for (let index = rendered.start; index < start; index++) { container.firstElementChild?.remove(); }
-            for (let index = end; index < rendered.end; index++) { container.lastElementChild?.remove(); }
-            container.prepend(...renderRows(start, Math.min(rendered.start, end)));
-            container.append(...renderRows(Math.max(rendered.end, start), end));
-        } else {
+        if (reset) {
             container.replaceChildren(...renderRows(start, end));
+        } else {
+            moveRows(container, { from: rendered, to: range, renderRows });
         }
         rendered = { start, end };
         container.style.paddingTop = `${String(start * rowHeight)}px`;
@@ -203,10 +235,7 @@ export function createVirtualList<T>(container: HTMLElement, renderItem: (item: 
             if (frame !== undefined) { cancelAnimationFrame(frame); }
             container.replaceChildren();
             grid?.removeAttribute('aria-rowcount');
-            container.style.removeProperty('padding-top');
-            container.style.removeProperty('padding-bottom');
-            container.style.removeProperty(ROW_HEIGHT_PROPERTY);
-            container.style.removeProperty('top');
+            for (const property of ['padding-top', 'padding-bottom', ROW_HEIGHT_PROPERTY, 'top']) { container.style.removeProperty(property); }
         },
     };
 }

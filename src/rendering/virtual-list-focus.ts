@@ -56,6 +56,59 @@ async function nextRender(): Promise<void> {
 }
 
 /**
+ * The row at an index, if it is rendered
+ * @param container - The list's container
+ * @param index - Index in the list
+ * @returns The row, or undefined
+ */
+function exactRow(container: HTMLElement, index: number): HTMLElement | undefined {
+    return container.querySelector<HTMLElement>(`:scope > [aria-rowindex="${String(index + HEADER_ROWS + 1)}"]`) ?? undefined;
+}
+
+/**
+ * The row at an index, or the nearest rendered one
+ * @param container - The list's container
+ * @param index - Index in the list
+ * @returns The row, or undefined when no row is rendered
+ */
+function rowAt(container: HTMLElement, index: number): HTMLElement | undefined {
+    const first = container.firstElementChild;
+    const last = container.lastElementChild;
+    const edge = index < (indexOfRow(first ?? undefined) ?? 0) ? first : last;
+    return exactRow(container, index) ?? (edge instanceof HTMLElement ? edge : undefined);
+}
+
+/**
+ * Put a row, and the controls in it, in the tab order or take them out
+ * @param row - A row
+ * @param tabbable - Whether it is the tab stop
+ */
+function setTabbable(row: HTMLElement, tabbable: boolean): void {
+    row.tabIndex = tabbable ? 0 : -1;
+    for (const control of row.querySelectorAll<HTMLElement>(ROW_CONTROLS)) { control.tabIndex = row.tabIndex; }
+}
+
+/**
+ * Focus the row some steps away, scrolling it into the rendered rows first
+ * @param container - The list's container
+ * @param from - Index of the focused row
+ * @param step - Rows to move; infinite to the first or the last row
+ */
+async function jump(container: HTMLElement, from: number, step: number): Promise<void> {
+    const count = Number(container.closest('[role="grid"]')?.getAttribute('aria-rowcount')) - HEADER_ROWS;
+    const target = Math.min(count - 1, Math.max(0, from + step));
+    if (target === from) { return; }
+    if (!exactRow(container, target)) {
+        const rowHeight = Number.parseFloat(container.style.getPropertyValue('--row-height'));
+        // The padding stands in for the rows above the rendered ones, so row n is n rows below the container's top
+        const top = container.getBoundingClientRect().top + globalThis.scrollY + target * rowHeight;
+        globalThis.scrollTo(0, top - globalThis.innerHeight / 2);
+        await nextRender();
+    }
+    exactRow(container, target)?.focus();
+}
+
+/**
  * Manage the focus of the rows in `container`
  * @param container - The element the virtual list renders its rows into
  * @returns Function that stops the management
@@ -66,27 +119,6 @@ export function manageRowFocus(container: HTMLElement): () => void {
     let focused: { row: Element; index: number } | undefined;
     const prepared = new WeakSet<Element>();
 
-    function exactRow(index: number): HTMLElement | undefined {
-        return container.querySelector<HTMLElement>(`:scope > [aria-rowindex="${String(index + HEADER_ROWS + 1)}"]`) ?? undefined;
-    }
-
-    /**
-     * The row at an index, or the nearest rendered one
-     * @param index - Index in the list
-     * @returns The row, or undefined when no row is rendered
-     */
-    function rowAt(index: number): HTMLElement | undefined {
-        const first = container.firstElementChild;
-        const last = container.lastElementChild;
-        const edge = index < (indexOfRow(first ?? undefined) ?? 0) ? first : last;
-        return exactRow(index) ?? (edge instanceof HTMLElement ? edge : undefined);
-    }
-
-    function setTabbable(row: HTMLElement, tabbable: boolean): void {
-        row.tabIndex = tabbable ? 0 : -1;
-        for (const control of row.querySelectorAll<HTMLElement>(ROW_CONTROLS)) { control.tabIndex = row.tabIndex; }
-    }
-
     /** New rows leave the tab order; the tab stop is the row of `tabStopIndex`, or an edge row while that is not rendered */
     function syncTabStop(): void {
         for (const row of container.children) {
@@ -95,7 +127,7 @@ export function manageRowFocus(container: HTMLElement): () => void {
                 setTabbable(row, false);
             }
         }
-        const next = rowAt(tabStopIndex);
+        const next = rowAt(container, tabStopIndex);
         if (next === tabStop) { return; }
         if (tabStop?.isConnected === true) { setTabbable(tabStop, false); }
         tabStop = next;
@@ -105,23 +137,9 @@ export function manageRowFocus(container: HTMLElement): () => void {
     /** The focused row was removed: keep the focus in the list, on the same index or the nearest row, without scrolling */
     function restoreFocus(): void {
         if (focused && !focused.row.isConnected && !container.contains(document.activeElement)) {
-            rowAt(focused.index)?.focus({ preventScroll: true });
+            rowAt(container, focused.index)?.focus({ preventScroll: true });
         }
         syncTabStop();
-    }
-
-    async function jump(from: number, step: number): Promise<void> {
-        const count = Number(container.closest('[role="grid"]')?.getAttribute('aria-rowcount')) - HEADER_ROWS;
-        const target = Math.min(count - 1, Math.max(0, from + step));
-        if (target === from) { return; }
-        if (!exactRow(target)) {
-            const rowHeight = Number.parseFloat(container.style.getPropertyValue('--row-height'));
-            // The padding stands in for the rows above the rendered ones, so row n is n rows below the container's top
-            const top = container.getBoundingClientRect().top + globalThis.scrollY + target * rowHeight;
-            globalThis.scrollTo(0, top - globalThis.innerHeight / 2);
-            await nextRender();
-        }
-        exactRow(target)?.focus();
     }
 
     /**
@@ -150,7 +168,7 @@ export function manageRowFocus(container: HTMLElement): () => void {
         const plain = !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
         if (step === undefined || index === undefined || !plain || !(event.target instanceof HTMLElement && event.target.hasAttribute('aria-rowindex'))) { return; }
         event.preventDefault();
-        void jump(index, step);
+        void jump(container, index, step);
     };
     const observer = new MutationObserver(restoreFocus);
 

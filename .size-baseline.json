@@ -7,9 +7,6 @@
     "src/data-loader/shop-processor.ts": {
       "createShopProcessor": 91
     },
-    "src/favorites/favorites-list-input.ts": {
-      "createFavoritesListInput": 90
-    },
     "src/map/outside-gestures.ts": {
       "setupOutsideGestures": 80
     },
@@ -30,15 +27,6 @@
     },
     "src/navigation/nav-player-poll.ts": {
       "createNavPlayerPoll": 98
-    },
-    "src/rendering/trade-renderer.ts": {
-      "createTradeRendererHandler": 141
-    },
-    "src/rendering/virtual-list-focus.ts": {
-      "manageRowFocus": 86
-    },
-    "src/rendering/virtual-list.ts": {
-      "createVirtualList": 86
     },
     "src/search/search-sort.ts": {
       "createSearchSortHandler": 172
