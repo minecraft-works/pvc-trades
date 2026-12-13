@@ -73,6 +73,11 @@ Then('the give field should contain {string}', async ({ page }, expected: string
     await expect(page.locator('#searchGive')).toHaveValue(expected);
 });
 
+// The menu's code loads on demand: until it is in, no list opens and keys act as for a closed menu
+Then('the {word} field\'s suggestions should be open', async ({ page }, field: string) => {
+    await expect(page.locator(field === 'give' ? '#searchGive' : '#searchWant')).toHaveAttribute('aria-expanded', 'true');
+});
+
 Then('the want field should be focused', async ({ page }) => {
     await expect(page.locator('#searchWant')).toBeFocused();
 });

@@ -105,6 +105,7 @@ Feature: Trade row context menu
   @context-menu
   Scenario: No sell search for an item no shop takes as payment
     When I search for "Blaze rod" in the want field
+    And the want field's suggestions should be open
     And I press "Escape"
     And I right-click the first trade
     Then the context menu should not offer to sell "Blaze rod"
