@@ -50,8 +50,8 @@ computes each trade's key, builds the valuation and every trade's deviation.
 `src/data-loader/shop-processor.ts` starts the worker when the data loader is
 created (its script loads while the shop data downloads) and keeps it for the
 refreshes. The worker receives the page's config, core blocks, block
-conversions and mapping rules in a `settings` message, since its stores are its
-own: once, and again only when one of them is replaced (compared by identity).
+conversions and mapping rules in a `settings` message (the pipeline reads no
+store, it is given them): once, and again only when one of them is replaced (compared by identity).
 It keeps the latest and uses them for the requests that follow; messages arrive
 in the order they were sent, so a request never runs on older settings.
 
@@ -147,8 +147,12 @@ initial bundle.
 - Shop data processing no longer blocks input or painting, on load or refresh.
 - One more bundle to precache and a message protocol to keep in sync; the
   protocol types live in one module and both sides import them.
-- The worker has its own copies of the stores; anything the pipeline reads
-  from the page must be sent in the settings message (`PipelineSettings`).
+- The pipeline reads no store (since 2026-12): it is given `PipelineSettings`
+  (the valuation settings of `valuation/valuation-settings.ts` and the mapping
+  rules), which the page builds from its stores and sends in the settings
+  message; the worker keeps them and gives its item identity helpers the same
+  block conversions (`valuation/block-conversion-table.ts`). Anything new the
+  pipeline needs from the page goes in `PipelineSettings` too.
 - The first search/render and the dashboard are the next main-thread costs on
   load (not part of this decision).
 - Tests: `src/data-loader/shop-pipeline.test.ts` and
