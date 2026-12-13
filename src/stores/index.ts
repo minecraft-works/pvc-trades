@@ -12,6 +12,5 @@ export { navigationStore } from './navigation-store.js';
 export { searchScopeStore } from './search-scope-store.js';
 
 // Configuration stores
-export { blockConversionsStore, loadFixedRatios } from './block-conversions-store.js';
-export { getConfig, loadConfig } from './config-store.js';
-export { coreBlocksStore, loadBaseItems } from './core-blocks-store.js';
+export { blockConversionsStore } from './block-conversions-store.js';
+export { getConfig } from './config-store.js';

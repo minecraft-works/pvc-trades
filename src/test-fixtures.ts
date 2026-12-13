@@ -10,7 +10,9 @@
 import { beforeAll, vi } from 'vitest';
 
 import type { PipelineSettings } from './data-loader/shop-worker-protocol.js';
-import { loadBaseItems, loadConfig, loadFixedRatios } from './stores/index.js';
+import { blockConversionsStore } from './stores/block-conversions-store.js';
+import { configStore } from './stores/config-store.js';
+import { coreBlocksStore } from './stores/core-blocks-store.js';
 import type { AppConfig, BlockConversions, Item, Recipe, Trade } from './types.js';
 import { DEFAULT_CONFIG } from './types.js';
 
@@ -164,8 +166,8 @@ export function setupTestStores(): void {
 
     // Load the data before tests run
     beforeAll(async () => {
-        await loadFixedRatios();
-        await loadBaseItems();
-        await loadConfig();
+        await blockConversionsStore.load();
+        await coreBlocksStore.load();
+        await configStore.load();
     });
 }
