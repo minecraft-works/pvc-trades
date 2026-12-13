@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { processTrade } from '../library.js';
-import { setupTestStores } from '../test-fixtures.js';
+import { setupTestStores, TEST_SETTINGS } from '../test-fixtures.js';
 import type { Trade } from '../types.js';
 import { buildValuation } from './valuation.js';
 
@@ -36,7 +36,7 @@ const market = (): Trade[] => [
 
 describe('buildValuation', () => {
     test('values a currency at its exchange rate, its block at nine times that, and emeralds at one', () => {
-        const valuation = buildValuation(market());
+        const valuation = buildValuation(market(), TEST_SETTINGS);
         expect(valuation.currencies.quote('Diamond', 'Emerald')).toMatchObject({ buy: 16, sell: 9, mid: 12 });
         expect(valuation.getValue('Diamond')).toBe(12);
         expect(valuation.getValue('Diamond block')).toBe(108);
@@ -44,7 +44,7 @@ describe('buildValuation', () => {
     });
 
     test('values goods in emeralds through the currency they are sold for', () => {
-        const valuation = buildValuation(market());
+        const valuation = buildValuation(market(), TEST_SETTINGS);
         expect(valuation.pairPrices.get('sand|diamond')?.map(entry => entry.price)).toEqual([1 / 64, 1 / 64, 1 / 64, 1 / 64]);
         expect(valuation.getValue('Sand')).toBeCloseTo(12 / 64);
         expect(valuation.getValue('Cobblestone')).toBeUndefined();
@@ -55,19 +55,19 @@ describe('buildValuation', () => {
             ...atShops(3, () => offer([1, 'DIAMOND'], [2, 'EMERALD'], 0)),
             ...atShops(3, () => ({ ...offer([1, 'DIAMOND'], [3, 'EMERALD']), chestFull: true })),
         ];
-        const valuation = buildValuation([...market(), ...unusable]);
+        const valuation = buildValuation([...market(), ...unusable], TEST_SETTINGS);
         expect(valuation.getValue('Diamond')).toBe(12);
         expect(valuation.pairPrices.get('diamond|emerald')?.map(entry => entry.price)).toEqual([16, 16, 16]);
     });
 
     test('compares prices across currencies only at a tight exchange rate (ADR-037)', () => {
-        expect(buildValuation(market()).tightRates.has('diamond')).toBe(false);
+        expect(buildValuation(market(), TEST_SETTINGS).tightRates.has('diamond')).toBe(false);
 
         const tight = buildValuation([
             ...atShops(3, () => offer([1, 'DIAMOND'], [10, 'EMERALD'])),
             ...atShops(3, () => offer([9, 'EMERALD'], [1, 'DIAMOND'])),
             ...atShops(4, () => offer([64, 'SAND'], [1, 'DIAMOND'])),
-        ]);
+        ], TEST_SETTINGS);
         expect(tight.tightRates.get('diamond')).toBeCloseTo(Math.sqrt(90));
         expect(tight.marketReferences.has('sand|diamond')).toBe(true);
         expect(tight.yardsticks.get('sand')).toMatchObject({ currency: 'diamond', trusted: true });
@@ -75,7 +75,7 @@ describe('buildValuation', () => {
     });
 
     test('knows no prices without trades', () => {
-        const valuation = buildValuation([]);
+        const valuation = buildValuation([], TEST_SETTINGS);
         expect(valuation.pairPrices.size).toBe(0);
         expect(valuation.getValue('Diamond')).toBeUndefined();
         expect(valuation.getValue('Emerald')).toBe(1);

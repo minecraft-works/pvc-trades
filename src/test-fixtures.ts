@@ -9,7 +9,10 @@
 
 import { beforeAll, vi } from 'vitest';
 
-import { loadBaseItems, loadConfig, loadFixedRatios } from './stores/index.js';
+import type { PipelineSettings } from './data-loader/shop-worker-protocol.js';
+import { blockConversionsStore } from './stores/block-conversions-store.js';
+import { configStore } from './stores/config-store.js';
+import { coreBlocksStore } from './stores/core-blocks-store.js';
 import type { AppConfig, BlockConversions, Item, Recipe, Trade } from './types.js';
 import { DEFAULT_CONFIG } from './types.js';
 
@@ -120,6 +123,17 @@ const TEST_CONFIG: Readonly<AppConfig> = {
 };
 
 /**
+ * The settings of the pipeline and the valuation in tests: the same config,
+ * core blocks and block conversions that {@link setupTestStores} loads, and no mapping rules
+ */
+export const TEST_SETTINGS: PipelineSettings = {
+    config: TEST_CONFIG,
+    coreBlocks: TEST_CORE_BLOCKS,
+    blockConversions: TEST_BLOCK_CONVERSIONS,
+    rules: []
+};
+
+/**
  * Register `beforeAll` hooks that stub `fetch` with the test block conversions,
  * core blocks and config, then load them into the stores.
  * Call at the top level of a test file.
@@ -152,8 +166,8 @@ export function setupTestStores(): void {
 
     // Load the data before tests run
     beforeAll(async () => {
-        await loadFixedRatios();
-        await loadBaseItems();
-        await loadConfig();
+        await blockConversionsStore.load();
+        await coreBlocksStore.load();
+        await configStore.load();
     });
 }

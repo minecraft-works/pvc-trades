@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { HISTORY_SNAPSHOT } from '../../src/constants.js';
 import { processShopPayload } from '../../src/data-loader/shop-pipeline.js';
 import { processTrade } from '../../src/library.js';
-import { setupTestStores } from '../../src/test-fixtures.js';
+import { setupTestStores, TEST_SETTINGS } from '../../src/test-fixtures.js';
 import type { Trade } from '../../src/types.js';
 import { createD1Stub, type D1Stub } from '../../tests/helpers/d1-stub.js';
 import type { D1Client } from './d1-client.js';
@@ -219,7 +219,7 @@ describe('recordTrades', () => {
             { resultItem: { type: 'ELYTRA', name: '', amount: 1 }, item1: { type: 'DIAMOND', name: '', amount: 9 }, stock: 0 },
             { resultItem: { type: 'DIAMOND_SWORD', name: '', amount: 1, enchant: { sharpness: 5 } }, item1: { type: 'EMERALD', name: '', amount: 30 }, item2: { type: 'DIAMOND', name: '', amount: 1 }, stock: 1 },
         ] }] });
-        const processed = processShopPayload(payload, []);
+        const processed = processShopPayload(payload, TEST_SETTINGS);
         if (processed.kind !== 'processed') { throw new Error('invalid test payload'); }
         const { trades: pipelineTrades, keys } = processed.data;
 

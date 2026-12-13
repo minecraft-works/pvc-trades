@@ -61,6 +61,8 @@ const PURE_PATHS = [
     `^src/(${PURE_FOLDERS.join('|')})/`,
     ...Object.keys(MIXED_FOLDERS).map(mixedPure)
 ];
+// The shop data pipeline (ADR-032): what the shop data worker runs, and the scripts too
+const PIPELINE_PATH = '^src/data-loader/(shop-pipeline|shop-worker-protocol|shop-data-schema|shop-data\\.worker)\\.ts$';
 
 /**
  * A feature folder's UI is private: other code imports it statically only through its entry modules,
@@ -130,16 +132,14 @@ module.exports = {
             from: { path: '^workers/' },
             to: { path: '^src/stores/', reachable: true }
         },
-        // The history snapshot and price scripts run the valuation in Node with the config stores only
+        // The scripts run the pipeline and the valuation in Node with settings read from public/
+        // (scripts/pipeline/pipeline-settings.ts): no stores, not even through another module
         {
-            name: 'scripts-config-stores-only',
-            comment: 'scripts/ may only import the config stores, directly (not the stores barrel)',
+            name: 'scripts-no-stores',
+            comment: 'scripts/ must not reach src/stores/, directly or through another module (tests may set them up)',
             severity: 'error',
-            from: { path: '^scripts/' },
-            to: {
-                path: '^src/stores/',
-                pathNot: '^src/stores/(config|core-blocks|block-conversions)-store\\.ts$'
-            }
+            from: { path: '^scripts/', pathNot: '\\.test\\.ts$' },
+            to: { path: '^src/stores/', reachable: true }
         },
         // The newer feature folders are reached through their lazy entries (ADR-021)
         ...featureBoundary('map-art', {
@@ -160,16 +160,15 @@ module.exports = {
             from: { path: '^src/stores/' },
             to: { path: '^src/(dialogs|favorites|rendering|cart)/' }
         },
-        // Valuation runs in Node too (scripts/history-snapshot.ts): only the config stores, imported directly
+        // Pure code and the shop data pipeline run in the shop data worker, Node scripts and Workers:
+        // they are given their settings (src/valuation/valuation-settings.ts) and never read a store
         {
-            name: 'valuation-no-ui-stores',
-            comment: 'src/valuation/ may only import the config stores, directly (not the stores barrel)',
+            name: 'pure-no-stores',
+            comment: 'Pure modules (library.ts, valuation, routing, the pure files of the mixed folders) and the shop '
+                + 'data pipeline must not reach src/stores/: they take their settings as a parameter',
             severity: 'error',
-            from: { path: '^src/valuation/', pathNot: '\\.test\\.ts$' },
-            to: {
-                path: '^src/stores/',
-                pathNot: '^src/stores/(config|core-blocks|block-conversions)-store\\.ts$'
-            }
+            from: { path: [...PURE_PATHS, PIPELINE_PATH], pathNot: '\\.test\\.ts$' },
+            to: { path: '^src/stores/', reachable: true }
         },
         // Telemetry code must not be able to reach names, queries or the URL state
         {

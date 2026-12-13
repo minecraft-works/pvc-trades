@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { processTrade } from '../library.js';
-import { setupTestStores } from '../test-fixtures.js';
+import { setupTestStores, TEST_SETTINGS } from '../test-fixtures.js';
 import type { PairPrices, Trade } from '../types.js';
 import { buildValuation } from './valuation.js';
 import { assembleValuation, buildRates, restoreValuation, toPriceTables } from './valuation-model.js';
@@ -39,9 +39,9 @@ const trades = (): Trade[] => [
 
 describe('restoreValuation', () => {
     test('gives the page the same prices as the shop data worker, from the tables it posted', () => {
-        const built = buildValuation(trades());
+        const built = buildValuation(trades(), TEST_SETTINGS);
         // Posting between threads copies the tables the way structuredClone does, and refuses functions
-        const restored = restoreValuation(structuredClone(toPriceTables(built)));
+        const restored = restoreValuation(structuredClone(toPriceTables(built)), TEST_SETTINGS);
 
         for (const item of ['Diamond', 'Diamond block', 'Netherite ingot', 'Sand', 'Glass', 'Emerald', 'Dirt']) {
             expect(restored.getValue(item), item).toBe(built.getValue(item));
@@ -54,14 +54,14 @@ describe('restoreValuation', () => {
 
 describe('buildRates', () => {
     test('anchors every currency that trades into emeralds at its mid rate, by lowercase name', () => {
-        const { anchors, currencies } = buildRates(buildValuation(trades()).pairPrices);
+        const { anchors, currencies } = buildRates(buildValuation(trades(), TEST_SETTINGS).pairPrices, TEST_SETTINGS);
         expect(currencies.currencies).toEqual(expect.arrayContaining(['Diamond', 'Netherite ingot']));
         expect(anchors.get('diamond')).toBeCloseTo(Math.sqrt(90));
         expect(anchors.get('netherite ingot')).toBeCloseTo(Math.sqrt(90) * 18);
     });
 
     test('anchors nothing without pair prices', () => {
-        const { anchors, currencies } = buildRates(new Map() as PairPrices);
+        const { anchors, currencies } = buildRates(new Map() as PairPrices, TEST_SETTINGS);
         expect(currencies.currencies).toEqual([]);
         expect(anchors.size).toBe(0);
     });
@@ -69,8 +69,8 @@ describe('buildRates', () => {
 
 describe('assembleValuation', () => {
     test('values a currency and its blocks by the rates, and other goods by their trusted trade values', () => {
-        const tables = toPriceTables(buildValuation(trades()));
-        const valuation = assembleValuation(tables, buildRates(tables.pairPrices));
+        const tables = toPriceTables(buildValuation(trades(), TEST_SETTINGS));
+        const valuation = assembleValuation(tables, buildRates(tables.pairPrices, TEST_SETTINGS), TEST_SETTINGS);
 
         expect(valuation.getValue('Diamond')).toBeCloseTo(Math.sqrt(90));
         expect(valuation.getValue('Diamond block')).toBeCloseTo(9 * Math.sqrt(90));

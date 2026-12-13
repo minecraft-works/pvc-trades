@@ -12,6 +12,7 @@ import { createCurrencyTest } from '../bulk/bulk-rates.js';
 import { findBulkVariants } from '../bulk/bulk-variants.js';
 import { showToast } from '../rendering/toast.js';
 import type { SearchSide } from '../search/scope.js';
+import { getValuationSettings } from '../stores/valuation-settings.js';
 import { getCoreCurrencies } from '../valuation/currency-graph.js';
 import type { App } from './app.js';
 import { openCartDialog } from './cart-setup.js';
@@ -39,8 +40,8 @@ export async function createAppBulkDialog(app: App): Promise<AppBulkDialog> {
         getTrades: () => app.dataLoader.getAllTrades(),
         getRates: () => getRestoredValuation(app.dataLoader.getPriceTables()),
         // The core currencies are read with the first shop data, before a field has results
-        isCurrency: createCurrencyTest(getCoreCurrencies()),
-        coreCurrencies: getCoreCurrencies(),
+        isCurrency: createCurrencyTest(getCoreCurrencies(getValuationSettings())),
+        coreCurrencies: getCoreCurrencies(getValuationSettings()),
         showRoute: () => {
             openCartDialog(app, false);
             switchTab(app, 'navigate');

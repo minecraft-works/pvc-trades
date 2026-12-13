@@ -1,14 +1,15 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { processTrade } from '../library.js';
-import { blockConversionsStore, coreBlocksStore } from '../stores/index.js';
-import type { Trade } from '../types.js';
+import { DEFAULT_CONFIG, type Trade } from '../types.js';
+import { setBlockConversionTable } from './block-conversion-table.js';
 import { type CurrencyGraph, getCoreCurrencies, type Quote } from './currency-graph.js';
 import {
     calculateEquivalents, describeAnswer, describeEquivalent, describeRateSource, type Equivalents,
     formatEquivalent, listRateCurrencies, pickSource, type RateQuestion,
 } from './rate-calculator.js';
 import { buildValuation } from './valuation.js';
+import type { ValuationSettings } from './valuation-settings.js';
 
 let shopCount = 0;
 
@@ -61,21 +62,27 @@ let graph: CurrencyGraph;
  * @returns Core and other rows
  */
 function read(question: RateQuestion): { readonly core: readonly (readonly [string, string, boolean])[]; readonly other: readonly (readonly [string, string, boolean])[] } {
-    const lists = { currencies: listRateCurrencies(graph, CORE_BLOCKS), core: getCoreCurrencies() };
+    const lists = { currencies: listRateCurrencies(graph, CORE_BLOCKS), core: getCoreCurrencies(SETTINGS) };
     const rows: Equivalents = calculateEquivalents(graph, question, lists);
     const shown = (group: Equivalents['core']): (readonly [string, string, boolean])[] =>
         group.map(row => [row.currency, formatEquivalent(row.value, question.amount).text, row.estimate] as const);
     return { core: shown(rows.core), other: shown(rows.other) };
 }
 
-beforeAll(() => {
-    blockConversionsStore.set({
+const SETTINGS: ValuationSettings = {
+    config: DEFAULT_CONFIG,
+    coreBlocks: CORE_BLOCKS,
+    blockConversions: {
         'netherite block': { base: 'netherite ingot', multiplier: 9 },
         'diamond block': { base: 'diamond', multiplier: 9 },
         'emerald block': { base: 'emerald', multiplier: 9 },
-    });
-    coreBlocksStore.set(CORE_BLOCKS);
-    graph = buildValuation(market()).currencies;
+    },
+};
+
+beforeAll(() => {
+    // The item identity and the rate presentation read the thread's table
+    setBlockConversionTable(SETTINGS.blockConversions);
+    graph = buildValuation(market(), SETTINGS).currencies;
 });
 
 describe('rate calculator', () => {
@@ -163,7 +170,7 @@ describe('rate calculator', () => {
     });
 
     test('puts the answer in words for screen readers', () => {
-        const lists = { currencies: listRateCurrencies(graph, CORE_BLOCKS), core: getCoreCurrencies() };
+        const lists = { currencies: listRateCurrencies(graph, CORE_BLOCKS), core: getCoreCurrencies(SETTINGS) };
         const diamond: RateQuestion = { source: 'Diamond', amount: 1, side: 'buy' };
         expect(describeAnswer(diamond, calculateEquivalents(graph, diamond, lists).core))
             .toBe('Buying: 1 Diamond is worth 1 Netherite ingot for every 72 Diamond, 1 Diamond block for every 9 Diamond');
