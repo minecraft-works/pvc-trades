@@ -25,7 +25,6 @@
   "workers/history/trends.ts",
   "workers/sync/http.ts",
   "workers/sync/pairing-directory.ts",
-  "workers/sync/pairing-store.ts",
   "workers/sync/runtime.ts",
   "workers/sync/session.ts",
   "workers/sync/shop-reports.ts",
