@@ -41,6 +41,7 @@ export class PairingDirectory {
     /**
      * Handle a request from the Worker
      * @param request - `POST /create` `{ accountId }` → `{ code, expiresAt }`, or `POST /claim` `{ code }` → `{ accountId }`
+     * (429 while the wrong claims of all callers are past their budget)
      * @returns Response
      */
     async fetch(request: Request): Promise<Response> {
@@ -57,8 +58,10 @@ export class PairingDirectory {
         }
         if (pathname === '/claim') {
             const code = normalizePairingCode(stringField(body, 'code') ?? '');
-            const accountId = code === undefined ? undefined : this.#store.claim(await sha256Hex(code));
-            return accountId === undefined ? errorResponse(404, 'unknown-code') : jsonResponse(200, { accountId });
+            if (code === undefined) { return errorResponse(404, 'unknown-code'); }
+            const result = this.#store.claim(await sha256Hex(code));
+            if (result.status === 'locked') { return errorResponse(429, 'rate-limited'); }
+            return result.status === 'claimed' ? jsonResponse(200, { accountId: result.accountId }) : errorResponse(404, 'unknown-code');
         }
         return errorResponse(404, 'not-found');
     }

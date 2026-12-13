@@ -28,7 +28,8 @@ sends no `Origin` header.
    and gets [`{ "token", "deviceId" }`](sync-protocol/examples/http-credentials.json)
    (201). It stores the token in its config directory; it is the only
    credential. 404 `unknown-code`: wrong, used or expired. 429: too many tries
-   from this address (10 a minute). 409 `limit`: the account has 10 devices.
+   from this address (10 a minute), or too many wrong codes from everyone
+   (wait up to 5 minutes). 409 `limit`: the account has 10 devices.
 
 The mod can make codes for other devices too (`POST /pairing` with its token).
 
