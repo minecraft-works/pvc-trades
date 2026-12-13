@@ -199,10 +199,10 @@ export function calculateOrderDistance(order: number[], distributionMatrix: numb
 }
 
 /**
- * Optimize route using 2-opt edge swapping.
+ * Optimize route using 2-opt edge swapping, keeping the first stop.
  *
  * Algorithm:
- * 1. For each pair of non-adjacent edges
+ * 1. For each pair of non-adjacent edges after the first stop
  * 2. Try reversing the segment between them
  * 3. Keep the swap if it reduces total distance
  * 4. Repeat until no improvement found
@@ -217,7 +217,7 @@ export function calculateOrderDistance(order: number[], distributionMatrix: numb
  * const optimized = twoOptOptimize(nearestNeighborOrder(points, matrix), matrix);
  */
 export function twoOptOptimize(order: number[], distributionMatrix: number[][]): number[] {
-    if (order.length < 3) {return [...order];}
+    if (order.length < 4) {return [...order];}
 
     const result = [...order];
 
@@ -229,7 +229,9 @@ export function twoOptOptimize(order: number[], distributionMatrix: number[][]):
 }
 
 /**
- * Perform a single pass of 2-opt improvement over all edge pairs.
+ * Perform a single pass of 2-opt improvement over all edge pairs. The first
+ * stop stays: it is the nearest one (nearest neighbour), and moving it would
+ * send a player near a shop to a stop far away (ADR-050)
  * @param result - Current route order (mutated in place)
  * @param distributionMatrix - Distance matrix between all points
  * @returns True if any swap was made (route improved)
@@ -237,7 +239,7 @@ export function twoOptOptimize(order: number[], distributionMatrix: number[][]):
 function applyTwoOptPass(result: number[], distributionMatrix: number[][]): boolean {
     let improved = false;
 
-    for (let startIndex = 0; startIndex < result.length - 1; startIndex++) {
+    for (let startIndex = 1; startIndex < result.length - 1; startIndex++) {
         for (let endIndex = startIndex + 2; endIndex < result.length; endIndex++) {
             const indices = calculateEdgeIndices(result, startIndex, endIndex);
 

@@ -31,7 +31,11 @@ quantity above zero, not collected) the same way:
   or trade chain put first (`step`, ADR-047; `fixed` keys at the start of
   `order` for the mod) in their order, then the rest in the shortest order
   from the last of those or from the player: nearest neighbour (the earlier
-  cart item wins a tie) and 2-opt on the open path (ADR-004). It is planned
+  cart item wins a tie) and 2-opt on the open path (ADR-004), which keeps
+  the first stop: the nearest one. (2-opt may otherwise visit a stop 20
+  blocks away later because the whole route gets shorter; re-planning every
+  10 blocks then flipped the next stop between that shop and one 240 blocks
+  away, 2026-12-13.) It is planned
   again when the player has moved more than 10 blocks on x or z since the
   last plan, changes world, or the cart, progress or route changes. Without a
   position it starts at spawn. Collected stops come first, unnumbered.
