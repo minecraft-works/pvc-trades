@@ -6,6 +6,7 @@ on:
   push:
     branches: [main]
     paths:
+      # Includes workers/shared, which every Worker bundles (ADR-055)
       - 'workers/**'
       # The sync Worker bundles the protocol it shares with the app
       - 'src/sync/sync-protocol.ts'
