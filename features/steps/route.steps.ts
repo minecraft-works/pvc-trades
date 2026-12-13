@@ -342,11 +342,11 @@ When('I click on a shop stop', async ({ page }) => {
     const isNavigating = await navDialog.isVisible();
     
     if (isNavigating) {
-        // During navigation, click on a map marker (they show the shops)
-        // The nav markers are numbered divs inside the map
-        await page.waitForSelector('.nav-marker', { state: 'visible', timeout: 5000 });
-        const marker = page.locator('.nav-marker').first();
-        await marker.click();
+        // During navigation, click on a map marker (they show the shops). It may lie outside
+        // the round map's view, or move with the map: Leaflet handles a dispatched click all the same
+        const marker = page.locator('.nav-route-marker').first();
+        await expect(marker).toBeAttached();
+        await marker.dispatchEvent('click');
     } else {
         // Not navigating - access timeline in cart-dialog
         const cartDialog = page.locator('#cart-dialog[open]');

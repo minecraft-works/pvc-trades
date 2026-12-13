@@ -61,6 +61,18 @@ export function hasReportedPositions(now: number = Date.now()): boolean {
 }
 
 /**
+ * Whether the game mod reports this player now: then only the mod ticks off
+ * the stops they reach (ADR-050)
+ * @param player - Player name (any case)
+ * @param now - Current time (ms since the epoch)
+ * @returns True while a fresh position of theirs was reported
+ */
+export function isReportedPlayer(player: string, now: number = Date.now()): boolean {
+    const position = reported.get(player.toLowerCase());
+    return position !== undefined && now - position.at < REPORTED_POSITION_FRESH_MS;
+}
+
+/**
  * A player list with the fresh reported positions over the map server's
  * @param players - The map server's players
  * @param now - Current time (ms since the epoch)

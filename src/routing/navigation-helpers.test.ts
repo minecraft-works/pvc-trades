@@ -6,7 +6,9 @@ import { describe, expect, test } from 'vitest';
 import { ARRIVAL_DWELL_MS } from '../contracts/route.js';
 import { createTrade } from '../test-fixtures.js';
 import type { RouteStop } from '../types.js';
-import { buildMarkerContent, buildStopTooltip, calculateTotalRouteDistance, getZoomForHeight, trackArrival } from './navigation-helpers.js';
+import {
+    buildMarkerContent, buildStopTooltip, calculateTotalRouteDistance, describeHeightToStop, distanceToStop, getZoomForHeight, trackArrival,
+} from './navigation-helpers.js';
 
 // String constants to avoid duplication
 const OVERWORLD = 'overworld';
@@ -215,5 +217,33 @@ describe('trackArrival', () => {
         expect(trackArrival(undefined, at(4), 0).arrival).toBeUndefined();
         expect(trackArrival(undefined, at(0, 4), 0).arrival).toBeUndefined();
         expect(trackArrival({ key: 'a', since: 0 }, undefined, 9000)).toEqual({ arrival: undefined, reached: false });
+    });
+});
+
+describe('distanceToStop', () => {
+    const stop = { x: 100, y: 64, z: 200, world: 'World' };
+
+    test('measures across and up or down in the same world', () => {
+        expect(distanceToStop({ x: 97, y: 66, z: 196, world: 'overworld' }, stop)).toEqual({ distance: 5, height: 2 });
+    });
+
+    test('a place in another world is never at the stop, even where its coordinates map onto it', () => {
+        // Nether (12.5, 25) is overworld (100, 200)
+        expect(distanceToStop({ x: 12.5, y: 64, z: 25, world: 'the_nether' }, stop)).toEqual({ distance: Infinity, height: Infinity });
+        expect(distanceToStop({ x: 800, y: 64, z: 400, world: 'overworld' }, { x: 100, y: 64, z: 50, world: 'World_nether' }).distance).toBe(Infinity);
+    });
+});
+
+describe('describeHeightToStop', () => {
+    const stop = { x: 100, y: 64, z: 200, world: 'overworld' };
+
+    test('says how far up or down a stop is', () => {
+        expect(describeHeightToStop({ x: 100, y: 38, z: 190, world: 'overworld' }, stop)).toBe('\u25B2 26');
+        expect(describeHeightToStop({ x: 100, y: 75.6, z: 190, world: 'overworld' }, stop)).toBe('\u25BC 12');
+    });
+
+    test('says nothing within the arrival height, or in another world', () => {
+        expect(describeHeightToStop({ x: 0, y: 60.5, z: 0, world: 'overworld' }, stop)).toBe('');
+        expect(describeHeightToStop({ x: 0, y: 4, z: 0, world: 'the_nether' }, stop)).toBe('');
     });
 });
