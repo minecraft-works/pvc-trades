@@ -12,11 +12,12 @@
 import { html, type TemplateResult } from 'lit-html';
 
 import { getResultTitle } from '../formatting.js';
+import { isReportedPlayer } from '../map/player-presence.js';
 import { getWorldId } from '../map/worlds.js';
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
-import { type Arrival, ARRIVAL_DWELL_MS, trackArrival } from '../routing/navigation-helpers.js';
+import { type Arrival, ARRIVAL_DWELL_MS, distanceToStop, trackArrival } from '../routing/navigation-helpers.js';
 import { calculateRouteDistance } from '../routing/route-distance.js';
 import { getTradeKey } from '../trade-key.js';
 import { describeTradeLine } from '../trade-line.js';
@@ -32,6 +33,8 @@ import type { NavState } from './nav-state.js';
 /** Dependencies injected by main.ts */
 export interface NavUpdatesDeps extends NavRouteLayersDeps, NavPlayerMarkerDeps {
     navigationStore: NavRouteLayersDeps['navigationStore'] & NavPlayerMarkerDeps['navigationStore'] & {
+        /** The navigating player's name */
+        playerName: string;
         markStopComplete: (key: string) => void;
     };
     /** Not used here; main.ts still passes it */
@@ -143,15 +146,14 @@ export function createNavUpdatesHandler(state: NavState, deps: NavUpdatesDeps): 
             candidate.cartItem && !navigationStore.progress.completedKeys.has(getTradeKey(candidate.cartItem.trade)),
         );
         if (!stop?.cartItem) { return undefined; }
-        return {
-            key: getTradeKey(stop.cartItem.trade),
-            distance: calculateRouteDistance(playerPos.x, playerPos.z, playerPos.world, stop.x, stop.z, stop.world),
-            height: Math.abs(playerPos.y - stop.y),
-        };
+        return { key: getTradeKey(stop.cartItem.trade), ...distanceToStop(playerPos, stop) };
     }
 
     function checkAutoAdvance(): void {
-        const tracked = trackArrival(arrival, nextStopDistance(), Date.now());
+        // While the game mod reports the player, only the mod ticks stops off (ADR-050)
+        const tracked = isReportedPlayer(navigationStore.playerName)
+            ? { arrival: undefined, reached: false }
+            : trackArrival(arrival, nextStopDistance(), Date.now());
         const started = tracked.arrival !== undefined && tracked.arrival !== arrival;
         arrival = tracked.arrival;
         if (started || !arrival) {

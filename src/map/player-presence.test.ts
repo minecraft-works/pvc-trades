@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest';
 
-import { clearReportedPositions, REPORTED_POSITION_FRESH_MS, reportPosition, withReportedPositions } from './player-presence.js';
+import { clearReportedPositions, isReportedPlayer, REPORTED_POSITION_FRESH_MS, reportPosition, withReportedPositions } from './player-presence.js';
 import type { Player } from './player-schema.js';
 
 const STEVE: Player = { uuid: 'u1', name: 'Steve', foreign: false, position: { x: 1, y: 64, z: 1 }, world: 'minecraft_overworld', rotation: { pitch: 0, yaw: 10, roll: 0 } };
@@ -31,5 +31,13 @@ describe('reported positions', () => {
             ALEX,
             { uuid: 'sync:Notch', name: 'Notch', foreign: false, position: { x: 3, y: 64, z: 4 }, world: 'overworld' },
         ]);
+    });
+
+    test('a player counts as reported while their last position is fresh', () => {
+        reportPosition({ player: 'Steve', x: 1, y: 64, z: 1, world: 'overworld', at: 1000 });
+
+        expect(isReportedPlayer('steve', 1000 + REPORTED_POSITION_FRESH_MS - 1)).toBe(true);
+        expect(isReportedPlayer('Steve', 1000 + REPORTED_POSITION_FRESH_MS)).toBe(false);
+        expect(isReportedPlayer('Alex', 1000)).toBe(false);
     });
 });

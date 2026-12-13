@@ -8,6 +8,7 @@
  */
 
 import { formatQuantity, getResultTitle } from '../formatting.js';
+import { getWorldId } from '../map/worlds.js';
 import type { RouteStop } from '../types.js';
 import { calculateRouteDistance } from './route-distance.js';
 
@@ -170,6 +171,30 @@ const ARRIVAL_DISTANCE = 4;
 
 /** The player must stay at a stop this long (ms) before it counts as reached, so walking past doesn't tick it off */
 export const ARRIVAL_DWELL_MS = 5000;
+
+/** A point in a world, as the player's position and a stop have it */
+interface WorldPoint {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly world: string;
+}
+
+/**
+ * How far the player is from a stop, as the arrival check measures it: only
+ * in the stop's world (the overworld place of a Nether shop is not at it)
+ * @param player - The player's position
+ * @param stop - The stop's place
+ * @returns Blocks horizontally and vertically; Infinity in another world
+ *
+ * @example
+ * distanceToStop({ x: 0, y: 64, z: 0, world: 'overworld' }, { x: 3, y: 66, z: 4, world: 'overworld' }) // { distance: 5, height: 2 }
+ * distanceToStop({ x: 800, y: 64, z: 400, world: 'overworld' }, { x: 100, y: 64, z: 50, world: 'the_nether' }) // Infinity both
+ */
+export function distanceToStop(player: Readonly<WorldPoint>, stop: Readonly<WorldPoint>): { readonly distance: number; readonly height: number } {
+    if (getWorldId(player.world) !== getWorldId(stop.world)) { return { distance: Infinity, height: Infinity }; }
+    return { distance: Math.hypot(player.x - stop.x, player.z - stop.z), height: Math.abs(player.y - stop.y) };
+}
 
 /**
  * Follow the player standing at the next stop: it is reached once they have
