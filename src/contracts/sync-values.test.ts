@@ -2,7 +2,7 @@ import * as v from 'valibot';
 import { describe, expect, test } from 'vitest';
 
 import { SYNC_LIMITS } from './limits.js';
-import { COLLECTION_LIMITS, EntrySchema, isDeletion, parseValue, valueSchema } from './sync-values.js';
+import { COLLECTION_LIMITS, EntrySchema, isDeletion, knownEntries, parseValue, ReceivedEntrySchema, valueSchema } from './sync-values.js';
 
 const wide = (length: number): string => '\u20AC'.repeat(length);
 const TRADE = { x: 1, y: 64, z: -2.5, world: 'overworld', result: 'Elytra', resultAmount: 1, costs: [{ name: 'Diamond', amount: 32 }] };
@@ -70,5 +70,19 @@ describe('entries', () => {
         expect(v.safeParse(EntrySchema, { c: 'cart', k: 'k'.repeat(SYNC_LIMITS.MAX_KEY_CHARS + 1) }).success).toBe(false);
         expect(v.safeParse(EntrySchema, { c: 'cart', k: '' }).success).toBe(false);
         expect(v.safeParse(EntrySchema, { c: 'settings', k: 'k' }).success).toBe(false);
+    });
+
+    test('of the entries a server sends, only those of a known collection with a valid key are kept', () => {
+        const received = [
+            { c: 'settings', k: 'theme', v: 'dark' },
+            { c: 'cart', k: '' },
+            { c: 'watchlist', k: 'k'.repeat(SYNC_LIMITS.MAX_KEY_CHARS + 1) },
+            { c: 'progress', k: 'a', v: true },
+            { c: 'watchlist', k: 'beacon' },
+            { c: 'prefs', k: 'player', v: null },
+        ];
+
+        expect(knownEntries(received)).toEqual([{ c: 'progress', k: 'a', v: true }, { c: 'watchlist', k: 'beacon' }, { c: 'prefs', k: 'player', v: null }]);
+        expect(v.safeParse(ReceivedEntrySchema, received[0]).success).toBe(true);
     });
 });

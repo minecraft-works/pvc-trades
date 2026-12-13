@@ -60,4 +60,19 @@ describe('messages from a newer device', () => {
         await stub.message(accountId, socket, { type: 'hello', v: 1, token });
         expect(socket.messages()[1]).toMatchObject({ type: 'welcome' });
     });
+
+    test('ops with an entry of a collection the Worker doesn\'t know are refused whole as invalid; nothing is stored', async () => {
+        const { token, accountId } = await createAccount();
+        const socket = stub.connect(accountId);
+        await stub.message(accountId, socket, { type: 'hello', v: 1, token });
+        socket.clear();
+
+        await stub.message(accountId, socket, read('client-ops-unknown-collection.json'));
+
+        expect(socket.messages()).toEqual([{ type: 'error', code: 'invalid' }]);
+        expect(socket.closeCode).toBeUndefined();
+        const again = stub.connect(accountId);
+        await stub.message(accountId, again, { type: 'hello', v: 1, token });
+        expect(again.messages()[0]).toMatchObject({ type: 'welcome', rev: 0, entries: [] });
+    });
 });
