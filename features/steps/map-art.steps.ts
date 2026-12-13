@@ -54,6 +54,15 @@ function dotted(index: number): Buffer {
     return deflateRawSync(Uint8Array.from({ length: 16_384 }, (_unused, pixel) => (pixel % 3 === 0 ? index - 1 : index)));
 }
 
+/**
+ * A picture of one colour with lines of its darker shade
+ * @param index - Colour index of most pixels
+ * @returns Raw deflate of its indices
+ */
+function stripes(index: number): Buffer {
+    return deflateRawSync(Uint8Array.from({ length: 16_384 }, (_unused, pixel) => (Math.floor(pixel / 128) % 4 === 0 ? index - 1 : index)));
+}
+
 /** A larger picture: maps side by side on a wall */
 interface MockPiece {
     readonly name: string;
@@ -287,6 +296,14 @@ Given('players sent {string}, {string}, {string} and {string}, newest first, in 
     await mockMapArt(page, [], names.map((name, at) => ({ picture: pictures[at] ?? plain(water), name })));
 });
 
+Given('players sent three pictures of water and three of fire, mixed', async ({ page }) => {
+    const [water, fire] = [4 * 12 + 2, 4 * 4 + 2];
+    await mockMapArt(page, [], [
+        { picture: plain(water), name: 'Water 1' }, { picture: plain(fire), name: 'Fire 1' }, { picture: dotted(water), name: 'Water 2' },
+        { picture: dotted(fire), name: 'Fire 2' }, { picture: stripes(water), name: 'Water 3' }, { picture: stripes(fire), name: 'Fire 3' },
+    ]);
+});
+
 Given('the app is open at the Map Art page', async ({ page }) => {
     await openApp(page, '#map-art');
     // The page opens once the history updates have loaded
@@ -316,6 +333,19 @@ Then('the page lists {string} then {string}', async ({ page }, first: string, se
 
 Then('the page lists {string}, {string}, {string} and {string}', async ({ page }, first: string, second: string, third: string, fourth: string) => {
     await expect.poll(() => photoNames(page)).toEqual([first, second, third, fourth]);
+});
+
+Then('the water pictures stand on a line of their own, and so do the fire pictures', async ({ page }) => {
+    const lines = page.locator(`${PAGE} .map-art-photos`);
+    await expect(lines).toHaveCount(2);
+    const names = async (line: number): Promise<string[]> => {
+        const shown = await lines.nth(line).locator('.map-art-photo-open').evaluateAll(photos => photos.map(open => open.getAttribute('aria-label') ?? ''));
+        return shown.toSorted((a, b) => a.localeCompare(b));
+    };
+    expect(await names(0)).toEqual(['Water 1', 'Water 2', 'Water 3']);
+    expect(await names(1)).toEqual(['Fire 1', 'Fire 2', 'Fire 3']);
+    const [first, second] = [await lines.nth(0).boundingBox(), await lines.nth(1).boundingBox()];
+    expect(second?.y ?? 0).toBeGreaterThan((first?.y ?? 0) + (first?.height ?? 0));
 });
 
 Then('the page lists only {string}', async ({ page }, name: string) => {

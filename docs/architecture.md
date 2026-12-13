@@ -544,7 +544,8 @@ what nobody reported for 180 days (`workers/history/map-art.ts`).
   optional title) and **For sale** every trade that sells it, with its shop
   and + Cart; hidden shops are left out. The bar's Sort (newest found, name,
   last seen, first seen, size, similar: by colour, the signatures loaded
-  when chosen, `map-art-similarity.ts`, `map-art-seriation.ts`) orders the photos and S / M / L set their
+  when chosen, `map-art-similarity.ts`, `map-art-seriation.ts`; each group of
+  like photos starts a new line) orders the photos and S / M / L set their
   height (both in localStorage, read only by this chunk). Pictures are drawn as they scroll
   into view. Maps seen side by side on a wall (`POST /map-art/piece`,
   migration 0008, the index's `pieces`) show as one larger picture, there and

@@ -156,6 +156,11 @@ html:has(#map-art-page:not([hidden])) {
     aspect-ratio: var(--ratio);
 }
 
+/* Sorted by Similar, each group of like photos starts a new line, a little apart */
+.map-art-photos + .map-art-photos {
+    margin-top: 12px;
+}
+
 /* Takes the rest of the last row, so its photos keep the rows' height */
 .map-art-photos-end {
     flex: 1000 1 0;

@@ -5,7 +5,8 @@
  * quarter of a map counted in the quarter of the picture it lies in, as
  * turned on the wall. Two photos differ by the Hellinger distance of their
  * blurred colours plus a quarter of that of their quarters' colours; the
- * order is a short path through them from the first photo (map-art-seriation.ts).
+ * order is a short path through them from the first photo (map-art-seriation.ts),
+ * cut into groups where it jumps far (between groups, not within).
  * Pure; lazy, with the page.
  *
  * @module map-art/map-art-similarity
@@ -29,6 +30,12 @@ interface Colors {
 export interface PhotoColors {
     readonly parts: readonly Colors[];
 }
+
+/** A step shorter than this share of all steps never starts a group (on the server's pictures: the stockings stay on one line) */
+const SHORT_STEPS = 0.6;
+
+/** Fewest photos a group has; shorter runs between groups go together as one mixed group */
+const MIN_GROUP = 3;
 
 /** For a map turned this many quarter turns clockwise: which of its own quarters lies at each quarter */
 const TURNED_QUARTERS: readonly (readonly number[])[] = [[0, 1, 2, 3], [2, 0, 3, 1], [3, 2, 1, 0], [1, 3, 0, 2]];
@@ -164,22 +171,75 @@ function distances(photos: readonly PhotoColors[]): Float32Array {
 }
 
 /**
- * Photos in the Similar order: like ones side by side, from the first;
- * photos without colours (not signed yet) follow in their own order
+ * The step length that splits the steps best into short (within a group) and
+ * long (between groups): Otsu's threshold, the least spread within the two
+ * classes, but never below the {@link SHORT_STEPS} quantile (most steps are within groups)
+ * @param steps - Step lengths
+ * @returns Longer steps start a new group
+ */
+function cutLength(steps: readonly number[]): number {
+    const sorted = steps.toSorted((a, b) => a - b);
+    const total = sorted.reduce((sum, step) => sum + step, 0);
+    const squares = sorted.reduce((sum, step) => sum + step * step, 0);
+    let [sum, square, best, cut] = [0, 0, Number.POSITIVE_INFINITY, sorted.at(-1) ?? 0];
+    for (const [at, step] of sorted.slice(0, -1).entries()) {
+        sum += step;
+        square += step * step;
+        const [short, long] = [at + 1, sorted.length - at - 1];
+        // Spread within each class: sum of squares less the square of the sum over its size
+        const spread = square - sum * sum / short + (squares - square) - (total - sum) ** 2 / long;
+        if (spread < best) { [best, cut] = [spread, (step + (sorted[at + 1] ?? step)) / 2]; }
+    }
+    return Math.max(cut, sorted[Math.floor(sorted.length * SHORT_STEPS)] ?? 0);
+}
+
+/**
+ * Cut a path into groups where it jumps further than {@link cutLength}: a run
+ * of fewer than {@link MIN_GROUP} goes with the runs like it around it, as one
+ * mixed group, so no line holds a single photo
+ * @param path - Positions in visiting order
+ * @param matrix - Distances
+ * @returns Where each group starts on the path
+ */
+function groupStarts(path: Int32Array, matrix: Float32Array): readonly number[] {
+    const count = path.length;
+    const steps = Array.from({ length: Math.max(0, count - 1) }, (_unused, at) => matrix[(path[at] ?? 0) * count + (path[at + 1] ?? 0)] ?? 0);
+    const length = cutLength(steps);
+    const cuts = [0, ...steps.flatMap((step, at) => (step > length ? [at + 1] : [])), count];
+    const starts: number[] = [];
+    let mixed = false;
+    for (const [at, start] of cuts.slice(0, -1).entries()) {
+        const long = (cuts[at + 1] ?? count) - start >= MIN_GROUP;
+        if (long || !mixed) { starts.push(start); }
+        mixed = !long;
+    }
+    // A mixed group still too short (between two groups) goes with the group before it, the first with the next
+    const sizeOf = (at: number): number => (starts[at + 1] ?? count) - (starts[at] ?? 0);
+    const kept = starts.filter((_start, at) => at === 0 || sizeOf(at) >= MIN_GROUP);
+    return kept.length > 1 && (kept[1] ?? 0) < MIN_GROUP ? [0, ...kept.slice(2)] : kept;
+}
+
+/**
+ * Photos in the Similar order, in groups: like ones side by side, from the
+ * first; photos without colours (not signed yet) follow as a group of their own
  * @param photos - The photos, the one to start from first
  * @param colorsOf - A photo's colours
- * @returns The photos, reordered
+ * @returns The photos, reordered, in groups
  */
-export function similarOrder<T>(photos: readonly T[], colorsOf: (photo: T) => PhotoColors | undefined): readonly T[] {
+export function similarGroups<T>(photos: readonly T[], colorsOf: (photo: T) => PhotoColors | undefined): readonly (readonly T[])[] {
     const signed = photos.flatMap((photo) => {
         const colors = colorsOf(photo);
         return colors ? [{ photo, colors }] : [];
     });
     const withColors = new Set(signed.map(({ photo }) => photo));
     const unsigned = photos.filter(photo => !withColors.has(photo));
-    const path = shortPath(distances(signed.map(({ colors }) => colors)), signed.length);
-    return [...[...path].flatMap((position) => {
+    const matrix = distances(signed.map(({ colors }) => colors));
+    const path = shortPath(matrix, signed.length);
+    const ordered = [...path].flatMap((position) => {
         const entry = signed[position];
         return entry ? [entry.photo] : [];
-    }), ...unsigned];
+    });
+    const starts = groupStarts(path, matrix);
+    const groups = starts.map((start, at) => ordered.slice(start, starts[at + 1] ?? ordered.length));
+    return [...groups, unsigned].filter(group => group.length > 0);
 }
