@@ -40,6 +40,7 @@ order). Contracts live in `src/contracts/`, one file per domain:
 | `route.ts` | `ARRIVAL_DISTANCE`, `ARRIVAL_DWELL_MS` |
 | `reported-shops.ts` | `POST /shops` |
 | `map-art-reports.ts` | `POST /map-art`, `/piece`, `/seen`, `/groups`, `/bundles` |
+| `map-art-piece-key.ts` | The text a larger picture's key hashes (apart, so the Map Art page doesn't carry the report schemas) |
 | `map-art-index.ts` | `GET /map-art` |
 | `map-colors.ts` | The game's map palette and the picture format |
 | `shop-deals.ts` | `GET /shop-deals` |
