@@ -3,7 +3,7 @@
  */
 import { describe, expect, test } from 'vitest';
 
-import { ADMIN_SHOP_OWNER } from '../constants.js';
+import { ADMIN_SHOP_OWNER } from '../constants/game.js';
 import { getRealStock } from '../search/shop-filter.js';
 import { setupTestStores, TEST_SETTINGS } from '../test-fixtures.js';
 import { getTradeKey } from '../trade-key.js';

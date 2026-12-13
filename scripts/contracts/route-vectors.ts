@@ -20,11 +20,12 @@
 
 import * as v from 'valibot';
 
+import type { CartItem } from '../../src/cart/cart-item.js';
 import { orderCartItems } from '../../src/cart/cart-order.js';
 import { orderStatic } from '../../src/cart/static-route.js';
 import { computeOptimalOrder, type RoutePoint } from '../../src/routing/route-optimizer.js';
 import { getTradeKey } from '../../src/trade-key.js';
-import type { CartItem, Trade } from '../../src/types.js';
+import type { Trade } from '../../src/types.js';
 
 const PointSchema = v.strictTuple([v.number(), v.number(), v.string()]);
 const OriginSchema = v.nullable(v.object({ x: v.number(), z: v.number(), world: v.string() }));

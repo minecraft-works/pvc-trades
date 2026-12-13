@@ -14,19 +14,19 @@
 import type * as L from 'leaflet';
 import { html } from 'lit-html';
 
-import { CSS_CLASSES } from '../constants.js';
+import { CSS_CLASSES } from '../constants/selectors.js';
 import { debugMap } from '../debug.js';
 import { leaflet } from '../map/leaflet.js';
 import { toLeafletCoordsRelative } from '../map/map-math.js';
 import { TILE_CONFIG } from '../map/tile-loader.js';
 import type { TileRange } from '../map/tile-types.js';
 import { isNether } from '../map/worlds.js';
+import { shouldDisableAnimations } from '../rendering/animations.js';
 import { renderToElement, replaceContent } from '../rendering/render.js';
 import { buildMarkerContent, buildStopTooltip } from '../routing/navigation-helpers.js';
 import { toViewCoords } from '../routing/route-optimizer.js';
+import type { RouteStop } from '../routing/route-stop.js';
 import { getTradeKey } from '../trade-key.js';
-import type { RouteStop } from '../types.js';
-import { shouldDisableAnimations } from '../types.js';
 import { getRouteTileRange, loadNavMapTilesInView } from './nav-map-tiles.js';
 import { completedSignature, destroyNavMap, type NavState } from './nav-state.js';
 

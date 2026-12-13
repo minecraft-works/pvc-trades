@@ -16,6 +16,7 @@ import { syncHiddenRefresh } from '../favorites/hidden-refresh.js';
 import { isAlerting, readOpenSearchUrl } from '../favorites/price-alerts.js';
 import { favoritesStore } from '../stores/favorites-store.js';
 import { isFlipAlertOn, setFlipAlertOn } from '../stores/flip-alert-store.js';
+import { getValuationSettings } from '../stores/valuation-settings.js';
 import type { Trade } from '../types.js';
 import { getFlips } from './flips-data.js';
 import { whenHiddenShopsKnown } from './hidden-shops-setup.js';
@@ -75,7 +76,7 @@ function announce(context: FlipAlertContext, change: TopFlipChange): void {
 function checkFlips(context: FlipAlertContext, isHidden: (trade: Readonly<Trade>) => boolean): void {
     // Without data every flip would look gone, and without prices the ranking is another one
     if (!isFlipAlertOn() || !context.dataLoader.getPriceTables() || context.dataLoader.getAllTrades().length === 0) { return; }
-    const current = selectTopFlips(getFlips(context.dataLoader, isHidden));
+    const current = selectTopFlips(getFlips(context.dataLoader, isHidden), getValuationSettings().blockConversions);
     const previous = baseline;
     baseline = current;
     if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') { globalThis.__flipAlertChecks = (globalThis.__flipAlertChecks ?? 0) + 1; }

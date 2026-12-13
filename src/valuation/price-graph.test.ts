@@ -5,8 +5,9 @@ import fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 
 import { TEST_SETTINGS } from '../test-fixtures.js';
-import type { PairPrices, PriceEntry } from '../types.js';
+import type { PairPrices } from './item-values.js';
 import { buildMarketReferences } from './price-graph.js';
+import type { PriceEntry } from './statistics.js';
 
 let shopCount = 0;
 

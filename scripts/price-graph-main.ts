@@ -7,7 +7,7 @@
  *
  * Usage: npx tsx scripts/price-graph-main.ts
  */
-import { QUICK_SEARCH } from '../src/constants';
+import { QUICK_SEARCH } from '../src/constants/thresholds';
 import { formatName } from '../src/formatting';
 import { isEstimate } from '../src/search/deviation';
 import { createDeviationCalculator } from '../src/search/deviation-calculator';
@@ -179,7 +179,7 @@ interface Row {
 }
 const rows: Row[] = [];
 for (const trade of trades) {
-    const pair = trade.stock > 0 ? getPairPrice(trade) : undefined;
+    const pair = trade.stock > 0 ? getPairPrice(trade, settings.blockConversions) : undefined;
     const item = pair?.resultName.toLowerCase() ?? '';
     const currency = pair?.costName.toLowerCase() ?? '';
     const rate = rates.get(currency);

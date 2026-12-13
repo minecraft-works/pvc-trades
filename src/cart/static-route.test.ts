@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { createTrade } from '../test-fixtures.js';
 import { getTradeKey } from '../trade-key.js';
-import type { CartItem } from '../types.js';
+import type { CartItem } from './cart-item.js';
 import { orderStatic } from './static-route.js';
 
 /**

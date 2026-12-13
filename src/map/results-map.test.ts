@@ -3,8 +3,8 @@
  */
 import { describe, expect, test } from 'vitest';
 
+import type { DeviationResult } from '../search/deviation.js';
 import { createTrade } from '../test-fixtures.js';
-import type { DeviationResult } from '../types.js';
 import type { ResultShop } from './result-shops.js';
 import { describeResults, describeResultsTitle, describeShopTitle, getResultsCenter, type ResultsMapView, viewOfShop } from './results-map.js';
 

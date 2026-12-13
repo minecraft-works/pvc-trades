@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import * as v from 'valibot';
 
 import { listSourceFiles, testFileFor } from './test-convention.js';
-import { checkTestPresence, isTypeOnlyModule } from './test-presence.js';
+import { checkTestPresence, isDeclarationOnlyModule } from './test-presence.js';
 
 const BASELINE_FILE = 'scripts/test-presence-baseline.json';
 
@@ -22,7 +22,7 @@ if (!baseline.success) {
 const report = checkTestPresence({
     files: listSourceFiles('.'),
     baseline: baseline.output,
-    isTypeOnly: file => isTypeOnlyModule(readFileSync(file, 'utf8')),
+    isDeclarationOnly: file => isDeclarationOnlyModule(readFileSync(file, 'utf8')),
 });
 
 for (const file of report.missing) {

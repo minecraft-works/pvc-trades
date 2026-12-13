@@ -3,7 +3,7 @@
  */
 import { describe, expect, test } from 'vitest';
 
-import { QUICK_SEARCH } from '../constants.js';
+import { QUICK_SEARCH } from '../constants/thresholds.js';
 import {
     getListLayout,
     getSubmenuQuery,

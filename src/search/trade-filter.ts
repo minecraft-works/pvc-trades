@@ -6,12 +6,24 @@
  * @module search/trade-filter
  */
 
-import type { FilterResult, ShulkerItem, Trade, TradeEnchantment } from '../types.js';
+import type { ShulkerItem, Trade, TradeEnchantment } from '../types.js';
 import { getItemStackNames } from '../valuation/item-names.js';
 import { createEnchantmentMatcher } from './enchant-match.js';
 import { splitExclusions } from './exclusion.js';
 import { parseExactQuery } from './query.js';
 import { createQueryMatcher } from './text-match.js';
+
+export interface FilterResult {
+    readonly trade: Trade;
+    readonly matchResult: boolean;
+    readonly matchCost: boolean;
+    readonly displayName: string;
+    readonly displayAmount: number;
+    /** Enchantments of the result the Buying query found (identifiers), shown in full */
+    readonly resultEnchantMatches?: readonly string[] | undefined;
+    /** Enchantments of the cost items the Paying query found (identifiers), shown in full */
+    readonly costEnchantMatches?: readonly string[] | undefined;
+}
 
 interface ShulkerMatchResult {
     matched: boolean;

@@ -5,13 +5,13 @@
  * @module app/item-search
  */
 
-import { DIALOG_IDS, SELECTORS } from '../constants.js';
+import { DIALOG_IDS, SELECTORS } from '../constants/selectors.js';
 import type { UrlSearchState } from '../quick-search/url-sync.js';
 import { toExactQuery } from '../search/query.js';
 import { EMPTY_SCOPE, type SearchSide } from '../search/scope.js';
+import type { ShopFilter } from '../search/shop-filter.js';
 import { createTradeFilter } from '../search/trade-filter.js';
 import { searchScopeStore } from '../stores/index.js';
-import type { ShopFilter } from '../types.js';
 import type { App, QuickSearch } from './app.js';
 
 /** Put search terms and the search scope into the search UI, and re-run the search if asked */

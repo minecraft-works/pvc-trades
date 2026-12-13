@@ -53,7 +53,7 @@ Implement a **flag-based animation disable system** that test code sets before p
 
 ### Implementation Details
 
-#### 1. Global Type Declaration (`src/types.ts`)
+#### 1. Global Type Declaration (`src/rendering/animations.ts`)
 
 ```typescript
 declare global {

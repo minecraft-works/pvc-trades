@@ -10,7 +10,7 @@
  * @module quick-search/url-sync
  */
 
-import { QUICK_SEARCH } from '../constants.js';
+import { QUICK_SEARCH } from '../constants/thresholds.js';
 import { buildSearchHref, readSearchTerms } from '../search/query.js';
 import { buildScopeHref, isScopeActive, readScope, type SearchScope } from '../search/scope.js';
 

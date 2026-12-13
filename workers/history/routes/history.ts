@@ -15,7 +15,7 @@ import type { D1Database } from '../d1.js';
 import type { Env } from '../env.js';
 import { buildResponse, numberOrUndefined, type Window } from '../snapshot-answer.js';
 
-/** Longest item or currency name; must match HISTORY_SNAPSHOT.MAX_NAME_LENGTH in src/constants.ts */
+/** Longest item or currency name; must match HISTORY_SNAPSHOT.MAX_NAME_LENGTH in src/constants/history-snapshot.ts */
 const MAX_NAME_LENGTH = 128;
 
 /** Allowed window lengths in days: any requested length snaps to one, so cache keys stay few */

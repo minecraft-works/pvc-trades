@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { MINECRAFT_CHAT_MAX_LENGTH } from '../constants.js';
+import { MINECRAFT_CHAT_MAX_LENGTH } from '../constants/game.js';
 import { describeCopiedRoute, formatRouteChat, formatRouteCoordinates, type RouteTextStop } from './route-text.js';
 
 const stop = (trade: Partial<RouteTextStop['trade']>, quantity = 1): RouteTextStop => ({

@@ -31,6 +31,7 @@
 import { isTradable } from '../library.js';
 import { getTradeKey } from '../trade-key.js';
 import type { Trade } from '../types.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
 import type { ItemComponent } from '../valuation/item-identity.js';
 import { getSoldStack } from './bulk-item.js';
 import { type BulkLot, type BulkNeed, type BulkPlanOptions, compareLotTies, getNeedKey, type LotChoice, measureNeed, nearlyEqual, preferMoney, sumLines } from './bulk-lots.js';
@@ -107,10 +108,11 @@ interface Fill {
  * Units of an item a trade gives per purchase
  * @param trade - Trade
  * @param key - The item's identity ({@link getNeedKey})
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Units (base units for a plain item), or 0 when the trade sells something else
  */
-function getUnitsOf(trade: Readonly<Trade>, key: string): number {
-    const sold = getSoldStack(trade.resultItem);
+function getUnitsOf(trade: Readonly<Trade>, key: string, blockConversions: Readonly<BlockConversions>): number {
+    const sold = getSoldStack(trade.resultItem, blockConversions);
     return sold?.key === key ? sold.units : 0;
 }
 
@@ -128,7 +130,7 @@ interface OfferSet extends LotChoice<Offer> {
  * @returns The offer, or undefined when its cost has no rate
  */
 function toOffer(trade: Trade, units: number, converter: CurrencyConverter, pileSizes: ReadonlyMap<string, number>): Offer | undefined {
-    const cost = getCostComponents(trade);
+    const cost = getCostComponents(trade, converter.blockConversions);
     if (!cost) { return undefined; }
     const converted = convertCost(cost, converter);
     if (!converted) { return undefined; }
@@ -147,10 +149,10 @@ function findOffers(trades: readonly Trade[], key: string, converter: CurrencyCo
     const offers: Offer[] = [];
     const unpriced: Trade[] = [];
     let chestFull = 0;
-    const matching = trades.filter(trade => getUnitsOf(trade, key) > 0);
+    const matching = trades.filter(trade => getUnitsOf(trade, key, converter.blockConversions) > 0);
     const pileSizes = getPileSizes(matching);
     for (const trade of matching) {
-        const units = trade.stock > 0 ? getUnitsOf(trade, key) : 0;
+        const units = trade.stock > 0 ? getUnitsOf(trade, key, converter.blockConversions) : 0;
         if (units > 0 && !isTradable(trade)) {
             chestFull++;
         } else if (units > 0) {
@@ -231,8 +233,8 @@ function isBetter(a: Fill, b: Fill): boolean {
  * @returns The need's plan, and the piles after it
  */
 function planNeed(need: BulkNeed, trades: readonly Trade[], converter: CurrencyConverter, piles: Piles, isCurrency: BulkPlanOptions['isCurrency']): { readonly plan: BulkNeedPlan; readonly piles: Piles } {
-    const { name, unitSize, units: wanted } = measureNeed(need);
-    const { lots: offers, unpriced, chestFull, paidInGoods, goodsOnly } = findOffers(trades, getNeedKey(need), converter, isCurrency);
+    const { name, unitSize, units: wanted } = measureNeed(need, converter.blockConversions);
+    const { lots: offers, unpriced, chestFull, paidInGoods, goodsOnly } = findOffers(trades, getNeedKey(need, converter.blockConversions), converter, isCurrency);
     const { picks } = fill(offers, piles, 0, wanted);
 
     let after = piles;
@@ -261,10 +263,11 @@ function planNeed(need: BulkNeed, trades: readonly Trade[], converter: CurrencyC
  * through all trades
  * @param trades - All trades
  * @param item - The item: a plain one by name or Minecraft id, or an exact stack
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns The trades that sell it (a plain item also as its block or an unnamed shulker box of it)
  */
-export function findItemTrades(trades: readonly Trade[], item: Pick<BulkNeed, 'item' | 'stack'>): readonly Trade[] {
-    return findTradesSelling(trades, [item]);
+export function findItemTrades(trades: readonly Trade[], item: Pick<BulkNeed, 'item' | 'stack'>, blockConversions: Readonly<BlockConversions>): readonly Trade[] {
+    return findTradesSelling(trades, [item], blockConversions);
 }
 
 /**
@@ -272,12 +275,17 @@ export function findItemTrades(trades: readonly Trade[], item: Pick<BulkNeed, 'i
  * the trades: what a plan for a list of needs can draw on
  * @param trades - All trades
  * @param items - The items: plain ones by name or Minecraft id, or exact stacks
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns The trades that sell one of them
  */
-export function findTradesSelling(trades: readonly Trade[], items: readonly Pick<BulkNeed, 'item' | 'stack'>[]): readonly Trade[] {
-    const keys = new Set(items.map(item => getNeedKey(item)));
+export function findTradesSelling(
+    trades: readonly Trade[],
+    items: readonly Pick<BulkNeed, 'item' | 'stack'>[],
+    blockConversions: Readonly<BlockConversions>
+): readonly Trade[] {
+    const keys = new Set(items.map(item => getNeedKey(item, blockConversions)));
     return trades.filter((trade) => {
-        const sold = getSoldStack(trade.resultItem);
+        const sold = getSoldStack(trade.resultItem, blockConversions);
         return sold !== undefined && keys.has(sold.key);
     });
 }
@@ -291,7 +299,7 @@ export function findTradesSelling(trades: readonly Trade[], items: readonly Pick
  * @returns The plan: trades and purchases per need, totals per currency and in the reference currency
  *
  * @example
- * const plan = planBulkPurchase([{ item: 'Diamond', amount: 128 }], trades, createCurrencyConverter(valuation, 'Emerald'));
+ * const plan = planBulkPurchase([{ item: 'Diamond', amount: 128 }], trades, createCurrencyConverter(valuation, 'Emerald', blockConversions));
  * plan.needs[0].lines; // [{ trade, purchases: 2, unitsPerPurchase: 64, … }]
  */
 export function planBulkPurchase(needs: readonly BulkNeed[], trades: readonly Trade[], converter: CurrencyConverter, options: BulkPlanOptions = {}): BulkPlan {

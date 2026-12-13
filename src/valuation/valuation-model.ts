@@ -10,11 +10,11 @@
  * @module valuation/valuation-model
  */
 
-import type { ItemValues, PairPrices } from '../types.js';
 import { buildCurrencyGraph, type CurrencyGraph, findCurrencies } from './currency-graph.js';
 import { toBaseUnit } from './item-identity.js';
+import type { PairPrices } from './item-values.js';
 import type { MarketReferences } from './price-graph.js';
-import { getTrustedItemValue } from './statistics.js';
+import { getTrustedItemValue, type ItemValues } from './statistics.js';
 import type { ValuationSettings } from './valuation-settings.js';
 import type { TightRates, Yardsticks } from './yardstick.js';
 

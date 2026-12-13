@@ -6,8 +6,16 @@
  * @module search/shop-filter
  */
 
-import { ADMIN_SHOP_OWNER } from '../constants.js';
-import type { ShopFilter, Trade } from '../types.js';
+import { ADMIN_SHOP_OWNER } from '../constants/game.js';
+import type { Trade } from '../types.js';
+
+/** Limits the results to one player's shops, or to one of their shops */
+export interface ShopFilter {
+    /** Shop owner (case-insensitive) */
+    readonly owner: string;
+    /** Shop name; all of the owner's shops when absent */
+    readonly shop?: string | undefined;
+}
 
 /** URL query parameter holding the shop owner filter */
 const OWNER_PARAM = 'owner';

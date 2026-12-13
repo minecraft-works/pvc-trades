@@ -12,8 +12,7 @@ import { findLens } from '../search/lenses.js';
 import type { NearbyDescription, NearbyFilter } from '../search/nearby.js';
 import { describePriceChange, priceChangePillLabel } from '../search/price-change.js';
 import { getScopeBiome, type SearchScope, type SearchSide, toggleExcludedLens, TRADE_FILTERS } from '../search/scope.js';
-import { ADMIN_SHOPS_LABEL, formatShopFilter, isAdminFilter } from '../search/shop-filter.js';
-import type { ShopFilter } from '../types.js';
+import { ADMIN_SHOPS_LABEL, formatShopFilter, isAdminFilter, type ShopFilter } from '../search/shop-filter.js';
 import type { ScopeTone } from './menu-model.js';
 import { BIOME_SUBMENU_ID, EXCLUDE_SUBMENU_ID, NEARBY_SUBMENU_ID, PRICE_CHANGE_SUBMENU_ID, SHOP_SUBMENU_ID } from './submenu-ids.js';
 

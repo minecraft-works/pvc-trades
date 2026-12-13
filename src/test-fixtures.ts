@@ -9,12 +9,13 @@
 
 import { beforeAll, vi } from 'vitest';
 
+import { type AppConfig, DEFAULT_CONFIG } from './app-config.js';
 import type { PipelineSettings } from './data-loader/shop-worker-protocol.js';
 import { blockConversionsStore } from './stores/block-conversions-store.js';
 import { configStore } from './stores/config-store.js';
 import { coreBlocksStore } from './stores/core-blocks-store.js';
-import type { AppConfig, BlockConversions, Item, Recipe, Trade } from './types.js';
-import { DEFAULT_CONFIG } from './types.js';
+import type { Item, Recipe, Trade } from './types.js';
+import type { BlockConversions } from './valuation/block-conversions.js';
 
 const EMERALD = 'EMERALD';
 const EMERALD_LOWER = 'emerald';

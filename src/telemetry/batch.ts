@@ -6,8 +6,16 @@
  * @module telemetry/batch
  */
 
-import { RUM, RUM_BUFFER } from '../constants.js';
+import { RUM_BUFFER } from '../constants/thresholds.js';
 import type { RawError } from './error-buffer.js';
+
+/** Size limits of the anonymous performance and error reports (ADR-028); lazy code only, so not in src/constants/ */
+export const RUM = {
+    /** Events in one report; the Worker enforces the same limit (workers/telemetry/index.ts) */
+    MAX_EVENTS: 20,
+    /** Longest error message sent; the Worker enforces the same limit */
+    MAX_MESSAGE_CHARS: 160,
+} as const;
 
 /** Version of the report format; the Worker rejects other versions */
 const FORMAT_VERSION = 1;

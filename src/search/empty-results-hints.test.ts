@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import type { PriceWindow } from '../types.js';
+import type { PriceWindow } from '../history/price-trend.js';
 import { buildHiddenHint, buildLensHint, buildPriceChangeHint, type PriceChangeHintContext } from './empty-results-hints.js';
 import { EMPTY_SCOPE } from './scope.js';
 

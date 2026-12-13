@@ -3,8 +3,8 @@
  */
 import { describe, expect, test } from 'vitest';
 
+import type { RouteStop } from '../routing/route-stop.js';
 import { createTrade } from '../test-fixtures.js';
-import type { RouteStop } from '../types.js';
 import { findNearestShop } from './shop-tooltip.js';
 
 const OVERWORLD = 'overworld';

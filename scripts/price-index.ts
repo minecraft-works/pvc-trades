@@ -6,12 +6,12 @@
  *
  * Usage: npx tsx scripts/price-index.ts [--item "golden carrot"]
  */
-import { QUICK_SEARCH } from '../src/constants';
+import { QUICK_SEARCH } from '../src/constants/thresholds';
 import { formatName } from '../src/formatting';
-import { isEstimate } from '../src/search/deviation';
+import { type DeviationResult, isEstimate } from '../src/search/deviation';
 import { createDeviationCalculator } from '../src/search/deviation-calculator';
 import { getRealStock } from '../src/search/shop-filter';
-import { type DeviationResult, type Trade } from '../src/types';
+import type { Trade } from '../src/types';
 import { getPairKey, getPairPrice, toBaseUnit } from '../src/valuation/item-identity';
 import { countIndependentShops, median as appMedian } from '../src/valuation/statistics';
 import { loadMarket } from './price-index/load-market';
@@ -84,7 +84,7 @@ const rows: Row[] = [];
 const inStock = trades.filter(trade => trade.stock > 0);
 function classify(trade: Trade): TradeKind {
     if (trade.item2) { return 'twoItemCost'; }
-    const pair = getPairPrice(trade);
+    const pair = getPairPrice(trade, settings.blockConversions);
     if (!pair) { return 'unpriceable'; }
     const costIsCurrency = rates.has(pair.costName.toLowerCase());
     const resultIsCurrency = rates.has(pair.resultName.toLowerCase());
@@ -95,7 +95,7 @@ function classify(trade: Trade): TradeKind {
 for (const trade of inStock) {
     const kind = classify(trade);
     kinds[kind]++;
-    const pair = getPairPrice(trade);
+    const pair = getPairPrice(trade, settings.blockConversions);
     const costRate = pair ? rates.get(pair.costName.toLowerCase()) : undefined;
     if (kind !== 'goodsForCurrency' || !pair || costRate === undefined) { continue; }
     const offer: PricedOffer = {
@@ -171,7 +171,7 @@ table(['Pair (base units)', 'Offers', 'Price per base unit'], selfPairs.map(([ke
 const blockSplit = new Map<string, { block: number[]; base: number[]; blockShops: ShopLocation[]; baseShops: ShopLocation[] }>();
 for (const row of rows) {
     const raw = formatName(row.trade.item1).toLowerCase();
-    if (toBaseUnit(raw, 1).name.toLowerCase() !== row.offer.currency) { continue; }
+    if (toBaseUnit(raw, 1, settings.blockConversions).name.toLowerCase() !== row.offer.currency) { continue; }
     const isBlock = raw !== row.offer.currency;
     const key = `${row.offer.item}|${row.offer.currency}`;
     const entry = blockSplit.get(key) ?? { block: [], base: [], blockShops: [], baseShops: [] };

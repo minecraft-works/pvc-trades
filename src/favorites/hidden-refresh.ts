@@ -7,7 +7,7 @@
  * @module favorites/hidden-refresh
  */
 
-import { ALERTS } from '../constants.js';
+import { ALERTS } from '../constants/thresholds.js';
 import { isFlipAlertOn } from '../stores/flip-alert-store.js';
 import { getNotificationState } from './alert-notifications.js';
 

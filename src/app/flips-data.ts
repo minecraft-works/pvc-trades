@@ -7,6 +7,7 @@
  */
 
 import type { FlipDataSource } from '../favorites/flip-alerts.js';
+import { getValuationSettings } from '../stores/valuation-settings.js';
 import type { Trade } from '../types.js';
 import { findFlips, type Flip } from '../valuation/flips.js';
 import { isHiddenTrade } from './hidden-shops-setup.js';
@@ -25,6 +26,7 @@ export function getFlips(
     const valuation = getRestoredValuation(dataLoader.getPriceTables());
     const currencies = new Set(valuation?.currencies.currencies.map(name => name.toLowerCase()));
     return findFlips(dataLoader.getAllTrades(), {
+        blockConversions: getValuationSettings().blockConversions,
         getValue: valuation ? (name: string) => valuation.getValue(name) : undefined,
         isCurrency: name => currencies.has(name.toLowerCase()),
         isHidden,

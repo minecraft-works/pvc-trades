@@ -8,7 +8,7 @@
 
 import { refreshCartButtonStates } from '../cart/index.js';
 import { appendToRouteOrder } from '../cart/route-order.js';
-import { DIALOG_IDS } from '../constants.js';
+import { DIALOG_IDS } from '../constants/selectors.js';
 import { openDialog } from '../dialogs/index.js';
 import { renderFlipsDialog, renderRatesDialog } from '../dialogs/rates-flips-dialogs.js';
 import type { FlipAlertContext } from '../favorites/flip-alerts.js';

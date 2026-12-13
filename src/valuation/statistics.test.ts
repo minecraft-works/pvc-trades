@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { TEST_SETTINGS } from '../test-fixtures.js';
-import type { ItemValues, PriceEntry } from '../types.js';
-import { countIndependentShops, getTrustedItemValue, median } from './statistics.js';
+import { countIndependentShops, getTrustedItemValue, type ItemValues, median, type PriceEntry } from './statistics.js';
 
 // String constants to avoid duplication
 const COOKED_BEEF = 'cooked beef';

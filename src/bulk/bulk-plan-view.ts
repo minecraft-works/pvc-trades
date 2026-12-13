@@ -10,6 +10,7 @@
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
+import { blockConversionsStore } from '../stores/block-conversions-store.js';
 import type { Trade } from '../types.js';
 import type { BulkNeedPlan } from './bulk-plan.js';
 import { type BulkLineText, describeShop, describeShortfall, describeSkipped, groupByShop, nameShops, type ShopLines, type ShopName } from './bulk-summary.js';
@@ -56,7 +57,7 @@ export function needTemplate(need: BulkNeedPlan, name: string, openShop: (trade:
     return html`
         ${shortfall ? html`<p class="bulk-shortfall" role="note">${shortfall}</p>` : nothing}
         ${need.lines.length > 0
-            ? html`<ol class="dialog-rows bulk-lines" aria-label="Shops to buy from">${shops.map((shop, index) => shopRowTemplate(shop, labels[index] ?? { name: '', detail: undefined }, describeShop(shop, need), openShop))}</ol>`
+            ? html`<ol class="dialog-rows bulk-lines" aria-label="Shops to buy from">${shops.map((shop, index) => shopRowTemplate(shop, labels[index] ?? { name: '', detail: undefined }, describeShop(shop, need, blockConversionsStore.get()), openShop))}</ol>`
             : html`<p class="bulk-empty">Nobody has ${name} for sale right now.</p>`}
         ${need.goodsOnly ? html`<p class="dialog-hint bulk-goods-only">Nobody sells it for currency: these shops take goods.</p>` : nothing}
         ${skipped ? html`<p class="dialog-hint bulk-skipped" title=${skipped.title}>${skipped.text}</p>` : nothing}

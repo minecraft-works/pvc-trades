@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { SERVICE_WORKER } from '../constants.js';
+import { SERVICE_WORKER } from '../constants/pwa.js';
 import { classifyRequest, notificationTarget, obsoleteCaches, pathInScope, type RouteContext, shellCacheName } from './sw-routes.js';
 
 const SCOPE = 'https://minecraft-works.github.io/pvc-trades/';

@@ -28,9 +28,9 @@ import { calculateRouteDistance, toOverworldEquivalent } from './routing/route-d
 import { buildDistanceMatrix, calculateOrderDistance, nearestNeighborOrder, type RoutePoint, twoOptOptimize } from './routing/route-optimizer.js';
 import { sortResults } from './search/sort-results.js';
 import { getRegex, highlightSegments, matchesQuery } from './search/text-match.js';
-import { filterTrade } from './search/trade-filter.js';
+import { type FilterResult, filterTrade } from './search/trade-filter.js';
 import { getTileCoords } from './tile-coords.js';
-import type { FilterResult, Item, Trade } from './types.js';
+import type { Item, Trade } from './types.js';
 import { median } from './valuation/statistics.js';
 
 // Configure fast-check globally: 500 runs per property

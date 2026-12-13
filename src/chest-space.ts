@@ -16,7 +16,7 @@ import { isAdminShop } from './search/shop-filter.js';
 import type { Item, Shop } from './types.js';
 
 // Minecraft facts rather than tunable thresholds, kept here because everything in
-// constants.ts lands in the initial bundle and only the shop data pipeline needs them
+// src/constants/thresholds.ts lands in the initial bundle and only the shop data pipeline needs them
 /** Slots of the largest container a shop can use, a double chest; no player shop in the feed holds more */
 const CHEST_SLOTS = 54;
 /** Items that do not stack. Wrongly calling an item stackable only misses a full chest, never invents one */

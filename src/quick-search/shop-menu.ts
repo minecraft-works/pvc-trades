@@ -7,9 +7,9 @@
  * @module quick-search/shop-menu
  */
 
-import { ADMIN_SHOPS_FILTER, ADMIN_SHOPS_LABEL, formatShopFilter, isAdminFilter, isAdminShop } from '../search/shop-filter.js';
+import { ADMIN_SHOPS_FILTER, ADMIN_SHOPS_LABEL, formatShopFilter, isAdminFilter, isAdminShop, type ShopFilter } from '../search/shop-filter.js';
 import { createShopSuggestionSource, rankShopSuggestions, type ShopSuggestion } from '../search/shop-suggestions.js';
-import type { ShopFilter, Trade } from '../types.js';
+import type { Trade } from '../types.js';
 import type { FieldMenuDeps, SearchMatcher } from './field-menu-deps.js';
 import { plural } from './menu-format.js';
 import type { ActionSuggestion, MenuEntry, Submenu } from './menu-model.js';

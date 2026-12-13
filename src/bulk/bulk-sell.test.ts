@@ -1,20 +1,18 @@
-import { beforeAll, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
-import { ADMIN_SHOP_OWNER } from '../constants.js';
+import { ADMIN_SHOP_OWNER } from '../constants/game.js';
 import { processTrade } from '../library.js';
-import { blockConversionsStore } from '../stores/index.js';
 import type { Item, Trade } from '../types.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
 import { getBulkItemOf } from './bulk-item.js';
 import { createCurrencyTest, type CurrencyConverter } from './bulk-rates.js';
 import { type BulkSalePlan, findItemBuyers, findPayoutCurrencies, planBulkSale } from './bulk-sell.js';
 
-beforeAll(() => {
-    blockConversionsStore.set({
-        'diamond block': { base: 'diamond', multiplier: 9 },
-        'emerald block': { base: 'emerald', multiplier: 9 },
-        'iron block': { base: 'iron ingot', multiplier: 9 },
-    });
-});
+const CONVERSIONS: Readonly<BlockConversions> = {
+    'diamond block': { base: 'diamond', multiplier: 9 },
+    'emerald block': { base: 'emerald', multiplier: 9 },
+    'iron block': { base: 'iron ingot', multiplier: 9 },
+};
 
 type Stack = readonly [number, string] | Item;
 
@@ -60,13 +58,14 @@ const RATES: Readonly<Record<string, { readonly value: number; readonly estimate
     'golden carrot': { value: 0.5, estimated: true },
 };
 const converter: CurrencyConverter = {
+    blockConversions: CONVERSIONS,
     reference: 'Emerald',
     convert: (name, amount) => {
         const rate = RATES[name.toLowerCase()];
         return rate && { value: amount * rate.value, estimated: rate.estimated };
     },
 };
-const isCurrency = createCurrencyTest(['Diamond', 'Emerald']);
+const isCurrency = createCurrencyTest(['Diamond', 'Emerald'], CONVERSIONS);
 
 const sell = (amount: number, trades: readonly Trade[], options = {}): BulkSalePlan =>
     planBulkSale({ item: 'Golden carrot', amount }, trades, converter, { isCurrency, ...options });
@@ -146,7 +145,7 @@ describe('planBulkSale', () => {
         const mending: Item = { type: 'ELYTRA', name: '', amount: 1, enchant: { mending: 1 } };
         const plainBuyer = buyer({ pays: [10, 'DIAMOND'], takes: [1, 'ELYTRA'], stock: 5 });
         const mendingBuyer = buyer({ pays: [20, 'DIAMOND'], takes: mending, stock: 5 });
-        const item = getBulkItemOf(mending);
+        const item = getBulkItemOf(mending, CONVERSIONS);
         const plan = planBulkSale({ item: item?.name ?? '', amount: 2, stack: item?.stack }, [plainBuyer, mendingBuyer], converter, { isCurrency });
         expect(tradesOf(plan)).toEqual([[mendingBuyer, 2]]);
         expect(tradesOf(planBulkSale({ item: 'Elytra', amount: 2 }, [plainBuyer, mendingBuyer], converter, { isCurrency }))).toEqual([[plainBuyer, 2]]);
@@ -202,7 +201,7 @@ describe('planBulkSale', () => {
 
 describe('payout currency', () => {
     const SPONSOR_TOKEN: Item = { type: 'EMERALD', name: '<<Sponsor Token>>', amount: 1, lore: ['Use this token to sponsor'] };
-    const withIron = createCurrencyTest(['Diamond', 'Emerald', 'Iron ingot']);
+    const withIron = createCurrencyTest(['Diamond', 'Emerald', 'Iron ingot'], CONVERSIONS);
 
     test('offers the currencies the buyers pay in, most buyers first, a core currency first on a tie', () => {
         const trades = [
@@ -220,6 +219,7 @@ describe('payout currency', () => {
             isCurrency: withIron,
             core: ['Diamond', 'Emerald', 'Iron ingot', 'Gold ingot'],
             isHidden: trade => trade.shopOwner === 'Hidden',
+            blockConversions: CONVERSIONS,
         });
         expect(payouts.map(payout => [payout.name, payout.buyers, payout.core])).toEqual([
             ['Emerald', 2, true],
@@ -255,6 +255,6 @@ describe('findItemBuyers', () => {
         const alone = buyer({ pays: [1, 'EMERALD'], takes: [1, CARROT], stock: 0 });
         const mixed = buyer({ pays: [1, 'EMERALD'], takes: [1, 'DIRT'], alsoTakes: [1, CARROT], stock: 1 });
         const other = buyer({ pays: [1, 'EMERALD'], takes: [1, 'DIRT'], stock: 1 });
-        expect(findItemBuyers([alone, mixed, other], { item: 'minecraft:golden_carrot' })).toEqual([alone, mixed]);
+        expect(findItemBuyers([alone, mixed, other], { item: 'minecraft:golden_carrot' }, CONVERSIONS)).toEqual([alone, mixed]);
     });
 });

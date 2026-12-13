@@ -10,7 +10,7 @@
 import { matchesEtag } from '../shared/http.js';
 import type { D1Database } from './d1.js';
 
-/** Version of the valuation model; must match HISTORY_MODEL_VERSION in src/constants.ts */
+/** Version of the valuation model; must match HISTORY_MODEL_VERSION in src/constants/history-snapshot.ts */
 const MODEL_VERSION = 1;
 
 /** The cache lifetime of an answer, unless it names its own */

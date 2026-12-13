@@ -5,8 +5,10 @@
 import { describe, expect, test } from 'vitest';
 
 import { createTrade } from '../test-fixtures.js';
-import type { DeviationResult, FilterResult, SortColumn, SortDirection, Trade } from '../types.js';
-import { type ColumnSort, getNextColumnSort, sortResults } from './sort-results.js';
+import type { Trade } from '../types.js';
+import type { DeviationResult } from './deviation.js';
+import { type ColumnSort, getNextColumnSort, type SortColumn, type SortDirection, sortResults } from './sort-results.js';
+import type { FilterResult } from './trade-filter.js';
 
 const EMERALD = 'EMERALD';
 const EMERALD_LOWER = 'emerald';

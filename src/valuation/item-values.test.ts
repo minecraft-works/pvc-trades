@@ -4,9 +4,9 @@
 import { describe, expect, test } from 'vitest';
 
 import { setupTestStores, TEST_SETTINGS } from '../test-fixtures.js';
-import type { TradeInput } from '../types.js';
 import { calculateItemValues } from './item-values.js';
 import { getTrustedItemValue } from './statistics.js';
+import type { TradeInput } from './trade-input.js';
 
 // String constants to avoid duplication
 const EMERALD_LOWER = 'emerald';

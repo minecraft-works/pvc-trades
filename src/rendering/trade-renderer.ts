@@ -11,20 +11,17 @@
 
 import { html, render, type TemplateResult } from 'lit-html';
 
-import { CSS_CLASSES } from '../constants.js';
+import { CSS_CLASSES } from '../constants/selectors.js';
+import type { PriceWindow } from '../history/price-trend.js';
 import { mapArtMarks } from '../map-art/map-art-marks.js';
-import type { DeviationResult } from '../search/index.js';
+import type { DeviationResult } from '../search/deviation.js';
+import type { EmptyResultsHint } from '../search/empty-results-hints.js';
 import { distanceFrom, type DistanceOrigin, SPAWN_ORIGIN } from '../search/nearby.js';
+import type { SortColumn, SortDirection } from '../search/sort-results.js';
+import type { FilterResult } from '../search/trade-filter.js';
 import { cartStore } from '../stores/index.js';
 import { getTradeKey } from '../trade-key.js';
-import type {
-    EmptyResultsHint,
-    FilterResult,
-    PriceWindow,
-    SortColumn,
-    SortDirection,
-    Trade,
-} from '../types.js';
+import type { Trade } from '../types.js';
 import { createAddToCartHandler, createRemoveFromCartHandler, flashRowButton } from './cart-button.js';
 import { getElement } from './dom.js';
 import { replaceContent } from './render.js';

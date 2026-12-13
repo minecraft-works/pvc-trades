@@ -40,7 +40,7 @@ export async function createAppBulkDialog(app: App): Promise<AppBulkDialog> {
         getTrades: () => app.dataLoader.getAllTrades(),
         getRates: () => getRestoredValuation(app.dataLoader.getPriceTables()),
         // The core currencies are read with the first shop data, before a field has results
-        isCurrency: createCurrencyTest(getCoreCurrencies(getValuationSettings())),
+        isCurrency: createCurrencyTest(getCoreCurrencies(getValuationSettings()), getValuationSettings().blockConversions),
         coreCurrencies: getCoreCurrencies(getValuationSettings()),
         showRoute: () => {
             openCartDialog(app, false);
@@ -52,7 +52,7 @@ export async function createAppBulkDialog(app: App): Promise<AppBulkDialog> {
     return {
         openFromSearch: (side) => {
             const query = getElement<HTMLInputElement>(side === 'buy' ? SEARCH_WANT_ID : SEARCH_GIVE_ID).value;
-            const variants = findBulkVariants(app.renderer.getResults(), side, query);
+            const variants = findBulkVariants(app.renderer.getResults(), side, query, getValuationSettings().blockConversions);
             if (variants.length === 0) {
                 showToast({ message: 'No single item to plan in these results' });
                 return;

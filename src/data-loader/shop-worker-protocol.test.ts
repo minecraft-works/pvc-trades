@@ -3,8 +3,8 @@
  */
 import { describe, expect, test } from 'vitest';
 
+import { DEFAULT_CONFIG } from '../app-config.js';
 import { createTrade } from '../test-fixtures.js';
-import { DEFAULT_CONFIG } from '../types.js';
 import { createResultCollector, isSameSettings, type PipelineResult, type PipelineSettings, toWorkerMessages } from './shop-worker-protocol.js';
 
 const trades = Array.from({ length: 5 }, (_, index) => ({ ...createTrade(1, index + 1, 'Diamond', 10), x: index }));

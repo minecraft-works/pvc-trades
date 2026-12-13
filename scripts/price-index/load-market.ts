@@ -5,9 +5,10 @@
  */
 import { readFileSync } from 'node:fs';
 
+import type { AppConfig } from '../../src/app-config';
 import { processShopPayload } from '../../src/data-loader/shop-pipeline';
 import type { PipelineSettings } from '../../src/data-loader/shop-worker-protocol';
-import type { AppConfig, Trade } from '../../src/types';
+import type { Trade } from '../../src/types';
 import { countIndependentShops } from '../../src/valuation/statistics';
 import { buildValuation } from '../../src/valuation/valuation';
 import type { Valuation } from '../../src/valuation/valuation-model';

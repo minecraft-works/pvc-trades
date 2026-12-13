@@ -7,15 +7,16 @@
  * @module search/result-filters
  */
 
-import { QUICK_SEARCH } from '../constants.js';
+import { QUICK_SEARCH } from '../constants/thresholds.js';
 import { getTradeKey } from '../trade-key.js';
-import type { DeviationResult, FilterResult, QuickFilters, Trade } from '../types.js';
+import type { Trade } from '../types.js';
 import { isFilledShulker } from '../valuation/item-names.js';
-import { confidentOnly } from './deviation.js';
+import { confidentOnly, type DeviationResult } from './deviation.js';
 import { type DistanceOrigin, isWithinRadius } from './nearby.js';
 import { pickBestPerItem } from './query.js';
-import type { SearchScope } from './scope.js';
+import type { QuickFilters, SearchScope } from './scope.js';
 import { getRealStock, matchesShopFilter } from './shop-filter.js';
+import type { FilterResult } from './trade-filter.js';
 
 /** What the trade filters look up besides the trade */
 export interface QuickFilterLookups {

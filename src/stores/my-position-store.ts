@@ -10,7 +10,7 @@
 
 import * as v from 'valibot';
 
-import { STORAGE_KEYS } from '../constants.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
 import { isEndWorld, type KnownPosition, type MyPosition, type PositionStatus } from '../search/nearby.js';
 
 const LastPositionSchema = v.object({

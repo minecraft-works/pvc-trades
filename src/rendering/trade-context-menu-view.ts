@@ -10,13 +10,14 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { hideShop } from '../app/hidden-shops.js';
-import { CONTEXT_MENU } from '../constants.js';
+import { CONTEXT_MENU } from '../constants/thresholds.js';
 import { type HiddenShop, hiddenShopKey } from '../search/hidden-shops.js';
 import { ownerToHide, shopToHide } from '../search/hide-shop.js';
 import type { SearchSide } from '../search/scope.js';
 import { isAdminShop } from '../search/shop-filter.js';
+import type { FilterResult } from '../search/trade-filter.js';
 import { formatAdvertisement, formatChatMessages, formatCoordinatesList } from '../trade-share.js';
-import type { FilterResult, Trade } from '../types.js';
+import type { Trade } from '../types.js';
 import { getTradeItemLinks, type TradeItemLink } from '../wiki-link.js';
 import { createMenuPopup, type MenuPosition } from './context-menu-popup.js';
 import { icon } from './icons.js';

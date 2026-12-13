@@ -4,7 +4,7 @@
  */
 import type { Route } from '@playwright/test';
 
-import { STORAGE_KEYS } from '../src/constants';
+import { STORAGE_KEYS } from '../src/constants/storage-keys';
 import { setupAdminShopDataMock } from './helpers/admin-shop-mocks';
 import { expect, test } from './helpers/global-setup';
 

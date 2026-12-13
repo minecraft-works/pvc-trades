@@ -1,17 +1,15 @@
-import { beforeAll, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import { processTrade } from '../library.js';
-import { blockConversionsStore } from '../stores/index.js';
 import type { Item, Trade } from '../types.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
 import type { BulkPlanLine } from './bulk-plan.js';
 import type { CartSwap } from './cheaper-cart.js';
 import {
     describeStopChange, describeSwapChip, describeSwapItem, describeSwapSide, getSuggestionKey, summarizeCheaperCart, swapAllLabel,
 } from './cheaper-cart-summary.js';
 
-beforeAll(() => {
-    blockConversionsStore.set({ 'diamond block': { base: 'diamond', multiplier: 9 } });
-});
+const CONVERSIONS: Readonly<BlockConversions> = { 'diamond block': { base: 'diamond', multiplier: 9 } };
 
 const ELYTRA: Item = { type: 'ELYTRA', name: '', amount: 1, enchant: { 'minecraft:mending': 1, 'minecraft:unbreaking': 3 } };
 
@@ -86,12 +84,12 @@ describe('summarizeCheaperCart', () => {
 
 describe('describeSwapItem', () => {
     test('names an enchanted item as the table does, with how many', () => {
-        expect(describeSwapItem(swap())).toEqual({ name: '1 Elytra', enchantments: 'Mending · Unb III', enchantmentsTitle: 'Enchantments: Mending, Unbreaking III' });
+        expect(describeSwapItem(swap(), CONVERSIONS)).toEqual({ name: '1 Elytra', enchantments: 'Mending · Unb III', enchantmentsTitle: 'Enchantments: Mending, Unbreaking III' });
     });
 
     test('names a plain item by its name, in base units', () => {
         const carrots = trade({ type: 'GOLDEN_CARROT', name: '', amount: 64 }, { owner: 'Farmer' });
-        const plain = describeSwapItem({ name: 'Golden carrot', wanted: 128, current: { ...swap().current, lines: [{ trade: carrots, quantity: 2 }] } });
+        const plain = describeSwapItem({ name: 'Golden carrot', wanted: 128, current: { ...swap().current, lines: [{ trade: carrots, quantity: 2 }] } }, CONVERSIONS);
         expect(plain).toEqual({ name: '128 Golden carrot', enchantments: undefined, enchantmentsTitle: undefined });
     });
 });
@@ -100,8 +98,8 @@ describe('describeSwapSide', () => {
     test('names the shops, by owner when they have no name, and the cost as it is paid', () => {
         const farmer = trade({ type: 'SAND', name: '', amount: 1 }, { owner: 'Farmer' });
         const nameless = trade({ type: 'SAND', name: '', amount: 1 }, { name: '  ', owner: 'Digger' });
-        expect(describeSwapSide({ trades: [enchant], totals: [{ name: 'Diamond', amount: 63 }] })).toEqual({ shops: 'enchant', cost: '7 Diamond block' });
-        expect(describeSwapSide({ trades: [banished, farmer, banished, nameless], totals: [{ name: 'Diamond', amount: 2 }, { name: 'Emerald', amount: 5 }] }))
+        expect(describeSwapSide({ trades: [enchant], totals: [{ name: 'Diamond', amount: 63 }] }, CONVERSIONS)).toEqual({ shops: 'enchant', cost: '7 Diamond block' });
+        expect(describeSwapSide({ trades: [banished, farmer, banished, nameless], totals: [{ name: 'Diamond', amount: 2 }, { name: 'Emerald', amount: 5 }] }, CONVERSIONS))
             .toEqual({ shops: 'TheBanished Shop, Farmer +1', cost: '2 Diamond + 5 Emerald' });
     });
 });

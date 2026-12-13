@@ -6,9 +6,9 @@
  * @module rendering/trade-renderer-selection
  */
 
-import { CSS_CLASSES } from '../constants.js';
+import { CSS_CLASSES } from '../constants/selectors.js';
+import type { FilterResult } from '../search/trade-filter.js';
 import { getTradeKey } from '../trade-key.js';
-import type { FilterResult } from '../types.js';
 import { TradeSelection } from './trade-selection.js';
 
 /** The selected rows of the results */

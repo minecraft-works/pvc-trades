@@ -6,9 +6,7 @@
  * @module search/sort-state
  */
 
-import { SORT } from '../constants.js';
-import type { SortColumn, SortDirection } from '../types.js';
-import { getNextColumnSort } from './sort-results.js';
+import { getNextColumnSort, SORT, type SortColumn, type SortDirection } from './sort-results.js';
 
 /** The columns the results sort by, and the clicks on them */
 export interface SortState {

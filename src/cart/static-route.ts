@@ -10,7 +10,7 @@
 import { calculateRouteDistance } from '../routing/route-distance.js';
 import type { RoutePoint } from '../routing/route-optimizer.js';
 import { getTradeKey } from '../trade-key.js';
-import type { CartItem } from '../types.js';
+import type { CartItem } from './cart-item.js';
 
 /** Where a route without a start begins: spawn */
 const SPAWN: RoutePoint = { x: 0, z: 0, world: 'overworld' };

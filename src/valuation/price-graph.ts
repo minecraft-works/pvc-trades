@@ -14,8 +14,8 @@
  * @module valuation/price-graph
  */
 
-import { PRICE_GRAPH } from '../constants.js';
-import type { PairPrices } from '../types.js';
+import { PRICE_GRAPH } from '../constants/thresholds.js';
+import type { PairPrices } from './item-values.js';
 import { countIndependentShops, median } from './statistics.js';
 import type { ValuationSettings } from './valuation-settings.js';
 

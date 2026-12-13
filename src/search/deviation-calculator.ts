@@ -13,13 +13,14 @@
  * @module search/deviation-calculator
  */
 
-import { PRICE_GRAPH } from '../constants.js';
-import type { DealYardstick, DeviationResult, Trade } from '../types.js';
+import { PRICE_GRAPH } from '../constants/thresholds.js';
+import type { Trade } from '../types.js';
 import { getPairKey, getPairPrice } from '../valuation/item-identity.js';
 import { getRequiredShops } from '../valuation/statistics.js';
 import { valueItemStack } from '../valuation/trade-input.js';
 import type { Valuation } from '../valuation/valuation-model.js';
 import type { ValuationSettings } from '../valuation/valuation-settings.js';
+import type { DealYardstick, DeviationResult } from './deviation.js';
 
 /** Price deviation display limits */
 const DEVIATION = {
@@ -51,7 +52,7 @@ interface Judgement {
  */
 export function createDeviationCalculator(valuation: DeviationInput, settings: ValuationSettings): (trade: Readonly<Trade>) => Readonly<DeviationResult> | undefined {
     return trade => {
-        const judgement = judgeInMarket(valuation, trade, settings) ?? judgeInEmeralds(valuation, trade);
+        const judgement = judgeInMarket(valuation, trade, settings) ?? judgeInEmeralds(valuation, trade, settings);
         return judgement && toResult(judgement);
     };
 }
@@ -65,7 +66,7 @@ export function createDeviationCalculator(valuation: DeviationInput, settings: V
  * @returns Judgement, or undefined when the offer has no market the graph can say something about
  */
 function judgeInMarket(input: DeviationInput, trade: Readonly<Trade>, settings: ValuationSettings): Judgement | undefined {
-    const pair = getPairPrice(trade);
+    const pair = getPairPrice(trade, settings.blockConversions);
     if (!pair) { return undefined; }
     const item = pair.resultName.toLowerCase();
     const currency = pair.costName.toLowerCase();
@@ -94,20 +95,21 @@ function judgeInMarket(input: DeviationInput, trade: Readonly<Trade>, settings: 
  * fit no single market, such as two-item costs and mixed shulker boxes
  * @param input - Prices
  * @param trade - Offer
+ * @param settings - Valuation settings: the block conversions
  * @returns Estimate, or undefined if any side has no trusted value
  */
-function judgeInEmeralds(input: DeviationInput, trade: Readonly<Trade>): Judgement | undefined {
+function judgeInEmeralds(input: DeviationInput, trade: Readonly<Trade>, settings: ValuationSettings): Judgement | undefined {
     const getValue = (name: string): number | undefined => input.getValue(name);
     // Shulker boxes count as their contents
-    const item1Value = valueItemStack(trade.item1, getValue);
+    const item1Value = valueItemStack(trade.item1, getValue, settings.blockConversions);
     if (item1Value === undefined) { return undefined; }
     let totalCostValue = item1Value;
     if (trade.item2) {
-        const item2Value = valueItemStack(trade.item2, getValue);
+        const item2Value = valueItemStack(trade.item2, getValue, settings.blockConversions);
         if (item2Value === undefined) { return undefined; }
         totalCostValue += item2Value;
     }
-    const totalResultValue = valueItemStack(trade.resultItem, getValue);
+    const totalResultValue = valueItemStack(trade.resultItem, getValue, settings.blockConversions);
     return totalResultValue ? { ratio: totalCostValue / totalResultValue, estimate: true } : undefined;
 }
 
