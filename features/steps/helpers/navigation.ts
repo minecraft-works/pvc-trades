@@ -19,6 +19,12 @@ const SELECTOR_NAV_DIALOG_OPEN = '#nav-dialog[open]';
 const SELECTOR_NAV_MAP_CONTAINER = '#nav-dialog-map-container';
 const SELECTOR_PLAYER_MARKER = '.nav-player-marker';
 
+/** Page time a paused clock is stepped on by while waiting for a poll */
+const CLOCK_SLICE_MS = 50;
+
+/** The map server's player list is polled this often (config `squaremap.playerRefreshMs`) */
+const PLAYER_POLL_MS = 1000;
+
 /** Player position the app exposes after applying a poll */
 export interface AppliedPlayerPosition {
     x: number;
@@ -49,6 +55,24 @@ export async function startNavigation(page: Page, playerName = TEST_PLAYER): Pro
     await expect(page.locator(SELECTOR_NAV_DIALOG_OPEN)).toBeVisible();
     // The dialog opens before Leaflet and the maps chunk have loaded: a drag before the map exists does nothing
     await expect.poll(() => page.evaluate(() => globalThis.__navMap !== undefined), 'The navigation map should exist').toBe(true);
+}
+
+/**
+ * Empty the cart (clearing asks for confirmation, then closes the dialog).
+ * @param page
+ */
+export async function clearCart(page: Page): Promise<void> {
+    await page.locator('#open-cart').click();
+    await expect(page.locator('#cart-dialog')).toBeVisible();
+    const clearButton = page.locator('#clear-cart');
+    if (await clearButton.isVisible()) {
+        await clearButton.click();
+        await clearButton.click();
+    } else {
+        await page.locator('#close-cart').click();
+    }
+    await expect(page.locator('#cart-dialog')).toBeHidden();
+    await expect(page.locator('#cart-badge')).toHaveClass(/hidden/);
 }
 
 /**
@@ -102,6 +126,105 @@ export async function waitForPlayerPolls(page: Page, count = 2): Promise<void> {
     for (let index = 0; index < count; index++) {
         await page.waitForResponse(PLAYERS_ROUTE_PATTERN);
     }
+}
+
+/**
+ * Like {@link waitForPlayerPolls}, on a page whose time runs on Playwright's
+ * clock: the clock is moved on a poll interval at a time, so no real time is spent
+ * @param page
+ * @param count
+ */
+export async function runPlayerPolls(page: Page, count = 2): Promise<void> {
+    for (let index = 0; index < count; index++) {
+        const answered = page.waitForResponse(PLAYERS_ROUTE_PATTERN);
+        await page.clock.runFor(PLAYER_POLL_MS);
+        await answered;
+    }
+}
+
+/**
+ * With the page's clock paused, step it on in small slices until a poll has
+ * applied a position: whatever the position starts (the shop tooltip, the
+ * arrival timer) started at most one slice before the clock stopped
+ * @param page
+ * @param target
+ * @param target.x
+ * @param target.z
+ */
+export async function stepClockUntilPosition(page: Page, target: { x: number; z: number }): Promise<void> {
+    for (let elapsed = 0; elapsed < 2 * PLAYER_POLL_MS; elapsed += CLOCK_SLICE_MS) {
+        await page.clock.runFor(CLOCK_SLICE_MS);
+        const position = await appliedPlayerPosition(page);
+        if (position?.x === target.x && position.z === target.z) { return; }
+    }
+    throw new Error(`No player poll applied (${target.x}, ${target.z}) within ${2 * PLAYER_POLL_MS} ms of page time`);
+}
+
+/**
+ * With the page's clock paused, step it on in small slices until the app has
+ * applied one more player poll (whatever its position)
+ * @param page
+ */
+export async function stepClockThroughPoll(page: Page): Promise<void> {
+    await page.evaluate(() => { Reflect.set(globalThis, '__positionBeforePoll', globalThis.__currentPlayerPosition); });
+    const applied = (): Promise<boolean> => page.evaluate(() => globalThis.__currentPlayerPosition !== Reflect.get(globalThis, '__positionBeforePoll'));
+    for (let elapsed = 0; elapsed < 2 * PLAYER_POLL_MS; elapsed += CLOCK_SLICE_MS) {
+        await page.clock.runFor(CLOCK_SLICE_MS);
+        if (await applied()) { return; }
+    }
+    throw new Error(`No player poll applied within ${2 * PLAYER_POLL_MS} ms of page time`);
+}
+
+/**
+ * Start recording every player position the app applies from now on
+ * (see {@link appliedPositionHistory})
+ * @param page
+ */
+export async function recordAppliedPositions(page: Page): Promise<void> {
+    await page.evaluate(() => {
+        let current = globalThis.__currentPlayerPosition;
+        const applied: unknown[] = [];
+        Reflect.set(globalThis, '__appliedPlayerPositions', applied);
+        Object.defineProperty(globalThis, '__currentPlayerPosition', {
+            configurable: true,
+            get: () => current,
+            set: (position: typeof current) => {
+                current = position;
+                applied.push(position);
+            },
+        });
+    });
+}
+
+/**
+ * The player positions the app applied since {@link recordAppliedPositions}, in order
+ * @param page
+ * @returns Positions (x and z)
+ */
+export async function appliedPositionHistory(page: Page): Promise<{ x: number; z: number }[]> {
+    return page.evaluate(() => {
+        const applied: unknown = Reflect.get(globalThis, '__appliedPlayerPositions');
+        return (Array.isArray(applied) ? applied as AppliedPlayerPosition[] : []).map(({ x, z }) => ({ x, z }));
+    });
+}
+
+/**
+ * Where the dotted line from the player to the next stop starts on the navigation map
+ * @param page
+ * @returns Block position in the world the map shows; undefined without the line
+ */
+export async function playerLineStart(page: Page): Promise<{ x: number; z: number } | undefined> {
+    return page.evaluate(() => {
+        const tileSize = 512;
+        let start: { x: number; z: number } | undefined;
+        globalThis.__navMap?.eachLayer((layer) => {
+            const line = layer as Partial<Pick<import('leaflet').Polyline, 'getLatLngs' | 'options'>>;
+            if (line.options?.color !== '#22c55e' || !line.getLatLngs) { return; }
+            const [first] = line.getLatLngs() as import('leaflet').LatLng[];
+            if (first) { start = { x: first.lng + globalThis.__navMapCenterTileX * tileSize, z: -first.lat + globalThis.__navMapCenterTileZ * tileSize }; }
+        });
+        return start;
+    });
 }
 
 /**
