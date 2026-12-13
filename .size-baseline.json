@@ -13,27 +13,6 @@
     "src/favorites/favorites-list-input.ts": {
       "createFavoritesListInput": 90
     },
-    "src/map/outside-gestures.ts": {
-      "setupOutsideGestures": 80
-    },
-    "src/map/player-feed.ts": {
-      "createPlayerFeed": 137
-    },
-    "src/map/player-layer.ts": {
-      "createPlayerLayer": 122
-    },
-    "src/map/shop-map-dialog.ts": {
-      "createShopMapDialogHandler": 157
-    },
-    "src/navigation/live-navigation.ts": {
-      "createLiveNavigationHandler": 88
-    },
-    "src/navigation/nav-map.ts": {
-      "createNavMapHandler": 78
-    },
-    "src/navigation/nav-player-poll.ts": {
-      "createNavPlayerPoll": 98
-    },
     "src/quick-search/autocomplete.ts": {
       "createAutocomplete": 94
     },
