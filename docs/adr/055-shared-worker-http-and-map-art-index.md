@@ -133,6 +133,18 @@ Freshness: a change shows within 5 minutes of the last build plus the edge's
 page that arranges a picture by hand shows it at once from its own state, as
 before (ADR-049 section 11); the mod reads the index every 5 minutes.
 
+A trusted player's own edits on the website are the exception (2026-12): a
+layout saved by hand (`POST /map-art/piece` from a browser) and a removed
+piece (`DELETE /map-art/piece/<key>`) also set `built_at = 0` (with
+`dirty = 1`, in the same batch as the edit, `workers/sync/map-art-pieces.ts`),
+so the next `GET /map-art` rebuilds whenever the last build was, and the
+player who reopens the Map Art page sees the edit, not the stored copy from
+before it. These edits are rare and made by hand; the mod's reports only mark
+the index and stay throttled. A rebuild that runs while such an edit lands
+finds `built_at` changed and is simply followed by another. Group moves need
+nothing: the groups are not in the index (`GET /map-art/groups` reads its
+table directly).
+
 ## Alternatives
 
 - **Rebuild in the writers** (the sync Worker after each report batch): every
