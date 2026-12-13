@@ -70,3 +70,22 @@ Feature: Map art icons on the trade rows
     When I tap the picture icon of "Sunset"
     Then the viewer shows "Sunset"
     And the picture is drawn in the game's colours
+
+  @map-art @keyboard
+  Scenario: The picture icon opens from the keyboard, and the focus comes back to it
+    Given a player sent the picture of "Sunset" from the game
+    And the app is open
+    When I tab from the row of "Sunset" to its picture icon
+    And I press "Enter"
+    Then the viewer shows "Sunset"
+    When I press Escape in the viewer
+    Then the picture icon of "Sunset" has the focus
+
+  @map-art @keyboard
+  Scenario: A greyed icon says nobody sent the picture, and Tab passes it by
+    Given a player sent the picture of "Sunset" from the game
+    And the app is open
+    Then the picture icon of "Sunset" is named "Map art picture"
+    And the row of "Unsent" has a greyed picture icon
+    And the picture icon of "Unsent" is named "Map art: nobody sent its picture yet"
+    And Tab goes through the row of "Unsent" without stopping on its picture icon

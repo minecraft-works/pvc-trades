@@ -7,8 +7,6 @@
   "src/history/history-constants.ts",
   "src/history/snapshot-updates.ts",
   "src/interpolation/interpolation.ts",
-  "src/map-art/map-art-arrange-api.ts",
-  "src/map-art/map-art-client.ts",
   "src/map/player-schema.ts",
   "src/named-items.ts",
   "src/search/biome-rules.ts",
