@@ -101,12 +101,14 @@ Feature: Navigating with the position my game reports
     Then the map should show the player "TestPlayer" at (100, 200)
     And the map should show the player "Alice" at (150, 250)
 
+  # Nearby re-runs the search with a new position at most every 5 seconds (ADR-043)
   @game-position @source
   Scenario: Nearby follows the game as I walk
     Given I open the app at "?near=me-250"
     And the game reports me in the overworld at (800, 400)
     And the "Iron Ingot" trade is 0 blocks away
     When the game reports me in the overworld at (900, 400)
+    And 5 seconds pass
     Then the "Iron Ingot" trade is 100 blocks away
 
   # ============================================================================
