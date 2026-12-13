@@ -83,6 +83,7 @@ Keep the initial bundle small and load heavy features on demand.
     | `maps-lazy` | Shop map dialog and live navigation (item 11) | Prefetched after the first load; a map, navigation or the Route tab |
     | `cart-route` | The cart's route and the route optimiser (item 13) | With `maps-lazy` or `route-copy` |
     | `biome-rules` | Biome item rules (item 9) | Idle, a field menu, or a biome in the URL |
+    | `autocomplete` | The search fields' menus: view, keys, picks, backdrop (item 14) | As the search fields are set up |
     | `exchange-rates-dialog` | Rates and flips (item 8) | Prefetched after the first load |
     | `valuation-model` | Currency graph and `restoreValuation()` (item 11) | With the exchange rates dialog or `shop-pipeline` |
     | `trade-details` | Trade details dialog | Prefetched after the first load |
@@ -155,6 +156,24 @@ Keep the initial bundle small and load heavy features on demand.
     schemas left `types.ts` (`data-loader/shop-data-schema.ts`,
     `map/player-schema.ts`; 40.62 kB brotli, 46.6 kB gzip). Nothing the
     first render uses waits for a chunk it did not wait for before.
+14. **Search menus on demand, and a budget per chunk** (added 2026-12-13,
+    when the initial chunk was 41.99 of 42.5 kB brotli, up from 40.83 kB on
+    Dec 6). A source map diff of the two builds showed no single culprit:
+    Valibot grew 2.4 kB minified (it is one module, so the initial chunk
+    holds every Valibot function any lazy chunk uses: sync, map art,
+    history), Vite's preload map 1.7 kB (one entry per lazy chunk), and
+    small setup modules of new features (sync, Nearby, recent searches,
+    named items, enchantment search) the rest. The largest piece the first
+    render does not use was the search fields' menus: `autocomplete.ts` with
+    its view, keys, picks and backdrop, ~9 kB minified. They are now the
+    `autocomplete` chunk, reached through `app/search-menu-lazy.ts` and
+    loaded as the fields are set up (beside the first data load, like item
+    12). Until it is in, `quick-search/lazy-autocomplete.ts` keeps the keys
+    of a closed menu (Alt+↓ and a fresh Backspace that removes a pill
+    included) and replays the latest opening (a click, typing, Alt+↓, a
+    pill) once it arrives if the field still has the focus; a failed load
+    the user waits for is told in a toast. The initial chunk went to 39.79
+    kB brotli (133.5 kB minified).
 
 `size-limit` (package.json) enforces the budget in CI: 42 kB brotli for the
 initial chunk (lowered from 59 kB in 2026-12 when Valibot replaced zod/mini
@@ -164,7 +183,14 @@ for the flat line icons and the row cart badge), 3 kB for the service worker.
 It was raised to 42.5 kB in 2026-12 for the map art icon on the rows (the
 chunk was 42.0 kB): the initial chunk names the lazy chunks by their content
 hashes, so its size varies by ~50 bytes between builds, and a budget with no
-room fails CI on that noise alone.
+room fails CI on that noise alone. After item 14 it is 40.3 kB (the measured
+size plus 0.5 kB), the service worker's 2.7 kB, and every lazy chunk or
+worker over ~2 kB brotli has a named budget ~5 % above its size, so lazy
+growth shows too. Each `path` is a glob with the 8-character hash
+(`dist/assets/maps-lazy-????????.js`) that matches exactly one file: a
+renamed or split chunk fails the check until its entry is updated. A new
+chunk over ~2 kB gets an entry; a budget is raised in the change that
+grows the chunk, with the reason in the commit.
 
 ## Consequences
 
@@ -185,6 +211,7 @@ room fails CI on that noise alone.
   map, the bulk planner and cheaper cart) took it to 44.98 kB brotli; item
   12 brought it back to 41.6 kB brotli (48 kB gzip). More features took it
   to 41.93 kB brotli; item 13 brought it to 40.62 kB brotli (46.6 kB gzip).
+  More features took it to 41.99 kB brotli; item 14 brought it to 39.79 kB.
 - A new runtime dependency needs a size check (`npm run build` prints gzip
   sizes) and should be loaded on demand if it is not needed for the first
   render.
