@@ -3,8 +3,8 @@
  *
  * How far the player is along the cart's route: the stops collected and the
  * current stop, persisted in localStorage and synced between the player's
- * devices (ADR-045), and the route the progress counts in. Whether
- * navigation runs and how its map looks are in navigation-store.ts.
+ * devices (ADR-045). Whether navigation runs and how its map looks are in
+ * navigation-store.ts.
  *
  * @module stores/route-progress-store
  */
@@ -12,7 +12,7 @@
 import * as v from 'valibot';
 
 import { STORAGE_KEYS } from '../constants.js';
-import type { NavigationProgress, RouteStop } from '../types.js';
+import type { NavigationProgress } from '../types.js';
 
 /** Schema for validating persisted navigation progress */
 const NavProgressSchema = v.object({
@@ -35,52 +35,10 @@ class RouteProgressStore {
         completedKeys: new Set(),
         currentIndex: 0
     };
-    private _route: RouteStop[] = [];
-    private _worldRoute: RouteStop[] = [];
     private readonly _progressListeners: (() => void)[] = [];
 
     get progress(): NavigationProgress {
         return this._progress;
-    }
-
-    get route(): RouteStop[] {
-        return this._route;
-    }
-
-    get worldRoute(): RouteStop[] {
-        return this._worldRoute;
-    }
-
-    /**
-     * Get the current stop (next destination)
-     * @returns The current route stop, or undefined if no route active
-     */
-    get currentStop(): RouteStop | undefined {
-        return this._worldRoute[this._progress.currentIndex];
-    }
-
-    /**
-     * Get remaining stops count
-     * @returns Number of unvisited stops remaining in the world route
-     */
-    get remainingStops(): number {
-        return this._worldRoute.length - this._progress.currentIndex;
-    }
-
-    /**
-     * Set the full route
-     * @param route - Complete ordered route stops
-     */
-    setRoute(route: RouteStop[]): void {
-        this._route = route;
-    }
-
-    /**
-     * Set world-filtered route
-     * @param worldRoute - World-filtered subset of route stops
-     */
-    setWorldRoute(worldRoute: RouteStop[]): void {
-        this._worldRoute = worldRoute;
     }
 
     /**
@@ -112,25 +70,6 @@ class RouteProgressStore {
             completedKeys: validCompletedKeys,
             currentIndex
         };
-        this.saveProgress();
-    }
-
-    /**
-     * Advance to next stop
-     */
-    advanceToNextStop(): void {
-        if (this._progress.currentIndex < this._worldRoute.length - 1) {
-            this._progress.currentIndex++;
-            this.saveProgress();
-        }
-    }
-
-    /**
-     * Set current stop index directly
-     * @param index - Target stop index to navigate to
-     */
-    setCurrentIndex(index: number): void {
-        this._progress.currentIndex = Math.max(0, Math.min(index, this._worldRoute.length - 1));
         this.saveProgress();
     }
 
@@ -195,8 +134,6 @@ class RouteProgressStore {
      */
     _reset(): void {
         this._progress = { completedKeys: new Set(), currentIndex: 0 };
-        this._route = [];
-        this._worldRoute = [];
     }
 }
 

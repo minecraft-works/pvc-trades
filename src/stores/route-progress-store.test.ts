@@ -7,7 +7,6 @@
 import { afterEach,beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { STORAGE_KEYS } from '../constants.js';
-import type { RouteStop } from '../types.js';
 import { routeProgressStore } from './route-progress-store.js';
 
 // Mock localStorage
@@ -34,36 +33,6 @@ const localStorageMock = (() => {
 
 vi.stubGlobal('localStorage', localStorageMock);
 
-// Mock RouteStop factory
-function createMockShopStop(overrides: Partial<RouteStop> = {}): RouteStop {
-    return {
-        type: 'shop',
-        key: 'shop-100-64-200-world',
-        x: 100,
-        y: 64,
-        z: 200,
-        world: 'world',
-        displayWorld: 'overworld',
-        label: 'Test Shop',
-        ...overrides,
-    } as RouteStop;
-}
-
-function createMockPortalStop(overrides: Partial<RouteStop> = {}): RouteStop {
-    return {
-        type: 'portal',
-        key: 'portal-0-64-0-world',
-        x: 0,
-        y: 64,
-        z: 0,
-        world: 'world',
-        displayWorld: 'overworld',
-        label: 'Portal',
-        targetWorld: 'world_nether',
-        ...overrides,
-    } as RouteStop;
-}
-
 describe('RouteProgressStore', () => {
     beforeEach(() => {
         routeProgressStore._reset();
@@ -79,78 +48,6 @@ describe('RouteProgressStore', () => {
         test('progress has empty completedKeys and zero currentIndex', () => {
             expect(routeProgressStore.progress.completedKeys.size).toBe(0);
             expect(routeProgressStore.progress.currentIndex).toBe(0);
-        });
-
-        test('route and worldRoute are empty', () => {
-            expect(routeProgressStore.route).toEqual([]);
-            expect(routeProgressStore.worldRoute).toEqual([]);
-        });
-    });
-
-    // ========================================================================
-    // Route Management
-    // ========================================================================
-
-    describe('setRoute', () => {
-        test('sets the full route', () => {
-            const route = [createMockShopStop(), createMockPortalStop()];
-            routeProgressStore.setRoute(route);
-            expect(routeProgressStore.route).toEqual(route);
-        });
-
-        test('replaces existing route', () => {
-            const route1 = [createMockShopStop()];
-            const route2 = [createMockPortalStop()];
-            routeProgressStore.setRoute(route1);
-            routeProgressStore.setRoute(route2);
-            expect(routeProgressStore.route).toEqual(route2);
-        });
-    });
-
-    describe('setWorldRoute', () => {
-        test('sets the world-filtered route', () => {
-            const worldRoute = [createMockShopStop()];
-            routeProgressStore.setWorldRoute(worldRoute);
-            expect(routeProgressStore.worldRoute).toEqual(worldRoute);
-        });
-    });
-
-    describe('currentStop', () => {
-        test('returns first stop when currentIndex is 0', () => {
-            const stop = createMockShopStop();
-            routeProgressStore.setWorldRoute([stop]);
-            expect(routeProgressStore.currentStop).toBe(stop);
-        });
-
-        test('returns undefined when worldRoute is empty', () => {
-            expect(routeProgressStore.currentStop).toBeUndefined();
-        });
-
-        test('returns correct stop after advancing', () => {
-            const stop1 = createMockShopStop({ x: 100 });
-            const stop2 = createMockShopStop({ x: 300 });
-            routeProgressStore.setWorldRoute([stop1, stop2]);
-            routeProgressStore.advanceToNextStop();
-            expect(routeProgressStore.currentStop).toBe(stop2);
-        });
-    });
-
-    describe('remainingStops', () => {
-        test('returns total count when at start', () => {
-            const stops = [createMockShopStop(), createMockShopStop()];
-            routeProgressStore.setWorldRoute(stops);
-            expect(routeProgressStore.remainingStops).toBe(2);
-        });
-
-        test('decreases after advancing', () => {
-            const stops = [createMockShopStop(), createMockShopStop()];
-            routeProgressStore.setWorldRoute(stops);
-            routeProgressStore.advanceToNextStop();
-            expect(routeProgressStore.remainingStops).toBe(1);
-        });
-
-        test('returns 0 for empty route', () => {
-            expect(routeProgressStore.remainingStops).toBe(0);
         });
     });
 
@@ -209,67 +106,11 @@ describe('RouteProgressStore', () => {
         });
     });
 
-    describe('advanceToNextStop', () => {
-        test('increments currentIndex', () => {
-            routeProgressStore.setWorldRoute([createMockShopStop(), createMockShopStop()]);
-            expect(routeProgressStore.progress.currentIndex).toBe(0);
-            routeProgressStore.advanceToNextStop();
-            expect(routeProgressStore.progress.currentIndex).toBe(1);
-        });
-
-        test('does not exceed route length', () => {
-            routeProgressStore.setWorldRoute([createMockShopStop()]);
-            routeProgressStore.advanceToNextStop();
-            routeProgressStore.advanceToNextStop();
-            expect(routeProgressStore.progress.currentIndex).toBe(0); // clamped to last
-        });
-
-        test('saves progress to localStorage', () => {
-            routeProgressStore.setWorldRoute([createMockShopStop(), createMockShopStop()]);
-            routeProgressStore.advanceToNextStop();
-            expect(localStorageMock.setItem).toHaveBeenCalledWith(
-                STORAGE_KEYS.NAV_PROGRESS,
-                expect.any(String)
-            );
-        });
-    });
-
-    describe('setCurrentIndex', () => {
-        test('sets currentIndex to specified value', () => {
-            routeProgressStore.setWorldRoute([
-                createMockShopStop(),
-                createMockShopStop(),
-                createMockShopStop()
-            ]);
-            routeProgressStore.setCurrentIndex(2);
-            expect(routeProgressStore.progress.currentIndex).toBe(2);
-        });
-
-        test('clamps to minimum 0', () => {
-            routeProgressStore.setWorldRoute([createMockShopStop()]);
-            routeProgressStore.setCurrentIndex(-5);
-            expect(routeProgressStore.progress.currentIndex).toBe(0);
-        });
-
-        test('clamps to maximum route length minus 1', () => {
-            routeProgressStore.setWorldRoute([createMockShopStop(), createMockShopStop()]);
-            routeProgressStore.setCurrentIndex(100);
-            expect(routeProgressStore.progress.currentIndex).toBe(1);
-        });
-    });
-
     describe('resetProgress', () => {
         test('clears completedKeys', () => {
             routeProgressStore.markStopComplete('shop-1');
             routeProgressStore.resetProgress();
             expect(routeProgressStore.progress.completedKeys.size).toBe(0);
-        });
-
-        test('resets currentIndex to 0', () => {
-            routeProgressStore.setWorldRoute([createMockShopStop(), createMockShopStop()]);
-            routeProgressStore.advanceToNextStop();
-            routeProgressStore.resetProgress();
-            expect(routeProgressStore.progress.currentIndex).toBe(0);
         });
     });
 
@@ -310,15 +151,11 @@ describe('RouteProgressStore', () => {
     });
 
     describe('_reset', () => {
-        test('resets the route and the progress', () => {
-            routeProgressStore.setRoute([createMockShopStop()]);
-            routeProgressStore.setWorldRoute([createMockShopStop()]);
-            routeProgressStore.markStopComplete('shop-1');
+        test('resets the progress', () => {
+            routeProgressStore.syncProgress(new Set(['shop-1']), 2);
 
             routeProgressStore._reset();
 
-            expect(routeProgressStore.route).toEqual([]);
-            expect(routeProgressStore.worldRoute).toEqual([]);
             expect(routeProgressStore.progress.completedKeys.size).toBe(0);
             expect(routeProgressStore.progress.currentIndex).toBe(0);
         });
