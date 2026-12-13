@@ -33,10 +33,8 @@ import { createNavigateTabRenderer, type NavigateTabDeps } from './navigate-tab.
 export interface LiveNavigationDeps extends NavigateTabDeps, Omit<NavPlayerPollDeps, 'renderViewWorldButtons'> {
     navigationStore: NavControlsDeps['navigationStore'] & NavPlayerPollDeps['navigationStore'] & {
         playerName: string;
-        progress: { completedKeys: Set<string>; currentIndex: number };
         start: (playerName: string) => void;
         stop: () => void;
-        markStopComplete: (key: string) => void;
     };
     navMapHandler: NavMapHandler;
     navUpdatesHandler: NavUpdatesHandler;
