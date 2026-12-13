@@ -73,7 +73,7 @@ Keep the initial bundle small and load heavy features on demand.
     A module that two lazy chunks import becomes a chunk of its own, and
     the first such chunk adds Vite's preload map (~0.15 kB brotli) to the
     initial bundle: put what two chunks share, such as a few constants, in
-    `src/constants.ts` instead (`PRICE_TRENDS`, shared by the chart and the
+    `src/constants/` instead (`PRICE_TRENDS`, shared by the chart and the
     row trend arrows).
     The chunks of a build:
 

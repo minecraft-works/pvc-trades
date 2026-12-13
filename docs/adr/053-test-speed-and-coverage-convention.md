@@ -89,10 +89,17 @@ passes.
 `check:fast`) fails when a module that unit tests answer for (not
 browser-tested, in `src/` or `workers/`) has no `*.test.ts` next to it,
 unless it is in `scripts/test-presence-baseline.json`. A module that only
-declares types (interfaces, type aliases, `declare`, `import type`/`export
-type`) needs none. The baseline only shrinks: an entry whose file now has a
-test, is gone, or needs no test fails the check until it is deleted. It
-started with the 31 modules that had no test once the five above got theirs.
+declares types and constant data needs none: interfaces, type aliases,
+`declare`, `import type`/`export type`, and `const`s whose value is literal
+data (literals, object and array literals of them, arithmetic on them,
+`as`/`as const`/`satisfies`). It has nothing a unit test could run, and its
+values are covered where they are used (`src/constants/*.ts`, added
+2026-12-13 when `constants.ts` was split by concern). A call (a Valibot
+schema), a function, a name of another value, a spread or a value import
+makes it code that needs a test. The baseline only shrinks: an entry whose
+file now has a test, is gone, or needs no test fails the check until it is
+deleted. It started with the 31 modules that had no test once the five above
+got theirs, and is empty since the split of `constants.ts`.
 
 ## Consequences
 

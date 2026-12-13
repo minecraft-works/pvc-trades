@@ -115,7 +115,7 @@ that retention seeks to delete the trades gone for a month.
 
 ### 4. Versioning
 
-`HISTORY_MODEL_VERSION` (`src/constants.ts`, a copy in the Worker) is stored
+`HISTORY_MODEL_VERSION` (`src/constants/history-snapshot.ts`, a copy in the Worker) is stored
 with every snapshot. When the base units or the valuation change, bump it
 (ADR-018; it was bumped together with the browser snapshot key until that
 went away, ADR-034): the next run writes every pair
