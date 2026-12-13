@@ -85,6 +85,49 @@ const A = 'a'.repeat(64);
 const B = 'b'.repeat(64);
 const C = 'c'.repeat(64);
 
+/**
+ * Every kind of row the index reads, published and pending, at two shops and a third place
+ */
+function seedEverything(): void {
+    insert({ hash: A, reportedAt: NOW_MS - 1000 });
+    insert({ hash: B });
+    insert({ type: 'BUNDLE', name: 'Garden', part: 1, parts: 3, hash: C });
+    insert({ hash: C, name: 'Hidden', pending: true });
+    addToGallery({ hash: A, name: 'Chess', seen: [812, 70, -1204], reportedAt: NOW_MS - 5000 });
+    addToGallery({ hash: B, name: '', reportedAt: NOW_MS - 2 * DAY_MS });
+    addToGallery({ hash: C, name: 'Pending', pending: true });
+    const piece = 'f'.repeat(64);
+    database.rows(`INSERT INTO map_piece (key, width, height, cells, name, world, x, y, z, account, reported_at, pending) VALUES
+        (?1, 2, 2, ?2, 'Wall', 'overworld', -55, 68, 52, 'acct', ?3, 0), (?4, 1, 1, ?5, 'Waiting', 'overworld', 0, 64, 0, 'acct', ?3, 1),
+        (?6, 1, 1, 'not json', 'Broken', '', 0, 0, 0, 'acct', ?3, 0), (?7, 2, 1, ?5, 'Wrong size', 'the_nether', 1, 2, 3, 'acct', ?8, 0)`,
+    piece, `[["${A}",0],null,["${B}",1],["${A}",3]]`, NOW_MS, 'e'.repeat(64), JSON.stringify([[B, 0]]), 'd'.repeat(64), '9'.repeat(64), NOW_MS - DAY_MS);
+    database.rows(`INSERT INTO map_place (key, world, x, y, z, account, reported_at, pending) VALUES
+        (?1, 'overworld', 10, 64, 0, 'acct', ?3, 0), (?1, 'the_nether', 3, 70, 1, 'acct', ?4, 0), (?1, 'overworld', 99, 64, 0, 'acct', ?4, 1),
+        (?2, 'overworld', -55, 68, 52, 'acct', ?4, 0)`, A, piece, NOW_MS - DAY_MS, NOW_MS);
+    database.rows(`INSERT INTO map_bundle (world, x, y, z, type, name, maps, account, reported_at, pending) VALUES
+        ('overworld', -56, 66, 55, 'BUNDLE', 'Garden', 3, 'acct', ?1, 0), ('overworld', -56, 66, 55, 'RED_BUNDLE', 'Fish', 2, 'acct', ?1, 0),
+        ('the_nether', 7, 8, 9, 'BUNDLE', 'Ocean', 1, 'acct', ?1, 0), ('the_nether', 7, 8, 9, 'BUNDLE', 'Reef', 2, 'acct', ?1, 0),
+        ('overworld', 1, 1, 1, 'BUNDLE', 'Pending', 4, 'acct', ?1, 1)`, NOW_MS);
+}
+
+describe('the index body', () => {
+    test('stays byte for byte what the game mod reads (its entity tag hashes the exact text)', async () => {
+        seedEverything();
+
+        const response = await get('/map-art');
+        const text = await response.text();
+
+        expect(response.headers.get('ETag')).toBe('"m1-6b2245f7259aed5e"');
+        const body: unknown = JSON.parse(text);
+        expect(v.safeParse(MapArtIndexSchema, body).success).toBe(true);
+        expect(body).toMatchObject({
+            shops: [{ items: [{ name: 'Garden', pictures: [null, C, null] }, { name: 'Sunset' }, { name: 'Fish' }] }, { world: 'the_nether' }],
+            gallery: [{ hash: A }, { hash: B }],
+            pieces: [{ name: 'Wall' }],
+        });
+    });
+});
+
 describe('GET /map-art', () => {
     test('lists the published pictures by shop and item: a name newest first, a bundle by slot', async () => {
         insert({ hash: A, reportedAt: NOW_MS - 1000 });
