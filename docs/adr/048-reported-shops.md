@@ -91,6 +91,44 @@ Merged and added shops carry `reportedAt` (ms) for a later "seen in the game"
 mark; the app ignores it today. Everything else about admin shops is unchanged:
 they count in the prices as one independent shop (ADR-024, section 3).
 
+### 5. Threat model: trusted accounts are moderators (2026-12)
+
+A trusted account is a **moderator the owner chose, not proof of a real
+game**. A device says its own kind, so anyone holding a trusted account's
+token (the mod's `config/pvctrades.json`, a paired browser's localStorage)
+can publish with any HTTP client, and a moderator who turns bad is the same
+case as a stolen token. What such an account can do:
+
+- add admin shops at new places, and admin trades at the mapper's places;
+  these count in the prices as one more independent shop per item (ADR-024),
+  so they move a median most where few shops sell the item;
+- publish map art, arrange or remove larger pictures and group maps (ADR-049
+  section 16 rolls those back).
+
+It can't change or remove the mapper's trades, touch player shops, or read
+other accounts. Reports from accounts not trusted are never published. What
+remains is detection and rollback: the rows keep who last reported them
+(`account` in the map art tables, `map_group_log` for every group change);
+the Workers Logs are sampled and not an audit trail.
+
+**Rolling back an account's shops**:
+
+1. Untrust it: `cd workers/sync && npx wrangler secret put TRUSTED_SHOP_REPORTERS`
+   with the list without it. The new Worker version (and with it the
+   `ShopReports` object) reads the list again: its later reports stay
+   pending, never published, dropped after 30 days. If its token was stolen,
+   also remove that device in Sync (or delete the account).
+2. Its published shops stay in the object's list, which doesn't record who
+   reported each shop, so they can't be picked by account. Find them by
+   place and `reportedAt` in the published key
+   (`npx wrangler kv key get reported-admin-shops --namespace-id 6bf8acafe0614d5699a8d963eb005be2 --remote`)
+   and write the list back without them (`kv key put`). The object writes
+   its own list again with the next trusted report, which brings them back
+   until they expire: a shop nobody reports for 90 days is dropped, and an
+   untrusted account can no longer renew it. A follow-up should keep the
+   reporter with each stored shop and publish only those of accounts still
+   trusted, so that step 1 alone unpublishes them.
+
 ## Alternatives
 
 - **Personal shops, synced only to the player's own devices**: no risk from a
