@@ -5,10 +5,10 @@ import { describe, expect, test } from 'vitest';
 
 import { ARRIVAL_DWELL_MS } from '../contracts/route.js';
 import { createTrade } from '../test-fixtures.js';
-import type { RouteStop } from '../types.js';
 import {
     buildMarkerContent, buildStopTooltip, calculateTotalRouteDistance, describeHeightToStop, distanceToStop, getZoomForHeight, trackArrival,
 } from './navigation-helpers.js';
+import type { RouteStop } from './route-stop.js';
 
 // String constants to avoid duplication
 const OVERWORLD = 'overworld';

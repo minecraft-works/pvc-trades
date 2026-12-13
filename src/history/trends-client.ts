@@ -12,10 +12,10 @@
 
 import * as v from 'valibot';
 
-import { PRICE_TRENDS } from '../constants.js';
+import { PRICE_TRENDS } from '../constants/thresholds.js';
 import type { VisibilityPoller, VisibilitySource } from '../polling/visibility-poller.js';
 import type { WindowTrends } from '../stores/trend-store.js';
-import type { PriceWindow, RowTrend } from '../types.js';
+import type { PriceWindow, RowTrend } from './price-trend.js';
 import { followSnapshots, serverTimeOf, type SnapshotAnswer } from './snapshot-updates.js';
 import { TRENDS_SCHEDULE } from './trends-schedule.js';
 

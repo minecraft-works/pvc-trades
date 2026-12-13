@@ -4,13 +4,14 @@
 
 import { describe, expect, test } from 'vitest';
 
+import type { MappingRule } from './data-loader/mapping-rules.js';
 import { getResultTitle } from './formatting.js';
 import { applyMapping, enchantsMatch, isTradable, parseLocation, processTrade } from './library.js';
 import { filterTrade } from './search/trade-filter.js';
 import { bundleRecipe, createTrade, namedBoxRecipe } from './test-fixtures.js';
 import { formatTradeCost } from './trade-cost.js';
 import { getTradeKey } from './trade-key.js';
-import type { Item, MappingRule, Recipe, Shop } from './types.js';
+import type { Item, Recipe, Shop } from './types.js';
 
 const EMERALD = 'EMERALD';
 const DIAMOND = 'DIAMOND';

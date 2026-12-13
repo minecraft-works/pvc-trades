@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 
 import { getTradeKey } from '../trade-key.js';
-import type { CartItem, Trade } from '../types.js';
+import type { Trade } from '../types.js';
+import type { CartItem } from './cart-item.js';
 import { appendToRouteOrder, getRouteOrder, withRouteOrder } from './route-order.js';
 
 function makeTrade(x: number): Trade {

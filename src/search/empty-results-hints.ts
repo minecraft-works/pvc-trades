@@ -6,10 +6,17 @@
  * @module search/empty-results-hints
  */
 
-import type { EmptyResultsHint, PriceWindow } from '../types.js';
+import type { PriceWindow } from '../history/price-trend.js';
 import { describeNoPriceChanges, explainNoPriceChanges } from './price-change.js';
 import { formatAvailableFrom, type TrendHistory, windowAvailableFrom } from './price-window-availability.js';
 import { getExcludedLensLabels, getItemScopeLabels, type SearchScope } from './scope.js';
+
+/** Explains an empty result list and offers a way out, e.g. "4 matching trades outside Redstone" */
+export interface EmptyResultsHint {
+    readonly message: string;
+    /** The way out, e.g. "Show all"; none while the reason may still go away by itself (data loading) */
+    readonly action?: { readonly label: string; readonly run: () => void };
+}
 
 /** What the price change hint knows of the trends (the trend store) */
 export interface TrendsStatus {

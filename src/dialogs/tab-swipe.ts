@@ -22,7 +22,7 @@
  * @module dialogs/tab-swipe
  */
 
-import { shouldDisableAnimations } from '../types.js';
+import { shouldDisableAnimations } from '../rendering/animations.js';
 import { dragOffset, lockAxis, slideDirection, slideDuration, type SwipeSample, swipeTarget, swipeVelocity, TAB_SWIPE } from './tab-swipe-gesture.js';
 
 /** A panel, where it slides from and where to (px) */

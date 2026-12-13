@@ -9,7 +9,7 @@
 
 import { html, render, type TemplateResult } from 'lit-html';
 
-import { ALERTS } from '../constants.js';
+import { ALERTS } from '../constants/thresholds.js';
 import { enableNotifications, getNotificationState, type NotificationState } from '../favorites/alert-notifications.js';
 import { extraIcon } from '../rendering/icons-extra.js';
 import { showToast } from '../rendering/toast.js';

@@ -4,8 +4,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { createTrade } from '../test-fixtures.js';
-import type { DeviationResult } from '../types.js';
-import { confidentOnly, createDeviationLookup, isEstimate } from './deviation.js';
+import { confidentOnly, createDeviationLookup, type DeviationResult, isEstimate } from './deviation.js';
 
 const confident: DeviationResult = { ratio: 0.9, percent: -10, text: '−10%', isGood: true, basis: 'market' };
 const estimate: DeviationResult = { ratio: 0.5, percent: -50, text: '≈−50%', isGood: true, basis: 'estimate' };

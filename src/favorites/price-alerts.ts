@@ -8,11 +8,12 @@
 
 import * as v from 'valibot';
 
-import { ALERTS } from '../constants.js';
+import { ALERTS } from '../constants/thresholds.js';
 import { getRealStock } from '../search/shop-filter.js';
 import type { AlertPriceState, ReferencePrice } from '../stores/alert-price-store.js';
-import type { FavoriteItem, Trade } from '../types.js';
+import type { Trade } from '../types.js';
 import { getPairKey, getPairPrice, toBaseUnit } from '../valuation/item-identity.js';
+import type { FavoriteItem } from './favorite-item.js';
 
 /** Allowance for floating-point prices computed from lot sizes, e.g. 11 / 3 * 3 */
 const PRICE_EPSILON = 1e-9;

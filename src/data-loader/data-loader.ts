@@ -14,23 +14,20 @@
 import { html } from 'lit-html';
 import * as v from 'valibot';
 
-import { DATA_REFRESH } from '../constants.js';
+import { DATA_REFRESH } from '../constants/thresholds.js';
 import { createVisibilityPoller, type VisibilityPoller } from '../polling/visibility-poller.js';
 import { replaceContent } from '../rendering/render.js';
+import type { DeviationResult } from '../search/deviation.js';
 import { createDeviationLookup } from '../search/index.js';
 import { blockConversionsStore } from '../stores/block-conversions-store.js';
 import { configStore, getConfig } from '../stores/config-store.js';
 import { coreBlocksStore } from '../stores/core-blocks-store.js';
 import { trendStore } from '../stores/trend-store.js';
 import { rememberTradeKeys } from '../trade-key.js';
-import type {
-    DeviationResult,
-    MappingRule,
-    Trade,
-} from '../types.js';
-import { MappingRuleSchema } from '../types.js';
+import type { Trade } from '../types.js';
 import type { PriceTables } from '../valuation/valuation-model.js';
 import { formatDataTime, type FreshnessState, freshnessText } from './data-source.js';
+import { type MappingRule, MappingRuleSchema } from './mapping-rules.js';
 import { createNewTradeKeys, type NewTradeKeys } from './new-trade-keys.js';
 import { fetchInitialShopData, fetchShopPayload, type InitialShopData, reuseInFlight } from './shop-fetch.js';
 import { createShopProcessor } from './shop-processor.js';

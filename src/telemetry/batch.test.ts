@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { RUM, RUM_BUFFER } from '../constants.js';
+import { RUM, RUM_BUFFER } from '../constants/thresholds.js';
 import { type BatchContext, buildBatch, collectUrl, scrubMessage, scrubSource, type VitalEvent } from './batch.js';
 import type { RawError } from './error-buffer.js';
 

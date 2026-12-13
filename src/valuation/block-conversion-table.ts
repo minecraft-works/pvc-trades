@@ -12,7 +12,7 @@
  * @module valuation/block-conversion-table
  */
 
-import type { BlockConversions } from '../types.js';
+import type { BlockConversions } from './block-conversions.js';
 
 let table: Readonly<BlockConversions> = {};
 

@@ -11,10 +11,12 @@
  * @module stores/trend-store
  */
 
-import { PRICE_TRENDS } from '../constants.js';
+import { PRICE_TRENDS } from '../constants/thresholds.js';
+import type { PriceWindow, RowTrend } from '../history/price-trend.js';
 import type { TrendHistory } from '../search/price-window-availability.js';
-import type { PairPrices, PriceWindow, RowTrend, Trade } from '../types.js';
+import type { Trade } from '../types.js';
 import { getPairKey, getPairPrice } from '../valuation/item-identity.js';
+import type { PairPrices } from '../valuation/item-values.js';
 
 /** Trend per pair key (`getPairKey()`), per window */
 export type WindowTrends = Readonly<Record<PriceWindow, ReadonlyMap<string, RowTrend>>>;

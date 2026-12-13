@@ -9,7 +9,7 @@
  * @module app/hidden-shops-setup
  */
 
-import { STORAGE_KEYS } from '../constants.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
 import type { HiddenShopsStore } from '../stores/hidden-shops-store.js';
 import type { Trade } from '../types.js';
 import { loadOnce } from './load-once.js';

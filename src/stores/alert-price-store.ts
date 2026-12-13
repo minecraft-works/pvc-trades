@@ -8,7 +8,7 @@
 
 import * as v from 'valibot';
 
-import { STORAGE_KEYS } from '../constants.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
 
 /** The price a pair's next cheapest offer is compared with */
 export interface ReferencePrice {

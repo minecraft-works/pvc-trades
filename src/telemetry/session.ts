@@ -7,7 +7,7 @@
  * @module telemetry/session
  */
 
-import { RUM } from '../constants.js';
+import { RUM } from '../constants/thresholds.js';
 import { shouldCollect } from './consent.js';
 import type { ErrorBuffer } from './error-buffer.js';
 

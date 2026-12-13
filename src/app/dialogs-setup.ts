@@ -5,7 +5,7 @@
  * @module app/dialogs-setup
  */
 
-import { DIALOG_IDS, SELECTORS } from '../constants.js';
+import { DIALOG_IDS, SELECTORS } from '../constants/selectors.js';
 import { setupDialogBackdropClose } from '../dialogs/index.js';
 import type { FavoritesUIHandler } from '../favorites/index.js';
 import { createFavoritesUIHandler } from '../favorites/index.js';

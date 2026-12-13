@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { OBSOLETE_STORAGE_KEYS, STORAGE_KEYS } from '../constants.js';
+import { OBSOLETE_STORAGE_KEYS, STORAGE_KEYS } from '../constants/storage-keys.js';
 import { removeObsoleteStorage } from './obsolete-storage.js';
 
 /**

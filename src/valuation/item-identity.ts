@@ -14,8 +14,9 @@
  */
 
 import { isCosmeticEnchant } from '../item-facts.js';
-import type { BlockConversions, Item, Trade } from '../types.js';
+import type { Item, Trade } from '../types.js';
 import { getBlockConversionTable } from './block-conversion-table.js';
+import type { BlockConversions } from './block-conversions.js';
 import { getItemName, isFilledShulker, isNamedBundle, parseShulkerContents } from './item-names.js';
 
 /**

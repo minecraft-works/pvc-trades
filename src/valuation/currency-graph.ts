@@ -11,9 +11,9 @@
  * @module valuation/currency-graph
  */
 
-import type { PairPrices, PriceEntry } from '../types.js';
 import { getPairKey, toBaseUnit } from './item-identity.js';
-import { countIndependentShops, median } from './statistics.js';
+import type { PairPrices } from './item-values.js';
+import { countIndependentShops, median, type PriceEntry } from './statistics.js';
 import type { ValuationSettings } from './valuation-settings.js';
 
 /** Exchange rate of one item expressed in a currency */

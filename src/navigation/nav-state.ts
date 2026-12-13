@@ -8,9 +8,9 @@
 
 import type * as L from 'leaflet';
 
-import { WORLDS } from '../constants.js';
+import { WORLDS } from '../constants/game.js';
 import { removeMap } from '../map/leaflet.js';
-import type { RouteStop } from '../types.js';
+import type { RouteStop } from '../routing/route-stop.js';
 
 /** Shared mutable state passed to all navigation module factories */
 export interface NavState {

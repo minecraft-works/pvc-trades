@@ -14,24 +14,18 @@ import { getSharedWatchlist, isFavoritesFilterActive } from '../favorites/index.
 import { configStore } from '../stores/config-store.js';
 import { cartStore, favoritesStore } from '../stores/index.js';
 import { trendStore } from '../stores/trend-store.js';
-import type {
-    DeviationResult,
-    EmptyResultsHint,
-    FilterResult,
-    SortColumn,
-    SortDirection,
-    Trade,
-} from '../types.js';
-import { buildHiddenHint, buildLensHint, buildPriceChangeHint } from './empty-results-hints.js';
+import type { Trade } from '../types.js';
+import type { DeviationResult } from './deviation.js';
+import { buildHiddenHint, buildLensHint, buildPriceChangeHint, type EmptyResultsHint } from './empty-results-hints.js';
 import { splitExclusions } from './exclusion.js';
 import type { DistanceOrigin } from './nearby.js';
 import { parseExactQuery } from './query.js';
 import { type CollectedResults, collectResults, isExcludedByQuickFilters, isOutsidePlace, pickBestResults } from './result-filters.js';
 import { createItemScopeMatcher, type ScopePart, type SearchScope } from './scope.js';
-import { sortResults } from './sort-results.js';
+import { type SortColumn, type SortDirection, sortResults } from './sort-results.js';
 import { createSortState } from './sort-state.js';
 import { getRegex } from './text-match.js';
-import { createTradeFilter } from './trade-filter.js';
+import { createTradeFilter, type FilterResult } from './trade-filter.js';
 
 // ============================================================================
 // Dependency & Handler interfaces

@@ -7,7 +7,7 @@
  */
 
 import { computeOptimalOrder, type RoutePoint } from '../routing/route-optimizer.js';
-import type { CartItem } from '../types.js';
+import type { CartItem } from './cart-item.js';
 
 /**
  * Items in visiting order: those with a place in the route order first, in

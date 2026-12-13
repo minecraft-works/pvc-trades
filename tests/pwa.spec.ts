@@ -13,7 +13,8 @@ import path from 'node:path';
 import type { BrowserContext, Page } from '@playwright/test';
 
 import { encodeShare } from '../src/cart/share-codec';
-import { PWA_STORED_AT_HEADER, STORAGE_KEYS } from '../src/constants';
+import { PWA_STORED_AT_HEADER } from '../src/constants/pwa';
+import { STORAGE_KEYS } from '../src/constants/storage-keys';
 import { HISTORY_ROUTE_PATTERN, PLAYERS_ROUTE_PATTERN, TELEMETRY_ROUTE_PATTERN } from './helpers/endpoints';
 import { expect, test } from './helpers/global-setup';
 import { buildTestConfig } from './helpers/test-config';

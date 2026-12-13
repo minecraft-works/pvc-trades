@@ -1,11 +1,13 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { ADMIN_SHOP_OWNER, ALERTS } from '../constants.js';
+import { ADMIN_SHOP_OWNER } from '../constants/game.js';
+import { ALERTS } from '../constants/thresholds.js';
 import { processTrade } from '../library.js';
 import { createHiddenShopMatcher } from '../search/hidden-shops.js';
 import type { AlertPriceState } from '../stores/alert-price-store.js';
 import { blockConversionsStore } from '../stores/index.js';
-import type { FavoriteItem, Trade } from '../types.js';
+import type { Trade } from '../types.js';
+import type { FavoriteItem } from './favorite-item.js';
 import {
     type CheapestOffer,
     describeDrops,

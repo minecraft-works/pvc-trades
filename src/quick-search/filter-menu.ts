@@ -9,8 +9,7 @@
  */
 
 import { priceChangeShortLabel } from '../search/price-change.js';
-import { TRADE_FILTERS, type TradeFilterSpec } from '../search/scope.js';
-import type { QuickFilters } from '../types.js';
+import { type QuickFilters, TRADE_FILTERS, type TradeFilterSpec } from '../search/scope.js';
 import type { FieldMenuDeps } from './field-menu-deps.js';
 import type { MenuEntry, Submenu } from './menu-model.js';
 import { createPriceChangeSubmenu } from './price-change-menu.js';

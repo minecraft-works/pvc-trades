@@ -10,8 +10,8 @@
 import { ARRIVAL_DISTANCE, ARRIVAL_DWELL_MS } from '../contracts/route.js';
 import { formatQuantity, getResultTitle } from '../formatting.js';
 import { getWorldId } from '../map/worlds.js';
-import type { RouteStop } from '../types.js';
 import { calculateRouteDistance } from './route-distance.js';
+import type { RouteStop } from './route-stop.js';
 
 /** Height-based zoom configuration for navigation map */
 const ZOOM_HEIGHT = {

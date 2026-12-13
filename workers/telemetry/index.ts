@@ -36,7 +36,7 @@ export interface Env {
 /** Largest report accepted (POST /collect's body cap); must exceed the biggest valid report (20 events of ≤ 160 characters) */
 const MAX_BODY_BYTES = 16 * 1024;
 
-// The limits below must match RUM and the report format in src/constants.ts and src/telemetry/batch.ts
+// The limits below must match RUM and the report format in src/constants/thresholds.ts and src/telemetry/batch.ts
 const FORMAT_VERSION = 1;
 const MAX_EVENTS = 20;
 const MAX_MESSAGE_CHARS = 160;

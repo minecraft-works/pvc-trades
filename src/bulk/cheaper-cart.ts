@@ -17,10 +17,11 @@
  * @module bulk/cheaper-cart
  */
 
+import type { CartItem } from '../cart/cart-item.js';
 import { isTradable } from '../library.js';
 import { isAdminShop } from '../search/shop-filter.js';
 import { getTradeKey } from '../trade-key.js';
-import type { CartItem, Item, Trade } from '../types.js';
+import type { Item, Trade } from '../types.js';
 import type { ItemComponent } from '../valuation/item-identity.js';
 import { BASE_CURRENCY } from '../valuation/valuation-model.js';
 import { getSoldStack } from './bulk-item.js';

@@ -1,11 +1,12 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { ADMIN_SHOP_OWNER } from '../constants.js';
+import type { CartItem } from '../cart/cart-item.js';
+import { ADMIN_SHOP_OWNER } from '../constants/game.js';
 import { processTrade } from '../library.js';
 import { createHiddenShopMatcher } from '../search/hidden-shops.js';
 import { blockConversionsStore } from '../stores/index.js';
 import { getTradeKey } from '../trade-key.js';
-import type { CartItem, Item, Trade } from '../types.js';
+import type { Item, Trade } from '../types.js';
 import type { CurrencyGraph } from '../valuation/currency-graph.js';
 import { createCurrencyTest, type RateSource } from './bulk-rates.js';
 import { applySwaps, type CheaperCart, type CheaperCartInput, countStops, findCheaperCart, getCartNeeds, getPurchaseLines } from './cheaper-cart.js';

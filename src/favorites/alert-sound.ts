@@ -8,7 +8,7 @@
  */
 
 const MS_PER_SECOND = 1000;
-/** Pitches (Hz) of the two beeps; kept here, not in constants.ts, which is in the initial bundle */
+/** Pitches (Hz) of the two beeps; kept here, not in src/constants/thresholds.ts, which is in the initial bundle */
 const TONES_HZ = [880, 1320];
 /** Length of each beep (ms) */
 const TONE_MS = 140;

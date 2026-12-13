@@ -16,10 +16,12 @@
 import * as v from 'valibot';
 
 import type { App } from '../app/app.js';
+import type { CartItem } from '../cart/cart-item.js';
 import { orderCartItems } from '../cart/cart-order.js';
 import { orderRouteItems } from '../cart/cart-route.js';
 import { resolveShare } from '../cart/share-resolve.js';
-import { DIALOG_IDS, SELECTORS, STORAGE_KEYS } from '../constants.js';
+import { DIALOG_IDS, SELECTORS } from '../constants/selectors.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
 import { CartValueSchema, ROUTE_KEY, RouteValueSchema, type SyncCollection, type SyncEntry } from '../contracts/sync-values.js';
 import { isFlipAlertOn, onFlipAlertChange, setFlipAlertOn } from '../stores/flip-alert-store.js';
 import type { HiddenShopsStore } from '../stores/hidden-shops-store.js';
@@ -28,7 +30,6 @@ import { myPositionStore } from '../stores/my-position-store.js';
 import { getRoutePlan, onRoutePlanChange, rememberRoutePlan, setRoutePlan } from '../stores/route-plan-store.js';
 import { routeProgressStore } from '../stores/route-progress-store.js';
 import { getTradeKey } from '../trade-key.js';
-import type { CartItem } from '../types.js';
 import type { SyncAdapter, SyncClient } from './sync-client.js';
 import {
     canonicalJson,

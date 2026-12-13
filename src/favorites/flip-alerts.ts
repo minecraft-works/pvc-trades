@@ -5,7 +5,7 @@
  * @module favorites/flip-alerts
  */
 
-import { ALERTS } from '../constants.js';
+import { ALERTS } from '../constants/thresholds.js';
 import type { Trade } from '../types.js';
 import { groupFlips } from '../valuation/flip-groups.js';
 import { formatFlipProfit } from '../valuation/flip-story.js';

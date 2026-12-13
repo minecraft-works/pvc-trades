@@ -9,8 +9,8 @@
 
 import type * as L from 'leaflet';
 
-import { SELECTORS } from '../constants.js';
-import { shouldDisableAnimations } from '../types.js';
+import { SELECTORS } from '../constants/selectors.js';
+import { shouldDisableAnimations } from '../rendering/animations.js';
 import { leaflet, removeMap } from './leaflet.js';
 import type { PlayerFeed } from './player-feed.js';
 import { groupTone, type ResultShop } from './result-shops.js';

@@ -32,7 +32,7 @@ const UNCHANGED_REWRITE_MS = 24 * 3_600_000;
 /** How long the shops Worker reuses its copy before reading KV again */
 const MEMORY_TTL_MS = 60_000;
 
-/** Owner of every admin shop; must match ADMIN_SHOP_OWNER in admin-shops.ts and src/constants.ts */
+/** Owner of every admin shop; must match ADMIN_SHOP_OWNER in admin-shops.ts and src/constants/game.ts */
 const ADMIN_SHOP_OWNER = 'Server Admins';
 
 /** Stock the mapper gives every admin trade: a placeholder for unlimited (ADR-024) */

@@ -6,7 +6,7 @@
  * @module telemetry/batch
  */
 
-import { RUM, RUM_BUFFER } from '../constants.js';
+import { RUM, RUM_BUFFER } from '../constants/thresholds.js';
 import type { RawError } from './error-buffer.js';
 
 /** Version of the report format; the Worker rejects other versions */

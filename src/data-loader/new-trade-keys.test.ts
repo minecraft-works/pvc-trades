@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { NEW_TRADES } from '../constants.js';
+import { NEW_TRADES } from '../constants/thresholds.js';
 import { createNewTradeKeys } from './new-trade-keys.js';
 
 const NOW = 1_800_000_000_000;
