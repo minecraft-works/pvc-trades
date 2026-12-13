@@ -8,13 +8,7 @@
 
 import * as v from 'valibot';
 
-import {
-    type DeviceCredentials,
-    DeviceCredentialsSchema,
-    DeviceListSchema,
-    PairingCodeSchema,
-    type SyncDevice,
-} from './sync-protocol.js';
+import { type DeviceCredentials, DeviceCredentialsSchema, DeviceListSchema, PairingCodeSchema, type SyncDevice } from '../contracts/sync-devices.js';
 
 /** A request that hasn't been answered after this long fails */
 const TIMEOUT_MS = 15_000;

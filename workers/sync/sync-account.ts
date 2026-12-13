@@ -9,7 +9,9 @@
 
 import * as v from 'valibot';
 
-import { DeviceRegistrationSchema, isAccountId, type ServerMessage, splitToken } from '../../src/sync/sync-protocol.js';
+import { DeviceRegistrationSchema } from '../../src/contracts/sync-devices.js';
+import type { ServerMessage } from '../../src/contracts/sync-messages.js';
+import { isAccountId, splitToken } from '../../src/contracts/sync-tokens.js';
 import { AccountStore } from './account-store.js';
 import { DEVICE_ID_BYTES, randomBase64Url, SECRET_BYTES, sha256Hex } from './crypto.js';
 import { emptyResponse, errorResponse, jsonResponse, readJson } from './http.js';

@@ -2,14 +2,32 @@
 
 The contract between the sync Worker (`workers/sync`, `pvc-sync`), the web app
 and the PVC Trades game mod (a separate Fabric project). Why it works this way:
-[ADR-045](adr/045-device-sync.md). The schemas are in
-[`src/sync/sync-protocol.ts`](../src/sync/sync-protocol.ts); every message and
-value has an example in [`sync-protocol/examples/`](sync-protocol/examples/),
-which the unit tests validate. The mod's tests should read the same files.
+[ADR-045](adr/045-device-sync.md); how contracts are kept and changed in both
+repositories: [ADR-051](adr/051-contracts.md). The schemas are in
+[`src/contracts/`](../src/contracts/) (`sync-messages.ts`, `sync-values.ts`,
+`sync-devices.ts`, `sync-tokens.ts`, `reported-shops.ts`,
+`map-art-reports.ts`, the numbers in `limits.ts` and `route.ts`); every
+message and value has an example in
+[`sync-protocol/examples/`](sync-protocol/examples/), which the unit tests
+validate. The mod's tests should read the same files, and the generated
+[`contracts/`](contracts/): a JSON Schema per message, body and value
+(`sync-client-message.schema.json`, `sync-value-route.schema.json`, …), the
+shared numbers ([`constants.json`](contracts/constants.json)) and the route
+vectors (`route-vectors.json`, `cart-order-vectors.json`,
+`static-route-vectors.json`).
 
 **Compatibility:** the server keeps accepting version 1 (`"v": 1` in `hello`).
 A change that would break a version 1 client gets a new version. Clients must
-ignore fields and message types they don't know.
+ignore fields and message types they don't know. The examples of a newer
+device or server show what each side does:
+
+| Example | Answer |
+|---------|--------|
+| [`client-unknown-type`](sync-protocol/examples/client-unknown-type.json) | `error { code: "invalid" }`; the socket stays open |
+| [`client-unknown-field`](sync-protocol/examples/client-unknown-field.json) | As without the field: the other devices get the `presence` without it |
+| [`client-hello-unsupported-version`](sync-protocol/examples/client-hello-unsupported-version.json) | `error { code: "invalid" }`; the socket stays open and unauthenticated: send `hello` again with a version the server speaks, anything else closes it (4001) |
+| [`server-unknown-type`](sync-protocol/examples/server-unknown-type.json) | A client ignores it |
+| [`server-unknown-field`](sync-protocol/examples/server-unknown-field.json) | A client reads the message (an `ack`) and ignores the field |
 
 Base URL: `https://pvc-sync.minecraft-works.workers.dev`. Every answer is
 `Cache-Control: no-store`. Browsers from other origins are refused; the mod
@@ -141,7 +159,11 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
     the player: nearest neighbour from that start (the earlier cart entry wins
     a tie) improved by 2-opt on the open path that keeps the first stop (a
     swap must save more than 0.001), distances the 2D distance of x and z with nether coordinates × 8
-    (`src/routing/route-optimizer.ts`). Plan again when the player has moved
+    (`src/routing/route-optimizer.ts`; [`route-vectors.json`](contracts/route-vectors.json)
+    and [`cart-order-vectors.json`](contracts/cart-order-vectors.json) hold
+    inputs with the orders the web computes for them, and
+    [`static-route-vectors.json`](contracts/static-route-vectors.json) the
+    web's static order, ADR-051). Plan again when the player has moved
     more than 10 blocks on x or z since the last plan, changes world, or the
     cart, progress or route changes.
   Keys missing from the cart are stale: skip them. The web publishes the
@@ -157,7 +179,9 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   " + ". Left to right in the order it happens, the get side the stronger
   one (AGENTS.md, `src/trade-line.ts`); never "get ← give".
 - **Tick off stops:** when the player has stayed within 4 blocks of a stop
-  (horizontally and vertically, same world) for 5 seconds without leaving,
+  (horizontally and vertically, same world) for 5 seconds without leaving
+  (`ARRIVAL_DISTANCE`, `ARRIVAL_DWELL_MS` in
+  [`constants.json`](contracts/constants.json)),
   send `ops` with `{ "c": "progress", "k": <trade key>, "v": true }`
   ([ADR-050](adr/050-route-modes.md): walking past a shop doesn't tick it off).
   Unticking deletes the entry.
@@ -166,7 +190,7 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   (when it differs), so the web knows who "me" is.
 - **Presence:** only while `watchers > 0`, send the player's whole position
   (never a difference): when it moved half a block, turned 10° or changed
-  world, at most every 250 ms (four a second), and every 5 s while standing
+  world, at most every 250 ms (four a second; `PRESENCE_MIN_INTERVAL_MS`), and every 5 s while standing
   still, so the web knows the game is still there; send at once when
   `watchers` goes from 0 to more. The web uses it for live navigation and
   Nearby instead of the map server's delayed positions, and falls back to the
@@ -214,7 +238,10 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   clockwise in its frame, 0–3, or `null` for an empty frame), at least two
   maps, `seen` (the top-left frame's block) and `name` (the name its maps carry
   most). 409 `missing-pictures` lists the hashes the Worker doesn't have yet:
-  send those and try again. On 429, wait a minute and go on. A piece a
+  send those and try again. On 429, wait a minute and go on. Space every
+  map art request (`POST /map-art`, `/piece`, `/seen`, `/bundles`) at least
+  2.5 s apart, so a queue stays within the 30 a minute (`MAP_ART_PACING` and
+  `RATE_LIMITS` in [`constants.json`](contracts/constants.json)). A piece a
   player removed or laid out again on the website stays as they left it: a
   mod may send its pieces again whenever it likes. A piece with any map of a
   picture laid out by hand is answered as usual but not shown; its `seen`

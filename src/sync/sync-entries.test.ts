@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'vitest';
 
+import { SYNC_LIMITS } from '../contracts/limits.js';
+import { formatPairingCode, normalizePairingCode, splitToken } from '../contracts/sync-tokens.js';
+import { parseValue } from '../contracts/sync-values.js';
 import type { CartItem, FavoriteItem, Trade } from '../types.js';
 import { parseSnapshot, SyncEngine } from './sync-engine.js';
 import { canonicalJson, cartEntries, hiddenEntries, hiddenItems, prefsEntries, prefsOf, sameEntries, watchlistEntries, watchlistItems } from './sync-entries.js';
-import { formatPairingCode, normalizePairingCode, parseValue, splitToken, SYNC_LIMITS } from './sync-protocol.js';
 
 const TRADE = {
     x: 10, y: 64, z: -20, world: 'overworld',

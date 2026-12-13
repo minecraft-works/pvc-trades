@@ -41,7 +41,11 @@
 
 import * as v from 'valibot';
 
-import { DeviceRegistrationSchema, isAccountId, MapArtBundlesSchema, MapArtGroupMoveSchema, MapArtPieceSchema, MapArtReportSchema, MapArtSeenSchema, ReportedShopSchema, splitToken, SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
+import { SYNC_LIMITS } from '../../src/contracts/limits.js';
+import { MapArtBundlesSchema, MapArtGroupMoveSchema, MapArtPieceSchema, MapArtReportSchema, MapArtSeenSchema } from '../../src/contracts/map-art-reports.js';
+import { ReportedShopSchema } from '../../src/contracts/reported-shops.js';
+import { DeviceRegistrationSchema } from '../../src/contracts/sync-devices.js';
+import { isAccountId, splitToken } from '../../src/contracts/sync-tokens.js';
 import type { D1Database } from '../history/d1.js';
 import type { KvStore } from '../shops/kv-store.js';
 import { ACCOUNT_ID_BYTES, randomBase64Url } from './crypto.js';

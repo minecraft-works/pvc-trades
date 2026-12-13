@@ -12,10 +12,10 @@
  * @module map-art/map-art-similarity
  */
 
+import { MAP_COLOR_COUNT } from '../contracts/map-colors.js';
 import type { GalleryPicture } from './map-art-index.js';
 import { shortPath } from './map-art-seriation.js';
 import type { MapSignature, SignatureColor } from './map-art-signature.js';
-import { MAP_COLOR_COUNT } from './map-colors.js';
 
 /** How much the quarters' colours count against the blurred colours (the benchmark's best) */
 const QUARTER_WEIGHT = 0.25;

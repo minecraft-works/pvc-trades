@@ -9,7 +9,7 @@
  * @module workers/sync/map-art-bundles
  */
 
-import type { MapArtBundles } from '../../src/sync/sync-protocol.js';
+import type { MapArtBundles } from '../../src/contracts/map-art-reports.js';
 import type { D1Database, D1PreparedStatement } from '../history/d1.js';
 
 /** Most pending bundles kept; the newest stay */

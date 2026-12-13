@@ -11,9 +11,10 @@
 
 import * as v from 'valibot';
 
-import { buildMapArtLookup, type MapArtIndex, MapArtIndexSchema, type MapArtLookup } from './map-art-index.js';
+import { type MapArtIndex, MapArtIndexSchema } from '../contracts/map-art-index.js';
+import { inflateMapPicture, isMapPicture, mapPictureHash } from '../contracts/map-colors.js';
+import { buildMapArtLookup, type MapArtLookup } from './map-art-index.js';
 import { decodeMapSignature, type MapSignature } from './map-art-signature.js';
-import { inflateMapPicture, isMapPicture, mapPictureHash } from './map-colors.js';
 
 /** The index and its lookup by shop item */
 interface LoadedIndex {

@@ -10,7 +10,7 @@
  * @module workers/sync/map-art-groups
  */
 
-import type { MapArtGroupMove } from '../../src/sync/sync-protocol.js';
+import type { MapArtGroupMove } from '../../src/contracts/map-art-reports.js';
 import type { D1Database } from '../history/d1.js';
 
 /** A change and who made it */

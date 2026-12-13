@@ -8,7 +8,7 @@
 
 import { DatabaseSync } from 'node:sqlite';
 
-import type { ServerMessage } from '../../src/sync/sync-protocol.js';
+import type { ServerMessage } from '../../src/contracts/sync-messages.js';
 import worker, { type Env as SyncEnvironment, PairingDirectory, ShopReports, SyncAccount } from '../../workers/sync/index.js';
 import type { DurableObjectState, HibernatingSocket, SqlStorage, SqlValue } from '../../workers/sync/runtime.js';
 import { createD1Stub, type D1Stub } from './d1-stub.js';

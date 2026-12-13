@@ -11,8 +11,8 @@
  * @module workers/sync/map-art-reports
  */
 
-import { inflateMapPicture, isMapPicture, mapPictureHash } from '../../src/map-art/map-colors.js';
-import { isBundleType, type MapArtLink, mapArtLink, type MapArtReport } from '../../src/sync/sync-protocol.js';
+import { isBundleType, type MapArtLink, mapArtLink, type MapArtReport } from '../../src/contracts/map-art-reports.js';
+import { inflateMapPicture, isMapPicture, mapPictureHash } from '../../src/contracts/map-colors.js';
 import type { D1Database, D1PreparedStatement } from '../history/d1.js';
 import { placeStatements, tidyPlaces } from './map-art-places.js';
 

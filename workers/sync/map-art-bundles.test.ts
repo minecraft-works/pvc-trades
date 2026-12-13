@@ -4,8 +4,8 @@ import { deflateRawSync } from 'node:zlib';
 import * as v from 'valibot';
 import { beforeEach, expect, test } from 'vitest';
 
-import { MapArtIndexSchema } from '../../src/map-art/map-art-index.js';
-import { MAP_PICTURE_BYTES } from '../../src/map-art/map-colors.js';
+import { MapArtIndexSchema } from '../../src/contracts/map-art-index.js';
+import { MAP_PICTURE_BYTES } from '../../src/contracts/map-colors.js';
 import { createSyncWorkerStub, type SyncWorkerStub } from '../../tests/helpers/sync-worker-stub.js';
 import worker from '../history/index.js';
 

@@ -2,8 +2,8 @@ import { deflateRawSync } from 'node:zlib';
 
 import { describe, expect, test } from 'vitest';
 
+import { MAP_PICTURE_BYTES } from '../../src/contracts/map-colors.js';
 import { computeMapSignature, decodeMapSignature } from '../../src/map-art/map-art-signature.js';
-import { MAP_PICTURE_BYTES } from '../../src/map-art/map-colors.js';
 import { createD1Stub, type D1Stub } from '../../tests/helpers/d1-stub.js';
 import { canSignMapPictures, signMapPictures } from './map-signatures.js';
 import { replayingClient, stubClient } from './stub-client.js';

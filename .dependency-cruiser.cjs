@@ -229,6 +229,24 @@ module.exports = {
             to: { pathNot: '^src/(pwa/sw-[^/]+|constants)\\.ts$' }
         },
         // ---- end of the general rules: add a new rule block above this line ----
+        // ---- BEGIN contracts (ADR-051) ----
+        // The contracts are what the Workers, the scripts and the game mod share: pure, and nothing else of the app
+        {
+            name: 'contracts-only-contracts',
+            comment: 'src/contracts/ may only import src/contracts/ and packages (ADR-051)',
+            severity: 'error',
+            from: { path: '^src/contracts/' },
+            to: { pathNot: '^(src/contracts/|node_modules/)', dependencyTypesNot: ['core'] }
+        },
+        // A Worker bundles what it imports: only the contracts, and the pure modules listed here (tests)
+        {
+            name: 'workers-only-contracts',
+            comment: 'workers/ may import from src/ only src/contracts/, src/map/player-schema.ts and src/history/price-trend.ts (ADR-051)',
+            severity: 'error',
+            from: { path: '^workers/' },
+            to: { path: '^src/', pathNot: '^src/(contracts/[^/]+|map/player-schema|history/price-trend)\\.ts$' }
+        }
+        // ---- END contracts ----
     ],
     options: {
         // Known violations (.dependency-cruiser-known-violations.json, ADR-052) only shrink: `npm run
