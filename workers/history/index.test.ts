@@ -46,6 +46,15 @@ function pair(database: D1Stub, id: number, item: string, currency: string, poin
     }
 }
 
+/**
+ * A response's headers
+ * @param response - Response
+ * @returns Its headers by lowercase name
+ */
+function headersOf(response: Response): Record<string, string> {
+    return Object.fromEntries(response.headers);
+}
+
 describe('history worker', () => {
     afterEach(() => {
         vi.unstubAllGlobals();
@@ -192,6 +201,54 @@ describe('history worker', () => {
         expect(answer.headers.get('Cache-Control')).toBe('public, max-age=900, stale-while-revalidate=3600');
         expect(answer.headers.get('Vary')).toBe('Origin');
         expect(error.headers.get('Cache-Control')).toBe('no-store');
+    });
+
+    test('pins every header of each kind of answer', async () => {
+        const { database, env } = setup();
+        snapshots(database, 1, NOW);
+        const cors = { 'vary': 'Origin', 'access-control-allow-origin': SITE, 'access-control-expose-headers': 'Date' };
+        const fetchFrom = (path: string, init: RequestInit = {}) => worker.fetch(new Request(`https://pvc-history.test${path}`, { headers: { Origin: SITE }, ...init }), env);
+        const jsonError = { ...cors, 'content-type': 'application/json', 'cache-control': 'no-store' };
+
+        const answer = await fetchFrom('/history?item=elytra&currency=diamond');
+        const etag = `"${String(NOW)}-1"`;
+        const current = await fetchFrom('/history?item=elytra&currency=diamond', { headers: { Origin: SITE, 'If-None-Match': etag } });
+        const index = await fetchFrom('/map-art');
+        const indexEtag = index.headers.get('ETag') ?? '';
+
+        expect(headersOf(answer)).toEqual({ ...cors, 'content-type': 'application/json', 'cache-control': 'public, max-age=900, stale-while-revalidate=3600', etag });
+        expect(headersOf(current)).toEqual(headersOf(answer));
+        expect(current.status).toBe(304);
+        expect(headersOf(index)).toEqual({ ...cors, 'content-type': 'application/json', 'cache-control': 'public, max-age=900, stale-while-revalidate=3600', etag: indexEtag });
+        expect(headersOf(await fetchFrom('/map-art', { headers: { Origin: SITE, 'If-None-Match': indexEtag } }))).toEqual(headersOf(index));
+        expect(headersOf(await fetchFrom('/history?item='))).toEqual(jsonError);
+        const notFound = await fetchFrom('/nothing');
+        expect(headersOf(notFound)).toEqual(jsonError);
+        expect(await notFound.json()).toEqual({ error: 'Not found' });
+        expect(headersOf(await fetchFrom(`/map-art/${'a'.repeat(64)}`))).toEqual(jsonError);
+        expect(headersOf(await fetchFrom('/history', { method: 'OPTIONS' })))
+            .toEqual({ ...cors, 'access-control-allow-methods': 'GET, OPTIONS', 'access-control-max-age': '86400' });
+        expect(headersOf(await fetchFrom('/nothing', { method: 'POST' }))).toEqual({ ...cors, allow: 'GET, OPTIONS' });
+        expect(headersOf(await worker.fetch(new Request('https://pvc-history.test/history?item=elytra'), env))).toEqual({
+            'vary': 'Origin', 'content-type': 'application/json', 'cache-control': 'public, max-age=900, stale-while-revalidate=3600', etag,
+        });
+    });
+
+    test('answers 503 without caching when the database fails', async () => {
+        const { env } = setup();
+        const error = vi.spyOn(console, 'error').mockImplementation(() => { /* expected */ });
+        const failing = { ...env, DB: { ...env.DB, prepare: () => { throw new Error('D1 down'); } } };
+
+        const response = await worker.fetch(request('item=elytra'), failing);
+
+        expect(response.status).toBe(503);
+        expect(await response.json()).toEqual({ error: 'History unavailable' });
+        expect(Object.fromEntries(response.headers)).toEqual({
+            'vary': 'Origin', 'access-control-allow-origin': SITE, 'access-control-expose-headers': 'Date',
+            'content-type': 'application/json', 'cache-control': 'no-store',
+        });
+        expect(error).toHaveBeenCalled();
+        error.mockRestore();
     });
 
     test('finds the window in the snapshot index instead of scanning the snapshots', async () => {

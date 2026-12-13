@@ -6,6 +6,7 @@ on:
   push:
     branches: [main]
     paths:
+      # Includes workers/shared, which every Worker bundles (ADR-055)
       - 'workers/**'
       # The Workers bundle the contracts they share with the app and the game mod (ADR-051)
       - 'src/contracts/**'

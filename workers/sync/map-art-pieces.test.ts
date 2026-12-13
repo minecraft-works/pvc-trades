@@ -47,10 +47,12 @@ function post(path: string, token: string, body: unknown): Promise<Response> {
 }
 
 /**
- * The history Worker's index, over the same database
+ * The history Worker's index, over the same database, rebuilt now as if its last build were
+ * long ago (it rebuilds at most every five minutes, ADR-055)
  * @returns `GET /map-art`
  */
 async function index(): Promise<unknown> {
+    stub.historyDatabase.exec('UPDATE map_art_index SET built_at = 0');
     const response = await worker.fetch(new Request('https://pvc-history.test/map-art'), { DB: stub.historyDatabase, ALLOWED_ORIGINS: '' });
     return response.json();
 }

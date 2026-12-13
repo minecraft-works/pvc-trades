@@ -315,7 +315,7 @@ export const HISTORY_SNAPSHOT = {
  * it when that model changes: the history
  * restarts, as older medians are not comparable. Bump it too when `getTradeKey()`
  * changes: the next snapshot records every trade under its new key as baseline,
- * not as new (ADR-034). workers/history/index.ts has a copy that must match.
+ * not as new (ADR-034). workers/history/snapshot-answer.ts has a copy that must match.
  */
 export const HISTORY_MODEL_VERSION = 1;
 

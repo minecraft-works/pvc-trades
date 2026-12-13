@@ -2,7 +2,9 @@ import * as v from 'valibot';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { PlayersDataSchema } from '../../src/map/player-schema.js';
-import worker, { resetCache, STREAM_MAX_FAILURES, STREAM_MAX_MS, STREAM_PING_MS, STREAM_TICK_MS, UPSTREAM_TIMEOUT_MS } from './index.js';
+import worker from './index.js';
+import { STREAM_MAX_FAILURES, STREAM_MAX_MS, STREAM_PING_MS, STREAM_TICK_MS } from './stream.js';
+import { resetCache, UPSTREAM_TIMEOUT_MS } from './upstream.js';
 
 const env = { PLAYERS_UPSTREAM_URL: 'https://upstream.test/maps/tiles/players.json' };
 
@@ -24,6 +26,15 @@ async function playersFor(upstreamPlayers: unknown[]): Promise<{ name: string }[
     resetCache();
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json({ players: upstreamPlayers }))));
     return readPlayers(await worker.fetch(get(), env));
+}
+
+/**
+ * A response's headers
+ * @param response - Response
+ * @returns Its headers by lowercase name
+ */
+function headersOf(response: Response): Record<string, string> {
+    return Object.fromEntries(response.headers);
 }
 
 describe('players worker', () => {
@@ -119,6 +130,29 @@ describe('players worker', () => {
 
         expect(response.status).toBe(502);
         expect(response.headers.get('Cache-Control')).toBe('no-store');
+    });
+
+    test('pins every header of each kind of answer', async () => {
+        const cors = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, HEAD, OPTIONS', 'access-control-allow-headers': 'Last-Event-ID' };
+        vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json({ players: [VALID] }))));
+        const list = { ...cors, 'content-type': 'application/json', 'cache-control': 'public, max-age=0, s-maxage=1' };
+
+        expect(headersOf(await worker.fetch(get(), env))).toEqual(list);
+        expect(headersOf(await worker.fetch(get('HEAD'), env))).toEqual(list);
+        expect(headersOf(await worker.fetch(get('OPTIONS'), env))).toEqual({ ...cors, 'cache-control': 'no-store' });
+        expect(headersOf(await worker.fetch(get('DELETE'), env))).toEqual({ ...cors, 'cache-control': 'no-store', 'allow': 'GET, HEAD, OPTIONS' });
+        expect(headersOf(await worker.fetch(new Request(STREAM_URL, { method: 'HEAD' }), env)))
+            .toEqual({ ...cors, 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store, no-transform' });
+        resetCache();
+        vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('down', { status: 503 }))));
+        const failure = await worker.fetch(get(), env);
+        expect(headersOf(failure)).toEqual({ ...cors, 'content-type': 'application/json', 'cache-control': 'no-store' });
+        expect(await failure.json()).toEqual({ error: 'Upstream returned 503' });
+        resetCache();
+        const headFailure = await worker.fetch(get('HEAD'), env);
+        expect(headFailure.status).toBe(502);
+        expect(headersOf(headFailure)).toEqual(headersOf(failure));
+        expect(await headFailure.text()).toBe('');
     });
 });
 
