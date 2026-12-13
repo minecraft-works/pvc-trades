@@ -62,8 +62,8 @@ describe('dependency rules', () => {
         ['pure-no-ui', 'src/search/search-sort.ts', 'src/rendering/render.ts'],
         ['pure-no-ui', 'src/valuation/flips.ts', 'src/map/worlds.ts'],
         ['pure-no-ui', 'src/bulk/cheaper-cart.ts', 'src/cart/shopping-list.ts'],
-        ['workers-scripts-no-ui', 'workers/sync/index.ts', 'src/sync/sync-protocol.ts'],
-        ['workers-scripts-no-ui', 'scripts/history/map-signatures.ts', 'src/map-art/map-colors.ts'],
+        ['workers-scripts-no-ui', 'workers/sync/index.ts', 'src/contracts/sync-messages.ts'],
+        ['workers-scripts-no-ui', 'scripts/history/map-signatures.ts', 'src/contracts/map-colors.ts'],
         ['workers-scripts-no-ui', 'scripts/price-index.ts', 'src/search/deviation.ts'],
         ['scripts-config-stores-only', 'scripts/history-snapshot.ts', 'src/stores/config-store.ts'],
         ['map-art-ui-private', 'src/map-art/map-art-page.ts', 'src/map-art/map-art-view.ts'],
@@ -74,7 +74,7 @@ describe('dependency rules', () => {
         ['bulk-entry-bulk-dialog', 'src/app/bulk-trade-dialog.ts', 'src/bulk/bulk-dialog.ts'],
         ['bulk-ui-private', 'src/cart/cheaper-cart-notice.ts', 'src/bulk/cheaper-cart.ts'],
         ['sync-entry-sync-service', 'src/app/sync-lazy.ts', 'src/sync/sync-service.ts'],
-        ['sync-ui-private', 'src/map-art/map-art-arrange-api.ts', 'src/sync/sync-protocol.ts']
+        ['sync-ui-private', 'src/map-art/map-art-arrange-api.ts', 'src/contracts/map-art-reports.ts']
     ])('%s allows %s → %s', (rule, from, to) => {
         expect(forbids(rule, from, to)).toBe(false);
     });

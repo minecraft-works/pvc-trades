@@ -6,8 +6,8 @@
  * @module scripts/history/map-signatures
  */
 
+import { inflateMapPicture, isMapPicture } from '../../src/contracts/map-colors.js';
 import { computeMapSignature, encodeMapSignature } from '../../src/map-art/map-art-signature.js';
-import { inflateMapPicture, isMapPicture } from '../../src/map-art/map-colors.js';
 import type { D1Client, D1Statement } from './d1-client.js';
 import { D1_REQUEST } from './job-constants.js';
 

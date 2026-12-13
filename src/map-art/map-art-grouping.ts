@@ -10,8 +10,8 @@
  * @module map-art/map-art-grouping
  */
 
+import { MAP_COLOR_COUNT } from '../contracts/map-colors.js';
 import type { SimilarPath } from './map-art-similarity.js';
-import { MAP_COLOR_COUNT } from './map-colors.js';
 
 /** A step shorter than this share of all steps never starts a group (on the server's pictures: the stockings stay on one line) */
 const SHORT_STEPS = 0.6;

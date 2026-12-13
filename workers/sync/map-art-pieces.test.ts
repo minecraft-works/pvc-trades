@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import * as v from 'valibot';
 import { beforeEach, describe, expect, test } from 'vitest';
 
-import { MapArtIndexSchema } from '../../src/map-art/map-art-index.js';
+import { MapArtIndexSchema } from '../../src/contracts/map-art-index.js';
 import { createSyncWorkerStub, type SyncWorkerStub } from '../../tests/helpers/sync-worker-stub.js';
 import worker from '../history/index.js';
 

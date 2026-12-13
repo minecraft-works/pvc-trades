@@ -7,6 +7,7 @@
  * @module routing/navigation-helpers
  */
 
+import { ARRIVAL_DISTANCE, ARRIVAL_DWELL_MS } from '../contracts/route.js';
 import { formatQuantity, getResultTitle } from '../formatting.js';
 import type { RouteStop } from '../types.js';
 import { calculateRouteDistance } from './route-distance.js';
@@ -164,12 +165,6 @@ export interface Arrival {
     readonly key: string;
     readonly since: number;
 }
-
-/** Within this many blocks of a stop, horizontally and vertically, the player is at it (ADR-050) */
-const ARRIVAL_DISTANCE = 4;
-
-/** The player must stay at a stop this long (ms) before it counts as reached, so walking past doesn't tick it off */
-export const ARRIVAL_DWELL_MS = 5000;
 
 /**
  * Follow the player standing at the next stop: it is reached once they have

@@ -9,11 +9,11 @@
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
+import { MAP_SIZE, mapPictureRgba } from '../contracts/map-colors.js';
 import { replaceContent } from '../rendering/render.js';
 import type { Trade } from '../types.js';
 import { loadMapArtIndex, loadMapArtLookup, loadMapPicture } from './map-art-client.js';
 import { findMapArt, findPiece, type MapArtPictures, type MapArtPiece } from './map-art-index.js';
-import { MAP_SIZE, mapPictureRgba } from './map-colors.js';
 
 /**
  * Draw a picture on a canvas

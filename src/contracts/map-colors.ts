@@ -2,11 +2,11 @@
  * Map art pictures (ADR-049, docs/map-art.md): 128 × 128 map colour indices
  * as the game holds them, each `base colour × 4 + shade`. The game's palette
  * (`MapColor` of Minecraft 1.21), checks that bytes are a picture, and the
- * raw deflate the pictures travel in. Pure; shared by the sync Worker (which
- * checks what the game mod sends) and the page (which draws them), and only
- * lazy code imports it (ADR-021).
+ * raw deflate the pictures travel in. A contract (ADR-051): shared by the
+ * sync Worker (which checks what the game mod sends), the snapshot job and
+ * the page (which draws them), and only lazy code imports it (ADR-021).
  *
- * @module map-art/map-colors
+ * @module contracts/map-colors
  */
 
 /** Pixels on a side */

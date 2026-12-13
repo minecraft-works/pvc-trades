@@ -5,7 +5,8 @@
  * @module workers/sync/pairing-directory
  */
 
-import { isAccountId, normalizePairingCode, SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
+import { SYNC_LIMITS } from '../../src/contracts/limits.js';
+import { isAccountId, normalizePairingCode } from '../../src/contracts/sync-tokens.js';
 import { randomPairingCode, sha256Hex } from './crypto.js';
 import { errorResponse, jsonResponse, readJson } from './http.js';
 import { PairingStore } from './pairing-store.js';

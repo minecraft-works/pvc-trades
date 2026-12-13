@@ -20,6 +20,7 @@ import { orderCartItems } from '../cart/cart-order.js';
 import { orderRouteItems } from '../cart/cart-route.js';
 import { resolveShare } from '../cart/share-resolve.js';
 import { DIALOG_IDS, SELECTORS, STORAGE_KEYS } from '../constants.js';
+import { CartValueSchema, ROUTE_KEY, RouteValueSchema, type SyncCollection, type SyncEntry } from '../contracts/sync-values.js';
 import { isFlipAlertOn, onFlipAlertChange, setFlipAlertOn } from '../stores/flip-alert-store.js';
 import type { HiddenShopsStore } from '../stores/hidden-shops-store.js';
 import { cartStore, favoritesStore, navigationStore } from '../stores/index.js';
@@ -42,7 +43,6 @@ import {
     watchlistEntries,
     watchlistItems,
 } from './sync-entries.js';
-import { CartValueSchema, ROUTE_KEY, RouteValueSchema, type SyncCollection, type SyncEntry } from './sync-protocol.js';
 
 /** A synced cart entry this device can't show: its trade isn't sold any more */
 export interface UnresolvedCartEntry {
