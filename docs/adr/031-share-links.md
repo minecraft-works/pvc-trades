@@ -37,7 +37,7 @@ accepting version 1 links; a format change gets a new version prefix.
 
 ### 3. Limits, because a link is external data
 
-`SHARE` in `src/cart/share-limits.ts` (kept out of `constants.ts`, whose content all lands in the
+`SHARE` in `src/cart/share-limits.ts` (kept out of `src/constants/`, which lands in the
 initial bundle): up to 60 trades, keys up to 200 characters,
 quantities 1–9999, titles up to 60 characters, links up to 6000 characters
 (a typical 20-trade cart is about 700), and at most 64 kB inflated. The inflate

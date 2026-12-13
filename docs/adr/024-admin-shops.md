@@ -28,7 +28,7 @@ and also to leave it out.
 
 Lenses are item categories (ADR-023). Admin shops are a seller, so they are
 the owner filter `{ owner: 'Server Admins' }` (`?owner=Server+Admins`), with no
-new lens. The owner name is `ADMIN_SHOP_OWNER` in `src/constants.ts`. The
+new lens. The owner name is `ADMIN_SHOP_OWNER` in `src/constants/game.ts`. The
 Worker keeps its own copy, because it can't import from `src`, and a comment
 there says the two must match.
 
