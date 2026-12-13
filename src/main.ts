@@ -52,6 +52,7 @@ import { showToast } from './rendering/toast.js';
 import { loadTradeContextMenu } from './rendering/trade-context-menu.js';
 import { cartStore, navigationStore } from './stores/index.js';
 import { removeObsoleteStorage } from './stores/obsolete-storage.js';
+import { routeProgressStore } from './stores/route-progress-store.js';
 
 // Collect errors from the very start; reporting starts after the first data load
 const telemetry = setupTelemetry();
@@ -144,7 +145,7 @@ document.addEventListener('DOMContentLoaded', () => {
     cartStore.onChange(updateCartBadge);
     cartStore.onChange(refreshCartButtonStates);
     cartStore.load();
-    navigationStore.loadProgress();
+    routeProgressStore.loadProgress();
     navigationStore.loadMode();
     navigationStore.loadView();
 
