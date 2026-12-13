@@ -22,6 +22,7 @@ import { isTradable } from '../library.js';
 import { isAdminShop } from '../search/shop-filter.js';
 import { getTradeKey } from '../trade-key.js';
 import type { Item, Trade } from '../types.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
 import type { ItemComponent } from '../valuation/item-identity.js';
 import { BASE_CURRENCY } from '../valuation/valuation-model.js';
 import { getSoldStack } from './bulk-item.js';
@@ -106,6 +107,8 @@ export interface CheaperCartInput {
     readonly getTrade: (key: string) => Trade | undefined;
     /** Exchange rates of the current shop data */
     readonly rates: RateSource;
+    /** Block conversions (valuation settings): items are compared in base units */
+    readonly blockConversions: Readonly<BlockConversions>;
     /** Trades never to suggest, e.g. of shops the user hid */
     readonly isExcluded?: ((trade: Trade) => boolean) | undefined;
     /**
@@ -127,17 +130,22 @@ export interface CheaperCartInput {
  * (a bulk sale, bulk-sell.ts), whose money is what the user gets paid, not
  * something to buy for less.
  * @param items - The cart
+ * @param blockConversions - Block conversions (valuation settings)
  * @param isCurrency - What counts as money (`createCurrencyTest`); without it no line is a sale
  * @returns One need per item, in the order the items first appear
  *
  * @example
- * getCartNeeds([{ trade: diamondBlockForEmeralds, quantity: 2 }]); // [{ item: 'Diamond', amount: 18, lines: [...] }]
+ * getCartNeeds([{ trade: diamondBlockForEmeralds, quantity: 2 }], blockConversions); // [{ item: 'Diamond', amount: 18, lines: [...] }]
  */
-export function getCartNeeds(items: readonly CartItem[], isCurrency?: (item: Readonly<Item>) => boolean): readonly CartNeed[] {
+export function getCartNeeds(
+    items: readonly CartItem[],
+    blockConversions: Readonly<BlockConversions>,
+    isCurrency?: (item: Readonly<Item>) => boolean
+): readonly CartNeed[] {
     const needs = new Map<string, { item: string; amount: number; stack: string | undefined; lines: CartItem[] }>();
     for (const line of items) {
         const sale = isCurrency !== undefined && isCurrency(line.trade.resultItem) && !isPaidInCurrency(line.trade, isCurrency);
-        const sold = line.quantity > 0 && !sale ? getSoldStack(line.trade.resultItem) : undefined;
+        const sold = line.quantity > 0 && !sale ? getSoldStack(line.trade.resultItem, blockConversions) : undefined;
         if (!sold) { continue; }
         const need = needs.get(sold.key) ?? { item: sold.name, amount: 0, stack: sold.stack, lines: [] };
         need.amount += line.quantity * sold.units;
@@ -150,10 +158,11 @@ export function getCartNeeds(items: readonly CartItem[], isCurrency?: (item: Rea
 /**
  * How the cart needs count an item stack, to see one line's item in another
  * @param item - Item stack, or none
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Its need key, or nothing when it cannot be told apart
  */
-function stackKeys(item: Readonly<Item> | undefined): readonly string[] {
-    const key = item ? getSoldStack(item)?.key : undefined;
+function stackKeys(item: Readonly<Item> | undefined, blockConversions: Readonly<BlockConversions>): readonly string[] {
+    const key = item ? getSoldStack(item, blockConversions)?.key : undefined;
     return key === undefined ? [] : [key];
 }
 
@@ -164,17 +173,18 @@ function stackKeys(item: Readonly<Item> | undefined): readonly string[] {
  * there to pay the next step, so buying it elsewhere saves nothing and breaks
  * the sequence. Items are compared as the cart needs count them.
  * @param items - The cart
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns The lines that are no step of a sequence
  *
  * @example
  * // Buy iron for emeralds, sell it for more emeralds: neither line is a purchase
- * getPurchaseLines([buyIron, sellIron]); // []
+ * getPurchaseLines([buyIron, sellIron], blockConversions); // []
  */
-export function getPurchaseLines(items: readonly CartItem[]): readonly CartItem[] {
+export function getPurchaseLines(items: readonly CartItem[], blockConversions: Readonly<BlockConversions>): readonly CartItem[] {
     const flows = items.filter(line => line.quantity > 0).map(line => ({
         line,
-        gives: stackKeys(line.trade.resultItem),
-        takes: [...stackKeys(line.trade.item1), ...stackKeys(line.trade.item2)],
+        gives: stackKeys(line.trade.resultItem, blockConversions),
+        takes: [...stackKeys(line.trade.item1, blockConversions), ...stackKeys(line.trade.item2, blockConversions)],
     }));
     return items.filter((line) => {
         const own = flows.find(flow => flow.line === line);
@@ -232,7 +242,7 @@ function costOfLines(lines: readonly CartItem[], converter: CurrencyConverter): 
     let value: number | undefined = 0;
     let estimated = false;
     for (const { trade, quantity } of lines) {
-        const cost = getCostComponents(trade);
+        const cost = getCostComponents(trade, converter.blockConversions);
         const converted = cost && convertCost(cost, converter);
         if (cost) { costs.push([cost, quantity]); }
         value = converted && value !== undefined ? value + converted.value * quantity : undefined;
@@ -322,7 +332,7 @@ function toSwap(need: CartNeed, plan: BulkNeedPlan, context: SwapContext): CartS
     for (const line of need.lines) {
         const purchases = purchasesNow(line, context.input.getTrade);
         if (purchases < line.quantity) { unavailable++; }
-        covered += purchases * (getSoldStack(line.trade.resultItem)?.units ?? 0);
+        covered += purchases * (getSoldStack(line.trade.resultItem, context.converter.blockConversions)?.units ?? 0);
     }
     const shortfall = Math.max(0, need.amount - covered);
     const current = { ...costOfLines(need.lines, context.converter), lines: need.lines, unavailable, shortfall };
@@ -347,16 +357,17 @@ function toSwap(need: CartNeed, plan: BulkNeedPlan, context: SwapContext): CartS
  * @returns The swaps worth making, or undefined when there are none
  *
  * @example
- * const cheaper = findCheaperCart({ items: cartStore.items, trades, getTrade, rates });
+ * const cheaper = findCheaperCart({ items: cartStore.items, trades, getTrade, rates, blockConversions });
  * cheaper?.saving; // 14, in cheaper.reference
  */
 export function findCheaperCart(input: CheaperCartInput): CheaperCart | undefined {
-    const needs = getCartNeeds(getPurchaseLines(input.items), input.isCurrency);
+    const { blockConversions } = input;
+    const needs = getCartNeeds(getPurchaseLines(input.items, blockConversions), blockConversions, input.isCurrency);
     if (needs.length === 0) { return undefined; }
     const cartTrades = needs.flatMap(need => need.lines.map(line => input.getTrade(getTradeKey(line.trade)) ?? line.trade));
-    const reference = rankReferenceCurrencies(cartTrades, input.rates)[0] ?? BASE_CURRENCY;
-    const converter = createCurrencyConverter(input.rates, reference);
-    const plan = planBulkPurchase(needs, findTradesSelling(input.trades, needs), converter, { isHidden: input.isExcluded, isCurrency: input.isCurrency });
+    const reference = rankReferenceCurrencies(cartTrades, input.rates, blockConversions)[0] ?? BASE_CURRENCY;
+    const converter = createCurrencyConverter(input.rates, reference, blockConversions);
+    const plan = planBulkPurchase(needs, findTradesSelling(input.trades, needs, blockConversions), converter, { isHidden: input.isExcluded, isCurrency: input.isCurrency });
     const context: SwapContext = { converter, input, stops: countStops(input.items) };
     const swaps = needs.flatMap((need, index) => {
         const planned = plan.needs[index];

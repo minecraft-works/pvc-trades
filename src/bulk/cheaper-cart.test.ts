@@ -1,22 +1,20 @@
-import { beforeAll, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import type { CartItem } from '../cart/cart-item.js';
 import { ADMIN_SHOP_OWNER } from '../constants/game.js';
 import { processTrade } from '../library.js';
 import { createHiddenShopMatcher } from '../search/hidden-shops.js';
-import { blockConversionsStore } from '../stores/index.js';
 import { getTradeKey } from '../trade-key.js';
 import type { Item, Trade } from '../types.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
 import type { CurrencyGraph } from '../valuation/currency-graph.js';
 import { createCurrencyTest, type RateSource } from './bulk-rates.js';
 import { applySwaps, type CheaperCart, type CheaperCartInput, countStops, findCheaperCart, getCartNeeds, getPurchaseLines } from './cheaper-cart.js';
 
-beforeAll(() => {
-    blockConversionsStore.set({
-        'diamond block': { base: 'diamond', multiplier: 9 },
-        'emerald block': { base: 'emerald', multiplier: 9 },
-    });
-});
+const CONVERSIONS: Readonly<BlockConversions> = {
+    'diamond block': { base: 'diamond', multiplier: 9 },
+    'emerald block': { base: 'emerald', multiplier: 9 },
+};
 
 const CARROT = 'GOLDEN_CARROT';
 
@@ -81,7 +79,7 @@ const line = (trade: Trade, quantity: number): CartItem => ({ trade, quantity })
  */
 function compare(items: readonly CartItem[], trades: readonly Trade[], options: Pick<CheaperCartInput, 'isCurrency' | 'isExcluded'> = {}): CheaperCart | undefined {
     const byKey = new Map(trades.map(trade => [getTradeKey(trade), trade]));
-    return findCheaperCart({ ...options, items, trades, getTrade: key => byKey.get(key), rates: rates() });
+    return findCheaperCart({ ...options, items, trades, getTrade: key => byKey.get(key), rates: rates(), blockConversions: CONVERSIONS });
 }
 
 /**
@@ -101,24 +99,24 @@ describe('getCartNeeds', () => {
         const mixed = offer({ gives: { type: 'SHULKER_BOX', name: '', amount: 1, lore: ['- 64x DIAMOND', '- 64x SAND'] }, takes: [1, 'EMERALD'], stock: 5 });
         const removed = offer({ gives: [5, 'SAND'], takes: [1, 'EMERALD'], stock: 5 });
 
-        const needs = getCartNeeds([line(blocks, 3), line(carrots, 2), line(diamonds, 1), line(box, 1), line(mixed, 1), line(removed, 0)]);
+        const needs = getCartNeeds([line(blocks, 3), line(carrots, 2), line(diamonds, 1), line(box, 1), line(mixed, 1), line(removed, 0)], CONVERSIONS);
         expect(needs.map(need => [need.item, need.amount, need.lines.length])).toEqual([['Diamond', 54 + 10 + 64, 3], ['Golden carrot', 64, 1]]);
     });
 
     test('given what counts as money, leaves out sales: goods handed over for money', () => {
-        const isCurrency = createCurrencyTest(['Diamond', 'Emerald']);
+        const isCurrency = createCurrencyTest(['Diamond', 'Emerald'], CONVERSIONS);
         const sale = offer({ gives: [1, 'DIAMOND'], takes: [64, CARROT], stock: 5 });
         const exchange = offer({ gives: [1, 'DIAMOND'], takes: [150, 'EMERALD'], stock: 5 });
         const purchase = offer({ gives: [64, CARROT], takes: [1, 'EMERALD'], stock: 5 });
         const cart = [line(sale, 2), line(exchange, 1), line(purchase, 1)];
-        expect(getCartNeeds(cart, isCurrency).map(need => [need.item, need.amount])).toEqual([['Diamond', 1], ['Golden carrot', 64]]);
-        expect(getCartNeeds(cart).map(need => [need.item, need.amount])).toEqual([['Diamond', 3], ['Golden carrot', 64]]);
+        expect(getCartNeeds(cart, CONVERSIONS, isCurrency).map(need => [need.item, need.amount])).toEqual([['Diamond', 1], ['Golden carrot', 64]]);
+        expect(getCartNeeds(cart, CONVERSIONS).map(need => [need.item, need.amount])).toEqual([['Diamond', 3], ['Golden carrot', 64]]);
     });
 });
 
 describe('findCheaperCart', () => {
     test('never suggests a cheaper way to get the money a sale brings in', () => {
-        const isCurrency = createCurrencyTest(['Diamond', 'Emerald']);
+        const isCurrency = createCurrencyTest(['Diamond', 'Emerald'], CONVERSIONS);
         const sale = offer({ gives: [1, 'DIAMOND'], takes: [64, CARROT], stock: 5 });
         const cheapDiamonds = offer({ gives: [1, 'DIAMOND'], takes: [10, 'EMERALD'], stock: 100 });
         // Sold out now: a purchase like it would be swapped to fix it
@@ -247,7 +245,7 @@ describe('findCheaperCart', () => {
     });
 
     test('suggests only offers paid in money, as the bulk planner does, unless the item is only sold for goods', () => {
-        const isCurrency = createCurrencyTest(['Emerald', 'Diamond']);
+        const isCurrency = createCurrencyTest(['Emerald', 'Diamond'], CONVERSIONS);
         const dear = offer({ gives: [64, CARROT], takes: [64, 'EMERALD'], stock: 10 });
         // 64 Sand is worth about 3 Emerald: the cheapest, but paid in goods
         const inSand = offer({ gives: [64, CARROT], takes: [64, 'SAND'], stock: 10 });
@@ -328,14 +326,14 @@ describe('applySwaps', () => {
         const cheapSand = offer({ gives: [64, 'SAND'], takes: [1, 'EMERALD'], stock: 10 });
         const flip = [line(buysCarrots, 1), line(sellsCarrots, 1)];
 
-        expect(getPurchaseLines(flip)).toEqual([]);
+        expect(getPurchaseLines(flip, CONVERSIONS)).toEqual([]);
         expect(compare(flip, [buysCarrots, sellsCarrots, cheapCarrots])).toBeUndefined();
         // A purchase next to it is still compared: it pays with emeralds, which the flip neither gives nor takes
         const cheaper = compare([...flip, line(buysSand, 1)], [buysCarrots, sellsCarrots, buysSand, cheapCarrots, cheapSand]);
         expect(cheaper?.swaps.map(swap => swap.name)).toEqual(['Sand']);
         // Paid with diamonds, which the flip gives (as a block), it is a step of the sequence too
         const withDiamonds = offer({ gives: [64, 'SAND'], takes: [1, 'DIAMOND'], stock: 10 });
-        expect(getPurchaseLines([...flip, line(withDiamonds, 1)])).toEqual([]);
+        expect(getPurchaseLines([...flip, line(withDiamonds, 1)], CONVERSIONS)).toEqual([]);
     });
 
     test('countStops counts the shops of lines with a quantity', () => {

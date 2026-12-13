@@ -7,7 +7,6 @@
  */
 
 import { SHOP_WORKER } from '../constants/thresholds.js';
-import { setBlockConversionTable } from '../valuation/block-conversion-table.js';
 import { processShopPayload } from './shop-pipeline.js';
 import { type PipelineSettings, type ShopWorkerRequest, type ShopWorkerResponse, toWorkerMessages } from './shop-worker-protocol.js';
 
@@ -20,20 +19,10 @@ declare const self: {
 /** The settings of the latest `settings` message: the page sends them once, and again when they change */
 let settings: PipelineSettings | undefined;
 
-/**
- * Keep the page's settings for the requests that follow, and give this thread's item identity
- * helpers the same block conversions
- * @param received - Settings sent by the page
- */
-function applySettings(received: PipelineSettings): void {
-    setBlockConversionTable(received.blockConversions);
-    settings = received;
-}
-
 self.addEventListener('message', (event) => {
     const request = event.data;
     if (request.kind === 'settings') {
-        applySettings(request.settings);
+        settings = request.settings;
         return;
     }
     const { id, payload } = request;

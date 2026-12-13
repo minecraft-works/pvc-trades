@@ -13,9 +13,7 @@
 
 import type { ChainSearch } from '../dialogs/chains-panel.js';
 import type { FlipDataSource } from '../favorites/flip-alerts.js';
-import { blockConversionsStore } from '../stores/block-conversions-store.js';
-import { getConfig } from '../stores/config-store.js';
-import { coreBlocksStore } from '../stores/core-blocks-store.js';
+import { getValuationSettings, type PageValuationSettings } from '../stores/valuation-settings.js';
 import type { Trade } from '../types.js';
 import { createChainLookups, findStartCurrencies } from '../valuation/chain-lookups.js';
 import type { Chain, Holding } from '../valuation/chain-model.js';
@@ -46,6 +44,8 @@ interface ScanInput {
     readonly diamondValue: number;
     readonly getValue: (name: string) => number | undefined;
     readonly getCashValue: (name: string) => number | undefined;
+    /** The page's valuation settings when the scan started */
+    readonly settings: PageValuationSettings;
 }
 
 /** The scan of one set of trades and who watches it */
@@ -112,9 +112,12 @@ function nextTurn(): Promise<void> {
  * @param input - What to search
  */
 async function runOnMainThread(scan: ScanJob, input: ScanInput): Promise<void> {
-    const { trades, ...options } = input;
+    const { trades, settings, ...options } = input;
     let sliceStart = performance.now();
-    for (const step of scanChains(trades, { ...options, currencies: [], beamWidth: MAIN_THREAD_BEAM_WIDTH })) {
+    const steps = scanChains(trades, {
+        ...options, blockConversions: settings.blockConversions, currencies: [], beamWidth: MAIN_THREAD_BEAM_WIDTH,
+    });
+    for (const step of steps) {
         if (scan.stopped) { return; }
         if (!step.done && performance.now() - sliceStart < SLICE_MS) { continue; }
         publish(scan, step);
@@ -143,7 +146,7 @@ function shareStarts(starts: readonly Holding[], count: number): readonly (reado
  * @param input - What to search
  */
 function runInWorkers(scan: ScanJob, input: ScanInput): void {
-    const settings = { config: getConfig(), coreBlocks: coreBlocksStore.get(), blockConversions: blockConversionsStore.get() };
+    const { settings } = input;
     const count = Math.min(MAX_SCAN_WORKERS, Math.max(1, navigator.hardwareConcurrency - 1));
     const shares = shareStarts(input.starts, count);
     const progress = shares.map(() => ({ searched: 0, chains: [] as readonly Chain[], done: false }));
@@ -218,12 +221,12 @@ export function getChainSearch(
     if (!tables || !valuation) { return undefined; }
     const { isCurrency, getValue, getCashValue, diamondValue } = createChainLookups(valuation);
     const source = dataLoader.getAllTrades();
-    const currencies = findStartCurrencies(source, getValue);
+    const currencies = findStartCurrencies(source, getValue, getValuationSettings().blockConversions);
     const startNames = new Set(currencies.map(name => name.toLowerCase()));
     const input = (): ScanInput => {
         const trades = source.filter(trade => !isHidden(trade));
         const shared = { getValue, getCashValue, diamondValue: diamondValue ?? FALLBACK_DIAMOND_VALUE };
-        return { ...shared, trades, tables, starts: getChainStarts({ ...shared, currencies }) };
+        return { ...shared, trades, tables, settings: getValuationSettings(), starts: getChainStarts({ ...shared, currencies }) };
     };
     const restart = (): ScanJob => {
         const listeners = job?.listeners ?? new Set();

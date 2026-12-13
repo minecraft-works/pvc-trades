@@ -1,8 +1,8 @@
-import { beforeAll, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import { processTrade } from '../library.js';
-import { blockConversionsStore } from '../stores/index.js';
 import type { Item, Trade } from '../types.js';
+import type { BlockConversions } from './block-conversions.js';
 import { createChainLookups, findStartCurrencies } from './chain-lookups.js';
 import type { Quote } from './currency-graph.js';
 
@@ -17,9 +17,7 @@ function quote(sell: number | undefined): Quote {
     return { sell, buy: undefined, mid: sell ?? 1, via: [], crossed: false };
 }
 
-beforeAll(() => {
-    blockConversionsStore.set({ 'diamond block': { base: 'diamond', multiplier: 9 } });
-});
+const CONVERSIONS: Readonly<BlockConversions> = { 'diamond block': { base: 'diamond', multiplier: 9 } };
 
 describe('createChainLookups', () => {
     const lookups = createChainLookups({
@@ -45,6 +43,6 @@ describe('findStartCurrencies', () => {
             makeTrade({ ...FAKE_COIN, amount: 2 }, { type: 'EMERALD', name: '', amount: 1 }),
             makeTrade({ type: 'GOLD_INGOT', name: '', amount: 1 }, { type: 'EMERALD', name: '', amount: 1 }),
         ];
-        expect(findStartCurrencies(trades, getValue)).toEqual(['Diamond', 'Emerald', 'Bb coin [loyalty 10]']);
+        expect(findStartCurrencies(trades, getValue, CONVERSIONS)).toEqual(['Diamond', 'Emerald', 'Bb coin [loyalty 10]']);
     });
 });

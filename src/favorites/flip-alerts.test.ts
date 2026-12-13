@@ -1,8 +1,8 @@
-import { beforeAll, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import { processTrade } from '../library.js';
-import { blockConversionsStore } from '../stores/index.js';
 import type { Trade } from '../types.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
 import { findFlips } from '../valuation/flips.js';
 import { describeTopFlipChange, diffTopFlips, flipsAlertUrl, isFlipsAlertUrl, selectTopFlips, type TopFlip } from './flip-alerts.js';
 
@@ -24,9 +24,7 @@ const b = flip('B');
 const c = flip('C');
 const d = flip('D');
 
-beforeAll(() => {
-    blockConversionsStore.set({});
-});
+const CONVERSIONS: Readonly<BlockConversions> = {};
 
 describe('selectTopFlips', () => {
     test('takes the best flips, named by item and profit', () => {
@@ -36,9 +34,9 @@ describe('selectTopFlips', () => {
             makeTrade('Cy', 600, [16, 'GOLD_INGOT'], [1, 'EMERALD']),
             makeTrade('Di', 900, [1, 'EMERALD'], [4, 'GOLD_INGOT']),
         ];
-        const flips = findFlips(trades, { getValue: name => (name === 'Emerald' ? 1 : undefined) });
-        expect(selectTopFlips(flips, 1)).toHaveLength(1);
-        expect(selectTopFlips(flips).map(top => top.label)).toEqual(['Gold ingot +7 Emerald', 'Iron ingot +5 Emerald']);
+        const flips = findFlips(trades, { blockConversions: CONVERSIONS, getValue: name => (name === 'Emerald' ? 1 : undefined) });
+        expect(selectTopFlips(flips, CONVERSIONS, 1)).toHaveLength(1);
+        expect(selectTopFlips(flips, CONVERSIONS).map(top => top.label)).toEqual(['Gold ingot +7 Emerald', 'Iron ingot +5 Emerald']);
     });
 
     test('counts the same deal at several places once, so a pair selling out is no change', () => {
@@ -48,10 +46,10 @@ describe('selectTopFlips', () => {
             makeTrade('Cy', 600, [16, 'GOLD_INGOT'], [1, 'EMERALD']),
             makeTrade('Di', 900, [1, 'EMERALD'], [4, 'GOLD_INGOT']),
         ];
-        const options = { getValue: (name: string) => (name === 'Emerald' ? 1 : undefined) };
+        const options = { blockConversions: CONVERSIONS, getValue: (name: string) => (name === 'Emerald' ? 1 : undefined) };
         // Iron at three of Ann's shops: one entry of the top 3, not three
-        const before = selectTopFlips(findFlips([iron(0), iron(100), iron(200), ...others], options));
-        const after = selectTopFlips(findFlips([iron(100), ...others], options));
+        const before = selectTopFlips(findFlips([iron(0), iron(100), iron(200), ...others], options), CONVERSIONS);
+        const after = selectTopFlips(findFlips([iron(100), ...others], options), CONVERSIONS);
 
         expect(before.map(top => top.label)).toEqual(['Gold ingot +7 Emerald', 'Iron ingot +5 Emerald']);
         expect(diffTopFlips(before, after)).toEqual({ added: [], removed: [] });

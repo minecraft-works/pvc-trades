@@ -150,9 +150,10 @@ initial bundle.
 - The pipeline reads no store (since 2026-12): it is given `PipelineSettings`
   (the valuation settings of `valuation/valuation-settings.ts` and the mapping
   rules), which the page builds from its stores and sends in the settings
-  message; the worker keeps them and gives its item identity helpers the same
-  block conversions (`valuation/block-conversion-table.ts`). Anything new the
-  pipeline needs from the page goes in `PipelineSettings` too.
+  message; the worker keeps them, and the pipeline passes their block
+  conversions to the item identity helpers (since 2026-12 there is no
+  per-thread table). Anything new the pipeline needs from the page goes in
+  `PipelineSettings` too.
 - The first search/render and the dashboard are the next main-thread costs on
   load (not part of this decision).
 - Tests: `src/data-loader/shop-pipeline.test.ts` and

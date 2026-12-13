@@ -9,6 +9,7 @@
  */
 
 import type { Item, Trade } from '../types.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
 import { type ItemComponent, toBaseUnit } from '../valuation/item-identity.js';
 import { toItemKey, toPlainKey } from './bulk-item.js';
 import type { PileDraw } from './bulk-piles.js';
@@ -87,21 +88,23 @@ interface PlannedLine {
 /**
  * The identity a need or sale matches: its exact stack, or the plain item it names
  * @param need - The need
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Key as `getSoldStack` gives it
  */
-export function getNeedKey(need: Pick<BulkNeed, 'item' | 'stack'>): string {
-    return need.stack ?? toPlainKey(need.item);
+export function getNeedKey(need: Pick<BulkNeed, 'item' | 'stack'>, blockConversions: Readonly<BlockConversions>): string {
+    return need.stack ?? toPlainKey(need.item, blockConversions);
 }
 
 /**
  * A need in base units: an exact stack counts in stacks of itself, a plain
  * item in base units (a Diamond block is 9 Diamond, ADR-019)
  * @param need - The need
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Its name, unit size and size in base units
  */
-export function measureNeed(need: BulkNeed): MeasuredNeed {
+export function measureNeed(need: BulkNeed, blockConversions: Readonly<BlockConversions>): MeasuredNeed {
     const amount = Number.isFinite(need.amount) ? Math.max(0, Math.ceil(need.amount)) : 0;
-    const base = need.stack === undefined ? toBaseUnit(toItemKey(need.item), 1) : { name: need.item, amount: 1 };
+    const base = need.stack === undefined ? toBaseUnit(toItemKey(need.item), 1, blockConversions) : { name: need.item, amount: 1 };
     return { name: base.name.charAt(0).toUpperCase() + base.name.slice(1), unitSize: base.amount, units: amount * base.amount };
 }
 

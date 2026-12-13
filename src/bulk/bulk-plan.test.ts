@@ -1,20 +1,18 @@
-import { beforeAll, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import { ADMIN_SHOP_OWNER } from '../constants/game.js';
 import { processTrade } from '../library.js';
-import { blockConversionsStore } from '../stores/index.js';
 import type { Item, Trade } from '../types.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
 import { getBulkItem } from './bulk-item.js';
 import type { BulkNeed } from './bulk-lots.js';
 import { type BulkPlan, findItemTrades, planBulkPurchase } from './bulk-plan.js';
 import { createCurrencyTest, type CurrencyConverter } from './bulk-rates.js';
 
-beforeAll(() => {
-    blockConversionsStore.set({
-        'diamond block': { base: 'diamond', multiplier: 9 },
-        'emerald block': { base: 'emerald', multiplier: 9 },
-    });
-});
+const CONVERSIONS: Readonly<BlockConversions> = {
+    'diamond block': { base: 'diamond', multiplier: 9 },
+    'emerald block': { base: 'emerald', multiplier: 9 },
+};
 
 const CARROT = 'GOLDEN_CARROT';
 
@@ -58,6 +56,7 @@ const RATES: Readonly<Record<string, { readonly value: number; readonly estimate
     'cobblestone': { value: 0.001, estimated: true },
 };
 const converter: CurrencyConverter = {
+    blockConversions: CONVERSIONS,
     reference: 'Emerald',
     convert: (name, amount) => {
         const rate = RATES[name.toLowerCase()];
@@ -133,7 +132,7 @@ describe('planBulkPurchase', () => {
     });
 
     test('with a currency test, leaves out and counts offers paid in goods', () => {
-        const isCurrency = createCurrencyTest(['Emerald', 'Diamond']);
+        const isCurrency = createCurrencyTest(['Emerald', 'Diamond'], CONVERSIONS);
         const cobble = offer({ gives: [64, CARROT], takes: [64, 'COBBLESTONE'], stock: 5 });
         const mixed = offer({ gives: [64, CARROT], takes: [1, 'EMERALD'], stock: 5 });
         const emeralds = offer({ gives: [64, CARROT], takes: [9, 'EMERALD'], stock: 5 });
@@ -149,7 +148,7 @@ describe('planBulkPurchase', () => {
     });
 
     test('uses offers paid in goods when no offer of the item is paid in currency', () => {
-        const isCurrency = createCurrencyTest(['Emerald']);
+        const isCurrency = createCurrencyTest(['Emerald'], CONVERSIONS);
         const cobble = offer({ gives: [64, CARROT], takes: [64, 'COBBLESTONE'], stock: 1 });
         const fullEmeralds = { ...offer({ gives: [64, CARROT], takes: [1, 'EMERALD'], stock: 54 }), chestFull: true };
         const result = planBulkPurchase([{ item: 'Golden carrot', amount: 128 }], [cobble, fullEmeralds], converter, { isCurrency });
@@ -209,11 +208,11 @@ describe('planBulkPurchase', () => {
         const mixed = offer({ gives: { type: 'SHULKER_BOX', name: '', amount: 1, lore: ['- 64x GOLDEN_CARROT', '- 64x SAND'] }, takes: [1, 'EMERALD'], stock: 5 });
         const trades = [plain, box, renamed, mixed];
 
-        expect(findItemTrades(trades, { item: 'minecraft:golden_carrot' })).toEqual([plain, box]);
+        expect(findItemTrades(trades, { item: 'minecraft:golden_carrot' }, CONVERSIONS)).toEqual([plain, box]);
         expect(purchasesOf(plan([{ item: 'minecraft:golden_carrot', amount: 128 }], trades))).toEqual([[box, 1], [plain, 1]]);
         // A renamed item is found by its exact stack, not by its name
         expect(purchasesOf(plan([{ item: 'Lucky carrot', amount: 64 }], trades))).toEqual([]);
-        expect(purchasesOf(plan([{ item: 'Lucky carrot', amount: 1, stack: getBulkItem(renamed)?.stack }], trades))).toEqual([[renamed, 1]]);
+        expect(purchasesOf(plan([{ item: 'Lucky carrot', amount: 1, stack: getBulkItem(renamed, CONVERSIONS)?.stack }], trades))).toEqual([[renamed, 1]]);
     });
 
     test('plans nothing for no amount', () => {
@@ -274,7 +273,7 @@ describe('planBulkPurchase: item names', () => {
     test('custom names with odd spaces or underscores find their own offers', () => {
         for (const name of ['Super  pick', ' Lead space', 'Under_score pick', 'Tab\tpick']) {
             const pick = offer({ gives: { name, type: 'DIAMOND_PICKAXE', amount: 1 }, takes: [5, 'DIAMOND'], stock: 2 });
-            const item = getBulkItem(pick);
+            const item = getBulkItem(pick, CONVERSIONS);
             expect(item).toBeDefined();
             const result = plan([{ item: item?.name ?? '', amount: 1, stack: item?.stack }], [pick]);
             expect(purchasesOf(result), name).toEqual([[pick, 1]]);
@@ -290,10 +289,10 @@ describe('planBulkPurchase: item names', () => {
             offer({ gives: { type: 'PAPER', name: '  Vote__Ticket  ', amount: 2 }, takes: [1, 'EMERALD'], stock: 1 }),
         ];
         for (const row of rows) {
-            const item = getBulkItem(row);
+            const item = getBulkItem(row, CONVERSIONS);
             expect(item, row.resultName).toBeDefined();
             const need = { item: item?.name ?? '', amount: 1, stack: item?.stack };
-            expect(findItemTrades(rows, need), row.resultName).toContain(row);
+            expect(findItemTrades(rows, need, CONVERSIONS), row.resultName).toContain(row);
             expect(purchasesOf(plan([need], [row])), row.resultName).toEqual([[row, 1]]);
         }
     });
@@ -309,10 +308,10 @@ describe('planBulkPurchase: only the same item', () => {
     test('a renamed item never fills a need for the item its name reads as', () => {
         const diamonds = real();
         const fake = offer({ gives: { type: 'DIRT', name: 'Diamond', amount: 5 }, takes: [10, 'EMERALD'], stock: 10 });
-        expect(findItemTrades([diamonds, fake], { item: 'Diamond' })).toEqual([diamonds]);
+        expect(findItemTrades([diamonds, fake], { item: 'Diamond' }, CONVERSIONS)).toEqual([diamonds]);
         expect(purchasesOf(plan([{ item: 'Diamond', amount: 5 }], [diamonds, fake]))).toEqual([[diamonds, 1]]);
         // From the fake's own row, only the fake
-        const item = getBulkItem(fake);
+        const item = getBulkItem(fake, CONVERSIONS);
         expect(purchasesOf(plan([{ item: item?.name ?? '', amount: 5, stack: item?.stack }], [diamonds, fake]))).toEqual([[fake, 1]]);
     });
 
@@ -322,12 +321,12 @@ describe('planBulkPurchase: only the same item', () => {
         const glinting = offer({ gives: { type: 'DIAMOND', name: '', amount: 5, enchant: { lure: 1 } }, takes: [10, 'EMERALD'], stock: 10 });
         const trades = [real(), plainSword, soulbound, glinting];
 
-        expect(findItemTrades(trades, { item: 'Diamond sword' })).toEqual([plainSword]);
-        expect(findItemTrades(trades, { item: 'Diamond' })).not.toContain(glinting);
-        const item = getBulkItem(soulbound);
-        expect(findItemTrades(trades, { item: item?.name ?? '', stack: item?.stack })).toEqual([soulbound]);
-        const glint = getBulkItem(glinting);
-        expect(findItemTrades(trades, { item: glint?.name ?? '', stack: glint?.stack })).toEqual([glinting]);
+        expect(findItemTrades(trades, { item: 'Diamond sword' }, CONVERSIONS)).toEqual([plainSword]);
+        expect(findItemTrades(trades, { item: 'Diamond' }, CONVERSIONS)).not.toContain(glinting);
+        const item = getBulkItem(soulbound, CONVERSIONS);
+        expect(findItemTrades(trades, { item: item?.name ?? '', stack: item?.stack }, CONVERSIONS)).toEqual([soulbound]);
+        const glint = getBulkItem(glinting, CONVERSIONS);
+        expect(findItemTrades(trades, { item: glint?.name ?? '', stack: glint?.stack }, CONVERSIONS)).toEqual([glinting]);
     });
 
     test('a custom-named block or a labelled shulker box is not the plain item, and counts as itself', () => {
@@ -335,10 +334,10 @@ describe('planBulkPurchase: only the same item', () => {
         const named = offer({ gives: { type: 'DIAMOND_BLOCK', name: 'Diamond block', amount: 1 }, takes: [10, 'EMERALD'], stock: 10 });
         const labelled = offer({ gives: { type: 'SHULKER_BOX', name: 'Vote diamonds', amount: 1, lore: ['- 64x DIAMOND'] }, takes: [10, 'EMERALD'], stock: 10 });
         const trades = [diamonds, named, labelled];
-        expect(findItemTrades(trades, { item: 'Diamond' })).toEqual([diamonds]);
-        expect(findItemTrades(trades, { item: 'Diamond block' })).toEqual([diamonds]);
+        expect(findItemTrades(trades, { item: 'Diamond' }, CONVERSIONS)).toEqual([diamonds]);
+        expect(findItemTrades(trades, { item: 'Diamond block' }, CONVERSIONS)).toEqual([diamonds]);
 
-        const block = getBulkItem(named);
+        const block = getBulkItem(named, CONVERSIONS);
         const result = plan([{ item: block?.name ?? '', amount: 2, stack: block?.stack }], trades);
         expect(purchasesOf(result)).toEqual([[named, 2]]);
         expect(result.needs[0]).toMatchObject({ unitSize: 1, wanted: 2, received: 2 });

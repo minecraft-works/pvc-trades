@@ -1,13 +1,12 @@
 import { afterEach, describe, expect, test } from 'vitest';
 
 import { DEFAULT_CONFIG } from '../app-config.js';
-import { getBlockConversionTable } from '../valuation/block-conversion-table.js';
 import { blockConversionsStore } from './block-conversions-store.js';
 import { configStore } from './config-store.js';
 import { coreBlocksStore } from './core-blocks-store.js';
 import { getValuationSettings } from './valuation-settings.js';
 
-const previous = { config: configStore.get(), coreBlocks: coreBlocksStore.get(), blockConversions: getBlockConversionTable() };
+const previous = { config: configStore.get(), coreBlocks: coreBlocksStore.get(), blockConversions: blockConversionsStore.get() };
 
 afterEach(() => {
     configStore.set(previous.config);

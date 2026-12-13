@@ -51,7 +51,8 @@ function createNotice(app: App): () => void {
     let isCurrency: ((item: Readonly<Item>) => boolean) | undefined;
     // Only called once the data is current, so the core currencies are read
     const isMoney = (item: Readonly<Item>): boolean => {
-        isCurrency ??= createCurrencyTest(getCoreCurrencies(getValuationSettings()));
+        const settings = getValuationSettings();
+        isCurrency ??= createCurrencyTest(getCoreCurrencies(settings), settings.blockConversions);
         return isCurrency(item);
     };
     const notice = createCheaperCartNotice({

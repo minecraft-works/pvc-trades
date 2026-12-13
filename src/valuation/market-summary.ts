@@ -57,7 +57,7 @@ export interface MarketSummaryOptions {
  * // [{ item: 'elytra', currency: 'diamond', median: 14.5, min: 12, offers: 6, shops: 4 }, ...]
  */
 export function summarizeMarket(trades: readonly Trade[], settings: ValuationSettings, options: MarketSummaryOptions): readonly MarketRow[] {
-    const inputs = trades.flatMap(trade => (isTradable(trade) ? [toValuationInput(trade)] : []))
+    const inputs = trades.flatMap(trade => (isTradable(trade) ? [toValuationInput(trade, settings.blockConversions)] : []))
         .filter((input): input is TradeInput => input !== undefined);
     const names = new Map<string, { readonly item: string; readonly currency: string }>();
     for (const input of inputs) {

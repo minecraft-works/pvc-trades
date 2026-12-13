@@ -1,12 +1,12 @@
-import { beforeAll, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import { ADMIN_SHOP_OWNER } from '../constants/game.js';
 import { ALERTS } from '../constants/thresholds.js';
 import { processTrade } from '../library.js';
 import { createHiddenShopMatcher } from '../search/hidden-shops.js';
 import type { AlertPriceState } from '../stores/alert-price-store.js';
-import { blockConversionsStore } from '../stores/index.js';
 import type { Trade } from '../types.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
 import type { FavoriteItem } from './favorite-item.js';
 import {
     type CheapestOffer,
@@ -45,9 +45,7 @@ function makeTrade({ gives = [1, 'ELYTRA'], takes, takes2, stock = 5, owner = 'A
 
 const watch = (itemName = 'elytra', fields: Partial<FavoriteItem> = {}): FavoriteItem => ({ itemName, addedAt: 1, ...fields });
 
-beforeAll(() => {
-    blockConversionsStore.set({ 'diamond block': { base: 'diamond', multiplier: 9 } });
-});
+const CONVERSIONS: Readonly<BlockConversions> = { 'diamond block': { base: 'diamond', multiplier: 9 } };
 
 describe('findCheapestOffers', () => {
     test('finds the cheapest offer of a watched item per currency', () => {
@@ -56,7 +54,7 @@ describe('findCheapestOffers', () => {
             makeTrade({ takes: [11, 'DIAMOND'], shopName: 'Sky Shop', x: 30 }),
             makeTrade({ takes: [20, 'EMERALD'] }),
         ];
-        const offers = findCheapestOffers(trades, [watch()]);
+        const offers = findCheapestOffers(trades, [watch()], CONVERSIONS);
         expect(offers).toHaveLength(2);
         expect(offers[0]).toMatchObject({ key: 'elytra|diamond', itemName: 'Elytra', price: 11, currency: 'Diamond', shopName: 'Sky Shop', owner: 'Ann', x: 30, z: 20, world: 'World' });
         expect(offers[1]).toMatchObject({ key: 'elytra|emerald', price: 20 });
@@ -65,66 +63,66 @@ describe('findCheapestOffers', () => {
     test('an offer in a shop the player hid never counts, so it cannot alert', () => {
         const trades = [makeTrade({ takes: [5, 'DIAMOND'], owner: 'Scam' }), makeTrade({ takes: [11, 'DIAMOND'], x: 30 })];
         const isHidden = createHiddenShopMatcher([{ kind: 'owner', owner: 'Scam' }]);
-        expect(findCheapestOffers(trades, [watch()], isHidden)).toEqual([expect.objectContaining({ price: 11, owner: 'Ann' })]);
-        expect(findCheapestOffers(trades, [watch()])[0]?.price).toBe(5);
+        expect(findCheapestOffers(trades, [watch()], CONVERSIONS, isHidden)).toEqual([expect.objectContaining({ price: 11, owner: 'Ann' })]);
+        expect(findCheapestOffers(trades, [watch()], CONVERSIONS)[0]?.price).toBe(5);
     });
 
     test('a tie goes to the first offer', () => {
         const trades = [makeTrade({ takes: [11, 'DIAMOND'], x: 1 }), makeTrade({ takes: [11, 'DIAMOND'], x: 2 })];
-        expect(findCheapestOffers(trades, [watch()])[0]?.x).toBe(1);
+        expect(findCheapestOffers(trades, [watch()], CONVERSIONS)[0]?.x).toBe(1);
     });
 
     test('prices count in base units: 1 Diamond block for an Elytra is 9 Diamond', () => {
         const trades = [makeTrade({ takes: [10, 'DIAMOND'] }), makeTrade({ takes: [1, 'DIAMOND_BLOCK'] })];
-        expect(findCheapestOffers(trades, [watch()])).toEqual([expect.objectContaining({ price: 9, currency: 'Diamond' })]);
+        expect(findCheapestOffers(trades, [watch()], CONVERSIONS)).toEqual([expect.objectContaining({ price: 9, currency: 'Diamond' })]);
     });
 
     test('the price is per unit of the item', () => {
         const trades = [makeTrade({ gives: [4, 'ELYTRA'], takes: [44, 'DIAMOND'] })];
-        expect(findCheapestOffers(trades, [watch()])[0]?.price).toBe(11);
+        expect(findCheapestOffers(trades, [watch()], CONVERSIONS)[0]?.price).toBe(11);
     });
 
     test('a block is priced per block, not per base unit: 1 Diamond block for 54 Emerald is 54', () => {
         const trades = [makeTrade({ gives: [1, 'DIAMOND_BLOCK'], takes: [54, 'EMERALD'] })];
-        expect(findCheapestOffers(trades, [watch('diamond block')])[0]).toMatchObject({ itemName: 'Diamond block', price: 54, currency: 'Emerald' });
+        expect(findCheapestOffers(trades, [watch('diamond block')], CONVERSIONS)[0]).toMatchObject({ itemName: 'Diamond block', price: 54, currency: 'Emerald' });
     });
 
     test('a filled shulker box of blocks is priced per block, also for several boxes', () => {
         const oneBox = makeTrade({ gives: [1, 'SHULKER_BOX'], lore: ['- 27x DIAMOND_BLOCK'], takes: [270, 'EMERALD'] });
         const twoBoxes = makeTrade({ gives: [2, 'SHULKER_BOX'], lore: ['- 27x DIAMOND_BLOCK'], takes: [270, 'EMERALD'], x: 30 });
-        expect(findCheapestOffers([oneBox], [watch('diamond block')])[0]?.price).toBe(10);
-        expect(findCheapestOffers([oneBox, twoBoxes], [watch('diamond block')])[0]?.price).toBe(5);
+        expect(findCheapestOffers([oneBox], [watch('diamond block')], CONVERSIONS)[0]?.price).toBe(10);
+        expect(findCheapestOffers([oneBox, twoBoxes], [watch('diamond block')], CONVERSIONS)[0]?.price).toBe(5);
     });
 
     test('an offer with a two-item cost has no price per unit and is ignored', () => {
         const trades = [makeTrade({ takes: [1, 'DIAMOND'], takes2: [1, 'EMERALD'] })];
-        expect(findCheapestOffers(trades, [watch()])).toEqual([]);
+        expect(findCheapestOffers(trades, [watch()], CONVERSIONS)).toEqual([]);
     });
 
     test('a sold-out offer is ignored; an admin shop is always in stock', () => {
         const soldOut = makeTrade({ takes: [5, 'DIAMOND'], stock: 0 });
         const admin = makeTrade({ takes: [6, 'DIAMOND'], stock: 0, owner: ADMIN_SHOP_OWNER, x: 99 });
-        expect(findCheapestOffers([soldOut, admin], [watch()]).map(offer => offer.owner)).toEqual([ADMIN_SHOP_OWNER]);
+        expect(findCheapestOffers([soldOut, admin], [watch()], CONVERSIONS).map(offer => offer.owner)).toEqual([ADMIN_SHOP_OWNER]);
     });
 
     test('an offer whose chest is full is ignored: it refuses payment (ADR-038)', () => {
         const full = { ...makeTrade({ takes: [5, 'DIAMOND'], owner: 'Larryy' }), chestFull: true };
         const open = makeTrade({ takes: [6, 'DIAMOND'], x: 99 });
-        expect(findCheapestOffers([full, open], [watch()]).map(offer => offer.price)).toEqual([6]);
+        expect(findCheapestOffers([full, open], [watch()], CONVERSIONS).map(offer => offer.price)).toEqual([6]);
     });
 
     test('a renamed item is not the item it is named after: a dirt named "Elytra" never alerts', () => {
         const fake = makeTrade({ takes: [1, 'DIAMOND'] });
         const renamed = processTrade({ resultItem: { type: 'DIRT', name: 'Elytra', amount: 1 }, item1: fake.item1, stock: 5 }, { shopOwner: 'Scam', location: '10.0, 64.0, 20.0', world: 'World', recipes: [] }, []);
         expect(renamed.resultName).toBe('Elytra');
-        expect(findCheapestOffers([renamed, makeTrade({ takes: [11, 'DIAMOND'], x: 30 })], [watch()]).map(offer => offer.owner)).toEqual(['Ann']);
+        expect(findCheapestOffers([renamed, makeTrade({ takes: [11, 'DIAMOND'], x: 30 })], [watch()], CONVERSIONS).map(offer => offer.owner)).toEqual(['Ann']);
     });
 
     test('items with alerts turned off and items not watched are ignored; alerts are on unless turned off', () => {
         const trades = [makeTrade({ takes: [1, 'DIAMOND'] }), makeTrade({ gives: [1, 'BEACON'], takes: [1, 'DIAMOND'] })];
-        expect(findCheapestOffers(trades, [watch('elytra', { alert: false })])).toEqual([]);
-        expect(findCheapestOffers(trades, [watch('elytra', { alert: true })])).toHaveLength(1);
-        expect(findCheapestOffers(trades, [watch()]).map(offer => offer.itemName)).toEqual(['Elytra']);
+        expect(findCheapestOffers(trades, [watch('elytra', { alert: false })], CONVERSIONS)).toEqual([]);
+        expect(findCheapestOffers(trades, [watch('elytra', { alert: true })], CONVERSIONS)).toHaveLength(1);
+        expect(findCheapestOffers(trades, [watch()], CONVERSIONS).map(offer => offer.itemName)).toEqual(['Elytra']);
     });
 });
 

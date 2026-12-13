@@ -1,8 +1,8 @@
-import { beforeAll, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import { processTrade } from '../library.js';
-import { blockConversionsStore } from '../stores/index.js';
 import type { Trade } from '../types.js';
+import type { BlockConversions } from './block-conversions.js';
 import { type ChainSearchOptions, type ChainSearchStep, searchChains } from './chains.js';
 
 interface Offer {
@@ -38,7 +38,7 @@ const VALUES: Readonly<Record<string, number | undefined>> = { 'Emerald': 1, 'Di
 const CASH: Readonly<Record<string, number | undefined>> = { Emerald: 1, Diamond: 9 };
 
 function options(start: ChainSearchOptions['start'], extra: Partial<ChainSearchOptions> = {}): ChainSearchOptions {
-    return { start, getValue: name => VALUES[name], getCashValue: name => CASH[name], ...extra };
+    return { start, blockConversions: CONVERSIONS, getValue: name => VALUES[name], getCashValue: name => CASH[name], ...extra };
 }
 
 function search(trades: readonly Trade[], searchOptions: ChainSearchOptions): readonly ChainSearchStep[] {
@@ -49,9 +49,7 @@ function bestChains(trades: readonly Trade[], searchOptions: ChainSearchOptions)
     return search(trades, searchOptions).at(-1)?.chains ?? [];
 }
 
-beforeAll(() => {
-    blockConversionsStore.set({});
-});
+const CONVERSIONS: Readonly<BlockConversions> = {};
 
 describe('searchChains', () => {
     test('goes through other currencies, and keeps the longer chain when its extra trade gains more than it costs', () => {

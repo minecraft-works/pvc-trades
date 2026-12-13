@@ -27,6 +27,7 @@
  */
 
 import { currencyDisplayName, SNAP_TOLERANCE } from '../formatting.js';
+import type { BlockConversions } from './block-conversions.js';
 import type { CurrencyGraph } from './currency-graph.js';
 import { toBaseUnit } from './item-identity.js';
 import { getBlockOf } from './rate-presentation.js';
@@ -83,21 +84,36 @@ const SAME_VALUE = 1e-9;
 
 const lower = (name: string): string => name.toLowerCase();
 
+/** The currencies the calculator offers and how to read them */
+export interface RateLists {
+    /** Currencies and blocks offered (see {@link listRateCurrencies}) */
+    readonly currencies: readonly string[];
+    /** Core currencies in base units; the others go in `other` */
+    readonly core: readonly string[];
+    /** Block conversions (valuation settings) */
+    readonly blockConversions: Readonly<BlockConversions>;
+}
+
 /**
  * Every currency the calculator offers, in the graph's order (core first):
  * each currency, preceded by its block when people pay with that block
  * @param graph - Currency graph
  * @param coreBlocks - The core currencies as configured, blocks included (core_currencies.json)
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Currency and block names
  *
  * @example
- * listRateCurrencies(graph, ['Netherite Ingot', 'Diamond Block', 'Diamond'])
+ * listRateCurrencies(graph, ['Netherite Ingot', 'Diamond Block', 'Diamond'], settings.blockConversions)
  * // ['Netherite ingot', 'Diamond block', 'Diamond', 'Emerald', 'Bb coin [loyalty 10]']
  */
-export function listRateCurrencies(graph: CurrencyGraph, coreBlocks: readonly string[]): readonly string[] {
+export function listRateCurrencies(
+    graph: CurrencyGraph,
+    coreBlocks: readonly string[],
+    blockConversions: Readonly<BlockConversions>
+): readonly string[] {
     const paidWith = new Set(coreBlocks.map(name => lower(name)));
     return graph.currencies.flatMap(currency => {
-        const block = getBlockOf(currency);
+        const block = getBlockOf(currency, blockConversions);
         return block && paidWith.has(lower(block.name)) ? [block.name, currency] : [currency];
     });
 }
@@ -123,18 +139,19 @@ export function pickSource(currencies: readonly string[], last: string | undefin
  * @param lists - Currencies offered and the core currencies (base units)
  * @param lists.currencies - Currencies and blocks offered (see {@link listRateCurrencies})
  * @param lists.core - Core currencies in base units; the others go in `other`
+ * @param lists.blockConversions - Block conversions (valuation settings)
  * @returns The rows, without the source itself
  *
  * @example
  * calculateEquivalents(graph, { source: 'Netherite ingot', amount: 1, side: 'buy' }, lists).core
  * // [{ currency: 'Diamond block', value: 16, … }, { currency: 'Diamond', value: 144, … }, …]
  */
-export function calculateEquivalents(graph: CurrencyGraph, question: RateQuestion, lists: { readonly currencies: readonly string[]; readonly core: readonly string[] }): Equivalents {
+export function calculateEquivalents(graph: CurrencyGraph, question: RateQuestion, lists: RateLists): Equivalents {
     const coreKeys = new Set(lists.core.map(name => lower(name)));
     const rows = lists.currencies
         .filter(currency => lower(currency) !== lower(question.source))
-        .map(currency => toEquivalent(graph, question, currency));
-    const isCore = (row: SortedRow): boolean => coreKeys.has(lower(toBaseUnit(row.equivalent.currency, 1).name));
+        .map(currency => toEquivalent(graph, question, toBaseUnit(currency, 1, lists.blockConversions).amount, currency));
+    const isCore = (row: SortedRow): boolean => coreKeys.has(lower(toBaseUnit(row.equivalent.currency, 1, lists.blockConversions).name));
     return {
         core: sortByValue(rows.filter(row => isCore(row))),
         other: sortByValue(rows.filter(row => !isCore(row))),
@@ -150,11 +167,10 @@ interface SortedRow {
     readonly size: number;
 }
 
-function toEquivalent(graph: CurrencyGraph, question: RateQuestion, currency: string): SortedRow {
+function toEquivalent(graph: CurrencyGraph, question: RateQuestion, size: number, currency: string): SortedRow {
     const quote = graph.quote(question.source, currency);
     const rate = quote?.[question.side];
     const estimate = quote !== undefined && isEstimate(quote);
-    const size = toBaseUnit(currency, 1).amount;
     return {
         equivalent: {
             currency,

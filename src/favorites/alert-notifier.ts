@@ -11,6 +11,7 @@
 import { whenHiddenShopsKnown } from '../app/hidden-shops-setup.js';
 import { buildSearchHref } from '../search/query.js';
 import { alertPriceStore } from '../stores/alert-price-store.js';
+import { blockConversionsStore } from '../stores/block-conversions-store.js';
 import type { FavoritesStore } from '../stores/favorites-store.js';
 import type { Trade } from '../types.js';
 import { deliverAlert } from './alert-delivery.js';
@@ -117,7 +118,7 @@ export function createAlertNotifier(deps: AlertNotifierDeps): AlertNotifier {
         const trades = deps.dataLoader.getAllTrades();
         // Without data every pair would look gone
         if (!favorites.some(favorite => isAlerting(favorite)) || trades.length === 0) { return; }
-        const offers = findCheapestOffers(trades, favorites, isHidden);
+        const offers = findCheapestOffers(trades, favorites, blockConversionsStore.get(), isHidden);
         const { drops, next } = selectPriceDrops(offers, alertPriceStore.load(), Date.now());
         alertPriceStore.save(next);
         if (drops.length > 0) { announce(drops); }

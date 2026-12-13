@@ -1,8 +1,8 @@
-import { beforeAll, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import { processTrade } from '../library.js';
-import { blockConversionsStore } from '../stores/index.js';
 import type { Trade } from '../types.js';
+import type { BlockConversions } from './block-conversions.js';
 import { getFlipIdentity, groupFlips } from './flip-groups.js';
 import { findFlips, type Flip } from './flips.js';
 
@@ -34,15 +34,13 @@ const smithy = (x = 1000, more: Partial<Offer> = {}): Trade =>
     makeTrade({ shop: 'Smithy', owner: 'Ben', x, gives: [1, 'EMERALD'], takes: [8, 'IRON_INGOT'], stock: 20, ...more });
 
 const getValue = (name: string): number | undefined => (name === 'Emerald' ? 1 : undefined);
-const flipsOf = (trades: readonly Trade[]): readonly Flip[] => findFlips(trades, { getValue });
+const flipsOf = (trades: readonly Trade[]): readonly Flip[] => findFlips(trades, { blockConversions: CONVERSIONS, getValue });
 
-beforeAll(() => {
-    blockConversionsStore.set({});
-});
+const CONVERSIONS: Readonly<BlockConversions> = {};
 
 describe('groupFlips', () => {
     test('makes the same deal at three pairs of places one group, told by its nearest pair', () => {
-        const groups = groupFlips(flipsOf([wood(0), wood(600), wood(300), smithy()]));
+        const groups = groupFlips(flipsOf([wood(0), wood(600), wood(300), smithy()]), CONVERSIONS);
 
         expect(groups).toHaveLength(1);
         const [group] = groups;
@@ -58,7 +56,7 @@ describe('groupFlips', () => {
             wood(300, { stock: 5 }),
             makeTrade({ shop: 'Wood', owner: 'Cy', x: 600, gives: [16, 'IRON_INGOT'], takes: [1, 'EMERALD'] }),
             smithy(),
-        ]));
+        ]), CONVERSIONS);
 
         expect(groups.map(group => [group.nearest.buy.trade.shopOwner, group.story.profit.amount, group.flips.length]))
             .toEqual(expect.arrayContaining([['Ann', 10, 1], ['Ann', 5, 1], ['Cy', 10, 1]]));
@@ -73,7 +71,7 @@ describe('groupFlips', () => {
         ]);
         if (!one || !two || !other) { throw new Error('expected three flips'); }
 
-        const groups = groupFlips([two, other, one]);
+        const groups = groupFlips([two, other, one], CONVERSIONS);
 
         expect(groups.map(group => group.flips)).toEqual([[two, one], [other]]);
         expect(groups[0]?.nearest.distance).toBe(700);

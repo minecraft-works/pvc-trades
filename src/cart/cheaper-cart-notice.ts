@@ -27,6 +27,7 @@ import {
 import { icon } from '../rendering/icons.js';
 import { extraIcon } from '../rendering/icons-extra.js';
 import { showToast } from '../rendering/toast.js';
+import { blockConversionsStore } from '../stores/block-conversions-store.js';
 import { cartStore } from '../stores/index.js';
 import { getTradeKey } from '../trade-key.js';
 import type { Item, Trade } from '../types.js';
@@ -84,9 +85,10 @@ interface Actions {
 }
 
 function swapTemplate(swap: CartSwap, reference: string, index: number, actions: Actions | undefined): TemplateResult {
-    const item = describeSwapItem(swap);
-    const now = describeSwapSide({ trades: swap.current.lines.map(line => line.trade), totals: swap.current.totals });
-    const next = describeSwapSide({ trades: swap.suggested.lines.map(line => line.trade), totals: swap.suggested.totals });
+    const conversions = blockConversionsStore.get();
+    const item = describeSwapItem(swap, conversions);
+    const now = describeSwapSide({ trades: swap.current.lines.map(line => line.trade), totals: swap.current.totals }, conversions);
+    const next = describeSwapSide({ trades: swap.suggested.lines.map(line => line.trade), totals: swap.suggested.totals }, conversions);
     const chip = describeSwapChip(swap, reference);
     const stops = describeStopChange(swap.stopChange);
     return html`
@@ -236,7 +238,10 @@ export function createCheaperCartNotice(deps: CheaperCartNoticeDeps): CheaperCar
         const signature = items.map(item => `${getTradeKey(item.trade)}*${String(item.quantity)}`).join('\n');
         if (inputs?.signature !== signature || inputs.trades !== trades || inputs.rates !== rates) {
             inputs = { signature, trades, rates };
-            cheaper = findCheaperCart({ items, trades, rates, getTrade: deps.getTrade, isExcluded: deps.isExcluded, isCurrency: deps.isCurrency });
+            cheaper = findCheaperCart({
+                items, trades, rates, blockConversions: blockConversionsStore.get(),
+                getTrade: deps.getTrade, isExcluded: deps.isExcluded, isCurrency: deps.isCurrency,
+            });
         }
         draw();
     }

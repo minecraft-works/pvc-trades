@@ -1,17 +1,15 @@
-import { beforeAll, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import { processTrade } from '../library.js';
-import { blockConversionsStore } from '../stores/index.js';
 import type { Trade } from '../types.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
 import type { CurrencyGraph, Quote } from '../valuation/currency-graph.js';
 import { createCurrencyConverter, createCurrencyTest, isPaidInCurrency, rankPayoutCurrencies, rankReferenceCurrencies, type RateSource } from './bulk-rates.js';
 
-beforeAll(() => {
-    blockConversionsStore.set({
-        'diamond block': { base: 'diamond', multiplier: 9 },
-        'emerald block': { base: 'emerald', multiplier: 9 },
-    });
-});
+const CONVERSIONS: Readonly<BlockConversions> = {
+    'diamond block': { base: 'diamond', multiplier: 9 },
+    'emerald block': { base: 'emerald', multiplier: 9 },
+};
 
 const quote = (mid: number): Quote => ({ mid, buy: mid, sell: mid, via: [], crossed: false });
 
@@ -38,33 +36,33 @@ function rates(): RateSource {
 
 describe('createCurrencyConverter', () => {
     test('converts the reference currency and its block exactly', () => {
-        const converter = createCurrencyConverter(rates(), 'Emerald');
+        const converter = createCurrencyConverter(rates(), 'Emerald', CONVERSIONS);
         expect(converter.reference).toBe('Emerald');
         expect(converter.convert('Emerald', 5)).toEqual({ value: 5, estimated: false });
         expect(converter.convert('Emerald block', 2)).toEqual({ value: 18, estimated: false });
     });
 
     test('a block as the reference counts in blocks', () => {
-        const converter = createCurrencyConverter(rates(), 'Emerald block');
+        const converter = createCurrencyConverter(rates(), 'Emerald block', CONVERSIONS);
         expect(converter.reference).toBe('Emerald');
         expect(converter.convert('Emerald', 18)).toEqual({ value: 2, estimated: false });
     });
 
     test('converts between tight currencies firmly', () => {
-        expect(createCurrencyConverter(rates(), 'Emerald').convert('Diamond', 2)).toEqual({ value: 320, estimated: false });
-        expect(createCurrencyConverter(rates(), 'Diamond').convert('Emerald block', 32)).toEqual({ value: 1.8, estimated: false });
+        expect(createCurrencyConverter(rates(), 'Emerald', CONVERSIONS).convert('Diamond', 2)).toEqual({ value: 320, estimated: false });
+        expect(createCurrencyConverter(rates(), 'Diamond', CONVERSIONS).convert('Emerald block', 32)).toEqual({ value: 1.8, estimated: false });
     });
 
     test('a composed rate or emerald values only give an estimate', () => {
-        const converter = createCurrencyConverter(rates(), 'Emerald');
+        const converter = createCurrencyConverter(rates(), 'Emerald', CONVERSIONS);
         expect(converter.convert('Bb coin', 3)).toEqual({ value: 60, estimated: true });
         expect(converter.convert('Sand', 100)).toEqual({ value: 5, estimated: true });
-        expect(createCurrencyConverter(rates(), 'Diamond').convert('Sand', 3200)).toEqual({ value: 1, estimated: true });
+        expect(createCurrencyConverter(rates(), 'Diamond', CONVERSIONS).convert('Sand', 3200)).toEqual({ value: 1, estimated: true });
     });
 
     test('has no value for what has no rate', () => {
-        expect(createCurrencyConverter(rates(), 'Emerald').convert('Dirt', 1)).toBeUndefined();
-        expect(createCurrencyConverter(rates(), 'Bb coin').convert('Sand', 1)).toBeUndefined();
+        expect(createCurrencyConverter(rates(), 'Emerald', CONVERSIONS).convert('Dirt', 1)).toBeUndefined();
+        expect(createCurrencyConverter(rates(), 'Bb coin', CONVERSIONS).convert('Sand', 1)).toBeUndefined();
     });
 });
 
@@ -90,14 +88,14 @@ describe('rankReferenceCurrencies', () => {
 
     test('ranks the currencies the offers are paid in, most used first, with Emerald always offered', () => {
         const trades = [paying('DIAMOND'), paying('DIAMOND_BLOCK'), paying('EMERALD_BLOCK')];
-        expect(rankReferenceCurrencies(trades, rates())).toEqual(['Diamond', 'Emerald']);
-        expect(rankReferenceCurrencies([paying('DIAMOND')], rates())).toEqual(['Diamond', 'Emerald']);
-        expect(rankReferenceCurrencies([], rates())).toEqual(['Emerald']);
+        expect(rankReferenceCurrencies(trades, rates(), CONVERSIONS)).toEqual(['Diamond', 'Emerald']);
+        expect(rankReferenceCurrencies([paying('DIAMOND')], rates(), CONVERSIONS)).toEqual(['Diamond', 'Emerald']);
+        expect(rankReferenceCurrencies([], rates(), CONVERSIONS)).toEqual(['Emerald']);
     });
 
     test('ignores goods and two-item costs; ties follow the order of the exchange rates', () => {
         const trades = [paying('SAND', 64), paying('DIAMOND', 1, 'EMERALD'), paying('EMERALD'), paying('DIAMOND')];
-        expect(rankReferenceCurrencies(trades, rates())).toEqual(['Diamond', 'Emerald']);
+        expect(rankReferenceCurrencies(trades, rates(), CONVERSIONS)).toEqual(['Diamond', 'Emerald']);
     });
 });
 
@@ -109,13 +107,13 @@ const buyer = (type: string, amount = 1): Trade => processTrade(
 
 describe('rankPayoutCurrencies', () => {
     test('ranks the currencies the buyers pay out, not what they take', () => {
-        expect(rankPayoutCurrencies([buyer('DIAMOND'), buyer('DIAMOND_BLOCK'), buyer('SAND', 64)], rates())).toEqual(['Diamond', 'Emerald']);
-        expect(rankPayoutCurrencies([], rates())).toEqual(['Emerald']);
+        expect(rankPayoutCurrencies([buyer('DIAMOND'), buyer('DIAMOND_BLOCK'), buyer('SAND', 64)], rates(), CONVERSIONS)).toEqual(['Diamond', 'Emerald']);
+        expect(rankPayoutCurrencies([], rates(), CONVERSIONS)).toEqual(['Emerald']);
     });
 });
 
 describe('createCurrencyTest', () => {
-    const isCurrency = createCurrencyTest(['Diamond', 'Emerald']);
+    const isCurrency = createCurrencyTest(['Diamond', 'Emerald'], CONVERSIONS);
 
     test('counts the core currencies, their blocks and boxes of them, and the currency lenses as money', () => {
         expect(isCurrency({ type: 'DIAMOND', name: '', amount: 3 })).toBe(true);
