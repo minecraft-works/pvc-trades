@@ -13,7 +13,7 @@
 
 import { findNamedItemLens, normalizeItemId } from '../named-items.js';
 import type { Item, Trade } from '../types.js';
-import { isFilledShulker, isNamedBundle, parseShulkerContents } from '../valuation/item-identity.js';
+import { isFilledShulker, isNamedBundle, parseShulkerContents } from '../valuation/item-names.js';
 
 /** Identifier of a built-in lens, also used in the URL */
 export type LensId =

@@ -16,8 +16,8 @@ import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import type { Trade } from '../types.js';
+import type { Chain, ChainLeg, Holding } from '../valuation/chain-model.js';
 import type { ChainScanStep } from '../valuation/chain-scan.js';
-import type { Chain, ChainLeg, Holding } from '../valuation/chains.js';
 import { formatInDiamonds, formatMultiplier } from '../valuation/rate-presentation.js';
 
 /** A chain scan over the current shop data */

@@ -16,7 +16,7 @@ const MIXED_FOLDERS = {
     },
     bulk: {
         pure: [
-            'bulk-item', 'bulk-piles', 'bulk-plan', 'bulk-rates', 'bulk-sell', 'bulk-sell-summary',
+            'bulk-item', 'bulk-lots', 'bulk-piles', 'bulk-plan', 'bulk-rates', 'bulk-sell', 'bulk-sell-summary',
             'bulk-summary', 'bulk-variants', 'cheaper-cart', 'cheaper-cart-summary'
         ]
     },

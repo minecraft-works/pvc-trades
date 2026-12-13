@@ -35,13 +35,10 @@ import { isTradable } from '../library.js';
 import { getTradeKey } from '../trade-key.js';
 import type { Item, Trade } from '../types.js';
 import { getItemComponents, type ItemComponent, toBaseUnit } from '../valuation/item-identity.js';
-import { getSoldStack, toItemKey, toPlainKey } from './bulk-item.js';
-import { drawFrom, getAvailable, getPileSizes, type PileDraw, type Piles, toPileDraw } from './bulk-piles.js';
-import type { BulkNeed, BulkPlanOptions } from './bulk-plan.js';
+import { getSoldStack, toPlainKey } from './bulk-item.js';
+import { type BulkLot, type BulkNeed, type BulkPlanOptions, compareLotTies, getNeedKey, type LotChoice, measureNeed, nearlyEqual, preferMoney, sumLines } from './bulk-lots.js';
+import { drawFrom, getAvailable, getPileSizes, type Piles, toPileDraw } from './bulk-piles.js';
 import { convertCost, type CurrencyConverter } from './bulk-rates.js';
-
-/** Relative difference below which two payouts count as equal */
-const VALUE_TOLERANCE = 1e-9;
 
 /** How to plan a sale */
 export interface BulkSaleOptions extends BulkPlanOptions {
@@ -119,17 +116,9 @@ export interface BulkSalePlan {
     readonly estimated: boolean;
 }
 
-/** A trade that takes the item, priced in the reference currency */
-interface Buyer extends PileDraw {
-    readonly trade: Trade;
-    readonly key: string;
-    /** Base units of the item one trade takes */
-    readonly units: number;
+/** A trade that takes the item (its units: of the item one trade takes), priced in the reference currency */
+interface Buyer extends BulkLot {
     readonly paid: readonly ItemComponent[];
-    readonly value: number;
-    readonly estimated: boolean;
-    /** It pays in money */
-    readonly currency: boolean;
 }
 
 /**
@@ -148,15 +137,6 @@ function getTakenUnits(trade: Readonly<Pick<Trade, 'item1' | 'item2'>>, key: str
 }
 
 /**
- * The identity a sale matches: its exact stack, or the plain item it names
- * @param sale - The sale
- * @returns Key as `getSoldStack` gives it
- */
-function getSaleKey(sale: Pick<BulkNeed, 'item' | 'stack'>): string {
-    return sale.stack ?? toPlainKey(sale.item);
-}
-
-/**
  * The trades that take an item as their cost, in stock or not: what a sale
  * plan for it can draw on, so a dialog can plan it again and again
  * without going through all trades
@@ -165,18 +145,14 @@ function getSaleKey(sale: Pick<BulkNeed, 'item' | 'stack'>): string {
  * @returns The trades that take it, alone or with another item
  */
 export function findItemBuyers(trades: readonly Trade[], item: Pick<BulkNeed, 'item' | 'stack'>): readonly Trade[] {
-    const key = getSaleKey(item);
+    const key = getNeedKey(item);
     return trades.filter(trade => getTakenUnits(trade, key) !== 0);
 }
 
-/** The buyers of an item, and the ones left out */
-interface BuyerSet {
-    readonly buyers: readonly Buyer[];
-    readonly unpriced: number;
+/** The buyers of an item, best paying per unit first, and the ones left out */
+interface BuyerSet extends LotChoice<Buyer> {
     readonly chestFull: number;
-    readonly paidInGoods: number;
     readonly mixedCost: number;
-    readonly goodsOnly: boolean;
 }
 
 /**
@@ -227,7 +203,7 @@ function findTaking(trades: readonly Trade[], key: string): readonly Trade[] {
  */
 export function findPayoutCurrencies(sale: Pick<BulkNeed, 'item' | 'stack'>, trades: readonly Trade[], options: BulkPlanOptions & { readonly core?: readonly string[] }): readonly PayoutCurrency[] {
     const { isHidden, isCurrency } = options;
-    const key = getSaleKey(sale);
+    const key = getNeedKey(sale);
     const core = new Set((options.core ?? []).map(name => toPlainKey(name)));
     const counts = new Map<string, PayoutCurrency>();
     for (const trade of findTaking(trades, key)) {
@@ -264,7 +240,6 @@ function toBuyer(trade: Trade, units: number, context: BuyerContext): Buyer | un
         ...converted,
         ...toPileDraw(trade, context.pileSizes),
         key: getTradeKey(trade),
-        currency: context.isCurrency?.(trade.resultItem) ?? true,
     };
 }
 
@@ -293,24 +268,13 @@ function findBuyers(trades: readonly Trade[], context: Omit<BuyerContext, 'pileS
             chestFull++;
         }
     }
-    const paying = priced.filter(buyer => buyer.currency);
-    const goodsOnly = paying.length === 0 && priced.length > 0;
-    const used = goodsOnly ? priced : paying;
     const { isCurrency } = context;
-    // A buyer paying in goods without a rate counts as paying in goods, the reason that matters
-    const unpricedGoods = isCurrency && !goodsOnly ? unpriced.filter(trade => !isCurrency(trade.resultItem)).length : 0;
-    return {
-        chestFull, mixedCost, goodsOnly,
-        buyers: used.toSorted(compareBuyers),
-        paidInGoods: priced.length - used.length + unpricedGoods,
-        unpriced: unpriced.length - unpricedGoods,
-    };
+    const choice = preferMoney(priced, unpriced, isCurrency ? trade => isCurrency(trade.resultItem) : undefined);
+    return { ...choice, chestFull, mixedCost, lots: choice.lots.toSorted(compareBuyers) };
 }
 
 /**
- * Best paying per unit first; then firm rates before estimates, smaller lots
- * (less left over), more stock and the trade key, so a plan never depends
- * on the order of the shop data
+ * Best paying per unit first; then as `compareLotTies` (smaller lots: less left over)
  * @param a - Buyer
  * @param b - Buyer
  * @returns Sort order
@@ -318,11 +282,7 @@ function findBuyers(trades: readonly Trade[], context: Omit<BuyerContext, 'pileS
 function compareBuyers(a: Buyer, b: Buyer): number {
     const payA = a.value / a.units;
     const payB = b.value / b.units;
-    if (Math.abs(payA - payB) > VALUE_TOLERANCE * Math.max(payA, payB)) { return payB - payA; }
-    return Number(a.estimated) - Number(b.estimated)
-        || a.units - b.units
-        || b.limit - a.limit
-        || a.key.localeCompare(b.key);
+    return nearlyEqual(payA, payB) ? compareLotTies(a, b) : payB - payA;
 }
 
 /**
@@ -354,26 +314,6 @@ function fillSale(buyers: readonly Buyer[], offered: number): { readonly lines: 
 }
 
 /**
- * What sale lines receive, per currency and in the reference currency
- * @param lines - Sale lines
- * @returns Totals per currency (base units), the reference total and whether it is an estimate
- */
-function sumPayouts(lines: readonly BulkSaleLine[]): Pick<BulkSalePlan, 'totals' | 'referenceTotal' | 'estimated'> {
-    const totals = new Map<string, ItemComponent>();
-    let referenceTotal = 0;
-    let estimated = false;
-    for (const line of lines) {
-        for (const component of line.paidPerPurchase) {
-            const key = component.name.toLowerCase();
-            totals.set(key, { name: component.name, amount: (totals.get(key)?.amount ?? 0) + component.amount * line.purchases });
-        }
-        referenceTotal += line.valuePerPurchase * line.purchases;
-        estimated ||= line.estimated;
-    }
-    return { referenceTotal, estimated, totals: [...totals.values()] };
-}
-
-/**
  * Plan selling an amount of an item to the shops that pay the most for it
  * @param sale - The item (a plain one by valuation name, display name or Minecraft id, or an exact `stack`) and how many, in its units
  * @param trades - All trades, or those that take the item (`findItemBuyers`)
@@ -389,20 +329,16 @@ function sumPayouts(lines: readonly BulkSaleLine[]): Pick<BulkSalePlan, 'totals'
 export function planBulkSale(sale: BulkNeed, trades: readonly Trade[], converter: CurrencyConverter, options: BulkSaleOptions = {}): BulkSalePlan {
     const { isHidden, isCurrency, payout } = options;
     const usable = trades.filter(trade => !isHidden?.(trade) && (payout === undefined || paysIn(trade, payout)));
-    const amount = Number.isFinite(sale.amount) ? Math.max(0, Math.ceil(sale.amount)) : 0;
-    // An exact stack counts in stacks of itself; a plain item in base units (a Diamond block is 9 Diamond)
-    const base = sale.stack === undefined ? toBaseUnit(toItemKey(sale.item), 1) : { name: sale.item, amount: 1 };
-    const offered = amount * base.amount;
-    const { buyers, ...skipped } = findBuyers(usable, { key: getSaleKey(sale), converter, isCurrency });
+    const { name, unitSize, units: offered } = measureNeed(sale);
+    const { lots: buyers, ...skipped } = findBuyers(usable, { key: getNeedKey(sale), converter, isCurrency });
     const { lines, leftover } = fillSale(buyers, offered);
     const lots = buyers.map(buyer => buyer.units);
     return {
         sale, offered, leftover, lines,
         ...skipped,
         smallestLot: lots.length > 0 ? Math.min(...lots) : undefined,
-        ...sumPayouts(lines),
-        name: base.name.charAt(0).toUpperCase() + base.name.slice(1),
-        unitSize: base.amount,
+        ...sumLines(lines, line => line.paidPerPurchase),
+        name, unitSize,
         sold: offered - leftover,
         reference: converter.reference,
     };

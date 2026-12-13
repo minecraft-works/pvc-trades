@@ -17,7 +17,8 @@
 import { getMaxStackSize } from '../chest-space.js';
 import { withoutFormatCodes } from '../item-facts.js';
 import type { Item, Trade } from '../types.js';
-import { getItemLabel, getValuationName, isFilledShulker, isShulkerContentLine, parseShulkerContents, toBaseUnit } from '../valuation/item-identity.js';
+import { getValuationName, toBaseUnit } from '../valuation/item-identity.js';
+import { getItemLabel, isFilledShulker, isShulkerContentLine, parseShulkerContents } from '../valuation/item-names.js';
 
 /** Slots of a shulker box: a Minecraft fact, kept here so the initial bundle doesn't carry it */
 const SHULKER_BOX_SLOTS = 27;

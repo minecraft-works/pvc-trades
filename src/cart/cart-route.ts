@@ -7,8 +7,9 @@
 
 import { isNether } from '../map/worlds.js';
 import { toOverworldEquivalent } from '../routing/route-distance.js';
-import { cartStore, navigationStore } from '../stores/index.js';
+import { cartStore } from '../stores/index.js';
 import { getRoutePlan } from '../stores/route-plan-store.js';
+import { routeProgressStore } from '../stores/route-progress-store.js';
 import { getTradeKey } from '../trade-key.js';
 import type { CartItem, RouteStop } from '../types.js';
 import { orderCartItems } from './cart-order.js';
@@ -54,7 +55,7 @@ export function orderRouteItems(origin?: RouteOrigin): CartItem[] {
     const active = cartStore.items.filter(item => item.quantity > 0);
     const plan = getRoutePlan();
     if (plan.mode === 'static') { return orderStatic(active, plan.order); }
-    const { completedKeys } = navigationStore.progress;
+    const { completedKeys } = routeProgressStore.progress;
     const isDone = (item: CartItem): boolean => completedKeys.has(getTradeKey(item.trade));
     return [...active.filter(item => isDone(item)), ...orderCartItems(active.filter(item => !isDone(item)), origin)];
 }
@@ -68,7 +69,7 @@ export function orderRouteItems(origin?: RouteOrigin): CartItem[] {
  */
 export function computeRoute(origin?: RouteOrigin, excludeCompleted = false): RouteStop[] {
     if (cartStore.isEmpty) { return []; }
-    const { completedKeys } = navigationStore.progress;
+    const { completedKeys } = routeProgressStore.progress;
     const items = orderRouteItems(origin);
     return (excludeCompleted ? items.filter(item => !completedKeys.has(getTradeKey(item.trade))) : items).map(item => toShopStop(item));
 }
@@ -88,7 +89,7 @@ export function getAllCartStops(): RouteStop[] {
  * @returns The open stops, in the same order
  */
 export function getRemainingStops(route: readonly RouteStop[]): RouteStop[] {
-    const { completedKeys } = navigationStore.progress;
+    const { completedKeys } = routeProgressStore.progress;
     return route.filter(stop => stop.cartItem !== undefined && !completedKeys.has(getTradeKey(stop.cartItem.trade)));
 }
 
@@ -105,7 +106,7 @@ export function syncNavProgressWithCart(route: RouteStop[]): void {
 
     // Get currently completed keys that are still valid
     const validCompleted = new Set(
-        [...navigationStore.progress.completedKeys].filter(key => currentShopKeys.has(key)),
+        [...routeProgressStore.progress.completedKeys].filter(key => currentShopKeys.has(key)),
     );
 
     // Find first non-completed shop stop index
@@ -126,7 +127,7 @@ export function syncNavProgressWithCart(route: RouteStop[]): void {
     }
 
     // Update store with synced progress
-    navigationStore.syncProgress(validCompleted, currentIndex);
+    routeProgressStore.syncProgress(validCompleted, currentIndex);
 }
 
 /**
@@ -137,15 +138,15 @@ export function syncNavProgressWithCart(route: RouteStop[]): void {
  */
 export function getStopStatus(stop: RouteStop, stopIndex: number): 'completed' | 'current' | 'pending' {
     if (stop.type === 'portal') {
-        if (stopIndex < navigationStore.progress.currentIndex) { return 'completed'; }
-        if (stopIndex === navigationStore.progress.currentIndex) { return 'current'; }
+        if (stopIndex < routeProgressStore.progress.currentIndex) { return 'completed'; }
+        if (stopIndex === routeProgressStore.progress.currentIndex) { return 'current'; }
         return 'pending';
     }
 
     if (stop.cartItem) {
         const key = getTradeKey(stop.cartItem.trade);
-        if (navigationStore.progress.completedKeys.has(key)) { return 'completed'; }
-        if (stopIndex === navigationStore.progress.currentIndex) { return 'current'; }
+        if (routeProgressStore.progress.completedKeys.has(key)) { return 'completed'; }
+        if (stopIndex === routeProgressStore.progress.currentIndex) { return 'current'; }
     }
 
     return 'pending';

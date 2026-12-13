@@ -7,7 +7,7 @@
  */
 
 import type { FilterResult, ShulkerItem, Trade, TradeEnchantment } from '../types.js';
-import { getItemStackNames } from '../valuation/item-identity.js';
+import { getItemStackNames } from '../valuation/item-names.js';
 import { createEnchantmentMatcher } from './enchant-match.js';
 import { splitExclusions } from './exclusion.js';
 import { parseExactQuery } from './query.js';

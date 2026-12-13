@@ -52,7 +52,9 @@ have, then buy, sell, buy again, and end up richer. Measured on the live data
    An earlier version asked "I have [64] [Emerald ▾]"; players did not want to
    choose, and which start pays best is what they want to find out.
 2. **A chain runs from that holding to a currency**, at most 20 trades
-   (`valuation/chains.ts`, pure). Each trade is used a whole number of times,
+   (`valuation/chains.ts`, pure: the beam search; the chain and the graph of
+   trades it walks are `chain-model.ts`, the ranking of points 3 and 7
+   `chain-ranking.ts`). Each trade is used a whole number of times,
    within its stock, and at most once per chain; what a trade does not spend
    is left over. Hidden shops (ADR-042), full chests and trades out of stock
    (ADR-038) are left out, as for flips. Selling straight back to the shop or

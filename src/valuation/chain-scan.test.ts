@@ -3,8 +3,8 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { processTrade } from '../library.js';
 import { blockConversionsStore } from '../stores/index.js';
 import type { Trade } from '../types.js';
+import type { Chain } from './chain-model.js';
 import { type ChainScanOptions, type ChainScanStep, fromWireChains, getChainStarts, mergeScannedChains, scanChains, toWireChains } from './chain-scan.js';
-import type { Chain } from './chains.js';
 
 function makeTrade(owner: string, x: number, gives: readonly [number, string], takes: readonly [number, string], stock: number): Trade {
     return processTrade(

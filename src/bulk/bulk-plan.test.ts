@@ -5,7 +5,8 @@ import { processTrade } from '../library.js';
 import { blockConversionsStore } from '../stores/index.js';
 import type { Item, Trade } from '../types.js';
 import { getBulkItem } from './bulk-item.js';
-import { type BulkNeed, type BulkPlan, findItemTrades, planBulkPurchase } from './bulk-plan.js';
+import type { BulkNeed } from './bulk-lots.js';
+import { type BulkPlan, findItemTrades, planBulkPurchase } from './bulk-plan.js';
 import { createCurrencyTest, type CurrencyConverter } from './bulk-rates.js';
 
 beforeAll(() => {
