@@ -1,9 +1,6 @@
 {
   "files": {},
   "functions": {
-    "src/app/quick-search-setup.ts": {
-      "createQuickSearch": 205
-    },
     "src/data-loader/data-loader.ts": {
       "createDataLoaderHandler": 174
     },
