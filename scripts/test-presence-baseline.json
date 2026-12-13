@@ -1,12 +1,3 @@
 [
-  "src/constants.ts",
-  "src/sync/sync-api.ts",
-  "src/sync/sync-engine.ts",
-  "src/sync/sync-service.ts",
-  "workers/sync/http.ts",
-  "workers/sync/pairing-directory.ts",
-  "workers/sync/runtime.ts",
-  "workers/sync/session.ts",
-  "workers/sync/shop-reports.ts",
-  "workers/sync/sync-account.ts"
+  "src/constants.ts"
 ]

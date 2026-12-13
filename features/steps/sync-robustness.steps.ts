@@ -48,3 +48,19 @@ When('the sync server sends my phone a message of a type it does not know', ({ p
 When('the sync server adds fields my phone does not know to its messages', ({ phone, syncServer }) => {
     syncServer.addUnknownFields(phone, { hint: 'from a newer server', priority: 3 });
 });
+
+When('the sync server sends my phone a watched {string} with an entry of a collection it does not know', ({ phone, syncServer }, item: string) => {
+    syncServer.sendToPage(phone, {
+        type: 'changes',
+        rev: 1,
+        by: 'bmV3ZXIgc2VydmVy',
+        entries: [
+            { c: 'notes', k: 'shop:100,64,200,overworld', v: { text: 'Restocks on Sundays' } },
+            { c: 'watchlist', k: item, v: { addedAt: Date.now() } },
+        ],
+    });
+});
+
+Then('my phone\'s watchlist should hold {string}', async ({ phone }, item: string) => {
+    await expect.poll(() => phone.evaluate(name => globalThis.__favoritesStore.has(name), item)).toBe(true);
+});

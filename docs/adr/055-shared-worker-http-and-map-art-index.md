@@ -51,10 +51,11 @@ unknown one `notFound`. `ANY_PATH` matches every path, so a catch-all goes
 last.
 
 Every Worker that answers a POST reads its body through `readBody` with an
-explicit cap: telemetry's `POST /collect` 16 KiB. (The sync Worker keeps its
-`readJson`, capped by `SYNC_LIMITS` on every POST: the message limit by
-default, larger ones for map art and groups; it moves to the shared helpers
-when that Worker is split.) Wrangler bundles
+explicit cap: telemetry's `POST /collect` 16 KiB. (The sync Worker reads
+its JSON bodies through `readBody` too, in its `readJson` (2026-12), capped
+by `SYNC_LIMITS` on every POST: the message limit by default, larger ones
+for map art and groups; a body over its cap is answered 400 `invalid` as
+before, not 413.) Wrangler bundles
 `workers/shared` into each Worker that imports it; the deploy workflow
 already runs on any change under `workers/**`.
 
@@ -79,6 +80,18 @@ written before the move.
 The players Worker likewise splits its upstream cache (`upstream.ts`) and
 event stream (`stream.ts`) from its route table. No Worker source file
 outside the sync Worker exceeds 300 lines.
+
+The sync Worker followed (2026-12): `index.ts` holds the route table (on
+`createRouter`, every unknown path or method 404 `not-found` as before),
+origins and CORS; the routes live in `routes/pairing.ts`, `routes/devices.ts`,
+`routes/shops.ts`, `routes/map-art.ts` and `routes/ws.ts`, with who is
+calling (tokens, rate limits, a game report's account) in
+`routes/callers.ts`; errors are `error()` of `workers/shared/http.ts`, and
+its own `http.ts` keeps only the no-store answers, JSON bodies through
+`readBody`, bearer tokens and requests to its Durable Objects. The account
+store is split into the device table (`account-devices.ts`) and the entry
+table (`account-entries.ts`). Its answers were pinned first
+(`workers/sync/index.test.ts`).
 
 ### 3. The map art index built on write, served in O(1) rows
 
@@ -132,6 +145,18 @@ Freshness: a change shows within 5 minutes of the last build plus the edge's
 15 minutes (`max-age=900`), where it was the edge's 15 minutes alone. The
 page that arranges a picture by hand shows it at once from its own state, as
 before (ADR-049 section 11); the mod reads the index every 5 minutes.
+
+A trusted player's own edits on the website are the exception (2026-12): a
+layout saved by hand (`POST /map-art/piece` from a browser) and a removed
+piece (`DELETE /map-art/piece/<key>`) also set `built_at = 0` (with
+`dirty = 1`, in the same batch as the edit, `workers/sync/map-art-pieces.ts`),
+so the next `GET /map-art` rebuilds whenever the last build was, and the
+player who reopens the Map Art page sees the edit, not the stored copy from
+before it. These edits are rare and made by hand; the mod's reports only mark
+the index and stay throttled. A rebuild that runs while such an edit lands
+finds `built_at` changed and is simply followed by another. Group moves need
+nothing: the groups are not in the index (`GET /map-art/groups` reads its
+table directly).
 
 ## Alternatives
 

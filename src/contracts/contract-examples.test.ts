@@ -39,7 +39,7 @@ const SCHEMAS: Readonly<Record<string, v.GenericSchema>> = {
 };
 
 /** Messages from a newer device or server, which the protocol says how to answer (docs/sync-protocol.md "Compatibility") */
-const FUTURE = /^(?:client|server)-(?:unknown-|hello-unsupported-)/u;
+const FUTURE = /^(?:client|server)-(?:unknown-|hello-unsupported-|[a-z]+-unknown-collection)/u;
 
 const files = readdirSync(EXAMPLES).filter(name => name.endsWith('.json'));
 
@@ -69,8 +69,8 @@ describe('sync protocol examples', () => {
 describe('messages from a newer device or server', () => {
     test('every one has an example', () => {
         expect(new Set(files.filter(name => FUTURE.test(name)))).toEqual(new Set([
-            'client-hello-unsupported-version.json', 'client-unknown-field.json', 'client-unknown-type.json',
-            'server-unknown-field.json', 'server-unknown-type.json',
+            'client-hello-unsupported-version.json', 'client-ops-unknown-collection.json', 'client-unknown-field.json', 'client-unknown-type.json',
+            'server-changes-unknown-collection.json', 'server-unknown-field.json', 'server-unknown-type.json', 'server-welcome-unknown-collection.json',
         ]));
     });
 });

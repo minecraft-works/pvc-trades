@@ -73,6 +73,15 @@ message that changes something gets the next revision. A message is refused
 whole when a value is invalid or a collection would exceed its limit (cart 60,
 like share links; watchlist and hidden 500).
 
+New collections (2026-12): a client reads the server's entries with any
+collection name and skips those it doesn't know, keeping the rest of the
+message (`welcome`, `changes`); a closed list there made one entry of a
+newer server's collection invalidate the whole message for every version 1
+web page and the mod. The server still refuses `ops` with a collection it
+doesn't know, so a collection is added to the Worker first, then to the
+clients that use it; older clients never see a difference
+(docs/sync-protocol.md "Collections a client doesn't know").
+
 ### 4. The web client: changes are differences from the baseline
 
 `src/sync/sync-engine.ts` keeps three things per device (saved in
@@ -133,7 +142,7 @@ few players use. Workers Logs sample 10 % (every message is an invocation).
 The protocol is documented for the mod in `docs/sync-protocol.md`, with an
 example of every message and value in `docs/sync-protocol/examples/`; the
 unit tests validate the examples with the schemas both the client and the
-Worker use (`src/sync/sync-protocol.ts`), so the three stay in step.
+Worker use (`src/contracts/`, ADR-051), so the three stay in step.
 
 ### 7. Pairing codes against guessing (2026-12)
 

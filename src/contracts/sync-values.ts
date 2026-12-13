@@ -116,12 +116,44 @@ export function parseValue(collection: SyncCollection, key: string, value: unkno
     return new TextEncoder().encode(JSON.stringify(parsed.output)).byteLength <= limit ? parsed.output : undefined;
 }
 
-/** An entry, or an operation on one: a value sets it, no value (or null) deletes it */
+const EntryKey = v.pipe(v.string(), v.minLength(1), v.maxLength(SYNC_LIMITS.MAX_KEY_CHARS));
+
+/** An operation a device sends (or an entry): a value sets it, no value (or null) deletes it; only known collections */
 export const EntrySchema = v.object({
     c: v.picklist(SYNC_COLLECTIONS),
-    k: v.pipe(v.string(), v.minLength(1), v.maxLength(SYNC_LIMITS.MAX_KEY_CHARS)),
+    k: EntryKey,
     v: v.optional(v.unknown()),
 });
+
+/**
+ * An entry the server sends (`welcome`, `changes`): its collection may be one a
+ * newer server added, so any name is read and {@link knownEntries} drops it
+ * (docs/sync-protocol.md "Compatibility")
+ */
+export const ReceivedEntrySchema = v.object({
+    c: v.string(),
+    k: v.string(),
+    v: v.optional(v.unknown()),
+});
+
+/**
+ * Whether a collection name is one this version knows
+ * @param name - Collection name as received
+ * @returns True for a {@link SyncCollection}
+ */
+export function isSyncCollection(name: string): name is SyncCollection {
+    return SYNC_COLLECTIONS.some(collection => collection === name);
+}
+
+/**
+ * The entries of the collections this version knows, with a valid key: a
+ * collection a newer server added is ignored, not an error
+ * @param entries - Entries as received
+ * @returns The known ones, in order
+ */
+export function knownEntries(entries: readonly v.InferOutput<typeof ReceivedEntrySchema>[]): readonly SyncEntry[] {
+    return entries.filter((entry): entry is SyncEntry => isSyncCollection(entry.c) && v.is(EntryKey, entry.k));
+}
 
 /** An entry or operation; `v` undefined deletes */
 export interface SyncEntry {

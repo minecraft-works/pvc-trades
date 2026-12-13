@@ -139,3 +139,11 @@ Feature: Sync my data between my devices and the game mod
     And I add a trade to the cart on my laptop
     Then my phone's cart badge should show 1
     And my phone should be synced
+
+  # docs/sync-protocol.md: a client skips the entries of a collection it doesn't know, and reads the rest
+  @sync @robustness
+  Scenario: Entries of a collection a newer server added are skipped, and the rest of the message counts
+    Given my laptop and my phone are synced
+    When the sync server sends my phone a watched "beacon" with an entry of a collection it does not know
+    Then my phone's watchlist should hold "beacon"
+    And my phone should be synced
