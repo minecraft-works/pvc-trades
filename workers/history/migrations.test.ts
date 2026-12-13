@@ -44,10 +44,20 @@ function seed(database: D1Stub): void {
     }
 }
 
-/** A statement that opens or ends a transaction, at the start of a line */
-const TRANSACTION = /^ *(?:BEGIN|COMMIT|ROLLBACK)\b/imu;
+/**
+ * A statement that opens or ends a transaction, at the start of a line. A trigger's body
+ * (`CREATE TRIGGER … BEGIN` … `END;`) is not one: its BEGIN starts no statement of its own
+ */
+const TRANSACTION = /^ *(?:BEGIN(?: +\w+)* *;|COMMIT\b|END +TRANSACTION\b|ROLLBACK\b)/imu;
 
 describe('history database migrations', () => {
+    test('a transaction statement is told from a trigger body', () => {
+        expect('BEGIN;\nCOMMIT;').toMatch(TRANSACTION);
+        expect('  begin immediate transaction;').toMatch(TRANSACTION);
+        expect('END TRANSACTION;').toMatch(TRANSACTION);
+        expect('CREATE TRIGGER t AFTER INSERT ON a\nBEGIN\n  UPDATE b SET c = 1;\nEND;').not.toMatch(TRANSACTION);
+    });
+
     test('are numbered 0001 upwards without gaps, and none opens a transaction (D1 refuses it)', () => {
         expect(FILES.map(file => file.slice(0, 5))).toEqual(FILES.map((_file, index) => `${String(index + 1).padStart(4, '0')}_`));
         for (const file of FILES) {
