@@ -3,7 +3,6 @@
   "src/cart/cart-route.ts",
   "src/constants.ts",
   "src/data-loader/shop-data-schema.ts",
-  "src/favorites/hidden-refresh.ts",
   "src/history/history-constants.ts",
   "src/history/snapshot-updates.ts",
   "src/interpolation/interpolation.ts",
