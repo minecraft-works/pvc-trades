@@ -3,32 +3,39 @@
  * the rows of map art their icon (map-art-marks.ts: a picture players sent
  * from the game opens large in the viewer, a map nobody sent is greyed), and
  * turns on the header's Map Art button, which opens
- * the Map Art page at `#map-art` (map-art-page.ts, loaded on demand). Lazy,
- * with the history updates (app/history-lazy.ts).
+ * the Map Art page at `#map-art` through the opener it is given
+ * (map-art-page-loader.ts loads the page on demand). Lazy, with the history
+ * updates (app/history-lazy.ts).
  *
  * @module map-art/map-art-rows
  */
 
 import type { App } from '../app/app.js';
-import { toastLoadFailure } from '../rendering/toast.js';
 import { loadMapArtLookup } from './map-art-client.js';
 import { findMapArt } from './map-art-index.js';
 import { mapArtMarks } from './map-art-marks.js';
-import type * as MapArtPage from './map-art-page.js';
+
+/** Shows and hides the Map Art page, and opens an item's pictures in its viewer */
+export interface MapArtPageOpener {
+    /** Show the page, once its code is in, if it is still `wanted`; its ✕ and Esc call `leave` */
+    readonly show: (app: App, request: { readonly leave: () => void; readonly wanted: () => boolean }) => void;
+    /** Show the trades again (nothing to do while the page's code isn't in) */
+    readonly hide: () => void;
+    /** Show the pictures of what a trade gives in the viewer: their hashes in the item's order, and its name */
+    readonly openPicturesOf: (app: App, item: { readonly hashes: readonly string[]; readonly name: string }) => void;
+}
 
 /** The page's address */
 const PAGE_HASH = '#map-art';
-
-/** The page's code, once loaded */
-let page: typeof MapArtPage | undefined;
 
 /** The page's history entry is ours: leaving it goes back */
 let pushed = false;
 
 /**
  * Leave the page: back to the entry before it, or drop the fragment of an address that opened it
+ * @param page - The page's opener
  */
-function leave(): void {
+function leave(page: MapArtPageOpener): void {
     if (pushed) {
         pushed = false;
         history.back();
@@ -36,30 +43,29 @@ function leave(): void {
     }
     const { pathname, search } = globalThis.location;
     history.replaceState(history.state, '', pathname + search);
-    page?.hideMapArtPage();
+    page.hide();
 }
 
 /**
  * Show the page or the trades, as the address says
  * @param app - The app's handlers
+ * @param page - The page's opener
  */
-function follow(app: App): void {
+function follow(app: App, page: MapArtPageOpener): void {
     if (globalThis.location.hash !== PAGE_HASH) {
         pushed = false;
-        page?.hideMapArtPage();
+        page.hide();
         return;
     }
-    import('./map-art-page.js').then((loaded) => {
-        page = loaded;
-        if (globalThis.location.hash === PAGE_HASH) { loaded.showMapArtPage(app, leave); }
-    }).catch(toastLoadFailure('the map art'));
+    page.show(app, { leave: () => { leave(page); }, wanted: () => globalThis.location.hash === PAGE_HASH });
 }
 
 /**
  * Turn on the Map Art button and follow the address: `#map-art` shows the page, Back the trades
  * @param app - The app's handlers
+ * @param page - The page's opener
  */
-function enablePage(app: App): void {
+function enablePage(app: App, page: MapArtPageOpener): void {
     const button = document.querySelector<HTMLButtonElement>('#open-map-art');
     if (!button?.disabled) { return; }
     button.disabled = false;
@@ -68,10 +74,10 @@ function enablePage(app: App): void {
             history.pushState(history.state, '', PAGE_HASH);
             pushed = true;
         }
-        follow(app);
+        follow(app, page);
     });
-    globalThis.addEventListener('hashchange', () => { follow(app); });
-    follow(app);
+    globalThis.addEventListener('hashchange', () => { follow(app, page); });
+    follow(app, page);
 }
 
 /**
@@ -80,9 +86,10 @@ function enablePage(app: App): void {
  * bundle of maps a trade window showed) nobody sent
  * @param app - The app's handlers
  * @param baseUrl - The history Worker (`historyUrl`)
+ * @param page - Opens the Map Art page and its viewer
  */
-export async function startMapArtMarks(app: App, baseUrl: string): Promise<void> {
-    enablePage(app);
+export async function startMapArtMarks(app: App, baseUrl: string, page: MapArtPageOpener): Promise<void> {
+    enablePage(app, page);
     const lookup = await loadMapArtLookup(baseUrl);
     if (!lookup) { return; }
     mapArtMarks.has = (trade) => {
@@ -94,10 +101,8 @@ export async function startMapArtMarks(app: App, baseUrl: string): Promise<void>
         const trade = app.dataLoader.getTradeByKey(tradeKey);
         if (!trade) { return; }
         const pictures = findMapArt(lookup, trade)?.pictures.filter(hash => hash !== undefined) ?? [];
-        import('./map-art-page.js').then((loaded) => {
-            page = loaded;
-            loaded.openMapArtOf(app, { hashes: pictures, name: trade.resultItem.name });
-        }).catch(toastLoadFailure('the map art'));
+        page.openPicturesOf(app, { hashes: pictures, name: trade.resultItem.name });
     };
     app.renderer.refreshRows();
 }
+
