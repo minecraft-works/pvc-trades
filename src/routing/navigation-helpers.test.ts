@@ -5,7 +5,9 @@ import { describe, expect, test } from 'vitest';
 
 import { createTrade } from '../test-fixtures.js';
 import type { RouteStop } from '../types.js';
-import { ARRIVAL_DWELL_MS, buildMarkerContent, buildStopTooltip, calculateTotalRouteDistance, getZoomForHeight, trackArrival } from './navigation-helpers.js';
+import {
+    ARRIVAL_DWELL_MS, buildMarkerContent, buildStopTooltip, calculateTotalRouteDistance, distanceToStop, getZoomForHeight, trackArrival,
+} from './navigation-helpers.js';
 
 // String constants to avoid duplication
 const OVERWORLD = 'overworld';
@@ -216,3 +218,18 @@ describe('trackArrival', () => {
         expect(trackArrival({ key: 'a', since: 0 }, undefined, 9000)).toEqual({ arrival: undefined, reached: false });
     });
 });
+
+describe('distanceToStop', () => {
+    const stop = { x: 100, y: 64, z: 200, world: 'World' };
+
+    test('measures across and up or down in the same world', () => {
+        expect(distanceToStop({ x: 97, y: 66, z: 196, world: 'overworld' }, stop)).toEqual({ distance: 5, height: 2 });
+    });
+
+    test('a place in another world is never at the stop, even where its coordinates map onto it', () => {
+        // Nether (12.5, 25) is overworld (100, 200)
+        expect(distanceToStop({ x: 12.5, y: 64, z: 25, world: 'the_nether' }, stop)).toEqual({ distance: Infinity, height: Infinity });
+        expect(distanceToStop({ x: 800, y: 64, z: 400, world: 'overworld' }, { x: 100, y: 64, z: 50, world: 'World_nether' }).distance).toBe(Infinity);
+    });
+});
+
