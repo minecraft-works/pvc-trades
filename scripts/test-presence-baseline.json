@@ -26,6 +26,5 @@
   "workers/sync/pairing-directory.ts",
   "workers/sync/runtime.ts",
   "workers/sync/session.ts",
-  "workers/sync/shop-reports.ts",
   "workers/sync/sync-account.ts"
 ]
