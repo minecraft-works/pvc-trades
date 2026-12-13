@@ -24,7 +24,8 @@ import type { CartItem, Item, Trade } from '../types.js';
 import type { ItemComponent } from '../valuation/item-identity.js';
 import { BASE_CURRENCY } from '../valuation/valuation-model.js';
 import { getSoldStack } from './bulk-item.js';
-import { type BulkNeed, type BulkNeedPlan, type BulkPlanLine, findTradesSelling, planBulkPurchase } from './bulk-plan.js';
+import type { BulkNeed } from './bulk-lots.js';
+import { type BulkNeedPlan, type BulkPlanLine, findTradesSelling, planBulkPurchase } from './bulk-plan.js';
 import { convertCost, createCurrencyConverter, type CurrencyConverter, getCostComponents, isPaidInCurrency, rankReferenceCurrencies, type RateSource } from './bulk-rates.js';
 
 /** When a cheaper plan is worth suggesting */
