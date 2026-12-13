@@ -13,6 +13,7 @@ import { Given, Then, When } from './fixtures';
  */
 const CHUNKS: Readonly<Record<string, RegExp>> = {
     'the Flips dialog': /\/exchange-rates-dialog(?:\.ts|-[\w-]+\.js)(?:\?|$)/u,
+    'the bulk planner': /\/bulk-trade-dialog(?:\.ts|-[\w-]+\.js)(?:\?|$)/u,
     'the Map Art page': /\/map-art-page(?:\.ts|-[\w-]+\.js)(?:\?|$)/u,
 };
 
