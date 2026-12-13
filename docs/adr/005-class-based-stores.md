@@ -135,6 +135,11 @@ src/stores/
 - UI re-renders are explicit: call `renderCart()` after state change
 - Debug logging added via `debug` package for state inspection
 - Pattern documented in AGENTS.md
+- Pure code never reads a store (2026-12, dependency rule `pure-no-stores`):
+  the config, core block and block conversion stores feed the valuation and
+  the shop data pipeline through an explicit settings parameter
+  (`valuation/valuation-settings.ts`, `stores/valuation-settings.ts` builds it
+  on the page), so the shop data worker and the Node scripts need no stores
 
 ## Future Considerations
 
