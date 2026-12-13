@@ -5,21 +5,19 @@
  * it out. A click turns a placed map, or puts a tray map on the first free
  * square; Delete sends a placed map back. The grid keeps a free row and column
  * around the picture. Position names ("TL", "1_0") lay the maps out to start.
- * Saved with this browser's sync pairing (map-art-arrange-api.ts). Lazy, with
- * the Map Art page.
+ * Saved with this browser's sync pairing (map-art-arrange-api.ts); drawn by
+ * map-art-arrange-view.ts. Lazy, with the Map Art page.
  *
  * @module map-art/map-art-arrange
  */
 
-import { html, type TemplateResult } from 'lit-html';
-
 import { MAP_SIZE } from '../contracts/map-colors.js';
 import { openDialog } from '../dialogs/dialog-utilities.js';
-import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
 import { describeOutcome, pieceKey, removePiece, savePiece } from './map-art-arrange-api.js';
 import { type Arrangement, commonName, leaveOut, type NamedMap, place, placeFirstFree, type Source, startArrangement, takeOut, toPiece, turn, withMargin } from './map-art-arrange-model.js';
+import { arrangeTemplate } from './map-art-arrange-view.js';
 import { loadMapPicture } from './map-art-client.js';
 import { paintMapPicture } from './map-art-view.js';
 
@@ -58,24 +56,11 @@ interface Drag {
 /** A drag starts once the pointer moved this far (px): a shorter press is a click */
 const DRAG_START_PX = 5;
 
-const QUARTER = 90;
-
 /** The open dialog's state */
 let state: ArrangeState | undefined;
 
 /** The drag going on */
 let drag: Drag | undefined;
-
-/**
- * A map's canvas, turned as it hangs
- * @param hash - Its picture
- * @param rotation - Quarter turns clockwise
- * @returns Template
- */
-function mapCanvas(hash: string, rotation: number): TemplateResult {
-    return html`<canvas class="map-art-arrange-canvas" width=${MAP_SIZE} height=${MAP_SIZE} data-hash=${hash}
-        style="transform: rotate(${rotation * QUARTER}deg)" aria-hidden="true"></canvas>`;
-}
 
 /**
  * Change the arrangement (keeping a free ring around the picture) and draw the dialog again
@@ -232,42 +217,6 @@ function onKeyDown(event: KeyboardEvent): void {
 }
 
 /**
- * A square of the grid: empty, or a placed map
- * @param current - The dialog's state
- * @param index - The square
- * @returns Template
- */
-function cellTemplate(current: ArrangeState, index: number): TemplateResult {
-    const { arrangement } = current;
-    const cell = arrangement.cells[index];
-    const where = `column ${String((index % arrangement.width) + 1)}, row ${String(Math.floor(index / arrangement.width) + 1)}`;
-    if (!cell) {
-        return html`<div class="map-art-arrange-cell" data-drop="cell" data-cell=${index} role="img" aria-label="Empty square, ${where}"></div>`;
-    }
-    const turned = cell.rotation ? `, turned ${String(cell.rotation * QUARTER)}°` : '';
-    return html`<button type="button" class="map-art-arrange-cell map-art-arrange-cell--map" data-drop="cell" data-cell=${index} data-drag
-        aria-label="Map at ${where}${turned}. Drag it to move; click to turn; Delete to take it out">${mapCanvas(cell.hash, cell.rotation)}</button>`;
-}
-
-/**
- * The maps not placed yet (drop a placed map here to unplace it), and the bin (drop a map there to leave it out)
- * @param current - The dialog's state
- * @returns Template
- */
-function trayTemplate(current: ArrangeState): TemplateResult {
-    const { tray } = current.arrangement;
-    const maps = tray.map((hash, order) => html`<button type="button" class="map-art-arrange-map" data-drag data-hash=${hash}
-        aria-label="Map ${String(order + 1)} not placed. Drag it onto the grid; click to put it on the first free square">${mapCanvas(hash, 0)}</button>`);
-    return html`<div class="map-art-arrange-dock">
-        <section class="map-art-arrange-tray" data-drop="tray" aria-label="Maps not placed">
-            <h3 class="map-art-card-heading">Not placed</h3>
-            ${tray.length === 0 ? html`<p class="map-art-card-none">Every map is in the picture.</p>` : html`<div class="map-art-arrange-maps">${maps}</div>`}
-        </section>
-        <div class="map-art-arrange-bin" data-drop="bin" title="Drop a map here to leave it out">${icon('trash')}<span>Leave out</span></div>
-    </div>`;
-}
-
-/**
  * Save the larger picture, then close and show it; a changed picture replaces the old one
  * @param current - The dialog's state
  */
@@ -293,36 +242,6 @@ async function save(current: ArrangeState): Promise<void> {
 }
 
 /**
- * The dialog's content: header, the name, grid and tray, and the footer with Save
- * @param current - The dialog's state
- * @returns Template
- */
-function dialogTemplate(current: ArrangeState): TemplateResult {
-    const { dialog, arrangement } = current;
-    const piece = toPiece(arrangement);
-    const close = (): void => { dialog.close(); };
-    const count = piece ? `${String(piece.width)} \u00D7 ${String(piece.height)} maps` : 'Place 2 maps or more';
-    const rename = (event: Event): void => { if (event.target instanceof HTMLInputElement) { current.name = event.target.value; } };
-    return html`<header class="dialog-header">
-            <h2 id="map-art-arrange-title" class="dialog-title">Arrange maps<span class="dialog-subtitle">drag them into one picture</span></h2>
-            <button type="button" class="dialog-close" aria-label="Close" @click=${close}>${icon('close')}</button>
-        </header>
-        <div class="dialog-body map-art-arrange-body" tabindex="-1" autofocus>
-            <label class="map-art-arrange-name"><span class="dialog-row-meta">Name</span>
-                <input class="dialog-input" type="text" maxlength="128" .value=${current.name} @input=${rename}></label>
-            <div class="map-art-arrange-grid" style="--map-art-columns: ${arrangement.width}; --map-art-rows: ${arrangement.height}" data-no-tab-swipe>
-                ${arrangement.cells.map((_cell, index) => cellTemplate(current, index))}
-            </div>
-            ${trayTemplate(current)}
-        </div>
-        <div class="dialog-footer">
-            <button type="button" class="dialog-button" @click=${close}>Cancel</button>
-            <p class="dialog-summary"><span class="dialog-summary-label">One picture</span><strong class="dialog-summary-total">${count}</strong></p>
-            <button type="button" class="dialog-button dialog-button--primary map-art-arrange-save" ?disabled=${!piece || current.saving} @click=${() => { void save(current); }}>${current.saving ? 'Saving\u2026' : 'Save'}</button>
-        </div>`;
-}
-
-/**
  * Draw the dialog afresh, keeping where its body was scrolled to and the focus on the square or map it was on
  * @param current - The dialog's state
  */
@@ -330,7 +249,14 @@ function draw(current: ArrangeState): void {
     const { dialog } = current;
     const focusKey = focusedMap(dialog);
     const scrolled = dialog.querySelector('.dialog-body')?.scrollTop ?? 0;
-    replaceContent(dialog, dialogTemplate(current));
+    replaceContent(dialog, arrangeTemplate({
+        arrangement: current.arrangement,
+        name: current.name,
+        saving: current.saving,
+        rename: (name) => { current.name = name; },
+        close: () => { dialog.close(); },
+        save: () => { void save(current); },
+    }));
     for (const canvas of dialog.querySelectorAll<HTMLCanvasElement>('canvas[data-hash]')) {
         const indices = current.pictures.get(canvas.dataset['hash'] ?? '');
         if (indices) { paintMapPicture(canvas, indices); }
