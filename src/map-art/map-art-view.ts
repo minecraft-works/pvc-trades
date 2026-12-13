@@ -44,6 +44,8 @@ export async function paintPiece(canvas: HTMLCanvasElement, piece: MapArtPiece, 
         context.rotate(cell.rotation * Math.PI / 2);
         context.drawImage(tile, -half, -half);
         context.restore();
+        // Drawn: free its memory now rather than when it is collected (a large gallery has many)
+        tile.close();
     }));
 }
 
