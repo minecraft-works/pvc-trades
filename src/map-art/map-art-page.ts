@@ -27,7 +27,7 @@ import { type CardActions, cardsTemplate } from './map-art-cards.js';
 import { loadMapArtIndex, loadMapArtSignatures, loadMapPicture } from './map-art-client.js';
 import { buildGallery, type GalleryPicture } from './map-art-index.js';
 import type { MapSignature } from './map-art-signature.js';
-import { type MapArtSort, sortPictures } from './map-art-sort.js';
+import { groupPictures, type MapArtSort } from './map-art-sort.js';
 import { savedSort, sortMenuTemplate } from './map-art-sort-menu.js';
 import { paintMapPicture, paintPiece } from './map-art-view.js';
 import { closeViewer, openViewer } from './map-art-viewer.js';
@@ -326,11 +326,12 @@ function drawCards(context: PageContext, filter: PageFilter): void {
     };
     const body = drawFrame(page, app, view);
     if (!body) { return; }
-    const listed = sortPictures(filter === 'sale' ? pictures.filter(picture => picture.sales.length > 0) : pictures, currentSort, signatures);
+    const groups = groupPictures(filter === 'sale' ? pictures.filter(picture => picture.sales.length > 0) : pictures, currentSort, signatures);
+    const listed = groups.flat();
     const empty = filter === 'sale' ? 'None of these pictures is for sale in a shop right now.' : 'No map art yet.';
     clearSelection();
     currentFilter = filter;
-    replaceContent(body, listed.length === 0 ? emptyTemplate(empty) : cardsTemplate(listed, cardActions(app, page, listed)));
+    replaceContent(body, listed.length === 0 ? emptyTemplate(empty) : cardsTemplate(groups, cardActions(app, page, listed)));
     paintInView(body, listed, historyUrl);
 }
 

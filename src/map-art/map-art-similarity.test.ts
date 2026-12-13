@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import type { GalleryPicture, MapArtPiece } from './map-art-index.js';
 import { computeMapSignature, type MapSignature } from './map-art-signature.js';
-import { photoColors, similarOrder } from './map-art-similarity.js';
+import { photoColors, similarGroups } from './map-art-similarity.js';
 import { MAP_PICTURE_BYTES, MAP_SIZE } from './map-colors.js';
 
 const RED = 4 * 4 + 2;
@@ -34,23 +34,35 @@ const signatures = new Map<string, MapSignature>([
     ['dark-red', signed((x, y) => ((x + y) % 3 === 0 ? DARK_RED : RED))],
     ['water', signed(() => WATER)],
     ['deep-water', signed((x, y) => ((x + y) % 3 === 0 ? DEEP_WATER : WATER))],
+    ['dotted-red', signed((x, y) => ((x * y) % 5 === 0 ? DARK_RED : RED))],
+    ['dotted-water', signed((x, y) => ((x * y) % 5 === 0 ? DEEP_WATER : WATER))],
     ['red-left', signed(x => (x < MAP_SIZE / 2 ? RED : WATER))],
     ['red-right', signed(x => (x < MAP_SIZE / 2 ? WATER : RED))],
 ]);
 
 const colorsOf = (picture: GalleryPicture): ReturnType<typeof photoColors> => photoColors(picture, signatures);
 
-describe('the Similar order', () => {
-    test('like colours side by side, from the first photo', () => {
-        const order = similarOrder([photo('red'), photo('water'), photo('dark-red'), photo('deep-water')], colorsOf);
+/**
+ * The photos in the Similar order, by hash, in groups
+ * @param hashes - The photos, the first to start from
+ * @returns Their hashes, in groups
+ */
+function groups(...hashes: readonly string[]): readonly (readonly string[])[] {
+    return similarGroups(hashes.map(hash => photo(hash)), colorsOf).map(group => group.map(({ hash }) => hash));
+}
 
-        expect(order.map(({ hash }) => hash)).toEqual(['red', 'dark-red', 'water', 'deep-water']);
+describe('the Similar order', () => {
+    test('like colours side by side, from the first photo; runs too short for a line of their own go together', () => {
+        expect(groups('red', 'water', 'dark-red', 'deep-water')).toEqual([['red', 'dark-red', 'water', 'deep-water']]);
     });
 
-    test('photos without a signature come last, in their own order', () => {
-        const order = similarOrder([photo('new'), photo('water'), photo('red'), photo('newer'), photo('deep-water')], colorsOf);
+    test('each group of like colours is a group of its own', () => {
+        expect(groups('red', 'water', 'dark-red', 'deep-water', 'dotted-red', 'dotted-water').map(group => group.length)).toEqual([3, 3]);
+        expect(groups('red', 'water', 'dark-red', 'deep-water', 'dotted-red', 'dotted-water')[0]).toContain('dark-red');
+    });
 
-        expect(order.map(({ hash }) => hash)).toEqual(['water', 'deep-water', 'red', 'new', 'newer']);
+    test('photos without a signature come last, as a group of their own', () => {
+        expect(groups('new', 'water', 'red', 'newer', 'deep-water')).toEqual([['water', 'deep-water', 'red'], ['new', 'newer']]);
     });
 
     test('a larger picture adds up its maps, each quarter where it lies as turned on the wall', () => {

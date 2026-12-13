@@ -146,12 +146,22 @@ function photoTemplate(picture: GalleryPicture, actions: CardActions): TemplateR
 }
 
 /**
- * The photos, in justified rows
- * @param pictures - The pictures to show
+ * A group of photos, in justified rows
+ * @param pictures - Its pictures
  * @param actions - What their buttons do
  * @returns Template
  */
-export function cardsTemplate(pictures: readonly GalleryPicture[], actions: CardActions): TemplateResult {
+function groupTemplate(pictures: readonly GalleryPicture[], actions: CardActions): TemplateResult {
     // The last item takes the rest of the last row, so its photos keep their size
     return html`<ul class="map-art-photos">${pictures.map(picture => photoTemplate(picture, actions))}<li class="map-art-photos-end" aria-hidden="true"></li></ul>`;
+}
+
+/**
+ * The photos, in justified rows; each group (of like photos, sorted by Similar) starts a new line
+ * @param groups - The pictures to show, in groups
+ * @param actions - What their buttons do
+ * @returns Template
+ */
+export function cardsTemplate(groups: readonly (readonly GalleryPicture[])[], actions: CardActions): TemplateResult {
+    return html`${groups.map(pictures => groupTemplate(pictures, actions))}`;
 }

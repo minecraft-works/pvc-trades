@@ -489,6 +489,13 @@ colour it shows. Weights learned per split did no better than the plain sum.
   together as well as clustering with optimal leaf order did in the benchmark
   (83 % of photos next to one of their group), in ~0.3 s for 1,121 photos;
   the order is kept while the photos stay the same.
+- **Groups start a new line**: the path is cut where it jumps far, at steps
+  longer than both Otsu's threshold (the best split of the steps into short
+  and long) and the 60 % shortest steps (on the server's pictures the
+  stockings, aerial maps, Llama Iceways signs and tarot cards each stay on
+  one line; at the median they split). A run of fewer than 3 photos goes with
+  the runs like it around it as one mixed group, so no line holds a lone
+  photo; each group is its own list of justified rows, a little apart.
 
 ## Alternatives
 

@@ -114,6 +114,14 @@ Feature: Map art pictures
     Then the page lists "Sea", "Lake", "Fire" and "Embers"
 
   @map-art
+  Scenario: Sorted by Similar, each group of like pictures starts a new line
+    Given players sent three pictures of water and three of fire, mixed
+    And the app is open
+    When I open the Map Art page
+    And I sort the map art by "Similar"
+    Then the water pictures stand on a line of their own, and so do the fire pictures
+
+  @map-art
   Scenario: A trusted player drags maps together into one picture, and removes it again
     Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
     And this browser is paired with a trusted account
