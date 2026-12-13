@@ -13,8 +13,7 @@ import { html, nothing, render, type TemplateResult } from 'lit-html';
 import type { RowTrend, Trade } from '../types.js';
 import { getPairPrice, type PairLot } from '../valuation/item-identity.js';
 import { fetchHistory, type PriceHistory } from './history-client.js';
-import { HISTORY } from './history-constants.js';
-import { hourChange, trendOf, valueAt } from './price-trend.js';
+import { HISTORY, hourChange, trendOf, valueAt } from './price-trend.js';
 import { buildSparkline } from './sparkline.js';
 
 /** Options for {@link renderPriceHistory} */

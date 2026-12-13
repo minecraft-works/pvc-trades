@@ -286,7 +286,7 @@ export const COLUMNS = {
 // =====================================================================
 // ============================================================================
 
-// The constants of the price history view are in src/history/history-constants.ts:
+// The constants of the price history view are in src/history/price-trend.ts (`HISTORY`):
 // they are only needed once the trade details load it, so they stay out of the
 // initial bundle (ADR-021).
 
