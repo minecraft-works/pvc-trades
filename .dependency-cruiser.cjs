@@ -1,3 +1,97 @@
+// Files of the feature folders that mix UI and pure code (ADR-052). A folder listed with `pure` is UI
+// except those files (a new file counts as UI until it is listed); one listed with `ui` is pure except
+// those. Pure means no DOM, no fetch and no stores: Workers, scripts and other pure modules may use it.
+const MIXED_FOLDERS = {
+    map: {
+        pure: [
+            'dot-groups', 'gesture-math', 'level-switcher', 'map-math', 'player-labels', 'player-presence',
+            'player-schema', 'result-shops', 'tile-layout', 'tile-pyramid', 'tile-types', 'worlds'
+        ]
+    },
+    cart: {
+        pure: [
+            'cart-order', 'cart-restore', 'route-order', 'route-text', 'share-codec', 'share-limits',
+            'share-resolve', 'shopping-list', 'static-route'
+        ]
+    },
+    bulk: {
+        pure: [
+            'bulk-item', 'bulk-piles', 'bulk-plan', 'bulk-rates', 'bulk-sell', 'bulk-sell-summary',
+            'bulk-summary', 'bulk-variants', 'cheaper-cart', 'cheaper-cart-summary'
+        ]
+    },
+    'map-art': {
+        pure: [
+            'map-art-arrange-model', 'map-art-grouping', 'map-art-index', 'map-art-seriation',
+            'map-art-signature', 'map-art-similarity', 'map-art-sort', 'map-colors'
+        ]
+    },
+    sync: { pure: ['sync-client', 'sync-engine', 'sync-entries', 'sync-protocol'] },
+    search: { ui: ['index', 'search-sort'] }
+};
+
+// UI folders: everything in them touches the DOM or wires the page
+const UI_FOLDERS = ['app', 'dialogs', 'favorites', 'navigation', 'quick-search', 'rendering'];
+// Pure folders: nothing in them touches the DOM
+const PURE_FOLDERS = ['routing', 'valuation'];
+
+const anyOf = (names) => `(${names.join('|')})\\.ts$`;
+
+/** The UI files of a mixed folder, as a path regex */
+function mixedUi(folder) {
+    const { pure, ui } = MIXED_FOLDERS[folder];
+    return pure === undefined ? `^src/${folder}/${anyOf(ui)}` : `^src/${folder}/(?!${anyOf(pure)})`;
+}
+
+/** The pure files of a mixed folder, as a path regex */
+function mixedPure(folder) {
+    const { pure, ui } = MIXED_FOLDERS[folder];
+    return pure === undefined ? `^src/${folder}/(?!${anyOf(ui)})` : `^src/${folder}/${anyOf(pure)}`;
+}
+
+// Code that touches the DOM, the page or its wiring
+const UI_PATHS = [
+    '^src/main\\.ts$',
+    `^src/(${UI_FOLDERS.join('|')})/`,
+    ...Object.keys(MIXED_FOLDERS).map(mixedUi)
+];
+// Pure code: it must not reach the UI
+const PURE_PATHS = [
+    '^src/library\\.ts$',
+    `^src/(${PURE_FOLDERS.join('|')})/`,
+    ...Object.keys(MIXED_FOLDERS).map(mixedPure)
+];
+
+/**
+ * A feature folder's UI is private: other code imports it statically only through its entry modules,
+ * each only from the importers listed (today's set: the lazy chunks that load them). Dynamic and
+ * type-only imports are allowed: they keep the code out of the importer's chunk (ADR-021).
+ */
+function featureBoundary(folder, entries) {
+    const inFolder = `^src/${folder}/`;
+    const staticOnly = { dynamic: false, dependencyTypesNot: ['type-only'] };
+    const names = Object.keys(entries);
+    return [
+        {
+            name: `${folder}-ui-private`,
+            comment: `The UI of src/${folder}/ is private: import it through ${names.join(', ')} or with import()`,
+            severity: 'error',
+            from: { path: '^src/', pathNot: inFolder },
+            to: { path: mixedUi(folder), pathNot: `${inFolder}${anyOf(names)}`, ...staticOnly }
+        },
+        ...names.map((name) => ({
+            name: `${folder}-entry-${name}`,
+            comment: `src/${folder}/${name}.ts is statically imported only by ${entries[name].join(', ')}`,
+            severity: 'error',
+            from: {
+                path: '^src/',
+                pathNot: [inFolder, ...entries[name].map((importer) => `^${importer.replaceAll('.', '\\.')}$`)]
+            },
+            to: { path: `${inFolder}${anyOf([name])}`, ...staticOnly }
+        }))
+    ];
+}
+
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
     forbidden: [
@@ -8,10 +102,55 @@ module.exports = {
             severity: 'error',
             from: { path: '^src/library\\.ts$' },
             to: {
-                path: '^src/(main\\.ts|dialogs|favorites|rendering|cart|                navigation|map)/',
-                                pathNot: '(map-math|worlds)\\.ts$'
+                path: '^src/(main\\.ts$|(dialogs|favorites|rendering|cart|navigation|map)/)',
+                pathNot: '(map-math|worlds)\\.ts$'
             }
         },
+        // Pure modules run in the shop data worker, Node scripts and Workers: no DOM, no page wiring
+        {
+            name: 'pure-no-ui',
+            comment: 'Pure modules (library.ts, valuation, routing and the pure files of the mixed folders) must not import UI code',
+            severity: 'error',
+            from: { path: PURE_PATHS },
+            to: { path: UI_PATHS }
+        },
+        // Workers and scripts run without a page: they reach only pure code, not even through another module
+        {
+            name: 'workers-scripts-no-ui',
+            comment: 'workers/ and scripts/ must not reach src UI code, directly or through another module',
+            severity: 'error',
+            from: { path: '^(workers|scripts)/' },
+            to: { path: UI_PATHS, reachable: true }
+        },
+        // Workers have no localStorage and no config file: no stores, not even through another module
+        {
+            name: 'workers-no-stores',
+            comment: 'workers/ must not reach src/stores/, directly or through another module',
+            severity: 'error',
+            from: { path: '^workers/' },
+            to: { path: '^src/stores/', reachable: true }
+        },
+        // The history snapshot and price scripts run the valuation in Node with the config stores only
+        {
+            name: 'scripts-config-stores-only',
+            comment: 'scripts/ may only import the config stores, directly (not the stores barrel)',
+            severity: 'error',
+            from: { path: '^scripts/' },
+            to: {
+                path: '^src/stores/',
+                pathNot: '^src/stores/(config|core-blocks|block-conversions)-store\\.ts$'
+            }
+        },
+        // The newer feature folders are reached through their lazy entries (ADR-021)
+        ...featureBoundary('map-art', {
+            'map-art-marks': ['src/app/trade-rows.ts', 'src/rendering/trade-renderer.ts'],
+            'map-art-rows': ['src/app/history-lazy.ts']
+        }),
+        ...featureBoundary('bulk', { 'bulk-dialog': ['src/app/bulk-trade-dialog.ts'] }),
+        ...featureBoundary('sync', {
+            'sync-dialog': ['src/app/sync-lazy.ts'],
+            'sync-service': ['src/app/sync-lazy.ts']
+        }),
         // Stores must not import dialog/UI modules
         {
             name: 'stores-no-ui',
@@ -88,9 +227,16 @@ module.exports = {
             severity: 'error',
             from: { path: '^src/pwa/(service-worker|sw-[^/]+)\\.ts$', pathNot: '\\.test\\.ts$' },
             to: { pathNot: '^src/(pwa/sw-[^/]+|constants)\\.ts$' }
-        }
+        },
+        // ---- end of the general rules: add a new rule block above this line ----
     ],
     options: {
+        // Known violations (.dependency-cruiser-known-violations.json, ADR-052) only shrink: `npm run
+        // lint:deps` fails on a fixed one still listed, and `npm run lint:deps:baseline` only removes
+        baseline: {
+            mode: 'shrink-only',
+            staleEntriesSeverity: 'error'
+        },
         doNotFollow: {
             path: 'node_modules'
         },

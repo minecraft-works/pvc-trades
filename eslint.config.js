@@ -273,8 +273,7 @@ export default tseslint.config(
             // Complexity rules - STRICT
             'complexity': ['error', { max: 12 }],
             'max-depth': ['error', { max: 4 }],
-            'max-lines': ['error', { max: 400, skipBlankLines: true, skipComments: true }],
-            'max-lines-per-function': ['error', { max: 75, skipBlankLines: true, skipComments: true }],
+            // File and function size: `npm run lint:size` with its baseline (ADR-052), not a linter rule
             'max-params': ['error', { max: 5 }],
             'max-nested-callbacks': ['error', { max: 3 }],
 
@@ -432,8 +431,6 @@ export default tseslint.config(
             '@typescript-eslint/prefer-readonly': 'off',
             '@typescript-eslint/no-unnecessary-type-parameters': 'off',
             '@typescript-eslint/no-unsafe-type-assertion': 'off',
-            'max-lines-per-function': 'off',
-            'max-lines': 'off',
             'local/no-wildcard-import': 'off',
             'sonarjs/bool-param-default': 'off',
             'unicorn/no-array-callback-reference': 'off',
@@ -493,7 +490,6 @@ export default tseslint.config(
             'functional/immutable-data': 'off',
             'functional/no-let': 'off',
             'functional/prefer-tacit': 'off',
-            'max-lines-per-function': 'off',
             'max-params': 'off',
             '@typescript-eslint/no-unnecessary-type-parameters': 'off',
             '@typescript-eslint/no-unsafe-type-assertion': 'off'
@@ -530,9 +526,6 @@ export default tseslint.config(
         rules: {
             // Type assertions are standard practice for partial test mocks
             '@typescript-eslint/no-unsafe-type-assertion': 'off',
-            // Allow longer files and functions in test files
-            'max-lines': 'off',
-            'max-lines-per-function': ['error', { max: 200, skipBlankLines: true, skipComments: true }],
             // Duplicate strings are common in test selectors
             'sonarjs/no-duplicate-string': 'off',
             // Nested callbacks are common in test assertions
@@ -568,9 +561,6 @@ export default tseslint.config(
         rules: {
             // Type assertions are standard practice for partial test mocks
             '@typescript-eslint/no-unsafe-type-assertion': 'off',
-            // Allow longer files and functions in test files
-            'max-lines': 'off',
-            'max-lines-per-function': 'off',
             // Duplicate strings are common in test cases
             'sonarjs/no-duplicate-string': 'off',
             // Nested callbacks are common with describe/test/expect
@@ -604,8 +594,6 @@ export default tseslint.config(
         rules: {
             // Type assertions are standard practice for test data generation
             '@typescript-eslint/no-unsafe-type-assertion': 'off',
-            // Property tests can be large
-            'max-lines': 'off',
             // Property tests generate arbitrary data with fast-check
             '@typescript-eslint/no-unsafe-argument': 'off',
             '@typescript-eslint/no-unsafe-assignment': 'off',
@@ -634,14 +622,10 @@ export default tseslint.config(
     {
         files: ['features/**/*.ts'],
         rules: {
-            // Step definition files can be large
-            'max-lines': 'off',
             // Step definitions often have many parameters from Cucumber
             'max-params': 'off',
             // Duplicate strings are common in step definitions
             'sonarjs/no-duplicate-string': 'off',
-            // Allow longer functions for complex step definitions
-            'max-lines-per-function': 'off',
             // Allow unsafe any in test code
             '@typescript-eslint/no-unsafe-assignment': 'off',
             '@typescript-eslint/no-unsafe-member-access': 'off',
@@ -718,8 +702,6 @@ export default tseslint.config(
             'sonarjs/too-many-break-or-continue-in-loop': 'off',
             'sonarjs/shorthand-property-grouping': 'off',
             'sonarjs/no-duplicate-string': 'off',
-            'max-lines': 'off',
-            'max-lines-per-function': 'off',
             'no-restricted-syntax': 'off',
             '@typescript-eslint/prefer-nullish-coalescing': 'off',
             '@typescript-eslint/no-non-null-assertion': 'off'
@@ -729,8 +711,6 @@ export default tseslint.config(
     {
         files: ['scripts/**/*.ts'],
         rules: {
-            // CLI scripts can be large
-            'max-lines': 'off',
             // CLI scripts commonly use process.exit
             'unicorn/no-process-exit': 'off',
             // top-level await not always appropriate for CLI entry points
@@ -738,7 +718,6 @@ export default tseslint.config(
             // CLI scripts can have higher complexity
             'complexity': ['error', { max: 25 }],
             'sonarjs/cognitive-complexity': 'off',
-            'max-lines-per-function': ['error', { max: 150, skipBlankLines: true, skipComments: true }],
             // Allow more params for utility functions
             'max-params': ['error', { max: 10 }],
             // Allow forEach in scripts (simpler for logging)
