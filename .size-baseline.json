@@ -13,9 +13,6 @@
     "src/favorites/favorites-list-input.ts": {
       "createFavoritesListInput": 90
     },
-    "src/navigation/nav-map.ts": {
-      "createNavMapHandler": 78
-    },
     "src/navigation/nav-player-poll.ts": {
       "createNavPlayerPoll": 98
     },
