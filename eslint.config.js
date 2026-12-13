@@ -470,6 +470,7 @@ export default tseslint.config(
             'src/tile-coords.ts',
             'src/trade-key.ts',
             'src/bulk/bulk-item.ts',
+            'src/bulk/bulk-lots.ts',
             'src/bulk/bulk-piles.ts',
             'src/bulk/bulk-plan.ts',
             'src/bulk/bulk-rates.ts',

@@ -1,5 +1,4 @@
 [
-  "src/bulk/bulk-piles.ts",
   "src/cart/cart-route.ts",
   "src/constants.ts",
   "src/data-loader/shop-data-schema.ts",
