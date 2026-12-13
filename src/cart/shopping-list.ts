@@ -6,7 +6,7 @@
 
 import { getResultTitle } from '../formatting.js';
 import type { ShoppingList, Trade } from '../types.js';
-import { describeItemStack } from '../valuation/item-identity.js';
+import { describeItemStack } from '../valuation/item-names.js';
 
 /**
  * Aggregate shopping list costs and gains from cart items.

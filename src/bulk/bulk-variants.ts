@@ -17,7 +17,7 @@ import { parseExactQuery } from '../search/query.js';
 import type { SearchSide } from '../search/scope.js';
 import { createQueryMatcher } from '../search/text-match.js';
 import type { FilterResult, Item } from '../types.js';
-import { describeItemStack, getItemStackNames } from '../valuation/item-identity.js';
+import { describeItemStack, getItemStackNames } from '../valuation/item-names.js';
 import { type BulkItem, getBulkItemOf, getSoldStack, toItemKey } from './bulk-item.js';
 import type { BulkItemTitle } from './bulk-summary.js';
 

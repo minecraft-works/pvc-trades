@@ -27,7 +27,7 @@ import type {
     SortDirection,
     Trade,
 } from '../types.js';
-import { isFilledShulker } from '../valuation/item-identity.js';
+import { isFilledShulker } from '../valuation/item-names.js';
 import { confidentOnly } from './deviation.js';
 import { splitExclusions } from './exclusion.js';
 import { type DistanceOrigin, isWithinRadius } from './nearby.js';
