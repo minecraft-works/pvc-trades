@@ -688,6 +688,8 @@ test.describe('Autocomplete', () => {
 
     test('Tab accepts the highlighted suggestion and moves to Paying', async ({ page }) => {
         await page.locator(WANT).fill('san');
+        // The menu's code loads on demand: until it is in, ↓ and Tab act as for a closed menu
+        await expect(page.locator('#searchWant-suggestions')).toBeVisible();
         await page.keyboard.press('ArrowDown');
         await page.keyboard.press('Tab');
 
