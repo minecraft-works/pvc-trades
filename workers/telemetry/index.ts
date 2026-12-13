@@ -11,6 +11,9 @@
  * `cd workers/telemetry && npx wrangler deploy`
  */
 
+import { allowedOrigin, corsHeaders, isDeclaredTooLarge, readBody } from '../shared/http.js';
+import { createRouter } from '../shared/router.js';
+
 /** The part of the Analytics Engine dataset binding used here */
 interface AnalyticsEngineDataset {
     writeDataPoint: (point: { indexes: string[]; blobs: string[]; doubles: number[] }) => void;
@@ -30,7 +33,7 @@ export interface Env {
     ALLOWED_ORIGINS: string;
 }
 
-/** Largest report accepted; must exceed the biggest valid report (20 events of ≤ 160 characters) */
+/** Largest report accepted (POST /collect's body cap); must exceed the biggest valid report (20 events of ≤ 160 characters) */
 const MAX_BODY_BYTES = 16 * 1024;
 
 // The limits below must match RUM and the report format in src/constants.ts and src/telemetry/batch.ts
@@ -133,39 +136,15 @@ function toDataPoints(body: string): DataPoint[] | undefined {
         .filter((point): point is DataPoint => point !== undefined);
 }
 
-/**
- * Read a request body, giving up as soon as it is larger than the limit
- * (the Content-Length header can be missing or wrong).
- * @param request - The request
- * @returns The body text; undefined if it is too large
- */
-async function readLimited(request: Request): Promise<string | undefined> {
-    const reader = request.body?.getReader();
-    if (!reader) { return ''; }
-    const decoder = new TextDecoder();
-    let size = 0;
-    let text = '';
-    for (;;) {
-        const { done, value } = await reader.read();
-        if (done) { return text + decoder.decode(); }
-        size += value.byteLength;
-        if (size > MAX_BODY_BYTES) {
-            await reader.cancel();
-            return undefined;
-        }
-        text += decoder.decode(value, { stream: true });
-    }
-}
+/** CORS headers of an allowed origin, besides the origin itself */
+const CORS_EXTRA = {
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Max-Age': '86400',
+};
 
 function respond(status: number, origin: string | undefined): Response {
-    const headers = new Headers({ Vary: 'Origin', 'Cache-Control': 'no-store' });
-    if (origin !== undefined) {
-        headers.set('Access-Control-Allow-Origin', origin);
-        headers.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
-        headers.set('Access-Control-Allow-Headers', 'Content-Type');
-        headers.set('Access-Control-Max-Age', '86400');
-    }
-    return new Response(undefined, { status, headers });
+    return new Response(undefined, { status, headers: { ...corsHeaders(origin, CORS_EXTRA), 'Cache-Control': 'no-store' } });
 }
 
 /**
@@ -210,14 +189,15 @@ async function isRateLimited(env: Env, request: Request): Promise<boolean> {
     }
 }
 
-async function collect(request: Request, env: Env, origin: string | undefined): Promise<Response> {
+async function collect(request: Request, env: Env): Promise<Response> {
+    const origin = allowedOrigin(request, env.ALLOWED_ORIGINS);
     if (origin === undefined) { return respond(403, undefined); }
-    const declared = Number(request.headers.get('Content-Length') ?? 0);
-    if (declared > MAX_BODY_BYTES) { return respond(413, origin); }
+    // Before the rate limiter: an oversized report doesn't count against the visitor
+    if (isDeclaredTooLarge(request, MAX_BODY_BYTES)) { return respond(413, origin); }
     if (await isRateLimited(env, request)) { return respond(429, origin); }
-    const body = await readLimited(request);
-    if (body === undefined) { return respond(413, origin); }
-    const points = toDataPoints(body);
+    const body = await readBody(request, MAX_BODY_BYTES);
+    if (!body.ok) { return respond(body.status, origin); }
+    const points = toDataPoints(body.text);
     if (!points) { return respond(400, origin); }
     for (const point of points) {
         try {
@@ -229,18 +209,16 @@ async function collect(request: Request, env: Env, origin: string | undefined): 
     return respond(204, origin);
 }
 
+const route = createRouter<Env>([
+    { method: 'OPTIONS', path: '/collect', handle: (request, env) => respond(204, allowedOrigin(request, env.ALLOWED_ORIGINS)) },
+    { method: 'POST', path: '/collect', handle: collect },
+], {
+    notFound: () => new Response(undefined, { status: 404 }),
+    methodNotAllowed: () => new Response(undefined, { status: 405, headers: { Allow: 'POST, OPTIONS', Vary: 'Origin' } }),
+});
+
 export default {
-    async fetch(request: Request, env: Env): Promise<Response> {
-        if (new URL(request.url).pathname !== '/collect') {
-            return new Response(undefined, { status: 404 });
-        }
-        const requestOrigin = request.headers.get('Origin');
-        const allowed = env.ALLOWED_ORIGINS.split(',').map(origin => origin.trim());
-        const origin = requestOrigin !== null && allowed.includes(requestOrigin) ? requestOrigin : undefined;
-        if (request.method === 'OPTIONS') { return respond(204, origin); }
-        if (request.method !== 'POST') {
-            return new Response(undefined, { status: 405, headers: { Allow: 'POST, OPTIONS', Vary: 'Origin' } });
-        }
-        return collect(request, env, origin);
+    fetch(request: Request, env: Env): Promise<Response> {
+        return route(request, env);
     },
 };

@@ -21,6 +21,8 @@
  * Deploy: `cd workers/players && npx wrangler deploy`
  */
 
+import { ANY_PATH, createRouter } from '../shared/router.js';
+
 export interface Env {
     /** URL of the map server's player list, e.g. `https://example.com/maps/tiles/players.json` */
     PLAYERS_UPSTREAM_URL: string;
@@ -349,6 +351,43 @@ function streamPlayers(request: Request, env: Env, context: WorkerContext | unde
     return new Response(readable, { headers: STREAM_HEADERS });
 }
 
+/**
+ * Answer a GET or HEAD of the player list
+ * @param request - The request
+ * @param env - Worker bindings
+ * @param context - Keeps the upstream request alive when its client goes away
+ * @returns The list, or 502 when upstream fails
+ */
+async function listPlayers(request: Request, env: Env, context: WorkerContext | undefined): Promise<Response> {
+    try {
+        const { players } = await getSnapshot(env.PLAYERS_UPSTREAM_URL, context);
+        return json({ players }, 200, request.method);
+    } catch (error) {
+        return json({ error: error instanceof Error ? error.message : 'Upstream request failed' }, 502, request.method);
+    }
+}
+
+/** A request with its Worker bindings and execution context */
+interface Invocation {
+    readonly env: Env;
+    readonly context: WorkerContext | undefined;
+}
+
+const stream = (request: Request, { env, context }: Invocation) => streamPlayers(request, env, context);
+const list = (request: Request, { env, context }: Invocation) => listPlayers(request, env, context);
+
+/** `/stream` streams, any other path is the list */
+const route = createRouter<Invocation>([
+    { method: 'OPTIONS', path: ANY_PATH, handle: () => new Response(undefined, { status: 204, headers: CORS_HEADERS }) },
+    { method: 'GET', path: '/stream', handle: stream },
+    { method: 'HEAD', path: '/stream', handle: stream },
+    { method: 'GET', path: ANY_PATH, handle: list },
+    { method: 'HEAD', path: ANY_PATH, handle: list },
+], {
+    notFound: () => json({ error: 'Not found' }, 404),
+    methodNotAllowed: () => new Response(undefined, { status: 405, headers: { ...CORS_HEADERS, Allow: ALLOWED_METHODS } }),
+});
+
 export default {
     /**
      * Answer a request
@@ -357,22 +396,7 @@ export default {
      * @param context - Execution context (absent in the dev server)
      * @returns Response
      */
-    async fetch(request: Request, env: Env, context?: WorkerContext): Promise<Response> {
-        if (request.method === 'OPTIONS') {
-            return new Response(undefined, { status: 204, headers: CORS_HEADERS });
-        }
-        if (request.method !== 'GET' && request.method !== 'HEAD') {
-            return new Response(undefined, { status: 405, headers: { ...CORS_HEADERS, Allow: ALLOWED_METHODS } });
-        }
-        if (new URL(request.url).pathname === '/stream') {
-            return streamPlayers(request, env, context);
-        }
-
-        try {
-            const { players } = await getSnapshot(env.PLAYERS_UPSTREAM_URL, context);
-            return json({ players }, 200, request.method);
-        } catch (error) {
-            return json({ error: error instanceof Error ? error.message : 'Upstream request failed' }, 502, request.method);
-        }
+    fetch(request: Request, env: Env, context?: WorkerContext): Promise<Response> {
+        return route(request, { env, context });
     },
 };
