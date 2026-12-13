@@ -1,5 +1,4 @@
 [
-  "src/cart/cart-route.ts",
   "src/constants.ts",
   "src/data-loader/shop-data-schema.ts",
   "src/favorites/hidden-refresh.ts",
@@ -10,8 +9,6 @@
   "src/map-art/map-art-client.ts",
   "src/map/player-schema.ts",
   "src/named-items.ts",
-  "src/search/biome-rules.ts",
-  "src/search/hide-shop.ts",
   "src/stores/block-conversions-store.ts",
   "src/stores/core-blocks-store.ts",
   "src/stores/player-interpolator.ts",
