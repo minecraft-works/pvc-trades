@@ -4,16 +4,31 @@
  * @module workers/players/stream
  */
 
-import { CORS_HEADERS } from './cors.js';
 import { getSnapshot, type Snapshot, type WorkerContext } from './upstream.js';
 
-/** Headers of the stream: never cached, never transformed */
-const STREAM_HEADERS = {
-    ...CORS_HEADERS,
-    'Content-Type': 'text/event-stream; charset=utf-8',
-    // no-transform: proxies must not compress or buffer the stream
-    'Cache-Control': 'no-store, no-transform',
-};
+/**
+ * Headers of the stream: never cached, never transformed
+ * @param cors - The Worker's CORS headers
+ * @returns Headers
+ */
+function streamHeaders(cors: Readonly<Record<string, string>>): Record<string, string> {
+    return {
+        ...cors,
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        // no-transform: proxies must not compress or buffer the stream
+        'Cache-Control': 'no-store, no-transform',
+    };
+}
+
+/** Where a stream gets its players, and what it answers with */
+export interface StreamOptions {
+    /** Upstream player list URL */
+    readonly url: string;
+    /** The Worker's CORS headers */
+    readonly cors: Readonly<Record<string, string>>;
+    /** Keeps the stream's work alive until it ends (absent in the dev server) */
+    readonly context: WorkerContext | undefined;
+}
 
 /** Time between upstream checks of a stream */
 export const STREAM_TICK_MS = 1000;
@@ -100,18 +115,18 @@ async function pumpStream(
 /**
  * Answer `/stream`: Server-Sent Events with the players
  * @param request - The request (its `Last-Event-ID` skips a snapshot the client has)
- * @param url - Upstream player list URL
- * @param context - Keeps the stream's work alive until it ends (at most {@link STREAM_MAX_MS})
+ * @param options - Upstream URL, CORS headers, and the context that keeps the stream's work alive until it ends (at most {@link STREAM_MAX_MS})
  * @returns Streaming response
  */
-export function streamPlayers(request: Request, url: string, context: WorkerContext | undefined): Response {
+export function streamPlayers(request: Request, options: StreamOptions): Response {
+    const headers = streamHeaders(options.cors);
     if (request.method === 'HEAD') {
-        return new Response(undefined, { headers: STREAM_HEADERS });
+        return new Response(undefined, { headers });
     }
     const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
     const client = { lastEventId: request.headers.get('Last-Event-ID') ?? undefined, signal: request.signal };
-    const pump = pumpStream(writable.getWriter(), url, client, context);
+    const pump = pumpStream(writable.getWriter(), options.url, client, options.context);
     // Ends by itself: on its time limit, or at the next tick after the client went away
-    context?.waitUntil(pump);
-    return new Response(readable, { headers: STREAM_HEADERS });
+    options.context?.waitUntil(pump);
+    return new Response(readable, { headers });
 }
