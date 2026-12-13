@@ -82,7 +82,7 @@ function prefetchAfterLoad(app: App): void {
     } else {
         setTimeout(loadBiomes, QUICK_SEARCH.BIOME_PREFETCH_TIMEOUT_MS);
     }
-    void app.exchangeRates.load();
+    app.exchangeRates.load().catch(() => { /* retried, and reported, when Flips or the rates open */ });
     // A failed prefetch is retried, and reported, when the details are opened
     app.tradeDetails.load().catch(() => { /* see above */ });
     app.favoritesUI.loadDialog().catch(() => { /* retried when the watchlist opens */ });
