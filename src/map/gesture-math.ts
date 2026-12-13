@@ -45,3 +45,31 @@ export function getPinchZoomDelta(before: number, after: number): number {
     if (before < 1 || after < 1) { return 0; }
     return Math.log2(after / before);
 }
+
+/** Most a press may move and still count as a tap, in pixels */
+const TAP_SLOP_PX = 6;
+/** Zoom levels per pixel of wheel scroll: one 100 px notch is a third of a level */
+const WHEEL_ZOOM_PER_PX = 1 / 300;
+/** Pixels per line for wheels that scroll by lines (Firefox) */
+const WHEEL_LINE_PX = 16;
+
+/**
+ * Whether a press has moved too far to be a tap: it is a drag from here on.
+ * @param origin - Where the press started
+ * @param now - Where it is now
+ * @returns True once it moved more than the tap slop
+ */
+export function isPastTapSlop(origin: ScreenPoint, now: ScreenPoint): boolean {
+    return Math.hypot(now.x - origin.x, now.y - origin.y) > TAP_SLOP_PX;
+}
+
+/**
+ * How much a mouse wheel zooms: scrolling down zooms out.
+ * @param deltaY - The wheel event's vertical scroll
+ * @param byLines - Whether it scrolls by lines rather than pixels
+ * @returns Zoom change in levels
+ */
+export function getWheelZoomDelta(deltaY: number, byLines: boolean): number {
+    const pixels = byLines ? deltaY * WHEEL_LINE_PX : deltaY;
+    return -pixels * WHEEL_ZOOM_PER_PX;
+}
