@@ -88,4 +88,29 @@ describe('readServerMessage', () => {
         expect(readServerMessage(new ArrayBuffer(2))).toBeUndefined();
         expect(readServerMessage('{"type":"ack","id":"7","rev":44}')).toBeUndefined();
     });
+
+    test('reads changes with an entry of a collection it doesn\'t know, without that entry', () => {
+        expect(readServerMessage(read('server-changes-unknown-collection.json'))).toEqual({
+            type: 'changes', rev: 45, by: 'b3RoZXIgZGV2aWNl',
+            entries: [{ c: 'progress', k: '100,64,200,overworld,Elytra,Diamond|1:32', v: true }],
+        });
+    });
+
+    test('reads a welcome with an entry of a collection it doesn\'t know, without that entry', () => {
+        expect(readServerMessage(read('server-welcome-unknown-collection.json'))).toMatchObject({
+            type: 'welcome', rev: 45, full: true,
+            entries: [{ c: 'watchlist', k: 'beacon', v: { addedAt: 1_796_735_000_000 } }],
+        });
+    });
+});
+
+describe('entries of a collection a newer version added', () => {
+    test('the server\'s messages may carry them', () => {
+        expect(server(JSON.parse(read('server-changes-unknown-collection.json')))).toBe(true);
+        expect(server(JSON.parse(read('server-welcome-unknown-collection.json')))).toBe(true);
+    });
+
+    test('a device may not send them: the server refuses the ops as invalid', () => {
+        expect(client(JSON.parse(read('client-ops-unknown-collection.json')))).toBe(false);
+    });
 });

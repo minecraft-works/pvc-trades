@@ -44,7 +44,8 @@ interface DialogState {
  */
 function describeError(error: unknown): string {
     if (error instanceof SyncApiError && error.status === 0) { return 'Couldn’t reach the sync server. Check your connection and try again.'; }
-    if (error instanceof SyncApiError && error.status === 429) { return 'Too many tries. Wait a minute and try again.'; }
+    // Up to a minute for one address's tries, up to five once everyone together sent too many wrong codes (pairing-store.ts)
+    if (error instanceof SyncApiError && error.status === 429) { return 'Too many tries. Wait a few minutes and try again.'; }
     if (error instanceof SyncApiError && error.code === 'limit') { return 'Your account has the most devices it can have (10). Remove one first.'; }
     return 'Something went wrong. Try again.';
 }

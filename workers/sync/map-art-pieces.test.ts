@@ -179,6 +179,34 @@ describe('larger pictures arranged by hand', () => {
     });
 });
 
+/**
+ * The history Worker's index as a page gets it, without moving its last build back
+ * @returns `GET /map-art`
+ */
+async function indexAsServed(): Promise<unknown> {
+    const response = await worker.fetch(new Request('https://pvc-history.test/map-art'), { DB: stub.historyDatabase, ALLOWED_ORIGINS: '' });
+    return response.json();
+}
+
+describe('the stored index after an edit (ADR-055 section 3)', () => {
+    test('a layout saved or removed by hand shows at the next GET; a mod\'s report waits for the next rebuild', async () => {
+        const module_ = await moduleToken();
+        const browser = await browserToken(true);
+        await post('/map-art', module_, SUNSET);
+        await post('/map-art', module_, CHESS);
+        expect(await index()).toMatchObject({ pieces: [] });
+
+        await post('/map-art/piece', module_, PIECE);
+        expect(await indexAsServed()).toMatchObject({ pieces: [] });
+
+        await post('/map-art/piece', browser, ARRANGED);
+        expect(await indexAsServed()).toMatchObject({ pieces: [{ key: PIECE_KEY }] });
+
+        expect(await statusOf(remove(browser, PIECE_KEY))).toBe(204);
+        expect(await indexAsServed()).toMatchObject({ pieces: [] });
+    });
+});
+
 /** The mod's other guess at the same maps: side by side, seen in another frame */
 const GUESS = { name: 'Guess', seen: { x: 400, y: 70, z: 400, world: 'overworld' }, width: 2, height: 1, cells: (PIECE['cells'] as unknown[]).slice(0, 2) };
 

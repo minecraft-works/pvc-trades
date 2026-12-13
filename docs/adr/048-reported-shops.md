@@ -32,7 +32,7 @@ shop from a stocked shop's window.
 ### 2. `POST /shops` of the sync Worker, game mods only
 
 The report is the body of `POST /shops` (docs/sync-protocol.md,
-`ReportedShopSchema` in `src/sync/sync-protocol.ts`): the name tag, the block,
+`ReportedShopSchema` in `src/contracts/reported-shops.ts`): the name tag, the block,
 the world (`overworld`, `the_nether`, `the_end`) and 1–64 trades of 1–2 costs
 and a result, each item written as the shop feed writes items (`type`, `name`,
 `lore`, `enchant`, `amount`), the body within the sync Worker's 16 kB (the mod
@@ -108,26 +108,35 @@ case as a stolen token. What such an account can do:
 It can't change or remove the mapper's trades, touch player shops, or read
 other accounts. Reports from accounts not trusted are never published. What
 remains is detection and rollback: the rows keep who last reported them
-(`account` in the map art tables, `map_group_log` for every group change);
-the Workers Logs are sampled and not an audit trail.
+(`account` in the map art tables, `map_group_log` for every group change,
+the `reporter` table of the `ShopReports` object for each stored shop); the
+Workers Logs are sampled and not an audit trail.
 
-**Rolling back an account's shops**:
+**Rolling back an account's shops** (2026-12: the object keeps who reported
+each shop and publishes only those of accounts still trusted):
 
 1. Untrust it: `cd workers/sync && npx wrangler secret put TRUSTED_SHOP_REPORTERS`
-   with the list without it. The new Worker version (and with it the
-   `ShopReports` object) reads the list again: its later reports stay
-   pending, never published, dropped after 30 days. If its token was stolen,
-   also remove that device in Sync (or delete the account).
-2. Its published shops stay in the object's list, which doesn't record who
-   reported each shop, so they can't be picked by account. Find them by
-   place and `reportedAt` in the published key
+   with the list without it. That alone unpublishes its shops: the new
+   Worker version starts the `ShopReports` object again with the new list,
+   and the object, at the next report from anyone or at its daily check
+   (an alarm it keeps after each publish), notices that an account that
+   reported stored shops left the list and writes the published key again
+   without them (within 5 minutes of its last write; the shops Worker reads
+   it within a minute). Its later reports stay pending, never published,
+   dropped after 30 days. If its token was stolen, also remove that device
+   in Sync (or delete the account). Putting the account back publishes its
+   shops again the same way.
+2. Its shops stay in the object's list (so trusting it again restores them)
+   until nobody reports them for 90 days; a trusted account's report of the
+   same place takes the shop over. To take them off at once instead of
+   within a day, edit the published key by hand: find them by place and
+   `reportedAt`
    (`npx wrangler kv key get reported-admin-shops --namespace-id 6bf8acafe0614d5699a8d963eb005be2 --remote`)
-   and write the list back without them (`kv key put`). The object writes
-   its own list again with the next trusted report, which brings them back
-   until they expire: a shop nobody reports for 90 days is dropped, and an
-   untrusted account can no longer renew it. A follow-up should keep the
-   reporter with each stored shop and publish only those of accounts still
-   trusted, so that step 1 alone unpublishes them.
+   and write the list back without them (`kv key put`); the object's next
+   write leaves them out too. Shops stored before reporters were kept (none
+   recorded) can't be picked by account: they stay published until they
+   expire, are reported again (which records the reporter) or are removed
+   from the key by hand.
 
 ## Alternatives
 
@@ -152,8 +161,8 @@ the Workers Logs are sampled and not an audit trail.
   remove the mapper's. A new player's reports wait until the owner adds their
   account id: `cd workers/sync && npx wrangler secret put TRUSTED_SHOP_REPORTERS`
   (the whole list), which starts a new version of the Worker. A wrong shop goes
-  when nobody reports it for 90 days, or by editing the KV key and the object's
-  row.
+  when nobody reports it for 90 days, when its reporter is taken off the list
+  (section 5), or by editing the KV key.
 - The sync Worker binds the shops Worker's KV namespace (`ADMIN_SHOPS_KV` in
   both `wrangler.toml`s) and has a third Durable Object class (migration `v2`).
   The dev server and the tests keep both in memory
