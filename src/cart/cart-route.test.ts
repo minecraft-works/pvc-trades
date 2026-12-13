@@ -1,11 +1,13 @@
 import { afterAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import type { RouteStop } from '../routing/route-stop.js';
 import { cartStore } from '../stores/cart-store.js';
 import { setRoutePlan } from '../stores/route-plan-store.js';
 import { routeProgressStore } from '../stores/route-progress-store.js';
 import { createTrade } from '../test-fixtures.js';
 import { getTradeKey } from '../trade-key.js';
-import type { CartItem, RouteStop, Trade } from '../types.js';
+import type { Trade } from '../types.js';
+import type { CartItem } from './cart-item.js';
 import { computeRoute, getAllCartStops, getRemainingStops, getStopStatus, orderRouteItems, syncNavProgressWithCart } from './cart-route.js';
 
 const storage = new Map<string, string>();

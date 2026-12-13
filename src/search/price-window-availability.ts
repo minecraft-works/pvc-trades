@@ -7,8 +7,8 @@
  * @module search/price-window-availability
  */
 
-import { PRICE_TRENDS } from '../constants.js';
-import type { PriceWindow } from '../types.js';
+import { PRICE_TRENDS } from '../constants/thresholds.js';
+import type { PriceWindow } from '../history/price-trend.js';
 
 const MS_PER_SECOND = 1000;
 const MS_PER_DAY = 86_400_000;

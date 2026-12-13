@@ -7,10 +7,12 @@
  * @module quick-search/price-change-menu
  */
 
-import { isSamePriceChange, PRICE_DIRECTIONS, PRICE_WINDOWS, toPriceChangeValue } from '../search/price-change.js';
+import type { PriceWindow, RowTrend } from '../history/price-trend.js';
+import { isSamePriceChange, PRICE_DIRECTIONS, PRICE_WINDOWS, type PriceChange, toPriceChangeValue } from '../search/price-change.js';
 import { formatAvailableFrom, type TrendHistory, windowAvailableFrom } from '../search/price-window-availability.js';
 import type { SearchScope } from '../search/scope.js';
-import type { FilterResult, PriceChange, PriceWindow, RowTrend, Trade } from '../types.js';
+import type { FilterResult } from '../search/trade-filter.js';
+import type { Trade } from '../types.js';
 import type { ActionSuggestion, MenuEntry, Submenu } from './menu-model.js';
 import { PRICE_CHANGE_SUBMENU_ID } from './submenu-ids.js';
 

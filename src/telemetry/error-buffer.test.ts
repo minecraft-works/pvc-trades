@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { RUM_BUFFER } from '../constants.js';
+import { RUM_BUFFER } from '../constants/thresholds.js';
 import { installErrorBuffer } from './error-buffer.js';
 
 function dispatchError(target: EventTarget, fields: { message: string; filename: string; lineno: number; colno: number }): void {

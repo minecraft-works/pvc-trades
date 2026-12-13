@@ -3,8 +3,8 @@
  */
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { STORAGE_KEYS } from '../constants.js';
-import type { FavoriteItem } from '../types.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
+import type { FavoriteItem } from '../favorites/favorite-item.js';
 import { FavoritesStore } from './favorites-store.js';
 
 // Mock localStorage

@@ -8,15 +8,17 @@
  * @module app/nearby-runtime
  */
 
-import { NEARBY, SELECTORS } from '../constants.js';
+import { SELECTORS } from '../constants/selectors.js';
+import { NEARBY } from '../constants/thresholds.js';
 import type { MyPositionTracker } from '../map/my-position-tracker.js';
 import type { Submenu } from '../quick-search/menu-model.js';
 import { createNearbySubmenu } from '../quick-search/nearby-menu.js';
 import type { DistanceOrigin, NearbyDescription, NearbyFilter } from '../search/nearby.js';
 import { describeDistanceColumn, describeNearby, resolveDistanceOrigin } from '../search/nearby-origin.js';
+import type { FilterResult } from '../search/trade-filter.js';
 import { getConfig, searchScopeStore } from '../stores/index.js';
 import { myPositionStore } from '../stores/my-position-store.js';
-import type { FilterResult, Trade } from '../types.js';
+import type { Trade } from '../types.js';
 import { loadOnce } from './load-once.js';
 
 const loadTracker = loadOnce(() => import('../map/my-position-tracker.js'));

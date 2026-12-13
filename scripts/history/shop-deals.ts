@@ -12,9 +12,10 @@ import { SHOP_DEALS_VERSION, type ShopDeals } from '../../src/contracts/shop-dea
 import { getResultTitle } from '../../src/formatting.js';
 import { isTradable } from '../../src/library.js';
 import { getWorldId } from '../../src/map/worlds.js';
+import type { DeviationResult } from '../../src/search/deviation.js';
 import { getRealStock } from '../../src/search/shop-filter.js';
 import { getCostParts } from '../../src/trade-cost.js';
-import type { DeviationResult, Trade } from '../../src/types.js';
+import type { Trade } from '../../src/types.js';
 import type { D1Client } from './d1-client.js';
 
 /** Table of the one row with the latest document, created by workers/history/migrations/0005 */

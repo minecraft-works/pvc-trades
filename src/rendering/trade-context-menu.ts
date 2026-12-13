@@ -10,8 +10,8 @@
  */
 
 import { loadOnce } from '../app/load-once.js';
-import { CONTEXT_MENU } from '../constants.js';
-import type { FilterResult } from '../types.js';
+import { CONTEXT_MENU } from '../constants/thresholds.js';
+import type { FilterResult } from '../search/trade-filter.js';
 import type { MenuPosition } from './context-menu-popup.js';
 import type { ContextMenuActions, ContextMenuView } from './trade-context-menu-view.js';
 

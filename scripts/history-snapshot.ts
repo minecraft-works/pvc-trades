@@ -11,7 +11,7 @@
  * Environment: CLOUDFLARE_ACCOUNT_ID, HISTORY_DATABASE_ID, HISTORY_D1_TOKEN.
  * `--dry-run` computes the market summary and writes nothing (no credentials needed).
  */
-import { HISTORY_MODEL_VERSION, HISTORY_SNAPSHOT } from '../src/constants';
+import { HISTORY_MODEL_VERSION, HISTORY_SNAPSHOT } from '../src/constants/history-snapshot';
 import { processShopPayload } from '../src/data-loader/shop-pipeline';
 import { summarizeMarket } from '../src/valuation/market-summary';
 import { fetchBoundedText } from './history/bounded-fetch';

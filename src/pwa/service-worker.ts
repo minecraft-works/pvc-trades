@@ -9,7 +9,7 @@
  * @module pwa/service-worker
  */
 
-import { SERVICE_WORKER } from '../constants.js';
+import { SERVICE_WORKER } from '../constants/pwa.js';
 import { isRefresh, respondWithShops } from './sw-cache.js';
 import { classifyRequest, notificationTarget, obsoleteCaches, pathInScope, shellCacheName } from './sw-routes.js';
 

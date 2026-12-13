@@ -7,8 +7,9 @@
  * @module search/shop-suggestions
  */
 
-import type { ShopFilter, Trade } from '../types.js';
+import type { Trade } from '../types.js';
 import { textMatchRank } from './query.js';
+import type { ShopFilter } from './shop-filter.js';
 
 /** An autocomplete entry that limits results to a shop or an owner */
 export interface ShopSuggestion {

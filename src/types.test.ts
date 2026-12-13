@@ -1,25 +1,16 @@
-/**
- * Unit tests for src/types.ts
- */
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
-
 import * as v from 'valibot';
 import { describe, expect, test } from 'vitest';
 
-import { AppConfigSchema } from './types.js';
+import { ItemSchema } from './types.js';
 
-// String constants to avoid duplication
-const CONFIG_JSON = 'config.json';
+describe('ItemSchema', () => {
+    test('gives an item without a name an empty one and keeps its other fields', () => {
+        const result = v.safeParse(ItemSchema, { type: 'DIAMOND', amount: 2, lore: ['Shiny'] });
+        expect(result.output).toEqual({ type: 'DIAMOND', name: '', amount: 2, lore: ['Shiny'] });
+    });
 
-describe('config.json file validation', () => {
-    test('dataUrl points to remote API, not a local file', async () => {
-        const raw = await readFile(path.resolve(__dirname, '..', 'public', CONFIG_JSON), 'utf8');
-        const json: unknown = JSON.parse(raw);
-        const result = v.safeParse(AppConfigSchema, json);
-        expect(result.success).toBe(true);
-        if (!result.success) { return; }
-        expect(result.output.dataUrl).toMatch(/^https?:\/\//);
-        expect(result.output.dataUrl).not.toMatch(/^\.[\\/]/);
+    test('rejects an item without a type or amount', () => {
+        expect(v.safeParse(ItemSchema, { name: 'Diamond', amount: 1 }).success).toBe(false);
+        expect(v.safeParse(ItemSchema, { type: 'DIAMOND' }).success).toBe(false);
     });
 });

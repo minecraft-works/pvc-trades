@@ -7,7 +7,7 @@
  * @module stores/flip-alert-store
  */
 
-import { STORAGE_KEYS } from '../constants.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
 
 const ON = 'on';
 

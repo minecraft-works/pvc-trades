@@ -12,6 +12,7 @@
 import { currencyDisplayName, formatAmount } from '../formatting.js';
 import { getTradeKey } from '../trade-key.js';
 import type { Trade } from '../types.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
 import type { ItemComponent } from '../valuation/item-identity.js';
 import { getBulkItem } from './bulk-item.js';
 import { type BulkItemTitle, describeBulkItem, formatTotals } from './bulk-summary.js';
@@ -71,12 +72,13 @@ function isEstimated(swap: CartSwap): boolean {
 /**
  * The item of a swap as the trade table shows it, with how many the cart buys
  * @param swap - The swap
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns e.g. { name: '1 Elytra', enchantments: 'Mending · Unb III', … }, never "[mending 1, unbreaking 3]"
  */
-export function describeSwapItem(swap: Pick<CartSwap, 'current' | 'name' | 'wanted'>): BulkItemTitle {
+export function describeSwapItem(swap: Pick<CartSwap, 'current' | 'name' | 'wanted'>, blockConversions: Readonly<BlockConversions>): BulkItemTitle {
     const trades = swap.current.lines.map(line => line.trade);
     const [first] = trades;
-    const item = first ? getBulkItem(first) : undefined;
+    const item = first ? getBulkItem(first, blockConversions) : undefined;
     const title = describeBulkItem(item ?? { name: swap.name, type: '' }, trades);
     return { ...title, name: `${swap.wanted.toLocaleString('en-US')} ${title.name}` };
 }
@@ -119,13 +121,17 @@ function shopNames(trades: readonly Pick<Trade, 'shopName' | 'shopOwner'>[]): st
  * @param side - Its trades and cost totals
  * @param side.trades - The trades
  * @param side.totals - What they cost per currency, in base units
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Texts
  *
  * @example
- * describeSwapSide({ trades: [enchant], totals: [{ name: 'Diamond', amount: 63 }] }); // { shops: 'enchant', cost: '7 Diamond block' }
+ * describeSwapSide({ trades: [enchant], totals: [{ name: 'Diamond', amount: 63 }] }, blockConversions); // { shops: 'enchant', cost: '7 Diamond block' }
  */
-export function describeSwapSide(side: { readonly trades: readonly Pick<Trade, 'shopName' | 'shopOwner'>[]; readonly totals: readonly ItemComponent[] }): SwapSide {
-    return { shops: shopNames(side.trades), cost: formatTotals(side.totals) };
+export function describeSwapSide(
+    side: { readonly trades: readonly Pick<Trade, 'shopName' | 'shopOwner'>[]; readonly totals: readonly ItemComponent[] },
+    blockConversions: Readonly<BlockConversions>
+): SwapSide {
+    return { shops: shopNames(side.trades), cost: formatTotals(side.totals, blockConversions) };
 }
 
 /** The chip next to the suggested cost */

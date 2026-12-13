@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 
-import { STORAGE_KEYS } from '../constants.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
 import { isFlipAlertOn, setFlipAlertOn } from './flip-alert-store.js';
 
 const storage = new Map<string, string>();

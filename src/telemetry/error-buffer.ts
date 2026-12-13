@@ -6,7 +6,7 @@
  * @module telemetry/error-buffer
  */
 
-import { RUM_BUFFER } from '../constants.js';
+import { RUM_BUFFER } from '../constants/thresholds.js';
 
 /** An uncaught error as the browser reported it, not yet scrubbed */
 export interface RawError {

@@ -3,8 +3,8 @@
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { SHOP_WORKER } from '../constants.js';
-import type { MappingRule } from '../types.js';
+import { SHOP_WORKER } from '../constants/thresholds.js';
+import type { MappingRule } from './mapping-rules.js';
 import { createShopProcessor } from './shop-processor.js';
 import { type ShopWorkerRequest, toWorkerMessages } from './shop-worker-protocol.js';
 

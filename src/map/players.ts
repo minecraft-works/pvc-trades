@@ -5,7 +5,7 @@
 
 import * as v from 'valibot';
 
-import { WORLDS } from '../constants.js';
+import { WORLDS } from '../constants/game.js';
 import { type Player, PlayersDataSchema } from './player-schema.js';
 import { getWorldId } from './worlds.js';
 

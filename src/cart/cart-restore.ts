@@ -9,7 +9,7 @@
 
 import { formatQuantity, getResultTitle } from '../formatting.js';
 import { getTradeKey } from '../trade-key.js';
-import type { CartItem } from '../types.js';
+import type { CartItem } from './cart-item.js';
 
 /** The cart and route progress at one moment */
 export interface CartSnapshot {

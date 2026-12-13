@@ -9,8 +9,7 @@
  */
 
 import { formatAmount, SNAP_TOLERANCE } from '../formatting.js';
-import type { BlockConversions } from '../types.js';
-import { getBlockConversionTable } from './block-conversion-table.js';
+import type { BlockConversions } from './block-conversions.js';
 
 /** From this many base units, a price reads better in blocks */
 const BLOCK_DISPLAY_THRESHOLD = 64;
@@ -20,15 +19,15 @@ const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text
 /**
  * The block that crafts back into a base item, if any
  * @param base - Base item name
- * @param conversions - Block conversions; the thread's table (block-conversion-table.ts) when not given
+ * @param conversions - Block conversions (valuation settings)
  * @returns Block name and its size in base units
  *
  * @example
- * getBlockOf('Diamond') // { name: 'Diamond block', multiplier: 9 }
+ * getBlockOf('Diamond', conversions) // { name: 'Diamond block', multiplier: 9 }
  */
 export function getBlockOf(
     base: string,
-    conversions: BlockConversions = getBlockConversionTable()
+    conversions: Readonly<BlockConversions>
 ): { readonly name: string; readonly multiplier: number } | undefined {
     const baseKey = base.toLowerCase();
     for (const [block, conversion] of Object.entries(conversions)) {
@@ -60,17 +59,17 @@ function prefersBlock(amount: number, multiplier: number): boolean {
  *
  * @param amount - Amount in base units
  * @param currency - Currency name (base unit)
- * @param conversions - Block conversions; the thread's table (block-conversion-table.ts) when not given
+ * @param conversions - Block conversions (valuation settings)
  * @returns Amount and unit to show
  *
  * @example
- * presentAmount(144, 'Emerald') // { amount: 16, unit: 'Emerald block' }
- * presentAmount(13, 'Emerald')  // { amount: 13, unit: 'Emerald' }
+ * presentAmount(144, 'Emerald', conversions) // { amount: 16, unit: 'Emerald block' }
+ * presentAmount(13, 'Emerald', conversions)  // { amount: 13, unit: 'Emerald' }
  */
 export function presentAmount(
     amount: number,
     currency: string,
-    conversions: BlockConversions = getBlockConversionTable()
+    conversions: Readonly<BlockConversions>
 ): { readonly amount: number; readonly unit: string } {
     const block = getBlockOf(currency, conversions);
     if (!block || !prefersBlock(amount, block.multiplier)) { return { amount, unit: currency }; }

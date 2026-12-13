@@ -1,7 +1,7 @@
 /**
  * Limits of shareable cart links (ADR-031). They are part of the public link
- * format. They live here and not in `constants.ts` because everything in
- * `constants.ts` ends up in the initial bundle, and only the lazy share code
+ * format. They live here and not in `src/constants/` because everything in
+ * `src/constants/thresholds.ts` ends up in the initial bundle, and only the lazy share code
  * needs these (ADR-021).
  *
  * @module cart/share-limits

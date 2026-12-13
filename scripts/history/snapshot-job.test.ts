@@ -1,8 +1,9 @@
 ﻿import { describe, expect, test } from 'vitest';
 
 import { processTrade } from '../../src/library.js';
+import type { DeviationResult } from '../../src/search/deviation.js';
 import { setupTestStores, TEST_SETTINGS } from '../../src/test-fixtures.js';
-import type { DeviationResult, Recipe, Trade } from '../../src/types.js';
+import type { Recipe, Trade } from '../../src/types.js';
 import { createD1Stub, type D1Stub } from '../../tests/helpers/d1-stub.js';
 import type { D1Client } from './d1-client.js';
 import { D1_REQUEST } from './job-constants.js';

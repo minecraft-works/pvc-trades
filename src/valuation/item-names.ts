@@ -12,7 +12,13 @@
 
 import { formatName } from '../formatting.js';
 import { findNamedItemLens, normalizeItemId } from '../named-items.js';
-import type { Item, ShulkerItem, ShulkerParseResult } from '../types.js';
+import type { Item, ShulkerItem } from '../types.js';
+
+export interface ShulkerParseResult {
+    items: ShulkerItem[];
+    defaultName: string;
+    defaultTotal: number;
+}
 
 function normalizeType(type: string): string {
     return type.replace('minecraft:', '').toUpperCase();

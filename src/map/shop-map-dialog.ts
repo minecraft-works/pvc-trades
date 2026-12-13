@@ -15,11 +15,11 @@
 
 import type * as L from 'leaflet';
 
-import { DIALOG_IDS } from '../constants.js';
+import { DIALOG_IDS } from '../constants/selectors.js';
 import { openDialog } from '../dialogs/dialog-utilities.js';
+import type { ShopFilter } from '../search/shop-filter.js';
 import type { ShopSummary } from '../search/shop-summary.js';
 import { getTileCoords } from '../tile-coords.js';
-import type { ShopFilter } from '../types.js';
 import { loadLeaflet } from './leaflet.js';
 import { setupOutsideGestures } from './outside-gestures.js';
 import { loadPlayerFeed } from './player-feed-loader.js';

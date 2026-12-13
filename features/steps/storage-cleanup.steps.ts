@@ -3,7 +3,7 @@
  */
 import { expect } from '@playwright/test';
 
-import { OBSOLETE_STORAGE_KEYS, STORAGE_KEYS } from '../../src/constants';
+import { OBSOLETE_STORAGE_KEYS, STORAGE_KEYS } from '../../src/constants/storage-keys';
 import { Given, Then } from './fixtures';
 
 const KEPT_VALUES: Readonly<Record<string, string>> = {

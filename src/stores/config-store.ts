@@ -9,7 +9,7 @@
 
 import * as v from 'valibot';
 
-import { type AppConfig, AppConfigSchema, DEFAULT_CONFIG } from '../types.js';
+import { type AppConfig, AppConfigSchema, DEFAULT_CONFIG } from '../app-config.js';
 
 // ============================================================================
 // Config Store

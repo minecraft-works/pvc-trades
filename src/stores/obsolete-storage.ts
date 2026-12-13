@@ -5,7 +5,7 @@
  * @module stores/obsolete-storage
  */
 
-import { OBSOLETE_STORAGE_KEYS } from '../constants.js';
+import { OBSOLETE_STORAGE_KEYS } from '../constants/storage-keys.js';
 
 /**
  * Delete the keys of removed features; safe to run on every load

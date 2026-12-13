@@ -6,7 +6,7 @@
  * @module stores/valuation-settings
  */
 
-import type { AppConfig } from '../types.js';
+import type { AppConfig } from '../app-config.js';
 import type { ValuationSettings } from '../valuation/valuation-settings.js';
 import { blockConversionsStore } from './block-conversions-store.js';
 import { configStore } from './config-store.js';

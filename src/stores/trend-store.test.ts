@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 
+import type { RowTrend } from '../history/price-trend.js';
 import { processTrade } from '../library.js';
 import { setupTestStores } from '../test-fixtures.js';
-import type { RowTrend } from '../types.js';
 import { NO_TRENDS, trendStore } from './trend-store.js';
 
 setupTestStores();

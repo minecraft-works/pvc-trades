@@ -9,7 +9,7 @@
  * @module valuation/yardstick
  */
 
-import { PRICE_GRAPH } from '../constants.js';
+import { PRICE_GRAPH } from '../constants/thresholds.js';
 import type { CurrencyGraph } from './currency-graph.js';
 import type { MarketReferences } from './price-graph.js';
 import { getRequiredShops } from './statistics.js';

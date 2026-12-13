@@ -6,7 +6,8 @@
  * @module app/trade-rows
  */
 
-import { CSS_CLASSES, WORLDS } from '../constants.js';
+import { WORLDS } from '../constants/game.js';
+import { CSS_CLASSES } from '../constants/selectors.js';
 import { mapArtMarks } from '../map-art/map-art-marks.js';
 import type { App } from './app.js';
 import { focusSearchField, getElement, SEARCH_WANT_ID } from './dom.js';

@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest';
 
+import type { CartItem } from '../cart/cart-item.js';
 import { SYNC_LIMITS } from '../contracts/limits.js';
-import type { CartItem, FavoriteItem, Trade } from '../types.js';
+import type { FavoriteItem } from '../favorites/favorite-item.js';
+import type { Trade } from '../types.js';
 import { parseSnapshot, SyncEngine } from './sync-engine.js';
 import { canonicalJson, cartEntries, cartQuantity, hiddenEntries, hiddenItems, prefsEntries, prefsOf, progressEntries, sameEntries, watchlistEntries, watchlistItems } from './sync-entries.js';
 

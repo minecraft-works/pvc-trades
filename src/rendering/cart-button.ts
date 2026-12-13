@@ -5,7 +5,7 @@
  * @module rendering/cart-button
  */
 
-import { CART_BUTTON } from '../constants.js';
+import { CART_BUTTON } from '../constants/thresholds.js';
 import { cartStore } from '../stores/index.js';
 import type { Trade } from '../types.js';
 

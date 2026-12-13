@@ -8,7 +8,7 @@
  * @module dialogs/tab-swipe-gesture
  */
 
-/** Thresholds of the swipe and the slide; here rather than in constants.ts so they stay out of the initial chunk */
+/** Thresholds of the swipe and the slide; here rather than in src/constants/thresholds.ts so they stay out of the initial chunk */
 export const TAB_SWIPE = {
     /** A finger that moves this far up or down before the gesture is a swipe scrolls, for the rest of the gesture */
     SLOP_PX: 10,

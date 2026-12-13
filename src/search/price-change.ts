@@ -7,7 +7,13 @@
  * @module search/price-change
  */
 
-import type { PriceChange, PriceWindow } from '../types.js';
+import type { PriceWindow, RowTrend } from '../history/price-trend.js';
+
+/** The price change filter (ADR-023): pairs that moved this way over this window */
+export interface PriceChange {
+    readonly direction: RowTrend['direction'];
+    readonly window: PriceWindow;
+}
 
 /** The windows, in menu order, with their words (`unit` as in "24-hour price changes") */
 export const PRICE_WINDOWS: readonly { readonly id: PriceWindow; readonly short: string; readonly long: string; readonly label: string; readonly unit: string }[] = [

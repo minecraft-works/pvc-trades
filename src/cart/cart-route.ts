@@ -7,11 +7,12 @@
 
 import { isNether } from '../map/worlds.js';
 import { toOverworldEquivalent } from '../routing/route-distance.js';
+import type { RouteStop } from '../routing/route-stop.js';
 import { cartStore } from '../stores/index.js';
 import { getRoutePlan } from '../stores/route-plan-store.js';
 import { routeProgressStore } from '../stores/route-progress-store.js';
 import { getTradeKey } from '../trade-key.js';
-import type { CartItem, RouteStop } from '../types.js';
+import type { CartItem } from './cart-item.js';
 import { orderCartItems } from './cart-order.js';
 import { orderStatic } from './static-route.js';
 

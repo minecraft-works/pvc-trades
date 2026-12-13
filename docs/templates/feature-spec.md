@@ -26,7 +26,7 @@ So that [some reason/benefit].
 |------|-------------|-------------|
 | `src/main.ts` | Modify | Add event handler for X |
 | `src/<area>/<module>.ts` | Add | New pure function for Y |
-| `src/types.ts` | Add | New type definition |
+| `src/<area>/<module>.ts` | Add | New type next to the module that owns it |
 | `features/X.feature` | Add | BDD scenarios |
 
 #### State Changes
@@ -35,7 +35,7 @@ So that [some reason/benefit].
 
 #### API Dependencies
 - Endpoint: `GET /api/endpoint`
-- Schema: Reference to Valibot schema in types.ts
+- Schema: Reference to the Valibot schema, next to the module that reads the data
 
 ### UI/UX Specification
 
@@ -123,7 +123,7 @@ So that I can quickly find my preferred trading locations.
 |------|-------------|-------------|
 | `src/main.ts` | Modify | Add favorite toggle handler |
 | `src/favorites/favorites-sort.ts` | Add | `isFavorite()`, `sortWithFavorites()` |
-| `src/types.ts` | Add | `FavoriteStore` type |
+| `src/favorites/favorite-item.ts` | Add | `FavoriteItem` type |
 | `styles.css` | Modify | Star icon styling |
 | `features/favorites.feature` | Add | BDD scenarios |
 

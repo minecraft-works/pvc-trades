@@ -243,7 +243,7 @@ for (const market of markets) {
 }
 const coverage = new Map<string, number>();
 for (const trade of trades) {
-    const pair = trade.stock > 0 ? getPairPrice(trade) : undefined;
+    const pair = trade.stock > 0 ? getPairPrice(trade, settings.blockConversions) : undefined;
     const item = pair?.resultName.toLowerCase();
     const currency = pair?.costName.toLowerCase();
     if (!pair || !item || !currency || !currencies.has(currency) || currencies.has(item)) { continue; }

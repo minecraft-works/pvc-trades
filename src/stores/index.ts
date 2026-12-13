@@ -12,5 +12,4 @@ export { navigationStore } from './navigation-store.js';
 export { searchScopeStore } from './search-scope-store.js';
 
 // Configuration stores
-export { blockConversionsStore } from './block-conversions-store.js';
 export { getConfig } from './config-store.js';

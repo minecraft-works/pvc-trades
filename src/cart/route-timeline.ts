@@ -7,14 +7,14 @@
 
 import { html, nothing, render } from 'lit-html';
 
-import { WORLDS } from '../constants.js';
+import { WORLDS } from '../constants/game.js';
 import { isNether } from '../map/worlds.js';
 import { extraIcon } from '../rendering/icons-extra.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import { toOverworldEquivalent } from '../routing/route-distance.js';
+import type { RouteStop } from '../routing/route-stop.js';
 import { navigationStore } from '../stores/index.js';
 import { describeTradeLine } from '../trade-line.js';
-import type { RouteStop } from '../types.js';
 import { getStopStatus } from './cart-route.js';
 
 /** What a timeline stop does when used */

@@ -14,8 +14,8 @@
  */
 
 import { isCosmeticEnchant } from '../item-facts.js';
-import type { BlockConversions, Item, Trade } from '../types.js';
-import { getBlockConversionTable } from './block-conversion-table.js';
+import type { Item, Trade } from '../types.js';
+import type { BlockConversions } from './block-conversions.js';
 import { getItemName, isFilledShulker, isNamedBundle, parseShulkerContents } from './item-names.js';
 
 /**
@@ -86,14 +86,14 @@ export function getValuationName(item: Readonly<Item>): string | undefined {
  *
  * @param name - Valuation name
  * @param amount - Number of units
- * @param conversions - Block conversions; the thread's table (block-conversion-table.ts) when not given
+ * @param conversions - Block conversions (valuation settings)
  * @returns The same quantity in base units
  *
  * @example
- * toBaseUnit('Diamond block', 2) // { name: 'Diamond', amount: 18 }
- * toBaseUnit('Quartz block', 1)  // { name: 'Quartz block', amount: 1 }
+ * toBaseUnit('Diamond block', 2, conversions) // { name: 'Diamond', amount: 18 }
+ * toBaseUnit('Quartz block', 1, conversions)  // { name: 'Quartz block', amount: 1 }
  */
-export function toBaseUnit(name: string, amount: number, conversions: BlockConversions = getBlockConversionTable()): ItemComponent {
+export function toBaseUnit(name: string, amount: number, conversions: Readonly<BlockConversions>): ItemComponent {
     const conversion = conversions[name.toLowerCase()];
     if (!conversion || conversion.reversible === false) { return { name, amount }; }
     const base = conversion.base.toLowerCase();
@@ -105,35 +105,37 @@ export function toBaseUnit(name: string, amount: number, conversions: BlockConve
  * box becomes its contents (multiplied by the number of boxes).
  *
  * @param item - Item stack to break down
+ * @param conversions - Block conversions (valuation settings)
  * @returns Components, or undefined if any part cannot be priced
  *
  * @example
- * getItemComponents({ type: 'SHULKER_BOX', name: '', amount: 1, lore: ['- 64x SAND'] })
+ * getItemComponents({ type: 'SHULKER_BOX', name: '', amount: 1, lore: ['- 64x SAND'] }, conversions)
  * // [{ name: 'Sand', amount: 64 }]
  */
-export function getItemComponents(item: Readonly<Item>): readonly ItemComponent[] | undefined {
+export function getItemComponents(item: Readonly<Item>, conversions: Readonly<BlockConversions>): readonly ItemComponent[] | undefined {
     if (isFilledShulker(item)) {
         const contents = parseShulkerContents(item.lore ?? []).items;
         if (contents.length === 0) { return undefined; }
         const merged = new Map<string, ItemComponent>();
         for (const content of contents) {
-            const component = toBaseUnit(content.name, content.total * item.amount);
+            const component = toBaseUnit(content.name, content.total * item.amount, conversions);
             const key = component.name.toLowerCase();
             merged.set(key, { name: component.name, amount: (merged.get(key)?.amount ?? 0) + component.amount });
         }
         return [...merged.values()];
     }
     const name = getValuationName(item);
-    return name === undefined ? undefined : [toBaseUnit(name, item.amount)];
+    return name === undefined ? undefined : [toBaseUnit(name, item.amount, conversions)];
 }
 
 /**
  * The one priced component of an item stack
  * @param item - Item stack
+ * @param conversions - Block conversions (valuation settings)
  * @returns Its component, or undefined when it has none or several (a mixed shulker box)
  */
-export function getSingleComponent(item: Readonly<Item>): ItemComponent | undefined {
-    const components = getItemComponents(item);
+export function getSingleComponent(item: Readonly<Item>, conversions: Readonly<BlockConversions>): ItemComponent | undefined {
+    const components = getItemComponents(item, conversions);
     return components?.length === 1 ? components[0] : undefined;
 }
 
@@ -162,13 +164,14 @@ export interface PairLot {
  * Get a single-cost trade's price per result unit and the pair it belongs to.
  *
  * @param trade - Processed trade
+ * @param conversions - Block conversions (valuation settings)
  * @returns Pair names, lot sizes and per-unit price, or undefined for two-item
  *          costs, mixed shulker boxes, or unidentifiable items
  */
-export function getPairPrice(trade: Readonly<Trade>): PairLot | undefined {
+export function getPairPrice(trade: Readonly<Trade>, conversions: Readonly<BlockConversions>): PairLot | undefined {
     if (trade.item2) { return undefined; }
-    const result = getSingleComponent(trade.resultItem);
-    const cost = getSingleComponent(trade.item1);
+    const result = getSingleComponent(trade.resultItem, conversions);
+    const cost = getSingleComponent(trade.item1, conversions);
     if (!result || !cost || result.amount <= 0) { return undefined; }
     return {
         resultName: result.name,

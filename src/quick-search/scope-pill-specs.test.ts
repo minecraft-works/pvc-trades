@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { ADMIN_SHOP_OWNER } from '../constants.js';
+import { ADMIN_SHOP_OWNER } from '../constants/game.js';
 import { EMPTY_SCOPE, type SearchScope } from '../search/scope.js';
 import { collectPills, type ScopePillActions } from './scope-pill-specs.js';
 import { BIOME_SUBMENU_ID, NEARBY_SUBMENU_ID, SHOP_SUBMENU_ID } from './submenu-ids.js';

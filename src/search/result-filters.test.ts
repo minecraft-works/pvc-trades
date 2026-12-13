@@ -2,10 +2,12 @@ import { describe, expect, test } from 'vitest';
 
 import { createTrade } from '../test-fixtures.js';
 import { getTradeKey } from '../trade-key.js';
-import type { DeviationResult, FilterResult, Trade } from '../types.js';
+import type { Trade } from '../types.js';
+import type { DeviationResult } from './deviation.js';
 import { SPAWN_ORIGIN } from './nearby.js';
 import { collectResults, isExcludedByQuickFilters, isOutsidePlace, pickBestResults, type QuickFilterLookups } from './result-filters.js';
 import { EMPTY_SCOPE, NO_FILTERS } from './scope.js';
+import type { FilterResult } from './trade-filter.js';
 
 const DIAMOND = 'Diamond';
 

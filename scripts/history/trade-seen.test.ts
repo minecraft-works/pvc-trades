@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { HISTORY_SNAPSHOT } from '../../src/constants.js';
+import { HISTORY_SNAPSHOT } from '../../src/constants/history-snapshot.js';
 import { processShopPayload } from '../../src/data-loader/shop-pipeline.js';
 import { processTrade } from '../../src/library.js';
 import { setupTestStores, TEST_SETTINGS } from '../../src/test-fixtures.js';

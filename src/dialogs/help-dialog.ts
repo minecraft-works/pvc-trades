@@ -11,7 +11,7 @@
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
-import { DIALOG_IDS } from '../constants.js';
+import { DIALOG_IDS } from '../constants/selectors.js';
 import { getElement } from '../rendering/dom.js';
 import { svgIcon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';

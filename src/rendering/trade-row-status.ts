@@ -5,14 +5,14 @@
  * @module rendering/trade-row-status
  */
 
-import { PRICE_GRAPH } from '../constants.js';
+import { PRICE_GRAPH } from '../constants/thresholds.js';
 import { currencyDisplayName, formatAmount, getResultTitle } from '../formatting.js';
-import { isEstimate } from '../search/deviation.js';
-import type { DeviationResult } from '../search/index.js';
+import type { PriceWindow, RowTrend } from '../history/price-trend.js';
+import { type DealYardstick, type DeviationResult, isEstimate } from '../search/deviation.js';
 import { favoritesStore } from '../stores/index.js';
 import { trendStore } from '../stores/trend-store.js';
 import { formatTradeCostNames } from '../trade-cost.js';
-import type { DealYardstick, PriceWindow, RowTrend, Trade } from '../types.js';
+import type { Trade } from '../types.js';
 import { CHEST_FULL_TITLE, type DealDisplay } from './trade-cells.js';
 
 /** Watchlist state of a row's item */

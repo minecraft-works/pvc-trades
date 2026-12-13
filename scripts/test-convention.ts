@@ -145,7 +145,7 @@ export function isCliScript(file: string): boolean {
 
 /**
  * Whether a source file needs a unit test of its own: src/ and workers/
- * code that is not browser-tested (type-only modules are let off by the check)
+ * code that is not browser-tested (modules of only types and constants are let off by the check)
  * @param file - Path from the repository root, with forward slashes
  * @returns True when the test-presence check asks for a sibling test
  */

@@ -140,7 +140,11 @@ function rowTemplate(context: PanelContext, row: Equivalent, question: RateQuest
  */
 export function renderRatesPanel(panel: HTMLElement, graph: CurrencyGraph): void {
     const settings = getValuationSettings();
-    const lists = { currencies: listRateCurrencies(graph, settings.coreBlocks), core: getCoreCurrencies(settings) };
+    const lists = {
+        currencies: listRateCurrencies(graph, settings.coreBlocks, settings.blockConversions),
+        core: getCoreCurrencies(settings),
+        blockConversions: settings.blockConversions,
+    };
     let question: RateQuestion = { source: pickSource(lists.currencies, lastQuestion?.source), amount: lastQuestion?.amount ?? 1, side: lastQuestion?.side ?? 'buy' };
     let timer: ReturnType<typeof setTimeout> | undefined;
 

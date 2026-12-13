@@ -11,7 +11,8 @@
  * @module valuation/valuation-settings
  */
 
-import type { AppConfig, BlockConversions } from '../types.js';
+import type { AppConfig } from '../app-config.js';
+import type { BlockConversions } from './block-conversions.js';
 
 /** The settings of a valuation (ADR-018, ADR-019) */
 export interface ValuationSettings {

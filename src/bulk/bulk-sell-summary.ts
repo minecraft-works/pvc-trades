@@ -8,6 +8,7 @@
  */
 
 import { formatAmount } from '../formatting.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
 import { describeItemStack } from '../valuation/item-names.js';
 import type { BulkSaleLine, BulkSalePlan, PayoutCurrency } from './bulk-sell.js';
 import { type BulkLineText, type BulkTotalText, describePlanTotal, formatCost, formatTotals, groupByShop, inNeedUnits, plural, type ShopLines, type SkippedText } from './bulk-summary.js';
@@ -18,18 +19,19 @@ import { type BulkLineText, type BulkTotalText, describePlanTotal, formatCost, f
  * many of the item they take when a trade is a lot ("takes 128")
  * @param shop - The shop's sale lines
  * @param plan - The sale plan
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Texts: `cost` holds the payout, `gets` what the shop takes
  *
  * @example
- * describeSaleShop({ trade, lines: [twoTimesSevenDiamondBlocksFor64] }, plan); // { cost: '+ 14 Diamond block', each: '2 × 7', gets: 'takes 128' }
+ * describeSaleShop({ trade, lines: [twoTimesSevenDiamondBlocksFor64] }, plan, blockConversions); // { cost: '+ 14 Diamond block', each: '2 × 7', gets: 'takes 128' }
  */
-export function describeSaleShop(shop: ShopLines<BulkSaleLine>, plan: Pick<BulkSalePlan, 'unitSize'>): BulkLineText {
+export function describeSaleShop(shop: ShopLines<BulkSaleLine>, plan: Pick<BulkSalePlan, 'unitSize'>, blockConversions: Readonly<BlockConversions>): BulkLineText {
     const lots = shop.lines.some(({ unitsPerPurchase }) => unitsPerPurchase !== plan.unitSize);
     const taken = shop.lines.reduce((sum, { purchases, unitsPerPurchase }) => sum + purchases * unitsPerPurchase, 0);
     const gets = lots || shop.lines.length > 1 ? `takes ${inNeedUnits(taken, plan)}` : undefined;
     const [line, ...others] = shop.lines;
     if (!line || others.length > 0) {
-        return { gets, each: `${shop.lines.length} lots`, cost: `+ ${formatTotals(sumPayouts(shop.lines))}` };
+        return { gets, each: `${shop.lines.length} lots`, cost: `+ ${formatTotals(sumPayouts(shop.lines), blockConversions)}` };
     }
     const paid = describeItemStack(line.trade.resultItem);
     return {
@@ -78,13 +80,17 @@ export function pickShownPayouts(payouts: readonly PayoutCurrency[], chosen: str
 /**
  * What the sale receives: per currency, and in one currency when there are several
  * @param plan - The sale plan
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Texts, the total with a "+"; empty when it sells nothing
  *
  * @example
- * describeSaleTotal(plan); // { total: '+ 14 Diamond block', detail: undefined, title: undefined }
+ * describeSaleTotal(plan, blockConversions); // { total: '+ 14 Diamond block', detail: undefined, title: undefined }
  */
-export function describeSaleTotal(plan: Pick<BulkSalePlan, 'totals' | 'referenceTotal' | 'reference' | 'estimated'>): BulkTotalText {
-    const total = describePlanTotal(plan);
+export function describeSaleTotal(
+    plan: Pick<BulkSalePlan, 'totals' | 'referenceTotal' | 'reference' | 'estimated'>,
+    blockConversions: Readonly<BlockConversions>
+): BulkTotalText {
+    const total = describePlanTotal(plan, blockConversions);
     return { ...total, total: total.total === '' ? '' : `+ ${total.total}` };
 }
 
@@ -143,12 +149,13 @@ export function describeSaleSkipped(plan: Pick<BulkSalePlan, 'chestFull' | 'unpr
  * What a screen reader hears after the amount changed
  * @param plan - The sale plan
  * @param name - The item as the dialog names it
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns e.g. "Sell 128 Diamond to 3 shops for 14 Diamond block. No buyer for 12 left"
  */
-export function describeSaleAnnouncement(plan: BulkSalePlan, name: string): string {
+export function describeSaleAnnouncement(plan: BulkSalePlan, name: string, blockConversions: Readonly<BlockConversions>): string {
     const summary = summarizeSale(plan, name);
     if (!summary) { return 'Nobody is buying it'; }
-    const { total, detail } = describePlanTotal(plan);
+    const { total, detail } = describePlanTotal(plan, blockConversions);
     const leftover = describeLeftover(plan);
     return [summary.replace(' · ', ' to '), ` for ${total}`, detail ? `, ${detail}` : '', leftover ? `. ${leftover}` : ''].join('');
 }

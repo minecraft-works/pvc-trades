@@ -9,13 +9,14 @@
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
+import type { CartItem } from '../cart/cart-item.js';
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import { calculateRouteDistance } from '../routing/route-distance.js';
+import type { RouteStop } from '../routing/route-stop.js';
 import type { PlayerPosition } from '../stores/navigation-store.js';
 import { describeTradeLine } from '../trade-line.js';
-import type { CartItem,RouteStop } from '../types.js';
 
 // ============================================================================
 // Constants

@@ -8,9 +8,9 @@
  */
 
 import type { ToastOptions } from './rendering/toast-model.js';
+import type { RouteStop } from './routing/route-stop.js';
 import type { CartStore } from './stores/cart-store.js';
 import type { FavoritesStore } from './stores/favorites-store.js';
-import type { RouteStop } from './types.js';
 
 /** Leaflet map instance (nav map) */
 type NavMap = L.Map | undefined;

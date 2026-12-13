@@ -10,13 +10,25 @@
  * @module search/scope
  */
 
-import { QUICK_SEARCH } from '../constants.js';
-import type { PriceChange, QuickFilters, ShopFilter, Trade } from '../types.js';
+import { QUICK_SEARCH } from '../constants/thresholds.js';
+import type { Trade } from '../types.js';
 import { type BiomeId, findBiome, paysWithBiome, receivesFromBiome } from './biomes.js';
 import { findLens, type Lens, type LensId, paysWithLens, receivesFromLens } from './lenses.js';
 import { type NearbyFilter, readNearbyValue, toNearbyValue } from './nearby.js';
-import { readPriceChangeValue,toPriceChangeValue } from './price-change.js';
-import { buildShopFilterHref, readShopFilter } from './shop-filter.js';
+import { type PriceChange, readPriceChangeValue, toPriceChangeValue } from './price-change.js';
+import { buildShopFilterHref, readShopFilter, type ShopFilter } from './shop-filter.js';
+
+/** Quick-bar toggles applied on top of the text search */
+export interface QuickFilters {
+    /** Only trades at least 75% below market */
+    readonly dealsOnly: boolean;
+    /** Only the cheapest offer for each item */
+    readonly bestPerItem: boolean;
+    /** Only trades that buy or sell a filled shulker box */
+    readonly shulkersOnly: boolean;
+    /** Only the new trades: those that appeared in the last 24 hours (ADR-034) */
+    readonly newOnly: boolean;
+}
 
 /** Search field a scope option belongs to: Buying (received) or Paying (cost) */
 export type SearchSide = 'buy' | 'pay';

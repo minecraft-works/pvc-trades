@@ -8,12 +8,14 @@
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
+import type { RowTrend } from '../history/price-trend.js';
 import { getItemFacts, withoutLeadingSize } from '../item-facts.js';
 import { getWorldId } from '../map/worlds.js';
 import { getRealStock, isAdminShop } from '../search/shop-filter.js';
 import { highlightSegments } from '../search/text-match.js';
+import type { FilterResult } from '../search/trade-filter.js';
 import { getCostDisplayInfo } from '../trade-cost.js';
-import type { FilterResult, Item, RowTrend, Trade, TradeEnchantment } from '../types.js';
+import type { Item, Trade, TradeEnchantment } from '../types.js';
 import { icon } from './icons.js';
 
 /** How the deal column shows a trade's price compared with other shops */

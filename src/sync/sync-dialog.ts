@@ -9,7 +9,7 @@
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
-import { DIALOG_IDS } from '../constants.js';
+import { DIALOG_IDS } from '../constants/selectors.js';
 import type { SyncDevice } from '../contracts/sync-devices.js';
 import { formatPairingCode } from '../contracts/sync-tokens.js';
 import { openDialog } from '../dialogs/dialog-utilities.js';
