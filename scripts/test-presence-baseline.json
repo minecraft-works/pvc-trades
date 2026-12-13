@@ -1,7 +1,6 @@
 [
   "src/constants.ts",
   "src/data-loader/shop-data-schema.ts",
-  "src/favorites/hidden-refresh.ts",
   "src/named-items.ts",
   "src/stores/block-conversions-store.ts",
   "src/stores/core-blocks-store.ts",
