@@ -28,7 +28,8 @@ entered in the game mod. Each device has its own token; the server stores only
 the SHA-256 of secrets and codes. A device can be removed (its sockets close
 with 4003), and the account deleted. Code claims and account creation are
 rate-limited per IP address (`[[ratelimits]]`, 10 a minute, refusing when the
-limiter fails). Tokens never travel in URLs, which Workers Logs record: HTTP
+limiter fails), and wrong codes from everyone together (section 7). Tokens
+never travel in URLs, which Workers Logs record: HTTP
 uses `Authorization: Bearer`, the WebSocket sends the token in its first
 message (the URL carries only the account id, which grants nothing).
 
@@ -133,6 +134,31 @@ The protocol is documented for the mod in `docs/sync-protocol.md`, with an
 example of every message and value in `docs/sync-protocol/examples/`; the
 unit tests validate the examples with the schemas both the client and the
 Worker use (`src/sync/sync-protocol.ts`), so the three stay in step.
+
+### 7. Pairing codes against guessing (2026-12)
+
+A pairing code is 8 characters of a 32-character alphabet: 32⁸ = 2⁴⁰ ≈
+1.1 × 10¹² codes, each live for 5 minutes and used once, one per account.
+A guess wins with probability L / 2⁴⁰, where L is the number of codes live
+at that moment: none most of the time, a handful while players pair. A wrong
+guess names no code (the directory looks a guess up by its hash), so there
+is nothing to count per code: the limits count guesses instead.
+
+| Limit | Guesses a day | Chance to win a day |
+|-------|---------------|---------------------|
+| 10 claims a minute per IP address (`RATE_LIMITER`) | 14,400 per address | 1.3 × 10⁻⁸ × L per address |
+| The same, from N addresses | 14,400 × N | 1.3 × 10⁻⁸ × L × N: no bound but the account's 100k Workers requests a day, which a Paid plan lifts |
+| **Since 2026-12**: 100 wrong claims per 5-minute window from everyone together (`pairing-store.ts`) | at most 28,800 in all | at most 2.6 × 10⁻⁸ × L, ~10⁻⁵ × L a year, however many addresses |
+
+Past the window's budget the directory refuses every claim, a right one
+too, with 429 `rate-limited` until the next window (a refused code is not
+used up, but it lives only 5 minutes). One address makes at most 50 claims a
+window, so it can't lock pairing alone; several can, for 5 minutes at a time,
+which the page shows as "Too many tries" and a player overcomes by waiting.
+A wrong claim writes one row (the window's count), at most 28,800 a day under
+a sustained attack, which costs the attacker as many Workers requests.
+Longer codes would cut the odds further but are worse to type in the game;
+with the global budget, 40 bits leave the odds negligible.
 
 ## Alternatives
 
