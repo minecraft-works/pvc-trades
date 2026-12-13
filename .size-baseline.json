@@ -13,9 +13,6 @@
     "src/favorites/favorites-list-input.ts": {
       "createFavoritesListInput": 90
     },
-    "src/map/outside-gestures.ts": {
-      "setupOutsideGestures": 80
-    },
     "src/map/player-feed.ts": {
       "createPlayerFeed": 137
     },
