@@ -144,7 +144,9 @@ describe('GET /map-art/<hash>', () => {
         const response = await get(`/map-art/${A}`);
 
         expect(response.status).toBe(200);
-        expect(response.headers.get('Cache-Control')).toContain('immutable');
+        expect(Object.fromEntries(response.headers)).toEqual({
+            'vary': 'Origin', 'content-type': 'application/octet-stream', 'cache-control': 'public, max-age=31536000, immutable',
+        });
         expect(Buffer.from(await response.arrayBuffer()).toString('base64')).toBe(colors(5));
     });
 
@@ -175,7 +177,11 @@ describe('GET /map-art/signatures', () => {
         const response = await get('/map-art/signatures');
 
         expect(await response.json()).toEqual({ v: 1, signatures: { [A]: 'c2ln', [E]: 'c2ln' } });
-        expect(response.headers.get('Cache-Control')).toContain('max-age=3600');
+        const etag = response.headers.get('ETag') ?? '';
+        expect(etag).toMatch(/^"m1-[0-9a-f]{16}"$/u);
+        expect(Object.fromEntries(response.headers)).toEqual({
+            'vary': 'Origin', 'content-type': 'application/json', 'cache-control': 'public, max-age=3600, stale-while-revalidate=86400', etag,
+        });
         expect(await statusOf(get('/map-art/signatures', { 'If-None-Match': response.headers.get('ETag') ?? '' }))).toBe(304);
         expect(await statusOf(get('/map-art/signatures?all'))).toBe(400);
     });
