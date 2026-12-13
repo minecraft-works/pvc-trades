@@ -5,7 +5,9 @@ What map art looks like, reported from the game by the PVC Trades game mod
 its Map Art gallery, and the ones linked to a shop's item next to the trades
 that sell it. Why it works this way: [ADR-049](adr/049-map-art-pictures.md).
 The mod sends pictures with `POST /map-art` of the sync Worker
-([sync-protocol.md](sync-protocol.md)); the history Worker serves them.
+([sync-protocol.md](sync-protocol.md); the bodies' schemas are
+`src/contracts/map-art-reports.ts`, as JSON Schema `docs/contracts/map-art-*.schema.json`,
+[ADR-051](adr/051-contracts.md)); the history Worker serves them.
 
 **Compatibility:** a reader of version 1 (`"v": 1`) must ignore fields it
 doesn't know. A change it can't ignore gets a new version.
@@ -17,7 +19,7 @@ A map is 128 × 128 **map colour indices**, row by row from the top left
 `base colour × 4 + shade`. Base colour 0 is transparent; the others are the
 game's `MapColor`s (1–61 in Minecraft 1.21: indices up to 247). The shades
 multiply each channel of the base colour by 180, 220, 255 and 135 (shade 0–3)
-and divide by 255. The website's table is `src/map-art/map-colors.ts`.
+and divide by 255. The website's table is `src/contracts/map-colors.ts`.
 
 A picture is known by the SHA-256 of its 16,384 indices, in lowercase hex.
 Copies of a map, whoever sends them, have one hash.
@@ -43,7 +45,9 @@ From the history Worker (`historyUrl` of `public/config.json`,
 ## Index
 
 [Example](map-art/example-index.json), validated by
-`src/map-art/map-art-index.test.ts`.
+`src/contracts/contract-examples.test.ts` against the schema
+(`src/contracts/map-art-index.ts`; as JSON Schema:
+[`contracts/map-art-index.schema.json`](contracts/map-art-index.schema.json)).
 
 | Field | Value |
 |-------|-------|
