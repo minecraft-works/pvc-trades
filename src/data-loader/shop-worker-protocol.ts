@@ -12,6 +12,7 @@
 
 import type { AppConfig, BlockConversions, DeviationResult, MappingRule, Trade } from '../types.js';
 import type { PriceTables } from '../valuation/valuation-model.js';
+import type { ValuationSettings } from '../valuation/valuation-settings.js';
 
 /** Trades, their keys, prices and deviations of one version of the shop data */
 export interface ProcessedShopData {
@@ -29,8 +30,12 @@ export type PipelineResult =
     | { readonly kind: 'processed'; readonly data: ProcessedShopData }
     | { readonly kind: 'invalid' };
 
-/** What the pipeline reads from the page's stores; sent to the worker once, and again when it changes */
-export interface PipelineSettings {
+/**
+ * Everything the pipeline reads besides the shop data: the valuation settings and the mapping
+ * rules. The page builds them from its stores and sends them to the worker once, and again when
+ * they change; the scripts read them from the files in public/.
+ */
+export interface PipelineSettings extends ValuationSettings {
     readonly config: AppConfig;
     readonly coreBlocks: readonly string[];
     readonly blockConversions: BlockConversions;

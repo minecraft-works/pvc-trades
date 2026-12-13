@@ -4,7 +4,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { processTrade } from '../library.js';
-import { createTrade, plainItem, setupTestStores } from '../test-fixtures.js';
+import { createTrade, plainItem, setupTestStores, TEST_SETTINGS } from '../test-fixtures.js';
 import type { Item, Trade } from '../types.js';
 import { buildValuation } from '../valuation/valuation.js';
 import { confidentOnly } from './deviation.js';
@@ -64,7 +64,7 @@ const beefTrade = (costType: string, costAmount: number, x: number): Trade => ({
     item1: plainItem(costType, costAmount),
 });
 
-const calculatorFor = (trades: readonly Trade[]) => createDeviationCalculator(buildValuation(trades));
+const calculatorFor = (trades: readonly Trade[]) => createDeviationCalculator(buildValuation(trades, TEST_SETTINGS), TEST_SETTINGS);
 
 describe('same currency', () => {
     test('compares with other listings of the item in the same currency', () => {
@@ -200,14 +200,14 @@ describe('renamed items', () => {
         const diamondShops = offers(3, [64, 'GUNPOWDER'], [2, DIAMOND]);
         // Half the diamond price: a −50% deal if it were paid in diamonds
         const fake = offer([64, 'GUNPOWDER'], { type: 'DIRT', name: 'Diamond', amount: 1 });
-        const valuation = buildValuation([...exchangeShops(), ...diamondShops, fake]);
+        const valuation = buildValuation([...exchangeShops(), ...diamondShops, fake], TEST_SETTINGS);
 
         // The trade key still reads the cost's own name
         expect(fake.costName).toBe('Diamond');
-        const diamondPrices = (trades: readonly Trade[]): readonly number[] | undefined => buildValuation(trades).pairPrices.get('gunpowder|diamond')?.map(entry => entry.price);
+        const diamondPrices = (trades: readonly Trade[]): readonly number[] | undefined => buildValuation(trades, TEST_SETTINGS).pairPrices.get('gunpowder|diamond')?.map(entry => entry.price);
         expect(valuation.pairPrices.get('gunpowder|diamond')?.map(entry => entry.price)).toEqual(diamondPrices([...exchangeShops(), ...diamondShops]));
         expect(valuation.pairPrices.has('gunpowder|dirt “diamond”')).toBe(true);
-        const getDeviation = createDeviationCalculator(valuation);
+        const getDeviation = createDeviationCalculator(valuation, TEST_SETTINGS);
         // Paid in diamonds it would be a −50% deal; on its own it is at most an estimate, never a deal
         expect(getDeviation(fake)?.basis).not.toBe('market');
         expect(confidentOnly(getDeviation)(fake)).toBeUndefined();

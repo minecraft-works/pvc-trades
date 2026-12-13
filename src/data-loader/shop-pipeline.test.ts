@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 
 import { ADMIN_SHOP_OWNER } from '../constants.js';
 import { getRealStock } from '../search/shop-filter.js';
-import { setupTestStores } from '../test-fixtures.js';
+import { setupTestStores, TEST_SETTINGS } from '../test-fixtures.js';
 import { getTradeKey } from '../trade-key.js';
 import { buildValuation } from '../valuation/valuation.js';
 import { restoreValuation } from '../valuation/valuation-model.js';
@@ -34,7 +34,7 @@ const PAYLOAD = JSON.stringify({ data: [diamondShop(1, 8), diamondShop(2, 8), di
 
 describe('shop data pipeline', () => {
     test('processes every recipe into a trade with its key and deviation', () => {
-        const result = processShopPayload(PAYLOAD, []);
+        const result = processShopPayload(PAYLOAD, TEST_SETTINGS);
         if (result.kind !== 'processed') { throw new Error('expected processed data'); }
         const { trades, keys, deviations } = result.data;
 
@@ -44,18 +44,18 @@ describe('shop data pipeline', () => {
     });
 
     test('returns data that survives posting to another thread', () => {
-        const result = structuredClone(processShopPayload(PAYLOAD, []));
+        const result = structuredClone(processShopPayload(PAYLOAD, TEST_SETTINGS));
         if (result.kind !== 'processed') { throw new Error('expected processed data'); }
 
-        const restored = restoreValuation(result.data.prices);
-        const built = buildValuation(result.data.trades);
+        const restored = restoreValuation(result.data.prices, TEST_SETTINGS);
+        const built = buildValuation(result.data.trades, TEST_SETTINGS);
         expect(restored.getValue('Diamond')).toBe(built.getValue('Diamond'));
         expect(restored.currencies.currencies).toEqual(built.currencies.currencies);
     });
 
     test('rejects JSON that is not shop data, and throws on text that is not JSON', () => {
-        expect(processShopPayload(JSON.stringify({ data: [{ recipes: 'none' }] }), [])).toEqual({ kind: 'invalid' });
-        expect(() => processShopPayload('<html>', [])).toThrow(SyntaxError);
+        expect(processShopPayload(JSON.stringify({ data: [{ recipes: 'none' }] }), TEST_SETTINGS)).toEqual({ kind: 'invalid' });
+        expect(() => processShopPayload('<html>', TEST_SETTINGS)).toThrow(SyntaxError);
     });
 
     test('merges identical trades of one shop into one, never across shops (ADR-045)', () => {
@@ -63,7 +63,7 @@ describe('shop data pipeline', () => {
         const twice = (index: number, owner: string): object => ({
             shopOwner: owner, location: `${index * 100}.0, 64.0, 0.0`, world: 'world', recipes: [recipe, { ...recipe, stock: 9 }],
         });
-        const result = processShopPayload(JSON.stringify({ data: [twice(1, 'Owner 1'), twice(2, 'Owner 1'), twice(3, ADMIN_SHOP_OWNER)] }), []);
+        const result = processShopPayload(JSON.stringify({ data: [twice(1, 'Owner 1'), twice(2, 'Owner 1'), twice(3, ADMIN_SHOP_OWNER)] }), TEST_SETTINGS);
         if (result.kind !== 'processed') { throw new Error('expected processed data'); }
         const { trades, keys } = result.data;
 
@@ -76,7 +76,7 @@ describe('shop data pipeline', () => {
     test('marks the trades of a full chest and leaves them out of the prices (ADR-038)', () => {
         // 54 stacks of diamonds at 1 emerald: a bargain nobody can buy
         const full = { ...diamondShop(5, 1), recipes: [{ resultItem: { type: 'DIAMOND', name: 'Diamond', amount: 64 }, item1: { type: 'EMERALD', name: 'Emerald', amount: 64 }, stock: 54 }] };
-        const result = processShopPayload(JSON.stringify({ data: [diamondShop(1, 8), diamondShop(2, 8), diamondShop(3, 16), diamondShop(4, 16), full] }), []);
+        const result = processShopPayload(JSON.stringify({ data: [diamondShop(1, 8), diamondShop(2, 8), diamondShop(3, 16), diamondShop(4, 16), full] }), TEST_SETTINGS);
         if (result.kind !== 'processed') { throw new Error('expected processed data'); }
         const { trades, deviations } = result.data;
 

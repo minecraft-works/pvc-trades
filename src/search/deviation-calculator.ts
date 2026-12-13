@@ -18,6 +18,7 @@ import type { DealYardstick, DeviationResult, Trade } from '../types.js';
 import { getPairKey, getPairPrice, valueItemStack } from '../valuation/item-identity.js';
 import { getRequiredShops } from '../valuation/statistics.js';
 import type { Valuation } from '../valuation/valuation-model.js';
+import type { ValuationSettings } from '../valuation/valuation-settings.js';
 
 /** Price deviation display limits */
 const DEVIATION = {
@@ -40,15 +41,16 @@ interface Judgement {
  * Create a deviation calculator for one set of prices.
  *
  * @param valuation - Prices of `buildValuation()`
+ * @param settings - The valuation settings the prices were built with
  * @returns Function giving a trade's deviation, or undefined without data to judge it
  *
  * @example
- * const getDeviation = createDeviationCalculator(buildValuation(trades));
+ * const getDeviation = createDeviationCalculator(buildValuation(trades, settings), settings);
  * getDeviation(trade)?.text; // "+10%", "−5%" or "≈−40%"
  */
-export function createDeviationCalculator(valuation: DeviationInput): (trade: Readonly<Trade>) => Readonly<DeviationResult> | undefined {
+export function createDeviationCalculator(valuation: DeviationInput, settings: ValuationSettings): (trade: Readonly<Trade>) => Readonly<DeviationResult> | undefined {
     return trade => {
-        const judgement = judgeInMarket(valuation, trade) ?? judgeInEmeralds(valuation, trade);
+        const judgement = judgeInMarket(valuation, trade, settings) ?? judgeInEmeralds(valuation, trade);
         return judgement && toResult(judgement);
     };
 }
@@ -58,16 +60,17 @@ export function createDeviationCalculator(valuation: DeviationInput): (trade: Re
  * clearly cheaper market in another currency
  * @param input - Prices
  * @param trade - Offer
+ * @param settings - Valuation settings: the shops a trusted market needs
  * @returns Judgement, or undefined when the offer has no market the graph can say something about
  */
-function judgeInMarket(input: DeviationInput, trade: Readonly<Trade>): Judgement | undefined {
+function judgeInMarket(input: DeviationInput, trade: Readonly<Trade>, settings: ValuationSettings): Judgement | undefined {
     const pair = getPairPrice(trade);
     if (!pair) { return undefined; }
     const item = pair.resultName.toLowerCase();
     const currency = pair.costName.toLowerCase();
     const market = input.marketReferences.get(getPairKey(item, currency));
     if (!market) { return undefined; }
-    const trusted = market.shops >= getRequiredShops(pair.resultName);
+    const trusted = market.shops >= getRequiredShops(pair.resultName, settings);
     if (!trusted && !market.informed) { return undefined; }
 
     const rate = input.tightRates.get(currency);

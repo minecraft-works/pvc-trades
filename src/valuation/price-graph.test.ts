@@ -4,11 +4,9 @@
 import fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 
-import { setupTestStores } from '../test-fixtures.js';
+import { TEST_SETTINGS } from '../test-fixtures.js';
 import type { PairPrices, PriceEntry } from '../types.js';
 import { buildMarketReferences } from './price-graph.js';
-
-setupTestStores();
 
 let shopCount = 0;
 
@@ -24,7 +22,7 @@ function shops(...prices: readonly number[]): PriceEntry[] {
     });
 }
 
-const ANCHOR = { anchor: 'emerald' };
+const OPTIONS = { anchor: 'emerald', settings: TEST_SETTINGS };
 
 /**
  * Sand and cake put Diamond's goods level at 40 em; bread is 1 em in emerald shops
@@ -42,7 +40,7 @@ const economy = (breadInDiamonds: PriceEntry[]): PairPrices => new Map([
 
 describe('buildMarketReferences', () => {
     test('a market with many shops keeps about its own median', () => {
-        const reference = buildMarketReferences(economy(shops(0.1)), ANCHOR).get('bread|emerald');
+        const reference = buildMarketReferences(economy(shops(0.1)), OPTIONS).get('bread|emerald');
         expect(reference?.shops).toBe(9);
         expect(reference?.price).toBeCloseTo(1, 1);
         expect(reference?.informed).toBe(true);
@@ -50,7 +48,7 @@ describe('buildMarketReferences', () => {
 
     test('a one-shop market leans on the rest of the graph, but mostly keeps its shop', () => {
         // The graph expects bread at 1/40 diamond; the one shop asks 1/10
-        const reference = buildMarketReferences(economy(shops(0.1)), ANCHOR).get('bread|diamond');
+        const reference = buildMarketReferences(economy(shops(0.1)), OPTIONS).get('bread|diamond');
         expect(reference?.shops).toBe(1);
         expect(reference?.price).toBeLessThan(0.1);
         expect(reference?.price).toBeGreaterThan(0.05);
@@ -63,7 +61,7 @@ describe('buildMarketReferences', () => {
             ['beacon|diamond', shops(30)],
             ['wool|coin', shops(2, 4)],
             ['emerald|emerald', shops(1, 1)],
-        ]), ANCHOR);
+        ]), OPTIONS);
         expect(references.get('beacon|diamond')).toMatchObject({ shops: 1, informed: false });
         expect(references.get('beacon|diamond')?.price).toBeCloseTo(30);
         expect(references.get('wool|coin')).toEqual({ price: 3, shops: 2, informed: false });
@@ -85,7 +83,7 @@ describe('buildMarketReferences', () => {
                     ['cake|diamond', market(cake / diamond)],
                     ['cake|sand', market(cake / sand)],
                 ]);
-                for (const [key, reference] of buildMarketReferences(pairs, { ...ANCHOR, shrinkage })) {
+                for (const [key, reference] of buildMarketReferences(pairs, { ...OPTIONS, shrinkage })) {
                     const expected = pairs.get(key)?.[0]?.price ?? 0;
                     expect(reference.price / expected).toBeCloseTo(1, 4);
                 }

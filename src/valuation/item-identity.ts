@@ -15,8 +15,8 @@
 import { formatName } from '../formatting.js';
 import { isCosmeticEnchant } from '../item-facts.js';
 import { findNamedItemLens, normalizeItemId } from '../named-items.js';
-import { blockConversionsStore } from '../stores/block-conversions-store.js';
-import type { Item, ShulkerItem, ShulkerParseResult, Trade, TradeInput } from '../types.js';
+import type { BlockConversions, Item, ShulkerItem, ShulkerParseResult, Trade, TradeInput } from '../types.js';
+import { getBlockConversionTable } from './block-conversion-table.js';
 
 /**
  * Item types whose variant is not present in the shop data. Without a custom
@@ -281,14 +281,15 @@ export function getValuationName(item: Readonly<Item>): string | undefined {
  *
  * @param name - Valuation name
  * @param amount - Number of units
+ * @param conversions - Block conversions; the thread's table (block-conversion-table.ts) when not given
  * @returns The same quantity in base units
  *
  * @example
  * toBaseUnit('Diamond block', 2) // { name: 'Diamond', amount: 18 }
  * toBaseUnit('Quartz block', 1)  // { name: 'Quartz block', amount: 1 }
  */
-export function toBaseUnit(name: string, amount: number): ItemComponent {
-    const conversion = blockConversionsStore.get()[name.toLowerCase()];
+export function toBaseUnit(name: string, amount: number, conversions: BlockConversions = getBlockConversionTable()): ItemComponent {
+    const conversion = conversions[name.toLowerCase()];
     if (!conversion || conversion.reversible === false) { return { name, amount }; }
     const base = conversion.base.toLowerCase();
     return { name: base.charAt(0).toUpperCase() + base.slice(1), amount: amount * conversion.multiplier };

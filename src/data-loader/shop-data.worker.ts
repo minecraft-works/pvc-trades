@@ -7,9 +7,7 @@
  */
 
 import { SHOP_WORKER } from '../constants.js';
-import { blockConversionsStore } from '../stores/block-conversions-store.js';
-import { configStore } from '../stores/config-store.js';
-import { coreBlocksStore } from '../stores/core-blocks-store.js';
+import { setBlockConversionTable } from '../valuation/block-conversion-table.js';
 import { processShopPayload } from './shop-pipeline.js';
 import { type PipelineSettings, type ShopWorkerRequest, type ShopWorkerResponse, toWorkerMessages } from './shop-worker-protocol.js';
 
@@ -23,13 +21,12 @@ declare const self: {
 let settings: PipelineSettings | undefined;
 
 /**
- * Give this thread's stores the page's config, core blocks and block conversions
+ * Keep the page's settings for the requests that follow, and give this thread's item identity
+ * helpers the same block conversions
  * @param received - Settings sent by the page
  */
 function applySettings(received: PipelineSettings): void {
-    configStore.set(received.config);
-    coreBlocksStore.set([...received.coreBlocks]);
-    blockConversionsStore.set(received.blockConversions);
+    setBlockConversionTable(received.blockConversions);
     settings = received;
 }
 
@@ -43,7 +40,7 @@ self.addEventListener('message', (event) => {
     let messages: Iterable<ShopWorkerResponse>;
     try {
         if (!settings) { throw new Error('Shop data worker has no settings'); }
-        messages = toWorkerMessages(id, processShopPayload(payload, settings.rules), SHOP_WORKER.TRADES_PER_MESSAGE);
+        messages = toWorkerMessages(id, processShopPayload(payload, settings), SHOP_WORKER.TRADES_PER_MESSAGE);
     } catch (error) {
         messages = [{ id, kind: 'error', error: String(error) }];
     }

@@ -7,9 +7,7 @@
  */
 
 import { SHOP_WORKER } from '../constants.js';
-import { blockConversionsStore } from '../stores/block-conversions-store.js';
-import { getConfig } from '../stores/config-store.js';
-import { coreBlocksStore } from '../stores/core-blocks-store.js';
+import { getValuationSettings } from '../stores/valuation-settings.js';
 import type { MappingRule } from '../types.js';
 import workerUrl from './shop-data.worker.ts?worker&url';
 import { createResultCollector, isSameSettings, type PipelineResult, type PipelineSettings, type ShopWorkerRequest, type ShopWorkerResponse, type ShopWorkerResult } from './shop-worker-protocol.js';
@@ -109,12 +107,11 @@ export function createShopProcessor(): ShopProcessor {
         }
     }
 
-    function inWorker(payload: string, rules: readonly MappingRule[], signal: Readonly<AbortSignal> | undefined): Promise<PipelineResult> {
+    function inWorker(payload: string, settings: PipelineSettings, signal: Readonly<AbortSignal> | undefined): Promise<PipelineResult> {
         const running = worker ?? startWorker();
         worker = running;
         const id = nextId++;
         const request: ShopWorkerRequest = { kind: 'process', id, payload };
-        const settings: PipelineSettings = { config: getConfig(), coreBlocks: coreBlocksStore.get(), blockConversions: blockConversionsStore.get(), rules };
         return new Promise((resolve, reject) => {
             const onAbort = (): void => {
                 settle();
@@ -154,15 +151,16 @@ export function createShopProcessor(): ShopProcessor {
     }
 
     return async (payload, rules, signal) => {
+        const settings: PipelineSettings = { ...getValuationSettings(), rules };
         if (!workerFailed) {
             try {
-                return await inWorker(payload, rules, signal);
+                return await inWorker(payload, settings, signal);
             } catch (error) {
                 if (!(error instanceof WorkerFailure)) { throw error; }
                 console.warn('Shop data worker unavailable, processing on the main thread');
             }
         }
         const { processShopPayload } = await import('./shop-pipeline.js');
-        return processShopPayload(payload, rules);
+        return processShopPayload(payload, settings);
     };
 }

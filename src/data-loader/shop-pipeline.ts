@@ -17,28 +17,30 @@ import { mergeIdenticalRecipes } from '../identical-trades.js';
 import { processTrade } from '../library.js';
 import { createDeviationCalculator } from '../search/deviation-calculator.js';
 import { getTradeKey } from '../trade-key.js';
-import type { MappingRule, Trade } from '../types.js';
+import type { Trade } from '../types.js';
 import { buildValuation } from '../valuation/valuation.js';
 import { toPriceTables } from '../valuation/valuation-model.js';
 import { ShopDataSchema } from './shop-data-schema.js';
-import type { PipelineResult } from './shop-worker-protocol.js';
+import type { PipelineResult, PipelineSettings } from './shop-worker-protocol.js';
 
 /**
  * Parse, validate and process the shop data, then price it: trades with
  * their keys, the valuation's price tables and every trade's deviation.
  * Identical trades of a shop become one (ADR-045); trades of a shop whose
  * chest is full are marked (ADR-038).
- * Reads the config, core block and block conversion stores, which must be loaded.
+ * Reads no store: everything it needs is in the settings. The item identity
+ * helpers it uses read this thread's block conversion table
+ * (valuation/block-conversion-table.ts), which must hold the same conversions.
  * @param payload - Body of the shop data response (JSON)
- * @param rules - Mapping rules (trade_conversions.json)
+ * @param settings - Mapping rules (trade_conversions.json) and the valuation settings
  * @returns Processed data, or `invalid` when the JSON is not shop data
  * @throws SyntaxError when the payload is not JSON
  *
  * @example
- * const result = processShopPayload(await response.text(), rules);
- * if (result.kind === 'processed') { restoreValuation(result.data.prices); }
+ * const result = processShopPayload(await response.text(), settings);
+ * if (result.kind === 'processed') { restoreValuation(result.data.prices, settings); }
  */
-export function processShopPayload(payload: string, rules: readonly MappingRule[]): PipelineResult {
+export function processShopPayload(payload: string, settings: PipelineSettings): PipelineResult {
     const json: unknown = JSON.parse(payload);
     const parsed = v.safeParse(ShopDataSchema, json);
     if (!parsed.success) { return { kind: 'invalid' }; }
@@ -48,15 +50,15 @@ export function processShopPayload(payload: string, rules: readonly MappingRule[
     for (const shop of parsed.output.data) {
         const chestFull = isChestFull(shop);
         for (const recipe of mergeIdenticalRecipes(shop.recipes)) {
-            const processed = processTrade(recipe, shop, rules);
+            const processed = processTrade(recipe, shop, settings.rules);
             const trade = chestFull ? { ...processed, chestFull } : processed;
             trades.push(trade);
             keys.push(getTradeKey(trade));
         }
     }
 
-    const valuation = buildValuation(trades);
-    const getDeviation = createDeviationCalculator(valuation);
+    const valuation = buildValuation(trades, settings);
+    const getDeviation = createDeviationCalculator(valuation, settings);
     return {
         kind: 'processed',
         data: {

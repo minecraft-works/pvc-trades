@@ -6,10 +6,8 @@
  * @module app/chain-scan.worker
  */
 
-import { blockConversionsStore } from '../stores/block-conversions-store.js';
-import { configStore } from '../stores/config-store.js';
-import { coreBlocksStore } from '../stores/core-blocks-store.js';
 import type { Trade } from '../types.js';
+import { setBlockConversionTable } from '../valuation/block-conversion-table.js';
 import { createChainLookups } from '../valuation/chain-lookups.js';
 import { scanChains, toWireChains } from '../valuation/chain-scan.js';
 import { restoreValuation } from '../valuation/valuation-model.js';
@@ -26,10 +24,8 @@ const PROGRESS_MS = 200;
 
 self.addEventListener('message', (event) => {
     const { settings, trades, tables, starts, diamondValue, beamWidth } = event.data;
-    configStore.set(settings.config);
-    coreBlocksStore.set([...settings.coreBlocks]);
-    blockConversionsStore.set(settings.blockConversions);
-    const { getValue, getCashValue } = createChainLookups(restoreValuation(tables));
+    setBlockConversionTable(settings.blockConversions);
+    const { getValue, getCashValue } = createChainLookups(restoreValuation(tables, settings));
     const indexes = new Map<Trade, number>(trades.map((trade, index) => [trade, index]));
     let posted: unknown;
     let postedAt = 0;
