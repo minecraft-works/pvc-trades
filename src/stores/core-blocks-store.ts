@@ -7,6 +7,10 @@
  * @module stores/core-blocks-store
  */
 
+import * as v from 'valibot';
+
+import { fetchSettingsFile } from './settings-file.js';
+
 // ============================================================================
 // Core Blocks Store
 // ============================================================================
@@ -31,26 +35,18 @@ class CoreBlocksStore {
         return this.blocks;
     }
 
+    /**
+     * Load core_currencies.json; keeps the blocks it has when the file is missing or not a list of names
+     * @returns The core blocks now used
+     */
     async load(): Promise<string[]> {
-        try {
-            const response = await fetch('core_currencies.json');
-            if (!response.ok) {
-                console.warn('Failed to load base items, using defaults');
-                return this.blocks;
-            }
-            const data: unknown = await response.json();
-            if (Array.isArray(data) && data.every(item => typeof item === 'string')) {
-                this.set(data);
-            }
-            return this.blocks;
-        } catch (error) {
-            console.warn('Error loading base items:', error);
-            return this.blocks;
-        }
+        const blocks = await fetchSettingsFile('core_currencies.json', v.array(v.string()));
+        if (blocks) { this.set(blocks); }
+        return this.blocks;
     }
 
     /**
-     * Use a list of core blocks without fetching it, e.g. read from disk by a Node script or in tests
+     * Use a list of core blocks without fetching it, e.g. in tests
      * @param blocks - Core block names
      */
     set(blocks: string[]): void {
@@ -59,20 +55,3 @@ class CoreBlocksStore {
 }
 
 export const coreBlocksStore = new CoreBlocksStore();
-
-// ============================================================================
-// Convenience Functions
-// ============================================================================
-
-/**
- * Load core currency blocks from core_currencies.json.
- * 
- * @returns Promise resolving to array of block names
- * 
- * @example
- * await loadBaseItems();
- * const blocks = coreBlocksStore.get();
- */
-export async function loadBaseItems(): Promise<string[]> {
-    return coreBlocksStore.load();
-}
