@@ -1,6 +1,6 @@
 /**
  * Unit tests for PlayerInterpolator: continuous attraction toward the last observed
- * server position (the "attraction point" per Karamouzas ?4.3). No extrapolation
+ * server position (the "attraction point" per Karamouzas §4.3). No extrapolation
  * beyond observations: the display converges to the attraction point and rests
  * there until a new sample arrives (ADR-011).
  */
