@@ -3,15 +3,14 @@
  */
 import { describe, expect, test } from 'vitest';
 
-import { createTrade, setupTestStores } from '../test-fixtures.js';
-import { getItemComponents, getValuationName, toValuationInput } from './item-identity.js';
+import { setupTestStores } from '../test-fixtures.js';
+import { getItemComponents, getValuationName } from './item-identity.js';
 
 // Base units (blocks counted as their base) come from the block conversions store
 setupTestStores();
 
 // String constants to avoid duplication
 const LORE_GUNPOWDER = '- 64x GUNPOWDER';
-const DIAMOND_BLOCK_TITLE = 'Diamond Block';
 const DIAMOND_TITLE = 'Diamond';
 const MINECRAFT_EFFICIENCY = 'minecraft:efficiency';
 
@@ -50,24 +49,6 @@ describe('item identity for valuation', () => {
             { name: 'Sand', amount: 20 },
         ]);
     });
-
-    test('toValuationInput maps a single-content shulker cost to its contents, in base units', () => {
-        const trade = {
-            ...createTrade(14, 1, DIAMOND_BLOCK_TITLE, 1),
-            resultItem: { type: 'DIAMOND_BLOCK', name: '', amount: 14 },
-            item1: { type: 'SHULKER_BOX', name: '', amount: 1, lore: [LORE_GUNPOWDER, LORE_GUNPOWDER] },
-        };
-        expect(toValuationInput(trade)).toMatchObject({
-            resultName: DIAMOND_TITLE, resultAmount: 126, item1Name: 'Gunpowder', costAmount: 128,
-        });
-    });
-
-    test('toValuationInput skips trades that cannot be attributed to one item', () => {
-        const potionTrade = { ...createTrade(1, 5, 'Potion', 1), resultItem: { type: 'POTION', name: '', amount: 1 } };
-        const mixedShulker = { ...createTrade(1, 5, 'Gunpowder', 1), resultItem: { type: 'SHULKER_BOX', name: '', amount: 1, lore: [LORE_GUNPOWDER, '- 10x SAND'] } };
-        expect(toValuationInput(potionTrade)).toBeUndefined();
-        expect(toValuationInput(mixedShulker)).toBeUndefined();
-    });
 });
 
 describe('renamed items', () => {
@@ -90,13 +71,5 @@ describe('renamed items', () => {
         // Mapping rules (trade_conversions.json) give certificates a type of their own
         expect(getValuationName({ type: 'PLAYTIME_CERTIFICATE', name: '', amount: 1 })).toBe('Playtime certificate');
         expect(getValuationName({ type: 'SUNFLOWER', name: 'BB Coin', amount: 1 })).toBe('Sunflower “BB Coin”');
-    });
-
-    test('a renamed item is not pooled with the real item on either side of a trade', () => {
-        const base = createTrade(1, 1, DIAMOND_TITLE, 1);
-        const paidInFakes = toValuationInput({ ...base, resultItem: { type: 'GUNPOWDER', name: '', amount: 1 }, item1: fakeDiamond });
-        const soldFake = toValuationInput({ ...base, resultItem: fakeDiamond, item1: { type: 'EMERALD', name: '', amount: 1 } });
-        expect(paidInFakes).toMatchObject({ costName: 'Dirt “Diamond”', item1Name: 'Dirt “Diamond”' });
-        expect(soldFake).toMatchObject({ resultName: 'Dirt “Diamond”' });
     });
 });

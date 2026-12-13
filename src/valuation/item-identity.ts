@@ -14,7 +14,7 @@
  */
 
 import { isCosmeticEnchant } from '../item-facts.js';
-import type { BlockConversions, Item, Trade, TradeInput } from '../types.js';
+import type { BlockConversions, Item, Trade } from '../types.js';
 import { getBlockConversionTable } from './block-conversion-table.js';
 import { getItemName, isFilledShulker, isNamedBundle, parseShulkerContents } from './item-names.js';
 
@@ -128,28 +128,11 @@ export function getItemComponents(item: Readonly<Item>): readonly ItemComponent[
 }
 
 /**
- * Value an item stack in emeralds by summing the value of its components.
- *
- * @param item - Item stack to value
- * @param getValue - Looks up the per-unit value of a valuation name
- * @returns Total value, or undefined if any component has no trusted value
+ * The one priced component of an item stack
+ * @param item - Item stack
+ * @returns Its component, or undefined when it has none or several (a mixed shulker box)
  */
-export function valueItemStack(
-    item: Readonly<Item>,
-    getValue: (name: string) => number | undefined
-): number | undefined {
-    const components = getItemComponents(item);
-    if (!components) { return undefined; }
-    let total = 0;
-    for (const component of components) {
-        const value = getValue(component.name);
-        if (value === undefined) { return undefined; }
-        total += value * component.amount;
-    }
-    return total;
-}
-
-function getSingleComponent(item: Readonly<Item>): ItemComponent | undefined {
+export function getSingleComponent(item: Readonly<Item>): ItemComponent | undefined {
     const components = getItemComponents(item);
     return components?.length === 1 ? components[0] : undefined;
 }
@@ -193,39 +176,5 @@ export function getPairPrice(trade: Readonly<Trade>): PairLot | undefined {
         costName: cost.name,
         costAmount: cost.amount,
         price: cost.amount / result.amount,
-    };
-}
-
-/**
- * Convert a trade into item-value calculation input. Trades involving
- * unidentifiable items or mixed shulker boxes are skipped (undefined), since
- * they cannot be attributed to a single item price.
- *
- * @param trade - Processed trade
- * @returns Valuation input, or undefined if the trade cannot be used for pricing
- */
-export function toValuationInput(trade: Readonly<Trade>): TradeInput | undefined {
-    const result = getSingleComponent(trade.resultItem);
-    const cost = getSingleComponent(trade.item1);
-    if (!result || !cost) { return undefined; }
-
-    let item2: Item | undefined;
-    if (trade.item2) {
-        const second = getSingleComponent(trade.item2);
-        if (!second) { return undefined; }
-        item2 = { type: second.name, name: second.name, amount: second.amount };
-    }
-
-    return {
-        item2,
-        resultName: result.name,
-        resultAmount: result.amount,
-        costName: cost.name,
-        costAmount: cost.amount,
-        item1Name: cost.name,
-        x: trade.x,
-        y: trade.y,
-        z: trade.z,
-        owner: trade.shopOwner,
     };
 }
