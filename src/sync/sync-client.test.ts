@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 
 import { createSyncWorkerStub, type FakeSocket, type SyncWorkerStub } from '../../tests/helpers/sync-worker-stub.js';
-import type { ServerMessage } from '../contracts/sync-messages.js';
+import type { ClientMessage, ServerMessage } from '../contracts/sync-messages.js';
 import type { SyncCollection } from '../contracts/sync-values.js';
 import { createSyncClient, type SyncAdapter, type SyncClient } from './sync-client.js';
 import { SyncEngine } from './sync-engine.js';
@@ -254,6 +254,40 @@ describe('sync client', () => {
     });
 });
 
+describe('sync client without a store', () => {
+    test('passes on presence, and sends queued operations once welcomed and the socket takes them', () => {
+        const presences: unknown[] = [];
+        const sent: ClientMessage[] = [];
+        let open = false;
+        const client = createSyncClient({
+            engine: SyncEngine.start('create'),
+            adapters: [],
+            send: (message) => {
+                if (open) { sent.push(message); }
+                return open;
+            },
+            save: () => { /* kept in the engine */ },
+            onPresence: (presence) => { presences.push(presence); },
+        });
+        const presence = { type: 'presence', deviceId: 'mod', player: 'Steve', x: 1, y: 64, z: 2, world: 'overworld', at: 1 } as const;
+
+        client.receive(presence);
+        client.localChanged('cart');
+        client.apply('cart');
+        client.queue([]);
+        client.queue([{ c: 'progress', k: 'a', v: true }]);
+        client.receive({ type: 'welcome', deviceId: 'web', rev: 0, full: true, entries: [], applied: [], watchers: 1 });
+        expect(presences).toEqual([presence]);
+        expect(sent).toEqual([]);
+
+        open = true;
+        client.queue([{ c: 'progress', k: 'b', v: true }]);
+        expect(sent.flatMap(message => (message.type === 'ops' ? message.ops.map(op => op.k) : []))).toEqual(['a', 'b']);
+
+        client.disconnected();
+        expect(client.isOnline()).toBe(false);
+    });
+});
 function snapshot(result: string): object {
     return { result, x: 1, y: 64, z: 2, world: 'overworld', resultAmount: 1, costs: [{ name: 'Emerald', amount: 1 }] };
 }

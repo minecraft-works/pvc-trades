@@ -14,7 +14,7 @@ import * as v from 'valibot';
 
 import { STORAGE_KEYS } from '../constants.js';
 import type { MapArtIndex } from '../contracts/map-art-index.js';
-import { mapArtPieceKeyText } from '../contracts/map-art-reports.js';
+import { mapArtPieceKeyText } from '../contracts/map-art-piece-key.js';
 import { DeviceCredentialsSchema } from '../contracts/sync-devices.js';
 import { configStore } from '../stores/config-store.js';
 import type { Cell } from './map-art-arrange-model.js';

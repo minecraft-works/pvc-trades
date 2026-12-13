@@ -46,7 +46,7 @@ export default defineConfig({
                 lines: 89,
                 'src/routing/**': CORE_LINES,
                 'src/cart/{static-route,cart-order,route-order,route-text,shopping-list,share-*,cart-restore}.ts': CORE_LINES,
-                'src/sync/{sync-protocol,sync-entries,sync-engine,sync-client}.ts': CORE_LINES,
+                'src/sync/{sync-entries,sync-engine,sync-client}.ts': CORE_LINES,
                 'src/contracts/**': CORE_LINES
             }
         }

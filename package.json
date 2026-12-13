@@ -110,9 +110,9 @@
       "limit": "8.5 kB"
     },
     {
-      "name": "lazy: sync protocol (sync-protocol)",
-      "path": "dist/assets/sync-protocol-????????.js",
-      "limit": "2.6 kB"
+      "name": "lazy: sync contracts (sync-devices)",
+      "path": "dist/assets/sync-devices-????????.js",
+      "limit": "1.5 kB"
     },
     {
       "name": "lazy: bulk planner dialog (bulk-trade-dialog)",

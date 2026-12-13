@@ -1,11 +1,9 @@
 import { describe, expect, test } from 'vitest';
 
 import { SYNC_LIMITS } from '../contracts/limits.js';
-import { formatPairingCode, normalizePairingCode, splitToken } from '../contracts/sync-tokens.js';
-import { parseValue } from '../contracts/sync-values.js';
 import type { CartItem, FavoriteItem, Trade } from '../types.js';
 import { parseSnapshot, SyncEngine } from './sync-engine.js';
-import { canonicalJson, cartEntries, hiddenEntries, hiddenItems, prefsEntries, prefsOf, sameEntries, watchlistEntries, watchlistItems } from './sync-entries.js';
+import { canonicalJson, cartEntries, cartQuantity, hiddenEntries, hiddenItems, prefsEntries, prefsOf, progressEntries, sameEntries, watchlistEntries, watchlistItems } from './sync-entries.js';
 
 const TRADE = {
     x: 10, y: 64, z: -20, world: 'overworld',
@@ -26,6 +24,16 @@ describe('sync entries', () => {
     test('a cart entry names its world as the protocol does, not as the feed does', () => {
         const worlds = ['World', 'World_nether'].map(world => [...cartEntries([{ trade: { ...TRADE, world }, quantity: 1 }]).values()]);
         expect(worlds.map(([value]) => (value as { t: { world: string } } | undefined)?.t.world)).toEqual(['overworld', 'the_nether']);
+    });
+
+    test('reads the quantity of a synced cart entry, and nothing from another value', () => {
+        const [entry] = cartEntries([{ trade: TRADE, quantity: 7 }]).values();
+        expect(cartQuantity(entry)).toBe(7);
+        expect(cartQuantity({ q: 7 })).toBeUndefined();
+    });
+
+    test('collected stops are entries set to true', () => {
+        expect([...progressEntries(new Set(['a', 'b']))]).toEqual([['a', true], ['b', true]]);
     });
 
     test('leaves out entries the server would refuse', () => {
@@ -82,36 +90,5 @@ describe('sync engine', () => {
         expect([...restored.desired('watchlist')]).toEqual([['elytra', { addedAt: 1 }]]);
         expect(restored.pending()).toEqual(engine.pending());
         expect(parseSnapshot({ known: 'none', baseline: {}, pending: [] })).toBeUndefined();
-    });
-});
-
-describe('sync protocol', () => {
-    test('reads pairing codes as people type them', () => {
-        expect(normalizePairingCode('abcd-efgh')).toBe('ABCDEFGH');
-        expect(normalizePairingCode(' 0OIL 1234 ')).toBe('00111234');
-        expect(normalizePairingCode('ABCDEFG')).toBeUndefined();
-        expect(normalizePairingCode('ABCDEFGU')).toBeUndefined();
-        expect(formatPairingCode('ABCDEFGH')).toBe('ABCD-EFGH');
-    });
-
-    test('splits a token into account id and secret', () => {
-        const token = `${'a'.repeat(22)}.${'b'.repeat(43)}`;
-        expect(splitToken(token)).toEqual({ accountId: 'a'.repeat(22), secret: 'b'.repeat(43) });
-        expect(splitToken('a.b')).toBeUndefined();
-    });
-
-    test('refuses values over 1 kB and keys a collection does not have', () => {
-        expect(parseValue('prefs', 'player', 'Steve')).toBe('Steve');
-        expect(parseValue('prefs', 'colour', 'red')).toBeUndefined();
-        expect(parseValue('hidden', 'owner:x', { owner: 'x', name: 'n'.repeat(128), place: 'p'.repeat(100) })).toBeDefined();
-        const big = { q: 1, t: { x: 1, y: 1, z: 1, world: 'w'.repeat(64), result: 'r'.repeat(128), resultAmount: 1, costs: [{ name: 'c'.repeat(128), amount: 1 }, { name: 'd'.repeat(128), amount: 1 }], shop: 's'.repeat(64), owner: 'o'.repeat(64) } };
-        expect(new TextEncoder().encode(JSON.stringify(big)).byteLength).toBeLessThan(SYNC_LIMITS.MAX_VALUE_BYTES);
-        expect(parseValue('cart', 'k', big)).toBeDefined();
-    });
-
-    test('takes a route of a full cart of the longest keys', () => {
-        const order = Array.from({ length: 60 }, (_unused, index) => String(index).padEnd(SYNC_LIMITS.MAX_KEY_CHARS, 'k'));
-        expect(parseValue('route', 'plan', { order, at: 1_796_735_000_000, mode: 'static', fixed: 60 })).toBeDefined();
-        expect(parseValue('cart', 'k', { q: 1, t: { x: 1, y: 1, z: 1, world: 'overworld', result: 'r', resultAmount: 1, costs: [{ name: 'c'.repeat(2000), amount: 1 }] } })).toBeUndefined();
     });
 });

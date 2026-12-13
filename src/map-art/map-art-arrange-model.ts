@@ -7,8 +7,10 @@
  * @module map-art/map-art-arrange-model
  */
 
-/** Most frames across or down (`MAX_PIECE_SIDE` of the sync protocol) */
-const MAX_SIDE = 16;
+import { SYNC_LIMITS } from '../contracts/limits.js';
+
+/** Most frames across or down */
+const MAX_SIDE = SYNC_LIMITS.MAX_PIECE_SIDE;
 
 /** A map in the grid: its picture and quarter turns clockwise */
 export interface Cell {
