@@ -9,5 +9,6 @@
  */
 
 export { createShopMapDialogHandler } from '../map/index.js';
+export { summarizeOwner, summarizeShopAt } from '../search/shop-summary.js';
 export { createNavigationHandlers } from './navigation-handlers.js';
 export { getResultsMapView } from './results-map-view.js';

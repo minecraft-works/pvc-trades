@@ -24,7 +24,7 @@ import { createPillRow } from './scope-pill-row.js';
 import { createScopeReactions } from './scope-reactions.js';
 import type { SearchField, SearchFieldMenus } from './search-field-menus.js';
 import { createSearchFieldMenus } from './search-field-menus.js';
-import { suggestedNames, suggestedShops } from './search-suggestions.js';
+import { suggestedNames } from './search-suggestions.js';
 
 /**
  * The search fields
@@ -107,7 +107,7 @@ export function createQuickSearch(app: App): QuickSearch {
     /** Set up the field menus, scope pills and URL sync (must run before data loads) */
     function setupQuickSearch(): void {
         const { want, give } = getFields();
-        const menuDeps = createFieldMenuHost(app, { getShopSuggestions: () => suggestedShops(app.dataLoader.getAllTrades()), loadBiomes: reactions.loadBiomes, getExcludeMenu: menus.getExcludeMenu });
+        const menuDeps = createFieldMenuHost(app, { loadBiomes: reactions.loadBiomes, getExcludeMenu: menus.getExcludeMenu });
         const field = (side: SearchSide, input: HTMLInputElement, kind: 'want' | 'give'): SearchField => ({
             input,
             getNames: () => suggestedNames(app.dataLoader.getAllTrades())[kind],

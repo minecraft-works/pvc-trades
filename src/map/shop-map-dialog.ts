@@ -17,7 +17,7 @@ import type * as L from 'leaflet';
 
 import { DIALOG_IDS } from '../constants.js';
 import { openDialog } from '../dialogs/dialog-utilities.js';
-import type { ShopSummary } from '../search/shop-filter.js';
+import type { ShopSummary } from '../search/shop-summary.js';
 import { getTileCoords } from '../tile-coords.js';
 import type { ShopFilter } from '../types.js';
 import { loadLeaflet } from './leaflet.js';

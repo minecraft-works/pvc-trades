@@ -173,7 +173,19 @@ Keep the initial bundle small and load heavy features on demand.
     included) and replays the latest opening (a click, typing, Alt+↓, a
     pill) once it arrives if the field still has the focus; a failed load
     the user waits for is told in a toast. The initial chunk went to 39.79
-    kB brotli (133.5 kB minified).
+    kB brotli (133.5 kB minified). Later the same day, after more streams
+    merged, it was 40.35 kB: splitting the quick search and the renderer
+    into smaller modules cost ~300 B (property names the minifier cannot
+    shorten across modules). Code only lazy chunks call left the initial
+    modules: the Buying menu's shop suggestions (`search/shop-suggestions.ts`,
+    which `quick-search/shop-menu.ts` now computes from the trades itself),
+    the map's shop summaries (`search/shop-summary.ts`, reached through
+    `app/maps-lazy.ts`), the valuation input of a trade
+    (`valuation/trade-input.ts`, only the shop data pipeline) and the field
+    menus' per-side scope helpers (`search/scope-sides.ts`): 39.77 kB. A
+    module that two lazy chunks share becomes a chunk of its own and adds a
+    preload entry, so each of these has one lazy importer
+    (`getScopeBiome()`, which the pills use too, stayed in `scope.ts`).
 
 `size-limit` (package.json) enforces the budget in CI: 42 kB brotli for the
 initial chunk (lowered from 59 kB in 2026-12 when Valibot replaced zod/mini
@@ -183,7 +195,7 @@ for the flat line icons and the row cart badge), 3 kB for the service worker.
 It was raised to 42.5 kB in 2026-12 for the map art icon on the rows (the
 chunk was 42.0 kB): the initial chunk names the lazy chunks by their content
 hashes, so its size varies by ~50 bytes between builds, and a budget with no
-room fails CI on that noise alone. After item 14 it is 40.3 kB (the measured
+room fails CI on that noise alone. After item 14 it is 40.2 kB (the measured
 size plus 0.5 kB), the service worker's 2.7 kB, and every lazy chunk or
 worker over ~2 kB brotli has a named budget ~5 % above its size, so lazy
 growth shows too. Each `path` is a glob with the 8-character hash
@@ -211,7 +223,8 @@ grows the chunk, with the reason in the commit.
   map, the bulk planner and cheaper cart) took it to 44.98 kB brotli; item
   12 brought it back to 41.6 kB brotli (48 kB gzip). More features took it
   to 41.93 kB brotli; item 13 brought it to 40.62 kB brotli (46.6 kB gzip).
-  More features took it to 41.99 kB brotli; item 14 brought it to 39.79 kB.
+  More features took it to 41.99 kB brotli; item 14 brought it to 39.79 kB,
+  and after more merges (40.35 kB) to 39.77 kB.
 - A new runtime dependency needs a size check (`npm run build` prints gzip
   sizes) and should be loaded on demand if it is not needed for the first
   render.

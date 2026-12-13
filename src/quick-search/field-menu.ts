@@ -19,7 +19,8 @@
 
 import { type BiomeId, BIOMES } from '../search/biomes.js';
 import { type Lens, LENSES, type LensId, paysWithLens, receivesFromLens } from '../search/lenses.js';
-import { biomePart, createLensCountCheck, getScopeLens, lensCountPart, type SearchSide } from '../search/scope.js';
+import type { SearchSide } from '../search/scope.js';
+import { biomePart, createLensCountCheck, getScopeLens, lensCountPart } from '../search/scope-sides.js';
 import type { Trade } from '../types.js';
 import { biomeCheck, createBiomeMenu } from './biome-menu.js';
 import type { ExcludeMenuModule, FieldMenuDeps, SearchMatcher } from './field-menu-deps.js';
