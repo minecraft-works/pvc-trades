@@ -52,7 +52,7 @@
     {
       "name": "initial chunk",
       "path": "dist/assets/index-????????.js",
-      "limit": "40.3 kB"
+      "limit": "40.2 kB"
     },
     {
       "name": "service worker",
@@ -147,7 +147,7 @@
     {
       "name": "lazy: search menu rows (field-menu)",
       "path": "dist/assets/field-menu-????????.js",
-      "limit": "2.6 kB"
+      "limit": "3.1 kB"
     },
     {
       "name": "lazy: watchlist dialog (favorites-dialog)",

@@ -15,8 +15,9 @@
 
 import { PRICE_GRAPH } from '../constants.js';
 import type { DealYardstick, DeviationResult, Trade } from '../types.js';
-import { getPairKey, getPairPrice, valueItemStack } from '../valuation/item-identity.js';
+import { getPairKey, getPairPrice } from '../valuation/item-identity.js';
 import { getRequiredShops } from '../valuation/statistics.js';
+import { valueItemStack } from '../valuation/trade-input.js';
 import type { Valuation } from '../valuation/valuation-model.js';
 import type { ValuationSettings } from '../valuation/valuation-settings.js';
 
