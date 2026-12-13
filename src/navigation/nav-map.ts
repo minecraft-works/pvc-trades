@@ -43,6 +43,8 @@ const STOP_MARKER_SIZE = 36;
 export interface NavMapDeps {
     navigationStore: {
         viewWorld: string;
+    };
+    routeProgress: {
         progress: { completedKeys: Set<string> };
     };
     toggleStopCompletion: (stop: RouteStop, route: RouteStop[]) => void;
@@ -268,7 +270,7 @@ export function createNavMapHandler(state: NavState, deps: NavMapDeps): NavMapHa
         }
 
         cleanupNavMap();
-        const { completedKeys } = deps.navigationStore.progress;
+        const { completedKeys } = deps.routeProgress.progress;
         state.currentRoute = route.filter(stop => !isStopCompleted(stop, completedKeys));
         if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
             globalThis.__navCurrentRoute = state.currentRoute;

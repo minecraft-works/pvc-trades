@@ -20,7 +20,7 @@ import {
     type ShulkerItem,
     type Trade,
 } from './types.js';
-import { getItemLabel, getItemStackNames, getRenamedLabel, getTypeName, isBundle, parseShulkerContents } from './valuation/item-identity.js';
+import { getItemLabel, getItemStackNames, getRenamedLabel, getTypeName, isBundle, parseShulkerContents } from './valuation/item-names.js';
 
 // ============================================================================
 // Item Mapping

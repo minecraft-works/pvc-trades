@@ -36,6 +36,8 @@ export interface NavUpdatesDeps extends NavRouteLayersDeps, NavPlayerMarkerDeps 
     navigationStore: NavRouteLayersDeps['navigationStore'] & NavPlayerMarkerDeps['navigationStore'] & {
         /** The navigating player's name */
         playerName: string;
+    };
+    routeProgress: NavRouteLayersDeps['routeProgress'] & {
         markStopComplete: (key: string) => void;
     };
     /** Not used here; main.ts still passes it */
@@ -113,7 +115,7 @@ function buildStopDistance(
  * @returns Handler object with navigation update functions
  */
 export function createNavUpdatesHandler(state: NavState, deps: NavUpdatesDeps): NavUpdatesHandler {
-    const { navigationStore } = deps;
+    const { navigationStore, routeProgress } = deps;
     const routeLayers = createNavRouteLayers(state, deps);
     const playerMarker = createNavPlayerMarker(state, deps);
 
@@ -147,7 +149,7 @@ export function createNavUpdatesHandler(state: NavState, deps: NavUpdatesDeps): 
         const playerPos = navigationStore.playerPosition;
         if (!playerPos || !state.map) { return undefined; }
         const stop = state.currentRoute.find(candidate =>
-            candidate.cartItem && !navigationStore.progress.completedKeys.has(getTradeKey(candidate.cartItem.trade)),
+            candidate.cartItem && !routeProgress.progress.completedKeys.has(getTradeKey(candidate.cartItem.trade)),
         );
         if (!stop?.cartItem) { return undefined; }
         return { key: getTradeKey(stop.cartItem.trade), ...distanceToStop(playerPos, stop) };
@@ -166,7 +168,7 @@ export function createNavUpdatesHandler(state: NavState, deps: NavUpdatesDeps): 
         }
         if (!tracked.reached || !arrival) { return; }
 
-        navigationStore.markStopComplete(arrival.key);
+        routeProgress.markStopComplete(arrival.key);
         arrival = undefined;
         // The open stops without this one, redrawn: the next stop is now the first of them
         routeLayers.recalculateRouteFromPlayer();

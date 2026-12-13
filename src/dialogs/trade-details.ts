@@ -17,7 +17,8 @@ import { replaceContent } from '../rendering/render.js';
 import { configStore } from '../stores/config-store.js';
 import { trendStore } from '../stores/trend-store.js';
 import type { Item,Trade } from '../types.js';
-import { getItemName, getPairPrice, isFilledShulker, isShulkerContentLine, parseShulkerContents } from '../valuation/item-identity.js';
+import { getPairPrice } from '../valuation/item-identity.js';
+import { getItemName, isFilledShulker, isShulkerContentLine, parseShulkerContents } from '../valuation/item-names.js';
 import { getShulkerContentWikiLink } from '../wiki-link.js';
 import { openDialog } from './dialog-utilities.js';
 

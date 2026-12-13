@@ -490,7 +490,16 @@ colour it shows. Weights learned per split did no better than the plain sum.
   shortened by 2-opt over each photo's 10 nearest others, keeps groups
   together as well as clustering with optimal leaf order did in the benchmark
   (83 % of photos next to one of their group), in ~0.3 s for 1,121 photos;
-  the order is kept while the photos stay the same.
+  the order is kept while the photos stay the same. Fixed in 2026-12
+  (ADR-053 found it): the 2-opt step only tried stretches that start after
+  an item and end at one of its nearest others, nearer than the item that
+  follows it, and the nearest-neighbour path has already visited all of
+  those, so it never shortened anything. It now also tries stretches that
+  end before an item and start at one of its nearest others, which is what
+  shortens a nearest-neighbour path (5 to 18 % shorter on scattered test
+  points). The Similar order changes with it: a like photo the path left
+  for later can now come back beside its kind, and the groups are cut from
+  the shorter path.
 - **Groups start a new line**: the path is cut where it jumps far, at steps
   longer than both Otsu's threshold (the best split of the steps into short
   and long) and the 60 % shortest steps (on the server's pictures the

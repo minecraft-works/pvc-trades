@@ -40,9 +40,6 @@
     "src/rendering/virtual-list.ts": {
       "createVirtualList": 86
     },
-    "src/search/search-sort.ts": {
-      "createSearchSortHandler": 172
-    },
     "src/sync/sync-client.ts": {
       "createSyncClient": 104
     },

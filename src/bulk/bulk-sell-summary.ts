@@ -8,7 +8,7 @@
  */
 
 import { formatAmount } from '../formatting.js';
-import { describeItemStack } from '../valuation/item-identity.js';
+import { describeItemStack } from '../valuation/item-names.js';
 import type { BulkSaleLine, BulkSalePlan, PayoutCurrency } from './bulk-sell.js';
 import { type BulkLineText, type BulkTotalText, describePlanTotal, formatCost, formatTotals, groupByShop, inNeedUnits, plural, type ShopLines, type SkippedText } from './bulk-summary.js';
 

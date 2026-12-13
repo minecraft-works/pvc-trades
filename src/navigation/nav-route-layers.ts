@@ -25,6 +25,8 @@ export interface NavRouteLayersDeps {
     navigationStore: {
         playerPosition: { x: number; y: number; z: number; world: string } | undefined;
         viewWorld: string;
+    };
+    routeProgress: {
         progress: { completedKeys: Set<string> };
     };
     navMapHandler: NavMapHandler;
@@ -60,7 +62,7 @@ function stopsChanged(before: readonly RouteStop[], after: readonly RouteStop[])
  * @returns Route layer controls
  */
 export function createNavRouteLayers(state: NavState, deps: NavRouteLayersDeps): NavRouteLayers {
-    const { navigationStore } = deps;
+    const { navigationStore, routeProgress } = deps;
 
     /**
      * Replace the stop markers and route line with ones for these stops
@@ -71,7 +73,7 @@ export function createNavRouteLayers(state: NavState, deps: NavRouteLayersDeps):
         clearRouteLayers(state);
         if (stops.length === 0) { return; }
         const routePoints = deps.navMapHandler.createRouteMarkersUnified(
-            stops, state.centerTileX, state.centerTileZ, navigationStore.progress.completedKeys,
+            stops, state.centerTileX, state.centerTileZ, routeProgress.progress.completedKeys,
         );
         if (routePoints.length > 0) { state.routePolyline = addRouteLine(map, routePoints); }
     }
@@ -84,7 +86,7 @@ export function createNavRouteLayers(state: NavState, deps: NavRouteLayersDeps):
         // Every stop for display, the open ones in the same order as currentRoute (completed ones
         // first and unnumbered, or in their place in a static route); without a position the drawn order stays
         const allStopsOrdered = playerPos ? deps.computeRoute(playerPos, false) : state.currentWorldRoute;
-        const completionChanged = completedSignature(navigationStore.progress.completedKeys) !== state.drawnCompleted;
+        const completionChanged = completedSignature(routeProgress.progress.completedKeys) !== state.drawnCompleted;
         if (!completionChanged && !stopsChanged(state.currentWorldRoute, allStopsOrdered)) { return; }
 
         state.currentWorldRoute = allStopsOrdered;
@@ -110,7 +112,7 @@ export function createNavRouteLayers(state: NavState, deps: NavRouteLayersDeps):
 
         // The stop the distance and the arrival check aim at: the first open one of the route from the player
         const nextStop = state.currentRoute.find(stop =>
-            stop.cartItem && !navigationStore.progress.completedKeys.has(getTradeKey(stop.cartItem.trade)),
+            stop.cartItem && !routeProgress.progress.completedKeys.has(getTradeKey(stop.cartItem.trade)),
         );
         if (!nextStop) { return; }
 

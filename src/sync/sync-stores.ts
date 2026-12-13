@@ -26,6 +26,7 @@ import type { HiddenShopsStore } from '../stores/hidden-shops-store.js';
 import { cartStore, favoritesStore, navigationStore } from '../stores/index.js';
 import { myPositionStore } from '../stores/my-position-store.js';
 import { getRoutePlan, onRoutePlanChange, rememberRoutePlan, setRoutePlan } from '../stores/route-plan-store.js';
+import { routeProgressStore } from '../stores/route-progress-store.js';
 import { getTradeKey } from '../trade-key.js';
 import type { CartItem } from '../types.js';
 import type { SyncAdapter, SyncClient } from './sync-client.js';
@@ -246,9 +247,9 @@ export function createSyncStores(deps: SyncStoresDeps): SyncStores {
         },
         {
             collection: 'progress',
-            read: () => (cartReady ? progressEntries(navigationStore.progress.completedKeys) : undefined),
+            read: () => (cartReady ? progressEntries(routeProgressStore.progress.completedKeys) : undefined),
             write: (entries) => {
-                navigationStore.syncProgress(new Set(entries.keys()), navigationStore.progress.currentIndex);
+                routeProgressStore.syncProgress(new Set(entries.keys()), routeProgressStore.progress.currentIndex);
                 refreshCartViews(app);
             },
         },
@@ -277,7 +278,7 @@ export function createSyncStores(deps: SyncStoresDeps): SyncStores {
                 const synced = syncedRoute();
                 if (current && synced && !applyingRoute) { current.queue(routeOps(synced)); }
             });
-            navigationStore.onProgressChange(changed('progress'));
+            routeProgressStore.onProgressChange(changed('progress'));
             onFlipAlertChange(changed('prefs'));
             myPositionStore.onChange(changed('prefs'));
             document.querySelector(SELECTORS.PLAYER_NAME_INPUT)?.addEventListener('input', changed('prefs'));
