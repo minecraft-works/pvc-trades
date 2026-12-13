@@ -7,9 +7,16 @@
  * @module telemetry/session
  */
 
-import { RUM } from '../constants/thresholds.js';
 import { shouldCollect } from './consent.js';
 import type { ErrorBuffer } from './error-buffer.js';
+
+/** Sampling of the anonymous performance reports (ADR-028) */
+const SESSION = {
+    /** Share of page views that report Core Web Vitals (errors are reported on every consenting view) */
+    VITALS_SAMPLE_RATE: 0.25,
+    /** Wait after the first data load before the reporter loads, so it does not compete with rendering */
+    IDLE_DELAY_MS: 2000,
+} as const;
 
 /** What the session needs from the app */
 export interface SessionOptions {
@@ -31,7 +38,7 @@ export function startSession(options: SessionOptions): void {
         doNotTrack: navigator.doNotTrack === '1',
         globalPrivacyControl: Reflect.get(navigator, 'globalPrivacyControl') === true,
         random: Math.random(),
-        sampleRate: RUM.VITALS_SAMPLE_RATE,
+        sampleRate: SESSION.VITALS_SAMPLE_RATE,
     });
     if (!consent.errors) {
         buffer.errors.length = 0;
@@ -43,7 +50,7 @@ export function startSession(options: SessionOptions): void {
     // An error is worth reporting even on a view that is not sampled for vitals
     if (consent.vitals || buffer.errors.length > 0) {
         // Not while the app is busy with its first render
-        setTimeout(startReporter, RUM.IDLE_DELAY_MS);
+        setTimeout(startReporter, SESSION.IDLE_DELAY_MS);
     } else {
         buffer.onError = () => {
             buffer.onError = undefined;
