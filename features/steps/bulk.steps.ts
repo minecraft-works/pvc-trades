@@ -325,3 +325,68 @@ Then('the cart holds the trade {string} {int} time(s)', async ({ page }, descrip
 Then('the bulk buy dialog should be closed', async ({ page }) => {
     await expect(page.locator(DIALOG)).toBeHidden();
 });
+
+Then('the plan says {string}', async ({ page }, text: string) => {
+    await expect(dialog(page).locator('.bulk-plan .bulk-empty')).toHaveText(text);
+});
+
+Then('the bulk dialog cannot add anything to the cart', async ({ page }) => {
+    await expect(dialog(page).locator('.bulk-count')).toHaveCount(0);
+    await expect(dialog(page).getByRole('button', { name: 'Add to cart' })).toBeDisabled();
+});
+
+const amountField = (page: Page): Locator => dialog(page).getByRole('textbox', { name: 'Amount' });
+
+Then('the bulk amount reads {int} and cannot go higher', async ({ page }, amount: number) => {
+    await expect(amountField(page)).toHaveValue(String(amount));
+    await expect(dialog(page).getByRole('button', { name: 'More', exact: true })).toBeDisabled();
+});
+
+Then('the plan does not sell to {string}', async ({ page }, shopName: string) => {
+    const rows = dialog(page).getByRole('list', { name: 'Shops to sell to' }).getByRole('listitem');
+    await expect(rows.first()).toBeVisible();
+    await expect(rows.filter({ has: page.locator('.bulk-line-name', { hasText: shopName }) })).toHaveCount(0);
+});
+
+Then(/^the bulk amount field (has|does not have) the focus$/u, async ({ page }, has: unknown) => {
+    await (has === 'has' ? expect(amountField(page)).toBeFocused() : expect(amountField(page)).not.toBeFocused());
+});
+
+When('I clear the bulk amount', async ({ page }) => {
+    await amountField(page).clear();
+});
+
+When('I press Tab to leave the bulk amount', async ({ page }) => {
+    await amountField(page).focus();
+    await page.keyboard.press('Tab');
+    await expect(amountField(page)).not.toBeFocused();
+});
+
+When('I press Space on {string} in the bulk dialog', async ({ page }, label: string) => {
+    const button = dialog(page).getByRole('button', { name: label, exact: true });
+    await button.focus();
+    await page.keyboard.press('Space');
+});
+
+Then('the bulk amount buttons are at least {int} pixels tall', async ({ page }, pixels: number) => {
+    const stepper = dialog(page).getByRole('group', { name: 'Amount' });
+    for (const control of [stepper.getByRole('button', { name: 'Fewer' }), amountField(page), stepper.getByRole('button', { name: 'More' })]) {
+        const box = await control.boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(pixels);
+    }
+});
+
+When('I tap the bulk amount\'s {string} button {int} time(s)', async ({ page }, label: string, times: number) => {
+    const button = dialog(page).getByRole('button', { name: label, exact: true });
+    for (let tap = 0; tap < times; tap++) {
+        const before = await amountField(page).inputValue();
+        await button.tap();
+        await expect(amountField(page)).not.toHaveValue(before);
+    }
+});
+
+When('I try to open {string} from the {word} field', async ({ page }, action: string, field: string) => {
+    const button = bulkButton(page, field);
+    await expect(button).toHaveAccessibleName(new RegExp(`^${action.split(' ', 1)[0] ?? ''} a bulk amount of `));
+    await button.click();
+});
