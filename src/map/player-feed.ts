@@ -90,131 +90,189 @@ function parsePlayers(data: unknown): Player[] | undefined {
 }
 
 /**
- * Create a player feed.
- * @param options - Stream URL, polling fallback, document and EventSource factory
- * @returns Feed, idle until the first subscriber
+ * Send the latest list, with the positions the game mod reports over it, to every listener
+ * @param listeners - Subscribers
+ * @param latest - The map server's latest list, if any
  */
-export function createPlayerFeed(options: PlayerFeedOptions): PlayerFeed {
-    const { createEventSource } = options;
-    const visibility = options.document ?? document;
-    const listeners = new Set<PlayerListener>();
-    /** The latest list from the map server (positions the game mod reports go over it when delivered) */
-    let latest: Player[] | undefined;
-    let stopReported: (() => void) | undefined;
-    let stream: EventSourceLike | undefined;
-    let poller: VisibilityPoller | undefined;
+function deliverPlayers(listeners: ReadonlySet<PlayerListener>, latest: Player[] | undefined): void {
+    if (!latest && !hasReportedPositions()) { return; }
+    const players = withReportedPositions(latest ?? []);
+    for (const listener of listeners) {
+        try {
+            listener(players);
+        } catch (error) {
+            console.warn('Player feed listener failed:', error);
+        }
+    }
+}
+
+/** What an open stream tells the feed */
+interface PlayerStreamHandlers {
+    /** An event arrived: the stream works */
+    readonly onAlive: () => void;
+    readonly onPlayers: (players: Player[]) => void;
+    /** It failed: blocked, buffered, dead or refused */
+    readonly onFail: () => void;
+}
+
+/**
+ * Listen to an opened stream, with a watchdog that reports it failed when no
+ * event comes in time
+ * @param source - The opened stream
+ * @param handlers - What to tell the feed
+ * @returns Closes the stream; its handlers are not called after that
+ */
+function watchPlayerStream(source: EventSourceLike, handlers: PlayerStreamHandlers): () => void {
+    let open = true;
     let watchdog: ReturnType<typeof setTimeout> | undefined;
+    const arm = (ms: number): void => {
+        clearTimeout(watchdog);
+        watchdog = setTimeout(handlers.onFail, ms);
+    };
+    const onEvent = (event: Event): void => {
+        if (!open) { return; }
+        arm(PLAYER_STREAM.STALE_MS);
+        handlers.onAlive();
+        if (event.type !== 'players' || !(event instanceof MessageEvent)) { return; }
+        const players = parsePlayers(event.data);
+        if (players) { handlers.onPlayers(players); }
+    };
+    source.addEventListener('players', onEvent);
+    source.addEventListener('ping', onEvent);
+    source.addEventListener('error', () => {
+        // While CONNECTING the browser reconnects by itself (the Worker ends each stream after 30 s);
+        // CLOSED means the server refused the stream
+        if (open && source.readyState === EVENT_SOURCE_CLOSED) { handlers.onFail(); }
+    });
+    arm(PLAYER_STREAM.FIRST_EVENT_MS);
+    return () => {
+        open = false;
+        clearTimeout(watchdog);
+        source.close();
+    };
+}
+
+/**
+ * Poll the JSON endpoint now and then every interval while the page is visible
+ * @param options - The feed's options
+ * @param visibility - Document whose visibility pauses polling
+ * @param emit - Receives each list, unless polling stopped while it was fetched
+ * @returns The poller, started
+ */
+function pollPlayers(options: PlayerFeedOptions, visibility: VisibilitySource, emit: (players: Player[]) => void): VisibilityPoller {
+    const poller = createVisibilityPoller({
+        document: visibility,
+        intervalMs: options.pollIntervalMs,
+        ...(options.pollTimeoutMs !== undefined && { timeoutMs: options.pollTimeoutMs }),
+        run: async signal => {
+            const players = await options.fetchPlayers(signal);
+            // Stopped (stream back, page hidden, unsubscribed) while the request was in flight
+            if (!signal.aborted) { emit(players); }
+        },
+    });
+    void poller.pollNow();
+    poller.start();
+    return poller;
+}
+
+/** How the feed gets player lists: the stream, with polling as its fallback */
+interface PlayerTransport {
+    /** Open the stream, or poll while the stream recently failed */
+    connect: () => void;
+    /** Close the stream and stop polling and retrying */
+    disconnect: () => void;
+    mode: () => PlayerFeedMode;
+}
+
+/**
+ * Create the stream and its polling fallback
+ * @param options - The feed's options
+ * @param visibility - Document whose visibility pauses polling
+ * @param emit - Receives every list
+ * @returns Transport, idle until connected
+ */
+function createPlayerTransport(options: PlayerFeedOptions, visibility: VisibilitySource, emit: (players: Player[]) => void): PlayerTransport {
+    const { createEventSource } = options;
+    let closeStream: (() => void) | undefined;
+    let poller: VisibilityPoller | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     /** The stream failed: poll instead until this time (ms since the epoch) */
     let pollUntil = 0;
 
-    function deliver(): void {
-        if (!latest && !hasReportedPositions()) { return; }
-        const players = withReportedPositions(latest ?? []);
-        for (const listener of listeners) {
-            try {
-                listener(players);
-            } catch (error) {
-                console.warn('Player feed listener failed:', error);
-            }
-        }
-    }
-
-    function emit(players: Player[]): void {
-        latest = players;
-        deliver();
-    }
-
-    function startPolling(): void {
-        if (poller) { return; }
-        poller = createVisibilityPoller({
-            document: visibility,
-            intervalMs: options.pollIntervalMs,
-            ...(options.pollTimeoutMs !== undefined && { timeoutMs: options.pollTimeoutMs }),
-            run: async signal => {
-                const players = await options.fetchPlayers(signal);
-                // Stopped (stream back, page hidden, unsubscribed) while the request was in flight
-                if (!signal.aborted) { emit(players); }
-            },
-        });
-        void poller.pollNow();
-        poller.start();
-    }
-
-    function stopPolling(): void {
+    const startPolling = (): void => { poller ??= pollPlayers(options, visibility, emit); };
+    const stopPolling = (): void => {
         poller?.stop();
         poller = undefined;
-    }
-
-    function closeStream(): void {
-        clearTimeout(watchdog);
-        watchdog = undefined;
-        stream?.close();
-        stream = undefined;
-    }
-
-    function retryStreamIn(ms: number): void {
+    };
+    const close = (): void => {
+        closeStream?.();
+        closeStream = undefined;
+    };
+    const retryStreamIn = (ms: number): void => {
         clearTimeout(retry);
         retry = setTimeout(() => {
             retry = undefined;
             openStream();
         }, ms);
-    }
-
-    function fallBack(): void {
-        closeStream();
+    };
+    const fallBack = (): void => {
+        close();
         pollUntil = Date.now() + PLAYER_STREAM.RETRY_MS;
         startPolling();
         retryStreamIn(PLAYER_STREAM.RETRY_MS);
-    }
-
-    function armWatchdog(ms: number): void {
-        clearTimeout(watchdog);
-        watchdog = setTimeout(fallBack, ms);
-    }
-
+    };
     function openStream(): void {
         if (!createEventSource) {
             startPolling();
             return;
         }
-        closeStream();
-        const opened = createEventSource(options.streamUrl);
-        stream = opened;
-        const onEvent = (event: Event): void => {
-            if (stream !== opened) { return; }
-            armWatchdog(PLAYER_STREAM.STALE_MS);
-            // The stream works: polling (a fallback still running) is not needed
-            stopPolling();
-            if (event.type !== 'players' || !(event instanceof MessageEvent)) { return; }
-            const players = parsePlayers(event.data);
-            if (players) { emit(players); }
-        };
-        opened.addEventListener('players', onEvent);
-        opened.addEventListener('ping', onEvent);
-        opened.addEventListener('error', () => {
-            // While CONNECTING the browser reconnects by itself (the Worker ends each stream after 30 s);
-            // CLOSED means the server refused the stream
-            if (stream === opened && opened.readyState === EVENT_SOURCE_CLOSED) { fallBack(); }
-        });
-        armWatchdog(PLAYER_STREAM.FIRST_EVENT_MS);
+        close();
+        // The stream works: polling (a fallback still running) is not needed
+        closeStream = watchPlayerStream(createEventSource(options.streamUrl), { onAlive: stopPolling, onPlayers: emit, onFail: fallBack });
     }
 
-    function connect(): void {
-        const wait = pollUntil - Date.now();
-        if (wait > 0 && createEventSource) {
-            startPolling();
-            retryStreamIn(wait);
-        } else {
-            openStream();
-        }
-    }
+    return {
+        connect() {
+            const wait = pollUntil - Date.now();
+            if (wait > 0 && createEventSource) {
+                startPolling();
+                retryStreamIn(wait);
+            } else {
+                openStream();
+            }
+        },
+        disconnect() {
+            close();
+            stopPolling();
+            clearTimeout(retry);
+            retry = undefined;
+        },
+        mode() {
+            if (poller) { return 'poll'; }
+            return closeStream ? 'stream' : 'idle';
+        },
+    };
+}
+
+/**
+ * Create a player feed.
+ * @param options - Stream URL, polling fallback, document and EventSource factory
+ * @returns Feed, idle until the first subscriber
+ */
+export function createPlayerFeed(options: PlayerFeedOptions): PlayerFeed {
+    const visibility = options.document ?? document;
+    const listeners = new Set<PlayerListener>();
+    /** The latest list from the map server (positions the game mod reports go over it when delivered) */
+    let latest: Player[] | undefined;
+    let stopReported: (() => void) | undefined;
+    const deliver = (): void => { deliverPlayers(listeners, latest); };
+    const transport = createPlayerTransport(options, visibility, (players) => {
+        latest = players;
+        deliver();
+    });
 
     function disconnect(): void {
-        closeStream();
-        stopPolling();
-        clearTimeout(retry);
-        retry = undefined;
+        transport.disconnect();
         // Positions from before a pause are stale
         latest = undefined;
     }
@@ -222,8 +280,8 @@ export function createPlayerFeed(options: PlayerFeedOptions): PlayerFeed {
     function onVisibilityChange(): void {
         if (visibility.visibilityState === 'hidden') {
             disconnect();
-        } else if (!stream && !poller) {
-            connect();
+        } else if (transport.mode() === 'idle') {
+            transport.connect();
         }
     }
 
@@ -233,7 +291,7 @@ export function createPlayerFeed(options: PlayerFeedOptions): PlayerFeed {
             if (listeners.size === 1) {
                 visibility.addEventListener('visibilitychange', onVisibilityChange);
                 stopReported = onReportedPosition(deliver);
-                if (visibility.visibilityState !== 'hidden') { connect(); }
+                if (visibility.visibilityState !== 'hidden') { transport.connect(); }
             } else if (latest) {
                 listener(withReportedPositions(latest));
             }
@@ -245,10 +303,7 @@ export function createPlayerFeed(options: PlayerFeedOptions): PlayerFeed {
                 disconnect();
             };
         },
-        mode() {
-            if (poller) { return 'poll'; }
-            return stream ? 'stream' : 'idle';
-        },
+        mode: () => transport.mode(),
     };
 }
 
