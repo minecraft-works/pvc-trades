@@ -16,7 +16,10 @@
  * - In a submenu, typing narrows its list (text already in the field is kept
  *   and put back on leaving); Backspace or ← with nothing typed goes back.
  *
- * This module decides what the list shows as the field is used. The open
+ * This module decides what the list shows as the field is used. It is its
+ * own chunk (ADR-021): the search fields reach it through
+ * lazy-autocomplete.ts, which keeps the keys of a closed menu and the
+ * latest opening until it is in. The open
  * list (state, highlight, touch browsing) is menu-view.ts, what a pick does
  * menu-accept.ts, the keys menu-keys.ts, the listbox element menu-listbox.ts,
  * the rows are rendered by menu-list.ts (its own chunk, ADR-021: nothing is
@@ -53,6 +56,8 @@ export interface Autocomplete {
     openMenu: (submenuId?: string) => void;
     /** Re-render an open list, e.g. after the scope changed elsewhere */
     refresh: () => void;
+    /** Show what the field's text calls for, as typing in it does */
+    update: () => void;
 }
 
 /**
@@ -172,5 +177,5 @@ export function createAutocomplete(
         if (state.mode.kind === 'closed') { openRoot(); }
     });
 
-    return { handleKeydown, close, openMenu, refresh };
+    return { handleKeydown, close, openMenu, refresh, update };
 }
