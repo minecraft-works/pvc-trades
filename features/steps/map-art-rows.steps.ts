@@ -2,7 +2,7 @@
  * Step definitions for map art on the trade rows (ADR-049): the map art shop,
  * the pictures players sent of its items, and the rows' picture icons
  */
-import { expect } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 
 import { mockShopData, openApp } from '../../tests/helpers/app';
 import { mockConfigRoute } from '../../tests/helpers/test-config';
@@ -131,4 +131,57 @@ Then('no row has a picture icon', async ({ page }) => {
 
 Then('the viewer says its picture could not be loaded', async ({ page }) => {
     await expect(page.locator(`${VIEWER} canvas.map-art-viewer-picture`)).toHaveClass(/\bmap-art-failed\b/u);
+});
+
+/** Most Tab presses through a row's buttons before giving up */
+const ROW_TABS = 12;
+
+/**
+ * Whether the focus is on a row's picture icon, and whether it is still in the row
+ * @param target - The row
+ * @returns Where the focus is
+ */
+function focusIn(target: Locator): Promise<{ readonly icon: boolean; readonly inRow: boolean }> {
+    return target.evaluate((element: Element) => ({
+        icon: document.activeElement?.classList.contains('map-art-icon') ?? false,
+        inRow: element.contains(document.activeElement),
+    }));
+}
+
+When('I tab from the row of {string} to its picture icon', async ({ page }, name: string) => {
+    const target = row(page, name);
+    await expect(target.locator('.map-art-icon')).toBeEnabled();
+    await target.focus();
+    for (let presses = 0; presses < ROW_TABS; presses++) {
+        const where = await focusIn(target);
+        if (where.icon) { break; }
+        await page.keyboard.press('Tab');
+    }
+    await expect(target.locator('.map-art-icon')).toBeFocused();
+});
+
+Then('the picture icon of {string} has the focus', async ({ page }, name: string) => {
+    await expect(row(page, name).locator('.map-art-icon')).toBeFocused();
+});
+
+Then('the picture icon of {string} is named {string}', async ({ page }, name: string, label: string) => {
+    const button = row(page, name).locator('.map-art-icon');
+    await expect(button).toHaveAccessibleName(label);
+    await expect(button).toHaveAttribute('title', label);
+});
+
+Then('Tab goes through the row of {string} without stopping on its picture icon', async ({ page }, name: string) => {
+    const target = row(page, name);
+    await target.focus();
+    let stops = 0;
+    for (let presses = 0; presses < ROW_TABS; presses++) {
+        await page.keyboard.press('Tab');
+        const where = await focusIn(target);
+        expect(where.icon, 'the greyed icon took the focus').toBe(false);
+        if (!where.inRow) { break; }
+        stops++;
+    }
+    // It went through the row's other buttons (the star, + Cart) and out of it
+    expect(stops).toBeGreaterThan(0);
+    expect(stops).toBeLessThan(ROW_TABS);
 });
