@@ -53,6 +53,7 @@ Feature: Leave out terms, categories, shops and owners
     When I right-click the "Wheat" trade
     And I choose "Hide this shop" from the context menu
     And I search for "wheat" in the want field
+    And the want field's suggestions should be open
     And I press "Escape"
     Then no trades are found, with the hint "1 matching trade in shops you hid"
     When I choose "Hidden shops" in the hint
