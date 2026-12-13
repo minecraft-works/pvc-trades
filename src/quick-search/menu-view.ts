@@ -56,6 +56,92 @@ export interface MenuView {
 
 let instanceCount = 0;
 
+/** An opening that waits for the list's code */
+interface OpenGate {
+    /**
+     * Whether the list can open now. Until its code is in the list stays
+     * closed, so the keys act as for a closed list; the latest opening asked
+     * for runs once the code is in, if the field still has the focus and
+     * nothing closed the list meanwhile. A failed load is told in a toast and
+     * tried again at the next opening.
+     * @param replay - The opening to run later
+     * @returns True to open now
+     */
+    readonly canOpen: (replay: () => void) => boolean;
+    /** Drop an opening still waiting for the list's code */
+    readonly cancel: () => void;
+}
+
+/**
+ * Create the wait for the list's code of one field
+ * @param input - Search field
+ * @param isReady - Whether the list's code is in
+ * @returns The gate
+ */
+function createOpenGate(input: HTMLInputElement, isReady: () => boolean): OpenGate {
+    // An opening that waits for the list's code, and whether that load is under way
+    let pendingOpen: (() => void) | undefined;
+    let waitingForList = false;
+    return {
+        canOpen: (replay) => {
+            if (isReady()) { return true; }
+            pendingOpen = replay;
+            if (waitingForList) { return false; }
+            waitingForList = true;
+            loadMenuList().then(() => {
+                waitingForList = false;
+                const next = pendingOpen;
+                pendingOpen = undefined;
+                if (next && document.activeElement === input) { next(); }
+            }).catch((error: unknown) => {
+                waitingForList = false;
+                pendingOpen = undefined;
+                toastLoadFailure('the search menu')(error);
+            });
+            return false;
+        },
+        cancel: () => { pendingOpen = undefined; },
+    };
+}
+
+/**
+ * Mark the highlighted option and keep it in view
+ * @param input - Search field (the combobox)
+ * @param options - The option element of each suggestion (undefined for headings)
+ * @param highlighted - Index of the highlighted suggestion, -1 for none
+ */
+function renderHighlight(input: HTMLInputElement, options: readonly (HTMLLIElement | undefined)[], highlighted: number): void {
+    for (const [index, option] of options.entries()) {
+        option?.setAttribute('aria-selected', String(index === highlighted));
+    }
+    const active = options[highlighted];
+    if (active) {
+        input.setAttribute('aria-activedescendant', active.id);
+        active.scrollIntoView({ block: 'nearest' });
+    } else {
+        input.removeAttribute('aria-activedescendant');
+    }
+}
+
+/**
+ * Show the list's layout and whether it is open
+ * @param list - The listbox element
+ * @param input - Search field (the combobox)
+ * @param state - What the list shows
+ * @param rootLayout - The layout of the field's menu
+ * @returns Whether the list is open
+ */
+function renderListLayout(list: HTMLUListElement, input: HTMLInputElement, state: MenuState, rootLayout: FieldMenu['rootLayout']): boolean {
+    const isOpen = state.suggestions.length > 0;
+    const { isMenu, isGrid } = getListLayout(state.mode, state.suggestions, rootLayout);
+    list.classList.toggle('hidden', !isOpen);
+    list.classList.toggle('search-suggestions--menu', isMenu);
+    list.classList.toggle('search-suggestions--grid', isGrid);
+    list.setAttribute('aria-label', isMenu ? 'Search options' : 'Item suggestions');
+    input.setAttribute('aria-expanded', String(isOpen));
+    return isOpen;
+}
+
 /**
  * Create the list of a search field
  * @param input - Search field (its parent must be positioned)
@@ -75,9 +161,7 @@ export function createMenuView(input: HTMLInputElement, menu: FieldMenu, onPick:
 
     const idPrefix = `${list.id}-${instanceCount}`;
     let renderer: MenuList.MenuListRenderer | undefined;
-    // An opening that waits for the list's code, and whether that load is under way
-    let pendingOpen: (() => void) | undefined;
-    let waitingForList = false;
+    const gate = createOpenGate(input, () => getRenderer() !== undefined);
     // Not needed for the first render, but ready long before the first list
     loadMenuList().catch(() => { /* tried again when a list opens */ });
 
@@ -88,7 +172,7 @@ export function createMenuView(input: HTMLInputElement, menu: FieldMenu, onPick:
         // menu (or the submenu it opened) it would look like a second kind of "selected"
         if (state.mode.kind !== 'closed') {
             state.highlighted = -1;
-            renderHighlight();
+            renderHighlight(input, optionElements, state.highlighted);
         }
     }
 
@@ -101,65 +185,17 @@ export function createMenuView(input: HTMLInputElement, menu: FieldMenu, onPick:
         return renderer;
     }
 
-    /**
-     * Whether the list can open now. Until its code is in the list stays
-     * closed, so the keys act as for a closed list; the latest opening asked
-     * for runs once the code is in, if the field still has the focus and
-     * nothing closed the list meanwhile. A failed load is told in a toast and
-     * tried again at the next opening.
-     * @param replay - The opening to run later
-     * @returns True to open now
-     */
-    function canOpen(replay: () => void): boolean {
-        if (getRenderer()) { return true; }
-        pendingOpen = replay;
-        if (waitingForList) { return false; }
-        waitingForList = true;
-        loadMenuList().then(() => {
-            waitingForList = false;
-            const next = pendingOpen;
-            pendingOpen = undefined;
-            if (next && document.activeElement === input) { next(); }
-        }).catch((error: unknown) => {
-            waitingForList = false;
-            pendingOpen = undefined;
-            toastLoadFailure('the search menu')(error);
-        });
-        return false;
-    }
-
-    function renderHighlight(): void {
-        for (const [index, option] of optionElements.entries()) {
-            option?.setAttribute('aria-selected', String(index === state.highlighted));
-        }
-        const active = optionElements[state.highlighted];
-        if (active) {
-            input.setAttribute('aria-activedescendant', active.id);
-            active.scrollIntoView({ block: 'nearest' });
-        } else {
-            input.removeAttribute('aria-activedescendant');
-        }
-    }
-
     function renderList(): void {
         const rows = getRenderer();
         if (!rows) { return; }
-        const { suggestions } = state;
-        optionElements = rows.render(suggestions);
-        const isOpen = suggestions.length > 0;
-        const { isMenu, isGrid } = getListLayout(state.mode, suggestions, menu.rootLayout);
-        list.classList.toggle('hidden', !isOpen);
-        list.classList.toggle('search-suggestions--menu', isMenu);
-        list.classList.toggle('search-suggestions--grid', isGrid);
-        list.setAttribute('aria-label', isMenu ? 'Search options' : 'Item suggestions');
-        input.setAttribute('aria-expanded', String(isOpen));
-        if (isOpen) {
+        optionElements = rows.render(state.suggestions);
+        if (renderListLayout(list, input, state, menu.rootLayout)) {
             showBackdrop(dismiss);
             fitAboveKeyboard(list);
         } else {
             hideBackdrop(dismiss);
         }
-        renderHighlight();
+        renderHighlight(input, optionElements, state.highlighted);
     }
 
     /** Close the list and leave the field (also hides a phone's keyboard) */
@@ -177,12 +213,12 @@ export function createMenuView(input: HTMLInputElement, menu: FieldMenu, onPick:
 
     function close(): void {
         browsing = false;
-        pendingOpen = undefined;
+        gate.cancel();
         show(CLOSED, []);
     }
 
     function open(replay: () => void, next: Mode, getEntries: () => readonly Suggestion[], highlight = -1): void {
-        if (!canOpen(replay)) { return; }
+        if (!gate.canOpen(replay)) { return; }
         // About to open (not redraw): the menu may settle what it shows while open
         if (state.mode.kind === 'closed') { menu.onOpen?.(); }
         show(next, getEntries(), highlight);
@@ -190,7 +226,7 @@ export function createMenuView(input: HTMLInputElement, menu: FieldMenu, onPick:
 
     function moveHighlight(step: 1 | -1): void {
         state.highlighted = stepHighlight(state.suggestions, state.highlighted, step);
-        renderHighlight();
+        renderHighlight(input, optionElements, state.highlighted);
     }
 
     input.addEventListener('blur', () => {
@@ -205,5 +241,5 @@ export function createMenuView(input: HTMLInputElement, menu: FieldMenu, onPick:
         input.blur();
     });
 
-    return { state, open, show, close, moveHighlight, cancelPendingOpen: () => { pendingOpen = undefined; } };
+    return { state, open, show, close, moveHighlight, cancelPendingOpen: gate.cancel };
 }

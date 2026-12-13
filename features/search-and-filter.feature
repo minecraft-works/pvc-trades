@@ -108,6 +108,7 @@ Feature: Search and Filter
   @search @keyboard
   Scenario: Escape closes the suggestions, then clears the want field
     Given I search for "emerald" in the want field
+    And the want field's suggestions should be open
     When I press "Escape"
     Then the want field should contain "emerald"
     When I press "Escape"
@@ -119,6 +120,7 @@ Feature: Search and Filter
   @search @keyboard
   Scenario: Escape closes the suggestions, then clears the give field
     Given I search for "diamond" in the give field
+    And the give field's suggestions should be open
     When I press "Escape"
     Then the give field should contain "diamond"
     When I press "Escape"

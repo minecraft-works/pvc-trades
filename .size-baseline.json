@@ -1,44 +1,11 @@
 {
   "files": {},
   "functions": {
-    "src/app/quick-search-setup.ts": {
-      "createQuickSearch": 205
-    },
     "src/data-loader/data-loader.ts": {
       "createDataLoaderHandler": 174
     },
     "src/data-loader/shop-processor.ts": {
       "createShopProcessor": 91
-    },
-    "src/favorites/favorites-list-input.ts": {
-      "createFavoritesListInput": 90
-    },
-    "src/quick-search/autocomplete.ts": {
-      "createAutocomplete": 94
-    },
-    "src/quick-search/field-menu.ts": {
-      "createFieldMenu": 77
-    },
-    "src/quick-search/menu-accept.ts": {
-      "createMenuAccept": 85
-    },
-    "src/quick-search/menu-keys.ts": {
-      "createMenuKeyHandler": 126
-    },
-    "src/quick-search/menu-view.ts": {
-      "createMenuView": 107
-    },
-    "src/quick-search/scope-pills.ts": {
-      "createScopePills": 119
-    },
-    "src/rendering/trade-renderer.ts": {
-      "createTradeRendererHandler": 141
-    },
-    "src/rendering/virtual-list-focus.ts": {
-      "manageRowFocus": 86
-    },
-    "src/rendering/virtual-list.ts": {
-      "createVirtualList": 86
     },
     "src/sync/sync-client.ts": {
       "createSyncClient": 104

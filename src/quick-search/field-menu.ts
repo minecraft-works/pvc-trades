@@ -80,29 +80,37 @@ export function lensCheck(side: SearchSide): (trade: Trade, id: LensId) => boole
 }
 
 /**
+ * A category's row in a field's menu
+ * @param side - Buying or Paying
+ * @param deps - Host callbacks
+ * @param lens - The category
+ * @param count - Results picking it would show
+ * @returns The row; picking it sets the field's category, or drops it when it is the current one
+ */
+function lensAction(side: SearchSide, deps: FieldMenuDeps, lens: Lens, count: number): MenuEntry {
+    const current = getScopeLens(deps.getScope(), side) === lens.id;
+    const action: ActionSuggestion = {
+        current,
+        label: lens.label,
+        detail: count.toLocaleString(),
+        spokenDetail: plural(count, 'trade'),
+        actionLabel: side === 'buy' ? 'Only buy items in this category' : 'Only pay with items in this category',
+        tone: 'what',
+        empty: count === 0,
+        // Like the filters: picking a category keeps the menu and the search, so a filter can be ticked next
+        keepOpen: true,
+        accept: () => { deps.setLens(side, current ? undefined : lens.id); },
+    };
+    return { kind: 'action', action };
+}
+
+/**
  * Build the menu of one search field.
  * @param side - Buying or Paying
  * @param deps - Host callbacks
  * @returns Field menu for the field's autocomplete
  */
 export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMenu {
-    function lensAction(lens: Lens, count: number): MenuEntry {
-        const current = getScopeLens(deps.getScope(), side) === lens.id;
-        const action: ActionSuggestion = {
-            current,
-            label: lens.label,
-            detail: count.toLocaleString(),
-            spokenDetail: plural(count, 'trade'),
-            actionLabel: side === 'buy' ? 'Only buy items in this category' : 'Only pay with items in this category',
-            tone: 'what',
-            empty: count === 0,
-            // Like the filters: picking a category keeps the menu and the search, so a filter can be ticked next
-            keepOpen: true,
-            accept: () => { deps.setLens(side, current ? undefined : lens.id); },
-        };
-        return { kind: 'action', action };
-    }
-
     /**
      * Count what each category would show with the current search
      * @returns The category rows of some lenses, with those counts
@@ -119,7 +127,7 @@ export function createFieldMenu(side: SearchSide, deps: FieldMenuDeps): FieldMen
                 return lens !== undefined && isCounted(trade, lens);
             },
         });
-        return lenses => lenses.map(lens => lensAction(lens, counts.get(lens.id) ?? 0));
+        return lenses => lenses.map(lens => lensAction(side, deps, lens, counts.get(lens.id) ?? 0));
     }
 
     const biomeMenu = createBiomeMenu({
