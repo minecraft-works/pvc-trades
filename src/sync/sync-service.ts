@@ -18,7 +18,7 @@ import { clearReportedPositions, reportPosition } from '../map/player-presence.j
 import { showToast } from '../rendering/toast.js';
 import { cartStore, favoritesStore, getConfig } from '../stores/index.js';
 import { claimPairingCode, createAccount, createPairingCode, deleteAccount, listDevices, removeDevice, SyncApiError } from './sync-api.js';
-import { createSyncClient, type SyncClient } from './sync-client.js';
+import { createSyncClient, type SyncClient, type SyncClientOptions } from './sync-client.js';
 import { createSyncConnection, type SyncConnection, type SyncConnectionStatus } from './sync-connection.js';
 import { parseSnapshot, SyncEngine } from './sync-engine.js';
 import { createSyncStores, type SyncStores, type UnresolvedCartEntry } from './sync-stores.js';
@@ -118,174 +118,258 @@ interface Active {
 }
 
 /**
- * Create the page's sync service, resuming sync when this device is paired
- * @param app - The app's handlers
- * @returns Service
+ * Store a new device's credentials and a fresh engine
+ * @param credentials - The device's token and id
+ * @param mode - `create`: this device's data starts the account; `join`: the account's data replaces it
+ * @returns The engine
  */
-function createSyncService(app: App): SyncService {
-    const listeners = new Set<() => void>();
-    let state: SyncState = 'off';
-    let active: Active | undefined;
-    let stores: SyncStores | undefined;
-    let refusedShown = false;
+function freshEngine(credentials: DeviceCredentials, mode: 'create' | 'join'): SyncEngine {
+    write(STORAGE_KEYS.SYNC_DEVICE, credentials);
+    const engine = SyncEngine.start(mode);
+    write(STORAGE_KEYS.SYNC_STATE, engine.snapshot());
+    return engine;
+}
 
-    function notify(): void {
-        for (const listener of listeners) { listener(); }
+/**
+ * Tell the user once per page that the server refused changes
+ * @returns The client's `onRefused`
+ */
+function refusalToast(): (code: string) => void {
+    let shown = false;
+    return (code) => {
+        if (shown) { return; }
+        shown = true;
+        const message = code === 'limit'
+            ? 'Some changes were not synced: a cart holds 60 trades, a watchlist or the hidden shops 500'
+            : 'Some changes could not be synced';
+        showToast({ message, tone: 'alert' });
+    };
+}
+
+/** What starting sync needs from the service */
+interface StartContext {
+    readonly app: App;
+    readonly syncUrl: () => string;
+    readonly stores: () => Promise<SyncStores>;
+    /** The running sync, if any (one that was stopped or replaced is no longer it) */
+    readonly current: () => Active | undefined;
+    /** Make this the running sync */
+    readonly activate: (active: Active) => void;
+    readonly onStatus: (status: SyncConnectionStatus) => void;
+    readonly onChange: () => void;
+    readonly onRefused: (code: string) => void;
+    readonly onRevoked: () => void;
+}
+
+/**
+ * Show another device's position, as the game mod reports it
+ * @param presence - The position
+ */
+function showPresence(presence: Parameters<NonNullable<SyncClientOptions['onPresence']>>[0]): void {
+    const { player, x, y, z, world, yaw } = presence;
+    reportPosition({ player, x, y, z, world, yaw, at: Date.now() });
+    if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') { globalThis.__reportedPositions = (globalThis.__reportedPositions ?? 0) + 1; }
+}
+
+/**
+ * Start syncing with a device's credentials: the client over the stores, and its socket
+ * @param context - The service's state and callbacks
+ * @param credentials - The device's token and id
+ * @param engine - Its engine
+ */
+async function startSync(context: StartContext, credentials: DeviceCredentials, engine: SyncEngine): Promise<void> {
+    const parts = splitToken(credentials.token);
+    if (!parts) { throw new SyncApiError(0, 'invalid-token'); }
+    const ready = await context.stores();
+    // The route of the cart as the account holds it: not before this device shows that cart
+    const publishRoute = (): void => {
+        if (engine.isReconciled('cart')) { context.current()?.client.queue(ready.routeOps(engine.desired('route'))); }
+    };
+    const client = createSyncClient({
+        engine,
+        adapters: ready.adapters,
+        send: message => context.current()?.connection.send(message) ?? false,
+        save: (snapshot) => { write(STORAGE_KEYS.SYNC_STATE, snapshot); },
+        onRefused: context.onRefused,
+        onPresence: showPresence,
+        onChange: context.onChange,
+        onReceived: (collections) => {
+            if (collections.includes('route')) { ready.applyRoute(engine.desired('route')); }
+        },
+        onWelcome: publishRoute,
+    });
+    const connection = createSyncConnection({
+        baseUrl: context.syncUrl(),
+        accountId: parts.accountId,
+        token: credentials.token,
+        since: () => engine.revision,
+        onMessage: (message) => { client.receive(message); },
+        onStatus: context.onStatus,
+        onClosed: () => { client.disconnected(); },
+        onRevoked: context.onRevoked,
+    });
+    context.activate({ credentials, engine, client, connection, accountId: parts.accountId });
+    // A stored copy of the shop data may be old: carts are matched with the trades sold now
+    void context.app.dataLoader.whenFresh().then(() => {
+        if (context.current()?.client !== client) { return; }
+        ready.setCartReady();
+        client.apply('cart');
+        client.apply('progress');
+        publishRoute();
+    });
+}
+
+/** Device sync on this page: the running sync, its state and listeners */
+class PageSync implements SyncService {
+    readonly #app: App;
+    readonly #listeners = new Set<() => void>();
+    readonly #context: StartContext;
+    #state: SyncState = 'off';
+    #active: Active | undefined;
+    #stores: SyncStores | undefined;
+
+    /**
+     * Create the page's sync service
+     * @param app - The app's handlers
+     */
+    constructor(app: App) {
+        this.#app = app;
+        this.#context = {
+            app,
+            syncUrl: () => this.#syncUrl(),
+            stores: () => this.#getStores(),
+            current: () => this.#active,
+            activate: (started) => { this.#active = started; },
+            onStatus: (status) => {
+                this.#state = status;
+                this.#notify();
+            },
+            onChange: () => { this.#notify(); },
+            onRefused: refusalToast(),
+            onRevoked: () => {
+                forget();
+                this.#stop();
+                showToast({ message: 'Sync is off: this device was removed from your synced devices', tone: 'alert' });
+            },
+        };
     }
 
-    function syncUrl(): string {
+    /** Resume sync when this device is paired */
+    resume(): void {
+        const credentials = readCredentials();
+        if (credentials && getConfig().syncUrl !== undefined) {
+            this.#start(credentials, readEngine()).catch((error: unknown) => { console.warn('Sync could not start:', error); });
+        }
+    }
+
+    state(): SyncState {
+        return this.#state;
+    }
+
+    onChange(listener: () => void): () => void {
+        this.#listeners.add(listener);
+        return () => { this.#listeners.delete(listener); };
+    }
+
+    deviceId(): string | undefined {
+        return this.#active?.credentials.deviceId;
+    }
+
+    async turnOn(): Promise<void> {
+        const created = await createAccount(this.#syncUrl(), describeThisDevice());
+        await this.#start(created, freshEngine(created, 'create'));
+    }
+
+    async join(input: string): Promise<'joined' | 'invalid-code'> {
+        const code = normalizePairingCode(input);
+        if (code === undefined) { return 'invalid-code'; }
+        const joined = await claimPairingCode(this.#syncUrl(), code, describeThisDevice()).catch((error: unknown) => {
+            if (error instanceof SyncApiError && error.code === 'unknown-code') { return; }
+            throw error;
+        });
+        if (!joined) { return 'invalid-code'; }
+        this.#stop();
+        await this.#start(joined, freshEngine(joined, 'join'));
+        return 'joined';
+    }
+
+    leave(): void {
+        forget();
+        this.#stop();
+    }
+
+    async deleteAccount(): Promise<void> {
+        await deleteAccount(this.#syncUrl(), this.#token());
+        forget();
+        this.#stop();
+    }
+
+    createPairingCode(): Promise<{ code: string; expiresAt: number }> {
+        return createPairingCode(this.#syncUrl(), this.#token());
+    }
+
+    devices(): Promise<{ devices: SyncDevice[]; self: string }> {
+        return listDevices(this.#syncUrl(), this.#token());
+    }
+
+    async removeDevice(deviceId: string): Promise<void> {
+        await removeDevice(this.#syncUrl(), this.#token(), deviceId);
+        this.#notify();
+    }
+
+    unresolvedCart(): readonly UnresolvedCartEntry[] {
+        return this.#active && this.#stores ? this.#stores.unresolvedCart(this.#active.engine.desired('cart')) : [];
+    }
+
+    removeUnresolvedCart(): void {
+        if (!this.#active || !this.#stores) { return; }
+        this.#active.client.queue(this.#stores.unresolvedCart(this.#active.engine.desired('cart')).map(({ key }) => ({ c: 'cart', k: key })));
+    }
+
+    localCounts(): LocalCounts {
+        return { cart: cartStore.uniqueCount, watchlist: favoritesStore.getAll().length, hidden: getHiddenShops()?.getAll().length ?? 0 };
+    }
+
+    #notify(): void {
+        for (const listener of this.#listeners) { listener(); }
+    }
+
+    #syncUrl(): string {
         const url = getConfig().syncUrl;
         if (url === undefined) { throw new SyncApiError(0, 'not-configured'); }
         return url;
     }
 
-    async function getStores(): Promise<SyncStores> {
-        if (stores) { return stores; }
+    #token(): string {
+        if (!this.#active) { throw new SyncApiError(0, 'off'); }
+        return this.#active.credentials.token;
+    }
+
+    async #getStores(): Promise<SyncStores> {
+        if (this.#stores) { return this.#stores; }
         const hiddenShops = await loadHiddenShops();
-        const created = createSyncStores({ app, hiddenShops, queue: (ops) => { active?.client.queue(ops); } });
-        created.listen(() => active?.client, () => (active?.engine.isReconciled('cart') ? active.engine.desired('route') : undefined));
-        stores = created;
+        const created = createSyncStores({ hiddenShops, app: this.#app, queue: (ops) => { this.#active?.client.queue(ops); } });
+        created.listen(() => this.#active?.client, () => {
+            const active = this.#active;
+            return active?.engine.isReconciled('cart') ? active.engine.desired('route') : undefined;
+        });
+        this.#stores = created;
         return created;
     }
 
-    function stop(): void {
-        active?.connection.stop();
-        active = undefined;
-        state = 'off';
+    async #start(credentials: DeviceCredentials, engine: SyncEngine): Promise<void> {
+        await startSync(this.#context, credentials, engine);
+        this.#notify();
+    }
+
+    #stop(): void {
+        this.#active?.connection.stop();
+        this.#active = undefined;
+        this.#state = 'off';
         clearReportedPositions();
-        notify();
+        this.#notify();
     }
-
-    function onRefused(code: string): void {
-        if (refusedShown) { return; }
-        refusedShown = true;
-        const message = code === 'limit'
-            ? 'Some changes were not synced: a cart holds 60 trades, a watchlist or the hidden shops 500'
-            : 'Some changes could not be synced';
-        showToast({ message, tone: 'alert' });
-    }
-
-    async function start(credentials: DeviceCredentials, engine: SyncEngine): Promise<void> {
-        const parts = splitToken(credentials.token);
-        if (!parts) { throw new SyncApiError(0, 'invalid-token'); }
-        const ready = await getStores();
-        // The route of the cart as the account holds it: not before this device shows that cart
-        const publishRoute = (): void => {
-            if (engine.isReconciled('cart')) { active?.client.queue(ready.routeOps(engine.desired('route'))); }
-        };
-        const client = createSyncClient({
-            engine,
-            onRefused,
-            adapters: ready.adapters,
-            send: message => active?.connection.send(message) ?? false,
-            save: (snapshot) => { write(STORAGE_KEYS.SYNC_STATE, snapshot); },
-            onPresence: ({ player, x, y, z, world, yaw }) => {
-                reportPosition({ player, x, y, z, world, yaw, at: Date.now() });
-                if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') { globalThis.__reportedPositions = (globalThis.__reportedPositions ?? 0) + 1; }
-            },
-            onChange: notify,
-            onReceived: (collections) => {
-                if (collections.includes('route')) { ready.applyRoute(engine.desired('route')); }
-            },
-            onWelcome: () => { publishRoute(); },
-        });
-        const connection = createSyncConnection({
-            baseUrl: syncUrl(),
-            accountId: parts.accountId,
-            token: credentials.token,
-            since: () => engine.revision,
-            onMessage: (message) => { client.receive(message); },
-            onStatus: (status) => {
-                state = status;
-                notify();
-            },
-            onClosed: () => { client.disconnected(); },
-            onRevoked: () => {
-                forget();
-                stop();
-                showToast({ message: 'Sync is off: this device was removed from your synced devices', tone: 'alert' });
-            },
-        });
-        active = { credentials, engine, client, connection, accountId: parts.accountId };
-        // A stored copy of the shop data may be old: carts are matched with the trades sold now
-        void app.dataLoader.whenFresh().then(() => {
-            if (active?.client !== client) { return; }
-            ready.setCartReady();
-            client.apply('cart');
-            client.apply('progress');
-            publishRoute();
-        });
-        notify();
-    }
-
-    function requireActive(): Active {
-        if (!active) { throw new SyncApiError(0, 'off'); }
-        return active;
-    }
-
-    const credentials = readCredentials();
-    if (credentials && getConfig().syncUrl !== undefined) {
-        start(credentials, readEngine()).catch((error: unknown) => { console.warn('Sync could not start:', error); });
-    }
-
-    return {
-        state: () => state,
-        onChange: (listener) => {
-            listeners.add(listener);
-            return () => { listeners.delete(listener); };
-        },
-        deviceId: () => active?.credentials.deviceId,
-        turnOn: async () => {
-            const created = await createAccount(syncUrl(), describeThisDevice());
-            write(STORAGE_KEYS.SYNC_DEVICE, created);
-            const engine = SyncEngine.start('create');
-            write(STORAGE_KEYS.SYNC_STATE, engine.snapshot());
-            await start(created, engine);
-        },
-        join: async (input) => {
-            const code = normalizePairingCode(input);
-            if (code === undefined) { return 'invalid-code'; }
-            try {
-                const joined = await claimPairingCode(syncUrl(), code, describeThisDevice());
-                stop();
-                write(STORAGE_KEYS.SYNC_DEVICE, joined);
-                const engine = SyncEngine.start('join');
-                write(STORAGE_KEYS.SYNC_STATE, engine.snapshot());
-                await start(joined, engine);
-                return 'joined';
-            } catch (error) {
-                if (error instanceof SyncApiError && error.code === 'unknown-code') { return 'invalid-code'; }
-                throw error;
-            }
-        },
-        leave: () => {
-            forget();
-            stop();
-        },
-        deleteAccount: async () => {
-            await deleteAccount(syncUrl(), requireActive().credentials.token);
-            forget();
-            stop();
-        },
-        createPairingCode: () => createPairingCode(syncUrl(), requireActive().credentials.token),
-        devices: () => listDevices(syncUrl(), requireActive().credentials.token),
-        removeDevice: async (deviceId) => {
-            await removeDevice(syncUrl(), requireActive().credentials.token, deviceId);
-            notify();
-        },
-        unresolvedCart: () => (active && stores ? stores.unresolvedCart(active.engine.desired('cart')) : []),
-        removeUnresolvedCart: () => {
-            if (!active || !stores) { return; }
-            active.client.queue(stores.unresolvedCart(active.engine.desired('cart')).map(({ key }) => ({ c: 'cart', k: key })));
-        },
-        localCounts: () => ({
-            cart: cartStore.uniqueCount,
-            watchlist: favoritesStore.getAll().length,
-            hidden: getHiddenShops()?.getAll().length ?? 0,
-        }),
-    };
 }
-
 let service: SyncService | undefined;
 
 /**
@@ -294,6 +378,10 @@ let service: SyncService | undefined;
  * @returns Service
  */
 export function getSyncService(app: App): SyncService {
-    service ??= createSyncService(app);
+    if (!service) {
+        const created = new PageSync(app);
+        created.resume();
+        service = created;
+    }
     return service;
 }

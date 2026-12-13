@@ -70,9 +70,6 @@
     "src/sync/sync-connection.ts": {
       "createSyncConnection": 97
     },
-    "src/sync/sync-service.ts": {
-      "createSyncService": 149
-    },
     "src/sync/sync-stores.ts": {
       "createSyncStores": 103
     }
