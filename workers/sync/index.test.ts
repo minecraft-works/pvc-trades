@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
 import { createSyncWorkerStub, type FakeSocket, SYNC_TEST_ORIGIN, type SyncWorkerStub } from '../../tests/helpers/sync-worker-stub.js';
 import { internalRequest } from './http.js';
+import { CLAIM_FAILURE_BUDGET, CLAIM_WINDOW_MS } from './pairing-store.js';
 import { MAX_PENDING_REPORTS, PUBLISH_INTERVAL_MS, ShopReports } from './shop-reports.js';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
@@ -121,6 +122,18 @@ describe('accounts and pairing', () => {
         expect(await statusOf(claim('ABCDEFGH'))).toBe(429);
         stub.rateLimit = 'fail';
         expect(await statusOf(claim('ABCDEFGH'))).toBe(429);
+    });
+
+    test('refuses every claim for the rest of the window once everyone together sent too many wrong codes', async () => {
+        vi.useFakeTimers({ now: CLAIM_WINDOW_MS * 1000, toFake: ['Date'] });
+        const { token } = await createAccount();
+        const code = await pairingCode(token);
+        for (let index = 0; index < CLAIM_FAILURE_BUDGET; index++) {
+            expect(await statusOf(claim('ZZZZ-ZZZZ'))).toBe(404);
+        }
+        expect(await statusOf(claim(code))).toBe(429);
+        vi.setSystemTime(Date.now() + CLAIM_WINDOW_MS);
+        expect(await statusOf(claim(await pairingCode(token)))).toBe(201);
     });
 
     test('refuses invalid registrations and oversized bodies', async () => {
