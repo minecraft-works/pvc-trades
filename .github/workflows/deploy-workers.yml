@@ -144,6 +144,28 @@ jobs:
           HISTORY_DATABASE_ID: ${{ vars.HISTORY_DATABASE_ID }}
         run: sed -i "s/^database_id = .*/database_id = \"${HISTORY_DATABASE_ID}\"/" workers/history/wrangler.toml
 
+      - name: List pending database migrations
+        # A preflight: the step summary shows which migrations the next step applies, and a database
+        # wrangler can't reach fails here, before anything changes. workers/history/migrations.test.ts
+        # applies every migration to an empty database and to one with rows in every table.
+        if: env.HISTORY_CONFIGURED == 'true'
+        working-directory: workers/history
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          status=0
+          output=$(wrangler d1 migrations list pvc-history --remote 2>&1) || status=$?
+          echo "$output"
+          {
+            echo '### Pending migrations of pvc-history'
+            echo
+            echo '```'
+            echo "$output"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
       - name: Apply database migrations
         if: env.HISTORY_CONFIGURED == 'true'
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
