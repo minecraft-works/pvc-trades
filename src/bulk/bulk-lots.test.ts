@@ -1,13 +1,11 @@
-import { beforeAll, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
-import { blockConversionsStore } from '../stores/index.js';
 import { createTrade } from '../test-fixtures.js';
 import type { Trade } from '../types.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
 import { type BulkLot, compareLotTies, getNeedKey, measureNeed, nearlyEqual, preferMoney, sumLines } from './bulk-lots.js';
 
-beforeAll(() => {
-    blockConversionsStore.set({ 'diamond block': { base: 'diamond', multiplier: 9 } });
-});
+const CONVERSIONS: Readonly<BlockConversions> = { 'diamond block': { base: 'diamond', multiplier: 9 } };
 
 /**
  * Whether a trade is paid in emeralds, the money of these tests
@@ -24,23 +22,23 @@ function makeLot(trade: Trade, overrides: Partial<BulkLot> = {}): BulkLot {
 
 describe('getNeedKey', () => {
     test('a plain item by any of its names or forms, or an exact stack', () => {
-        expect(getNeedKey({ item: 'Diamond block' })).toBe(getNeedKey({ item: 'minecraft:diamond' }));
-        expect(getNeedKey({ item: 'Dirt “Diamond”', stack: 'stack:dirt' })).toBe('stack:dirt');
+        expect(getNeedKey({ item: 'Diamond block' }, CONVERSIONS)).toBe(getNeedKey({ item: 'minecraft:diamond' }, CONVERSIONS));
+        expect(getNeedKey({ item: 'Dirt “Diamond”', stack: 'stack:dirt' }, CONVERSIONS)).toBe('stack:dirt');
     });
 });
 
 describe('measureNeed', () => {
     test('counts a plain item in base units, whole units only', () => {
-        expect(measureNeed({ item: 'diamond block', amount: 2.5 })).toEqual({ name: 'Diamond', unitSize: 9, units: 27 });
+        expect(measureNeed({ item: 'diamond block', amount: 2.5 }, CONVERSIONS)).toEqual({ name: 'Diamond', unitSize: 9, units: 27 });
     });
 
     test('counts an exact stack in stacks of itself', () => {
-        expect(measureNeed({ item: 'Diamond block', amount: 2, stack: 'stack:x' })).toEqual({ name: 'Diamond block', unitSize: 1, units: 2 });
+        expect(measureNeed({ item: 'Diamond block', amount: 2, stack: 'stack:x' }, CONVERSIONS)).toEqual({ name: 'Diamond block', unitSize: 1, units: 2 });
     });
 
     test('takes an amount that is not a number, or below zero, as none', () => {
-        expect(measureNeed({ item: 'Diamond', amount: Number.NaN }).units).toBe(0);
-        expect(measureNeed({ item: 'Diamond', amount: -3 }).units).toBe(0);
+        expect(measureNeed({ item: 'Diamond', amount: Number.NaN }, CONVERSIONS).units).toBe(0);
+        expect(measureNeed({ item: 'Diamond', amount: -3 }, CONVERSIONS).units).toBe(0);
     });
 });
 

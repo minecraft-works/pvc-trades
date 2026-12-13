@@ -11,6 +11,7 @@
  */
 
 import type { Trade } from '../types.js';
+import type { BlockConversions } from './block-conversions.js';
 import { describeFlip, type FlipStory, formatFlipAmount, formatFlipStep } from './flip-story.js';
 import type { Flip } from './flips.js';
 
@@ -89,16 +90,17 @@ function getGroupKey(flip: Flip, story: FlipStory): string {
  * ranking: a group comes where its best flip came.
  *
  * @param flips - Flips, best first (findFlips)
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Groups, best first
  *
  * @example
  * // Ann's "Wood" and "Sell Wood" shops at three places, same lots and stock
- * groupFlips(flips) // [{ flips: [3 flips], nearest: the closest pair, story: … }, …]
+ * groupFlips(flips, blockConversions) // [{ flips: [3 flips], nearest: the closest pair, story: … }, …]
  */
-export function groupFlips(flips: readonly Flip[]): readonly FlipGroup[] {
+export function groupFlips(flips: readonly Flip[], blockConversions: Readonly<BlockConversions>): readonly FlipGroup[] {
     const groups = new Map<string, { flips: Flip[]; nearest: Flip; story: FlipStory }>();
     for (const flip of flips) {
-        const story = describeFlip(flip);
+        const story = describeFlip(flip, blockConversions);
         const key = getGroupKey(flip, story);
         const group = groups.get(key);
         if (!group) {

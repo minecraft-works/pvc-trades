@@ -8,6 +8,7 @@
  */
 
 import type { Item, Trade } from '../types.js';
+import type { BlockConversions } from './block-conversions.js';
 import { getItemComponents, getSingleComponent } from './item-identity.js';
 
 export interface TradeInput {
@@ -29,13 +30,15 @@ export interface TradeInput {
  *
  * @param item - Item stack to value
  * @param getValue - Looks up the per-unit value of a valuation name
+ * @param conversions - Block conversions (valuation settings)
  * @returns Total value, or undefined if any component has no trusted value
  */
 export function valueItemStack(
     item: Readonly<Item>,
-    getValue: (name: string) => number | undefined
+    getValue: (name: string) => number | undefined,
+    conversions: Readonly<BlockConversions>
 ): number | undefined {
-    const components = getItemComponents(item);
+    const components = getItemComponents(item, conversions);
     if (!components) { return undefined; }
     let total = 0;
     for (const component of components) {
@@ -52,16 +55,17 @@ export function valueItemStack(
  * they cannot be attributed to a single item price.
  *
  * @param trade - Processed trade
+ * @param conversions - Block conversions (valuation settings)
  * @returns Valuation input, or undefined if the trade cannot be used for pricing
  */
-export function toValuationInput(trade: Readonly<Trade>): TradeInput | undefined {
-    const result = getSingleComponent(trade.resultItem);
-    const cost = getSingleComponent(trade.item1);
+export function toValuationInput(trade: Readonly<Trade>, conversions: Readonly<BlockConversions>): TradeInput | undefined {
+    const result = getSingleComponent(trade.resultItem, conversions);
+    const cost = getSingleComponent(trade.item1, conversions);
     if (!result || !cost) { return undefined; }
 
     let item2: Item | undefined;
     if (trade.item2) {
-        const second = getSingleComponent(trade.item2);
+        const second = getSingleComponent(trade.item2, conversions);
         if (!second) { return undefined; }
         item2 = { type: second.name, name: second.name, amount: second.amount };
     }

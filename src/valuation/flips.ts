@@ -12,6 +12,7 @@ import { isTradable } from '../library.js';
 import { calculateRouteDistance } from '../routing/route-distance.js';
 import { getTradeKey } from '../trade-key.js';
 import type { Trade } from '../types.js';
+import type { BlockConversions } from './block-conversions.js';
 import { getPairKey, getPairPrice, type PairLot } from './item-identity.js';
 
 /** One shop visit of a flip */
@@ -59,6 +60,8 @@ export interface FlipOptions {
     readonly isCurrency?: ((name: string) => boolean) | undefined;
     /** Trades never used as a leg: shops the player hid (ADR-042) */
     readonly isHidden?: ((trade: Trade) => boolean) | undefined;
+    /** Block conversions (valuation settings): prices are compared in base units */
+    readonly blockConversions: Readonly<BlockConversions>;
 }
 
 interface Offer {
@@ -173,11 +176,11 @@ function compareFlips(a: Flip, b: Flip): number {
     return b.margin - a.margin;
 }
 
-function collectOffers(trades: readonly Trade[], isHidden: FlipOptions['isHidden']): readonly Offer[] {
+function collectOffers(trades: readonly Trade[], options: Pick<FlipOptions, 'isHidden' | 'blockConversions'>): readonly Offer[] {
     const offers: Offer[] = [];
     for (const trade of trades) {
-        if (!isTradable(trade) || isHidden?.(trade) === true) { continue; }
-        const lot = getPairPrice(trade);
+        if (!isTradable(trade) || options.isHidden?.(trade) === true) { continue; }
+        const lot = getPairPrice(trade, options.blockConversions);
         if (lot && lot.costAmount > 0 && lot.resultName.toLowerCase() !== lot.costName.toLowerCase()) {
             offers.push({ trade, lot });
         }
@@ -200,8 +203,8 @@ function collectOffers(trades: readonly Trade[], isHidden: FlipOptions['isHidden
  * // Shop A: 32 saplings for 1 emerald; shop B: 1 emerald for 2 saplings
  * findFlips(trades)[0] // { item: 'Oak sapling', currency: 'Emerald', profit: 15, ... }
  */
-export function findFlips(trades: readonly Trade[], options: FlipOptions = {}): readonly Flip[] {
-    const offers = collectOffers(trades, options.isHidden);
+export function findFlips(trades: readonly Trade[], options: FlipOptions): readonly Flip[] {
+    const offers = collectOffers(trades, options);
     const sellersByPair = new Map<string, Offer[]>();
     for (const offer of offers) {
         const key = getPairKey(offer.lot.resultName, offer.lot.costName);

@@ -12,6 +12,7 @@ import { ALERTS } from '../constants/thresholds.js';
 import { getRealStock } from '../search/shop-filter.js';
 import type { AlertPriceState, ReferencePrice } from '../stores/alert-price-store.js';
 import type { Trade } from '../types.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
 import { getPairKey, getPairPrice, toBaseUnit } from '../valuation/item-identity.js';
 import type { FavoriteItem } from './favorite-item.js';
 
@@ -55,19 +56,20 @@ export function isAlerting(favorite: FavoriteItem): boolean {
 /**
  * A trade as a candidate cheapest offer
  * @param trade - Trade selling a watched item
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns The offer, or undefined when sold out, its chest is full (ADR-038) or without a price per unit
  */
-function toOffer(trade: Readonly<Trade>): CheapestOffer | undefined {
+function toOffer(trade: Readonly<Trade>, blockConversions: Readonly<BlockConversions>): CheapestOffer | undefined {
     const stock = getRealStock(trade);
     // Two-item costs and mixed shulker boxes have no price per unit
-    const pair = getPairPrice(trade);
+    const pair = getPairPrice(trade, blockConversions);
     // A renamed item (dirt named "Diamond") is not the watched item, whatever its name
     if (!pair || trade.chestFull === true || (stock !== undefined && stock <= 0) || trade.resultTypeName !== undefined) { return undefined; }
     return {
         key: getPairKey(trade.resultName, pair.costName),
         itemName: trade.resultName,
         // The pair counts the item in base units: a Diamond block (or a box of them) is priced per block
-        price: pair.price * toBaseUnit(trade.resultName, 1).amount,
+        price: pair.price * toBaseUnit(trade.resultName, 1, blockConversions).amount,
         currency: pair.costName,
         shopName: trade.shopName,
         owner: trade.shopOwner,
@@ -82,23 +84,25 @@ function toOffer(trade: Readonly<Trade>): CheapestOffer | undefined {
  * currency (admin shops are always in stock). A tie goes to the first trade.
  * @param trades - All trades
  * @param favorites - The watchlist
+ * @param blockConversions - Block conversions (valuation settings)
  * @param isHidden - Trades in shops the player hid (ADR-042), which never alert
  * @returns One offer per item and currency
  *
  * @example
- * findCheapestOffers(trades, [{ itemName: 'elytra', addedAt: 1 }]);
+ * findCheapestOffers(trades, [{ itemName: 'elytra', addedAt: 1 }], blockConversions);
  * // [{ key: 'elytra|diamond', price: 11, currency: 'Diamond', shopName: 'Sky Shop', … }]
  */
 export function findCheapestOffers(
     trades: readonly Trade[],
     favorites: readonly FavoriteItem[],
+    blockConversions: Readonly<BlockConversions>,
     isHidden: (trade: Trade) => boolean = () => false,
 ): CheapestOffer[] {
     const watched = new Set(favorites.filter(favorite => isAlerting(favorite)).map(favorite => favorite.itemName));
     const cheapest = new Map<string, CheapestOffer>();
     if (watched.size === 0) { return []; }
     for (const trade of trades) {
-        const offer = watched.has(trade.resultName.toLowerCase()) && !isHidden(trade) ? toOffer(trade) : undefined;
+        const offer = watched.has(trade.resultName.toLowerCase()) && !isHidden(trade) ? toOffer(trade, blockConversions) : undefined;
         const best = offer && cheapest.get(offer.key);
         if (offer && (!best || offer.price < best.price - PRICE_EPSILON)) { cheapest.set(offer.key, offer); }
     }

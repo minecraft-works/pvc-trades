@@ -1,9 +1,9 @@
-import { beforeAll, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import { DEFAULT_CONFIG } from '../app-config.js';
 import { processTrade } from '../library.js';
 import type { Trade } from '../types.js';
-import { setBlockConversionTable } from './block-conversion-table.js';
+import type { BlockConversions } from './block-conversions.js';
 import { toBaseUnit } from './item-identity.js';
 import { buildValuation as buildValuationWith } from './valuation.js';
 import type { Valuation } from './valuation-model.js';
@@ -57,10 +57,7 @@ const SETTINGS: ValuationSettings = {
 
 const buildValuation = (trades: readonly Trade[]): Valuation => buildValuationWith(trades, SETTINGS);
 
-beforeAll(() => {
-    // The trades' item identity (toValuationInput) reads the thread's table
-    setBlockConversionTable(SETTINGS.blockConversions);
-});
+const CONVERSIONS: Readonly<BlockConversions> = SETTINGS.blockConversions;
 
 describe('currency graph', () => {
     test('quotes each side of a direct market, in blocks or base units alike', () => {
@@ -100,7 +97,7 @@ describe('currency graph', () => {
         const valuation = buildValuation(trades);
         expect(valuation.currencies.quote('Diamond block', 'Diamond')).toMatchObject({ buy: 9, sell: 9 });
         expect(valuation.getValue('Diamond block')).toBe(90);
-        expect(toBaseUnit('Quartz block', 2, SETTINGS.blockConversions)).toEqual({ name: 'Quartz block', amount: 2 });
+        expect(toBaseUnit('Quartz block', 2, CONVERSIONS)).toEqual({ name: 'Quartz block', amount: 2 });
     });
 
     test('items paid for many different goods at several shops become currencies', () => {

@@ -15,6 +15,7 @@ import { currencyDisplayName, getResultTitle } from '../formatting.js';
 import { getCostParts } from '../trade-cost.js';
 import { joinTradeLine } from '../trade-line.js';
 import type { Trade } from '../types.js';
+import type { BlockConversions } from './block-conversions.js';
 import type { Flip, FlipLeg } from './flips.js';
 import { getBlockOf } from './rate-presentation.js';
 
@@ -97,10 +98,11 @@ export function formatFlipStep(step: Pick<FlipStep, 'give' | 'get'>): string {
  * is a whole number of blocks, otherwise the base item
  * @param currency - Currency (valuation name, base unit)
  * @param amounts - Amounts in base units
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Converts a base-unit amount into the chosen unit
  */
-function oneUnit(currency: string, amounts: readonly number[]): (amount: number) => FlipAmount {
-    const block = getBlockOf(currency);
+function oneUnit(currency: string, amounts: readonly number[], blockConversions: Readonly<BlockConversions>): (amount: number) => FlipAmount {
+    const block = getBlockOf(currency, blockConversions);
     if (block && amounts.every(amount => isWhole(amount / block.multiplier))) {
         return amount => ({ amount: Math.round(amount / block.multiplier), unit: block.name });
     }
@@ -145,19 +147,19 @@ function getLeftover(flip: Flip, buyItems: FlipAmount): FlipAmount | undefined {
     return isWhole(inBuyUnit) ? { amount: Math.round(inBuyUnit), unit: buyItems.unit } : { amount: extra, unit: flip.item };
 }
 
-function getMoney(flip: Flip): { readonly pay: FlipAmount; readonly get: FlipAmount; readonly profit: FlipAmount; readonly estimated: boolean } {
+function getMoney(flip: Flip, blockConversions: Readonly<BlockConversions>): { readonly pay: FlipAmount; readonly get: FlipAmount; readonly profit: FlipAmount; readonly estimated: boolean } {
     const paid = flip.buy.uses * flip.buy.currencyAmount;
     const received = flip.sell.uses * flip.sell.currencyAmount;
     const same = flip.buy.currency.toLowerCase() === flip.sell.currency.toLowerCase()
         && flip.buy.currency.toLowerCase() === flip.currency.toLowerCase();
     if (same) {
-        const shown = oneUnit(flip.currency, [paid, received, flip.profit]);
+        const shown = oneUnit(flip.currency, [paid, received, flip.profit], blockConversions);
         return { pay: shown(paid), get: shown(received), profit: shown(flip.profit), estimated: false };
     }
     return {
-        pay: oneUnit(flip.buy.currency, [paid])(paid),
-        get: oneUnit(flip.sell.currency, [received])(received),
-        profit: oneUnit(flip.currency, [flip.profit])(flip.profit),
+        pay: oneUnit(flip.buy.currency, [paid], blockConversions)(paid),
+        get: oneUnit(flip.sell.currency, [received], blockConversions)(received),
+        profit: oneUnit(flip.currency, [flip.profit], blockConversions)(flip.profit),
         estimated: true,
     };
 }
@@ -171,21 +173,22 @@ function getMoney(flip: Flip): { readonly pay: FlipAmount; readonly get: FlipAmo
  * and marks the profit as an estimate.
  *
  * @param flip - Flip from findFlips
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns The story the Flips card and the flip alert show
  *
  * @example
  * // ORES sells 1,728 Emerald block for 7 Diamond block; Money Talks pays 1 Diamond for 16 Emerald block
- * describeFlip(flip);
+ * describeFlip(flip, blockConversions);
  * // buy:  { give: { amount: 7, unit: 'Diamond block' }, get: { amount: 1728, unit: 'Emerald block' } }
  * // sell: { give: { amount: 1728, unit: 'Emerald block' }, get: { amount: 12, unit: 'Diamond block' } }
  * // profit: { amount: 5, unit: 'Diamond block', percent: 71, estimated: false }
  */
-export function describeFlip(flip: Flip): FlipStory {
+export function describeFlip(flip: Flip, blockConversions: Readonly<BlockConversions>): FlipStory {
     const buyLot = listedLot(flip.buy);
     const sellLot = listedLot(flip.sell);
     const bought = { amount: flip.buy.uses * buyLot.get.amount, unit: buyLot.get.unit };
     const sold = { amount: flip.sell.uses * sellLot.give.amount, unit: sellLot.give.unit };
-    const money = getMoney(flip);
+    const money = getMoney(flip, blockConversions);
     return {
         leftover: getLeftover(flip, bought),
         item: getResultTitle(flip.buy.trade),

@@ -34,6 +34,7 @@ import { currencyDisplayName } from '../formatting.js';
 import { isTradable } from '../library.js';
 import { getTradeKey } from '../trade-key.js';
 import type { Item, Trade } from '../types.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
 import { getItemComponents, type ItemComponent, toBaseUnit } from '../valuation/item-identity.js';
 import { getSoldStack, toPlainKey } from './bulk-item.js';
 import { type BulkLot, type BulkNeed, type BulkPlanOptions, compareLotTies, getNeedKey, type LotChoice, measureNeed, nearlyEqual, preferMoney, sumLines } from './bulk-lots.js';
@@ -126,11 +127,12 @@ interface Buyer extends BulkLot {
  * takes only that item, `mixed` when it wants another one too
  * @param trade - Trade
  * @param key - The item's identity (`getSoldStack().key`)
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Units, `mixed`, or 0 when it does not take the item
  */
-function getTakenUnits(trade: Readonly<Pick<Trade, 'item1' | 'item2'>>, key: string): number | 'mixed' {
+function getTakenUnits(trade: Readonly<Pick<Trade, 'item1' | 'item2'>>, key: string, blockConversions: Readonly<BlockConversions>): number | 'mixed' {
     const costs = trade.item2 ? [trade.item1, trade.item2] : [trade.item1];
-    const units = costs.map(item => getSoldStack(item)).map(sold => (sold?.key === key ? sold.units : 0));
+    const units = costs.map(item => getSoldStack(item, blockConversions)).map(sold => (sold?.key === key ? sold.units : 0));
     const taken = units.filter(count => count > 0);
     if (taken.length === 0) { return 0; }
     return taken.length < costs.length ? 'mixed' : taken.reduce((sum, count) => sum + count, 0);
@@ -142,11 +144,12 @@ function getTakenUnits(trade: Readonly<Pick<Trade, 'item1' | 'item2'>>, key: str
  * without going through all trades
  * @param trades - All trades
  * @param item - The item: a plain one by name or Minecraft id, or an exact stack
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns The trades that take it, alone or with another item
  */
-export function findItemBuyers(trades: readonly Trade[], item: Pick<BulkNeed, 'item' | 'stack'>): readonly Trade[] {
-    const key = getNeedKey(item);
-    return trades.filter(trade => getTakenUnits(trade, key) !== 0);
+export function findItemBuyers(trades: readonly Trade[], item: Pick<BulkNeed, 'item' | 'stack'>, blockConversions: Readonly<BlockConversions>): readonly Trade[] {
+    const key = getNeedKey(item, blockConversions);
+    return trades.filter(trade => getTakenUnits(trade, key, blockConversions) !== 0);
 }
 
 /** The buyers of an item, best paying per unit first, and the ones left out */
@@ -158,10 +161,11 @@ interface BuyerSet extends LotChoice<Buyer> {
 /**
  * The one currency a trade pays in, in base units
  * @param trade - Trade
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Valuation name ("Emerald" for Emerald blocks), or undefined for a mix or an item without a name
  */
-function getPayoutName(trade: Readonly<Pick<Trade, 'resultItem'>>): string | undefined {
-    const paid = getItemComponents(trade.resultItem);
+function getPayoutName(trade: Readonly<Pick<Trade, 'resultItem'>>, blockConversions: Readonly<BlockConversions>): string | undefined {
+    const paid = getItemComponents(trade.resultItem, blockConversions);
     const [only] = paid ?? [];
     return paid?.length === 1 ? only?.name : undefined;
 }
@@ -170,10 +174,11 @@ function getPayoutName(trade: Readonly<Pick<Trade, 'resultItem'>>): string | und
  * Whether a trade pays in one currency alone
  * @param trade - Trade
  * @param payout - Valuation name of the currency, in any unit ("Emerald block" is "Emerald")
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns True when it pays in it and nothing else
  */
-function paysIn(trade: Readonly<Pick<Trade, 'resultItem'>>, payout: string): boolean {
-    return getPayoutName(trade)?.toLowerCase() === toBaseUnit(payout, 1).name.toLowerCase();
+function paysIn(trade: Readonly<Pick<Trade, 'resultItem'>>, payout: string, blockConversions: Readonly<BlockConversions>): boolean {
+    return getPayoutName(trade, blockConversions)?.toLowerCase() === toBaseUnit(payout, 1, blockConversions).name.toLowerCase();
 }
 
 /**
@@ -181,10 +186,12 @@ function paysIn(trade: Readonly<Pick<Trade, 'resultItem'>>, payout: string): boo
  * into another form of itself (9 Diamond for a Diamond block is no sale)
  * @param trades - Trades
  * @param key - The item's identity
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Those trades
  */
-function findTaking(trades: readonly Trade[], key: string): readonly Trade[] {
-    return trades.filter(trade => trade.stock > 0 && getTakenUnits(trade, key) !== 0 && getSoldStack(trade.resultItem)?.key !== key);
+function findTaking(trades: readonly Trade[], key: string, blockConversions: Readonly<BlockConversions>): readonly Trade[] {
+    return trades.filter(trade => trade.stock > 0 && getTakenUnits(trade, key, blockConversions) !== 0
+        && getSoldStack(trade.resultItem, blockConversions)?.key !== key);
 }
 
 /**
@@ -195,23 +202,28 @@ function findTaking(trades: readonly Trade[], key: string): readonly Trade[] {
  * currency before a coin, token or certificate.
  * @param sale - The item, named as a need is
  * @param trades - All trades, or those that take the item (`findItemBuyers`)
- * @param options - Hidden shops, what counts as money, and the core currencies (`getCoreCurrencies()`)
+ * @param options - Hidden shops, what counts as money, the core currencies (`getCoreCurrencies()`) and the block conversions
  * @returns The currencies; the first is the default payout
  *
  * @example
- * findPayoutCurrencies({ item: 'Diamond', amount: 0 }, trades, { isCurrency, core }); // [{ name: 'Emerald', buyers: 12, core: true, … }, …]
+ * findPayoutCurrencies({ item: 'Diamond', amount: 0 }, trades, { isCurrency, core, blockConversions }); // [{ name: 'Emerald', buyers: 12, core: true, … }, …]
  */
-export function findPayoutCurrencies(sale: Pick<BulkNeed, 'item' | 'stack'>, trades: readonly Trade[], options: BulkPlanOptions & { readonly core?: readonly string[] }): readonly PayoutCurrency[] {
-    const { isHidden, isCurrency } = options;
-    const key = getNeedKey(sale);
-    const core = new Set((options.core ?? []).map(name => toPlainKey(name)));
+export function findPayoutCurrencies(
+    sale: Pick<BulkNeed, 'item' | 'stack'>,
+    trades: readonly Trade[],
+    options: BulkPlanOptions & { readonly core?: readonly string[]; readonly blockConversions: Readonly<BlockConversions> }
+): readonly PayoutCurrency[] {
+    const { isHidden, isCurrency, blockConversions } = options;
+    const key = getNeedKey(sale, blockConversions);
+    const core = new Set((options.core ?? []).map(name => toPlainKey(name, blockConversions)));
     const counts = new Map<string, PayoutCurrency>();
-    for (const trade of findTaking(trades, key)) {
-        const name = isTradable(trade) && !isHidden?.(trade) && getTakenUnits(trade, key) !== 'mixed' && (isCurrency?.(trade.resultItem) ?? true) ? getPayoutName(trade) : undefined;
+    for (const trade of findTaking(trades, key, blockConversions)) {
+        const name = isTradable(trade) && !isHidden?.(trade) && getTakenUnits(trade, key, blockConversions) !== 'mixed'
+            && (isCurrency?.(trade.resultItem) ?? true) ? getPayoutName(trade, blockConversions) : undefined;
         if (name === undefined) { continue; }
         const id = name.toLowerCase();
         const known = counts.get(id);
-        counts.set(id, known ? { ...known, buyers: known.buyers + 1 } : { name, label: currencyDisplayName(name), buyers: 1, core: core.has(toPlainKey(name)) });
+        counts.set(id, known ? { ...known, buyers: known.buyers + 1 } : { name, label: currencyDisplayName(name), buyers: 1, core: core.has(toPlainKey(name, blockConversions)) });
     }
     return [...counts.values()].toSorted((a, b) => b.buyers - a.buyers || Number(b.core) - Number(a.core) || a.label.localeCompare(b.label));
 }
@@ -232,7 +244,7 @@ interface BuyerContext {
  * @returns The buyer, or undefined when what it pays has no rate
  */
 function toBuyer(trade: Trade, units: number, context: BuyerContext): Buyer | undefined {
-    const paid = getItemComponents(trade.resultItem);
+    const paid = getItemComponents(trade.resultItem, context.converter.blockConversions);
     const converted = paid && convertCost(paid, context.converter);
     if (!paid || !converted) { return undefined; }
     return {
@@ -255,10 +267,10 @@ function findBuyers(trades: readonly Trade[], context: Omit<BuyerContext, 'pileS
     const unpriced: Trade[] = [];
     let chestFull = 0;
     let mixedCost = 0;
-    const taking = findTaking(trades, context.key);
+    const taking = findTaking(trades, context.key, context.converter.blockConversions);
     const full = { ...context, pileSizes: getPileSizes(taking) };
     for (const trade of taking) {
-        const units = getTakenUnits(trade, context.key);
+        const units = getTakenUnits(trade, context.key, context.converter.blockConversions);
         if (units === 'mixed') {
             mixedCost++;
         } else if (isTradable(trade)) {
@@ -328,9 +340,9 @@ function fillSale(buyers: readonly Buyer[], offered: number): { readonly lines: 
  */
 export function planBulkSale(sale: BulkNeed, trades: readonly Trade[], converter: CurrencyConverter, options: BulkSaleOptions = {}): BulkSalePlan {
     const { isHidden, isCurrency, payout } = options;
-    const usable = trades.filter(trade => !isHidden?.(trade) && (payout === undefined || paysIn(trade, payout)));
-    const { name, unitSize, units: offered } = measureNeed(sale);
-    const { lots: buyers, ...skipped } = findBuyers(usable, { key: getNeedKey(sale), converter, isCurrency });
+    const usable = trades.filter(trade => !isHidden?.(trade) && (payout === undefined || paysIn(trade, payout, converter.blockConversions)));
+    const { name, unitSize, units: offered } = measureNeed(sale, converter.blockConversions);
+    const { lots: buyers, ...skipped } = findBuyers(usable, { key: getNeedKey(sale, converter.blockConversions), converter, isCurrency });
     const { lines, leftover } = fillSale(buyers, offered);
     const lots = buyers.map(buyer => buyer.units);
     return {

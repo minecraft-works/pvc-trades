@@ -1,11 +1,9 @@
-import { beforeAll, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
-import { blockConversionsStore } from '../stores/index.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
 import { getAmountUnits, getBulkItem, getSoldStack, MAX_BULK_AMOUNT, parseBulkAmount, stepBulkAmount, toItemCount, toItemKey, toPlainKey } from './bulk-item.js';
 
-beforeAll(() => {
-    blockConversionsStore.set({ 'diamond block': { base: 'diamond', multiplier: 9 } });
-});
+const CONVERSIONS: Readonly<BlockConversions> = { 'diamond block': { base: 'diamond', multiplier: 9 } };
 
 describe('toItemKey', () => {
     test('names an item the same by display name and by Minecraft id', () => {
@@ -18,18 +16,18 @@ describe('toItemKey', () => {
 
 describe('getBulkItem', () => {
     test('names a plain item by type, and a renamed or enchanted one by its exact stack', () => {
-        expect(getBulkItem({ resultItem: { type: 'DIAMOND', name: '', amount: 64 } })).toEqual({ name: 'Diamond', type: 'DIAMOND' });
-        expect(getBulkItem({ resultItem: { type: 'DIAMOND', name: 'Vote Diamond', amount: 1 } }))
+        expect(getBulkItem({ resultItem: { type: 'DIAMOND', name: '', amount: 64 } }, CONVERSIONS)).toEqual({ name: 'Diamond', type: 'DIAMOND' });
+        expect(getBulkItem({ resultItem: { type: 'DIAMOND', name: 'Vote Diamond', amount: 1 } }, CONVERSIONS))
             .toEqual({ name: 'Vote diamond', type: 'DIAMOND', stack: expect.stringContaining('Vote Diamond') as unknown });
-        expect(getBulkItem({ resultItem: { type: 'DIAMOND_PICKAXE', name: '', amount: 1, enchant: { efficiency: 5 } } }))
+        expect(getBulkItem({ resultItem: { type: 'DIAMOND_PICKAXE', name: '', amount: 1, enchant: { efficiency: 5 } } }, CONVERSIONS))
             .toMatchObject({ name: 'Diamond pickaxe [efficiency 5]', type: 'DIAMOND_PICKAXE' });
     });
 
     test('a shulker box of one item sells that item; a mixed one or an unnamed potion cannot be named', () => {
-        expect(getBulkItem({ resultItem: { type: 'SHULKER_BOX', name: '', amount: 1, lore: ['- 64x DIAMOND_BLOCK'] } }))
+        expect(getBulkItem({ resultItem: { type: 'SHULKER_BOX', name: '', amount: 1, lore: ['- 64x DIAMOND_BLOCK'] } }, CONVERSIONS))
             .toEqual({ name: 'Diamond block', type: 'DIAMOND_BLOCK' });
-        expect(getBulkItem({ resultItem: { type: 'SHULKER_BOX', name: '', amount: 1, lore: ['- 64x SAND', '- 64x GRAVEL'] } })).toBeUndefined();
-        expect(getBulkItem({ resultItem: { type: 'POTION', name: '', amount: 1 } })).toBeUndefined();
+        expect(getBulkItem({ resultItem: { type: 'SHULKER_BOX', name: '', amount: 1, lore: ['- 64x SAND', '- 64x GRAVEL'] } }, CONVERSIONS)).toBeUndefined();
+        expect(getBulkItem({ resultItem: { type: 'POTION', name: '', amount: 1 } }, CONVERSIONS)).toBeUndefined();
     });
 });
 
@@ -40,32 +38,32 @@ describe('getBulkItem', () => {
  * @returns The sold stack's key
  */
 function ticketKey(name: string, line: string): string | undefined {
-    return getSoldStack({ name, type: 'PAPER', amount: 64, lore: [line], enchant: { 'minecraft:efficiency': 1 } })?.key;
+    return getSoldStack({ name, type: 'PAPER', amount: 64, lore: [line], enchant: { 'minecraft:efficiency': 1 } }, CONVERSIONS)?.key;
 }
 
 describe('getSoldStack', () => {
     test('a plain item, its block and an unnamed shulker box of it are one item in base units', () => {
-        const plain = getSoldStack({ type: 'DIAMOND', name: '', amount: 5 });
+        const plain = getSoldStack({ type: 'DIAMOND', name: '', amount: 5 }, CONVERSIONS);
         expect(plain).toEqual({ key: 'item:diamond', name: 'Diamond', units: 5, stack: undefined });
-        expect(getSoldStack({ type: 'minecraft:diamond_block', name: '', amount: 2 })).toMatchObject({ key: 'item:diamond', units: 18 });
-        expect(getSoldStack({ type: 'SHULKER_BOX', name: '', amount: 2, lore: ['- 64x DIAMOND'] })).toMatchObject({ key: 'item:diamond', units: 128 });
+        expect(getSoldStack({ type: 'minecraft:diamond_block', name: '', amount: 2 }, CONVERSIONS)).toMatchObject({ key: 'item:diamond', units: 18 });
+        expect(getSoldStack({ type: 'SHULKER_BOX', name: '', amount: 2, lore: ['- 64x DIAMOND'] }, CONVERSIONS)).toMatchObject({ key: 'item:diamond', units: 128 });
         // A name that only repeats the contents changes nothing
-        expect(getSoldStack({ type: 'SHULKER_BOX', name: 'Diamond', amount: 1, lore: ['- 64x DIAMOND'] })).toMatchObject({ key: 'item:diamond' });
-        expect(toPlainKey('minecraft:diamond_block')).toBe('item:diamond');
+        expect(getSoldStack({ type: 'SHULKER_BOX', name: 'Diamond', amount: 1, lore: ['- 64x DIAMOND'] }, CONVERSIONS)).toMatchObject({ key: 'item:diamond' });
+        expect(toPlainKey('minecraft:diamond_block', CONVERSIONS)).toBe('item:diamond');
     });
 
     test('a name, lore or any enchantment makes a stack only itself', () => {
-        const fake = getSoldStack({ type: 'DIRT', name: 'Diamond', amount: 5 });
+        const fake = getSoldStack({ type: 'DIRT', name: 'Diamond', amount: 5 }, CONVERSIONS);
         expect(fake).toMatchObject({ name: 'Dirt “Diamond”', units: 5 });
         expect(fake?.key).not.toBe('item:diamond');
         expect(fake?.key).toBe(fake?.stack);
         const stacks = [
             fake,
-            getSoldStack({ type: 'DIAMOND', name: 'Diamond', amount: 1 }),
-            getSoldStack({ type: 'DIAMOND_BLOCK', name: 'Diamond block', amount: 1 }),
-            getSoldStack({ type: 'DIAMOND_SWORD', name: '', amount: 1, lore: ['Soulbound'] }),
-            getSoldStack({ type: 'DIAMOND', name: '', amount: 1, enchant: { lure: 1 } }),
-            getSoldStack({ type: 'SHULKER_BOX', name: 'Vote diamonds', amount: 1, lore: ['- 64x DIAMOND'] }),
+            getSoldStack({ type: 'DIAMOND', name: 'Diamond', amount: 1 }, CONVERSIONS),
+            getSoldStack({ type: 'DIAMOND_BLOCK', name: 'Diamond block', amount: 1 }, CONVERSIONS),
+            getSoldStack({ type: 'DIAMOND_SWORD', name: '', amount: 1, lore: ['Soulbound'] }, CONVERSIONS),
+            getSoldStack({ type: 'DIAMOND', name: '', amount: 1, enchant: { lure: 1 } }, CONVERSIONS),
+            getSoldStack({ type: 'SHULKER_BOX', name: 'Vote diamonds', amount: 1, lore: ['- 64x DIAMOND'] }, CONVERSIONS),
         ];
         expect(new Set(stacks.map(stack => stack?.key)).size).toBe(stacks.length);
         expect(stacks.every(stack => stack?.key.startsWith('stack:'))).toBe(true);
@@ -74,8 +72,8 @@ describe('getSoldStack', () => {
     });
 
     test('the same enchantments in another order are the same stack', () => {
-        expect(getSoldStack({ type: 'BOW', name: '', amount: 1, enchant: { power: 5, mending: 1 } })?.key)
-            .toBe(getSoldStack({ type: 'BOW', name: '', amount: 1, enchant: { mending: 1, power: 5 } })?.key);
+        expect(getSoldStack({ type: 'BOW', name: '', amount: 1, enchant: { power: 5, mending: 1 } }, CONVERSIONS)?.key)
+            .toBe(getSoldStack({ type: 'BOW', name: '', amount: 1, enchant: { mending: 1, power: 5 } }, CONVERSIONS)?.key);
     });
 
     test('colour codes in the name or lore leave the stack the same: the mapper drops them, the shops keep them', () => {

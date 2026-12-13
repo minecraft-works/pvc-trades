@@ -17,6 +17,7 @@ import type { TrendHistory } from '../search/price-window-availability.js';
 import type { Trade } from '../types.js';
 import { getPairKey, getPairPrice } from '../valuation/item-identity.js';
 import type { PairPrices } from '../valuation/item-values.js';
+import { blockConversionsStore } from './block-conversions-store.js';
 
 /** Trend per pair key (`getPairKey()`), per window */
 export type WindowTrends = Readonly<Record<PriceWindow, ReadonlyMap<string, RowTrend>>>;
@@ -83,7 +84,7 @@ class TrendStore {
      */
     forPair(trade: Trade, window: PriceWindow): RowTrend | undefined {
         if (!this.has(window)) { return undefined; }
-        const pair = getPairPrice(trade);
+        const pair = getPairPrice(trade, blockConversionsStore.get());
         return pair && this.get(getPairKey(pair.resultName, pair.costName), window);
     }
 
@@ -98,7 +99,7 @@ class TrendStore {
      */
     forTrade(trade: Trade, window: PriceWindow): RowTrend | undefined {
         const trend = this.forPair(trade, window);
-        const pair = trend && getPairPrice(trade);
+        const pair = trend && getPairPrice(trade, blockConversionsStore.get());
         if (!trend || !pair) { return undefined; }
         const cheapest = this.cheapestOf(getPairKey(pair.resultName, pair.costName));
         return cheapest !== undefined && pair.price <= cheapest * (1 + PRICE_TRENDS.SAME_PRICE_TOLERANCE) ? trend : undefined;

@@ -14,6 +14,7 @@
 
 import { isStackInLens, type Lens, LENSES } from '../search/lenses.js';
 import type { Item, Trade } from '../types.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
 import { getItemComponents, type ItemComponent, toBaseUnit } from '../valuation/item-identity.js';
 import { BASE_CURRENCY, type Valuation } from '../valuation/valuation-model.js';
 import { getSoldStack, toPlainKey } from './bulk-item.js';
@@ -51,19 +52,22 @@ export interface CurrencyConverter {
      * @returns Value and whether it is an estimate, or undefined without any rate
      */
     readonly convert: (name: string, amount: number) => Conversion | undefined;
+    /** Block conversions (valuation settings) the amounts are counted in base units with */
+    readonly blockConversions: Readonly<BlockConversions>;
 }
 
 /**
  * Create a converter into one reference currency
  * @param source - Exchange rates and item values of the current shop data
  * @param reference - Currency to express prices in, e.g. "Emerald" or "Diamond block"
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns The converter
  *
  * @example
- * createCurrencyConverter(valuation, 'Emerald').convert('Diamond block', 1); // { value: 1323, estimated: false }
+ * createCurrencyConverter(valuation, 'Emerald', blockConversions).convert('Diamond block', 1); // { value: 1323, estimated: false }
  */
-export function createCurrencyConverter(source: RateSource, reference: string): CurrencyConverter {
-    const target = toBaseUnit(reference, 1);
+export function createCurrencyConverter(source: RateSource, reference: string, blockConversions: Readonly<BlockConversions>): CurrencyConverter {
+    const target = toBaseUnit(reference, 1, blockConversions);
     const targetKey = target.name.toLowerCase();
     const targetTight = source.tightRates.get(targetKey);
     const targetValue = source.getValue(target.name);
@@ -81,9 +85,10 @@ export function createCurrencyConverter(source: RateSource, reference: string): 
     }
 
     return {
+        blockConversions,
         reference: target.name,
         convert(name, amount) {
-            const base = toBaseUnit(name, amount);
+            const base = toBaseUnit(name, amount, blockConversions);
             const converted = convertBase(base.name, base.amount);
             return converted && { value: converted.value / target.amount, estimated: converted.estimated };
         },
@@ -93,15 +98,19 @@ export function createCurrencyConverter(source: RateSource, reference: string): 
 /**
  * What a trade costs per purchase, per currency in base units
  * @param trade - Trade
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Merged components, or undefined when a cost item cannot be priced
  *
  * @example
- * getCostComponents(trade); // [{ name: 'Emerald', amount: 18 }] for "1 Emerald block + 9 Emerald"
+ * getCostComponents(trade, blockConversions); // [{ name: 'Emerald', amount: 18 }] for "1 Emerald block + 9 Emerald"
  */
-export function getCostComponents(trade: Readonly<Pick<Trade, 'item1' | 'item2'>>): readonly ItemComponent[] | undefined {
+export function getCostComponents(
+    trade: Readonly<Pick<Trade, 'item1' | 'item2'>>,
+    blockConversions: Readonly<BlockConversions>
+): readonly ItemComponent[] | undefined {
     const merged = new Map<string, ItemComponent>();
     for (const item of trade.item2 ? [trade.item1, trade.item2] : [trade.item1]) {
-        const components = getItemComponents(item);
+        const components = getItemComponents(item, blockConversions);
         if (!components) { return undefined; }
         for (const component of components) {
             const key = component.name.toLowerCase();
@@ -141,6 +150,7 @@ const MONEY_LENSES: readonly Lens[] = LENSES.filter(lens => lens.id === 'currenc
  * or an item of the Admin Currency or Community Currency lens (coins,
  * certificates, tickets). Anything else (logs, cobblestone, hay) is goods.
  * @param core - Core currencies in base units (`getCoreCurrencies()`)
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Whether an item stack is money
  *
  * @example
@@ -149,11 +159,11 @@ const MONEY_LENSES: readonly Lens[] = LENSES.filter(lens => lens.id === 'currenc
  * isCurrency({ type: 'COBBLESTONE', name: '', amount: 64 });   // false
  * isCurrency({ type: 'PAPER', name: 'Inactivity Ticket', amount: 1 }); // true
  */
-export function createCurrencyTest(core: readonly string[]): (item: Readonly<Item>) => boolean {
-    const coreKeys = new Set(core.map(name => toPlainKey(name)));
+export function createCurrencyTest(core: readonly string[], blockConversions: Readonly<BlockConversions>): (item: Readonly<Item>) => boolean {
+    const coreKeys = new Set(core.map(name => toPlainKey(name, blockConversions)));
     return (item) => {
         if (MONEY_LENSES.some(lens => isStackInLens(item, lens))) { return true; }
-        const sold = getSoldStack(item);
+        const sold = getSoldStack(item, blockConversions);
         return sold?.stack === undefined && sold !== undefined && coreKeys.has(sold.key);
     };
 }
@@ -174,13 +184,18 @@ export function isPaidInCurrency(trade: Readonly<Pick<Trade, 'item1' | 'item2'>>
  * (ADR-019), and always Emerald, the currency of the item values
  * @param trades - The item's offers
  * @param source - Exchange rates
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Valuation names in base units; the first is the default reference
  *
  * @example
  * rankReferenceCurrencies(diamondOffers, valuation); // ['Emerald', 'Diamond']
  */
-export function rankReferenceCurrencies(trades: readonly Trade[], source: Pick<RateSource, 'currencies'>): readonly string[] {
-    return rankCurrencies(trades.map(trade => (trade.item2 ? undefined : trade.item1)), source);
+export function rankReferenceCurrencies(
+    trades: readonly Trade[],
+    source: Pick<RateSource, 'currencies'>,
+    blockConversions: Readonly<BlockConversions>
+): readonly string[] {
+    return rankCurrencies(trades.map(trade => (trade.item2 ? undefined : trade.item1)), source, blockConversions);
 }
 
 /**
@@ -188,27 +203,37 @@ export function rankReferenceCurrencies(trades: readonly Trade[], source: Pick<R
  * currency of a sale (bulk-sell.ts), as {@link rankReferenceCurrencies} is of a purchase
  * @param trades - Trades that take the item
  * @param source - Exchange rates
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Valuation names in base units; the first is the default reference
  *
  * @example
  * rankPayoutCurrencies(diamondBuyers, valuation); // ['Emerald', 'Diamond']
  */
-export function rankPayoutCurrencies(trades: readonly Trade[], source: Pick<RateSource, 'currencies'>): readonly string[] {
-    return rankCurrencies(trades.map(trade => trade.resultItem), source);
+export function rankPayoutCurrencies(
+    trades: readonly Trade[],
+    source: Pick<RateSource, 'currencies'>,
+    blockConversions: Readonly<BlockConversions>
+): readonly string[] {
+    return rankCurrencies(trades.map(trade => trade.resultItem), source, blockConversions);
 }
 
 /**
  * Currencies of the exchange rates by how many stacks are paid in them, and Emerald
  * @param stacks - What each trade pays with; undefined for a trade that pays with two stacks
  * @param source - Exchange rates
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Valuation names in base units, most used first
  */
-function rankCurrencies(stacks: readonly (Readonly<Item> | undefined)[], source: Pick<RateSource, 'currencies'>): readonly string[] {
+function rankCurrencies(
+    stacks: readonly (Readonly<Item> | undefined)[],
+    source: Pick<RateSource, 'currencies'>,
+    blockConversions: Readonly<BlockConversions>
+): readonly string[] {
     const known = source.currencies.currencies;
     const order = new Map(known.map((name, index) => [name.toLowerCase(), index]));
     const counts = new Map<string, number>();
     for (const stack of stacks) {
-        const paid = stack && getItemComponents(stack);
+        const paid = stack && getItemComponents(stack, blockConversions);
         const [only] = paid ?? [];
         if (paid?.length === 1 && only && order.has(only.name.toLowerCase())) {
             const key = only.name.toLowerCase();

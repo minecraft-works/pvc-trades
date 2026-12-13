@@ -9,6 +9,7 @@
 import { currencyDisplayName, formatAmount, getResultTitle } from '../formatting.js';
 import { getCostParts } from '../trade-cost.js';
 import type { Trade } from '../types.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
 import type { ItemComponent } from '../valuation/item-identity.js';
 import { getBlockOf, presentAmount } from '../valuation/rate-presentation.js';
 import type { BulkItem } from './bulk-item.js';
@@ -153,18 +154,19 @@ export interface BulkLineText {
  * trade names it; several trades' costs are summed per currency.
  * @param shop - The shop's lines
  * @param need - Its need's plan
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Texts
  *
  * @example
- * describeShop({ trade, lines: [twoStacksForSevenDiamondBlocks] }, need); // { cost: '14 Diamond block', each: '2 × 7', gets: 'gets 128' }
+ * describeShop({ trade, lines: [twoStacksForSevenDiamondBlocks] }, need, blockConversions); // { cost: '14 Diamond block', each: '2 × 7', gets: 'gets 128' }
  */
-export function describeShop(shop: ShopLines, need: Pick<BulkNeedPlan, 'unitSize'>): BulkLineText {
+export function describeShop(shop: ShopLines, need: Pick<BulkNeedPlan, 'unitSize'>, blockConversions: Readonly<BlockConversions>): BulkLineText {
     const lots = shop.lines.some(({ unitsPerPurchase }) => unitsPerPurchase !== need.unitSize);
     const received = shop.lines.reduce((sum, { purchases, unitsPerPurchase }) => sum + purchases * unitsPerPurchase, 0);
     const gets = lots || shop.lines.length > 1 ? `gets ${inNeedUnits(received, need)}` : undefined;
     const [line, ...others] = shop.lines;
     if (!line || others.length > 0) {
-        return { gets, each: `${shop.lines.length} lots`, cost: formatTotals(sumCosts(shop.lines)) };
+        return { gets, each: `${shop.lines.length} lots`, cost: formatTotals(sumCosts(shop.lines), blockConversions) };
     }
     const parts = getCostParts(line.trade);
     const [only] = parts;
@@ -204,15 +206,16 @@ export function formatCost(parts: readonly { readonly amount: number; readonly n
 /**
  * Amounts per currency as they are paid: whole blocks, then the rest in the base item
  * @param parts - Amount per currency, in base units
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns e.g. "56 Emerald block + 3 Emerald + 1 Diamond"
  *
  * @example
- * formatTotals([{ name: 'Diamond', amount: 63 }]); // '7 Diamond block'
+ * formatTotals([{ name: 'Diamond', amount: 63 }], blockConversions); // '7 Diamond block'
  */
-export function formatTotals(parts: readonly ItemComponent[]): string {
+export function formatTotals(parts: readonly ItemComponent[], blockConversions: Readonly<BlockConversions>): string {
     return parts.flatMap((part) => {
         const name = currencyDisplayName(part.name);
-        const block = getBlockOf(part.name);
+        const block = getBlockOf(part.name, blockConversions);
         if (!block || part.amount < block.multiplier) { return [`${formatAmount(part.amount)} ${name}`]; }
         const blocks = Math.floor(part.amount / block.multiplier);
         const rest = part.amount - blocks * block.multiplier;
@@ -237,15 +240,19 @@ export interface BulkTotalText {
 /**
  * A plan's total per currency, and in one currency when there are several
  * @param plan - The plan
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Texts; empty when the plan buys nothing
  *
  * @example
- * describePlanTotal(plan); // { total: '14 Diamond block + 32 Emerald', detail: '≈ 18 Diamond block in total', title: undefined }
+ * describePlanTotal(plan, blockConversions); // { total: '14 Diamond block + 32 Emerald', detail: '≈ 18 Diamond block in total', title: undefined }
  */
-export function describePlanTotal(plan: Pick<BulkPlan, 'totals' | 'referenceTotal' | 'reference' | 'estimated'>): BulkTotalText {
-    const perCurrency = formatTotals(plan.totals);
+export function describePlanTotal(
+    plan: Pick<BulkPlan, 'totals' | 'referenceTotal' | 'reference' | 'estimated'>,
+    blockConversions: Readonly<BlockConversions>
+): BulkTotalText {
+    const perCurrency = formatTotals(plan.totals, blockConversions);
     if (plan.totals.length < 2) { return { total: perCurrency, detail: undefined, title: undefined }; }
-    const shown = presentAmount(plan.referenceTotal, plan.reference);
+    const shown = presentAmount(plan.referenceTotal, plan.reference, blockConversions);
     const inReference = `${plan.estimated ? '≈ ' : ''}${formatAmount(shown.amount)} ${currencyDisplayName(shown.unit)}`;
     if (plan.totals.length <= LISTED_CURRENCIES) { return { total: perCurrency, detail: `${inReference} in total`, title: undefined }; }
     return { total: inReference, detail: `in ${plan.totals.length} currencies`, title: perCurrency };
@@ -300,13 +307,14 @@ export function describeSkipped(need: Pick<BulkNeedPlan, 'chestFull' | 'unpriced
  * What a screen reader hears after the amount changed
  * @param plan - The plan
  * @param name - The item as the dialog names it
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns e.g. "2 Elytra from 2 shops: 14 Diamond block"
  */
-export function describeAnnouncement(plan: BulkPlan, name: string): string {
+export function describeAnnouncement(plan: BulkPlan, name: string, blockConversions: Readonly<BlockConversions>): string {
     const [need] = plan.needs;
     const summary = need && summarizeNeed(need, name);
     if (!need || !summary) { return 'Nothing for sale'; }
-    const { total, detail } = describePlanTotal(plan);
+    const { total, detail } = describePlanTotal(plan, blockConversions);
     const shortfall = describeShortfall(need);
     return [summary.replace(' · ', ' from '), `: ${total}`, detail ? `, ${detail}` : '', shortfall ? `. ${shortfall}` : ''].join('');
 }

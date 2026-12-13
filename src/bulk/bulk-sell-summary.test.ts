@@ -1,19 +1,17 @@
-import { beforeAll, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import { processTrade } from '../library.js';
-import { blockConversionsStore } from '../stores/index.js';
 import type { Item, Trade } from '../types.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
 import type { CurrencyConverter } from './bulk-rates.js';
 import { type BulkSalePlan, type PayoutCurrency, planBulkSale } from './bulk-sell.js';
 import { describeLeftover, describeNoSale, describeSaleAnnouncement, describeSaleShop, describeSaleSkipped, describeSaleTotal, pickShownPayouts, summarizeSale } from './bulk-sell-summary.js';
 import { groupByShop } from './bulk-summary.js';
 
-beforeAll(() => {
-    blockConversionsStore.set({
-        'diamond block': { base: 'diamond', multiplier: 9 },
-        'emerald block': { base: 'emerald', multiplier: 9 },
-    });
-});
+const CONVERSIONS: Readonly<BlockConversions> = {
+    'diamond block': { base: 'diamond', multiplier: 9 },
+    'emerald block': { base: 'emerald', multiplier: 9 },
+};
 
 const item = (amount: number, type: string): Item => ({ type, amount, name: '' });
 
@@ -35,6 +33,7 @@ function buyer(pays: Item, takes: Item, at: number, stock = 100): Trade {
 
 const RATES: Readonly<Record<string, number>> = { emerald: 1, diamond: 160 };
 const converter: CurrencyConverter = {
+    blockConversions: CONVERSIONS,
     reference: 'Emerald',
     convert: (name, amount) => {
         const rate = RATES[name.toLowerCase()];
@@ -49,7 +48,7 @@ describe('describeSaleShop', () => {
         const blocks = buyer(item(7, 'DIAMOND_BLOCK'), item(64, 'GOLDEN_CARROT'), 100);
         const plan = sell(128, [blocks]);
         const [shop] = groupByShop(plan.lines);
-        expect(shop && describeSaleShop(shop, plan)).toEqual({ cost: '+ 14 Diamond block', each: '2 × 7', gets: 'takes 128' });
+        expect(shop && describeSaleShop(shop, plan, CONVERSIONS)).toEqual({ cost: '+ 14 Diamond block', each: '2 × 7', gets: 'takes 128' });
     });
 
     test('several trades of one shop: their payouts summed per currency, in lots', () => {
@@ -58,7 +57,7 @@ describe('describeSaleShop', () => {
         const plan = sell(21, [ones, nines]);
         const [shop] = groupByShop(plan.lines);
         // 2 × 9 + 5 × 1 = 23 Emerald for 21 carrots
-        expect(shop && describeSaleShop(shop, plan)).toEqual({ cost: '+ 2 Emerald block + 5 Emerald', each: '2 lots', gets: 'takes 21' });
+        expect(shop && describeSaleShop(shop, plan, CONVERSIONS)).toEqual({ cost: '+ 2 Emerald block + 5 Emerald', each: '2 lots', gets: 'takes 21' });
     });
 });
 
@@ -68,17 +67,17 @@ describe('the sale footer', () => {
         const second = buyer(item(9, 'EMERALD'), item(16, 'GOLDEN_CARROT'), 200, 1);
         const plan = sell(92, [first, second]);
         expect(summarizeSale(plan, 'Golden carrot')).toBe('Sell 80 Golden carrot · 2 shops');
-        expect(describeSaleTotal(plan)).toEqual({ total: '+ 1 Diamond + 1 Emerald block', detail: '19 Emerald block in total', title: undefined });
+        expect(describeSaleTotal(plan, CONVERSIONS)).toEqual({ total: '+ 1 Diamond + 1 Emerald block', detail: '19 Emerald block in total', title: undefined });
         expect(describeLeftover(plan)).toBe('No buyer for 12 left');
-        expect(describeSaleAnnouncement(plan, 'Golden carrot')).toBe('Sell 80 Golden carrot to 2 shops for 1 Diamond + 1 Emerald block, 19 Emerald block in total. No buyer for 12 left');
+        expect(describeSaleAnnouncement(plan, 'Golden carrot', CONVERSIONS)).toBe('Sell 80 Golden carrot to 2 shops for 1 Diamond + 1 Emerald block, 19 Emerald block in total. No buyer for 12 left');
     });
 
     test('says nothing to sell, nothing left over and no total when no buyer takes it', () => {
         const plan = sell(10, []);
         expect(summarizeSale(plan, 'Golden carrot')).toBeUndefined();
         expect(describeLeftover(plan)).toBeUndefined();
-        expect(describeSaleTotal(plan).total).toBe('');
-        expect(describeSaleAnnouncement(plan, 'Golden carrot')).toBe('Nobody is buying it');
+        expect(describeSaleTotal(plan, CONVERSIONS).total).toBe('');
+        expect(describeSaleAnnouncement(plan, 'Golden carrot', CONVERSIONS)).toBe('Nobody is buying it');
         expect(describeNoSale(plan, 'Golden carrot')).toBe('Nobody is buying Golden carrot right now.');
     });
 

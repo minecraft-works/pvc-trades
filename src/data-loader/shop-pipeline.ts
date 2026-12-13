@@ -28,9 +28,8 @@ import type { PipelineResult, PipelineSettings } from './shop-worker-protocol.js
  * their keys, the valuation's price tables and every trade's deviation.
  * Identical trades of a shop become one (ADR-045); trades of a shop whose
  * chest is full are marked (ADR-038).
- * Reads no store: everything it needs is in the settings. The item identity
- * helpers it uses read this thread's block conversion table
- * (valuation/block-conversion-table.ts), which must hold the same conversions.
+ * Reads no store: everything it needs is in the settings, the block
+ * conversions too, which it passes on to the item identity helpers.
  * @param payload - Body of the shop data response (JSON)
  * @param settings - Mapping rules (trade_conversions.json) and the valuation settings
  * @returns Processed data, or `invalid` when the JSON is not shop data

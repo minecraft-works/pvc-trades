@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { getBlockConversionTable, setBlockConversionTable } from '../valuation/block-conversion-table.js';
-import { toBaseUnit } from '../valuation/item-identity.js';
 import { blockConversionsStore } from './block-conversions-store.js';
 
 const DIAMOND_BLOCK = { 'diamond block': { base: 'diamond', multiplier: 9 } };
@@ -16,21 +14,20 @@ function answer(response: { readonly ok: boolean; readonly body?: unknown }): vo
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: response.ok, json: () => Promise.resolve(response.body) })));
 }
 
-const previous = getBlockConversionTable();
+const previous = blockConversionsStore.get();
 
 afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
-    setBlockConversionTable(previous);
+    blockConversionsStore.set(previous);
 });
 
 describe('blockConversionsStore', () => {
-    test('loads valid conversions into the table the item identity reads', async () => {
+    test('loads valid conversions', async () => {
         answer({ ok: true, body: DIAMOND_BLOCK });
 
         await expect(blockConversionsStore.load()).resolves.toEqual(DIAMOND_BLOCK);
-        expect(blockConversionsStore.get()).toBe(getBlockConversionTable());
-        expect(toBaseUnit('Diamond block', 2)).toEqual({ name: 'Diamond', amount: 18 });
+        expect(blockConversionsStore.get()).toEqual(DIAMOND_BLOCK);
     });
 
     test('keeps what it had when the file is invalid', async () => {

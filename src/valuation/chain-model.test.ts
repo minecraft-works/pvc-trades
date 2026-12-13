@@ -1,8 +1,8 @@
-import { beforeAll, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import { processTrade } from '../library.js';
-import { blockConversionsStore } from '../stores/index.js';
 import type { Trade } from '../types.js';
+import type { BlockConversions } from './block-conversions.js';
 import { buildChainGraph, type ChainLeg, getChainDistance } from './chain-model.js';
 
 interface Offer {
@@ -30,16 +30,14 @@ function makeTrade({ owner, x, gives, takes, stock = 5, world = 'World', also }:
 
 const leg = (trade: Trade): ChainLeg => ({ trade, uses: 1, paid: { name: 'A', amount: 1 }, got: { name: 'B', amount: 1 }, gain: undefined });
 
-beforeAll(() => {
-    blockConversionsStore.set({});
-});
+const CONVERSIONS: Readonly<BlockConversions> = {};
 
 describe('buildChainGraph', () => {
     test('keys the trades by what they take, in the order given', () => {
         const ironForEmerald = makeTrade({ owner: 'Ann', x: 0, gives: [32, 'IRON_INGOT'], takes: [1, 'EMERALD'] });
         const diamondForEmerald = makeTrade({ owner: 'Ben', x: 0, gives: [1, 'DIAMOND'], takes: [9, 'EMERALD'] });
         const emeraldForDiamond = makeTrade({ owner: 'Cy', x: 0, gives: [12, 'EMERALD'], takes: [1, 'DIAMOND'] });
-        const graph = buildChainGraph([ironForEmerald, emeraldForDiamond, diamondForEmerald], undefined);
+        const graph = buildChainGraph([ironForEmerald, emeraldForDiamond, diamondForEmerald], CONVERSIONS, undefined);
         expect([...graph.keys()]).toEqual(['emerald', 'diamond']);
         expect(graph.get('emerald')?.map(edge => edge.trade)).toEqual([ironForEmerald, diamondForEmerald]);
         expect(graph.get('diamond')?.[0]?.lot).toMatchObject({ costName: 'Diamond', costAmount: 1, resultName: 'Emerald', resultAmount: 12 });
@@ -53,7 +51,7 @@ describe('buildChainGraph', () => {
             makeTrade({ owner: 'Same', x: 0, gives: [2, 'EMERALD'], takes: [1, 'EMERALD'] }),
             makeTrade({ owner: 'Potion', x: 0, gives: [1, 'POTION'], takes: [1, 'EMERALD'] }),
         ];
-        expect(buildChainGraph(trades, trade => trade.shopOwner === 'Hid').size).toBe(0);
+        expect(buildChainGraph(trades, CONVERSIONS, trade => trade.shopOwner === 'Hid').size).toBe(0);
     });
 });
 

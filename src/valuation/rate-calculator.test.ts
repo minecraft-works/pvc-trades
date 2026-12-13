@@ -3,7 +3,6 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { DEFAULT_CONFIG } from '../app-config.js';
 import { processTrade } from '../library.js';
 import type { Trade } from '../types.js';
-import { setBlockConversionTable } from './block-conversion-table.js';
 import { type CurrencyGraph, getCoreCurrencies, type Quote } from './currency-graph.js';
 import {
     calculateEquivalents, describeAnswer, describeEquivalent, describeRateSource, type Equivalents,
@@ -63,7 +62,7 @@ let graph: CurrencyGraph;
  * @returns Core and other rows
  */
 function read(question: RateQuestion): { readonly core: readonly (readonly [string, string, boolean])[]; readonly other: readonly (readonly [string, string, boolean])[] } {
-    const lists = { currencies: listRateCurrencies(graph, CORE_BLOCKS), core: getCoreCurrencies(SETTINGS) };
+    const lists = { currencies: listRateCurrencies(graph, CORE_BLOCKS, SETTINGS.blockConversions), core: getCoreCurrencies(SETTINGS), blockConversions: SETTINGS.blockConversions };
     const rows: Equivalents = calculateEquivalents(graph, question, lists);
     const shown = (group: Equivalents['core']): (readonly [string, string, boolean])[] =>
         group.map(row => [row.currency, formatEquivalent(row.value, question.amount).text, row.estimate] as const);
@@ -81,15 +80,13 @@ const SETTINGS: ValuationSettings = {
 };
 
 beforeAll(() => {
-    // The item identity and the rate presentation read the thread's table
-    setBlockConversionTable(SETTINGS.blockConversions);
     graph = buildValuation(market(), SETTINGS).currencies;
 });
 
 describe('rate calculator', () => {
     test('offers every currency, and before it the block people pay with', () => {
         // Nobody pays with netherite blocks: the core currencies list the ingot
-        expect(listRateCurrencies(graph, CORE_BLOCKS)).toEqual(['Netherite ingot', 'Diamond block', 'Diamond', 'Emerald block', 'Emerald', 'Sunflower']);
+        expect(listRateCurrencies(graph, CORE_BLOCKS, SETTINGS.blockConversions)).toEqual(['Netherite ingot', 'Diamond block', 'Diamond', 'Emerald block', 'Emerald', 'Sunflower']);
     });
 
     test('Buying is what shops ask for the source, in each currency: 1 Netherite ingot costs 144 Diamond', () => {
@@ -150,7 +147,7 @@ describe('rate calculator', () => {
             'Gold ingot': { buy: 160, sell: 100, mid: 126, via: [], crossed: false },
         };
         const stub: CurrencyGraph = { currencies: ['Diamond', 'Iron ingot', 'Emerald', 'Gold ingot'], quote: (_item, currency) => quotes[currency] };
-        const lists = { currencies: stub.currencies, core: stub.currencies };
+        const lists = { currencies: stub.currencies, core: stub.currencies, blockConversions: SETTINGS.blockConversions };
         const ask = (side: RateQuestion['side']): Equivalents => calculateEquivalents(stub, { source: 'Diamond', amount: 1, side }, lists);
         expect(ask('buy').core.map(row => [row.currency, row.value, row.estimate, row.explanation])).toEqual([
             ['Emerald', 150, true, 'Estimate: no shop trades these two directly, so the rate goes through Gold ingot'],
@@ -171,7 +168,7 @@ describe('rate calculator', () => {
     });
 
     test('puts the answer in words for screen readers', () => {
-        const lists = { currencies: listRateCurrencies(graph, CORE_BLOCKS), core: getCoreCurrencies(SETTINGS) };
+        const lists = { currencies: listRateCurrencies(graph, CORE_BLOCKS, SETTINGS.blockConversions), core: getCoreCurrencies(SETTINGS), blockConversions: SETTINGS.blockConversions };
         const diamond: RateQuestion = { source: 'Diamond', amount: 1, side: 'buy' };
         expect(describeAnswer(diamond, calculateEquivalents(graph, diamond, lists).core))
             .toBe('Buying: 1 Diamond is worth 1 Netherite ingot for every 72 Diamond, 1 Diamond block for every 9 Diamond');

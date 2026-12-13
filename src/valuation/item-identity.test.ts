@@ -3,11 +3,11 @@
  */
 import { describe, expect, test } from 'vitest';
 
-import { setupTestStores } from '../test-fixtures.js';
+import { TEST_SETTINGS } from '../test-fixtures.js';
 import { getItemComponents, getValuationName } from './item-identity.js';
 
-// Base units (blocks counted as their base) come from the block conversions store
-setupTestStores();
+// Base units: blocks counted as their base
+const CONVERSIONS = TEST_SETTINGS.blockConversions;
 
 // String constants to avoid duplication
 const LORE_GUNPOWDER = '- 64x GUNPOWDER';
@@ -44,7 +44,7 @@ describe('item identity for valuation', () => {
 
     test('filled shulker boxes are broken down into their contents', () => {
         const shulker = { type: 'SHULKER_BOX', name: '', amount: 2, lore: [LORE_GUNPOWDER, LORE_GUNPOWDER, '- 10x SAND'] };
-        expect(getItemComponents(shulker)).toEqual([
+        expect(getItemComponents(shulker, CONVERSIONS)).toEqual([
             { name: 'Gunpowder', amount: 256 },
             { name: 'Sand', amount: 20 },
         ]);

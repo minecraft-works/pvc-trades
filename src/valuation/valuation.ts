@@ -39,7 +39,7 @@ export function buildValuation(trades: readonly Trade[], settings: ValuationSett
     const inputs: TradeInput[] = [];
     for (const trade of trades) {
         if (!isTradable(trade)) { continue; }
-        const input = toValuationInput(trade);
+        const input = toValuationInput(trade, settings.blockConversions);
         if (input) { inputs.push(input); }
     }
 

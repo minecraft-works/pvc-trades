@@ -12,6 +12,7 @@
 import { isTradable } from '../library.js';
 import { calculateRouteDistance } from '../routing/route-distance.js';
 import type { Trade } from '../types.js';
+import type { BlockConversions } from './block-conversions.js';
 import { getPairPrice, type PairLot } from './item-identity.js';
 
 /** An amount of one item (valuation name, base units) */
@@ -63,12 +64,17 @@ export type ChainGraph = ReadonlyMap<string, readonly ChainEdge[]>;
  * A trade as a step of a chain, if it can be one: tradable, outside hidden
  * shops, single-cost and swapping one identifiable item for another
  * @param trade - Trade
+ * @param blockConversions - Block conversions (valuation settings)
  * @param isHidden - Hidden shops
  * @returns The step, or undefined
  */
-function toEdge(trade: Trade, isHidden: ((trade: Trade) => boolean) | undefined): ChainEdge | undefined {
+function toEdge(
+    trade: Trade,
+    blockConversions: Readonly<BlockConversions>,
+    isHidden: ((trade: Trade) => boolean) | undefined
+): ChainEdge | undefined {
     if (!isTradable(trade) || isHidden?.(trade) === true) { return undefined; }
-    const lot = getPairPrice(trade);
+    const lot = getPairPrice(trade, blockConversions);
     if (!lot || lot.costAmount <= 0 || lot.resultName.toLowerCase() === lot.costName.toLowerCase()) { return undefined; }
     return { trade, lot };
 }
@@ -78,13 +84,18 @@ function toEdge(trade: Trade, isHidden: ((trade: Trade) => boolean) | undefined)
  * single-cost trades of identifiable items outside hidden shops that turn
  * one item into another, by what they take
  * @param trades - All trades
+ * @param blockConversions - Block conversions (valuation settings)
  * @param isHidden - Trades never used as a leg: shops the player hid (ADR-042)
  * @returns Trades by the lowercase valuation name of what they take, in the order given
  */
-export function buildChainGraph(trades: readonly Trade[], isHidden: ((trade: Trade) => boolean) | undefined): ChainGraph {
+export function buildChainGraph(
+    trades: readonly Trade[],
+    blockConversions: Readonly<BlockConversions>,
+    isHidden: ((trade: Trade) => boolean) | undefined
+): ChainGraph {
     const edges = new Map<string, ChainEdge[]>();
     for (const trade of trades) {
-        const edge = toEdge(trade, isHidden);
+        const edge = toEdge(trade, blockConversions, isHidden);
         if (!edge) { continue; }
         const key = edge.lot.costName.toLowerCase();
         const list = edges.get(key);

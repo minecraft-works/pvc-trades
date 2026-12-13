@@ -179,7 +179,7 @@ interface Row {
 }
 const rows: Row[] = [];
 for (const trade of trades) {
-    const pair = trade.stock > 0 ? getPairPrice(trade) : undefined;
+    const pair = trade.stock > 0 ? getPairPrice(trade, settings.blockConversions) : undefined;
     const item = pair?.resultName.toLowerCase() ?? '';
     const currency = pair?.costName.toLowerCase() ?? '';
     const rate = rates.get(currency);

@@ -1,8 +1,8 @@
-import { beforeAll, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import { processTrade } from '../library.js';
-import { blockConversionsStore } from '../stores/index.js';
 import type { Trade } from '../types.js';
+import type { BlockConversions } from './block-conversions.js';
 import { describeFlip, formatFlipProfit, formatFlipStep } from './flip-story.js';
 import { findFlips, type Flip } from './flips.js';
 
@@ -27,8 +27,13 @@ function makeTrade({ shop, x, gives, takes, stock }: Offer): Trade {
     );
 }
 
+const CONVERSIONS: Readonly<BlockConversions> = {
+    'diamond block': { base: 'diamond', multiplier: 9 },
+    'emerald block': { base: 'emerald', multiplier: 9 },
+};
+
 const VALUES: Readonly<Record<string, number>> = { 'Emerald': 1, 'Diamond': 9, 'Iron ingot': 1 / 16, 'Gunpowder': 0.1 };
-const options = { getValue: (name: string): number | undefined => VALUES[name], isCurrency: (name: string) => name === 'Emerald' || name === 'Diamond' };
+const options = { blockConversions: CONVERSIONS, getValue: (name: string): number | undefined => VALUES[name], isCurrency: (name: string) => name === 'Emerald' || name === 'Diamond' };
 
 function onlyFlip(trades: readonly Trade[]): Flip {
     const [flip, ...rest] = findFlips(trades, options);
@@ -37,18 +42,11 @@ function onlyFlip(trades: readonly Trade[]): Flip {
     return flip;
 }
 
-beforeAll(() => {
-    blockConversionsStore.set({
-        'diamond block': { base: 'diamond', multiplier: 9 },
-        'emerald block': { base: 'emerald', multiplier: 9 },
-    });
-});
-
 describe('describeFlip', () => {
     test('tells the trip in totals of one unit: 7 Diamond block in, 12 out, +5', () => {
         const ores = makeTrade({ shop: 'ORES', x: 0, gives: [1728, 'EMERALD_BLOCK'], takes: [7, 'DIAMOND_BLOCK'], stock: 1 });
         const moneyTalks = makeTrade({ shop: 'Money Talks', x: 6900, gives: [1, 'DIAMOND'], takes: [16, 'EMERALD_BLOCK'], stock: 200 });
-        const story = describeFlip(onlyFlip([ores, moneyTalks]));
+        const story = describeFlip(onlyFlip([ores, moneyTalks]), CONVERSIONS);
 
         expect(story).toMatchObject({
             item: 'Emerald block',
@@ -71,7 +69,7 @@ describe('describeFlip', () => {
         // Paid 5 Diamond block (45 Diamond), paid out 60 Diamond (6⅔ blocks)
         const sellsForBlocks = makeTrade({ shop: 'Boom', x: 0, gives: [64, 'GUNPOWDER'], takes: [1, 'DIAMOND_BLOCK'], stock: 5 });
         const buysForDiamonds = makeTrade({ shop: 'Creeper Farm', x: 300, gives: [12, 'DIAMOND'], takes: [64, 'GUNPOWDER'], stock: 5 });
-        const story = describeFlip(onlyFlip([sellsForBlocks, buysForDiamonds]));
+        const story = describeFlip(onlyFlip([sellsForBlocks, buysForDiamonds]), CONVERSIONS);
 
         expect(formatFlipStep(story.buy)).toBe('45 Diamond → 320 Gunpowder');
         expect(formatFlipStep(story.sell)).toBe('320 Gunpowder → 60 Diamond');
@@ -83,7 +81,7 @@ describe('describeFlip', () => {
         // 2 sales of 2 iron take 4 of the 5 bought
         const sellsFive = makeTrade({ shop: 'Iron Mine', x: 0, gives: [5, 'IRON_INGOT'], takes: [1, 'EMERALD'], stock: 100 });
         const buysTwo = makeTrade({ shop: 'Smithy', x: 50, gives: [1, 'EMERALD'], takes: [2, 'IRON_INGOT'], stock: 2 });
-        const story = describeFlip(onlyFlip([sellsFive, buysTwo]));
+        const story = describeFlip(onlyFlip([sellsFive, buysTwo]), CONVERSIONS);
 
         expect(formatFlipStep(story.buy)).toBe('1 Emerald → 5 Iron ingot');
         expect(formatFlipStep(story.sell)).toBe('4 Iron ingot → 2 Emerald');
@@ -104,7 +102,7 @@ describe('describeFlip', () => {
             profitValue: 9,
             distance: 100,
         };
-        const story = describeFlip(flip);
+        const story = describeFlip(flip, CONVERSIONS);
 
         expect(story).toMatchObject({
             buy: { give: { amount: 1, unit: 'Emerald block' } },

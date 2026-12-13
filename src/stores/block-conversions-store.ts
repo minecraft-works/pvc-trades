@@ -7,7 +7,6 @@
  * @module stores/block-conversions-store
  */
 
-import { getBlockConversionTable, setBlockConversionTable } from '../valuation/block-conversion-table.js';
 import { type BlockConversions, BlockConversionsSchema } from '../valuation/block-conversions.js';
 import { fetchSettingsFile } from './settings-file.js';
 
@@ -20,8 +19,8 @@ import { fetchSettingsFile } from './settings-file.js';
  * 
  * These ratios are used to calculate block values from ingot values.
  * For example, if a Diamond is worth X emeralds, a Diamond Block is worth 9X.
- * The conversions are the page's block conversion table
- * (valuation/block-conversion-table.ts), which the item identity helpers read.
+ * The page passes them to the valuation and item identity helpers as part of
+ * its valuation settings (stores/valuation-settings.ts).
  * 
  * @example
  * ```typescript
@@ -31,9 +30,23 @@ import { fetchSettingsFile } from './settings-file.js';
  * ```
  */
 class BlockConversionsStore {
-    readonly get = getBlockConversionTable;
-    /** Use conversions without fetching them, e.g. in tests (validated with `BlockConversionsSchema`) */
-    readonly set = setBlockConversionTable;
+    private conversions: Readonly<BlockConversions> = {};
+
+    /**
+     * The conversions in use
+     * @returns The conversions last loaded or set, none before that
+     */
+    get(): Readonly<BlockConversions> {
+        return this.conversions;
+    }
+
+    /**
+     * Use conversions without fetching them, e.g. in tests
+     * @param conversions - Conversions validated with `BlockConversionsSchema`
+     */
+    set(conversions: Readonly<BlockConversions>): void {
+        this.conversions = conversions;
+    }
 
     /**
      * Load block_conversions.json; keeps the conversions it has when the file is missing or invalid

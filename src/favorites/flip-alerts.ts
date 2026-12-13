@@ -7,6 +7,7 @@
 
 import { ALERTS } from '../constants/thresholds.js';
 import type { Trade } from '../types.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
 import { groupFlips } from '../valuation/flip-groups.js';
 import { formatFlipProfit } from '../valuation/flip-story.js';
 import type { Flip } from '../valuation/flips.js';
@@ -55,12 +56,17 @@ const FLIPS_URL_PARAM = 'flips';
  * those pairs selling out or reshuffling is no change. Each is named as its
  * card heads it: item and profit.
  * @param flips - All flips, best first
+ * @param blockConversions - Block conversions (valuation settings)
  * @param count - How many to watch
  * @returns The first `count` flip groups with different identities
  */
-export function selectTopFlips(flips: readonly Flip[], count: number = ALERTS.FLIP_TOP_COUNT): readonly TopFlip[] {
+export function selectTopFlips(
+    flips: readonly Flip[],
+    blockConversions: Readonly<BlockConversions>,
+    count: number = ALERTS.FLIP_TOP_COUNT
+): readonly TopFlip[] {
     const top = new Map<string, TopFlip>();
-    for (const group of groupFlips(flips)) {
+    for (const group of groupFlips(flips, blockConversions)) {
         if (top.size >= count) { break; }
         if (!top.has(group.identity)) {
             top.set(group.identity, { key: group.identity, label: `${group.story.item} ${formatFlipProfit(group.story)}` });

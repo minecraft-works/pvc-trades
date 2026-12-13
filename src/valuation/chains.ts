@@ -18,6 +18,7 @@
  */
 
 import type { Trade } from '../types.js';
+import type { BlockConversions } from './block-conversions.js';
 import { buildChainGraph, type Chain, type ChainEdge, type ChainGraph, type ChainLeg, getChainDistance, type Holding } from './chain-model.js';
 import { type ChainCandidate, rankChains, toChainCandidate } from './chain-ranking.js';
 import { isSameShopOrOwner } from './flips.js';
@@ -37,6 +38,8 @@ export interface ChainSearchOptions {
     readonly getCashValue: (name: string) => number | undefined;
     /** Trades never used as a leg: shops the player hid (ADR-042) */
     readonly isHidden?: ((trade: Trade) => boolean) | undefined;
+    /** Block conversions (valuation settings): trades are compared in base units */
+    readonly blockConversions: Readonly<BlockConversions>;
     /** Most legs per chain (default 20) */
     readonly maxLegs?: number;
     /** Ways to hold each item kept after a leg (default 6) */
@@ -304,7 +307,7 @@ export function* searchChains(trades: readonly Trade[], searchOptions: ChainSear
     }
 
     const { options } = context;
-    const edges = buildChainGraph(trades, options.isHidden);
+    const edges = buildChainGraph(trades, options.blockConversions, options.isHidden);
     let kept: readonly ChainCandidate[] = [];
     let best: ChainCandidate | undefined;
     let bestSince = 0;

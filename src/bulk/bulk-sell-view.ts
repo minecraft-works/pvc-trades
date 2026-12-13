@@ -10,6 +10,7 @@
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
+import { blockConversionsStore } from '../stores/block-conversions-store.js';
 import type { Trade } from '../types.js';
 import { shopRowTemplate } from './bulk-plan-view.js';
 import type { BulkSalePlan } from './bulk-sell.js';
@@ -31,7 +32,7 @@ export function saleTemplate(plan: BulkSalePlan, name: string, openShop: (trade:
     return html`
         ${leftover ? html`<p class="bulk-shortfall" role="note">${leftover}</p>` : nothing}
         ${plan.lines.length > 0
-            ? html`<ol class="dialog-rows bulk-lines" aria-label="Shops to sell to">${shops.map((shop, index) => shopRowTemplate(shop, labels[index] ?? { name: '', detail: undefined }, describeSaleShop(shop, plan), openShop))}</ol>`
+            ? html`<ol class="dialog-rows bulk-lines" aria-label="Shops to sell to">${shops.map((shop, index) => shopRowTemplate(shop, labels[index] ?? { name: '', detail: undefined }, describeSaleShop(shop, plan, blockConversionsStore.get()), openShop))}</ol>`
             : html`<p class="bulk-empty">${describeNoSale(plan, name)}</p>`}
         ${plan.goodsOnly ? html`<p class="dialog-hint bulk-goods-only">Nobody pays currency for it: these shops pay in goods.</p>` : nothing}
         ${skipped ? html`<p class="dialog-hint bulk-skipped" title=${skipped.title}>${skipped.text}</p>` : nothing}
