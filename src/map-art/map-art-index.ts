@@ -255,6 +255,15 @@ export interface MapArtPiece {
 }
 
 /**
+ * The maps a photo shows: a picture itself, or a larger picture's maps in its order
+ * @param picture - The photo
+ * @returns Their hashes, once each
+ */
+export function photoMaps(picture: GalleryPicture): readonly string[] {
+    return picture.piece ? [...new Set(picture.piece.cells.flatMap(cell => (cell ? [cell.hash] : [])))] : [picture.hash];
+}
+
+/**
  * The published pieces as layouts
  * @param index - The document, already validated
  * @returns Its pieces, newest first, with their name, places and time, and no sales yet

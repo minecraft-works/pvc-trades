@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import type { GalleryPicture } from './map-art-index.js';
 import { computeMapSignature } from './map-art-signature.js';
-import { groupPictures, parseSort, sortPictures } from './map-art-sort.js';
+import { groupPictures, handGroupOf, parseSort, sortPictures } from './map-art-sort.js';
 import { MAP_PICTURE_BYTES } from './map-colors.js';
 
 const DAY = 86_400;
@@ -54,8 +54,16 @@ describe('the Map Art page\'s orders', () => {
     });
 
     test('in one group but by Similar, and none for no pictures', () => {
-        expect(groupPictures(pictures, 'name').map(order)).toEqual([['recent', 'old', 'wall']]);
+        expect(groupPictures(pictures, 'name').map(group => order(group.photos))).toEqual([['recent', 'old', 'wall']]);
         expect(groupPictures([], 'name')).toEqual([]);
+    });
+
+    test('a photo is in the group made by hand most of its maps are in', () => {
+        const groups = new Map([['a', 'g1'], ['b', 'g2'], ['c', 'g2']]);
+
+        expect(handGroupOf(wall, groups)).toBe('g2');
+        expect(handGroupOf(old, groups)).toBeUndefined();
+        expect(handGroupOf(picture('a'), groups)).toBe('g1');
     });
 
     test('a stored order is read back; anything else is newest', () => {

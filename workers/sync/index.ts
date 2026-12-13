@@ -26,6 +26,9 @@
  *   (map-art-pieces.ts); 409 names the missing ones
  * - `DELETE /map-art/piece/<key>` (a trusted account's token) → 204: takes a larger picture off
  *   the website for good (a mod's report doesn't bring it back; a layout saved by hand does)
+ * - `POST /map-art/groups` `{ maps, to }` (a trusted account's token) ? 204: puts maps in a group
+ *   made by hand for the page's Similar order, or back to the automatic grouping (without `to`);
+ *   `DELETE /map-art/groups/<id>` ? 204: ungroups it (map-art-groups.ts, ADR-049 section 15)
  * - `POST /map-art/seen` (a game mod's token) → 204: item frames where pictures and pieces sent
  *   before hang (map-art-places.ts); 202 pending as for shops
  * - `POST /map-art/bundles` (a game mod's token) → 204: the bundles of maps a listed shop's trade
@@ -38,12 +41,13 @@
 
 import * as v from 'valibot';
 
-import { DeviceRegistrationSchema, isAccountId, MapArtBundlesSchema, MapArtPieceSchema, MapArtReportSchema, MapArtSeenSchema, ReportedShopSchema, splitToken, SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
+import { DeviceRegistrationSchema, isAccountId, MapArtBundlesSchema, MapArtGroupMoveSchema, MapArtPieceSchema, MapArtReportSchema, MapArtSeenSchema, ReportedShopSchema, splitToken, SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
 import type { D1Database } from '../history/d1.js';
 import type { KvStore } from '../shops/kv-store.js';
 import { ACCOUNT_ID_BYTES, randomBase64Url } from './crypto.js';
 import { bearerToken, emptyResponse, errorResponse, internalRequest, jsonResponse, readJson } from './http.js';
 import { storeMapArtBundles } from './map-art-bundles.js';
+import { moveMapArtGroup, ungroupMapArt } from './map-art-groups.js';
 import { hideMapArtPiece, storeMapArtPiece } from './map-art-pieces.js';
 import { storeMapArtSeen } from './map-art-places.js';
 import { storeMapArt } from './map-art-reports.js';
@@ -339,6 +343,49 @@ async function removeMapArtPiece(request: Request, env: Env, key: string): Promi
     return removed ? emptyResponse(204) : errorResponse(404, 'not-found');
 }
 
+/**
+ * Who may change the groups of map art: a trusted account, from its browser or its mod
+ * @param request - The request with a token
+ * @param env - Bindings
+ * @returns The account, or the answer that refuses it
+ */
+async function groupEditor(request: Request, env: Env): Promise<string | Response> {
+    const reporter = await gameReporter(request, env, { kind: 'map-art', limiter: env.MAP_ART_LIMITER, trustedBrowsers: true });
+    if (reporter instanceof Response) { return reporter; }
+    return trustedAccounts(env).has(reporter.accountId) ? reporter.accountId : errorResponse(403, 'not-trusted');
+}
+
+/**
+ * Put maps in a group made by hand for the Map Art page's Similar order, or back to the automatic grouping (ADR-049 section 15)
+ * @param request - `POST /map-art/groups` with a token and `{ maps, to }`
+ * @param env - Bindings
+ * @returns 204; 403 `not-trusted`, 400 for an invalid body; else as `POST /map-art`
+ */
+async function moveMapArtToGroup(request: Request, env: Env): Promise<Response> {
+    if (!env.HISTORY_DB) { return errorResponse(503, 'unavailable'); }
+    const by = await groupEditor(request, env);
+    if (by instanceof Response) { return by; }
+    const body = await readJson(request, SYNC_LIMITS.MAX_GROUP_BYTES);
+    const move = v.safeParse(MapArtGroupMoveSchema, body?.value);
+    if (!move.success) { return errorResponse(400, 'invalid'); }
+    await moveMapArtGroup(env.HISTORY_DB, { by, now: Date.now(), move: move.output });
+    return emptyResponse(204);
+}
+
+/**
+ * Ungroup a group made by hand: its maps go back to the automatic grouping
+ * @param request - `DELETE /map-art/groups/<id>` with a token
+ * @param env - Bindings
+ * @param id - The group
+ * @returns 204, 404 for a group the database doesn't have; else as `POST /map-art/groups`
+ */
+async function ungroupMapArtGroup(request: Request, env: Env, id: string): Promise<Response> {
+    if (!env.HISTORY_DB) { return errorResponse(503, 'unavailable'); }
+    const by = await groupEditor(request, env);
+    if (by instanceof Response) { return by; }
+    return await ungroupMapArt(env.HISTORY_DB, { by, id, now: Date.now() }) ? emptyResponse(204) : errorResponse(404, 'not-found');
+}
+
 async function upgrade(request: Request, env: Env, url: URL): Promise<Response> {
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') { return errorResponse(426, 'websocket-only'); }
     const accountId = url.searchParams.get('a') ?? '';
@@ -352,10 +399,11 @@ const MAP_ART_CALLS: Readonly<Record<string, (request: Request, env: Env) => Pro
     'POST /map-art/piece': reportMapArtPiece,
     'POST /map-art/seen': reportMapArtSeen,
     'POST /map-art/bundles': reportMapArtBundles,
+    'POST /map-art/groups': moveMapArtToGroup,
 };
 
 /**
- * Answer a map art call: the mod's reports, and removing a larger picture
+ * Answer a map art call: the mod's reports, removing a larger picture, and the groups made by hand
  * @param request - Request
  * @param env - Bindings
  * @param pathname - Its path
@@ -364,7 +412,10 @@ const MAP_ART_CALLS: Readonly<Record<string, (request: Request, env: Env) => Pro
 function routeMapArt(request: Request, env: Env, pathname: string): Promise<Response> | undefined {
     const report = MAP_ART_CALLS[`${request.method} ${pathname}`];
     if (report) { return report(request, env); }
-    const pieceKey = request.method === 'DELETE' ? /^\/map-art\/piece\/(?<key>[0-9a-f]{64})$/u.exec(pathname)?.groups?.['key'] : undefined;
+    if (request.method !== 'DELETE') { return undefined; }
+    const group = /^\/map-art\/groups\/(?<id>[\w-]{8,32})$/u.exec(pathname)?.groups?.['id'];
+    if (group !== undefined) { return ungroupMapArtGroup(request, env, group); }
+    const pieceKey = /^\/map-art\/piece\/(?<key>[0-9a-f]{64})$/u.exec(pathname)?.groups?.['key'];
     return pieceKey === undefined ? undefined : removeMapArtPiece(request, env, pieceKey);
 }
 

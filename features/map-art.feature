@@ -122,6 +122,20 @@ Feature: Map art pictures
     Then the water pictures stand on a line of their own, and so do the fire pictures
 
   @map-art
+  Scenario: A trusted player drags a picture into another group, and lets the colours group it again
+    Given players sent three pictures of water and three of fire, mixed
+    And this browser is paired with a trusted account
+    And the app is open
+    When I open the Map Art page
+    And I sort the map art by "Similar"
+    Then a line with its count and colours sets the fire pictures apart
+    When I arrange and drag "Water 1" onto the fire pictures
+    Then "Water 1" stands with the fire pictures, in a group made by hand
+    And the sync Worker was told to put those 4 maps in one group
+    When I ungroup the group of "Water 1"
+    Then the water pictures stand on a line of their own, and so do the fire pictures
+
+  @map-art
   Scenario: A trusted player drags maps together into one picture, and removes it again
     Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
     And this browser is paired with a trusted account

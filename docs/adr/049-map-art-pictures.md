@@ -495,7 +495,43 @@ colour it shows. Weights learned per split did no better than the plain sum.
   stockings, aerial maps, Llama Iceways signs and tarot cards each stay on
   one line; at the median they split). A run of fewer than 3 photos goes with
   the runs like it around it as one mixed group, so no line holds a lone
-  photo; each group is its own list of justified rows, a little apart.
+  photo; each group is its own list of justified rows, under a hairline
+  that fades out at both ends with a pill: the group's main colours as dots
+  and its count.
+
+### 15. Groups made by hand, and learning from them
+
+Colours alone split some series (skins, chess pieces) and lump unlike
+pictures (a large mixed block of white pictures), so trusted players correct
+the groups on the page (2026-12), shared by everyone like the larger
+pictures arranged by hand (section 11):
+
+- **In Arrange mode, sorted by Similar**: drag photos (the picked ones, or
+  the one under the pointer; on touch after a long press, so the page still
+  scrolls) onto another group, onto **New group** or onto **Back to
+  automatic** in the bar; the same by keyboard with the pick circles, a
+  group's **Move here** and the bar's buttons. Dropping on an automatic
+  group makes it a group made by hand, with the photos it had. **Ungroup**
+  on a hand-made group's line gives its photos back to the colours. No
+  picture is ever deleted: the photos nobody grouped (the unsorted ones) are
+  always grouped automatically, and every change can be undone.
+- **Inline**: a group made by hand stands where its first photo would be in
+  the Similar order, so the page stays in order of looks; its line says "by
+  hand". Groups have no names.
+- **Stored by map** (migration 0014: `map_group`, `map_group_member`), not by
+  photo: a larger picture laid out again keeps its group, and a photo is in
+  the group most of its maps are in. The sync Worker writes
+  (`POST /map-art/groups` `{ maps, to }`, without `to` back to automatic;
+  `DELETE /map-art/groups/<id>`), only for a trusted account; the browser
+  picks a new group's id. The history Worker serves `GET /map-art/groups`
+  (edge-cached 5 minutes); the page that changed them shows it at once.
+- **Learning**: every change is appended to `map_group_log` (when, who,
+  which map, from which group to which, move or ungroup) and never deleted.
+  Together with the signatures it is ground truth: the groups made by hand
+  become the benchmark's groups (section 14), and moves out of an automatic
+  group mark pairs that should differ, to tune the distance's weights and
+  the cut later. Retention drops a map's membership when its picture goes,
+  never the log.
 
 ## Alternatives
 

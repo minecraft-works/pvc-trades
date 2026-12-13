@@ -420,7 +420,9 @@ export default tseslint.config(
             'src/map-art/map-art-arrange-mode.ts',
             'src/map-art/map-art-arrange-api.ts',
             'src/map-art/map-art-viewer.ts',
-            'src/map-art/map-art-sort-menu.ts'
+            'src/map-art/map-art-sort-menu.ts',
+            // Groups made by hand: dragging photos between groups
+            'src/map-art/map-art-group-edit.ts'
         ],
         rules: {
             'functional/immutable-data': 'off',
@@ -479,6 +481,7 @@ export default tseslint.config(
             'src/bulk/bulk-summary.ts',
             'src/bulk/bulk-variants.ts',
             'src/bulk/cheaper-cart.ts',
+            'src/map-art/map-art-grouping.ts',
             'src/map-art/map-art-index.ts',
             'src/map-art/map-art-seriation.ts',
             'src/map-art/map-art-signature.ts',

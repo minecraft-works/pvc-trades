@@ -5,7 +5,8 @@
  * larger pictures, and the item frames each hangs in), and
  * `GET /map-art/<hash>`, one picture as raw deflate, and
  * `GET /map-art/signatures`, the published pictures' colour signatures for the
- * page's Similar order (written by the hourly snapshot job). The sync Worker writes
+ * page's Similar order (written by the hourly snapshot job), and
+ * `GET /map-art/groups`, the groups trusted players made by hand for that order. The sync Worker writes
  * them (`POST /map-art`, workers/sync/map-art-reports.ts); the daily
  * retention run here drops what nobody reported for a long time.
  *
@@ -22,6 +23,9 @@ const INDEX_CACHE_CONTROL = 'public, max-age=900, stale-while-revalidate=3600';
 
 /** Signatures come with the hourly snapshot job, and the page puts a picture without one last: an hour is soon enough */
 const SIGNATURES_CACHE_CONTROL = 'public, max-age=3600, stale-while-revalidate=86400';
+
+/** Groups change when a trusted player moves photos; the page that moved them shows it at once, the others within minutes */
+const GROUPS_CACHE_CONTROL = 'public, max-age=300, stale-while-revalidate=60';
 
 /** A picture never changes under its hash */
 const PICTURE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
@@ -318,6 +322,19 @@ async function respondMapArtSignatures(database: D1Database): Promise<Response> 
 }
 
 /**
+ * Answer `GET /map-art/groups`: the groups made by hand, each with its maps
+ * @param database - Database
+ * @returns `{ v, groups: { <id>: [hash] } }` with its entity tag
+ */
+async function respondMapArtGroups(database: D1Database): Promise<Response> {
+    const { results } = await database.prepare('SELECT group_id, map FROM map_group_member ORDER BY group_id, map').all();
+    // Ordered by group: each run of rows is one group
+    const groups = Object.fromEntries(runs(results, row => text(row, 'group_id')).map(rows => [text(rows[0] ?? {}, 'group_id'), rows.map(row => text(row, 'map'))]));
+    const body = JSON.stringify({ v: MAP_ART_VERSION, groups });
+    return new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': GROUPS_CACHE_CONTROL, ETag: await entityTag(body) } });
+}
+
+/**
  * Answer `GET /map-art/<hash>`: a published picture, raw deflate
  * @param database - Database
  * @param hash - SHA-256 of the picture's indices, lowercase hex
@@ -344,6 +361,9 @@ async function respondMapArtPicture(database: D1Database, hash: string): Promise
 export function routeMapArt(url: URL, database: D1Database): (() => Promise<Response>) | { readonly status: number; readonly message: string } | undefined {
     if (url.pathname === '/map-art') {
         return url.search === '' ? () => respondMapArtIndex(database) : { status: 400, message: 'map-art takes no query' };
+    }
+    if (url.pathname === '/map-art/groups') {
+        return url.search === '' ? () => respondMapArtGroups(database) : { status: 400, message: 'map-art/groups takes no query' };
     }
     if (url.pathname === '/map-art/signatures') {
         return url.search === '' ? () => respondMapArtSignatures(database) : { status: 400, message: 'map-art/signatures takes no query' };
@@ -386,5 +406,8 @@ export async function deleteOldMapArt(database: D1Database, now: number): Promis
         database.prepare(`DELETE FROM map_picture WHERE hash NOT IN (SELECT hash FROM map_art)
             AND hash NOT IN (SELECT hash FROM map_art_pending) AND hash NOT IN (SELECT hash FROM map_gallery)
             AND hash NOT IN (SELECT hash FROM map_piece_cell)`),
+        // A dropped picture leaves its group made by hand (the log keeps it), and an empty group goes
+        database.prepare('DELETE FROM map_group_member WHERE map NOT IN (SELECT hash FROM map_picture)'),
+        database.prepare('DELETE FROM map_group WHERE id NOT IN (SELECT group_id FROM map_group_member)'),
     ]);
 }
