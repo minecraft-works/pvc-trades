@@ -17,7 +17,7 @@ import { getWorldId } from '../map/worlds.js';
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
-import { type Arrival, ARRIVAL_DWELL_MS, distanceToStop, trackArrival } from '../routing/navigation-helpers.js';
+import { type Arrival, ARRIVAL_DWELL_MS, describeHeightToStop, distanceToStop, trackArrival } from '../routing/navigation-helpers.js';
 import { calculateRouteDistance } from '../routing/route-distance.js';
 import { getTradeKey } from '../trade-key.js';
 import { describeTradeLine } from '../trade-line.js';
@@ -55,13 +55,14 @@ export interface NavUpdatesHandler extends NavRouteLayers, NavPlayerMarker {
  *
  * @param playerPos - Current player position
  * @param playerPos.x - Player X coordinate
+ * @param playerPos.y - Player Y coordinate
  * @param playerPos.z - Player Z coordinate
  * @param playerPos.world - Player world identifier
  * @param stop - The next route stop
  * @returns Distance templates for inline display and expanded dialog
  */
 function buildStopDistance(
-    playerPos: { x: number; z: number; world: string },
+    playerPos: { x: number; y: number; z: number; world: string },
     stop: RouteStop,
 ): { distance: TemplateResult; dialog: TemplateResult } {
     const isNetherShop = getWorldId(stop.world).includes('nether');
@@ -71,9 +72,11 @@ function buildStopDistance(
     );
     const itemName = stop.cartItem ? getResultTitle(stop.cartItem.trade) : 'Next stop';
     const quantity = stop.cartItem?.quantity ?? 1;
-    const distanceText = Math.round(distance).toLocaleString();
+    // How far up or down, when the player must climb or drop to reach it
+    const height = describeHeightToStop(playerPos, stop);
+    const distanceText = [`${Math.round(distance).toLocaleString()} blocks`, height].filter(Boolean).join(' ');
     const worldIndicator = isNetherShop ? '🔥 ' : '';
-    const distanceLine = html`<span class="distance-label">→ ${worldIndicator}${itemName}:</span><span class="distance-value">${distanceText} blocks</span>`;
+    const distanceLine = html`<span class="distance-label">→ ${worldIndicator}${itemName}:</span><span class="distance-value">${distanceText}</span>`;
 
     const coordsText = isNetherShop
         ? `${stop.x}, ${stop.y}, ${stop.z} (Nether → OW: ${stop.displayX}, ${stop.displayZ})`
@@ -91,7 +94,7 @@ function buildStopDistance(
         </div>
         <div class="nav-info-row">
             <span class="nav-info-label">${icon('arrowUpRight')}</span>
-            <span class="nav-info-distance">${distanceText} blocks</span>
+            <span class="nav-info-distance">${distanceText}</span>
         </div>
     `;
     return { distance: distanceLine, dialog };
