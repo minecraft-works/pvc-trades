@@ -177,6 +177,8 @@ async function claimPairingCode(request: Request, env: Env): Promise<Response> {
     if (!registration.success || registration.output.code === undefined) { return errorResponse(400, 'invalid'); }
     const { name, kind, code } = registration.output;
     const claim = await directory(env).fetch(internalRequest('/claim', { method: 'POST', body: JSON.stringify({ code }) }));
+    // 429 `rate-limited`: too many wrong codes from everyone this window (pairing-store.ts)
+    if (claim.status === 429) { return claim; }
     if (!claim.ok) { return errorResponse(404, 'unknown-code'); }
     const parsed = v.safeParse(ClaimSchema, await claim.json());
     if (!parsed.success) { return errorResponse(500, 'internal'); }

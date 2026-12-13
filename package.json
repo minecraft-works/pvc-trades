@@ -42,6 +42,7 @@
     "lint:size:baseline": "tsx scripts/check-size-baseline.ts --shrink",
     "fetch-data": "tsx scripts/fetch-data.ts",
     "telemetry:report": "tsx scripts/telemetry-report.ts",
+    "usage:report": "tsx scripts/usage-report.ts",
     "prepare": "husky",
     "size": "size-limit"
   },

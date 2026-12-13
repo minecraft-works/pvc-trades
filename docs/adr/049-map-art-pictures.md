@@ -533,6 +533,44 @@ pictures arranged by hand (section 11):
   the cut later. Retention drops a map's membership when its picture goes,
   never the log.
 
+### 16. Trusted accounts are moderators: rolling one back (2026-12)
+
+The trust is the shop reports' (ADR-048 section 5): a trusted account is a
+moderator, not proof of a real game, and a stolen token is the same as a
+moderator gone bad. Here it can publish pictures (linked to shops or in the
+gallery), places and bundles, arrange and remove larger pictures, and group
+maps. Every row keeps the account that last reported or changed it
+(`account`), and `map_group_log` keeps every group change.
+
+**Rolling back an account's map art**: untrust it first (ADR-048 section 5,
+step 1), or its next report publishes again. Then
+`npx tsx scripts/unpublish-map-art.ts <account id>` lists how many rows of
+each table it last reported, and `--apply` runs this as one D1 batch (safe to
+run twice; `scripts/history/unpublish-map-art.ts`, tested on the migrations):
+
+```sql
+DELETE FROM map_art WHERE account = ?1;
+DELETE FROM map_art_pending WHERE account = ?1;
+DELETE FROM map_gallery WHERE account = ?1;
+DELETE FROM map_bundle WHERE account = ?1;
+DELETE FROM map_place WHERE account = ?1;
+-- the pieces it removed by hand are shown again; who reported them first is not kept
+UPDATE map_piece SET pending = 0, account = '' WHERE account = ?1 AND pending = 2;
+DELETE FROM map_piece_cell WHERE key IN (SELECT key FROM map_piece WHERE account = ?1);
+DELETE FROM map_piece WHERE account = ?1;
+DELETE FROM map_group_member WHERE account = ?1;
+DELETE FROM map_group WHERE account = ?1 AND id NOT IN (SELECT group_id FROM map_group_member);
+```
+
+The same runs by hand with `npx wrangler d1 execute pvc-history --remote
+--command "…"` (the account id in place of `?1`). Limits: a row someone else
+reported first and the account renewed goes too (the next report of it
+brings it back); pieces its layouts replaced (section 11) stay hidden until a
+trusted player lays them out again; pictures no row uses go with the daily
+retention run. The index is edge-cached for 15 minutes. If a rollback was a
+mistake, D1 Time Travel restores the database to any minute of the last 7
+days (`npx wrangler d1 time-travel restore pvc-history --timestamp=…`).
+
 ## Alternatives
 
 - **Pictures from the feed or the map server**: neither has them. squaremap
