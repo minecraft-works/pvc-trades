@@ -10,16 +10,9 @@
  * @module workers/sync/account-store
  */
 
-import {
-    COLLECTION_LIMITS,
-    isDeletion,
-    parseValue,
-    SYNC_COLLECTIONS,
-    SYNC_LIMITS,
-    type SyncCollection,
-    type SyncDevice,
-    type SyncEntry,
-} from '../../src/sync/sync-protocol.js';
+import { SYNC_LIMITS } from '../../src/contracts/limits.js';
+import type { SyncDevice } from '../../src/contracts/sync-devices.js';
+import { COLLECTION_LIMITS, isDeletion, parseValue, SYNC_COLLECTIONS, type SyncCollection, type SyncEntry } from '../../src/contracts/sync-values.js';
 import type { SqlStorage, SqlValue } from './runtime.js';
 
 /**

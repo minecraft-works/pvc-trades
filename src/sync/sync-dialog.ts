@@ -10,12 +10,13 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { DIALOG_IDS } from '../constants.js';
+import type { SyncDevice } from '../contracts/sync-devices.js';
+import { formatPairingCode } from '../contracts/sync-tokens.js';
 import { openDialog } from '../dialogs/dialog-utilities.js';
 import { getElement } from '../rendering/dom.js';
 import { replaceContent } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
 import { SyncApiError } from './sync-api.js';
-import { formatPairingCode, type SyncDevice } from './sync-protocol.js';
 import type { LocalCounts, SyncService } from './sync-service.js';
 
 /** Time the delete button waits for a confirming second click */

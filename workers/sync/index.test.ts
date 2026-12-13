@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
+import { SYNC_LIMITS } from '../../src/contracts/limits.js';
 import { createSyncWorkerStub, type FakeSocket, SYNC_TEST_ORIGIN, type SyncWorkerStub } from '../../tests/helpers/sync-worker-stub.js';
 import { internalRequest } from './http.js';
 import { MAX_PENDING_REPORTS, PUBLISH_INTERVAL_MS, ShopReports } from './shop-reports.js';

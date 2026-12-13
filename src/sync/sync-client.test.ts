@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 
 import { createSyncWorkerStub, type FakeSocket, type SyncWorkerStub } from '../../tests/helpers/sync-worker-stub.js';
+import type { ServerMessage } from '../contracts/sync-messages.js';
+import type { SyncCollection } from '../contracts/sync-values.js';
 import { createSyncClient, type SyncAdapter, type SyncClient } from './sync-client.js';
 import { SyncEngine } from './sync-engine.js';
 import type { EntryMap } from './sync-entries.js';
-import type { ServerMessage, SyncCollection } from './sync-protocol.js';
 
 /** A store of one collection in memory; `hidden` keys exist but the device can't show them */
 class FakeStore {

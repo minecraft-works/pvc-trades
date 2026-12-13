@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 
-import { SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
+import { SYNC_LIMITS } from '../../src/contracts/limits.js';
 import { createSyncWorkerStub } from '../../tests/helpers/sync-worker-stub.js';
 import { AccountStore } from './account-store.js';
 

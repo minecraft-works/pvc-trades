@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, test } from 'vitest';
 
-import type { ReportedShop } from '../../src/sync/sync-protocol.js';
+import type { ReportedShop } from '../../src/contracts/reported-shops.js';
 import type { KvStore } from './kv-store.js';
 import {
     addReportedShop,

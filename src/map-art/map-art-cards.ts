@@ -11,6 +11,7 @@
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
+import { MAP_SIZE, mapColor } from '../contracts/map-colors.js';
 import { isTradable } from '../library.js';
 import { icon } from '../rendering/icons.js';
 import { extraIcon } from '../rendering/icons-extra.js';
@@ -19,7 +20,6 @@ import type { Trade } from '../types.js';
 import type { PhotoGroup } from './map-art-grouping.js';
 import type { GalleryPicture, MapArtPlace } from './map-art-index.js';
 import { pieceCanvas } from './map-art-view.js';
-import { MAP_SIZE, mapColor } from './map-colors.js';
 
 /** What the photos' and the viewer's buttons do */
 export interface CardActions {

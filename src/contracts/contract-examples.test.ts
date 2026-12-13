@@ -3,24 +3,27 @@ import { readdirSync, readFileSync } from 'node:fs';
 import * as v from 'valibot';
 import { describe, expect, test } from 'vitest';
 
-import {
-    ClientMessageSchema,
-    DeviceCredentialsSchema,
-    DeviceListSchema,
-    DeviceRegistrationSchema,
-    MapArtBundlesSchema,
-    MapArtPieceSchema,
-    MapArtReportSchema,
-    MapArtSeenSchema,
-    PairingCodeSchema,
-    parseValue,
-    ReportedShopSchema,
-    ServerMessageSchema,
-    SYNC_COLLECTIONS,
-} from './sync-protocol.js';
+import { SYNC_LIMITS } from './limits.js';
+import { MapArtIndexSchema } from './map-art-index.js';
+import { MapArtBundlesSchema, MapArtPieceSchema, MapArtReportSchema, MapArtSeenSchema } from './map-art-reports.js';
+import { PictureHash } from './primitives.js';
+import { ReportedShopSchema } from './reported-shops.js';
+import { ShopDealsSchema } from './shop-deals.js';
+import { DeviceCredentialsSchema, DeviceListSchema, DeviceRegistrationSchema, PairingCodeSchema } from './sync-devices.js';
+import { ClientMessageSchema, ServerMessageSchema } from './sync-messages.js';
+import { parseValue, SYNC_COLLECTIONS } from './sync-values.js';
 
 /** The examples of docs/sync-protocol.md, which the game mod's repository tests against too */
 const EXAMPLES = new URL('../../docs/sync-protocol/examples/', import.meta.url);
+
+/**
+ * Read an example
+ * @param url - Its file
+ * @returns Its JSON
+ */
+function readExample(url: URL): unknown {
+    return JSON.parse(readFileSync(url, 'utf8'));
+}
 
 const SCHEMAS: Readonly<Record<string, v.GenericSchema>> = {
     'client-': ClientMessageSchema,
@@ -41,7 +44,7 @@ const files = readdirSync(EXAMPLES).filter(name => name.endsWith('.json'));
 
 describe('sync protocol examples', () => {
     test.each(files)('%s is valid', (name) => {
-        const example: unknown = JSON.parse(readFileSync(new URL(name, EXAMPLES), 'utf8'));
+        const example = readExample(new URL(name, EXAMPLES));
         if (name.startsWith('value-')) {
             const { c, k, v: value } = example as { c: string; k: string; v: unknown };
             const collection = SYNC_COLLECTIONS.find(candidate => candidate === c);
@@ -62,9 +65,33 @@ describe('sync protocol examples', () => {
     });
 });
 
+describe('the other documents\' examples', () => {
+    test('the shop deals of docs/shop-deals.md', () => {
+        const example = readExample(new URL('../../docs/shop-deals/example.json', import.meta.url));
+
+        expect(v.safeParse(ShopDealsSchema, example).issues).toBeUndefined();
+    });
+
+    test('the map art index of docs/map-art.md', () => {
+        const example = readExample(new URL('../../docs/map-art/example-index.json', import.meta.url));
+
+        expect(v.safeParse(MapArtIndexSchema, example).issues).toBeUndefined();
+    });
+
+    test('the map art index keeps the limits and hashes of the other contracts', () => {
+        const hash = 'a'.repeat(64);
+        const piece = (width: number, key = hash): unknown => ({ v: 1, shops: [], pieces: [{ key, width, at: 1, height: 1, cells: Array.from({ length: width }, () => null) }] });
+
+        expect(v.safeParse(MapArtIndexSchema, piece(SYNC_LIMITS.MAX_PIECE_SIDE)).success).toBe(true);
+        expect(v.safeParse(MapArtIndexSchema, piece(SYNC_LIMITS.MAX_PIECE_SIDE + 1)).success).toBe(false);
+        for (const key of [hash, hash.toUpperCase(), hash.slice(1)]) {
+            expect(v.safeParse(MapArtIndexSchema, piece(1, key)).success).toBe(v.is(PictureHash, key));
+        }
+    });
+});
+
 describe('MapArtReportSchema', () => {
-    const example: unknown = JSON.parse(readFileSync(new URL('http-map-art.json', EXAMPLES), 'utf8'));
-    const report = { ...(example as object) };
+    const report = { ...(readExample(new URL('http-map-art.json', EXAMPLES)) as object) };
     const bundle = { item: { type: 'BUNDLE', name: 'Garden' } };
 
     test.each([

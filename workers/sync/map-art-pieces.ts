@@ -12,7 +12,7 @@
  * @module workers/sync/map-art-pieces
  */
 
-import { type MapArtPiece, mapArtPieceKeyText } from '../../src/sync/sync-protocol.js';
+import { type MapArtPiece, mapArtPieceKeyText } from '../../src/contracts/map-art-reports.js';
 import type { D1Database, D1PreparedStatement } from '../history/d1.js';
 import { placeStatements, tidyPlaces } from './map-art-places.js';
 

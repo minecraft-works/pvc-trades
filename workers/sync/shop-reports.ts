@@ -18,7 +18,8 @@
 
 import * as v from 'valibot';
 
-import { isAccountId, type ReportedShop, ReportedShopSchema } from '../../src/sync/sync-protocol.js';
+import { type ReportedShop, ReportedShopSchema } from '../../src/contracts/reported-shops.js';
+import { isAccountId } from '../../src/contracts/sync-tokens.js';
 import type { KvStore } from '../shops/kv-store.js';
 import { addReportedShop, type StoredReportedShop, writeReportedShops } from '../shops/reported-shops.js';
 import { emptyResponse, errorResponse, jsonResponse, readJson } from './http.js';

@@ -12,6 +12,8 @@ import * as v from 'valibot';
 import type { App } from '../app/app.js';
 import { getHiddenShops, loadHiddenShops } from '../app/hidden-shops-setup.js';
 import { STORAGE_KEYS } from '../constants.js';
+import { type DeviceCredentials, DeviceCredentialsSchema, type SyncDevice } from '../contracts/sync-devices.js';
+import { normalizePairingCode, splitToken } from '../contracts/sync-tokens.js';
 import { clearReportedPositions, reportPosition } from '../map/player-presence.js';
 import { showToast } from '../rendering/toast.js';
 import { cartStore, favoritesStore, getConfig } from '../stores/index.js';
@@ -19,7 +21,6 @@ import { claimPairingCode, createAccount, createPairingCode, deleteAccount, list
 import { createSyncClient, type SyncClient } from './sync-client.js';
 import { createSyncConnection, type SyncConnection, type SyncConnectionStatus } from './sync-connection.js';
 import { parseSnapshot, SyncEngine } from './sync-engine.js';
-import { type DeviceCredentials, DeviceCredentialsSchema, normalizePairingCode, splitToken, type SyncDevice } from './sync-protocol.js';
 import { createSyncStores, type SyncStores, type UnresolvedCartEntry } from './sync-stores.js';
 
 /** Whether sync is on, and how its connection is doing */
