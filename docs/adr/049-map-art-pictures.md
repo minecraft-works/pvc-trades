@@ -410,7 +410,9 @@ and sent it the next morning. Since then:
   every published picture, piece and place (about 4,000 rows at 300
   pictures), so it is the cost that grows with the collection. A layout made
   by hand shows at once on the page that made it; the mod reads the index
-  every 5 minutes and gets the cached copy.
+  every 5 minutes and gets the cached copy. Since ADR-055 the index is built
+  on write: a GET reads a stored copy (1–4 rows), and a changed index is
+  rebuilt at most every 5 minutes for all data centres together.
 - Check the reads per query with Cloudflare's GraphQL
   `d1QueriesAdaptiveGroups` (`sum { rowsRead }` by `dimensions { query }`).
   Workers Paid (5 USD a month, 25 billion rows a month) lifts the limit.

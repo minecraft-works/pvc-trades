@@ -1,7 +1,7 @@
 /**
  * Map art for the page and the game mod (ADR-049, docs/map-art.md):
- * `GET /map-art`, the index of the published pictures (map-art-index.ts),
- * `GET /map-art/<hash>`, one picture as raw
+ * `GET /map-art`, the index of the published pictures (stored on write,
+ * map-art-index-store.ts, ADR-055), `GET /map-art/<hash>`, one picture as raw
  * deflate, `GET /map-art/signatures`, the published pictures' colour
  * signatures for the page's Similar order (written by the hourly snapshot
  * job), and `GET /map-art/groups`, the groups trusted players made by hand for
@@ -16,12 +16,10 @@ import { error } from '../../shared/http.js';
 import type { Route } from '../../shared/router.js';
 import type { D1Database } from '../d1.js';
 import type { Env } from '../env.js';
-import { buildMapArtIndex, MAP_ART_VERSION, mapArtEntityTag } from '../map-art-index.js';
+import { MAP_ART_VERSION, mapArtEntityTag } from '../map-art-index.js';
+import { respondMapArtIndex } from '../map-art-index-store.js';
 import { runs, text } from '../rows.js';
 import { withoutQuery } from './no-query.js';
-
-/** The index changes when a trusted player adds a picture: a quarter of an hour is soon enough */
-const INDEX_CACHE_CONTROL = 'public, max-age=900, stale-while-revalidate=3600';
 
 /** Signatures come with the hourly snapshot job, and the page puts a picture without one last: an hour is soon enough */
 const SIGNATURES_CACHE_CONTROL = 'public, max-age=3600, stale-while-revalidate=86400';
@@ -31,16 +29,6 @@ const GROUPS_CACHE_CONTROL = 'public, max-age=300, stale-while-revalidate=60';
 
 /** A picture never changes under its hash */
 const PICTURE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
-
-/**
- * Answer `GET /map-art`: the index of the published pictures
- * @param database - Database
- * @returns The index with its entity tag
- */
-async function respondMapArtIndex(database: D1Database): Promise<Response> {
-    const body = await buildMapArtIndex(database);
-    return new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': INDEX_CACHE_CONTROL, 'ETag': await mapArtEntityTag(body) } });
-}
 
 /**
  * Answer `GET /map-art/signatures`: the colour signature of every published
@@ -90,7 +78,7 @@ async function respondMapArtPicture(database: D1Database, hash: string): Promise
 
 /** The map art routes, answers without CORS headers */
 export const MAP_ART_ROUTES: readonly Route<Env>[] = [
-    { method: 'GET', path: '/map-art', handle: withoutQuery('map-art', (_request, env) => respondMapArtIndex(env.DB)) },
+    { method: 'GET', path: '/map-art', handle: withoutQuery('map-art', (request, env) => respondMapArtIndex(request, env.DB, Date.now())) },
     { method: 'GET', path: '/map-art/groups', handle: withoutQuery('map-art/groups', (_request, env) => respondMapArtGroups(env.DB)) },
     { method: 'GET', path: '/map-art/signatures', handle: withoutQuery('map-art/signatures', (_request, env) => respondMapArtSignatures(env.DB)) },
     {

@@ -111,13 +111,17 @@ function seedEverything(): void {
 }
 
 describe('the index body', () => {
-    test('stays byte for byte what the game mod reads (its entity tag hashes the exact text)', async () => {
+    test('stays byte for byte what the game mod reads (its entity tag hashes the exact text), built or stored', async () => {
         seedEverything();
 
         const response = await get('/map-art');
         const text = await response.text();
+        const stored = await get('/map-art');
 
         expect(response.headers.get('ETag')).toBe('"m1-6b2245f7259aed5e"');
+        expect(await stored.text()).toBe(text);
+        expect(stored.headers.get('ETag')).toBe('"m1-6b2245f7259aed5e"');
+        expect(database.rows('SELECT etag FROM map_art_index')).toEqual([{ etag: '"m1-6b2245f7259aed5e"' }]);
         const body: unknown = JSON.parse(text);
         expect(v.safeParse(MapArtIndexSchema, body).success).toBe(true);
         expect(body).toMatchObject({
@@ -146,13 +150,15 @@ describe('GET /map-art', () => {
         expect(response.headers.get('Cache-Control')).toContain('max-age=900');
     });
 
-    test('answers 304 for a current copy, and a new picture changes the entity tag', async () => {
+    test('answers 304 for a current copy, and a new picture changes the entity tag once the index is rebuilt', async () => {
         insert({ hash: A });
         const first = await get('/map-art');
         const etag = first.headers.get('ETag') ?? '';
 
         expect(await statusOf(get('/map-art', { 'If-None-Match': etag }))).toBe(304);
         insert({ hash: B });
+        // Five minutes later, when a dirty index is rebuilt (ADR-055)
+        database.rows('UPDATE map_art_index SET built_at = built_at - 300000');
         expect(await statusOf(get('/map-art', { 'If-None-Match': etag }))).toBe(200);
     });
 

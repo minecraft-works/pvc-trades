@@ -1,7 +1,8 @@
 /**
  * The map art index (ADR-049, docs/map-art.md): the published pictures by shop and item, with
  * the bundles of maps trade windows showed, the gallery of every picture, the larger pictures,
- * and the item frames each hangs in, built from five tables.
+ * and the item frames each hangs in, built from five tables. map-art-index-store.ts stores it
+ * and serves the stored copy (ADR-055).
  *
  * @module workers/history/map-art-index
  */
