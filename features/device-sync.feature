@@ -104,3 +104,38 @@ Feature: Sync my data between my devices and the game mod
     When the game mod reverses the route and makes it static
     Then my laptop's route should be static
     And my laptop's route should visit "Iron ingot" first
+
+  # ============================================================================
+  # When things go wrong
+  # ============================================================================
+
+  @sync @robustness
+  Scenario: A device that lost its connection catches up when it is back
+    Given my laptop and my phone are synced
+    When my phone loses its connection
+    Then my phone should say it is offline
+    When I add a trade to the cart on my laptop
+    And I watch "Diamond" on my phone
+    And my phone's connection is back
+    Then my phone's cart badge should show 1
+    And my laptop's watchlist should hold "diamond"
+    And my phone should be synced
+
+  @sync @robustness
+  Scenario: A device removed while it was closed is told when it opens
+    Given my laptop and my phone are synced
+    When I close the app on my phone
+    And I remove the other device on my laptop
+    And I open the app on my phone again
+    Then my phone should show the message "this device was removed"
+    And sync should be off on my phone
+
+  # docs/sync-protocol.md: clients ignore fields and message types they don't know
+  @sync @robustness
+  Scenario: What a newer server sends that this version does not know is ignored
+    Given my laptop and my phone are synced
+    When the sync server sends my phone a message of a type it does not know
+    And the sync server adds fields my phone does not know to its messages
+    And I add a trade to the cart on my laptop
+    Then my phone's cart badge should show 1
+    And my phone should be synced
