@@ -12,6 +12,15 @@ function request(headers: Record<string, string> = {}): Request {
     return new Request('https://pvc-shops.test/', { headers });
 }
 
+/**
+ * A response's headers
+ * @param response - Response
+ * @returns Its headers by lowercase name
+ */
+function headersOf(response: Response): Record<string, string> {
+    return Object.fromEntries(response.headers);
+}
+
 describe('shops worker', () => {
     const upstream = vi.fn<typeof fetch>();
 
@@ -136,6 +145,23 @@ describe('shops worker', () => {
         expect(response.status).toBe(405);
         expect(response.headers.get('Allow')).toBe('GET, HEAD, OPTIONS');
         expect(upstream).not.toHaveBeenCalled();
+    });
+
+    test('pins every header of each kind of answer', async () => {
+        const cors = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, HEAD, OPTIONS', 'access-control-expose-headers': 'ETag, Last-Modified' };
+        const answer = { ...cors, 'content-type': 'application/json', 'cache-control': 'public, max-age=0, s-maxage=15', 'etag': ETAG, 'last-modified': LAST_MODIFIED };
+
+        vi.useFakeTimers();
+        expect(headersOf(await worker.fetch(request(), env))).toEqual(answer);
+        expect(headersOf(await worker.fetch(request({ 'If-None-Match': ETAG }), env))).toEqual(answer);
+        expect(headersOf(await worker.fetch(new Request('https://pvc-shops.test/', { method: 'HEAD' }), env))).toEqual(answer);
+        expect(headersOf(await worker.fetch(new Request('https://pvc-shops.test/', { method: 'OPTIONS' }), env))).toEqual(cors);
+        expect(headersOf(await worker.fetch(new Request('https://pvc-shops.test/', { method: 'POST' }), env))).toEqual({ ...cors, allow: 'GET, HEAD, OPTIONS' });
+        resetCache();
+        upstream.mockImplementation(() => Promise.resolve(new Response('down', { status: 503 })));
+        const failure = await worker.fetch(request(), env);
+        expect(headersOf(failure)).toEqual({ ...cors, 'content-type': 'application/json', 'cache-control': 'no-store' });
+        expect(await failure.json()).toEqual({ error: 'Upstream returned 503' });
     });
 });
 

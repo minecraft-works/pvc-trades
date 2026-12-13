@@ -1,7 +1,7 @@
 /**
  * Map art pictures the game mod reports (ADR-049, `POST /map-art`): checked
  * here and written to the history Worker's D1 database, which serves them
- * (`GET /map-art`, workers/history/map-art.ts). Every picture goes into the
+ * (`GET /map-art`, workers/history/routes/map-art.ts). Every picture goes into the
  * gallery (`map_gallery`); one linked to a shop's item also goes with that
  * item (`map_art`). D1 takes the writes one at a time, so no Durable Object
  * is needed. Pictures of the accounts in `TRUSTED_SHOP_REPORTERS` publish;
