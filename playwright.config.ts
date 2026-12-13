@@ -5,8 +5,8 @@ import { defineBddConfig, cucumberReporter } from 'playwright-bdd';
 const bddTestDir = defineBddConfig({
     featuresRoot: './features',
     steps: './features/steps/*.ts',
-    // Skip scenarios tagged with @skip
-    tags: 'not @skip',
+    // Skip scenarios tagged @skip, and @wip ones (behaviour still to build: they may lack steps)
+    tags: 'not @skip and not @wip',
 });
 
 // Each worktree can run its own dev server: PORT=5199 npm run test:e2e

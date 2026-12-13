@@ -178,7 +178,10 @@ function createSyncService(app: App): SyncService {
             adapters: ready.adapters,
             send: message => active?.connection.send(message) ?? false,
             save: (snapshot) => { write(STORAGE_KEYS.SYNC_STATE, snapshot); },
-            onPresence: ({ player, x, y, z, world, yaw }) => { reportPosition({ player, x, y, z, world, yaw, at: Date.now() }); },
+            onPresence: ({ player, x, y, z, world, yaw }) => {
+                reportPosition({ player, x, y, z, world, yaw, at: Date.now() });
+                if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') { globalThis.__reportedPositions = (globalThis.__reportedPositions ?? 0) + 1; }
+            },
             onChange: notify,
             onReceived: (collections) => {
                 if (collections.includes('route')) { ready.applyRoute(engine.desired('route')); }

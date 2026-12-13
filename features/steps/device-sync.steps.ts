@@ -5,14 +5,12 @@
  */
 import { expect, type Page } from '@playwright/test';
 
-import { waitForTrades } from '../../tests/helpers/app';
-import { SYNC_URL } from '../../tests/helpers/endpoints';
-import { routeMode, routeOrder, type SyncServerMock } from '../../tests/helpers/sync-server-mock';
-import { mockConfigRoute } from '../../tests/helpers/test-config';
-import { setupMultiWorldDataMock } from '../../tests/helpers/tile-map-mocks';
+import { routeMode, routeOrder } from '../../tests/helpers/sync-server-mock';
 import { Given, Then, When } from './fixtures';
+import {
+    closeSyncDialog, ensureOpen, enterCode, expectSynced, makePairingCode, openSyncDialog, openWithSync, pairedGame, pairGameClient, turnOnSync,
+} from './helpers/sync';
 
-const SYNC_DIALOG = '#sync-dialog';
 const EMERALD_DIAMOND_ADD = '.add-to-cart-btn[data-trade-key*="Emerald,Diamond"]';
 
 /**
@@ -24,68 +22,6 @@ const EMERALD_DIAMOND_ADD = '.add-to-cart-btn[data-trade-key*="Emerald,Diamond"]
  */
 function deviceOf(device: string, page: Page, phone: Page): Page {
     return device === 'phone' ? phone : page;
-}
-
-/**
- * Open the app with a sync server in the config
- * @param page - Device
- * @param server - The shared sync server
- * @param path - Query or fragment to open it with
- */
-async function openWithSync(page: Page, server: SyncServerMock, path = ''): Promise<void> {
-    await server.attach(page);
-    await setupMultiWorldDataMock(page);
-    await mockConfigRoute(page, { syncUrl: SYNC_URL });
-    await page.goto(`./${path}`);
-    await waitForTrades(page);
-}
-
-/**
- * Open the app on a device that hasn't opened it yet
- * @param page - Device
- * @param server - The shared sync server
- */
-async function ensureOpen(page: Page, server: SyncServerMock): Promise<void> {
-    if (page.url() === 'about:blank') { await openWithSync(page, server); }
-}
-
-async function openSyncDialog(page: Page): Promise<void> {
-    if (await page.locator(SYNC_DIALOG).isVisible()) { return; }
-    await page.locator('#open-sync').click();
-    await expect(page.locator(SYNC_DIALOG)).toBeVisible();
-}
-
-async function closeSyncDialog(page: Page): Promise<void> {
-    if (!await page.locator(SYNC_DIALOG).isVisible()) { return; }
-    await page.keyboard.press('Escape');
-    await expect(page.locator(SYNC_DIALOG)).toBeHidden();
-}
-
-async function expectSynced(page: Page): Promise<void> {
-    await openSyncDialog(page);
-    await expect(page.locator('#sync-status')).toHaveText('Synced');
-}
-
-async function turnOnSync(page: Page): Promise<void> {
-    await openSyncDialog(page);
-    await page.locator('#sync-turn-on').click();
-    await expectSynced(page);
-    await closeSyncDialog(page);
-}
-
-async function makePairingCode(page: Page, server: SyncServerMock): Promise<void> {
-    await openSyncDialog(page);
-    await page.locator('#sync-add-device').click();
-    const code = await page.locator('#sync-code').textContent();
-    server.lastCode = (code ?? '').trim();
-    await closeSyncDialog(page);
-}
-
-async function enterCode(page: Page, server: SyncServerMock, code: string): Promise<void> {
-    await ensureOpen(page, server);
-    await openSyncDialog(page);
-    await page.locator('#sync-code-input').fill(code);
-    await page.locator('#sync-join').click();
 }
 
 // ============================================================================
@@ -154,7 +90,7 @@ When('I confirm joining on my phone', async ({ phone }) => {
 When('I open the pairing link on my phone', async ({ phone, syncServer }) => {
     await openWithSync(phone, syncServer, `#pair=${syncServer.lastCode.replace('-', '')}`);
     // The link opens the dialog itself after the first data load; clicking Sync before then races it
-    await expect(phone.locator(SYNC_DIALOG)).toBeVisible();
+    await expect(phone.locator('#sync-dialog')).toBeVisible();
 });
 
 When('I watch {string} on my phone', async ({ phone }, item: string) => {
@@ -169,8 +105,7 @@ When('I remove the other device on my laptop', async ({ page }) => {
 });
 
 When('the game mod joins with a code from my laptop', async ({ page, syncServer }) => {
-    await makePairingCode(page, syncServer);
-    syncServer.game = await syncServer.pairGame(syncServer.lastCode);
+    await pairGameClient(page, syncServer);
 });
 
 When('the game mod marks the first stop collected', async ({ syncServer }) => {
@@ -181,8 +116,7 @@ When('the game mod marks the first stop collected', async ({ syncServer }) => {
 });
 
 When('the game mod switches the route to {word}', async ({ syncServer }, mode: string) => {
-    const { game } = syncServer;
-    if (!game) { throw new Error('The game mod is not paired'); }
+    const game = pairedGame(syncServer);
     await game.send({ type: 'ops', id: 2, ops: [{ c: 'route', k: 'plan', v: { order: routeOrder(game), at: Date.now(), mode, fixed: 0 } }] });
 });
 
@@ -193,7 +127,7 @@ When('I choose the {word} route on my laptop', async ({ page }, mode: string) =>
 });
 
 When(String.raw`the game mod reports {string} in the overworld at \({int}, {int})`, async ({ syncServer }, player: string, x: number, z: number) => {
-    await syncServer.game?.send({ player, x, z, type: 'presence', y: 64, world: 'overworld' });
+    await pairedGame(syncServer).reportPosition({ player, x, z, y: 64, world: 'overworld' });
 });
 
 // ============================================================================
