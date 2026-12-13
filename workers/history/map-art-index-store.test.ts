@@ -2,7 +2,7 @@ import { deflateRawSync } from 'node:zlib';
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { MAP_PICTURE_BYTES } from '../../src/map-art/map-colors.js';
+import { MAP_PICTURE_BYTES } from '../../src/contracts/map-colors.js';
 import { createD1Stub, type D1Stub } from '../../tests/helpers/d1-stub.js';
 import type { D1Database } from './d1.js';
 import { buildMapArtIndex } from './map-art-index.js';
