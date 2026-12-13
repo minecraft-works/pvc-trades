@@ -37,7 +37,7 @@ export function createHistoryUpdates(app: App): () => void {
         if (started || historyUrl === undefined) { return; }
         started = true;
         import('./history-lazy.js')
-            .then(({ startTrendUpdates, startNewTradeUpdates, startMapArtMarks }) => {
+            .then(({ startTrendUpdates, startNewTradeUpdates, startMapArtMarks, createMapArtPageLoader }) => {
                 startTrendUpdates({
                     baseUrl: historyUrl,
                     onChange: (update) => {
@@ -63,7 +63,7 @@ export function createHistoryUpdates(app: App): () => void {
                     },
                 });
                 // The Map Art gallery, and a details button on rows of map art with pictures: once per page, the pictures change rarely
-                void startMapArtMarks(app, historyUrl);
+                void startMapArtMarks(app, historyUrl, createMapArtPageLoader());
             })
             .catch(() => {
                 started = false;

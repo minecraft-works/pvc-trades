@@ -22,7 +22,7 @@ const MIXED_FOLDERS = {
     },
     'map-art': {
         pure: [
-            'map-art-arrange-model', 'map-art-grouping', 'map-art-index', 'map-art-seriation',
+            'map-art-arrange-model', 'map-art-grouping', 'map-art-index', 'map-art-page-state', 'map-art-seriation',
             'map-art-signature', 'map-art-similarity', 'map-art-sort', 'map-colors'
         ]
     },
@@ -144,6 +144,7 @@ module.exports = {
         // The newer feature folders are reached through their lazy entries (ADR-021)
         ...featureBoundary('map-art', {
             'map-art-marks': ['src/app/trade-rows.ts', 'src/rendering/trade-renderer.ts'],
+            'map-art-page-loader': ['src/app/history-lazy.ts'],
             'map-art-rows': ['src/app/history-lazy.ts']
         }),
         ...featureBoundary('bulk', { 'bulk-dialog': ['src/app/bulk-trade-dialog.ts'] }),
