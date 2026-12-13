@@ -7,7 +7,8 @@
  * @module quick-search/shop-menu
  */
 
-import { ADMIN_SHOPS_FILTER, ADMIN_SHOPS_LABEL, formatShopFilter, isAdminFilter, isAdminShop, rankShopSuggestions, type ShopSuggestion } from '../search/shop-filter.js';
+import { ADMIN_SHOPS_FILTER, ADMIN_SHOPS_LABEL, formatShopFilter, isAdminFilter, isAdminShop } from '../search/shop-filter.js';
+import { createShopSuggestionSource, rankShopSuggestions, type ShopSuggestion } from '../search/shop-suggestions.js';
 import type { ShopFilter, Trade } from '../types.js';
 import type { FieldMenuDeps, SearchMatcher } from './field-menu-deps.js';
 import { plural } from './menu-format.js';
@@ -86,6 +87,9 @@ function countSellers(options: { trades: readonly Trade[]; match: SearchMatcher;
  * @returns The rows under "Browse by"
  */
 export function createShopMenu(deps: FieldMenuDeps): ShopMenu {
+    const suggestionsOf = createShopSuggestionSource();
+    const getShopSuggestions = (): readonly ShopSuggestion[] => suggestionsOf(deps.getTrades());
+
     function shopAction(suggestion: ShopSuggestion): MenuEntry {
         const current = isSameShop(deps.getScope().shop, suggestion.filter);
         const action: ActionSuggestion = {
@@ -127,7 +131,7 @@ export function createShopMenu(deps: FieldMenuDeps): ShopMenu {
         title: 'Shops & owners',
         layout: 'list',
         getEntries: (query) => {
-            const all = deps.getShopSuggestions();
+            const all = getShopSuggestions();
             const shops = query.trim()
                 ? rankShopSuggestions(all, query, all.length)
                 : all.toSorted(byTrades);
@@ -145,7 +149,7 @@ export function createShopMenu(deps: FieldMenuDeps): ShopMenu {
     function getSoldBy(typed: string): readonly MenuEntry[] {
         const { shop, filters } = deps.getScope();
         const counts = countSellers({ trades: deps.getTrades(), match: deps.createSearchMatcher('shop'), perItem: filters.bestPerItem });
-        const all = deps.getShopSuggestions();
+        const all = getShopSuggestions();
         const admin = all.find(suggestion => suggestion.kind === 'owner' && isAdminFilter(suggestion.filter));
         const typedShops = rankShopSuggestions(all, typed, MAX_TYPED_SHOPS).filter(suggestion => suggestion !== admin);
         return [

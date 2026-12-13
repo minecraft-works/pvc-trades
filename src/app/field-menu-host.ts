@@ -7,7 +7,6 @@
 
 import type { ExcludeMenuModule, FieldMenuDeps } from '../quick-search/field-menu-deps.js';
 import { removeLastPill } from '../search/scope.js';
-import type { ShopSuggestion } from '../search/shop-filter.js';
 import { searchScopeStore } from '../stores/index.js';
 import { trendStore } from '../stores/trend-store.js';
 import type { App } from './app.js';
@@ -15,7 +14,6 @@ import { describeNearbyFilter, getNearbySubmenu } from './nearby-setup.js';
 
 /** The quick search's parts the rows use */
 export interface FieldMenuHostParts {
-    readonly getShopSuggestions: () => readonly ShopSuggestion[];
     readonly loadBiomes: () => void;
     readonly getExcludeMenu: () => ExcludeMenuModule | undefined;
 }

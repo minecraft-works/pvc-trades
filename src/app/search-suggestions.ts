@@ -1,12 +1,11 @@
 /**
- * What the search fields suggest: item names and shops, recomputed only when
- * the trade list changes.
+ * What the search fields suggest: item names, recomputed only when the trade
+ * list changes (the Buying menu's shops: search/shop-suggestions.ts).
  *
  * @module app/search-suggestions
  */
 
 import { collectItemNames } from '../search/query.js';
-import { collectShopSuggestions, type ShopSuggestion } from '../search/shop-filter.js';
 import type { Trade } from '../types.js';
 
 /**
@@ -24,6 +23,3 @@ function perTradeList<T>(compute: (trades: readonly Trade[]) => T): (trades: rea
 
 /** Unique item names of a trade list: "want" for Buying, "give" for Paying */
 export const suggestedNames: (trades: readonly Trade[]) => { readonly want: readonly string[]; readonly give: readonly string[] } = perTradeList(collectItemNames);
-
-/** One suggestion per owner and per named shop of a trade list */
-export const suggestedShops: (trades: readonly Trade[]) => readonly ShopSuggestion[] = perTradeList(collectShopSuggestions);

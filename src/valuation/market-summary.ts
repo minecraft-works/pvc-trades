@@ -11,9 +11,10 @@
 
 import { isTradable } from '../library.js';
 import type { Trade, TradeInput } from '../types.js';
-import { getPairKey, toValuationInput } from './item-identity.js';
+import { getPairKey } from './item-identity.js';
 import { calculatePairPrices } from './item-values.js';
 import { countIndependentShops, median } from './statistics.js';
+import { toValuationInput } from './trade-input.js';
 import type { ValuationSettings } from './valuation-settings.js';
 
 /** One (item, currency) pair at one moment */

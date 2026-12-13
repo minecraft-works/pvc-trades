@@ -11,7 +11,6 @@ import type { LensId } from '../search/lenses.js';
 import type { NearbyDescription, NearbyFilter } from '../search/nearby.js';
 import type { TrendHistory } from '../search/price-window-availability.js';
 import type { ScopePart, SearchScope, SearchSide } from '../search/scope.js';
-import type { ShopSuggestion } from '../search/shop-filter.js';
 import type { FilterResult, PriceChange, PriceWindow, QuickFilters, RowTrend, ShopFilter, Trade } from '../types.js';
 import type { MenuEntry, Submenu } from './menu-model.js';
 
@@ -26,8 +25,6 @@ export interface ExcludeMenuModule {
 /** Dependencies from the host module */
 export interface FieldMenuDeps {
     getTrades: () => readonly Trade[];
-    /** Shop and owner suggestions for the current trades */
-    getShopSuggestions: () => readonly ShopSuggestion[];
     getScope: () => SearchScope;
     /** The current search without one part (a field's lens or biome, or the shop filter), to count what picking it would show */
     createSearchMatcher: (leaveOut: ScopePart) => SearchMatcher;

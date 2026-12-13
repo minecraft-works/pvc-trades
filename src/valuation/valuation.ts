@@ -13,9 +13,9 @@
 
 import { isTradable } from '../library.js';
 import type { Trade, TradeInput } from '../types.js';
-import { toValuationInput } from './item-identity.js';
 import { calculateItemValues, calculatePairPrices } from './item-values.js';
 import { buildMarketReferences } from './price-graph.js';
+import { toValuationInput } from './trade-input.js';
 import { assembleValuation, BASE_CURRENCY, buildRates, type Valuation } from './valuation-model.js';
 import type { ValuationSettings } from './valuation-settings.js';
 import { buildYardsticks, getTightRates } from './yardstick.js';
