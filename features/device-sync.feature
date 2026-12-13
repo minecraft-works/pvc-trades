@@ -84,3 +84,23 @@ Feature: Sync my data between my devices and the game mod
     And the game mod reports "TestPlayer" in the overworld at (800, 400)
     Then the Nearby pill reads "within 250 of me"
     And the "Iron Ingot" trade is 0 blocks away
+
+  @sync @route
+  Scenario: The route's mode follows from one device to the other
+    Given my laptop and my phone are synced
+    And I add a trade to the cart on my laptop
+    When I choose the static route on my laptop
+    Then my phone's route should be static
+    When I choose the dynamic route on my phone
+    Then my laptop's route should be dynamic
+
+  @sync @route
+  Scenario: A static order the game mod sets is the website's order too
+    Given sync is on on my laptop
+    And I add a trade to the cart on my laptop
+    And I add the "Iron Ingot" trade to the cart on my laptop
+    And the game mod joins with a code from my laptop
+    And my laptop's route should visit "Emerald" first
+    When the game mod reverses the route and makes it static
+    Then my laptop's route should be static
+    And my laptop's route should visit "Iron ingot" first

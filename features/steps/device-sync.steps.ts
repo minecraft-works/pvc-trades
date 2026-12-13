@@ -7,11 +7,21 @@ import { expect, type Page } from '@playwright/test';
 
 import { routeMode, routeOrder } from '../../tests/helpers/sync-server-mock';
 import { Given, Then, When } from './fixtures';
+import { addTradeToCart } from './helpers/navigation';
 import {
     closeSyncDialog, ensureOpen, enterCode, expectSynced, makePairingCode, openSyncDialog, openWithSync, pairedGame, pairGameClient, turnOnSync,
 } from './helpers/sync';
 
 const EMERALD_DIAMOND_ADD = '.add-to-cart-btn[data-trade-key*="Emerald,Diamond"]';
+
+/**
+ * Show the cart's Route tab on a device
+ * @param page - The device
+ */
+async function showRouteTab(page: Page): Promise<void> {
+    if (!await page.locator('#cart-dialog[open]').isVisible()) { await page.locator('#open-cart').click(); }
+    await page.locator('#tab-navigate').click();
+}
 
 /**
  * The page of a device
@@ -120,10 +130,20 @@ When('the game mod switches the route to {word}', async ({ syncServer }, mode: s
     await game.send({ type: 'ops', id: 2, ops: [{ c: 'route', k: 'plan', v: { order: routeOrder(game), at: Date.now(), mode, fixed: 0 } }] });
 });
 
-When('I choose the {word} route on my laptop', async ({ page }, mode: string) => {
-    await page.locator('#open-cart').click();
-    await page.locator('#tab-navigate').click();
-    await page.locator('#route-mode').getByRole('radio', { name: mode, exact: false }).click();
+When(/^I choose the (dynamic|static) route on my (laptop|phone)$/u, async ({ page, phone }, mode: string, device: string) => {
+    const target = deviceOf(device, page, phone);
+    await showRouteTab(target);
+    await target.locator('#route-mode').getByRole('radio', { name: mode, exact: false }).click();
+});
+
+When('I add the {string} trade to the cart on my laptop', async ({ page, syncServer }, item: string) => {
+    await ensureOpen(page, syncServer);
+    await addTradeToCart(page, item);
+});
+
+When('the game mod reverses the route and makes it static', async ({ syncServer }) => {
+    const game = pairedGame(syncServer);
+    await game.send({ type: 'ops', id: 3, ops: [{ c: 'route', k: 'plan', v: { order: routeOrder(game).toReversed(), at: Date.now(), mode: 'static', fixed: 0 } }] });
 });
 
 When(String.raw`the game mod reports {string} in the overworld at \({int}, {int})`, async ({ syncServer }, player: string, x: number, z: number) => {
@@ -180,8 +200,15 @@ Then('the game mod should see a {word} route', async ({ syncServer }, mode: stri
     await expect.poll(() => (syncServer.game ? routeMode(syncServer.game) : undefined)).toBe(mode);
 });
 
-Then('my laptop\'s route should be {word}', async ({ page }, mode: string) => {
-    await expect(page.locator('#route-mode').getByRole('radio', { checked: true })).toHaveText(new RegExp(mode, 'iu'));
+Then(/^my (laptop|phone)'s route should be (dynamic|static)$/u, async ({ page, phone }, device: string, mode: string) => {
+    const target = deviceOf(device, page, phone);
+    await showRouteTab(target);
+    await expect(target.locator('#route-mode').getByRole('radio', { checked: true })).toHaveText(new RegExp(mode, 'iu'));
+});
+
+Then('my laptop\'s route should visit {string} first', async ({ page }, item: string) => {
+    await showRouteTab(page);
+    await expect(page.locator('#nav-timeline .stop-text .trade-get').first()).toContainText(item);
 });
 
 Then('the first stop should be collected on my laptop', async ({ page }) => {
