@@ -14,7 +14,7 @@
 
 import * as v from 'valibot';
 
-import { type ReportedShop, type ReportedShopItem, ReportedShopSchema } from '../../src/sync/sync-protocol.js';
+import { type ReportedShop, type ReportedShopItem, ReportedShopSchema } from '../../src/contracts/reported-shops.js';
 import type { KvStore } from './kv-store.js';
 
 /** KV key of the reported shops, in the admin shops' namespace */

@@ -3,9 +3,10 @@
  */
 import { describe, expect, test } from 'vitest';
 
+import { ARRIVAL_DWELL_MS } from '../contracts/route.js';
 import { createTrade } from '../test-fixtures.js';
 import type { RouteStop } from '../types.js';
-import { ARRIVAL_DWELL_MS, buildMarkerContent, buildStopTooltip, calculateTotalRouteDistance, getZoomForHeight, trackArrival } from './navigation-helpers.js';
+import { buildMarkerContent, buildStopTooltip, calculateTotalRouteDistance, getZoomForHeight, trackArrival } from './navigation-helpers.js';
 
 // String constants to avoid duplication
 const OVERWORLD = 'overworld';

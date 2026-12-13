@@ -13,6 +13,7 @@
 
 import { html, type TemplateResult } from 'lit-html';
 
+import { MAP_SIZE } from '../contracts/map-colors.js';
 import { openDialog } from '../dialogs/dialog-utilities.js';
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
@@ -21,7 +22,6 @@ import { describeOutcome, pieceKey, removePiece, savePiece } from './map-art-arr
 import { type Arrangement, commonName, leaveOut, type NamedMap, place, placeFirstFree, type Source, startArrangement, takeOut, toPiece, turn, withMargin } from './map-art-arrange-model.js';
 import { loadMapPicture } from './map-art-client.js';
 import { paintMapPicture } from './map-art-view.js';
-import { MAP_SIZE } from './map-colors.js';
 
 /** What the dialog arranges, and what happens after a save */
 export interface ArrangeRequest {

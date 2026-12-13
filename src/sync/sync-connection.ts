@@ -8,9 +8,7 @@
  * @module sync/sync-connection
  */
 
-import * as v from 'valibot';
-
-import { type ClientMessage, type ServerMessage, ServerMessageSchema, SYNC_PROTOCOL_VERSION } from './sync-protocol.js';
+import { type ClientMessage, readServerMessage, type ServerMessage, SYNC_PROTOCOL_VERSION } from '../contracts/sync-messages.js';
 
 /** How the socket is doing */
 export type SyncConnectionStatus = 'connecting' | 'online' | 'offline';
@@ -66,21 +64,6 @@ function socketUrl(baseUrl: string, accountId: string): string {
 }
 
 /**
- * Read a message from the server
- * @param data - Message data
- * @returns The message, or undefined when it isn't valid
- */
-function readMessage(data: unknown): ServerMessage | undefined {
-    if (typeof data !== 'string') { return undefined; }
-    try {
-        const parsed = v.safeParse(ServerMessageSchema, JSON.parse(data));
-        return parsed.success ? parsed.output : undefined;
-    } catch {
-        return undefined;
-    }
-}
-
-/**
  * Open the connection
  * @param options - Account, token and callbacks
  * @returns Connection
@@ -109,7 +92,7 @@ export function createSyncConnection(options: SyncConnectionOptions): SyncConnec
     }
 
     function onMessage(event: MessageEvent): void {
-        const message = readMessage(event.data);
+        const message = readServerMessage(event.data);
         if (!message) { return; }
         if (message.type === 'welcome') {
             welcomed = true;

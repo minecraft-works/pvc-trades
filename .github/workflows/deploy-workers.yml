@@ -7,8 +7,8 @@ on:
     branches: [main]
     paths:
       - 'workers/**'
-      # The sync Worker bundles the protocol it shares with the app
-      - 'src/sync/sync-protocol.ts'
+      # The Workers bundle the contracts they share with the app and the game mod (ADR-051)
+      - 'src/contracts/**'
       - '.github/workflows/deploy-workers.yml'
   workflow_dispatch:
 

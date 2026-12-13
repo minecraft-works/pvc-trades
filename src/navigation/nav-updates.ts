@@ -11,12 +11,13 @@
 
 import { html, type TemplateResult } from 'lit-html';
 
+import { ARRIVAL_DWELL_MS } from '../contracts/route.js';
 import { getResultTitle } from '../formatting.js';
 import { getWorldId } from '../map/worlds.js';
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
-import { type Arrival, ARRIVAL_DWELL_MS, trackArrival } from '../routing/navigation-helpers.js';
+import { type Arrival, trackArrival } from '../routing/navigation-helpers.js';
 import { calculateRouteDistance } from '../routing/route-distance.js';
 import { getTradeKey } from '../trade-key.js';
 import { describeTradeLine } from '../trade-line.js';

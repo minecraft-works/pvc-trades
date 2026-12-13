@@ -7,9 +7,10 @@
  * @module sync/sync-client
  */
 
+import type { ClientMessage, ServerMessage } from '../contracts/sync-messages.js';
+import { SYNC_COLLECTIONS, type SyncCollection, type SyncEntry } from '../contracts/sync-values.js';
 import type { SyncEngine, SyncSnapshot } from './sync-engine.js';
 import { type EntryMap, sameEntries } from './sync-entries.js';
-import { type ClientMessage, type ServerMessage, SYNC_COLLECTIONS, type SyncCollection, type SyncEntry } from './sync-protocol.js';
 
 /** A store as one collection of entries */
 export interface SyncAdapter {

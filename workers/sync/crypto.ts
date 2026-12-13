@@ -5,7 +5,8 @@
  * @module workers/sync/crypto
  */
 
-import { PAIRING_ALPHABET, SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
+import { SYNC_LIMITS } from '../../src/contracts/limits.js';
+import { PAIRING_ALPHABET } from '../../src/contracts/sync-tokens.js';
 
 /** Bytes of an account id (128 bits, 22 characters) */
 export const ACCOUNT_ID_BYTES = 16;

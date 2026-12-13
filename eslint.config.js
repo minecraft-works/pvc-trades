@@ -487,7 +487,7 @@ export default tseslint.config(
             'src/map-art/map-art-signature.ts',
             'src/map-art/map-art-similarity.ts',
             'src/map-art/map-art-sort.ts',
-            'src/map-art/map-colors.ts'
+            'src/contracts/map-colors.ts'
         ],
         rules: {
             'functional/immutable-data': 'off',

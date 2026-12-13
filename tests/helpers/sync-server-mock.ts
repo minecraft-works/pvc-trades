@@ -9,7 +9,7 @@
 
 import type { Page, Route, WebSocketRoute } from '@playwright/test';
 
-import type { ServerMessage } from '../../src/sync/sync-protocol.js';
+import type { ServerMessage } from '../../src/contracts/sync-messages.js';
 import { SYNC_ROUTE_PATTERN, SYNC_SOCKET_ROUTE_PATTERN } from './endpoints.js';
 import { createSyncWorkerStub, type FakeSocket, type SyncWorkerStub } from './sync-worker-stub.js';
 

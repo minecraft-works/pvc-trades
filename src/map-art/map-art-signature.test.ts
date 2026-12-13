@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
+import { MAP_PICTURE_BYTES, MAP_SIZE, mapColor } from '../contracts/map-colors.js';
 import { computeMapSignature, decodeMapSignature, encodeMapSignature } from './map-art-signature.js';
-import { MAP_PICTURE_BYTES, MAP_SIZE, mapColor } from './map-colors.js';
 
 const WATER = 4 * 12 + 2;
 const WHITE = 4 * 8 + 2;

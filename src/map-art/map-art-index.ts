@@ -1,13 +1,12 @@
 /**
- * The map art index (ADR-049, docs/map-art.md): which items of which shops
- * have pictures, as `GET /map-art` of the history Worker serves it, and
- * finding a trade's pictures in it. Pure; only lazy code imports it.
+ * Finding a trade's pictures in the map art index (ADR-049, docs/map-art.md;
+ * its schema is contracts/map-art-index.ts), and the Map Art page's pictures.
+ * Pure; only lazy code imports it.
  *
  * @module map-art/map-art-index
  */
 
-import * as v from 'valibot';
-
+import type { MapArtIndex } from '../contracts/map-art-index.js';
 import { isTradable } from '../library.js';
 import { getWorldId } from '../map/worlds.js';
 import type { Item, Trade } from '../types.js';
@@ -30,66 +29,6 @@ export interface MapArtTrade {
 function mapArtKey(trade: Readonly<MapArtTrade>): string {
     return [getWorldId(trade.world), trade.x, trade.y, trade.z, trade.resultItem.type, trade.resultItem.name].join('\u0000');
 }
-
-/** A picture's SHA-256 in lowercase hex */
-const HashSchema = v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/u));
-
-const Coordinate = v.pipe(v.number(), v.safeInteger());
-
-/** Where a player saw a picture */
-const SeenSchema = v.looseObject({ x: Coordinate, y: Coordinate, z: Coordinate, world: v.string() });
-
-/** Unix seconds */
-const Time = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
-
-/** The item frames a picture hangs in, newest first; an index from before them has none */
-const PlacesSchema = v.optional(v.array(v.looseObject({ x: Coordinate, y: Coordinate, z: Coordinate, world: v.string(), at: Time })), []);
-
-/** Most frames across or down of a larger picture (`MAX_PIECE_SIDE` of the sync protocol) */
-const MAX_PIECE_SIDE = 16;
-
-/** The document of `GET /map-art`; a reader ignores fields it doesn't know */
-export const MapArtIndexSchema = v.looseObject({
-    v: v.literal(1),
-    shops: v.array(v.looseObject({
-        x: Coordinate,
-        y: Coordinate,
-        z: Coordinate,
-        world: v.string(),
-        items: v.array(v.looseObject({
-            type: v.string(),
-            name: v.optional(v.string(), ''),
-            pictures: v.array(v.nullable(HashSchema)),
-        })),
-    })),
-    /** Every published picture, newest first; an index from before the gallery has none */
-    gallery: v.optional(v.array(v.looseObject({
-        hash: HashSchema,
-        name: v.optional(v.string(), ''),
-        seen: v.optional(SeenSchema),
-        places: PlacesSchema,
-        /** Last sent, unix seconds */
-        at: Time,
-        /** First found, unix seconds; an index from before it has none */
-        first: v.optional(Time),
-    })), []),
-    /** Larger pictures: maps seen side by side on a wall; an index from before them has none */
-    pieces: v.optional(v.array(v.pipe(
-        v.looseObject({
-            key: HashSchema,
-            name: v.optional(v.string(), ''),
-            seen: v.optional(SeenSchema),
-            places: PlacesSchema,
-            at: Time,
-            width: v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue(MAX_PIECE_SIDE)),
-            height: v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue(MAX_PIECE_SIDE)),
-            cells: v.array(v.nullable(v.strictTuple([HashSchema, v.pipe(v.number(), v.safeInteger(), v.minValue(0), v.maxValue(3))]))),
-        }),
-        v.check(({ width, height, cells }) => cells.length === width * height),
-    )), []),
-});
-
-export type MapArtIndex = v.InferOutput<typeof MapArtIndexSchema>;
 
 /** The pictures of one item a shop sells */
 export interface MapArtPictures {

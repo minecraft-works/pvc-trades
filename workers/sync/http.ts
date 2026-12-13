@@ -4,7 +4,7 @@
  * @module workers/sync/http
  */
 
-import { SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
+import { SYNC_LIMITS } from '../../src/contracts/limits.js';
 
 /** Nothing the sync Worker answers may be cached: answers belong to one device */
 const NO_STORE = { 'Cache-Control': 'no-store' };

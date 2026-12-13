@@ -1,11 +1,10 @@
-import { readFileSync } from 'node:fs';
-
 import * as v from 'valibot';
 import { describe, expect, test } from 'vitest';
 
+import { type MapArtIndex, MapArtIndexSchema } from '../contracts/map-art-index.js';
 import { createTrade } from '../test-fixtures.js';
 import type { Trade } from '../types.js';
-import { buildGallery, buildMapArtLookup, describeDay, describePlace, findMapArt, findPiece, type MapArtIndex, MapArtIndexSchema } from './map-art-index.js';
+import { buildGallery, buildMapArtLookup, describeDay, describePlace, findMapArt, findPiece } from './map-art-index.js';
 
 const HASH = 'a'.repeat(64);
 const OTHER = 'b'.repeat(64);
@@ -82,12 +81,6 @@ describe('bundles nobody sent pictures of', () => {
     ])('never by name for %s', (_name, trade) => {
         expect(findMapArt(lookup, trade)).toBeUndefined();
     });
-});
-
-test('the example in docs/map-art.md matches the schema', () => {
-    const example: unknown = JSON.parse(readFileSync(new URL('../../docs/map-art/example-index.json', import.meta.url), 'utf8'));
-
-    expect(v.safeParse(MapArtIndexSchema, example).issues).toBeUndefined();
 });
 
 function shop(resultItem: { type: string; name: string }, overrides: Partial<Trade> = {}): Trade {

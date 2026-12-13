@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { normalizePairingCode, PAIRING_ALPHABET } from '../../src/sync/sync-protocol.js';
+import { normalizePairingCode, PAIRING_ALPHABET } from '../../src/contracts/sync-tokens.js';
 import { randomPairingCode } from './crypto.js';
 
 describe('pairing codes', () => {
