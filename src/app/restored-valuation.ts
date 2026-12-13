@@ -8,6 +8,7 @@
  * @module app/restored-valuation
  */
 
+import { getValuationSettings } from '../stores/valuation-settings.js';
 import { type PriceTables, restoreValuation, type Valuation } from '../valuation/valuation-model.js';
 
 /** The last restored valuation and the price tables it came from */
@@ -20,6 +21,6 @@ let restored: { readonly tables: PriceTables; readonly valuation: Valuation } | 
  */
 export function getRestoredValuation(tables: PriceTables | undefined): Valuation | undefined {
     if (!tables) { return undefined; }
-    if (restored?.tables !== tables) { restored = { tables, valuation: restoreValuation(tables) }; }
+    if (restored?.tables !== tables) { restored = { tables, valuation: restoreValuation(tables, getValuationSettings()) }; }
     return restored.valuation;
 }

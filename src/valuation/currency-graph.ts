@@ -11,11 +11,10 @@
  * @module valuation/currency-graph
  */
 
-import { configStore } from '../stores/config-store.js';
-import { coreBlocksStore } from '../stores/core-blocks-store.js';
 import type { PairPrices, PriceEntry } from '../types.js';
 import { getPairKey, toBaseUnit } from './item-identity.js';
 import { countIndependentShops, median } from './statistics.js';
+import type { ValuationSettings } from './valuation-settings.js';
 
 /** Exchange rate of one item expressed in a currency */
 export interface Quote {
@@ -68,10 +67,11 @@ const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text
 
 /**
  * Core currencies in base units, in the order of core_currencies.json
+ * @param settings - Valuation settings: core currencies and block conversions
  * @returns Valuation names, e.g. ['Netherite ingot', 'Diamond', 'Emerald', 'Gold ingot', 'Iron ingot']
  */
-export function getCoreCurrencies(): readonly string[] {
-    const names = coreBlocksStore.get().map(block => capitalize(toBaseUnit(block, 1).name));
+export function getCoreCurrencies(settings: Pick<ValuationSettings, 'coreBlocks' | 'blockConversions'>): readonly string[] {
+    const names = settings.coreBlocks.map(block => capitalize(toBaseUnit(block, 1, settings.blockConversions).name));
     return [...new Set(names)];
 }
 
@@ -81,13 +81,14 @@ export function getCoreCurrencies(): readonly string[] {
  * (coins, certificates).
  *
  * @param pairPrices - In-stock prices per (result, cost) pair, in base units
+ * @param settings - Valuation settings
  * @returns Currency valuation names, core first
  *
  * @example
- * findCurrencies(pairPrices) // ['Netherite ingot', 'Diamond', 'Emerald', 'Gold ingot', 'Iron ingot', 'Bb coin [loyalty 10]']
+ * findCurrencies(pairPrices, settings) // ['Netherite ingot', 'Diamond', 'Emerald', 'Gold ingot', 'Iron ingot', 'Bb coin [loyalty 10]']
  */
-export function findCurrencies(pairPrices: PairPrices): readonly string[] {
-    const core = getCoreCurrencies();
+export function findCurrencies(pairPrices: PairPrices, settings: ValuationSettings): readonly string[] {
+    const core = getCoreCurrencies(settings);
     const coreKeys = new Set(core.map(name => name.toLowerCase()));
     const paidFor = new Map<string, { readonly items: Set<string>; readonly entries: PriceEntry[] }>();
     for (const [key, prices] of pairPrices) {
@@ -99,9 +100,9 @@ export function findCurrencies(pairPrices: PairPrices): readonly string[] {
         paidFor.set(cost, usage);
     }
 
-    const minShops = configStore.get().analysis.minIndependentShops;
+    const minShops = settings.config.analysis.minIndependentShops;
     const custom = [...paidFor]
-        .filter(([, usage]) => usage.items.size >= MIN_ITEMS_PAID_FOR && countIndependentShops(usage.entries) >= minShops)
+        .filter(([, usage]) => usage.items.size >= MIN_ITEMS_PAID_FOR && countIndependentShops(usage.entries, settings) >= minShops)
         .map(([cost]) => capitalize(cost))
         .toSorted((a, b) => a.localeCompare(b));
     return [...core, ...custom];
@@ -112,16 +113,17 @@ export function findCurrencies(pairPrices: PairPrices): readonly string[] {
  *
  * @param pairPrices - In-stock prices per (result, cost) pair, in base units
  * @param currencies - Currency valuation names (see {@link findCurrencies})
+ * @param settings - Valuation settings
  * @returns Graph that quotes any currency in any other; currencies without a
  *          single trusted market are left out
  *
  * @example
- * const graph = buildCurrencyGraph(pairPrices, findCurrencies(pairPrices));
+ * const graph = buildCurrencyGraph(pairPrices, findCurrencies(pairPrices, settings), settings);
  * graph.quote('Netherite ingot', 'Diamond block') // { buy: 16, sell: 8, mid: 11.3, via: [], crossed: false }
  */
-export function buildCurrencyGraph(pairPrices: PairPrices, currencies: readonly string[]): CurrencyGraph {
-    const coreKeys = new Set(getCoreCurrencies().map(name => name.toLowerCase()));
-    const { minIndependentShops, minIndependentShopsPerItem = 2 } = configStore.get().analysis;
+export function buildCurrencyGraph(pairPrices: PairPrices, currencies: readonly string[], settings: ValuationSettings): CurrencyGraph {
+    const coreKeys = new Set(getCoreCurrencies(settings).map(name => name.toLowerCase()));
+    const { minIndependentShops, minIndependentShopsPerItem = 2 } = settings.config.analysis;
     const required = (a: string, b: string): number =>
         coreKeys.has(a) && coreKeys.has(b) ? minIndependentShops : minIndependentShopsPerItem;
 
@@ -129,7 +131,7 @@ export function buildCurrencyGraph(pairPrices: PairPrices, currencies: readonly 
     const edges = new Map<string, Edge>();
     for (const [a, b] of orderedPairs(keys)) {
         for (const side of SIDES) {
-            const edge = getDirectEdge(pairPrices, a, b, side, required(a, b));
+            const edge = getDirectEdge(pairPrices, { a, b, side, settings, minShops: required(a, b) });
             if (edge) { edges.set(edgeKey(a, b, side), edge); }
         }
     }
@@ -155,8 +157,8 @@ export function buildCurrencyGraph(pairPrices: PairPrices, currencies: readonly 
     return {
         currencies: connected,
         quote(item: string, currency: string): Quote | undefined {
-            const from = toBaseUnit(item, 1);
-            const to = toBaseUnit(currency, 1);
+            const from = toBaseUnit(item, 1, settings.blockConversions);
+            const to = toBaseUnit(currency, 1, settings.blockConversions);
             const fromKey = from.name.toLowerCase();
             const toKey = to.name.toLowerCase();
             const scale = from.amount / to.amount;
@@ -180,22 +182,33 @@ function orderedPairs(keys: readonly string[]): readonly (readonly [string, stri
     return keys.flatMap(a => keys.filter(b => b !== a).map(b => [a, b] as const));
 }
 
+/** One direct market to look at: currency `a` priced in currency `b` on one side */
+interface EdgeQuery {
+    /** Item currency (lowercase) */
+    readonly a: string;
+    /** Price currency (lowercase) */
+    readonly b: string;
+    /** Buy: shops selling `a` for `b`; sell: shops buying `a` with `b` */
+    readonly side: Side;
+    /** Independent shops needed */
+    readonly minShops: number;
+    readonly settings: ValuationSettings;
+}
+
 /**
  * Direct market rate of currency `a` in currency `b`
  * @param pairPrices - Prices per (result, cost) pair
- * @param a - Item currency (lowercase)
- * @param b - Price currency (lowercase)
- * @param side - Buy: shops selling `a` for `b`; sell: shops buying `a` with `b`
- * @param minShops - Independent shops needed
+ * @param query - The two currencies, the side and the shops needed
  * @returns Median rate (units of `b` per `a`) and its evidence, or undefined if untrusted
  */
-function getDirectEdge(pairPrices: PairPrices, a: string, b: string, side: Side, minShops: number): Edge | undefined {
+function getDirectEdge(pairPrices: PairPrices, query: EdgeQuery): Edge | undefined {
+    const { a, b, side, minShops, settings } = query;
     // A shop giving `a` for `b` lists the price in b per a; a shop giving `b` for `a` lists a per b
     const prices = side === 'buy'
         ? pairPrices.get(getPairKey(a, b))
         : pairPrices.get(getPairKey(b, a))?.map(entry => ({ ...entry, price: 1 / entry.price }));
     if (!prices || prices.length === 0) { return undefined; }
-    const shops = countIndependentShops(prices);
+    const shops = countIndependentShops(prices, settings);
     if (shops < minShops) { return undefined; }
     const rate = median(prices);
     return rate !== undefined && Number.isFinite(rate) && rate > 0 ? { rate, shops } : undefined;

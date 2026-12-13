@@ -120,17 +120,3 @@ export const configStore = new ConfigStore();
 export function getConfig(): AppConfig {
     return configStore.get();
 }
-
-/**
- * Load application configuration from config.json.
- * Falls back to default config on error.
- * 
- * @returns Promise resolving to the loaded AppConfig
- * 
- * @example
- * await loadConfig();
- * const config = getConfig();
- */
-export async function loadConfig(): Promise<AppConfig> {
-    return configStore.load();
-}

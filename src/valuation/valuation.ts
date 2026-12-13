@@ -17,6 +17,7 @@ import { toValuationInput } from './item-identity.js';
 import { calculateItemValues, calculatePairPrices } from './item-values.js';
 import { buildMarketReferences } from './price-graph.js';
 import { assembleValuation, BASE_CURRENCY, buildRates, type Valuation } from './valuation-model.js';
+import type { ValuationSettings } from './valuation-settings.js';
 import { buildYardsticks, getTightRates } from './yardstick.js';
 
 /**
@@ -26,14 +27,15 @@ import { buildYardsticks, getTightRates } from './yardstick.js';
  * Fits the price graph too (ADR-037), so this runs in the shop data worker.
  *
  * @param trades - All processed trades
+ * @param settings - Valuation settings: thresholds, core currencies, block conversions
  * @returns Pair prices, currency graph, item values, market references and yardsticks
  *
  * @example
- * const valuation = buildValuation(trades);
+ * const valuation = buildValuation(trades, settings);
  * valuation.currencies.quote('Netherite ingot', 'Diamond block'); // { buy: 16, sell: 8, ... }
  * valuation.getValue('Sand'); // 0.03
  */
-export function buildValuation(trades: readonly Trade[]): Valuation {
+export function buildValuation(trades: readonly Trade[], settings: ValuationSettings): Valuation {
     const inputs: TradeInput[] = [];
     for (const trade of trades) {
         if (!isTradable(trade)) { continue; }
@@ -42,10 +44,10 @@ export function buildValuation(trades: readonly Trade[]): Valuation {
     }
 
     const pairPrices = calculatePairPrices(inputs);
-    const rates = buildRates(pairPrices);
-    const itemValues = calculateItemValues(inputs, BASE_CURRENCY, rates.anchors);
-    const marketReferences = buildMarketReferences(pairPrices, { anchor: BASE_CURRENCY.toLowerCase() });
+    const rates = buildRates(pairPrices, settings);
+    const itemValues = calculateItemValues(inputs, BASE_CURRENCY, settings, rates.anchors);
+    const marketReferences = buildMarketReferences(pairPrices, { settings, anchor: BASE_CURRENCY.toLowerCase() });
     const tightRates = getTightRates(rates.currencies);
-    const yardsticks = buildYardsticks(marketReferences, tightRates, rates.currencies.currencies);
-    return assembleValuation({ pairPrices, itemValues, marketReferences, tightRates, yardsticks }, rates);
+    const yardsticks = buildYardsticks(marketReferences, tightRates, rates.currencies.currencies, settings);
+    return assembleValuation({ pairPrices, itemValues, marketReferences, tightRates, yardsticks }, rates, settings);
 }

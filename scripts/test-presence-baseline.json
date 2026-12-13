@@ -1,9 +1,5 @@
 [
   "src/constants.ts",
-  "src/data-loader/shop-data-schema.ts",
-  "src/named-items.ts",
-  "src/stores/block-conversions-store.ts",
-  "src/stores/core-blocks-store.ts",
   "src/sync/sync-api.ts",
   "src/sync/sync-engine.ts",
   "src/sync/sync-service.ts",

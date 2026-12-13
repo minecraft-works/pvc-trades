@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { setupTestStores } from '../test-fixtures.js';
+import { setupTestStores, TEST_SETTINGS } from '../test-fixtures.js';
 import type { Trade } from '../types.js';
 import { summarizeMarket } from './market-summary.js';
 
@@ -53,7 +53,7 @@ describe('summarizeMarket', () => {
             offer('ELYTRA', 1, 'DIAMOND', 16, { x: 100 }),
             // 2 diamond blocks = 18 diamonds
             offer('ELYTRA', 1, 'DIAMOND_BLOCK', 2, { x: 200 }),
-        ], OPTIONS);
+        ], TEST_SETTINGS, OPTIONS);
 
         expect(rows).toEqual([{ item: 'elytra', currency: 'diamond', median: 16, min: 12, offers: 3, shops: 3 }]);
     });
@@ -67,7 +67,7 @@ describe('summarizeMarket', () => {
             // One owner's two shops count as one source
             offer('SAND', 64, 'EMERALD', 1, { x: 0, owner: 'Bob' }),
             offer('SAND', 32, 'EMERALD', 1, { x: 500, owner: 'bob' }),
-        ], OPTIONS);
+        ], TEST_SETTINGS, OPTIONS);
 
         expect(rows).toEqual([{ item: 'elytra', currency: 'diamond', median: 13, min: 12, offers: 2, shops: 2 }]);
     });
@@ -78,7 +78,7 @@ describe('summarizeMarket', () => {
             offer(item, 1, 'EMERALD', 1, { x: 100 }),
         ]);
 
-        const rows = summarizeMarket(trades, { minShops: 2, maxNameLength: 10 });
+        const rows = summarizeMarket(trades, TEST_SETTINGS, { minShops: 2, maxNameLength: 10 });
 
         expect(rows.map(row => row.item)).toEqual(['apple', 'sand']);
     });

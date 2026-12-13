@@ -19,7 +19,7 @@ import { loadMarket } from './price-index/load-market';
 import { connectedTo, fitMarketReferences, fitPotentials, type MarketObservation, type MarketReference } from './price-index/price-graph';
 import { buildPriceIndex, median, type PricedOffer, quantile } from './price-index/price-index';
 
-const { config, trades, valuation, rates, countShops } = loadMarket();
+const { config, settings, trades, valuation, rates, countShops } = loadMarket();
 const minShops = config.analysis.minIndependentShopsPerItem ?? 2;
 const DEALS = QUICK_SEARCH.DEALS_ONLY_MAX_PERCENT;
 const ANCHOR = 'emerald';
@@ -71,7 +71,7 @@ for (const [key, entries] of valuation.pairPrices) {
     const [result = '', cost = ''] = key.split('|', 2);
     const price = appMedian(entries);
     if (result === cost || price === undefined || price <= 0) { continue; }
-    markets.push({ result, cost, logPrice: Math.log(price), shops: countIndependentShops(entries), prices: entries.map(entry => entry.price) });
+    markets.push({ result, cost, logPrice: Math.log(price), shops: countIndependentShops(entries, settings), prices: entries.map(entry => entry.price) });
 }
 const marketOf = new Map(markets.map(market => [getPairKey(market.result, market.cost), market]));
 const marketsPerItem = new Map<string, number>();
@@ -166,7 +166,7 @@ const values = fitPotentials(markets.map(market => ({ ...market, weight: market.
 const connected = connectedTo(markets.map(market => ({ ...market, weight: 1 })), ANCHOR);
 console.log(`Full fit of ${String(markets.length)} markets: ${String(Math.round(performance.now() - started))} ms in Node; ${String(connected.size)} items and currencies connected to Emerald.\n`);
 
-const getDeviation = createDeviationCalculator(valuation);
+const getDeviation = createDeviationCalculator(valuation, settings);
 interface Row {
     readonly trade: Trade;
     readonly item: string;
