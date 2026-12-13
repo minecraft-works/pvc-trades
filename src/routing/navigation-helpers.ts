@@ -197,6 +197,21 @@ export function distanceToStop(player: Readonly<WorldPoint>, stop: Readonly<Worl
 }
 
 /**
+ * How far up or down the next stop is, when the player must climb or drop to reach it
+ * @param player - The player's position
+ * @param stop - The stop's place
+ * @returns E.g. "▲ 26" (above) or "▼ 12" (below); empty within arrival height or in another world
+ *
+ * @example
+ * describeHeightToStop({ x: 0, y: 38, z: 0, world: 'overworld' }, { x: 0, y: 64, z: 9, world: 'overworld' }) // '▲ 26'
+ */
+export function describeHeightToStop(player: Readonly<WorldPoint>, stop: Readonly<WorldPoint>): string {
+    const { height } = distanceToStop(player, stop);
+    if (!Number.isFinite(height) || height < ARRIVAL_DISTANCE) { return ''; }
+    return `${stop.y > player.y ? '▲' : '▼'} ${String(Math.round(height))}`;
+}
+
+/**
  * Follow the player standing at the next stop: it is reached once they have
  * stayed within {@link ARRIVAL_DISTANCE} of it for {@link ARRIVAL_DWELL_MS};
  * leaving, or another next stop, starts over
