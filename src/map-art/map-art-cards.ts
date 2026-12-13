@@ -2,8 +2,9 @@
  * The photos of the Map Art page (ADR-049 section 10): every picture or larger
  * picture as a photo in justified rows, wide walls wide, nothing cropped, no
  * text. A photo for sale has a faint cart button; a click opens it large in
- * the viewer (map-art-viewer.ts) with where it hangs and who sells it. Lazy,
- * with the page.
+ * the viewer (map-art-viewer.ts) with where it hangs and who sells it. Sorted
+ * by Similar, each group starts a new line under a line with its count and
+ * main colours (section 15). Lazy, with the page.
  *
  * @module map-art/map-art-cards
  */
@@ -15,9 +16,10 @@ import { icon } from '../rendering/icons.js';
 import { extraIcon } from '../rendering/icons-extra.js';
 import { describeTradeLine } from '../trade-line.js';
 import type { Trade } from '../types.js';
+import type { PhotoGroup } from './map-art-grouping.js';
 import type { GalleryPicture, MapArtPlace } from './map-art-index.js';
 import { pieceCanvas } from './map-art-view.js';
-import { MAP_SIZE } from './map-colors.js';
+import { MAP_SIZE, mapColor } from './map-colors.js';
 
 /** What the photos' and the viewer's buttons do */
 export interface CardActions {
@@ -145,23 +147,75 @@ function photoTemplate(picture: GalleryPicture, actions: CardActions): TemplateR
     </li>`;
 }
 
-/**
- * A group of photos, in justified rows
- * @param pictures - Its pictures
- * @param actions - What their buttons do
- * @returns Template
- */
-function groupTemplate(pictures: readonly GalleryPicture[], actions: CardActions): TemplateResult {
-    // The last item takes the rest of the last row, so its photos keep their size
-    return html`<ul class="map-art-photos">${pictures.map(picture => photoTemplate(picture, actions))}<li class="map-art-photos-end" aria-hidden="true"></li></ul>`;
+/** What a group's line offers in arrange mode */
+export interface GroupActions {
+    /** Put the picked photos in this group (an automatic one becomes a group made by hand) */
+    readonly moveHere: (index: number) => void;
+    /** Ungroup a group made by hand: its photos go back to the automatic grouping */
+    readonly ungroup: (id: string) => void;
 }
 
 /**
- * The photos, in justified rows; each group (of like photos, sorted by Similar) starts a new line
- * @param groups - The pictures to show, in groups
- * @param actions - What their buttons do
+ * The line over a group: its count, its main colours, whether it was made by
+ * hand and, in arrange mode, Move here and Ungroup
+ * @param group - The group
+ * @param index - Its place on the page
+ * @param actions - What the arrange buttons do
  * @returns Template
  */
-export function cardsTemplate(groups: readonly (readonly GalleryPicture[])[], actions: CardActions): TemplateResult {
-    return html`${groups.map(pictures => groupTemplate(pictures, actions))}`;
+function dividerTemplate(group: PhotoGroup<GalleryPicture>, index: number, actions: GroupActions): TemplateResult {
+    const count = group.photos.length === 1 ? '1 picture' : `${String(group.photos.length)} pictures`;
+    const label = group.id === undefined ? `${count}, grouped by colour` : `${count}, grouped by hand`;
+    const dots = group.colors.map((colour) => {
+        const [red, green, blue] = mapColor(colour);
+        return html`<span class="map-art-group-dot" style="background: rgb(${red} ${green} ${blue})"></span>`;
+    });
+    const { id } = group;
+    return html`<div class="map-art-group-divider" role="separator" aria-label=${label}>
+        <span class="map-art-group-pill" title=${label}>
+            <span class="map-art-group-dots" aria-hidden="true">${dots}</span>
+            <span class="map-art-group-count">${count}</span>
+            ${id === undefined ? nothing : html`<span class="map-art-group-hand">by hand</span>`}
+        </span>
+        <span class="map-art-group-edit">
+            <button type="button" class="dialog-button map-art-group-move" title="Put the picked pictures in this group"
+                @click=${() => { actions.moveHere(index); }}>Move here</button>
+            ${id === undefined ? nothing : html`<button type="button" class="dialog-button map-art-group-ungroup"
+                title="Let the colours group these pictures again" @click=${() => { actions.ungroup(id); }}>Ungroup</button>`}
+        </span>
+    </div>`;
+}
+
+/**
+ * A group of photos, in justified rows
+ * @param group - The group
+ * @param index - Its place on the page
+ * @param context - What the buttons do, and whether the groups are shown (sorted by Similar)
+ * @returns Template
+ */
+function groupTemplate(group: PhotoGroup<GalleryPicture>, index: number, context: CardsContext): TemplateResult {
+    // The last item takes the rest of the last row, so its photos keep their size
+    const photos = html`<ul class="map-art-photos">${group.photos.map(picture => photoTemplate(picture, context.actions))}<li class="map-art-photos-end" aria-hidden="true"></li></ul>`;
+    if (!context.groupActions) { return photos; }
+    return html`<section class="map-art-group" data-group-index=${index} data-group=${group.id ?? nothing} data-by-hand=${String(group.id !== undefined)}>
+        ${dividerTemplate(group, index, context.groupActions)}${photos}
+    </section>`;
+}
+
+/** What the photos need to be drawn */
+interface CardsContext {
+    readonly actions: CardActions;
+    /** Sorted by Similar: the groups are shown, with these arrange actions */
+    readonly groupActions?: GroupActions | undefined;
+}
+
+/**
+ * The photos, in justified rows; sorted by Similar, each group starts a new line under its own line
+ * @param groups - The pictures to show, in groups
+ * @param actions - What their buttons do
+ * @param groupActions - Sorted by Similar: what the groups' arrange buttons do
+ * @returns Template
+ */
+export function cardsTemplate(groups: readonly PhotoGroup<GalleryPicture>[], actions: CardActions, groupActions?: GroupActions): TemplateResult {
+    return html`${groups.map((group, index) => groupTemplate(group, index, { actions, groupActions }))}`;
 }

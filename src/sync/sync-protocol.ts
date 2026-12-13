@@ -53,6 +53,10 @@ export const SYNC_LIMITS = {
     MAX_BUNDLE_MAPS: 64,
     /** Most frames across or down of a larger picture (`POST /map-art/piece`) */
     MAX_PIECE_SIDE: 16,
+    /** Most maps one `POST /map-art/groups` moves: a whole group of the largest pictures */
+    MAX_GROUP_MAPS: 1024,
+    /** Largest body of `POST /map-art/groups`: its maps' hashes */
+    MAX_GROUP_BYTES: 81_920,
     /** Most places in one `POST /map-art/seen` */
     MAX_SEEN_PLACES: 32,
     /** Most places a picture or larger picture keeps; the newest stay */
@@ -473,6 +477,21 @@ export const MapArtSeenSchema = v.pipe(
 );
 
 export type MapArtSeen = v.InferOutput<typeof MapArtSeenSchema>;
+
+/** A group of map art made by hand: its id, chosen by the browser that made it */
+const MapArtGroupIdSchema = v.pipe(v.string(), v.regex(/^[\w-]{8,32}$/u));
+
+/**
+ * Body of `POST /map-art/groups` (a trusted account's browser, ADR-049 section
+ * 15): put maps in a group made by hand (made if new), or without `to`
+ * back to the automatic grouping by colour
+ */
+export const MapArtGroupMoveSchema = v.object({
+    maps: v.pipe(v.array(PictureHash), v.minLength(1), v.maxLength(SYNC_LIMITS.MAX_GROUP_MAPS), v.check(maps => new Set(maps).size === maps.length, 'each map once')),
+    to: v.optional(MapArtGroupIdSchema),
+});
+
+export type MapArtGroupMove = v.InferOutput<typeof MapArtGroupMoveSchema>;
 
 /**
  * Body of `POST /map-art/bundles`: the bundles of filled maps a listed shop's

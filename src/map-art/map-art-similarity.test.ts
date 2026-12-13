@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest';
 
+import { similarGroups } from './map-art-grouping.js';
 import type { GalleryPicture, MapArtPiece } from './map-art-index.js';
 import { computeMapSignature, type MapSignature } from './map-art-signature.js';
-import { photoColors, similarGroups } from './map-art-similarity.js';
+import { photoColors, similarPath } from './map-art-similarity.js';
 import { MAP_PICTURE_BYTES, MAP_SIZE } from './map-colors.js';
 
 const RED = 4 * 4 + 2;
@@ -48,7 +49,7 @@ const colorsOf = (picture: GalleryPicture): ReturnType<typeof photoColors> => ph
  * @returns Their hashes, in groups
  */
 function groups(...hashes: readonly string[]): readonly (readonly string[])[] {
-    return similarGroups(hashes.map(hash => photo(hash)), colorsOf).map(group => group.map(({ hash }) => hash));
+    return similarGroups(similarPath(hashes.map(hash => photo(hash)), colorsOf), (): string | undefined => undefined).map(group => group.photos.map(({ hash }) => hash));
 }
 
 describe('the Similar order', () => {

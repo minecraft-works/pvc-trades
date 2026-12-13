@@ -117,6 +117,11 @@ async function mockMapArt(page: Page, items: readonly { type: string; name: stri
             await route.fulfill({ headers: CORS_HEADERS, contentType: 'application/json', body: JSON.stringify(index) });
             return;
         }
+        if (hash === 'groups') {
+            // None made by hand yet; a move shows on the page that made it at once
+            await route.fulfill({ headers: CORS_HEADERS, contentType: 'application/json', body: JSON.stringify({ v: 1, groups: {} }) });
+            return;
+        }
         if (hash === 'signatures') {
             // As the hourly snapshot job signs them (ADR-049 section 14)
             const signatures = Object.fromEntries([...pictures].map(([key, bytes]) => [key, encodeMapSignature(computeMapSignature(inflateRawSync(bytes)))]));
@@ -342,8 +347,9 @@ Then('the water pictures stand on a line of their own, and so do the fire pictur
         const shown = await lines.nth(line).locator('.map-art-photo-open').evaluateAll(photos => photos.map(open => open.getAttribute('aria-label') ?? ''));
         return shown.toSorted((a, b) => a.localeCompare(b));
     };
-    expect(await names(0)).toEqual(['Water 1', 'Water 2', 'Water 3']);
-    expect(await names(1)).toEqual(['Fire 1', 'Fire 2', 'Fire 3']);
+    // Drawn again after a change: poll until the lines are as expected
+    await expect.poll(() => names(0)).toEqual(['Water 1', 'Water 2', 'Water 3']);
+    await expect.poll(() => names(1)).toEqual(['Fire 1', 'Fire 2', 'Fire 3']);
     const [first, second] = [await lines.nth(0).boundingBox(), await lines.nth(1).boundingBox()];
     expect(second?.y ?? 0).toBeGreaterThan((first?.y ?? 0) + (first?.height ?? 0));
 });

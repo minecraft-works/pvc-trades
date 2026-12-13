@@ -68,6 +68,7 @@ describe('classifyRequest', () => {
             'https://pvc-history.minecraft-works.workers.dev/map-art',
             `https://pvc-history.minecraft-works.workers.dev/map-art/${'a'.repeat(64)}`,
             'https://pvc-history.minecraft-works.workers.dev/map-art/signatures',
+            'https://pvc-history.minecraft-works.workers.dev/map-art/groups',
             // Telemetry (also never cached as a GET)
             'https://pvc-telemetry.minecraft-works.workers.dev/collect',
             // Device sync: the device list (the socket and the POSTs never reach the service worker's cache)

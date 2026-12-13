@@ -37,6 +37,7 @@ From the history Worker (`historyUrl` of `public/config.json`,
 |---------|--------|
 | `GET /map-art` | The index below. `ETag`, `Cache-Control: public, max-age=900`: send `If-None-Match`, a 304 is the usual answer |
 | `GET /map-art/<hash>` | The picture, raw deflate (`application/octet-stream`), `Cache-Control: public, max-age=31536000, immutable`: a hash never changes its picture. 404 for a hash nobody published |
+| `GET /map-art/groups` | `{ "v": 1, "groups": { "<id>": ["<hash>"] } }`: the groups trusted players made by hand for the website's Similar order, each with its maps (a photo is in the group most of its maps are in), `Cache-Control: public, max-age=300`, `ETag` |
 | `GET /map-art/signatures` | `{ "v": 1, "signatures": { "<hash>": "<signature>" } }`: the colour signature of every published picture signed so far (see below), `Cache-Control: public, max-age=3600`, `ETag` |
 
 ## Index

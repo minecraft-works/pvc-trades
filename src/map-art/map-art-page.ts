@@ -22,12 +22,13 @@ import { cartStore } from '../stores/index.js';
 import { describeTradeLine } from '../trade-line.js';
 import type { Trade } from '../types.js';
 import { canArrange } from './map-art-arrange-api.js';
-import { arrangeBarTemplate, arrangeToggleTemplate, clearSelection, isArranging, rearrange, removeClicked, toggleSelect } from './map-art-arrange-mode.js';
+import { arrangeBarTemplate, arrangeToggleTemplate, clearSelection, isArranging, pickedPictures, rearrange, removeClicked, toggleSelect } from './map-art-arrange-mode.js';
 import { type CardActions, cardsTemplate } from './map-art-cards.js';
-import { loadMapArtIndex, loadMapArtSignatures, loadMapPicture } from './map-art-client.js';
+import { loadMapArtGroups, loadMapArtIndex, loadMapArtSignatures, loadMapPicture } from './map-art-client.js';
+import { attachGroupDrag, groupActions, groupBarTemplate,type GroupEditContext } from './map-art-group-edit.js';
 import { buildGallery, type GalleryPicture } from './map-art-index.js';
 import type { MapSignature } from './map-art-signature.js';
-import { groupPictures, type MapArtSort } from './map-art-sort.js';
+import { groupPictures, type HandGroups, type MapArtSort } from './map-art-sort.js';
 import { savedSort, sortMenuTemplate } from './map-art-sort-menu.js';
 import { paintMapPicture, paintPiece } from './map-art-view.js';
 import { closeViewer, openViewer } from './map-art-viewer.js';
@@ -79,6 +80,9 @@ let currentSort: MapArtSort = 'newest';
 /** The maps' colour signatures, loaded the first time the photos are sorted by Similar */
 let signatures: ReadonlyMap<string, MapSignature> | undefined;
 
+/** The groups trusted players made by hand, loaded with the signatures and again after each change */
+let handGroups: HandGroups | undefined;
+
 /** The filter shown, kept when the cards are drawn again after an arrangement */
 let currentFilter: PageFilter = 'all';
 
@@ -108,11 +112,14 @@ function saveSize(size: CardSize): void {
 
 /**
  * Load the colour signatures when the photos are sorted by Similar and they
- * aren't in yet; a failure is told, and the photos stay newest first
+ * aren't in yet, and the groups made by hand; a failure is told, and the photos stay newest first
  */
 async function loadSignaturesIfSimilar(): Promise<void> {
     const { historyUrl } = configStore.get();
-    if (signatures || currentSort !== 'similar' || historyUrl === undefined) { return; }
+    if (currentSort !== 'similar' || historyUrl === undefined) { return; }
+    // Cached once loaded; a change by hand replaces the loaded copy
+    handGroups = await loadMapArtGroups(historyUrl);
+    if (signatures) { return; }
     signatures = await loadMapArtSignatures(historyUrl);
     if (!signatures) { showToast({ message: 'Couldn\u2019t load the colours to sort by. Check your connection and try again.', tone: 'alert' }); }
 }
@@ -209,6 +216,8 @@ interface PageView {
     readonly chooseFilter: (filter: PageFilter) => void;
     readonly chooseSize: (size: CardSize) => void;
     readonly chooseSort: (sort: MapArtSort) => void;
+    /** Sorted by Similar: editing its groups by hand */
+    readonly groups?: GroupEditContext | undefined;
 }
 
 /**
@@ -232,7 +241,7 @@ function drawFrame(page: HTMLElement, app: App, view?: PageView): HTMLElement | 
             <button type="button" class="icon-button map-art-cart" title="Shopping cart" aria-label="Open shopping cart" @click=${() => { openCartDialog(app, true); }}>${icon('cart')}</button>
         </header>
         <div class="map-art-page-body" tabindex="-1" data-size=${cardSize} data-arranging=${String(isArranging())}></div>
-        ${view ? arrangeBarTemplate(page, configStore.get().historyUrl ?? '', () => { refreshPage(page, app); }) : nothing}`);
+        ${view ? arrangeBarTemplate(page, configStore.get().historyUrl ?? '', () => { refreshPage(page, app); }, view.groups && groupBarTemplate(view.groups)) : nothing}`);
     return page.querySelector<HTMLElement>(BODY) ?? undefined;
 }
 
@@ -308,8 +317,15 @@ function resizeCards(page: HTMLElement, size: CardSize): void {
 function drawCards(context: PageContext, filter: PageFilter): void {
     const { page, app, pictures } = context;
     const historyUrl = configStore.get().historyUrl ?? '';
+    const shown = filter === 'sale' ? pictures.filter(picture => picture.sales.length > 0) : pictures;
+    const groups = groupPictures(shown, currentSort, { signatures, handGroups });
+    const grouped = currentSort === 'similar' && signatures !== undefined;
+    const editing: GroupEditContext | undefined = grouped
+        ? { groups, historyUrl, picked: pickedPictures, refresh: () => { refreshPage(page, app); } }
+        : undefined;
     const view: PageView = {
         filter,
+        groups: editing,
         chooseFilter: (next) => {
             drawCards(context, next);
             focusChosen(page, 'Show');
@@ -326,13 +342,13 @@ function drawCards(context: PageContext, filter: PageFilter): void {
     };
     const body = drawFrame(page, app, view);
     if (!body) { return; }
-    const groups = groupPictures(filter === 'sale' ? pictures.filter(picture => picture.sales.length > 0) : pictures, currentSort, signatures);
-    const listed = groups.flat();
+    const listed = groups.flatMap(group => group.photos);
     const empty = filter === 'sale' ? 'None of these pictures is for sale in a shop right now.' : 'No map art yet.';
     clearSelection();
     currentFilter = filter;
-    replaceContent(body, listed.length === 0 ? emptyTemplate(empty) : cardsTemplate(groups, cardActions(app, page, listed)));
+    replaceContent(body, listed.length === 0 ? emptyTemplate(empty) : cardsTemplate(groups, cardActions(app, page, listed), editing && groupActions(editing)));
     paintInView(body, listed, historyUrl);
+    if (editing) { attachGroupDrag(page, editing); }
 }
 
 /**

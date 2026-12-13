@@ -18,6 +18,8 @@ const CORS_HEADERS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow
 interface SyncRequests {
     readonly saved: unknown[];
     readonly removed: string[];
+    /** Maps moved between groups made by hand */
+    readonly grouped: { readonly maps: readonly string[]; readonly to?: string }[];
 }
 
 const requests = new WeakMap<Page, SyncRequests>();
@@ -56,7 +58,7 @@ async function drag(page: Page, from: Locator, to: Locator): Promise<void> {
 Given('this browser is paired with a trusted account', async ({ page }) => {
     await mockConfigRoute(page, { historyUrl: HISTORY_URL, syncUrl: SYNC_URL });
     await page.addInitScript(() => { localStorage.setItem('shop-trades-sync-device', JSON.stringify({ token: 'trusted-token', deviceId: 'browser' })); });
-    const seen: SyncRequests = { saved: [], removed: [] };
+    const seen: SyncRequests = { saved: [], removed: [], grouped: [] };
     requests.set(page, seen);
     await page.routeWebSocket(SYNC_SOCKET_ROUTE_PATTERN, (socket) => { void socket.close(); });
     await page.route(SYNC_ROUTE_PATTERN, async (route) => {
@@ -64,7 +66,8 @@ Given('this browser is paired with a trusted account', async ({ page }) => {
         const path = new URL(request.url()).pathname;
         if (request.method() === 'POST' && path === '/map-art/piece') { seen.saved.push(request.postDataJSON()); }
         if (request.method() === 'DELETE' && path.startsWith('/map-art/piece/')) { seen.removed.push(path.slice('/map-art/piece/'.length)); }
-        const known = request.method() === 'OPTIONS' || path.startsWith('/map-art/piece');
+        if (request.method() === 'POST' && path === '/map-art/groups') { seen.grouped.push(request.postDataJSON() as SyncRequests['grouped'][number]); }
+        const known = request.method() === 'OPTIONS' || path.startsWith('/map-art/piece') || path.startsWith('/map-art/groups');
         await route.fulfill({ status: known ? 204 : 503, headers: CORS_HEADERS });
     });
 });
@@ -144,4 +147,55 @@ Then('the sync Worker removed it', async ({ page }) => {
 
 Then('the page no longer shows {string}', async ({ page }, name: string) => {
     await expect(card(page, name)).toHaveCount(0);
+});
+
+/**
+ * The group of photos a picture stands in, by the picture's name
+ * @param page - Page
+ * @param name - The picture's name
+ * @returns Locator
+ */
+function groupOf(page: Page, name: string): Locator {
+    return page.locator(`${PAGE} .map-art-group`).filter({ has: page.locator(`.map-art-photo-open[aria-label="${name}"]`) });
+}
+
+/**
+ * The names of a group's photos, A to Z
+ * @param group - The group
+ * @returns Their names
+ */
+async function namesIn(group: Locator): Promise<string[]> {
+    const names = await group.locator('.map-art-photo-open').evaluateAll(photos => photos.map(open => open.getAttribute('aria-label') ?? ''));
+    return names.toSorted((a, b) => a.localeCompare(b));
+}
+
+Then('a line with its count and colours sets the fire pictures apart', async ({ page }) => {
+    const fire = groupOf(page, 'Fire 1');
+    await expect(fire.locator('.map-art-group-pill')).toBeVisible();
+    await expect(fire.locator('.map-art-group-count')).toHaveText('3 pictures');
+    await expect(fire.locator('.map-art-group-dot').first()).toBeVisible();
+    // The first group needs no line above it
+    await expect(page.locator(`${PAGE} .map-art-group`).first().locator('.map-art-group-divider')).toBeHidden();
+});
+
+When('I arrange and drag {string} onto the fire pictures', async ({ page }, name: string) => {
+    await page.locator(`${PAGE} .map-art-arrange-toggle`).click();
+    await drag(page, card(page, name), groupOf(page, 'Fire 2').locator('.map-art-group-divider'));
+});
+
+Then('{string} stands with the fire pictures, in a group made by hand', async ({ page }, name: string) => {
+    const group = groupOf(page, name);
+    await expect.poll(() => namesIn(group)).toEqual(['Fire 1', 'Fire 2', 'Fire 3', name]);
+    await expect(group).toHaveAttribute('data-by-hand', 'true');
+    await expect(group.locator('.map-art-group-hand')).toHaveText('by hand');
+});
+
+Then('the sync Worker was told to put those {int} maps in one group', ({ page }, count: number) => {
+    const [move] = requests.get(page)?.grouped ?? [];
+    expect(move?.maps).toHaveLength(count);
+    expect(move?.to).toMatch(/^[0-9a-f]{16}$/u);
+});
+
+When('I ungroup the group of {string}', async ({ page }, name: string) => {
+    await groupOf(page, name).locator('.map-art-group-ungroup').click();
 });

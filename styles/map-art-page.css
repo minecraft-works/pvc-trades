@@ -156,9 +156,148 @@ html:has(#map-art-page:not([hidden])) {
     aspect-ratio: var(--ratio);
 }
 
-/* Sorted by Similar, each group of like photos starts a new line, a little apart */
-.map-art-photos + .map-art-photos {
-    margin-top: 12px;
+/* Sorted by Similar, each group starts a new line under a hairline that
+   fades out at both ends, with a pill in its middle: the group's main colours
+   as dots and its count ("by hand" for a group made by hand). The first
+   group's line shows only while arranging, for its buttons */
+.map-art-group-divider {
+    display: flex;
+    gap: var(--spacing-sm);
+    align-items: center;
+    justify-content: center;
+    margin: 14px 4px 2px;
+}
+
+.map-art-group-divider::before,
+.map-art-group-divider::after {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-accent) 55%, transparent));
+    content: "";
+}
+
+.map-art-group-divider::after {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 55%, transparent), transparent);
+}
+
+.map-art-group:first-child > .map-art-group-divider {
+    display: none;
+}
+
+[data-arranging="true"] .map-art-group:first-child > .map-art-group-divider {
+    display: flex;
+    margin-top: 4px;
+}
+
+.map-art-group-pill {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    padding: 2px 10px 2px 6px;
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+    background: color-mix(in srgb, var(--color-accent) 10%, var(--color-bg));
+    border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
+    border-radius: 999px;
+}
+
+.map-art-group-dots {
+    display: inline-flex;
+}
+
+.map-art-group-dot {
+    width: 10px;
+    height: 10px;
+    border: 1px solid rgb(0 0 0 / 35%);
+    border-radius: 50%;
+}
+
+.map-art-group-dot + .map-art-group-dot {
+    margin-left: -3px;
+}
+
+.map-art-group-hand {
+    color: var(--color-accent);
+}
+
+[data-by-hand="true"] > .map-art-group-divider::before,
+[data-by-hand="true"] > .map-art-group-divider::after {
+    height: 2px;
+}
+
+/* Move here and Ungroup: only while arranging */
+.map-art-group-edit {
+    display: none;
+    gap: var(--spacing-sm);
+}
+
+[data-arranging="true"] .map-art-group-edit {
+    display: inline-flex;
+}
+
+.map-art-group-edit .dialog-button {
+    min-height: var(--dialog-control-small);
+    padding-block: 0;
+    font-size: 0.75rem;
+}
+
+/* Dragging photos between groups (map-art-group-edit.ts): the group or
+   button under the pointer lights up; a small copy follows the pointer */
+.map-art-group.is-drop-target {
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    border-radius: 6px;
+    outline: 2px dashed var(--color-accent);
+    outline-offset: -2px;
+}
+
+.map-art-group-drop.is-drop-target {
+    color: var(--color-bg);
+    background: var(--color-accent);
+}
+
+[data-arranging="true"] .map-art-group .map-art-photo {
+    touch-action: manipulation;
+}
+
+.is-dragging-map-art,
+.is-dragging-map-art * {
+    cursor: grabbing;
+    user-select: none;
+}
+
+.map-art-drag-ghost {
+    position: fixed;
+    top: 0;
+    left: 0;
+
+    /* Over the Map Art page (1500) */
+    z-index: 1600;
+    width: 72px;
+    pointer-events: none;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 50%);
+    opacity: 0.9;
+}
+
+.map-art-drag-ghost canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    image-rendering: pixelated;
+}
+
+.map-art-drag-count {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    min-width: 20px;
+    padding: 0 5px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 20px;
+    color: var(--color-bg);
+    text-align: center;
+    background: var(--color-accent);
+    border-radius: 10px;
 }
 
 /* Takes the rest of the last row, so its photos keep the rows' height */

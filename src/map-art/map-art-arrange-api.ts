@@ -1,6 +1,8 @@
 /**
  * Saving and removing larger map art pictures arranged by hand (ADR-049): the
- * sync Worker's `POST /map-art/piece` and `DELETE /map-art/piece/<key>`, with
+ * sync Worker's `POST /map-art/piece` and `DELETE /map-art/piece/<key>`, and
+ * the groups made by hand for the Similar order (`POST /map-art/groups`,
+ * `DELETE /map-art/groups/<id>`, section 15), with
  * this browser's device token (a trusted account's only). The page's loaded
  * index changes at once; the Worker's copy follows within minutes. Lazy, with
  * the Map Art page.
@@ -14,7 +16,7 @@ import { STORAGE_KEYS } from '../constants.js';
 import { configStore } from '../stores/config-store.js';
 import { DeviceCredentialsSchema, mapArtPieceKeyText } from '../sync/sync-protocol.js';
 import type { Cell } from './map-art-arrange-model.js';
-import { changeMapArtIndex } from './map-art-client.js';
+import { changeMapArtGroups, changeMapArtIndex } from './map-art-client.js';
 import type { MapArtIndex } from './map-art-index.js';
 
 /** A larger picture to save */
@@ -124,6 +126,50 @@ export async function removePiece(historyUrl: string, key: string): Promise<Arra
     const outcome = await send(`/map-art/piece/${key}`, { method: 'DELETE' });
     if (outcome === 'done') {
         await changeMapArtIndex(historyUrl, index => ({ ...index, pieces: index.pieces.filter(entry => entry.key !== key) }));
+    }
+    return outcome;
+}
+
+/**
+ * An id for a new group made by hand
+ * @returns 16 random hex digits
+ */
+export function newGroupId(): string {
+    return [...crypto.getRandomValues(new Uint8Array(8))].map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Put maps in a group made by hand (made if new), or back to the automatic
+ * grouping, and show it on the page at once
+ * @param historyUrl - The history Worker, whose loaded groups change
+ * @param maps - The maps of the photos moved
+ * @param to - The group, or undefined for back to automatic
+ * @returns How it went
+ */
+export async function moveToGroup(historyUrl: string, maps: readonly string[], to: string | undefined): Promise<ArrangeOutcome> {
+    const outcome = await send('/map-art/groups', { method: 'POST', body: to === undefined ? { maps } : { maps, to } });
+    if (outcome === 'done') {
+        await changeMapArtGroups(historyUrl, (groups) => {
+            const changed = new Map(groups);
+            for (const hash of maps) {
+                if (to === undefined) { changed.delete(hash); } else { changed.set(hash, to); }
+            }
+            return changed;
+        });
+    }
+    return outcome;
+}
+
+/**
+ * Ungroup a group made by hand: its photos go back to the automatic grouping
+ * @param historyUrl - The history Worker, whose loaded groups change
+ * @param id - The group
+ * @returns How it went
+ */
+export async function ungroup(historyUrl: string, id: string): Promise<ArrangeOutcome> {
+    const outcome = await send(`/map-art/groups/${id}`, { method: 'DELETE' });
+    if (outcome === 'done') {
+        await changeMapArtGroups(historyUrl, groups => new Map([...groups].filter(([, group]) => group !== id)));
     }
     return outcome;
 }

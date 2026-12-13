@@ -21,8 +21,8 @@ export const HISTORY_TRENDS_ROUTE_PATTERN = '**/pvc-history.minecraft-works.work
 /** Glob matching the price history Worker's trades that appeared in the last 24 hours (ADR-034). */
 export const HISTORY_NEW_TRADES_ROUTE_PATTERN = '**/pvc-history.minecraft-works.workers.dev/new-trades';
 
-/** Matches the history Worker's map art: the index (`/map-art`), its pictures (`/map-art/<hash>`) and their colour signatures (`/map-art/signatures`, ADR-049). */
-export const HISTORY_MAP_ART_ROUTE_PATTERN = /pvc-history\.minecraft-works\.workers\.dev\/map-art(?:\/(?:[0-9a-f]{64}|signatures))?$/;
+/** Matches the history Worker's map art: the index (`/map-art`), its pictures (`/map-art/<hash>`), their colour signatures (`/map-art/signatures`) and the groups made by hand (`/map-art/groups`, ADR-049). */
+export const HISTORY_MAP_ART_ROUTE_PATTERN = /pvc-history\.minecraft-works\.workers\.dev\/map-art(?:\/(?:[0-9a-f]{64}|signatures|groups))?$/;
 
 /** Glob matching the real-user monitoring Worker (config `telemetryUrl`). */
 export const TELEMETRY_ROUTE_PATTERN = '**/pvc-telemetry.minecraft-works.workers.dev/**';

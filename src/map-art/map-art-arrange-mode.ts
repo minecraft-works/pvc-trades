@@ -1,13 +1,14 @@
 /**
  * Arrange mode of the Map Art page (ADR-049): pick pictures and lay their maps
  * out by hand into one larger picture (map-art-arrange.ts), lay out a larger
- * picture again, or take one off the website. Saved with this browser's sync
+ * picture again, or take one off the website; sorted by Similar, also move
+ * photos between groups (map-art-group-edit.ts). Saved with this browser's sync
  * pairing; only a trusted account may. Lazy, with the page.
  *
  * @module map-art/map-art-arrange-mode
  */
 
-import { html, type TemplateResult } from 'lit-html';
+import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { showToast } from '../rendering/toast.js';
 import { openArrangeDialog } from './map-art-arrange.js';
@@ -31,6 +32,14 @@ const selected = new Map<string, GalleryPicture>();
  */
 export function isArranging(): boolean {
     return arranging;
+}
+
+/**
+ * The picked pictures
+ * @returns Them, in the order picked
+ */
+export function pickedPictures(): readonly GalleryPicture[] {
+    return [...selected.values()];
 }
 
 /**
@@ -196,11 +205,13 @@ export function arrangeToggleTemplate(page: HTMLElement): TemplateResult {
  * @param page - The page's element
  * @param historyUrl - The history Worker
  * @param refresh - Draws the page again after a save
+ * @param groups - Sorted by Similar: the group buttons
  * @returns Template
  */
-export function arrangeBarTemplate(page: HTMLElement, historyUrl: string, refresh: () => void): TemplateResult {
+export function arrangeBarTemplate(page: HTMLElement, historyUrl: string, refresh: () => void, groups?: TemplateResult): TemplateResult {
     return html`<footer class="map-art-arrange-bar" ?hidden=${!arranging}>
         <span class="map-art-arrange-count">Pick the maps to put together</span>
+        ${groups ?? nothing}
         <button type="button" class="dialog-button" @click=${() => { setArranging(page, false); }}>Done</button>
         <button type="button" class="dialog-button dialog-button--primary map-art-arrange-go" disabled @click=${() => { arrangeSelected(historyUrl, refresh); }}>Arrange\u2026</button>
     </footer>`;
