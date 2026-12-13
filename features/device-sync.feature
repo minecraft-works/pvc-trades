@@ -84,3 +84,58 @@ Feature: Sync my data between my devices and the game mod
     And the game mod reports "TestPlayer" in the overworld at (800, 400)
     Then the Nearby pill reads "within 250 of me"
     And the "Iron Ingot" trade is 0 blocks away
+
+  @sync @route
+  Scenario: The route's mode follows from one device to the other
+    Given my laptop and my phone are synced
+    And I add a trade to the cart on my laptop
+    When I choose the static route on my laptop
+    Then my phone's route should be static
+    When I choose the dynamic route on my phone
+    Then my laptop's route should be dynamic
+
+  @sync @route
+  Scenario: A static order the game mod sets is the website's order too
+    Given sync is on on my laptop
+    And I add a trade to the cart on my laptop
+    And I add the "Iron Ingot" trade to the cart on my laptop
+    And the game mod joins with a code from my laptop
+    And my laptop's route should visit "Emerald" first
+    When the game mod reverses the route and makes it static
+    Then my laptop's route should be static
+    And my laptop's route should visit "Iron ingot" first
+
+  # ============================================================================
+  # When things go wrong
+  # ============================================================================
+
+  @sync @robustness
+  Scenario: A device that lost its connection catches up when it is back
+    Given my laptop and my phone are synced
+    When my phone loses its connection
+    Then my phone should say it is offline
+    When I add a trade to the cart on my laptop
+    And I watch "Diamond" on my phone
+    And my phone's connection is back
+    Then my phone's cart badge should show 1
+    And my laptop's watchlist should hold "diamond"
+    And my phone should be synced
+
+  @sync @robustness
+  Scenario: A device removed while it was closed is told when it opens
+    Given my laptop and my phone are synced
+    When I close the app on my phone
+    And I remove the other device on my laptop
+    And I open the app on my phone again
+    Then my phone should show the message "this device was removed"
+    And sync should be off on my phone
+
+  # docs/sync-protocol.md: clients ignore fields and message types they don't know
+  @sync @robustness
+  Scenario: What a newer server sends that this version does not know is ignored
+    Given my laptop and my phone are synced
+    When the sync server sends my phone a message of a type it does not know
+    And the sync server adds fields my phone does not know to its messages
+    And I add a trade to the cart on my laptop
+    Then my phone's cart badge should show 1
+    And my phone should be synced

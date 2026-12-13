@@ -3,8 +3,12 @@ Feature: Live Navigation
   I want live tracking of my position
   So that I can follow the optimal route hands-free
 
+  # Time runs on Playwright's clock: "N seconds pass" and standing at a shop
+  # take no real time.
+
   Background:
-    Given the app is loaded with shops in overworld and nether
+    Given time runs on a controllable clock
+    And the app is loaded with shops in overworld and nether
     And I have items from multiple shops in my cart
 
   # ============================================================================
@@ -126,6 +130,73 @@ Feature: Live Navigation
     Given I am navigating with 1 shop remaining
     When I auto-complete the last shop
     Then I should see "Route complete! 🎉"
+
+  # ============================================================================
+  # Arriving: 5 seconds within 4 blocks (ADR-050)
+  # ============================================================================
+  # The clock is paused, so page time only moves when a step says so; a move
+  # lands on the next poll of the map server's player list.
+
+  @navigation @arrival
+  Scenario: A stop is reached after 5 seconds within 4 blocks, not before
+    Given I am navigating as "TestPlayer" at (0, 0)
+    And the next shop is at (100, 200)
+    And the clock is paused
+    When player moves to (100, 197) on the next poll
+    And 4900 milliseconds pass
+    Then the next shop should not be ticked off yet
+    When 100 milliseconds pass
+    Then the next shop should be ticked off
+
+  @navigation @arrival
+  Scenario: Leaving the shop starts the 5 seconds over
+    Given I am navigating as "TestPlayer" at (0, 0)
+    And the next shop is at (100, 200)
+    And the clock is paused
+    When player moves to (100, 197) on the next poll
+    And 3 seconds pass
+    And player moves to (100, 190) on the next poll
+    And player moves to (100, 197) on the next poll
+    And 4900 milliseconds pass
+    Then the next shop should not be ticked off yet
+    When 100 milliseconds pass
+    Then the next shop should be ticked off
+
+  @navigation @arrival
+  Scenario: 4 blocks from the shop is not at it
+    Given I am navigating as "TestPlayer" at (0, 0)
+    And the next shop is at (100, 200)
+    And the clock is paused
+    When player moves to (100, 196) on the next poll
+    And 6 seconds pass
+    Then the next shop should not be ticked off yet
+
+  # Nether (100, 50) is overworld (800, 400): the same place on the map, not the shop.
+  # The poll that crosses a portal redraws the map; the next one starts the 5 seconds.
+  @navigation @arrival @nether
+  Scenario: Only standing in the shop's world reaches it
+    Given only the Blaze rod trade of the nether shop at (100, 50) is in my cart
+    And I am navigating as "TestPlayer" at (0, 0)
+    And the clock is paused
+    When player moves to the overworld at (800, 400) on the next poll
+    And 6 seconds pass
+    Then the next shop should not be ticked off yet
+    When player goes through a portal to the nether at (100, 50) on the next poll
+    And 4900 milliseconds pass
+    Then the next shop should not be ticked off yet
+    When 100 milliseconds pass
+    Then the next shop should be ticked off
+
+  # The map server sends nothing while a player stands still
+  @navigation @arrival
+  Scenario: Standing still ticks the stop off when no new positions arrive
+    Given I am navigating as "TestPlayer" at (0, 0)
+    And the next shop is at (100, 200)
+    And the clock is paused
+    When player moves to (100, 197) on the next poll
+    And the map server stops sending positions
+    And 5 seconds pass
+    Then the next shop should be ticked off
 
   # ============================================================================
   # Manual Completion
