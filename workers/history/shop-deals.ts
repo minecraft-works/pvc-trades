@@ -7,15 +7,14 @@
  * `{ "v": 1, "at": 0, "shops": [] }`.
  */
 
+import { SHOP_DEALS_VERSION } from '../../src/contracts/shop-deals.js';
+
 /** The part of a D1 database binding used here (see `D1Database` in index.ts) */
 interface ShopDealsDatabase {
     prepare: (query: string) => {
         all: () => Promise<{ results: readonly Record<string, unknown>[] }>;
     };
 }
-
-/** Version of the document's shape; must match SHOP_DEALS_VERSION in scripts/history/shop-deals.ts */
-const SHOP_DEALS_VERSION = 1;
 
 /**
  * Cache lifetime: a document changes once an hour, and the mod asks again

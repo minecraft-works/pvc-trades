@@ -104,20 +104,6 @@ export const MapArtPieceSchema = v.pipe(
 export type MapArtPiece = v.InferOutput<typeof MapArtPieceSchema>;
 
 /**
- * The text a piece is known by: its size and its frames in order. The SHA-256
- * of it (hex) is the piece's key, the same for whoever sends that layout
- * @param piece - Its size and frames
- * @param piece.width - Frames across
- * @param piece.height - Frames down
- * @param piece.cells - Its frames
- * @returns e.g. "2x1:ab…/0,-"
- */
-export function mapArtPieceKeyText(piece: Readonly<{ width: number; height: number; cells: readonly (Readonly<{ hash: string; rotation: number }> | null | undefined)[] }>): string {
-    const cells = piece.cells.map(cell => (cell ? `${cell.hash}/${String(cell.rotation)}` : '-'));
-    return `${String(piece.width)}x${String(piece.height)}:${cells.join(',')}`;
-}
-
-/**
  * Body of `POST /map-art/seen`: item frames where the player saw pictures and
  * larger pictures that are on the website already, so the page can say where
  * each can be seen. Sent only for a place more than `PLACE_NEAR_BLOCKS` from
