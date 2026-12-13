@@ -10,7 +10,7 @@ import { PictureHash } from './primitives.js';
 import { ReportedShopSchema } from './reported-shops.js';
 import { ShopDealsSchema } from './shop-deals.js';
 import { DeviceCredentialsSchema, DeviceListSchema, DeviceRegistrationSchema, PairingCodeSchema } from './sync-devices.js';
-import { ClientMessageSchema, ServerMessageSchema } from './sync-messages.js';
+import { ClientMessageSchema, readServerMessage, ServerMessageSchema } from './sync-messages.js';
 import { parseValue, SYNC_COLLECTIONS } from './sync-values.js';
 
 /** The examples of docs/sync-protocol.md, which the game mod's repository tests against too */
@@ -23,6 +23,15 @@ const EXAMPLES = new URL('../../docs/sync-protocol/examples/', import.meta.url);
  */
 function readExample(url: URL): unknown {
     return JSON.parse(readFileSync(url, 'utf8'));
+}
+
+/**
+ * Read an example of the sync protocol as text
+ * @param name - Its file name
+ * @returns Its text
+ */
+function read(name: string): string {
+    return readFileSync(new URL(name, EXAMPLES), 'utf8');
 }
 
 const SCHEMAS: Readonly<Record<string, v.GenericSchema>> = {
@@ -40,10 +49,13 @@ const SCHEMAS: Readonly<Record<string, v.GenericSchema>> = {
     'http-map-art': MapArtReportSchema,
 };
 
+/** Messages from a newer device or server, which the protocol says how to answer (docs/sync-protocol.md "Compatibility") */
+const FUTURE = /^(?:client|server)-(?:unknown-|hello-unsupported-)/u;
+
 const files = readdirSync(EXAMPLES).filter(name => name.endsWith('.json'));
 
 describe('sync protocol examples', () => {
-    test.each(files)('%s is valid', (name) => {
+    test.each(files.filter(name => !FUTURE.test(name)))('%s is valid', (name) => {
         const example = readExample(new URL(name, EXAMPLES));
         if (name.startsWith('value-')) {
             const { c, k, v: value } = example as { c: string; k: string; v: unknown };
@@ -62,6 +74,34 @@ describe('sync protocol examples', () => {
         expect(new Set(types)).toEqual(new Set(['hello', 'ops', 'presence', 'ping', 'welcome', 'changes', 'ack', 'watchers', 'error', 'revoked', 'pong']));
         const collections = files.map(name => /^value-(?<collection>[a-z]+)/u.exec(name)?.groups?.['collection']).filter(Boolean);
         expect(new Set(collections)).toEqual(new Set(SYNC_COLLECTIONS));
+    });
+});
+
+describe('messages from a newer device or server', () => {
+    test('every one has an example', () => {
+        expect(new Set(files.filter(name => FUTURE.test(name)))).toEqual(new Set([
+            'client-hello-unsupported-version.json', 'client-unknown-field.json', 'client-unknown-type.json',
+            'server-unknown-field.json', 'server-unknown-type.json',
+        ]));
+    });
+
+    test('a client ignores a message of a type it doesn\'t know', () => {
+        expect(readServerMessage(read('server-unknown-type.json'))).toBeUndefined();
+    });
+
+    test('a client reads a message with a field it doesn\'t know, without that field', () => {
+        expect(readServerMessage(read('server-unknown-field.json'))).toEqual({ type: 'ack', id: 7, rev: 44 });
+    });
+
+    test('a server refuses a type or a version it doesn\'t know, and reads a field it doesn\'t know as missing', () => {
+        expect(v.safeParse(ClientMessageSchema, JSON.parse(read('client-unknown-type.json'))).success).toBe(false);
+        expect(v.safeParse(ClientMessageSchema, JSON.parse(read('client-hello-unsupported-version.json'))).success).toBe(false);
+        expect(v.safeParse(ClientMessageSchema, JSON.parse(read('client-unknown-field.json'))).output).not.toHaveProperty('pitch');
+    });
+
+    test('a client ignores what isn\'t a message', () => {
+        expect(readServerMessage('{"type":')).toBeUndefined();
+        expect(readServerMessage(new ArrayBuffer(2))).toBeUndefined();
     });
 });
 
