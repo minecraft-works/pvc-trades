@@ -22,7 +22,6 @@
  */
 
 import { ANY_PATH, createRouter } from '../shared/router.js';
-import { ALLOWED_METHODS, CORS_HEADERS } from './cors.js';
 import { streamPlayers } from './stream.js';
 import { getSnapshot, type WorkerContext } from './upstream.js';
 
@@ -30,6 +29,17 @@ export interface Env {
     /** URL of the map server's player list, e.g. `https://example.com/maps/tiles/players.json` */
     PLAYERS_UPSTREAM_URL: string;
 }
+
+const ALLOWED_METHODS = 'GET, HEAD, OPTIONS';
+
+/** Any origin may read the public player list */
+const CORS_HEADERS = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': ALLOWED_METHODS,
+    // EventSource sends it when it reconnects
+    'Access-Control-Allow-Headers': 'Last-Event-ID',
+    'Cache-Control': 'no-store',
+};
 
 /**
  * The JSON list: browsers always ask again, the edge (Workers Caching) answers
@@ -69,7 +79,7 @@ interface Invocation {
     readonly context: WorkerContext | undefined;
 }
 
-const stream = (request: Request, { env, context }: Invocation) => streamPlayers(request, env.PLAYERS_UPSTREAM_URL, context);
+const stream = (request: Request, { env, context }: Invocation) => streamPlayers(request, { url: env.PLAYERS_UPSTREAM_URL, cors: CORS_HEADERS, context });
 const list = (request: Request, { env, context }: Invocation) => listPlayers(request, env, context);
 
 /** `/stream` streams, any other path is the list */
