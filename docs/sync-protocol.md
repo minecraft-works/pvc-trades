@@ -28,6 +28,25 @@ device or server show what each side does:
 | [`client-hello-unsupported-version`](sync-protocol/examples/client-hello-unsupported-version.json) | `error { code: "invalid" }`; the socket stays open and unauthenticated: send `hello` again with a version the server speaks, anything else closes it (4001) |
 | [`server-unknown-type`](sync-protocol/examples/server-unknown-type.json) | A client ignores it |
 | [`server-unknown-field`](sync-protocol/examples/server-unknown-field.json) | A client reads the message (an `ack`) and ignores the field |
+| [`server-changes-unknown-collection`](sync-protocol/examples/server-changes-unknown-collection.json), [`server-welcome-unknown-collection`](sync-protocol/examples/server-welcome-unknown-collection.json) | A client reads the message and ignores the entries of the collection it doesn't know (see below) |
+| [`client-ops-unknown-collection`](sync-protocol/examples/client-ops-unknown-collection.json) | `error { code: "invalid" }`: the whole `ops` is refused and nothing changes; the socket stays open |
+
+**Collections a client doesn't know.** A newer server may hold collections
+a version 1 client has never heard of, and sends their entries in `welcome`
+and `changes` like any other. A client must:
+
+- read an entry's `c` as any string, not as a closed list (the JSON Schema
+  of the server's messages says `"type": "string"`; only `ops` lists the
+  collections), and its `k` as any string;
+- skip each entry whose collection it doesn't know (or whose key isn't 1–200
+  characters), and handle the rest of the message as usual: the `rev`, `by`,
+  `full`, `applied` and `watchers` count even when every entry was skipped;
+- never store, send back or delete such entries: on `full: true` it drops
+  only the entries of the collections it knows, and it never sends `ops`
+  for a collection it doesn't know.
+
+The server refuses `ops` with an entry of a collection it doesn't know, so a
+new collection is added to the Worker first and to clients after.
 
 Base URL: `https://pvc-sync.minecraft-works.workers.dev`. Every answer is
 `Cache-Control: no-store`. Browsers from other origins are refused; the mod

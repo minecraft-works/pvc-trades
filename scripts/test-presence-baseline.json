@@ -18,7 +18,6 @@
   "src/stores/player-interpolator.ts",
   "src/stores/player-position-service.ts",
   "src/sync/sync-api.ts",
-  "src/sync/sync-engine.ts",
   "src/sync/sync-service.ts",
   "workers/history/keep-alive.ts",
   "workers/history/map-place-trim.ts",
