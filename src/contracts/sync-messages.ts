@@ -106,11 +106,7 @@ export type ServerMessage = WithKnownEntries<ReceivedServerMessage>;
  * @returns The message as this version reads it
  */
 function withKnownEntries(message: Readonly<ReceivedServerMessage>): Readonly<ServerMessage> {
-    switch (message.type) {
-        case 'welcome':
-        case 'changes': { return { ...message, entries: knownEntries(message.entries) }; }
-        default: { return message; }
-    }
+    return 'entries' in message ? { ...message, entries: knownEntries(message.entries) } : message;
 }
 
 /**

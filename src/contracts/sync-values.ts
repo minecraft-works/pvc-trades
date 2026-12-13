@@ -152,11 +152,7 @@ export function isSyncCollection(name: string): name is SyncCollection {
  * @returns The known ones, in order
  */
 export function knownEntries(entries: readonly v.InferOutput<typeof ReceivedEntrySchema>[]): readonly SyncEntry[] {
-    return entries.flatMap((entry): readonly SyncEntry[] => {
-        const { c, k } = entry;
-        if (!isSyncCollection(c) || !v.is(EntryKey, k)) { return []; }
-        return [entry.v === undefined ? { c, k } : { c, k, v: entry.v }];
-    });
+    return entries.filter((entry): entry is SyncEntry => isSyncCollection(entry.c) && v.is(EntryKey, entry.k));
 }
 
 /** An entry or operation; `v` undefined deletes */
