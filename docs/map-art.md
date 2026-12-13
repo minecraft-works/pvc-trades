@@ -37,6 +37,7 @@ From the history Worker (`historyUrl` of `public/config.json`,
 |---------|--------|
 | `GET /map-art` | The index below. `ETag`, `Cache-Control: public, max-age=900`: send `If-None-Match`, a 304 is the usual answer |
 | `GET /map-art/<hash>` | The picture, raw deflate (`application/octet-stream`), `Cache-Control: public, max-age=31536000, immutable`: a hash never changes its picture. 404 for a hash nobody published |
+| `GET /map-art/signatures` | `{ "v": 1, "signatures": { "<hash>": "<signature>" } }`: the colour signature of every published picture signed so far (see below), `Cache-Control: public, max-age=3600`, `ETag` |
 
 ## Index
 
@@ -64,6 +65,16 @@ From the history Worker (`historyUrl` of `public/config.json`,
 | `pieces[].name`, `seen`, `places`, `at` | As in `gallery`; `seen` and `places` are the top-left frame's block |
 | `pieces[].width`, `height` | Frames across and down (1–16) |
 | `pieces[].cells` | `width × height` entries, row by row from the top left as seen facing the wall: `[hash, rotation]` (rotation: quarter turns clockwise, 0–3) or `null` for an empty frame |
+
+**Colour signatures** (for the website's Similar order, [ADR-049](adr/049-map-art-pictures.md)
+section 14): base64 of five lists, the blurred picture's colours and then
+each quarter's (top left, top right, bottom left, bottom right), each a count
+byte followed by that many (colour index, share) byte pairs, most common
+first; the shares of a list add up to about 255. The blurred colours are each
+4 ? 4 block's average (in CIELAB, of its visible pixels) as the nearest
+palette colour, at most 32; a quarter's are its pixels' own, at most 8. The
+website's `src/map-art/map-art-signature.ts` computes them; a picture is
+signed within an hour of being sent.
 
 **Times are days:** every `at` is the start of its UTC day (unix seconds, a
 multiple of 86,400), so the public index doesn't tell when a player stood at a

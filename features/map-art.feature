@@ -105,6 +105,15 @@ Feature: Map art pictures
     And the right map is drawn upside down
 
   @map-art
+  Scenario: Sorted by Similar, pictures of like colours stand side by side
+    Given players sent "Sea", "Fire", "Lake" and "Embers", newest first, in two colours
+    And the app is open
+    When I open the Map Art page
+    Then the page lists "Sea", "Fire", "Lake" and "Embers"
+    When I sort the map art by "Similar"
+    Then the page lists "Sea", "Lake", "Fire" and "Embers"
+
+  @map-art
   Scenario: A trusted player drags maps together into one picture, and removes it again
     Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
     And this browser is paired with a trusted account

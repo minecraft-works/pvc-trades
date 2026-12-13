@@ -375,7 +375,7 @@ in is kept (2026-12):
   (a wall stays wide), nothing cropped and no text; a picture a shop has in
   stock gets a faint cart button that adds the first such trade. All / For
   sale filter it, Sort orders it (Newest found, Name, Last seen, First seen,
-  Size in maps; the index's `first`, a larger picture's earliest map; kept
+  Size in maps, Similar by colour (section 14); the index's `first`, a larger picture's earliest map; kept
   for next time, `map-art-sort.ts`), and S / M / L set the rows' height only (kept for next
   time); many pictures fit on one scrolling page (no paging). A click opens
   the photo full screen (`#map-art-dialog`, map-art-viewer.ts): the picture as
@@ -440,6 +440,56 @@ map id, so a bundle's maps are mostly known from the shop's wall). So:
   new mod. Its details say the bundle likely holds them; their order is
   unknown. A filled map is never matched this way here (the mod does).
 
+### 14. Sorted by Similar: colour signatures
+
+Players asked for like pictures side by side (2026-12): the stockings
+together, the aerial maps together, the signs of one route together. Names
+can't do it (most map art is unnamed or named "A1"), so the order is by
+looks. A benchmark on the server's 2,501 pictures (1,121 photos) chose the
+method: 29 groups a person would put together (a shop's series of signs,
+cards or skins, copies of one artwork) and 321 larger pictures (their maps
+belong together), split in halves by group, scored by mean average
+precision on the held-out half:
+
+| Method | Groups | Maps of one picture |
+|--------|--------|--------|
+| Palette colours of the blurred picture + of each quarter (chosen) | 0.70 | 0.47 |
+| Palette colours of the blurred picture | 0.68 | 0.50 |
+| Average colour of a 3 ? 3 grid | 0.58 | 0.09 |
+| Colour layout (4 ? 4, 8 ? 8 Lab) | 0.58 | 0.08 |
+| Edge orientations | 0.51 | 0.04 |
+| Perceptual hashes (dHash, pHash) | 0.48 | 0.01 |
+
+Averages fail because unlike pictures share them (a yellow "L" and a green
+stripe); colour distributions beat layout and edges, and blurring first (4 ?
+4 blocks, then the nearest palette colour) makes dithering count as the
+colour it shows. Weights learned per split did no better than the plain sum.
+
+- **The signature** (`map-art/map-art-signature.ts`, ~114 bytes as base64
+  of bytes): the blurred picture's 32 most common palette colours, and each
+  quarter's 8, as (colour index, share of 255) pairs. Larger pictures need
+  none: the page adds up their maps' colours, each quarter of a map in the
+  quarter of the picture it lies in, as turned on the wall.
+- **Computed by the hourly snapshot job** (`scripts/history/map-signatures.ts`),
+  not the sync Worker: Node has no 10 ms CPU limit (~1.5 ms a picture), and
+  the same step signs the pictures stored before (migration 0013:
+  `map_picture.signature`, NULL until signed, '' for colours that aren't a
+  picture; a partial index makes the job read only the unsigned). A new
+  picture is signed within the hour; until then the Similar order puts it
+  last.
+- **`GET /map-art/signatures`** of the history Worker: `{ v: 1, signatures:
+  { <hash>: <signature> } }` for the published pictures (the gallery's and
+  shown larger pictures' maps), edge-cached an hour (`max-age=3600`). The
+  page loads it only when the photos are sorted by Similar (~560 kB, once
+  per page), so the index stays as it was.
+- **The order** (`map-art-similarity.ts`, `map-art-seriation.ts`): photos
+  differ by the Hellinger distance of their blurred colours plus a quarter of
+  that of their quarters'. A nearest-neighbour path from the newest photo,
+  shortened by 2-opt over each photo's 10 nearest others, keeps groups
+  together as well as clustering with optimal leaf order did in the benchmark
+  (83 % of photos next to one of their group), in ~0.3 s for 1,121 photos;
+  the order is kept while the photos stay the same.
+
 ## Alternatives
 
 - **Pictures from the feed or the map server**: neither has them. squaremap
@@ -464,6 +514,12 @@ map id, so a bundle's maps are mostly known from the shop's wall). So:
 - **KV or the ShopReports object for storage**: KV allows 1,000 writes a day
   and is eventually consistent; the object has no edge cache, so every view
   would wake it. D1 is where the read-only history API already lives.
+- **Similar order from names or a learned model**: names are missing or
+  "A1"; CLIP-like embeddings would order by meaning, but no model runs in a
+  Worker or the page, and an offline step would need a GPU job (section 14).
+- **Signatures in the index**: they would more than triple it (~560 kB on
+  237 kB) on every load of the Map Art page and the mod's 5-minute reads,
+  for an order few choose.
 - **Anyone may publish**: map art is user content, and a picture is easy to
   abuse; it follows the shop reports' trusted accounts instead.
 

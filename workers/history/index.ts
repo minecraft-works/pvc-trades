@@ -22,7 +22,8 @@
  * `GET /shop-deals` → every shop's tradable offers with their Deal %, for the game mod
  * (shop-deals.ts, ADR-046, docs/shop-deals.md).
  * `GET /map-art` → the map art pictures players sent from the game, by shop and item;
- * `GET /map-art/<hash>` → one picture (map-art.ts, ADR-049, docs/map-art.md).
+ * `GET /map-art/<hash>` → one picture; `GET /map-art/signatures` → the pictures' colour
+ * signatures for the page's Similar order (map-art.ts, ADR-049, docs/map-art.md).
  *
  * Caching: answers carry `Cache-Control` and an `ETag` per snapshot, with
  * `Vary: Origin` (CORS is echoed per origin). Browsers cache and revalidate

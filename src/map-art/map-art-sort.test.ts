@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest';
 
 import type { GalleryPicture } from './map-art-index.js';
+import { computeMapSignature } from './map-art-signature.js';
 import { parseSort, sortPictures } from './map-art-sort.js';
+import { MAP_PICTURE_BYTES } from './map-colors.js';
 
 const DAY = 86_400;
 
@@ -39,6 +41,16 @@ describe('the Map Art page\'s orders', () => {
 
     test('by size: the most maps first, ties by name', () => {
         expect(order(sortPictures(pictures, 'size'))).toEqual(['wall', 'recent', 'old']);
+    });
+
+    test('similar: by colour once the signatures are in, newest first until then', () => {
+        const red = computeMapSignature(new Uint8Array(MAP_PICTURE_BYTES).fill(18));
+        const water = computeMapSignature(new Uint8Array(MAP_PICTURE_BYTES).fill(50));
+        const signatures = new Map([['old', red], ['recent', water], ['a', red]]);
+
+        expect(order(sortPictures(pictures, 'similar'))).toEqual(order(sortPictures(pictures, 'newest')));
+        expect(order(sortPictures(pictures, 'similar', signatures))).toEqual(['recent', 'wall', 'old']);
+        expect(parseSort('similar')).toBe('similar');
     });
 
     test('a stored order is read back; anything else is newest', () => {
