@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 
 import { Given, Then, When } from './fixtures';
-import { openNavigateTab, startNavigation, waitForPlayerPosition } from './helpers/navigation';
+import { openNavigateTab, startNavigation, stepClockUntilPosition } from './helpers/navigation';
 
 const SELECTOR_TRADE_ROW = '.trade-row';
 const SELECTOR_TIMELINE_STOP = '.timeline-stop';
@@ -98,7 +98,7 @@ async function showRouteTimeline(page: Page): Promise<void> {
  */
 async function arriveAtOverworldShop(page: Page, playerMock: { setPosition: (x: number, z: number) => void }): Promise<void> {
     playerMock.setPosition(ARRIVAL_POSITION.x, ARRIVAL_POSITION.z);
-    await waitForPlayerPosition(page, ARRIVAL_POSITION);
+    await stepClockUntilPosition(page, ARRIVAL_POSITION);
     await standUntilStopsReached(page, ARRIVAL_DWELL_MS / 1000, 1);
 }
 
@@ -133,7 +133,7 @@ When('I stay at the shop for {int} seconds', async ({ page }, seconds: number) =
 
 When(String.raw`player moves to \({int}, {int})`, async ({ page, playerMock }, x: number, z: number) => {
     playerMock.setPosition(x, z);
-    await waitForPlayerPosition(page, { x, z });
+    await stepClockUntilPosition(page, { x, z });
 });
 
 Then('the first shop should be marked as completed', async ({ page }) => {
@@ -231,7 +231,7 @@ Given(String.raw`the route is optimized from \({int}, {int})`, async ({}, _x: nu
 
 When(String.raw`player moves more than {int} blocks to \({int}, {int})`, async ({ page, playerMock }, _distance: number, x: number, z: number) => {
     playerMock.setPosition(x, z);
-    await waitForPlayerPosition(page, { x, z });
+    await stepClockUntilPosition(page, { x, z });
 });
 
 /**

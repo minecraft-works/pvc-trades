@@ -143,9 +143,10 @@ export async function runPlayerPolls(page: Page, count = 2): Promise<void> {
 }
 
 /**
- * With the page's clock paused, step it on in small slices until a poll has
- * applied a position: whatever the position starts (the shop tooltip, the
- * arrival timer) started at most one slice before the clock stopped
+ * On a page whose time runs on Playwright's clock, step it on in small slices
+ * until a poll has applied a position, instead of waiting for the next poll
+ * in real time. With the clock paused, whatever the position starts (the shop
+ * tooltip, the arrival timer) started at most one slice before the clock stopped
  * @param page
  * @param target
  * @param target.x

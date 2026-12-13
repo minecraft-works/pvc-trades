@@ -57,7 +57,7 @@ Given('I am navigating as {string} far from the shop', async ({ page, playerMock
 
 When(String.raw`the player enters the area of the shop at \({int}, {int})`, async ({ page, playerMock }, x: number, z: number) => {
     playerMock.setPosition(x + AREA_OFFSET, z, 'World', 64);
-    await waitForPlayerPosition(page, { x: x + AREA_OFFSET, z });
+    await stepClockUntilPosition(page, { x: x + AREA_OFFSET, z });
 });
 
 When(String.raw`the player enters the area of the shop at \({int}, {int}) on the next poll`, async ({ page, playerMock }, x: number, z: number) => {
@@ -69,12 +69,12 @@ When(String.raw`the player enters the area of the shop at \({int}, {int}) on the
 
 When(String.raw`the player moves within the area of the shop at \({int}, {int})`, async ({ page, playerMock }, x: number, z: number) => {
     playerMock.setPosition(x + 2 * AREA_OFFSET, z, 'World', 64);
-    await waitForPlayerPosition(page, { x: x + 2 * AREA_OFFSET, z });
+    await stepClockUntilPosition(page, { x: x + 2 * AREA_OFFSET, z });
 });
 
 When('the player leaves the shop area', async ({ page, playerMock }) => {
     playerMock.setPosition(FAR_AWAY.x, FAR_AWAY.z, 'World', 64);
-    await waitForPlayerPosition(page, FAR_AWAY);
+    await stepClockUntilPosition(page, FAR_AWAY);
 });
 
 Given('the shop tooltip is visible', async ({ page }) => {
