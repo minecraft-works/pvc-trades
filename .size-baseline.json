@@ -63,15 +63,6 @@
     },
     "src/search/search-sort.ts": {
       "createSearchSortHandler": 172
-    },
-    "src/sync/sync-client.ts": {
-      "createSyncClient": 104
-    },
-    "src/sync/sync-connection.ts": {
-      "createSyncConnection": 97
-    },
-    "src/sync/sync-stores.ts": {
-      "createSyncStores": 103
     }
   }
 }

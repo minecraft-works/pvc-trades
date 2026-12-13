@@ -178,6 +178,60 @@ function setPlayerName(name: string): void {
 }
 
 /**
+ * The adapters of the stores that sync as they are, and of the cart and progress once the cart is ready
+ * @param deps - The app, the hidden shops store and a queue for extra operations
+ * @param isCartReady - Whether the shop data is fresh, so the cart can be read
+ * @returns Adapters
+ */
+function storeAdapters(deps: SyncStoresDeps, isCartReady: () => boolean): SyncAdapter[] {
+    const { app, hiddenShops } = deps;
+    return [
+        {
+            collection: 'watchlist',
+            read: () => watchlistEntries(favoritesStore.getAll()),
+            write: (entries) => {
+                favoritesStore.replaceAll(watchlistItems(entries));
+                // The watchlist's badge and the rows' stars follow its own actions only, not the store
+                app.favoritesUI.updateFavoritesBadge();
+                app.search.search();
+            },
+        },
+        {
+            collection: 'hidden',
+            read: () => hiddenEntries(hiddenShops.getAll()),
+            write: (entries) => { hiddenShops.replaceAll(hiddenItems(entries)); },
+        },
+        {
+            collection: 'prefs',
+            read: () => prefsEntries({ player: savedPlayerName(), flipAlerts: isFlipAlertOn() }),
+            write: (entries) => {
+                const prefs = prefsOf(entries);
+                if (savedPlayerName().trim() !== prefs.player) { setPlayerName(prefs.player); }
+                if (isFlipAlertOn() !== prefs.flipAlerts) { setFlipAlertOn(prefs.flipAlerts); }
+            },
+        },
+        {
+            collection: 'cart',
+            read: () => (isCartReady() ? cartEntries(cartStore.items) : undefined),
+            write: (entries) => {
+                const { items, ops } = cartFromEntries(entries, app);
+                if (!sameCart(items, cartStore.items)) { cartStore.replaceAll(items); }
+                deps.queue(ops);
+                refreshCartViews(app);
+            },
+        },
+        {
+            collection: 'progress',
+            read: () => (isCartReady() ? progressEntries(navigationStore.progress.completedKeys) : undefined),
+            write: (entries) => {
+                navigationStore.syncProgress(new Set(entries.keys()), navigationStore.progress.currentIndex);
+                refreshCartViews(app);
+            },
+        },
+    ];
+}
+
+/**
  * Set up the stores for syncing
  * @param deps - The app, the hidden shops store and a queue for extra operations
  * @returns Adapters and their wiring
@@ -209,50 +263,7 @@ export function createSyncStores(deps: SyncStoresDeps): SyncStores {
         }
     }
 
-    const adapters: SyncAdapter[] = [
-        {
-            collection: 'watchlist',
-            read: () => watchlistEntries(favoritesStore.getAll()),
-            write: (entries) => {
-                favoritesStore.replaceAll(watchlistItems(entries));
-                // The watchlist's badge and the rows' stars follow its own actions only, not the store
-                app.favoritesUI.updateFavoritesBadge();
-                app.search.search();
-            },
-        },
-        {
-            collection: 'hidden',
-            read: () => hiddenEntries(hiddenShops.getAll()),
-            write: (entries) => { hiddenShops.replaceAll(hiddenItems(entries)); },
-        },
-        {
-            collection: 'prefs',
-            read: () => prefsEntries({ player: savedPlayerName(), flipAlerts: isFlipAlertOn() }),
-            write: (entries) => {
-                const prefs = prefsOf(entries);
-                if (savedPlayerName().trim() !== prefs.player) { setPlayerName(prefs.player); }
-                if (isFlipAlertOn() !== prefs.flipAlerts) { setFlipAlertOn(prefs.flipAlerts); }
-            },
-        },
-        {
-            collection: 'cart',
-            read: () => (cartReady ? cartEntries(cartStore.items) : undefined),
-            write: (entries) => {
-                const { items, ops } = cartFromEntries(entries, app);
-                if (!sameCart(items, cartStore.items)) { cartStore.replaceAll(items); }
-                deps.queue(ops);
-                refreshCartViews(app);
-            },
-        },
-        {
-            collection: 'progress',
-            read: () => (cartReady ? progressEntries(navigationStore.progress.completedKeys) : undefined),
-            write: (entries) => {
-                navigationStore.syncProgress(new Set(entries.keys()), navigationStore.progress.currentIndex);
-                refreshCartViews(app);
-            },
-        },
-    ];
+    const adapters = storeAdapters(deps, () => cartReady);
 
     return {
         adapters,

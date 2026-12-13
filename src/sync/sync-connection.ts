@@ -63,115 +63,129 @@ function socketUrl(baseUrl: string, accountId: string): string {
     return url.href;
 }
 
+/** The socket to the account, opened again after a drop and while the page is shown */
+class Connection implements SyncConnection {
+    readonly #options: SyncConnectionOptions;
+    #socket: WebSocket | undefined;
+    #welcomed = false;
+    #stopped = false;
+    #attempts = 0;
+    #retryTimer: ReturnType<typeof setTimeout> | undefined;
+    #pingTimer: ReturnType<typeof setInterval> | undefined;
+    #hiddenTimer: ReturnType<typeof setTimeout> | undefined;
+
+    readonly #onVisibilityChange = (): void => {
+        clearTimeout(this.#hiddenTimer);
+        if (document.visibilityState === 'hidden') {
+            this.#hiddenTimer = setTimeout(() => { this.#close(); }, TIMING.HIDDEN_CLOSE_MS);
+        } else if (!this.#socket) {
+            this.#attempts = 0;
+            this.#open();
+        }
+    };
+
+    readonly #onOnline = (): void => {
+        if (this.#socket) { return; }
+        this.#attempts = 0;
+        this.#open();
+    };
+
+    /**
+     * Open the connection
+     * @param options - Account, token and callbacks
+     */
+    constructor(options: SyncConnectionOptions) {
+        this.#options = options;
+        document.addEventListener('visibilitychange', this.#onVisibilityChange);
+        globalThis.addEventListener('online', this.#onOnline);
+        this.#open();
+    }
+
+    send(message: ClientMessage): boolean {
+        const socket = this.#socket;
+        if (!socket || !this.#welcomed || socket.readyState !== WebSocket.OPEN) { return false; }
+        socket.send(JSON.stringify(message));
+        return true;
+    }
+
+    stop(): void {
+        this.#stopped = true;
+        clearTimeout(this.#hiddenTimer);
+        document.removeEventListener('visibilitychange', this.#onVisibilityChange);
+        globalThis.removeEventListener('online', this.#onOnline);
+        this.#close();
+    }
+
+    #clearTimers(): void {
+        clearTimeout(this.#retryTimer);
+        clearInterval(this.#pingTimer);
+        this.#retryTimer = undefined;
+        this.#pingTimer = undefined;
+    }
+
+    #scheduleRetry(): void {
+        if (this.#stopped || document.visibilityState === 'hidden') { return; }
+        const delay = Math.min(TIMING.MAX_RETRY_MS, TIMING.FIRST_RETRY_MS * 2 ** this.#attempts) * (0.5 + Math.random() / 2);
+        this.#attempts += 1;
+        this.#retryTimer = setTimeout(() => { this.#open(); }, delay);
+    }
+
+    #onMessage(event: MessageEvent): void {
+        const message = readServerMessage(event.data);
+        if (!message) { return; }
+        if (message.type === 'welcome') {
+            this.#welcomed = true;
+            this.#attempts = 0;
+            this.#options.onStatus('online');
+        }
+        this.#options.onMessage(message);
+    }
+
+    #onClose(closed: WebSocket, code: number): void {
+        if (this.#socket !== closed) { return; }
+        this.#socket = undefined;
+        this.#welcomed = false;
+        this.#clearTimers();
+        this.#options.onClosed();
+        if (REVOKED_CODES.has(code)) {
+            this.#stopped = true;
+            this.#options.onRevoked();
+            return;
+        }
+        if (this.#stopped) { return; }
+        this.#options.onStatus('offline');
+        this.#scheduleRetry();
+    }
+
+    #open(): void {
+        this.#clearTimers();
+        if (this.#stopped || this.#socket) { return; }
+        const options = this.#options;
+        options.onStatus('connecting');
+        const opened = new WebSocket(socketUrl(options.baseUrl, options.accountId));
+        this.#socket = opened;
+        opened.addEventListener('open', () => {
+            const since = options.since();
+            opened.send(JSON.stringify({ type: 'hello', v: SYNC_PROTOCOL_VERSION, token: options.token, ...(since !== undefined && { since }) } satisfies ClientMessage));
+            this.#pingTimer = setInterval(() => { opened.send('{"type":"ping"}'); }, TIMING.PING_MS);
+        });
+        opened.addEventListener('message', (event) => { this.#onMessage(event); });
+        opened.addEventListener('close', (event) => { this.#onClose(opened, event.code); });
+    }
+
+    #close(): void {
+        const closing = this.#socket;
+        if (!closing) { return; }
+        closing.close(1000);
+        this.#onClose(closing, 1000);
+    }
+}
+
 /**
  * Open the connection
  * @param options - Account, token and callbacks
  * @returns Connection
  */
 export function createSyncConnection(options: SyncConnectionOptions): SyncConnection {
-    let socket: WebSocket | undefined;
-    let welcomed = false;
-    let stopped = false;
-    let attempts = 0;
-    let retryTimer: ReturnType<typeof setTimeout> | undefined;
-    let pingTimer: ReturnType<typeof setInterval> | undefined;
-    let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
-
-    function clearTimers(): void {
-        clearTimeout(retryTimer);
-        clearInterval(pingTimer);
-        retryTimer = undefined;
-        pingTimer = undefined;
-    }
-
-    function scheduleRetry(): void {
-        if (stopped || document.visibilityState === 'hidden') { return; }
-        const delay = Math.min(TIMING.MAX_RETRY_MS, TIMING.FIRST_RETRY_MS * 2 ** attempts) * (0.5 + Math.random() / 2);
-        attempts += 1;
-        retryTimer = setTimeout(open, delay);
-    }
-
-    function onMessage(event: MessageEvent): void {
-        const message = readServerMessage(event.data);
-        if (!message) { return; }
-        if (message.type === 'welcome') {
-            welcomed = true;
-            attempts = 0;
-            options.onStatus('online');
-        }
-        options.onMessage(message);
-    }
-
-    function onClose(closed: WebSocket, code: number): void {
-        if (socket !== closed) { return; }
-        socket = undefined;
-        welcomed = false;
-        clearTimers();
-        options.onClosed();
-        if (REVOKED_CODES.has(code)) {
-            stopped = true;
-            options.onRevoked();
-            return;
-        }
-        if (stopped) { return; }
-        options.onStatus('offline');
-        scheduleRetry();
-    }
-
-    function open(): void {
-        clearTimers();
-        if (stopped || socket) { return; }
-        options.onStatus('connecting');
-        const opened = new WebSocket(socketUrl(options.baseUrl, options.accountId));
-        socket = opened;
-        opened.addEventListener('open', () => {
-            const since = options.since();
-            opened.send(JSON.stringify({ type: 'hello', v: SYNC_PROTOCOL_VERSION, token: options.token, ...(since !== undefined && { since }) } satisfies ClientMessage));
-            pingTimer = setInterval(() => { opened.send('{"type":"ping"}'); }, TIMING.PING_MS);
-        });
-        opened.addEventListener('message', onMessage);
-        opened.addEventListener('close', (event) => { onClose(opened, event.code); });
-    }
-
-    function close(): void {
-        const closing = socket;
-        if (!closing) { return; }
-        closing.close(1000);
-        onClose(closing, 1000);
-    }
-
-    function onVisibilityChange(): void {
-        clearTimeout(hiddenTimer);
-        if (document.visibilityState === 'hidden') {
-            hiddenTimer = setTimeout(close, TIMING.HIDDEN_CLOSE_MS);
-        } else if (!socket) {
-            attempts = 0;
-            open();
-        }
-    }
-
-    function onOnline(): void {
-        if (socket) { return; }
-        attempts = 0;
-        open();
-    }
-
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    globalThis.addEventListener('online', onOnline);
-    open();
-
-    return {
-        send(message) {
-            if (!socket || !welcomed || socket.readyState !== WebSocket.OPEN) { return false; }
-            socket.send(JSON.stringify(message));
-            return true;
-        },
-        stop() {
-            stopped = true;
-            clearTimeout(hiddenTimer);
-            document.removeEventListener('visibilitychange', onVisibilityChange);
-            globalThis.removeEventListener('online', onOnline);
-            close();
-        },
-    };
+    return new Connection(options);
 }
