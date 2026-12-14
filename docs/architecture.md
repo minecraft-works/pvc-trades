@@ -622,7 +622,9 @@ stores ─onChange─► sync-stores (adapters) ─► sync-client ─► sync-e
 
 The Worker (`workers/sync`: `index.ts` with the route table, origins and CORS;
 `routes/{pairing,devices,shops,map-art,ws}.ts` and `routes/callers.ts`
-(tokens, rate limits)) routes by account id to one SQLite-backed Durable
+(tokens, rate limits per account and per network: an IPv4 address or an IPv6
+/64, `client-network.ts`; wrong pairing codes from everyone together are
+capped at 1,000 per 5 minutes, ADR-045 section 7)) routes by account id to one SQLite-backed Durable
 Object per account (`workers/sync/sync-account.ts`; its data is in
 `account-store.ts` (the applied `ops` ids, revision and last use, and the
 transaction), `account-entries.ts` (entries and tombstones) and

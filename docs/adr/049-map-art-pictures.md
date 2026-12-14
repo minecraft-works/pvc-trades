@@ -158,7 +158,7 @@ Same rules as `POST /shops` (ADR-048): a mod's token (403 `mod-only` for a
 browser's), 400 `invalid`, 204 published, 202 `{ "status": "pending" }` for an
 account not in `TRUSTED_SHOP_REPORTERS`. One by one is more requests than a
 shop at once, so this route has its own limiter, 30 a minute per account and
-per IP address (`MAP_ART_LIMITER`); the mod sends a picture when asked and
+per network, an IPv4 address or an IPv6 /64 (`MAP_ART_LIMITER`); the mod sends a picture when asked and
 says "wait a minute" on 429.
 
 Indices, not a PNG: they are what the game holds, so the Worker can check them
