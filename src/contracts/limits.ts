@@ -61,9 +61,9 @@ export const SYNC_LIMITS = {
  * which a unit test compares with these
  */
 export const RATE_LIMITS = {
-    /** `RATE_LIMITER`: new accounts and pairing code claims per IP address, and shop reports per account and IP address */
+    /** `RATE_LIMITER`: new accounts and pairing code claims per network (an IPv4 address or an IPv6 /64), and shop reports per account and network */
     ACCOUNTS: { binding: 'RATE_LIMITER', limit: 10, periodSeconds: 60 },
-    /** `MAP_ART_LIMITER`: every `POST /map-art…` request, per account and per IP address */
+    /** `MAP_ART_LIMITER`: every `POST /map-art…` request, per account and per network */
     MAP_ART: { binding: 'MAP_ART_LIMITER', limit: 30, periodSeconds: 60 },
 } as const;
 

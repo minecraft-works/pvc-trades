@@ -143,6 +143,8 @@ export interface SyncWorkerStub {
     rateLimit: 'allow' | 'limit' | 'fail';
     /** The shop reports' object and its state (created on first use) */
     readonly shopReports: () => { readonly object: ShopReports; readonly state: FakeState };
+    /** The pairing directory's object and its state (created on first use) */
+    readonly pairing: () => { readonly object: PairingDirectory; readonly state: FakeState };
 }
 
 /** Origin the stub's Worker allows */
@@ -156,7 +158,7 @@ export function createSyncWorkerStub(): SyncWorkerStub {
     const accounts = new Map<string, { object: SyncAccount; state: FakeState }>();
     const kv = new Map<string, string>();
     const historyDatabase = createD1Stub(new URL('../../workers/history/migrations/', import.meta.url));
-    let directory: PairingDirectory | undefined;
+    let directory: { object: PairingDirectory; state: FakeState } | undefined;
     let reports: { object: ShopReports; state: FakeState } | undefined;
     const limiter = {
         limit: () => (stub.rateLimit === 'fail' ? Promise.reject(new Error('limiter down')) : Promise.resolve({ success: stub.rateLimit === 'allow' })),
@@ -185,16 +187,20 @@ export function createSyncWorkerStub(): SyncWorkerStub {
             PAIRING: {
                 idFromName: name => name,
                 get: () => ({
-                    fetch: (request) => {
-                        directory ??= new PairingDirectory(new FakeState(), undefined);
-                        return directory.fetch(request);
-                    },
+                    fetch: request => stub.pairing().object.fetch(request),
                 }),
             },
             SHOP_REPORTS: {
                 idFromName: name => name,
                 get: () => ({ fetch: request => stub.shopReports().object.fetch(request) }),
             },
+        },
+        pairing: () => {
+            if (!directory) {
+                const state = new FakeState();
+                directory = { object: new PairingDirectory(state, undefined), state };
+            }
+            return directory;
         },
         shopReports: () => {
             if (!reports) {
