@@ -159,6 +159,8 @@ test.describe('Trade filters', () => {
         const card = await page.locator('.search-box').boundingBox();
         for (const [field, menu] of [[WANT, WANT_MENU], [GIVE, '#searchGive-suggestions']] as const) {
             await page.locator(field).click();
+            // The menus load on demand: measure once this one is open
+            await expect(page.locator(menu)).toBeVisible();
             const box = await page.locator(menu).boundingBox();
             expect(box?.x).toBeCloseTo(card?.x ?? Number.NaN, 0);
             expect(box?.width).toBeCloseTo(card?.width ?? Number.NaN, 0);
