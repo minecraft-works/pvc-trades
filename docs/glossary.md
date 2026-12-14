@@ -319,6 +319,9 @@ The position the game mod reports, up to four times a second while moving and ev
 ### Baseline (sync)
 What a store held when it last matched the sync account. Only the difference from it is sent, so a device never deletes what it can't show, such as a synced cart trade it can't find.
 
+### Contract
+A message, document, constant or algorithm another program (a Worker, the game mod) relies on; lives in `src/contracts`, its JSON Schema, constants and vectors in `docs/contracts` (ADR-051).
+
 ## Abbreviations
 
 | Abbrev | Meaning |
