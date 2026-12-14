@@ -158,7 +158,7 @@ Same rules as `POST /shops` (ADR-048): a mod's token (403 `mod-only` for a
 browser's), 400 `invalid`, 204 published, 202 `{ "status": "pending" }` for an
 account not in `TRUSTED_SHOP_REPORTERS`. One by one is more requests than a
 shop at once, so this route has its own limiter, 30 a minute per account and
-per IP address (`MAP_ART_LIMITER`); the mod sends a picture when asked and
+per network, an IPv4 address or an IPv6 /64 (`MAP_ART_LIMITER`); the mod sends a picture when asked and
 says "wait a minute" on 429.
 
 Indices, not a PNG: they are what the game holds, so the Worker can check them
@@ -217,7 +217,7 @@ rows' check (`map-art/map-art-marks.ts`, a function the lazy code replaces):
   feed's trades by place, world, result type and name; `map-art/map-art-client.ts`
   loads the index and each picture once (again after a failure). A row whose
   item is no longer in the feed is ignored.
-- `map-art/map-colors.ts` (pure, shared with the sync Worker's checks): the
+- `contracts/map-colors.ts` (pure, shared with the sync Worker's checks): the
   game's map palette, packed index → RGBA (the base colours times the shades
   180, 220, 255 and 135, index 0–3 transparent), taken from `MapColor` of
   Minecraft 1.21. It changes with Minecraft versions that add map colours: a

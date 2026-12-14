@@ -42,9 +42,20 @@ fails `npm run check`.
 | `pure-no-ui` | pure code (`library.ts`, `valuation/`, `routing/`, the pure files of the mixed folders) importing UI code |
 | `workers-scripts-no-ui` | `workers/` and `scripts/` **reaching** UI code, through any chain of imports |
 | `workers-no-stores` | `workers/` reaching `src/stores/` through any chain |
-| `scripts-config-stores-only` | `scripts/` importing a store other than the config stores (as `valuation-no-ui-stores`) |
+| `scripts-no-stores` | `scripts/` reaching `src/stores/` through any chain (tests may set them up) |
+| `pure-no-stores` | pure code and the shop data pipeline reaching `src/stores/`: they take their settings as a parameter (replaces `valuation-no-ui-stores`) |
 | `<feature>-ui-private` | another folder statically importing the UI of `map-art`, `bulk` or `sync`, other than its entry modules |
 | `<feature>-entry-<module>` | an entry module imported statically by anything but today's importers |
+
+The rules from before stay: `stores-no-ui` (stores import no UI code),
+`telemetry-no-stores` (`src/telemetry/` imports no stores, data loader or
+search: it cannot reach names or queries), `sw-isolated` and `sw-pure` (only
+the service worker imports `src/pwa/sw-*.ts`, and they import only each
+other and `src/constants/pwa.ts`), `no-import-main`, `no-circular`,
+`no-test-imports` and `no-orphan-deps`; ADR-051 added
+`contracts-only-contracts` (`src/contracts/` imports only contracts and
+packages) and `workers-only-contracts` (`workers/` imports from `src/` only
+`src/contracts/` and the pure modules the rule lists).
 
 UI code is `main.ts`, the UI folders (`app`, `dialogs`, `favorites`,
 `navigation`, `quick-search`, `rendering`) and the UI files of the mixed

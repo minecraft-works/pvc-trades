@@ -204,6 +204,21 @@ renamed or split chunk fails the check until its entry is updated. A new
 chunk over ~2 kB gets an entry; a budget is raised in the change that
 grows the chunk, with the reason in the commit.
 
+What keeps code out of the initial chunk, as rules (AGENTS.md keeps them
+short): a module lands whole in the chunk of its static importers, so code
+only lazy code needs goes in its own module (as `routing/route-distance.ts`
+beside the route optimiser) and is never reached through a barrel
+(`index.ts`) the initial code imports. Line icons used only by lazy code
+(watchlist, row menu) go in `rendering/icons-extra.ts`, not `icons.ts`, so
+their path data stays out of the initial chunk. The shop map and live
+navigation are reached through `app.shopMapDialog` and `app.navigation`,
+never by importing `map/` or `navigation/` handlers statically; pure helpers
+are fine (`map/worlds.ts` from anywhere, `map/map-math.ts` only from code
+that loads with a map). The Deal % is calculated in the shop data worker and
+the page only looks it up (`search/deviation.ts`), so valuation maths stays
+out of the page: the exchange rates dialog restores the valuation from the
+price tables (`restoreValuation()`) only when it opens.
+
 ## Consequences
 
 - Initial JS: 132 kB → 57 kB gzip (lit-html included); 62 kB gzip (53 kB
