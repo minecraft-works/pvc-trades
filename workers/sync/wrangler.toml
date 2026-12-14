@@ -34,14 +34,15 @@ new_sqlite_classes = ["SyncAccount", "PairingDirectory"]
 tag = "v2"
 new_sqlite_classes = ["ShopReports"]
 
-# 10 new accounts or code claims per minute per IP address (the address is only the counter's key).
+# 10 new accounts or code claims per minute per network: an IPv4 address or an IPv6 /64 (routes/callers.ts,
+# client-network.ts; the network is only the counter's key).
 # Namespace ids are per Cloudflare account: telemetry has 1001 and 1002.
 [[ratelimits]]
 name = "RATE_LIMITER"
 namespace_id = "1003"
 simple = { limit = 10, period = 60 }
 
-# 30 map art pictures per minute per account and per IP address: they are sent one at a time (ADR-049)
+# 30 map art pictures per minute per account and per network: they are sent one at a time (ADR-049)
 [[ratelimits]]
 name = "MAP_ART_LIMITER"
 namespace_id = "1004"
