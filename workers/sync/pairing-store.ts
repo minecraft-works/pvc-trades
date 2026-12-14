@@ -22,10 +22,12 @@ const SCHEMAS = [
 export const CLAIM_WINDOW_MS = 5 * 60_000;
 
 /**
- * Wrong claims allowed per window from all callers together. One IP address
- * makes at most 50 in a window (10 a minute), so it alone never locks pairing
+ * Wrong claims allowed per window from all callers together (ADR-045 section 7).
+ * One network (an IPv4 address or an IPv6 /64) makes at most 50 in a window
+ * (10 a minute), so locking pairing takes at least 20 networks at their limit;
+ * guessing stays at most 1,000 tries per 5 minutes however many networks share it
  */
-export const CLAIM_FAILURE_BUDGET = 100;
+export const CLAIM_FAILURE_BUDGET = 1000;
 
 /** What a claim found */
 export type ClaimResult =
