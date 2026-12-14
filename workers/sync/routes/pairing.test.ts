@@ -114,13 +114,32 @@ describe('accounts and pairing', () => {
         expect(await statusOf(claim('ABCDEFGH'))).toBe(429);
     });
 
+    test('counts an IPv6 host\'s claims by its /64, so new addresses don\'t lift the limit', async () => {
+        const counts = new Map<string, number>();
+        vi.spyOn(stub.env.RATE_LIMITER, 'limit').mockImplementation(({ key }) => {
+            counts.set(key, (counts.get(key) ?? 0) + 1);
+            return Promise.resolve({ success: (counts.get(key) ?? 0) <= 10 });
+        });
+        const claimFrom = (address: string): Promise<number> => statusOf(stub.fetch('/pairing/claim', {
+            method: 'POST',
+            headers: { ...JSON_HEADERS, 'CF-Connecting-IP': address },
+            body: JSON.stringify({ code: 'ZZZZ-ZZZZ', kind: 'mod', name: 'Fabric mod' }),
+        }));
+
+        const rotating = await Promise.all(Array.from({ length: 11 }, (_unused, index) => claimFrom(['2001', 'db8', '0', '7', '', (index + 1).toString(16)].join(':'))));
+
+        expect(rotating.slice(0, 10).every(status => status === 404)).toBe(true);
+        expect(rotating[10]).toBe(429);
+        expect(await claimFrom(['2001', 'db8', '0', '8', '', '1'].join(':'))).toBe(404);
+    });
+
     test('refuses every claim for the rest of the window once everyone together sent too many wrong codes', async () => {
         vi.useFakeTimers({ now: CLAIM_WINDOW_MS * 1000, toFake: ['Date'] });
         const { token } = await createAccount();
         const code = await pairingCode(token);
-        for (let index = 0; index < CLAIM_FAILURE_BUDGET; index++) {
-            expect(await statusOf(claim('ZZZZ-ZZZZ'))).toBe(404);
-        }
+        // The window's wrong claims but one, as if sent: a thousand requests here would be slow under coverage
+        stub.pairing().state.rows(`INSERT OR REPLACE INTO claim_failure (id, slot, count) VALUES (1, ${String(Math.floor(Date.now() / CLAIM_WINDOW_MS))}, ${String(CLAIM_FAILURE_BUDGET - 1)})`);
+        expect(await statusOf(claim('ZZZZ-ZZZZ'))).toBe(404);
         expect(await statusOf(claim(code))).toBe(429);
         vi.setSystemTime(Date.now() + CLAIM_WINDOW_MS);
         expect(await statusOf(claim(await pairingCode(token)))).toBe(201);

@@ -27,9 +27,12 @@ afterEach(() => {
 });
 
 describe('rate limits', () => {
-    test('count per kind and IP address', () => {
+    test('count per kind and network: an IPv4 address, or an IPv6 /64', () => {
         expect(ipKey(request(undefined, 'test-ip'), 'claim')).toBe('claim:test-ip');
         expect(ipKey(request(), 'claim')).toBe('claim:unknown');
+        const host = (...rest: readonly string[]): Request => request(undefined, ['2001', 'db8', '0', '1', ...rest].join(':'));
+        expect(ipKey(host('', 'a'), 'claim')).toBe(ipKey(host('ffff', '', 'b'), 'claim'));
+        expect(ipKey(host('', 'a'), 'claim')).toBe(`claim:${['2001', 'db8', '0', '1'].join(':')}::/64`);
     });
 
     test('a limiter that fails refuses (fail closed)', async () => {
