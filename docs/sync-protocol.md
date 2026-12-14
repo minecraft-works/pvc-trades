@@ -65,8 +65,9 @@ sends no `Origin` header.
    and gets [`{ "token", "deviceId" }`](sync-protocol/examples/http-credentials.json)
    (201). It stores the token in its config directory; it is the only
    credential. 404 `unknown-code`: wrong, used or expired. 429: too many tries
-   from this address (10 a minute), or too many wrong codes from everyone
-   (wait up to 5 minutes). 409 `limit`: the account has 10 devices.
+   from this network (10 a minute per IPv4 address or IPv6 /64), or too many
+   wrong codes from everyone (1,000 in a 5-minute window; wait up to 5
+   minutes). 409 `limit`: the account has 10 devices.
 
 The mod can make codes for other devices too (`POST /pairing` with its token).
 
@@ -80,8 +81,8 @@ The mod can make codes for other devices too (`POST /pairing` with its token).
 | `GET /devices` | token | [`{ devices, self }`](sync-protocol/examples/http-devices.json) |
 | `DELETE /devices/<id>` | token | 204; that device's token stops working |
 | `DELETE /account` | token | 204; everything is deleted, every device is signed out |
-| `POST /shops` [shop](sync-protocol/examples/http-shop.json) | a mod's token | 204 published; 202 `{ "status": "pending" }` when the account is not trusted yet (shown once the site owner trusts it); 403 `mod-only` for a browser's token, 400 `invalid`, 429 above 10 a minute per account or IP address |
-| `POST /map-art` [linked](sync-protocol/examples/http-map-art.json), [on its own](sync-protocol/examples/http-map-art-unlinked.json) | a mod's token | Same answers as `POST /shops`; 429 above 30 a minute per account or IP address |
+| `POST /shops` [shop](sync-protocol/examples/http-shop.json) | a mod's token | 204 published; 202 `{ "status": "pending" }` when the account is not trusted yet (shown once the site owner trusts it); 403 `mod-only` for a browser's token, 400 `invalid`, 429 above 10 a minute per account or network (an IPv4 address or IPv6 /64) |
+| `POST /map-art` [linked](sync-protocol/examples/http-map-art.json), [on its own](sync-protocol/examples/http-map-art-unlinked.json) | a mod's token | Same answers as `POST /shops`; 429 above 30 a minute per account or network |
 | `POST /map-art/piece` [piece](sync-protocol/examples/http-map-art-piece.json) | a mod's token, or a trusted account's browser (laid out by hand: `seen` may be left out) | Same answers; 409 `{ "error": "missing-pictures", "missing": [hash] }` when a cell's picture wasn't sent yet. Counts towards the same 30 a minute |
 | `POST /map-art/groups` `{ "maps": [hash], "to": "<id>" }` | a trusted account's token (the website's Arrange mode) | 204: the maps (1–1024, each once) are in that group made by hand for the Similar order (made if new; an id of 8–32 letters, digits, `_` or `-`), or without `to` back to the automatic grouping; every change is logged. 403 `not-trusted`, 400 `invalid` |
 | `DELETE /map-art/groups/<id>` | a trusted account's token | 204: the group's maps go back to the automatic grouping (logged); 404 when there is no such group |

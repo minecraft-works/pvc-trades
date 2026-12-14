@@ -10,6 +10,7 @@ import * as v from 'valibot';
 
 import { splitToken } from '../../../src/contracts/sync-tokens.js';
 import { error } from '../../shared/http.js';
+import { clientNetwork } from '../client-network.js';
 import type { Env } from '../env.js';
 import { bearerToken, internalRequest } from '../http.js';
 import { PAIRING_DIRECTORY_NAME } from '../pairing-directory.js';
@@ -55,13 +56,14 @@ export async function isRateLimited(limiter: RateLimiter, key: string): Promise<
 }
 
 /**
- * The rate limiter's key for a kind of request from the caller's IP address
+ * The rate limiter's key for a kind of request from the caller's network: its IPv4
+ * address, or its IPv6 /64, so one host can't rotate addresses around the limit
  * @param request - Request
  * @param kind - What is limited
- * @returns Key
+ * @returns Key, e.g. `claim:203.0.113.7` or `claim:2001:db8:0:1::/64`
  */
 export function ipKey(request: Request, kind: string): string {
-    return `${kind}:${request.headers.get('CF-Connecting-IP') ?? 'unknown'}`;
+    return `${kind}:${clientNetwork(request.headers.get('CF-Connecting-IP') ?? 'unknown')}`;
 }
 
 /**
