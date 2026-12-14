@@ -187,7 +187,7 @@ The shop map's other players follow the same rule (`src/map/player-layer.ts`): e
 
 ## Testing
 
-- **Unit tests** in `src/interpolation.test.ts` covering:
+- **Unit tests** in `src/interpolation/interpolation.test.ts`, `src/stores/player-interpolator.test.ts` and `src/stores/player-position-service.test.ts` covering:
   - `springStep`: convergence, damping, dt clamping, stiffness scaling, axis proportionality
   - `estimateVelocity`: teleport rejection, speed validation
   - `lerpAngle`: wrapping, clamping, normalization

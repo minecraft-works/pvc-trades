@@ -116,8 +116,6 @@ got theirs, and is empty since the split of `constants.ts`.
   not find one; if one appears, make the test reset what it changes, or
   stub a global with `vi.stubGlobal()` (which moves it to the isolated
   project).
-- `src/map-art/map-art-seriation.ts` stays at ~66 % branches with tests of
-  everything it does: its 2-opt step never shortens a nearest-neighbour
-  path (the only stretches it tries begin with an item nearer than the next
-  one, and the nearest-neighbour path has already visited all of those), and
-  the `?? 0` fallbacks of indexed reads cannot be reached.
+- `src/map-art/map-art-seriation.ts`: its 2-opt step never shortened a
+  nearest-neighbour path (fixed 2026-12, ADR-049 §14); the `?? 0` fallbacks
+  of indexed reads still cannot be reached.

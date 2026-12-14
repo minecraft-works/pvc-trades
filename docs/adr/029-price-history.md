@@ -44,10 +44,10 @@ the account:
 - **Worker** `workers/history` (`pvc-history`): read-only API plus an hourly
   Cron (daily retention, and the snapshot trigger below). It never parses
   shop data, so it stays far below 10 ms.
-- The valuation code runs in Node because `src/valuation/` imports the three
-  config stores directly (not the stores barrel) and those stores have a
-  public `set()` for data read from disk. A dependency-cruiser rule
-  (`valuation-no-ui-stores`) keeps it that way.
+- The valuation runs in Node because it reads no store: the job passes
+  `ValuationSettings` read from `public/` (`scripts/pipeline/pipeline-settings.ts`);
+  the dependency-cruiser rules `pure-no-stores` and `scripts-no-stores` keep
+  it so.
 
 ### 2. What is recorded
 
