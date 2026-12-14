@@ -221,6 +221,7 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   shops Worker's KV at most every 5 minutes, merged in by
   `workers/shops/reported-shops.ts`, ADR-048).
 - Sorting supports several columns at once (`search/sort-results.ts`, pure).
+  Search input is debounced to one search per animation frame.
 - Ctrl/Cmd+click, Shift+click (or Ctrl+Space, Shift+arrows, Ctrl+A on a
   focused row) select rows (`trade-selection`). Right-clicking or
   long-pressing a row opens the context menu (lazy view), which copies the
@@ -552,8 +553,10 @@ and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
 - **Map Art page:** linking is optional, so every picture is in the index's
   `gallery` (migration 0007, `map_gallery`). The header's Map Art button,
   turned on by the `history-lazy` chunk, opens the Map Art page at `#map-art`
-  (`map-art/map-art-page.ts`, `map-art-cards.ts` and `map-art-viewer.ts`,
-  loaded on demand; Back, ✕ or Esc returns, and the address opens it
+  (`map-art/map-art-page.ts` wiring, its pure state in `map-art-page-state.ts`
+  and its frame in `map-art-page-view.ts`; `map-art-cards.ts` and `map-art-viewer.ts`,
+  loaded on demand: the rows open the page through an opener they are given,
+  `map-art-page-loader.ts`; Back, ✕ or Esc returns, and the address opens it
   directly): a section over the trades, which stay as they were underneath
   (inert). The pictures as photos in justified rows, newest first, no text,
   a faint cart on those in stock; a click opens one full screen (the
@@ -574,7 +577,8 @@ and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
   (`POST /map-art/seen`, migration 0009 `map_place`,
   `workers/sync/map-art-places.ts`): up to 10 per picture, newest first.
   A trusted account's paired browser can arrange maps by hand (Arrange on
-  the page: pick pictures, drag their maps into a grid, `map-art-arrange*.ts`,
+  the page: pick pictures, drag their maps into a grid, `map-art-arrange*.ts`
+  (its templates in `map-art-arrange-view.ts`),
   `#map-art-arrange-dialog`), fix a larger picture's layout, or remove it,
   through the sync Worker (`POST /map-art/piece`, `DELETE /map-art/piece/<key>`).
 

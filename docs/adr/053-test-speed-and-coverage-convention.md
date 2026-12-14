@@ -78,7 +78,7 @@ keep up to date. Thresholds:
 | All measured files | 89 % | statements 88 %, branches 83 %, functions 87 %: the floors of what was measured before (now statements 90.9, branches 85.8, functions 90.7, lines 92.1 %) |
 | `src/routing/**`, `src/contracts/**` | 95 % | – |
 | The cart's pure files the mod ports or links carry (`static-route`, `cart-order`, `route-order`, `route-text`, `shopping-list`, `share-*`, `cart-restore`) | 95 % | – |
-| The pure sync files (`sync-protocol`, `sync-entries`, `sync-engine`, `sync-client`) | 95 % | – |
+| The pure sync files (`sync-entries`, `sync-engine`, `sync-client`; the protocol moved to `src/contracts/`) | 95 % | – |
 
 A threshold glob that matches no file (`src/contracts/**` before it exists)
 passes.
