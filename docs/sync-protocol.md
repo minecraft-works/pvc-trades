@@ -171,8 +171,11 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   the cart keys with `q > 0` and no `progress` entry, ordered by the route's
   `mode`, exactly as the web does, so both name the same next stop:
   - `static`: in `route.plan.order` (every cart key, collected ones too, so
-    unticking keeps a stop's place); open keys missing from it go after them,
-    ordered as below from the last of them.
+    unticking keeps a stop's place); open keys missing from it are put in:
+    those with a `step` (a flip's or chain's) after the plan's last stop with
+    a step, in step order, then each other one, in cart order, where it adds
+    the least walking (from spawn before the first stop) after those
+    (`src/cart/static-route.ts`).
   - `dynamic` (or no `mode`): first the open stops among the first `fixed`
     keys of `order`, in that order (a flip's or chain's steps); then the
     other open stops in the shortest order from the last of those, or from

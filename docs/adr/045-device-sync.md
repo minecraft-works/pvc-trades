@@ -27,7 +27,8 @@ device that is already in, typed in Sync, opened as a `#pair=<code>` link, or
 entered in the game mod. Each device has its own token; the server stores only
 the SHA-256 of secrets and codes. A device can be removed (its sockets close
 with 4003), and the account deleted. Code claims and account creation are
-rate-limited per IP address (`[[ratelimits]]`, 10 a minute, refusing when the
+rate-limited per network (an IPv4 address or an IPv6 /64, section 7;
+`[[ratelimits]]`, 10 a minute, refusing when the
 limiter fails), and wrong codes from everyone together (section 7). Tokens
 never travel in URLs, which Workers Logs record: HTTP
 uses `Authorization: Bearer`, the WebSocket sends the token in its first
