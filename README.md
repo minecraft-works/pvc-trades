@@ -100,9 +100,9 @@ E2E tests. See [AGENTS.md](AGENTS.md) for every command.
 ├── features/          # Gherkin scenarios and step definitions
 ├── tests/             # Playwright specs and shared test helpers
 ├── workers/           # Cloudflare Workers: shops, players, history, telemetry, sync
-├── scripts/           # fetch-data, history snapshot job, telemetry report, build plugin, checks
+├── scripts/           # fetch-data, history snapshot job, telemetry and usage reports, contract generation, build plugin, checks
 ├── tools/             # Offline tools (chat log parser)
-├── docs/              # Architecture, glossary, ADRs
+├── docs/              # Architecture, glossary, ADRs, the game mod's contract (sync protocol, shop deals, map art, generated contracts/)
 ├── index.html
 └── AGENTS.md          # Conventions and workflow (for AI agents and humans)
 ```
@@ -211,9 +211,11 @@ history stays hidden and telemetry reports are dropped while those Workers answe
    | `CLOUDFLARE_ACCOUNT_ID` | secret | Cloudflare account id |
    | `HISTORY_D1_TOKEN` | secret | API token with *D1: Edit* only, for the hourly snapshot job |
    | `HISTORY_DATABASE_ID` | variable | The id from step 1 |
+   | `CF_ANALYTICS_TOKEN` | secret | API token with *Account Analytics: Read* only, for the daily usage report (also `npm run telemetry:report`) |
 
    For `npm run telemetry:report`, set `CLOUDFLARE_ACCOUNT_ID` and `CF_ANALYTICS_TOKEN`
-   (a token with *Account Analytics: Read*) in your shell; it is not used in CI.
+   (a token with *Account Analytics: Read*) in your shell; the Usage Report workflow
+   uses the same two secrets.
 3. **Prepare the telemetry Worker:** enable Workers Analytics Engine on the account (the
    `pvc_rum` dataset is created on first write). The rate limit binding's `namespace_id`
    (`1001` in `workers/telemetry/wrangler.toml`, `1002` for its dev environment) must be
@@ -302,6 +304,19 @@ history stays hidden and telemetry reports are dropped while those Workers answe
 - [ADR-041: Bulk Buy Planner and Cheaper Cart](docs/adr/041-bulk-buy-planner.md)
 - [ADR-042: Exclusions and Hidden Shops](docs/adr/042-exclusions-and-hidden-shops.md)
 - [ADR-043: Nearby Filter, Distance from Me, and the Results Map](docs/adr/043-nearby-and-results-map.md)
+- [ADR-044: Flip Alert](docs/adr/044-flip-alert.md)
+- [ADR-045: Device Sync](docs/adr/045-device-sync.md)
+- [ADR-045: Identical Trades in One Shop](docs/adr/045-identical-trades.md)
+- [ADR-046: Shop Deals for the Game Mod](docs/adr/046-shop-deals-for-the-mod.md)
+- [ADR-047: Trade Chains](docs/adr/047-trade-chains.md)
+- [ADR-048: Server Shops Reported from the Game](docs/adr/048-reported-shops.md)
+- [ADR-049: Map Art Pictures from the Game](docs/adr/049-map-art-pictures.md)
+- [ADR-050: Route Modes, Dynamic and Static](docs/adr/050-route-modes.md)
+- [ADR-051: Contracts as Code](docs/adr/051-contracts.md)
+- [ADR-052: Ratchets for Dependency Rules and File Sizes](docs/adr/052-ratchets.md)
+- [ADR-053: Test Speed and the Coverage Convention](docs/adr/053-test-speed-and-coverage-convention.md)
+- [ADR-054: Usage Monitoring against the Free Plan](docs/adr/054-usage-monitoring.md)
+- [ADR-055: Shared Worker HTTP Plumbing, and the Map Art Index Built on Write](docs/adr/055-shared-worker-http-and-map-art-index.md)
 
 ## Troubleshooting
 
