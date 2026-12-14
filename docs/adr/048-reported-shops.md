@@ -38,7 +38,8 @@ and a result, each item written as the shop feed writes items (`type`, `name`,
 `lore`, `enchant`, `amount`), the body within the sync Worker's 16 kB (the mod
 sends fewer trades rather than be refused). The sync Worker takes reports only
 with the token of a device of kind `mod` (403 `mod-only` for a browser's), at
-most 10 a minute per account **and** per IP address (the existing rate
+most 10 a minute per account **and** per network (an IPv4 address or an IPv6
+/64, ADR-045 section 7; the existing rate
 limiter), and refuses an invalid shop whole (400).
 
 A device says its own kind when it registers, and accounts are free, so the
