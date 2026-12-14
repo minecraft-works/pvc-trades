@@ -54,7 +54,7 @@ Every view takes the next stop from one list (`currentRoute`): the distance,
 the arrival check and the dotted line.
 
 A stop is reached once the player has stood within 4 blocks of it
-(horizontally and vertically) for 5 seconds without leaving (it was 8
+(horizontally and vertically, in its world) for 5 seconds without leaving (it was 8
 blocks at once, which ticked off shops the player only walked past in dense
 areas). The site checks the next stop again 5 seconds after arriving, as
 the player feed sends nothing while the player stands still; the mod checks

@@ -78,8 +78,9 @@ Classes provide clear boundaries around state mutation and make it obvious which
 
 ```
 src/stores/
-├── cart-store.ts       # Cart items, quantities, totals
-└── navigation-store.ts # Route progress, Leaflet refs
+├── cart-store.ts           # Cart items, quantities, totals
+├── navigation-store.ts     # Navigation settings (player, mode, view world)
+└── route-progress-store.ts # Route progress (stops collected), synced
 ```
 
 ### Common Patterns

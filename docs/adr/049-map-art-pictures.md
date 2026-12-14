@@ -217,7 +217,7 @@ rows' check (`map-art/map-art-marks.ts`, a function the lazy code replaces):
   feed's trades by place, world, result type and name; `map-art/map-art-client.ts`
   loads the index and each picture once (again after a failure). A row whose
   item is no longer in the feed is ignored.
-- `map-art/map-colors.ts` (pure, shared with the sync Worker's checks): the
+- `contracts/map-colors.ts` (pure, shared with the sync Worker's checks): the
   game's map palette, packed index → RGBA (the base colours times the shades
   180, 220, 255 and 135, index 0–3 transparent), taken from `MapColor` of
   Minecraft 1.21. It changes with Minecraft versions that add map colours: a

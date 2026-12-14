@@ -136,8 +136,8 @@ committed orders are the computed ones.
   vectors, instead of copying numbers by hand.
 - `@valibot/to-json-schema` is a devDependency; nothing generated is in a
   bundle.
-- The mod's static route (`RoutePlanner`) puts open stops the plan lacks
-  after the plan's stops in the shortest order, where the website's
-  `orderStatic` inserts each where it adds the least walking: the static
-  route vectors describe the website, and the mod's port follows them in its
-  own change.
+- The mod's static route (`StaticRoute`) is an exact port of the website's
+  `orderStatic`: an open stop the plan lacks goes where it adds the least
+  walking, after the fixed steps. It once put them after the plan's stops
+  in the shortest order; the static route vectors describe the website, and
+  the mod replays them (`RouteVectorsTest`).
