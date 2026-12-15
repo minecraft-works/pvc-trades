@@ -12,9 +12,9 @@
  */
 
 import { html } from 'lit-html';
-import * as v from 'valibot';
 
 import { DATA_REFRESH } from '../constants/thresholds.js';
+import * as g from '../guards.js';
 import { createVisibilityPoller, type VisibilityPoller } from '../polling/visibility-poller.js';
 import { replaceContent } from '../rendering/render.js';
 import type { DeviationResult } from '../search/deviation.js';
@@ -27,7 +27,7 @@ import { rememberTradeKeys } from '../trade-key.js';
 import type { Trade } from '../types.js';
 import type { PriceTables } from '../valuation/valuation-model.js';
 import { formatDataTime, type FreshnessState, freshnessText } from './data-source.js';
-import { type MappingRule, MappingRuleSchema } from './mapping-rules.js';
+import { type MappingRule, MappingRuleGuard } from './mapping-rules.js';
 import { createNewTradeKeys, type NewTradeKeys } from './new-trade-keys.js';
 import { fetchInitialShopData, fetchShopPayload, type InitialShopData, reuseInFlight } from './shop-fetch.js';
 import { createShopProcessor } from './shop-processor.js';
@@ -259,9 +259,9 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
      */
     async function fetchInitialData(cache: RequestCache): Promise<InitialShopData<ProcessedShopData> & { rules: MappingRule[] }> {
         const rulesRequest = fetch('trade_conversions.json').then(async (response): Promise<MappingRule[]> => {
-            const parsed = v.safeParse(v.array(MappingRuleSchema), response.ok ? await response.json() : undefined);
-            if (!parsed.success) { throw new Error('Invalid mapping rules format'); }
-            return parsed.output;
+            const rules = g.validate(g.array(MappingRuleGuard), response.ok ? await response.json() : undefined);
+            if (!rules) { throw new Error('Invalid mapping rules format'); }
+            return rules;
         });
         // The pipeline is given the core blocks and block conversions from their stores: processing waits
         // for them, or the prices and deals would depend on which file arrived first

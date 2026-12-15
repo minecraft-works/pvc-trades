@@ -7,7 +7,7 @@
  * @module stores/block-conversions-store
  */
 
-import { type BlockConversions, BlockConversionsSchema } from '../valuation/block-conversions.js';
+import { type BlockConversions, BlockConversionsGuard } from '../valuation/block-conversions.js';
 import { fetchSettingsFile } from './settings-file.js';
 
 // ============================================================================
@@ -42,7 +42,7 @@ class BlockConversionsStore {
 
     /**
      * Use conversions without fetching them, e.g. in tests
-     * @param conversions - Conversions validated with `BlockConversionsSchema`
+     * @param conversions - Conversions validated with `BlockConversionsGuard`
      */
     set(conversions: Readonly<BlockConversions>): void {
         this.conversions = conversions;
@@ -53,7 +53,7 @@ class BlockConversionsStore {
      * @returns The conversions now used
      */
     async load(): Promise<Readonly<BlockConversions>> {
-        const conversions = await fetchSettingsFile('block_conversions.json', BlockConversionsSchema);
+        const conversions = await fetchSettingsFile('block_conversions.json', BlockConversionsGuard);
         if (conversions) { this.set(conversions); }
         return this.get();
     }

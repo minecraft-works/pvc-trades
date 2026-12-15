@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { hasUnsafeParse } from './parse-safety.js';
+import { hasAssertedJson, hasUnsafeParse } from './parse-safety.js';
 
 describe('hasUnsafeParse', () => {
     test.each([
@@ -26,5 +26,24 @@ describe('hasUnsafeParse', () => {
         'const data = v.parse(Schema, input); // parse-safety-ignore',
     ])('accepts %s', line => {
         expect(hasUnsafeParse(line)).toBe(false);
+    });
+});
+
+describe('hasAssertedJson', () => {
+    test.each([
+        'const config = JSON.parse(text) as AppConfig;',
+        'const config = (await response.json()) as AppConfig;',
+        'return await response.json() as { items: Item[] };',
+    ])('flags %s', line => {
+        expect(hasAssertedJson(line)).toBe(true);
+    });
+
+    test.each([
+        'const value: unknown = JSON.parse(text);',
+        'const value = JSON.parse(text) as unknown;',
+        'const config = g.validate(AppConfigGuard, await response.json());',
+        'const value = JSON.parse(text) as Config; // parse-safety-ignore',
+    ])('accepts %s', line => {
+        expect(hasAssertedJson(line)).toBe(false);
     });
 });

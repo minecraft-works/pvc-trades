@@ -7,16 +7,15 @@
  * @module stores/favorites-store
  */
 
-import * as v from 'valibot';
-
 import { STORAGE_KEYS } from '../constants/storage-keys.js';
 import type { FavoriteItem } from '../favorites/favorite-item.js';
+import * as g from '../guards.js';
 
 /** One saved watchlist entry; unknown keys are kept, so settings of another version survive a save */
-const FavoriteItemSchema = v.looseObject({
-    itemName: v.pipe(v.string(), v.minLength(1)),
-    addedAt: v.pipe(v.number(), v.safeInteger(), v.gtValue(0)),
-    alert: v.optional(v.boolean()),
+const FavoriteItemGuard = g.looseObject({
+    itemName: g.nonEmptyString,
+    addedAt: g.positiveInteger,
+    alert: g.optional(g.boolean),
 });
 
 // ============================================================================
@@ -186,9 +185,9 @@ export class FavoritesStore {
         if (!Array.isArray(parsed)) { return; }
         this._items.clear();
         for (const entry of parsed) {
-            const result = v.safeParse(FavoriteItemSchema, entry);
-            if (result.success) {
-                this._items.set(normalizeItemName(result.output.itemName), result.output);
+            const item = g.validate(FavoriteItemGuard, entry);
+            if (item) {
+                this._items.set(normalizeItemName(item.itemName), item);
             }
         }
     }

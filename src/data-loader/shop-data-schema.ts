@@ -8,7 +8,12 @@
 
 import * as v from 'valibot';
 
-import { ItemSchema } from '../types.js';
+/** An item of a trade; one without a name gets an empty one */
+const ItemSchema = v.looseObject({
+    type: v.string(),
+    name: v.optional(v.string(), ''),
+    amount: v.number()
+});
 
 const RecipeSchema = v.looseObject({
     resultItem: ItemSchema,

@@ -9,19 +9,18 @@
  * @module stores/route-progress-store
  */
 
-import * as v from 'valibot';
-
 import { STORAGE_KEYS } from '../constants/storage-keys.js';
+import * as g from '../guards.js';
 
 export interface NavigationProgress {
     completedKeys: Set<string>;  // trade keys that are marked complete
     currentIndex: number;        // index of current stop in route
 }
 
-/** Schema for validating persisted navigation progress */
-const NavProgressSchema = v.object({
-    completedKeys: v.array(v.string()),
-    currentIndex: v.number()
+/** Validates persisted navigation progress */
+const NavProgressGuard = g.object({
+    completedKeys: g.array(g.string),
+    currentIndex: g.number
 });
 
 /**
@@ -119,11 +118,11 @@ class RouteProgressStore {
         try {
             const stored = localStorage.getItem(STORAGE_KEYS.NAV_PROGRESS);
             if (stored) {
-                const parsed = v.safeParse(NavProgressSchema, JSON.parse(stored));
-                if (parsed.success) {
+                const progress = g.validate(NavProgressGuard, JSON.parse(stored));
+                if (progress) {
                     this._progress = {
-                        completedKeys: new Set(parsed.output.completedKeys),
-                        currentIndex: parsed.output.currentIndex
+                        completedKeys: new Set(progress.completedKeys),
+                        currentIndex: progress.currentIndex
                     };
                 }
             }

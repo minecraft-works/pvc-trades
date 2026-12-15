@@ -7,14 +7,14 @@
  * @module data-loader/mapping-rules
  */
 
-import * as v from 'valibot';
+import * as g from '../guards.js';
 
-export const MappingRuleSchema = v.object({
-    item: v.string(),
-    originalName: v.optional(v.string()),
-    enchant: v.optional(v.record(v.string(), v.number())),
-    customName: v.string(),
-    lore: v.optional(v.string())
+export const MappingRuleGuard = g.object({
+    item: g.string,
+    originalName: g.optional(g.string),
+    enchant: g.optional(g.record(g.number)),
+    customName: g.string,
+    lore: g.optional(g.string)
 });
 
-export type MappingRule = v.InferOutput<typeof MappingRuleSchema>;
+export type MappingRule = g.GuardOutput<typeof MappingRuleGuard>;

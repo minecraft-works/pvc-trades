@@ -7,9 +7,8 @@
  * @module stores/config-store
  */
 
-import * as v from 'valibot';
-
-import { type AppConfig, AppConfigSchema, DEFAULT_CONFIG } from '../app-config.js';
+import { type AppConfig, AppConfigGuard, DEFAULT_CONFIG } from '../app-config.js';
+import { validate } from '../guards.js';
 
 // ============================================================================
 // Config Store
@@ -18,7 +17,7 @@ import { type AppConfig, AppConfigSchema, DEFAULT_CONFIG } from '../app-config.j
 /**
  * Centralized store for application configuration.
  * 
- * Loads from config.json, validates with Valibot, falls back to defaults.
+ * Loads from config.json, validates it (`AppConfigGuard`), falls back to defaults.
  * 
  * @example
  * ```typescript
@@ -60,9 +59,9 @@ class ConfigStore {
                 return this.config;
             }
             const data: unknown = await response.json();
-            const parsed = v.safeParse(AppConfigSchema, data);
-            if (parsed.success) {
-                this.set(parsed.output);
+            const config = validate(AppConfigGuard, data);
+            if (config) {
+                this.set(config);
                 
                 // Use local data.json when running on localhost
                 if (globalThis.location.hostname === 'localhost') {
@@ -73,7 +72,7 @@ class ConfigStore {
                     console.info('Running on localhost - using local data.json');
                 }
             } else {
-                console.warn('Invalid config format, using defaults:', parsed.issues);
+                console.warn('Invalid config format, using defaults');
             }
             this.markLoaded();
             return this.config;
@@ -86,7 +85,7 @@ class ConfigStore {
 
     /**
      * Use a config without fetching it, e.g. read from disk by a Node script or in tests
-     * @param config - Config validated with `AppConfigSchema`
+     * @param config - Config validated with `AppConfigGuard`
      */
     set(config: AppConfig): void {
         this.config = config;
