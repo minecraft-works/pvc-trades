@@ -126,6 +126,23 @@ describe('WebSocket session', () => {
         expect(game.messages()).toEqual([{ type: 'pong' }]);
     });
 
+    test('when the socket of a device that sent a position closes, the others learn its player is gone, once', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const { token, accountId } = await createAccount();
+        const web = await connect(accountId, token);
+        const game = await connect(accountId, token);
+        const quiet = await connect(accountId, token);
+        await stub.message(accountId, game, { type: 'presence', player: 'Steve', x: 1, y: 64, z: 2, world: 'overworld' });
+        web.clear();
+
+        stub.account(accountId).object.webSocketError(game);
+        stub.account(accountId).object.webSocketClose(game, 1006);
+        stub.account(accountId).object.webSocketClose(quiet, 1000);
+
+        const presences = web.messages().filter(message => message.type === 'presence');
+        expect(presences).toMatchObject([{ type: 'presence', player: 'Steve', gone: true, at: Date.now() }]);
+    });
+
     test('closes sockets that never said hello when another connects', async () => {
         vi.useFakeTimers({ toFake: ['Date'] });
         const { accountId } = await createAccount();

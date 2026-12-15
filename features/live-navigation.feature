@@ -171,8 +171,26 @@ Feature: Live Navigation
     And 6 seconds pass
     Then the next shop should not be ticked off yet
 
+  # ADR-050: unticking a stop while standing at it keeps it open until the
+  # player has left it once; then the 5 seconds count again
+  @navigation @arrival
+  Scenario: A shop I unticked stays open while I stand at it, and is reached again after I leave
+    Given I am navigating as "TestPlayer" at (0, 0)
+    And the next shop is at (100, 200)
+    And the clock is paused
+    When player moves to (100, 197) on the next poll
+    And 5 seconds pass
+    Then the next shop should be ticked off
+    When I untick that shop on the navigation map
+    And 6 seconds pass
+    Then the next shop should not be ticked off yet
+    When player moves to (100, 190) on the next poll
+    And player moves to (100, 197) on the next poll
+    And 5 seconds pass
+    Then the next shop should be ticked off
+
   # Nether (100, 50) is overworld (800, 400): the same place on the map, not the shop.
-  # The poll that crosses a portal redraws the map; the next one starts the 5 seconds.
+  # The poll that crosses a portal redraws the map and starts the 5 seconds.
   @navigation @arrival @nether
   Scenario: Only standing in the shop's world reaches it
     Given only the Blaze rod trade of the nether shop at (100, 50) is in my cart

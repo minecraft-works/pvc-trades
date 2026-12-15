@@ -56,7 +56,7 @@ const SAMPLE_ROW: HelpGroup = {
         { heading: 'Stock', sample: cell('stock in-stock', '2'), caption: 'Left to buy' },
         {
             heading: 'Dist', sample: cell('coord distance', '636'), caption: 'Blocks away',
-            more: 'Overworld blocks from spawn (0, 0), or from you while Nearby measures from you. Nether coordinates count ×8; End shops from the End\'s 0, 0.',
+            more: 'Overworld blocks from spawn (0, 0), or from you while Nearby measures from you: \u201Cin game\u201D while the PVC Trades game mod reports you, \u201Clive\u201D from the map server. Nether coordinates count ×8; End shops from the End\'s 0, 0.',
         },
         { sample: rowButton('add-to-cart-btn', '+'), name: 'Plus', caption: 'Add to cart', more: { mouse: 'Or + on a focused row. Right-click removes one.', touch: 'The cart\'s − removes one.' } },
     ],
@@ -258,9 +258,29 @@ const ROW_KEYS: HelpGroup = {
     ],
 };
 
+const NAVIGATING: HelpGroup = {
+    title: 'Navigating with the game mod',
+    items: [
+        {
+            sample: html`<span class="help-travel">${extraIcon('walk')}${extraIcon('elytra')}${extraIcon('boat')}</span>`, name: 'Arrow, elytra and boat',
+            caption: 'How you travel',
+            more: 'The marker on the navigation map, while the PVC Trades game mod reports you: an arrow the way you look when walking or swimming (with waves), else an elytra, a boat, a minecart, a horse or a saddle for another mount.',
+        },
+        { sample: muted('about 20 s'), caption: 'Time to next stop', more: 'At the speed the game mod reports, from 2 blocks a second: to 5 seconds, or in minutes.' },
+        {
+            sample: muted('Position from the game'), caption: 'Where you are from',
+            more: 'Exact and at once from the game mod; else from the map server, seconds late. Leaving the game switches to the map server at once.',
+        },
+        {
+            sample: html`<span class="help-look-ring"></span>`, name: 'Ring', caption: 'Shop you look at',
+            more: 'The shop you look at in the game is ringed on the navigation map, its trades beside it.',
+        },
+    ],
+};
+
 /** The tabs of the help dialog, in order; the first opens first */
 export const HELP_TABS: readonly HelpTab[] = [
-    { id: 'table', label: 'Table', columns: [[SAMPLE_ROW, CLICKS], [SYMBOLS, MENUS_AND_CART]] },
+    { id: 'table', label: 'Table', columns: [[SAMPLE_ROW, CLICKS, NAVIGATING], [SYMBOLS, MENUS_AND_CART]] },
     { id: 'search', label: 'Search', columns: [[TYPE, PILLS], [MENU, BUTTONS]] },
     { id: 'keys', label: 'Keys', columns: [[ANYWHERE_KEYS, SEARCH_KEYS], [ROW_KEYS]], note: 'On a Mac, ⌘ for Ctrl.' },
 ];

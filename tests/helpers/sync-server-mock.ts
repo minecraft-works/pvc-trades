@@ -27,6 +27,12 @@ export interface GamePosition {
     readonly z: number;
     readonly world: string;
     readonly yaw?: number;
+    /** How the player travels (`walk`, `elytra`…) */
+    readonly travel?: string;
+    /** Horizontal blocks a second */
+    readonly speed?: number;
+    /** The shop place the player looks at */
+    readonly look?: { readonly x: number; readonly y: number; readonly z: number; readonly world: string };
 }
 
 /** The game mod, scripted: a device of kind `mod` on its own socket */
@@ -38,7 +44,7 @@ export interface FakeGameClient {
      * second: the server takes each one as if a quarter second had passed
      */
     readonly reportPosition: (position: GamePosition) => Promise<void>;
-    /** The mod's connection drops (the game closed or lost its network) */
+    /** The mod's connection drops and the server notices (the game closed): the server says the player is gone */
     readonly disconnect: () => void;
     /** Everything the server sent the mod */
     readonly messages: () => ServerMessage[];

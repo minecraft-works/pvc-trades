@@ -14,7 +14,7 @@ import { shouldDisableAnimations } from '../rendering/animations.js';
 import { leaflet, removeMap } from './leaflet.js';
 import type { PlayerFeed } from './player-feed.js';
 import { groupTone, type ResultShop } from './result-shops.js';
-import { createShopMapMarkers, type ShopMapMarkers, Z_BELOW_SHOP_DOTS } from './shop-map-markers.js';
+import { createShopMapMarkers, type ShopMapMarkers, Z_OVER_SHOP_DOTS } from './shop-map-markers.js';
 import { createShopMapPlayers, type ShopMapPlayers } from './shop-map-players.js';
 import { createShopMapTiles } from './shop-map-tiles.js';
 import type { CenterTile } from './tile-pyramid.js';
@@ -138,8 +138,8 @@ export function startMapSession(elements: MapElements, content: SessionContent, 
         feed: options.feed,
         dialog: elements.dialog,
         coordsElement: elements.coords,
-        // The shops are the point: players go beneath them
-        zIndexOffset: Z_BELOW_SHOP_DOTS,
+        // Faint, but over the shops: a player standing at a shop stays clickable
+        zIndexOffset: Z_OVER_SHOP_DOTS,
         onPlayerClick: options.onPlayerClick,
     });
 
