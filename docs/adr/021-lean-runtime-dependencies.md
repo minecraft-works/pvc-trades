@@ -100,6 +100,9 @@ Keep the initial bundle small and load heavy features on demand.
     | `session`, `rum`, `web-vitals` | Telemetry (ADR-028) | After the first load with `telemetryUrl`; `rum` and `web-vitals` only for sampled or failing views |
     | `shop-data.worker` | Shop data pipeline in a worker (ADR-032) | Started with the data loader |
     | `shop-pipeline` | The same pipeline on the main thread | Only when the worker fails |
+    | `refresh-loader` | Shop data refreshes after the initial load (item 15) | Alongside the initial load |
+    | `visibility-poller` | Polling that pauses while the page is hidden, shared | With `refresh-loader`, the history or a map |
+    | `valibot` | Valibot, for every lazy chunk that validates (ADR-039, item 15) | With the first of those chunks |
 11. **Maps and the currency graph on demand** (added 2026-12-06, when the
     initial chunk was 58.96 kB brotli against the 59 kB limit). Only Leaflet
     was lazy: the code of the shop map dialog (`src/map/`) and of live
@@ -186,6 +189,23 @@ Keep the initial bundle small and load heavy features on demand.
     module that two lazy chunks share becomes a chunk of its own and adds a
     preload entry, so each of these has one lazy importer
     (`getScopeBiome()`, which the pills use too, stayed in `scope.ts`).
+15. **Valibot and the refreshes out of the initial chunk** (added
+    2026-12-15, at 39.68 of 40.2 kB brotli). Valibot is one module, so the
+    initial chunk held every Valibot function any lazy chunk used: 11.1 kB
+    minified. The first render's inputs (config, settings files, saved
+    cart, watchlist and route progress) are now checked with small guards
+    (`src/guards.ts`, ADR-039's amendment) and Valibot is a `valibot` chunk
+    of the lazy chunks (named in `vite.config.ts`): 37.82 kB. The shop data
+    refreshes (the poller, the refresh download, applying new data and
+    marking new trades) only start after the first render: they are the
+    `refresh-loader` chunk, requested at the start of the initial load and
+    started when it has rendered; `refreshShopData()` waits for it, and a
+    failed load counts as a failed refresh (what waits for current data
+    goes on) and is tried again at the next refresh or when the browser is
+    back online. The initial load keeps `fetchInitialShopData()`
+    (`shop-fetch.ts`); the refresh download moved to `refresh-fetch.ts`
+    and the validator to `data-source.ts`. The initial chunk went to 37.2
+    kB brotli (119.8 kB minified).
 
 `size-limit` (package.json) enforces the budget in CI: 42 kB brotli for the
 initial chunk (lowered from 59 kB in 2026-12 when Valibot replaced zod/mini
@@ -202,7 +222,9 @@ growth shows too. Each `path` is a glob with the 8-character hash
 (`dist/assets/maps-lazy-????????.js`) that matches exactly one file: a
 renamed or split chunk fails the check until its entry is updated. A new
 chunk over ~2 kB gets an entry; a budget is raised in the change that
-grows the chunk, with the reason in the commit.
+grows the chunk, with the reason in the commit. After item 15 the initial
+chunk's budget is 37.7 kB (the measured 37.2–37.3 kB plus ~0.4 kB) and
+the shared `valibot` chunk has one of 2.5 kB.
 
 What keeps code out of the initial chunk, as rules (AGENTS.md keeps them
 short): a module lands whole in the chunk of its static importers, so code
@@ -239,7 +261,8 @@ price tables (`restoreValuation()`) only when it opens.
   12 brought it back to 41.6 kB brotli (48 kB gzip). More features took it
   to 41.93 kB brotli; item 13 brought it to 40.62 kB brotli (46.6 kB gzip).
   More features took it to 41.99 kB brotli; item 14 brought it to 39.79 kB,
-  and after more merges (40.35 kB) to 39.77 kB.
+  and after more merges (40.35 kB) to 39.77 kB. More features took it to
+  39.68 kB; item 15 brought it to 37.2 kB brotli (119.8 kB minified).
 - A new runtime dependency needs a size check (`npm run build` prints gzip
   sizes) and should be loaded on demand if it is not needed for the first
   render.
