@@ -19,9 +19,9 @@ const CHESS = '754c159b5fdda4c0c54aaac33846db852cf544e1c9b35c6868172434556e42db'
  */
 const urlOf = (input: RequestInfo | URL): string => (input instanceof Request ? input.url : input.toString());
 
-/** Each test its own history Worker: the client keeps what it loaded per URL for the page's life */
+/** Each test its own history Worker: the client keeps what it loaded per URL for the page's life, also across test files */
 let workers = 0;
-const newWorker = (): string => `https://history-${String(++workers)}.test/`;
+const newWorker = (): string => `https://history-client-${String(++workers)}.test/`;
 
 /**
  * Stub fetch with answers by path
