@@ -134,10 +134,24 @@ each shop and publishes only those of accounts still trusted):
    `reportedAt`
    (`npx wrangler kv key get reported-admin-shops --namespace-id 6bf8acafe0614d5699a8d963eb005be2 --remote`)
    and write the list back without them (`kv key put`); the object's next
-   write leaves them out too. Shops stored before reporters were kept (none
-   recorded) can't be picked by account: they stay published until they
-   expire, are reported again (which records the reporter) or are removed
-   from the key by hand.
+   write leaves them out too.
+3. Shops stored before reporters were kept (reported 2026-12-10 until the
+   reporter change was deployed, none recorded) can't be picked by account.
+   So they live shorter: 14 days after their last report instead of 90
+   (`UNATTRIBUTED_TTL_MS`), then the object drops them at its next report
+   or daily check and writes the published key without them; no step for
+   the owner. A trusted account's report of the same place in the meantime
+   records it as the reporter, and the shop then lives and rolls back like
+   any other. The mod offers **Add to PVC Trades** only for shops the
+   website doesn't list, so in practice such a shop leaves the website
+   after its 14 days and a trusted player adds it again with the button the
+   next time they open its window. Only the reported shops' key
+   (`reported-admin-shops`) changes: the mapper's admin shops are another
+   key (`admin-shops`, `workers/shops/admin-shops.ts`) the object never
+   writes, so they can't be dropped. If the object has slept since before
+   the reporter change (no report since, so no daily check armed), this
+   happens at the next report from anyone; until then nothing about the
+   list changes either.
 
 ## Alternatives
 
@@ -162,8 +176,9 @@ each shop and publishes only those of accounts still trusted):
   remove the mapper's. A new player's reports wait until the owner adds their
   account id: `cd workers/sync && npx wrangler secret put TRUSTED_SHOP_REPORTERS`
   (the whole list), which starts a new version of the Worker. A wrong shop goes
-  when nobody reports it for 90 days, when its reporter is taken off the list
-  (section 5), or by editing the KV key.
+  when nobody reports it for 90 days (14 for one stored before reporters were
+  kept, section 5), when its reporter is taken off the list (section 5), or by
+  editing the KV key.
 - The sync Worker binds the shops Worker's KV namespace (`ADMIN_SHOPS_KV` in
   both `wrangler.toml`s) and has a third Durable Object class (migration `v2`).
   The dev server and the tests keep both in memory

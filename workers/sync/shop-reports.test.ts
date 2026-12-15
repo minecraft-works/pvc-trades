@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { createSyncWorkerStub, type SyncWorkerStub } from '../../tests/helpers/sync-worker-stub.js';
 import { internalRequest } from './http.js';
-import { MAX_PENDING_REPORTS, PUBLISH_INTERVAL_MS, ShopReports, TRUST_CHECK_INTERVAL_MS, trustedAccounts } from './shop-reports.js';
+import {
+    MAX_PENDING_REPORTS, PUBLISH_INTERVAL_MS, ShopReports, TRUST_CHECK_INTERVAL_MS, trustedAccounts, UNATTRIBUTED_TTL_MS,
+} from './shop-reports.js';
 
 /** The protocol's example of a reported shop */
 const MEGATRON = JSON.parse(readFileSync(new URL('../../docs/sync-protocol/examples/http-shop.json', import.meta.url), 'utf8')) as Record<string, unknown>;
@@ -43,6 +45,11 @@ async function report(object: ShopReports, by: string, shop: Record<string, unkn
 function published(): string[] {
     const stored = JSON.parse(stub.kv.get('reported-admin-shops') ?? '{"shops":[]}') as { shops: { name: string }[] };
     return stored.shops.map(shop => shop.name).toSorted((a, b) => a.localeCompare(b));
+}
+
+/** Store the example shop as the object stored it before it kept reporters, reported now */
+function storeUnattributed(): void {
+    stub.shopReports().state.rows(`INSERT INTO reports (id, shops, published, dirty) VALUES (1, '${JSON.stringify([{ ...MEGATRON, at: Date.now() }])}', 0, 1)`);
 }
 
 beforeEach(() => {
@@ -170,12 +177,39 @@ describe('rolling back an account (ADR-048 section 5)', () => {
         expect(published()).toEqual(['Ann\'s']);
     });
 
-    test('a shop stored before reporters were kept stays published', async () => {
-        const { state } = stub.shopReports();
-        state.rows(`INSERT INTO reports (id, shops, published, dirty) VALUES (1, '${JSON.stringify([{ ...MEGATRON, at: Date.now() }])}', 0, 1)`);
+});
 
+describe('shops stored before reporters were kept (ADR-048 section 5)', () => {
+    test('stay published for 14 days after their last report, then go at the daily check; the mapper\'s key stays', async () => {
+        const mapper = JSON.stringify({ shops: [{ shopName: 'Spawn' }] });
+        stub.kv.set('admin-shops', mapper);
+        const reportedAt = Date.now();
+        storeUnattributed();
         await restart().alarm();
-
         expect(published()).toEqual(['Megatron']);
+        vi.setSystemTime(Date.now() + PUBLISH_INTERVAL_MS);
+        await report(restart(ANN), ANN, { x: 800, name: 'Ann\'s' });
+        expect(published()).toEqual(['Ann\'s', 'Megatron']);
+
+        vi.setSystemTime(reportedAt + UNATTRIBUTED_TTL_MS);
+        await restart(ANN).alarm();
+
+        expect(published()).toEqual(['Ann\'s']);
+        expect(stub.kv.get('admin-shops')).toBe(mapper);
+        expect(stub.shopReports().state.alarm).toBe(Date.now() + TRUST_CHECK_INTERVAL_MS);
+    });
+
+    test('a trusted account\'s repeat of one adopts it: it stays, and is rolled back with that account', async () => {
+        storeUnattributed();
+        await restart(ANN).alarm();
+
+        expect(await report(restart(ANN), ANN)).toBe(204);
+        vi.setSystemTime(Date.now() + UNATTRIBUTED_TTL_MS);
+        await restart(ANN).alarm();
+        expect(published()).toEqual(['Megatron']);
+
+        vi.setSystemTime(Date.now() + TRUST_CHECK_INTERVAL_MS);
+        await restart(BOB).alarm();
+        expect(published()).toEqual([]);
     });
 });

@@ -13,7 +13,9 @@
  * once its account is trusted (with the next report). The object keeps who
  * reported each stored shop and publishes only those of accounts still
  * trusted, so taking an account off the secret unpublishes its shops (at the
- * next report, or the daily check; ADR-048 section 5). Only the sync Worker
+ * next report, or the daily check; ADR-048 section 5). A shop stored before
+ * reporters were kept has none: it goes {@link UNATTRIBUTED_TTL_MS} after its
+ * last report unless a trusted account reports it again. Only the sync Worker
  * reaches this object.
  *
  * @module workers/sync/shop-reports
@@ -44,6 +46,13 @@ const PENDING_TTL_MS = 30 * 24 * 3_600_000;
 
 /** After a publish, the object checks this often whether the trusted accounts changed */
 export const TRUST_CHECK_INTERVAL_MS = 24 * 3_600_000;
+
+/**
+ * A shop without a recorded reporter (stored before reporters were kept) is
+ * dropped this long after its last report, unless a trusted account reports
+ * it again: it can't be rolled back by account (ADR-048 section 5)
+ */
+export const UNATTRIBUTED_TTL_MS = 14 * 24 * 3_600_000;
 
 const SCHEMAS = [
     'CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY CHECK (id = 1), shops TEXT NOT NULL, published INTEGER NOT NULL, dirty INTEGER NOT NULL)',
@@ -167,25 +176,27 @@ export class ShopReports {
         if (!report.success) { return error(400, 'invalid'); }
         const now = Date.now();
         const { by, shop } = report.output;
-        const promoted = this.#promoteTrusted(now);
-        const retrusted = this.#markIfTrustChanged();
+        // Each runs, in this order: what changed the list without this report
+        const updated = [this.#promoteTrusted(now), this.#markIfTrustChanged(), this.#dropUnattributed(now)].includes(true);
         if (!this.#trusted.has(by)) {
             this.#keepPending(by, shop, now);
-            if (promoted || retrusted) { await this.#schedule(now); }
+            if (updated) { await this.#schedule(now); }
             return jsonResponse(202, { status: 'pending' });
         }
         const changed = this.#add([{ by, shop }], now);
-        if (changed || promoted || retrusted) { await this.#schedule(now); }
+        if (changed || updated) { await this.#schedule(now); }
         return emptyResponse(204);
     }
 
     /**
-     * Publish what came in since the last write, and what a change of the trusted accounts changed;
-     * then check again daily (a new secret starts a new version, but nothing wakes this object)
+     * Publish what came in since the last write, what a change of the trusted accounts changed and
+     * the shops without a reporter that expired; then check again daily (a new secret starts a new
+     * version, but nothing wakes this object)
      */
     async alarm(): Promise<void> {
         const now = Date.now();
         this.#markIfTrustChanged();
+        this.#dropUnattributed(now);
         await this.#publish(now);
         if (!this.#read().dirty) { await this.#storage.setAlarm(now + TRUST_CHECK_INTERVAL_MS); }
     }
@@ -215,7 +226,11 @@ export class ShopReports {
         let changed = false;
         for (const { by, shop } of reports) {
             const added = addReportedShop(shops, shop, now);
-            if (!added.changed) { continue; }
+            if (!added.changed) {
+                // A repeat of the stored shop, at its very place: it adopts a shop stored without a reporter
+                this.#storage.sql.exec('INSERT OR IGNORE INTO reporter (place, account) VALUES (?, ?)', placeOf(shop), by);
+                continue;
+            }
             ({ shops } = added);
             changed = true;
             this.#storage.sql.exec('INSERT OR REPLACE INTO reporter (place, account) VALUES (?, ?)', placeOf(shop), by);
@@ -285,14 +300,37 @@ export class ShopReports {
     }
 
     /**
+     * Drop the shops stored before reporters were kept once {@link UNATTRIBUTED_TTL_MS} passed since
+     * their last report: they can't be picked by account, so they mustn't outlive a rollback for long
+     * @param now - Current time (ms since the epoch)
+     * @returns True when the list changed
+     */
+    #dropUnattributed(now: number): boolean {
+        const reports = this.#read();
+        const reporters = this.#reporters();
+        const shops = reports.shops.filter(shop => reporters.has(placeOf(shop)) || now - shop.at < UNATTRIBUTED_TTL_MS);
+        if (shops.length === reports.shops.length) { return false; }
+        this.#save({ ...reports, shops, dirty: true });
+        return true;
+    }
+
+    /**
+     * Who last reported each stored shop
+     * @returns Account by place (`x,y,z,world`)
+     */
+    #reporters(): Map<string, string> {
+        const rows = this.#storage.sql.exec('SELECT place, account FROM reporter').toArray();
+        return new Map(rows.map(row => [toText(row['place']), toText(row['account'])]));
+    }
+
+    /**
      * The shops to publish: those whose reporter is still trusted, and those stored before
-     * reporters were kept (they can't be picked by account; they expire after 90 days unreported)
+     * reporters were kept (they can't be picked by account; {@link UNATTRIBUTED_TTL_MS} drops them)
      * @param shops - Every stored shop
      * @returns The shops to publish
      */
     #publishable(shops: readonly StoredReportedShop[]): StoredReportedShop[] {
-        const rows = this.#storage.sql.exec('SELECT place, account FROM reporter').toArray();
-        const reporters = new Map(rows.map(row => [toText(row['place']), toText(row['account'])]));
+        const reporters = this.#reporters();
         return shops.filter((shop) => {
             const by = reporters.get(placeOf(shop));
             return by === undefined || this.#trusted.has(by);
