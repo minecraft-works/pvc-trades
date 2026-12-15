@@ -7,30 +7,36 @@
  * @module stores/cart-store
  */
 
-import * as v from 'valibot';
-
 import type { CartItem } from '../cart/cart-item.js';
 import { STORAGE_KEYS } from '../constants/storage-keys.js';
+import * as g from '../guards.js';
 import { getTradeKey } from '../trade-key.js';
-import { ItemSchema, type Trade } from '../types.js';
+import type { Trade } from '../types.js';
 
-const CartItemSchema = v.object({
-    trade: v.looseObject({
-        x: v.number(),
-        y: v.number(),
-        z: v.number(),
-        world: v.string(),
-        item1: ItemSchema,
-        resultItem: ItemSchema,
-        stock: v.number(),
-        resultName: v.string(),
-        costName: v.string()
-    }),
-    quantity: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
-    step: v.optional(v.number()),
+/** An item of a saved trade; one without a name gets an empty one */
+const ItemGuard = g.looseObject({
+    type: g.string,
+    name: g.optional(g.string, ''),
+    amount: g.number
 });
 
-const CartItemArraySchema = v.array(CartItemSchema);
+const CartItemGuard = g.object({
+    trade: g.looseObject({
+        x: g.number,
+        y: g.number,
+        z: g.number,
+        world: g.string,
+        item1: ItemGuard,
+        resultItem: ItemGuard,
+        stock: g.number,
+        resultName: g.string,
+        costName: g.string
+    }),
+    quantity: g.nonNegativeInteger,
+    step: g.optional(g.number),
+});
+
+const CartItemArrayGuard = g.array(CartItemGuard);
 
 // ============================================================================
 // Cart Store
@@ -225,9 +231,9 @@ class CartStore {
             const stored = localStorage.getItem(STORAGE_KEYS.CART);
             if (stored) {
                 const parsed: unknown = JSON.parse(stored);
-                const result = v.safeParse(CartItemArraySchema, parsed);
-                if (result.success) {
-                    this._setItemsAndIndex(result.output as unknown as CartItem[]);
+                const items = g.validate(CartItemArrayGuard, parsed);
+                if (items) {
+                    this._setItemsAndIndex(items as unknown as CartItem[]);
                 }
             }
         } catch {
