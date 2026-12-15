@@ -24,9 +24,9 @@ const SHOP_DOT_ICON_SIZE = 22;
 const Z_SHOP_DOT = -10_000;
 /** A grouped dot (with its count) above the single dots, still below the selected shop */
 const Z_GROUP_DOT = Z_SHOP_DOT / 2;
-/** Stacking for what the map puts under its shop dots (the Nearby origin) */
+/** Stacking for what the results map puts under its shop dots (players, the Nearby origin) */
 export const Z_BELOW_SHOP_DOTS = 2 * Z_SHOP_DOT;
-/** Stacking of the players: over the shop dots, so pressing a player never selects the shop under it; under the selected shop's pin */
+/** Stacking of the players on the map of one shop alone: over its dot, so pressing a player never selects the shop under it; under the pin */
 export const Z_OVER_SHOP_DOTS = 0;
 const Z_SELECTED_SHOP = 10_000;
 /** Smallest marker size change worth restyling all markers for */
