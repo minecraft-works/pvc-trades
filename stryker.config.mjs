@@ -31,11 +31,18 @@ export default {
         'src/search/sort-results.ts',
         'src/search/text-match.ts',
         'src/search/trade-filter.ts',
+        'src/search/{empty-results-hints,result-filters,scope-sides,shop-suggestions,shop-summary,sort-state}.ts',
+        'src/contracts/*.ts',
+        'src/app-config.ts',
+        'src/data-loader/mapping-rules.ts',
+        'src/map-art/map-art-page-state.ts',
+        'src/quick-search/scope-pill-specs.ts',
         'src/stores/cart-store.ts',
         'src/stores/navigation-store.ts',
         'src/stores/route-progress-store.ts',
         'src/stores/favorites-store.ts',
         'src/stores/player-interpolator.ts',
+        'src/stores/{settings-file,valuation-settings}.ts',
         'src/pwa/sw-*.ts',
         'src/data-loader/data-source.ts',
         '!src/**/*.test.ts'
@@ -49,7 +56,8 @@ export default {
     // Performance settings
     concurrency: 4,
     timeoutMS: 10000,
-    // Incremental mode for faster re-runs
+    // Incremental: only mutants in changed code or covered by changed tests run again; the rest
+    // comes from this file. CI keeps it between runs; the weekly run passes --force (ADR-056)
     incremental: true,
-    incrementalFile: '.stryker-tmp/incremental.json'
+    incrementalFile: 'reports/stryker-incremental.json'
 };
