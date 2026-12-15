@@ -255,7 +255,7 @@ describe('sync client', () => {
 });
 
 describe('sync client without a store', () => {
-    test('passes on presence, and sends queued operations once welcomed and the socket takes them', () => {
+    test('passes on presence (a position, and that the player is gone), and sends queued operations once welcomed and the socket takes them', () => {
         const presences: unknown[] = [];
         const sent: ClientMessage[] = [];
         let open = false;
@@ -271,13 +271,16 @@ describe('sync client without a store', () => {
         });
         const presence = { type: 'presence', deviceId: 'mod', player: 'Steve', x: 1, y: 64, z: 2, world: 'overworld', at: 1 } as const;
 
+        const gone = { type: 'presence', deviceId: 'mod', player: 'Steve', gone: true, at: 2 } as const;
+
         client.receive(presence);
+        client.receive(gone);
         client.localChanged('cart');
         client.apply('cart');
         client.queue([]);
         client.queue([{ c: 'progress', k: 'a', v: true }]);
         client.receive({ type: 'welcome', deviceId: 'web', rev: 0, full: true, entries: [], applied: [], watchers: 1 });
-        expect(presences).toEqual([presence]);
+        expect(presences).toEqual([presence, gone]);
         expect(sent).toEqual([]);
 
         open = true;

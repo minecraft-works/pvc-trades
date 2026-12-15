@@ -4,7 +4,7 @@ import * as v from 'valibot';
 import { describe, expect, test } from 'vitest';
 
 import { SYNC_LIMITS } from './limits.js';
-import { ClientMessageSchema, readServerMessage, ServerMessageSchema, SYNC_PROTOCOL_VERSION } from './sync-messages.js';
+import { ClientMessageSchema, knownTravel, readServerMessage, ServerMessageSchema, SYNC_PROTOCOL_VERSION } from './sync-messages.js';
 
 /**
  * Read an example of docs/sync-protocol.md as text
@@ -41,6 +41,22 @@ describe('ClientMessageSchema', () => {
         expect(client({ ...PRESENCE, player: '' })).toBe(false);
         expect(client({ ...PRESENCE, player: 'p'.repeat(SYNC_LIMITS.MAX_PLAYER_CHARS + 1) })).toBe(false);
         expect(client({ ...PRESENCE, x: Number.NaN })).toBe(false);
+    });
+
+    test('presence may say how the player travels (any short word), how fast (0 to 200) and the block of the shop they look at', () => {
+        const look = { x: 100, y: 64, z: 200, world: 'overworld' };
+        expect(client({ ...PRESENCE, travel: 'elytra', speed: 29.5, look })).toBe(true);
+        expect(client({ ...PRESENCE, travel: 'hot_air_balloon' })).toBe(true);
+        expect(client({ ...PRESENCE, travel: 'Elytra!' })).toBe(false);
+        expect(client({ ...PRESENCE, speed: -1 })).toBe(false);
+        expect(client({ ...PRESENCE, speed: 200.1 })).toBe(false);
+        expect(client({ ...PRESENCE, look: { ...look, x: 100.5 } })).toBe(false);
+    });
+
+    test('a gone presence needs only the player, and is read as gone whatever else it carries', () => {
+        expect(v.safeParse(ClientMessageSchema, { type: 'presence', player: 'Steve', gone: true }).output).toEqual({ type: 'presence', player: 'Steve', gone: true });
+        expect(v.safeParse(ClientMessageSchema, { ...PRESENCE, gone: true }).output).toEqual({ type: 'presence', player: 'Steve', gone: true });
+        expect(client({ type: 'presence', player: 'Steve', gone: false })).toBe(false);
     });
 
     test('a server refuses a type or a version it doesn\'t know, and reads a field it doesn\'t know as missing', () => {
@@ -87,6 +103,26 @@ describe('readServerMessage', () => {
         expect(readServerMessage('{"type":')).toBeUndefined();
         expect(readServerMessage(new ArrayBuffer(2))).toBeUndefined();
         expect(readServerMessage('{"type":"ack","id":"7","rev":44}')).toBeUndefined();
+    });
+
+    test('reads a presence with how the player travels and what they look at, and one saying they are gone', () => {
+        expect(readServerMessage(read('server-presence-travel.json'))).toMatchObject({ travel: 'elytra', speed: 29.5, look: { x: 100, y: 64, z: 200, world: 'overworld' } });
+        expect(readServerMessage(read('server-presence-gone.json'))).toEqual({ type: 'presence', deviceId: 'bW9kIGRldmljZQ', player: 'Steve', gone: true, at: 1_796_735_001_000 });
+    });
+
+    test('a page of the shape before gone (a position always) ignores a gone presence it can\'t read, and reads the new fields as missing', () => {
+        const before = v.object({
+            type: v.literal('presence'), deviceId: v.string(), player: v.string(),
+            x: v.number(), y: v.number(), z: v.number(), world: v.string(), yaw: v.optional(v.number()), at: v.number(),
+        });
+        expect(v.safeParse(before, JSON.parse(read('server-presence-gone.json'))).success).toBe(false);
+        expect(v.safeParse(before, JSON.parse(read('server-presence-travel.json'))).output).not.toHaveProperty('travel');
+    });
+
+    test('knows the ways of travelling of this version; any other counts as none', () => {
+        expect(knownTravel('boat')).toBe('boat');
+        expect(knownTravel('hot_air_balloon')).toBeUndefined();
+        expect(knownTravel(undefined)).toBeUndefined();
     });
 
     test('reads changes with an entry of a collection it doesn\'t know, without that entry', () => {

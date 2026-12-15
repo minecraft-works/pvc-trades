@@ -16,8 +16,8 @@
 
 import * as v from 'valibot';
 
-import { SYNC_LIMITS } from './limits.js';
-import { Coordinate, Count, Name64 } from './primitives.js';
+import { PRESENCE_TRAVEL_MODES, type PresenceTravel, SYNC_LIMITS } from './limits.js';
+import { BlockXZ, BlockY, Coordinate, Count, Name64 } from './primitives.js';
 import { EntrySchema, knownEntries, ReceivedEntrySchema, type SyncEntry } from './sync-values.js';
 
 /** Version a client sends in `hello` */
@@ -29,6 +29,30 @@ const Revision = Count;
 export const DeviceId = v.pipe(v.string(), v.regex(/^[\w-]{1,32}$/u));
 
 const PlayerName = v.pipe(v.string(), v.minLength(1), v.maxLength(SYNC_LIMITS.MAX_PLAYER_CHARS));
+
+/** Fastest horizontal speed `presence` carries, in blocks a second */
+const MAX_PRESENCE_SPEED = 200;
+
+/**
+ * Where the player is in `presence`, how they move and the shop place they
+ * look at. `travel` is any short word, so a newer mod's way of travelling
+ * passes the server: a reader that doesn't know it treats it as absent
+ * ({@link knownTravel})
+ */
+const PRESENCE_POSITION = {
+    player: PlayerName,
+    x: Coordinate,
+    y: Coordinate,
+    z: Coordinate,
+    world: Name64,
+    yaw: v.optional(Coordinate),
+    travel: v.optional(v.pipe(v.string(), v.regex(/^[a-z_]{1,32}$/u))),
+    speed: v.optional(v.pipe(v.number(), v.minValue(0), v.maxValue(MAX_PRESENCE_SPEED))),
+    look: v.optional(v.object({ x: BlockXZ, y: BlockY, z: BlockXZ, world: Name64 })),
+} as const;
+
+/** The player left the trade server (or closed the game): no position, the page falls back to the map server at once */
+const PRESENCE_GONE = { player: PlayerName, gone: v.literal(true) } as const;
 
 /** Messages a device sends over the WebSocket */
 export const ClientMessageSchema = v.variant('type', [
@@ -43,15 +67,9 @@ export const ClientMessageSchema = v.variant('type', [
         id: Count,
         ops: v.pipe(v.array(EntrySchema), v.minLength(1), v.maxLength(SYNC_LIMITS.MAX_OPS_PER_MESSAGE)),
     }),
-    v.object({
-        type: v.literal('presence'),
-        player: PlayerName,
-        x: Coordinate,
-        y: Coordinate,
-        z: Coordinate,
-        world: Name64,
-        yaw: v.optional(Coordinate),
-    }),
+    // Before the position: a `gone` presence is read as one, whatever else it carries
+    v.object({ type: v.literal('presence'), ...PRESENCE_GONE }),
+    v.object({ type: v.literal('presence'), ...PRESENCE_POSITION }),
     v.object({ type: v.literal('ping') }),
 ]);
 
@@ -74,17 +92,8 @@ export const ServerMessageSchema = v.variant('type', [
     }),
     v.object({ type: v.literal('changes'), rev: Revision, by: DeviceId, entries: v.array(ReceivedEntrySchema) }),
     v.object({ type: v.literal('ack'), id: Count, rev: Revision }),
-    v.object({
-        type: v.literal('presence'),
-        deviceId: DeviceId,
-        player: PlayerName,
-        x: Coordinate,
-        y: Coordinate,
-        z: Coordinate,
-        world: Name64,
-        yaw: v.optional(Coordinate),
-        at: Count,
-    }),
+    v.object({ type: v.literal('presence'), deviceId: DeviceId, ...PRESENCE_GONE, at: Count }),
+    v.object({ type: v.literal('presence'), deviceId: DeviceId, ...PRESENCE_POSITION, at: Count }),
     v.object({ type: v.literal('watchers'), count: Count }),
     v.object({ type: v.literal('error'), code: v.picklist(SYNC_ERROR_CODES), id: v.optional(Count) }),
     v.object({ type: v.literal('revoked') }),
@@ -99,6 +108,18 @@ type WithKnownEntries<M> = M extends { readonly entries: unknown } ? Omit<M, 'en
 
 /** A message from the server, as a client of this version reads it (and the Worker writes it) */
 export type ServerMessage = WithKnownEntries<ReceivedServerMessage>;
+
+/** A `presence` from the server: another device's player, where they are, or that they are gone */
+export type ServerPresence = Extract<ServerMessage, { type: 'presence' }>;
+
+/**
+ * A way of travelling `presence` names, if this version knows it
+ * @param travel - The message's `travel`
+ * @returns It when it is one of PRESENCE_TRAVEL_MODES, else undefined (unknown counts as absent)
+ */
+export function knownTravel(travel: string | undefined): PresenceTravel | undefined {
+    return PRESENCE_TRAVEL_MODES.find(mode => mode === travel);
+}
 
 /**
  * A received message with the entries of collections this version doesn't know left out

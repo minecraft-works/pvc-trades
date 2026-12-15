@@ -92,9 +92,31 @@ describe('an authenticated socket', () => {
         const presence = JSON.stringify({ type: 'presence', player: 'Steve', x: 1, y: 2, z: 3, world: 'overworld' });
 
         const first = await handleMessage(context(store, state, 1000), presence);
-        expect(first).toEqual({ reply: [], others: [{ type: 'presence', deviceId: 'phone', player: 'Steve', x: 1, y: 2, z: 3, world: 'overworld', at: 1000 }], state: { ...state, lastPresence: 1000 } });
+        expect(first).toEqual({ reply: [], others: [{ type: 'presence', deviceId: 'phone', player: 'Steve', x: 1, y: 2, z: 3, world: 'overworld', at: 1000 }], state: { ...state, lastPresence: 1000, presencePlayer: 'Steve' } });
         const soon = await handleMessage(context(store, first.state, 1000 + SYNC_LIMITS.PRESENCE_MIN_INTERVAL_MS - 1), presence);
         expect(soon.others).toEqual([]);
+    });
+
+    test('a position passes on how the player travels, their speed to one decimal and the shop they look at', async () => {
+        const look = { x: 100, y: 64, z: 200, world: 'overworld' };
+        const presence = JSON.stringify({ type: 'presence', player: 'Steve', x: 1, y: 2, z: 3, world: 'overworld', travel: 'elytra', speed: 29.54, look });
+
+        const result = await handleMessage(context(account(), state, 1000), presence);
+
+        expect(result.others).toEqual([{ type: 'presence', deviceId: 'phone', player: 'Steve', x: 1, y: 2, z: 3, world: 'overworld', travel: 'elytra', speed: 29.5, at: 1000, look }]);
+        expect(result.state).toEqual({ ...state, lastPresence: 1000, presencePlayer: 'Steve' });
+    });
+
+    test('gone after a position passes at once, even within the interval, and only once', async () => {
+        const store = account();
+        const gone = JSON.stringify({ type: 'presence', player: 'Steve', gone: true });
+        const position = await handleMessage(context(store, state, 1000), JSON.stringify({ type: 'presence', player: 'Steve', x: 1, y: 2, z: 3, world: 'overworld' }));
+
+        const first = await handleMessage(context(store, position.state, 1001), gone);
+        expect(first.others).toEqual([{ type: 'presence', deviceId: 'phone', player: 'Steve', gone: true, at: 1001 }]);
+        expect(first.state).toEqual({ ...state, lastPresence: 1001 });
+        const again = await handleMessage(context(store, first.state, 1002), gone);
+        expect(again.others).toEqual([]);
     });
 
     test('a ping gets a pong; too large or invalid text an error, and the socket stays open', async () => {

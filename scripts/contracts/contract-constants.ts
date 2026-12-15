@@ -6,7 +6,7 @@
  * @module scripts/contracts/contract-constants
  */
 
-import { MAP_ART_PACING, RATE_LIMITS, SYNC_LIMITS } from '../../src/contracts/limits.js';
+import { MAP_ART_PACING, PRESENCE_TRAVEL_MODES, RATE_LIMITS, SYNC_LIMITS } from '../../src/contracts/limits.js';
 import { ARRIVAL_DISTANCE, ARRIVAL_DWELL_MS } from '../../src/contracts/route.js';
 import { SHOP_DEALS_VERSION } from '../../src/contracts/shop-deals.js';
 import { SYNC_PROTOCOL_VERSION } from '../../src/contracts/sync-messages.js';
@@ -24,6 +24,7 @@ export const CONTRACT_CONSTANTS = {
     RATE_LIMITS,
     MAP_ART_PACING,
     SHOP_DEALS_VERSION,
+    PRESENCE_TRAVEL_MODES,
 } as const;
 
 /** Where the file is, from the repository root */

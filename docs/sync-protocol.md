@@ -123,7 +123,7 @@ opening: reconnect with backoff.
 | Type | Fields | Answer |
 |------|--------|--------|
 | [`ops`](sync-protocol/examples/client-ops.json) | `id`: unique for the device (a random integer up to 2⁵³), `ops`: 1–100 entries | `ack { id, rev }`, or `error { code, id }` and nothing changed |
-| [`presence`](sync-protocol/examples/client-presence.json) | `player`, `x`, `y`, `z`, `world`, `yaw`? | none; passed on to the other devices |
+| [`presence`](sync-protocol/examples/client-presence.json) | `player`, `x`, `y`, `z`, `world`, `yaw`?, `travel`?, `speed`?, `look`? ([with them](sync-protocol/examples/client-presence-travel.json)); or `player`, `gone: true` ([gone](sync-protocol/examples/client-presence-gone.json)) | none; passed on to the other devices |
 | [`ping`](sync-protocol/examples/client-ping.json) | | `pong`; send exactly `{"type":"ping"}` (answered without waking the server) |
 
 ### Messages the server sends
@@ -133,7 +133,7 @@ opening: reconnect with backoff.
 | [`welcome`](sync-protocol/examples/server-welcome.json) | After `hello`; `applied` (see above); `watchers` is the number of other connected devices |
 | [`changes`](sync-protocol/examples/server-changes.json) | Another device changed entries: `rev`, `by` (device id), `entries` |
 | [`ack`](sync-protocol/examples/server-ack.json) | Your `ops` were applied: the new revision (unchanged when nothing changed) |
-| [`presence`](sync-protocol/examples/server-presence.json) | Another device's position; `at` is the server's time (ms) |
+| [`presence`](sync-protocol/examples/server-presence.json) | Another device's position ([with travel, speed, look](sync-protocol/examples/server-presence-travel.json)), or that its player is [gone](sync-protocol/examples/server-presence-gone.json): it said so, or the socket of a device that sent a position closed; `at` is the server's time (ms) |
 | [`watchers`](sync-protocol/examples/server-watchers.json) | The number of other connected devices changed |
 | [`error`](sync-protocol/examples/server-error.json) | `unauthorized`, `invalid`, `limit`, `too-large`, `hello-first`; with `id` for a refused `ops` |
 | `revoked`, `pong` | See above |
@@ -207,7 +207,11 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   [`constants.json`](contracts/constants.json)),
   send `ops` with `{ "c": "progress", "k": <trade key>, "v": true }`
   ([ADR-050](adr/050-route-modes.md): walking past a shop doesn't tick it off).
-  Unticking deletes the entry.
+  Unticking deletes the entry. A stop whose entry is deleted (on any device)
+  while the player is within its 4 blocks stays open while they stand there:
+  it is ticked off by standing only after the player has been outside those
+  4 blocks (or in another world) at least once since; then the 5 seconds
+  count again.
 - **Cart changes** are allowed (`q` changes, deletions); send the whole value.
 - **The player name:** set `prefs.player` to the player's name after pairing
   (when it differs), so the web knows who "me" is.
@@ -218,6 +222,27 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   `watchers` goes from 0 to more. The web uses it for live navigation and
   Nearby instead of the map server's delayed positions, and falls back to the
   map server 15 s after the last one. Faster messages are dropped.
+  - `travel` (optional): how the player moves, the first that applies:
+    `elytra` (fall flying), `boat` (any boat or raft), `minecart`, `horse`
+    (a horse-like mount: horse, donkey, mule, skeleton or zombie horse, a
+    camel where it is one), `ride` (any other mount), `swim` (swimming or in
+    water), else `walk`; the list is `PRESENCE_TRAVEL_MODES` in
+    [`constants.json`](contracts/constants.json). A reader that gets a value
+    it doesn't know treats it as absent (the web shows its dot).
+  - `speed` (optional): horizontal blocks a second averaged over about the
+    last second, 0–200, one decimal. It never triggers a send by itself but
+    rides along on every one; a change of `travel` or `look` is due at once
+    (still at most every 250 ms).
+  - `look` (optional): `{ x, y, z, world }`, the shop place the player looks
+    at in the game, as the shop deals and the shop feed give it; absent: no
+    shop. The web highlights that shop on its navigation map.
+  - **Leaving the trade server** (or closing the game): send one
+    `{ "type": "presence", "player", "gone": true }` while `watchers > 0`,
+    before closing the socket for that reason; the web falls back to the map
+    server at once. When the socket of a device that sent a position closes
+    without one, the server tells the other devices itself (a `gone` with
+    the last position's player). A page older than `gone` can't read it (no
+    coordinates) and ignores it, as it ignores any message it can't read.
 - **Report a server shop** the website doesn't list ([ADR-048](adr/048-reported-shops.md)):
   only when the player asks (a button on its trade window), and only when no
   shop of the shop deals is within a block of the shopkeeper. Send `POST /shops`
