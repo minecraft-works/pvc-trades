@@ -126,6 +126,45 @@ describe('WebSocket session', () => {
         expect(game.messages()).toEqual([{ type: 'pong' }]);
     });
 
+    test('when the socket of a device that sent a position closes, the others learn its player is gone, once', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const { token, accountId } = await createAccount();
+        const web = await connect(accountId, token);
+        const game = await connect(accountId, token);
+        const quiet = await connect(accountId, token);
+        await stub.message(accountId, game, { type: 'presence', player: 'Steve', x: 1, y: 64, z: 2, world: 'overworld' });
+        web.clear();
+
+        stub.account(accountId).object.webSocketError(game);
+        stub.account(accountId).object.webSocketClose(game, 1006);
+        stub.account(accountId).object.webSocketClose(quiet, 1000);
+
+        const presences = web.messages().filter(message => message.type === 'presence');
+        expect(presences).toMatchObject([{ type: 'presence', player: 'Steve', gone: true, at: Date.now() }]);
+    });
+
+    test('a late close of a reconnected device\'s old socket says nothing; the close of its only socket says gone', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const { token, accountId } = await createAccount();
+        const web = await connect(accountId, token);
+        const position = { type: 'presence', player: 'Steve', x: 1, y: 64, z: 2, world: 'overworld' };
+        const old = await connect(accountId, token);
+        await stub.message(accountId, old, position);
+        // The connection dropped; the mod reconnected and reports on its new socket before the old one's close arrives
+        vi.setSystemTime(Date.now() + SYNC_LIMITS.PRESENCE_MIN_INTERVAL_MS);
+        const reconnected = await connect(accountId, token);
+        await stub.message(accountId, reconnected, { ...position, x: 2 });
+        web.clear();
+        const { object } = stub.account(accountId);
+
+        object.webSocketError(old);
+        object.webSocketClose(old, 1006);
+        expect(web.messages().filter(message => message.type === 'presence')).toEqual([]);
+
+        object.webSocketClose(reconnected, 1006);
+        expect(web.messages().filter(message => message.type === 'presence')).toMatchObject([{ type: 'presence', player: 'Steve', gone: true }]);
+    });
+
     test('closes sockets that never said hello when another connects', async () => {
         vi.useFakeTimers({ toFake: ['Date'] });
         const { accountId } = await createAccount();

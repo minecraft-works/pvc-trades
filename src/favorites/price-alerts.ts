@@ -9,6 +9,7 @@
 import * as v from 'valibot';
 
 import { ALERTS } from '../constants/thresholds.js';
+import { isAbsoluteUrl } from '../guards.js';
 import { getRealStock } from '../search/shop-filter.js';
 import type { AlertPriceState, ReferencePrice } from '../stores/alert-price-store.js';
 import type { Trade } from '../types.js';
@@ -249,7 +250,7 @@ const OpenSearchMessageSchema = v.object({ type: v.string(), url: v.string() });
  */
 export function readOpenSearchUrl(data: unknown, app: { readonly origin: string; readonly basePath: string }): string | undefined {
     const message = v.safeParse(OpenSearchMessageSchema, data);
-    if (!message.success || message.output.type !== 'open-search' || !URL.canParse(message.output.url)) { return undefined; }
+    if (!message.success || message.output.type !== 'open-search' || !isAbsoluteUrl(message.output.url)) { return undefined; }
     const url = new URL(message.output.url);
     return url.origin === app.origin && url.pathname.startsWith(app.basePath) ? url.href : undefined;
 }

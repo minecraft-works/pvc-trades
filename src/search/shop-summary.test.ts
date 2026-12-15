@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { processTrade } from '../library.js';
 import type { Recipe, Shop, Trade } from '../types.js';
-import { summarizeOwner, summarizeShopAt } from './shop-summary.js';
+import { findTradesAt, summarizeOwner, summarizeShopAt } from './shop-summary.js';
 
 function makeTrade(shop: Partial<Shop>, resultType = 'DIAMOND', stock = 5): Trade {
     const recipe: Recipe = {
@@ -49,5 +49,18 @@ describe('summarizeOwner', () => {
     test('a player without shops has no summary; one whose shops are sold out has zero trades', () => {
         expect(summarizeOwner([makeTrade(vendor)], 'Nobody')).toBeUndefined();
         expect(summarizeOwner([makeTrade(vendor, 'ELYTRA', 0)], '.aus3z')?.tradeCount).toBe(0);
+    });
+});
+
+describe('findTradesAt', () => {
+    test('finds the trades at a block whatever the world is called, and nothing elsewhere', () => {
+        const elytra = makeTrade(vendor, 'ELYTRA');
+        const rod = makeTrade(vendor, 'END_ROD');
+        const nether = makeTrade({ ...vendor, world: 'World_nether' });
+        const trades = [elytra, makeTrade(bank), rod, nether];
+
+        expect(findTradesAt(trades, { x: -1087, y: 65, z: -7251, world: 'overworld' })).toEqual([elytra, rod]);
+        expect(findTradesAt(trades, { x: -1087, y: 64, z: -7251, world: 'overworld' })).toEqual([]);
+        expect(findTradesAt(trades, { x: -1087, y: 65, z: -7251, world: 'the_nether' })).toEqual([nether]);
     });
 });

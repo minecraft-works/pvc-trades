@@ -7,17 +7,18 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 import * as v from 'valibot';
 
-import { AppConfigSchema } from '../src/app-config';
+import { AppConfigGuard } from '../src/app-config';
 import { ShopDataSchema } from '../src/data-loader/shop-data-schema';
+import { validate } from '../src/guards';
 
-const config = v.safeParse(AppConfigSchema, JSON.parse(readFileSync('public/config.json', 'utf8')));
-if (!config.success) {
+const config = validate(AppConfigGuard, JSON.parse(readFileSync('public/config.json', 'utf8')));
+if (!config) {
     throw new Error('Invalid config.json');
 }
 
-const response = await fetch(config.output.dataUrl);
+const response = await fetch(config.dataUrl);
 if (!response.ok) {
-    throw new Error(`${config.output.dataUrl} returned ${String(response.status)}`);
+    throw new Error(`${config.dataUrl} returned ${String(response.status)}`);
 }
 
 const data: unknown = await response.json();

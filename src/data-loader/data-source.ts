@@ -1,7 +1,7 @@
 /**
- * Where the shop data came from and how its age is shown. The service worker
- * (src/pwa/sw-cache.ts) stamps its stored copy with the time it stored it;
- * fresh responses never carry that header.
+ * Where the shop data came from, which version it is and how its age is
+ * shown. The service worker (src/pwa/sw-cache.ts) stamps its stored copy with
+ * the time it stored it; fresh responses never carry that header.
  *
  * @module data-loader/data-source
  */
@@ -24,6 +24,21 @@ export function storedTime(headers: Headers, now: number): Readonly<Date> | unde
     return storedAt > 0 ? new Date(Math.min(storedAt, now)) : undefined;
 }
 
+/**
+ * The response's cache validator: its ETag, or else its Last-Modified date.
+ * The shops Worker exposes both to the page (CORS) and the browser cache
+ * revalidates with them, so an unchanged validator means an unchanged body.
+ * The weak prefix is dropped: Cloudflare weakens an ETag (`W/"…"`) whenever
+ * it compresses a response, which doesn't change the data.
+ * @param headers - Response headers
+ * @returns A string identifying this version of the body, or undefined if there is none
+ */
+export function getValidator(headers: Headers): string | undefined {
+    const etag = headers.get('etag');
+    if (etag) { return `etag:${etag.trim().replace(/^W\//, '')}`; }
+    const lastModified = headers.get('last-modified');
+    return lastModified ? `last-modified:${lastModified}` : undefined;
+}
 /**
  * Format the time of the shop data: just the time, with the date when it is
  * older than `PWA_SHOW_DATE_AFTER_MS`

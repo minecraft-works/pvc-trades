@@ -146,3 +146,31 @@ Then('the selected shop circle should be hidden', async ({ page }) => {
 Then('there should be no trades button on the map', async ({ page }) => {
     await expect(page.locator('#map-shop-info .map-shop-trades-btn')).toHaveCount(0);
 });
+
+Given('there is a player {string} standing at the first overworld shop', async ({ page, multiPlayerMock }, name: string) => {
+    const row = page.locator(WORLD_ROW_SELECTORS.overworld).first();
+    const place = await row.evaluate(element => ({ x: Number((element as HTMLElement).dataset['x']), z: Number((element as HTMLElement).dataset['z']) }));
+    multiPlayerMock.addPlayer(name, place.x, place.z, 'World');
+});
+
+When('I show the first overworld shop of my route on the map', async ({ page, multiPlayerMock }) => {
+    // A route stop opens the map of its shop alone
+    await setupMultiPlayerApiMock(page, multiPlayerMock);
+    await page.locator(WORLD_ROW_SELECTORS.overworld).first().locator('.add-to-cart-btn').click();
+    await page.locator('#open-cart').click();
+    await page.locator('#tab-navigate').click();
+    const playersAnswered = page.waitForResponse(PLAYERS_ROUTE_PATTERN);
+    await page.locator('.timeline-content').first().click();
+    await expect(page.locator(SELECTOR_MAP_DIALOG)).toBeVisible();
+    await playersAnswered;
+    await waitForAnimationFrames(page);
+});
+When('I click the player {string} on the map', async ({ page }, name: string) => {
+    // A real click where the player's dot is drawn: whatever is on top there gets it
+    const marker = page.locator(`${SELECTOR_PLAYER_MARKER}[data-player="${name}"]`);
+    await expect(marker).toBeVisible();
+    await waitForAnimationFrames(page);
+    const box = await marker.boundingBox();
+    if (!box) { throw new Error(`${name} is not on the map`); }
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+});

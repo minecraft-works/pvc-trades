@@ -6,15 +6,15 @@
  * @module valuation/block-conversions
  */
 
-import * as v from 'valibot';
+import * as g from '../guards.js';
 
-const BlockConversionSchema = v.object({
-    base: v.string(),
-    multiplier: v.pipe(v.number(), v.gtValue(0)),
+const BlockConversionGuard = g.object({
+    base: g.string,
+    multiplier: g.positiveNumber,
     /** False when the block cannot be crafted back into its base (quartz); such blocks stay a separate item */
-    reversible: v.optional(v.boolean())
+    reversible: g.optional(g.boolean)
 });
 
-export const BlockConversionsSchema = v.record(v.string(), BlockConversionSchema);
+export const BlockConversionsGuard = g.record(BlockConversionGuard);
 
-export type BlockConversions = v.InferOutput<typeof BlockConversionsSchema>;
+export type BlockConversions = g.GuardOutput<typeof BlockConversionsGuard>;

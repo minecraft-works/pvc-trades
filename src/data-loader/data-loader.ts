@@ -1,21 +1,20 @@
 /**
- * Data loading, refresh, and trade state management.
+ * Data loading and trade state management. The refreshes that follow the
+ * initial load are loaded on demand (refresh-loader.ts, ADR-021).
  *
  * Uses a factory pattern: call {@link createDataLoaderHandler} with
  * dependencies from the host module (main.ts) to get a handler object.
  *
- * Owns the canonical trade list, mapping rules, prices (the valuation's price
- * tables), deviation lookup, and new-trade highlight set.  Other modules access these
+ * Owns the canonical trade list, prices (the valuation's price tables),
+ * deviation lookup, and new-trade highlight set.  Other modules access these
  * through the handler getters.
  *
  * @module data/data-loader
  */
 
 import { html } from 'lit-html';
-import * as v from 'valibot';
 
-import { DATA_REFRESH } from '../constants/thresholds.js';
-import { createVisibilityPoller, type VisibilityPoller } from '../polling/visibility-poller.js';
+import * as g from '../guards.js';
 import { replaceContent } from '../rendering/render.js';
 import type { DeviationResult } from '../search/deviation.js';
 import { createDeviationLookup } from '../search/index.js';
@@ -26,14 +25,15 @@ import { trendStore } from '../stores/trend-store.js';
 import { rememberTradeKeys } from '../trade-key.js';
 import type { Trade } from '../types.js';
 import type { PriceTables } from '../valuation/valuation-model.js';
-import { formatDataTime, type FreshnessState, freshnessText } from './data-source.js';
-import { type MappingRule, MappingRuleSchema } from './mapping-rules.js';
+import { showFreshness } from './freshness-view.js';
+import { loadAndStart } from './load-and-start.js';
+import { type MappingRule, MappingRuleGuard } from './mapping-rules.js';
 import { createNewTradeKeys, type NewTradeKeys } from './new-trade-keys.js';
-import { fetchInitialShopData, fetchShopPayload, type InitialShopData, reuseInFlight } from './shop-fetch.js';
-import { createShopProcessor } from './shop-processor.js';
+import type { DataRefresh, InitialLoad, RefreshContext } from './refresh-loader.js';
+import { fetchInitialShopData } from './shop-fetch.js';
+import { createShopProcessor, type ShopProcessor } from './shop-processor.js';
 import type { ProcessedShopData } from './shop-worker-protocol.js';
-import { createStartupTracker, type DataSource } from './startup-tracker.js';
-
+import { createStartupTracker } from './startup-tracker.js';
 // ============================================================================
 // Dependency & Handler interfaces
 // ============================================================================
@@ -91,211 +91,141 @@ export interface DataLoaderHandler {
 // ============================================================================
 
 /**
+ * The trades shown and what is looked up from them
+ * @returns Their getters, and `apply()` to use newly processed data
+ */
+function createTradeState() {
+    let allTrades: readonly Trade[] = [];
+    const tradesByKey = new Map<string, Trade>();
+    let prices: PriceTables | undefined;
+    let getDeviation = createDeviationLookup(undefined);
+    return {
+        /**
+         * Use newly processed shop data: its trades, prices and the deviations the pipeline already calculated
+         * @param data - Output of the shop data pipeline
+         * @returns The keys of the trades that were not shown before
+         */
+        apply: (data: ProcessedShopData): readonly string[] => {
+            const appeared = data.keys.filter(key => !tradesByKey.has(key));
+            allTrades = data.trades;
+            rememberTradeKeys(data.trades, data.keys);
+            tradesByKey.clear();
+            for (const [index, key] of data.keys.entries()) {
+                const trade = data.trades[index];
+                if (trade) { tradesByKey.set(key, trade); }
+            }
+            prices = data.prices;
+            trendStore.setMarket(data.prices.pairPrices);
+            getDeviation = createDeviationLookup(data);
+            return appeared;
+        },
+        getAllTrades: (): readonly Trade[] => allTrades,
+        getTradeByKey: (key: string) => tradesByKey.get(key),
+        getDeviation: () => getDeviation,
+        getPriceTables: () => prices,
+    };
+}
+
+/**
+ * Replace the results with a load error and a retry button
+ * @param results - The results grid
+ * @param retry - Loads again, network first: the service worker's stored copy may be what failed
+ */
+function showLoadError(results: Readonly<HTMLElement>, retry: () => void): void {
+    const retryLoad = (): void => {
+        replaceContent(results, html`<div class="no-results" role="row"><p role="gridcell">Loading…</p></div>`);
+        retry();
+    };
+    // A message inside the trade grid is a row with one cell
+    replaceContent(results, html`
+        <div class="no-results" role="row"><div role="gridcell"><div role="alert">
+            <h2>Couldn't load shop data</h2>
+            <p>Check your connection and try again.</p>
+            <button type="button" class="retry-load-btn" @click=${retryLoad}>Retry</button>
+        </div></div></div>
+    `);
+}
+
+/**
+ * Fetch everything the first render needs. Only the shop data waits for
+ * the config (it has the data URL); the other files load alongside it.
+ * @param cache - Cache mode of the shop data request (see {@link fetchInitialShopData})
+ * @param processPayload - Processes the shop data
+ * @returns Shop data and mapping rules (see {@link InitialLoad})
+ */
+async function fetchInitialData(cache: RequestCache, processPayload: ShopProcessor): Promise<InitialLoad> {
+    const rulesRequest = fetch('trade_conversions.json').then(async (response): Promise<MappingRule[]> => {
+        const rules = g.validate(g.array(MappingRuleGuard), response.ok ? await response.json() : undefined);
+        if (!rules) { throw new Error('Invalid mapping rules format'); }
+        return rules;
+    });
+    // The pipeline is given the core blocks and block conversions from their stores: processing waits
+    // for them, or the prices and deals would depend on which file arrived first
+    const inputsLoaded = Promise.all([rulesRequest, blockConversionsStore.load(), coreBlocksStore.load()]);
+    const process = async (payload: string): Promise<ProcessedShopData | undefined> => {
+        await inputsLoaded;
+        const processed = await processPayload(payload, await rulesRequest);
+        return processed.kind === 'processed' ? processed.data : undefined;
+    };
+    const dataRequest = configStore.load().then(() => fetchInitialShopData({
+        url: getConfig().dataUrl,
+        fetch: (input, init) => fetch(input, init),
+        cache,
+        process,
+    }));
+    const [shops, rules] = await Promise.all([dataRequest, rulesRequest, inputsLoaded]);
+    if (!shops) {
+        throw new Error('Failed to load shop data');
+    }
+    return { ...shops, rules };
+}
+
+/**
+ * The refresh code, loaded on demand (ADR-021)
+ * @param context - What the refresh works with
+ * @returns Loads it once and gives the refresh; a failed load is tried again at the next call. The first
+ *   call with the initial load starts the refresh, once, as soon as a load succeeds (also a later one)
+ */
+function lazyRefresh(context: RefreshContext): (start?: readonly [InitialLoad, Readonly<Date>]) => Promise<DataRefresh> {
+    return loadAndStart(
+        async () => {
+            const { createDataRefresh } = await import('./refresh-loader.js');
+            return createDataRefresh(context);
+        },
+        (refresh, [initial, updated]) => { refresh.start(initial, updated); },
+    );
+}
+
+/**
  * Create a data-loader handler with injected dependencies.
  *
- * Manages trade data, prices, deviation calculator, and refresh
- * interval as internal closure state.
+ * Manages trade data, prices and the deviation calculator as internal closure
+ * state; the refreshes load on demand, started alongside the initial load.
  * @param deps - Dependencies injected from the host module
  * @returns Handler object with trade access and lifecycle methods
  */
 export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler {
-    let allTrades: readonly Trade[] = [];
-    const tradesByKey = new Map<string, Trade>();
-    let mappingRules: MappingRule[] = [];
-    let prices: PriceTables | undefined;
-    let getDeviation = createDeviationLookup(undefined);
+    const { apply, ...trades } = createTradeState();
     const newTrades = createNewTradeKeys();
-    /** Whether the trades shown are current data, so trades a refresh adds are new (not just newer than a stored copy) */
-    let currentShown = false;
-    let refreshPoller: VisibilityPoller | undefined;
-    let lastUpdated: Readonly<Date> | undefined;
-    /** Raw body of the last processed shop data, to skip refreshes that bring no changes */
-    let lastPayload: string | undefined;
-    /** Cache validator (ETag or Last-Modified) of the last processed shop data */
-    let lastValidator: string | undefined;
     /** Parses, processes and prices the shop data off the main thread (ADR-032) */
     const processPayload = createShopProcessor();
     /** Tells what the start of the visit waits for: current data (see {@link createStartupTracker}) */
     const startup = createStartupTracker();
+    const loadRefresh = lazyRefresh({ processPayload, apply, newTrades, startup, search: () => { deps.search(); } });
 
     /**
-     * Use newly processed shop data: its trades, prices and the deviations
-     * the pipeline already calculated
-     * @param data - Output of the shop data pipeline
-     */
-    function applyData(data: ProcessedShopData): void {
-        allTrades = data.trades;
-        rememberTradeKeys(data.trades, data.keys);
-        tradesByKey.clear();
-        for (const [index, key] of data.keys.entries()) {
-            const trade = data.trades[index];
-            if (trade) { tradesByKey.set(key, trade); }
-        }
-        prices = data.prices;
-        trendStore.setMarket(data.prices.pairPrices);
-        getDeviation = createDeviationLookup(data);
-    }
-
-    /**
-     * Show when the shop data was last updated, whether the latest refresh
-     * failed, or that the service worker's stored copy is shown while offline
-     * @param state - Fresh, refresh failed (older data shown), or offline
-     */
-    function showFreshness(state: FreshnessState): void {
-        const element = document.querySelector('#data-freshness');
-        if (!element || !lastUpdated) { return; }
-        element.textContent = freshnessText(state, formatDataTime(lastUpdated, Date.now()));
-        element.classList.toggle('stale', state === 'stale');
-        element.classList.toggle('offline', state === 'offline');
-    }
-
-    /**
-     * Note the time of data that a refresh loaded and show it: now for fresh
-     * data; for the service worker's stored copy (the network failed) the time it was stored
-     * @param storedAt - When the stored copy was stored, undefined for fresh data
-     */
-    function markLoaded(storedAt: Readonly<Date> | undefined): void {
-        lastUpdated = storedAt ?? new Date();
-        showFreshness(storedAt ? 'offline' : 'fresh');
-    }
-
-    /**
-     * Download the shop data and use it when it changed
-     * @param signal - Aborts the download and processing
-     * @returns Where the data now shown came from, and whether it changed
-     */
-    async function fetchAndApply(signal: Readonly<AbortSignal>): Promise<{ source: DataSource; changed: boolean }> {
-        const failed = { source: 'failed', changed: false } as const;
-        try {
-            const result = await fetchShopPayload({
-                url: getConfig().dataUrl,
-                fetch: (input, init) => fetch(input, init),
-                signal,
-                lastValidator,
-                lastPayload,
-            });
-
-            if (result.kind === 'failed') {
-                console.warn('Failed to refresh shop data:', result.status);
-                showFreshness('stale');
-                return failed;
-            }
-            const source = result.storedAt ? 'stored' : 'fresh';
-            if (result.kind === 'unchanged') {
-                lastValidator = result.validator;
-                currentShown ||= source === 'fresh';
-                markLoaded(result.storedAt);
-                return { source, changed: false };
-            }
-
-            const processed = await processPayload(result.payload, mappingRules, signal);
-            if (processed.kind === 'invalid') {
-                console.warn('Invalid shop data format');
-                showFreshness('stale');
-                return failed;
-            }
-
-            lastPayload = result.payload;
-            lastValidator = result.validator;
-
-            // Track existing trade keys before using the new data
-            const existingTradeKeys = new Set(tradesByKey.keys());
-
-            applyData(processed.data);
-
-            // Trades that appeared since the last refresh are new, unless what was shown was an old stored copy
-            if (currentShown) { newTrades.addAppeared(processed.data.keys.filter(key => !existingTradeKeys.has(key)), Date.now()); }
-            currentShown = source === 'fresh';
-            markLoaded(result.storedAt);
-            return { source, changed: true };
-        } catch (error) {
-            console.warn('Error refreshing shop data:', error);
-            showFreshness('stale');
-            return failed;
-        }
-    }
-
-    /**
-     * Refresh shop data from remote API; trades it adds are marked new, and
-     * those that appeared in this visit more than a day ago are new no longer.
-     * @param signal - Aborts the refresh (the poller's, or a timeout when called directly)
+     * Refresh shop data (see `DataRefresh.refresh`); when the refresh code can't load, the refresh failed
+     * @param signal - Aborts the refresh
      * @returns Number of trades shown as new
      */
-    async function refreshOnce(signal: AbortSignal = AbortSignal.timeout(DATA_REFRESH.FETCH_TIMEOUT_MS)): Promise<number> {
-        const { source, changed } = await fetchAndApply(signal);
-        startup.advance(source, false);
-        // Every refresh (also an unchanged one) drops the expired; the results then render again
-        const expired = newTrades.expire(Date.now());
-        if (changed || expired) { deps.search(); }
-        return source === 'failed' ? 0 : newTrades.get().size;
-    }
-
-    /** Overlapping calls (poller, tests) share one refresh, so an older response never lands last */
-    const refreshShopData = reuseInFlight(refreshOnce);
-
-    /** Replace the results with a load error and a retry button */
-    function showLoadError(): void {
-        const results = deps.getElement('results');
-        const retryLoad = (): void => {
-            replaceContent(results, html`<div class="no-results" role="row"><p role="gridcell">Loading…</p></div>`);
-            // Network first: the service worker's stored copy may be what failed
-            void loadShops('no-cache');
-        };
-        // A message inside the trade grid is a row with one cell
-        replaceContent(results, html`
-            <div class="no-results" role="row"><div role="gridcell"><div role="alert">
-                <h2>Couldn't load shop data</h2>
-                <p>Check your connection and try again.</p>
-                <button type="button" class="retry-load-btn" @click=${retryLoad}>Retry</button>
-            </div></div></div>
-        `);
-    }
-
-    /**
-     * Fetch everything the first render needs. Only the shop data waits for
-     * the config (it has the data URL); the other files load alongside it.
-     * @param cache - Cache mode of the shop data request (see {@link fetchInitialShopData})
-     * @returns Shop data (see {@link InitialShopData}) and mapping rules
-     */
-    async function fetchInitialData(cache: RequestCache): Promise<InitialShopData<ProcessedShopData> & { rules: MappingRule[] }> {
-        const rulesRequest = fetch('trade_conversions.json').then(async (response): Promise<MappingRule[]> => {
-            const parsed = v.safeParse(v.array(MappingRuleSchema), response.ok ? await response.json() : undefined);
-            if (!parsed.success) { throw new Error('Invalid mapping rules format'); }
-            return parsed.output;
-        });
-        // The pipeline is given the core blocks and block conversions from their stores: processing waits
-        // for them, or the prices and deals would depend on which file arrived first
-        const inputsLoaded = Promise.all([rulesRequest, blockConversionsStore.load(), coreBlocksStore.load()]);
-        const process = async (payload: string): Promise<ProcessedShopData | undefined> => {
-            await inputsLoaded;
-            const processed = await processPayload(payload, await rulesRequest);
-            return processed.kind === 'processed' ? processed.data : undefined;
-        };
-        const dataRequest = configStore.load().then(() => fetchInitialShopData({
-            url: getConfig().dataUrl,
-            fetch: (input, init) => fetch(input, init),
-            cache,
-            process,
-        }));
-        const [shops, rules] = await Promise.all([dataRequest, rulesRequest, inputsLoaded]);
-        if (!shops) {
-            throw new Error('Failed to load shop data');
-        }
-        return { ...shops, rules };
-    }
-
-    /** Refresh in the background while the page is visible, without overlapping refreshes */
-    function startRefreshing(): void {
-        const intervalMs = getConfig().dataRefreshMs;
-        refreshPoller?.stop();
-        refreshPoller = undefined;
-        if (intervalMs > 0) {
-            refreshPoller = createVisibilityPoller({
-                intervalMs,
-                timeoutMs: DATA_REFRESH.FETCH_TIMEOUT_MS,
-                run: async (signal) => { await refreshShopData(signal); },
-            });
-            refreshPoller.start();
+    async function refreshShopData(signal?: Readonly<AbortSignal>): Promise<number> {
+        try {
+            const refresh = await loadRefresh();
+            return await refresh.refresh(signal);
+        } catch (error) {
+            console.warn('Error refreshing shop data:', error);
+            startup.advance('failed', false);
+            return 0;
         }
     }
 
@@ -304,50 +234,45 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
      * @param cache - Cache mode of the shop data request: `default` takes the service worker's stored copy at once
      */
     async function loadShops(cache: RequestCache = 'default'): Promise<void> {
+        // Loads alongside the data, so the refreshes can start right after the first render
+        loadRefresh().catch(() => { /* Tried again below */ });
         try {
-            const initial = await fetchInitialData(cache);
-            lastPayload = initial.payload;
-            lastValidator = initial.validator;
-            mappingRules = initial.rules;
-            applyData(initial.data);
-            currentShown = !initial.storedAt;
-
+            const initial = await fetchInitialData(cache, processPayload);
+            apply(initial.data);
             deps.renderHeader();
-
             // A stored copy is only shown until the refresh below brings current data
             startup.advance(initial.storedAt ? 'stored' : 'fresh', true);
-
             deps.search(); // Show all trades on load
-
             // The service worker's stored copy shows at once; a refresh then fetches the current data
-            lastUpdated = initial.storedAt ?? new Date();
-            showFreshness('fresh');
-
-            startRefreshing();
-            if (initial.storedAt) { void refreshShopData(); }
-            // Back online: refresh at once rather than at the next interval
+            const updated = initial.storedAt ?? new Date();
+            showFreshness('fresh', updated);
+            // Starts the refreshes; if their code fails to load, the next refresh (back online, a test) starts them
+            loadRefresh([initial, updated])
+                .catch(async () => {
+                    // No refresh code: a stored copy's refresh fails, so what waits for current data goes on
+                    if (initial.storedAt) { await refreshShopData(); }
+                });
+            // Back online: refresh at once rather than at the next interval (and load the refresh if it failed to)
             globalThis.addEventListener('online', () => { void refreshShopData(); });
-
             // Expose refreshShopData for E2E tests (dev server and `--mode e2e` builds, not production)
             if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
                 globalThis.refreshShopData = refreshShopData;
             }
         } catch (error) {
             console.error('Failed to load shop data:', error);
-            showLoadError();
+            showLoadError(deps.getElement('results'), () => { void loadShops('no-cache'); });
         }
     }
 
     return {
+        ...trades,
         loadShops,
         refreshShopData,
         newTrades,
-        getAllTrades: (): readonly Trade[] => allTrades,
-        getTradeByKey: (key) => tradesByKey.get(key),
-        getDeviation: () => getDeviation,
-        getPriceTables: () => prices,
         whenFresh: () => startup.whenFresh(),
         // Before the first load there is no poller yet; the alerts set this again on every check, also after that load
-        setHiddenRefreshMs: (ms) => { refreshPoller?.setHiddenIntervalMs(ms); },
+        setHiddenRefreshMs: (ms) => {
+            loadRefresh().then((refresh) => { refresh.setHiddenRefreshMs(ms); }).catch(() => { /* Not loaded: no poller to set */ });
+        },
     };
 }
