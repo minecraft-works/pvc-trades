@@ -6,6 +6,7 @@
  * @module search/shop-summary
  */
 
+import { getWorldId } from '../map/worlds.js';
 import type { Trade } from '../types.js';
 import { matchesShopFilter, type ShopFilter } from './shop-filter.js';
 
@@ -65,4 +66,24 @@ export function summarizeOwner(trades: readonly Trade[], owner: string): ShopSum
         shopOwner: owned[0]?.shopOwner ?? owner,
         tradeCount: owned.filter(trade => trade.stock > 0).length,
     };
+}
+
+/**
+ * The trades of the shop at a block, as the game mod names a shop place
+ * (look in docs/sync-protocol.md): the same block, in the same world
+ * whatever its name ("World" or "overworld")
+ * @param trades - All trades
+ * @param place - The shop's block and world
+ * @param place.x - Block x
+ * @param place.y - Block y
+ * @param place.z - Block z
+ * @param place.world - World
+ * @returns Its trades, in feed order; empty when no shop is there
+ */
+export function findTradesAt(trades: readonly Trade[], place: Readonly<{ x: number; y: number; z: number; world: string }>): readonly Trade[] {
+    const world = getWorldId(place.world);
+    return trades.filter(trade => Math.trunc(trade.x) === Math.trunc(place.x)
+        && Math.trunc(trade.y) === Math.trunc(place.y)
+        && Math.trunc(trade.z) === Math.trunc(place.z)
+        && getWorldId(trade.world) === world);
 }

@@ -180,6 +180,12 @@
     font-weight: 600;
 }
 
+/* Where the position comes from: the game mod or the map server */
+.nav-info-source {
+    color: var(--color-text-muted);
+    font-size: 0.7rem;
+}
+
 .nav-dialog-distance.hidden {
     display: none;
 }

@@ -313,7 +313,9 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   player feed, smooths the position with a spring-damper
   (`stores/player-position-service.ts`, ADR-011), marks the next stop done
   once the player has stood within `ARRIVAL_DISTANCE` (4) blocks of it for
-  `ARRIVAL_DWELL_MS` (5 s; `contracts/route.ts`, ADR-050), and
+  `ARRIVAL_DWELL_MS` (5 s; `contracts/route.ts`, ADR-050; a stop unticked
+  while the player stands at it stays open until they leave it once:
+  `navigation/nav-arrival.ts`), and
   recalculates the route every 10 blocks walked. `navigationStore` holds the
   plain and persisted navigation settings (player name, mode, view world) and
   `routeProgressStore` the progress along the route (stops collected, current
@@ -390,8 +392,14 @@ shares one upstream request per second per isolate, asks Cloudflare to share
 it within a data centre, and its JSON list is cached at the edge for a second;
 streams are never cached (ADR-040). Positions the game mod reports through
 device sync (`map/player-presence.ts`, ADR-045) go over the map server's for
-5 s: a reported position is delivered at once, and a player the map server
-hides is added, so live navigation and Nearby follow the mod's exact position.
+15 s, or until the mod says the player is gone: a reported position is
+delivered at once, marked as the game's (`player.game`: how the player
+travels, their speed, the shop they look at), and a player the map server
+hides is added, so live navigation and Nearby follow the mod's exact
+position and say so ("Position from the game", "Steve (in game)"). The
+navigation map then shows how the player travels and rings the shop they
+look at (`navigation/nav-game-extras.ts`, loaded the first time the game says
+either).
 
 ## New trades
 
@@ -735,6 +743,7 @@ everything else loads on demand (ADR-021):
 |-------|--------|
 | `leaflet-src` | Idle after the first load, or when a map opens |
 | `maps-lazy` (shop map dialog and results map, live navigation with the route timeline) | Prefetched after the first load; a map, navigation or the Route tab |
+| `nav-game-extras` (the game mod's travel icon on the player marker and the ring on the shop the player looks at, with its trades) | While navigating, the first time the game mod says how the player travels or what they look at |
 | `biome-rules` | Idle after the first load, a field menu or a biome in the URL |
 | `autocomplete` (the field menus themselves: combobox, open list, keys, picks, backdrop) | Starts loading as the search fields are set up; until then the keys act as for a closed menu and the latest opening runs when it arrives |
 | `field-menu` (the field menus' rows: categories, filters, biomes, shops and owners, price change submenu) | Starts loading as the search fields are set up, beside the first data load |

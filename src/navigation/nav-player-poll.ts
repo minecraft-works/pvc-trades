@@ -39,6 +39,7 @@ export interface NavPlayerPollDeps {
         checkAutoAdvance: () => void;
         recalculateRouteFromPlayer: () => void;
         updatePlayerToNextLine: () => void;
+        updateGameExtras: () => void;
     };
     playerPositionService: {
         pushSample: (name: string, sample: { x: number; y: number; z: number; yaw?: number | undefined; timestamp: number }) => void;
@@ -191,6 +192,7 @@ export function createNavPlayerPoll(state: NavState, deps: NavPlayerPollDeps): N
     function handleFoundPlayer(player: Player, previousPosition: NavPlayerPosition | undefined): void {
         const position = toNavPosition(player);
         setPosition(deps, position);
+        state.game = player.game;
 
         const previousWorld = previousPosition?.world;
         const crossedPortal = previousWorld !== undefined && previousWorld !== position.world;
@@ -199,6 +201,7 @@ export function createNavPlayerPoll(state: NavState, deps: NavPlayerPollDeps): N
             // The map of the new world is drawn: the arrival there starts with this position, not the next one
             updates.updateLiveDistance();
             updates.checkAutoAdvance();
+            updates.updateGameExtras();
             return;
         }
 
@@ -206,6 +209,7 @@ export function createNavPlayerPoll(state: NavState, deps: NavPlayerPollDeps): N
         updates.updatePlayerMarker();
         updates.updateLiveDistance();
         updates.checkAutoAdvance();
+        updates.updateGameExtras();
         deps.updateNearbyShopTooltip();
 
         const currentPos = navigationStore.playerPosition;

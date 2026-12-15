@@ -10,7 +10,7 @@
 import { ARRIVAL_DISTANCE, ARRIVAL_DWELL_MS } from '../contracts/route.js';
 import { formatQuantity, getResultTitle } from '../formatting.js';
 import { getWorldId } from '../map/worlds.js';
-import { calculateRouteDistance } from './route-distance.js';
+import { calculateRouteDistance, toOverworldEquivalent } from './route-distance.js';
 import type { RouteStop } from './route-stop.js';
 
 /** Height-based zoom configuration for navigation map */
@@ -227,4 +227,77 @@ export function trackArrival(
     if (!stop || stop.distance >= ARRIVAL_DISTANCE || stop.height >= ARRIVAL_DISTANCE) { return { arrival: undefined, reached: false }; }
     const arrival = previous?.key === stop.key ? previous : { key: stop.key, since: now };
     return { arrival, reached: now - arrival.since >= ARRIVAL_DWELL_MS };
+}
+
+/** A stop's key and how far the player is from it, horizontally and vertically (Infinity in another world) */
+export interface StopDistance {
+    readonly key: string;
+    readonly distance: number;
+    readonly height: number;
+}
+
+/**
+ * Whether the player stands in a stop's arrival area
+ * @param stop - How far they are from it
+ * @returns True within {@link ARRIVAL_DISTANCE} horizontally and vertically
+ */
+function isAtStop(stop: Readonly<StopDistance>): boolean {
+    return stop.distance < ARRIVAL_DISTANCE && stop.height < ARRIVAL_DISTANCE;
+}
+
+/**
+ * The stops unticked by hand that stay open while the player stands at them
+ * (ADR-050): a stop unticked while the player is in its arrival area is not
+ * reached again by standing there until they have been outside it once
+ * @param held - Stops held so far
+ * @param options - What changed
+ * @param options.unticked - Keys of the stops just unticked (on any device)
+ * @param options.distanceTo - How far the player is from a stop now; undefined when it isn't on the route
+ * @returns The stops held from now on: a held stop the player is outside of (or that left the route) is let go
+ *
+ * @example
+ * holdUntickedStops(new Set(), { unticked: ['a'], distanceTo: () => ({ key: 'a', distance: 3, height: 0 }) }) // Set { 'a' }
+ * holdUntickedStops(new Set(['a']), { unticked: [], distanceTo: () => ({ key: 'a', distance: 5, height: 0 }) }) // Set {}
+ */
+export function holdUntickedStops(
+    held: ReadonlySet<string>,
+    options: { readonly unticked: readonly string[]; readonly distanceTo: (key: string) => StopDistance | undefined },
+): ReadonlySet<string> {
+    const candidates = new Set([...held, ...options.unticked]);
+    const kept = [...candidates].filter((key) => {
+        const stop = options.distanceTo(key);
+        return stop !== undefined && isAtStop(stop);
+    });
+    return kept.length === held.size && kept.every(key => held.has(key)) ? held : new Set(kept);
+}
+
+/** At this speed (blocks a second) and faster the time to the next stop is shown */
+const MIN_SPEED_FOR_TIME = 2;
+
+/** Seconds in a minute */
+const MINUTE_SECONDS = 60;
+
+/** Seconds are rounded to this many */
+const TIME_STEP_SECONDS = 5;
+
+/**
+ * How long to the next stop at the speed the game reports
+ * @param distance - Overworld blocks to the stop (Nether ones count ×8, ADR-008)
+ * @param speed - Blocks a second in the player's own world (in the Nether, Nether blocks); undefined when the game doesn't say
+ * @param world - The player's world
+ * @returns "about 20 s" (to 5 s, at least 5) or "about 3 min"; empty below 2 blocks a second
+ *
+ * @example
+ * describeTimeToStop(600, 30, 'overworld')    // 'about 20 s'
+ * describeTimeToStop(4800, 30, 'the_nether')  // 'about 20 s': 30 Nether blocks are 240 overworld ones
+ * describeTimeToStop(5000, 30, 'overworld')   // 'about 3 min'
+ * describeTimeToStop(600, 1, 'overworld')     // ''
+ */
+export function describeTimeToStop(distance: number, speed: number | undefined, world: string): string {
+    if (speed === undefined || speed < MIN_SPEED_FOR_TIME || !Number.isFinite(distance)) { return ''; }
+    const seconds = distance / toOverworldEquivalent(speed, 0, world).x;
+    const rounded = Math.max(TIME_STEP_SECONDS, Math.round(seconds / TIME_STEP_SECONDS) * TIME_STEP_SECONDS);
+    // 58 s rounds to 60: that is a minute
+    if (rounded < MINUTE_SECONDS) { return `about ${String(rounded)} s`; }
+    return `about ${String(Math.round(seconds / MINUTE_SECONDS))} min`;
 }
