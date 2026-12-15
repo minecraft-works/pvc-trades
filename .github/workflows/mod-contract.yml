@@ -1,0 +1,139 @@
+name: Contract to the mod
+
+# The game mod (minecraft-works/pvc-trades-mod) keeps copies of the web contract in its test
+# resources, pinned by its contract.ref (ADR-051). When the contract changes on main, this copies
+# it there and opens one pull request on a fixed branch, or adds a commit to the open one; the
+# mod's CI then says what code needs porting (ADR-056). Needs the MOD_REPO_TOKEN secret (README);
+# without it the run only says so.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/sync-protocol/examples/**'
+      - 'docs/shop-deals/**'
+      - 'docs/map-art/**'
+      - 'docs/contracts/**'
+  workflow_dispatch:
+
+# GITHUB_TOKEN only reads this repository; the mod is written with MOD_REPO_TOKEN
+permissions:
+  contents: read
+
+# One run at a time, none cancelled half-way: the next one copies the newest contract anyway
+concurrency:
+  group: mod-contract
+  cancel-in-progress: false
+
+env:
+  MOD_REPOSITORY: minecraft-works/pvc-trades-mod
+  MOD_BASE: main
+  MOD_BRANCH: contract/sync
+
+jobs:
+  copy:
+    name: Copy the contract to the mod
+    # A run from another branch would offer the mod an unmerged contract
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Is MOD_REPO_TOKEN set?
+        id: token
+        env:
+          MOD_REPO_TOKEN: ${{ secrets.MOD_REPO_TOKEN }}
+        run: |
+          if [ -z "$MOD_REPO_TOKEN" ]; then
+            echo "::notice title=Contract to the mod::No MOD_REPO_TOKEN secret: copy the contract to the mod by hand (contract-change skill), or add the secret (README)."
+            echo "set=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "set=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        if: steps.token.outputs.set == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        if: steps.token.outputs.set == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+
+      # Before the mod's checkout: no install script runs while its token is around
+      - name: Install dependencies
+        if: steps.token.outputs.set == 'true'
+        run: npm ci
+
+      # Every branch (fetch-depth 0), to continue an open pull request's branch
+      - name: Checkout the mod
+        if: steps.token.outputs.set == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.MOD_REPOSITORY }}
+          ref: ${{ env.MOD_BASE }}
+          token: ${{ secrets.MOD_REPO_TOKEN }}
+          path: mod
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Find the open pull request
+        if: steps.token.outputs.set == 'true'
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.MOD_REPO_TOKEN }}
+        run: |
+          number=$(gh pr list --repo "$MOD_REPOSITORY" --base "$MOD_BASE" --head "$MOD_BRANCH" --state open \
+            --json number --jq '.[0].number // empty')
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      # An open pull request gets a commit on top (it may hold the port); otherwise the branch
+      # starts again from the base branch
+      - name: Copy the contract
+        if: steps.token.outputs.set == 'true'
+        id: copy
+        env:
+          OPEN_PR: ${{ steps.pr.outputs.number }}
+        run: |
+          if [ -n "$OPEN_PR" ]; then
+            git -C mod switch -C "$MOD_BRANCH" "origin/$MOD_BRANCH"
+          else
+            git -C mod switch -C "$MOD_BRANCH" "origin/$MOD_BASE"
+          fi
+          npx tsx scripts/copy-contract.ts copy --into mod --sha "$GITHUB_SHA" --message "$RUNNER_TEMP/commit-message.txt"
+
+      - name: Open or update the pull request
+        if: steps.token.outputs.set == 'true' && steps.copy.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.MOD_REPO_TOKEN }}
+          OPEN_PR: ${{ steps.pr.outputs.number }}
+        run: |
+          set -euo pipefail
+          # git authenticates through gh, which reads GH_TOKEN: the token is never written to disk
+          gh auth setup-git
+          git -C mod add -A src/test/resources contract.ref
+          git -C mod -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit --quiet --file "$RUNNER_TEMP/commit-message.txt"
+          if [ -n "$OPEN_PR" ]; then
+            git -C mod push origin "HEAD:refs/heads/$MOD_BRANCH"
+          else
+            # A branch left by a merged or closed pull request
+            git -C mod push --force origin "HEAD:refs/heads/$MOD_BRANCH"
+          fi
+          git -C mod diff --name-status "origin/$MOD_BASE...HEAD" -- src/test/resources contract.ref \
+            > "$RUNNER_TEMP/changes.txt"
+          npx tsx scripts/copy-contract.ts body --diff "$RUNNER_TEMP/changes.txt" --sha "$GITHUB_SHA" \
+            --out "$RUNNER_TEMP/body.md"
+          if [ -n "$OPEN_PR" ]; then
+            gh pr edit "$OPEN_PR" --repo "$MOD_REPOSITORY" --body-file "$RUNNER_TEMP/body.md"
+            url="https://github.com/$MOD_REPOSITORY/pull/$OPEN_PR"
+          else
+            url=$(gh pr create --repo "$MOD_REPOSITORY" --base "$MOD_BASE" --head "$MOD_BRANCH" \
+              --title 'chore(contract): copy the web contract' --body-file "$RUNNER_TEMP/body.md")
+          fi
+          echo "::notice title=Contract to the mod::$url"
+          echo "The mod's contract pull request: $url" >> "$GITHUB_STEP_SUMMARY"
