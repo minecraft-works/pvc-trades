@@ -42,8 +42,13 @@ const UNSAFE_KEYS: ReadonlySet<string> = new Set(['__proto__', 'prototype', 'con
  * const blocks = validate(g.array(g.string), await response.json()) ?? DEFAULT_BLOCKS;
  */
 export function validate<T>(guard: Guard<T>, input: unknown): T | undefined {
-    const output = guard(input);
-    return output === INVALID ? undefined : output;
+    try {
+        const output = guard(input);
+        return output === INVALID ? undefined : output;
+    } catch {
+        // A guard does not throw; should one ever, the data is as unusable as invalid data
+        return undefined;
+    }
 }
 
 function isValid<T>(value: T | typeof INVALID): value is T {
@@ -84,7 +89,24 @@ export function boolean(input: unknown): boolean | typeof INVALID {
  */
 export function url(input: unknown): string | typeof INVALID {
     const trimmed = typeof input === 'string' ? input.trim() : '';
-    return URL.canParse(trimmed) ? trimmed : INVALID;
+    return isAbsoluteUrl(trimmed) ? trimmed : INVALID;
+}
+
+/**
+ * Whether text is an absolute URL. `URL.canParse()` is newer than the
+ * browsers the app supports (Safari 17, Chrome 120), so without it the URL is
+ * parsed, as Valibot's `v.url()` does.
+ * @param text - Any text
+ * @returns True when `new URL(text)` succeeds
+ */
+function isAbsoluteUrl(text: string): boolean {
+    const api: { canParse?: (url: string) => boolean } = URL;
+    if (api.canParse) { return api.canParse(text); }
+    try {
+        return new URL(text).href !== '';
+    } catch {
+        return false;
+    }
 }
 
 /**
