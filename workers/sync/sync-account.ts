@@ -287,15 +287,20 @@ export class SyncAccount {
      * @param socket - The closing socket
      */
     #sayGone(socket: HibernatingSocket): void {
-        const { deviceId, presencePlayer, opened } = readAttachment(socket);
+        const { deviceId, presencePlayer, lastPresence, opened } = readAttachment(socket);
         if (deviceId === undefined || presencePlayer === undefined) { return; }
         try {
             socket.serializeAttachment({ deviceId, opened } satisfies Attachment);
         } catch {
             // Closed already: no later event reads it
         }
+        const others = this.#authenticatedSockets(socket);
+        // The device reconnected and its new socket reports since (or said gone itself): the old socket's close is late news
+        const newer = others.map(other => readAttachment(other)).some(other => other.deviceId === deviceId
+            && (other.presencePlayer !== undefined || (other.lastPresence ?? 0) > (lastPresence ?? 0)));
+        if (newer) { return; }
         const gone = goneMessage(deviceId, presencePlayer, Date.now());
-        for (const other of this.#authenticatedSockets(socket)) { send(other, gone); }
+        for (const other of others) { send(other, gone); }
     }
 
     /**
