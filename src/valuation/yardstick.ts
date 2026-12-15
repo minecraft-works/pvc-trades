@@ -9,10 +9,11 @@
  * @module valuation/yardstick
  */
 
-import { PRICE_GRAPH } from '../constants.js';
+import { PRICE_GRAPH } from '../constants/thresholds.js';
 import type { CurrencyGraph } from './currency-graph.js';
 import type { MarketReferences } from './price-graph.js';
 import { getRequiredShops } from './statistics.js';
+import type { ValuationSettings } from './valuation-settings.js';
 
 /** The item's cheapest market across tight currencies */
 export interface Yardstick {
@@ -60,12 +61,13 @@ export function getTightRates(currencies: CurrencyGraph): TightRates {
  * @param references - Reference price per market (price-graph.ts)
  * @param rates - Tight currencies and their emerald rates
  * @param currencies - All currency names of the graph, which are not goods
+ * @param settings - Valuation settings: the shops a trusted market needs
  * @returns Yardstick per item
  *
  * @example
- * buildYardsticks(references, rates, graph.currencies).get('golden carrot') // { currency: 'emerald', value: 0.49, trusted: true }
+ * buildYardsticks(references, rates, graph.currencies, settings).get('golden carrot') // { currency: 'emerald', value: 0.49, trusted: true }
  */
-export function buildYardsticks(references: MarketReferences, rates: TightRates, currencies: readonly string[]): Yardsticks {
+export function buildYardsticks(references: MarketReferences, rates: TightRates, currencies: readonly string[], settings: ValuationSettings): Yardsticks {
     const isCurrency = new Set(currencies.map(name => name.toLowerCase()));
     const yardsticks = new Map<string, Yardstick>();
     for (const [key, reference] of references) {
@@ -73,7 +75,7 @@ export function buildYardsticks(references: MarketReferences, rates: TightRates,
         const item = key.slice(0, separator);
         const currency = key.slice(separator + 1);
         const rate = rates.get(currency);
-        const trusted = reference.shops >= getRequiredShops(item);
+        const trusted = reference.shops >= getRequiredShops(item, settings);
         if (rate === undefined || isCurrency.has(item) || !(trusted || reference.informed)) { continue; }
         const value = reference.price * rate;
         const current = yardsticks.get(item);

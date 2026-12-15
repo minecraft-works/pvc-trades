@@ -9,7 +9,9 @@
 
 import * as v from 'valibot';
 
-import { type ClientMessage, ClientMessageSchema, type ServerMessage, splitToken, SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
+import { SYNC_LIMITS } from '../../src/contracts/limits.js';
+import { type ClientMessage, ClientMessageSchema, type ServerMessage } from '../../src/contracts/sync-messages.js';
+import { splitToken } from '../../src/contracts/sync-tokens.js';
 import type { AccountStore } from './account-store.js';
 
 /** What a socket remembers across messages (its hibernation attachment) */

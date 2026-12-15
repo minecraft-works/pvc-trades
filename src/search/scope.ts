@@ -10,13 +10,25 @@
  * @module search/scope
  */
 
-import { QUICK_SEARCH } from '../constants.js';
-import type { PriceChange, QuickFilters, ShopFilter, Trade } from '../types.js';
+import { QUICK_SEARCH } from '../constants/thresholds.js';
+import type { Trade } from '../types.js';
 import { type BiomeId, findBiome, paysWithBiome, receivesFromBiome } from './biomes.js';
 import { findLens, type Lens, type LensId, paysWithLens, receivesFromLens } from './lenses.js';
 import { type NearbyFilter, readNearbyValue, toNearbyValue } from './nearby.js';
-import { readPriceChangeValue,toPriceChangeValue } from './price-change.js';
-import { buildShopFilterHref, readShopFilter } from './shop-filter.js';
+import { type PriceChange, readPriceChangeValue, toPriceChangeValue } from './price-change.js';
+import { buildShopFilterHref, readShopFilter, type ShopFilter } from './shop-filter.js';
+
+/** Quick-bar toggles applied on top of the text search */
+export interface QuickFilters {
+    /** Only trades at least 75% below market */
+    readonly dealsOnly: boolean;
+    /** Only the cheapest offer for each item */
+    readonly bestPerItem: boolean;
+    /** Only trades that buy or sell a filled shulker box */
+    readonly shulkersOnly: boolean;
+    /** Only the new trades: those that appeared in the last 24 hours (ADR-034) */
+    readonly newOnly: boolean;
+}
 
 /** Search field a scope option belongs to: Buying (received) or Paying (cost) */
 export type SearchSide = 'buy' | 'pay';
@@ -104,16 +116,6 @@ const PRICE_CHANGE_PARAM = 'change';
 const NEARBY_PARAM = 'near';
 
 /**
- * The lens of one side of the scope.
- * @param scope - Search scope
- * @param side - Buying or Paying
- * @returns Lens ID, if any
- */
-export function getScopeLens(scope: SearchScope, side: SearchSide): LensId | undefined {
-    return side === 'buy' ? scope.buyLens : scope.payLens;
-}
-
-/**
  * The biome of one side of the scope.
  * @param scope - Search scope
  * @param side - Buying or Paying
@@ -121,15 +123,6 @@ export function getScopeLens(scope: SearchScope, side: SearchSide): LensId | und
  */
 export function getScopeBiome(scope: SearchScope, side: SearchSide): BiomeId | undefined {
     return side === 'buy' ? scope.buyBiome : scope.payBiome;
-}
-
-/**
- * The scope part that is one side's biome.
- * @param side - Buying or Paying
- * @returns Scope part to leave out when counting the biomes of that side
- */
-export function biomePart(side: SearchSide): ScopePart {
-    return side === 'buy' ? 'buyBiome' : 'payBiome';
 }
 
 /**
@@ -184,37 +177,8 @@ export function getItemScopeLabels(scope: SearchScope): readonly string[] {
  * @param ids - Lens IDs
  * @returns Lenses, in list order
  */
-function findLenses(ids: readonly string[]): readonly Lens[] {
+export function findLenses(ids: readonly string[]): readonly Lens[] {
     return ids.map(id => findLens(id)).filter(lens => lens !== undefined);
-}
-
-/**
- * The scope part a field's lens counts leave out: on Buying the lens and the
- * excluded lenses, as {@link createLensCountCheck} applies the exclusions per lens
- * @param side - Buying or Paying
- * @returns Scope part for `createSearchMatcher`
- */
-export function lensCountPart(side: SearchSide): ScopePart {
-    return side === 'buy' ? 'buyLenses' : 'pay';
-}
-
-/**
- * What a lens tile counts, with the search without {@link lensCountPart}: a
- * trade in the lens that the search keeps once the lens is picked. Picking a
- * Buying lens includes it again, so its own exclusion does not count; the
- * other excluded lenses do.
- * @param scope - Search scope
- * @param side - Buying or Paying
- * @returns Check for a trade and a lens
- *
- * @example
- * const isCounted = createLensCountCheck({ ...EMPTY_SCOPE, excludedLenses: ['food'] }, 'buy');
- * isCounted(beefForEmeralds, foodLens) // true: picking Food shows it
- */
-export function createLensCountCheck(scope: SearchScope, side: SearchSide): (trade: Trade, lens: Lens) => boolean {
-    if (side === 'pay') { return paysWithLens; }
-    const excluded = findLenses(scope.excludedLenses);
-    return (trade, lens) => receivesFromLens(trade, lens) && !excluded.some(other => other.id !== lens.id && receivesFromLens(trade, other));
 }
 
 /**

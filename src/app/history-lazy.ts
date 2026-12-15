@@ -9,4 +9,5 @@
 
 export { startNewTradeUpdates } from '../history/new-trades-client.js';
 export { startTrendUpdates } from '../history/trends-client.js';
+export { createMapArtPageLoader } from '../map-art/map-art-page-loader.js';
 export { startMapArtMarks } from '../map-art/map-art-rows.js';

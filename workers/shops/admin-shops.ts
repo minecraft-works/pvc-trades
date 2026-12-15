@@ -35,7 +35,7 @@ interface MemoryCache {
  * Owner given to admin shops. The mapper calls it `##ADMIN##`, which would be
  * shown as-is. The space makes it an invalid Minecraft username, so it can
  * never collide with a real player. Must match ADMIN_SHOP_OWNER in
- * src/constants.ts (the Worker is deployed separately and can't import it).
+ * src/constants/game.ts (the Worker is deployed separately and can't import it).
  */
 const ADMIN_SHOP_OWNER = 'Server Admins';
 

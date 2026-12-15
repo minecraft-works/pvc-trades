@@ -8,7 +8,7 @@
  * @module search/nearby
  */
 
-import { NEARBY } from '../constants.js';
+import { NEARBY } from '../constants/thresholds.js';
 import { getWorldId } from '../map/worlds.js';
 import { calculateRouteDistance } from '../routing/route-distance.js';
 

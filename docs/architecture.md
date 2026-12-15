@@ -25,7 +25,12 @@ day, 10 ms CPU per request), so none of them parses the shop data. The shops,
 players (JSON list) and history Workers are cached at Cloudflare's edge
 (Workers Caching, per `s-maxage`/`max-age`), so repeat requests cost no CPU or
 upstream request, though they still count as requests. Every Worker sends a
-sample of its invocations to Workers Logs (ADR-040).
+sample of its invocations to Workers Logs (ADR-040). They share their HTTP
+plumbing (`workers/shared/http.ts`: CORS, JSON errors, entity tags, capped
+body reads) and a method and path route table (`workers/shared/router.ts`,
+ADR-055). Usage: a daily GitHub Action reads the GraphQL Analytics API
+(`scripts/usage-report/`) and raises an issue near a Free plan limit
+(ADR-054).
 
 ## Composition
 
@@ -66,7 +71,10 @@ takes a pairing link out of it (Device sync).
    (`getTradeKey()`), builds the valuation and every trade's deviation. The
    settings the pipeline needs (config, core blocks, block conversions,
    mapping rules) are sent once, and again only when one of them is replaced
-   (`PipelineSettings`, `isSameSettings()`); the worker keeps them. Trades come
+   (`PipelineSettings`, `isSameSettings()`); the worker keeps them, and the
+   pipeline reads no store: the valuation takes `ValuationSettings`
+   (`valuation/valuation-settings.ts`), which the page builds from its stores
+   (`getValuationSettings()`, `stores/valuation-settings.ts`). Trades come
    back in messages of 1,000, each posted as it is made, then the price tables. Without a working worker
    (no `Worker`, blocked script, or no answer within
    `SHOP_WORKER.PROCESS_TIMEOUT_MS`, 15 s: the worker's own limit, apart from
@@ -161,7 +169,7 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   chosen from each field's menu (`quick-search/`: `menu-model.ts` is the pure
   model, `menu-listbox.ts`, `menu-list.ts`, `menu-view.ts` and `menu-keys.ts`
   the DOM, open list and keys, `menu-accept.ts` what a pick does,
-  `autocomplete.ts` the combobox, `field-menu.ts` the offers, built from
+  `autocomplete.ts` the combobox (its own chunk, behind `lazy-autocomplete.ts`), `field-menu.ts` the offers, built from
   sections: `filter-menu.ts`, `biome-menu.ts`, `shop-menu.ts`), shown as pills
   (`scope-pills.ts`) and held by `searchScopeStore`. Lenses and biomes match
   on item IDs (`search/lenses.ts`, `search/biomes.ts`; the biome item rules
@@ -213,6 +221,7 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   shops Worker's KV at most every 5 minutes, merged in by
   `workers/shops/reported-shops.ts`, ADR-048).
 - Sorting supports several columns at once (`search/sort-results.ts`, pure).
+  Search input is debounced to one search per animation frame.
 - Ctrl/Cmd+click, Shift+click (or Ctrl+Space, Shift+arrows, Ctrl+A on a
   focused row) select rows (`trade-selection`). Right-clicking or
   long-pressing a row opens the context menu (lazy view), which copies the
@@ -304,9 +313,11 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   player feed, smooths the position with a spring-damper
   (`stores/player-position-service.ts`, ADR-011), marks the next stop done
   once the player has stood within `ARRIVAL_DISTANCE` (4) blocks of it for
-  `ARRIVAL_DWELL_MS` (5 s; `routing/navigation-helpers.ts`, ADR-050), and
-  recalculates the route every 10 blocks walked. `navigationStore` holds only plain and persisted state (progress,
-  player name, mode, view world); the runtime state (map, layers, frame loop,
+  `ARRIVAL_DWELL_MS` (5 s; `contracts/route.ts`, ADR-050), and
+  recalculates the route every 10 blocks walked. `navigationStore` holds the
+  plain and persisted navigation settings (player name, mode, view world) and
+  `routeProgressStore` the progress along the route (stops collected, current
+  stop; synced between devices); the runtime state (map, layers, frame loop,
   feed subscription) is `navigation/nav-state.ts`. The nav map shows every
   stop of the viewed world, completed ones included (`currentWorldRoute`;
   `currentRoute` is the open stops), and is rebuilt whenever its world differs
@@ -320,7 +331,7 @@ both maps: one `maps-lazy` chunk (`app/maps-lazy.ts`), prefetched after the
 first load and otherwise loaded when a map opens, navigation starts or the
 cart's Route tab shows (`createShopMap()` in `app/dialogs-setup.ts`,
 `createNavigation()` in `app/navigation-setup.ts`). Two maps exist: the shop
-map dialog, which is the results map (`map/shop-map-dialog.ts` with `-tiles`,
+map dialog, which is the results map (`map/shop-map-dialog.ts` with `-session-view` (one map session: map, tiles, dots, players), `-tiles`,
 `-markers`, `-groups`, `-players`, `-info`), and the navigation map (`navigation/nav-map.ts` with
 `nav-map-tiles`, `nav-route-layers`, `nav-player-marker`). Both use
 `CRS.Simple` with coordinates relative to a centre tile (`lat = -z`,
@@ -416,7 +427,9 @@ worker post `open-search` to the page (ADR-030, ADR-035).
 The Flips dialog's Chains tab (ADR-047) finds sequences of up to 20 trades
 that turn a currency into more value, without asking where to start:
 `scanChains()` (`valuation/chain-scan.ts`, pure) runs `searchChains()`
-(`valuation/chains.ts`, a beam search that yields after each trade) from
+(`valuation/chains.ts`, a beam search that yields after each trade; the
+chain and its trade graph are `chain-model.ts`, the ranking
+`chain-ranking.ts`) from
 the currencies players hold (`valuation/chain-lookups.ts`: diamonds,
 emeralds, coins, bank notes, tickets, certificates, netherite) at budgets of
 1 to 64 diamonds' worth and ranks all chains by their profit. The scan is
@@ -451,7 +464,8 @@ posts `open-search` with a `?flips=1` URL, which opens the Flips dialog
 ## Price history
 
 - **Snapshot job** (`scripts/history-snapshot.ts`, `history-snapshot.yml`,
-  hourly): runs the app's valuation code in Node on the live feed, summarises
+  hourly): runs the app's valuation code in Node on the live feed, with
+  settings read from `public/` (`scripts/pipeline/pipeline-settings.ts`), summarises
   each (item, currency) pair (`valuation/market-summary.ts`) and writes only
   changed rows (`valuation/history-diff.ts`) to D1 over its HTTP API (batched
   statements, a timeout and retries with backoff for transient failures, and a
@@ -462,7 +476,9 @@ posts `open-search` with a `?flips=1` URL, which opens the Flips dialog
   and after it signs the new map art pictures for the Map Art page's Similar
   order (`scripts/history/map-signatures.ts`, ADR-049 ?14).
   Before the migrations ran it ends with a notice instead of failing.
-- **Worker** `workers/history`: read-only `GET /history?item=&currency=&days=`,
+- **Worker** `workers/history`: read-only `GET /history?item=&currency=&days=`
+  (`routes/history.ts`; the route table in `index.ts`, the daily run in
+  `retention.ts`),
   `GET /trends` (every pair that moved at least 3 % since the previous
   hourly snapshot, and over the last 24 hours and 7 days, `trends.ts`), `GET /new-trades` (trades that appeared
   in the 24 hours up to the latest snapshot, `new-trades.ts`), `GET /shop-deals` (every shop's tradable
@@ -513,13 +529,17 @@ the server sends it (inventory, item frames, trade windows), links each to a
 listed shop's `FILLED_MAP` or `BUNDLE` offer (by the shop deals' `type` and
 `name`) and, when the player asks, sends one with `POST /map-art` of the sync
 Worker. The Worker checks it is a picture (16,384 known colour indices,
-`map-art/map-colors.ts`) and writes it to the history database
+`contracts/map-colors.ts`) and writes it to the history database
 (`workers/sync/map-art-reports.ts`, migration 0006): published from the
 trusted accounts of `TRUSTED_SHOP_REPORTERS`, pending otherwise. The history
 Worker serves `GET /map-art` (the index by shop and item),
 `GET /map-art/<hash>` (a picture, immutable) and `GET /map-art/signatures`
 (the pictures' colour signatures, for the Similar order), and its daily retention drops
-what nobody reported for 180 days (`workers/history/map-art.ts`).
+what nobody reported for 180 days (`workers/history/retention.ts`). The index
+is stored on write (ADR-055, migration 0015): triggers mark it dirty, a GET
+rebuilds a dirty index at most every 5 minutes (`map-art-index.ts` builds
+it, `map-art-index-store.ts` stores it in parts under D1's 2 MB row limit)
+and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
 
 - **Rows:** after the first data load the `history-lazy` chunk loads the index
   once (`map-art/map-art-rows.ts`, `map-art-client.ts`) and replaces the rows'
@@ -533,8 +553,10 @@ what nobody reported for 180 days (`workers/history/map-art.ts`).
 - **Map Art page:** linking is optional, so every picture is in the index's
   `gallery` (migration 0007, `map_gallery`). The header's Map Art button,
   turned on by the `history-lazy` chunk, opens the Map Art page at `#map-art`
-  (`map-art/map-art-page.ts`, `map-art-cards.ts` and `map-art-viewer.ts`,
-  loaded on demand; Back, ✕ or Esc returns, and the address opens it
+  (`map-art/map-art-page.ts` wiring, its pure state in `map-art-page-state.ts`
+  and its frame in `map-art-page-view.ts`; `map-art-cards.ts` and `map-art-viewer.ts`,
+  loaded on demand: the rows open the page through an opener they are given,
+  `map-art-page-loader.ts`; Back, ✕ or Esc returns, and the address opens it
   directly): a section over the trades, which stay as they were underneath
   (inert). The pictures as photos in justified rows, newest first, no text,
   a faint cart on those in stock; a click opens one full screen (the
@@ -555,7 +577,8 @@ what nobody reported for 180 days (`workers/history/map-art.ts`).
   (`POST /map-art/seen`, migration 0009 `map_place`,
   `workers/sync/map-art-places.ts`): up to 10 per picture, newest first.
   A trusted account's paired browser can arrange maps by hand (Arrange on
-  the page: pick pictures, drag their maps into a grid, `map-art-arrange*.ts`,
+  the page: pick pictures, drag their maps into a grid, `map-art-arrange*.ts`
+  (its templates in `map-art-arrange-view.ts`),
   `#map-art-arrange-dialog`), fix a larger picture's layout, or remove it,
   through the sync Worker (`POST /map-art/piece`, `DELETE /map-art/piece/<key>`).
 
@@ -597,14 +620,41 @@ stores ─onChange─► sync-stores (adapters) ─► sync-client ─► sync-e
   and reconnects with backoff; 4001/4003 (token refused, device removed) turn
   sync off with a toast.
 
-The Worker routes by account id to one SQLite-backed Durable Object per account
-(`workers/sync/sync-account.ts`: `account-store.ts` holds entries, revisions,
-tombstones and devices; `session.ts` handles a socket's messages) and to one
-`PairingDirectory`. Sockets use the Hibernation API. A daily alarm prunes
+The Worker (`workers/sync`: `index.ts` with the route table, origins and CORS;
+`routes/{pairing,devices,shops,map-art,ws}.ts` and `routes/callers.ts`
+(tokens, rate limits per account and per network: an IPv4 address or an IPv6
+/64, `client-network.ts`; wrong pairing codes from everyone together are
+capped at 1,000 per 5 minutes, ADR-045 section 7)) routes by account id to one SQLite-backed Durable
+Object per account (`workers/sync/sync-account.ts`; its data is in
+`account-store.ts` (the applied `ops` ids, revision and last use, and the
+transaction), `account-entries.ts` (entries and tombstones) and
+`account-devices.ts` (devices with the hashes of their secrets); `session.ts`
+handles a socket's messages), to one `PairingDirectory`, and to `ShopReports`, which
+keeps who reported each shop and publishes only those of trusted accounts
+(ADR-048). Sockets use the Hibernation API. A daily alarm prunes
 tombstones older than 30 days and deletes accounts unused for a year. Tests run
 the real Worker on Node's SQLite (`tests/helpers/sync-worker-stub.ts`); the E2E
 scenarios (`features/device-sync.feature`) run it as a fake server shared by two
 browser contexts and a scripted mod (`tests/helpers/sync-server-mock.ts`).
+
+## Contracts
+
+What another program relies on (ADR-051) lives in `src/contracts/`: the sync
+messages and values, device and token bodies, limits (`SYNC_LIMITS`,
+`RATE_LIMITS`, `MAP_ART_PACING`), the route's arrival constants, reported
+shops, map art reports, piece keys and the index schema, the game's map
+palette (`map-colors.ts`) and the shop deals. They import only Valibot and
+each other, so the Workers bundle them without the page's code (they also
+deploy when `src/contracts/**` changes). `npm run contracts:generate`
+(`scripts/generate-contract-schemas.ts`, `scripts/contracts/`) writes
+`docs/contracts/`: a JSON Schema per contract, `constants.json` and the
+route, cart order and static route vectors, computed again by the website's
+code. A test fails when they are stale (`scripts/contracts/contract-files.test.ts`),
+and the examples in `docs/sync-protocol/examples/`, `docs/shop-deals/` and
+`docs/map-art/` are checked against their schemas
+(`src/contracts/contract-examples.test.ts`).
+The game mod copies these files and checks its copies against the commit in
+its `contract.ref`.
 
 ## Progressive Web App
 
@@ -650,7 +700,8 @@ empty state):
 |-----|---------|
 | `shop-trades-cart` | Cart items, quantities and each item's place in the route order (`step`, ADR-047) |
 | `shop-trades-favorites` | Watchlist: per item its alert flag (loaded entry by entry; unknown keys kept, such as the thresholds and target prices of ADR-030) |
-| `shop-trades-nav-progress` | Completed route stops |
+| `shop-trades-nav-progress` | Completed route stops (`routeProgressStore`, synced) |
+| `shop-trades-route-plan` | The route's mode (dynamic or static) and a static route's order (ADR-050, synced) |
 | `shop-trades-nav-player`, `-nav-tab`, `-nav-mode` | Player name (also "me" of Nearby), cart dialog tab, follow/manual mode |
 | `shop-trades-my-last-position` | Where that player was last seen, for Nearby while they are offline |
 | `shop-trades-nav-view-world`, `-nav-view-world-mode` | World the nav map shows, and whether it was chosen manually |
@@ -685,6 +736,7 @@ everything else loads on demand (ADR-021):
 | `leaflet-src` | Idle after the first load, or when a map opens |
 | `maps-lazy` (shop map dialog and results map, live navigation with the route timeline) | Prefetched after the first load; a map, navigation or the Route tab |
 | `biome-rules` | Idle after the first load, a field menu or a biome in the URL |
+| `autocomplete` (the field menus themselves: combobox, open list, keys, picks, backdrop) | Starts loading as the search fields are set up; until then the keys act as for a closed menu and the latest opening runs when it arrives |
 | `field-menu` (the field menus' rows: categories, filters, biomes, shops and owners, price change submenu) | Starts loading as the search fields are set up, beside the first data load |
 | `menu-list` (renders the field menus and the watchlist's suggestions) | Starts loading as a search field is set up; until then a list stays closed and opens when it arrives |
 | `scope-pills` | Starts loading with the field menus; drawn once a scope narrows the results (also from the URL) |
@@ -721,8 +773,9 @@ everything else loads on demand (ADR-021):
 ## Build and deploy
 
 - `vite build` → `dist/`: the initial chunk, the lazy chunks above, one CSS
-  file, `sw.js`. `size-limit` guards the initial chunk (42.5 kB brotli) and
-  `sw.js` (3 kB).
+  file, `sw.js`. `size-limit` guards the initial chunk (40.2 kB brotli),
+  `sw.js` (2.7 kB) and each lazy chunk or worker over ~2 kB (~5 % above its
+  size).
 - CI (`.github/workflows/ci.yml`) runs static checks, unit tests with
   coverage, E2E in shards against a `--mode e2e` preview build
   (`E2E_PREVIEW=1`) plus the PWA tests, and build + size + Lighthouse, which
@@ -737,6 +790,6 @@ everything else loads on demand (ADR-021):
   global wrangler that wrangler-action picks up; the history Worker also
   applies its D1 migrations; the sync Worker's Durable Object classes are
   created by its `[[migrations]]` on deploy, and it also deploys when
-  `src/sync/sync-protocol.ts`, which it bundles, changes); `history-snapshot.yml` runs the hourly snapshot job (GitHub's
+  `src/contracts/**`, which it bundles, changes); `history-snapshot.yml` runs the hourly snapshot job (GitHub's
   schedule, backed by the history Worker's Cron, ADR-029). Both are
   skipped without the Cloudflare secrets (README, Operations).

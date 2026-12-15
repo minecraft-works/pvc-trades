@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { createTrade } from '../test-fixtures.js';
 import { getTradeKey } from '../trade-key.js';
-import type { CartItem } from '../types.js';
+import type { CartItem } from './cart-item.js';
 import { type CartSnapshot, describeRemoval, getRemovedLines, restoreLines, restoreProgress } from './cart-restore.js';
 
 const elytra = createTrade(1, 32, 'Elytra', 5);

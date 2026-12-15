@@ -11,7 +11,7 @@
 import { html, nothing, render, type TemplateResult } from 'lit-html';
 
 import { currencyDisplayName } from '../formatting.js';
-import { coreBlocksStore } from '../stores/core-blocks-store.js';
+import { getValuationSettings } from '../stores/valuation-settings.js';
 import { type CurrencyGraph, getCoreCurrencies } from '../valuation/currency-graph.js';
 import {
     calculateEquivalents, describeAnswer, describeEquivalent, type Equivalent, formatEquivalent,
@@ -139,7 +139,12 @@ function rowTemplate(context: PanelContext, row: Equivalent, question: RateQuest
  * @param graph - Currency graph with at least one currency
  */
 export function renderRatesPanel(panel: HTMLElement, graph: CurrencyGraph): void {
-    const lists = { currencies: listRateCurrencies(graph, coreBlocksStore.get()), core: getCoreCurrencies() };
+    const settings = getValuationSettings();
+    const lists = {
+        currencies: listRateCurrencies(graph, settings.coreBlocks, settings.blockConversions),
+        core: getCoreCurrencies(settings),
+        blockConversions: settings.blockConversions,
+    };
     let question: RateQuestion = { source: pickSource(lists.currencies, lastQuestion?.source), amount: lastQuestion?.amount ?? 1, side: lastQuestion?.side ?? 'buy' };
     let timer: ReturnType<typeof setTimeout> | undefined;
 

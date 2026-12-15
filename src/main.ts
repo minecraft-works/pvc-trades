@@ -43,7 +43,7 @@ import { setupTelemetry } from './app/telemetry-setup.js';
 import { createTradeDetailsLoader } from './app/trade-details-loader.js';
 import { setupTradeRows } from './app/trade-rows.js';
 import { refreshCartButtonStates, updateCartBadge } from './cart/index.js';
-import { QUICK_SEARCH } from './constants.js';
+import { QUICK_SEARCH } from './constants/thresholds.js';
 import { createDataLoaderHandler } from './data-loader/index.js';
 import { debugNavigation } from './debug.js';
 import { prefetchLeaflet } from './map/leaflet.js';
@@ -52,6 +52,7 @@ import { showToast } from './rendering/toast.js';
 import { loadTradeContextMenu } from './rendering/trade-context-menu.js';
 import { cartStore, navigationStore } from './stores/index.js';
 import { removeObsoleteStorage } from './stores/obsolete-storage.js';
+import { routeProgressStore } from './stores/route-progress-store.js';
 
 // Collect errors from the very start; reporting starts after the first data load
 const telemetry = setupTelemetry();
@@ -82,7 +83,7 @@ function prefetchAfterLoad(app: App): void {
     } else {
         setTimeout(loadBiomes, QUICK_SEARCH.BIOME_PREFETCH_TIMEOUT_MS);
     }
-    void app.exchangeRates.load();
+    app.exchangeRates.load().catch(() => { /* retried, and reported, when Flips or the rates open */ });
     // A failed prefetch is retried, and reported, when the details are opened
     app.tradeDetails.load().catch(() => { /* see above */ });
     app.favoritesUI.loadDialog().catch(() => { /* retried when the watchlist opens */ });
@@ -144,7 +145,7 @@ document.addEventListener('DOMContentLoaded', () => {
     cartStore.onChange(updateCartBadge);
     cartStore.onChange(refreshCartButtonStates);
     cartStore.load();
-    navigationStore.loadProgress();
+    routeProgressStore.loadProgress();
     navigationStore.loadMode();
     navigationStore.loadView();
 

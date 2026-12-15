@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest';
 
+import { MAP_PICTURE_BYTES, MAP_SIZE } from '../contracts/map-colors.js';
 import { similarGroups } from './map-art-grouping.js';
 import type { GalleryPicture, MapArtPiece } from './map-art-index.js';
 import { computeMapSignature, type MapSignature } from './map-art-signature.js';
 import { photoColors, similarPath } from './map-art-similarity.js';
-import { MAP_PICTURE_BYTES, MAP_SIZE } from './map-colors.js';
 
 const RED = 4 * 4 + 2;
 const DARK_RED = 4 * 4 + 1;

@@ -1,26 +1,31 @@
 /**
- * Small HTTP helpers of the sync Worker and its Durable Objects.
+ * The sync Worker's own HTTP helpers, on top of workers/shared/http.ts
+ * (ADR-055): every answer is `Cache-Control: no-store` (answers belong to
+ * one device), bodies are JSON read with a size cap, tokens come in
+ * `Authorization: Bearer`, and requests to the Durable Objects get an
+ * internal URL. Errors are workers/shared's `error()`.
  *
  * @module workers/sync/http
  */
 
-import { SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
+import { SYNC_LIMITS } from '../../src/contracts/limits.js';
+import { json, readBody } from '../shared/http.js';
 
 /** Nothing the sync Worker answers may be cached: answers belong to one device */
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
 /**
- * A JSON answer
+ * A JSON answer that no cache keeps
  * @param status - HTTP status
  * @param body - Body, serialised as JSON
  * @returns Response
  */
 export function jsonResponse(status: number, body: unknown): Response {
-    return Response.json(body, { status, headers: NO_STORE });
+    return json(body, { status, headers: NO_STORE });
 }
 
 /**
- * An answer without a body
+ * An answer without a body that no cache keeps
  * @param status - HTTP status
  * @returns Response
  */
@@ -29,39 +34,16 @@ export function emptyResponse(status: number): Response {
 }
 
 /**
- * An error answer: `{ "error": code }`
- * @param status - HTTP status
- * @param code - What went wrong
- * @returns Response
- */
-export function errorResponse(status: number, code: string): Response {
-    return jsonResponse(status, { error: code });
-}
-
-/**
  * Read a JSON body, giving up as soon as it is larger than the limit (Content-Length can be missing or wrong)
  * @param request - Request
- * @param maxBytes - Largest body
- * @returns The parsed body, or undefined when it is too large or not JSON
+ * @param maxBytes - Largest body; the message limit by default
+ * @returns The parsed body, or undefined when it is missing, too large or not JSON
  */
 export async function readJson(request: Request, maxBytes: number = SYNC_LIMITS.MAX_MESSAGE_BYTES): Promise<{ readonly value: unknown } | undefined> {
-    const reader = request.body?.getReader();
-    if (!reader) { return undefined; }
-    const decoder = new TextDecoder();
-    let size = 0;
-    let text = '';
-    for (;;) {
-        const { done, value } = await reader.read();
-        if (done) { break; }
-        size += value.byteLength;
-        if (size > maxBytes) {
-            await reader.cancel();
-            return undefined;
-        }
-        text += decoder.decode(value, { stream: true });
-    }
+    const body = await readBody(request, maxBytes);
+    if (!body.ok) { return undefined; }
     try {
-        return { value: JSON.parse(text + decoder.decode()) as unknown };
+        return { value: JSON.parse(body.text) as unknown };
     } catch {
         return undefined;
     }

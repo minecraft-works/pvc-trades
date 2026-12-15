@@ -44,10 +44,10 @@ the account:
 - **Worker** `workers/history` (`pvc-history`): read-only API plus an hourly
   Cron (daily retention, and the snapshot trigger below). It never parses
   shop data, so it stays far below 10 ms.
-- The valuation code runs in Node because `src/valuation/` imports the three
-  config stores directly (not the stores barrel) and those stores have a
-  public `set()` for data read from disk. A dependency-cruiser rule
-  (`valuation-no-ui-stores`) keeps it that way.
+- The valuation runs in Node because it reads no store: the job passes
+  `ValuationSettings` read from `public/` (`scripts/pipeline/pipeline-settings.ts`);
+  the dependency-cruiser rules `pure-no-stores` and `scripts-no-stores` keep
+  it so.
 
 ### 2. What is recorded
 
@@ -115,7 +115,7 @@ that retention seeks to delete the trades gone for a month.
 
 ### 4. Versioning
 
-`HISTORY_MODEL_VERSION` (`src/constants.ts`, a copy in the Worker) is stored
+`HISTORY_MODEL_VERSION` (`src/constants/history-snapshot.ts`, a copy in the Worker) is stored
 with every snapshot. When the base units or the valuation change, bump it
 (ADR-018; it was bumped together with the browser snapshot key until that
 went away, ADR-034): the next run writes every pair

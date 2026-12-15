@@ -11,20 +11,17 @@
 
 import { html, render, type TemplateResult } from 'lit-html';
 
-import { CSS_CLASSES } from '../constants.js';
+import { CSS_CLASSES } from '../constants/selectors.js';
+import type { PriceWindow } from '../history/price-trend.js';
 import { mapArtMarks } from '../map-art/map-art-marks.js';
-import type { DeviationResult } from '../search/index.js';
+import type { DeviationResult } from '../search/deviation.js';
+import type { EmptyResultsHint } from '../search/empty-results-hints.js';
 import { distanceFrom, type DistanceOrigin, SPAWN_ORIGIN } from '../search/nearby.js';
+import type { SortColumn, SortDirection } from '../search/sort-results.js';
+import type { FilterResult } from '../search/trade-filter.js';
 import { cartStore } from '../stores/index.js';
 import { getTradeKey } from '../trade-key.js';
-import type {
-    EmptyResultsHint,
-    FilterResult,
-    PriceWindow,
-    SortColumn,
-    SortDirection,
-    Trade,
-} from '../types.js';
+import type { Trade } from '../types.js';
 import { createAddToCartHandler, createRemoveFromCartHandler, flashRowButton } from './cart-button.js';
 import { getElement } from './dom.js';
 import { replaceContent } from './render.js';
@@ -32,8 +29,8 @@ import { createTableHeader } from './table-header.js';
 import { buildTradeRowTemplate } from './trade-cells.js';
 import { createTradeContextMenu, type TradeContextMenu } from './trade-context-menu.js';
 import type { ItemSearch } from './trade-context-menu-view.js';
+import { createResultsSelection, setRowSelected } from './trade-renderer-selection.js';
 import { getDealDisplay, getFavoriteInfo, getRowTrend } from './trade-row-status.js';
-import { TradeSelection } from './trade-selection.js';
 import { createVirtualList, type VirtualList } from './virtual-list.js';
 
 /**
@@ -91,16 +88,6 @@ export interface TradeRendererHandler {
 }
 
 /**
- * Show whether a trade row is selected
- * @param row - Trade row element
- * @param selected - Whether the row is part of the selection
- */
-function setRowSelected(row: HTMLElement, selected: boolean): void {
-    row.classList.toggle('selected', selected);
-    row.setAttribute('aria-selected', String(selected));
-}
-
-/**
  * The "no trades found" message
  * @param emptyHint - Why nothing was found and how to widen the search, if known
  * @returns The message row
@@ -112,6 +99,92 @@ function noResultsTemplate(emptyHint: EmptyResultsHint | undefined): TemplateRes
         ? html`<p class="no-results-hint">${emptyHint.message}${button}</p>`
         : html`<p>Try a different search term</p>`;
     return html`<div class="no-results" role="row"><div role="gridcell"><h2>No trades found</h2>${hint}</div></div>`;
+}
+
+/** What the rows of one rendering of the results share */
+interface RowView {
+    readonly wantRegex: RegExp | undefined;
+    readonly giveRegex: RegExp | undefined;
+    /** Where the rows measure their distance from */
+    readonly distanceOrigin: DistanceOrigin;
+}
+
+/**
+ * The star's click: watch the item, or stop watching it. The search
+ * re-renders the row: the new star takes over the focus and shows the click.
+ * @param event - The click
+ * @param tradeKey - The row's trade
+ * @param toggle - Toggles the item on the watchlist
+ */
+function onStarClick(event: Event, tradeKey: string, toggle: () => void): void {
+    event.stopPropagation();
+    const hadFocus = event.currentTarget === document.activeElement;
+    toggle();
+    const newStar = getElement('results').querySelector<HTMLElement>(`[data-trade-key="${CSS.escape(tradeKey)}"] .favorite-star`);
+    if (hadFocus) { newStar?.focus(); }
+    if (newStar) { flashRowButton(newStar); }
+}
+
+/**
+ * Create a trade row DOM element for a single result
+ * @param result - Filter result to render as a row element
+ * @param deps - The host's lookups, asked again for every row (rows are drawn as they scroll into view)
+ * @param view - What the rows of this rendering share
+ * @param isSelected - Whether a trade is selected
+ * @param bindMenu - Gives the row its context menu
+ * @returns Configured DOM element for the trade row
+ */
+function createTradeRowElement(
+    result: FilterResult,
+    deps: TradeRendererDeps,
+    view: RowView,
+    isSelected: (tradeKey: string) => boolean,
+    bindMenu: (row: HTMLElement, result: FilterResult) => void,
+): HTMLElement {
+    const { trade: t } = result;
+
+    const row = document.createElement('div');
+    row.className = CSS_CLASSES.TRADE_ROW;
+    row.setAttribute('role', 'row');
+    // Focusable so the row's "open map" action works from the keyboard
+    row.tabIndex = 0;
+    row.dataset['x'] = String(t.x);
+    row.dataset['y'] = String(t.y);
+    row.dataset['z'] = String(t.z);
+    row.dataset['world'] = t.world;
+    bindMenu(row, result);
+
+    const tradeKey = getTradeKey(t);
+    row.dataset['tradeKey'] = tradeKey;
+
+    const favorite = getFavoriteInfo(t);
+    if (favorite.isFavorite) { row.classList.add('favorite'); }
+    if (deps.getNewTradeKeys().has(tradeKey)) {
+        row.classList.add('new-item');
+        row.dataset['new'] = 'true';
+    }
+    if (t.chestFull === true) { row.classList.add('chest-full'); }
+    setRowSelected(row, isSelected(tradeKey));
+
+    // A new element per row: rendered once, never diffed
+    render(buildTradeRowTemplate(result, {
+        tradeKey,
+        wantRegex: view.wantRegex,
+        giveRegex: view.giveRegex,
+        deal: getDealDisplay(t, deps.getDeviation()(t)),
+        trend: getRowTrend(t, deps.getTrendWindow()),
+        hasMapArt: mapArtMarks.has(t),
+        isFavorite: favorite.isFavorite,
+        starClass: favorite.starClass,
+        inCartClass: cartStore.has(t) ? ' in-cart' : '',
+        cartQuantity: cartStore.find(t)?.quantity ?? 0,
+        distance: distanceFrom(view.distanceOrigin, t),
+        onStarClick: (event: Event): void => { onStarClick(event, tradeKey, () => { deps.toggleFavorite(t.resultName); }); },
+        onCartClick: createAddToCartHandler(t),
+        onCartContextMenu: createRemoveFromCartHandler(t),
+    }), row);
+
+    return row;
 }
 
 /**
@@ -126,14 +199,10 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
     // Internal filter and rendering state
     let filterCartOnly = false;
     let virtualList: VirtualList<FilterResult> | undefined;
-    let currentWantRegex: RegExp | undefined;
-    let currentGiveRegex: RegExp | undefined;
     let contextMenu: TradeContextMenu | undefined;
-    const selection = new TradeSelection();
+    const selection = createResultsSelection();
     let currentResults: readonly FilterResult[] = [];
-    let keyedResults: readonly { key: string; result: FilterResult }[] | undefined;
-    /** Where the rows of the current results measure their distance from */
-    let distanceOrigin: DistanceOrigin = SPAWN_ORIGIN;
+    let view: RowView = { wantRegex: undefined, giveRegex: undefined, distanceOrigin: SPAWN_ORIGIN };
 
     const header = createTableHeader({
         getActiveSorts: deps.getActiveSorts,
@@ -145,128 +214,21 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
         },
     });
 
-    /**
-     * Results with their trade keys, computed on first use after each render
-     * @returns Every result in display order
-     */
-    function getKeyedResults(): readonly { key: string; result: FilterResult }[] {
-        keyedResults ??= currentResults.map(result => ({ key: getTradeKey(result.trade), result }));
-        return keyedResults;
-    }
-
-    function getSelectedResults(): FilterResult[] {
-        return getKeyedResults().filter(({ key }) => selection.has(key)).map(({ result }) => result);
-    }
-
-    function syncSelection(): void {
-        for (const row of document.querySelectorAll<HTMLElement>(`#results .${CSS_CLASSES.TRADE_ROW}`)) {
-            setRowSelected(row, selection.has(row.dataset['tradeKey'] ?? ''));
-        }
-    }
-
-    function selectRow(row: HTMLElement, mode: 'toggle' | 'range', from?: HTMLElement): void {
-        const key = row.dataset['tradeKey'];
-        if (!key) { return; }
-        if (mode === 'toggle') {
-            selection.toggle(key);
-        } else {
-            selection.selectRange(getKeyedResults().map(entry => entry.key), key, from?.dataset['tradeKey']);
-        }
-        syncSelection();
-    }
-
-    function selectAll(): void {
-        selection.selectAll(getKeyedResults().map(entry => entry.key));
-        syncSelection();
-    }
-
-    function clearSelection(): boolean {
-        const hadSelection = selection.size > 0;
-        selection.clear();
-        if (hadSelection) { syncSelection(); }
-        return hadSelection;
-    }
-
-    function getContextMenu(): TradeContextMenu {
+    function bindMenu(row: HTMLElement, result: FilterResult): void {
         contextMenu ??= createTradeContextMenu({
-            getTargets: result => selection.has(getTradeKey(result.trade)) ? getSelectedResults() : [result],
+            getTargets: target => selection.has(getTradeKey(target.trade)) ? selection.getSelected() : [target],
             itemSearch: deps.itemSearch,
         });
-        return contextMenu;
-    }
-
-    /**
-     * Create a trade row DOM element for a single result
-     * @param result - Filter result to render as a row element
-     * @returns Configured DOM element for the trade row
-     */
-    function createTradeRowElement(result: FilterResult): HTMLElement {
-        const { trade: t } = result;
-
-        const row = document.createElement('div');
-        row.className = CSS_CLASSES.TRADE_ROW;
-        row.setAttribute('role', 'row');
-        // Focusable so the row's "open map" action works from the keyboard
-        row.tabIndex = 0;
-        row.dataset['x'] = String(t.x);
-        row.dataset['y'] = String(t.y);
-        row.dataset['z'] = String(t.z);
-        row.dataset['world'] = t.world;
-        getContextMenu().bind(row, result);
-
-        const tradeKey = getTradeKey(t);
-        row.dataset['tradeKey'] = tradeKey;
-
-        const favorite = getFavoriteInfo(t);
-        if (favorite.isFavorite) { row.classList.add('favorite'); }
-        if (deps.getNewTradeKeys().has(tradeKey)) {
-            row.classList.add('new-item');
-            row.dataset['new'] = 'true';
-        }
-        if (t.chestFull === true) { row.classList.add('chest-full'); }
-        setRowSelected(row, selection.has(tradeKey));
-
-        // A new element per row: rendered once, never diffed
-        render(buildTradeRowTemplate(result, {
-            tradeKey,
-            wantRegex: currentWantRegex,
-            giveRegex: currentGiveRegex,
-            deal: getDealDisplay(t, deps.getDeviation()(t)),
-            trend: getRowTrend(t, deps.getTrendWindow()),
-            hasMapArt: mapArtMarks.has(t),
-            isFavorite: favorite.isFavorite,
-            starClass: favorite.starClass,
-            inCartClass: cartStore.has(t) ? ' in-cart' : '',
-            cartQuantity: cartStore.find(t)?.quantity ?? 0,
-            distance: distanceFrom(distanceOrigin, t),
-            onStarClick: (event: Event): void => {
-                event.stopPropagation();
-                const hadFocus = event.currentTarget === document.activeElement;
-                deps.toggleFavorite(t.resultName);
-                // The search re-rendered the row: the new star takes over the focus and shows the click
-                const newStar = getElement('results').querySelector<HTMLElement>(`[data-trade-key="${CSS.escape(tradeKey)}"] .favorite-star`);
-                if (hadFocus) { newStar?.focus(); }
-                if (newStar) { flashRowButton(newStar); }
-            },
-            onCartClick: createAddToCartHandler(t),
-            onCartContextMenu: createRemoveFromCartHandler(t),
-        }), row);
-
-        return row;
+        contextMenu.bind(row, result);
     }
 
     function renderResults(results: readonly FilterResult[], wantRegex: RegExp | undefined, giveRegex: RegExp | undefined, emptyHint?: EmptyResultsHint): void {
         const container = getElement('results');
 
-        // Update global regex state for the row renderer
-        currentWantRegex = wantRegex;
-        currentGiveRegex = giveRegex;
         currentResults = results;
-        keyedResults = undefined;
-        distanceOrigin = deps.getDistanceOrigin();
+        view = { wantRegex, giveRegex, distanceOrigin: deps.getDistanceOrigin() };
         header.setDistanceTitle(deps.describeDistanceOrigin());
-        // Rows that dropped out of the results can't be copied from view
-        if (selection.size > 0) { selection.retain(new Set(getKeyedResults().map(entry => entry.key))); }
+        selection.setResults(results);
 
         const status = document.querySelector('#results-status');
         if (status) {
@@ -284,16 +246,16 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
         if (!virtualList) {
             // Drop a "no results" or load-error message before the list takes over
             container.replaceChildren();
-            virtualList = createVirtualList(container, createTradeRowElement);
+            virtualList = createVirtualList(container, result => createTradeRowElement(result, deps, view, selection.has, bindMenu));
         }
         virtualList.setItems(results);
     }
 
     return {
-        selectRow,
-        selectAll,
-        clearSelection,
         renderResults,
+        selectRow: selection.selectRow,
+        selectAll: selection.selectAll,
+        clearSelection: selection.clearSelection,
         renderHeader: header.render,
         updateSortArrows: header.updateSortArrows,
         isFilterCartOnly: () => filterCartOnly,

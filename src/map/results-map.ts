@@ -8,11 +8,13 @@
 
 import type * as L from 'leaflet';
 
-import { RESULTS_MAP, WORLDS } from '../constants.js';
+import { WORLDS } from '../constants/game.js';
+import { RESULTS_MAP } from '../constants/thresholds.js';
 import { toViewCoords } from '../routing/route-optimizer.js';
+import type { DeviationResult } from '../search/deviation.js';
 import type { DistanceOrigin } from '../search/nearby.js';
 import { getTileCoords } from '../tile-coords.js';
-import type { DeviationResult, Trade } from '../types.js';
+import type { Trade } from '../types.js';
 import { leaflet } from './leaflet.js';
 import { calculateFitZoom, toLeafletCoordsRelative } from './map-math.js';
 import type { ResultShop } from './result-shops.js';

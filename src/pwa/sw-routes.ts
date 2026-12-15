@@ -10,7 +10,7 @@
  * @module pwa/sw-routes
  */
 
-import { SERVICE_WORKER } from '../constants.js';
+import { SERVICE_WORKER } from '../constants/pwa.js';
 
 /** How the service worker handles a request, see {@link classifyRequest} */
 export type RequestRoute = 'navigation' | 'shell' | 'shops' | 'passthrough';

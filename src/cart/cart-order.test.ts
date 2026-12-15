@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import type { CartItem } from '../types.js';
+import type { CartItem } from './cart-item.js';
 import { orderCartItems } from './cart-order.js';
 
 function makeItem(x: number): CartItem {

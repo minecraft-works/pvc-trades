@@ -8,7 +8,7 @@
  * @module stores/hidden-shops-store
  */
 
-import { STORAGE_KEYS } from '../constants.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
 import { createHiddenShopMatcher, type HiddenShop, hiddenShopKey, parseHiddenShop } from '../search/hidden-shops.js';
 import type { Trade } from '../types.js';
 

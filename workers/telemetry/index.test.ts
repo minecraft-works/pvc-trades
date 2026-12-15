@@ -32,6 +32,15 @@ function post(body: string, headers: Record<string, string> = APP_HEADERS, path 
     return new Request(`${WORKER_URL}${path}`, { method: 'POST', body, headers });
 }
 
+/**
+ * A response's headers
+ * @param response - Response
+ * @returns Its headers by lowercase name
+ */
+function headersOf(response: Response): Record<string, string> {
+    return Object.fromEntries(response.headers);
+}
+
 describe('telemetry worker: accepted reports', () => {
     beforeEach(() => {
         resetFallbackLimit();
@@ -218,6 +227,35 @@ describe('telemetry worker: preflight and routing', () => {
 
         expect(response.status).toBe(405);
         expect(response.headers.get('Allow')).toBe('POST, OPTIONS');
+    });
+
+    test('pins every header of each kind of answer', async () => {
+        const { env, limit } = makeEnv();
+        const cors = {
+            'vary': 'Origin', 'cache-control': 'no-store', 'access-control-allow-origin': APP_ORIGIN,
+            'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'Content-Type', 'access-control-max-age': '86400',
+        };
+        const big = report([VITAL], { padding: 'x'.repeat(17 * 1024) });
+
+        expect(headersOf(await worker.fetch(post(report([VITAL])), env))).toEqual(cors);
+        expect(headersOf(await worker.fetch(new Request(`${WORKER_URL}/collect`, { method: 'OPTIONS', headers: APP_HEADERS }), env))).toEqual(cors);
+        expect(headersOf(await worker.fetch(post('hello'), env))).toEqual(cors);
+        expect(headersOf(await worker.fetch(post(big), env))).toEqual(cors);
+        expect(headersOf(await worker.fetch(post(report([VITAL]), {}), env))).toEqual({ 'vary': 'Origin', 'cache-control': 'no-store' });
+        expect(headersOf(await worker.fetch(new Request(`${WORKER_URL}/collect`, { headers: APP_HEADERS }), env))).toEqual({ vary: 'Origin', allow: 'POST, OPTIONS' });
+        expect(headersOf(await worker.fetch(post(report([VITAL]), APP_HEADERS, '/'), env))).toEqual({});
+        limit.mockResolvedValue({ success: false });
+        expect(headersOf(await worker.fetch(post(report([VITAL])), env))).toEqual(cors);
+    });
+
+    test('checks a declared size before the rate limiter', async () => {
+        const { env, limit } = makeEnv();
+        const big = report([VITAL], { padding: 'x'.repeat(17 * 1024) });
+
+        const declared = await worker.fetch(post(big, { ...APP_HEADERS, 'Content-Length': String(big.length) }), env);
+
+        expect(declared.status).toBe(413);
+        expect(limit).not.toHaveBeenCalled();
     });
 });
 

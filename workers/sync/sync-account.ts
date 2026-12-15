@@ -9,10 +9,13 @@
 
 import * as v from 'valibot';
 
-import { DeviceRegistrationSchema, isAccountId, type ServerMessage, splitToken } from '../../src/sync/sync-protocol.js';
+import { DeviceRegistrationSchema } from '../../src/contracts/sync-devices.js';
+import type { ServerMessage } from '../../src/contracts/sync-messages.js';
+import { isAccountId, splitToken } from '../../src/contracts/sync-tokens.js';
+import { error } from '../shared/http.js';
 import { AccountStore } from './account-store.js';
 import { DEVICE_ID_BYTES, randomBase64Url, SECRET_BYTES, sha256Hex } from './crypto.js';
-import { emptyResponse, errorResponse, jsonResponse, readJson } from './http.js';
+import { emptyResponse, jsonResponse, readJson } from './http.js';
 import { createWebSocketPair, type DurableObjectState, type HibernatingSocket, setAutoResponse } from './runtime.js';
 import { CLOSE_CODES, handleMessage, type SocketState } from './session.js';
 
@@ -107,7 +110,7 @@ export class SyncAccount {
         if (request.method === 'POST' && pathname === '/register') { return this.#register(request); }
         if (request.method === 'GET' && pathname === '/ws') { return this.#upgrade(request); }
         const deviceId = await this.#authenticate(request);
-        if (deviceId === undefined) { return errorResponse(401, 'unauthorized'); }
+        if (deviceId === undefined) { return error(401, 'unauthorized'); }
         return this.#withDevice(request.method, pathname, deviceId);
     }
 
@@ -193,37 +196,37 @@ export class SyncAccount {
             return this.#removeDevice(decodeURIComponent(pathname.slice('/devices/'.length)));
         }
         if (method === 'DELETE' && pathname === '/account') { return this.#deleteAccount(); }
-        return errorResponse(404, 'not-found');
+        return error(404, 'not-found');
     }
 
     async #init(request: Request): Promise<Response> {
         const body = await readJson(request);
         const accountId: unknown = typeof body?.value === 'object' && body.value !== null ? Reflect.get(body.value, 'accountId') : undefined;
-        if (typeof accountId !== 'string' || !isAccountId(accountId)) { return errorResponse(400, 'invalid'); }
-        if (!this.#store.init(accountId)) { return errorResponse(409, 'exists'); }
+        if (typeof accountId !== 'string' || !isAccountId(accountId)) { return error(400, 'invalid'); }
+        if (!this.#store.init(accountId)) { return error(409, 'exists'); }
         await this.#ctx.storage.setAlarm(Date.now() + ALARM_INTERVAL_MS);
         return this.#newDevice(body?.value);
     }
 
     async #register(request: Request): Promise<Response> {
-        if (this.#store.accountId() === undefined) { return errorResponse(404, 'unknown-account'); }
+        if (this.#store.accountId() === undefined) { return error(404, 'unknown-account'); }
         const body = await readJson(request);
         return this.#newDevice(body?.value);
     }
 
     async #newDevice(body: unknown): Promise<Response> {
         const parsed = v.safeParse(DeviceRegistrationSchema, body);
-        if (!parsed.success) { return errorResponse(400, 'invalid'); }
+        if (!parsed.success) { return error(400, 'invalid'); }
         const id = randomBase64Url(DEVICE_ID_BYTES);
         const secret = randomBase64Url(SECRET_BYTES);
         const added = this.#store.addDevice({ id, hash: await sha256Hex(secret), name: parsed.output.name, kind: parsed.output.kind });
-        return added ? jsonResponse(201, { deviceId: id, secret }) : errorResponse(409, 'limit');
+        return added ? jsonResponse(201, { deviceId: id, secret }) : error(409, 'limit');
     }
 
     #upgrade(request: Request): Response {
-        if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') { return errorResponse(426, 'websocket-only'); }
+        if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') { return error(426, 'websocket-only'); }
         const pair = createWebSocketPair();
-        if (!pair) { return errorResponse(500, 'no-websockets'); }
+        if (!pair) { return error(500, 'no-websockets'); }
         if (this.#store.accountId() === undefined) {
             // Deleted (or never there): a failed handshake would only make the device retry
             pair.server.accept?.();
@@ -244,7 +247,7 @@ export class SyncAccount {
     }
 
     #removeDevice(id: string): Response {
-        if (!this.#store.removeDevice(id)) { return errorResponse(404, 'unknown-device'); }
+        if (!this.#store.removeDevice(id)) { return error(404, 'unknown-device'); }
         const sockets = this.#ctx.getWebSockets().filter(socket => readAttachment(socket).deviceId === id);
         for (const socket of sockets) {
             send(socket, { type: 'revoked' });

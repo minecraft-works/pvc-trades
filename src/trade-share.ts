@@ -7,8 +7,9 @@
 
 import { getResultTitle } from './formatting.js';
 import { isNether } from './map/worlds.js';
+import type { FilterResult } from './search/trade-filter.js';
 import { getCostParts } from './trade-cost.js';
-import type { FilterResult, Trade } from './types.js';
+import type { Trade } from './types.js';
 
 /**
  * Coordinates as Minecraft shows them, e.g. for pasting into a chat or a note.

@@ -3,8 +3,8 @@
  */
 import { describe, expect, test, vi } from 'vitest';
 
+import { DEFAULT_CONFIG } from '../app-config.js';
 import { setupTestStores } from '../test-fixtures.js';
-import { DEFAULT_CONFIG } from '../types.js';
 import { getConfig } from './config-store.js';
 
 // Mock fetch and load block conversions, core blocks and config before tests run

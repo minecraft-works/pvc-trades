@@ -308,7 +308,7 @@ The cart, route, collected stops, watchlist, hidden shops and player name a play
 A browser or the game mod in a sync account. Each holds its own token (`<account id>.<secret>`), its only credential; removing the device ends the token.
 
 ### Pairing Code
-Eight characters (`ABCD-EFGH`) a synced device shows so another one can join: typed in Sync, opened as a `#pair=` link, or entered in the game as `/pvctrades pair`. It works once, for five minutes. Joining replaces what the new device held.
+Eight characters (`ABCD-EFGH`) a synced device shows so another one can join: typed in Sync, opened as a `#pair=` link, or entered in the game as `/pvctrades pair`. It works once, for five minutes. Joining replaces what the new device held. Claims are limited to 10 a minute per network (an IPv4 address or an IPv6 /64), and wrong codes from everyone together to 1,000 per 5 minutes (ADR-045).
 
 ### Game Mod
 The PVC Trades client mod (Fabric, its own repository): a synced device that shows the route in the game, ticks off stops on arrival and reports the player's position (presence). It builds against `docs/sync-protocol.md`.
@@ -318,6 +318,9 @@ The position the game mod reports, up to four times a second while moving and ev
 
 ### Baseline (sync)
 What a store held when it last matched the sync account. Only the difference from it is sent, so a device never deletes what it can't show, such as a synced cart trade it can't find.
+
+### Contract
+A message, document, constant or algorithm another program (a Worker, the game mod) relies on; lives in `src/contracts`, its JSON Schema, constants and vectors in `docs/contracts` (ADR-051).
 
 ## Abbreviations
 

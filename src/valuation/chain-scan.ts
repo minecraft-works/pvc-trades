@@ -15,7 +15,8 @@
  */
 
 import type { Trade } from '../types.js';
-import { type Chain, type ChainSearchOptions, type Holding, searchChains } from './chains.js';
+import type { Chain, Holding } from './chain-model.js';
+import { type ChainSearchOptions, searchChains } from './chains.js';
 
 /** Budgets searched, in diamonds' worth: each about 1.5 times the one before */
 const CHAIN_BUDGETS: readonly number[] = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64];

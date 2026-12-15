@@ -5,21 +5,21 @@
  */
 import { readFileSync } from 'node:fs';
 
-import * as v from 'valibot';
-
+import type { AppConfig } from '../../src/app-config';
 import { processShopPayload } from '../../src/data-loader/shop-pipeline';
-import { blockConversionsStore } from '../../src/stores/block-conversions-store';
-import { configStore } from '../../src/stores/config-store';
-import { coreBlocksStore } from '../../src/stores/core-blocks-store';
-import { type AppConfig, AppConfigSchema, BlockConversionsSchema, MappingRuleSchema, type Trade } from '../../src/types';
+import type { PipelineSettings } from '../../src/data-loader/shop-worker-protocol';
+import type { Trade } from '../../src/types';
 import { countIndependentShops } from '../../src/valuation/statistics';
 import { buildValuation } from '../../src/valuation/valuation';
 import type { Valuation } from '../../src/valuation/valuation-model';
+import { loadPipelineSettings } from '../pipeline/pipeline-settings';
 import type { ShopLocation } from './price-index';
 
 /** Everything the investigation scripts start from */
 export interface Market {
     readonly config: AppConfig;
+    /** The settings the trades were processed and valued with */
+    readonly settings: PipelineSettings;
     readonly trades: readonly Trade[];
     readonly valuation: Valuation;
     /** Emerald value (graph mid rate) of each graph currency, lowercase; Emerald is 1 */
@@ -28,34 +28,22 @@ export interface Market {
     readonly countShops: (shops: readonly ShopLocation[]) => number;
 }
 
-function readJson<T>(path: string, schema: v.GenericSchema<unknown, T>): T {
-    const parsed = v.safeParse(schema, JSON.parse(readFileSync(path, 'utf8')));
-    if (!parsed.success) { throw new Error(`Invalid ${path}: ${v.summarize(parsed.issues)}`); }
-    return parsed.output;
-}
-
-function countShops(shops: readonly ShopLocation[]): number {
-    return countIndependentShops(shops.map(shop => ({ ...shop, price: 0 })));
-}
-
 /**
- * Set up the stores like the snapshot job and value the local shop data
+ * Load the settings like the snapshot job and value the local shop data
  * @returns Trades, valuation and rates
  */
 export function loadMarket(): Market {
-    const config = readJson('public/config.json', AppConfigSchema);
-    configStore.set(config);
-    coreBlocksStore.set(readJson('public/core_currencies.json', v.array(v.string())));
-    blockConversionsStore.set(readJson('public/block_conversions.json', BlockConversionsSchema));
-    const rules = readJson('public/trade_conversions.json', v.array(MappingRuleSchema));
-    const processed = processShopPayload(readFileSync('public/data.json', 'utf8'), rules);
+    const settings = loadPipelineSettings();
+    const processed = processShopPayload(readFileSync('public/data.json', 'utf8'), settings);
     if (processed.kind !== 'processed') { throw new Error('public/data.json does not match ShopDataSchema'); }
     const { trades } = processed.data;
-    const valuation = buildValuation(trades);
+    const valuation = buildValuation(trades, settings);
     const rates = new Map<string, number>([['emerald', 1]]);
     for (const currency of valuation.currencies.currencies) {
         const mid = valuation.currencies.quote(currency, 'Emerald')?.mid;
         if (mid !== undefined) { rates.set(currency.toLowerCase(), mid); }
     }
-    return { config, trades, valuation, rates, countShops };
+    const countShops = (shops: readonly ShopLocation[]): number =>
+        countIndependentShops(shops.map(shop => ({ ...shop, price: 0 })), settings);
+    return { settings, trades, valuation, rates, countShops, config: settings.config };
 }

@@ -1,0 +1,80 @@
+name: Usage Report
+
+# The Cloudflare Workers Free plan's daily limits (ADR-054): every morning, read
+# yesterday's (UTC) Workers, Durable Objects, D1 and KV usage from the GraphQL
+# Analytics API, show it against the limits in the step summary, and above 60 %
+# of a limit open the `usage` issue, or comment on the open one. Skipped (not
+# failed) while CLOUDFLARE_ACCOUNT_ID / CF_ANALYTICS_TOKEN are not configured;
+# the token needs only "Account Analytics: Read".
+on:
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+    inputs:
+      day:
+        description: 'UTC day to report, YYYY-MM-DD (default: yesterday)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: usage-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    name: Report
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    env:
+      USAGE_CONFIGURED: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' && secrets.CF_ANALYTICS_TOKEN != '' }}
+    steps:
+      - name: Checkout
+        if: env.USAGE_CONFIGURED == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        if: env.USAGE_CONFIGURED == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+
+      - name: Install dependencies
+        if: env.USAGE_CONFIGURED == 'true'
+        run: npm ci
+
+      - name: Report usage
+        id: report
+        if: env.USAGE_CONFIGURED == 'true'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_ANALYTICS_TOKEN: ${{ secrets.CF_ANALYTICS_TOKEN }}
+          DAY: ${{ inputs.day }}
+        run: npm run usage:report -- ${DAY:+"$DAY"} --issue-file "$RUNNER_TEMP/usage-issue.md"
+
+      - name: Open or update the usage issue
+        if: env.USAGE_CONFIGURED == 'true' && steps.report.outputs.issue-title != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: ${{ steps.report.outputs.issue-title }}
+        run: |
+          gh label create usage --color d93f0b --description 'Cloudflare Free plan usage (ADR-054)' --force
+          number=$(gh issue list --label usage --state open --limit 1 --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body-file "$RUNNER_TEMP/usage-issue.md"
+          else
+            gh issue create --title "$TITLE" --label usage --body-file "$RUNNER_TEMP/usage-issue.md"
+          fi
+
+      - name: Skipped
+        if: env.USAGE_CONFIGURED != 'true'
+        run: echo "::notice::CLOUDFLARE_ACCOUNT_ID / CF_ANALYTICS_TOKEN are not configured; skipping the usage report."

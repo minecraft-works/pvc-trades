@@ -10,12 +10,13 @@
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
+import type { MapArtIndex } from '../contracts/map-art-index.js';
 import { showToast } from '../rendering/toast.js';
 import { openArrangeDialog } from './map-art-arrange.js';
 import { canArrange, describeOutcome, removePiece } from './map-art-arrange-api.js';
 import type { Arrangement, NamedMap } from './map-art-arrange-model.js';
 import { loadMapArtIndex } from './map-art-client.js';
-import type { GalleryPicture, MapArtIndex } from './map-art-index.js';
+import type { GalleryPicture } from './map-art-index.js';
 
 /** A remove button waits this long for its second click */
 const CONFIRM_MS = 4000;

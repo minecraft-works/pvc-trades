@@ -30,40 +30,13 @@
 
 import { isTradable } from '../library.js';
 import { getTradeKey } from '../trade-key.js';
-import type { Item, Trade } from '../types.js';
-import { type ItemComponent, toBaseUnit } from '../valuation/item-identity.js';
-import { getSoldStack, toItemKey, toPlainKey } from './bulk-item.js';
-import { drawFrom, getAvailable, getPileSizes, type PileDraw, type Piles, toPileDraw } from './bulk-piles.js';
+import type { Trade } from '../types.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
+import type { ItemComponent } from '../valuation/item-identity.js';
+import { getSoldStack } from './bulk-item.js';
+import { type BulkLot, type BulkNeed, type BulkPlanOptions, compareLotTies, getNeedKey, type LotChoice, measureNeed, nearlyEqual, preferMoney, sumLines } from './bulk-lots.js';
+import { drawFrom, getAvailable, getPileSizes, type Piles, toPileDraw } from './bulk-piles.js';
 import { convertCost, type CurrencyConverter, getCostComponents, isPaidInCurrency } from './bulk-rates.js';
-
-/** Relative difference below which two costs count as equal */
-const COST_TOLERANCE = 1e-9;
-
-/** How to plan */
-export interface BulkPlanOptions {
-    /** Trades never to use or count, e.g. in shops the player hid (ADR-042) */
-    readonly isHidden?: ((trade: Readonly<Trade>) => boolean) | undefined;
-    /**
-     * What counts as money in a cost (`createCurrencyTest`): offers paid in
-     * anything else are only used for an item no offer sells for money.
-     * Without it every offer counts.
-     */
-    readonly isCurrency?: ((item: Readonly<Item>) => boolean) | undefined;
-}
-
-/** Something to buy */
-export interface BulkNeed {
-    /** The item: a plain one by valuation name, display name or Minecraft id (`minecraft:oak_log`); the name of an exact stack */
-    readonly item: string;
-    /** How many, in units of that item (blocks for "Diamond block") */
-    readonly amount: number;
-    /**
-     * An item that is not plain (a seller's name, lore, enchantments), by
-     * its exact stack (`getSoldStack().stack`): only that stack fills the
-     * need, never a block or shulker box of it, and never a plain item
-     */
-    readonly stack?: string | undefined;
-}
 
 /** One trade of a plan */
 export interface BulkPlanLine {
@@ -118,15 +91,9 @@ export interface BulkPlan {
     readonly estimated: boolean;
 }
 
-/** A trade that can supply a need, and what each purchase takes from the shop's pile of the stack it hands out */
-interface Offer extends PileDraw {
-    readonly trade: Trade;
-    readonly key: string;
-    /** Base units of the need's item one purchase gives */
-    readonly units: number;
+/** A trade that can supply a need (its units: of the need's item one purchase gives), and what each purchase takes from the shop's pile of the stack it hands out */
+interface Offer extends BulkLot {
     readonly cost: readonly ItemComponent[];
-    readonly value: number;
-    readonly estimated: boolean;
 }
 
 /** Purchases of each offer in a (partial) plan, and what it costs */
@@ -138,32 +105,20 @@ interface Fill {
 }
 
 /**
- * The identity a need matches: its exact stack, or the plain item it names
- * @param need - The need
- * @returns Key as {@link getSoldStack} gives it
- */
-function getNeedKey(need: Pick<BulkNeed, 'item' | 'stack'>): string {
-    return need.stack ?? toPlainKey(need.item);
-}
-
-/**
  * Units of an item a trade gives per purchase
  * @param trade - Trade
  * @param key - The item's identity ({@link getNeedKey})
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Units (base units for a plain item), or 0 when the trade sells something else
  */
-function getUnitsOf(trade: Readonly<Trade>, key: string): number {
-    const sold = getSoldStack(trade.resultItem);
+function getUnitsOf(trade: Readonly<Trade>, key: string, blockConversions: Readonly<BlockConversions>): number {
+    const sold = getSoldStack(trade.resultItem, blockConversions);
     return sold?.key === key ? sold.units : 0;
 }
 
-/** The offers for one item, and the ones left out */
-interface OfferSet {
-    readonly offers: readonly Offer[];
-    readonly unpriced: number;
+/** The offers for one item, cheapest per unit first, and the ones left out */
+interface OfferSet extends LotChoice<Offer> {
     readonly chestFull: number;
-    readonly paidInGoods: number;
-    readonly goodsOnly: boolean;
 }
 
 /**
@@ -175,7 +130,7 @@ interface OfferSet {
  * @returns The offer, or undefined when its cost has no rate
  */
 function toOffer(trade: Trade, units: number, converter: CurrencyConverter, pileSizes: ReadonlyMap<string, number>): Offer | undefined {
-    const cost = getCostComponents(trade);
+    const cost = getCostComponents(trade, converter.blockConversions);
     if (!cost) { return undefined; }
     const converted = convertCost(cost, converter);
     if (!converted) { return undefined; }
@@ -194,10 +149,10 @@ function findOffers(trades: readonly Trade[], key: string, converter: CurrencyCo
     const offers: Offer[] = [];
     const unpriced: Trade[] = [];
     let chestFull = 0;
-    const matching = trades.filter(trade => getUnitsOf(trade, key) > 0);
+    const matching = trades.filter(trade => getUnitsOf(trade, key, converter.blockConversions) > 0);
     const pileSizes = getPileSizes(matching);
     for (const trade of matching) {
-        const units = trade.stock > 0 ? getUnitsOf(trade, key) : 0;
+        const units = trade.stock > 0 ? getUnitsOf(trade, key, converter.blockConversions) : 0;
         if (units > 0 && !isTradable(trade)) {
             chestFull++;
         } else if (units > 0) {
@@ -205,35 +160,12 @@ function findOffers(trades: readonly Trade[], key: string, converter: CurrencyCo
             if (offer) { offers.push(offer); } else { unpriced.push(trade); }
         }
     }
-    return { chestFull, ...preferCurrency(offers, unpriced, isCurrency) };
+    const choice = preferMoney(offers, unpriced, isCurrency ? trade => isPaidInCurrency(trade, isCurrency) : undefined);
+    return { ...choice, chestFull, lots: choice.lots.toSorted(compareOffers) };
 }
 
 /**
- * The offers paid in currency, cheapest per unit first; all of them when
- * none is, so an item only sold for goods still gets a plan. An offer paid
- * in goods without a rate counts as paid in goods, the reason that matters.
- * @param offers - Priced offers
- * @param unpriced - Trades whose cost has no rate
- * @param isCurrency - What counts as money; without it every offer counts
- * @returns The offers to plan with, and how many are left out for being paid in goods or without a rate
- */
-function preferCurrency(offers: readonly Offer[], unpriced: readonly Trade[], isCurrency: BulkPlanOptions['isCurrency']): Omit<OfferSet, 'chestFull'> {
-    const paid = isCurrency ? offers.filter(offer => isPaidInCurrency(offer.trade, isCurrency)) : offers;
-    const goodsOnly = paid.length === 0 && offers.length > 0;
-    const used = goodsOnly ? offers : paid;
-    const unpricedGoods = isCurrency && !goodsOnly ? unpriced.filter(trade => !isPaidInCurrency(trade, isCurrency)).length : 0;
-    return {
-        goodsOnly,
-        offers: used.toSorted(compareOffers),
-        paidInGoods: offers.length - used.length + unpricedGoods,
-        unpriced: unpriced.length - unpricedGoods,
-    };
-}
-
-/**
- * Cheapest per unit first; then firm rates before estimates, smaller lots
- * (less overshoot), more stock, and the trade key, so a plan never depends
- * on the order of the shop data
+ * Cheapest per unit first; then as `compareLotTies` (smaller lots: less overshoot)
  * @param a - Offer
  * @param b - Offer
  * @returns Sort order
@@ -241,15 +173,7 @@ function preferCurrency(offers: readonly Offer[], unpriced: readonly Trade[], is
 function compareOffers(a: Offer, b: Offer): number {
     const priceA = a.value / a.units;
     const priceB = b.value / b.units;
-    if (!nearlyEqual(priceA, priceB)) { return priceA - priceB; }
-    return Number(a.estimated) - Number(b.estimated)
-        || a.units - b.units
-        || b.limit - a.limit
-        || a.key.localeCompare(b.key);
-}
-
-function nearlyEqual(a: number, b: number): boolean {
-    return Math.abs(a - b) <= COST_TOLERANCE * Math.max(Math.abs(a), Math.abs(b));
+    return nearlyEqual(priceA, priceB) ? compareLotTies(a, b) : priceA - priceB;
 }
 
 /**
@@ -309,11 +233,8 @@ function isBetter(a: Fill, b: Fill): boolean {
  * @returns The need's plan, and the piles after it
  */
 function planNeed(need: BulkNeed, trades: readonly Trade[], converter: CurrencyConverter, piles: Piles, isCurrency: BulkPlanOptions['isCurrency']): { readonly plan: BulkNeedPlan; readonly piles: Piles } {
-    const amount = Number.isFinite(need.amount) ? Math.max(0, Math.ceil(need.amount)) : 0;
-    // An exact stack counts in stacks of itself; a plain item in base units (a Diamond block is 9 Diamond)
-    const base = need.stack === undefined ? toBaseUnit(toItemKey(need.item), 1) : { name: need.item, amount: 1 };
-    const wanted = amount * base.amount;
-    const { offers, unpriced, chestFull, paidInGoods, goodsOnly } = findOffers(trades, getNeedKey(need), converter, isCurrency);
+    const { name, unitSize, units: wanted } = measureNeed(need, converter.blockConversions);
+    const { lots: offers, unpriced, chestFull, paidInGoods, goodsOnly } = findOffers(trades, getNeedKey(need, converter.blockConversions), converter, isCurrency);
     const { picks } = fill(offers, piles, 0, wanted);
 
     let after = piles;
@@ -330,15 +251,11 @@ function planNeed(need: BulkNeed, trades: readonly Trade[], converter: CurrencyC
     });
     const received = lines.reduce((sum, line) => sum + line.purchases * line.unitsPerPurchase, 0);
     const plan: BulkNeedPlan = {
-        need, lines, wanted, received, unpriced, chestFull, paidInGoods, goodsOnly,
-        name: capitalize(base.name),
-        unitSize: base.amount,
+        need, lines, wanted, received, unpriced, chestFull, paidInGoods, goodsOnly, name, unitSize,
         shortfall: Math.max(0, wanted - received),
     };
     return { plan, piles: after };
 }
-
-const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
  * The trades that sell an item, in stock or not: what a plan for it can
@@ -346,10 +263,11 @@ const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text
  * through all trades
  * @param trades - All trades
  * @param item - The item: a plain one by name or Minecraft id, or an exact stack
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns The trades that sell it (a plain item also as its block or an unnamed shulker box of it)
  */
-export function findItemTrades(trades: readonly Trade[], item: Pick<BulkNeed, 'item' | 'stack'>): readonly Trade[] {
-    return findTradesSelling(trades, [item]);
+export function findItemTrades(trades: readonly Trade[], item: Pick<BulkNeed, 'item' | 'stack'>, blockConversions: Readonly<BlockConversions>): readonly Trade[] {
+    return findTradesSelling(trades, [item], blockConversions);
 }
 
 /**
@@ -357,12 +275,17 @@ export function findItemTrades(trades: readonly Trade[], item: Pick<BulkNeed, 'i
  * the trades: what a plan for a list of needs can draw on
  * @param trades - All trades
  * @param items - The items: plain ones by name or Minecraft id, or exact stacks
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns The trades that sell one of them
  */
-export function findTradesSelling(trades: readonly Trade[], items: readonly Pick<BulkNeed, 'item' | 'stack'>[]): readonly Trade[] {
-    const keys = new Set(items.map(item => getNeedKey(item)));
+export function findTradesSelling(
+    trades: readonly Trade[],
+    items: readonly Pick<BulkNeed, 'item' | 'stack'>[],
+    blockConversions: Readonly<BlockConversions>
+): readonly Trade[] {
+    const keys = new Set(items.map(item => getNeedKey(item, blockConversions)));
     return trades.filter((trade) => {
-        const sold = getSoldStack(trade.resultItem);
+        const sold = getSoldStack(trade.resultItem, blockConversions);
         return sold !== undefined && keys.has(sold.key);
     });
 }
@@ -376,7 +299,7 @@ export function findTradesSelling(trades: readonly Trade[], items: readonly Pick
  * @returns The plan: trades and purchases per need, totals per currency and in the reference currency
  *
  * @example
- * const plan = planBulkPurchase([{ item: 'Diamond', amount: 128 }], trades, createCurrencyConverter(valuation, 'Emerald'));
+ * const plan = planBulkPurchase([{ item: 'Diamond', amount: 128 }], trades, createCurrencyConverter(valuation, 'Emerald', blockConversions));
  * plan.needs[0].lines; // [{ trade, purchases: 2, unitsPerPurchase: 64, … }]
  */
 export function planBulkPurchase(needs: readonly BulkNeed[], trades: readonly Trade[], converter: CurrencyConverter, options: BulkPlanOptions = {}): BulkPlan {
@@ -388,17 +311,6 @@ export function planBulkPurchase(needs: readonly BulkNeed[], trades: readonly Tr
         piles = result.piles;
         return result.plan;
     });
-
-    const totals = new Map<string, ItemComponent>();
-    let referenceTotal = 0;
-    let estimated = false;
-    for (const line of planned.flatMap(plan => plan.lines)) {
-        for (const component of line.costPerPurchase) {
-            const key = component.name.toLowerCase();
-            totals.set(key, { name: component.name, amount: (totals.get(key)?.amount ?? 0) + component.amount * line.purchases });
-        }
-        referenceTotal += line.valuePerPurchase * line.purchases;
-        estimated ||= line.estimated;
-    }
-    return { estimated, referenceTotal, reference: converter.reference, needs: planned, totals: [...totals.values()] };
+    const sums = sumLines(planned.flatMap(plan => plan.lines), line => line.costPerPurchase);
+    return { ...sums, reference: converter.reference, needs: planned };
 }

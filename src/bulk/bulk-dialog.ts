@@ -24,6 +24,7 @@ import { openDialog } from '../dialogs/dialog-utilities.js';
 import { isTradable } from '../library.js';
 import { icon } from '../rendering/icons.js';
 import { showToast } from '../rendering/toast.js';
+import { blockConversionsStore } from '../stores/block-conversions-store.js';
 import { cartStore } from '../stores/index.js';
 import type { Item, Trade } from '../types.js';
 import { toBaseUnit } from '../valuation/item-identity.js';
@@ -139,8 +140,9 @@ function closeDialog(): void {
 function equivalenceHint(item: BulkItem, mode: BulkMode): string | undefined {
     // A named, enchanted or lore-bearing item is only ever itself
     if (item.stack !== undefined) { return undefined; }
-    const base = toBaseUnit(item.name, 1);
-    const block = base.amount > 1 ? undefined : getBlockOf(item.name);
+    const conversions = blockConversionsStore.get();
+    const base = toBaseUnit(item.name, 1, conversions);
+    const block = base.amount > 1 ? undefined : getBlockOf(item.name, conversions);
     if (mode === 'sell') {
         if (base.amount > 1) { return `Shops buying ${base.name} count too: ${base.amount} make a ${item.name}.`; }
         return block ? `Shops buying ${block.name} count too, as ${block.multiplier} ${item.name}.` : undefined;
@@ -195,10 +197,10 @@ function titleTemplate(mode: BulkMode, title: BulkItemTitle): TemplateResult {
 function describeFooter(view: View): { readonly summary: string | undefined; readonly total: ReturnType<typeof describePlanTotal> } {
     const { planned } = view;
     if (planned.mode === 'sell') {
-        return { summary: view.amount > 0 ? summarizeSale(planned.plan, view.title.name) : undefined, total: describeSaleTotal(planned.plan) };
+        return { summary: view.amount > 0 ? summarizeSale(planned.plan, view.title.name) : undefined, total: describeSaleTotal(planned.plan, blockConversionsStore.get()) };
     }
     const [need] = planned.plan.needs;
-    return { summary: view.amount > 0 && need ? summarizeNeed(need, view.title.name) : undefined, total: describePlanTotal(planned.plan) };
+    return { summary: view.amount > 0 && need ? summarizeNeed(need, view.title.name) : undefined, total: describePlanTotal(planned.plan, blockConversionsStore.get()) };
 }
 
 function footerTemplate(view: View, addToCart: () => void): TemplateResult {
@@ -301,20 +303,21 @@ interface PlanInput {
 function computePlan(input: PlanInput): AnyPlan {
     const { deps, current, variant, trades } = input;
     const rates = deps.getRates() ?? NO_RATES;
+    const blockConversions = blockConversionsStore.get();
     const usable = trades.filter(trade => isTradable(trade) && !deps.isHidden(trade));
     const amount = toItemCount(parseBulkAmount(current.amount), current.unit, variant.item.type);
     const order = { amount, item: variant.item.name, stack: variant.item.stack };
-    const options = { isHidden: deps.isHidden, isCurrency: deps.isCurrency };
+    const options = { isHidden: deps.isHidden, isCurrency: deps.isCurrency, blockConversions };
     // Offers in different currencies are ranked in the one most of them are paid (or pay) in
     if (current.mode === 'sell') {
         const payouts = findPayoutCurrencies(order, trades, { ...options, core: deps.coreCurrencies });
         const payout = resolvePayout(current.payout, payouts);
         // Paid in one currency, the amounts stay exact; in any, they are compared at the rates
-        const [reference = BASE_CURRENCY] = payout === undefined ? rankPayoutCurrencies(usable, rates) : [payout];
-        return { payouts, payout, mode: 'sell', plan: planBulkSale(order, trades, createCurrencyConverter(rates, reference), { ...options, payout }) };
+        const [reference = BASE_CURRENCY] = payout === undefined ? rankPayoutCurrencies(usable, rates, blockConversions) : [payout];
+        return { payouts, payout, mode: 'sell', plan: planBulkSale(order, trades, createCurrencyConverter(rates, reference, blockConversions), { ...options, payout }) };
     }
-    const [reference = BASE_CURRENCY] = rankReferenceCurrencies(usable, rates);
-    return { mode: 'buy', plan: planBulkPurchase([order], trades, createCurrencyConverter(rates, reference), options) };
+    const [reference = BASE_CURRENCY] = rankReferenceCurrencies(usable, rates, blockConversions);
+    return { mode: 'buy', plan: planBulkPurchase([order], trades, createCurrencyConverter(rates, reference, blockConversions), options) };
 }
 
 /**
@@ -370,7 +373,7 @@ export function createBulkDialog(deps: BulkDialogDeps): BulkDialog {
         const id = `${mode}|${variant.key}`;
         if (itemTrades?.all !== all || itemTrades.id !== id) {
             const item = { item: variant.item.name, stack: variant.item.stack };
-            itemTrades = { all, id, trades: mode === 'buy' ? findItemTrades(all, item) : findItemBuyers(all, item) };
+            itemTrades = { all, id, trades: mode === 'buy' ? findItemTrades(all, item, blockConversionsStore.get()) : findItemBuyers(all, item, blockConversionsStore.get()) };
         }
         return itemTrades.trades;
     }
@@ -418,7 +421,8 @@ export function createBulkDialog(deps: BulkDialogDeps): BulkDialog {
     function announce(): void {
         const name = state?.variants[state.index]?.title.name;
         if (!state || !planned || name === undefined || !getDialogElement().open) { return; }
-        const said = planned.mode === 'sell' ? describeSaleAnnouncement(planned.plan, name) : describeAnnouncement(planned.plan, name);
+        const conversions = blockConversionsStore.get();
+        const said = planned.mode === 'sell' ? describeSaleAnnouncement(planned.plan, name, conversions) : describeAnnouncement(planned.plan, name, conversions);
         state.announcement = parseBulkAmount(state.amount) > 0 ? said : '';
         update();
     }

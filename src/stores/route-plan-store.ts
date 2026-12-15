@@ -10,7 +10,7 @@
 
 import * as v from 'valibot';
 
-import { STORAGE_KEYS } from '../constants.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
 
 /** How the route orders its stops */
 export type RouteMode = 'dynamic' | 'static';

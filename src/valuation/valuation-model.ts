@@ -10,11 +10,12 @@
  * @module valuation/valuation-model
  */
 
-import type { ItemValues, PairPrices } from '../types.js';
 import { buildCurrencyGraph, type CurrencyGraph, findCurrencies } from './currency-graph.js';
 import { toBaseUnit } from './item-identity.js';
+import type { PairPrices } from './item-values.js';
 import type { MarketReferences } from './price-graph.js';
-import { getTrustedItemValue } from './statistics.js';
+import { getTrustedItemValue, type ItemValues } from './statistics.js';
+import type { ValuationSettings } from './valuation-settings.js';
 import type { TightRates, Yardsticks } from './yardstick.js';
 
 /** Everything derived from one set of trades */
@@ -58,10 +59,11 @@ export interface Rates {
 /**
  * Exchange rates from pair prices
  * @param pairPrices - In-stock pair prices
+ * @param settings - Valuation settings
  * @returns Currency graph and the currencies' emerald values
  */
-export function buildRates(pairPrices: PairPrices): Rates {
-    const currencies = buildCurrencyGraph(pairPrices, findCurrencies(pairPrices));
+export function buildRates(pairPrices: PairPrices, settings: ValuationSettings): Rates {
+    const currencies = buildCurrencyGraph(pairPrices, findCurrencies(pairPrices, settings), settings);
     const anchors = new Map<string, number>();
     for (const currency of currencies.currencies) {
         const value = currencies.quote(currency, BASE_CURRENCY)?.mid;
@@ -74,18 +76,19 @@ export function buildRates(pairPrices: PairPrices): Rates {
  * Put a valuation together from its tables and the rates derived from them
  * @param tables - Pair prices and item values
  * @param rates - Rates built from the same pair prices, see {@link buildRates}
+ * @param settings - The valuation settings the tables were built with
  * @returns Valuation
  */
-export function assembleValuation(tables: PriceTables, rates: Rates): Valuation {
+export function assembleValuation(tables: PriceTables, rates: Rates, settings: ValuationSettings): Valuation {
     const { itemValues } = tables;
     const { currencies, anchors } = rates;
     return {
         ...tables,
         currencies,
         getValue(name: string): number | undefined {
-            const base = toBaseUnit(name, 1);
+            const base = toBaseUnit(name, 1, settings.blockConversions);
             const anchor = anchors.get(base.name.toLowerCase());
-            return anchor === undefined ? getTrustedItemValue(name, itemValues) : anchor * base.amount;
+            return anchor === undefined ? getTrustedItemValue(name, itemValues, settings) : anchor * base.amount;
         },
     };
 }
@@ -95,13 +98,14 @@ export function assembleValuation(tables: PriceTables, rates: Rates): Valuation 
  * a worker): only the currency graph is derived again, which is cheap
  *
  * @param tables - Price tables of a valuation, see {@link toPriceTables}
+ * @param settings - The valuation settings the tables were built with
  * @returns The same valuation as the one the tables came from
  *
  * @example
- * restoreValuation(toPriceTables(buildValuation(trades))).getValue('Sand'); // 0.03
+ * restoreValuation(toPriceTables(buildValuation(trades, settings)), settings).getValue('Sand'); // 0.03
  */
-export function restoreValuation(tables: PriceTables): Valuation {
-    return assembleValuation(tables, buildRates(tables.pairPrices));
+export function restoreValuation(tables: PriceTables, settings: ValuationSettings): Valuation {
+    return assembleValuation(tables, buildRates(tables.pairPrices, settings), settings);
 }
 
 /**

@@ -10,11 +10,11 @@
 
 import { html, nothing, render, type TemplateResult } from 'lit-html';
 
-import type { RowTrend, Trade } from '../types.js';
+import { blockConversionsStore } from '../stores/block-conversions-store.js';
+import type { Trade } from '../types.js';
 import { getPairPrice, type PairLot } from '../valuation/item-identity.js';
 import { fetchHistory, type PriceHistory } from './history-client.js';
-import { HISTORY } from './history-constants.js';
-import { hourChange, trendOf, valueAt } from './price-trend.js';
+import { HISTORY, hourChange, type RowTrend, trendOf, valueAt } from './price-trend.js';
 import { buildSparkline } from './sparkline.js';
 
 /** Options for {@link renderPriceHistory} */
@@ -158,7 +158,7 @@ function historyTemplate(history: PriceHistory, pair: PairLot, options: PriceHis
  * @param options - Trade, Worker URL and evidence threshold
  */
 export async function renderPriceHistory(slot: HTMLElement, options: PriceHistoryOptions): Promise<void> {
-    const pair = getPairPrice(options.trade);
+    const pair = getPairPrice(options.trade, blockConversionsStore.get());
     const history = pair && await fetchHistory({
         baseUrl: options.historyUrl,
         item: pair.resultName.toLowerCase(),

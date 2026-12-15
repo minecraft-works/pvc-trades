@@ -1,0 +1,32 @@
+/**
+ * Names the code shares with index.html and the styles: CSS classes, selectors and dialog IDs.
+ *
+ * @module constants/selectors
+ */
+
+/** CSS class names used in JavaScript */
+export const CSS_CLASSES = {
+    CART_EMPTY: 'cart-empty',
+    TRADE_ROW: 'trade-row',
+} as const;
+
+/** CSS selectors for querying DOM elements */
+export const SELECTORS = {
+    MAP_DIALOG: '#map-dialog',
+    NAV_DIALOG: '#nav-dialog',
+    PLAYER_NAME_INPUT: '#player-name-input',
+    RECENTER_MAP: '#recenter-map',
+    NAV_VIEW_MODE_TOGGLE: '#nav-view-mode-toggle',
+    NAV_WORLD_TOGGLE: '#nav-world-toggle',
+} as const;
+
+/** Dialog element IDs (without #) */
+export const DIALOG_IDS = {
+    CART: 'cart-dialog',
+    FLIPS: 'flips-dialog',
+    HELP: 'help-dialog',
+    MAP: 'map-dialog',
+    NAV: 'nav-dialog',
+    RATES: 'rates-dialog',
+    SYNC: 'sync-dialog',
+} as const;

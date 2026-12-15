@@ -14,10 +14,12 @@ import { keyed } from 'lit-html/directives/keyed.js';
 import { getEnchantmentLabel } from '../enchantments.js';
 import { cleanLoreLine, isCosmeticEnchant } from '../item-facts.js';
 import { replaceContent } from '../rendering/render.js';
+import { blockConversionsStore } from '../stores/block-conversions-store.js';
 import { configStore } from '../stores/config-store.js';
 import { trendStore } from '../stores/trend-store.js';
 import type { Item,Trade } from '../types.js';
-import { getItemName, getPairPrice, isFilledShulker, isShulkerContentLine, parseShulkerContents } from '../valuation/item-identity.js';
+import { getPairPrice } from '../valuation/item-identity.js';
+import { getItemName, isFilledShulker, isShulkerContentLine, parseShulkerContents } from '../valuation/item-names.js';
 import { getShulkerContentWikiLink } from '../wiki-link.js';
 import { openDialog } from './dialog-utilities.js';
 
@@ -149,7 +151,7 @@ async function showPriceHistory(slot: HTMLElement, trade: Trade, historyUrl: str
  * @returns Slot template, or nothing
  */
 function historySlot(trade: Trade, opening: number): DirectiveResult | typeof nothing {
-    if (configStore.get().historyUrl === undefined || !getPairPrice(trade)) { return nothing; }
+    if (configStore.get().historyUrl === undefined || !getPairPrice(trade, blockConversionsStore.get())) { return nothing; }
     return keyed(opening, html`<section class="trade-detail-history" aria-label="Price history" aria-busy="true"></section>`);
 }
 

@@ -5,9 +5,8 @@
  * @module app/keyboard
  */
 
-import { TRADE_FILTERS } from '../search/scope.js';
+import { type QuickFilters, TRADE_FILTERS } from '../search/scope.js';
 import { searchScopeStore } from '../stores/index.js';
-import type { QuickFilters } from '../types.js';
 import { focusSearchField, getElement, SEARCH_WANT_ID } from './dom.js';
 import { openHelpDialog } from './help-setup.js';
 import { swapSearchFields } from './search-setup.js';

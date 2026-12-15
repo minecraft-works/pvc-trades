@@ -13,7 +13,7 @@ import type { Autocomplete } from '../quick-search/autocomplete.js';
 import type { TradeRendererHandler } from '../rendering/index.js';
 import type { SearchSortHandler } from '../search/index.js';
 import type { SearchSide } from '../search/scope.js';
-import type { ShopFilter } from '../types.js';
+import type { ShopFilter } from '../search/shop-filter.js';
 
 /** The quick search, see `createQuickSearch` (app/quick-search-setup.ts) */
 export interface QuickSearch {

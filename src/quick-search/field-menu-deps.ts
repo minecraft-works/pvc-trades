@@ -6,13 +6,16 @@
  * @module quick-search/field-menu-deps
  */
 
+import type { PriceWindow, RowTrend } from '../history/price-trend.js';
 import type { BiomeId } from '../search/biomes.js';
 import type { LensId } from '../search/lenses.js';
 import type { NearbyDescription, NearbyFilter } from '../search/nearby.js';
+import type { PriceChange } from '../search/price-change.js';
 import type { TrendHistory } from '../search/price-window-availability.js';
-import type { ScopePart, SearchScope, SearchSide } from '../search/scope.js';
-import type { ShopSuggestion } from '../search/shop-filter.js';
-import type { FilterResult, PriceChange, PriceWindow, QuickFilters, RowTrend, ShopFilter, Trade } from '../types.js';
+import type { QuickFilters, ScopePart, SearchScope, SearchSide } from '../search/scope.js';
+import type { ShopFilter } from '../search/shop-filter.js';
+import type { FilterResult } from '../search/trade-filter.js';
+import type { Trade } from '../types.js';
 import type { MenuEntry, Submenu } from './menu-model.js';
 
 /** Whether the current search lists a trade, see SearchSortHandler.createSearchMatcher */
@@ -26,8 +29,6 @@ export interface ExcludeMenuModule {
 /** Dependencies from the host module */
 export interface FieldMenuDeps {
     getTrades: () => readonly Trade[];
-    /** Shop and owner suggestions for the current trades */
-    getShopSuggestions: () => readonly ShopSuggestion[];
     getScope: () => SearchScope;
     /** The current search without one part (a field's lens or biome, or the shop filter), to count what picking it would show */
     createSearchMatcher: (leaveOut: ScopePart) => SearchMatcher;

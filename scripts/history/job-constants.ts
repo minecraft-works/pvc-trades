@@ -1,6 +1,6 @@
 /**
  * Limits of the hourly snapshot job's network calls (ADR-029). They live here
- * rather than in src/constants.ts because only the job uses them: the app's
+ * rather than in src/constants/ because only the job uses them: the app's
  * initial bundle never sees them.
  * @module scripts/history/job-constants
  */

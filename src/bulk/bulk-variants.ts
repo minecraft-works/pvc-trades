@@ -16,8 +16,10 @@ import { splitExclusions } from '../search/exclusion.js';
 import { parseExactQuery } from '../search/query.js';
 import type { SearchSide } from '../search/scope.js';
 import { createQueryMatcher } from '../search/text-match.js';
-import type { FilterResult, Item } from '../types.js';
-import { describeItemStack, getItemStackNames } from '../valuation/item-identity.js';
+import type { FilterResult } from '../search/trade-filter.js';
+import type { Item } from '../types.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
+import { describeItemStack, getItemStackNames } from '../valuation/item-names.js';
 import { type BulkItem, getBulkItemOf, getSoldStack, toItemKey } from './bulk-item.js';
 import type { BulkItemTitle } from './bulk-summary.js';
 
@@ -116,19 +118,25 @@ function matchScore(variant: Pick<BulkVariant, 'item' | 'title'>, typed: string)
  * @param results - The field's current results
  * @param side - "buy" for Buying (the sold items), "pay" for Paying (the cost items)
  * @param query - The field's text
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns The variants; empty when no result names an item exactly (mixed shulker boxes, potions without a name)
  *
  * @example
- * findBulkVariants(results, 'buy', 'elytra'); // [{ title: { name: 'Elytra' }, offers: 9 }, { title: { name: 'Elytra', enchantments: 'Mending · Unb III' }, offers: 3 }]
+ * findBulkVariants(results, 'buy', 'elytra', blockConversions); // [{ title: { name: 'Elytra' }, offers: 9 }, { title: { name: 'Elytra', enchantments: 'Mending · Unb III' }, offers: 3 }]
  */
-export function findBulkVariants(results: readonly Pick<FilterResult, 'trade'>[], side: SearchSide, query: string): readonly BulkVariant[] {
+export function findBulkVariants(
+    results: readonly Pick<FilterResult, 'trade'>[],
+    side: SearchSide,
+    query: string,
+    blockConversions: Readonly<BlockConversions>
+): readonly BulkVariant[] {
     const matches = createItemMatcher(query);
     const tallies = new Map<string, Tally>();
     for (const result of results) {
         const seen = new Set<string>();
         for (const stack of stacksOf(result, side, matches)) {
-            const sold = getSoldStack(stack);
-            const item = sold && getBulkItemOf(stack);
+            const sold = getSoldStack(stack, blockConversions);
+            const item = sold && getBulkItemOf(stack, blockConversions);
             if (!sold || !item || seen.has(sold.key)) { continue; }
             seen.add(sold.key);
             const tally: Tally = tallies.get(sold.key) ?? { offers: 0, names: new Map<string, NameTally>(), variant: { item, key: sold.key, title: titleOf(stack, item) } };

@@ -78,8 +78,9 @@ Classes provide clear boundaries around state mutation and make it obvious which
 
 ```
 src/stores/
-├── cart-store.ts       # Cart items, quantities, totals
-└── navigation-store.ts # Route progress, Leaflet refs
+├── cart-store.ts           # Cart items, quantities, totals
+├── navigation-store.ts     # Navigation settings (player, mode, view world)
+└── route-progress-store.ts # Route progress (stops collected), synced
 ```
 
 ### Common Patterns
@@ -135,6 +136,11 @@ src/stores/
 - UI re-renders are explicit: call `renderCart()` after state change
 - Debug logging added via `debug` package for state inspection
 - Pattern documented in AGENTS.md
+- Pure code never reads a store (2026-12, dependency rule `pure-no-stores`):
+  the config, core block and block conversion stores feed the valuation and
+  the shop data pipeline through an explicit settings parameter
+  (`valuation/valuation-settings.ts`, `stores/valuation-settings.ts` builds it
+  on the page), so the shop data worker and the Node scripts need no stores
 
 ## Future Considerations
 

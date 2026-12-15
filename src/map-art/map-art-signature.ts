@@ -10,7 +10,7 @@
  * @module map-art/map-art-signature
  */
 
-import { MAP_COLOR_COUNT, MAP_SIZE, mapColor } from './map-colors.js';
+import { MAP_COLOR_COUNT, MAP_SIZE, mapColor } from '../contracts/map-colors.js';
 
 /** Indices below this are transparent (base colour 0) */
 const FIRST_VISIBLE = 4;

@@ -6,8 +6,10 @@
  * @module map/result-shops
  */
 
+import type { DeviationResult } from '../search/deviation.js';
 import type { ShopLocation } from '../search/shop-filter.js';
-import type { DeviationResult, FilterResult, Trade } from '../types.js';
+import type { FilterResult } from '../search/trade-filter.js';
+import type { Trade } from '../types.js';
 import { getWorldId } from './worlds.js';
 
 /** How a shop's best deal colours its marker: below market, above it, or not judged */

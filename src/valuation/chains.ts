@@ -10,52 +10,18 @@
  *
  * Every possible chain of 20 legs is far too many to try, so the search keeps,
  * after each leg, only the few richest ways to hold each item (a beam search).
- * It runs one leg per step, so the page can show progress in between.
+ * It runs one leg per step, so the page can show progress in between. What a
+ * chain is and the trade graph it walks are in chain-model.ts; how the chains
+ * found rank, in chain-ranking.ts.
  *
  * @module valuation/chains
  */
 
-import { isTradable } from '../library.js';
-import { calculateRouteDistance } from '../routing/route-distance.js';
 import type { Trade } from '../types.js';
+import type { BlockConversions } from './block-conversions.js';
+import { buildChainGraph, type Chain, type ChainEdge, type ChainGraph, type ChainLeg, getChainDistance, type Holding } from './chain-model.js';
+import { type ChainCandidate, rankChains, toChainCandidate } from './chain-ranking.js';
 import { isSameShopOrOwner } from './flips.js';
-import { getPairPrice, type PairLot } from './item-identity.js';
-
-/** An amount of one item (valuation name, base units) */
-export interface Holding {
-    readonly name: string;
-    readonly amount: number;
-}
-
-/** One shop visit of a chain */
-export interface ChainLeg {
-    readonly trade: Trade;
-    /** How many times to use the trade */
-    readonly uses: number;
-    /** Everything paid at this shop */
-    readonly paid: Holding;
-    /** Everything received at this shop */
-    readonly got: Holding;
-    /** Emerald value gained so far, when this leg ends in a currency */
-    readonly gain: number | undefined;
-}
-
-/** A profitable sequence of trades from the starting holding to a currency */
-export interface Chain {
-    /** What the chain needs: the start the search was given, less what its first trade does not spend */
-    readonly start: Holding;
-    /** Emerald value of the start, as the profit counts it */
-    readonly startValue: number;
-    readonly legs: readonly ChainLeg[];
-    /** What the last leg gives */
-    readonly end: Holding;
-    /** What later legs did not spend, per item, in the order it was left */
-    readonly leftovers: readonly Holding[];
-    /** Emerald value gained: the end and the leftover currencies, less the start */
-    readonly profit: number;
-    /** Overworld-equivalent distance from the first shop through the last */
-    readonly distance: number;
-}
 
 /** Tuning and value lookups for {@link searchChains} */
 export interface ChainSearchOptions {
@@ -72,6 +38,8 @@ export interface ChainSearchOptions {
     readonly getCashValue: (name: string) => number | undefined;
     /** Trades never used as a leg: shops the player hid (ADR-042) */
     readonly isHidden?: ((trade: Trade) => boolean) | undefined;
+    /** Block conversions (valuation settings): trades are compared in base units */
+    readonly blockConversions: Readonly<BlockConversions>;
     /** Most legs per chain (default 20) */
     readonly maxLegs?: number;
     /** Ways to hold each item kept after a leg (default 6) */
@@ -97,11 +65,6 @@ export interface ChainSearchStep {
     readonly chains: readonly Chain[];
     /** Whether the search has finished (all legs, or no way to go on) */
     readonly done: boolean;
-}
-
-interface Edge {
-    readonly trade: Trade;
-    readonly lot: PairLot;
 }
 
 /** One way to hold an item after some legs; the chain so far is its parents */
@@ -136,38 +99,6 @@ const DEFAULT_TRADE_COST = 0.05;
 const PATIENCE_LEGS = 4;
 /** Scores closer than this are the same (rounding of block and lot sizes) */
 const SAME_SCORE = 1e-6;
-/** A chain sharing this share of its legs with a better one is a variant of it */
-const MAX_SHARED_LEGS = 0.5;
-
-/**
- * A trade as a step of a chain, if it can be one: tradable, outside hidden
- * shops, single-cost and swapping one identifiable item for another
- * @param trade - Trade
- * @param isHidden - Hidden shops
- * @returns The step, or undefined
- */
-function toEdge(trade: Trade, isHidden: ChainSearchOptions['isHidden']): Edge | undefined {
-    if (!isTradable(trade) || isHidden?.(trade) === true) { return undefined; }
-    const lot = getPairPrice(trade);
-    if (!lot || lot.costAmount <= 0 || lot.resultName.toLowerCase() === lot.costName.toLowerCase()) { return undefined; }
-    return { trade, lot };
-}
-
-function collectEdges(trades: readonly Trade[], isHidden: ChainSearchOptions['isHidden']): ReadonlyMap<string, readonly Edge[]> {
-    const edges = new Map<string, Edge[]>();
-    for (const trade of trades) {
-        const edge = toEdge(trade, isHidden);
-        if (!edge) { continue; }
-        const key = edge.lot.costName.toLowerCase();
-        const list = edges.get(key);
-        if (list) {
-            list.push(edge);
-        } else {
-            edges.set(key, [edge]);
-        }
-    }
-    return edges;
-}
 
 /**
  * Emerald value of leftovers the player can count on: a currency at its sell
@@ -211,14 +142,13 @@ function usesTrade(state: State, trade: Trade): boolean {
  * @param edge - The next trade
  * @returns True if the trade gives back what the last leg paid, at the same shop or owner
  */
-function undoesLastLeg(state: State, edge: Edge): boolean {
+function undoesLastLeg(state: State, edge: ChainEdge): boolean {
     const last = state.leg;
-    return last !== undefined
-        && edge.lot.resultName.toLowerCase() === last.paid.name.toLowerCase()
+    return last?.paid.name.toLowerCase() === edge.lot.resultName.toLowerCase()
         && isSameShopOrOwner(last.trade, edge.trade);
 }
 
-function extend(state: State, edge: Edge, context: SearchContext): State | undefined {
+function extend(state: State, edge: ChainEdge, context: SearchContext): State | undefined {
     const uses = Math.min(Math.floor(state.amount / edge.lot.costAmount), edge.trade.stock);
     if (uses < 1 || usesTrade(state, edge.trade) || undoesLastLeg(state, edge)) { return undefined; }
 
@@ -279,84 +209,16 @@ function toChain(state: State, context: SearchContext, profit: number): Chain {
     const path: State[] = [];
     for (let current: State | undefined = state; current?.leg; current = current.parent) { path.unshift(current); }
     const legs = path.flatMap(step => (step.leg ? [step.leg] : []));
-    let distance = 0;
-    for (const [index, leg] of legs.entries()) {
-        const next = legs[index + 1]?.trade;
-        if (next) { distance += calculateRouteDistance(leg.trade.x, leg.trade.z, leg.trade.world, next.x, next.z, next.world); }
-    }
     // What the first trade does not spend of the start is not needed: it counts as much kept as held
     const unspent = path[0]?.leftover?.amount ?? 0;
     const start = { name: context.options.start.name, amount: context.options.start.amount - unspent };
     return {
-        start, legs, distance, profit,
+        start, legs, profit,
+        distance: getChainDistance(legs),
         startValue: context.startUnitValue * start.amount,
         end: { name: state.name, amount: state.amount },
         leftovers: mergeLeftovers(path.slice(1)),
     };
-}
-
-/**
- * What a leg does, whichever of an owner's twin shops it is at
- * @param leg - Leg
- * @returns Owner (or place), what is paid and what is received
- */
-function legSignature(leg: ChainLeg): string {
-    const where = leg.trade.shopOwner?.toLowerCase() ?? `${leg.trade.x},${leg.trade.z},${leg.trade.world}`;
-    return `${where}|${leg.paid.amount} ${leg.paid.name}|${leg.got.amount} ${leg.got.name}`;
-}
-
-/** A chain found, with the signatures of its legs to compare it with others */
-interface Candidate {
-    readonly chain: Chain;
-    readonly signatures: readonly string[];
-    readonly signatureSet: ReadonlySet<string>;
-    /** What it ranks by: its end value, less the cost of each trade */
-    readonly score: number;
-}
-
-/**
- * A chain as a candidate. Its score is the value it ends with, discounted by
- * the trade cost for every trade: at 5% a trade, ×109 in 20 trades scores
- * ×41 and loses to ×73 in 10 trades (×45).
- * @param chain - Chain
- * @param context - Start and options
- * @returns Candidate
- */
-function toCandidate(chain: Chain, context: SearchContext): Candidate {
-    const signatures = chain.legs.map(leg => legSignature(leg));
-    const tradeCost = context.options.tradeCost ?? DEFAULT_TRADE_COST;
-    const score = (context.startValue + chain.profit) / (1 + tradeCost) ** chain.legs.length;
-    return { chain, signatures, score, signatureSet: new Set(signatures) };
-}
-
-/**
- * Whether a chain adds nothing next to a better one: one starts with all the
- * legs of the other, or at least half of its legs are the other's
- * @param candidate - Chain that gains less
- * @param better - Chain kept
- * @returns True if the candidate should be left out
- */
-function isVariantOf(candidate: Candidate, better: Candidate): boolean {
-    const [shorter, longer] = candidate.signatures.length <= better.signatures.length ? [candidate, better] : [better, candidate];
-    if (shorter.signatures.every((signature, index) => longer.signatures[index] === signature)) { return true; }
-    const shared = candidate.signatures.filter(signature => better.signatureSet.has(signature)).length;
-    return shared / candidate.signatures.length >= MAX_SHARED_LEGS;
-}
-
-/**
- * The best chains that are not variants of a better one
- * @param candidates - Chains found
- * @param maxChains - Most chains kept
- * @returns Chains, best score first
- */
-function rankChains(candidates: readonly Candidate[], maxChains: number): readonly Candidate[] {
-    const kept: Candidate[] = [];
-    const sorted = candidates.toSorted((a, b) => b.score - a.score || a.signatures.length - b.signatures.length);
-    for (const candidate of sorted) {
-        if (kept.length >= maxChains) { break; }
-        if (!kept.some(other => isVariantOf(candidate, other))) { kept.push(candidate); }
-    }
-    return kept;
 }
 
 function memoize(lookup: (name: string) => number | undefined): (name: string) => number | undefined {
@@ -376,7 +238,7 @@ function memoize(lookup: (name: string) => number | undefined): (name: string) =
  * @param context - Start, lookups and beam width
  * @returns States after this leg
  */
-function expand(frontier: readonly State[], edges: ReadonlyMap<string, readonly Edge[]>, context: SearchContext): readonly State[] {
+function expand(frontier: readonly State[], edges: ChainGraph, context: SearchContext): readonly State[] {
     const width = context.options.beamWidth ?? DEFAULT_BEAM_WIDTH;
     const beam = new Map<string, State[]>();
     for (const state of frontier) {
@@ -394,11 +256,12 @@ function expand(frontier: readonly State[], edges: ReadonlyMap<string, readonly 
  * @param context - Start and lookups
  * @returns Candidates
  */
-function findGains(states: readonly State[], context: SearchContext): readonly Candidate[] {
+function findGains(states: readonly State[], context: SearchContext): readonly ChainCandidate[] {
     const minProfit = Math.max(context.startValue * (context.options.minGain ?? DEFAULT_MIN_GAIN), Number.MIN_VALUE);
+    const scoring = { startValue: context.startValue, tradeCost: context.options.tradeCost ?? DEFAULT_TRADE_COST };
     return states.flatMap((state) => {
         const profit = state.leg?.gain;
-        return profit !== undefined && profit >= minProfit ? [toCandidate(toChain(state, context, profit), context)] : [];
+        return profit !== undefined && profit >= minProfit ? [toChainCandidate(toChain(state, context, profit), scoring)] : [];
     });
 }
 
@@ -443,9 +306,9 @@ export function* searchChains(trades: readonly Trade[], searchOptions: ChainSear
     }
 
     const { options } = context;
-    const edges = collectEdges(trades, options.isHidden);
-    let kept: readonly Candidate[] = [];
-    let best: Candidate | undefined;
+    const edges = buildChainGraph(trades, options.blockConversions, options.isHidden);
+    let kept: readonly ChainCandidate[] = [];
+    let best: ChainCandidate | undefined;
     let bestSince = 0;
     let frontier: readonly State[] = [{
         name: options.start.name, amount: options.start.amount, key: context.startKey,

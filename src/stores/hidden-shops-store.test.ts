@@ -4,7 +4,7 @@
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { STORAGE_KEYS } from '../constants.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
 import type { HiddenShop } from '../search/hidden-shops.js';
 import { createTrade } from '../test-fixtures.js';
 import { HiddenShopsStore } from './hidden-shops-store.js';

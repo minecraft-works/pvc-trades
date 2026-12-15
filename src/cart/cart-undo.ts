@@ -7,7 +7,8 @@
  */
 
 import { showToast } from '../rendering/toast.js';
-import { cartStore, navigationStore } from '../stores/index.js';
+import { cartStore } from '../stores/index.js';
+import { routeProgressStore } from '../stores/route-progress-store.js';
 import type { Trade } from '../types.js';
 import { type CartSnapshot, describeRemoval, getRemovedLines, restoreLines, restoreProgress } from './cart-restore.js';
 
@@ -16,7 +17,7 @@ import { type CartSnapshot, describeRemoval, getRemovedLines, restoreLines, rest
  * @returns The cart lines and a copy of the progress
  */
 function takeSnapshot(): CartSnapshot {
-    const { completedKeys, currentIndex } = navigationStore.progress;
+    const { completedKeys, currentIndex } = routeProgressStore.progress;
     return { items: cartStore.items, completedKeys: new Set(completedKeys), currentIndex };
 }
 
@@ -38,9 +39,9 @@ function changeWithUndo(change: () => void, onChange?: () => void): void {
         action: {
             label: 'Undo',
             run: () => {
-                const restored = restoreProgress(navigationStore.progress, before, after);
+                const restored = restoreProgress(routeProgressStore.progress, before, after);
                 cartStore.replaceAll(restoreLines(cartStore.items, before.items, removed));
-                navigationStore.syncProgress(restored.completedKeys, restored.currentIndex);
+                routeProgressStore.syncProgress(restored.completedKeys, restored.currentIndex);
                 onChange?.();
             },
         },
@@ -60,6 +61,6 @@ export function removeLine(trade: Trade, onChange: () => void): void {
 export function clearCart(): void {
     changeWithUndo(() => {
         cartStore.clear();
-        navigationStore.resetProgress();
+        routeProgressStore.resetProgress();
     });
 }

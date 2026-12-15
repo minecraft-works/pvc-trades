@@ -5,10 +5,12 @@
  * @module scripts/history/snapshot-job
  */
 
-import { HISTORY_SNAPSHOT } from '../../src/constants.js';
-import type { DeviationResult, Trade } from '../../src/types.js';
+import { HISTORY_SNAPSHOT } from '../../src/constants/history-snapshot.js';
+import type { DeviationResult } from '../../src/search/deviation.js';
+import type { Trade } from '../../src/types.js';
 import { diffSnapshot, indexRows } from '../../src/valuation/history-diff.js';
 import { type MarketRow, summarizeMarket } from '../../src/valuation/market-summary.js';
+import type { ValuationSettings } from '../../src/valuation/valuation-settings.js';
 import { type D1Client, type D1Statement, runStatements } from './d1-client.js';
 import { buildShopDeals, recordShopDeals, SHOP_DEALS_TABLE } from './shop-deals.js';
 import { recordTrades, type RecordTradesResult, TRADE_SEEN_TABLE } from './trade-seen.js';
@@ -42,6 +44,8 @@ export interface SnapshotOptions {
     readonly model: number;
     /** Independent shops a pair needs to be recorded */
     readonly minShops: number;
+    /** The valuation settings the trades are summarised with (scripts/pipeline/pipeline-settings.ts) */
+    readonly settings: ValuationSettings;
     /** More changed rows than this fails the run; defaults to {@link HISTORY_SNAPSHOT.MAX_ROWS_PER_RUN} */
     readonly maxRows?: number;
     /** Record the new trades too (ADR-034); false while the database lacks their table. Default true */
@@ -137,13 +141,13 @@ async function writeRows(client: D1Client, ts: number, rows: readonly MarketRow[
  * @returns What was written
  */
 export async function runSnapshot(options: SnapshotOptions): Promise<SnapshotResult> {
-    const { client, trades, model, minShops, maxRows = HISTORY_SNAPSHOT.MAX_ROWS_PER_RUN } = options;
+    const { client, trades, model, minShops, settings, maxRows = HISTORY_SNAPSHOT.MAX_ROWS_PER_RUN } = options;
     const ts = Math.floor(options.now / 1000 / SECONDS_PER_HOUR) * SECONDS_PER_HOUR;
     const [recorded] = await client.query('SELECT pairs FROM snapshot WHERE ts = ?1', [ts]);
     if (recorded) {
         return { ts, pairs: numberOrUndefined(recorded['pairs']) ?? 0, changed: 0, keyframe: false, skipped: true, trades: undefined };
     }
-    const rows = summarizeMarket(trades, { minShops, maxNameLength: HISTORY_SNAPSHOT.MAX_NAME_LENGTH });
+    const rows = summarizeMarket(trades, settings, { minShops, maxNameLength: HISTORY_SNAPSHOT.MAX_NAME_LENGTH });
     const { previous, keyframe } = await readPrevious(client, model);
     const changed = diffSnapshot(previous, rows);
     if (changed.length > maxRows) {

@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest';
 
+import { MAP_PICTURE_BYTES } from '../contracts/map-colors.js';
 import type { GalleryPicture } from './map-art-index.js';
 import { computeMapSignature } from './map-art-signature.js';
 import { groupPictures, handGroupOf, parseSort, sortPictures } from './map-art-sort.js';
-import { MAP_PICTURE_BYTES } from './map-colors.js';
 
 const DAY = 86_400;
 

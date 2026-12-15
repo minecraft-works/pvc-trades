@@ -3,7 +3,7 @@ import { deflateRawSync } from 'node:zlib';
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { MAP_PICTURE_BYTES } from '../../src/map-art/map-colors.js';
+import { MAP_PICTURE_BYTES } from '../../src/contracts/map-colors.js';
 import { createSyncWorkerStub, type SyncWorkerStub } from '../../tests/helpers/sync-worker-stub.js';
 import { MAX_PICTURES_PER_NAME } from './map-art-reports.js';
 

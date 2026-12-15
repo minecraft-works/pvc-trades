@@ -7,7 +7,7 @@
  * @module quick-search/menu-listbox
  */
 
-import { QUICK_SEARCH } from '../constants.js';
+import { QUICK_SEARCH } from '../constants/thresholds.js';
 import { getDoneBarTop } from './menu-backdrop.js';
 import type * as MenuList from './menu-list.js';
 import type { Selectable } from './menu-model.js';

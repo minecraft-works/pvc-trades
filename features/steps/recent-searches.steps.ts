@@ -3,7 +3,7 @@
  */
 import { expect, type Page } from '@playwright/test';
 
-import { STORAGE_KEYS } from '../../src/constants';
+import { STORAGE_KEYS } from '../../src/constants/storage-keys';
 import { setupColoredTileMocks, setupMultiWorldDataMock } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
 

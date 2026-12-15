@@ -10,6 +10,7 @@
  */
 
 import type { Trade } from '../types.js';
+import type { BlockConversions } from './block-conversions.js';
 import { getPairPrice } from './item-identity.js';
 import { BASE_CURRENCY, type Valuation } from './valuation-model.js';
 
@@ -73,16 +74,21 @@ function baseName(name: string): string {
  * fake)
  * @param trades - All trades
  * @param getValue - Market value lookup: unpriced items are left out
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Valuation names, in the order of the start list
  *
  * @example
- * findStartCurrencies(trades, getValue); // ['Diamond', 'Emerald', 'Bb coin [loyalty 10]', …]
+ * findStartCurrencies(trades, getValue, settings.blockConversions); // ['Diamond', 'Emerald', 'Bb coin [loyalty 10]', …]
  */
-export function findStartCurrencies(trades: readonly Trade[], getValue: (name: string) => number | undefined): readonly string[] {
+export function findStartCurrencies(
+    trades: readonly Trade[],
+    getValue: (name: string) => number | undefined,
+    blockConversions: Readonly<BlockConversions>
+): readonly string[] {
     const wanted = new Set(START_CURRENCIES);
     const counts = new Map<string, Map<string, number>>();
     for (const trade of trades) {
-        const lot = getPairPrice(trade);
+        const lot = getPairPrice(trade, blockConversions);
         if (!lot) { continue; }
         for (const name of [lot.costName, lot.resultName]) {
             const key = baseName(name);

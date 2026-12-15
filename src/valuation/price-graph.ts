@@ -14,9 +14,10 @@
  * @module valuation/price-graph
  */
 
-import { PRICE_GRAPH } from '../constants.js';
-import type { PairPrices } from '../types.js';
+import { PRICE_GRAPH } from '../constants/thresholds.js';
+import type { PairPrices } from './item-values.js';
 import { countIndependentShops, median } from './statistics.js';
+import type { ValuationSettings } from './valuation-settings.js';
 
 /** What one unit usually costs in one market (a result|cost pair) */
 export interface MarketReference {
@@ -37,6 +38,8 @@ export interface MarketReferenceOptions {
     readonly anchor: string;
     /** Shops at which a market's median and the graph count equally (`PRICE_GRAPH.SHRINKAGE_SHOPS`) */
     readonly shrinkage?: number;
+    /** Valuation settings: the independent-shop count */
+    readonly settings: ValuationSettings;
 }
 
 interface Market {
@@ -61,11 +64,11 @@ interface Link {
  * markets between a block and its base (same name) keep their own median.
  *
  * @param pairPrices - In-stock prices per (result, cost) pair, in base units
- * @param options - Anchor and shrinkage
+ * @param options - Anchor, shrinkage and settings
  * @returns Reference per pair key
  *
  * @example
- * const references = buildMarketReferences(valuation.pairPrices, { anchor: 'emerald' });
+ * const references = buildMarketReferences(valuation.pairPrices, { anchor: 'emerald', settings });
  * references.get('golden carrot|diamond') // { price: 0.0625, shops: 6, informed: true }
  */
 export function buildMarketReferences(pairPrices: PairPrices, options: MarketReferenceOptions): MarketReferences {
@@ -75,7 +78,7 @@ export function buildMarketReferences(pairPrices: PairPrices, options: MarketRef
         const separator = key.indexOf('|');
         const price = median(prices);
         if (separator === -1 || price === undefined || price <= 0) { continue; }
-        markets.push({ key, price, result: key.slice(0, separator), cost: key.slice(separator + 1), shops: countIndependentShops(prices) });
+        markets.push({ key, price, result: key.slice(0, separator), cost: key.slice(separator + 1), shops: countIndependentShops(prices, options.settings) });
     }
     const linked = markets.filter(market => market.result !== market.cost);
     const { values, degree } = fitValues(linked, options.anchor, shrinkage);

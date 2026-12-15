@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { PWA_STORED_AT_HEADER } from '../constants.js';
+import { PWA_STORED_AT_HEADER } from '../constants/pwa.js';
 import {
     bodyVersion,
     type DataStore,

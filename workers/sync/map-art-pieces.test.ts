@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import * as v from 'valibot';
 import { beforeEach, describe, expect, test } from 'vitest';
 
-import { MapArtIndexSchema } from '../../src/map-art/map-art-index.js';
+import { MapArtIndexSchema } from '../../src/contracts/map-art-index.js';
 import { createSyncWorkerStub, type SyncWorkerStub } from '../../tests/helpers/sync-worker-stub.js';
 import worker from '../history/index.js';
 
@@ -47,10 +47,12 @@ function post(path: string, token: string, body: unknown): Promise<Response> {
 }
 
 /**
- * The history Worker's index, over the same database
+ * The history Worker's index, over the same database, rebuilt now as if its last build were
+ * long ago (it rebuilds at most every five minutes, ADR-055)
  * @returns `GET /map-art`
  */
 async function index(): Promise<unknown> {
+    stub.historyDatabase.exec('UPDATE map_art_index SET built_at = 0');
     const response = await worker.fetch(new Request('https://pvc-history.test/map-art'), { DB: stub.historyDatabase, ALLOWED_ORIGINS: '' });
     return response.json();
 }
@@ -174,6 +176,34 @@ describe('larger pictures arranged by hand', () => {
         expect(await statusOf(remove(await browserToken(false), PIECE_KEY))).toBe(403);
         expect(await statusOf(remove(module_, 'a'.repeat(64)))).toBe(404);
         expect(await index()).toMatchObject({ pieces: [{ key: PIECE_KEY }] });
+    });
+});
+
+/**
+ * The history Worker's index as a page gets it, without moving its last build back
+ * @returns `GET /map-art`
+ */
+async function indexAsServed(): Promise<unknown> {
+    const response = await worker.fetch(new Request('https://pvc-history.test/map-art'), { DB: stub.historyDatabase, ALLOWED_ORIGINS: '' });
+    return response.json();
+}
+
+describe('the stored index after an edit (ADR-055 section 3)', () => {
+    test('a layout saved or removed by hand shows at the next GET; a mod\'s report waits for the next rebuild', async () => {
+        const module_ = await moduleToken();
+        const browser = await browserToken(true);
+        await post('/map-art', module_, SUNSET);
+        await post('/map-art', module_, CHESS);
+        expect(await index()).toMatchObject({ pieces: [] });
+
+        await post('/map-art/piece', module_, PIECE);
+        expect(await indexAsServed()).toMatchObject({ pieces: [] });
+
+        await post('/map-art/piece', browser, ARRANGED);
+        expect(await indexAsServed()).toMatchObject({ pieces: [{ key: PIECE_KEY }] });
+
+        expect(await statusOf(remove(browser, PIECE_KEY))).toBe(204);
+        expect(await indexAsServed()).toMatchObject({ pieces: [] });
     });
 });
 

@@ -14,7 +14,7 @@
 
 import * as v from 'valibot';
 
-import { type ReportedShop, type ReportedShopItem, ReportedShopSchema } from '../../src/sync/sync-protocol.js';
+import { type ReportedShop, type ReportedShopItem, ReportedShopSchema } from '../../src/contracts/reported-shops.js';
 import type { KvStore } from './kv-store.js';
 
 /** KV key of the reported shops, in the admin shops' namespace */
@@ -32,7 +32,7 @@ const UNCHANGED_REWRITE_MS = 24 * 3_600_000;
 /** How long the shops Worker reuses its copy before reading KV again */
 const MEMORY_TTL_MS = 60_000;
 
-/** Owner of every admin shop; must match ADMIN_SHOP_OWNER in admin-shops.ts and src/constants.ts */
+/** Owner of every admin shop; must match ADMIN_SHOP_OWNER in admin-shops.ts and src/constants/game.ts */
 const ADMIN_SHOP_OWNER = 'Server Admins';
 
 /** Stock the mapper gives every admin trade: a placeholder for unlimited (ADR-024) */

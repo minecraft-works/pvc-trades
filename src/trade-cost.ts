@@ -7,7 +7,7 @@
 
 import { formatQuantity } from './formatting.js';
 import type { Trade } from './types.js';
-import { describeItemStack } from './valuation/item-identity.js';
+import { describeItemStack } from './valuation/item-names.js';
 
 /**
  * Display amount and name of each cost item; a filled shulker box shows its

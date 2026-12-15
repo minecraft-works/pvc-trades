@@ -6,8 +6,9 @@
 import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 
+import { ARRIVAL_DWELL_MS } from '../../src/contracts/route';
 import { Given, Then, When } from './fixtures';
-import { openNavigateTab, startNavigation, waitForPlayerPosition } from './helpers/navigation';
+import { openNavigateTab, startNavigation, stepClockUntilPosition } from './helpers/navigation';
 
 const SELECTOR_TRADE_ROW = '.trade-row';
 const SELECTOR_TIMELINE_STOP = '.timeline-stop';
@@ -19,19 +20,19 @@ const SELECTOR_PLAYER_LINE = 'path.leaflet-interactive[stroke="#22c55e"]';
 /** Within the 4-block arrival radius of the Overworld Shop at (100, 200) */
 const ARRIVAL_POSITION = { x: 100, z: 197 };
 
-/** A stop counts as reached after standing at it 5 s (ARRIVAL_DWELL_MS): wait longer than that for it */
-const DWELL_TIMEOUT_MS = 10_000;
-
 /**
- * Wait until standing at a shop has ticked off a stop (navigation must stay open meanwhile)
+ * Stand at a shop until it is ticked off: the page's clock (installed by the
+ * feature's Background) runs the 5 seconds at once; navigation must stay open
  * @param page
+ * @param seconds - How long to stand there
  * @param count - Stops ticked off by then
  */
-async function waitForStopsReached(page: Page, count: number): Promise<void> {
+async function standUntilStopsReached(page: Page, seconds: number, count: number): Promise<void> {
+    await page.clock.runFor(seconds * 1000);
     await expect.poll(() => page.evaluate(() => {
         const stored = JSON.parse(localStorage.getItem('shop-trades-nav-progress') ?? '{}') as { completedKeys?: unknown[] };
         return stored.completedKeys?.length ?? 0;
-    }), { timeout: DWELL_TIMEOUT_MS }).toBe(count);
+    })).toBe(count);
 }
 
 /**
@@ -95,8 +96,8 @@ async function showRouteTimeline(page: Page): Promise<void> {
  */
 async function arriveAtOverworldShop(page: Page, playerMock: { setPosition: (x: number, z: number) => void }): Promise<void> {
     playerMock.setPosition(ARRIVAL_POSITION.x, ARRIVAL_POSITION.z);
-    await waitForPlayerPosition(page, ARRIVAL_POSITION);
-    await waitForStopsReached(page, 1);
+    await stepClockUntilPosition(page, ARRIVAL_POSITION);
+    await standUntilStopsReached(page, ARRIVAL_DWELL_MS / 1000, 1);
 }
 
 // ============================================================================
@@ -124,18 +125,24 @@ When('I auto-complete the last shop', async ({ page, playerMock }) => {
     await arriveAtOverworldShop(page, playerMock);
 });
 
-When('I stay at the shop for 5 seconds', async ({ page }) => {
-    await waitForStopsReached(page, 1);
+When('I stay at the shop for {int} seconds', async ({ page }, seconds: number) => {
+    await standUntilStopsReached(page, seconds, 1);
 });
 
 When(String.raw`player moves to \({int}, {int})`, async ({ page, playerMock }, x: number, z: number) => {
     playerMock.setPosition(x, z);
-    await waitForPlayerPosition(page, { x, z });
+    await stepClockUntilPosition(page, { x, z });
 });
 
 Then('the first shop should be marked as completed', async ({ page }) => {
     await showRouteTimeline(page);
     await expect(page.locator(SELECTOR_TIMELINE_STOP).first()).toHaveClass(/timeline-status-completed/);
+});
+
+Then('the first shop should not be marked as completed', async ({ page }) => {
+    await showRouteTimeline(page);
+    await expect(page.locator(SELECTOR_TIMELINE_STOP).first()).not.toHaveClass(/timeline-status-completed/);
+    await expect(page.locator(SELECTOR_COMPLETED_STOP)).toHaveCount(0);
 });
 
 Then('the next shop should become the current target', async ({ page }) => {
@@ -222,7 +229,7 @@ Given(String.raw`the route is optimized from \({int}, {int})`, async ({}, _x: nu
 
 When(String.raw`player moves more than {int} blocks to \({int}, {int})`, async ({ page, playerMock }, _distance: number, x: number, z: number) => {
     playerMock.setPosition(x, z);
-    await waitForPlayerPosition(page, { x, z });
+    await stepClockUntilPosition(page, { x, z });
 });
 
 /**

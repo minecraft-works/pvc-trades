@@ -10,10 +10,12 @@
  */
 
 import { isTradable } from '../library.js';
-import type { Trade, TradeInput } from '../types.js';
-import { getPairKey, toValuationInput } from './item-identity.js';
+import type { Trade } from '../types.js';
+import { getPairKey } from './item-identity.js';
 import { calculatePairPrices } from './item-values.js';
 import { countIndependentShops, median } from './statistics.js';
+import { toValuationInput, type TradeInput } from './trade-input.js';
+import type { ValuationSettings } from './valuation-settings.js';
 
 /** One (item, currency) pair at one moment */
 export interface MarketRow {
@@ -46,15 +48,16 @@ export interface MarketSummaryOptions {
  * in the deviation model.
  *
  * @param trades - All processed trades
+ * @param settings - Valuation settings: the independent-shop count
  * @param options - Evidence threshold and name limit
  * @returns Rows sorted by item, then currency
  *
  * @example
- * summarizeMarket(trades, { minShops: 2, maxNameLength: 128 });
+ * summarizeMarket(trades, settings, { minShops: 2, maxNameLength: 128 });
  * // [{ item: 'elytra', currency: 'diamond', median: 14.5, min: 12, offers: 6, shops: 4 }, ...]
  */
-export function summarizeMarket(trades: readonly Trade[], options: MarketSummaryOptions): readonly MarketRow[] {
-    const inputs = trades.flatMap(trade => (isTradable(trade) ? [toValuationInput(trade)] : []))
+export function summarizeMarket(trades: readonly Trade[], settings: ValuationSettings, options: MarketSummaryOptions): readonly MarketRow[] {
+    const inputs = trades.flatMap(trade => (isTradable(trade) ? [toValuationInput(trade, settings.blockConversions)] : []))
         .filter((input): input is TradeInput => input !== undefined);
     const names = new Map<string, { readonly item: string; readonly currency: string }>();
     for (const input of inputs) {
@@ -67,7 +70,7 @@ export function summarizeMarket(trades: readonly Trade[], options: MarketSummary
     const rows: MarketRow[] = [];
     for (const [key, prices] of calculatePairPrices(inputs)) {
         const pair = names.get(key);
-        const shops = countIndependentShops(prices);
+        const shops = countIndependentShops(prices, settings);
         const fits = pair !== undefined && pair.item.length <= options.maxNameLength && pair.currency.length <= options.maxNameLength;
         if (fits && shops >= options.minShops) {
             rows.push({

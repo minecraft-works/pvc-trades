@@ -5,7 +5,7 @@
  * @module quick-search/menu-model
  */
 
-import { QUICK_SEARCH } from '../constants.js';
+import { QUICK_SEARCH } from '../constants/thresholds.js';
 import { parseExactQuery, rankSuggestions } from '../search/query.js';
 
 /** Colour family of a scope option: item lens, shop/owner, or trade filter */

@@ -7,14 +7,14 @@
  * @module navigation/nav-player-poll
  */
 
-import { SELECTORS } from '../constants.js';
+import { SELECTORS } from '../constants/selectors.js';
 import { debugInterpolation, debugNavigation, debugPlayerPoll } from '../debug.js';
 import type { PlayerFeed } from '../map/player-feed.js';
 import { withReportedPositions } from '../map/player-presence.js';
 import type { Player } from '../map/player-schema.js';
 import { fetchPlayers, getPlayerWorld } from '../map/players.js';
 import { hasPositionMoved } from '../routing/navigation-helpers.js';
-import type { RouteStop } from '../types.js';
+import type { RouteStop } from '../routing/route-stop.js';
 import type { NavState } from './nav-state.js';
 
 /** The player moved this far (blocks, on x or z) since the route was last planned: plan it again (ADR-050) */
@@ -94,70 +94,111 @@ function toNavPosition(player: Player): NavPlayerPosition {
 }
 
 /**
+ * Keep the player's position, and show it to E2E tests
+ * @param deps - Stores and handlers
+ * @param position - The player's position
+ */
+function setPosition(deps: NavPlayerPollDeps, position: NavPlayerPosition): void {
+    deps.navigationStore.setPlayerPosition(position);
+    // For E2E tests: the dev server and `--mode e2e` builds show the last applied position
+    if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
+        globalThis.__currentPlayerPosition = position;
+    }
+}
+
+/**
+ * Give the player's marker a new position to glide to
+ * @param deps - Stores and handlers
+ * @param player - Player from the feed
+ */
+function pushSample(deps: NavPlayerPollDeps, player: Player): void {
+    const service = deps.playerPositionService;
+    service.pushSample(player.name, {
+        x: player.position.x,
+        y: player.position.y,
+        z: player.position.z,
+        yaw: player.rotation?.yaw,
+        timestamp: performance.now(),
+    });
+    const phase = service.getPhase(player.name) ?? 'idle';
+    const velocity = service.getVelocity(player.name);
+    debugInterpolation('sample pushed player=%s phase=%s vx=%.4f vz=%.4f',
+        player.name, phase, velocity ? velocity.vx : 0, velocity ? velocity.vz : 0);
+}
+
+/**
+ * The player went through a portal: show their new world
+ * @param state - Shared navigation state
+ * @param deps - Stores and handlers
+ * @param player - Player from the feed
+ * @param worlds - World they are in now, and world they were in
+ * @param worlds.now - World they are in now
+ * @param worlds.before - World they were in
+ * @returns True when the map was rebuilt for the new world
+ */
+function handlePortalCrossing(state: NavState, deps: NavPlayerPollDeps, player: Player, worlds: { now: string; before: string }): boolean {
+    debugNavigation('Player crossed portal from %s to %s, auto-switching view', worlds.before, worlds.now);
+    deps.navigationStore.setViewWorld(worlds.now);
+    deps.playerPositionService.resetPlayer(player.name);
+    pushSample(deps, player);
+    deps.renderViewWorldButtons();
+
+    if (state.map && state.mapWorld !== worlds.now) {
+        deps.navMapHandler.initNavigationMapDialog(state.currentWorldRoute);
+        return true;
+    }
+    return false;
+}
+
+/**
+ * Fetch where the player is before the map opens
+ * @param deps - Stores and handlers
+ * @param playerName - The player, lowercased
+ */
+async function fetchInitialPlayerPosition(deps: NavPlayerPollDeps, playerName: string): Promise<void> {
+    const { navigationStore } = deps;
+    try {
+        // The game mod's position, when it reports, over the map server's
+        const players = withReportedPositions(await fetchPlayers());
+        const player = players.find(candidate => candidate.name.toLowerCase() === playerName);
+        if (!player) { return; }
+
+        const position = toNavPosition(player);
+        setPosition(deps, position);
+        if (navigationStore.viewWorldMode === 'auto') {
+            navigationStore.setViewWorld(position.world);
+            deps.renderViewWorldButtons();
+        }
+        deps.playerPositionService.pushSample(player.name, { x: position.x, y: position.y, z: position.z, yaw: position.yaw, timestamp: performance.now() });
+        debugNavigation('Initial player position world=%s x=%d y=%d z=%d', position.world, position.x, position.y, position.z);
+    } catch (error) {
+        debugNavigation('Failed to get initial player position: %s', error);
+        console.warn('Failed to get initial player position:', error);
+    }
+}
+
+/**
  * Create the player tracking of live navigation.
  * @param state - Shared navigation state (holds the feed subscription)
  * @param deps - Stores and handlers
  * @returns Tracking controls
  */
 export function createNavPlayerPoll(state: NavState, deps: NavPlayerPollDeps): NavPlayerPoll {
-    const { navigationStore, playerPositionService } = deps;
+    const { navigationStore } = deps;
     /** Where the route was last planned from: walking past REROUTE_DISTANCE plans it again, however slowly */
     let plannedFrom: NavPlayerPosition | undefined;
 
-    function setPosition(position: NavPlayerPosition): void {
-        navigationStore.setPlayerPosition(position);
-        // For E2E tests: the dev server and `--mode e2e` builds show the last applied position
-        if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
-            globalThis.__currentPlayerPosition = position;
-        }
-    }
-
-    function pushSample(player: Player): void {
-        playerPositionService.pushSample(player.name, {
-            x: player.position.x,
-            y: player.position.y,
-            z: player.position.z,
-            yaw: player.rotation?.yaw,
-            timestamp: performance.now(),
-        });
-        const phase = playerPositionService.getPhase(player.name) ?? 'idle';
-        const velocity = playerPositionService.getVelocity(player.name);
-        debugInterpolation('sample pushed player=%s phase=%s vx=%.4f vz=%.4f',
-            player.name, phase, velocity ? velocity.vx : 0, velocity ? velocity.vz : 0);
-    }
-
-    /**
-     * The player went through a portal: show their new world
-     * @param player - Player from the feed
-     * @param playerWorld - World they are in now
-     * @param previousWorld - World they were in
-     * @returns True when the map was rebuilt for the new world
-     */
-    function handlePortalCrossing(player: Player, playerWorld: string, previousWorld: string): boolean {
-        debugNavigation('Player crossed portal from %s to %s, auto-switching view', previousWorld, playerWorld);
-        navigationStore.setViewWorld(playerWorld);
-        playerPositionService.resetPlayer(player.name);
-        pushSample(player);
-        deps.renderViewWorldButtons();
-
-        if (state.map && state.mapWorld !== playerWorld) {
-            deps.navMapHandler.initNavigationMapDialog(state.currentWorldRoute);
-            return true;
-        }
-        return false;
-    }
-
     function handleFoundPlayer(player: Player, previousPosition: NavPlayerPosition | undefined): void {
         const position = toNavPosition(player);
-        setPosition(position);
+        setPosition(deps, position);
 
         const previousWorld = previousPosition?.world;
         const crossedPortal = previousWorld !== undefined && previousWorld !== position.world;
-        if (navigationStore.viewWorldMode === 'auto' && crossedPortal && handlePortalCrossing(player, position.world, previousWorld)) {
+        if (navigationStore.viewWorldMode === 'auto' && crossedPortal && handlePortalCrossing(state, deps, player, { now: position.world, before: previousWorld })) {
             return;
         }
 
-        pushSample(player);
+        pushSample(deps, player);
         const updates = deps.navUpdatesHandler;
         updates.updatePlayerMarker();
         updates.updateLiveDistance();
@@ -195,36 +236,17 @@ export function createNavPlayerPoll(state: NavState, deps: NavPlayerPollDeps): N
         handleFoundPlayer(player, previousPosition);
     }
 
-    async function fetchInitialPlayerPosition(playerName: string): Promise<void> {
-        try {
-            // The game mod's position, when it reports, over the map server's
-            const players = withReportedPositions(await fetchPlayers());
-            const player = players.find(candidate => candidate.name.toLowerCase() === playerName);
-            if (!player) { return; }
-
-            const position = toNavPosition(player);
-            setPosition(position);
-            if (navigationStore.viewWorldMode === 'auto') {
-                navigationStore.setViewWorld(position.world);
-                deps.renderViewWorldButtons();
-            }
-            playerPositionService.pushSample(player.name, { x: position.x, y: position.y, z: position.z, yaw: position.yaw, timestamp: performance.now() });
-            debugNavigation('Initial player position world=%s x=%d y=%d z=%d', position.world, position.x, position.y, position.z);
-        } catch (error) {
-            debugNavigation('Failed to get initial player position: %s', error);
-            console.warn('Failed to get initial player position:', error);
-        }
-    }
-
     function stopTracking(): void {
         state.stopPlayerFeed?.();
         state.stopPlayerFeed = undefined;
     }
 
-    function startTracking(feed: PlayerFeed): void {
-        stopTracking();
-        state.stopPlayerFeed = feed.subscribe(onPlayers);
-    }
-
-    return { fetchInitialPlayerPosition, startTracking, stopTracking };
+    return {
+        fetchInitialPlayerPosition: playerName => fetchInitialPlayerPosition(deps, playerName),
+        startTracking(feed) {
+            stopTracking();
+            state.stopPlayerFeed = feed.subscribe(onPlayers);
+        },
+        stopTracking,
+    };
 }

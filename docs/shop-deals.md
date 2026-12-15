@@ -4,9 +4,14 @@ Every shop's tradable offers with their Deal %, for the PVC Trades game mod
 (minecraft-works/pvc-trades-mod), which shows them next to the shops. Why it
 works this way: [ADR-046](adr/046-shop-deals-for-the-mod.md). The schema is
 `ShopDealsSchema` in
-[`scripts/history/shop-deals.ts`](../scripts/history/shop-deals.ts); the
-[example](shop-deals/example.json) is validated by its unit test. The mod's
-tests should read the same file.
+[`src/contracts/shop-deals.ts`](../src/contracts/shop-deals.ts) (a contract,
+[ADR-051](adr/051-contracts.md); as JSON Schema:
+[`contracts/shop-deals.schema.json`](contracts/shop-deals.schema.json)); the
+snapshot job builds the document in
+[`scripts/history/shop-deals.ts`](../scripts/history/shop-deals.ts). The
+[example](shop-deals/example.json) is validated by
+`src/contracts/contract-examples.test.ts`. The mod's tests should read the
+same files.
 
 **Compatibility:** a reader of version 1 (`"v": 1`) must ignore fields it
 doesn't know. A change it can't ignore gets a new version.

@@ -5,9 +5,11 @@
  * @module workers/sync/pairing-directory
  */
 
-import { isAccountId, normalizePairingCode, SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
+import { SYNC_LIMITS } from '../../src/contracts/limits.js';
+import { isAccountId, normalizePairingCode } from '../../src/contracts/sync-tokens.js';
+import { error } from '../shared/http.js';
 import { randomPairingCode, sha256Hex } from './crypto.js';
-import { errorResponse, jsonResponse, readJson } from './http.js';
+import { jsonResponse, readJson } from './http.js';
 import { PairingStore } from './pairing-store.js';
 import type { DurableObjectState } from './runtime.js';
 
@@ -41,15 +43,16 @@ export class PairingDirectory {
     /**
      * Handle a request from the Worker
      * @param request - `POST /create` `{ accountId }` → `{ code, expiresAt }`, or `POST /claim` `{ code }` → `{ accountId }`
+     * (429 while the wrong claims of all callers are past their budget)
      * @returns Response
      */
     async fetch(request: Request): Promise<Response> {
         const { pathname } = new URL(request.url);
-        if (request.method !== 'POST') { return errorResponse(405, 'method'); }
+        if (request.method !== 'POST') { return error(405, 'method'); }
         const body = await readJson(request);
         if (pathname === '/create') {
             const accountId = stringField(body, 'accountId');
-            if (accountId === undefined || !isAccountId(accountId)) { return errorResponse(400, 'invalid'); }
+            if (accountId === undefined || !isAccountId(accountId)) { return error(400, 'invalid'); }
             const code = randomPairingCode();
             const expiresAt = Date.now() + SYNC_LIMITS.PAIRING_CODE_TTL_MS;
             this.#store.add(accountId, await sha256Hex(code), expiresAt);
@@ -57,9 +60,11 @@ export class PairingDirectory {
         }
         if (pathname === '/claim') {
             const code = normalizePairingCode(stringField(body, 'code') ?? '');
-            const accountId = code === undefined ? undefined : this.#store.claim(await sha256Hex(code));
-            return accountId === undefined ? errorResponse(404, 'unknown-code') : jsonResponse(200, { accountId });
+            if (code === undefined) { return error(404, 'unknown-code'); }
+            const result = this.#store.claim(await sha256Hex(code));
+            if (result.status === 'locked') { return error(429, 'rate-limited'); }
+            return result.status === 'claimed' ? jsonResponse(200, { accountId: result.accountId }) : error(404, 'unknown-code');
         }
-        return errorResponse(404, 'not-found');
+        return error(404, 'not-found');
     }
 }

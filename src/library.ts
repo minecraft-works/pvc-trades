@@ -8,19 +8,12 @@
  * @module library
  */
 
+import type { MappingRule } from './data-loader/mapping-rules.js';
 import { describeEnchantments } from './enchantments.js';
 import { formatName } from './formatting.js';
 import { getItemFacts } from './item-facts.js';
-import {
-    type Coordinates,
-    type Item,
-    type MappingRule,
-    type Recipe,
-    type Shop,
-    type ShulkerItem,
-    type Trade,
-} from './types.js';
-import { getItemLabel, getItemStackNames, getRenamedLabel, getTypeName, isBundle, parseShulkerContents } from './valuation/item-identity.js';
+import type { Coordinates, Item, Recipe, Shop, ShulkerItem, Trade } from './types.js';
+import { getItemLabel, getItemStackNames, getRenamedLabel, getTypeName, isBundle, parseShulkerContents } from './valuation/item-names.js';
 
 // ============================================================================
 // Item Mapping

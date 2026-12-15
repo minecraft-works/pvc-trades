@@ -6,8 +6,7 @@
 
 import { afterEach,beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { STORAGE_KEYS } from '../constants.js';
-import type { RouteStop } from '../types.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
 import { navigationStore, type PlayerPosition } from './navigation-store.js';
 
 // Mock localStorage
@@ -33,36 +32,6 @@ const localStorageMock = (() => {
 })();
 
 vi.stubGlobal('localStorage', localStorageMock);
-
-// Mock RouteStop factory
-function createMockShopStop(overrides: Partial<RouteStop> = {}): RouteStop {
-    return {
-        type: 'shop',
-        key: 'shop-100-64-200-world',
-        x: 100,
-        y: 64,
-        z: 200,
-        world: 'world',
-        displayWorld: 'overworld',
-        label: 'Test Shop',
-        ...overrides,
-    } as RouteStop;
-}
-
-function createMockPortalStop(overrides: Partial<RouteStop> = {}): RouteStop {
-    return {
-        type: 'portal',
-        key: 'portal-0-64-0-world',
-        x: 0,
-        y: 64,
-        z: 0,
-        world: 'world',
-        displayWorld: 'overworld',
-        label: 'Portal',
-        targetWorld: 'world_nether',
-        ...overrides,
-    } as RouteStop;
-}
 
 describe('NavigationStore', () => {
     beforeEach(() => {
@@ -95,17 +64,6 @@ describe('NavigationStore', () => {
         test('playerPosition is undefined', () => {
             expect(navigationStore.playerPosition).toBeUndefined();
         });
-
-        test('progress has empty completedKeys and zero currentIndex', () => {
-            expect(navigationStore.progress.completedKeys.size).toBe(0);
-            expect(navigationStore.progress.currentIndex).toBe(0);
-        });
-
-        test('route and worldRoute are empty', () => {
-            expect(navigationStore.route).toEqual([]);
-            expect(navigationStore.worldRoute).toEqual([]);
-        });
-
     });
 
     // ========================================================================
@@ -278,228 +236,6 @@ describe('NavigationStore', () => {
         });
     });
 
-    // ========================================================================
-    // Route Management
-    // ========================================================================
-
-    describe('setRoute', () => {
-        test('sets the full route', () => {
-            const route = [createMockShopStop(), createMockPortalStop()];
-            navigationStore.setRoute(route);
-            expect(navigationStore.route).toEqual(route);
-        });
-
-        test('replaces existing route', () => {
-            const route1 = [createMockShopStop()];
-            const route2 = [createMockPortalStop()];
-            navigationStore.setRoute(route1);
-            navigationStore.setRoute(route2);
-            expect(navigationStore.route).toEqual(route2);
-        });
-    });
-
-    describe('setWorldRoute', () => {
-        test('sets the world-filtered route', () => {
-            const worldRoute = [createMockShopStop()];
-            navigationStore.setWorldRoute(worldRoute);
-            expect(navigationStore.worldRoute).toEqual(worldRoute);
-        });
-    });
-
-    describe('currentStop', () => {
-        test('returns first stop when currentIndex is 0', () => {
-            const stop = createMockShopStop();
-            navigationStore.setWorldRoute([stop]);
-            expect(navigationStore.currentStop).toBe(stop);
-        });
-
-        test('returns undefined when worldRoute is empty', () => {
-            expect(navigationStore.currentStop).toBeUndefined();
-        });
-
-        test('returns correct stop after advancing', () => {
-            const stop1 = createMockShopStop({ x: 100 });
-            const stop2 = createMockShopStop({ x: 300 });
-            navigationStore.setWorldRoute([stop1, stop2]);
-            navigationStore.advanceToNextStop();
-            expect(navigationStore.currentStop).toBe(stop2);
-        });
-    });
-
-    describe('remainingStops', () => {
-        test('returns total count when at start', () => {
-            const stops = [createMockShopStop(), createMockShopStop()];
-            navigationStore.setWorldRoute(stops);
-            expect(navigationStore.remainingStops).toBe(2);
-        });
-
-        test('decreases after advancing', () => {
-            const stops = [createMockShopStop(), createMockShopStop()];
-            navigationStore.setWorldRoute(stops);
-            navigationStore.advanceToNextStop();
-            expect(navigationStore.remainingStops).toBe(1);
-        });
-
-        test('returns 0 for empty route', () => {
-            expect(navigationStore.remainingStops).toBe(0);
-        });
-    });
-
-    // ========================================================================
-    // Progress Management
-    // ========================================================================
-
-    describe('markStopComplete', () => {
-        test('adds key to completedKeys', () => {
-            navigationStore.markStopComplete('shop-1');
-            expect(navigationStore.progress.completedKeys.has('shop-1')).toBe(true);
-        });
-
-        test('can mark multiple stops complete', () => {
-            navigationStore.markStopComplete('shop-1');
-            navigationStore.markStopComplete('shop-2');
-            expect(navigationStore.progress.completedKeys.size).toBe(2);
-        });
-
-        test('saves progress to localStorage', () => {
-            navigationStore.markStopComplete('shop-1');
-            expect(localStorageMock.setItem).toHaveBeenCalledWith(
-                STORAGE_KEYS.NAV_PROGRESS,
-                expect.any(String)
-            );
-        });
-    });
-
-    describe('unmarkStopComplete', () => {
-        test('removes key from completedKeys', () => {
-            navigationStore.markStopComplete('shop-1');
-            navigationStore.unmarkStopComplete('shop-1');
-            expect(navigationStore.progress.completedKeys.has('shop-1')).toBe(false);
-        });
-
-        test('handles unmarking non-existent key gracefully', () => {
-            navigationStore.unmarkStopComplete('non-existent');
-            expect(navigationStore.progress.completedKeys.size).toBe(0);
-        });
-    });
-
-    describe('syncProgress', () => {
-        test('updates completedKeys and currentIndex', () => {
-            const validKeys = new Set(['shop-1', 'shop-2']);
-            navigationStore.syncProgress(validKeys, 5);
-            expect(navigationStore.progress.completedKeys).toEqual(validKeys);
-            expect(navigationStore.progress.currentIndex).toBe(5);
-        });
-
-        test('saves progress to localStorage', () => {
-            navigationStore.syncProgress(new Set(['shop-1']), 2);
-            expect(localStorageMock.setItem).toHaveBeenCalledWith(
-                STORAGE_KEYS.NAV_PROGRESS,
-                expect.any(String)
-            );
-        });
-    });
-
-    describe('advanceToNextStop', () => {
-        test('increments currentIndex', () => {
-            navigationStore.setWorldRoute([createMockShopStop(), createMockShopStop()]);
-            expect(navigationStore.progress.currentIndex).toBe(0);
-            navigationStore.advanceToNextStop();
-            expect(navigationStore.progress.currentIndex).toBe(1);
-        });
-
-        test('does not exceed route length', () => {
-            navigationStore.setWorldRoute([createMockShopStop()]);
-            navigationStore.advanceToNextStop();
-            navigationStore.advanceToNextStop();
-            expect(navigationStore.progress.currentIndex).toBe(0); // clamped to last
-        });
-
-        test('saves progress to localStorage', () => {
-            navigationStore.setWorldRoute([createMockShopStop(), createMockShopStop()]);
-            navigationStore.advanceToNextStop();
-            expect(localStorageMock.setItem).toHaveBeenCalledWith(
-                STORAGE_KEYS.NAV_PROGRESS,
-                expect.any(String)
-            );
-        });
-    });
-
-    describe('setCurrentIndex', () => {
-        test('sets currentIndex to specified value', () => {
-            navigationStore.setWorldRoute([
-                createMockShopStop(),
-                createMockShopStop(),
-                createMockShopStop()
-            ]);
-            navigationStore.setCurrentIndex(2);
-            expect(navigationStore.progress.currentIndex).toBe(2);
-        });
-
-        test('clamps to minimum 0', () => {
-            navigationStore.setWorldRoute([createMockShopStop()]);
-            navigationStore.setCurrentIndex(-5);
-            expect(navigationStore.progress.currentIndex).toBe(0);
-        });
-
-        test('clamps to maximum route length minus 1', () => {
-            navigationStore.setWorldRoute([createMockShopStop(), createMockShopStop()]);
-            navigationStore.setCurrentIndex(100);
-            expect(navigationStore.progress.currentIndex).toBe(1);
-        });
-    });
-
-    describe('resetProgress', () => {
-        test('clears completedKeys', () => {
-            navigationStore.markStopComplete('shop-1');
-            navigationStore.resetProgress();
-            expect(navigationStore.progress.completedKeys.size).toBe(0);
-        });
-
-        test('resets currentIndex to 0', () => {
-            navigationStore.setWorldRoute([createMockShopStop(), createMockShopStop()]);
-            navigationStore.advanceToNextStop();
-            navigationStore.resetProgress();
-            expect(navigationStore.progress.currentIndex).toBe(0);
-        });
-    });
-
-    // ========================================================================
-    // Persistence
-    // ========================================================================
-
-    describe('loadProgress', () => {
-        test('loads progress from localStorage', () => {
-            const storedProgress = {
-                completedKeys: ['shop-1', 'shop-2'],
-                currentIndex: 3
-            };
-            localStorageMock._setStore({
-                [STORAGE_KEYS.NAV_PROGRESS]: JSON.stringify(storedProgress)
-            });
-
-            navigationStore.loadProgress();
-
-            expect(navigationStore.progress.completedKeys.has('shop-1')).toBe(true);
-            expect(navigationStore.progress.completedKeys.has('shop-2')).toBe(true);
-            expect(navigationStore.progress.currentIndex).toBe(3);
-        });
-
-        test('handles empty localStorage gracefully', () => {
-            navigationStore.loadProgress();
-            expect(navigationStore.progress.completedKeys.size).toBe(0);
-            expect(navigationStore.progress.currentIndex).toBe(0);
-        });
-
-        test('handles invalid JSON gracefully', () => {
-            localStorageMock._setStore({
-                [STORAGE_KEYS.NAV_PROGRESS]: 'invalid-json'
-            });
-            navigationStore.loadProgress();
-            expect(navigationStore.progress.completedKeys.size).toBe(0);
-        });
-    });
-
     describe('loadPlayerName', () => {
         test('returns stored player name', () => {
             localStorageMock._setStore({ [STORAGE_KEYS.NAV_PLAYER]: 'SavedPlayer' });
@@ -523,9 +259,6 @@ describe('NavigationStore', () => {
             navigationStore.start('TestPlayer');
             navigationStore.setMode('manual');
             navigationStore.setPlayerPosition({ x: 100, y: 64, z: 200, world: 'world' });
-            navigationStore.setRoute([createMockShopStop()]);
-            navigationStore.setWorldRoute([createMockShopStop()]);
-            navigationStore.markStopComplete('shop-1');
 
             // Reset
             navigationStore._reset();
@@ -534,10 +267,7 @@ describe('NavigationStore', () => {
             expect(navigationStore.isActive).toBe(false);
             expect(navigationStore.playerName).toBe('');
             expect(navigationStore.playerPosition).toBeUndefined();
-            expect(navigationStore.route).toEqual([]);
-            expect(navigationStore.worldRoute).toEqual([]);
-            expect(navigationStore.progress.completedKeys.size).toBe(0);
-            expect(navigationStore.progress.currentIndex).toBe(0);
+            expect(navigationStore.mode).toBe('follow');
         });
     });
 });

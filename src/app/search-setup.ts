@@ -5,7 +5,7 @@
  * @module app/search-setup
  */
 
-import { CSS_CLASSES } from '../constants.js';
+import { CSS_CLASSES } from '../constants/selectors.js';
 import type { Autocomplete } from '../quick-search/autocomplete.js';
 import type { TradeRendererHandler } from '../rendering/index.js';
 import { createTradeRendererHandler } from '../rendering/index.js';

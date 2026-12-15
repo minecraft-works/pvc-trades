@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import * as v from 'valibot';
 import { beforeEach, describe, expect, test } from 'vitest';
 
-import { MapArtIndexSchema } from '../../src/map-art/map-art-index.js';
+import { MapArtIndexSchema } from '../../src/contracts/map-art-index.js';
 import { createSyncWorkerStub, type SyncWorkerStub } from '../../tests/helpers/sync-worker-stub.js';
 import worker from '../history/index.js';
 
@@ -41,10 +41,12 @@ function post(path: string, token: string, body: unknown): Promise<Response> {
 interface Place { readonly x: number; readonly y: number; readonly z: number; readonly world: string }
 
 /**
- * The published places of the index, by picture hash or piece key, without their times
+ * The published places of the index, by picture hash or piece key, without their times; the
+ * index rebuilt now as if its last build were long ago (it rebuilds at most every five minutes, ADR-055)
  * @returns Places by key
  */
 async function places(): Promise<Record<string, readonly Place[]>> {
+    stub.historyDatabase.exec('UPDATE map_art_index SET built_at = 0');
     const response = await worker.fetch(new Request('https://pvc-history.test/map-art'), { DB: stub.historyDatabase, ALLOWED_ORIGINS: '' });
     const parsed = v.safeParse(MapArtIndexSchema, await response.json());
     expect(parsed.issues).toBeUndefined();

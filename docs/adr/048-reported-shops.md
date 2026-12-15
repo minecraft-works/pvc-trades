@@ -32,13 +32,14 @@ shop from a stocked shop's window.
 ### 2. `POST /shops` of the sync Worker, game mods only
 
 The report is the body of `POST /shops` (docs/sync-protocol.md,
-`ReportedShopSchema` in `src/sync/sync-protocol.ts`): the name tag, the block,
+`ReportedShopSchema` in `src/contracts/reported-shops.ts`): the name tag, the block,
 the world (`overworld`, `the_nether`, `the_end`) and 1–64 trades of 1–2 costs
 and a result, each item written as the shop feed writes items (`type`, `name`,
 `lore`, `enchant`, `amount`), the body within the sync Worker's 16 kB (the mod
 sends fewer trades rather than be refused). The sync Worker takes reports only
 with the token of a device of kind `mod` (403 `mod-only` for a browser's), at
-most 10 a minute per account **and** per IP address (the existing rate
+most 10 a minute per account **and** per network (an IPv4 address or an IPv6
+/64, ADR-045 section 7; the existing rate
 limiter), and refuses an invalid shop whole (400).
 
 A device says its own kind when it registers, and accounts are free, so the
@@ -91,6 +92,53 @@ Merged and added shops carry `reportedAt` (ms) for a later "seen in the game"
 mark; the app ignores it today. Everything else about admin shops is unchanged:
 they count in the prices as one independent shop (ADR-024, section 3).
 
+### 5. Threat model: trusted accounts are moderators (2026-12)
+
+A trusted account is a **moderator the owner chose, not proof of a real
+game**. A device says its own kind, so anyone holding a trusted account's
+token (the mod's `config/pvctrades.json`, a paired browser's localStorage)
+can publish with any HTTP client, and a moderator who turns bad is the same
+case as a stolen token. What such an account can do:
+
+- add admin shops at new places, and admin trades at the mapper's places;
+  these count in the prices as one more independent shop per item (ADR-024),
+  so they move a median most where few shops sell the item;
+- publish map art, arrange or remove larger pictures and group maps (ADR-049
+  section 16 rolls those back).
+
+It can't change or remove the mapper's trades, touch player shops, or read
+other accounts. Reports from accounts not trusted are never published. What
+remains is detection and rollback: the rows keep who last reported them
+(`account` in the map art tables, `map_group_log` for every group change,
+the `reporter` table of the `ShopReports` object for each stored shop); the
+Workers Logs are sampled and not an audit trail.
+
+**Rolling back an account's shops** (2026-12: the object keeps who reported
+each shop and publishes only those of accounts still trusted):
+
+1. Untrust it: `cd workers/sync && npx wrangler secret put TRUSTED_SHOP_REPORTERS`
+   with the list without it. That alone unpublishes its shops: the new
+   Worker version starts the `ShopReports` object again with the new list,
+   and the object, at the next report from anyone or at its daily check
+   (an alarm it keeps after each publish), notices that an account that
+   reported stored shops left the list and writes the published key again
+   without them (within 5 minutes of its last write; the shops Worker reads
+   it within a minute). Its later reports stay pending, never published,
+   dropped after 30 days. If its token was stolen, also remove that device
+   in Sync (or delete the account). Putting the account back publishes its
+   shops again the same way.
+2. Its shops stay in the object's list (so trusting it again restores them)
+   until nobody reports them for 90 days; a trusted account's report of the
+   same place takes the shop over. To take them off at once instead of
+   within a day, edit the published key by hand: find them by place and
+   `reportedAt`
+   (`npx wrangler kv key get reported-admin-shops --namespace-id 6bf8acafe0614d5699a8d963eb005be2 --remote`)
+   and write the list back without them (`kv key put`); the object's next
+   write leaves them out too. Shops stored before reporters were kept (none
+   recorded) can't be picked by account: they stay published until they
+   expire, are reported again (which records the reporter) or are removed
+   from the key by hand.
+
 ## Alternatives
 
 - **Personal shops, synced only to the player's own devices**: no risk from a
@@ -114,8 +162,8 @@ they count in the prices as one independent shop (ADR-024, section 3).
   remove the mapper's. A new player's reports wait until the owner adds their
   account id: `cd workers/sync && npx wrangler secret put TRUSTED_SHOP_REPORTERS`
   (the whole list), which starts a new version of the Worker. A wrong shop goes
-  when nobody reports it for 90 days, or by editing the KV key and the object's
-  row.
+  when nobody reports it for 90 days, when its reporter is taken off the list
+  (section 5), or by editing the KV key.
 - The sync Worker binds the shops Worker's KV namespace (`ADMIN_SHOPS_KV` in
   both `wrangler.toml`s) and has a third Durable Object class (migration `v2`).
   The dev server and the tests keep both in memory

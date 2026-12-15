@@ -3,12 +3,10 @@
  */
 import { describe, expect, test } from 'vitest';
 
-import { setupTestStores } from '../test-fixtures.js';
+import { TEST_SETTINGS } from '../test-fixtures.js';
 import type { CurrencyGraph, Quote } from './currency-graph.js';
 import type { MarketReference } from './price-graph.js';
 import { buildYardsticks, getTightRates } from './yardstick.js';
-
-setupTestStores();
 
 const quote = (buy: number | undefined, sell: number | undefined, mid: number): Quote => ({ buy, sell, mid, via: [], crossed: false });
 const reference = (price: number, shops: number, informed = true): MarketReference => ({ price, shops, informed });
@@ -36,7 +34,7 @@ describe('buildYardsticks', () => {
             ['golden carrot|gold ingot', reference(0.01, 5)],
             ['paper|emerald', reference(2.5, 2)],
             ['paper|diamond', reference(1 / 192, 3)],
-        ]), rates, ['Emerald', 'Diamond', 'Gold ingot']);
+        ]), rates, ['Emerald', 'Diamond', 'Gold ingot'], TEST_SETTINGS);
         expect(yardsticks.get('golden carrot')).toEqual({ currency: 'emerald', value: 0.49, trusted: true });
         expect(yardsticks.get('paper')).toMatchObject({ currency: 'diamond', trusted: true });
         expect(yardsticks.get('paper')?.value).toBeCloseTo(157 / 192);
@@ -47,13 +45,13 @@ describe('buildYardsticks', () => {
             ['bread|emerald', reference(0.5, 1, true)],
             ['bread|diamond', reference(0.1, 3)],
             ['beacon|emerald', reference(10, 1, false)],
-        ]), rates, ['Emerald', 'Diamond']);
+        ]), rates, ['Emerald', 'Diamond'], TEST_SETTINGS);
         expect(yardsticks.get('bread')).toEqual({ currency: 'emerald', value: 0.5, trusted: false });
         expect(yardsticks.has('beacon')).toBe(false);
     });
 
     test('currencies get no yardstick: exchange offers are judged among themselves', () => {
-        const yardsticks = buildYardsticks(new Map([['diamond|emerald', reference(150, 5)]]), rates, ['Emerald', 'Diamond']);
+        const yardsticks = buildYardsticks(new Map([['diamond|emerald', reference(150, 5)]]), rates, ['Emerald', 'Diamond'], TEST_SETTINGS);
         expect(yardsticks.has('diamond')).toBe(false);
     });
 });

@@ -3,8 +3,10 @@
  */
 import { describe, expect, test } from 'vitest';
 
+import type { DeviationResult } from '../search/deviation.js';
+import type { FilterResult } from '../search/trade-filter.js';
 import { createTrade } from '../test-fixtures.js';
-import type { DeviationResult, FilterResult, Trade } from '../types.js';
+import type { Trade } from '../types.js';
 import { aggregateResultShops, countShopsPerWorld, groupTone, pickStartWorld, type ResultShop } from './result-shops.js';
 
 const at = (name: string, x: number, world = 'world', extra: Partial<Trade> = {}): Trade => ({ ...createTrade(1, 1, name, 1), x, y: 64, z: 0, world, ...extra });
