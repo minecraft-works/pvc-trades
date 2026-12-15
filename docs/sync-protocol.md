@@ -244,7 +244,8 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
     before closing the socket for that reason; the web falls back to the map
     server at once. When the socket of a device that sent a position closes
     without one (the game closed, the network went), the server tells the
-    other devices itself (a `gone` with the last position's player). A page
+    other devices itself (a `gone` with the last position's player), unless
+    the device has reconnected and reported on a newer socket by then. A page
     older than `gone` can't read it (no coordinates) and ignores it, as it
     ignores any message it can't read.
 - **Report a server shop** the website doesn't list ([ADR-048](adr/048-reported-shops.md)):
