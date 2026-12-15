@@ -242,7 +242,9 @@
 }
 
 /* On the results map the shops are the point: players shrink to faint dots
-   beneath them (stacked lower by shop-map-dialog.ts), named on hover; the
+   (stacked over the shop dots by shop-map-session-view.ts, so pressing a
+   player standing at a shop selects the player, not the shop), named on
+   hover; the
    rim markers fade too. Their colours are neutral, the reverse of a shop dot
    (grey inside a dark ring), so nobody reads a player as a deal colour of
    the legend; selecting one still gives it the white ring and blue halo
