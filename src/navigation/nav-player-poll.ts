@@ -194,12 +194,15 @@ export function createNavPlayerPoll(state: NavState, deps: NavPlayerPollDeps): N
 
         const previousWorld = previousPosition?.world;
         const crossedPortal = previousWorld !== undefined && previousWorld !== position.world;
+        const updates = deps.navUpdatesHandler;
         if (navigationStore.viewWorldMode === 'auto' && crossedPortal && handlePortalCrossing(state, deps, player, { now: position.world, before: previousWorld })) {
+            // The map of the new world is drawn: the arrival there starts with this position, not the next one
+            updates.updateLiveDistance();
+            updates.checkAutoAdvance();
             return;
         }
 
         pushSample(deps, player);
-        const updates = deps.navUpdatesHandler;
         updates.updatePlayerMarker();
         updates.updateLiveDistance();
         updates.checkAutoAdvance();
