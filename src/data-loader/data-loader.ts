@@ -26,6 +26,7 @@ import { rememberTradeKeys } from '../trade-key.js';
 import type { Trade } from '../types.js';
 import type { PriceTables } from '../valuation/valuation-model.js';
 import { showFreshness } from './freshness-view.js';
+import { loadAndStart } from './load-and-start.js';
 import { type MappingRule, MappingRuleGuard } from './mapping-rules.js';
 import { createNewTradeKeys, type NewTradeKeys } from './new-trade-keys.js';
 import type { DataRefresh, InitialLoad, RefreshContext } from './refresh-loader.js';
@@ -182,19 +183,17 @@ async function fetchInitialData(cache: RequestCache, processPayload: ShopProcess
 /**
  * The refresh code, loaded on demand (ADR-021)
  * @param context - What the refresh works with
- * @returns Loads it once and gives the refresh; a failed load is tried again at the next call
+ * @returns Loads it once and gives the refresh; a failed load is tried again at the next call. The first
+ *   call with the initial load starts the refresh, once, as soon as a load succeeds (also a later one)
  */
-function lazyRefresh(context: RefreshContext): () => Promise<DataRefresh> {
-    let refresher: Promise<DataRefresh> | undefined;
-    return () => {
-        refresher ??= import('./refresh-loader.js')
-            .then(({ createDataRefresh }) => createDataRefresh(context))
-            .catch((error: unknown) => {
-                refresher = undefined;
-                throw error;
-            });
-        return refresher;
-    };
+function lazyRefresh(context: RefreshContext): (start?: readonly [InitialLoad, Readonly<Date>]) => Promise<DataRefresh> {
+    return loadAndStart(
+        async () => {
+            const { createDataRefresh } = await import('./refresh-loader.js');
+            return createDataRefresh(context);
+        },
+        (refresh, [initial, updated]) => { refresh.start(initial, updated); },
+    );
 }
 
 /**
@@ -247,8 +246,8 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             // The service worker's stored copy shows at once; a refresh then fetches the current data
             const updated = initial.storedAt ?? new Date();
             showFreshness('fresh', updated);
-            loadRefresh()
-                .then((refresh) => { refresh.start(initial, updated); })
+            // Starts the refreshes; if their code fails to load, the next refresh (back online, a test) starts them
+            loadRefresh([initial, updated])
                 .catch(async () => {
                     // No refresh code: a stored copy's refresh fails, so what waits for current data goes on
                     if (initial.storedAt) { await refreshShopData(); }

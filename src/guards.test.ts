@@ -2,6 +2,14 @@ import { describe, expect, test } from 'vitest';
 
 import * as g from './guards.js';
 
+/**
+ * A guard that throws, which none of guards.ts does
+ * @returns Never
+ */
+function throwingGuard(): never {
+    throw new TypeError('unexpected');
+}
+
 describe('guards', () => {
     test('primitives accept only their type; numbers reject NaN', () => {
         expect(g.validate(g.string, 'a')).toBe('a');
@@ -27,6 +35,22 @@ describe('guards', () => {
         expect(g.validate(g.url, ' https://example.com/maps ')).toBe('https://example.com/maps');
         expect(g.validate(g.url, 'maps/tiles')).toBeUndefined();
         expect(g.validate(g.url, 42)).toBeUndefined();
+    });
+
+    test('url works in browsers without URL.canParse (Safari 16, Chrome before 120)', () => {
+        const descriptor = Object.getOwnPropertyDescriptor(URL, 'canParse');
+        Reflect.deleteProperty(URL, 'canParse');
+        try {
+            expect('canParse' in URL).toBe(false);
+            expect(g.validate(g.url, ' https://example.com/maps ')).toBe('https://example.com/maps');
+            expect(g.validate(g.url, 'maps/tiles')).toBeUndefined();
+        } finally {
+            if (descriptor) { Object.defineProperty(URL, 'canParse', descriptor); }
+        }
+    });
+
+    test('validate never throws: a guard that throws means invalid data', () => {
+        expect(g.validate(throwingGuard, 'a')).toBeUndefined();
     });
 
     test('optional passes undefined through, or its fallback', () => {

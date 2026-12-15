@@ -117,7 +117,9 @@ if (!config) { return DEFAULT_CONFIG; }
 They keep Valibot's semantics where the schemas relied on them: `object`
 drops unknown keys and `looseObject` keeps them, `optional` without a
 fallback leaves the key out, `url` trims and needs an absolute URL
-(`URL.canParse`), numbers reject NaN. They are stricter in two places:
+(`URL.canParse` where the browser has it, else `new URL`, as Valibot does:
+Safari 16 and Chrome before 120 lack it), numbers reject NaN, and
+`g.validate` turns an unexpected throw into undefined. They are stricter in two places:
 objects reject arrays, and `__proto__`, `prototype` and `constructor` are
 never copied. Outputs are new objects; a record is `Readonly`.
 

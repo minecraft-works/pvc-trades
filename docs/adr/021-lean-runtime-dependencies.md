@@ -202,7 +202,9 @@ Keep the initial bundle small and load heavy features on demand.
     started when it has rendered; `refreshShopData()` waits for it, and a
     failed load counts as a failed refresh (what waits for current data
     goes on) and is tried again at the next refresh or when the browser is
-    back online. The initial load keeps `fetchInitialShopData()`
+    back online; the first load that succeeds starts the refreshes from the
+    initial load (`data-loader/load-and-start.ts`, `tests/refresh-loading.spec.ts`).
+    The initial load keeps `fetchInitialShopData()`
     (`shop-fetch.ts`); the refresh download moved to `refresh-fetch.ts`
     and the validator to `data-source.ts`. The initial chunk went to 37.2
     kB brotli (119.8 kB minified).
