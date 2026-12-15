@@ -161,7 +161,7 @@ and implements all 53 type-aware typescript-eslint rules this project enables.
   and the native binding still wins where it loads, as in CI). Same parser,
   same knip results, a little slower. `scripts/run-knip.ts` (the `knip`
   scripts) recognises the block (on Windows, outside CI: `ERR_DLOPEN_FAILED`
-  with Application Control's message, `scripts/oxc-parser-blocked.ts`), says
+  with Application Control's message, `scripts/oxc-binding-blocked.ts`), says
   so in one line and hides Node's WASI `ExperimentalWarning`; otherwise it
   just runs knip. A WebAssembly build of another release may not match the
   parser, so the binding is pinned to exactly the installed oxc-parser
@@ -169,3 +169,22 @@ and implements all 53 type-aware typescript-eslint rules this project enables.
   on any drift with the `npm install -D -E` command to run, and Dependabot
   ignores the binding, so a knip upgrade that moves oxc-parser fails until
   the binding follows.
+- Smart App Control can refuse oxc-resolver's native binding too
+  (`@oxc-resolver/binding-win32-x64-msvc`), which knip resolves modules
+  with. Its WebAssembly build cannot be a devDependency like
+  the parser's: it declares `cpu: ["wasm32"]`, so `npm ci` fails with
+  `EBADPLATFORM` on every machine (as an optionalDependency npm skips it
+  everywhere). And as published it cannot read a Windows file: the WASI
+  program only knows POSIX paths and sees the drive as a folder named `C:\`.
+  So `run-knip.ts`, when it recognises the block (the same check,
+  `scripts/oxc-binding-blocked.ts`), fetches the build of exactly the
+  installed oxc-resolver version once into
+  `node_modules/.cache/oxc-resolver-wasi/<version>/` (`npm pack`, which
+  checks the registry's integrity; a new version is fetched on its own, so
+  nothing has to be kept in step) and preloads `scripts/knip-wasi-resolver.ts`
+  into knip. That opens the drive to WASI as `/`, loads the build through
+  napi-rs's `NAPI_RS_NATIVE_LIBRARY_PATH` (set only while oxc-resolver
+  loads, as oxc-parser reads it too) and wraps its `ResolverFactory` so the
+  paths knip passes in and gets back are translated (`scripts/wasi-paths.ts`).
+  knip then reports the same as in CI, a little slower (17 s). CI never
+  takes this path.
