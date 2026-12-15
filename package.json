@@ -36,7 +36,7 @@
     "lint:deps": "depcruise src tools workers scripts --config .dependency-cruiser.cjs --ignore-known .dependency-cruiser-known-violations.json",
     "lint:deps:baseline": "depcruise src tools workers scripts --config .dependency-cruiser.cjs --baseline .dependency-cruiser-known-violations.json",
     "lint:filenames": "ls-lint",
-    "lint:lockfile": "lockfile-lint --type npm --path package-lock.json --allowed-hosts npm --validate-https && tsx scripts/check-wasm-binding.ts",
+    "lint:lockfile": "lockfile-lint --type npm --path package-lock.json --allowed-hosts npm --validate-https && tsx scripts/check-wasm-binding.ts && tsx scripts/check-playwright-image.ts",
     "lint:parse-safety": "tsx scripts/check-parse-safety.ts",
     "lint:size": "tsx scripts/check-size-baseline.ts",
     "lint:size:baseline": "tsx scripts/check-size-baseline.ts --shrink",

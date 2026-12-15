@@ -96,6 +96,14 @@ jobs:
   e2e:
     name: E2E (${{ matrix.shard }})
     runs-on: ubuntu-latest
+    # Playwright's image has Chromium and its system libraries baked in: no apt or browser
+    # download (ADR-056). Its tag must name the installed Playwright: `npm run lint:lockfile`
+    # checks it and says what to set after a Playwright update. User 1001 is the runner's own,
+    # so the workspace, HOME (/github/home) and the npm cache stay writable and git trusts the
+    # checkout; --ipc=host and --init as Playwright's Docker guide recommends
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --user 1001 --ipc=host --init
     env:
       E2E_PREVIEW: '1'
     strategy:
@@ -106,6 +114,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # The image's own Node is newer than .nvmrc: test on the version the app is built with
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -114,25 +123,6 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
-
-      - name: Get Playwright version
-        id: playwright
-        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Playwright browsers
-        id: browser-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-
-      - name: Install Playwright browsers
-        if: steps.browser-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-
-      - name: Install Playwright system dependencies
-        if: steps.browser-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
 
       - name: Run E2E and BDD tests
         run: npm run test:e2e -- --shard=${{ matrix.shard }}
