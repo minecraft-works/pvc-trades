@@ -8,7 +8,7 @@ import { expect } from '@playwright/test';
 
 import { PLAYERS_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
 import { Given, Then, When } from './fixtures';
-import { addTradeToCart, clearCart, stepClockThroughPoll, stepClockUntilPosition } from './helpers/navigation';
+import { addTradeToCart, clearCart, stepClockUntilPosition } from './helpers/navigation';
 
 const SELECTOR_COMPLETED_MARKER = '.nav-route-marker--completed';
 
@@ -34,9 +34,13 @@ When(String.raw`player moves to the overworld at \({int}, {int}) on the next pol
 
 When(String.raw`player goes through a portal to the nether at \({int}, {int}) on the next poll`, async ({ page, playerMock }, x: number, z: number) => {
     playerMock.moveToNether(x, z, 64);
+    // That poll redraws the map for the new world and starts the arrival there
     await stepClockUntilPosition(page, { x, z });
-    // That poll redraws the map for the new world; the next one checks the arrival
-    await stepClockThroughPoll(page);
+});
+
+When('I untick that shop on the navigation map', async ({ page }) => {
+    await page.locator(SELECTOR_COMPLETED_MARKER).click();
+    await expect(page.locator(SELECTOR_COMPLETED_MARKER)).toHaveCount(0);
 });
 
 When('the map server stops sending positions', async ({ page }) => {

@@ -28,6 +28,8 @@ export interface KnownPosition {
     readonly world: string;
     /** When it was seen (ms since the epoch) */
     readonly at: number;
+    /** Reported by the game mod (exact, at once), not the map server */
+    readonly inGame?: boolean | undefined;
 }
 
 /**
@@ -56,6 +58,8 @@ export interface DistanceOrigin {
     readonly z: number;
     readonly world: string;
     readonly kind: 'spawn' | 'live' | 'last';
+    /** A live position the game mod reports */
+    readonly inGame?: boolean;
     /** Why "me" fell back: no name entered, not found yet, in the End, or not on the server */
     readonly fallback?: OriginFallback;
 }

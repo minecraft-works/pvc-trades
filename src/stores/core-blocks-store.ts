@@ -7,8 +7,7 @@
  * @module stores/core-blocks-store
  */
 
-import * as v from 'valibot';
-
+import * as g from '../guards.js';
 import { fetchSettingsFile } from './settings-file.js';
 
 // ============================================================================
@@ -40,7 +39,7 @@ class CoreBlocksStore {
      * @returns The core blocks now used
      */
     async load(): Promise<string[]> {
-        const blocks = await fetchSettingsFile('core_currencies.json', v.array(v.string()));
+        const blocks = await fetchSettingsFile('core_currencies.json', g.array(g.string));
         if (blocks) { this.set(blocks); }
         return this.blocks;
     }

@@ -7,6 +7,7 @@
  */
 
 import { RUM_BUFFER } from '../constants/thresholds.js';
+import { isAbsoluteUrl } from '../guards.js';
 import type { RawError } from './error-buffer.js';
 
 /** Size limits of the anonymous performance and error reports (ADR-028); lazy code only, so not in src/constants/ */
@@ -118,7 +119,7 @@ function parsePosition(word: string): { url: URL | undefined; line: string; colu
     if (!DIGITS.test(line) || !DIGITS.test(column) || !address.includes('://')) { return undefined; }
     // Firefox writes `function@url:line:col`
     const url = address.slice(address.lastIndexOf('@', address.indexOf('://')) + 1);
-    return { url: URL.canParse(url) ? new URL(url) : undefined, line, column };
+    return { url: isAbsoluteUrl(url) ? new URL(url) : undefined, line, column };
 }
 
 /**

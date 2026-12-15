@@ -128,6 +128,16 @@ server's player list in the player feed (`map/player-presence.ts`), so live
 navigation, its starting position and Nearby use the mod's exact position and
 fall back to the map server's.
 
+Since 2026-12-15 `presence` also says how the player travels (`travel`),
+their speed and the shop place they look at (`look`), all optional; and a
+`presence` with `gone: true` and no position says the player left the trade
+server. The Worker sends that `gone` itself when the socket of a device that
+sent a position closes (the mod may not get to say it), so the page falls
+back to the map server at once instead of after 15 s. Protocol version 1 is
+unchanged: an older page can't read a `gone` (it has no coordinates) and
+ignores it. A `gone` costs one message per game session, nothing next to the
+positions.
+
 ### 6. Lazy code and the Free plan
 
 Only `app/sync-setup.ts` is in the initial bundle: the button (shown when

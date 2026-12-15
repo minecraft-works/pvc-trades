@@ -48,6 +48,7 @@ Feature: Favorites Watchlist
   Scenario: Escape closes the suggestions but not the dialog
     When I open the favorites dialog
     And I type "bla" in the add input
+    And the add input should suggest "Blaze rod"
     And I press "Escape" in the add input
     Then the add input should suggest nothing
     And I should see the favorites dialog

@@ -6,7 +6,8 @@ import { describe, expect, test } from 'vitest';
 import { ARRIVAL_DWELL_MS } from '../contracts/route.js';
 import { createTrade } from '../test-fixtures.js';
 import {
-    buildMarkerContent, buildStopTooltip, calculateTotalRouteDistance, describeHeightToStop, distanceToStop, getZoomForHeight, trackArrival,
+    buildMarkerContent, buildStopTooltip, calculateTotalRouteDistance, describeHeightToStop, describeTimeToStop, distanceToStop, getZoomForHeight, holdUntickedStops,
+    trackArrival,
 } from './navigation-helpers.js';
 import type { RouteStop } from './route-stop.js';
 
@@ -245,5 +246,44 @@ describe('describeHeightToStop', () => {
     test('says nothing within the arrival height, or in another world', () => {
         expect(describeHeightToStop({ x: 0, y: 60.5, z: 0, world: 'overworld' }, stop)).toBe('');
         expect(describeHeightToStop({ x: 0, y: 4, z: 0, world: 'the_nether' }, stop)).toBe('');
+    });
+});
+
+describe('holdUntickedStops', () => {
+    const near = new Map([['a', at(3)], ['b', at(10)], ['c', at(1, 4)]]);
+    const distanceTo = (key: string): ReturnType<typeof at> | undefined => near.get(key);
+
+    test('a stop unticked while the player stands at it is held; one unticked elsewhere is not', () => {
+        expect(holdUntickedStops(new Set(), { distanceTo, unticked: ['a', 'b', 'c', 'gone'] })).toEqual(new Set(['a']));
+    });
+
+    test('a held stop is let go once the player is outside its arrival area (or it left the route), and only then', () => {
+        const held = new Set(['a']);
+        expect(holdUntickedStops(held, { distanceTo, unticked: [] })).toBe(held);
+        expect(holdUntickedStops(held, { unticked: [], distanceTo: () => at(4) })).toEqual(new Set());
+        expect(holdUntickedStops(held, { unticked: [], distanceTo: () => near.get('gone') })).toEqual(new Set());
+    });
+});
+
+describe('describeTimeToStop', () => {
+    test('says the time at the game\'s speed: seconds to the nearest 5 (at least 5), else whole minutes', () => {
+        expect(describeTimeToStop(600, 30, 'overworld')).toBe('about 20 s');
+        expect(describeTimeToStop(10, 30, 'overworld')).toBe('about 5 s');
+        expect(describeTimeToStop(1700, 30, 'overworld')).toBe('about 55 s');
+        expect(describeTimeToStop(1760, 30, 'overworld')).toBe('about 1 min');
+        expect(describeTimeToStop(5000, 30, 'overworld')).toBe('about 3 min');
+    });
+
+    test('in the Nether the game\'s speed is in Nether blocks: ×8 against the overworld distance', () => {
+        // 600 Nether blocks are 4800 overworld ones; 30 Nether blocks a second are 240
+        expect(describeTimeToStop(4800, 30, 'the_nether')).toBe('about 20 s');
+        expect(describeTimeToStop(4800, 30, 'World_nether')).toBe('about 20 s');
+        expect(describeTimeToStop(600, 1.9, 'the_nether')).toBe('');
+    });
+
+    test('says nothing below 2 blocks a second, without a speed, or in another world', () => {
+        expect(describeTimeToStop(600, 1.9, 'overworld')).toBe('');
+        expect(describeTimeToStop(600, undefined, 'overworld')).toBe('');
+        expect(describeTimeToStop(Infinity, 30, 'overworld')).toBe('');
     });
 });

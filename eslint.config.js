@@ -46,8 +46,9 @@ const STRING_HTML_SELECTORS = [
     }
 ];
 
-// sonarjs/no-wildcard-import takes no options; this copy allows the modules listed in its option,
-// for Valibot's documented `import * as v from 'valibot'` (ADR-039), which bundlers tree-shake
+// sonarjs/no-wildcard-import takes no options; this copy allows the modules listed in its option
+// (a relative path matches its file name), for Valibot's documented `import * as v from 'valibot'`
+// and its counterpart `import * as g from '../guards.js'` (ADR-039), which bundlers tree-shake
 const local = {
     rules: {
         'no-wildcard-import': {
@@ -57,10 +58,11 @@ const local = {
                 messages: { wildcard: 'Explicitly {{xPort}} the specific member needed.' }
             },
             create(context) {
-                const allowed = new Set(context.options[0] ?? []);
+                const allowed = context.options[0] ?? [];
                 return {
                     ImportNamespaceSpecifier(node) {
-                        if (!allowed.has(node.parent.source.value)) {
+                        const source = node.parent.source.value;
+                        if (!allowed.some((name) => source === name || source.endsWith(`/${name}`))) {
                             context.report({ node, messageId: 'wildcard', data: { xPort: 'import' } });
                         }
                     },
@@ -286,7 +288,7 @@ export default tseslint.config(
             'sonarjs/no-inconsistent-returns': 'error',
             'sonarjs/no-redundant-parentheses': 'error',
             'sonarjs/no-wildcard-import': 'off',
-            'local/no-wildcard-import': ['error', ['valibot']],
+            'local/no-wildcard-import': ['error', ['valibot', 'guards.js']],
             'sonarjs/prefer-immediate-return': 'error',
             'sonarjs/prefer-object-literal': 'error',
             'sonarjs/nested-control-flow': 'error',
@@ -375,6 +377,14 @@ export default tseslint.config(
             'functional/no-let': 'off',
             'functional/prefer-immutable-types': 'off',
             'functional/prefer-tacit': 'off'
+        }
+    },
+    // The guards (ADR-039) fill the validated copy of an object key by key
+    {
+        files: ['src/guards.ts'],
+        rules: {
+            'functional/immutable-data': 'off',
+            'functional/prefer-immutable-types': 'off'
         }
     },
     // Device sync keeps state like the stores (ADR-005, ADR-045): the engine's entries, the socket, the dialog

@@ -17,7 +17,7 @@ import { AccountStore } from './account-store.js';
 import { DEVICE_ID_BYTES, randomBase64Url, SECRET_BYTES, sha256Hex } from './crypto.js';
 import { emptyResponse, jsonResponse, readJson } from './http.js';
 import { createWebSocketPair, type DurableObjectState, type HibernatingSocket, setAutoResponse } from './runtime.js';
-import { CLOSE_CODES, handleMessage, type SocketState } from './session.js';
+import { CLOSE_CODES, goneMessage, handleMessage, type SocketState } from './session.js';
 
 /** Pings are answered by the runtime without waking the object */
 const PING_MESSAGE = '{"type":"ping"}';
@@ -47,11 +47,13 @@ function readAttachment(socket: HibernatingSocket): Attachment {
     if (typeof value !== 'object' || value === null) { return { opened: Date.now() }; }
     const deviceId: unknown = Reflect.get(value, 'deviceId');
     const lastPresence: unknown = Reflect.get(value, 'lastPresence');
+    const presencePlayer: unknown = Reflect.get(value, 'presencePlayer');
     const opened: unknown = Reflect.get(value, 'opened');
     return {
         opened: typeof opened === 'number' ? opened : Date.now(),
         ...(typeof deviceId === 'string' && { deviceId }),
         ...(typeof lastPresence === 'number' && { lastPresence }),
+        ...(typeof presencePlayer === 'string' && { presencePlayer }),
     };
 }
 
@@ -165,6 +167,7 @@ export class SyncAccount {
     webSocketClose(socket: HibernatingSocket, code: number): void {
         // 1005 (no code) and 1006 (dropped) may not be sent back
         close(socket, code === 1005 || code === 1006 ? 1000 : code);
+        this.#sayGone(socket);
         this.#broadcastWatchers(socket);
     }
 
@@ -173,6 +176,7 @@ export class SyncAccount {
      * @param socket - The socket
      */
     webSocketError(socket: HibernatingSocket): void {
+        this.#sayGone(socket);
         this.#broadcastWatchers(socket);
     }
 
@@ -274,6 +278,29 @@ export class SyncAccount {
      */
     #authenticatedSockets(...except: readonly HibernatingSocket[]): HibernatingSocket[] {
         return this.#ctx.getWebSockets().filter(socket => !except.includes(socket) && readAttachment(socket).deviceId !== undefined);
+    }
+
+    /**
+     * A closing socket's device sent a position its player is still at: tell
+     * the others the player is gone, so their pages fall back to the map
+     * server at once (once: the socket forgets its player)
+     * @param socket - The closing socket
+     */
+    #sayGone(socket: HibernatingSocket): void {
+        const { deviceId, presencePlayer, lastPresence, opened } = readAttachment(socket);
+        if (deviceId === undefined || presencePlayer === undefined) { return; }
+        try {
+            socket.serializeAttachment({ deviceId, opened } satisfies Attachment);
+        } catch {
+            // Closed already: no later event reads it
+        }
+        const others = this.#authenticatedSockets(socket);
+        // The device reconnected and its new socket reports since (or said gone itself): the old socket's close is late news
+        const newer = others.map(other => readAttachment(other)).some(other => other.deviceId === deviceId
+            && (other.presencePlayer !== undefined || (other.lastPresence ?? 0) > (lastPresence ?? 0)));
+        if (newer) { return; }
+        const gone = goneMessage(deviceId, presencePlayer, Date.now());
+        for (const other of others) { send(other, gone); }
     }
 
     /**

@@ -8,13 +8,13 @@
  * @module map/player-presence
  */
 
-import type { Player } from './player-schema.js';
+import type { GameReport, Player } from './player-schema.js';
 
 /** A reported position counts for this long after it arrived (the mod reports up to 4 times a second while moving, and every 5 s while standing still) */
 export const REPORTED_POSITION_FRESH_MS = 15_000;
 
-/** A position reported by the game mod */
-export interface ReportedPosition {
+/** A position reported by the game mod, with how the player travels and what they look at */
+export interface ReportedPosition extends GameReport {
     readonly player: string;
     readonly x: number;
     readonly y: number;
@@ -35,6 +35,16 @@ const listeners = new Set<() => void>();
  */
 export function reportPosition(position: ReportedPosition): void {
     reported.set(position.player.toLowerCase(), position);
+    for (const listener of listeners) { listener(); }
+}
+
+/**
+ * The game mod says its player left the server: their position no longer
+ * counts, so the feed falls back to the map server's at once
+ * @param player - Player name (any case)
+ */
+export function forgetPosition(player: string): void {
+    if (!reported.delete(player.toLowerCase())) { return; }
     for (const listener of listeners) { listener(); }
 }
 
@@ -88,6 +98,7 @@ export function withReportedPositions(players: readonly Player[], now: number = 
         position: { x: position.x, y: position.y, z: position.z },
         world: position.world,
         ...(position.yaw === undefined ? base?.rotation && { rotation: base.rotation } : { rotation: { pitch: 0, yaw: position.yaw, roll: 0 } }),
+        game: { travel: position.travel, speed: position.speed, look: position.look },
     });
     const merged = players.map((player) => {
         const position = fresh.get(player.name.toLowerCase());

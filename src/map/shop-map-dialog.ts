@@ -71,6 +71,8 @@ interface MapContent {
     /** Shops with a dot: the results', plus the focused shop when it isn't among them */
     readonly shops: readonly ResultShop[];
     readonly title: string;
+    /** One shop alone: the players stack over its dot, so one standing at it is pressed, not the shop (the results map keeps its shops on top) */
+    readonly playersOverShops?: boolean;
 }
 
 /**
@@ -149,6 +151,7 @@ function showWorld(elements: MapElements, deps: ShopMapDialogDependencies, conte
         worldId,
         selected,
         shops: content.shops,
+        playersOverShops: content.playersOverShops === true,
         center: { tileX: center.tileX, tileZ: center.tileZ },
         showShop: (shop) => { showResultShop(elements, deps, view, shop); },
         setView: (map) => {
@@ -194,7 +197,7 @@ function shopAlone(deps: ShopMapDialogDependencies, position: ShopPosition, titl
     const focus = title === undefined ? shopAt(deps, position) : toShopWithoutResults({ ...position, shopName: title, shopOwner: undefined });
     // Only this shop: the current search has nothing to do with a route stop or a flip
     const view = viewOfShop(focus);
-    return { view, focus, shops: view.shops, title: describeShopTitle(focus) };
+    return { view, focus, shops: view.shops, title: describeShopTitle(focus), playersOverShops: true };
 }
 
 /**

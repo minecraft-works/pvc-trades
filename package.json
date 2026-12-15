@@ -36,7 +36,7 @@
     "lint:deps": "depcruise src tools workers scripts --config .dependency-cruiser.cjs --ignore-known .dependency-cruiser-known-violations.json",
     "lint:deps:baseline": "depcruise src tools workers scripts --config .dependency-cruiser.cjs --baseline .dependency-cruiser-known-violations.json",
     "lint:filenames": "ls-lint",
-    "lint:lockfile": "lockfile-lint --type npm --path package-lock.json --allowed-hosts npm --validate-https && tsx scripts/check-wasm-binding.ts",
+    "lint:lockfile": "lockfile-lint --type npm --path package-lock.json --allowed-hosts npm --validate-https && tsx scripts/check-wasm-binding.ts && tsx scripts/check-playwright-image.ts",
     "lint:parse-safety": "tsx scripts/check-parse-safety.ts",
     "lint:size": "tsx scripts/check-size-baseline.ts",
     "lint:size:baseline": "tsx scripts/check-size-baseline.ts --shrink",
@@ -52,7 +52,7 @@
     {
       "name": "initial chunk",
       "path": "dist/assets/index-????????.js",
-      "limit": "40.2 kB"
+      "limit": "37.7 kB"
     },
     {
       "name": "service worker",
@@ -62,7 +62,7 @@
     {
       "name": "lazy: maps and live navigation (maps-lazy)",
       "path": "dist/assets/maps-lazy-????????.js",
-      "limit": "18.8 kB"
+      "limit": "19.6 kB"
     },
     {
       "name": "lazy: Leaflet (leaflet-src)",
@@ -112,7 +112,12 @@
     {
       "name": "lazy: sync contracts (sync-devices)",
       "path": "dist/assets/sync-devices-????????.js",
-      "limit": "1.5 kB"
+      "limit": "1.65 kB"
+    },
+    {
+      "name": "lazy: Valibot for the lazy chunks (valibot)",
+      "path": "dist/assets/valibot-????????.js",
+      "limit": "2.5 kB"
     },
     {
       "name": "lazy: bulk planner dialog (bulk-trade-dialog)",
@@ -127,7 +132,7 @@
     {
       "name": "lazy: help dialog (help-dialog)",
       "path": "dist/assets/help-dialog-????????.js",
-      "limit": "6.4 kB"
+      "limit": "6.6 kB"
     },
     {
       "name": "lazy: cart dialog parts (cart-lazy)",

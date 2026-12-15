@@ -1,9 +1,9 @@
-import * as v from 'valibot';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+import * as g from '../guards.js';
 import { fetchSettingsFile } from './settings-file.js';
 
-const NAMES = v.array(v.string());
+const NAMES = g.array(g.string);
 
 /**
  * Answer `fetch` with a response

@@ -53,5 +53,16 @@ export default defineConfig({
         localSyncWorker(BASE),
         // Builds sw.js after each production build (ADR-026)
         pwaServiceWorker({ entry: 'src/pwa/service-worker.ts' }),
-    ]
+    ],
+    build: {
+        rolldownOptions: {
+            output: {
+                // Only lazy chunks validate with Valibot (ADR-039): name its shared chunk, not `dist` (of dist/index.mjs)
+                chunkFileNames: (chunk) => {
+                    const isValibot = chunk.moduleIds.length > 0 && chunk.moduleIds.every((id) => /[\\/]node_modules[\\/]valibot[\\/]/.test(id));
+                    return `assets/${isValibot ? 'valibot' : '[name]'}-[hash].js`;
+                }
+            }
+        }
+    }
 });

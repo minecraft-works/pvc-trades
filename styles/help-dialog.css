@@ -358,3 +358,18 @@
 .help-sample .scope-pill-body {
     padding-right: 10px !important;
 }
+
+/* The ways of travelling, as the navigation map's player marker draws them */
+.help-travel {
+    display: inline-flex;
+    gap: 6px;
+}
+
+/* The ring on the shop the player looks at (cart-and-route.css .nav-look-marker) */
+.help-look-ring {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 3px solid var(--color-map-marker);
+    border-radius: 50%;
+}

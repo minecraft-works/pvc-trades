@@ -64,6 +64,18 @@ device or the mod is taken in when it arrives (`onReceived` of the sync
 client); the site publishes the route after every cart change, mode change
 and re-plan, a static one with the order the cart's changes gave it.
 
+**A stop unticked by hand stays open while the player stands at it**
+(2026-12-15): when a stop's progress entry is removed (unticked, on any
+device) while the player is within its arrival area, it is not reached
+again by standing there until the player has been outside that area (more
+than `ARRIVAL_DISTANCE` horizontally or vertically, or in another world) at
+least once since it was unticked; then the 5 seconds count again. Without
+it, unticking a stop the player stands at undid itself 5 seconds later. The
+site keeps the held stops in `navigation/nav-arrival.ts`
+(`holdUntickedStops()` in `routing/navigation-helpers.ts`, measured when
+the progress changes and at every position); the mod keeps the same rule in
+its `ArrivalTimer`/`RouteTicker`.
+
 ## Alternatives
 
 - **The site publishes the live order while navigating**: the mod would

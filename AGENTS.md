@@ -42,7 +42,7 @@ the app reads `public/data.json` instead of `dataUrl` (`npm run fetch-data` down
 | `npm run lint:tests` | Test-presence ratchet: a non-UI src/workers module without a sibling `.test.ts` fails unless listed in `scripts/test-presence-baseline.json` (shrink only, ADR-053) |
 | `npm run lint:size:baseline` / `lint:deps:baseline` | Shrink a baseline after a fix (lowers or drops entries; never adds) |
 | `npm run check:fast` | Push gate (~8 s): typecheck, unit tests, oxlint, stylelint, htmlhint, file names, parse safety, file sizes, test presence |
-| `npm run check` | Full gate, in parallel: typecheck, all linters, knip, file names, lockfile, dependency rules (src, tools, workers, scripts, with a known-violations baseline), parse safety, file sizes, test presence, coverage |
+| `npm run check` | Full gate, in parallel: typecheck, all linters, knip, file names, lockfile (also: CI's Playwright image tag equals the installed `@playwright/test`), dependency rules (src, tools, workers, scripts, with a known-violations baseline), parse safety, file sizes, test presence, coverage |
 | `npm run contracts:generate` | Write `docs/contracts` (JSON Schemas, `constants.json`, route vectors) from `src/contracts` and the route code; commit the result (ADR-051) |
 | `npm run test:e2e` | Playwright-BDD scenarios + Playwright specs on the dev server; `E2E_PREVIEW=1` tests a `--mode e2e` build in `vite preview` (CI does) |
 | `npm run test:e2e:pwa` | Service worker tests against a preview build (`playwright.pwa.config.ts`) |
@@ -58,7 +58,9 @@ the app reads `public/data.json` instead of `dataUrl` (`npm run fetch-data` down
   PowerShell 5.1's `curl.exe -H "If-None-Match: $etag"` drops the tag's quotes: escape them as `\"`,
   check with `curl -v` (ADR-040). Where Smart App Control blocks `tsgolint.exe` or oxc-parser's
   native binding, `run-oxlint.ts` and `run-knip.ts` say so and fall back (ADR-025; the wasm binding
-  must equal oxc-parser exactly: `lint:lockfile` prints the `npm install -D -E` to run).
+  must equal oxc-parser exactly: `lint:lockfile` prints the `npm install -D -E` to run). Where it
+  blocks oxc-resolver's, `run-knip.ts` fetches its WebAssembly build once per version into
+  `node_modules/.cache` and preloads `knip-wasi-resolver.ts` into knip to give it usable paths.
 - Typed lint reports unresolved types after a merge or branch switch: delete
   `node_modules/.cache/eslint`.
 
@@ -80,8 +82,9 @@ Workflow: `.github/skills/new-feature/SKILL.md`.
 - [ ] At least one scenario each for the happy path, an error, touch and keyboard.
 - [ ] A help entry for anything the user sees (column, symbol, row action, search syntax, shortcut).
 - [ ] An ADR when the pattern is new; architecture and glossary updated.
-- [ ] A contract change in both repositories: `npm run contracts:generate` here, the copies and
-      `contract.ref` in the mod (`.github/skills/contract-change/SKILL.md`).
+- [ ] A contract change in both repositories: `npm run contracts:generate` here; on `main` the
+      mod's copies and `contract.ref` come as a PR from `mod-contract.yml`, the port by hand
+      (`.github/skills/contract-change/SKILL.md`).
 - [ ] Ratchets never grow (size, test presence, dependency baselines; bundle budgets only with a
       reason in the commit).
 - [ ] `npm run check` green, plus the E2E tests of what changed.
@@ -125,14 +128,14 @@ src/
 ├── favorites/           Watchlist (dialog lazy; favorite-item.ts pure: the watchlist entry) and price alerts (price-alerts.ts pure, notifier lazy); flip alert text and identity (flip-alerts.ts pure, ADR-044), shared hidden-tab refresh
 ├── history/             Price history: client (and its cache lifetime), pure trend (price-trend.ts, with HISTORY) and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)
 ├── map-art/             Map art pictures from the game (ADR-049; docs/architecture.md "Map art pictures"): pure map-art-index (lookup, the page's pictures with their places and sales; its schema and the palette are in contracts/), map-art-signature, -similarity, -seriation and -grouping (Sort by Similar), map-art-arrange-model and map-art-page-state; map-art-marks (initial: the rows' icon state and opener); lazy client, rows (open the page through an opener they are given: map-art-page-loader.ts), view (trade details), page (wiring, its frame in map-art-page-view.ts), cards, viewer, group-edit (Arrange mode), arrange (dialog, its templates in map-art-arrange-view.ts, mode and api)
-├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, shop tooltip
+├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, arrival (nav-arrival: the 5 s dwell, unticked stops held, ADR-050), shop tooltip; lazy nav-game-extras (the game mod's travel icon and looked-at shop)
 ├── map/                 leaflet.ts, shop map dialog (+session, tiles, markers, players, info) and results map (result-shops, results-map), tile pyramid, player feed (ADR-027) with the game mod's reported positions (player-presence.ts), my-position tracker (lazy, ADR-043); pure map-math (projection, zoom: map code only) and worlds (world names, also needed by the page)
 ├── sync/                Device sync (ADR-045), lazy: pure sync-entries, sync-engine, sync-client; sync-connection (WebSocket), sync-api, sync-stores (store adapters), sync-service, sync-dialog
 ├── pwa/                 Service worker (own tsconfig), pure sw-routes/sw-cache, lazy register.ts (ADR-026)
 └── telemetry/           Error buffer (initial), pure consent/batch/vitals-queue, lazy session/rum
 tools/chatlog/           Offline chat log parser (CLI)
 workers/                 Cloudflare Workers shops, players, history (D1 migrations), telemetry, sync (Durable Objects); each with wrangler.toml; workers/shared: HTTP helpers and route table (ADR-055)
-scripts/                 Node scripts: fetch-data, history snapshot job, pipeline/ (pipeline settings from public/), telemetry report, usage report (usage-report.ts, usage-report/), contract generation (generate-contract-schemas.ts, contracts/), map art rollback (unpublish-map-art.ts), ratchets (check-size-baseline, check-test-presence, test-convention.ts), run-oxlint, PWA Vite plugin, checks
+scripts/                 Node scripts: fetch-data, history snapshot job, pipeline/ (pipeline settings from public/), telemetry report, usage report (usage-report.ts, usage-report/), contract generation (generate-contract-schemas.ts, contracts/), the contract's copy to the game mod (copy-contract.ts, contracts/contract-copies.ts; ADR-056), map art rollback (unpublish-map-art.ts), ratchets (check-size-baseline, check-test-presence, test-convention.ts), run-oxlint, PWA Vite plugin, checks (check-playwright-image: CI's Playwright image tag)
 styles.css               Entry stylesheet: declares the cascade layers and imports styles/*.css into them
 features/                Gherkin scenarios; steps in features/steps/*.steps.ts, shared helpers in features/steps/helpers/
 tests/                   Playwright specs (*.spec.ts) and shared helpers (tests/helpers/)
@@ -327,7 +330,9 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   changes in an animation frame settles a frame late: poll layout.
 - `@wip` scenarios describe behaviour not built yet, each with a comment why; bddgen leaves them out
   like `@skip`.
-- Mutation testing (Stryker) runs weekly and on PRs touching pure modules (`stryker.config.mjs`).
+- Mutation testing (Stryker) runs weekly (full) and, incrementally, on PRs touching pure modules
+  (`stryker.config.mjs`; a new pure module that deserves it goes in its `mutate` list and the
+  workflow's `paths`, ADR-056).
 
 ## Debugging
 
@@ -348,6 +353,14 @@ the nav map state (`src/test-globals.d.ts`).
   `dist/`, and `deploy.yml` publishes that artifact to Pages without rebuilding.
   `deploy-workers.yml` deploys changed Workers (skipped without the Cloudflare secrets, see README).
   CodeQL and dependency review run on pull requests.
+- CI (ADR-056): the E2E shards and PWA tests run in Playwright's Docker image
+  (`mcr.microsoft.com/playwright:v<version>-noble`, as user 1001): no browser or apt install.
+  Its tag must equal the installed `@playwright/test`; Dependabot cannot move it, so a Playwright
+  update (its own Dependabot group) fails `lint:lockfile` with the tag to set in `ci.yml`.
+  Mutation testing is incremental: the weekly run is full (`--force`) and caches Stryker's
+  `reports/stryker-incremental.json`; a PR only tests mutants in changed code or covered by
+  changed tests. `mod-contract.yml` copies the contract to the game mod on `main` and opens or
+  updates one PR there (branch `contract/sync`; secret `MOD_REPO_TOKEN`, see README).
 - Conventional commits, enforced by commitlint. Types: `feat`, `fix`, `perf`, `refactor`, `test`,
   `docs`, `chore`, `ci`, `style`, `revert` (no `build`). Header up to 100 characters, body lines
   under 100; explain why, not what.
@@ -374,4 +387,5 @@ the nav map state (`src/test-globals.d.ts`).
     Valibot), 021 lean dependencies and lazy chunks, 022 agent feedback loop, 025 tiered tooling,
     026 PWA, 028 real-user monitoring, 033 cascade layers and Trusted Types, 040 Workers edge
     caching and logs, 045 device sync, 051 contracts as code, 052 ratchets, 053 test speed and
-    coverage convention, 054 usage monitoring, 055 shared Worker HTTP and the map art index
+    coverage convention, 054 usage monitoring, 055 shared Worker HTTP and the map art index,
+    056 faster CI (E2E container, incremental mutation testing) and the contract PR to the mod
