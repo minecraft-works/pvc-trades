@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { PWA_SHOW_DATE_AFTER_MS, PWA_STORED_AT_HEADER } from '../constants/pwa.js';
-import { formatDataTime, freshnessText, storedTime } from './data-source.js';
+import { formatDataTime, freshnessText, getValidator, storedTime } from './data-source.js';
 
 const NOW = Date.UTC(2026, 10, 30, 14, 5);
 
@@ -38,5 +38,17 @@ describe('freshnessText', () => {
         expect(freshnessText('fresh', '14:05')).toBe('Shop data updated 14:05');
         expect(freshnessText('stale', '14:05')).toBe('Shop data from 14:05 · refresh failed, retrying');
         expect(freshnessText('offline', '14:05')).toBe('Offline · shop data from 14:05');
+    });
+});
+
+describe('getValidator', () => {
+    test('prefers the ETag, falls back to Last-Modified, and is undefined without either', () => {
+        expect(getValidator(new Headers({ ETag: '"a"', 'Last-Modified': 'Mon' }))).toBe('etag:"a"');
+        expect(getValidator(new Headers({ 'Last-Modified': 'Mon' }))).toBe('last-modified:Mon');
+        expect(getValidator(new Headers())).toBeUndefined();
+    });
+
+    test('a weak ETag is the same version as the strong one', () => {
+        expect(getValidator(new Headers({ ETag: 'W/"a"' }))).toBe(getValidator(new Headers({ ETag: '"a"' })));
     });
 });
