@@ -99,7 +99,7 @@ export function url(input: unknown): string | typeof INVALID {
  * @param text - Any text
  * @returns True when `new URL(text)` succeeds
  */
-function isAbsoluteUrl(text: string): boolean {
+export function isAbsoluteUrl(text: string): boolean {
     const api: { canParse?: (url: string) => boolean } = URL;
     if (api.canParse) { return api.canParse(text); }
     try {

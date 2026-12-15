@@ -6,6 +6,7 @@
  */
 
 import { ALERTS } from '../constants/thresholds.js';
+import { isAbsoluteUrl } from '../guards.js';
 import type { Trade } from '../types.js';
 import type { BlockConversions } from '../valuation/block-conversions.js';
 import { groupFlips } from '../valuation/flip-groups.js';
@@ -133,5 +134,5 @@ export function flipsAlertUrl(appUrl: string): string {
  * @returns True for a URL made by {@link flipsAlertUrl}
  */
 export function isFlipsAlertUrl(url: string): boolean {
-    return URL.canParse(url) && new URL(url).searchParams.has(FLIPS_URL_PARAM);
+    return isAbsoluteUrl(url) && new URL(url).searchParams.has(FLIPS_URL_PARAM);
 }
