@@ -57,6 +57,60 @@ interface Pending {
 }
 
 /**
+ * Hand a worker's message to the request it answers
+ * @param pending - Requests waiting for the worker, by id
+ * @param response - The message
+ */
+function answer(pending: Map<number, Pending>, response: ShopWorkerResponse): void {
+    const request = pending.get(response.id);
+    if (!request) { return; }
+    if (response.kind === 'error') {
+        pending.delete(response.id);
+        request.reject(new Error(response.error));
+        return;
+    }
+    const result = request.collect(response);
+    if (result) {
+        pending.delete(response.id);
+        request.resolve(result);
+    }
+}
+
+/**
+ * Wait for the worker's answer to one request
+ * @param pending - Requests waiting for the worker, by id; the request is added
+ * @param id - The request's id
+ * @param signal - The caller's: aborting it rejects with its reason
+ * @param fail - Gives up on the worker, rejecting every request
+ * @param send - Posts the request to the worker
+ * @returns The processed data
+ */
+function awaitAnswer(pending: Map<number, Pending>, id: number, signal: Readonly<AbortSignal> | undefined, fail: () => void, send: () => void): Promise<PipelineResult> {
+    return new Promise((resolve, reject) => {
+        const onAbort = (): void => {
+            settle();
+            pending.delete(id);
+            reject(signal?.reason instanceof Error ? signal.reason : new Error('Shop data processing aborted'));
+        };
+        // A worker that stays silent (its script never loads) must not hold the load or the refreshes forever.
+        // Only this limit counts against the worker: the caller's signal may time out on a slow download.
+        const timer = setTimeout(fail, SHOP_WORKER.PROCESS_TIMEOUT_MS);
+        function settle(): void {
+            clearTimeout(timer);
+            signal?.removeEventListener('abort', onAbort);
+        }
+        pending.set(id, {
+            collect: createResultCollector(),
+            resolve: (result) => { settle(); resolve(result); },
+            reject: (error) => { settle(); reject(error); },
+        });
+        if (signal?.aborted) { onAbort(); return; }
+        signal?.addEventListener('abort', onAbort, { once: true });
+        send();
+    });
+}
+
+/**
  * Create the shop data processor. The worker starts at once, so its script
  * loads while the shop data downloads, and stays for the refreshes.
  * @returns Function that processes a shop data body off the main thread when it can
@@ -82,21 +136,7 @@ export function createShopProcessor(): ShopProcessor {
         try {
             const started = new Worker(trustedWorkerUrl(workerUrl), { type: 'module', name: 'shop-data' });
             sentSettings = undefined;
-            started.addEventListener('message', (event: Readonly<MessageEvent<ShopWorkerResponse>>) => {
-                const response = event.data;
-                const request = pending.get(response.id);
-                if (!request) { return; }
-                if (response.kind === 'error') {
-                    pending.delete(response.id);
-                    request.reject(new Error(response.error));
-                    return;
-                }
-                const result = request.collect(response);
-                if (result) {
-                    pending.delete(response.id);
-                    request.resolve(result);
-                }
-            });
+            started.addEventListener('message', (event: Readonly<MessageEvent<ShopWorkerResponse>>) => { answer(pending, event.data); });
             // Fires when the script can't load (blocked, offline without it) or a message can't be read
             started.addEventListener('error', fail);
             started.addEventListener('messageerror', fail);
@@ -111,33 +151,13 @@ export function createShopProcessor(): ShopProcessor {
         const running = worker ?? startWorker();
         worker = running;
         const id = nextId++;
-        const request: ShopWorkerRequest = { kind: 'process', id, payload };
-        return new Promise((resolve, reject) => {
-            const onAbort = (): void => {
-                settle();
-                pending.delete(id);
-                reject(signal?.reason instanceof Error ? signal.reason : new Error('Shop data processing aborted'));
-            };
-            // A worker that stays silent (its script never loads) must not hold the load or the refreshes forever.
-            // Only this limit counts against the worker: the caller's signal may time out on a slow download.
-            const timer = setTimeout(fail, SHOP_WORKER.PROCESS_TIMEOUT_MS);
-            function settle(): void {
-                clearTimeout(timer);
-                signal?.removeEventListener('abort', onAbort);
-            }
-            pending.set(id, {
-                collect: createResultCollector(),
-                resolve: (result) => { settle(); resolve(result); },
-                reject: (error) => { settle(); reject(error); },
-            });
-            if (signal?.aborted) { onAbort(); return; }
-            signal?.addEventListener('abort', onAbort, { once: true });
+        return awaitAnswer(pending, id, signal, fail, () => {
             // Messages arrive in the order they were sent: the worker has the settings before it processes
             if (!sentSettings || !isSameSettings(sentSettings, settings)) {
                 running.postMessage({ kind: 'settings', settings } satisfies ShopWorkerRequest);
                 sentSettings = settings;
             }
-            running.postMessage(request);
+            running.postMessage({ kind: 'process', id, payload } satisfies ShopWorkerRequest);
         });
     }
 

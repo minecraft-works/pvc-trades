@@ -1,21 +1,21 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import * as v from 'valibot';
 import { describe, expect, test } from 'vitest';
 
-import { MappingRuleSchema } from './mapping-rules.js';
+import * as g from '../guards.js';
+import { MappingRuleGuard } from './mapping-rules.js';
 
-describe('MappingRuleSchema', () => {
+describe('MappingRuleGuard', () => {
     test('accepts every rule of public/trade_conversions.json', async () => {
         const raw = await readFile(path.resolve(__dirname, '..', '..', 'public', 'trade_conversions.json'), 'utf8');
-        const result = v.safeParse(v.array(MappingRuleSchema), JSON.parse(raw));
-        expect(result.success).toBe(true);
-        expect(result.output).not.toEqual([]);
+        const rules = g.validate(g.array(MappingRuleGuard), JSON.parse(raw));
+        expect(rules).toBeDefined();
+        expect(rules).not.toEqual([]);
     });
 
     test('needs the item type and the custom name', () => {
-        expect(v.safeParse(MappingRuleSchema, { item: 'BOOK', customName: 'CERTIFICATE' }).success).toBe(true);
-        expect(v.safeParse(MappingRuleSchema, { item: 'BOOK' }).success).toBe(false);
+        expect(g.validate(MappingRuleGuard, { item: 'BOOK', customName: 'CERTIFICATE' })).toEqual({ item: 'BOOK', customName: 'CERTIFICATE' });
+        expect(g.validate(MappingRuleGuard, { item: 'BOOK' })).toBeUndefined();
     });
 });

@@ -2,9 +2,10 @@
  * `npm run lint:size` (ADR-052): fails when a file or function passes its size limit without being
  * in `.size-baseline.json`, grows past its entry, or no longer needs its entry. The limits live in
  * size-baseline.ts; no linter checks them. `npm run lint:size:baseline` (`--shrink`) lowers and
- * drops entries to match the code, and never adds one.
+ * drops entries to match the code, and never adds one. No offenders left: no file (a missing file is
+ * an empty baseline).
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import * as v from 'valibot';
@@ -57,7 +58,11 @@ for (const file of ROOTS.flatMap(listTypeScript)) {
 let baseline = readBaseline();
 if (process.argv.includes('--shrink')) {
     baseline = shrinkBaseline(offenders, baseline);
-    writeFileSync(BASELINE_FILE, `${JSON.stringify(baseline, undefined, 2)}\n`);
+    if (Object.keys(baseline.files).length === 0 && Object.keys(baseline.functions).length === 0) {
+        rmSync(BASELINE_FILE, { force: true });
+    } else {
+        writeFileSync(BASELINE_FILE, `${JSON.stringify(baseline, undefined, 2)}\n`);
+    }
     console.log(`${BASELINE_FILE} shrunk to today's sizes`);
 }
 
@@ -68,5 +73,7 @@ for (const problem of problems) {
 if (problems.length > 0) {
     process.exitCode = 1;
 } else {
-    console.log(`${String(measured)} files measured; ${String(offenders.length)} over the size limit, all in ${BASELINE_FILE}`);
+    console.log(offenders.length === 0
+        ? `${String(measured)} files measured; none over the size limit`
+        : `${String(measured)} files measured; ${String(offenders.length)} over the size limit, all in ${BASELINE_FILE}`);
 }
