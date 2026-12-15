@@ -8,12 +8,14 @@
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
+import type { RowTrend } from '../history/price-trend.js';
 import { getItemFacts, withoutLeadingSize } from '../item-facts.js';
 import { getWorldId } from '../map/worlds.js';
 import { getRealStock, isAdminShop } from '../search/shop-filter.js';
 import { highlightSegments } from '../search/text-match.js';
+import type { FilterResult } from '../search/trade-filter.js';
 import { getCostDisplayInfo } from '../trade-cost.js';
-import type { FilterResult, Item, RowTrend, Trade, TradeEnchantment } from '../types.js';
+import type { Item, Trade, TradeEnchantment } from '../types.js';
 import { icon } from './icons.js';
 
 /** How the deal column shows a trade's price compared with other shops */
@@ -167,6 +169,17 @@ function trendButton(trend: RowTrend | undefined): TemplateResult | typeof nothi
         : nothing;
 }
 
+/**
+ * The map art icon (ADR-049): opens the picture players sent, greyed for map art nobody sent yet
+ * @param hasMapArt - Whether its picture was sent; undefined when it isn't map art
+ * @returns The button, or nothing
+ */
+function mapArtButton(hasMapArt: boolean | undefined): TemplateResult | typeof nothing {
+    if (hasMapArt === undefined) { return nothing; }
+    const label = hasMapArt ? 'Map art picture' : 'Map art: nobody sent its picture yet';
+    return html`<button class="map-art-icon" ?disabled=${!hasMapArt} title=${label} aria-label=${label}></button>`;
+}
+
 /** What the distance tooltip adds for a shop outside the overworld */
 const WORLD_NOTES: Readonly<Record<string, string>> = {
     the_nether: ' (Nether; distance shown in overworld blocks)',
@@ -216,7 +229,7 @@ export function buildTradeRowTemplate(result: FilterResult, view: TradeRowView):
     return html`
         <button class="col ${view.starClass}" role="gridcell" data-item="${t.resultName}" title="${starTitle}" aria-label="${starTitle}: ${t.resultName}" @click=${view.onStarClick}><span class="row-glyph">★</span></button>
         <span class="col result-amt" role="gridcell">${displayAmount}</span>
-        <span class="col result-name" role="gridcell" title="${resultLabel.title}">${getFactBadge([t.resultItem], 'size')}<span class="name-text">${resultName}</span>${resultLabel.content}${getEnchantBadge(t.enchantments, result.resultEnchantMatches, wantRegex)}${trendButton(view.trend)}${getFactBadge([t.resultItem], 'restriction')}${infoButton([t.resultItem], 'result')}${view.hasMapArt === undefined ? nothing : html`<button class="map-art-icon" ?disabled=${!view.hasMapArt} title="Map art picture"></button>`}</span>
+        <span class="col result-name" role="gridcell" title="${resultLabel.title}">${getFactBadge([t.resultItem], 'size')}<span class="name-text">${resultName}</span>${resultLabel.content}${getEnchantBadge(t.enchantments, result.resultEnchantMatches, wantRegex)}${trendButton(view.trend)}${getFactBadge([t.resultItem], 'restriction')}${infoButton([t.resultItem], 'result')}${mapArtButton(view.hasMapArt)}</span>
         <span class="col cost-amt" role="gridcell">${costAmt}</span>
         <span class="col cost-name" role="gridcell" title="${costTitle}">${getFactBadge(costItems, 'size')}<span class="name-text">${costDisplay}</span>${getEnchantBadge(t.costEnchantments, result.costEnchantMatches, giveRegex)}${getFactBadge(costItems, 'restriction')}${infoButton(costItems, 'cost')}</span>
         <span class="col dev ${devClass}" role="gridcell" title="${dealTitle}">${devText}</span>

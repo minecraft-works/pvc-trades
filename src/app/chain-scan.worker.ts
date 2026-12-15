@@ -6,9 +6,6 @@
  * @module app/chain-scan.worker
  */
 
-import { blockConversionsStore } from '../stores/block-conversions-store.js';
-import { configStore } from '../stores/config-store.js';
-import { coreBlocksStore } from '../stores/core-blocks-store.js';
 import type { Trade } from '../types.js';
 import { createChainLookups } from '../valuation/chain-lookups.js';
 import { scanChains, toWireChains } from '../valuation/chain-scan.js';
@@ -26,14 +23,11 @@ const PROGRESS_MS = 200;
 
 self.addEventListener('message', (event) => {
     const { settings, trades, tables, starts, diamondValue, beamWidth } = event.data;
-    configStore.set(settings.config);
-    coreBlocksStore.set([...settings.coreBlocks]);
-    blockConversionsStore.set(settings.blockConversions);
-    const { getValue, getCashValue } = createChainLookups(restoreValuation(tables));
+    const { getValue, getCashValue } = createChainLookups(restoreValuation(tables, settings));
     const indexes = new Map<Trade, number>(trades.map((trade, index) => [trade, index]));
     let posted: unknown;
     let postedAt = 0;
-    for (const step of scanChains(trades, { starts, diamondValue, beamWidth, getValue, getCashValue, currencies: [] })) {
+    for (const step of scanChains(trades, { starts, diamondValue, beamWidth, getValue, getCashValue, currencies: [], blockConversions: settings.blockConversions })) {
         const changed = step.chains !== posted;
         if (!changed && !step.done && performance.now() - postedAt < PROGRESS_MS) { continue; }
         self.postMessage({ searched: step.searched, done: step.done, chains: changed ? toWireChains(step.chains, indexes) : undefined });

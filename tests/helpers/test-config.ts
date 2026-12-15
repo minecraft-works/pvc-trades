@@ -9,7 +9,7 @@
 
 import type { Page, Route } from '@playwright/test';
 
-import { type AppConfig, DEFAULT_CONFIG } from '../../src/types.js';
+import { type AppConfig, DEFAULT_CONFIG } from '../../src/app-config.js';
 
 // ============================================================================
 // Base test config

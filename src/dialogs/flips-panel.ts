@@ -14,6 +14,7 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { replaceContent } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
+import { blockConversionsStore } from '../stores/block-conversions-store.js';
 import type { Trade } from '../types.js';
 import { type FlipGroup, groupFlips } from '../valuation/flip-groups.js';
 import { type FlipStep, formatFlipAmount, formatFlipProfit } from '../valuation/flip-story.js';
@@ -125,7 +126,7 @@ function buildCard(group: FlipGroup, index: number, inCart: boolean): TemplateRe
  * @param deps - Host callbacks
  */
 export function renderFlipsPanel(panel: HTMLElement, deps: FlipsPanelDeps): void {
-    const groups = groupFlips(deps.getFlips()).slice(0, MAX_FLIPS_SHOWN);
+    const groups = groupFlips(deps.getFlips(), blockConversionsStore.get()).slice(0, MAX_FLIPS_SHOWN);
     replaceContent(panel, groups.length === 0
         ? html`<p class="muted flips-empty">No flips right now. Check back after the next shop update.</p>`
         : html`<ul class="flip-list">${groups.map((group, index) => buildCard(group, index, deps.isInCart(group.nearest)))}</ul>`);

@@ -40,64 +40,70 @@ export interface MenuAccept {
     goBack: () => void;
 }
 
+function dispatchInput(input: HTMLInputElement): void {
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+/**
+ * Leave a submenu for the menu
+ * @param deps - The field, its menu and list
+ */
+function goBack(deps: MenuAcceptDeps): void {
+    const { input, view: { state }, text, openRoot } = deps;
+    state.mode = { kind: 'root' };
+    if (input.value !== text.base) {
+        // Put back the search the submenu filter was typed after
+        input.value = text.base;
+        text.accepted = undefined;
+        dispatchInput(input);
+    }
+    openRoot();
+}
+
+/**
+ * Pick an action row
+ * @param deps - The field, its menu and list
+ * @param action - The row's action
+ */
+function acceptAction(deps: MenuAcceptDeps, action: ActionSuggestion): void {
+    const { input, menu, view: { state, close }, text, refresh } = deps;
+    // Stays open: a row that is not available can only be read
+    if (action.disabled) { return; }
+    const { kind } = state.mode;
+    if (action.keepOpen && kind !== 'submenu') {
+        // Picked in place: the search text stays and narrows the counts
+        action.accept();
+        refresh();
+        return;
+    }
+    if (kind === 'typing') {
+        // A shop found by its name: the text was only looking for it, so the field is cleared
+        text.accepted = '';
+        input.value = '';
+        close();
+        action.accept();
+        dispatchInput(input);
+        menu.onCommit?.();
+        return;
+    }
+    const restore = kind === 'submenu' && input.value !== text.base;
+    if (restore) {
+        input.value = text.base;
+        text.accepted = text.base;
+    }
+    close();
+    action.accept();
+    if (restore) { dispatchInput(input); }
+    menu.onCommit?.();
+}
+
 /**
  * Create what picking a row of a field menu does
  * @param deps - The field, its menu and list, and how to reopen them
  * @returns Accept and go back
  */
 export function createMenuAccept(deps: MenuAcceptDeps): MenuAccept {
-    const { input, menu, view: { state, close }, text, refresh, openRoot, openSubmenu } = deps;
-
-    function dispatchInput(): void {
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-
-    /** Clear the field after a pick that the typed text was only looking for */
-    function clearTypedText(): void {
-        text.accepted = '';
-        input.value = '';
-        close();
-    }
-
-    function goBack(): void {
-        state.mode = { kind: 'root' };
-        if (input.value !== text.base) {
-            // Put back the search the submenu filter was typed after
-            input.value = text.base;
-            text.accepted = undefined;
-            dispatchInput();
-        }
-        openRoot();
-    }
-
-    function acceptAction(action: ActionSuggestion): void {
-        // Stays open: a row that is not available can only be read
-        if (action.disabled) { return; }
-        const { kind } = state.mode;
-        if (action.keepOpen && kind !== 'submenu') {
-            // Picked in place: the search text stays and narrows the counts
-            action.accept();
-            refresh();
-            return;
-        }
-        if (kind === 'typing') {
-            // A shop found by its name: the text was only looking for it
-            clearTypedText();
-            action.accept();
-            dispatchInput();
-            menu.onCommit?.();
-            return;
-        }
-        const restore = kind === 'submenu' && input.value !== text.base;
-        if (restore) {
-            input.value = text.base;
-            text.accepted = text.base;
-        }
-        close();
-        action.accept();
-        if (restore) { dispatchInput(); }
-        menu.onCommit?.();
-    }
+    const { input, menu, view: { close }, text, refresh, openSubmenu } = deps;
 
     function accept(suggestion: Suggestion): void {
         switch (suggestion.kind) {
@@ -105,7 +111,7 @@ export function createMenuAccept(deps: MenuAcceptDeps): MenuAccept {
                 text.accepted = suggestion.name;
                 input.value = suggestion.name;
                 close();
-                dispatchInput();
+                dispatchInput(input);
                 menu.onCommit?.();
                 return;
             }
@@ -116,7 +122,7 @@ export function createMenuAccept(deps: MenuAcceptDeps): MenuAccept {
                 return;
             }
             case 'action': {
-                acceptAction(suggestion.action);
+                acceptAction(deps, suggestion.action);
                 return;
             }
             case 'toggle': {
@@ -131,7 +137,7 @@ export function createMenuAccept(deps: MenuAcceptDeps): MenuAccept {
                 return;
             }
             case 'back': {
-                goBack();
+                goBack(deps);
                 return;
             }
             case 'heading': {
@@ -140,5 +146,5 @@ export function createMenuAccept(deps: MenuAcceptDeps): MenuAccept {
         }
     }
 
-    return { accept, goBack };
+    return { accept, goBack: () => { goBack(deps); } };
 }

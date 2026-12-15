@@ -158,7 +158,7 @@ Same rules as `POST /shops` (ADR-048): a mod's token (403 `mod-only` for a
 browser's), 400 `invalid`, 204 published, 202 `{ "status": "pending" }` for an
 account not in `TRUSTED_SHOP_REPORTERS`. One by one is more requests than a
 shop at once, so this route has its own limiter, 30 a minute per account and
-per IP address (`MAP_ART_LIMITER`); the mod sends a picture when asked and
+per network, an IPv4 address or an IPv6 /64 (`MAP_ART_LIMITER`); the mod sends a picture when asked and
 says "wait a minute" on 429.
 
 Indices, not a PNG: they are what the game holds, so the Worker can check them
@@ -217,7 +217,7 @@ rows' check (`map-art/map-art-marks.ts`, a function the lazy code replaces):
   feed's trades by place, world, result type and name; `map-art/map-art-client.ts`
   loads the index and each picture once (again after a failure). A row whose
   item is no longer in the feed is ignored.
-- `map-art/map-colors.ts` (pure, shared with the sync Worker's checks): the
+- `contracts/map-colors.ts` (pure, shared with the sync Worker's checks): the
   game's map palette, packed index → RGBA (the base colours times the shades
   180, 220, 255 and 135, index 0–3 transparent), taken from `MapColor` of
   Minecraft 1.21. It changes with Minecraft versions that add map colours: a
@@ -410,7 +410,9 @@ and sent it the next morning. Since then:
   every published picture, piece and place (about 4,000 rows at 300
   pictures), so it is the cost that grows with the collection. A layout made
   by hand shows at once on the page that made it; the mod reads the index
-  every 5 minutes and gets the cached copy.
+  every 5 minutes and gets the cached copy. Since ADR-055 the index is built
+  on write: a GET reads a stored copy (1–4 rows), and a changed index is
+  rebuilt at most every 5 minutes for all data centres together.
 - Check the reads per query with Cloudflare's GraphQL
   `d1QueriesAdaptiveGroups` (`sum { rowsRead }` by `dimensions { query }`).
   Workers Paid (5 USD a month, 25 billion rows a month) lifts the limit.
@@ -488,7 +490,16 @@ colour it shows. Weights learned per split did no better than the plain sum.
   shortened by 2-opt over each photo's 10 nearest others, keeps groups
   together as well as clustering with optimal leaf order did in the benchmark
   (83 % of photos next to one of their group), in ~0.3 s for 1,121 photos;
-  the order is kept while the photos stay the same.
+  the order is kept while the photos stay the same. Fixed in 2026-12
+  (ADR-053 found it): the 2-opt step only tried stretches that start after
+  an item and end at one of its nearest others, nearer than the item that
+  follows it, and the nearest-neighbour path has already visited all of
+  those, so it never shortened anything. It now also tries stretches that
+  end before an item and start at one of its nearest others, which is what
+  shortens a nearest-neighbour path (5 to 18 % shorter on scattered test
+  points). The Similar order changes with it: a like photo the path left
+  for later can now come back beside its kind, and the groups are cut from
+  the shorter path.
 - **Groups start a new line**: the path is cut where it jumps far, at steps
   longer than both Otsu's threshold (the best split of the steps into short
   and long) and the 60 % shortest steps (on the server's pictures the
@@ -532,6 +543,44 @@ pictures arranged by hand (section 11):
   group mark pairs that should differ, to tune the distance's weights and
   the cut later. Retention drops a map's membership when its picture goes,
   never the log.
+
+### 16. Trusted accounts are moderators: rolling one back (2026-12)
+
+The trust is the shop reports' (ADR-048 section 5): a trusted account is a
+moderator, not proof of a real game, and a stolen token is the same as a
+moderator gone bad. Here it can publish pictures (linked to shops or in the
+gallery), places and bundles, arrange and remove larger pictures, and group
+maps. Every row keeps the account that last reported or changed it
+(`account`), and `map_group_log` keeps every group change.
+
+**Rolling back an account's map art**: untrust it first (ADR-048 section 5,
+step 1), or its next report publishes again. Then
+`npx tsx scripts/unpublish-map-art.ts <account id>` lists how many rows of
+each table it last reported, and `--apply` runs this as one D1 batch (safe to
+run twice; `scripts/history/unpublish-map-art.ts`, tested on the migrations):
+
+```sql
+DELETE FROM map_art WHERE account = ?1;
+DELETE FROM map_art_pending WHERE account = ?1;
+DELETE FROM map_gallery WHERE account = ?1;
+DELETE FROM map_bundle WHERE account = ?1;
+DELETE FROM map_place WHERE account = ?1;
+-- the pieces it removed by hand are shown again; who reported them first is not kept
+UPDATE map_piece SET pending = 0, account = '' WHERE account = ?1 AND pending = 2;
+DELETE FROM map_piece_cell WHERE key IN (SELECT key FROM map_piece WHERE account = ?1);
+DELETE FROM map_piece WHERE account = ?1;
+DELETE FROM map_group_member WHERE account = ?1;
+DELETE FROM map_group WHERE account = ?1 AND id NOT IN (SELECT group_id FROM map_group_member);
+```
+
+The same runs by hand with `npx wrangler d1 execute pvc-history --remote
+--command "…"` (the account id in place of `?1`). Limits: a row someone else
+reported first and the account renewed goes too (the next report of it
+brings it back); pieces its layouts replaced (section 11) stay hidden until a
+trusted player lays them out again; pictures no row uses go with the daily
+retention run. The index is edge-cached for 15 minutes. If a rollback was a
+mistake, D1 Time Travel restores the database to any minute of the last 7
+days (`npx wrangler d1 time-travel restore pvc-history --timestamp=…`).
 
 ## Alternatives
 

@@ -2,14 +2,51 @@
 
 The contract between the sync Worker (`workers/sync`, `pvc-sync`), the web app
 and the PVC Trades game mod (a separate Fabric project). Why it works this way:
-[ADR-045](adr/045-device-sync.md). The schemas are in
-[`src/sync/sync-protocol.ts`](../src/sync/sync-protocol.ts); every message and
-value has an example in [`sync-protocol/examples/`](sync-protocol/examples/),
-which the unit tests validate. The mod's tests should read the same files.
+[ADR-045](adr/045-device-sync.md); how contracts are kept and changed in both
+repositories: [ADR-051](adr/051-contracts.md). The schemas are in
+[`src/contracts/`](../src/contracts/) (`sync-messages.ts`, `sync-values.ts`,
+`sync-devices.ts`, `sync-tokens.ts`, `reported-shops.ts`,
+`map-art-reports.ts`, the numbers in `limits.ts` and `route.ts`); every
+message and value has an example in
+[`sync-protocol/examples/`](sync-protocol/examples/), which the unit tests
+validate. The mod's tests should read the same files, and the generated
+[`contracts/`](contracts/): a JSON Schema per message, body and value
+(`sync-client-message.schema.json`, `sync-value-route.schema.json`, …), the
+shared numbers ([`constants.json`](contracts/constants.json)) and the route
+vectors (`route-vectors.json`, `cart-order-vectors.json`,
+`static-route-vectors.json`).
 
 **Compatibility:** the server keeps accepting version 1 (`"v": 1` in `hello`).
 A change that would break a version 1 client gets a new version. Clients must
-ignore fields and message types they don't know.
+ignore fields and message types they don't know. The examples of a newer
+device or server show what each side does:
+
+| Example | Answer |
+|---------|--------|
+| [`client-unknown-type`](sync-protocol/examples/client-unknown-type.json) | `error { code: "invalid" }`; the socket stays open |
+| [`client-unknown-field`](sync-protocol/examples/client-unknown-field.json) | As without the field: the other devices get the `presence` without it |
+| [`client-hello-unsupported-version`](sync-protocol/examples/client-hello-unsupported-version.json) | `error { code: "invalid" }`; the socket stays open and unauthenticated: send `hello` again with a version the server speaks, anything else closes it (4001) |
+| [`server-unknown-type`](sync-protocol/examples/server-unknown-type.json) | A client ignores it |
+| [`server-unknown-field`](sync-protocol/examples/server-unknown-field.json) | A client reads the message (an `ack`) and ignores the field |
+| [`server-changes-unknown-collection`](sync-protocol/examples/server-changes-unknown-collection.json), [`server-welcome-unknown-collection`](sync-protocol/examples/server-welcome-unknown-collection.json) | A client reads the message and ignores the entries of the collection it doesn't know (see below) |
+| [`client-ops-unknown-collection`](sync-protocol/examples/client-ops-unknown-collection.json) | `error { code: "invalid" }`: the whole `ops` is refused and nothing changes; the socket stays open |
+
+**Collections a client doesn't know.** A newer server may hold collections
+a version 1 client has never heard of, and sends their entries in `welcome`
+and `changes` like any other. A client must:
+
+- read an entry's `c` as any string, not as a closed list (the JSON Schema
+  of the server's messages says `"type": "string"`; only `ops` lists the
+  collections), and its `k` as any string;
+- skip each entry whose collection it doesn't know (or whose key isn't 1–200
+  characters), and handle the rest of the message as usual: the `rev`, `by`,
+  `full`, `applied` and `watchers` count even when every entry was skipped;
+- never store, send back or delete such entries: on `full: true` it drops
+  only the entries of the collections it knows, and it never sends `ops`
+  for a collection it doesn't know.
+
+The server refuses `ops` with an entry of a collection it doesn't know, so a
+new collection is added to the Worker first and to clients after.
 
 Base URL: `https://pvc-sync.minecraft-works.workers.dev`. Every answer is
 `Cache-Control: no-store`. Browsers from other origins are refused; the mod
@@ -28,7 +65,9 @@ sends no `Origin` header.
    and gets [`{ "token", "deviceId" }`](sync-protocol/examples/http-credentials.json)
    (201). It stores the token in its config directory; it is the only
    credential. 404 `unknown-code`: wrong, used or expired. 429: too many tries
-   from this address (10 a minute). 409 `limit`: the account has 10 devices.
+   from this network (10 a minute per IPv4 address or IPv6 /64), or too many
+   wrong codes from everyone (1,000 in a 5-minute window; wait up to 5
+   minutes). 409 `limit`: the account has 10 devices.
 
 The mod can make codes for other devices too (`POST /pairing` with its token).
 
@@ -42,8 +81,8 @@ The mod can make codes for other devices too (`POST /pairing` with its token).
 | `GET /devices` | token | [`{ devices, self }`](sync-protocol/examples/http-devices.json) |
 | `DELETE /devices/<id>` | token | 204; that device's token stops working |
 | `DELETE /account` | token | 204; everything is deleted, every device is signed out |
-| `POST /shops` [shop](sync-protocol/examples/http-shop.json) | a mod's token | 204 published; 202 `{ "status": "pending" }` when the account is not trusted yet (shown once the site owner trusts it); 403 `mod-only` for a browser's token, 400 `invalid`, 429 above 10 a minute per account or IP address |
-| `POST /map-art` [linked](sync-protocol/examples/http-map-art.json), [on its own](sync-protocol/examples/http-map-art-unlinked.json) | a mod's token | Same answers as `POST /shops`; 429 above 30 a minute per account or IP address |
+| `POST /shops` [shop](sync-protocol/examples/http-shop.json) | a mod's token | 204 published; 202 `{ "status": "pending" }` when the account is not trusted yet (shown once the site owner trusts it); 403 `mod-only` for a browser's token, 400 `invalid`, 429 above 10 a minute per account or network (an IPv4 address or IPv6 /64) |
+| `POST /map-art` [linked](sync-protocol/examples/http-map-art.json), [on its own](sync-protocol/examples/http-map-art-unlinked.json) | a mod's token | Same answers as `POST /shops`; 429 above 30 a minute per account or network |
 | `POST /map-art/piece` [piece](sync-protocol/examples/http-map-art-piece.json) | a mod's token, or a trusted account's browser (laid out by hand: `seen` may be left out) | Same answers; 409 `{ "error": "missing-pictures", "missing": [hash] }` when a cell's picture wasn't sent yet. Counts towards the same 30 a minute |
 | `POST /map-art/groups` `{ "maps": [hash], "to": "<id>" }` | a trusted account's token (the website's Arrange mode) | 204: the maps (1–1024, each once) are in that group made by hand for the Similar order (made if new; an id of 8–32 letters, digits, `_` or `-`), or without `to` back to the automatic grouping; every change is logged. 403 `not-trusted`, 400 `invalid` |
 | `DELETE /map-art/groups/<id>` | a trusted account's token | 204: the group's maps go back to the automatic grouping (logged); 404 when there is no such group |
@@ -132,15 +171,22 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   the cart keys with `q > 0` and no `progress` entry, ordered by the route's
   `mode`, exactly as the web does, so both name the same next stop:
   - `static`: in `route.plan.order` (every cart key, collected ones too, so
-    unticking keeps a stop's place); open keys missing from it go after them,
-    ordered as below from the last of them.
+    unticking keeps a stop's place); open keys missing from it are put in:
+    those with a `step` (a flip's or chain's) after the plan's last stop with
+    a step, in step order, then each other one, in cart order, where it adds
+    the least walking (from spawn before the first stop) after those
+    (`src/cart/static-route.ts`).
   - `dynamic` (or no `mode`): first the open stops among the first `fixed`
     keys of `order`, in that order (a flip's or chain's steps); then the
     other open stops in the shortest order from the last of those, or from
     the player: nearest neighbour from that start (the earlier cart entry wins
     a tie) improved by 2-opt on the open path that keeps the first stop (a
     swap must save more than 0.001), distances the 2D distance of x and z with nether coordinates × 8
-    (`src/routing/route-optimizer.ts`). Plan again when the player has moved
+    (`src/routing/route-optimizer.ts`; [`route-vectors.json`](contracts/route-vectors.json)
+    and [`cart-order-vectors.json`](contracts/cart-order-vectors.json) hold
+    inputs with the orders the web computes for them, and
+    [`static-route-vectors.json`](contracts/static-route-vectors.json) the
+    web's static order, ADR-051). Plan again when the player has moved
     more than 10 blocks on x or z since the last plan, changes world, or the
     cart, progress or route changes.
   Keys missing from the cart are stale: skip them. The web publishes the
@@ -156,7 +202,9 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   " + ". Left to right in the order it happens, the get side the stronger
   one (AGENTS.md, `src/trade-line.ts`); never "get ← give".
 - **Tick off stops:** when the player has stayed within 4 blocks of a stop
-  (horizontally and vertically, same world) for 5 seconds without leaving,
+  (horizontally and vertically, same world) for 5 seconds without leaving
+  (`ARRIVAL_DISTANCE`, `ARRIVAL_DWELL_MS` in
+  [`constants.json`](contracts/constants.json)),
   send `ops` with `{ "c": "progress", "k": <trade key>, "v": true }`
   ([ADR-050](adr/050-route-modes.md): walking past a shop doesn't tick it off).
   Unticking deletes the entry.
@@ -165,7 +213,7 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   (when it differs), so the web knows who "me" is.
 - **Presence:** only while `watchers > 0`, send the player's whole position
   (never a difference): when it moved half a block, turned 10° or changed
-  world, at most every 250 ms (four a second), and every 5 s while standing
+  world, at most every 250 ms (four a second; `PRESENCE_MIN_INTERVAL_MS`), and every 5 s while standing
   still, so the web knows the game is still there; send at once when
   `watchers` goes from 0 to more. The web uses it for live navigation and
   Nearby instead of the map server's delayed positions, and falls back to the
@@ -213,7 +261,10 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   clockwise in its frame, 0–3, or `null` for an empty frame), at least two
   maps, `seen` (the top-left frame's block) and `name` (the name its maps carry
   most). 409 `missing-pictures` lists the hashes the Worker doesn't have yet:
-  send those and try again. On 429, wait a minute and go on. A piece a
+  send those and try again. On 429, wait a minute and go on. Space every
+  map art request (`POST /map-art`, `/piece`, `/seen`, `/bundles`) at least
+  2.5 s apart, so a queue stays within the 30 a minute (`MAP_ART_PACING` and
+  `RATE_LIMITS` in [`constants.json`](contracts/constants.json)). A piece a
   player removed or laid out again on the website stays as they left it: a
   mod may send its pieces again whenever it likes. A piece with any map of a
   picture laid out by hand is answered as usual but not shown; its `seen`

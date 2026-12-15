@@ -25,7 +25,7 @@ history of the index and the extras are not). Amends
 - `DeviationResult.basis` is `market` or `estimate` (was `same-currency` or
   `cross-currency`), and `yardstick` carries the cheaper currency, both
   prices in emeralds and the gap for the tooltip (`getDealDisplay()`).
-- Constants in `PRICE_GRAPH` (`constants.ts`). **k is fixed at 0.2 shops**
+- Constants in `PRICE_GRAPH` (`src/constants/thresholds.ts`). **k is fixed at 0.2 shops**
   (open question 7): estimating it on every refresh would take five extra
   fits for little change; re-estimate it with
   `npx tsx scripts/price-graph-main.ts` when the market changes.
@@ -640,7 +640,7 @@ to +158%.
   fitted values with the price tables rather than fitting twice.
 - **Validation and conventions.** No new external data. The two thresholds
   (tight rate: buy/sell ≤ ×1.5; another currency as yardstick: ≥ ×1.5
-  cheaper) are constants in `constants.ts`, or optional `analysis.*` values
+  cheaper) are constants in `src/constants/thresholds.ts`, or optional `analysis.*` values
   in `AppConfigSchema` (Valibot since ADR-039, read with `safeParse`). `undefined`, not
   `null`; JSDoc; unit and property tests next to the module.
 

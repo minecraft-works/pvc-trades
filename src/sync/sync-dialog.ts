@@ -9,13 +9,14 @@
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
-import { DIALOG_IDS } from '../constants.js';
+import { DIALOG_IDS } from '../constants/selectors.js';
+import type { SyncDevice } from '../contracts/sync-devices.js';
+import { formatPairingCode } from '../contracts/sync-tokens.js';
 import { openDialog } from '../dialogs/dialog-utilities.js';
 import { getElement } from '../rendering/dom.js';
 import { replaceContent } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
 import { SyncApiError } from './sync-api.js';
-import { formatPairingCode, type SyncDevice } from './sync-protocol.js';
 import type { LocalCounts, SyncService } from './sync-service.js';
 
 /** Time the delete button waits for a confirming second click */
@@ -43,7 +44,8 @@ interface DialogState {
  */
 function describeError(error: unknown): string {
     if (error instanceof SyncApiError && error.status === 0) { return 'Couldn’t reach the sync server. Check your connection and try again.'; }
-    if (error instanceof SyncApiError && error.status === 429) { return 'Too many tries. Wait a minute and try again.'; }
+    // Up to a minute for one address's tries, up to five once everyone together sent too many wrong codes (pairing-store.ts)
+    if (error instanceof SyncApiError && error.status === 429) { return 'Too many tries. Wait a few minutes and try again.'; }
     if (error instanceof SyncApiError && error.code === 'limit') { return 'Your account has the most devices it can have (10). Remove one first.'; }
     return 'Something went wrong. Try again.';
 }

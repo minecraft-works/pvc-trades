@@ -1,81 +1,55 @@
 /**
- * Step definitions for arranging map art by hand (ADR-049): a trusted player
- * drags maps into one larger picture on the Map Art page, saved through the
- * sync Worker
+ * Step definitions for arranging map art by hand (ADR-049 section 11): a
+ * trusted player drags maps into one larger picture on the Map Art page,
+ * saved through the sync Worker; what happens when the Worker refuses
  */
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
-import { SYNC_ROUTE_PATTERN, SYNC_SOCKET_ROUTE_PATTERN, SYNC_URL } from '../../tests/helpers/endpoints';
-import { mockConfigRoute } from '../../tests/helpers/test-config';
+import { SYNC_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
 import { Given, Then, When } from './fixtures';
-
-const HISTORY_URL = 'https://pvc-history.minecraft-works.workers.dev/';
-const PAGE = '#map-art-page';
-const ARRANGE = '#map-art-arrange-dialog';
-const CORS_HEADERS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'POST, DELETE' };
-
-/** What the sync Worker was sent: the saved pieces' bodies and the removed keys */
-interface SyncRequests {
-    readonly saved: unknown[];
-    readonly removed: string[];
-    /** Maps moved between groups made by hand */
-    readonly grouped: { readonly maps: readonly string[]; readonly to?: string }[];
-}
-
-const requests = new WeakMap<Page, SyncRequests>();
+import { ARRANGE, drag, PAGE, photo, VIEWER } from './helpers/map-art';
+import { pairWithTrustedAccount, SYNC_CORS_HEADERS as CORS_HEADERS, syncRequests } from './helpers/map-art-sync';
+import { failUntilBack } from './helpers/outage';
+import { swipe } from './helpers/touch';
 
 /**
  * The map last dropped on the grid, by page: the next drop goes beside it
  */
 const lastDrop = new WeakMap<Page, number>();
 
-/**
- * A photo of the Map Art page, by its picture's name
- * @param page - Page
- * @param name - The picture's name
- * @returns Locator
- */
-function card(page: Page, name: string): Locator {
-    return page.locator(`${PAGE} .map-art-photo`).filter({ has: page.locator(`.map-art-photo-open[aria-label="${name}"]`) });
-}
-
-/**
- * Drag with the mouse in small steps, as a hand does
- * @param page - Page
- * @param from - What to pick up
- * @param to - Where to drop it
- */
-async function drag(page: Page, from: Locator, to: Locator): Promise<void> {
-    const start = await from.boundingBox();
-    const end = await to.boundingBox();
-    if (!start || !end) { throw new Error('Nothing to drag, or nowhere to drop it'); }
-    await page.mouse.move(start.x + (start.width / 2), start.y + (start.height / 2));
-    await page.mouse.down();
-    await page.mouse.move(end.x + (end.width / 2), end.y + (end.height / 2), { steps: 8 });
-    await page.mouse.up();
-}
-
 Given('this browser is paired with a trusted account', async ({ page }) => {
-    await mockConfigRoute(page, { historyUrl: HISTORY_URL, syncUrl: SYNC_URL });
-    await page.addInitScript(() => { localStorage.setItem('shop-trades-sync-device', JSON.stringify({ token: 'trusted-token', deviceId: 'browser' })); });
-    const seen: SyncRequests = { saved: [], removed: [], grouped: [] };
-    requests.set(page, seen);
-    await page.routeWebSocket(SYNC_SOCKET_ROUTE_PATTERN, (socket) => { void socket.close(); });
-    await page.route(SYNC_ROUTE_PATTERN, async (route) => {
+    await pairWithTrustedAccount(page);
+});
+
+/** How the sync Worker refuses a change, by what the step calls it */
+const REFUSALS: Readonly<Record<string, { readonly status: number; readonly error: string }>> = {
+    'a map is missing': { status: 409, error: 'missing-pictures' },
+    'too many changes': { status: 429, error: 'rate-limited' },
+    'not trusted': { status: 403, error: 'not-trusted' },
+};
+
+Given(/^the sync Worker refuses map art changes: (a map is missing|too many changes|not trusted)$/u, async ({ page }, reason: unknown) => {
+    const { status, error } = REFUSALS[String(reason)] ?? { status: 500, error: 'internal' };
+    await failUntilBack(page, SYNC_ROUTE_PATTERN, async (route) => {
         const request = route.request();
-        const path = new URL(request.url()).pathname;
-        if (request.method() === 'POST' && path === '/map-art/piece') { seen.saved.push(request.postDataJSON()); }
-        if (request.method() === 'DELETE' && path.startsWith('/map-art/piece/')) { seen.removed.push(path.slice('/map-art/piece/'.length)); }
-        if (request.method() === 'POST' && path === '/map-art/groups') { seen.grouped.push(request.postDataJSON() as SyncRequests['grouped'][number]); }
-        const known = request.method() === 'OPTIONS' || path.startsWith('/map-art/piece') || path.startsWith('/map-art/groups');
-        await route.fulfill({ status: known ? 204 : 503, headers: CORS_HEADERS });
+        if (request.method() === 'OPTIONS' || !new URL(request.url()).pathname.startsWith('/map-art/')) {
+            await route.fallback();
+            return;
+        }
+        await route.fulfill({ status, headers: CORS_HEADERS, contentType: 'application/json', body: JSON.stringify({ error }) });
+    });
+});
+
+Given('the sync Worker cannot be reached', async ({ page }) => {
+    await failUntilBack(page, SYNC_ROUTE_PATTERN, async (route) => {
+        await (route.request().method() === 'OPTIONS' ? route.fallback() : route.abort('internetdisconnected'));
     });
 });
 
 When('I pick {string} and {string} to arrange', async ({ page }, first: string, second: string) => {
     await page.locator(`${PAGE} .map-art-arrange-toggle`).click();
-    await card(page, first).locator('.map-art-card-select').click();
-    await card(page, second).locator('.map-art-card-select').click();
+    await photo(page, first).locator('.map-art-card-select').click();
+    await photo(page, second).locator('.map-art-card-select').click();
     await expect(page.locator(`${PAGE} .map-art-arrange-count`)).toHaveText('2 maps picked');
     await page.locator(`${PAGE} .map-art-arrange-go`).click();
     await expect(page.locator(ARRANGE)).toBeVisible();
@@ -119,83 +93,117 @@ When('I save the picture as {string}', async ({ page }, name: string) => {
     await expect(page.locator(ARRANGE)).toBeHidden();
 });
 
+When('I try to save the picture as {string}', async ({ page }, name: string) => {
+    await page.locator(`${ARRANGE} .map-art-arrange-name input`).fill(name);
+    await page.locator(`${ARRANGE} .map-art-arrange-save`).click();
+});
+
+When('I save the picture again', async ({ page }) => {
+    await page.locator(`${ARRANGE} .map-art-arrange-save`).click();
+    await expect(page.locator(ARRANGE)).toBeHidden();
+});
+
+Then('the arrange dialog still holds the picture of {int} × {int} maps, named {string}', async ({ page }, width: number, height: number, name: string) => {
+    await expect(page.locator(ARRANGE)).toBeVisible();
+    await expect(page.locator(`${ARRANGE} .dialog-summary-total`)).toHaveText(`${String(width)} × ${String(height)} maps`);
+    await expect(page.locator(`${ARRANGE} .map-art-arrange-cell--map`)).toHaveCount(width * height);
+    await expect(page.locator(`${ARRANGE} .map-art-arrange-name input`)).toHaveValue(name);
+    await expect(page.locator(`${ARRANGE} .map-art-arrange-save`)).toBeEnabled();
+});
+
 Then('the sync Worker saved {string} as {int} × {int} maps', async ({ page }, name: string, width: number, height: number) => {
-    const saved = requests.get(page)?.saved ?? [];
+    const saved = syncRequests(page).saved;
     expect(saved).toHaveLength(1);
     expect(saved[0]).toMatchObject({ name, width, height, cells: [expect.objectContaining({ rotation: 0 }), expect.objectContaining({ rotation: 0 })] });
 });
 
 Then('the page shows {string} as one picture of {int} × {int} maps', async ({ page }, name: string, width: number, height: number) => {
-    await expect(card(page, name).locator('canvas')).toHaveAttribute('width', String(width * 128));
-    await expect(card(page, name).locator('canvas')).toHaveAttribute('height', String(height * 128));
+    await expect(photo(page, name).locator('canvas')).toHaveAttribute('width', String(width * 128));
+    await expect(photo(page, name).locator('canvas')).toHaveAttribute('height', String(height * 128));
 });
 
 When('I remove {string} from the website', async ({ page }, name: string) => {
     // Remove is in the viewer, for a larger picture, in a trusted player's browser
-    await page.locator(`${PAGE} .map-art-arrange-bar`).getByRole('button', { name: 'Done' }).click();
-    await card(page, name).locator('.map-art-photo-open').click();
-    const remove = page.locator('#map-art-dialog').getByRole('button', { name: 'Remove' });
+    const done = page.locator(`${PAGE} .map-art-arrange-bar`).getByRole('button', { name: 'Done' });
+    if (await done.isVisible()) { await done.click(); }
+    await photo(page, name).locator('.map-art-photo-open').click();
+    const remove = page.locator(VIEWER).getByRole('button', { name: 'Remove' });
     await remove.click();
     await expect(remove).toHaveText('Remove? Click again');
     await remove.click();
 });
 
 Then('the sync Worker removed it', async ({ page }) => {
-    await expect.poll(() => requests.get(page)?.removed.length).toBe(1);
-    expect(requests.get(page)?.removed[0]).toMatch(/^[0-9a-f]{64}$/u);
+    await expect.poll(() => syncRequests(page).removed.length).toBe(1);
+    expect(syncRequests(page).removed[0]).toMatch(/^[0-9a-f]{64}$/u);
 });
 
 Then('the page no longer shows {string}', async ({ page }, name: string) => {
-    await expect(card(page, name)).toHaveCount(0);
+    await expect(photo(page, name)).toHaveCount(0);
 });
 
-/**
- * The group of photos a picture stands in, by the picture's name
- * @param page - Page
- * @param name - The picture's name
- * @returns Locator
- */
-function groupOf(page: Page, name: string): Locator {
-    return page.locator(`${PAGE} .map-art-group`).filter({ has: page.locator(`.map-art-photo-open[aria-label="${name}"]`) });
-}
-
-/**
- * The names of a group's photos, A to Z
- * @param group - The group
- * @returns Their names
- */
-async function namesIn(group: Locator): Promise<string[]> {
-    const names = await group.locator('.map-art-photo-open').evaluateAll(photos => photos.map(open => open.getAttribute('aria-label') ?? ''));
-    return names.toSorted((a, b) => a.localeCompare(b));
-}
-
-Then('a line with its count and colours sets the fire pictures apart', async ({ page }) => {
-    const fire = groupOf(page, 'Fire 1');
-    await expect(fire.locator('.map-art-group-pill')).toBeVisible();
-    await expect(fire.locator('.map-art-group-count')).toHaveText('3 pictures');
-    await expect(fire.locator('.map-art-group-dot').first()).toBeVisible();
-    // The first group needs no line above it
-    await expect(page.locator(`${PAGE} .map-art-group`).first().locator('.map-art-group-divider')).toBeHidden();
+Then('the page still shows {string}', async ({ page }, name: string) => {
+    await page.keyboard.press('Escape');
+    await expect(page.locator(VIEWER)).toBeHidden();
+    await expect(photo(page, name)).toHaveCount(1);
 });
 
-When('I arrange and drag {string} onto the fire pictures', async ({ page }, name: string) => {
-    await page.locator(`${PAGE} .map-art-arrange-toggle`).click();
-    await drag(page, card(page, name), groupOf(page, 'Fire 2').locator('.map-art-group-divider'));
+When('I fix the layout of {string}', async ({ page }, name: string) => {
+    await photo(page, name).locator('.map-art-photo-open').click();
+    await page.locator(VIEWER).getByRole('button', { name: 'Fix layout' }).click();
+    await expect(page.locator(VIEWER)).toBeHidden();
+    await expect(page.locator(ARRANGE)).toBeVisible();
 });
 
-Then('{string} stands with the fire pictures, in a group made by hand', async ({ page }, name: string) => {
-    const group = groupOf(page, name);
-    await expect.poll(() => namesIn(group)).toEqual(['Fire 1', 'Fire 2', 'Fire 3', name]);
-    await expect(group).toHaveAttribute('data-by-hand', 'true');
-    await expect(group.locator('.map-art-group-hand')).toHaveText('by hand');
+Then('the arrange dialog starts from its layout of {int} × {int} maps, none waiting', async ({ page }, width: number, height: number) => {
+    await expect(page.locator(`${ARRANGE} .dialog-summary-total`)).toHaveText(`${String(width)} × ${String(height)} maps`);
+    await expect(page.locator(`${ARRANGE} .map-art-arrange-cell--map`)).toHaveCount(width * height);
+    await expect(page.locator(`${ARRANGE} .map-art-arrange-tray`)).toContainText('Every map is in the picture.');
+    // The right map was upside down on the wall
+    await expect(page.locator(`${ARRANGE} .map-art-arrange-cell--map`).nth(1)).toHaveAccessibleName(/, turned 180°\./u);
 });
 
-Then('the sync Worker was told to put those {int} maps in one group', ({ page }, count: number) => {
-    const [move] = requests.get(page)?.grouped ?? [];
-    expect(move?.maps).toHaveLength(count);
-    expect(move?.to).toMatch(/^[0-9a-f]{16}$/u);
+When('I press Enter on the first waiting map, {int} times', async ({ page }, times: number) => {
+    for (let press = 0; press < times; press++) {
+        const placed = await page.locator(`${ARRANGE} .map-art-arrange-cell--map`).count();
+        await page.locator(`${ARRANGE} .map-art-arrange-map`).first().focus();
+        await page.keyboard.press('Enter');
+        await expect(page.locator(`${ARRANGE} .map-art-arrange-cell--map`)).toHaveCount(placed + 1);
+    }
 });
 
-When('I ungroup the group of {string}', async ({ page }, name: string) => {
-    await groupOf(page, name).locator('.map-art-group-ungroup').click();
+When('I press {word} on the {word} placed map', async ({ page }, key: string, ordinal: string) => {
+    const map = page.locator(`${ARRANGE} .map-art-arrange-cell--map`).nth(ordinal === 'first' ? 0 : 1);
+    await map.focus();
+    await page.keyboard.press(key);
+});
+
+Then('the {word} placed map is turned {int}°', async ({ page }, ordinal: string, degrees: number) => {
+    const map = page.locator(`${ARRANGE} .map-art-arrange-cell--map`).nth(ordinal === 'first' ? 0 : 1);
+    await expect(map).toHaveAccessibleName(new RegExp(`, turned ${String(degrees)}°\\.`, 'u'));
+});
+
+Then('{int} map(s) wait(s) to be placed, and {int} is/are placed', async ({ page }, waiting: number, placed: number) => {
+    await expect(page.locator(`${ARRANGE} .map-art-arrange-map`)).toHaveCount(waiting);
+    await expect(page.locator(`${ARRANGE} .map-art-arrange-cell--map`)).toHaveCount(placed);
+});
+
+When('I tap the first waiting map onto the grid', async ({ page }) => {
+    await page.locator(`${ARRANGE} .map-art-arrange-map`).first().tap();
+    await expect(page.locator(`${ARRANGE} .map-art-arrange-cell--map`)).toHaveCount(1);
+});
+
+When('I drag the next map with a finger to the right of it', async ({ page }) => {
+    const placed = Number(await page.locator(`${ARRANGE} .map-art-arrange-cell--map`).getAttribute('data-cell'));
+    const [from, to] = [await page.locator(`${ARRANGE} .map-art-arrange-map`).first().boundingBox(), await page.locator(`${ARRANGE} .map-art-arrange-cell`).nth(placed + 1).boundingBox()];
+    if (!from || !to) { throw new Error('Nothing to drag, or nowhere to drop it'); }
+    await swipe(page, { x: from.x + from.width / 2, y: from.y + from.height / 2 }, { x: to.x + to.width / 2, y: to.y + to.height / 2 });
+    await expect(page.locator(`${ARRANGE} .map-art-arrange-cell--map`)).toHaveCount(2);
+    await expect(page.locator(`${ARRANGE} .dialog-summary-total`)).toHaveText('2 × 1 maps');
+});
+
+When('I tap Save, naming the picture {string}', async ({ page }, name: string) => {
+    await page.locator(`${ARRANGE} .map-art-arrange-name input`).fill(name);
+    await page.locator(`${ARRANGE} .map-art-arrange-save`).tap();
+    await expect(page.locator(ARRANGE)).toBeHidden();
 });

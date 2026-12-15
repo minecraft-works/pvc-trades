@@ -9,7 +9,7 @@
  */
 import type { Page } from '@playwright/test';
 
-import { ADMIN_SHOP_OWNER } from '../../src/constants.js';
+import { ADMIN_SHOP_OWNER } from '../../src/constants/game.js';
 import { SHOPS_OR_DATA_ROUTE_REGEX } from './endpoints';
 import { mockConfigRoute } from './test-config';
 

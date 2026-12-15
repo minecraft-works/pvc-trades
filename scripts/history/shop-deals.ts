@@ -3,68 +3,24 @@
  * their Deal %, as the app shows them, in one compact JSON document. Written
  * hourly by the snapshot job and served as is by the history Worker's
  * `GET /shop-deals`; the mod (minecraft-works/pvc-trades-mod) shows them next
- * to the shops. docs/shop-deals.md describes the format, with an example the
- * tests validate.
+ * to the shops. docs/shop-deals.md describes the format; its schema is
+ * src/contracts/shop-deals.ts (ADR-051).
  * @module scripts/history/shop-deals
  */
 
-import * as v from 'valibot';
-
+import { SHOP_DEALS_VERSION, type ShopDeals } from '../../src/contracts/shop-deals.js';
 import { getResultTitle } from '../../src/formatting.js';
 import { isTradable } from '../../src/library.js';
 import { getWorldId } from '../../src/map/worlds.js';
+import type { DeviationResult } from '../../src/search/deviation.js';
 import { getRealStock } from '../../src/search/shop-filter.js';
 import { getCostParts } from '../../src/trade-cost.js';
-import type { DeviationResult, Trade } from '../../src/types.js';
+import type { Trade } from '../../src/types.js';
 import type { D1Client } from './d1-client.js';
-
-/** Version of the document's shape; a change a version 1 reader can't ignore gets a new one */
-const SHOP_DEALS_VERSION = 1;
 
 /** Table of the one row with the latest document, created by workers/history/migrations/0005 */
 export const SHOP_DEALS_TABLE = 'shop_deals';
 
-const Count = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
-const Coordinate = v.pipe(v.number(), v.safeInteger());
-const Name = v.pipe(v.string(), v.minLength(1));
-
-const ShopDealsOfferSchema = v.object({
-    item: Name,
-    /** The feed's own item type and custom name, for the game mod to compare with items in the game (ADR-049) */
-    type: Name,
-    /** Missing: the item has no custom name */
-    name: v.optional(Name),
-    amount: Count,
-    costs: v.pipe(v.array(v.object({ name: Name, amount: Count })), v.minLength(1), v.maxLength(2)),
-    /** Missing: unlimited (admin shops, ADR-024) */
-    stock: v.optional(Count),
-    /** Deal % (negative: cheaper than usual); missing when the app shows none */
-    deal: v.optional(v.number()),
-    /** True: a good deal, false: a bad one; missing: neutral or no Deal % */
-    good: v.optional(v.boolean()),
-    /** A thin market: shown as "≈", never a deal */
-    estimate: v.optional(v.literal(true)),
-});
-
-const ShopDealsShopSchema = v.object({
-    x: Coordinate,
-    y: Coordinate,
-    z: Coordinate,
-    world: v.picklist(['overworld', 'the_nether', 'the_end']),
-    shop: v.optional(Name),
-    owner: v.optional(Name),
-    offers: v.pipe(v.array(ShopDealsOfferSchema), v.minLength(1)),
-});
-
-/** The document served by `GET /shop-deals` */
-export const ShopDealsSchema = v.object({
-    v: v.literal(SHOP_DEALS_VERSION),
-    /** Snapshot it belongs to (hour-aligned unix seconds) */
-    at: Count,
-    shops: v.array(ShopDealsShopSchema),
-});
-
-export type ShopDeals = v.InferOutput<typeof ShopDealsSchema>;
 type Offer = ShopDeals['shops'][number]['offers'][number];
 
 /**

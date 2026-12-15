@@ -7,10 +7,10 @@
 
 import { html, nothing, render, type TemplateResult } from 'lit-html';
 
-import { ALERTS } from '../constants.js';
+import { ALERTS } from '../constants/thresholds.js';
 import { extraIcon } from '../rendering/icons-extra.js';
-import type { FavoriteItem } from '../types.js';
 import { disableNotifications, enableNotifications, getNotificationState } from './alert-notifications.js';
+import type { FavoriteItem } from './favorite-item.js';
 import { isAlerting } from './price-alerts.js';
 
 const ALERT_TITLES = {

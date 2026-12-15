@@ -10,18 +10,22 @@
  */
 
 import { formatName } from '../formatting.js';
-import { blockConversionsStore } from '../stores/block-conversions-store.js';
-import { configStore } from '../stores/config-store.js';
-import {
-    type ItemValueEntry,
-    type ItemValues,
-    type NormalizeResult,
-    type PairPrices,
-    type PriceEntry,
-    type TradeInput,
-} from '../types.js';
 import { getPairKey } from './item-identity.js';
-import { countIndependentShops,getTrustedItemValue } from './statistics.js';
+import { countIndependentShops, getTrustedItemValue, type ItemValueEntry, type ItemValues, type PriceEntry } from './statistics.js';
+import type { TradeInput } from './trade-input.js';
+import type { ValuationSettings } from './valuation-settings.js';
+
+/**
+ * Per-unit prices keyed by (result, cost) pair in base units, e.g. "hanging roots|diamond".
+ * Lets a trade be compared with others paid in the same currency, and is the
+ * market the currency graph reads exchange rates from.
+ */
+export type PairPrices = ReadonlyMap<string, readonly PriceEntry[]>;
+
+export interface NormalizeResult {
+    readonly matches: boolean;
+    readonly amount: number;
+}
 
 // ============================================================================
 // Public API
@@ -33,22 +37,24 @@ import { countIndependentShops,getTrustedItemValue } from './statistics.js';
  *
  * @param trades - Array of processed trades
  * @param baseCurrency - Base currency name (usually 'Emerald')
+ * @param settings - Valuation settings
  * @param anchors - Fixed values in the base currency for other currencies
  *                  (lowercase name → value); trades between anchored
  *                  currencies are left to the currency graph
  * @returns Map of item names to value entries with buy/sell prices
  *
  * @example
- * const values = calculateItemValues(trades, 'Emerald', new Map([['diamond', 144]]));
- * const sandValue = getTrustedItemValue('Sand', values);
+ * const values = calculateItemValues(trades, 'Emerald', settings, new Map([['diamond', 144]]));
+ * const sandValue = getTrustedItemValue('Sand', values, settings);
  */
 export function calculateItemValues(
     trades: readonly TradeInput[],
     baseCurrency: string,
+    settings: ValuationSettings,
     anchors: ReadonlyMap<string, number> = new Map()
 ): ItemValues {
-    const config = configStore.get();
-    const context: ValuationContext = { baseCurrency, anchors, values: new Map() };
+    const { analysis } = settings.config;
+    const context: ValuationContext = { baseCurrency, anchors, settings, values: new Map() };
 
     // Phase 1: Direct trades with base currency (including item2 trades)
     for (const trade of trades) {
@@ -60,7 +66,7 @@ export function calculateItemValues(
     let changed = true;
     let iterations = 0;
 
-    while (changed && iterations < config.analysis.maxTransitiveIterations) {
+    while (changed && iterations < analysis.maxTransitiveIterations) {
         changed = false;
         iterations++;
 
@@ -70,7 +76,7 @@ export function calculateItemValues(
         // from contributing more data points, which starves core-block trust
         // filters. Tracked per side so an item with only sell data can still gain
         // buy data (and vice versa).
-        const known = snapshotKnownSides(context.values, config.analysis.minIndependentShops);
+        const known = snapshotKnownSides(context.values, analysis.minIndependentShops, settings);
 
         for (const trade of trades) {
             // Each trade contributes at most one derived price across all iterations
@@ -114,6 +120,7 @@ export function calculatePairPrices(trades: readonly TradeInput[]): PairPrices {
 interface ValuationContext {
     readonly baseCurrency: string;
     readonly anchors: ReadonlyMap<string, number>;
+    readonly settings: ValuationSettings;
     readonly values: Map<string, ItemValueEntry>;
 }
 
@@ -122,7 +129,7 @@ interface ValuationContext {
  * a block of it, or an anchored currency
  * @param itemName - Item name
  * @param amount - Number of units
- * @param context - Base currency and anchors
+ * @param context - Base currency, anchors and settings
  * @returns Whether the item has a fixed value, and the amount in base units
  */
 function normalizeToBaseCurrency(
@@ -130,7 +137,7 @@ function normalizeToBaseCurrency(
     amount: number,
     context: ValuationContext
 ): NormalizeResult {
-    const blockConversions = blockConversionsStore.get();
+    const { blockConversions } = context.settings;
     const itemNorm = itemName.toLowerCase();
     const baseNorm = context.baseCurrency.toLowerCase();
 
@@ -167,7 +174,7 @@ function normalizeToBaseCurrency(
  */
 function valueOf(itemName: string, context: ValuationContext): number | undefined {
     const fixed = normalizeToBaseCurrency(itemName, 1, context);
-    return fixed.matches ? fixed.amount : getTrustedItemValue(itemName, context.values);
+    return fixed.matches ? fixed.amount : getTrustedItemValue(itemName, context.values, context.settings);
 }
 
 function toPriceEntry(price: number, source: TradeInput): PriceEntry {
@@ -345,15 +352,16 @@ interface KnownSides {
  * single stray price does not stop further trades from contributing.
  * @param values - Current item values
  * @param minShops - Independent shops needed for a side to count as covered
+ * @param settings - Valuation settings
  * @returns Item keys that have any data, plus those with covered buy / sell sides
  */
-function snapshotKnownSides(values: ReadonlyMap<string, ItemValueEntry>, minShops: number): KnownSides {
+function snapshotKnownSides(values: ReadonlyMap<string, ItemValueEntry>, minShops: number, settings: ValuationSettings): KnownSides {
     const buy = new Set<string>();
     const sell = new Set<string>();
     const coverage = new Map<string, number>();
     for (const [key, entry] of values) {
-        const buyShops = countIndependentShops(entry.buyPrices);
-        const sellShops = countIndependentShops(entry.sellPrices);
+        const buyShops = countIndependentShops(entry.buyPrices, settings);
+        const sellShops = countIndependentShops(entry.sellPrices, settings);
         if (buyShops >= minShops) { buy.add(key); }
         if (sellShops >= minShops) { sell.add(key); }
         coverage.set(key, buyShops + sellShops);

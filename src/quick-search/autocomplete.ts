@@ -16,7 +16,10 @@
  * - In a submenu, typing narrows its list (text already in the field is kept
  *   and put back on leaving); Backspace or ← with nothing typed goes back.
  *
- * This module decides what the list shows as the field is used. The open
+ * This module decides what the list shows as the field is used. It is its
+ * own chunk (ADR-021): the search fields reach it through
+ * lazy-autocomplete.ts, which keeps the keys of a closed menu and the
+ * latest opening until it is in. The open
  * list (state, highlight, touch browsing) is menu-view.ts, what a pick does
  * menu-accept.ts, the keys menu-keys.ts, the listbox element menu-listbox.ts,
  * the rows are rendered by menu-list.ts (its own chunk, ADR-021: nothing is
@@ -34,6 +37,7 @@ import {
     getSubmenuQuery,
     getTypedSuggestions,
     keepHighlight,
+    type Mode,
     NO_MENU,
     type Submenu,
     type Suggestion,
@@ -53,6 +57,62 @@ export interface Autocomplete {
     openMenu: (submenuId?: string) => void;
     /** Re-render an open list, e.g. after the scope changed elsewhere */
     refresh: () => void;
+    /** Show what the field's text calls for, as typing in it does */
+    update: () => void;
+}
+
+/** The rows each mode of a field's list shows */
+interface MenuEntries {
+    /** Text typed since the submenu opened */
+    readonly submenuQuery: () => string;
+    /** A submenu's rows under its Back row, filtered by what was typed in it */
+    readonly submenu: (submenu: Submenu) => readonly Suggestion[];
+    /** Item names and menu rows for typed text */
+    readonly typed: (value: string) => readonly Suggestion[];
+    /** The rows of a mode with the field's text now; undefined while closed */
+    readonly forMode: (mode: Mode) => readonly Suggestion[] | undefined;
+}
+
+/**
+ * Create what the list of a field shows in each mode
+ * @param input - Search field
+ * @param getNames - Unique item names to suggest from
+ * @param menu - Lenses, shops and filters of this field
+ * @param text - The field's text as the menu tracks it
+ * @returns The rows per mode
+ */
+function createMenuEntries(input: HTMLInputElement, getNames: () => readonly string[], menu: FieldMenu, text: FieldText): MenuEntries {
+    const submenuQuery = (): string => getSubmenuQuery(input.value, text.base);
+    const submenu = (open: Submenu): readonly Suggestion[] => [{ kind: 'back', label: open.title }, ...open.getEntries(submenuQuery())];
+    const typed = (value: string): readonly Suggestion[] => getTypedSuggestions(value, getNames(), menu.getActions(value));
+    const forMode = (mode: Mode): readonly Suggestion[] | undefined => {
+        switch (mode.kind) {
+            case 'root': {
+                return menu.getRootMenu();
+            }
+            case 'submenu': {
+                return submenu(mode.submenu);
+            }
+            case 'typing': {
+                return typed(input.value);
+            }
+            case 'closed': {
+                return undefined;
+            }
+        }
+    };
+    return { submenuQuery, submenu, typed, forMode };
+}
+
+/**
+ * A submenu of the field's menu
+ * @param menu - Lenses, shops and filters of this field
+ * @param submenuId - The submenu's ID
+ * @returns The submenu, or undefined when the menu has none by that ID
+ */
+function findSubmenu(menu: FieldMenu, submenuId: string): Submenu | undefined {
+    const entry = menu.getRootMenu().find(candidate => candidate.kind === 'submenu' && candidate.submenu.id === submenuId);
+    return entry?.kind === 'submenu' ? entry.submenu : undefined;
 }
 
 /**
@@ -70,25 +130,14 @@ export function createAutocomplete(
     const view = createMenuView(input, menu, (suggestion) => { picks.accept(suggestion); });
     const { state, close } = view;
     const text: FieldText = { accepted: undefined, base: '' };
+    const entries = createMenuEntries(input, getNames, menu, text);
 
     function openRoot(): void {
         view.open(openRoot, { kind: 'root' }, () => menu.getRootMenu());
     }
 
-    function submenuQuery(): string {
-        return getSubmenuQuery(input.value, text.base);
-    }
-
-    function submenuEntries(submenu: Submenu): readonly Suggestion[] {
-        return [{ kind: 'back', label: submenu.title }, ...submenu.getEntries(submenuQuery())];
-    }
-
-    function typedEntries(value: string): readonly Suggestion[] {
-        return getTypedSuggestions(value, getNames(), menu.getActions(value));
-    }
-
     function openSubmenu(submenu: Submenu, highlight: number): void {
-        view.open(() => { openSubmenu(submenu, highlight); }, { kind: 'submenu', submenu }, () => submenuEntries(submenu), highlight);
+        view.open(() => { openSubmenu(submenu, highlight); }, { kind: 'submenu', submenu }, () => entries.submenu(submenu), highlight);
     }
 
     function update(): void {
@@ -108,57 +157,30 @@ export function createAutocomplete(
             return;
         }
         // Replayed from the text in the field once the list's code is in
-        view.open(update, { kind: 'typing' }, () => typedEntries(value));
+        view.open(update, { kind: 'typing' }, () => entries.typed(value));
     }
 
     /** Redraw an open list (counts or rows changed), keeping the highlight on the same row */
     function refresh(): void {
         const { mode } = state;
-        let entries: readonly Suggestion[];
-        switch (mode.kind) {
-            case 'root': {
-                entries = menu.getRootMenu();
-                break;
-            }
-            case 'submenu': {
-                entries = submenuEntries(mode.submenu);
-                break;
-            }
-            case 'typing': {
-                entries = typedEntries(input.value);
-                break;
-            }
-            case 'closed': {
-                return;
-            }
-        }
-        view.show(mode, entries, keepHighlight(state.suggestions, state.highlighted, entries));
+        const shown = entries.forMode(mode);
+        if (shown) { view.show(mode, shown, keepHighlight(state.suggestions, state.highlighted, shown)); }
     }
 
     const picks = createMenuAccept({ input, menu, view, text, refresh, openRoot, openSubmenu });
 
     function openMenu(submenuId?: string): void {
         input.focus();
-        const entry = submenuId === undefined
-            ? undefined
-            : menu.getRootMenu().find(candidate => candidate.kind === 'submenu' && candidate.submenu.id === submenuId);
-        if (entry?.kind === 'submenu') {
+        const submenu = submenuId === undefined ? undefined : findSubmenu(menu, submenuId);
+        if (submenu) {
             text.base = input.value;
-            openSubmenu(entry.submenu, 1);
+            openSubmenu(submenu, 1);
             return;
         }
         openRoot();
     }
 
-    const handleMenuKeys = createMenuKeyHandler({
-        input,
-        menu,
-        view,
-        refresh,
-        openRoot,
-        ...picks,
-        getSubmenuQuery: submenuQuery,
-    });
+    const handleMenuKeys = createMenuKeyHandler({ input, menu, view, refresh, openRoot, ...picks, getSubmenuQuery: entries.submenuQuery });
 
     function handleKeydown(event: KeyboardEvent): boolean {
         // Escape also drops an opening still waiting for the list's code
@@ -172,5 +194,5 @@ export function createAutocomplete(
         if (state.mode.kind === 'closed') { openRoot(); }
     });
 
-    return { handleKeydown, close, openMenu, refresh };
+    return { handleKeydown, close, openMenu, refresh, update };
 }

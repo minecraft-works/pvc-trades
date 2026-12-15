@@ -27,8 +27,10 @@ device that is already in, typed in Sync, opened as a `#pair=<code>` link, or
 entered in the game mod. Each device has its own token; the server stores only
 the SHA-256 of secrets and codes. A device can be removed (its sockets close
 with 4003), and the account deleted. Code claims and account creation are
-rate-limited per IP address (`[[ratelimits]]`, 10 a minute, refusing when the
-limiter fails). Tokens never travel in URLs, which Workers Logs record: HTTP
+rate-limited per network (an IPv4 address or an IPv6 /64, section 7;
+`[[ratelimits]]`, 10 a minute, refusing when the
+limiter fails), and wrong codes from everyone together (section 7). Tokens
+never travel in URLs, which Workers Logs record: HTTP
 uses `Authorization: Bearer`, the WebSocket sends the token in its first
 message (the URL carries only the account id, which grants nothing).
 
@@ -71,6 +73,15 @@ per device. Values are absolute; the server applies messages in arrival order, l
 message that changes something gets the next revision. A message is refused
 whole when a value is invalid or a collection would exceed its limit (cart 60,
 like share links; watchlist and hidden 500).
+
+New collections (2026-12): a client reads the server's entries with any
+collection name and skips those it doesn't know, keeping the rest of the
+message (`welcome`, `changes`); a closed list there made one entry of a
+newer server's collection invalidate the whole message for every version 1
+web page and the mod. The server still refuses `ops` with a collection it
+doesn't know, so a collection is added to the Worker first, then to the
+clients that use it; older clients never see a difference
+(docs/sync-protocol.md "Collections a client doesn't know").
 
 ### 4. The web client: changes are differences from the baseline
 
@@ -132,8 +143,53 @@ few players use. Workers Logs sample 10 % (every message is an invocation).
 The protocol is documented for the mod in `docs/sync-protocol.md`, with an
 example of every message and value in `docs/sync-protocol/examples/`; the
 unit tests validate the examples with the schemas both the client and the
-Worker use (`src/sync/sync-protocol.ts`), so the three stay in step.
+Worker use (`src/contracts/`, ADR-051), so the three stay in step.
 
+### 7. Pairing codes against guessing (2026-12)
+
+A pairing code is 8 characters of a 32-character alphabet: 32⁸ = 2⁴⁰ ≈
+1.1 × 10¹² codes, each live for 5 minutes and used once, one per account.
+A guess wins with probability L / 2⁴⁰, where L is the number of codes live
+at that moment: none most of the time, a handful while players pair (20
+pairings a day average L ≈ 20 × 5 / 1440 ≈ 0.07). A wrong guess names no
+code (the directory looks a guess up by its hash), so there is nothing to
+count per code: the limits count guesses instead.
+
+Per-address limits count a **network**: an IPv4 address, or an IPv6
+address's /64 (`workers/sync/client-network.ts`). An IPv6 host usually holds
+a whole /64 and can take a new address for every request, so counting full
+IPv6 addresses would not limit it at all.
+
+| Limit | Guesses a day | Chance to win a day |
+|-------|---------------|---------------------|
+| 10 claims a minute per network (`RATE_LIMITER`) | 14,400 per network | 1.3 × 10⁻⁸ × L per network |
+| The same, from N networks | 14,400 × N | 1.3 × 10⁻⁸ × L × N: no bound but the account's 100k Workers requests a day (9.1 × 10⁻⁸ × L), which a Paid plan lifts |
+| 1,000 wrong claims per 5-minute window from everyone together (`CLAIM_FAILURE_BUDGET`, `pairing-store.ts`) | at most 288,000 in all | at most 2.6 × 10⁻⁷ × L, 9.6 × 10⁻⁵ × L a year, however many networks |
+
+Under a sustained attack all year at the ceiling, the chance that a guess
+ever wins is about 10⁻⁴ × L: some 7 × 10⁻⁶ at the average L above, and 5 ×
+10⁻⁴ even if 5 codes were live every minute of the year. A win joins one
+account that is pairing at that moment as one more device, which its owner
+sees in the device list and can remove; the account holds carts, routes, a
+watchlist and hidden shops, no credentials. That is acceptable.
+
+**Guessing against lockout.** Past the window's budget the directory refuses
+every claim, a right one too, with 429 `rate-limited` until the next window
+(a refused code is not used up, but it lives only 5 minutes). The budget
+trades the two: a lower one bounds guessing harder but is easier to trip,
+and while it is tripped nobody can pair. It started at 100 a window, which
+two networks at their limit (or one IPv6 host rotating its addresses, before
+limits counted /64s) could keep tripped with some 20 requests a minute. At
+1,000, tripping it takes at least 20 networks at their limit (50 claims a
+window each), 200 requests a minute; holding it shut all day takes 288,000
+requests, more than the Free plan's 100k a day for all the account's Workers
+together, so such an attacker could as well use up the whole quota, a wider
+outage no limit of this endpoint prevents. A higher budget would need more
+networks still, but loosen the bound above 10⁻⁴ × L a year for little gain.
+The page shows a refusal as "Too many tries. Wait a few minutes"; the mod
+waits up to the window's 5 minutes. A wrong claim writes one row (the
+window's count). Longer codes would cut the odds further but are worse to
+type in the game; with the global budget, 40 bits leave the odds negligible.
 ## Alternatives
 
 - **Microsoft / Minecraft login**: needs Mojang's approval of the app, and

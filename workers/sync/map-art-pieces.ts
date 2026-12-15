@@ -12,7 +12,8 @@
  * @module workers/sync/map-art-pieces
  */
 
-import { type MapArtPiece, mapArtPieceKeyText } from '../../src/sync/sync-protocol.js';
+import { mapArtPieceKeyText } from '../../src/contracts/map-art-piece-key.js';
+import type { MapArtPiece } from '../../src/contracts/map-art-reports.js';
 import type { D1Database, D1PreparedStatement } from '../history/d1.js';
 import { placeStatements, tidyPlaces } from './map-art-places.js';
 
@@ -101,6 +102,17 @@ function promotePieces(database: D1Database, trusted: ReadonlySet<string>): D1Pr
 }
 
 /**
+ * Have the next `GET /map-art` rebuild the stored index whenever it last did (ADR-055 section 3): a trusted
+ * player's own edit on the website (a layout saved by hand, a piece removed) shows when they reload the page;
+ * the mod's reports only mark it, and wait for the next rebuild
+ * @param database - Database
+ * @returns Statement
+ */
+function rebuildIndexNow(database: D1Database): D1PreparedStatement {
+    return database.prepare('UPDATE map_art_index SET dirty = 1, built_at = 0 WHERE id = 1');
+}
+
+/**
  * Write a piece: a trusted report publishes it; anyone else's only touches a piece
  * that isn't published. A piece a trusted account removed (pending 2) stays removed
  * when a mod reports it again; a layout saved by hand brings it back
@@ -133,6 +145,22 @@ function upsertPiece(database: D1Database, submission: PieceSubmission, context:
 }
 
 /**
+ * Drop expired pending pieces and keep the newest {@link MAX_PENDING_PIECES}
+ * @param database - Database
+ * @param now - Current time (ms since the epoch)
+ * @returns Statements
+ */
+function trimPending(database: D1Database, now: number): D1PreparedStatement[] {
+    return [
+        database.prepare('DELETE FROM map_piece WHERE pending = 1 AND reported_at <= ?1').bind(now - PENDING_TTL_MS),
+        database.prepare(`DELETE FROM map_piece WHERE pending = 1
+            AND key NOT IN (SELECT key FROM map_piece WHERE pending = 1 ORDER BY reported_at DESC LIMIT ?1)`).bind(MAX_PENDING_PIECES),
+        // Only the deletions above leave cells without a piece (the daily retention catches any other); it reads every cell
+        database.prepare('DELETE FROM map_piece_cell WHERE key NOT IN (SELECT key FROM map_piece)'),
+    ];
+}
+
+/**
  * Check a reported piece and store it: published from a trusted account, else pending
  * @param database - The history database
  * @param submission - The piece, its account, the trusted accounts and the time
@@ -154,17 +182,13 @@ export async function storeMapArtPiece(database: D1Database, submission: PieceSu
         return { status: isTrusted ? 'published' : 'pending' };
     }
     const upsert = upsertPiece(database, submission, { key, isTrusted });
+    // A layout saved by hand replaces the others with its maps, and shows at the next GET
+    const byHandStatements = byHand ? [replaceOverlapping(database, key, hashes), rebuildIndexNow(database)] : [];
     await database.batch([
-        ...(byHand ? [replaceOverlapping(database, key, hashes)] : []),
+        ...byHandStatements,
         upsert,
         database.prepare('INSERT OR IGNORE INTO map_piece_cell (key, hash) SELECT ?1, value FROM json_each(?2)').bind(key, JSON.stringify(hashes)),
-        ...(isTrusted ? [] : [
-            database.prepare('DELETE FROM map_piece WHERE pending = 1 AND reported_at <= ?1').bind(now - PENDING_TTL_MS),
-            database.prepare(`DELETE FROM map_piece WHERE pending = 1
-                AND key NOT IN (SELECT key FROM map_piece WHERE pending = 1 ORDER BY reported_at DESC LIMIT ?1)`).bind(MAX_PENDING_PIECES),
-            // Only the deletions above leave cells without a piece (the daily retention catches any other); it reads every cell
-            database.prepare('DELETE FROM map_piece_cell WHERE key NOT IN (SELECT key FROM map_piece)'),
-        ]),
+        ...(isTrusted ? [] : trimPending(database, now)),
         ...(trusted.size > 0 ? [promotePieces(database, trusted)] : []),
         // Its top-left frame is a place it hangs; a layout arranged by hand may have none
         ...placeStatements(database, seen ? [{ key, ...seen }] : [], { by, isTrusted, now }),
@@ -191,5 +215,7 @@ export interface PieceRemoval {
 export async function hideMapArtPiece(database: D1Database, removal: PieceRemoval): Promise<boolean> {
     const { results } = await database.prepare('UPDATE map_piece SET pending = 2, account = ?2, reported_at = ?3 WHERE key = ?1 RETURNING key')
         .bind(removal.key, removal.by, removal.now).all();
-    return results.length > 0;
+    if (results.length === 0) { return false; }
+    await rebuildIndexNow(database).run();
+    return true;
 }

@@ -1,10 +1,10 @@
-import { beforeAll, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import { processTrade } from '../library.js';
-import { blockConversionsStore } from '../stores/index.js';
 import type { Trade } from '../types.js';
+import type { BlockConversions } from './block-conversions.js';
+import type { Chain } from './chain-model.js';
 import { type ChainScanOptions, type ChainScanStep, fromWireChains, getChainStarts, mergeScannedChains, scanChains, toWireChains } from './chain-scan.js';
-import type { Chain } from './chains.js';
 
 function makeTrade(owner: string, x: number, gives: readonly [number, string], takes: readonly [number, string], stock: number): Trade {
     return processTrade(
@@ -27,6 +27,7 @@ const CASH: Readonly<Record<string, number | undefined>> = { 'Emerald': 1, 'Diam
 function options(extra: Partial<ChainScanOptions> = {}): ChainScanOptions {
     return {
         currencies: ['Emerald'],
+        blockConversions: CONVERSIONS,
         diamondValue: 10,
         budgets: [1, 2, 4],
         getValue: name => VALUES[name],
@@ -39,9 +40,7 @@ function lastStep(scanOptions: ChainScanOptions): ChainScanStep | undefined {
     return [...scanChains(TRADES, scanOptions)].at(-1);
 }
 
-beforeAll(() => {
-    blockConversionsStore.set({});
-});
+const CONVERSIONS: Readonly<BlockConversions> = {};
 
 describe('getChainStarts', () => {
     test('starts each currency at each budget, worth a diamond or more, and one unit of a dearer one', () => {

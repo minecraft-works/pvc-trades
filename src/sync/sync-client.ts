@@ -7,9 +7,10 @@
  * @module sync/sync-client
  */
 
+import type { ClientMessage, ServerMessage } from '../contracts/sync-messages.js';
+import { SYNC_COLLECTIONS, type SyncCollection, type SyncEntry } from '../contracts/sync-values.js';
 import type { SyncEngine, SyncSnapshot } from './sync-engine.js';
 import { type EntryMap, sameEntries } from './sync-entries.js';
-import { type ClientMessage, type ServerMessage, SYNC_COLLECTIONS, type SyncCollection, type SyncEntry } from './sync-protocol.js';
 
 /** A store as one collection of entries */
 export interface SyncAdapter {
@@ -58,122 +59,137 @@ export interface SyncClient {
     readonly isApplying: () => boolean;
 }
 
-/**
- * Create the client
- * @param options - Engine, adapters, transport and callbacks
- * @returns Client
- */
-export function createSyncClient(options: SyncClientOptions): SyncClient {
-    const { engine } = options;
-    const adapters = new Map(options.adapters.map(adapter => [adapter.collection, adapter]));
-    const sent = new Set<number>();
-    let online = false;
+/** The client: the engine's messages out, the server's in, the stores in line */
+class Client implements SyncClient {
+    readonly #options: SyncClientOptions;
+    readonly #engine: SyncEngine;
+    readonly #adapters: ReadonlyMap<SyncCollection, SyncAdapter>;
+    /** Ids of the messages sent on this connection */
+    readonly #sent = new Set<number>();
+    #online = false;
     /** Set while the client writes to a store, so the store's change is not taken for the user's */
-    let applying = false;
+    #applying = false;
 
-    function save(): void {
-        options.save(engine.snapshot());
-        options.onChange?.();
+    /**
+     * Create the client
+     * @param options - Engine, adapters, transport and callbacks
+     */
+    constructor(options: SyncClientOptions) {
+        this.#options = options;
+        this.#engine = options.engine;
+        this.#adapters = new Map(options.adapters.map(adapter => [adapter.collection, adapter]));
     }
 
-    function flush(): void {
-        if (!online) { return; }
-        for (const message of engine.pending()) {
-            if (sent.has(message.id)) { continue; }
-            if (!options.send({ type: 'ops', id: message.id, ops: [...message.ops] })) { return; }
-            sent.add(message.id);
-        }
-    }
-
-    function localChanged(collection: SyncCollection): void {
-        if (applying) { return; }
-        const local = adapters.get(collection)?.read();
+    localChanged(collection: SyncCollection): void {
+        if (this.#applying) { return; }
+        const local = this.#adapters.get(collection)?.read();
         if (!local) { return; }
-        if (engine.localChanged(collection, local).length === 0) { return; }
-        save();
-        flush();
+        if (this.#engine.localChanged(collection, local).length === 0) { return; }
+        this.#save();
+        this.#flush();
     }
 
-    function apply(collection: SyncCollection): void {
-        const adapter = adapters.get(collection);
-        if (!adapter || engine.revision === undefined) { return; }
+    apply(collection: SyncCollection): void {
+        const adapter = this.#adapters.get(collection);
+        if (!adapter || this.#engine.revision === undefined) { return; }
         const local = adapter.read();
         if (!local) { return; }
         // What the user changed since the last time first, so it is not overwritten
-        engine.localChanged(collection, local);
-        const desired = engine.desired(collection);
+        this.#engine.localChanged(collection, local);
+        const desired = this.#engine.desired(collection);
         if (!sameEntries(desired, local)) {
-            applying = true;
+            this.#applying = true;
             try {
                 adapter.write(desired);
             } finally {
-                applying = false;
+                this.#applying = false;
             }
         }
-        engine.reconcile(collection, adapter.read() ?? desired);
-        save();
-        flush();
+        this.#engine.reconcile(collection, adapter.read() ?? desired);
+        this.#save();
+        this.#flush();
     }
 
-    function welcome(message: Extract<ServerMessage, { type: 'welcome' }>): void {
-        engine.receive(message);
-        online = true;
-        sent.clear();
-        save();
-        // Every store: after a full snapshot, a join, or offline edits
-        for (const collection of adapters.keys()) { apply(collection); }
-        options.onReceived?.(SYNC_COLLECTIONS);
-        options.onWelcome?.();
-        flush();
+    queue(ops: readonly SyncEntry[]): void {
+        if (ops.length === 0) { return; }
+        this.#engine.queue(ops);
+        this.#save();
+        this.#flush();
     }
 
-    function receive(message: ServerMessage): void {
+    receive(message: ServerMessage): void {
         switch (message.type) {
             case 'welcome': {
-                welcome(message);
+                this.#welcome(message);
                 return;
             }
             case 'changes': {
-                const changed = engine.receive(message);
-                for (const collection of changed) { apply(collection); }
-                options.onReceived?.([...changed]);
-                save();
+                const changed = this.#engine.receive(message);
+                for (const collection of changed) { this.apply(collection); }
+                this.#options.onReceived?.([...changed]);
+                this.#save();
                 return;
             }
-            case 'ack': {
-                engine.receive(message);
-                save();
-                return;
-            }
+            case 'ack':
             case 'error': {
-                engine.receive(message);
-                if (message.id !== undefined) { options.onRefused?.(message.code); }
-                save();
+                this.#engine.receive(message);
+                if (message.type === 'error' && message.id !== undefined) { this.#options.onRefused?.(message.code); }
+                this.#save();
                 return;
             }
             case 'presence': {
-                options.onPresence?.(message);
+                this.#options.onPresence?.(message);
                 return;
             }
             default: { return; }
         }
     }
 
-    return {
-        localChanged,
-        apply,
-        receive,
-        queue: (ops) => {
-            if (ops.length === 0) { return; }
-            engine.queue(ops);
-            save();
-            flush();
-        },
-        disconnected: () => {
-            online = false;
-            sent.clear();
-        },
-        isOnline: () => online,
-        isApplying: () => applying,
-    };
+    disconnected(): void {
+        this.#online = false;
+        this.#sent.clear();
+    }
+
+    isOnline(): boolean {
+        return this.#online;
+    }
+
+    isApplying(): boolean {
+        return this.#applying;
+    }
+
+    #save(): void {
+        this.#options.save(this.#engine.snapshot());
+        this.#options.onChange?.();
+    }
+
+    #flush(): void {
+        if (!this.#online) { return; }
+        for (const message of this.#engine.pending()) {
+            if (this.#sent.has(message.id)) { continue; }
+            if (!this.#options.send({ type: 'ops', id: message.id, ops: [...message.ops] })) { return; }
+            this.#sent.add(message.id);
+        }
+    }
+
+    #welcome(message: Extract<ServerMessage, { type: 'welcome' }>): void {
+        this.#engine.receive(message);
+        this.#online = true;
+        this.#sent.clear();
+        this.#save();
+        // Every store: after a full snapshot, a join, or offline edits
+        for (const collection of this.#adapters.keys()) { this.apply(collection); }
+        this.#options.onReceived?.(SYNC_COLLECTIONS);
+        this.#options.onWelcome?.();
+        this.#flush();
+    }
+}
+
+/**
+ * Create the client
+ * @param options - Engine, adapters, transport and callbacks
+ * @returns Client
+ */
+export function createSyncClient(options: SyncClientOptions): SyncClient {
+    return new Client(options);
 }

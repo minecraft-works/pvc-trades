@@ -8,13 +8,16 @@
 
 import { html, nothing, render, type TemplateResult } from 'lit-html';
 
-import { RESULTS_MAP } from '../constants.js';
+import { RESULTS_MAP } from '../constants/thresholds.js';
 import { getResultTitle } from '../formatting.js';
 import { createAddToCartHandler } from '../rendering/cart-button.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
-import { isAdminShop, type ShopSummary } from '../search/shop-filter.js';
+import type { DeviationResult } from '../search/deviation.js';
+import { isAdminShop, type ShopFilter } from '../search/shop-filter.js';
+import type { ShopSummary } from '../search/shop-summary.js';
+import type { FilterResult } from '../search/trade-filter.js';
 import { describeTradeLine } from '../trade-line.js';
-import type { DeviationResult, FilterResult, ShopFilter, Trade } from '../types.js';
+import type { Trade } from '../types.js';
 import type { ResultShop } from './result-shops.js';
 
 /**

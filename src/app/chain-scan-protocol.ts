@@ -8,8 +8,8 @@
 
 import type { PipelineSettings } from '../data-loader/shop-worker-protocol.js';
 import type { Trade } from '../types.js';
+import type { Holding } from '../valuation/chain-model.js';
 import type { WireChain } from '../valuation/chain-scan.js';
-import type { Holding } from '../valuation/chains.js';
 import type { PriceTables } from '../valuation/valuation-model.js';
 
 /** Scan these starts */

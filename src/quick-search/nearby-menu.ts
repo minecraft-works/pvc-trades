@@ -10,13 +10,14 @@
  * @module quick-search/nearby-menu
  */
 
-import { NEARBY } from '../constants.js';
+import { NEARBY } from '../constants/thresholds.js';
 import {
     distanceFrom, type DistanceOrigin, formatRadius, isEndWorld, type MyPosition, type NearbyFilter, type NearbyOrigin,
 } from '../search/nearby.js';
 import { resolveDistanceOrigin } from '../search/nearby-origin.js';
 import type { SearchScope } from '../search/scope.js';
-import type { FilterResult, Trade } from '../types.js';
+import type { FilterResult } from '../search/trade-filter.js';
+import type { Trade } from '../types.js';
 import type { ActionSuggestion, MenuEntry, Submenu } from './menu-model.js';
 
 /** Dependencies from the field menu */

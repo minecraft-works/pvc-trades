@@ -1,0 +1,146 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+
+import { SYNC_LIMITS } from '../../src/contracts/limits.js';
+import { createSyncWorkerStub, type FakeSocket, type SyncWorkerStub } from '../../tests/helpers/sync-worker-stub.js';
+
+const JSON_HEADERS = { 'Content-Type': 'application/json' };
+
+let stub: SyncWorkerStub;
+
+async function createAccount(name = 'Chrome on Windows'): Promise<{ token: string; deviceId: string; accountId: string }> {
+    const response = await stub.fetch('/accounts', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ name, kind: 'web' }) });
+    expect(response.status).toBe(201);
+    const body = await response.json() as { token: string; deviceId: string };
+    return { ...body, accountId: body.token.split('.', 1)[0] ?? '' };
+}
+
+async function connect(accountId: string, token: string, since?: number): Promise<FakeSocket> {
+    const socket = stub.connect(accountId);
+    await stub.message(accountId, socket, { token, type: 'hello', v: 1, ...(since !== undefined && { since }) });
+    return socket;
+}
+
+beforeEach(() => {
+    stub = createSyncWorkerStub();
+});
+
+afterEach(() => {
+    vi.useRealTimers();
+});
+
+describe('WebSocket session', () => {
+    test('hello is answered with everything and the number of other listening devices', async () => {
+        const { token, accountId } = await createAccount();
+        const first = await connect(accountId, token);
+        expect(first.messages()).toMatchObject([
+            { type: 'welcome', rev: 0, full: true, entries: [], watchers: 0 },
+            { type: 'watchers', count: 0 },
+        ]);
+
+        const second = await connect(accountId, token);
+        expect(second.messages()[0]).toMatchObject({ type: 'welcome', watchers: 1 });
+        expect(first.messages().at(-1)).toEqual({ type: 'watchers', count: 1 });
+
+        stub.account(accountId).object.webSocketClose(second, 1000);
+        expect(first.messages().at(-1)).toEqual({ type: 'watchers', count: 0 });
+    });
+
+    test('operations are acknowledged and sent to the other devices', async () => {
+        const { token, accountId } = await createAccount();
+        const phone = await connect(accountId, token);
+        const game = await connect(accountId, token);
+        phone.clear();
+        game.clear();
+
+        await stub.message(accountId, phone, { type: 'ops', id: 7, ops: [{ c: 'progress', k: 'key-1', v: true }] });
+        expect(phone.messages()).toEqual([{ type: 'ack', id: 7, rev: 1 }]);
+        expect(game.messages()).toMatchObject([{ type: 'changes', rev: 1, entries: [{ c: 'progress', k: 'key-1', v: true }] }]);
+
+        await stub.message(accountId, game, { type: 'ops', id: 1, ops: [{ c: 'progress', k: 'key-1', v: null }] });
+        expect(phone.messages().at(-1)).toMatchObject({ type: 'changes', rev: 2, entries: [{ c: 'progress', k: 'key-1' }] });
+    });
+
+    test('a device that reconnects gets only what changed since its revision', async () => {
+        const { token, accountId } = await createAccount();
+        const socket = await connect(accountId, token);
+        await stub.message(accountId, socket, { type: 'ops', id: 1, ops: [{ c: 'prefs', k: 'player', v: 'Steve' }] });
+        await stub.message(accountId, socket, { type: 'ops', id: 2, ops: [{ c: 'prefs', k: 'flipAlerts', v: true }] });
+
+        const again = await connect(accountId, token, 1);
+        expect(again.messages()[0]).toMatchObject({ type: 'welcome', rev: 2, full: false, entries: [{ c: 'prefs', k: 'flipAlerts', v: true }] });
+    });
+
+    test('a refused message gets an error with its id and changes nothing', async () => {
+        const { token, accountId } = await createAccount();
+        const socket = await connect(accountId, token);
+        socket.clear();
+
+        await stub.message(accountId, socket, { type: 'ops', id: 3, ops: [{ c: 'cart', k: 'key', v: { q: 1 } }] });
+        expect(socket.messages()).toEqual([{ type: 'error', code: 'invalid', id: 3 }]);
+
+        await stub.message(accountId, socket, 'x'.repeat(SYNC_LIMITS.MAX_MESSAGE_BYTES + 1));
+        await stub.message(accountId, socket, '{"type":"dance"}');
+        expect(socket.messages().slice(1)).toEqual([{ type: 'error', code: 'too-large' }, { type: 'error', code: 'invalid' }]);
+        expect(socket.closeCode).toBeUndefined();
+    });
+
+    test('closes a socket with a wrong token or without hello first', async () => {
+        const { accountId } = await createAccount();
+        const wrong = stub.connect(accountId);
+        await stub.message(accountId, wrong, { type: 'hello', v: 1, token: `${accountId}.${'y'.repeat(43)}` });
+        expect(wrong.messages()).toEqual([{ type: 'error', code: 'unauthorized' }]);
+        expect(wrong.closeCode).toBe(4001);
+
+        const other = await createAccount();
+        const foreign = stub.connect(accountId);
+        await stub.message(accountId, foreign, { type: 'hello', v: 1, token: other.token });
+        expect(foreign.closeCode).toBe(4001);
+
+        const silent = stub.connect(accountId);
+        await stub.message(accountId, silent, { type: 'ops', id: 1, ops: [{ c: 'prefs', k: 'player', v: 'x' }] });
+        expect(silent.messages()).toEqual([{ type: 'error', code: 'hello-first' }]);
+        expect(silent.closeCode).toBe(4001);
+    });
+
+    test('passes a position on to the other devices at most once a second, and answers pings', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const { token, accountId } = await createAccount();
+        const web = await connect(accountId, token);
+        const game = await connect(accountId, token);
+        web.clear();
+        game.clear();
+        const position = { type: 'presence', player: 'Steve', x: 10.5, y: 64, z: -3, world: 'overworld', yaw: 90 };
+
+        await stub.message(accountId, game, position);
+        await stub.message(accountId, game, { ...position, x: 11 });
+        vi.setSystemTime(Date.now() + SYNC_LIMITS.PRESENCE_MIN_INTERVAL_MS);
+        await stub.message(accountId, game, { ...position, x: 12 });
+
+        expect(web.messages()).toMatchObject([
+            { type: 'presence', player: 'Steve', x: 10.5, y: 64, z: -3, world: 'overworld', yaw: 90 },
+            { type: 'presence', x: 12 },
+        ]);
+        expect(game.messages()).toEqual([]);
+
+        await stub.message(accountId, game, { type: 'ping' });
+        expect(game.messages()).toEqual([{ type: 'pong' }]);
+    });
+
+    test('closes sockets that never said hello when another connects', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const { accountId } = await createAccount();
+        const silent = stub.connect(accountId);
+        vi.setSystemTime(Date.now() + 31_000);
+        stub.connect(accountId);
+        expect(silent.closeCode).toBe(4008);
+    });
+
+    test('a flood of sockets without hello cannot push out a device: the silent ones go first, told to try again', async () => {
+        const { token, accountId } = await createAccount();
+        const device = await connect(accountId, token);
+        const flood = Array.from({ length: 40 }, () => stub.connect(accountId));
+
+        expect(device.closeCode).toBeUndefined();
+        expect(flood.filter(socket => socket.closeCode !== undefined).every(socket => socket.closeCode === 4008)).toBe(true);
+    });
+});

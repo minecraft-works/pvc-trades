@@ -8,21 +8,14 @@
 
 import * as v from 'valibot';
 
+import type { CartItem } from '../cart/cart-item.js';
+import { type CartValue, CartValueSchema, type HiddenValue, parseValue, type SyncCollection, type TradeSnapshot, type WatchlistValue, WatchlistValueSchema } from '../contracts/sync-values.js';
+import type { FavoriteItem } from '../favorites/favorite-item.js';
 import { getWorldId } from '../map/worlds.js';
 import { type HiddenShop, hiddenShopKey, parseHiddenShop } from '../search/hidden-shops.js';
 import { getCostParts } from '../trade-cost.js';
 import { getTradeKey } from '../trade-key.js';
-import type { CartItem, FavoriteItem, Trade } from '../types.js';
-import {
-    type CartValue,
-    CartValueSchema,
-    type HiddenValue,
-    parseValue,
-    type SyncCollection,
-    type TradeSnapshot,
-    type WatchlistValue,
-    WatchlistValueSchema,
-} from './sync-protocol.js';
+import type { Trade } from '../types.js';
 
 /** A collection's entries: key → value */
 export type EntryMap = ReadonlyMap<string, unknown>;

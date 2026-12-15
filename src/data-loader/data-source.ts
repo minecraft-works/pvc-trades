@@ -6,7 +6,7 @@
  * @module data-loader/data-source
  */
 
-import { PWA_SHOW_DATE_AFTER_MS, PWA_STORED_AT_HEADER } from '../constants.js';
+import { PWA_SHOW_DATE_AFTER_MS, PWA_STORED_AT_HEADER } from '../constants/pwa.js';
 
 /** What the freshness line says: updated, refresh failed, or offline with stored data */
 export type FreshnessState = 'fresh' | 'stale' | 'offline';

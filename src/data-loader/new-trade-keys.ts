@@ -16,7 +16,7 @@
  * @module data-loader/new-trade-keys
  */
 
-import { NEW_TRADES } from '../constants.js';
+import { NEW_TRADES } from '../constants/thresholds.js';
 
 /** The history Worker's new trades of one snapshot */
 export interface ServerNewTrades {

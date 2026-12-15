@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { PWA_SHOW_DATE_AFTER_MS, PWA_STORED_AT_HEADER } from '../constants.js';
+import { PWA_SHOW_DATE_AFTER_MS, PWA_STORED_AT_HEADER } from '../constants/pwa.js';
 import { formatDataTime, freshnessText, storedTime } from './data-source.js';
 
 const NOW = Date.UTC(2026, 10, 30, 14, 5);

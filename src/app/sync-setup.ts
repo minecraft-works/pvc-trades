@@ -8,7 +8,7 @@
  * @module app/sync-setup
  */
 
-import { STORAGE_KEYS } from '../constants.js';
+import { STORAGE_KEYS } from '../constants/storage-keys.js';
 import { toastLoadFailure } from '../rendering/toast.js';
 import { configStore, getConfig } from '../stores/config-store.js';
 import type { App } from './app.js';

@@ -31,6 +31,56 @@ export interface FavoritesListInput {
 }
 
 /**
+ * Item-name suggestions for the add row (rebuilt with the list); Enter
+ * adds the item unless it picks a suggestion
+ * @param getItemNames - Item names to suggest
+ * @param add - Adds the item of the add row
+ */
+function wireAddRow(getItemNames: () => readonly string[], add: (row: HTMLElement) => void): void {
+    const input = document.querySelector(`#${NEW_ITEM_INPUT_ID}`);
+    const row = input?.closest('.favorites-item');
+    if (!(input instanceof HTMLInputElement) || !(row instanceof HTMLElement)) { return; }
+    const autocomplete = createAutocomplete(input, getItemNames);
+    input.addEventListener('keydown', (event) => {
+        // Esc with suggestions open closes just them, not the dialog
+        if (event.key === 'Escape' && input.getAttribute('aria-expanded') === 'true') {
+            event.preventDefault();
+            autocomplete.close();
+            return;
+        }
+        if (autocomplete.handleKeydown(event)) { return; }
+        if (event.key === 'Enter' && !event.isComposing) {
+            event.preventDefault();
+            add(row);
+        }
+    });
+    // The add row is the last one in a scrolling list: keep its suggestions in view
+    input.addEventListener('input', () => {
+        input.parentElement?.querySelector('.search-suggestions:not(.hidden)')?.scrollIntoView({ block: 'nearest' });
+    });
+}
+
+/**
+ * Save a renamed favorites row; the alert setting moves with it
+ * @param favoritesStore - The watchlist
+ * @param itemRow - The favorites row element containing the renamed item
+ * @returns False when the row has no item (nothing saved)
+ */
+function saveRenamed(favoritesStore: FavoritesStore, itemRow: HTMLElement): boolean {
+    const originalName = itemRow.dataset['item'];
+    if (!originalName) { return false; }
+    const itemName = readFavoriteRow(itemRow);
+    if (!itemName) { return false; }
+    if (itemName !== originalName) {
+        const alert = favoritesStore.get(originalName)?.alert;
+        favoritesStore.remove(originalName);
+        favoritesStore.add(itemName);
+        if (alert !== undefined) { favoritesStore.update(itemName, { alert }); }
+    }
+    return true;
+}
+
+/**
  * Create the list's rendering and input handling
  * @param deps - Store, item names and change callback
  * @returns Render and click handlers
@@ -40,7 +90,7 @@ export function createFavoritesListInput(deps: FavoritesListInputDeps): Favorite
 
     function render(): void {
         renderFavoritesList(favoritesStore);
-        setupAddRowAutocomplete();
+        wireAddRow(deps.getItemNames, addFromRow);
         const alertsBar = document.querySelector('#favorites-alerts-bar');
         if (alertsBar instanceof HTMLElement) {
             renderAlertsBar(alertsBar, {
@@ -53,52 +103,6 @@ export function createFavoritesListInput(deps: FavoritesListInputDeps): Favorite
     function afterChange(): void {
         render();
         deps.onChange();
-    }
-
-    /**
-     * Item-name suggestions for the add row (rebuilt with the list); Enter
-     * adds the item unless it picks a suggestion
-     */
-    function setupAddRowAutocomplete(): void {
-        const input = document.querySelector(`#${NEW_ITEM_INPUT_ID}`);
-        const row = input?.closest('.favorites-item');
-        if (!(input instanceof HTMLInputElement) || !(row instanceof HTMLElement)) { return; }
-        const autocomplete = createAutocomplete(input, deps.getItemNames);
-        input.addEventListener('keydown', (event) => {
-            // Esc with suggestions open closes just them, not the dialog
-            if (event.key === 'Escape' && input.getAttribute('aria-expanded') === 'true') {
-                event.preventDefault();
-                autocomplete.close();
-                return;
-            }
-            if (autocomplete.handleKeydown(event)) { return; }
-            if (event.key === 'Enter' && !event.isComposing) {
-                event.preventDefault();
-                addFromRow(row);
-            }
-        });
-        // The add row is the last one in a scrolling list: keep its suggestions in view
-        input.addEventListener('input', () => {
-            input.parentElement?.querySelector('.search-suggestions:not(.hidden)')?.scrollIntoView({ block: 'nearest' });
-        });
-    }
-
-    /**
-     * Save a renamed favorites row; the alert setting moves with it
-     * @param itemRow - The favorites row element containing the renamed item
-     */
-    function saveEdit(itemRow: HTMLElement): void {
-        const originalName = itemRow.dataset['item'];
-        if (!originalName) { return; }
-        const itemName = readFavoriteRow(itemRow);
-        if (!itemName) { return; }
-        if (itemName !== originalName) {
-            const alert = favoritesStore.get(originalName)?.alert;
-            favoritesStore.remove(originalName);
-            favoritesStore.add(itemName);
-            if (alert !== undefined) { favoritesStore.update(itemName, { alert }); }
-        }
-        afterChange();
     }
 
     /**
@@ -122,6 +126,10 @@ export function createFavoritesListInput(deps: FavoritesListInputDeps): Favorite
         if (!itemName) { return; }
         favoritesStore.add(itemName);
         afterChange();
+    }
+
+    function saveEdit(itemRow: HTMLElement): void {
+        if (saveRenamed(favoritesStore, itemRow)) { afterChange(); }
     }
 
     function handleClick(event: Event): void {

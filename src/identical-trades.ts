@@ -13,7 +13,7 @@
 import type { Item, Recipe } from './types.js';
 
 // Minecraft facts rather than tunable thresholds, kept here because everything in
-// constants.ts lands in the initial bundle and only the shop data pipeline needs them
+// src/constants/thresholds.ts lands in the initial bundle and only the shop data pipeline needs them
 /**
  * Items whose differences (effect, contents, variant, pattern, colour, skin, map)
  * the feed leaves out, so two listings that look alike may be different items

@@ -7,31 +7,13 @@ import { expect } from '@playwright/test';
 
 import { PLAYERS_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
 import { Given, Then, When } from './fixtures';
-import { addTradeToCart, startNavigation, waitForPlayerPolls, waitForPlayerPosition } from './helpers/navigation';
+import { addTradeToCart, clearCart, startNavigation, waitForPlayerPolls, waitForPlayerPosition } from './helpers/navigation';
 
 const SELECTOR_TRADE_ROW = '.trade-row';
 const SELECTOR_FOLLOW_TOGGLE = '#nav-follow-toggle';
 const SELECTOR_PLAYER_MARKER = '.nav-player-marker';
 const SELECTOR_DISTANCE = '#nav-dialog-distance, #nav-live-distance';
 const SELECTOR_NAV_MAP_CONTAINER = '#nav-dialog-map-container';
-
-/**
- * Empty the cart (clearing asks for confirmation, then closes the dialog).
- * @param page
- */
-async function clearCart(page: Page): Promise<void> {
-    await page.locator('#open-cart').click();
-    await expect(page.locator('#cart-dialog')).toBeVisible();
-    const clearButton = page.locator('#clear-cart');
-    if (await clearButton.isVisible()) {
-        await clearButton.click();
-        await clearButton.click();
-    } else {
-        await page.locator('#close-cart').click();
-    }
-    await expect(page.locator('#cart-dialog')).toBeHidden();
-    await expect(page.locator('#cart-badge')).toHaveClass(/hidden/);
-}
 
 /**
  * Drag the navigation map, which switches it to manual mode.
@@ -108,6 +90,11 @@ Given(String.raw`the next shop is at \({int}, {int})`, async ({}, _x: number, _z
     // Documents the mock data: the Overworld Shop is at (100, 200)
 });
 
+// eslint-disable-next-line no-empty-pattern
+Given(String.raw`the next shop is at \({int}, {int}, {int})`, async ({}, _x: number, _y: number, _z: number) => {
+    // Documents the mock data: the Overworld Shop is at (100, 64, 200)
+});
+
 Given('the mode is manual', async ({ page }) => {
     await dragNavMap(page);
     await expect(page.locator(SELECTOR_FOLLOW_TOGGLE)).toHaveAttribute('data-mode', 'manual');
@@ -176,11 +163,22 @@ Then(String.raw`the player marker should move to \({int}, {int})`, async ({ page
 });
 
 Then('it should show an arrow pointing west', async ({ page }) => {
-    await expect(page.locator(SELECTOR_PLAYER_MARKER)).toBeVisible();
+    // The view beam points up (north) at 0 degrees, turning clockwise: west is 270
+    const marker = page.locator(SELECTOR_PLAYER_MARKER);
+    await expect(marker).toBeVisible();
+    await expect.poll(() => marker.evaluate((element) => {
+        const degrees = Number.parseFloat((element as HTMLElement).style.getPropertyValue('--heading'));
+        return Math.round(((degrees % 360) + 360) % 360);
+    }), { message: 'direction of the view beam' }).toBe(270);
 });
 
 Then('I should see {string} in the distance display', async ({ page }, text: string) => {
     await expect(page.locator(SELECTOR_DISTANCE).first()).toContainText(text);
+});
+
+Then('I should not see {string} in the distance display', async ({ page }, text: string) => {
+    await expect(page.locator(SELECTOR_DISTANCE).first()).not.toBeEmpty();
+    await expect(page.locator(SELECTOR_DISTANCE).first()).not.toContainText(text);
 });
 
 Then('the distance display should show {string}', async ({ page }, text: string) => {

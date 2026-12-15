@@ -8,9 +8,9 @@
  */
 
 import type { ToastOptions } from './rendering/toast-model.js';
+import type { RouteStop } from './routing/route-stop.js';
 import type { CartStore } from './stores/cart-store.js';
 import type { FavoritesStore } from './stores/favorites-store.js';
-import type { RouteStop } from './types.js';
 
 /** Leaflet map instance (nav map) */
 type NavMap = L.Map | undefined;
@@ -36,6 +36,8 @@ declare global {
     var __flipAlertChecks: number | undefined;
     /** How many times an alert played its sound (favorites/alert-sound.ts) */
     var __alertSounds: number | undefined;
+    /** How many positions the game mod reported through device sync (sync/sync-service.ts) */
+    var __reportedPositions: number | undefined;
 
     // Every build, also for inspection (AGENTS.md, Debugging)
     var __navMap: NavMap;

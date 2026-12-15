@@ -13,7 +13,8 @@ import path from 'node:path';
 import type { BrowserContext, Page } from '@playwright/test';
 
 import { encodeShare } from '../src/cart/share-codec';
-import { PWA_STORED_AT_HEADER, STORAGE_KEYS } from '../src/constants';
+import { PWA_STORED_AT_HEADER } from '../src/constants/pwa';
+import { STORAGE_KEYS } from '../src/constants/storage-keys';
 import { HISTORY_ROUTE_PATTERN, PLAYERS_ROUTE_PATTERN, TELEMETRY_ROUTE_PATTERN } from './helpers/endpoints';
 import { expect, test } from './helpers/global-setup';
 import { buildTestConfig } from './helpers/test-config';
@@ -161,6 +162,62 @@ async function storeShopData(page: Page): Promise<void> {
     }).toBe(1);
 }
 
+/**
+ * The version of the shell the service worker precached
+ * @param page - Page
+ * @returns The version, from the shell cache's name
+ */
+async function shellVersion(page: Page): Promise<string> {
+    const shell = Object.keys(await cacheContents(page)).find(name => name.startsWith('pvc-shell-')) ?? '';
+    return shell.replace('pvc-shell-', '');
+}
+
+/** What `sw.js` held before a test deployed the next version, to put back after it */
+let deployedFrom: string | undefined;
+
+/**
+ * The next deploy: same service worker code, a new version, found by an
+ * update check. The browser fetches the service worker script itself, past
+ * any route, so the file changes on disk; it stays changed, as a deploy
+ * does, until the test ends (a check after a reload would otherwise find the
+ * old version as the newest)
+ * @param page - Page
+ * @param version - The version the page runs now
+ */
+async function deployNextVersion(page: Page, version: string): Promise<void> {
+    const original = await readFile(SW_FILE, 'utf8');
+    deployedFrom ??= original;
+    await writeFile(SW_FILE, original.replaceAll(version, 'nextdeploy'));
+    await page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.getRegistration();
+        await registration?.update();
+    });
+}
+
+/**
+ * Put back the version of `sw.js` the build made
+ */
+async function undeploy(): Promise<void> {
+    if (deployedFrom === undefined) { return; }
+    await writeFile(SW_FILE, deployedFrom);
+    deployedFrom = undefined;
+}
+
+/**
+ * Take the update the toast offers, and wait for the page to run the new version
+ * @param page - Page
+ */
+async function reloadIntoNextVersion(page: Page): Promise<void> {
+    const toast = page.locator('#toast-region .toast');
+    await page.evaluate(() => { document.body.dataset['beforeUpdate'] = 'yes'; });
+    await toast.getByRole('button', { name: 'Reload' }).click();
+    // The page reloads under the new version, whose activation drops the old shell
+    await expect(page.locator('body')).not.toHaveAttribute('data-before-update');
+    await expect(page.locator('.trade-row').first()).toBeVisible();
+    await expect.poll(async () => Object.keys(await cacheContents(page)).filter(name => name.startsWith('pvc-shell-')))
+        .toEqual(['pvc-shell-nextdeploy']);
+}
+
 test.describe('Progressive Web App', () => {
     const network: Network = { ...FIRST_VERSION };
 
@@ -298,34 +355,54 @@ test.describe('Progressive Web App', () => {
         await expect(page.locator('.retry-load-btn')).toHaveCount(0);
     });
 
-    test('offers a reload when a new version is installed, and switches to it', async ({ page }) => {
-        await openControlled(page);
-        const oldShell = Object.keys(await cacheContents(page)).find(name => name.startsWith('pvc-shell-')) ?? '';
-        const oldVersion = oldShell.replace('pvc-shell-', '');
-        expect(oldVersion).not.toBe('');
+    test.describe('new versions', () => {
+        // They change sw.js on disk: one at a time
+        test.describe.configure({ mode: 'default' });
 
-        // The next deploy: same service worker code, new version. The browser fetches the
-        // service worker script itself, past any route, so the file changes on disk.
-        const original = await readFile(SW_FILE, 'utf8');
-        try {
-            await writeFile(SW_FILE, original.replaceAll(oldVersion, 'nextdeploy'));
-            await page.evaluate(async () => {
-                const registration = await navigator.serviceWorker.getRegistration();
-                await registration?.update();
-            });
-        } finally {
-            await writeFile(SW_FILE, original);
-        }
+        test.afterEach(async () => { await undeploy(); });
 
-        const toast = page.locator('#toast-region .toast');
-        await expect(toast).toHaveText(/A new version is available/);
-        await page.evaluate(() => { document.body.dataset['beforeUpdate'] = 'yes'; });
-        await toast.getByRole('button', { name: 'Reload' }).click();
+        test('offers a reload when a new version is installed, and switches to it', async ({ page }) => {
+            await openControlled(page);
+            const version = await shellVersion(page);
+            expect(version).not.toBe('');
 
-        // The page reloads under the new version, whose activation drops the old shell
-        await expect(page.locator('body')).not.toHaveAttribute('data-before-update');
-        await expect(page.locator('.trade-row').first()).toBeVisible();
-        await expect.poll(async () => Object.keys(await cacheContents(page)).filter(name => name.startsWith('pvc-shell-')))
-            .toEqual(['pvc-shell-nextdeploy']);
+            await deployNextVersion(page, version);
+            await expect(page.locator('#toast-region .toast')).toHaveText(/A new version is available/);
+            await reloadIntoNextVersion(page);
+        });
+
+        test('starts offline from the stored copy, then offers the new version once back online', async ({ page, context }) => {
+            await storeShopData(page);
+            const version = await shellVersion(page);
+
+            network.offline = true;
+            await context.setOffline(true);
+            await page.reload();
+            await expect(page.locator('.trade-row')).toHaveCount(2);
+            await expect(page.locator('#data-freshness')).toHaveText(/^Offline · shop data from \d{1,2}:\d{2}/);
+            await expect(page.locator('#toast-region .toast')).toHaveCount(0);
+
+            // Back online, a new deploy is waiting; its version brings the next shop data too
+            Object.assign(network, { offline: false, data: SHOP_DATA_V2, etag: '"shops-v2"' });
+            await context.setOffline(false);
+            await deployNextVersion(page, version);
+            await expect(page.locator('#toast-region .toast')).toHaveText(/A new version is available/);
+            await reloadIntoNextVersion(page);
+            await expect(page.locator('.trade-row')).toHaveCount(3);
+            await expect(page.locator('#data-freshness')).not.toHaveClass(/\boffline\b/);
+        });
+
+        test('offers a version that was installed but not taken again on the next visit', async ({ page }) => {
+            await openControlled(page);
+            await deployNextVersion(page, await shellVersion(page));
+            await expect(page.locator('#toast-region .toast')).toHaveText(/A new version is available/);
+
+            // Not taken: the old version still runs the next visit, and offers the waiting one at once
+            await page.reload();
+            await expect(page.locator('.trade-row').first()).toBeVisible();
+            await expect(page.locator('#toast-region .toast')).toHaveText(/A new version is available/);
+            expect(Object.keys(await cacheContents(page)).filter(name => name.startsWith('pvc-shell-'))).toContain('pvc-shell-nextdeploy');
+            await reloadIntoNextVersion(page);
+        });
     });
 });

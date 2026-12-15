@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { PWA_STORED_AT_HEADER } from '../constants.js';
+import { PWA_STORED_AT_HEADER } from '../constants/pwa.js';
 import { fetchInitialShopData, fetchShopPayload, getValidator, type InitialShopFetchOptions, reuseInFlight, type ShopFetchOptions } from './shop-fetch.js';
 
 const URL = 'https://shops.example/data.json';

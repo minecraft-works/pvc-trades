@@ -6,7 +6,7 @@
  * @module app/results-map-view
  */
 
-import { RESULTS_MAP } from '../constants.js';
+import { RESULTS_MAP } from '../constants/thresholds.js';
 import { aggregateResultShops, type ShopPosition } from '../map/result-shops.js';
 import type { ResultsMapView } from '../map/results-map.js';
 import { describeRecentSearch } from '../search/recent-searches.js';

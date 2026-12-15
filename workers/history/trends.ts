@@ -44,7 +44,7 @@ interface TrendsDatabase {
 
 /**
  * Smallest change sent (percent, either way); smaller ones read as steady.
- * Must match PRICE_TRENDS.FLAT_PCT in src/constants.ts.
+ * Must match PRICE_TRENDS.FLAT_PCT in src/constants/thresholds.ts.
  */
 const TREND_FLAT_PCT = 3;
 

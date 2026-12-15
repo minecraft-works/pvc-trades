@@ -27,6 +27,8 @@
  * Deploy: `cd workers/shops && npx wrangler deploy`
  */
 
+import { error, matchesEtag, sha1Hex } from '../shared/http.js';
+import { ANY_PATH, createRouter } from '../shared/router.js';
 import { type AdminShops, getAdminShops, mergeAdminShops, resetAdminShops } from './admin-shops.js';
 import type { KvStore } from './kv-store.js';
 import { getReportedShops, mergeReportedShops, resetReportedShops, type StoredReportedShop } from './reported-shops.js';
@@ -115,8 +117,7 @@ function responseHeaders(shops: CachedResponse): Headers {
  * @returns A strong entity tag
  */
 async function contentTag(body: string): Promise<string> {
-    const digest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(body));
-    return `"${Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')}"`;
+    return `"${await sha1Hex(body)}"`;
 }
 
 async function fetchUpstream(env: Env): Promise<CachedResponse> {
@@ -170,26 +171,16 @@ async function getShops(env: Env): Promise<CachedResponse> {
 }
 
 /**
- * Entity tag without the weak prefix: If-None-Match uses weak comparison, and
- * Cloudflare weakens ETags (`W/"…"`) whenever it compresses a response.
- * @param tag - Entity tag, e.g. `W/"abc"` or `"abc"`
- * @returns The opaque tag, e.g. `"abc"`
- */
-function opaqueTag(tag: string): string {
-    return tag.trim().replace(/^W\//, '');
-}
-
-/**
- * Whether the client's cached copy is still current.
+ * Whether the client's cached copy is still current. If-None-Match decides
+ * when the request has it, else If-Modified-Since.
  * @param request - Incoming request
  * @param validators - Validators of the latest upstream response
  * @returns True when the client can reuse its copy
  */
 function isNotModified(request: Request, validators: Readonly<Record<string, string>>): boolean {
-    const ifNoneMatch = request.headers.get('If-None-Match');
-    if (ifNoneMatch !== null) {
+    if (request.headers.has('If-None-Match')) {
         const etag = validators['etag'];
-        return etag !== undefined && ifNoneMatch.split(',').some(tag => opaqueTag(tag) === opaqueTag(etag));
+        return etag !== undefined && matchesEtag(request, etag);
     }
     const ifModifiedSince = request.headers.get('If-Modified-Since');
     return ifModifiedSince !== null && validators['last-modified'] === ifModifiedSince;
@@ -204,28 +195,38 @@ export function resetCache(): void {
     resetReportedShops();
 }
 
-export default {
-    async fetch(request: Request, env: Env): Promise<Response> {
-        if (request.method === 'OPTIONS') {
-            return new Response(undefined, { status: 204, headers: CORS_HEADERS });
+/**
+ * Answer a GET or HEAD request with the shop list
+ * @param request - Request
+ * @param env - Worker configuration
+ * @returns The list, 304 for a current copy, or 502 when upstream fails
+ */
+async function serveShops(request: Request, env: Env): Promise<Response> {
+    try {
+        const shops = await getShops(env);
+        const headers = responseHeaders(shops);
+        if (isNotModified(request, shops.validators)) {
+            return new Response(undefined, { status: 304, headers });
         }
-        if (request.method !== 'GET' && request.method !== 'HEAD') {
-            return new Response(undefined, { status: 405, headers: { ...CORS_HEADERS, Allow: ALLOWED_METHODS } });
-        }
+        // A HEAD response has the headers of the GET response but no body
+        return new Response(request.method === 'HEAD' ? undefined : shops.body, { status: 200, headers });
+    } catch (error_) {
+        return error(502, error_ instanceof Error ? error_.message : 'Upstream request failed', CORS_HEADERS);
+    }
+}
 
-        try {
-            const shops = await getShops(env);
-            const headers = responseHeaders(shops);
-            if (isNotModified(request, shops.validators)) {
-                return new Response(undefined, { status: 304, headers });
-            }
-            // A HEAD response has the headers of the GET response but no body
-            return new Response(request.method === 'HEAD' ? undefined : shops.body, { status: 200, headers });
-        } catch (error) {
-            return Response.json(
-                { error: error instanceof Error ? error.message : 'Upstream request failed' },
-                { status: 502, headers: { ...CORS_HEADERS, 'Cache-Control': 'no-store' } }
-            );
-        }
+/** Every path is the shop list */
+const route = createRouter<Env>([
+    { method: 'OPTIONS', path: ANY_PATH, handle: () => new Response(undefined, { status: 204, headers: CORS_HEADERS }) },
+    { method: 'GET', path: ANY_PATH, handle: serveShops },
+    { method: 'HEAD', path: ANY_PATH, handle: serveShops },
+], {
+    notFound: () => error(404, 'Not found', CORS_HEADERS),
+    methodNotAllowed: () => new Response(undefined, { status: 405, headers: { ...CORS_HEADERS, Allow: ALLOWED_METHODS } }),
+});
+
+export default {
+    fetch(request: Request, env: Env): Promise<Response> {
+        return route(request, env);
     },
 };

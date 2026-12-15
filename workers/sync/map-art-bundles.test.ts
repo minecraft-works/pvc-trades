@@ -4,8 +4,8 @@ import { deflateRawSync } from 'node:zlib';
 import * as v from 'valibot';
 import { beforeEach, expect, test } from 'vitest';
 
-import { MapArtIndexSchema } from '../../src/map-art/map-art-index.js';
-import { MAP_PICTURE_BYTES } from '../../src/map-art/map-colors.js';
+import { MapArtIndexSchema } from '../../src/contracts/map-art-index.js';
+import { MAP_PICTURE_BYTES } from '../../src/contracts/map-colors.js';
 import { createSyncWorkerStub, type SyncWorkerStub } from '../../tests/helpers/sync-worker-stub.js';
 import worker from '../history/index.js';
 
@@ -47,10 +47,12 @@ function slot(part: number, parts: number): unknown {
 }
 
 /**
- * The bundles of the index, as `type name: slots` with `#` for a picture and `-` for none
+ * The bundles of the index, as `type name: slots` with `#` for a picture and `-` for none; the
+ * index rebuilt now as if its last build were long ago (it rebuilds at most every five minutes, ADR-055)
  * @returns e.g. `['BUNDLE Garden: #---']`
  */
 async function bundles(): Promise<readonly string[]> {
+    stub.historyDatabase.exec('UPDATE map_art_index SET built_at = 0');
     const response = await worker.fetch(new Request('https://pvc-history.test/map-art'), { DB: stub.historyDatabase, ALLOWED_ORIGINS: '' });
     const parsed = v.safeParse(MapArtIndexSchema, await response.json());
     expect(parsed.issues).toBeUndefined();

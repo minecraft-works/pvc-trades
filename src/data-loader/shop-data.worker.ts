@@ -6,10 +6,7 @@
  * @module data-loader/shop-data.worker
  */
 
-import { SHOP_WORKER } from '../constants.js';
-import { blockConversionsStore } from '../stores/block-conversions-store.js';
-import { configStore } from '../stores/config-store.js';
-import { coreBlocksStore } from '../stores/core-blocks-store.js';
+import { SHOP_WORKER } from '../constants/thresholds.js';
 import { processShopPayload } from './shop-pipeline.js';
 import { type PipelineSettings, type ShopWorkerRequest, type ShopWorkerResponse, toWorkerMessages } from './shop-worker-protocol.js';
 
@@ -22,28 +19,17 @@ declare const self: {
 /** The settings of the latest `settings` message: the page sends them once, and again when they change */
 let settings: PipelineSettings | undefined;
 
-/**
- * Give this thread's stores the page's config, core blocks and block conversions
- * @param received - Settings sent by the page
- */
-function applySettings(received: PipelineSettings): void {
-    configStore.set(received.config);
-    coreBlocksStore.set([...received.coreBlocks]);
-    blockConversionsStore.set(received.blockConversions);
-    settings = received;
-}
-
 self.addEventListener('message', (event) => {
     const request = event.data;
     if (request.kind === 'settings') {
-        applySettings(request.settings);
+        settings = request.settings;
         return;
     }
     const { id, payload } = request;
     let messages: Iterable<ShopWorkerResponse>;
     try {
         if (!settings) { throw new Error('Shop data worker has no settings'); }
-        messages = toWorkerMessages(id, processShopPayload(payload, settings.rules), SHOP_WORKER.TRADES_PER_MESSAGE);
+        messages = toWorkerMessages(id, processShopPayload(payload, settings), SHOP_WORKER.TRADES_PER_MESSAGE);
     } catch (error) {
         messages = [{ id, kind: 'error', error: String(error) }];
     }

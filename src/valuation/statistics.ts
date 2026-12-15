@@ -7,18 +7,34 @@
  * @module valuation/statistics
  */
 
-import { blockConversionsStore } from '../stores/block-conversions-store.js';
-import { configStore } from '../stores/config-store.js';
-import { coreBlocksStore } from '../stores/core-blocks-store.js';
-import {
-    type BlockConversions,
-    type Coordinates,
-    type ItemValueEntry,
-    type ItemValues,
-    type PriceEntry,
-    type TrustedValueOptions,
-} from '../types.js';
+import type { Coordinates } from '../types.js';
+import type { BlockConversions } from './block-conversions.js';
 import { toBaseUnit } from './item-identity.js';
+import type { ValuationSettings } from './valuation-settings.js';
+
+export interface PriceEntry {
+    readonly price: number;
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    /** Shop owner; prices from one owner count as a single independent source */
+    readonly owner?: string | undefined;
+}
+
+export interface ItemValueEntry {
+    readonly name: string;
+    readonly buyPrices: PriceEntry[];
+    readonly sellPrices: PriceEntry[];
+}
+
+export type ItemValues = ReadonlyMap<string, ItemValueEntry>;
+
+export interface TrustedValueOptions {
+    /** Independent shops required for core blocks (default 3) */
+    minShops?: number;
+    /** Independent shops required for all other items (default from config, else 2) */
+    minItemShops?: number;
+}
 
 /** Default independent shops required for non-core items */
 const DEFAULT_MIN_ITEM_SHOPS = 2;
@@ -95,16 +111,17 @@ function computeMedian(array: readonly PriceEntry[] | readonly number[]): number
  * with that owner's shops elsewhere.
  *
  * @param priceArray - Array of prices with coordinates and optional owner
+ * @param settings - Valuation settings: `analysis.shopClusterDistance`
  * @returns Number of independent shop clusters
  *
  * @example
  * // Two shops 100 blocks apart = 2 independent shops
- * countIndependentShops([{price: 10, x: 0, y: 64, z: 0}, {price: 12, x: 100, y: 64, z: 0}]) // 2
+ * countIndependentShops([{price: 10, x: 0, y: 64, z: 0}, {price: 12, x: 100, y: 64, z: 0}], settings) // 2
  * // ...unless one player owns both
- * countIndependentShops([{price: 10, x: 0, y: 64, z: 0, owner: 'Bob'}, {price: 12, x: 100, y: 64, z: 0, owner: 'bob'}]) // 1
+ * countIndependentShops([{price: 10, x: 0, y: 64, z: 0, owner: 'Bob'}, {price: 12, x: 100, y: 64, z: 0, owner: 'bob'}], settings) // 1
  */
-export function countIndependentShops(priceArray: readonly PriceEntry[]): number {
-    const maxDistance = configStore.get().analysis.shopClusterDistance;
+export function countIndependentShops(priceArray: readonly PriceEntry[], settings: ValuationSettings): number {
+    const maxDistance = settings.config.analysis.shopClusterDistance;
     return cached(independentShopsCache, priceArray, maxDistance, () => computeIndependentShops(priceArray, maxDistance)) ?? 0;
 }
 
@@ -130,32 +147,34 @@ function computeIndependentShops(priceArray: readonly PriceEntry[], maxDistance:
  *
  * @param itemName - Item name to look up
  * @param itemValues - Map of item values from calculateItemValues
+ * @param settings - Valuation settings: thresholds, core currencies and block conversions
  * @param options - Optional settings like minShops threshold
  * @returns Emerald value per item, or undefined if untrusted
  *
  * @example
- * const value = getTrustedItemValue('Diamond', itemValues);
+ * const value = getTrustedItemValue('Diamond', itemValues, settings);
  * if (value) console.log(`1 Diamond = ${value} Emeralds`);
  */
 export function getTrustedItemValue(
     itemName: string,
     itemValues: ItemValues,
+    settings: ValuationSettings,
     options: TrustedValueOptions = {}
 ): number | undefined {
     const {
         minShops = 3,
-        minItemShops = configStore.get().analysis.minIndependentShopsPerItem ?? DEFAULT_MIN_ITEM_SHOPS,
+        minItemShops = settings.config.analysis.minIndependentShopsPerItem ?? DEFAULT_MIN_ITEM_SHOPS,
     } = options;
-    const blockConversions = blockConversionsStore.get();
+    const { blockConversions } = settings;
     const itemKey = itemName.toLowerCase();
 
     // Emerald is always 1
     if (itemKey === 'emerald') { return 1; }
     if (itemKey === 'emerald block') { return 9; }
 
-    const isCoreBlock = isCoreCurrency(itemKey);
+    const isCoreBlock = isCoreCurrency(itemKey, settings);
     const valueOf = (entry: ItemValueEntry): number | undefined =>
-        getEntryValue(entry, isCoreBlock, minShops, minItemShops);
+        getEntryValue(entry, { isCoreBlock, minShops, minItemShops, settings });
 
     // Try direct value from trades
     const directValue = getDirectTradeValue(itemValues.get(itemKey), valueOf);
@@ -175,15 +194,16 @@ export function getTrustedItemValue(
  * too), `minIndependentShopsPerItem` for anything else (ADR-001, ADR-018)
  *
  * @param resultName - Valuation name of the item bought
+ * @param settings - Valuation settings: thresholds and core currencies
  * @returns Required independent shops
  *
  * @example
- * getRequiredShops('Hanging roots') // 2
- * getRequiredShops('Diamond')       // 3
+ * getRequiredShops('Hanging roots', settings) // 2
+ * getRequiredShops('Diamond', settings)       // 3
  */
-export function getRequiredShops(resultName: string): number {
-    const { minIndependentShops, minIndependentShopsPerItem = DEFAULT_MIN_ITEM_SHOPS } = configStore.get().analysis;
-    return isCoreCurrency(resultName.toLowerCase()) ? minIndependentShops : minIndependentShopsPerItem;
+export function getRequiredShops(resultName: string, settings: ValuationSettings): number {
+    const { minIndependentShops, minIndependentShopsPerItem = DEFAULT_MIN_ITEM_SHOPS } = settings.config.analysis;
+    return isCoreCurrency(resultName.toLowerCase(), settings) ? minIndependentShops : minIndependentShopsPerItem;
 }
 
 // ============================================================================
@@ -193,10 +213,11 @@ export function getRequiredShops(resultName: string): number {
 /**
  * Independent shops across both sides of an entry.
  * @param entry - Item value entry
+ * @param settings - Valuation settings: `analysis.shopClusterDistance`
  * @returns Number of independent shop clusters among buy and sell prices
  */
-function countCombinedShops(entry: ItemValueEntry): number {
-    const maxDistance = configStore.get().analysis.shopClusterDistance;
+function countCombinedShops(entry: ItemValueEntry, settings: ValuationSettings): number {
+    const maxDistance = settings.config.analysis.shopClusterDistance;
     const hit = combinedShopsCache.get(entry);
     if (hit?.length === entry.buyPrices.length && hit.sellLength === entry.sellPrices.length && hit.clusterDistance === maxDistance) {
         return hit.value ?? 0;
@@ -210,11 +231,12 @@ function countCombinedShops(entry: ItemValueEntry): number {
  * Whether an item is a core currency, as listed or in base units
  * (core "Gold Block" makes "Gold ingot" core too)
  * @param itemKey - Lowercase item name
+ * @param settings - Valuation settings: core currencies and block conversions
  * @returns True for core currencies
  */
-function isCoreCurrency(itemKey: string): boolean {
-    return coreBlocksStore.get().some(block =>
-        block.toLowerCase() === itemKey || toBaseUnit(block, 1).name.toLowerCase() === itemKey);
+function isCoreCurrency(itemKey: string, settings: ValuationSettings): boolean {
+    return settings.coreBlocks.some(block =>
+        block.toLowerCase() === itemKey || toBaseUnit(block, 1, settings.blockConversions).name.toLowerCase() === itemKey);
 }
 
 function getMedianValue(
@@ -227,6 +249,17 @@ function getMedianValue(
     return buy ?? sell;
 }
 
+/** What decides whether an entry's median can be trusted */
+interface EntryTrust {
+    /** Whether the item is a core block subject to per-side trust rules */
+    readonly isCoreBlock: boolean;
+    /** Minimum independent shops required per side for core blocks */
+    readonly minShops: number;
+    /** Minimum independent shops required for other items */
+    readonly minItemShops: number;
+    readonly settings: ValuationSettings;
+}
+
 /**
  * Median value of an entry, if the entry has enough independent evidence.
  * For core blocks only sides backed by enough independent shops contribute,
@@ -234,24 +267,18 @@ function getMedianValue(
  * well-supported side. Other items need `minItemShops` independent shops
  * across both sides (ADR-018).
  * @param entry - Item value entry with buy/sell prices
- * @param isCoreBlock - Whether the item is a core block subject to per-side trust rules
- * @param minShops - Minimum independent shops required per side for core blocks
- * @param minItemShops - Minimum independent shops required for other items
+ * @param trust - Whether it is a core block, the shops required and the settings
  * @returns Emerald value, or undefined if not trusted
  */
-function getEntryValue(
-    entry: ItemValueEntry,
-    isCoreBlock: boolean,
-    minShops: number,
-    minItemShops: number
-): number | undefined {
+function getEntryValue(entry: ItemValueEntry, trust: EntryTrust): number | undefined {
+    const { isCoreBlock, minShops, minItemShops, settings } = trust;
     if (!isCoreBlock) {
-        if (countCombinedShops(entry) < minItemShops) { return undefined; }
+        if (countCombinedShops(entry, settings) < minItemShops) { return undefined; }
         return getMedianValue(entry.buyPrices, entry.sellPrices);
     }
     return getMedianValue(
-        countIndependentShops(entry.buyPrices) >= minShops ? entry.buyPrices : [],
-        countIndependentShops(entry.sellPrices) >= minShops ? entry.sellPrices : []
+        countIndependentShops(entry.buyPrices, settings) >= minShops ? entry.buyPrices : [],
+        countIndependentShops(entry.sellPrices, settings) >= minShops ? entry.sellPrices : []
     );
 }
 

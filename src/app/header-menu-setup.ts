@@ -6,7 +6,7 @@
  * @module app/header-menu-setup
  */
 
-import { CONTEXT_MENU } from '../constants.js';
+import { CONTEXT_MENU } from '../constants/thresholds.js';
 import type { App } from './app.js';
 import { getElement } from './dom.js';
 import { loadOnce } from './load-once.js';

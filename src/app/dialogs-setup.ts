@@ -5,12 +5,11 @@
  * @module app/dialogs-setup
  */
 
-import { DIALOG_IDS, SELECTORS } from '../constants.js';
+import { DIALOG_IDS, SELECTORS } from '../constants/selectors.js';
 import { setupDialogBackdropClose } from '../dialogs/index.js';
 import type { FavoritesUIHandler } from '../favorites/index.js';
 import { createFavoritesUIHandler } from '../favorites/index.js';
 import { toastLoadFailure } from '../rendering/toast.js';
-import { summarizeOwner, summarizeShopAt } from '../search/shop-filter.js';
 import { favoritesStore, getConfig } from '../stores/index.js';
 import type { App, ShopMap } from './app.js';
 import { openCartDialog } from './cart-setup.js';
@@ -43,7 +42,7 @@ export function createFavorites(app: App): FavoritesUIHandler {
  */
 export function createShopMap(app: App): ShopMap {
     const handler = loadOnceKeeping(async () => {
-        const { createShopMapDialogHandler, getResultsMapView } = await import('./maps-lazy.js');
+        const { createShopMapDialogHandler, getResultsMapView, summarizeOwner, summarizeShopAt } = await import('./maps-lazy.js');
         return createShopMapDialogHandler({
             onCloseFromCart: () => { openCartDialog(app, false); },
             isOpenedFromCart: () => app.mapOpenedFromCart,

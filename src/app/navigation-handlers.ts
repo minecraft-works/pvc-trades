@@ -10,14 +10,15 @@ import { orderCartItems } from '../cart/cart-order.js';
 import { computeRoute, getAllCartStops, getRemainingStops, syncNavProgressWithCart } from '../cart/cart-route.js';
 import { withRouteOrder } from '../cart/route-order.js';
 import { createRouteTimeline } from '../cart/route-timeline.js';
-import { DIALOG_IDS } from '../constants.js';
+import { DIALOG_IDS } from '../constants/selectors.js';
 import type { LiveNavigationHandler, NavMapHandler, NavUpdatesHandler } from '../navigation/index.js';
 import { createLiveNavigationHandler, createNavMapHandler, createNavState, createNavUpdatesHandler, createShopTooltipHandler } from '../navigation/index.js';
+import type { RouteStop } from '../routing/route-stop.js';
 import { cartStore, getConfig, navigationStore } from '../stores/index.js';
 import { playerPositionService } from '../stores/player-position-service.js';
 import { getRoutePlan, type RouteMode, setRoutePlan } from '../stores/route-plan-store.js';
+import { routeProgressStore } from '../stores/route-progress-store.js';
 import { getTradeKey } from '../trade-key.js';
-import type { RouteStop } from '../types.js';
 import type { App } from './app.js';
 import { switchTab } from './cart-tabs.js';
 import { getElement } from './dom.js';
@@ -44,7 +45,7 @@ function countOrderedStops(): number {
  * @returns Trade keys
  */
 function shortestOrder(): string[] {
-    const { completedKeys } = navigationStore.progress;
+    const { completedKeys } = routeProgressStore.progress;
     const active = cartStore.items.filter(item => item.quantity > 0);
     const isDone = (key: string): boolean => completedKeys.has(key);
     const open = orderCartItems(active.filter(item => !isDone(getTradeKey(item.trade))), navigationStore.playerPosition);
@@ -88,10 +89,10 @@ function toggleStopCompletion(app: App, stop: RouteStop, route: RouteStop[]): vo
     if (stop.type !== 'shop' || !stop.cartItem) { return; }
 
     const key = getTradeKey(stop.cartItem.trade);
-    if (navigationStore.progress.completedKeys.has(key)) {
-        navigationStore.unmarkStopComplete(key);
+    if (routeProgressStore.progress.completedKeys.has(key)) {
+        routeProgressStore.unmarkStopComplete(key);
     } else {
-        navigationStore.markStopComplete(key);
+        routeProgressStore.markStopComplete(key);
     }
     syncNavProgressWithCart(route);
 
@@ -127,7 +128,7 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
         getActiveCartItemsAtLocation: (x: number, z: number) => cartStore.items.filter(item =>
             item.trade.x === x &&
             item.trade.z === z &&
-            !navigationStore.progress.completedKeys.has(getTradeKey(item.trade))
+            !routeProgressStore.progress.completedKeys.has(getTradeKey(item.trade))
         ),
         getTooltipElement: () => document.querySelector('#nav-shop-tooltip'),
         getPlayerPosition: () => navigationStore.playerPosition
@@ -137,6 +138,7 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
         navigationStore,
         toggleStopCompletion: (stop, route) => { toggleStopCompletion(app, stop, route); },
         onMapDrag: () => liveNav.switchToManualMode(),
+        routeProgress: routeProgressStore,
     });
 
     const navUpdatesHandler = createNavUpdatesHandler(navState, {
@@ -146,6 +148,7 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
         computeRoute,
         getAllCartStops,
         playerPositionService,
+        routeProgress: routeProgressStore,
         renderCartDialog: () => app.cart.renderCartDialog(),
     });
 

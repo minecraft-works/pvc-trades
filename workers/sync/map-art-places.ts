@@ -10,7 +10,8 @@
  * @module workers/sync/map-art-places
  */
 
-import { type MapArtSeen, SYNC_LIMITS } from '../../src/sync/sync-protocol.js';
+import { SYNC_LIMITS } from '../../src/contracts/limits.js';
+import type { MapArtSeen } from '../../src/contracts/map-art-reports.js';
 import type { D1Database, D1PreparedStatement } from '../history/d1.js';
 import { trimPlaces } from '../history/map-place-trim.js';
 

@@ -9,8 +9,10 @@
 
 import * as v from 'valibot';
 
-import { HISTORY } from './history-constants.js';
 import type { HistoryPoint } from './price-trend.js';
+
+/** Fetched histories are reused for this long (the snapshot job runs hourly), unless the row trends are from a newer snapshot */
+const CLIENT_TTL_MS = 600_000;
 
 /** `[ts, median|null, min|null, offers, shops]` */
 const PointSchema = v.strictTuple([v.number(), v.nullable(v.number()), v.nullable(v.number()), v.number(), v.number()]);
@@ -73,7 +75,7 @@ async function request(url: string, options: FetchHistoryOptions, now: number): 
 
 /**
  * Fetch a pair's price history. Answers are reused for
- * {@link HISTORY.CLIENT_TTL_MS} per URL (so per `snapshot`); failures are
+ * {@link CLIENT_TTL_MS} per URL (so per `snapshot`); failures are
  * not reused, so the next call retries. With a `snapshot` the Worker answers
  * for its latest snapshot, sending an older `at` on to that one.
  * @param options - Worker URL, pair, window
@@ -86,7 +88,7 @@ export async function fetchHistory(options: FetchHistoryOptions): Promise<PriceH
     const key = url.href;
     const now = options.now ?? Date.now();
     const hit = cache.get(key);
-    if (hit && now - hit.at < HISTORY.CLIENT_TTL_MS) { return hit.history; }
+    if (hit && now - hit.at < CLIENT_TTL_MS) { return hit.history; }
 
     const history = request(key, options, now);
     cache.set(key, { at: now, history });

@@ -17,7 +17,9 @@
 import { getMaxStackSize } from '../chest-space.js';
 import { withoutFormatCodes } from '../item-facts.js';
 import type { Item, Trade } from '../types.js';
-import { getItemLabel, getValuationName, isFilledShulker, isShulkerContentLine, parseShulkerContents, toBaseUnit } from '../valuation/item-identity.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
+import { getValuationName, toBaseUnit } from '../valuation/item-identity.js';
+import { getItemLabel, isFilledShulker, isShulkerContentLine, parseShulkerContents } from '../valuation/item-names.js';
 
 /** Slots of a shulker box: a Minecraft fact, kept here so the initial bundle doesn't carry it */
 const SHULKER_BOX_SLOTS = 27;
@@ -69,10 +71,11 @@ export function toItemKey(name: string): string {
  * Key of a plain item by name, in base units: what a need names and what a
  * plain stack of it, its block or a shulker box of it hands out
  * @param name - Display or valuation name, or Minecraft id
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns Key, e.g. "item:diamond" for "Diamond block"
  */
-export function toPlainKey(name: string): string {
-    return `item:${toItemKey(toBaseUnit(toItemKey(name), 1).name)}`;
+export function toPlainKey(name: string, blockConversions: Readonly<BlockConversions>): string {
+    return `item:${toItemKey(toBaseUnit(toItemKey(name), 1, blockConversions).name)}`;
 }
 
 const normalizeType = (type: string): string => type.replace(/^minecraft:/i, '').toUpperCase();
@@ -91,13 +94,14 @@ function isPlain(item: Readonly<Item>): boolean {
  * The plain item a stack of a type is, in base units
  * @param type - Item type
  * @param count - Items
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns The sold stack, or undefined for a type that cannot be named (potions, books)
  */
-function plainStack(type: string, count: number): SoldStack | undefined {
+function plainStack(type: string, count: number, blockConversions: Readonly<BlockConversions>): SoldStack | undefined {
     const name = getValuationName({ type, name: '', amount: 1 });
     if (name === undefined || count <= 0) { return undefined; }
-    const base = toBaseUnit(name, count);
-    return { key: toPlainKey(base.name), name: base.name, units: base.amount, stack: undefined };
+    const base = toBaseUnit(name, count, blockConversions);
+    return { key: toPlainKey(base.name, blockConversions), name: base.name, units: base.amount, stack: undefined };
 }
 
 /**
@@ -108,20 +112,21 @@ function plainStack(type: string, count: number): SoldStack | undefined {
  * only ever itself: a dirt named "Diamond" is not a diamond, and a sword
  * with lore is not a plain sword.
  * @param item - Item stack
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns The sold stack, or undefined when it cannot be identified (mixed shulker boxes, named bundles, unnamed potions)
  *
  * @example
- * getSoldStack({ type: 'DIAMOND_BLOCK', name: '', amount: 2 });  // { key: 'item:diamond', name: 'Diamond', units: 18, stack: undefined }
- * getSoldStack({ type: 'DIRT', name: 'Diamond', amount: 1 });    // { key: 'stack:["DIRT","Diamond",[],[]]', name: 'Dirt “Diamond”', units: 1, stack: … }
+ * getSoldStack({ type: 'DIAMOND_BLOCK', name: '', amount: 2 }, blockConversions);  // { key: 'item:diamond', name: 'Diamond', units: 18, stack: undefined }
+ * getSoldStack({ type: 'DIRT', name: 'Diamond', amount: 1 }, blockConversions);    // { key: 'stack:["DIRT","Diamond",[],[]]', name: 'Dirt “Diamond”', units: 1, stack: … }
  */
-export function getSoldStack(item: Readonly<Item>): SoldStack | undefined {
+export function getSoldStack(item: Readonly<Item>, blockConversions: Readonly<BlockConversions>): SoldStack | undefined {
     if (isFilledShulker(item)) {
         const contents = parseShulkerContents(item.lore ?? []).items;
         const [only] = contents;
         if (contents.length !== 1 || !only) { return undefined; }
-        if (isPlainBox(item)) { return plainStack(normalizeType(only.key.replaceAll(' ', '_')), only.total * item.amount); }
+        if (isPlainBox(item)) { return plainStack(normalizeType(only.key.replaceAll(' ', '_')), only.total * item.amount, blockConversions); }
     } else if (isPlain(item)) {
-        return plainStack(normalizeType(item.type), item.amount);
+        return plainStack(normalizeType(item.type), item.amount, blockConversions);
     }
     return exactStack(item);
 }
@@ -158,14 +163,15 @@ function exactStack(item: Readonly<Item>): SoldStack | undefined {
  * unnamed shulker box with one kind of contents sells its contents), any
  * other stack exactly ({@link getSoldStack})
  * @param trade - Trade
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns The item, or undefined when it cannot be named exactly (mixed
  *          shulker boxes, named bundles, potions and books without a name)
  *
  * @example
- * getBulkItem(trade); // { name: 'Diamond', type: 'DIAMOND' } for a shulker box of 1728 diamonds
+ * getBulkItem(trade, blockConversions); // { name: 'Diamond', type: 'DIAMOND' } for a shulker box of 1728 diamonds
  */
-export function getBulkItem(trade: Readonly<Pick<Trade, 'resultItem'>>): BulkItem | undefined {
-    return getBulkItemOf(trade.resultItem);
+export function getBulkItem(trade: Readonly<Pick<Trade, 'resultItem'>>, blockConversions: Readonly<BlockConversions>): BulkItem | undefined {
+    return getBulkItemOf(trade.resultItem, blockConversions);
 }
 
 /**
@@ -173,13 +179,14 @@ export function getBulkItem(trade: Readonly<Pick<Trade, 'resultItem'>>): BulkIte
  * type (an unnamed shulker box with one kind of contents is its contents),
  * any other stack exactly ({@link getSoldStack})
  * @param item - Item stack, e.g. a trade's result or one of its cost items
+ * @param blockConversions - Block conversions (valuation settings)
  * @returns The item, or undefined when it cannot be named exactly
  *
  * @example
- * getBulkItemOf({ type: 'DIAMOND_BLOCK', name: '', amount: 1 }); // { name: 'Diamond block', type: 'DIAMOND_BLOCK' }
+ * getBulkItemOf({ type: 'DIAMOND_BLOCK', name: '', amount: 1 }, blockConversions); // { name: 'Diamond block', type: 'DIAMOND_BLOCK' }
  */
-export function getBulkItemOf(item: Readonly<Item>): BulkItem | undefined {
-    const sold = getSoldStack(item);
+export function getBulkItemOf(item: Readonly<Item>, blockConversions: Readonly<BlockConversions>): BulkItem | undefined {
+    const sold = getSoldStack(item, blockConversions);
     if (!sold) { return undefined; }
     if (sold.stack !== undefined) { return { name: sold.name, type: normalizeType(item.type), stack: sold.stack }; }
     const [only] = isFilledShulker(item) ? parseShulkerContents(item.lore ?? []).items : [];

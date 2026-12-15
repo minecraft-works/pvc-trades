@@ -15,7 +15,7 @@ import { loadMarket } from './price-index/load-market';
 import { fitCurrencySlopes, fitPotentials, type PriceEdge, type SlopeFit } from './price-index/price-graph';
 import { median, quantile } from './price-index/price-index';
 
-const { config, trades, valuation, rates } = loadMarket();
+const { config, settings, trades, valuation, rates } = loadMarket();
 const minShops = config.analysis.minIndependentShopsPerItem ?? 2;
 const focusItems = process.argv.flatMap((argument, i) => (process.argv[i - 1] === '--item' ? [argument.toLowerCase()] : []));
 if (focusItems.length === 0) { focusItems.push('golden carrot', 'totem of undying'); }
@@ -56,7 +56,7 @@ for (const [key, prices] of valuation.pairPrices) {
     const [result = '', cost = ''] = key.split('|', 2);
     const price = appMedian(prices);
     if (result === cost || price === undefined || price <= 0) { continue; }
-    const shops = countIndependentShops(prices);
+    const shops = countIndependentShops(prices, settings);
     const resultIsCurrency = currencies.has(result);
     const costIsCurrency = currencies.has(cost);
     let kind: EdgeKind = 'other';
@@ -234,7 +234,7 @@ table(['Currency', 'Goods markets', 'Exchange', 'CPD', 'Graph', 'Slope', 'at 0.1
 // Coverage: in-stock offers of goods for currencies
 // ---------------------------------------------------------------------------
 
-const getDeviation = createDeviationCalculator(valuation);
+const getDeviation = createDeviationCalculator(valuation, settings);
 const predictSlope = slopePredictor(slopes);
 // A model reference only says something when the item has another market than the offer's own pair
 const marketsPerItem = new Map<string, number>();
@@ -243,7 +243,7 @@ for (const market of markets) {
 }
 const coverage = new Map<string, number>();
 for (const trade of trades) {
-    const pair = trade.stock > 0 ? getPairPrice(trade) : undefined;
+    const pair = trade.stock > 0 ? getPairPrice(trade, settings.blockConversions) : undefined;
     const item = pair?.resultName.toLowerCase();
     const currency = pair?.costName.toLowerCase();
     if (!pair || !item || !currency || !currencies.has(currency) || currencies.has(item)) { continue; }

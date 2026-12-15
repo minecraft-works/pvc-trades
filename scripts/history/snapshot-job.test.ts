@@ -1,8 +1,9 @@
 ﻿import { describe, expect, test } from 'vitest';
 
 import { processTrade } from '../../src/library.js';
-import { setupTestStores } from '../../src/test-fixtures.js';
-import type { DeviationResult, Recipe, Trade } from '../../src/types.js';
+import type { DeviationResult } from '../../src/search/deviation.js';
+import { setupTestStores, TEST_SETTINGS } from '../../src/test-fixtures.js';
+import type { Recipe, Trade } from '../../src/types.js';
 import { createD1Stub, type D1Stub } from '../../tests/helpers/d1-stub.js';
 import type { D1Client } from './d1-client.js';
 import { D1_REQUEST } from './job-constants.js';
@@ -41,8 +42,8 @@ function points(database: D1Stub): Record<string, unknown>[] {
 async function replayedState(replay: boolean): Promise<unknown[]> {
     const database = createD1Stub(MIGRATIONS);
     const client = replay ? replayingClient(stubClient(database)) : stubClient(database);
-    await runSnapshot({ client, trades: market([['ELYTRA', 14], ['TRIDENT', 20]]), now: NOW, model: 1, minShops: 2 });
-    await runSnapshot({ client, trades: market([['ELYTRA', 14, 16]]), now: NOW + HOUR, model: 1, minShops: 2 });
+    await runSnapshot({ client, trades: market([['ELYTRA', 14], ['TRIDENT', 20]]), now: NOW, model: 1, minShops: 2, settings: TEST_SETTINGS });
+    await runSnapshot({ client, trades: market([['ELYTRA', 14, 16]]), now: NOW + HOUR, model: 1, minShops: 2, settings: TEST_SETTINGS });
     return [points(database), database.rows('SELECT * FROM pair ORDER BY id'), database.rows('SELECT * FROM trade_seen ORDER BY key')];
 }
 
@@ -50,10 +51,10 @@ describe('runSnapshot', () => {
     test('writes every pair on the first run, then only the changed and vanished ones', async () => {
         const database = createD1Stub(MIGRATIONS);
         const client = stubClient(database);
-        const first = await runSnapshot({ client, trades: market([['ELYTRA', 14], ['TRIDENT', 20]]), now: NOW + 5000, model: 1, minShops: 2 });
+        const first = await runSnapshot({ client, trades: market([['ELYTRA', 14], ['TRIDENT', 20]]), now: NOW + 5000, model: 1, minShops: 2, settings: TEST_SETTINGS });
         const ts = first.ts;
 
-        const second = await runSnapshot({ client, trades: market([['ELYTRA', 14, 16]]), now: NOW + HOUR, model: 1, minShops: 2 });
+        const second = await runSnapshot({ client, trades: market([['ELYTRA', 14, 16]]), now: NOW + HOUR, model: 1, minShops: 2, settings: TEST_SETTINGS });
 
         expect(ts % 3600).toBe(0);
         expect(first).toEqual({ ts, pairs: 2, changed: 2, keyframe: true, skipped: false, trades: { appeared: 4, gone: 0, baseline: true, skipped: false, inStock: 4, recorded: 0 } });
@@ -74,10 +75,10 @@ describe('runSnapshot', () => {
     test('writes nothing when run again in the same hour, even when the market moved', async () => {
         const database = createD1Stub(MIGRATIONS);
         const client = stubClient(database);
-        const first = await runSnapshot({ client, trades: market([['ELYTRA', 14], ['TRIDENT', 20]]), now: NOW, model: 1, minShops: 2 });
+        const first = await runSnapshot({ client, trades: market([['ELYTRA', 14], ['TRIDENT', 20]]), now: NOW, model: 1, minShops: 2, settings: TEST_SETTINGS });
         const before = database.rows('SELECT * FROM snapshot');
 
-        const again = await runSnapshot({ client, trades: market([['ELYTRA', 30], ['MACE', 50]]), now: NOW + 1000, model: 1, minShops: 2 });
+        const again = await runSnapshot({ client, trades: market([['ELYTRA', 30], ['MACE', 50]]), now: NOW + 1000, model: 1, minShops: 2, settings: TEST_SETTINGS });
 
         expect(again).toEqual({ ts: first.ts, pairs: 2, changed: 0, keyframe: false, skipped: true, trades: undefined });
         expect(points(database)).toHaveLength(2);
@@ -87,13 +88,13 @@ describe('runSnapshot', () => {
     test('records the new trades only in the first complete run of an hour', async () => {
         const database = createD1Stub(MIGRATIONS);
         const client = stubClient(database);
-        await runSnapshot({ client, trades: market([['ELYTRA', 14], ['TRIDENT', 20], ['MACE', 30]]), now: NOW, model: 1, minShops: 2 });
-        await runSnapshot({ client, trades: market([['ELYTRA', 14], ['TRIDENT', 20], ['SHIELD', 5]]), now: NOW + HOUR, model: 1, minShops: 2 });
+        await runSnapshot({ client, trades: market([['ELYTRA', 14], ['TRIDENT', 20], ['MACE', 30]]), now: NOW, model: 1, minShops: 2, settings: TEST_SETTINGS });
+        await runSnapshot({ client, trades: market([['ELYTRA', 14], ['TRIDENT', 20], ['SHIELD', 5]]), now: NOW + HOUR, model: 1, minShops: 2, settings: TEST_SETTINGS });
         const before = database.rows('SELECT * FROM trade_seen ORDER BY key');
         database.executed.length = 0;
 
         // Later that hour MACE is back and TRIDENT gone: that waits for the next hour
-        await runSnapshot({ client, trades: market([['ELYTRA', 14], ['MACE', 30], ['SHIELD', 5]]), now: NOW + HOUR + 1000, model: 1, minShops: 2 });
+        await runSnapshot({ client, trades: market([['ELYTRA', 14], ['MACE', 30], ['SHIELD', 5]]), now: NOW + HOUR + 1000, model: 1, minShops: 2, settings: TEST_SETTINGS });
 
         expect(database.rows('SELECT * FROM trade_seen ORDER BY key')).toEqual(before);
         expect(database.executed.filter(sql => sql.includes('trade_seen'))).toEqual([]);
@@ -115,11 +116,11 @@ describe('runSnapshot', () => {
                 throw new Error('D1 query failed (HTTP 503)');
             },
         };
-        const { ts } = await runSnapshot({ client, trades: market([['ELYTRA', 14], ['TRIDENT', 20], ['MACE', 30]]), now: NOW, model: 1, minShops: 2 });
+        const { ts } = await runSnapshot({ client, trades: market([['ELYTRA', 14], ['TRIDENT', 20], ['MACE', 30]]), now: NOW, model: 1, minShops: 2, settings: TEST_SETTINGS });
         const next = market([['ELYTRA', 14], ['TRIDENT', 20], ['SHIELD', 5]]);
-        await expect(runSnapshot({ client: failing, trades: next, now: NOW + HOUR, model: 1, minShops: 2 })).rejects.toThrow('503');
+        await expect(runSnapshot({ client: failing, trades: next, now: NOW + HOUR, model: 1, minShops: 2, settings: TEST_SETTINGS })).rejects.toThrow('503');
 
-        const retry = await runSnapshot({ client, trades: next, now: NOW + HOUR + retryAfter, model: 1, minShops: 2 });
+        const retry = await runSnapshot({ client, trades: next, now: NOW + HOUR + retryAfter, model: 1, minShops: 2, settings: TEST_SETTINGS });
 
         const retryTs = ts + (retryAfter === HOUR ? 7200 : 3600);
         expect(retry).toMatchObject({ ts: retryTs, skipped: false, trades: { appeared: 0, gone: 2, baseline: false } });
@@ -133,10 +134,10 @@ describe('runSnapshot', () => {
     test('completes a run that failed before recording its snapshot, keeping the points written', async () => {
         const database = createD1Stub(MIGRATIONS);
         const client = stubClient(database);
-        await runSnapshot({ client, trades: market([['ELYTRA', 14]]), now: NOW, model: 1, minShops: 2 });
+        await runSnapshot({ client, trades: market([['ELYTRA', 14]]), now: NOW, model: 1, minShops: 2, settings: TEST_SETTINGS });
         database.exec('DELETE FROM snapshot');
 
-        const again = await runSnapshot({ client, trades: market([['ELYTRA', 16], ['TRIDENT', 20]]), now: NOW + 1000, model: 1, minShops: 2 });
+        const again = await runSnapshot({ client, trades: market([['ELYTRA', 16], ['TRIDENT', 20]]), now: NOW + 1000, model: 1, minShops: 2, settings: TEST_SETTINGS });
 
         expect(again).toMatchObject({ skipped: false, pairs: 2 });
         expect(points(database).map(row => [row['item'], row['median']])).toEqual([['elytra', 14], ['trident', 20]]);
@@ -146,9 +147,9 @@ describe('runSnapshot', () => {
     test('writes a keyframe when the model changes', async () => {
         const database = createD1Stub(MIGRATIONS);
         const client = stubClient(database);
-        await runSnapshot({ client, trades: market([['ELYTRA', 14]]), now: NOW, model: 1, minShops: 2 });
+        await runSnapshot({ client, trades: market([['ELYTRA', 14]]), now: NOW, model: 1, minShops: 2, settings: TEST_SETTINGS });
 
-        const next = await runSnapshot({ client, trades: market([['ELYTRA', 14]]), now: NOW + HOUR, model: 2, minShops: 2 });
+        const next = await runSnapshot({ client, trades: market([['ELYTRA', 14]]), now: NOW + HOUR, model: 2, minShops: 2, settings: TEST_SETTINGS });
 
         expect(next).toMatchObject({ changed: 1, keyframe: true });
     });
@@ -156,7 +157,7 @@ describe('runSnapshot', () => {
     test('records the trades only while the database has their table', async () => {
         const database = createD1Stub(MIGRATIONS);
 
-        const result = await runSnapshot({ client: stubClient(database), trades: market([['ELYTRA', 14]]), now: NOW, model: 1, minShops: 2, trackTrades: false });
+        const result = await runSnapshot({ client: stubClient(database), trades: market([['ELYTRA', 14]]), now: NOW, model: 1, minShops: 2, settings: TEST_SETTINGS, trackTrades: false });
 
         expect(result.trades).toBeUndefined();
         expect(database.executed.filter(sql => sql.includes('trade_seen'))).toEqual([]);
@@ -170,7 +171,7 @@ describe('runSnapshot', () => {
 
         await runSnapshot({
             client: { ...client, batch: async (statements) => { requests.push(statements.map(statement => statement.sql.slice(0, 60))); return client.batch(statements); } },
-            trades: market(items), now: NOW, model: 1, minShops: 2,
+            trades: market(items), now: NOW, model: 1, minShops: 2, settings: TEST_SETTINGS,
         });
 
         expect(database.executed.filter(sql => sql.includes('INTO price_point'))).toHaveLength(3);
@@ -190,7 +191,7 @@ describe('runSnapshot', () => {
 
         await runSnapshot({
             client: { ...client, batch: async (statements) => { sizes.push(statements.length); return client.batch(statements); } },
-            trades: market(items), now: NOW, model: 1, minShops: 2, trackTrades: false,
+            trades: market(items), now: NOW, model: 1, minShops: 2, settings: TEST_SETTINGS, trackTrades: false,
         });
 
         expect(sizes.filter(size => size > D1_REQUEST.STATEMENTS_PER_BATCH)).toEqual([]);
@@ -205,7 +206,7 @@ describe('runSnapshot', () => {
     test('fails without writing when more rows changed than allowed', async () => {
         const database = createD1Stub(MIGRATIONS);
 
-        await expect(runSnapshot({ client: stubClient(database), trades: market([['ELYTRA', 14], ['TRIDENT', 20]]), now: NOW, model: 1, minShops: 2, maxRows: 1 }))
+        await expect(runSnapshot({ client: stubClient(database), trades: market([['ELYTRA', 14], ['TRIDENT', 20]]), now: NOW, model: 1, minShops: 2, settings: TEST_SETTINGS, maxRows: 1 }))
             .rejects.toThrow('2 changed rows exceed the limit of 1');
         expect(database.rows('SELECT count(*) AS n FROM snapshot')).toEqual([{ n: 0 }]);
     });
@@ -213,10 +214,10 @@ describe('runSnapshot', () => {
     test('reads the latest rows pair by pair, without scanning every price point', async () => {
         const database = createD1Stub(MIGRATIONS);
         const client = stubClient(database);
-        await runSnapshot({ client, trades: market([['ELYTRA', 14]]), now: NOW, model: 1, minShops: 2 });
+        await runSnapshot({ client, trades: market([['ELYTRA', 14]]), now: NOW, model: 1, minShops: 2, settings: TEST_SETTINGS });
         database.executed.length = 0;
 
-        await runSnapshot({ client, trades: market([['ELYTRA', 14]]), now: NOW + HOUR, model: 1, minShops: 2 });
+        await runSnapshot({ client, trades: market([['ELYTRA', 14]]), now: NOW + HOUR, model: 1, minShops: 2, settings: TEST_SETTINGS });
 
         const previous = database.executed.find(sql => sql.includes('FROM pair p'));
         const plan = database.rows(`EXPLAIN QUERY PLAN ${previous ?? ''}`).map(row => String(row['detail']));
@@ -230,10 +231,10 @@ describe('shop deals', () => {
         const database = createD1Stub(MIGRATIONS);
         const client = stubClient(database);
         const trades = market([['ELYTRA', 14]]);
-        const first = await runSnapshot({ client, trades, deviations: noDeviations(trades), now: NOW, model: 1, minShops: 2 });
+        const first = await runSnapshot({ client, trades, deviations: noDeviations(trades), now: NOW, model: 1, minShops: 2, settings: TEST_SETTINGS });
 
         const moved = market([['ELYTRA', 30]]);
-        await runSnapshot({ client, trades: moved, deviations: noDeviations(moved), now: NOW + 1000, model: 1, minShops: 2 });
+        await runSnapshot({ client, trades: moved, deviations: noDeviations(moved), now: NOW + 1000, model: 1, minShops: 2, settings: TEST_SETTINGS });
 
         const [row] = database.rows('SELECT ts, body FROM shop_deals');
         expect(row?.['ts']).toBe(first.ts);
@@ -244,7 +245,7 @@ describe('shop deals', () => {
     test('records no shop deals without the deviations (the database lacks their table)', async () => {
         const database = createD1Stub(MIGRATIONS);
 
-        await runSnapshot({ client: stubClient(database), trades: market([['ELYTRA', 14]]), now: NOW, model: 1, minShops: 2 });
+        await runSnapshot({ client: stubClient(database), trades: market([['ELYTRA', 14]]), now: NOW, model: 1, minShops: 2, settings: TEST_SETTINGS });
 
         expect(database.executed.filter(sql => sql.includes('shop_deals'))).toEqual([]);
     });

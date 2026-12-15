@@ -10,13 +10,12 @@
 
 import { html } from 'lit-html';
 
-import { NEARBY, PRICE_GRAPH, RESULTS_MAP } from '../constants.js';
+import { NEARBY, PRICE_GRAPH, RESULTS_MAP } from '../constants/thresholds.js';
 import { icon } from '../rendering/icons.js';
 import { extraIcon } from '../rendering/icons-extra.js';
 import { formatRadius } from '../search/nearby.js';
-import { describePriceChange, priceChangePillLabel } from '../search/price-change.js';
+import { describePriceChange, type PriceChange, priceChangePillLabel } from '../search/price-change.js';
 import { TRADE_FILTERS } from '../search/scope.js';
-import type { PriceChange } from '../types.js';
 import { anyOf, cell, type HelpGroup, type HelpTab, keys, menuEntry, muted, pill, rowButton, typed } from './help-samples.js';
 
 /** The results map button's icon, as in index.html */

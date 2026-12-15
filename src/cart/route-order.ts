@@ -8,7 +8,7 @@
  */
 
 import { getTradeKey } from '../trade-key.js';
-import type { CartItem } from '../types.js';
+import type { CartItem } from './cart-item.js';
 
 /**
  * Trade keys of the items with a place in the route order, in that order

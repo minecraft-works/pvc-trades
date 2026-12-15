@@ -10,7 +10,8 @@ import { showCartImport } from '../cart/cart-import-dialog.js';
 import { decodeShare } from '../cart/share-codec.js';
 import { mergeCarts, resolveShare } from '../cart/share-resolve.js';
 import { showToast } from '../rendering/toast.js';
-import { cartStore, navigationStore } from '../stores/index.js';
+import { cartStore } from '../stores/index.js';
+import { routeProgressStore } from '../stores/route-progress-store.js';
 import type { App } from './app.js';
 
 /** Show the cart dialog on its Cart tab, through its own buttons (no import of the cart setup, which loads this chunk) */
@@ -45,7 +46,7 @@ export async function openSharedLink(text: string, app: App): Promise<void> {
         cartCount: cartStore.uniqueCount,
         onReplace: () => {
             cartStore.replaceAll(resolved.items);
-            navigationStore.resetProgress();
+            routeProgressStore.resetProgress();
             showCart();
         },
         onAdd: () => {

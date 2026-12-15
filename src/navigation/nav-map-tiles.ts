@@ -12,8 +12,8 @@ import { calculateOverviewCoords, loadTileToMap, TILE_CONFIG } from '../map/tile
 import { type CenterTile, getTileLatLngBounds } from '../map/tile-pyramid.js';
 import type { TileRange } from '../map/tile-types.js';
 import { toViewCoords } from '../routing/route-optimizer.js';
+import type { RouteStop } from '../routing/route-stop.js';
 import { getTileCoords } from '../tile-coords.js';
-import type { RouteStop } from '../types.js';
 
 /** Blocks around the route's stops the first view covers */
 const ROUTE_MARGIN_BLOCKS = 256;

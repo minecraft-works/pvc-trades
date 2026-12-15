@@ -16,8 +16,10 @@
 
 import * as v from 'valibot';
 
+import { SYNC_LIMITS } from '../contracts/limits.js';
+import type { ServerMessage } from '../contracts/sync-messages.js';
+import { isDeletion, SYNC_COLLECTIONS, type SyncCollection, type SyncEntry } from '../contracts/sync-values.js';
 import { canonicalJson, type EntryMap } from './sync-entries.js';
-import { isDeletion, type ServerMessage, SYNC_COLLECTIONS, SYNC_LIMITS, type SyncCollection, type SyncEntry } from './sync-protocol.js';
 
 /** An `ops` message waiting for its acknowledgement */
 export interface PendingMessage {

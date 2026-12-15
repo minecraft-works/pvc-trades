@@ -28,7 +28,7 @@ and also to leave it out.
 
 Lenses are item categories (ADR-023). Admin shops are a seller, so they are
 the owner filter `{ owner: 'Server Admins' }` (`?owner=Server+Admins`), with no
-new lens. The owner name is `ADMIN_SHOP_OWNER` in `src/constants.ts`. The
+new lens. The owner name is `ADMIN_SHOP_OWNER` in `src/constants/game.ts`. The
 Worker keeps its own copy, because it can't import from `src`, and a comment
 there says the two must match.
 
@@ -113,5 +113,11 @@ shop.
 - Local development and the E2E tests add admin shops through fixtures
   (`tests/helpers/admin-shop-mocks.ts`, ADR-003). `public/admin-shops.json`
   is a gitignored local sample.
+- The shops Worker fetches them from the mapper at most once a week
+  (`workers/shops/admin-shops.ts`), keeps the copy in KV and in memory (a
+  failing mapper keeps the last good copy), and the mapper URL is its
+  `ADMIN_SHOPS_URL` secret.
+- Rank and count admin stock by `getRealStock()`, never by `displayStock`
+  (the placeholder would put them first).
 - Shops the mapper doesn't know can be reported from the game mod; the
   shops Worker merges them into these admin shops (ADR-048).

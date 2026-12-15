@@ -4,7 +4,7 @@
  */
 import type { Page } from '@playwright/test';
 
-import { STORAGE_KEYS } from '../../../src/constants';
+import { STORAGE_KEYS } from '../../../src/constants/storage-keys';
 
 /** An offer described as "32 Golden carrot for 1 Emerald block" */
 export interface Offer {
