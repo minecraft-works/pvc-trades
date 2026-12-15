@@ -14,7 +14,7 @@ its copies in CI, so a contract change is one change in both repositories.
 | Schemas (Valibot) | `src/contracts/`: `sync-messages`, `sync-values` (collections, their schemas and limits), `sync-devices`, `sync-tokens`, `limits` (`SYNC_LIMITS`, `RATE_LIMITS`, `MAP_ART_PACING`), `route` (arrival), `reported-shops`, `map-art-reports`, `map-art-piece-key`, `map-art-index`, `map-colors`, `shop-deals`, `primitives`. They import only Valibot and each other |
 | Prose and examples | `docs/sync-protocol.md` (+ `docs/sync-protocol/examples/`), `docs/shop-deals.md` (+ `docs/shop-deals/example.json`), `docs/map-art.md` (+ `docs/map-art/example-index.json`) |
 | Generated | `docs/contracts/`: a JSON Schema per contract, `constants.json`, `route-vectors.json`, `cart-order-vectors.json`, `static-route-vectors.json` (`npm run contracts:generate`) |
-| Mod copies | `src/test/resources/{sync-protocol/examples,shop-deals,map-art,contracts}/`, pinned by `contract.ref` |
+| Mod copies | `src/test/resources/{sync-protocol/examples,shop-deals,map-art,contracts}/`, pinned by `contract.ref`; `mod-contract.yml` opens their pull request |
 
 ## 1. Decide: compatible or breaking
 
@@ -64,12 +64,21 @@ its copies in CI, so a contract change is one change in both repositories.
 
 ## 3. Change the mod
 
-In the mod repository (its own `AGENTS.md` and `sync-protocol` skill have
-the details):
+When the change reaches `main`, `.github/workflows/mod-contract.yml` copies
+`docs/{sync-protocol/examples,shop-deals,map-art,contracts}/*.json` (the
+folders of the mod's `ContractDriftTest.FOLDERS`, less its `NOT_COPIED`) into
+the mod's `src/test/resources/`, sets `contract.ref` to the pushed commit and
+opens a pull request there from the branch `contract/sync`, or adds a commit
+to the open one (ADR-056). Its CI then fails where the mod needs porting.
+Without the `MOD_REPO_TOKEN` secret the workflow only leaves a notice: do
+steps 1 and 2 by hand.
 
-1. Set `contract.ref` to the web commit with the change.
+In the mod repository (its own `AGENTS.md` and `sync-protocol` skill have
+the details), on that pull request's branch:
+
+1. Set `contract.ref` to the web commit with the change (done by the workflow).
 2. Copy the web's `docs/{sync-protocol/examples,shop-deals,map-art,contracts}/*.json`
-   into `src/test/resources/` with the same layout.
+   into `src/test/resources/` with the same layout (done by the workflow).
 3. Add a new example to the mapping in `ContractSchemaTest` (`EXAMPLES`,
    `NEWER` for what a newer device sends, `VALUES`, `DOCUMENTS`); a schema
    the mod neither sends nor reads goes in its `UNUSED`. A web example the

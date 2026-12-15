@@ -42,7 +42,7 @@ the app reads `public/data.json` instead of `dataUrl` (`npm run fetch-data` down
 | `npm run lint:tests` | Test-presence ratchet: a non-UI src/workers module without a sibling `.test.ts` fails unless listed in `scripts/test-presence-baseline.json` (shrink only, ADR-053) |
 | `npm run lint:size:baseline` / `lint:deps:baseline` | Shrink a baseline after a fix (lowers or drops entries; never adds) |
 | `npm run check:fast` | Push gate (~8 s): typecheck, unit tests, oxlint, stylelint, htmlhint, file names, parse safety, file sizes, test presence |
-| `npm run check` | Full gate, in parallel: typecheck, all linters, knip, file names, lockfile, dependency rules (src, tools, workers, scripts, with a known-violations baseline), parse safety, file sizes, test presence, coverage |
+| `npm run check` | Full gate, in parallel: typecheck, all linters, knip, file names, lockfile (also: CI's Playwright image tag equals the installed `@playwright/test`), dependency rules (src, tools, workers, scripts, with a known-violations baseline), parse safety, file sizes, test presence, coverage |
 | `npm run contracts:generate` | Write `docs/contracts` (JSON Schemas, `constants.json`, route vectors) from `src/contracts` and the route code; commit the result (ADR-051) |
 | `npm run test:e2e` | Playwright-BDD scenarios + Playwright specs on the dev server; `E2E_PREVIEW=1` tests a `--mode e2e` build in `vite preview` (CI does) |
 | `npm run test:e2e:pwa` | Service worker tests against a preview build (`playwright.pwa.config.ts`) |
@@ -80,8 +80,9 @@ Workflow: `.github/skills/new-feature/SKILL.md`.
 - [ ] At least one scenario each for the happy path, an error, touch and keyboard.
 - [ ] A help entry for anything the user sees (column, symbol, row action, search syntax, shortcut).
 - [ ] An ADR when the pattern is new; architecture and glossary updated.
-- [ ] A contract change in both repositories: `npm run contracts:generate` here, the copies and
-      `contract.ref` in the mod (`.github/skills/contract-change/SKILL.md`).
+- [ ] A contract change in both repositories: `npm run contracts:generate` here; on `main` the
+      mod's copies and `contract.ref` come as a PR from `mod-contract.yml`, the port by hand
+      (`.github/skills/contract-change/SKILL.md`).
 - [ ] Ratchets never grow (size, test presence, dependency baselines; bundle budgets only with a
       reason in the commit).
 - [ ] `npm run check` green, plus the E2E tests of what changed.
@@ -132,7 +133,7 @@ src/
 └── telemetry/           Error buffer (initial), pure consent/batch/vitals-queue, lazy session/rum
 tools/chatlog/           Offline chat log parser (CLI)
 workers/                 Cloudflare Workers shops, players, history (D1 migrations), telemetry, sync (Durable Objects); each with wrangler.toml; workers/shared: HTTP helpers and route table (ADR-055)
-scripts/                 Node scripts: fetch-data, history snapshot job, pipeline/ (pipeline settings from public/), telemetry report, usage report (usage-report.ts, usage-report/), contract generation (generate-contract-schemas.ts, contracts/), map art rollback (unpublish-map-art.ts), ratchets (check-size-baseline, check-test-presence, test-convention.ts), run-oxlint, PWA Vite plugin, checks
+scripts/                 Node scripts: fetch-data, history snapshot job, pipeline/ (pipeline settings from public/), telemetry report, usage report (usage-report.ts, usage-report/), contract generation (generate-contract-schemas.ts, contracts/), the contract's copy to the game mod (copy-contract.ts, contracts/contract-copies.ts; ADR-056), map art rollback (unpublish-map-art.ts), ratchets (check-size-baseline, check-test-presence, test-convention.ts), run-oxlint, PWA Vite plugin, checks (check-playwright-image: CI's Playwright image tag)
 styles.css               Entry stylesheet: declares the cascade layers and imports styles/*.css into them
 features/                Gherkin scenarios; steps in features/steps/*.steps.ts, shared helpers in features/steps/helpers/
 tests/                   Playwright specs (*.spec.ts) and shared helpers (tests/helpers/)
@@ -327,7 +328,9 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   changes in an animation frame settles a frame late: poll layout.
 - `@wip` scenarios describe behaviour not built yet, each with a comment why; bddgen leaves them out
   like `@skip`.
-- Mutation testing (Stryker) runs weekly and on PRs touching pure modules (`stryker.config.mjs`).
+- Mutation testing (Stryker) runs weekly (full) and, incrementally, on PRs touching pure modules
+  (`stryker.config.mjs`; a new pure module that deserves it goes in its `mutate` list and the
+  workflow's `paths`, ADR-056).
 
 ## Debugging
 
@@ -348,6 +351,14 @@ the nav map state (`src/test-globals.d.ts`).
   `dist/`, and `deploy.yml` publishes that artifact to Pages without rebuilding.
   `deploy-workers.yml` deploys changed Workers (skipped without the Cloudflare secrets, see README).
   CodeQL and dependency review run on pull requests.
+- CI (ADR-056): the E2E shards and PWA tests run in Playwright's Docker image
+  (`mcr.microsoft.com/playwright:v<version>-noble`, as user 1001): no browser or apt install.
+  Its tag must equal the installed `@playwright/test`; Dependabot cannot move it, so a Playwright
+  update (its own Dependabot group) fails `lint:lockfile` with the tag to set in `ci.yml`.
+  Mutation testing is incremental: the weekly run is full (`--force`) and caches Stryker's
+  `reports/stryker-incremental.json`; a PR only tests mutants in changed code or covered by
+  changed tests. `mod-contract.yml` copies the contract to the game mod on `main` and opens or
+  updates one PR there (branch `contract/sync`; secret `MOD_REPO_TOKEN`, see README).
 - Conventional commits, enforced by commitlint. Types: `feat`, `fix`, `perf`, `refactor`, `test`,
   `docs`, `chore`, `ci`, `style`, `revert` (no `build`). Header up to 100 characters, body lines
   under 100; explain why, not what.
@@ -374,4 +385,5 @@ the nav map state (`src/test-globals.d.ts`).
     Valibot), 021 lean dependencies and lazy chunks, 022 agent feedback loop, 025 tiered tooling,
     026 PWA, 028 real-user monitoring, 033 cascade layers and Trusted Types, 040 Workers edge
     caching and logs, 045 device sync, 051 contracts as code, 052 ratchets, 053 test speed and
-    coverage convention, 054 usage monitoring, 055 shared Worker HTTP and the map art index
+    coverage convention, 054 usage monitoring, 055 shared Worker HTTP and the map art index,
+    056 faster CI (E2E container, incremental mutation testing) and the contract PR to the mod
