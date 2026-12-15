@@ -13,6 +13,13 @@ const shop = { shopOwner: 'Ann', location: '100.0, 64.0, 0.0', world: 'world', r
  */
 const shopWithout = (field: string): object => Object.fromEntries(Object.entries(shop).filter(([key]) => key !== field));
 
+/**
+ * Shop data whose one trade gets this result item
+ * @param resultItem - The item
+ * @returns Feed in data.json shape
+ */
+const withResultItem = (resultItem: object): unknown => ({ data: [{ ...shop, recipes: [{ ...recipe, resultItem }] }] });
+
 describe('ShopDataSchema', () => {
     test('accepts the feed, keeping fields it does not know and defaulting item names', () => {
         const parsed = v.safeParse(ShopDataSchema, { data: [{ ...shop, shopId: 7, recipes: [{ ...recipe, uses: 3 }] }] });
@@ -33,5 +40,10 @@ describe('ShopDataSchema', () => {
         expect(v.safeParse(ShopDataSchema, { data: [{ ...shop, recipes: 'none' }] }).success).toBe(false);
         expect(v.safeParse(ShopDataSchema, { data: [{ ...shop, recipes: [{ ...recipe, stock: '5' }] }] }).success).toBe(false);
         expect(v.safeParse(ShopDataSchema, { shops: [] }).success).toBe(false);
+    });
+
+    test('rejects items without a type or amount', () => {
+        expect(v.safeParse(ShopDataSchema, withResultItem({ name: 'Diamond', amount: 1 })).success).toBe(false);
+        expect(v.safeParse(ShopDataSchema, withResultItem({ type: 'DIAMOND' })).success).toBe(false);
     });
 });

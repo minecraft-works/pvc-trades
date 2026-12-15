@@ -7,8 +7,6 @@
  * @module types
  */
 
-import * as v from 'valibot';
-
 export interface Item {
     readonly type: string;
     readonly name: string;
@@ -22,13 +20,6 @@ export interface ShulkerItem {
     readonly name: string;
     readonly total: number;
 }
-
-/** Schema for validating Item from external data (the shop data feed, a saved cart) */
-export const ItemSchema = v.looseObject({
-    type: v.string(),
-    name: v.optional(v.string(), ''),
-    amount: v.number()
-});
 
 export interface Recipe {
     resultItem: Item;
