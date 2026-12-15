@@ -23,9 +23,9 @@ const CHESS = '754c159b5fdda4c0c54aaac33846db852cf544e1c9b35c6868172434556e42db'
 /** The example index's larger picture, of Sunset and Chess */
 const EXAMPLE_KEY = '3b4183f22a7d3ce5defcf354e0d1b2cf25cdc7a8589fce34a7bd4ea37ae3b3ea';
 
-/** Each test its own history Worker: the client keeps what it loaded per URL for the page's life */
+/** Each test its own history Worker: the client keeps what it loaded per URL for the page's life, also across test files */
 let workers = 0;
-const newWorker = (): string => `https://history-${String(++workers)}.test/`;
+const newWorker = (): string => `https://history-arrange-${String(++workers)}.test/`;
 
 /**
  * A request's URL
@@ -59,7 +59,7 @@ function stubFetch(status = 200): ReturnType<typeof vi.fn<typeof fetch>> {
  * @returns Each one's URL, method, token and body
  */
 function syncRequests(send: ReturnType<typeof vi.fn<typeof fetch>>): readonly unknown[] {
-    return send.mock.calls.filter(([input]) => urlOf(input).startsWith(SYNC)).map(([input, init]) => ({
+    return send.mock.calls.filter(([input]) => new URL(urlOf(input)).origin === SYNC).map(([input, init]) => ({
         url: urlOf(input),
         method: init?.method,
         headers: init?.headers,
