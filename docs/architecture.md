@@ -654,7 +654,8 @@ and the examples in `docs/sync-protocol/examples/`, `docs/shop-deals/` and
 `docs/map-art/` are checked against their schemas
 (`src/contracts/contract-examples.test.ts`).
 The game mod copies these files and checks its copies against the commit in
-its `contract.ref`.
+its `contract.ref`; when they change on `main`, `mod-contract.yml` opens the
+mod's pull request with the new copies (ADR-056).
 
 ## Progressive Web App
 

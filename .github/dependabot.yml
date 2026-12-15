@@ -16,6 +16,14 @@ updates:
       # Pinned to knip's oxc-parser version: `npm run lint:lockfile` says when to move it (ADR-025)
       - dependency-name: "@oxc-parser/binding-wasm32-wasi"
     groups:
+      # Playwright alone, and first (a dependency joins the first group it matches): the E2E jobs
+      # run in Playwright's Docker image of the same release, whose tag in ci.yml Dependabot cannot
+      # move. `npm run lint:lockfile` fails this PR with the tag to set: push that to it (ADR-056)
+      playwright:
+        patterns:
+          - "@playwright/test"
+          - "playwright"
+          - "playwright-core"
       # Group minor/patch updates to reduce PR noise
       dev-dependencies:
         dependency-type: "development"
