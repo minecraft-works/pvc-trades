@@ -144,8 +144,7 @@ function usesTrade(state: State, trade: Trade): boolean {
  */
 function undoesLastLeg(state: State, edge: ChainEdge): boolean {
     const last = state.leg;
-    return last !== undefined
-        && edge.lot.resultName.toLowerCase() === last.paid.name.toLowerCase()
+    return last?.paid.name.toLowerCase() === edge.lot.resultName.toLowerCase()
         && isSameShopOrOwner(last.trade, edge.trade);
 }
 
