@@ -162,21 +162,6 @@ export async function stepClockUntilPosition(page: Page, target: { x: number; z:
 }
 
 /**
- * With the page's clock paused, step it on in small slices until the app has
- * applied one more player poll (whatever its position)
- * @param page
- */
-export async function stepClockThroughPoll(page: Page): Promise<void> {
-    await page.evaluate(() => { Reflect.set(globalThis, '__positionBeforePoll', globalThis.__currentPlayerPosition); });
-    const applied = (): Promise<boolean> => page.evaluate(() => globalThis.__currentPlayerPosition !== Reflect.get(globalThis, '__positionBeforePoll'));
-    for (let elapsed = 0; elapsed < 2 * PLAYER_POLL_MS; elapsed += CLOCK_SLICE_MS) {
-        await page.clock.runFor(CLOCK_SLICE_MS);
-        if (await applied()) { return; }
-    }
-    throw new Error(`No player poll applied within ${2 * PLAYER_POLL_MS} ms of page time`);
-}
-
-/**
  * Start recording every player position the app applies from now on
  * (see {@link appliedPositionHistory})
  * @param page

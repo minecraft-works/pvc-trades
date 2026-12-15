@@ -5,7 +5,8 @@
  * about once a second; every handed-on position re-runs the search, so a
  * position is only passed on when it moved at least `minMoveBlocks` and at
  * most once per `updateMs` (the latest one follows when that time is up).
- * Joining, leaving and changing worlds are passed on at once; a player in
+ * Joining, leaving, changing worlds and the game mod starting or stopping to
+ * report the player are passed on at once; a player in
  * the End counts as having no position (ADR-043). Loaded on
  * demand with the player feed, never with the maps or Leaflet.
  *
@@ -62,7 +63,8 @@ export interface MyPositionTracker {
  * @returns "now", "later" (when the time is up) or "skip" (it barely moved)
  */
 export function decidePositionUpdate(previous: KnownPosition | undefined, next: KnownPosition, elapsedMs: number, throttle: PositionThrottle): 'now' | 'later' | 'skip' {
-    if (previous?.world !== next.world) { return 'now'; }
+    // A change of world, or of where the position comes from (the game mod or the map server), shows at once
+    if (previous?.world !== next.world || previous.inGame !== next.inGame) { return 'now'; }
     const moved = calculateRouteDistance(previous.x, previous.z, previous.world, next.x, next.z, next.world);
     if (moved < throttle.minMoveBlocks) { return 'skip'; }
     return elapsedMs >= throttle.updateMs ? 'now' : 'later';
@@ -79,7 +81,7 @@ export function findPlayerPosition(players: readonly Player[], name: string, at:
     const wanted = name.trim().toLowerCase();
     const player = wanted ? players.find(candidate => candidate.name.toLowerCase() === wanted) : undefined;
     if (!player) { return undefined; }
-    return { x: player.position.x, z: player.position.z, world: getPlayerWorld(player), at };
+    return { x: player.position.x, z: player.position.z, world: getPlayerWorld(player), at, ...(player.game && { inGame: true }) };
 }
 
 /**

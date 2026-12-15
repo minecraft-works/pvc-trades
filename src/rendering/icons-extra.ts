@@ -27,6 +27,14 @@ const EXTRA_ICON_PATHS = {
     chevronDown: 'M4 6l4 4 4-4',
     // A framed picture: the Map Art gallery's header button (index.html draws the same path)
     picture: 'M2.5 3h11v10h-11zM2.5 10.5l3.5-3.5 3 3 2-2 2.5 2.5M10.5 6h.01',
+    // How a player travels, as the game mod says it (navigation/nav-game-extras.ts, the help): walking and swimming are arrows
+    walk: 'M8 2l4.5 11L8 10.5 3.5 13z',
+    swim: 'M8 1.5l3.5 8L8 8 4.5 9.5zM2 12.5c1.5-1.3 2.5-1.3 4 0s2.5 1.3 4 0 2.5-1.3 4 0',
+    elytra: 'M8 3v6M8 3C5 3 2.5 6 2.5 10l2 3.5L8 9M8 3c3 0 5.5 3 5.5 7l-2 3.5L8 9',
+    boat: 'M1.5 9.5h13l-2.5 3.5h-8zM8 9.5V2.5l4 5.5H8',
+    minecart: 'M2 5h12l-1.5 5.5h-9zM4 12.5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M10 12.5a1 1 0 1 0 2 0a1 1 0 1 0-2 0',
+    horse: 'M5 14V9.5L2.5 8l1-2.5L7 3l1.5-1.5v2l3 2.5 1 8M7 6h.01',
+    ride: 'M2.5 7c2 0 3.5 1.5 5.5 1.5S11.5 7 13.5 7v2.5C11.5 11 10 12 8 12s-3.5-1-5.5-2.5zM8 12v2.5',
 } as const;
 
 /** Name of an icon in this file */

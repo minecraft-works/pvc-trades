@@ -62,7 +62,7 @@
     {
       "name": "lazy: maps and live navigation (maps-lazy)",
       "path": "dist/assets/maps-lazy-????????.js",
-      "limit": "18.8 kB"
+      "limit": "19.6 kB"
     },
     {
       "name": "lazy: Leaflet (leaflet-src)",
@@ -112,7 +112,7 @@
     {
       "name": "lazy: sync contracts (sync-devices)",
       "path": "dist/assets/sync-devices-????????.js",
-      "limit": "1.5 kB"
+      "limit": "1.65 kB"
     },
     {
       "name": "lazy: Valibot for the lazy chunks (valibot)",
@@ -132,7 +132,7 @@
     {
       "name": "lazy: help dialog (help-dialog)",
       "path": "dist/assets/help-dialog-????????.js",
-      "limit": "6.4 kB"
+      "limit": "6.6 kB"
     },
     {
       "name": "lazy: cart dialog parts (cart-lazy)",

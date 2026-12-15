@@ -30,7 +30,7 @@ vi.mock('../app/hidden-shops-setup.js', () => ({
     getHiddenShops: vi.fn(),
     loadHiddenShops: () => Promise.resolve({}),
 }));
-vi.mock('../map/player-presence.js', () => ({ clearReportedPositions: vi.fn(), reportPosition: vi.fn() }));
+vi.mock('../map/player-presence.js', () => ({ clearReportedPositions: vi.fn(), forgetPosition: vi.fn(), reportPosition: vi.fn() }));
 vi.mock('../rendering/toast.js', () => ({ showToast: mocks.showToast }));
 vi.mock('./sync-stores.js', () => ({
     createSyncStores: () => ({

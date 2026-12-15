@@ -6,12 +6,11 @@ Feature: Navigating with the position my game reports
   # The game mod reports its player through device sync (`presence`,
   # docs/sync-protocol.md, ADR-045). The map server lists players too, but
   # seconds late, without height detail and without players it hides. While
-  # the game reports, its position wins; 15 seconds after its last report the
-  # page falls back to the map server (map/player-presence.ts). Time runs on
+  # the game reports, its position wins; when the player leaves the server
+  # (the mod says so, or the server sees its connection close) the page falls
+  # back to the map server at once, and 15 seconds after the last report when
+  # the mod just goes silent (map/player-presence.ts). Time runs on
   # Playwright's clock, so "N seconds pass" takes no real time.
-  #
-  # Scenarios tagged @wip describe behaviour that does not exist yet; each
-  # says what is missing. npm run test:e2e leaves them out.
 
   Background:
     Given my player name is "TestPlayer"
@@ -51,6 +50,8 @@ Feature: Navigating with the position my game reports
     When I start navigation as "TestPlayer"
     Then a player marker should appear on the map at (100, 200)
 
+  # The mod's network is gone without a word: the server doesn't notice, so
+  # the page waits for the 15 seconds
   @game-position @source
   Scenario: When the game goes silent, the map server takes over
     Given I am navigating as "TestPlayer" with the game reporting me at (100, 200)
@@ -59,23 +60,27 @@ Feature: Navigating with the position my game reports
     And 15 seconds pass
     Then the player marker should move to (0, 0)
 
-  # @wip: the protocol has no message for leaving the server, and the server
-  # doesn't tell which device closed its socket, so the page can only wait
-  # for the 15 seconds above. Needs a `presence` "gone" message (both repos).
-  @game-position @source @wip
+  # The mod sends a `presence` that says the player is gone (docs/sync-protocol.md)
+  @game-position @source
   Scenario: When I leave the game, the map server takes over at once
     Given I am navigating as "TestPlayer" with the game reporting me at (100, 200)
     And the map server shows me in the overworld at (0, 0)
     When I leave the server in the game
     Then the player marker should move to (0, 0)
 
-  # @wip: neither the navigation nor the Dist column says where the position
-  # comes from yet (the player feed doesn't mark reported positions; Nearby
-  # says "(live)" for both). Needs a source on the feed's players, words in
-  # the navigation panel and in search/nearby-origin.ts, and their help.
-  @game-position @source @wip
+  # The sync server sees the mod's socket close and says the player is gone
+  @game-position @source
+  Scenario: When the game closes without saying goodbye, the map server takes over at once
+    Given I am navigating as "TestPlayer" with the game reporting me at (100, 200)
+    And the map server shows me in the overworld at (0, 0)
+    When the game closes without saying goodbye
+    Then the player marker should move to (0, 0)
+
+  # The Dist column measures from me while Nearby does (ADR-043)
+  @game-position @source
   Scenario: The navigation and the Dist column say whether my position comes from the game
-    Given the map server shows me in the overworld at (0, 0)
+    Given I open the app at "?near=me-250"
+    And the map server shows me in the overworld at (0, 0)
     And the game reports me in the overworld at (100, 200)
     When I start navigation as "TestPlayer"
     Then the navigation should say my position comes from the game
@@ -83,6 +88,7 @@ Feature: Navigating with the position my game reports
     When the game mod loses its connection
     And 15 seconds pass
     Then the navigation should say my position comes from the map server
+    And the Dist column measures from "TestPlayer (live)"
 
   @game-position @source
   Scenario: The game knows where I am when the map server hides me
@@ -137,14 +143,14 @@ Feature: Navigating with the position my game reports
     When the game mod marks the first stop collected
     Then the first shop should be marked as completed
 
-  # @wip: an unticked stop is the next stop again, and standing at it ticks
-  # it off after 5 seconds, on the website and in the mod. Keeping it open
-  # until the player leaves needs the same rule in both (ADR-050).
-  @game-position @arrival @wip
+  # ADR-050: a stop unticked (on any device) while the player stands at it is
+  # not ticked off again by standing there until they have left it once; the
+  # mod keeps the same rule
+  @game-position @arrival @keyboard
   Scenario: A shop I unticked stays open while I stand at it
     Given I am navigating as "TestPlayer" with the game reporting me at (100, 197)
     And the first shop is marked as completed
-    When I click the dot for the first shop
+    When I untick the first shop on the navigation map with the keyboard
     And the game reports me in the overworld at (100, 198)
     And 6 seconds pass
     Then the first shop should not be marked as completed
@@ -172,11 +178,9 @@ Feature: Navigating with the position my game reports
   # ============================================================================
   # How I travel
   # ============================================================================
-  # @wip: `presence` carries no way of travelling or speed yet; the marker is
-  # a dot with a view beam and the distance has no time. Needs protocol
-  # fields (both repos), marker icons and the time in the navigation panel.
+  # `presence` says how the player moves (`travel`) and how fast (`speed`)
 
-  @game-position @travel @wip
+  @game-position @travel
   Scenario Outline: The player marker shows how I travel
     Given I am navigating as "TestPlayer" with the game reporting me at (0, 0)
     When the game reports that I am <travelling>
@@ -191,10 +195,11 @@ Feature: Navigating with the position my game reports
       | riding a horse              | a horse              |
       | swimming                    | the swimming arrow   |
 
-  @game-position @travel @wip
+  # 600 blocks at 30 blocks a second
+  @game-position @travel
   Scenario: The time to the next stop follows how fast I travel
-    Given I am navigating as "TestPlayer" with the game reporting me at (0, 0)
-    And the next shop is at (600, 0)
+    Given I am navigating as "TestPlayer" with the game reporting me at (100, -400)
+    And the next shop is at (100, 200)
     When the game reports that I am flying with an elytra at 30 blocks a second
     Then the distance display should show "about 20 s"
 
@@ -214,16 +219,16 @@ Feature: Navigating with the position my game reports
     When the game reports that I look west
     Then it should show an arrow pointing west
 
-  # @wip: `presence` says which way the player looks (yaw), not which shop;
-  # needs a protocol field (both repos) and a highlight on the navigation map.
-  @game-position @look @wip
+  # `presence` says which shop place the player looks at (`look`); the
+  # tooltip stays open, so a touch screen sees it without hovering
+  @game-position @look
   Scenario: The shop I look at in the game is picked out on the map
     Given I am navigating as "TestPlayer" with the game reporting me at (100, 190)
     When the game reports that I look at the shop at (100, 64, 200)
     Then that shop should be highlighted on the navigation map
     And its tooltip should list that shop's trades
 
-  @game-position @look @wip
+  @game-position @look
   Scenario: Looking away clears the highlight
     Given I am navigating as "TestPlayer" with the game reporting me at (100, 190)
     And the game reports that I look at the shop at (100, 64, 200)

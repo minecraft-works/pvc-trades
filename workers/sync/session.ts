@@ -20,6 +20,8 @@ export interface SocketState {
     readonly deviceId?: string;
     /** When its last presence was passed on */
     readonly lastPresence?: number;
+    /** The player of its last position passed on, until it said they are gone: when the socket closes, the others learn they are */
+    readonly presencePlayer?: string;
 }
 
 /** WebSocket close codes the server uses */
@@ -116,16 +118,51 @@ function handleAuthenticated(context: SessionContext, message: Exclude<ClientMes
             const changes: ServerMessage[] = result.entries.length > 0 ? [{ type: 'changes', rev: result.rev, by: deviceId, entries: [...result.entries] }] : [];
             return { ...answer(state, { type: 'ack', id: message.id, rev: result.rev }), others: changes };
         }
-        case 'presence': {
-            if (state.lastPresence !== undefined && now - state.lastPresence < SYNC_LIMITS.PRESENCE_MIN_INTERVAL_MS) {
-                return answer(state);
-            }
-            const { player, x, y, z, world, yaw } = message;
-            const presence: ServerMessage = { deviceId, player, x, y, z, world, type: 'presence', at: now, ...(yaw !== undefined && { yaw }) };
-            return { reply: [], others: [presence], state: { ...state, lastPresence: now } };
-        }
+        case 'presence': { return presence(state, message, { deviceId, now }); }
         case 'ping': { return answer(state, { type: 'pong' }); }
     }
+}
+
+/**
+ * Pass a position, or that the player is gone, on to the other devices: at
+ * most one every PRESENCE_MIN_INTERVAL_MS, but a `gone` after a position always
+ * (it takes that position back, and comes once)
+ * @param state - The socket's state
+ * @param message - The `presence`
+ * @param from - The device, and the time
+ * @param from.deviceId - The device
+ * @param from.now - Current time (ms)
+ * @returns Result
+ */
+function presence(state: SocketState, message: Extract<ClientMessage, { type: 'presence' }>, from: { deviceId: string; now: number }): SessionResult {
+    const { deviceId, now } = from;
+    const throttled = state.lastPresence !== undefined && now - state.lastPresence < SYNC_LIMITS.PRESENCE_MIN_INTERVAL_MS;
+    if ('gone' in message) {
+        if (throttled && state.presencePlayer === undefined) { return answer(state); }
+        return { reply: [], others: [goneMessage(deviceId, message.player, now)], state: { deviceId, lastPresence: now } };
+    }
+    if (throttled) { return answer(state); }
+    const { player, x, y, z, world, yaw, travel, speed, look } = message;
+    const passed: ServerMessage = {
+        deviceId, player, x, y, z, world, type: 'presence', at: now,
+        ...(yaw !== undefined && { yaw }),
+        ...(travel !== undefined && { travel }),
+        // One decimal, as the protocol says
+        ...(speed !== undefined && { speed: Math.round(speed * 10) / 10 }),
+        ...(look !== undefined && { look }),
+    };
+    return { reply: [], others: [passed], state: { ...state, lastPresence: now, presencePlayer: player } };
+}
+
+/**
+ * What the other devices are told when a device's player is gone: it said so, or its socket closed
+ * @param deviceId - The device
+ * @param player - Its player
+ * @param now - Current time (ms)
+ * @returns A `gone` presence
+ */
+export function goneMessage(deviceId: string, player: string, now: number): ServerMessage {
+    return { deviceId, player, type: 'presence', gone: true, at: now };
 }
 
 /**

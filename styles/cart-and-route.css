@@ -342,6 +342,58 @@
     background: var(--color-nether);
 }
 
+/* How the player travels, when the game mod says it: a line icon in the dot,
+   a little larger; walking and swimming are arrows that turn the way the
+   player looks, as the beam does */
+.nav-player-marker[data-travel]:not([data-travel="unknown"]) .nav-player-dot {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    margin: -14px 0 0 -14px;
+    color: var(--color-bg);
+}
+
+.nav-player-dot .icon {
+    width: 16px;
+    height: 16px;
+    stroke-width: 2;
+}
+
+.nav-player-marker:is([data-travel="walk"], [data-travel="swim"]) .nav-player-dot .icon {
+    transform: rotate(var(--heading));
+}
+
+.nav-player-marker--no-heading .nav-player-dot .icon {
+    transform: none;
+}
+
+/* The shop the player looks at in the game: a ring around it, over the stops */
+.nav-look-marker {
+    background: transparent;
+    border: 3px solid var(--color-map-marker);
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-bg) 70%, transparent), 0 1px 6px rgb(0 0 0 / 60%);
+    pointer-events: none;
+}
+
+.nav-look-tooltip {
+    max-width: 260px;
+    white-space: normal;
+    font-size: 0.75rem;
+}
+
+.nav-look-trades {
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.nav-look-more,
+.nav-look-empty {
+    color: var(--color-text-muted);
+}
+
 /* Navigation Route Markers */
 .nav-route-marker {
     background: transparent;

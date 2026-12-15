@@ -203,6 +203,10 @@ function drawStops(map: L.Map, stops: readonly RouteStop[], options: DrawStopsOp
         }
         const marker = addStopMarker(map, [lat, lng], { stop, isCompleted, viewIsNether, displayIndex: isCompleted ? 0 : incompleteIndex });
         marker.on('click', () => { options.onClick(stop); });
+        // A stop's marker is focusable: Enter toggles it as a click does (Leaflet only opens popups on it)
+        marker.on('keypress', (event: L.LeafletKeyboardEvent) => {
+            if (event.originalEvent.key === 'Enter') { options.onClick(stop); }
+        });
         markers.push(marker);
     }
     return { routePoints, markers };

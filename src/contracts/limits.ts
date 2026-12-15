@@ -56,6 +56,17 @@ export const SYNC_LIMITS = {
 } as const;
 
 /**
+ * How a player moves, as `presence` says it (`travel`), first match: flying
+ * with an elytra, in a boat, in a minecart, on a horse-like mount, on any
+ * other mount (`ride`), swimming, else walking. A reader treats a value it
+ * doesn't know as no value, so a newer mod can add one
+ */
+export const PRESENCE_TRAVEL_MODES = ['walk', 'swim', 'elytra', 'boat', 'minecart', 'horse', 'ride'] as const;
+
+/** A way of travelling of {@link PRESENCE_TRAVEL_MODES} */
+export type PresenceTravel = (typeof PRESENCE_TRAVEL_MODES)[number];
+
+/**
  * The sync Worker's rate limits: requests per period, per IP address (and per
  * account for reports). They are the `[[ratelimits]]` of workers/sync/wrangler.toml,
  * which a unit test compares with these

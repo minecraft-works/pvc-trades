@@ -4,7 +4,7 @@ Feature: Shop Map Player Markers
   So that I can coordinate with nearby players
 
   # A row opens the results map on its shop (ADR-043): the players are faint
-  # beneath the shops, but still there and clickable
+  # dots over the shops, still there and clickable
 
   Background:
     Given the app is loaded with mock shop data
@@ -68,3 +68,11 @@ Feature: Shop Map Player Markers
     When I click the map's "1 trade" button
     Then the shop filter should show "FarOwner"
     And 1 trade should be displayed
+
+  # Players are drawn over the shop dots: one standing at a shop is pressed, not the shop
+  @shop-map @players @selection
+  Scenario: Clicking a player who stands at a shop selects the player, not the shop
+    Given there is a player "Alice" standing at another overworld shop
+    When I click on the distance cell of an overworld shop
+    And I click the player "Alice" on the map
+    Then the map should show the player "Alice"

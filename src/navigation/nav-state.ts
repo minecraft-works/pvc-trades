@@ -10,6 +10,7 @@ import type * as L from 'leaflet';
 
 import { WORLDS } from '../constants/game.js';
 import { removeMap } from '../map/leaflet.js';
+import type { GameReport } from '../map/player-schema.js';
 import type { RouteStop } from '../routing/route-stop.js';
 
 /** Shared mutable state passed to all navigation module factories */
@@ -32,6 +33,10 @@ export interface NavState {
     animationFrameId: number | undefined;
     /** Stops following the player feed; set while navigating */
     stopPlayerFeed: (() => void) | undefined;
+    /** What the game mod says about the player besides the position; undefined while the map server's position is shown */
+    game: GameReport | undefined;
+    /** The ring on the shop the player looks at in the game */
+    lookMarker: L.Marker | undefined;
 }
 
 /**
@@ -53,6 +58,8 @@ export function createNavState(): NavState {
         centerTileZ: 0,
         animationFrameId: undefined,
         stopPlayerFeed: undefined,
+        game: undefined,
+        lookMarker: undefined,
     };
 }
 
@@ -86,6 +93,8 @@ export function destroyNavMap(state: NavState): void {
     state.playerToNextLine = undefined;
     state.playerMarker?.remove();
     state.playerMarker = undefined;
+    state.lookMarker?.remove();
+    state.lookMarker = undefined;
     if (state.map) {
         try { removeMap(state.map); } catch { /* already removed */ }
     }

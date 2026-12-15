@@ -146,3 +146,25 @@ Then('the selected shop circle should be hidden', async ({ page }) => {
 Then('there should be no trades button on the map', async ({ page }) => {
     await expect(page.locator('#map-shop-info .map-shop-trades-btn')).toHaveCount(0);
 });
+
+Given('there is a player {string} standing at another overworld shop', async ({ page, multiPlayerMock }, name: string) => {
+    // Not the first overworld row's shop: the map opens on that one, selected, under its pin
+    const places = await page.locator(WORLD_ROW_SELECTORS.overworld).evaluateAll(rows => rows.map(row => ({
+        x: Number((row as HTMLElement).dataset['x']),
+        z: Number((row as HTMLElement).dataset['z']),
+    })));
+    const [first] = places;
+    const other = places.find(place => place.x !== first?.x || place.z !== first.z);
+    if (!other) { throw new Error('No second overworld shop'); }
+    multiPlayerMock.addPlayer(name, other.x, other.z, 'World');
+});
+
+When('I click the player {string} on the map', async ({ page }, name: string) => {
+    // A real click where the player's dot is drawn: whatever is on top there gets it
+    const marker = page.locator(`${SELECTOR_PLAYER_MARKER}[data-player="${name}"]`);
+    await expect(marker).toBeVisible();
+    await waitForAnimationFrames(page);
+    const box = await marker.boundingBox();
+    if (!box) { throw new Error(`${name} is not on the map`); }
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+});

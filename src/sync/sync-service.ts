@@ -13,12 +13,13 @@ import type { App } from '../app/app.js';
 import { getHiddenShops, loadHiddenShops } from '../app/hidden-shops-setup.js';
 import { STORAGE_KEYS } from '../constants/storage-keys.js';
 import { type DeviceCredentials, DeviceCredentialsSchema, type SyncDevice } from '../contracts/sync-devices.js';
+import { knownTravel, type ServerPresence } from '../contracts/sync-messages.js';
 import { normalizePairingCode, splitToken } from '../contracts/sync-tokens.js';
-import { clearReportedPositions, reportPosition } from '../map/player-presence.js';
+import { clearReportedPositions, forgetPosition, reportPosition } from '../map/player-presence.js';
 import { showToast } from '../rendering/toast.js';
 import { cartStore, favoritesStore, getConfig } from '../stores/index.js';
 import { claimPairingCode, createAccount, createPairingCode, deleteAccount, listDevices, removeDevice, SyncApiError } from './sync-api.js';
-import { createSyncClient, type SyncClient, type SyncClientOptions } from './sync-client.js';
+import { createSyncClient, type SyncClient } from './sync-client.js';
 import { createSyncConnection, type SyncConnection, type SyncConnectionStatus } from './sync-connection.js';
 import { parseSnapshot, SyncEngine } from './sync-engine.js';
 import { createSyncStores, type SyncStores, type UnresolvedCartEntry } from './sync-stores.js';
@@ -165,9 +166,13 @@ interface StartContext {
  * Show another device's position, as the game mod reports it
  * @param presence - The position
  */
-function showPresence(presence: Parameters<NonNullable<SyncClientOptions['onPresence']>>[0]): void {
-    const { player, x, y, z, world, yaw } = presence;
-    reportPosition({ player, x, y, z, world, yaw, at: Date.now() });
+function showPresence(presence: ServerPresence): void {
+    if ('gone' in presence) {
+        forgetPosition(presence.player);
+        return;
+    }
+    const { player, x, y, z, world, yaw, speed, look } = presence;
+    reportPosition({ player, x, y, z, world, yaw, speed, look, travel: knownTravel(presence.travel), at: Date.now() });
     if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') { globalThis.__reportedPositions = (globalThis.__reportedPositions ?? 0) + 1; }
 }
 

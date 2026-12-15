@@ -8,16 +8,23 @@ import { expect, type Page } from '@playwright/test';
 
 import { waitForTrades } from '../../tests/helpers/app';
 import { type MultiPlayerMock, setupMultiPlayerApiMock } from '../../tests/helpers/player-mocks';
-import type { GamePosition, SyncServerMock } from '../../tests/helpers/sync-server-mock';
+import { type GamePosition, routeOrder, type SyncServerMock } from '../../tests/helpers/sync-server-mock';
 import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
 import {
-    appliedPlayerPosition, appliedPositionHistory, playerLineStart, recordAppliedPositions, runPlayerPolls, startNavigation, TEST_PLAYER, waitForPlayerPosition,
+    appliedPlayerPosition, appliedPositionHistory, expectMarkerAt, playerLineStart, recordAppliedPositions, runPlayerPolls, startNavigation, TEST_PLAYER,
+    waitForPlayerPosition,
 } from './helpers/navigation';
 import { openWithSync, pairedGame, pairGameClient, turnOnSync } from './helpers/sync';
 
 /** How often the mod checks in while the player stands still (docs/sync-protocol.md) */
 const STANDING_STILL_REPORT_MS = 5000;
+
+/** A stop on the navigation map that is ticked off */
+const SELECTOR_COMPLETED_STOP_MARKER = '.nav-route-marker--completed';
+
+/** The ring on the shop the player looks at in the game */
+const SELECTOR_LOOK_MARKER = '.nav-look-marker';
 
 /** Minecraft yaw of a player looking west */
 const YAW_WEST = 90;
@@ -164,8 +171,82 @@ When('I stand still in the game for {int} seconds', async ({ page, syncServer },
     }
 });
 
-When('the game mod loses its connection', ({ syncServer }) => {
+When('the game mod loses its connection', () => {
+    // Its network is gone without a word: the server doesn't notice yet (no
+    // close reaches it), so nothing tells the page; the mod just stops reporting
+});
+
+When('the game closes without saying goodbye', ({ syncServer }) => {
+    // The socket closes and the server notices: it tells the page the player is gone
     pairedGame(syncServer).disconnect();
+});
+
+When('I leave the server in the game', async ({ syncServer }) => {
+    await pairedGame(syncServer).send({ type: 'presence', player: TEST_PLAYER, gone: true });
+});
+
+/** The game's `travel` of each way a scenario names */
+const TRAVEL_MODES: Readonly<Record<string, string>> = {
+    'walking': 'walk',
+    'flying with an elytra': 'elytra',
+    'in a boat': 'boat',
+    'in a minecart': 'minecart',
+    'riding a horse': 'horse',
+    'swimming': 'swim',
+};
+
+/**
+ * The game's `travel` for the words of a scenario
+ * @param words - E.g. "in a boat"
+ * @returns E.g. "boat"
+ */
+function travelOf(words: string): string {
+    const travel = TRAVEL_MODES[words];
+    if (!travel) { throw new Error(`No way of travelling called "${words}"`); }
+    return travel;
+}
+
+/**
+ * The position the game reported last, for a report that changes something else
+ * @param page - The browser
+ * @returns The last report
+ */
+function lastReport(page: Page): GamePosition {
+    const last = lastReported.get(page);
+    if (!last) { throw new Error('The game has not reported a position yet'); }
+    return last;
+}
+
+When(/^the game reports that I am (walking|flying with an elytra|in a boat|in a minecart|riding a horse|swimming)$/u, async ({ page, syncServer }, words: string) => {
+    await report(page, syncServer, { ...lastReport(page), travel: travelOf(words), speed: 5 });
+});
+
+When('the game reports that I am flying with an elytra at {int} blocks a second', async ({ page, syncServer }, speed: number) => {
+    await report(page, syncServer, { ...lastReport(page), speed, travel: 'elytra' });
+});
+
+When(String.raw`the game reports that I look at the shop at \({int}, {int}, {int})`, async ({ page, syncServer }, x: number, y: number, z: number) => {
+    await report(page, syncServer, { ...lastReport(page), look: { x, y, z, world: 'overworld' } });
+});
+
+When('the game reports that I look at no shop', async ({ page, syncServer }) => {
+    const { look: _look, ...rest } = lastReport(page);
+    await report(page, syncServer, rest);
+});
+
+Given('the first shop is marked as completed', async ({ page, syncServer }) => {
+    const game = pairedGame(syncServer);
+    const key = routeOrder(game)[0];
+    if (key === undefined) { throw new Error('The game mod has no route'); }
+    await game.send({ type: 'ops', id: 11, ops: [{ c: 'progress', k: key, v: true }] });
+    await expect(page.locator(SELECTOR_COMPLETED_STOP_MARKER)).toHaveCount(1);
+});
+
+When('I untick the first shop on the navigation map with the keyboard', async ({ page }) => {
+    // A stop's marker is a button: Enter toggles it, as a click does
+    await page.locator(SELECTOR_COMPLETED_STOP_MARKER).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator(SELECTOR_COMPLETED_STOP_MARKER)).toHaveCount(0);
 });
 
 // ============================================================================
@@ -200,7 +281,7 @@ Then('the player marker should pass through each of them in order', async ({ pag
 
 Then(String.raw`the map should show the player {string} at \({int}, {int})`, async ({ page }, name: string, x: number, z: number) => {
     // Selecting a player names them and shows where they are under the map
-    // The markers move every frame (never stable for a click) and may sit under a shop's: press and release on the player itself
+    // The markers move every frame (never stable for a click): press and release on the player itself
     const marker = page.locator(`#map-dialog [data-player="${name}"]:visible`).first();
     await marker.dispatchEvent('pointerdown');
     await marker.dispatchEvent('pointerup');
@@ -216,4 +297,47 @@ Then('the navigation map should zoom out', async ({ page }) => {
     const before = zoomBeforeReport.get(page);
     if (before === undefined) { throw new Error('No navigation map zoom before the report'); }
     await expect.poll(() => page.evaluate(() => globalThis.__navMap?.getZoom()), { message: 'navigation map zoom' }).toBeLessThan(before);
+});
+
+Then(/^the navigation should say my position comes from the (game|map server)$/u, async ({ page }, source: string) => {
+    await expect(page.locator('#nav-dialog-distance .nav-info-source')).toHaveText(`Position from the ${source}`);
+});
+
+/** The marker's way of travelling and its words, for each a scenario names */
+const MARKER_TRAVEL: Readonly<Record<string, { travel: string; label: string }>> = {
+    'the walking arrow': { travel: 'walk', label: 'Walking' },
+    'an elytra': { travel: 'elytra', label: 'Flying with an elytra' },
+    'a boat': { travel: 'boat', label: 'In a boat' },
+    'a minecart': { travel: 'minecart', label: 'In a minecart' },
+    'a horse': { travel: 'horse', label: 'On a horse' },
+    'the swimming arrow': { travel: 'swim', label: 'Swimming' },
+};
+
+Then(/^the player marker should show (the walking arrow|an elytra|a boat|a minecart|a horse|the swimming arrow)$/u, async ({ page }, how: string) => {
+    const expected = MARKER_TRAVEL[how];
+    if (!expected) { throw new Error(`No marker called "${how}"`); }
+    const dot = page.locator(`.nav-player-marker[data-travel="${expected.travel}"] .nav-player-dot`);
+    await expect(dot).toHaveAttribute('aria-label', expected.label);
+    await expect(dot.locator('svg.icon')).toBeVisible();
+});
+
+Then('that shop should be highlighted on the navigation map', async ({ page }) => {
+    await expect(page.locator(SELECTOR_LOOK_MARKER)).toHaveCount(1);
+    await expectMarkerAt(page, { markerClass: 'nav-look-marker', x: 100, z: 200 });
+});
+
+Then('its tooltip should list that shop\'s trades', async ({ page }) => {
+    // The trades of the Overworld Shop at (100, 64, 200), as the table lists them
+    const rows = page.locator('.trade-row[data-x="100"][data-y="64"][data-z="200"]:not([data-world*="nether" i])');
+    const names = await rows.locator('.result-name .name-text').allTextContents();
+    expect(names.length).toBeGreaterThan(0);
+    const tooltip = page.locator('.nav-look-tooltip');
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip).toContainText('Overworld Shop');
+    for (const name of new Set(names)) { await expect(tooltip).toContainText(name); }
+});
+
+Then('no shop should be highlighted on the navigation map', async ({ page }) => {
+    await expect(page.locator(SELECTOR_LOOK_MARKER)).toHaveCount(0);
+    await expect(page.locator('.nav-look-tooltip')).toHaveCount(0);
 });
