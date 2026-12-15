@@ -212,6 +212,7 @@ history stays hidden and telemetry reports are dropped while those Workers answe
    | `HISTORY_D1_TOKEN` | secret | API token with *D1: Edit* only, for the hourly snapshot job |
    | `HISTORY_DATABASE_ID` | variable | The id from step 1 |
    | `CF_ANALYTICS_TOKEN` | secret | API token with *Account Analytics: Read* only, for the daily usage report (also `npm run telemetry:report`) |
+   | `MOD_REPO_TOKEN` | secret | Fine-grained personal access token for `minecraft-works/pvc-trades-mod` only, with *Contents: Read and write* and *Pull requests: Read and write*: the *Contract to the mod* workflow opens the mod's contract pull request with it ([ADR-056](docs/adr/056-faster-ci-and-contract-pull-requests.md)); without it the workflow only leaves a notice |
 
    For `npm run telemetry:report`, set `CLOUDFLARE_ACCOUNT_ID` and `CF_ANALYTICS_TOKEN`
    (a token with *Account Analytics: Read*) in your shell; the Usage Report workflow
@@ -317,6 +318,7 @@ history stays hidden and telemetry reports are dropped while those Workers answe
 - [ADR-053: Test Speed and the Coverage Convention](docs/adr/053-test-speed-and-coverage-convention.md)
 - [ADR-054: Usage Monitoring against the Free Plan](docs/adr/054-usage-monitoring.md)
 - [ADR-055: Shared Worker HTTP Plumbing, and the Map Art Index Built on Write](docs/adr/055-shared-worker-http-and-map-art-index.md)
+- [ADR-056: Faster CI and the Contract's Pull Request to the Mod](docs/adr/056-faster-ci-and-contract-pull-requests.md)
 
 ## Troubleshooting
 
