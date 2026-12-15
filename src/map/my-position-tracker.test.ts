@@ -28,6 +28,11 @@ describe('decidePositionUpdate', () => {
         expect(decidePositionUpdate(at(0, 0), at(20, 0), 5000, THROTTLE)).toBe('now');
     });
 
+    test('the game mod starting or stopping to report the player goes at once, even without a move', () => {
+        expect(decidePositionUpdate(at(0, 0), { ...at(0, 0), inGame: true }, 0, THROTTLE)).toBe('now');
+        expect(decidePositionUpdate({ ...at(0, 0), inGame: true }, at(1, 0), 0, THROTTLE)).toBe('now');
+    });
+
     test('Nether moves count in overworld blocks', () => {
         expect(decidePositionUpdate(at(0, 0, 'the_nether'), at(3, 0, 'the_nether'), 5000, THROTTLE)).toBe('now');
     });
@@ -38,6 +43,7 @@ describe('findPlayerPosition', () => {
         expect(findPlayerPosition([player('Alex', 1, 2), player('Steve', 30, 40, 'World_nether')], ' steve ', 7))
             .toEqual({ x: 30, z: 40, world: 'the_nether', at: 7 });
         expect(findPlayerPosition([player('Alex', 1, 2)], 'Steve', 7)).toBeUndefined();
+        expect(findPlayerPosition([{ ...player('Steve', 1, 2), game: {} }], 'Steve', 7)).toEqual({ x: 1, z: 2, world: 'overworld', at: 7, inGame: true });
         expect(findPlayerPosition([player('Alex', 1, 2)], '', 7)).toBeUndefined();
     });
 });

@@ -38,6 +38,11 @@ When(String.raw`player goes through a portal to the nether at \({int}, {int}) on
     await stepClockUntilPosition(page, { x, z });
 });
 
+When('I untick that shop on the navigation map', async ({ page }) => {
+    await page.locator(SELECTOR_COMPLETED_MARKER).click();
+    await expect(page.locator(SELECTOR_COMPLETED_MARKER)).toHaveCount(0);
+});
+
 When('the map server stops sending positions', async ({ page }) => {
     // Registered last, so it wins over the player mock
     await page.route(PLAYERS_ROUTE_PATTERN, route => route.abort());

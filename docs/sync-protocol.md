@@ -224,25 +224,29 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   map server 15 s after the last one. Faster messages are dropped.
   - `travel` (optional): how the player moves, the first that applies:
     `elytra` (fall flying), `boat` (any boat or raft), `minecart`, `horse`
-    (a horse-like mount: horse, donkey, mule, skeleton or zombie horse, a
-    camel where it is one), `ride` (any other mount), `swim` (swimming or in
+    (a horse-like mount: horse, donkey, mule, skeleton or zombie horse, and a
+    camel), `ride` (any other mount), `swim` (swimming or in
     water), else `walk`; the list is `PRESENCE_TRAVEL_MODES` in
     [`constants.json`](contracts/constants.json). A reader that gets a value
     it doesn't know treats it as absent (the web shows its dot).
-  - `speed` (optional): horizontal blocks a second averaged over about the
-    last second, 0–200, one decimal. It never triggers a send by itself but
+  - `speed` (optional): horizontal blocks a second in the player's own world
+    (in the Nether, Nether blocks), averaged over about the last second,
+    0–200, one decimal. The web counts a Nether speed ×8 against its
+    overworld distances (ADR-008). It never triggers a send by itself but
     rides along on every one; a change of `travel` or `look` is due at once
     (still at most every 250 ms).
   - `look` (optional): `{ x, y, z, world }`, the shop place the player looks
     at in the game, as the shop deals and the shop feed give it; absent: no
-    shop. The web highlights that shop on its navigation map.
-  - **Leaving the trade server** (or closing the game): send one
+    shop (the mod sends it only while its shop deals are on). The web
+    highlights that shop on its navigation map.
+  - **Leaving the trade server**: send one
     `{ "type": "presence", "player", "gone": true }` while `watchers > 0`,
     before closing the socket for that reason; the web falls back to the map
     server at once. When the socket of a device that sent a position closes
-    without one, the server tells the other devices itself (a `gone` with
-    the last position's player). A page older than `gone` can't read it (no
-    coordinates) and ignores it, as it ignores any message it can't read.
+    without one (the game closed, the network went), the server tells the
+    other devices itself (a `gone` with the last position's player). A page
+    older than `gone` can't read it (no coordinates) and ignores it, as it
+    ignores any message it can't read.
 - **Report a server shop** the website doesn't list ([ADR-048](adr/048-reported-shops.md)):
   only when the player asks (a button on its trade window), and only when no
   shop of the shop deals is within a block of the shopkeeper. Send `POST /shops`

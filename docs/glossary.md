@@ -314,7 +314,7 @@ Eight characters (`ABCD-EFGH`) a synced device shows so another one can join: ty
 The PVC Trades client mod (Fabric, its own repository): a synced device that shows the route in the game, ticks off stops on arrival and reports the player's position (presence). It builds against `docs/sync-protocol.md`.
 
 ### Presence
-The position the game mod reports, up to four times a second while moving and every 5 s while standing still, while a web page is open. Relayed to the other devices, never stored; the page uses it over the map server's position for live navigation and Nearby, for 15 s after the last one.
+The position the game mod reports, up to four times a second while moving and every 5 s while standing still, while a web page is open, with how the player travels, their speed and the shop they look at. Relayed to the other devices, never stored; the page uses it over the map server's position for live navigation and Nearby, for 15 s after the last one or until a `gone` presence says the player left the server.
 
 ### Baseline (sync)
 What a store held when it last matched the sync account. Only the difference from it is sent, so a device never deletes what it can't show, such as a synced cart trade it can't find.

@@ -60,6 +60,13 @@ describe('labels', () => {
         expect(describeNearby({ radius: 250, origin: 'spawn' }, SPAWN_ORIGIN, 'Steve').label).toBe('250 of spawn');
     });
 
+    test('the Dist column says whether the game or the map server gives the player\'s position', () => {
+        const inGame = resolveDistanceOrigin(NEAR_ME, me({ live: { ...LIVE, inGame: true } }));
+        expect(inGame).toEqual({ x: 800, z: 400, world: 'overworld', kind: 'live', inGame: true });
+        expect(describeDistanceColumn(inGame, 'Steve')).toContain('from Steve (in game)');
+        expect(describeDistanceColumn(resolveDistanceOrigin(NEAR_ME, me({})), 'Steve')).toContain('from Steve (live)');
+    });
+
     test('the Dist column names its origin', () => {
         expect(describeDistanceColumn(SPAWN_ORIGIN, '')).toBe('Overworld distance from spawn (0, 0) (Nether shops: their coordinates ×8; End shops: from the End\'s 0, 0)');
         expect(describeDistanceColumn(resolveDistanceOrigin(NEAR_ME, me({ status: 'locating', live: undefined })), 'Steve')).toContain('where Steve was last seen, while looking for them');

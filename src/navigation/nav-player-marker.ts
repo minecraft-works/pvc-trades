@@ -1,6 +1,7 @@
 /**
  * The navigating player's marker on the navigation map (a dot at their
- * position and a beam the way they look), the frame loop that moves it
+ * position, with how they travel when the game mod says it: nav-game-extras.ts,
+ * and a beam the way they look), the frame loop that moves it
  * smoothly, and keeping the map centred on the player.
  *
  * @module navigation/nav-player-marker

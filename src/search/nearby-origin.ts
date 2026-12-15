@@ -25,7 +25,7 @@ export function resolveDistanceOrigin(filter: NearbyFilter | undefined, me: MyPo
     // An End position is never an origin: no portal maps it to overworld coordinates
     const live = me.live && !isEndWorld(me.live.world) ? me.live : undefined;
     const last = me.last && !isEndWorld(me.last.world) ? me.last : undefined;
-    if (me.status === 'online' && live) { return { x: live.x, z: live.z, world: live.world, kind: 'live' }; }
+    if (me.status === 'online' && live) { return { x: live.x, z: live.z, world: live.world, kind: 'live', ...(live.inGame === true && { inGame: true }) }; }
     const fallback = fallbackOf(me);
     if (last) { return { x: last.x, z: last.z, world: last.world, kind: 'last', fallback }; }
     return { ...SPAWN_ORIGIN, fallback };
@@ -45,7 +45,7 @@ function fallbackOf(me: MyPosition): OriginFallback {
  * The words for the origin, as the pill and the Dist header use them
  * @param origin - Resolved origin
  * @param name - The player's name, if any
- * @returns E.g. "Steve (live)"
+ * @returns E.g. "Steve (live)" (the map server), "Steve (in game)" (the game mod)
  */
 function describeOrigin(origin: Readonly<DistanceOrigin>, name: string): string {
     if (origin.fallback === 'no-name') { return 'spawn (0, 0): enter your player name to measure from you'; }
@@ -58,7 +58,8 @@ function describeOrigin(origin: Readonly<DistanceOrigin>, name: string): string 
     if (origin.fallback === 'locating') {
         return origin.kind === 'last' ? `where ${name} was last seen, while looking for them` : `spawn (0, 0), while looking for ${name}`;
     }
-    return origin.kind === 'spawn' ? 'spawn (0, 0)' : `${name} (live)`;
+    if (origin.kind === 'spawn') { return 'spawn (0, 0)'; }
+    return origin.inGame ? `${name} (in game)` : `${name} (live)`;
 }
 
 /**

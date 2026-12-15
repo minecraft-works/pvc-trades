@@ -150,6 +150,7 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
         playerPositionService,
         routeProgress: routeProgressStore,
         renderCartDialog: () => app.cart.renderCartDialog(),
+        getTrades: () => app.dataLoader.getAllTrades(),
     });
 
     const liveNav = createLiveNavigationHandler(navState, {
