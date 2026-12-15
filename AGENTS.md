@@ -58,7 +58,9 @@ the app reads `public/data.json` instead of `dataUrl` (`npm run fetch-data` down
   PowerShell 5.1's `curl.exe -H "If-None-Match: $etag"` drops the tag's quotes: escape them as `\"`,
   check with `curl -v` (ADR-040). Where Smart App Control blocks `tsgolint.exe` or oxc-parser's
   native binding, `run-oxlint.ts` and `run-knip.ts` say so and fall back (ADR-025; the wasm binding
-  must equal oxc-parser exactly: `lint:lockfile` prints the `npm install -D -E` to run).
+  must equal oxc-parser exactly: `lint:lockfile` prints the `npm install -D -E` to run). Where it
+  blocks oxc-resolver's, `run-knip.ts` fetches its WebAssembly build once per version into
+  `node_modules/.cache` and preloads `knip-wasi-resolver.ts` into knip to give it usable paths.
 - Typed lint reports unresolved types after a merge or branch switch: delete
   `node_modules/.cache/eslint`.
 
