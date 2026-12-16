@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import * as v from 'valibot';
 import { describe, expect, test } from 'vitest';
 
+import { CollectablesReportSchema } from './collectables.js';
 import { MapArtIndexSchema } from './map-art-index.js';
 import { MapArtBundlesSchema, MapArtPieceSchema, MapArtReportSchema, MapArtSeenSchema } from './map-art-reports.js';
 import { ReportedShopSchema } from './reported-shops.js';
@@ -36,6 +37,7 @@ const SCHEMAS: Readonly<Record<string, v.GenericSchema>> = {
     'http-map-art-piece': MapArtPieceSchema,
     'http-map-art-seen': MapArtSeenSchema,
     'http-map-art': MapArtReportSchema,
+    'http-collectables': CollectablesReportSchema,
 };
 
 /** Messages from a newer device or server, which the protocol says how to answer (docs/sync-protocol.md "Compatibility") */

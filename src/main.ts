@@ -89,6 +89,8 @@ function prefetchAfterLoad(app: App): void {
     app.favoritesUI.loadDialog().catch(() => { /* retried when the watchlist opens */ });
     loadTradeContextMenu().catch(() => { /* retried when the menu opens */ });
     loadHeaderMenu().catch(() => { /* retried when the menu opens */ });
+    // The Collectables button and #collectables: a small chunk that loads the page itself on demand
+    import('./collectables/collectables-page-loader.js').then((loader) => { loader.startCollectables(app); }).catch(() => { /* the button stays disabled */ });
     setupPwa();
     startSync(app);
 }

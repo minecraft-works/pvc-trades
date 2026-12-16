@@ -17,14 +17,16 @@ comes from Cloudflare Workers (`workers/`) and the map server:
 |------|--------|--------|
 | Shop trades | `workers/shops` (`pvc-shops`): proxies `…/shops/data.json` with CORS, ETag/304, and appends the admin shops from the mapper (ADR-024) and the ones reported from the game mod (ADR-048); edge-cached up to 15 s (`s-maxage`, ADR-040) | `dataUrl`, `dataRefreshMs` |
 | Live players | `workers/players` (`pvc-players`): `…/maps/tiles/players.json`; `GET /stream` pushes changes as SSE (ADR-027); JSON list edge-cached 1 s, stream never (ADR-040) | `VITE_PLAYERS_URL` (default in `src/map/players.ts`), `squaremap.playerRefreshMs` |
-| Price history, new trades, shop deals for the game mod, map art pictures | `workers/history` (`pvc-history`): read-only D1 API, written hourly by `scripts/history-snapshot.ts` (ADR-029, ADR-034, ADR-046: `docs/shop-deals.md`); map art written by the sync Worker (ADR-049: `docs/map-art.md`), its colour signatures by the snapshot job | `historyUrl` (optional: unset hides it) |
+| Price history, new trades, shop deals for the game mod, map art pictures, collectables the mod saw | `workers/history` (`pvc-history`): read-only D1 API, written hourly by `scripts/history-snapshot.ts` (ADR-029, ADR-034, ADR-046: `docs/shop-deals.md`); map art and collectables written by the sync Worker (ADR-049: `docs/map-art.md`; ADR-057), map art's colour signatures by the snapshot job | `historyUrl` (optional: unset hides it) |
 | Telemetry | `workers/telemetry` (`pvc-telemetry`): `POST /collect` into Analytics Engine (ADR-028) | `telemetryUrl` (optional: unset sends nothing) |
 | Device sync | `workers/sync` (`pvc-sync`): a SQLite Durable Object per account, WebSocket per device, pairing codes (ADR-045, protocol in `docs/sync-protocol.md`) | `syncUrl` (optional: unset hides Sync) |
 | Map tiles | Loaded by the browser straight from the map server as `<img>` | `squaremap.baseUrl` |
 
 Static data sits next to the config in `public/` (`core_currencies.json`, `block_conversions.json`,
-`trade_conversions.json`); `analysis.*` tunes the valuation. Each file is validated with its schema
-(`app-config.ts`, `valuation/block-conversions.ts`, `data-loader/mapping-rules.ts`). On `localhost`
+`trade_conversions.json`, and `item-textures.json`: where the Collectables page finds each item
+texture in Mojang's client jar, ADR-057); `analysis.*` tunes the valuation. Each file is validated with its schema
+(`app-config.ts`, `valuation/block-conversions.ts`, `data-loader/mapping-rules.ts`,
+`collectables/texture-index.ts`). On `localhost`
 the app reads `public/data.json` instead of `dataUrl` (`npm run fetch-data` downloads it).
 
 ## Commands
@@ -51,6 +53,7 @@ the app reads `public/data.json` instead of `dataUrl` (`npm run fetch-data` down
 | `npm run telemetry:report [days]` | Vitals and errors from Analytics Engine (`CLOUDFLARE_ACCOUNT_ID`, `CF_ANALYTICS_TOKEN`) |
 | `npm run usage:report [-- YYYY-MM-DD]` | Cloudflare Free plan usage of one UTC day (default yesterday) against the limits (`CLOUDFLARE_ACCOUNT_ID`, `CF_ANALYTICS_TOKEN` with Account Analytics: Read); run daily by `usage-report.yml`, which opens the `usage` issue above 60 % (ADR-054) |
 | `npx tsx tools/chatlog/run-parser.ts [file]` | Offline chat log parser |
+| `npx tsx scripts/generate-item-textures.ts [version]` | Write `public/item-textures.json` from Mojang's client jar (downloaded once into `node_modules/.cache`); run it when the server moves to another Minecraft version (ADR-057) |
 
 - Worktrees side by side: `PORT=5199 npm run test:e2e` starts its own server (Playwright otherwise
   reuses whatever runs on 5173, maybe another checkout; preview mode never reuses one).
@@ -96,7 +99,7 @@ src/
 ├── main.ts              Composition root: creates the handlers in order, calls the app/ setup
 ├── app/                 Feature wiring sharing one App object (app.ts): *-setup.ts, lazy loaders, load-once.ts; the parts of createQuickSearch (search-field-menus, scope-reactions, scope-pill-row, item-search, search-suggestions, field-menu-host)
 ├── app-config.ts        Config schema, type and defaults (config.json)
-├── contracts/           Pure contracts shared with the Workers, the scripts and the game mod (ADR-051): sync-messages, sync-values, sync-devices, sync-tokens, limits (SYNC_LIMITS, RATE_LIMITS, MAP_ART_PACING), route (arrival), reported-shops, map-art-reports, map-art-piece-key, map-art-index (the index schema), map-colors (the game's palette, picture checks, inflate), shop-deals, primitives; they import only valibot and each other; docs/contracts is generated from them
+├── contracts/           Pure contracts shared with the Workers, the scripts and the game mod (ADR-051): sync-messages, sync-values, sync-devices, sync-tokens, limits (SYNC_LIMITS, RATE_LIMITS, MAP_ART_PACING), route (arrival), reported-shops, collectables (SERVER_ITEM_RULES, POST and GET /collectables), map-art-reports, map-art-piece-key, map-art-index (the index schema), map-colors (the game's palette, picture checks, inflate), shop-deals, primitives; they import only valibot and each other; docs/contracts is generated from them
 ├── constants/           Pure constants the initial code uses, by concern: storage-keys, selectors (CSS classes, selectors, dialog IDs), game (worlds, admin owner, chat limit), thresholds, history-snapshot, pwa
 ├── types.ts             Shared shop and trade primitives (Item, Trade, Recipe, Shop, ItemSchema); a domain's own types and schemas live with their owner
 ├── library.ts           Pure: trade processing (mapping rules, shulker contents, location)
@@ -129,13 +132,14 @@ src/
 ├── history/             Price history: client (and its cache lifetime), pure trend (price-trend.ts, with HISTORY) and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)
 ├── map-art/             Map art pictures from the game (ADR-049; docs/architecture.md "Map art pictures"): pure map-art-index (lookup, the page's pictures with their places and sales; its schema and the palette are in contracts/), map-art-signature, -similarity, -seriation and -grouping (Sort by Similar), map-art-arrange-model and map-art-page-state; map-art-marks (initial: the rows' icon state and opener); lazy client, rows (open the page through an opener they are given: map-art-page-loader.ts), view (trade details), page (wiring, its frame in map-art-page-view.ts), cards, viewer, group-edit (Arrange mode), arrange (dialog, its templates in map-art-arrange-view.ts, mode and api)
 ├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, arrival (nav-arrival: the 5 s dwell, unticked stops held, ADR-050), shop tooltip; lazy nav-game-extras (the game mod's travel icon and looked-at shop)
+├── collectables/        The Collectables page at #collectables (ADR-057): pure collectable-items (the server's own items in the trades, the mapping rules undone, merged with what the game mods saw), collectables-page-state, minecraft-text (§ codes), texture-index (public/item-textures.json: an item's textures in Mojang's jar), jar-entry (zip offsets, shared with the generator script); lazy page-loader (header button, address), page, page-view, item-icon-view (flat layers, CSS cubes, glint), texture-loader (Range requests, mirror fallback, Cache Storage)
 ├── map/                 leaflet.ts, shop map dialog (+session, tiles, markers, players, info) and results map (result-shops, results-map), tile pyramid, player feed (ADR-027) with the game mod's reported positions (player-presence.ts), my-position tracker (lazy, ADR-043); pure map-math (projection, zoom: map code only) and worlds (world names, also needed by the page)
 ├── sync/                Device sync (ADR-045), lazy: pure sync-entries, sync-engine, sync-client; sync-connection (WebSocket), sync-api, sync-stores (store adapters), sync-service, sync-dialog
 ├── pwa/                 Service worker (own tsconfig), pure sw-routes/sw-cache, lazy register.ts (ADR-026)
 └── telemetry/           Error buffer (initial), pure consent/batch/vitals-queue, lazy session/rum
 tools/chatlog/           Offline chat log parser (CLI)
 workers/                 Cloudflare Workers shops, players, history (D1 migrations), telemetry, sync (Durable Objects); each with wrangler.toml; workers/shared: HTTP helpers and route table (ADR-055)
-scripts/                 Node scripts: fetch-data, history snapshot job, pipeline/ (pipeline settings from public/), telemetry report, usage report (usage-report.ts, usage-report/), contract generation (generate-contract-schemas.ts, contracts/), the contract's copy to the game mod (copy-contract.ts, contracts/contract-copies.ts; ADR-056), map art rollback (unpublish-map-art.ts), ratchets (check-size-baseline, check-test-presence, test-convention.ts), run-oxlint, PWA Vite plugin, checks (check-playwright-image: CI's Playwright image tag)
+scripts/                 Node scripts: fetch-data, history snapshot job, pipeline/ (pipeline settings from public/), item textures (generate-item-textures.ts, item-textures/: the jar's item models, ADR-057), telemetry report, usage report (usage-report.ts, usage-report/), contract generation (generate-contract-schemas.ts, contracts/), the contract's copy to the game mod (copy-contract.ts, contracts/contract-copies.ts; ADR-056), map art rollback (unpublish-map-art.ts), ratchets (check-size-baseline, check-test-presence, test-convention.ts), run-oxlint, PWA Vite plugin, checks (check-playwright-image: CI's Playwright image tag)
 styles.css               Entry stylesheet: declares the cascade layers and imports styles/*.css into them
 features/                Gherkin scenarios; steps in features/steps/*.steps.ts, shared helpers in features/steps/helpers/
 tests/                   Playwright specs (*.spec.ts) and shared helpers (tests/helpers/)
@@ -286,6 +290,12 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   `MapColor` palette) grows with a Minecraft version that adds map colours. A table or column the
   stored index lists needs its triggers. The mod reads `docs/map-art.md` and its example index: keep
   them in step.
+- **Item textures** (ADR-057): the Collectables page reads each game texture out of Mojang's client
+  jar with a `Range` request (a few hundred bytes, inflated in the browser), falls back to
+  mcasset.cloud file by file when the jar's answer isn't a 206 (never read a whole jar). Every item
+  is drawn as the plain game draws it: no resource pack. The repository holds no texture. A new Minecraft version regenerates the index
+  (`scripts/generate-item-textures.ts`); its hosts must stay in `connect-src` (`csp.test.ts`), and
+  tests reach none of them (`tests/helpers/item-texture-mocks.ts`, blocked by the default mocks).
 - **Bundle budget** (ADR-021): initial JS ~39.75 kB brotli; `size-limit` fails CI above 40.2 kB (it
   varies ~50 bytes per build), 2.7 kB for `sw.js` (~2.55 kB), and a named budget ~5 % over every
   lazy chunk or worker over ~2 kB (a `path` glob with the 8-character hash matching one file). A new
@@ -380,7 +390,7 @@ the nav map state (`src/test-globals.d.ts`).
     047 trade chains, 048 reported shops, 049 map art (§14 Similar order, §15 groups by hand)
   - Search and UI: 007 virtual scrolling, 023 lenses and scopes, 031 share links, 036 dialog shell,
     041 bulk planner and cheaper cart, 042 exclusions and hidden shops, 043 Nearby and the results
-    map
+    map, 057 the Collectables page and item textures read from the game's jar
   - Maps and navigation: 004 route optimisation, 008 nether coordinates, 009/010 map server tiles
     and requests, 011 player interpolation, 027 player stream, 050 route modes (shared with the mod)
   - Platform: 002 BDD tests, 003 animations off in tests, 005 stores, 006 zod (superseded by 039

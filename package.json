@@ -117,7 +117,12 @@
     {
       "name": "lazy: Valibot for the lazy chunks (valibot)",
       "path": "dist/assets/valibot-????????.js",
-      "limit": "2.5 kB"
+      "limit": "2.7 kB"
+    },
+    {
+      "name": "lazy: collectables page (collectables-page)",
+      "path": "dist/assets/collectables-page-????????.js",
+      "limit": "7.5 kB"
     },
     {
       "name": "lazy: bulk planner dialog (bulk-trade-dialog)",

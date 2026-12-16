@@ -590,6 +590,43 @@ and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
   `#map-art-arrange-dialog`), fix a larger picture's layout, or remove it,
   through the sync Worker (`POST /map-art/piece`, `DELETE /map-art/piece/<key>`).
 
+## Collectables and item textures
+
+ADR-057. The header's Collectables button (turned on after the first data
+load by `collectables/collectables-page-loader.ts`) opens a page over the
+trades at `#collectables`, as the Map Art page does. It finds the server's
+own items in the trades (`collectable-items.ts`: lore, a glint on an item
+that can't be enchanted, or a level above the game's;
+the mapping rules of `trade_conversions.json` undone so each item is the
+game's again; hidden shops left out) and draws one row each in the trade
+table's style, grouped by kind (`collectables-page-view.ts`, names and lore through
+`minecraft-text.ts`), with one quiet "N trades →" that leaves the page for
+the item's exact-name search in the trade table.
+
+The game mod adds the server's items it sees (ADR-057 section 6): its
+`POST /collectables` (sync Worker, `workers/sync/collectables.ts`: the same
+rules from `src/contracts/collectables.ts`, trusted accounts publish) writes
+the history database's `collectable` and `collectable_place`, and the
+history Worker serves them as `GET /collectables` (cached ten minutes). The
+page fetches it when it shows and merges it into the trades' collectables
+(`findCollectables(trades, { seen })`): an item no shop trades says "Seen
+in the game", and the item frames an item hangs in are pins to the shop map.
+
+```
+public/item-textures.json  (scripts/generate-item-textures.ts: offsets in Mojang's jar, item models)
+        │ fetched once with the page, parsed by texture-index.ts
+        ▼
+card in view ──► itemIcon(): flat layers | cube faces, from the jar
+        │
+        ▼ texture-loader.ts, six at a time, Cache Storage first
+GET client.jar, Range: bytes=offset-… ──206──► local header ► DecompressionStream ► data: URL
+        │ not 206 (the CDN sent the whole file) or failed: aborted
+        ▼
+GET assets.mcasset.cloud/<version>/…/<path>.png  ►  data: URL
+        ▼
+item-icon-view.ts: layers at the game's pixels, blocks as CSS 3D cubes, the glint masked to the item
+```
+
 ## Device sync
 
 Optional (`syncUrl`), ADR-045; the protocol is in
@@ -764,6 +801,8 @@ everything else loads on demand (ADR-021):
 | `history-lazy` (trend arrows, new trades, the rows with map art pictures) | After the first load, when `historyUrl` is set |
 | `map-art-view` (map art pictures in the trade details, ADR-049) | With the trade details of a filled map or a bundle, when `historyUrl` is set |
 | `map-art-page` (the Map Art page at `#map-art`, ADR-049) | The header's Map Art button, which the `history-lazy` chunk turns on, or an address with `#map-art` |
+| `collectables-page-loader` (turns on the Collectables button, follows `#collectables`, ADR-057) | After the first load |
+| `collectables-page` (the Collectables page, its icons and the texture fetches) | The header's Collectables button, or an address with `#collectables` |
 | `toast-view` | First toast |
 | `route-copy` | First click on a Route tab copy button |
 | `cart-route` (the cart's route and the route optimiser, shared by `maps-lazy` and `route-copy`) | With either of them |
