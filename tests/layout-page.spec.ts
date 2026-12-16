@@ -49,7 +49,7 @@ test.describe('CSS Layout - Search Container', () => {
 
     test('the header buttons come in order, each with its own name, in groups: help, the market\'s, your own data with the cart last', async ({ page }) => {
         const names = await page.locator('.search-actions > :is(button, .search-actions-divider)').evaluateAll(items => items.map(item => item.getAttribute('aria-label') ?? '|'));
-        expect(names).toEqual(['Open help', '|', 'Map of these results', 'Exchange rates', 'Flips: buy low, sell high', 'Map Art', '|', 'Sync devices', 'Open watchlist', 'Open shopping cart']);
+        expect(names).toEqual(['Open help', '|', 'Map of these results', 'Exchange rates', 'Flips: buy low, sell high', 'Map Art', 'Collectables', '|', 'Sync devices', 'Open watchlist', 'Open shopping cart']);
     });
 });
 
@@ -125,18 +125,19 @@ test.describe('CSS Layout - Mobile Responsiveness', () => {
         expect(buttonCenter).toBeLessThan(pillsBox!.y + pillsBox!.height);
     });
 
-    test('the eight header buttons (Sync and Map Art too) share one row on a phone, without overlapping', async ({ page }) => {
+    test('the nine header buttons (Sync, Map Art and Collectables too) share one row on a phone, without overlapping', async ({ page }) => {
         // The Sync button shows when a sync server is configured, Map Art's works with the history Worker
         await mockConfigRoute(page, { syncUrl: SYNC_URL, historyUrl: 'https://pvc-history.minecraft-works.workers.dev/' });
         await page.reload();
         await waitForAppReady(page);
         await expect(page.locator('#open-sync')).toBeVisible();
         await expect(page.locator('#open-map-art')).toBeEnabled();
+        await expect(page.locator('#open-collectables')).toBeEnabled();
         const boxes = await page.locator('.search-actions > button').evaluateAll(buttons => buttons.map(button => {
             const { top, left, right } = button.getBoundingClientRect();
             return { top, left, right };
         }));
-        expect(boxes).toHaveLength(8);
+        expect(boxes).toHaveLength(9);
         for (const [index, box] of boxes.entries()) {
             expect(Math.abs(box.top - boxes[0]!.top)).toBeLessThanOrEqual(1);
             expect(box.right).toBeLessThanOrEqual(MOBILE_VIEWPORT.width);

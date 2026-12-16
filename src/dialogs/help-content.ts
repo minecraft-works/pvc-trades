@@ -212,6 +212,10 @@ const BUTTONS: HelpGroup = {
             more: 'Every map art picture players with the PVC Trades game mod saw in the game, newest first, as photos. Maps side by side on a wall show as one larger picture. The cart on a photo buys it from a shop that has it. Click a photo to see it large, with where it hangs and every shop that sells it (← → for the next); a pin shows the place or shop on the map. Sort orders them by when they were found, name, when last seen or size; S M L makes the photos smaller or larger. In a browser paired with Sync to a trusted account, Arrange lets you pick maps and drag them into one larger picture, fix one, or remove it. Esc or ✕ goes back.',
         },
         {
+            sample: muted(extraIcon('gem')), name: 'Gem button', caption: 'Collectables',
+            more: 'The server\u2019s own items the shops trade or the game mod saw: coins, certificates, vouchers, named gear, mob eggs, claim blocks\u2026, items with lore, a glint or levels no player can give. One row each, grouped by kind: the item as the game draws it, its name and lore; \u201CN trades \u2192\u201D lists its trades, a pin shows where it hangs. Search names and lore, pick a kind, sort by most traded or name. Esc or \u2715 goes back.',
+        },
+        {
             sample: muted(extraIcon('sync')), name: 'Cloud button', caption: 'Sync devices',
             more: 'Keep your cart, route, watchlist and hidden shops the same in every browser and in the game mod. Turn it on, then Add a device shows a code to enter on the other one. No account or password.',
         },

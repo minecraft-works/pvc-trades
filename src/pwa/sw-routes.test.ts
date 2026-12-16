@@ -73,6 +73,10 @@ describe('classifyRequest', () => {
             'https://pvc-telemetry.minecraft-works.workers.dev/collect',
             // Device sync: the device list (the socket and the POSTs never reach the service worker's cache)
             'https://pvc-sync.minecraft-works.workers.dev/devices',
+            // Item textures (ADR-057): byte ranges of Mojang's jar, its copy file by file, and their index
+            'https://piston-data.mojang.com/v1/objects/2dc72797acbc1b63fc16a11c4ac393605f453754/client.jar',
+            'https://assets.mcasset.cloud/26.2/assets/minecraft/textures/item/book.png',
+            `${SCOPE}item-textures.json`,
         ];
         for (const url of passthrough) {
             expect(route(url), url).toBe('passthrough');

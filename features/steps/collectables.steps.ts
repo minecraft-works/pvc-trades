@@ -1,0 +1,265 @@
+/**
+ * Step definitions for the Collectables page (ADR-057): the server's own
+ * items in the shops, drawn as the game draws them, with who sells them and
+ * who takes them as payment
+ */
+import { expect, type Locator, type Page } from '@playwright/test';
+
+import { mockShopData, openApp } from '../../tests/helpers/app';
+import { HISTORY_COLLECTABLES_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
+import { mockItemTextures } from '../../tests/helpers/item-texture-mocks';
+import { mockConfigRoute } from '../../tests/helpers/test-config';
+import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
+import { Given, Then, When } from './fixtures';
+import { HISTORY_URL } from './helpers/map-art';
+
+const PAGE = '#collectables-page';
+
+/** What the page asked the texture hosts for, per test */
+const asked = new WeakMap<Page, { readonly ranges: string[]; readonly files: string[] }>();
+
+/**
+ * A shop of the test data
+ * @param shopName - Its name tag
+ * @param x - Where it is
+ * @param recipes - Its trades
+ * @returns The shop
+ */
+function shop(shopName: string, x: number, recipes: readonly unknown[]): unknown {
+    return { shopName, recipes, shopOwner: 'Ann', location: `${String(x)}.0, 64.0, 10.0`, world: 'World' };
+}
+
+/**
+ * A card of the page
+ * @param page - Page
+ * @param name - Its item's name
+ * @returns Locator
+ */
+function card(page: Page, name: string): Locator {
+    return page.locator(`${PAGE} .collectable`).filter({ has: page.locator('.collectable-name', { hasText: new RegExp(`^${name}$`, 'iu') }) });
+}
+
+/**
+ * The names the cards show, in order
+ * @param page - Page
+ * @returns Them
+ */
+async function cardNames(page: Page): Promise<string[]> {
+    return page.locator(`${PAGE} .collectable-name`).allTextContents();
+}
+
+Given('shops trade {string}, a {string} helmet and the {string}, and plain diamonds', async ({ page }, poop: string, helmet: string, certificate: string) => {
+    const diamond = { type: 'DIAMOND', name: '', amount: 1 };
+    const book = {
+        type: 'BOOK', name: certificate, amount: 2, enchant: { 'minecraft:efficiency': 1 },
+        lore: ['This is a certificate that', 'Use it to buy a claim block at the spawn'],
+    };
+    await mockShopData(page, { data: [
+        shop('Museum', 100, [{
+            resultItem: { type: 'BROWN_DYE', name: poop, amount: 1, lore: ['\u00A75Pray to our only lord N\u00A75\u00A7ke\u00A75rchius'], enchant: { 'minecraft:vanishing_curse': 1 } },
+            item1: diamond, stock: 3,
+        }]),
+        shop('Armory', 200, [
+            { resultItem: { type: 'NETHERITE_HELMET', name: helmet, amount: 1, lore: ['\u00A77Part of the Warden set'], enchant: { 'minecraft:protection': 5 } }, item1: { ...diamond, amount: 10 }, stock: 2 },
+            { resultItem: diamond, item1: { type: 'EMERALD', name: '', amount: 2 }, stock: 9 },
+        ]),
+        shop('Claims', 300, [
+            { resultItem: { ...diamond, amount: 4 }, item1: book, stock: 5 },
+            { resultItem: { ...diamond, amount: 9 }, item1: { ...book, amount: 4 }, stock: 5 },
+        ]),
+    ] });
+});
+
+Given('the game\'s textures can be read', async ({ page }) => {
+    asked.set(page, await mockItemTextures(page));
+});
+
+Given('the game\'s textures can\'t be had', async ({ page }) => {
+    asked.set(page, await mockItemTextures(page, { jar: 'down', files: 'down' }));
+});
+
+Given('the game\'s jar answers with the whole file', async ({ page }) => {
+    asked.set(page, await mockItemTextures(page, { jar: 'whole', files: 'up' }));
+});
+
+Given('the screen is a phone\'s, {int} pixels wide', async ({ page }, width: number) => {
+    await page.setViewportSize({ width, height: 844 });
+});
+
+Given('the app is open at {string}', async ({ page }, address: string) => {
+    await openApp(page, address);
+    await expect(page.locator(PAGE)).toBeVisible();
+});
+
+When('I open the Collectables page', async ({ page }) => {
+    await page.locator('#open-collectables').click();
+    await expect(page.locator(PAGE)).toBeVisible();
+    await expect(page).toHaveURL(/#collectables$/u);
+});
+
+When('I press Enter on the Collectables button', async ({ page }) => {
+    const button = page.locator('#open-collectables');
+    await expect(button).toBeEnabled();
+    await button.focus();
+    await page.keyboard.press('Enter');
+});
+
+When('I search the collectables for {string}', async ({ page }, query: string) => {
+    await page.locator(`${PAGE} .collectables-search`).fill(query);
+});
+
+When('I type {string} in the collectables search', async ({ page }, query: string) => {
+    await page.locator(`${PAGE} .collectables-search`).focus();
+    await page.keyboard.type(query);
+});
+
+When('I show only the collectables of kind {string}', async ({ page }, kind: string) => {
+    await page.locator(`${PAGE} .collectables-kinds .dialog-chip`, { hasText: kind }).click();
+});
+
+When('I leave the Collectables page', async ({ page }) => {
+    await page.locator(`${PAGE} .collectables-back`).click();
+});
+
+Then('the collectables are {string}', async ({ page }, name: string) => {
+    await expect.poll(() => cardNames(page)).toEqual([name]);
+});
+
+Then('the collectables are {string}, {string} and {string}', async ({ page }, first: string, second: string, third: string) => {
+    await expect.poll(() => cardNames(page)).toEqual([first, second, third]);
+    await expect(page.locator(`${PAGE} .collectables-page-count`)).toHaveText('3');
+});
+
+Then('they are grouped as {string}, {string} and {string}', async ({ page }, first: string, second: string, third: string) => {
+    await expect(page.locator(`${PAGE} .collectables-group-title`)).toHaveText([`${first}1`, `${second}1`, `${third}1`]);
+});
+
+Then('{string} is drawn as the game\'s brown dye, glinting, its name in the site\'s text', async ({ page }, name: string) => {
+    const found = card(page, name);
+    await expect(found.locator('.item-icon[data-drawn] .item-icon-layer')).toHaveCount(1);
+    // The dye's own texture, out of the jar: no other host was asked
+    expect(asked.get(page)?.files).toEqual([]);
+    const text = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-text').trim());
+    await expect(found.locator('.collectable-name')).toHaveText(name);
+    expect(await found.locator('.collectable-name').evaluate(element => getComputedStyle(element).color))
+        .toBe(await page.evaluate((color) => {
+            const probe = Object.assign(document.createElement('span'), { style: `color: ${color}` });
+            document.body.append(probe);
+            const value = getComputedStyle(probe).color;
+            probe.remove();
+            return value;
+        }, text));
+    // The poop is cursed: it glints
+    await expect(found.locator('.item-glint')).toHaveCount(1);
+});
+
+Then('its lore is in the game\'s purple, with scrambled letters where the game scrambles them', async ({ page }) => {
+    const lore = card(page, 'Nerchius Poop').locator('.collectable-line').first();
+    await expect(lore.locator('span').first()).toHaveCSS('color', 'rgb(170, 0, 170)');
+    await expect(lore.locator('span').first()).toHaveText('Pray to our only lord N');
+    const scrambled = lore.locator('.mc-obfuscated');
+    await expect(scrambled).toHaveCount(1);
+    await expect(scrambled).not.toHaveText('e');
+    await expect(scrambled).toHaveText(/^\S$/u);
+});
+
+Then('{string} is drawn with the game\'s texture, read from the jar in small ranges', async ({ page }, name: string) => {
+    await expect(card(page, name).locator('.item-icon[data-drawn] .item-icon-layer')).toHaveCount(1);
+    const ranges = asked.get(page)?.ranges ?? [];
+    expect(ranges.length).toBeGreaterThan(0);
+    for (const range of ranges) {
+        const [from = 0, to = Number.POSITIVE_INFINITY] = (/^bytes=(\d+)-(\d+)$/u.exec(range) ?? []).slice(1).map(Number);
+        expect(to - from, `the range ${range}`).toBeLessThan(2048);
+    }
+    // Nothing came from the copy: the jar answered
+    expect(asked.get(page)?.files.filter(url => url.includes('mcasset'))).toEqual([]);
+});
+
+Then('{string} is drawn with the game\'s texture', async ({ page }, name: string) => {
+    await expect(card(page, name).locator('.item-icon[data-drawn] .item-icon-layer')).toHaveCount(1);
+    expect(asked.get(page)?.files.some(url => url.endsWith('/textures/item/netherite_helmet.png'))).toBe(true);
+});
+
+Then('{string} lists its enchantment {string} and nothing but its name, lore and {string}', async ({ page }, name: string, enchantment: string, trades: string) => {
+    const found = card(page, name);
+    await expect(found.locator('.collectable-line', { hasText: enchantment })).toBeVisible();
+    await expect(found.locator('button')).toHaveText([trades]);
+    await expect(found.locator('.collectable-trade, .collectable-meta, .dialog-button')).toHaveCount(0);
+});
+
+When('I press {string} of {string}', async ({ page }, label: string, name: string) => {
+    await card(page, name).getByRole('button', { name: new RegExp(`^${label.replace(' →', '')}`, 'u') }).click();
+});
+
+Then('the results list {int} trades', async ({ page }, count: number) => {
+    await expect(page.locator('.trade-row')).toHaveCount(count);
+});
+Then('the page says no collectables match', async ({ page }) => {
+    await expect(page.locator(`${PAGE} .collectables-empty`)).toHaveText('No collectables match.');
+});
+
+Then('the trades show again and the address has no {string}', async ({ page }, fragment: string) => {
+    await expect(page.locator(PAGE)).toBeHidden();
+    await expect(page.locator('#searchWant')).not.toHaveAttribute('inert');
+    expect(page.url()).not.toContain(fragment);
+});
+
+Then('every row shows its item\'s first letter', async ({ page }) => {
+    await expect(page.locator(`${PAGE} .item-icon-letter`)).toHaveText(['R', 'P', 'N']);
+    await expect(page.locator(`${PAGE} .item-icon[data-drawn]`)).toHaveCount(0);
+});
+
+Then('the Collectables page takes the focus', async ({ page }) => {
+    await expect(page.locator(PAGE)).toBeVisible();
+    await expect(page.locator(`${PAGE} .collectables-page-body`)).toBeFocused();
+});
+
+Then('the Collectables button has the focus', async ({ page }) => {
+    await expect(page.locator('#open-collectables')).toBeFocused();
+});
+
+Then('each row is as wide as the page', async ({ page }) => {
+    const width = page.viewportSize()?.width ?? 0;
+    await expect.poll(async () => page.locator(`${PAGE} .collectable`).first().evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThan(width - 40);
+});
+
+Then('the page\'s buttons are at least {int} pixels tall', async ({ page }, height: number) => {
+    await expect(page.locator(`${PAGE} .collectable`).first()).toBeVisible();
+    const heights = await page.locator(`${PAGE} button, ${PAGE} .collectables-search, ${PAGE} select`).evaluateAll(elements => elements
+        .filter(element => element.getClientRects().length > 0)
+        .map(element => element.getBoundingClientRect().height));
+    expect(heights.length).toBeGreaterThan(0);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(height);
+});
+
+Given('players\' game mods saw {string} in an item frame and a {string} no shop trades', async ({ page }, hung: string, unknown: string) => {
+    const poop = { type: 'BROWN_DYE', lore: ['\u00A75Pray to our only lord N\u00A75\u00A7ke\u00A75rchius'], enchant: { 'minecraft:vanishing_curse': 1 }, first: 1, last: 2 };
+    await setupColoredTileMocks(page);
+    await mockConfigRoute(page, { historyUrl: HISTORY_URL });
+    await page.route(HISTORY_COLLECTABLES_ROUTE_PATTERN, route => route.fulfill({
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        json: { v: 1, items: [
+            { ...poop, name: hung, places: [{ x: 812, y: 70, z: -1204, world: 'overworld' }] },
+            { ...poop, name: unknown, lore: ['\u00A76Only the worthy'] },
+        ] },
+    }));
+});
+
+Then('the collectables of kind {string} are {string} and {string}', async ({ page }, kind: string, first: string, second: string) => {
+    const group = page.locator(`${PAGE} .collectables-group`, { has: page.locator('.collectables-group-title', { hasText: kind }) });
+    await expect(group.locator('.collectable-name')).toHaveText([first, second]);
+});
+
+Then('{string} says it was seen in the game, without a trades button', async ({ page }, name: string) => {
+    await expect(card(page, name).locator('.collectable-seen')).toHaveText('Seen in the game');
+    await expect(card(page, name).locator('.collectable-trades-button')).toHaveCount(0);
+});
+
+When('I press where {string} hangs', async ({ page }, name: string) => {
+    await card(page, name).getByRole('button', { name: new RegExp(`^Where ${name} hangs`, 'u') }).click();
+});
+
+Then('the map shows {string} at {string}', async ({ page }, name: string, coordinates: string) => {
+    await expect(page.locator('#map-title')).toHaveText(name);
+    await expect(page.locator('#map-coords')).toContainText(coordinates);
+});

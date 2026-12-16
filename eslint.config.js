@@ -434,7 +434,13 @@ export default tseslint.config(
             'src/map-art/map-art-viewer.ts',
             'src/map-art/map-art-sort-menu.ts',
             // Groups made by hand: dragging photos between groups
-            'src/map-art/map-art-group-edit.ts'
+            'src/map-art/map-art-group-edit.ts',
+            // Collectables (ADR-057): the page over the trades, its icons, and the texture fetches with their cache
+            'src/collectables/collectables-page.ts',
+            'src/collectables/collectables-page-view.ts',
+            'src/collectables/collectables-page-loader.ts',
+            'src/collectables/item-icon-view.ts',
+            'src/collectables/texture-loader.ts'
         ],
         rules: {
             'functional/immutable-data': 'off',
@@ -498,7 +504,12 @@ export default tseslint.config(
             'src/map-art/map-art-signature.ts',
             'src/map-art/map-art-similarity.ts',
             'src/map-art/map-art-sort.ts',
-            'src/contracts/map-colors.ts'
+            'src/contracts/map-colors.ts',
+            'src/collectables/collectable-items.ts',
+            'src/collectables/collectables-page-state.ts',
+            'src/collectables/jar-entry.ts',
+            'src/collectables/minecraft-text.ts',
+            'src/collectables/texture-index.ts'
         ],
         rules: {
             'functional/immutable-data': 'off',
