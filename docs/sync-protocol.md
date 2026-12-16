@@ -89,6 +89,7 @@ The mod can make codes for other devices too (`POST /pairing` with its token).
 | `DELETE /map-art/piece/<key>` | a trusted account's token | 204: the larger picture is off the website (its maps stay); 403 `not-trusted`, 404 when there is no such piece. A mod's report doesn't bring it back; laying it out by hand on the website does |
 | `POST /map-art/seen` [places](sync-protocol/examples/http-map-art-seen.json) | a mod's token | Same answers as `POST /map-art`; places of pictures and pieces the Worker doesn't have are ignored. Counts towards the same 30 a minute |
 | `POST /map-art/bundles` [bundles](sync-protocol/examples/http-map-art-bundles.json) | a mod's token | Same answers as `POST /map-art`. Counts towards the same 30 a minute |
+| `POST /collectables` [items](sync-protocol/examples/http-collectables.json) | a mod's token | Same answers as `POST /map-art`; items that aren't the server's are left out, and 400 `invalid` when none is. Counts towards the same 30 a minute |
 
 The token goes in `Authorization: Bearer <token>`, never in a URL. A token is
 `<account id>.<secret>`: 22 and 43 base64url characters. `name` is 1–40
@@ -320,6 +321,28 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   their pictures are known: the website then marks them as map art nobody sent
   yet. Once per shop and game session, and again when its bundles change.
   A trusted report drops the pictures of slots past a bundle's `maps`.
+- **Collectables** (ADR-057 section 6): the server's own items the player
+  sees, which the website's Collectables page lists. An item is the server's
+  when it has lore (a line with more than `§` codes and spaces), an
+  enchantment on an item that can't be enchanted, or a level above the
+  game's highest: `SERVER_ITEM_RULES` in
+  [`constants.json`](contracts/constants.json) has the lists (gear, what
+  else takes enchantments, what is left out: shulker boxes, bundles, maps,
+  written books). Send `POST /collectables` with `items`
+  `[{ type, name, lore, enchant, seen? }]`, 1–10 items
+  ([example](sync-protocol/examples/http-collectables.json)): `type` and
+  `enchant` as the feed writes them, `name` the custom name as plain text
+  (`""` for none), `lore` its lines with the game's `§` codes (up to 16 of
+  256 characters). Read the items in the player's inventory, in the
+  containers they open and in the trade windows of shops, without `seen`:
+  nothing tells where anyone keeps their things. An item in an **item frame
+  or item display** (also in private land or claims) comes with `seen`
+  `{ x, y, z, world }`, the frame's block, and again whenever it is seen more
+  than 8 blocks from every place sent for it before. Never read what other
+  players wear or hold. Send each item (its type, name, lore and
+  enchantments) once a game session, and each place once; collect them and
+  send at most once a minute, paced with the map art requests. Keep them for
+  the next try after a failure or 429; drop them on 400.
 - **Reconnect** with backoff (1 s doubling to 60 s, with jitter), and send
   `hello` with the last revision seen; drop the pending `ops` whose ids are in
   `welcome.applied`, then resend the rest with their ids. Ping every 50 s so idle connections stay open.

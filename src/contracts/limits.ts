@@ -53,6 +53,17 @@ export const SYNC_LIMITS = {
     MAX_PLACES_PER_PICTURE: 10,
     /** A place this close (blocks, on each axis, same world) to one already known is that place */
     PLACE_NEAR_BLOCKS: 8,
+    /** Most items in one `POST /collectables` */
+    MAX_COLLECTABLES_PER_REPORT: 10,
+    /** Largest body of `POST /collectables`: ten items with their full lore */
+    MAX_COLLECTABLES_BYTES: 49_152,
+    /** Most lore lines of a collectable, and the longest line (with its `§` codes) */
+    MAX_LORE_LINES: 16,
+    MAX_LORE_LINE_CHARS: 256,
+    /** Most places a collectable keeps; the newest stay */
+    MAX_PLACES_PER_COLLECTABLE: 10,
+    /** Most collectables `GET /collectables` lists: the newest seen */
+    MAX_COLLECTABLES: 5000,
 } as const;
 
 /**
@@ -74,7 +85,7 @@ export type PresenceTravel = (typeof PRESENCE_TRAVEL_MODES)[number];
 export const RATE_LIMITS = {
     /** `RATE_LIMITER`: new accounts and pairing code claims per network (an IPv4 address or an IPv6 /64), and shop reports per account and network */
     ACCOUNTS: { binding: 'RATE_LIMITER', limit: 10, periodSeconds: 60 },
-    /** `MAP_ART_LIMITER`: every `POST /map-art…` request, per account and per network */
+    /** `MAP_ART_LIMITER`: every `POST /map-art…` and `POST /collectables` request, per account and per network */
     MAP_ART: { binding: 'MAP_ART_LIMITER', limit: 30, periodSeconds: 60 },
 } as const;
 

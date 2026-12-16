@@ -33,11 +33,13 @@
  *   before hang (map-art-places.ts); 202 pending as for shops
  * - `POST /map-art/bundles` (a game mod's token) → 204: the bundles of maps a listed shop's trade
  *   window offers, and how many maps each holds (map-art-bundles.ts); 202 pending as for shops
+ * - `POST /collectables` (a game mod's token) → 204: the server's own items seen in the game, where
+ *   a hung one is (ADR-057 section 6, collectables.ts); 202 pending as for shops
  * - `GET /ws?a=<account id>` → WebSocket; the token comes in the first message
  * Tokens travel in `Authorization: Bearer`, never in a URL (Workers Logs keep URLs).
  *
  * Route files: routes/pairing.ts, routes/devices.ts, routes/shops.ts,
- * routes/map-art.ts, routes/ws.ts; who is calling (tokens, rate limits):
+ * routes/map-art.ts, routes/collectables.ts, routes/ws.ts; who is calling (tokens, rate limits):
  * routes/callers.ts. This file holds the route table, origins and CORS.
  *
  * Deploy: `cd workers/sync && npx wrangler deploy`
@@ -47,6 +49,7 @@ import { allowedOrigin, error } from '../shared/http.js';
 import { createRouter } from '../shared/router.js';
 import type { Env } from './env.js';
 import { emptyResponse } from './http.js';
+import { COLLECTABLES_ROUTES } from './routes/collectables.js';
 import { DEVICE_ROUTES } from './routes/devices.js';
 import { MAP_ART_ROUTES } from './routes/map-art.js';
 import { PAIRING_ROUTES } from './routes/pairing.js';
@@ -66,6 +69,7 @@ const route = createRouter<Env>([
     ...PAIRING_ROUTES,
     ...SHOP_ROUTES,
     ...MAP_ART_ROUTES,
+    ...COLLECTABLES_ROUTES,
     ...DEVICE_ROUTES,
 ], { notFound, methodNotAllowed: notFound });
 

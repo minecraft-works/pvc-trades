@@ -1,6 +1,6 @@
 ---
 name: contract-change
-description: Use when changing anything another program relies on - a sync message, collection or limit, a device or pairing body, reported shops, the shop deals, map art reports or the map art index, a shared constant (arrival, presence, pacing, rate limits) or the route order (route-optimizer.ts, cart-order.ts, static-route.ts) - so src/contracts, docs/contracts, the Workers and the game mod (minecraft-works/pvc-trades-mod) change together.
+description: Use when changing anything another program relies on - a sync message, collection or limit, a device or pairing body, reported shops, the shop deals, map art reports or the map art index, the collectables reports and their rules (SERVER_ITEM_RULES), a shared constant (arrival, presence, pacing, rate limits) or the route order (route-optimizer.ts, cart-order.ts, static-route.ts) - so src/contracts, docs/contracts, the Workers and the game mod (minecraft-works/pvc-trades-mod) change together.
 ---
 
 # Contract change
@@ -11,7 +11,7 @@ its copies in CI, so a contract change is one change in both repositories.
 
 | Part | Where |
 |------|-------|
-| Schemas (Valibot) | `src/contracts/`: `sync-messages`, `sync-values` (collections, their schemas and limits), `sync-devices`, `sync-tokens`, `limits` (`SYNC_LIMITS`, `RATE_LIMITS`, `MAP_ART_PACING`), `route` (arrival), `reported-shops`, `map-art-reports`, `map-art-piece-key`, `map-art-index`, `map-colors`, `shop-deals`, `primitives`. They import only Valibot and each other |
+| Schemas (Valibot) | `src/contracts/`: `sync-messages`, `sync-values` (collections, their schemas and limits), `sync-devices`, `sync-tokens`, `limits` (`SYNC_LIMITS`, `RATE_LIMITS`, `MAP_ART_PACING`), `route` (arrival), `reported-shops`, `collectables`, `map-art-reports`, `map-art-piece-key`, `map-art-index`, `map-colors`, `shop-deals`, `primitives`. They import only Valibot and each other |
 | Prose and examples | `docs/sync-protocol.md` (+ `docs/sync-protocol/examples/`), `docs/shop-deals.md` (+ `docs/shop-deals/example.json`), `docs/map-art.md` (+ `docs/map-art/example-index.json`) |
 | Generated | `docs/contracts/`: a JSON Schema per contract, `constants.json`, `route-vectors.json`, `cart-order-vectors.json`, `static-route-vectors.json` (`npm run contracts:generate`) |
 | Mod copies | `src/test/resources/{sync-protocol/examples,shop-deals,map-art,contracts}/`, pinned by `contract.ref`; `mod-contract.yml` opens their pull request |
