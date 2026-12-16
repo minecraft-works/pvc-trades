@@ -21,6 +21,9 @@ export const HISTORY_TRENDS_ROUTE_PATTERN = '**/pvc-history.minecraft-works.work
 /** Glob matching the price history Worker's trades that appeared in the last 24 hours (ADR-034). */
 export const HISTORY_NEW_TRADES_ROUTE_PATTERN = '**/pvc-history.minecraft-works.workers.dev/new-trades';
 
+/** Glob matching the history Worker's collectables the game mods saw (ADR-057 section 6). */
+export const HISTORY_COLLECTABLES_ROUTE_PATTERN = '**/pvc-history.minecraft-works.workers.dev/collectables';
+
 /** Matches the history Worker's map art: the index (`/map-art`), its pictures (`/map-art/<hash>`), their colour signatures (`/map-art/signatures`) and the groups made by hand (`/map-art/groups`, ADR-049). */
 export const HISTORY_MAP_ART_ROUTE_PATTERN = /pvc-history\.minecraft-works\.workers\.dev\/map-art(?:\/(?:[0-9a-f]{64}|signatures|groups))?$/;
 
@@ -35,6 +38,9 @@ export const SYNC_ROUTE_PATTERN = '**/pvc-sync.minecraft-works.workers.dev/**';
 
 /** Matches the sync Worker's WebSocket (`page.routeWebSocket`). */
 export const SYNC_SOCKET_ROUTE_PATTERN = /pvc-sync\.minecraft-works\.workers\.dev\/ws/;
+
+/** Matches the hosts the Collectables page fetches item textures from (ADR-057): Mojang's client jar and its copy file by file */
+export const ITEM_TEXTURE_ROUTE_PATTERN = /(?:piston-data\.mojang\.com|assets\.mcasset\.cloud)\//;
 
 /** Glob matching the shops data endpoint. */
 export const SHOPS_ROUTE_PATTERN = '**/pvc-shops.minecraft-works.workers.dev/**';

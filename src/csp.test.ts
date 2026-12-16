@@ -54,6 +54,13 @@ describe('index.html Content-Security-Policy', () => {
         expect(directive('trusted-types')).toContain('chain-scan-worker');
     });
 
+    test('allows the item texture hosts of public/item-textures.json to be fetched (ADR-057)', () => {
+        const textures = JSON.parse(readFileSync('public/item-textures.json', 'utf8')) as { jar: string; mirror: string };
+        for (const url of [textures.jar, textures.mirror]) {
+            expect(directive('connect-src')).toContain(new URL(url).origin);
+        }
+    });
+
     test('allows no image or connection to arbitrary hosts', () => {
         for (const name of ['img-src', 'connect-src']) {
             expect(directive(name)).not.toContain('https:');

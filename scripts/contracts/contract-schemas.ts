@@ -14,6 +14,7 @@
 import { type ConversionConfig, toJsonSchema } from '@valibot/to-json-schema';
 import type * as v from 'valibot';
 
+import { CollectablesIndexSchema, CollectablesReportSchema } from '../../src/contracts/collectables.js';
 import { MapArtIndexSchema } from '../../src/contracts/map-art-index.js';
 import { MapArtBundlesSchema, MapArtGroupMoveSchema, MapArtPieceSchema, MapArtReportSchema, MapArtSeenSchema } from '../../src/contracts/map-art-reports.js';
 import { ReportedShopSchema } from '../../src/contracts/reported-shops.js';
@@ -67,6 +68,8 @@ const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     { name: 'map-art-groups', title: 'Body of POST /map-art/groups', source: MAP_ART_REPORTS, schema: MapArtGroupMoveSchema },
     { name: 'map-art-bundles', title: 'Body of POST /map-art/bundles', source: MAP_ART_REPORTS, schema: MapArtBundlesSchema },
     { name: 'map-art-index', title: 'The map art index, GET /map-art', source: 'src/contracts/map-art-index.ts', schema: MapArtIndexSchema },
+    { name: 'collectables-report', title: 'Body of POST /collectables', source: 'src/contracts/collectables.ts', schema: CollectablesReportSchema },
+    { name: 'collectables-index', title: 'The collectables the game mods saw, GET /collectables', source: 'src/contracts/collectables.ts', schema: CollectablesIndexSchema },
     { name: 'shop-deals', title: 'The shop deals, GET /shop-deals', source: 'src/contracts/shop-deals.ts', schema: ShopDealsSchema },
 ];
 

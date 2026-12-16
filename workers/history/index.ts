@@ -18,6 +18,8 @@
  * `GET /map-art` → the map art pictures players sent from the game, by shop and item;
  * `GET /map-art/<hash>` → one picture; `GET /map-art/signatures` → the pictures' colour
  * signatures for the page's Similar order (routes/map-art.ts, ADR-049, ADR-055, docs/map-art.md).
+ * `GET /collectables` → the server's own items players' game mods saw, with where they hang
+ * (routes/collectables.ts, ADR-057 section 6).
  *
  * Caching: answers carry `Cache-Control` and an `ETag` per snapshot, with
  * `Vary: Origin` (CORS is echoed per origin). Browsers cache and revalidate
@@ -34,6 +36,7 @@ import type { Env } from './env.js';
 import { type KeepAliveOutcome, keepSnapshotsRunning } from './keep-alive.js';
 import { loadNewTrades, NEW_TRADES_CACHE_CONTROL } from './new-trades.js';
 import { runRetention } from './retention.js';
+import { COLLECTABLES_ROUTES } from './routes/collectables.js';
 import { respondHistory } from './routes/history.js';
 import { MAP_ART_ROUTES } from './routes/map-art.js';
 import { withoutQuery } from './routes/no-query.js';
@@ -72,6 +75,7 @@ const route = createRouter<Env>([
     },
     { method: 'GET', path: '/shop-deals', handle: withoutQuery('shop-deals', (_request, env) => respondShopDeals(env.DB)) },
     ...MAP_ART_ROUTES,
+    ...COLLECTABLES_ROUTES,
     { method: 'GET', path: ANY_PATH, handle: () => error(404, 'Not found') },
     { method: 'OPTIONS', path: ANY_PATH, handle: () => new Response(undefined, { status: 204, headers: { 'Access-Control-Allow-Methods': ALLOWED_METHODS, 'Access-Control-Max-Age': '86400' } }) },
 ], {
