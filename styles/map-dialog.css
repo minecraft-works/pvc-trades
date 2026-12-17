@@ -10,13 +10,12 @@
     inset: 0;
     margin: auto;
 
-    /* As large as the viewport allows (square), with room for the player
-       markers on the rim, capped so it stays a dialog */
-    width: min(calc(100vw - 32px), calc(100vh - 64px), 1100px);
-    height: min(calc(100vw - 32px), calc(100vh - 64px), 1100px);
+    /* A map as wide as the trade table and as tall as the window allows, like the Map view */
+    width: min(calc(100vw - 32px), 1200px);
+    height: calc(100dvh - 64px);
     overflow: visible;
 
-    /* Drags and pinches around the round map move the map, not the page */
+    /* Drags and pinches on the map move the map, not the page */
     touch-action: none;
 }
 
@@ -28,10 +27,10 @@
 #map-container {
     width: 100%;
     height: 100%;
-    border-radius: 50%;
+    border-radius: var(--border-radius);
     overflow: hidden;
     background: #1a1a2e;
-    box-shadow: 0 0 0 3px var(--color-border), 0 8px 32px rgb(0 0 0 / 50%);
+    box-shadow: 0 0 0 1px var(--color-border), 0 8px 32px rgb(0 0 0 / 50%);
 }
 
 #close-map {
@@ -60,18 +59,18 @@
     color: #fff;
 }
 
-/* The label, legend and world toggle are each placed on the round map; a
-   phone stacks them under the map instead (mobile.css) */
+/* The label, legend and world toggle are each placed on the map; a
+   phone stacks the label and legend at its foot (mobile.css) */
 .map-footer {
     display: contents;
 }
 
-/* Inside the round map, mirroring the shop pill, clear of the player markers on the rim.
+/* At the foot of the map, mirroring the shop pill at its top, clear of the players on its edge.
    The title has the same look, at the top. */
 #map-coords,
 #map-title {
     position: absolute;
-    bottom: 8%;
+    bottom: 40px;
     left: 50%;
     transform: translateX(-50%);
     background: rgb(16 18 22 / 92%);
@@ -271,9 +270,9 @@
 
 /* What the results map shows, until a shop's pill takes its place */
 #map-title {
-    top: 8%;
+    top: 12px;
     bottom: auto;
-    max-width: 66%;
+    max-width: calc(100% - 2 * 160px);
     font-family: inherit;
     font-weight: 700;
     text-align: center;
@@ -284,12 +283,12 @@
     display: none;
 }
 
-/* What the colours mean, just under the results map's label */
+/* What the colours mean, under the results map's label */
 .map-legend {
     position: absolute;
-    bottom: 8%;
+    bottom: 12px;
     left: 50%;
-    transform: translate(-50%, calc(100% + 4px));
+    transform: translateX(-50%);
     z-index: 1002;
     display: flex;
     gap: 10px;
@@ -378,21 +377,14 @@
 }
 
 
-/* The Map view (ADR-058): the same round map, opened in the page in place of the trades instead
-   of as a modal. As large as fits under the search, never wider than the trade table; it sits
-   below the sticky search (z-index 0 keeps Leaflet's panes under it) and has no ✕: a tab leaves it */
+/* The Map view (ADR-058): the same map, opened in the page in place of the trades instead of as
+   a modal: as wide as the trade table, down to the window's foot. It sits below the sticky search
+   (z-index 0 keeps Leaflet's panes under it); its ✕ goes back to the view before */
 #map-dialog[open]:not(:modal) {
-    --map-view-size: min(100%, 1200px, calc(100dvh - var(--view-top, 200px) - var(--spacing-lg)));
-
     position: relative;
     inset: auto;
     z-index: 0;
-    width: var(--map-view-size);
-    height: auto;
-    aspect-ratio: 1;
+    width: min(100%, 1200px);
+    height: max(320px, calc(100dvh - var(--view-top, 200px) - var(--spacing-lg)));
     margin: 0 auto;
-}
-
-#map-dialog:not(:modal) #close-map {
-    display: none;
 }

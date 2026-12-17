@@ -23,8 +23,8 @@ import { TILE_CONFIG } from './tile-loader.js';
 import type { CenterTile } from './tile-pyramid.js';
 import { getWorldDisplayName, getWorldId, isNether } from './worlds.js';
 
-/** Share of the round map's width kept free around the fitted shops */
-const FIT_PADDING = 0.18;
+/** Room kept free around the fitted shops: for the title, the label and the players on the map's edge */
+const FIT_PADDING_PX = 56;
 /** Tiles that fit across the map when it opens on one shop */
 const FOCUS_VISIBLE_TILES = 3;
 
@@ -152,9 +152,9 @@ export function openingCenter(spots: readonly Spot[], span: number, preferred: S
  */
 export function fitResults(map: L.Map, view: ResultsMapView, worldId: string, center: CenterTile): void {
     const toLatLng = (spot: Spot): L.LatLngLiteral => toLeafletCoordsRelative(spot.x, spot.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
-    const padding = map.getSize().x * FIT_PADDING;
-    // Blocks across the map at its widest zoom (CRS.Simple: 2^zoom pixels a block)
-    const widest = (map.getSize().x - 2 * padding) / map.getZoomScale(map.getMinZoom(), 0);
+    const size = map.getSize();
+    // Blocks across the map's shorter side at its widest zoom (CRS.Simple: 2^zoom pixels a block)
+    const widest = (Math.min(size.x, size.y) - 2 * FIT_PADDING_PX) / map.getZoomScale(map.getMinZoom(), 0);
     const spots: Spot[] = view.shops.filter(shop => getWorldId(shop.world) === worldId);
     const circle = circleIn(view, worldId);
     if (circle) { spots.push({ x: circle.x - circle.radius, z: circle.z - circle.radius }, { x: circle.x + circle.radius, z: circle.z + circle.radius }); }
@@ -163,7 +163,7 @@ export function fitResults(map: L.Map, view: ResultsMapView, worldId: string, ce
     if (opening) {
         map.setView(toLatLng(opening), map.getMinZoom(), { animate: false });
     } else if (bounds.isValid()) {
-        map.fitBounds(bounds, { padding: [padding, padding], maxZoom: RESULTS_MAP.MAX_FIT_ZOOM, animate: false });
+        map.fitBounds(bounds, { padding: [FIT_PADDING_PX, FIT_PADDING_PX], maxZoom: RESULTS_MAP.MAX_FIT_ZOOM, animate: false });
     } else {
         map.setView([0, 0], 0);
     }

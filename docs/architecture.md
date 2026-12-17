@@ -347,13 +347,15 @@ stops its listeners, player feed and frame loop and removes the map with
 `removeMap()`.
 
 The dialog shows the **results map** (ADR-043): in the Map view (ADR-058),
-opened with `show()` in the page instead of as a modal and fitted to the
+opened with `show()` in the page instead of as a modal, fitted to the
 results (`showResultsView()`, drawn again a moment after the search
-changes), or as a modal on one shop, selected and zoomed
-in on its neighbourhood in its world, from a trade row (click or Enter,
-`open(x, y, z, world)`; the shop keeps its dot and world even past the cap,
-and is selected again when its world shows again). A route stop or a flip
-shows its shop alone (`openShop()`); a modal map takes the Map view's place
+changes) or on one shop, selected and zoomed in on its neighbourhood in its
+world, from a trade row (click or Enter, `Views.show('map', shop)`; the shop
+keeps its dot and world even past the cap, and is selected again when its
+world shows again). In the page it is a rectangle as wide as the trade table
+and down to the window's foot; its ✕, Escape and Back go back to the view
+before. A route stop or a flip
+shows its shop alone in a modal (`openShop()`); a modal map takes the Map view's place
 while open, and gives it back when it closes (`app/map-view-setup.ts`). It has one dot per shop of the current results (`map/result-shops.ts`,
 capped at `RESULTS_MAP.MAX_SHOPS`), coloured by its best deal, the Nearby
 circle while that filter is on, one world at a time with a toggle, and the

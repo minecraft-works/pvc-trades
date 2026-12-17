@@ -197,7 +197,7 @@ test.describe('Scroll containment on a desktop', () => {
         expect(await scrollY(page)).toBe(PAGE_SCROLL);
     });
 
-    test('wheeling on the shop map zooms it and leaves the trade table where it was', async ({ page }) => {
+    test('wheeling on the Map view zooms the map, not the page, and the trades come back where they were', async ({ page }) => {
         const cells = page.locator('.trade-row .distance');
         const index = await cells.evaluateAll(nodes => nodes.findIndex((node) => {
             const { top, bottom } = node.getBoundingClientRect();
@@ -209,17 +209,18 @@ test.describe('Scroll containment on a desktop', () => {
         await waitForShopMap(page);
         const zoom = () => page.evaluate(() => (globalThis as unknown as LeafletWindow).__leafletMap.getZoom());
         const zoomBefore = await zoom();
+        const mapScroll = await scrollY(page);
 
         const box = await page.locator('#map-dialog').boundingBox();
         if (!box) { throw new Error('map not visible'); }
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         await page.mouse.wheel(0, -300);
         await expect.poll(zoom).toBeGreaterThan(zoomBefore);
-        expect(await scrollY(page)).toBe(PAGE_SCROLL);
+        expect(await scrollY(page)).toBe(mapScroll);
 
         await page.keyboard.press('Escape');
         await expect(page.locator('#map-dialog')).toBeHidden();
-        expect(await scrollY(page)).toBe(PAGE_SCROLL);
+        await expect.poll(() => scrollY(page)).toBe(PAGE_SCROLL);
     });
 });
 

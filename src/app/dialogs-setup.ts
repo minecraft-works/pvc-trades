@@ -56,6 +56,7 @@ export function createShopMap(app: App): ShopMap {
                 app.views.show('trades');
             },
             getResultsView: (focus) => getResultsMapView(app, focus),
+            leaveView: () => { app.views.back(); },
         });
     });
     const use = (open: (shopMap: Awaited<ReturnType<typeof handler.load>>) => void): void => {
@@ -63,11 +64,10 @@ export function createShopMap(app: App): ShopMap {
     };
     return {
         load: handler.load,
-        open: (x, y, z, world) => { use((shopMap) => { shopMap.open(x, y, z, world); }); },
         openShop: (x, y, z, world, title) => { use((shopMap) => { shopMap.openShop(x, y, z, world, title); }); },
-        showResultsView: () => {
+        showResultsView: (shop) => {
             const failed = toastLoadFailure('the map');
-            handler.use((shopMap) => { shopMap.showResultsView(); }, (error) => {
+            handler.use((shopMap) => { shopMap.showResultsView(shop); }, (error) => {
                 failed(error);
                 app.views.fallBack('map');
             });

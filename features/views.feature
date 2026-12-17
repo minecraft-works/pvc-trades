@@ -7,6 +7,8 @@ Feature: Views over one search
   them show the same search each their own way, in place of the trade table
   and as wide as it (ADR-058). While the search narrows, each tab counts what
   it has there. The address names the view, so Back goes to the one before.
+  A row's click opens the Map view on its shop; the view's ✕ and Escape go
+  back too.
 
   Background:
     Given shops trade "Nerchius Poop", a "Revenge" helmet and the "Playtime Certificate", and plain diamonds
@@ -28,6 +30,37 @@ Feature: Views over one search
     And I search the Buying field for "revenge"
     Then the "Map" tab counts 1
     And the Map view shows 1 shop
+
+  @views @map
+  Scenario: Clicking a row opens the Map view on its shop; its ✕ and Back return to the trades
+    Given the app is open
+    When I search the Buying field for "diamond"
+    And I click the first trade row
+    Then the Map view shows the row's shop, selected, among the results
+    And the Map view shows the results map in the page, under the search
+    When I close the Map view with its ✕
+    Then the trades show in the table
+    When I click the first trade row
+    Then the Map view shows the row's shop, selected, among the results
+    When I go back in the browser
+    Then the trades show in the table
+
+  @views @map @keyboard
+  Scenario: Enter on a row opens the Map view on its shop, and Escape returns to the trades
+    Given the app is open
+    When I press "Enter" on the first trade row
+    Then the Map view shows the row's shop, selected, among the results
+    When I press "Escape"
+    Then the trades show in the table
+
+  @views @map @touch
+  Scenario: On a phone a tapped row opens the Map view, and its ✕ is made for touch
+    Given the screen is a phone's, 390 pixels wide
+    And the app is open
+    When I tap the first trade row
+    Then the Map view shows the row's shop, selected, among the results
+    When I tap the Map view's ✕
+    Then the trades show in the table
 
   @views @error
   Scenario: A view whose code fails to load is told, the trades stay, and the next try opens it

@@ -1,8 +1,8 @@
 /**
- * The results map on a phone: the shop card and close button above the round
- * map, the label, legend and world toggle stacked under it. Nothing may cover
- * another part or the map, and the card's trades stay inside the card, also
- * with the larger text a phone's font setting gives.
+ * The Map view on a phone: the shop card and close button at the top of the
+ * map, the label, legend and world toggle stacked at its foot. No part may
+ * cover another or leave the map, and the card's trades stay inside the card,
+ * also with the larger text a phone's font setting gives.
  */
 
 import type { Locator, Page } from '@playwright/test';
@@ -12,7 +12,7 @@ import { MOBILE_VIEWPORT, setupMockRoutes, showAllTrades, waitForAppReady, waitF
 
 interface Box { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number }
 
-/** The parts around the round map */
+/** The parts on the map */
 const PARTS = ['#map-shop-info', '#close-map', '#map-coords', '.map-legend', '#map-world-toggle'] as const;
 
 /**
@@ -50,18 +50,13 @@ function overlaps(a: Box, b: Box): boolean {
 }
 
 /**
- * Whether a box reaches into the round map drawn in a square
+ * Whether a box lies within another
  * @param box - The box
- * @param map - The map's square
- * @returns True when the box's nearest point to the centre is inside the circle
+ * @param outer - The box it should be in
+ * @returns True when it is
  */
-function reachesIntoCircle(box: Box, map: Box): boolean {
-    const radius = (map.right - map.left) / 2;
-    const centerX = map.left + radius;
-    const centerY = map.top + radius;
-    const nearestX = Math.min(Math.max(centerX, box.left), box.right);
-    const nearestY = Math.min(Math.max(centerY, box.top), box.bottom);
-    return Math.hypot(nearestX - centerX, nearestY - centerY) < radius;
+function isWithin(box: Box, outer: Box): boolean {
+    return box.left >= outer.left && box.top >= outer.top && box.right <= outer.right && box.bottom <= outer.bottom;
 }
 
 // The phone's own text size: the default, and a larger font setting
@@ -82,12 +77,12 @@ for (const { label, rootFontSize } of [{ label: '', rootFontSize: undefined }, {
             await expect(page.locator('#map-coords')).toHaveText('Overworld: -7374, 69, -1772');
         });
 
-        test('keeps the card, close button, label, legend and world toggle apart and off the map', async ({ page }) => {
+        test('keeps the card, close button, label, legend and world toggle apart, on the map and on the screen', async ({ page }) => {
             const { map, parts } = await measure(page);
-            const viewport = MOBILE_VIEWPORT;
+            const screen = { left: 0, top: 0, right: MOBILE_VIEWPORT.width, bottom: MOBILE_VIEWPORT.height };
+            expect(isWithin(map, screen), 'the map leaves the screen').toBe(true);
             for (const [index, { selector, box }] of parts.entries()) {
-                expect(reachesIntoCircle(box, map), `${selector} covers the map`).toBe(false);
-                expect(box.left >= 0 && box.top >= 0 && box.right <= viewport.width && box.bottom <= viewport.height, `${selector} leaves the screen`).toBe(true);
+                expect(isWithin(box, map), `${selector} leaves the map`).toBe(true);
                 for (const other of parts.slice(index + 1)) {
                     expect(overlaps(box, other.box), `${selector} overlaps ${other.selector}`).toBe(false);
                 }

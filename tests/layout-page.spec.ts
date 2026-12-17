@@ -265,27 +265,23 @@ test.describe('CSS Layout - Mobile Responsiveness', () => {
         expect(borderRadius).toMatch(/4px/);
     });
 
-    test('map dialog scales with viewport on mobile', async ({ page }) => {
+    test('the Map view fills a phone\'s width, down to the screen\'s foot', async ({ page }) => {
         await showAllTrades(page);
 
-        // Click on a trade row distance cell to open the map dialog
+        // A row's click opens the Map view on its shop
         const firstRow = page.locator('.trade-row').first();
         await firstRow.locator('.distance').click();
 
-        // Wait for dialog to be visible
         const dialog = page.locator('#map-dialog');
         await expect(dialog).toBeVisible();
 
         const box = await dialog.boundingBox();
         expect(box).toBeTruthy();
-
-        // Dialog width should be based on viewport (100vw - 20px = 355px for 375px viewport)
-        // Allow some tolerance for padding/borders
+        const viewport = page.viewportSize();
         expect(box!.width).toBeGreaterThan(300);
-        expect(box!.width).toBeLessThanOrEqual(375);
-
-        // Dialog should be square (width equals height)
-        expect(Math.abs(box!.width - box!.height)).toBeLessThanOrEqual(2);
+        expect(box!.width).toBeLessThanOrEqual(viewport!.width);
+        expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height);
+        expect(box!.y + box!.height).toBeGreaterThan(viewport!.height - 24);
     });
 });
 

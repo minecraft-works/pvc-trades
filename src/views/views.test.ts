@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { countShops, type KeyPress, parseViewHash, shopSetKey, stepView, viewHash } from './views.js';
+import { countShops, type KeyPress, parseViewHash, readViewEntry, shopSetKey, stepView, viewHash } from './views.js';
 
 /**
  * A key press for the tests
@@ -29,6 +29,20 @@ describe('parseViewHash', () => {
         for (const view of ['trades', 'map', 'map-art', 'collectables'] as const) {
             expect(parseViewHash(viewHash(view))).toBe(view);
         }
+    });
+});
+
+describe('readViewEntry', () => {
+    it('reads the view before and the shop, for an entry made by choosing a view', () => {
+        expect(readViewEntry({ viewBack: 'trades' })).toEqual({ viewBack: 'trades' });
+        const shop = { x: 1, y: 64, z: -2, world: 'world' };
+        expect(readViewEntry({ viewBack: 'collectables', shop })).toEqual({ viewBack: 'collectables', shop });
+    });
+
+    it('is nothing for an entry made otherwise, or a state naming no view', () => {
+        expect(readViewEntry(undefined)).toBeUndefined();
+        expect(readViewEntry({ viewBack: 'banners' })).toBeUndefined();
+        expect(readViewEntry({ viewBack: 'trades', shop: { x: '1' } })).toBeUndefined();
     });
 });
 

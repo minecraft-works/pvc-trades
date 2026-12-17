@@ -185,7 +185,7 @@ const VIEWS: HelpGroup = {
     items: [
         {
             sample: html`Map <span class="view-tab-count">12</span>`, name: 'Map, 12', caption: 'Shops of your search',
-            more: `The search\u2019s shops on the map, the first ${String(RESULTS_MAP.MAX_SHOPS)}, coloured by their best Deal %: green below market, orange above. Close shops share a dot with their count: click or tap it to zoom in. With Nearby on, its circle shows too. A number on a tab is what your search has there.`,
+            more: `The search\u2019s shops on the map, the first ${String(RESULTS_MAP.MAX_SHOPS)}, coloured by their best Deal %: green below market, orange above. Close shops share a dot with their count: click or tap it to zoom in. With Nearby on, its circle shows too. A trade row opens it on that row\u2019s shop; \u2715, Esc or Back go back. A number on a tab is what your search has there.`,
         },
         {
             sample: muted('Map Art'), caption: 'Pictures from the game',
@@ -236,7 +236,7 @@ const ANYWHERE_KEYS: HelpGroup = {
         { sample: keys('?'), name: 'Question mark', caption: 'This help' },
         { sample: keys('Alt', '1…4'), name: 'Alt 1 to 4', caption: 'Filters on, off', more: FILTER_SHORTCUTS },
         { sample: keys('Ctrl', 'Shift', 'X'), name: 'Control Shift X', caption: 'Swap Buying, Paying' },
-        { sample: keys('Esc'), name: 'Escape', caption: 'Close a dialog' },
+        { sample: keys('Esc'), name: 'Escape', caption: 'Close a dialog or map', more: 'In the Map view: back to the view before' },
     ],
 };
 

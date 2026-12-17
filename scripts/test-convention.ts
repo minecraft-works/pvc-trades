@@ -63,7 +63,6 @@ const UI_FILES: readonly string[] = [
     'src/favorites/favorites-list.ts',
     'src/favorites/favorites-ui.ts',
     'src/map/leaflet.ts',
-    'src/map/outside-gestures.ts',
     'src/map/player-layer.ts',
     'src/map/shop-map-groups.ts',
     'src/map/shop-map-info.ts',

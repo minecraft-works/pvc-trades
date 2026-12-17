@@ -268,59 +268,51 @@
         padding-right: 8px !important;
     }
 
-    /* Map dialog: the round map fills the width, leaving room on the sides for the
-       rim markers and above/below for the shop card and coordinates, which move
-       off the map so they don't cover it */
+    /* Map dialog: the map fills the screen, its shop pill and title on it at the top
+       (clear of the close button), its label, legend and world toggle at its foot */
     #map-dialog {
-        width: min(calc(100vw - 40px), calc(100dvh - 240px));
-        height: min(calc(100vw - 40px), calc(100dvh - 240px));
+        width: calc(100vw - 16px);
+        height: calc(100dvh - 16px);
         max-width: none;
         max-height: none;
     }
 
-    /* The Map view on a phone: room above the round map for a shop's pill and below it for the legend */
+    /* The Map view on a phone: the full width, down to the window's foot */
     #map-dialog[open]:not(:modal) {
-        --map-view-size: min(calc(100vw - 40px), calc(100dvh - 330px));
+        width: 100%;
 
-        width: var(--map-view-size);
-        height: auto;
-        margin: 96px auto 140px;
+        /* Down to the window's foot, less the page's padding */
+        height: max(320px, calc(100dvh - var(--view-top, 200px) - 10px));
     }
 
-    /* Centred, clear of the close button (40px + a 10px gap on each side), and
-       no taller than the room above the map: more trades scroll */
+    /* Centred, clear of the close button (40px + 8px on each side); more trades scroll */
     #map-dialog .map-shop-info {
-        top: auto;
-        bottom: calc(100% + 24px);
-        max-width: calc(100% - 100px);
-        max-height: calc((100dvh - 100%) / 2 - 32px);
+        top: 8px;
+        max-width: calc(100% - 112px);
+        max-height: 45%;
         overflow-y: auto;
         overscroll-behavior: contain;
     }
 
     #close-map {
-        top: auto;
-        right: 0;
-        bottom: calc(100% + 24px);
         width: 40px;
         height: 40px;
     }
 
-    /* Label, legend and world toggle in one column under the map: a label
-       that wraps pushes the rest down instead of being covered, and the
-       toggle keeps off the map (a phone's square dialog has no free corner) */
+    /* Label, legend and world toggle in one column at the map's foot: a label
+       that wraps pushes the rest up instead of being covered */
     #map-dialog .map-footer {
         position: absolute;
-        top: calc(100% + 24px);
+        bottom: 8px;
         left: 50%;
         transform: translateX(-50%);
         z-index: 1002;
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 8px;
+        gap: 6px;
         width: max-content;
-        max-width: calc(100vw - 16px);
+        max-width: calc(100% - 16px);
     }
 
     #map-coords,
@@ -337,11 +329,11 @@
         gap: 2px 10px;
     }
 
-    /* Above the map like the shop pill, which hides it */
+    /* At the top like the shop pill, which hides it */
     #map-title {
-        top: auto;
-        bottom: calc(100% + 24px);
-        max-width: calc(100% - 100px);
+        top: 8px;
+        bottom: auto;
+        max-width: calc(100% - 112px);
     }
 
     /* Navigation dialog mobile responsive */

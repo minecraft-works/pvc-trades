@@ -233,7 +233,11 @@ lazy code, while the galleries' filter (`views/gallery-filter.ts`) and the
 Map view's wiring (`app/map-view-setup.ts`) stay lazy. Typing without lag
 raised it to 39.1 kB (38.27 → 38.8 kB): the search keeps its matches for
 the menus' counts, the tab counts wait for idle time and the rows keep
-their measured height, all on the path of the first render.
+their measured height, all on the path of the first render. A row opening
+the Map view on its shop raised it to 39.3 kB (38.8 → 39.03 kB): the views'
+history entries remember the view before and the row's shop (read back with
+a small check, not a schema, so the validation library stays lazy), and the
+Map view's ✕ and Escape go back to it.
 
 What keeps code out of the initial chunk, as rules (AGENTS.md keeps them
 short): a module lands whole in the chunk of its static importers, so code

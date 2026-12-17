@@ -2,8 +2,9 @@
  * The view tabs under the search fields (ADR-058): Trades, Map, Map Art and
  * Collectables show the same search's results each its own way, in place of
  * the trade table; the search, its pills and the header's tools stay. The
- * address names the view (`#map-art`, none for the trades): a tab click is a
- * history entry, so Back goes to the view before. The other views load on
+ * address names the view (`#map-art`, none for the trades): a tab click (or
+ * a row's click, to the Map view on its shop) is a history entry, so Back
+ * goes to the view before, and so does the view's ✕ or Escape. The other views load on
  * demand and enable their tab with what shows and hides them; until then the
  * tab is disabled and an address naming it waits. Each tab counts what the
  * search has there while it narrows (text or a pill).
@@ -12,10 +13,11 @@
  */
 
 import { VIEW_TIMING } from '../constants/thresholds.js';
+import type { ShopPosition } from '../map/result-shops.js';
 import { isScopeActive } from '../search/scope.js';
 import { searchScopeStore } from '../stores/index.js';
 import type { Trade } from '../types.js';
-import { parseViewHash, stepView, viewHash,type ViewId, VIEWS } from '../views/views.js';
+import { parseViewHash, readViewEntry, stepView, type ViewEntryState, viewHash, type ViewId, VIEWS } from '../views/views.js';
 import type { App, ViewHandler, Views } from './app.js';
 import { getInputValue, SEARCH_GIVE_ID, SEARCH_WANT_ID } from './dom.js';
 
@@ -66,8 +68,9 @@ function markTabs(current: ViewId): void {
  * @param app - The app's handlers
  * @param state - The views' state
  * @param view - The view to show
+ * @param shop - The shop the Map view opens on (a row's)
  */
-function switchTo(app: App, state: ViewsState, view: ViewId): void {
+function switchTo(app: App, state: ViewsState, view: ViewId, shop?: ShopPosition): void {
     const previous = state.current;
     if (view === previous) { return; }
     const main = document.querySelector('main');
@@ -84,10 +87,13 @@ function switchTo(app: App, state: ViewsState, view: ViewId): void {
     }
     if (main) { main.hidden = true; }
     globalThis.scrollTo(0, 0);
-    // Where the view starts under the search: the Map view fits the window below it
-    const top = document.querySelector('body > header')?.getBoundingClientRect().bottom;
-    if (top !== undefined) { document.documentElement.style.setProperty('--view-top', `${String(Math.round(top))}px`); }
-    state.handlers.get(view)?.show();
+    // Where the view starts under the search (the header and its margin): the Map view fits the window below it
+    const header = document.querySelector('body > header');
+    if (header) {
+        const top = header.getBoundingClientRect().bottom + Number.parseFloat(getComputedStyle(header).marginBottom);
+        document.documentElement.style.setProperty('--view-top', `${String(Math.round(top))}px`);
+    }
+    state.handlers.get(view)?.show(shop);
 }
 
 /**
@@ -99,20 +105,39 @@ function follow(app: App, state: ViewsState): void {
     const named = parseViewHash(globalThis.location.hash) ?? 'trades';
     // A view whose code isn't in yet shows when it enables its tab
     if (named !== 'trades' && !state.handlers.has(named)) { return; }
-    switchTo(app, state, named);
+    // Forward, or a reload, to the Map view opened on a row's shop opens on it again
+    switchTo(app, state, named, readViewEntry(history.state)?.shop);
 }
 
 /**
- * Show a view and give it a history entry
+ * Show a view and give it a history entry, which knows the view before (for the view's ✕)
  * @param app - The app's handlers
  * @param state - The views' state
  * @param view - The view
+ * @param shop - The shop the Map view opens on (a row's)
  */
-function choose(app: App, state: ViewsState, view: ViewId): void {
+function choose(app: App, state: ViewsState, view: ViewId, shop?: ShopPosition): void {
     if (view === state.current) { return; }
     const { pathname, search } = globalThis.location;
-    history.pushState(history.state, '', `${pathname}${search}${viewHash(view)}`);
-    switchTo(app, state, view);
+    const entry: ViewEntryState = shop ? { viewBack: state.current, shop } : { viewBack: state.current };
+    history.pushState(entry, '', `${pathname}${search}${viewHash(view)}`);
+    // A view whose code isn't in yet shows (on the entry's shop) when it enables its tab
+    if (view !== 'trades' && !state.handlers.has(view)) { return; }
+    switchTo(app, state, view, shop);
+}
+
+/**
+ * Leave the view shown: Back, when the entry before is the view this page came from; else to the trades
+ * @param app - The app's handlers
+ * @param state - The views' state
+ */
+function leave(app: App, state: ViewsState): void {
+    if (state.current === 'trades') { return; }
+    if (readViewEntry(history.state) === undefined) {
+        choose(app, state, 'trades');
+    } else {
+        history.back();
+    }
 }
 
 /**
@@ -182,7 +207,8 @@ export function createViews(app: App): Views {
             state.counters.set(view, count);
             updateCounts(app, state);
         },
-        show: (view) => { choose(app, state, view); },
+        show: (view, shop) => { choose(app, state, view, shop); },
+        back: () => { leave(app, state); },
         fallBack: (view) => {
             if (state.current !== view) { return; }
             const { pathname, search } = globalThis.location;

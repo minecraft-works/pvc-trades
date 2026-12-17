@@ -35,6 +35,39 @@ export function viewHash(view: ViewId): string {
     return view === 'trades' ? '' : `#${view}`;
 }
 
+/** The history entry of a view chosen in the page: the view the entry before shows, and the shop the Map view opened on */
+export interface ViewEntryState {
+    readonly viewBack: ViewId;
+    readonly shop?: ShopPlace | undefined;
+}
+
+/**
+ * Whether a value is a shop's place
+ * @param value - The value
+ * @returns True for numbers x, y, z and a world name
+ */
+function isShopPlace(value: unknown): value is ShopPlace {
+    if (typeof value !== 'object' || value === null) { return false; }
+    const place: Partial<Record<keyof ShopPlace, unknown>> = value;
+    return typeof place.x === 'number' && typeof place.y === 'number' && typeof place.z === 'number' && typeof place.world === 'string';
+}
+
+/**
+ * A history entry the page made by choosing a view. The page writes these
+ * entries itself (`history.state`), so a small check does instead of a schema,
+ * which would bring the validation library into the first load
+ * @param state - `history.state`
+ * @returns It, or undefined for an entry the page didn't make that way (the page's first, a search's)
+ */
+export function readViewEntry(state: unknown): ViewEntryState | undefined {
+    if (typeof state !== 'object' || state === null || !('viewBack' in state)) { return undefined; }
+    const viewBack = VIEWS.find(view => view === state.viewBack);
+    if (!viewBack) { return undefined; }
+    const shop = 'shop' in state ? state.shop : undefined;
+    if (shop === undefined) { return { viewBack }; }
+    return isShopPlace(shop) ? { viewBack, shop } : undefined;
+}
+
 /** How far a key moves along the tabs */
 const TAB_STEPS: Readonly<Record<string, number | undefined>> = { ArrowLeft: -1, ArrowRight: 1 };
 

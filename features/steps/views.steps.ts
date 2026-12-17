@@ -117,9 +117,42 @@ Then('the Map view shows the results map in the page, under the search', async (
     await expect.poll(() => page.evaluate(() => Boolean((globalThis as unknown as { __leafletMap?: unknown }).__leafletMap))).toBe(true);
     const header = await page.locator('body > header').boundingBox();
     const box = await map.boundingBox();
+    const height = page.viewportSize()?.height ?? 0;
     expect(box?.y ?? 0).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0));
+    // A rectangle as wide as the search above it (never wider than the trade table), down to the window's foot
     expect(box?.width ?? Infinity).toBeLessThanOrEqual(TABLE_WIDTH);
-    await expect(page.locator('#close-map')).toBeHidden();
+    expect(Math.abs((box?.width ?? 0) - (header?.width ?? 0))).toBeLessThanOrEqual(2);
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThan(height - 40);
+    await expect(page.locator('#close-map')).toBeVisible();
+});
+
+When('I click the first trade row', async ({ page }) => {
+    await leaveSearchFields(page);
+    await page.locator('.trade-row').first().locator('.distance').click();
+});
+
+When('I tap the first trade row', async ({ page }) => {
+    await page.locator('.trade-row').first().locator('.distance').tap();
+});
+
+Then('the Map view shows the row\'s shop, selected, among the results', async ({ page }) => {
+    await expect(page).toHaveURL(/#map$/u);
+    await expect(tab(page, 'Map')).toHaveAttribute('aria-selected', 'true');
+    expect(await page.locator('#map-dialog').evaluate(element => element.matches(':modal'))).toBe(false);
+    await expect(page.locator('#map-shop-info')).toBeVisible();
+    await expect(page.locator('.leaflet-pin-marker')).toBeVisible();
+});
+
+When('I close the Map view with its ✕', async ({ page }) => {
+    await page.locator('#close-map').click();
+});
+
+When('I tap the Map view\'s ✕', async ({ page }) => {
+    const close = page.locator('#close-map');
+    const box = await close.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(40);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(40);
+    await close.tap();
 });
 
 Then('the address names the view {string} and keeps the search', async ({ page }, hash: string) => {
