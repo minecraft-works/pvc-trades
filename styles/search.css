@@ -329,6 +329,20 @@
     }
 }
 
+/* The Route tab shows only while navigating */
+.view-tabs .view-tab[hidden] {
+    display: none;
+}
+
+/* A dot: navigation runs, also while another view shows */
+.view-tab--route::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--color-map-marker);
+}
+
 /* A phone: the four tabs fit across, counts and all */
 @media (width <= 600px) {
     .view-tabs {

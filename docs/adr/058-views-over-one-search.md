@@ -124,6 +124,30 @@ map-art to `rendering/segmented-view.ts`, its options and keys to
 `views/views.ts` (`SegmentOption`, `stepOption`, `SHOW_OPTIONS`), so every
 view's bar has the same control with the same words.
 
+### 7. The Route view, while navigating
+
+Live navigation was a round modal over whatever view showed: the search
+and the trades were out of reach until it was closed, and closing it ended
+navigation. It is now the **Route** view (`#route`), the last tab, which
+exists only while navigating (`isTransientView`): Start in the cart's Route
+tab turns the tab on and shows it (`app/route-view-setup.ts`, enabled from
+the maps chunk), End route (or the cart's Stop) turns it off
+(`Views.disable`). The map is a rectangle as wide as the trade table and
+down to the window's foot, like the Map view; End route sits left of its ✕.
+
+- **Leaving keeps navigating.** The ✕, Escape, Back and another tab only
+  leave the view: the position is still followed and stops still tick off
+  on arrival (ADR-050), and the Route tab, with a dot that says navigation
+  runs, brings the map back, measured again (`invalidateSize`). Closing the
+  cart no longer stops navigation either.
+- **An address naming the view while it is off** (Forward to `#route`
+  after End route, a reload: navigation doesn't survive one) shows the
+  trades in the same history entry, instead of waiting for a tab that
+  won't come.
+- It is the one view that doesn't show the search: it shows the cart's
+  route. It is a view anyway because it takes the same place and wants the
+  same ways in and out, with the search still at hand.
+
 ## Alternatives
 
 - **Keep them as pages over the trades, with a shared frame** (one bar, one

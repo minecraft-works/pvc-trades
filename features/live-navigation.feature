@@ -33,6 +33,52 @@ Feature: Live Navigation
     And navigation should not start
 
   # ============================================================================
+  # The Route view (ADR-058): a tab while navigating
+  # ============================================================================
+
+  @navigation @views
+  Scenario: Navigation shows in the Route view; leaving it keeps navigating, and End route ends it
+    Given I am navigating as "TestPlayer" at (0, 0)
+    Then the Route view shows the navigation map in the page, under the search
+    When I close the Route view with its ✕
+    Then the trades show in the table
+    And the Route tab is there
+    # Navigating on: arriving at a shop still ticks it off
+    When player moves to (100, 197)
+    And I stay at the shop for 5 seconds
+    And I choose the "Route" tab
+    Then the Route view shows the navigation map in the page, under the search
+    When I end the route
+    Then the Route tab is gone
+    And the first shop should be marked as completed
+
+  @navigation @views @keyboard
+  Scenario: Escape leaves the Route view, and the Route tab brings it back by keyboard
+    Given I am navigating as "TestPlayer" at (0, 0)
+    When I press "Escape"
+    Then the trades show in the table
+    When I press "ArrowLeft" on the "Trades" tab
+    Then the "Route" tab has the focus
+    And the Route view shows the navigation map in the page, under the search
+
+  @navigation @views @touch
+  Scenario: On a phone the Route view fills the screen under the search, its buttons made for touch
+    Given the screen is a phone's, 390 pixels wide
+    And I am navigating as "TestPlayer" at (0, 0)
+    Then the Route view shows the navigation map in the page, under the search
+    When I tap the Route view's End route
+    Then the Route tab is gone
+
+  @navigation @views @error
+  Scenario: The Route view's address after navigation ended shows the trades
+    Given I am navigating as "TestPlayer" at (0, 0)
+    When I end the route
+    And I close the cart
+    And I go forward in the browser
+    Then the trades show in the table
+    And the Route tab is gone
+
+  # ============================================================================
   # Follow Mode Toggle
   # ============================================================================
 

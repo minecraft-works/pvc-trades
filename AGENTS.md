@@ -173,7 +173,9 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   the trade table and never wider than it, enabled through `app.views.enable()` with a
   `ViewHandler` (show, hide, searched) and counted through `app.views.setCounter()`. It reads the
   search's results (`app.renderer.getResults()`) and fields (`readSearchFields()`), and a
-  gallery's filter is All seen / In shops (`createShownCheck`, `SHOW_OPTIONS`).
+  gallery's filter is All seen / In shops (`createShownCheck`, `SHOW_OPTIONS`). A view that
+  exists only while something runs (the Route view, while navigating) is transient
+  (`isTransientView`): its tab is hidden until enabled, and `app.views.disable()` removes it.
 - Build every modal (other than the map dialogs and the full-screen Map Art viewer) from the shared
   shell in `styles/dialog.css` and `styles/dialog-controls.css` (ADR-036), as
   `.github/skills/dialog-design/SKILL.md` says: one family. Its stylesheet goes in the `dialogs`
@@ -305,7 +307,7 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   (`scripts/generate-item-textures.ts`); its hosts must stay in `connect-src` (`csp.test.ts`), and
   tests reach none of them (`tests/helpers/item-texture-mocks.ts`, blocked by the default mocks).
 - **Bundle budget** (ADR-021): initial JS ~39.75 kB brotli; `size-limit` fails CI above 40.2 kB (it
-  varies ~50 bytes per build), 2.7 kB for `sw.js` (~2.55 kB), and a named budget ~5 % over every
+  varies ~50 bytes per build), 2.8 kB for `sw.js` (~2.7 kB), and a named budget ~5 % over every
   lazy chunk or worker over ~2 kB (a `path` glob with the 8-character hash matching one file). A new
   chunk over ~2 kB gets an entry; raise a budget only in the change that grows it, saying why. Code
   only lazy code needs goes in its own module, never behind a barrel the initial code imports;

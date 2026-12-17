@@ -199,6 +199,10 @@ const VIEWS: HelpGroup = {
             sample: muted('All seen \u00B7 In shops'), caption: 'Also what nobody sells',
             more: 'Map Art and Collectables: All seen shows what your search\u2019s shops have and every other one whose name (or lore) Buying matches, everything without a search. In shops only what your search\u2019s shops have. With Paying, only In shops.',
         },
+        {
+            sample: muted('Route'), caption: 'Your route, while navigating',
+            more: 'Start in the cart\u2019s Route tab: your route and you, live on the map. \u2715, Esc or another tab look elsewhere and keep navigating (stops still tick off when you arrive); the tab brings the map back. End route stops.',
+        },
     ],
 };
 
@@ -236,14 +240,14 @@ const ANYWHERE_KEYS: HelpGroup = {
         { sample: keys('?'), name: 'Question mark', caption: 'This help' },
         { sample: keys('Alt', '1…4'), name: 'Alt 1 to 4', caption: 'Filters on, off', more: FILTER_SHORTCUTS },
         { sample: keys('Ctrl', 'Shift', 'X'), name: 'Control Shift X', caption: 'Swap Buying, Paying' },
-        { sample: keys('Esc'), name: 'Escape', caption: 'Close a dialog or map', more: 'In the Map view: back to the view before' },
+        { sample: keys('Esc'), name: 'Escape', caption: 'Close a dialog or map', more: 'In the Map or Route view: back to the view before' },
     ],
 };
 
 const TAB_KEYS: HelpGroup = {
     title: 'On the view tabs',
     items: [
-        { sample: anyOf(['\u2190'], ['\u2192']), name: 'Left, Right', caption: 'Previous, next view', more: 'Trades, Map, Map Art, Collectables, round; Tab onto the chosen tab first' },
+        { sample: anyOf(['\u2190'], ['\u2192']), name: 'Left, Right', caption: 'Previous, next view', more: 'Trades, Map, Map Art, Collectables (and Route while navigating), round; Tab onto the chosen tab first' },
         { sample: anyOf(['Home'], ['End']), caption: 'First, last view' },
     ],
 };

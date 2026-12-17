@@ -68,6 +68,8 @@
             <button id="view-tab-map" type="button" role="tab" class="view-tab" data-view="map" aria-controls="map-dialog" aria-selected="false" tabindex="-1" disabled title="The shops of your search on the map, coloured by price">Map<span class="view-tab-count"></span></button>
             <button id="view-tab-map-art" type="button" role="tab" class="view-tab" data-view="map-art" aria-controls="map-art-page" aria-selected="false" tabindex="-1" disabled title="The pictures players saw in the game, where they hang and who sells them">Map Art<span class="view-tab-count"></span></button>
             <button id="view-tab-collectables" type="button" role="tab" class="view-tab" data-view="collectables" aria-controls="collectables-page" aria-selected="false" tabindex="-1" disabled title="The server's own items, who sells them and who takes them">Collectables<span class="view-tab-count"></span></button>
+            <!-- Only while navigating: the live route map (navigation/live-navigation.ts) -->
+            <button id="view-tab-route" type="button" role="tab" class="view-tab view-tab--route" data-view="route" aria-controls="nav-dialog" aria-selected="false" tabindex="-1" disabled hidden title="Your route, live on the map, while you navigate">Route</button>
         </nav>
     </header>
 
@@ -122,7 +124,8 @@
             <button id="nav-view-mode-toggle" class="nav-view-mode-toggle" aria-label="Toggle auto/manual view world" title="Auto view: follows player world"><span data-icon="refresh"></span></button>
             <button id="nav-world-toggle" class="nav-world-toggle" aria-label="Toggle overworld/nether view" title="View: Overworld"><span data-icon="globe"></span></button>
         </div>
-        <button id="close-nav" aria-label="Stop navigation">&times;</button>
+        <button id="stop-nav" type="button" class="nav-stop" title="Stop navigating and close the Route tab">End route</button>
+        <button id="close-nav" type="button" aria-label="Close" title="Back to the view before; you keep navigating">&times;</button>
     </dialog>
 
     <dialog id="cart-dialog" class="app-dialog app-dialog--tall" aria-labelledby="cart-title">

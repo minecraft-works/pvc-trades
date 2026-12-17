@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { countShops, type KeyPress, parseViewHash, readViewEntry, shopSetKey, stepView, viewHash } from './views.js';
+import { countShops, type KeyPress, parseViewHash, readViewEntry, shopSetKey, stepView, viewHash, VIEWS } from './views.js';
 
 /**
  * A key press for the tests
@@ -26,7 +26,7 @@ describe('parseViewHash', () => {
     });
 
     it('round-trips every view through its fragment', () => {
-        for (const view of ['trades', 'map', 'map-art', 'collectables'] as const) {
+        for (const view of VIEWS) {
             expect(parseViewHash(viewHash(view))).toBe(view);
         }
     });

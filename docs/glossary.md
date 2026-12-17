@@ -160,7 +160,7 @@ How the map behaves during live navigation:
 Automatic completion of a stop once the player has stood within **4 blocks** of its shop for **5 seconds** during live navigation (`ARRIVAL_DISTANCE`, `ARRIVAL_DWELL_MS`, ADR-050); walking past doesn't count. The game mod does the same.
 
 ### Live Navigation
-Real-time tracking mode that follows the player's position from the player feed and updates the route display.
+Real-time tracking mode that follows the player's position from the player feed and updates the route display. It shows in the **Route** view, a tab under the search that is there only while navigating: the route on a map as wide as the trade table. Leaving the view (✕, Escape, Back, another tab) keeps navigating, so stops still tick off on arrival; **End route** (or the cart's Stop) ends it and the tab goes ([ADR-058](adr/058-views-over-one-search.md)).
 
 ### Player Feed / Player Stream
 The live player positions, one feed per page shared by the shop map and live navigation (`src/map/player-feed.ts`). It listens to the players Worker's `/stream` (Server-Sent Events: a snapshot whenever players move) and falls back to polling every `squaremap.playerRefreshMs` when the stream is unavailable ([ADR-027](adr/027-player-positions-stream.md)).

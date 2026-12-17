@@ -158,7 +158,7 @@ When('the player crosses a portal to the overworld', async ({ page, playerMock, 
 });
 
 When('I close and reopen the navigation dialog', async ({ page }) => {
-    await page.locator('#close-nav').click();
+    await page.locator('#stop-nav').click();
     await expect(page.locator(SELECTOR_NAV_DIALOG)).toBeHidden();
     // Stopping navigation reopens the cart dialog on its Navigate tab
     await expect(page.locator('#cart-dialog')).toBeVisible();
