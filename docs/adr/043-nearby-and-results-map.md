@@ -140,6 +140,12 @@ different content (`openResults()` in `map/shop-map-dialog.ts`,
   scaled ÷8 there.
 - The view fits the world's shops and the circle (at most zoom
   `RESULTS_MAP.MAX_FIT_ZOOM`), so only the tiles of that view are requested.
+  When the shops span more than the map shows at its widest zoom (the
+  server's far-off bases, 30,000 blocks out), it opens at that zoom on spawn
+  (`openingCenter()`; Nearby's origin while Nearby is on), the far shops on
+  its rim, not on the empty middle between them. Only when spawn has fewer
+  than half as many shops within the map's width as the busiest place (a
+  search whose shops are far away) does it open on that place.
 - Clicking a dot selects the shop (the pin with its halo) and shows its name,
   owner and "All N trades →" plus its matching trades (the first
   `RESULTS_MAP.MAX_SHOP_TRADES`), each with its Deal % and a + that adds it
