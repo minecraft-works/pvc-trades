@@ -9,7 +9,7 @@ A web application for viewing and analyzing Minecraft shop trades with exchange 
 - **Market Deviation**: See how each trade compares to other shops selling the same item, in the same currency when possible
 - **Shopping Cart**: Build a shopping list and see aggregated costs
 - **Route Optimization**: Compute optimal visiting order using nearest-neighbor + 2-opt
-- **Live Navigation**: Track your position on the server map and navigate to shops
+- **Live Navigation**: Track your position on the server map and navigate to shops, in a Route tab under the search while you navigate: look at the trades meanwhile and come back, End route stops
 - **Price Intelligence**: Automatic clustering of nearby shops and of one owner's shops to prevent price manipulation
 - **Fast Probing**: Item-name autocomplete and searches kept in the URL (bookmarkable, Back/Forward between probes)
 - **Categories, Shops and Filters**: Click the Buying field (or press `Alt+↓`) for its menu:

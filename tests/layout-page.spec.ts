@@ -138,7 +138,8 @@ test.describe('CSS Layout - Mobile Responsiveness', () => {
         await expect(page.locator('#open-sync')).toBeVisible();
         await expect(page.locator('#view-tab-map-art')).toBeEnabled();
         await expect(page.locator('#view-tab-collectables')).toBeEnabled();
-        const rows = { buttons: '.search-actions > button', tabs: '.view-tabs > .view-tab' };
+        // The Route tab is hidden until navigation starts
+        const rows = { buttons: '.search-actions > button', tabs: '.view-tabs > .view-tab:not([hidden])' };
         for (const [kind, selector] of Object.entries(rows)) {
             const boxes = await page.locator(selector).evaluateAll(elements => elements.map(element => {
                 const { top, left, right } = element.getBoundingClientRect();

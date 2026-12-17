@@ -340,7 +340,9 @@ cart's Route tab shows (`createShopMap()` in `app/dialogs-setup.ts`,
 `createNavigation()` in `app/navigation-setup.ts`). Two maps exist: the shop
 map dialog, which is the results map (`map/shop-map-dialog.ts` with `-session-view` (one map session: map, tiles, dots, players), `-tiles`,
 `-markers`, `-groups`, `-players`, `-info`), and the navigation map (`navigation/nav-map.ts` with
-`nav-map-tiles`, `nav-route-layers`, `nav-player-marker`). Both use
+`nav-map-tiles`, `nav-route-layers`, `nav-player-marker`), shown in the Route view while navigating
+(`app/route-view-setup.ts`: its tab shows from Start to End route; leaving the view keeps
+navigating, and the map is measured again when it shows). Both use
 `CRS.Simple` with coordinates relative to a centre tile (`lat = -z`,
 `lng = x`). Each opening of the shop map is a session: closing the dialog
 stops its listeners, player feed and frame loop and removes the map with

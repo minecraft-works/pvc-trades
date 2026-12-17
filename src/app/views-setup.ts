@@ -17,7 +17,7 @@ import type { ShopPosition } from '../map/result-shops.js';
 import { isScopeActive } from '../search/scope.js';
 import { searchScopeStore } from '../stores/index.js';
 import type { Trade } from '../types.js';
-import { parseViewHash, readViewEntry, stepView, type ViewEntryState, viewHash, type ViewId, VIEWS } from '../views/views.js';
+import { isPlainKey, isTransientView, parseViewHash, readViewEntry, stepView, type ViewEntryState, viewHash, type ViewId, VIEWS } from '../views/views.js';
 import type { App, ViewHandler, Views } from './app.js';
 import { getInputValue, SEARCH_GIVE_ID, SEARCH_WANT_ID } from './dom.js';
 
@@ -103,8 +103,16 @@ function switchTo(app: App, state: ViewsState, view: ViewId, shop?: ShopPosition
  */
 function follow(app: App, state: ViewsState): void {
     const named = parseViewHash(globalThis.location.hash) ?? 'trades';
-    // A view whose code isn't in yet shows when it enables its tab
-    if (named !== 'trades' && !state.handlers.has(named)) { return; }
+    if (named !== 'trades' && !state.handlers.has(named)) {
+        // The Route view after navigation ended (Forward, a reload): the trades, in the same entry
+        if (isTransientView(named)) {
+            const { pathname, search } = globalThis.location;
+            history.replaceState(undefined, '', `${pathname}${search}`);
+            switchTo(app, state, 'trades');
+        }
+        // A view whose code isn't in yet shows when it enables its tab
+        return;
+    }
     // Forward, or a reload, to the Map view opened on a row's shop opens on it again
     switchTo(app, state, named, readViewEntry(history.state)?.shop);
 }
@@ -185,6 +193,33 @@ function wireTabs(app: App, state: ViewsState): void {
 }
 
 /**
+ * Whether Escape is the shown view's to leave it with: not typed into a field or a menu, no modal open
+ * @param event - The key press
+ * @returns True when it is
+ */
+function isLeavingKey(event: KeyboardEvent): boolean {
+    if (event.key !== 'Escape' || event.defaultPrevented || !isPlainKey(event)) { return false; }
+    const target = event.target instanceof Element ? event.target : undefined;
+    if (target?.closest('input, textarea, select, [contenteditable="true"], [role="listbox"], [role="menu"]')) { return false; }
+    return document.querySelector('dialog:modal') === null;
+}
+
+/**
+ * Turn a view off (the Route view when navigation ends): its tab goes, and if it shows, the view before comes back
+ * @param app - The app's handlers
+ * @param state - The views' state
+ * @param view - The view
+ */
+function disableView(app: App, state: ViewsState, view: ViewId): void {
+    if (state.current === view) { leave(app, state); }
+    state.handlers.delete(view);
+    const tab = tabOf(view);
+    if (!tab) { return; }
+    tab.disabled = true;
+    if (isTransientView(view)) { tab.hidden = true; }
+}
+
+/**
  * Create the views: the trades show; the others enable their tabs as their code loads
  * @param app - The app's handlers
  * @returns The views
@@ -196,13 +231,21 @@ export function createViews(app: App): Views {
     wireTabs(app, state);
     globalThis.addEventListener('popstate', () => { follow(app, state); });
     globalThis.addEventListener('hashchange', () => { follow(app, state); });
+    // Escape leaves the Map and Route views, like their ✕ and Back
+    document.addEventListener('keydown', (event) => {
+        if (state.handlers.get(state.current)?.leavesOnEscape === true && isLeavingKey(event)) {
+            event.preventDefault();
+            leave(app, state);
+        }
+    });
     return {
         enable: (view, handler) => {
             state.handlers.set(view, handler);
             const tab = tabOf(view);
-            if (tab) { tab.disabled = false; }
+            if (tab) { tab.disabled = false; tab.hidden = false; }
             follow(app, state);
         },
+        disable: (view) => { disableView(app, state, view); },
         setCounter: (view, count) => {
             state.counters.set(view, count);
             updateCounts(app, state);

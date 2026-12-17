@@ -19,7 +19,8 @@ const TABLE_WIDTH = 1200;
  * @returns Locator
  */
 function tab(page: Page, name: string): Locator {
-    return page.getByRole('tab', { name: new RegExp(`^${name}(\\s*\\d+)?$`, 'u') });
+    // The view tabs only: the cart has a Route tab of its own
+    return page.locator('.view-tabs').getByRole('tab', { name: new RegExp(`^${name}(\\s*\\d+)?$`, 'u') });
 }
 
 Given('the map server answers with tiles and nobody online', async ({ page }) => {
@@ -172,14 +173,14 @@ Then('the trades show in the table', async ({ page }) => {
     await expect(page.locator('#table-container')).toBeVisible();
     await expect(page.locator('.trade-row').first()).toBeVisible();
     await expect(tab(page, 'Trades')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('#map-dialog:visible, #map-art-page:visible, #collectables-page:visible')).toHaveCount(0);
+    await expect(page.locator('#map-dialog:visible, #map-art-page:visible, #collectables-page:visible, #nav-dialog:visible')).toHaveCount(0);
     await expect(page).not.toHaveURL(/#/u);
 });
 
 Then('the tabs fit the width, each at least {int} pixels tall', async ({ page }, height: number) => {
     await expect(tab(page, 'Collectables')).toBeEnabled();
     const width = page.viewportSize()?.width ?? 0;
-    const boxes = await page.locator('.view-tab').evaluateAll(elements => elements.map((element) => {
+    const boxes = await page.locator('.view-tab:not([hidden])').evaluateAll(elements => elements.map((element) => {
         const { right, height: tall } = element.getBoundingClientRect();
         return { right, tall };
     }));
@@ -193,4 +194,60 @@ Then('the tabs fit the width, each at least {int} pixels tall', async ({ page },
 When('I tap the {string} tab', async ({ page }, name: string) => {
     await expect(tab(page, name)).toBeEnabled();
     await tab(page, name).tap();
+});
+
+// The Route view: live navigation's map, a tab while navigating
+
+Then('the Route view shows the navigation map in the page, under the search', async ({ page }) => {
+    const map = page.locator('#nav-dialog');
+    await expect(map).toBeVisible();
+    expect(await map.evaluate(element => element.matches(':modal'))).toBe(false);
+    await expect(tab(page, 'Route')).toHaveAttribute('aria-selected', 'true');
+    await expect(page).toHaveURL(/#route$/u);
+    await expect(page.locator('#table-container')).toBeHidden();
+    await expect(page.locator('#nav-dialog-map-container.leaflet-container')).toBeVisible();
+    const header = await page.locator('body > header').boundingBox();
+    const box = await map.boundingBox();
+    const height = page.viewportSize()?.height ?? 0;
+    expect(box?.y ?? 0).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0));
+    expect(Math.abs((box?.width ?? 0) - (header?.width ?? 0))).toBeLessThanOrEqual(2);
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThan(height - 40);
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(height);
+});
+
+When('I close the Route view with its ✕', async ({ page }) => {
+    await page.locator('#close-nav').click();
+});
+
+When('I end the route', async ({ page }) => {
+    await page.locator('#stop-nav').click();
+});
+
+When('I tap the Route view\'s End route', async ({ page }) => {
+    for (const button of [page.locator('#stop-nav'), page.locator('#close-nav')]) {
+        const box = await button.boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(40);
+        expect(box?.width ?? 0).toBeGreaterThanOrEqual(40);
+    }
+    await page.locator('#stop-nav').tap();
+});
+
+Then('the Route tab is there', async ({ page }) => {
+    await expect(tab(page, 'Route')).toBeVisible();
+    await expect(tab(page, 'Route')).toBeEnabled();
+});
+
+Then('the Route tab is gone', async ({ page }) => {
+    // Hidden: getByRole would not find it at all
+    await expect(page.locator('#view-tab-route')).toBeHidden();
+    await expect(page.locator('#nav-dialog')).toBeHidden();
+});
+
+When('I close the cart', async ({ page }) => {
+    await page.locator('#close-cart').click();
+    await expect(page.locator('#cart-dialog')).toBeHidden();
+});
+
+When('I go forward in the browser', async ({ page }) => {
+    await page.goForward();
 });

@@ -237,7 +237,13 @@ their measured height, all on the path of the first render. A row opening
 the Map view on its shop raised it to 39.3 kB (38.8 → 39.03 kB): the views'
 history entries remember the view before and the row's shop (read back with
 a small check, not a schema, so the validation library stays lazy), and the
-Map view's ✕ and Escape go back to it.
+Map view's ✕ and Escape go back to it. The Route view (live navigation in
+a tab while navigating) raised it to 39.5 kB (39.03 → 39.23 kB): a view
+can now be turned off again and an address naming it then shows the
+trades, and Escape leaving a view moved into the views. The service
+worker's budget went from 2.7 to 2.8 kB at the same time: it lists every
+chunk by its content-hashed name, which compresses poorly, so it drifts by
+some 30 bytes between builds (2.68 → 2.71 kB with no change of its own).
 
 What keeps code out of the initial chunk, as rules (AGENTS.md keeps them
 short): a module lands whole in the chunk of its static importers, so code

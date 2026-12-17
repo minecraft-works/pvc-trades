@@ -83,12 +83,16 @@ export interface ViewHandler {
     readonly hide: () => void;
     /** The search ran again while the view shows */
     readonly searched?: () => void;
+    /** Escape leaves the view (back to the view before), when no field, menu or modal has it */
+    readonly leavesOnEscape?: boolean;
 }
 
 /** The view tabs, see `createViews` (app/views-setup.ts) */
 export interface Views {
     /** Make a view's tab usable with what shows and hides it; an address naming the view shows it now */
     readonly enable: (view: ViewId, handler: ViewHandler) => void;
+    /** Turn a view off (the Route view when navigation ends): its tab goes, and if it shows, the view before comes back */
+    readonly disable: (view: ViewId) => void;
     /** Count a view's items in the search's trades, for its tab (shown while the search narrows); undefined for not known yet */
     readonly setCounter: (view: ViewId, count: (trades: readonly Trade[]) => number | undefined) => void;
     /** Show a view, with a history entry; the Map view on a shop when given one (a row's) */

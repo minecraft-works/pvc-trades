@@ -1,6 +1,7 @@
 /**
  * The views over one search (ADR-058): the trades, their shops on a map,
- * the map art and the collectables, each a tab under the search fields. The
+ * the map art and the collectables, each a tab under the search fields, and
+ * the route while navigating. The
  * search stays; a view only shows its results another way. Pure: which view
  * an address names, the address of a view, the tab a key moves to, and what
  * the Map tab counts. The galleries' filter is in gallery-filter.ts (lazy
@@ -10,10 +11,21 @@
  */
 
 /** The views, in the tabs' order */
-export const VIEWS = ['trades', 'map', 'map-art', 'collectables'] as const;
+export const VIEWS = ['trades', 'map', 'map-art', 'collectables', 'route'] as const;
 
 /** A view */
 export type ViewId = (typeof VIEWS)[number];
+
+/**
+ * Whether a view exists only while something runs: the Route view, while
+ * navigating. An address naming one that is off shows the trades instead of
+ * waiting for its tab
+ * @param view - The view
+ * @returns True for the Route view
+ */
+export function isTransientView(view: ViewId): boolean {
+    return view === 'route';
+}
 
 /**
  * The view an address's fragment names

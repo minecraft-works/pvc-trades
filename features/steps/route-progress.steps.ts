@@ -79,7 +79,7 @@ async function resetCartAndProgress(page: Page): Promise<void> {
 async function showRouteTimeline(page: Page): Promise<void> {
     if (await page.locator(SELECTOR_NAV_DIALOG_OPEN).isVisible()) {
         // Stopping navigation reopens the cart dialog
-        await page.locator('#close-nav').click();
+        await page.locator('#stop-nav').click();
         await expect(page.locator(SELECTOR_NAV_DIALOG_OPEN)).toBeHidden();
     }
     if (!await page.locator('#cart-dialog[open]').isVisible()) {

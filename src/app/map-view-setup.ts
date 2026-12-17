@@ -17,7 +17,7 @@ import { SELECTORS } from '../constants/selectors.js';
 import { VIEW_TIMING } from '../constants/thresholds.js';
 import type { ShopPosition } from '../map/result-shops.js';
 import { searchScopeStore } from '../stores/index.js';
-import { countShops, isPlainKey, shopSetKey } from '../views/views.js';
+import { countShops, shopSetKey } from '../views/views.js';
 import type { App } from './app.js';
 import { readSearchFields } from './dom.js';
 
@@ -30,18 +30,6 @@ function drawnKey(app: App): string {
     const { buy, pay } = readSearchFields();
     const shops = shopSetKey(app.renderer.getResults().map(result => result.trade));
     return JSON.stringify([buy.trim(), pay.trim(), shops, searchScopeStore.get().nearby ?? 'no nearby']);
-}
-
-/**
- * Whether Escape is the Map view's to leave it with: not typed into a field or a menu, no modal open
- * @param event - The key press
- * @returns True when it is
- */
-function isLeavingKey(event: KeyboardEvent): boolean {
-    if (event.key !== 'Escape' || event.defaultPrevented || !isPlainKey(event)) { return false; }
-    const target = event.target instanceof Element ? event.target : undefined;
-    if (target?.closest('input, textarea, select, [contenteditable="true"], [role="listbox"], [role="menu"]')) { return false; }
-    return document.querySelector('dialog:modal') === null;
 }
 
 /**
@@ -63,15 +51,9 @@ export function startMapView(app: App): void {
         // A modal map that took the view's place closed, the view still shows: its map comes back
         if (shown() && !dialog.open) { draw(); }
     });
-    // Escape leaves the Map view, like its ✕ and Back
-    document.addEventListener('keydown', (event) => {
-        if (shown() && isLeavingKey(event)) {
-            event.preventDefault();
-            app.views.back();
-        }
-    });
     app.views.setCounter('map', countShops);
     app.views.enable('map', {
+        leavesOnEscape: true,
         show: draw,
         hide: () => {
             clearTimeout(refresh);

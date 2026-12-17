@@ -22,6 +22,7 @@ import { getTradeKey } from '../trade-key.js';
 import type { App } from './app.js';
 import { switchTab } from './cart-tabs.js';
 import { getElement } from './dom.js';
+import { createRouteView } from './route-view-setup.js';
 
 /** The live navigation handlers */
 export interface NavigationHandlers {
@@ -180,6 +181,7 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
         renderCartDialog: () => app.cart.renderCartDialog(),
         getConfig: () => getConfig(),
         cartStoreUniqueCount: () => cartStore.uniqueCount,
+        routeView: createRouteView(app, () => navState.map),
     });
     liveNav.setupNavigationControls();
 
