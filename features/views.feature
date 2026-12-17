@@ -52,6 +52,16 @@ Feature: Views over one search
     Then the "Trades" tab has the focus
     And the trades show in the table
 
+  @views @keyboard
+  Scenario: Alt with an arrow is left to the browser, on the tabs and on a view's filter
+    Given the app is open
+    When I choose the "Collectables" tab
+    And I show only the collectables in the shops of the search
+    And I press "Alt+ArrowLeft" on the view's filter
+    Then the browser gets the key, and the filter still shows "In shops"
+    When I press "Alt+ArrowRight" on the "Collectables" tab
+    Then the browser gets the key, and the "Collectables" tab is still chosen
+
   @views @touch
   Scenario: On a phone the tabs fit under the search, made for touch
     Given the screen is a phone's, 390 pixels wide

@@ -148,7 +148,7 @@ function wireTabs(app: App, state: ViewsState): void {
         if (view && !tab?.disabled) { choose(app, state, view); }
     });
     list?.addEventListener('keydown', (event) => {
-        const next = stepView(enabledViews(), state.current, event.key);
+        const next = stepView(enabledViews(), state.current, event);
         if (!next) { return; }
         event.preventDefault();
         choose(app, state, next);
