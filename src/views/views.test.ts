@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { countShops, parseViewHash, stepView, viewHash } from './views.js';
+import { countShops, type KeyPress, parseViewHash, stepView, viewHash } from './views.js';
+
+/**
+ * A key press for the tests
+ * @param key - The key
+ * @param modifiers - Alt, Ctrl, ⌘ or Shift held
+ * @returns The press
+ */
+function press(key: string, modifiers: Partial<KeyPress> = {}): KeyPress {
+    return { key, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...modifiers };
+}
 
 describe('parseViewHash', () => {
     it('reads the trades from no fragment and a view from its own', () => {
@@ -26,22 +36,29 @@ describe('stepView', () => {
     const all = ['trades', 'map', 'map-art', 'collectables'] as const;
 
     it('steps with the arrows, round from the ends, and jumps with Home and End', () => {
-        expect(stepView(all, 'trades', 'ArrowRight')).toBe('map');
-        expect(stepView(all, 'collectables', 'ArrowRight')).toBe('trades');
-        expect(stepView(all, 'trades', 'ArrowLeft')).toBe('collectables');
-        expect(stepView(all, 'map-art', 'Home')).toBe('trades');
-        expect(stepView(all, 'map', 'End')).toBe('collectables');
+        expect(stepView(all, 'trades', press('ArrowRight'))).toBe('map');
+        expect(stepView(all, 'collectables', press('ArrowRight'))).toBe('trades');
+        expect(stepView(all, 'trades', press('ArrowLeft'))).toBe('collectables');
+        expect(stepView(all, 'map-art', press('Home'))).toBe('trades');
+        expect(stepView(all, 'map', press('End'))).toBe('collectables');
     });
 
     it('skips tabs that cannot be chosen yet', () => {
-        expect(stepView(['trades', 'map', 'collectables'], 'map', 'ArrowRight')).toBe('collectables');
-        expect(stepView(['trades', 'collectables'], 'map-art', 'ArrowRight')).toBe('trades');
-        expect(stepView(['trades', 'collectables'], 'map-art', 'ArrowLeft')).toBe('collectables');
+        expect(stepView(['trades', 'map', 'collectables'], 'map', press('ArrowRight'))).toBe('collectables');
+        expect(stepView(['trades', 'collectables'], 'map-art', press('ArrowRight'))).toBe('trades');
+        expect(stepView(['trades', 'collectables'], 'map-art', press('ArrowLeft'))).toBe('collectables');
     });
 
     it('ignores other keys', () => {
-        expect(stepView(all, 'trades', 'Enter')).toBeUndefined();
-        expect(stepView([], 'trades', 'ArrowRight')).toBeUndefined();
+        expect(stepView(all, 'trades', press('Enter'))).toBeUndefined();
+        expect(stepView([], 'trades', press('ArrowRight'))).toBeUndefined();
+    });
+
+    it('leaves a key with a modifier to the browser: Alt+← is Back', () => {
+        expect(stepView(all, 'map', press('ArrowLeft', { altKey: true }))).toBeUndefined();
+        expect(stepView(all, 'map', press('ArrowRight', { metaKey: true }))).toBeUndefined();
+        expect(stepView(all, 'map', press('Home', { ctrlKey: true }))).toBeUndefined();
+        expect(stepView(all, 'map', press('End', { shiftKey: true }))).toBeUndefined();
     });
 });
 

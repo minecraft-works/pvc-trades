@@ -33,7 +33,7 @@ export function segmentedTemplate<T extends string>(segments: Segments<T>): Temp
         if (!(event.currentTarget instanceof HTMLElement)) { return; }
         // The chosen option as the control shows it now (a size changes in place)
         const radios = [...event.currentTarget.querySelectorAll('[role="radio"]')];
-        const next = stepOption(options, radios.findIndex(radio => radio.getAttribute('aria-checked') === 'true'), event.key);
+        const next = stepOption(options, radios.findIndex(radio => radio.getAttribute('aria-checked') === 'true'), event);
         if (!next || off?.has(next.value)) { return; }
         event.preventDefault();
         choose(next.value);

@@ -10,6 +10,7 @@
  */
 
 import { splitExclusions } from '../search/exclusion.js';
+import { isPlainKey, type KeyPress } from './views.js';
 
 /** Which items a gallery view shows: every one players saw, or those the search's shops trade */
 export type ViewShow = 'all' | 'shops';
@@ -32,15 +33,16 @@ export const SHOW_OPTIONS: readonly SegmentOption<ViewShow>[] = [
 const OPTION_STEPS: Readonly<Record<string, number | undefined>> = { ArrowLeft: -1, ArrowRight: 1 };
 
 /**
- * The option an arrow key moves to in a segmented control, round from the ends
+ * The option an arrow key moves to in a segmented control, round from the
+ * ends; a key with a modifier is left to the browser (Alt+← is Back)
  * @param options - The options
  * @param chosen - The index of the chosen one (-1 for none)
- * @param key - The key pressed
+ * @param press - The key pressed
  * @returns The option, or undefined for another key
  */
-export function stepOption<T extends string>(options: readonly SegmentOption<T>[], chosen: number, key: string): SegmentOption<T> | undefined {
-    const step = OPTION_STEPS[key];
-    if (step === undefined || options.length === 0) { return undefined; }
+export function stepOption<T extends string>(options: readonly SegmentOption<T>[], chosen: number, press: KeyPress): SegmentOption<T> | undefined {
+    const step = OPTION_STEPS[press.key];
+    if (step === undefined || options.length === 0 || !isPlainKey(press)) { return undefined; }
     return options[(chosen + step + options.length) % options.length];
 }
 

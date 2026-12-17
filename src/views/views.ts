@@ -38,15 +38,37 @@ export function viewHash(view: ViewId): string {
 /** How far a key moves along the tabs */
 const TAB_STEPS: Readonly<Record<string, number | undefined>> = { ArrowLeft: -1, ArrowRight: 1 };
 
+/** A key press, as a KeyboardEvent has it */
+export interface KeyPress {
+    readonly key: string;
+    readonly altKey: boolean;
+    readonly ctrlKey: boolean;
+    readonly metaKey: boolean;
+    readonly shiftKey: boolean;
+}
+
+/**
+ * Whether a key was pressed alone: with Alt, Ctrl, Shift or ⌘ it belongs to
+ * the browser (Alt+← is Back) or the system, never to a control's arrows
+ * @param press - The key press
+ * @returns True without a modifier
+ */
+export function isPlainKey(press: KeyPress): boolean {
+    return !press.altKey && !press.ctrlKey && !press.metaKey && !press.shiftKey;
+}
+
 /**
  * The tab a key moves to among those that can be chosen: the arrows step,
- * round from the ends; Home and End jump to the ends
+ * round from the ends; Home and End jump to the ends. A key with a modifier
+ * is left to the browser
  * @param enabled - The views whose tabs can be chosen, in the tabs' order
  * @param current - The view shown
- * @param key - The key pressed
+ * @param press - The key pressed
  * @returns The view, or undefined for another key or no tab to choose
  */
-export function stepView(enabled: readonly ViewId[], current: ViewId, key: string): ViewId | undefined {
+export function stepView(enabled: readonly ViewId[], current: ViewId, press: KeyPress): ViewId | undefined {
+    if (!isPlainKey(press)) { return undefined; }
+    const { key } = press;
     if (key === 'Home') { return enabled[0]; }
     if (key === 'End') { return enabled.at(-1); }
     const step = TAB_STEPS[key];

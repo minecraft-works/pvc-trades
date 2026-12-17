@@ -29,6 +29,20 @@ Given('the map server answers with tiles and nobody online', async ({ page }) =>
     }));
 });
 
+/**
+ * Record whether the page takes the next key press for itself (prevents the
+ * browser's own use of it, as Alt+← for Back): a listener on the window runs
+ * after the control's own
+ * @param page - Page
+ */
+async function watchKeys(page: Page): Promise<void> {
+    await page.evaluate(() => {
+        const keyed = globalThis as unknown as { __keyTaken?: boolean | undefined };
+        keyed.__keyTaken = undefined;
+        globalThis.addEventListener('keydown', (event) => { keyed.__keyTaken = event.defaultPrevented; }, { once: true });
+    });
+}
+
 When('I choose the {string} tab', async ({ page }, name: string) => {
     // An open field menu would catch the click (its backdrop only closes it)
     if (await page.locator('#searchWant-suggestions').isVisible()) { await page.keyboard.press('Escape'); }
@@ -41,6 +55,7 @@ When('I press {string} on the {string} tab', async ({ page }, key: string, name:
     await expect(page.locator('#view-tab-map')).toBeEnabled();
     await expect(page.locator('#view-tab-collectables')).toBeEnabled();
     await tab(page, name).focus();
+    await watchKeys(page);
     await page.keyboard.press(key);
 });
 
@@ -51,6 +66,22 @@ When('I search the Buying field for {string}', async ({ page }, text: string) =>
 When('I type {string} in the Buying field', async ({ page }, text: string) => {
     await page.locator('#searchWant').focus();
     await page.keyboard.type(text);
+});
+
+When('I press {string} on the view\'s filter', async ({ page }, key: string) => {
+    await watchKeys(page);
+    await page.locator('#collectables-page .dialog-segment[aria-checked="true"]').focus();
+    await page.keyboard.press(key);
+});
+
+Then('the browser gets the key, and the filter still shows {string}', async ({ page }, label: string) => {
+    expect(await page.evaluate(() => (globalThis as unknown as { __keyTaken?: boolean | undefined }).__keyTaken)).toBe(false);
+    await expect(page.locator('#collectables-page .dialog-segment[aria-checked="true"]')).toHaveText(label);
+});
+
+Then('the browser gets the key, and the {string} tab is still chosen', async ({ page }, name: string) => {
+    expect(await page.evaluate(() => (globalThis as unknown as { __keyTaken?: boolean | undefined }).__keyTaken)).toBe(false);
+    await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true');
 });
 
 When('I clear the Buying field with Escape', async ({ page }) => {

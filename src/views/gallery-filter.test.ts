@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import { canShowAllSeen, createShownCheck, matchesBuyingText, stepOption } from './gallery-filter.js';
+import type { KeyPress } from './views.js';
+
+/**
+ * A key press for the tests
+ * @param key - The key
+ * @param modifiers - Alt, Ctrl, ⌘ or Shift held
+ * @returns The press
+ */
+function press(key: string, modifiers: Partial<KeyPress> = {}): KeyPress {
+    return { key, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...modifiers };
+}
 
 describe('matchesBuyingText', () => {
     it('needs every word, in any case and order', () => {
@@ -43,11 +54,16 @@ describe('stepOption', () => {
     const sizes = [{ value: 'small', label: 'S' }, { value: 'medium', label: 'M' }, { value: 'large', label: 'L' }] as const;
 
     it('steps through a control\'s options with the arrows, round from either end', () => {
-        expect(stepOption(sizes, 2, 'ArrowRight')?.value).toBe('small');
-        expect(stepOption(sizes, 0, 'ArrowLeft')?.value).toBe('large');
-        expect(stepOption(sizes, 0, 'ArrowRight')?.value).toBe('medium');
-        expect(stepOption(sizes, -1, 'ArrowRight')?.value).toBe('small');
-        expect(stepOption(sizes, 0, 'Enter')).toBeUndefined();
+        expect(stepOption(sizes, 2, press('ArrowRight'))?.value).toBe('small');
+        expect(stepOption(sizes, 0, press('ArrowLeft'))?.value).toBe('large');
+        expect(stepOption(sizes, 0, press('ArrowRight'))?.value).toBe('medium');
+        expect(stepOption(sizes, -1, press('ArrowRight'))?.value).toBe('small');
+        expect(stepOption(sizes, 0, press('Enter'))).toBeUndefined();
+    });
+
+    it('leaves a key with a modifier to the browser: Alt+← is Back, not the next option', () => {
+        expect(stepOption(sizes, 1, press('ArrowLeft', { altKey: true }))).toBeUndefined();
+        expect(stepOption(sizes, 1, press('ArrowRight', { ctrlKey: true }))).toBeUndefined();
     });
 });
 
