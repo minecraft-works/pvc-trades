@@ -21,7 +21,7 @@ import { splitExclusions } from './exclusion.js';
 import type { DistanceOrigin } from './nearby.js';
 import { parseExactQuery } from './query.js';
 import { type CollectedResults, collectResults, isExcludedByQuickFilters, isOutsidePlace, pickBestResults } from './result-filters.js';
-import { createItemScopeMatcher, type ScopePart, type SearchScope } from './scope.js';
+import { createItemScopeMatcher, isScopePartSet, type ScopePart, type SearchScope } from './scope.js';
 import { type SortColumn, type SortDirection, sortResults } from './sort-results.js';
 import { createSortState } from './sort-state.js';
 import { getRegex } from './text-match.js';
@@ -127,19 +127,43 @@ function isHiddenShop(deps: SearchSortDeps, trade: Trade, scope: SearchScope): b
     return scope.shop === undefined && deps.isHiddenShop(trade);
 }
 
+/** The table header's toggles, read once per search: reading them per trade costs a DOM lookup each */
+interface HeaderToggles {
+    readonly cartOnly: boolean;
+    /** The watchlist the "only watched" filter keeps, while it is on */
+    readonly watched: { has: (name: string) => boolean } | undefined;
+}
+
+/**
+ * Read the table header's toggles
+ * @param deps - The handler's dependencies
+ * @returns Them
+ */
+function readHeaderToggles(deps: SearchSortDeps): HeaderToggles {
+    // A shared watchlist (opened from a link) stands in for the user's own while the filter is on
+    return { cartOnly: deps.isFilterCartOnly(), watched: isFavoritesFilterActive() ? getSharedWatchlist() ?? favoritesStore : undefined };
+}
+
 /**
  * Whether header toggles, the shop and Nearby filters or trade filters exclude a trade before text matching
  * @param deps - The handler's dependencies
  * @param trade - Trade to check
  * @param scope - Current search scope
- * @param origin - Where the Nearby filter measures from
+ * @param context - Where the Nearby filter measures from, and the header's toggles
+ * @param context.origin - Where the Nearby filter measures from
+ * @param context.toggles - The table header's toggles
  * @returns True if the trade should be hidden
  */
-function isExcludedByFilters(deps: SearchSortDeps, trade: Trade, scope: SearchScope, origin: DistanceOrigin): boolean {
+function isExcludedByFilters(
+    deps: SearchSortDeps,
+    trade: Trade,
+    scope: SearchScope,
+    context: { readonly origin: DistanceOrigin; readonly toggles: HeaderToggles },
+): boolean {
+    const { origin, toggles } = context;
     if (isOutsidePlace(trade, scope, origin)) { return true; }
-    if (deps.isFilterCartOnly() && !cartStore.has(trade)) { return true; }
-    // A shared watchlist (opened from a link) stands in for the user's own while the filter is on
-    if (isFavoritesFilterActive() && !(getSharedWatchlist() ?? favoritesStore).has(trade.resultName.toLowerCase())) { return true; }
+    if (toggles.cartOnly && !cartStore.has(trade)) { return true; }
+    if (toggles.watched && !toggles.watched.has(trade.resultName.toLowerCase())) { return true; }
     if (scope.priceChange && trendStore.forTrade(trade, scope.priceChange.window)?.direction !== scope.priceChange.direction) { return true; }
     return isExcludedByQuickFilters(trade, scope.filters, deps);
 }
@@ -163,23 +187,73 @@ function describeEmptyResults(deps: SearchSortDeps, scope: SearchScope, collecte
     return priceChangeHint ?? buildHiddenHint(collected.hiddenCount, deps.showHiddenShops);
 }
 
+/** What the last search matched, and from what: a count that leaves out a part the scope doesn't set can reuse it */
+interface LastSearch {
+    /** The search's inputs, compared one by one */
+    readonly inputs: readonly unknown[];
+    /** Each trade it kept, before Best per item */
+    readonly matches: ReadonlyMap<Trade, FilterResult>;
+}
+
+/**
+ * The inputs a search's matches depend on: the fields' text, the scope, the
+ * trades and what the quick filters read; the origin as text, since it is
+ * built anew at each call
+ * @param deps - The handler's dependencies
+ * @param context - The search's origin
+ * @param context.origin - Where the Nearby filter measures from
+ * @returns The inputs
+ */
+function searchInputs(deps: SearchSortDeps, context: { readonly origin: DistanceOrigin }): readonly unknown[] {
+    return [
+        deps.getInputValue('searchWant'), deps.getInputValue('searchGive'), deps.getScope(), deps.getAllTrades(),
+        deps.getNewTradeKeys(), deps.getDeviation(), JSON.stringify(context.origin),
+    ];
+}
+
+/**
+ * The last search's matches, when a count leaving out a part may reuse them:
+ * the search is the same, the part isn't set, and no filter reads what can
+ * change without a new search (the cart, the watchlist, the price trends)
+ * @param last - The last search, if any
+ * @param inputs - The inputs now
+ * @param state - What the count leaves out, the scope and the header's toggles
+ * @param state.leaveOut - The part the count leaves out
+ * @param state.scope - The scope now
+ * @param state.toggles - The header's toggles now
+ * @returns The matches, or undefined to search again
+ */
+function reusableMatches(
+    last: LastSearch | undefined,
+    inputs: readonly unknown[],
+    state: { readonly leaveOut: ScopePart; readonly scope: SearchScope; readonly toggles: HeaderToggles },
+): ReadonlyMap<Trade, FilterResult> | undefined {
+    const { leaveOut, scope, toggles } = state;
+    if (!last || isScopePartSet(scope, leaveOut) || scope.priceChange !== undefined || toggles.cartOnly || toggles.watched) { return undefined; }
+    return inputs.every((input, index) => Object.is(input, last.inputs[index])) ? last.matches : undefined;
+}
+
 /**
  * A check for the current search (text, shop, header toggles, trade
  * filters, price change, lenses and biomes), leaving out one part: a field's lens or
  * biome, to count what each would show, or the shop or price change filter, to count
- * per seller or per change
+ * per seller or per change. While the part isn't set it is the last search
+ * itself, whose matches are looked up instead of matching every trade again
  * @param deps - The handler's dependencies
  * @param leaveOut - The lens or biome of a field, or the shop, Nearby or price change filter
+ * @param last - The last search's matches
  * @returns Match for a trade, or undefined when the search leaves it out
  */
-function createSearchMatcher(deps: SearchSortDeps, leaveOut: ScopePart): (trade: Trade) => FilterResult | undefined {
+function createSearchMatcher(deps: SearchSortDeps, leaveOut: ScopePart, last: LastSearch | undefined): (trade: Trade) => FilterResult | undefined {
     const scope = deps.getScope();
-    const origin = deps.getDistanceOrigin();
+    const context = { origin: deps.getDistanceOrigin(), toggles: readHeaderToggles(deps) };
+    const reused = reusableMatches(last, searchInputs(deps, context), { leaveOut, scope, toggles: context.toggles });
+    if (reused) { return trade => reused.get(trade); }
     const filterScope = leaveOut === 'shop' || leaveOut === 'priceChange' || leaveOut === 'nearby' ? { ...scope, [leaveOut]: undefined } : scope;
     const isInside = createItemScopeMatcher(scope, leaveOut);
     const filter = createTradeFilter(deps.getInputValue('searchWant'), deps.getInputValue('searchGive'));
     return (trade) => {
-        const passes = !isHiddenShop(deps, trade, filterScope) && !isExcludedByFilters(deps, trade, filterScope, origin) && isInside(trade);
+        const passes = !isHiddenShop(deps, trade, filterScope) && !isExcludedByFilters(deps, trade, filterScope, context) && isInside(trade);
         return passes ? filter(trade) : undefined;
     };
 }
@@ -220,6 +294,7 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
     const sortState = createSortState();
     const highlight = createHighlighter();
     let searchDebounceTimer: number | undefined;
+    let last: LastSearch | undefined;
 
     function debouncedSearch(): void {
         if (searchDebounceTimer !== undefined) {
@@ -236,14 +311,16 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
         const giveQuery = deps.getInputValue('searchGive');
         const scope = deps.getScope();
         const origin = deps.getDistanceOrigin();
+        const context = { origin, toggles: readHeaderToggles(deps) };
         const wantRegex = highlight(wantQuery);
         const giveRegex = highlight(giveQuery);
         const collected = collectResults(deps.getAllTrades(), {
-            isExcluded: trade => isExcludedByFilters(deps, trade, scope, origin),
+            isExcluded: trade => isExcludedByFilters(deps, trade, scope, context),
             match: createTradeFilter(wantQuery, giveQuery),
             isInside: createItemScopeMatcher(scope),
             isHidden: trade => isHiddenShop(deps, trade, scope),
         });
+        last = { inputs: searchInputs(deps, context), matches: new Map(collected.results.map(result => [result.trade, result])) };
         const results = scope.filters.bestPerItem ? pickBestResults(collected.results, deps.getDeviation()) : collected.results;
         const sortedResults = sortResults(results, sortState.sorts, deps.getDeviation(), origin);
         const hint = sortedResults.length === 0 ? describeEmptyResults(deps, scope, collected) : undefined;
@@ -270,7 +347,7 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
         debouncedSearch,
         sortByColumn,
         clearSearchInput,
-        createSearchMatcher: leaveOut => createSearchMatcher(deps, leaveOut),
+        createSearchMatcher: leaveOut => createSearchMatcher(deps, leaveOut, last),
         triggerSearch: search,
         getActiveSorts: () => sortState.sorts,
     };

@@ -11,6 +11,7 @@
  * @module app/views-setup
  */
 
+import { VIEW_TIMING } from '../constants/thresholds.js';
 import { isScopeActive } from '../search/scope.js';
 import { searchScopeStore } from '../stores/index.js';
 import type { Trade } from '../types.js';
@@ -26,6 +27,8 @@ interface ViewsState {
     readonly counters: Map<ViewId, (trades: readonly Trade[]) => number | undefined>;
     /** Where the trades were scrolled to when another view showed */
     tradesScroll: number;
+    /** The counts and the view's redraw waiting for an idle moment after a search */
+    pending: number | undefined;
 }
 
 /**
@@ -162,7 +165,7 @@ function wireTabs(app: App, state: ViewsState): void {
  * @returns The views
  */
 export function createViews(app: App): Views {
-    const state: ViewsState = { current: 'trades', handlers: new Map(), counters: new Map(), tradesScroll: 0 };
+    const state: ViewsState = { current: 'trades', handlers: new Map(), counters: new Map(), tradesScroll: 0, pending: undefined };
     state.counters.set('trades', trades => trades.length);
     document.documentElement.dataset['view'] = 'trades';
     wireTabs(app, state);
@@ -188,8 +191,31 @@ export function createViews(app: App): Views {
         },
         current: () => state.current,
         searched: () => {
-            updateCounts(app, state);
-            if (state.current !== 'trades') { state.handlers.get(state.current)?.searched?.(); }
+            // The trades paint first: the counts and the view shown follow when the page is idle, once per burst of typing
+            cancelIdle(state.pending);
+            state.pending = whenIdle(() => {
+                state.pending = undefined;
+                updateCounts(app, state);
+                if (state.current !== 'trades') { state.handlers.get(state.current)?.searched?.(); }
+            });
         },
     };
+}
+
+/**
+ * Run work once the page is idle (and at the latest after a moment), so it never delays what a key press shows
+ * @param work - The work
+ * @returns Its handle, to cancel it
+ */
+function whenIdle(work: () => void): number {
+    return 'requestIdleCallback' in globalThis ? requestIdleCallback(work, { timeout: VIEW_TIMING.IDLE_TIMEOUT_MS }) : Number(globalThis.setTimeout(work, VIEW_TIMING.IDLE_FALLBACK_MS));
+}
+
+/**
+ * Cancel work {@link whenIdle} has not run yet
+ * @param handle - Its handle, if any
+ */
+function cancelIdle(handle: number | undefined): void {
+    if (handle === undefined) { return; }
+    if ('cancelIdleCallback' in globalThis) { cancelIdleCallback(handle); } else { globalThis.clearTimeout(handle); }
 }

@@ -30,7 +30,7 @@ import { canShowAllSeen, type ViewShow } from '../views/gallery-filter.js';
 import { canArrange } from './map-art-arrange-api.js';
 import { arrangeBarTemplate, arrangeToggleTemplate, clearSelection, isArranging, pickedPictures, rearrange, removeClicked, toggleSelect } from './map-art-arrange-mode.js';
 import { type CardActions, cardsTemplate } from './map-art-cards.js';
-import { loadMapArtGroups, loadMapArtIndex, loadMapArtSignatures, loadMapPicture } from './map-art-client.js';
+import { loadMapArtGroups, loadMapArtIndexAndLookup, loadMapArtSignatures, loadMapPicture } from './map-art-client.js';
 import { attachGroupDrag, groupActions, groupBarTemplate, type GroupEditContext } from './map-art-group-edit.js';
 import { buildGallery, type GalleryPicture } from './map-art-index.js';
 import { type CardSize, describeCount, type PageState, parseCardSize, photosOf, showPhotos, startPageState } from './map-art-page-state.js';
@@ -301,14 +301,14 @@ export function followSearch(app: App): void {
 function refreshPage(page: HTMLElement, app: App): void {
     const { historyUrl } = configStore.get();
     if (historyUrl === undefined) { return; }
-    void Promise.all([loadMapArtIndex(historyUrl), loadSignaturesIfSimilar()]).then(([index]) => {
+    void Promise.all([loadMapArtIndexAndLookup(historyUrl), loadSignaturesIfSimilar()]).then(([loaded]) => {
         if (page.hidden) { return; }
-        if (!index) {
+        if (!loaded) {
             const body = page.querySelector<HTMLElement>(PAGE_BODY);
             if (body) { replaceContent(body, emptyTemplate('Couldn\'t load the map art. Check your connection and try again.')); }
             return;
         }
-        drawCards({ page, app, pictures: buildGallery(index, searchTrades(app)) }, state.filter);
+        drawCards({ page, app, pictures: buildGallery(loaded.index, searchTrades(app), loaded.lookup) }, state.filter);
     });
 }
 
@@ -326,12 +326,12 @@ export function openMapArtOf(app: App, item: { readonly hashes: readonly string[
     const { historyUrl } = configStore.get();
     const page = pageElement();
     if (historyUrl === undefined || !page || item.hashes.length === 0) { return; }
-    void loadMapArtIndex(historyUrl).then((index) => {
-        if (!index) {
+    void loadMapArtIndexAndLookup(historyUrl).then((loaded) => {
+        if (!loaded) {
             showToast({ message: 'Couldn\u2019t load the map art. Check your connection and try again.', tone: 'alert' });
             return;
         }
-        const gallery = buildGallery(index, app.dataLoader.getAllTrades().filter(trade => !isHiddenTrade(trade)));
+        const gallery = buildGallery(loaded.index, app.dataLoader.getAllTrades().filter(trade => !isHiddenTrade(trade)), loaded.lookup);
         const pictures = photosOf(gallery, item);
         openViewer({ pictures, actions: cardActions(app, page, pictures), index: 0, arrangeable: canArrange(), paint: (canvas) => { paint(canvas, pictures, historyUrl); } });
     });

@@ -175,6 +175,11 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   on item IDs (`search/lenses.ts`, `search/biomes.ts`; the biome item rules
   are a lazy chunk) and intersect (`createItemScopeMatcher`); the whole
   search state is mirrored in the URL (`url-sync.ts`, `search/scope.ts`).
+  While typing, the results follow every key; the open list (suggestions
+  and its counts) follows once the keys rest for `QUICK_SEARCH.MENU_REST_MS`
+  (a key that acts on the list, Enter or an arrow, brings it up to date
+  first). Its counts reuse the last search's matches when the part they
+  leave out isn't set (`createSearchMatcher` in `search/search-sort.ts`).
   Categories left out of Buying (`excludedLenses`, `?notlens=`) are ticked
   under *Exclude categories ›* and shown as "not Map Art" pills
   (`quick-search/exclude-menu.ts`, a lazy chunk like the toasts of

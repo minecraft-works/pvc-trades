@@ -230,7 +230,10 @@ the shared `valibot` chunk has one of 2.5 kB. The view tabs (ADR-058) raised
 it to 38.7 kB (37.34 → 38.27 kB, ~3.3 kB minified): the address can name a
 view at load and the tabs, their keys and the Trades count work before any
 lazy code, while the galleries' filter (`views/gallery-filter.ts`) and the
-Map view's wiring (`app/map-view-setup.ts`) stay lazy.
+Map view's wiring (`app/map-view-setup.ts`) stay lazy. Typing without lag
+raised it to 39.1 kB (38.27 → 38.8 kB): the search keeps its matches for
+the menus' counts, the tab counts wait for idle time and the rows keep
+their measured height, all on the path of the first render.
 
 What keeps code out of the initial chunk, as rules (AGENTS.md keeps them
 short): a module lands whole in the chunk of its static importers, so code
