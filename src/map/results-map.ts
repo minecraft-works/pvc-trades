@@ -112,21 +112,57 @@ function addNearbyCircle(map: L.Map, view: ResultsMapView, worldId: string, cent
     }).addTo(map);
 }
 
+/** A place in a world's block coordinates */
+interface Spot {
+    readonly x: number;
+    readonly z: number;
+}
+
+/** Spawn, the middle of every world */
+const SPAWN: Spot = { x: 0, z: 0 };
+
 /**
- * Show the world's shops and the Nearby circle: fit them into the round map
+ * Where the map opens when the shops don't fit across it at its widest zoom
+ * (far-off bases are 30,000 blocks out): on the preferred place (spawn, or
+ * Nearby's origin) while it has at least half as many shops within one map's
+ * width as the busiest place, else on that busiest shop. The shops left out
+ * show on the map's rim.
+ * @param spots - The shops (and the Nearby circle's corners) of one world
+ * @param span - Blocks across the map at its widest zoom
+ * @param preferred - Where it opens when that shows enough shops
+ * @returns Where to centre the map, or undefined when everything fits
+ */
+export function openingCenter(spots: readonly Spot[], span: number, preferred: Spot = SPAWN): Spot | undefined {
+    const xs = spots.map(spot => spot.x);
+    const zs = spots.map(spot => spot.z);
+    if (spots.length === 0 || (Math.max(...xs) - Math.min(...xs) <= span && Math.max(...zs) - Math.min(...zs) <= span)) { return undefined; }
+    const around = (from: Spot): number => spots.filter(spot => Math.hypot(spot.x - from.x, spot.z - from.z) <= span / 2).length;
+    // The first of the busiest, in the results' order
+    const busiest = spots.map(spot => ({ spot, count: around(spot) })).toSorted((a, b) => b.count - a.count)[0];
+    return !busiest || around(preferred) * 2 >= busiest.count ? preferred : busiest.spot;
+}
+
+/**
+ * Show the world's shops and the Nearby circle: fit them into the round map,
+ * or open on spawn when they don't fit (`openingCenter`)
  * @param map - Results map, sized
  * @param view - Results map view
  * @param worldId - Viewed world
  * @param center - Centre tile
  */
 export function fitResults(map: L.Map, view: ResultsMapView, worldId: string, center: CenterTile): void {
-    const toLatLng = (x: number, z: number): L.LatLngLiteral => toLeafletCoordsRelative(x, z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
-    const points = view.shops.filter(shop => getWorldId(shop.world) === worldId).map(shop => toLatLng(shop.x, shop.z));
+    const toLatLng = (spot: Spot): L.LatLngLiteral => toLeafletCoordsRelative(spot.x, spot.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
+    const padding = map.getSize().x * FIT_PADDING;
+    // Blocks across the map at its widest zoom (CRS.Simple: 2^zoom pixels a block)
+    const widest = (map.getSize().x - 2 * padding) / map.getZoomScale(map.getMinZoom(), 0);
+    const spots: Spot[] = view.shops.filter(shop => getWorldId(shop.world) === worldId);
     const circle = circleIn(view, worldId);
-    if (circle) { points.push(toLatLng(circle.x - circle.radius, circle.z - circle.radius), toLatLng(circle.x + circle.radius, circle.z + circle.radius)); }
-    const bounds = leaflet().latLngBounds(points);
-    if (bounds.isValid()) {
-        const padding = map.getSize().x * FIT_PADDING;
+    if (circle) { spots.push({ x: circle.x - circle.radius, z: circle.z - circle.radius }, { x: circle.x + circle.radius, z: circle.z + circle.radius }); }
+    const opening = openingCenter(spots, widest, circle ?? SPAWN);
+    const bounds = leaflet().latLngBounds(spots.map(spot => toLatLng(spot)));
+    if (opening) {
+        map.setView(toLatLng(opening), map.getMinZoom(), { animate: false });
+    } else if (bounds.isValid()) {
         map.fitBounds(bounds, { padding: [padding, padding], maxZoom: RESULTS_MAP.MAX_FIT_ZOOM, animate: false });
     } else {
         map.setView([0, 0], 0);
