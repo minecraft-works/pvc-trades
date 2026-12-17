@@ -39,8 +39,10 @@ that act on the market and give you back (help, rates, flips, sync,
 watchlist, cart), all dialogs.
 
 A view is **never wider than the trade table** (1200 px) and scrolls with the
-page under the sticky search. The Map view's map stays round (its players sit
-on the rim), as large as fits the window under the search.
+page under the sticky search. The Map view's map is a rectangle as wide as
+the trade table and down to the window's foot, like the other views (its
+players off the map sit just inside its edge, towards them); it was round
+at first, which left the corners empty and the map smaller than the panel.
 
 ### 2. What each view shows of the search
 
@@ -56,7 +58,9 @@ without each view knowing them.
   only when the search shows other shops, other texts or another Nearby
   circle (`shopSetKey`): a search in the background (the shop data's
   refresh, the price trends) leaves the map, and where the player moved it,
-  as it is. A
+  as it is. A **trade row's click** (or Enter on it) opens the Map view on
+  that row's shop, selected among the results (`Views.show('map', shop)`;
+  ADR-043 §6), instead of a modal map over the table. A
   modal map (a route stop from the cart, a place from a collectable) takes its
   place while open and gives it back when closed. "Show trades" of a shop goes
   to the Trades view.
@@ -93,8 +97,13 @@ key; a newer search drops a pending one.
 The fragment names the view: none for Trades, `#map`, `#map-art`,
 `#collectables` (`parseViewHash`), next to the search's query
 (`?buy=signpost#map-art`); the search's URL sync keeps the fragment. A tab
-click is a history entry, typing isn't (the search's own entries settle as
-before): Back goes to the view before. A fragment that names no view (a cart link, a pairing
+click (or a row's click, to the Map view) is a history entry, typing isn't
+(the search's own entries settle as before): Back goes to the view before.
+The entry remembers that view and the row's shop (`readViewEntry`), so
+Forward or a reload opens the Map view on the shop again, and the Map
+view's **✕ and Escape** go Back to it (`Views.back`); without such an entry
+(the page opened at `#map`, or a search's entry since) they choose the
+trades. Escape is the view's only while no field, menu or modal has it. A fragment that names no view (a cart link, a pairing
 code) is left to its owner, which takes it out first. A view whose code isn't
 in yet shows once its tab is enabled; one whose code fails to load is told
 (`toastLoadFailure`) and the trades show again in the same history entry

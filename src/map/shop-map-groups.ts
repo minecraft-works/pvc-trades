@@ -18,8 +18,8 @@ import { getMarkerScale } from './map-math.js';
 
 /** Dots closer than this (in pixels, at marker scale 1) are drawn as one */
 const GROUP_DISTANCE_PX = 16;
-/** Share of the round map's width kept free on each side when zooming in on a group (its corners are cut off) */
-const ZOOM_IN_PADDING = 0.18;
+/** Share of the map's width kept free on each side when zooming in on a group */
+const ZOOM_IN_PADDING = 0.1;
 /** Zoom steps smaller than this don't separate anything: list the shops instead */
 const MIN_ZOOM_STEP = 0.25;
 /** Most names a grouped dot's hover label lists */

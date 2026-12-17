@@ -9,6 +9,7 @@
 import type { CartDialogHandler } from '../cart/index.js';
 import type { DataLoaderHandler } from '../data-loader/index.js';
 import type { FavoritesUIHandler } from '../favorites/index.js';
+import type { ShopPosition } from '../map/result-shops.js';
 import type { Autocomplete } from '../quick-search/autocomplete.js';
 import type { TradeRendererHandler } from '../rendering/index.js';
 import type { SearchSortHandler } from '../search/index.js';
@@ -68,18 +69,16 @@ export interface TradeDetails {
 export interface ShopMap {
     /** Load the map's code (once) without opening it */
     readonly load: () => Promise<unknown>;
-    /** Open the results map on a row's shop, selected (ADR-043), loading the code first if needed */
-    readonly open: (x: number, y: number, z: number, world: string) => void;
     /** Open the map on one shop alone, selected (a route stop, a flip), loading the code first if needed; `title` names a place that isn't a shop (map art) */
     readonly openShop: (x: number, y: number, z: number, world: string, title?: string) => void;
-    /** Show the map of the current results in the Map view, not as a modal (ADR-058), loading the code first if needed */
-    readonly showResultsView: () => void;
+    /** Show the map of the current results in the Map view, not as a modal (ADR-058), loading the code first if needed; with a shop (a row's), on it, selected */
+    readonly showResultsView: (shop?: ShopPosition) => void;
 }
 
 /** What shows and hides a view other than the trades (ADR-058) */
 export interface ViewHandler {
-    /** Show the view in its panel, in place of the trades */
-    readonly show: () => void;
+    /** Show the view in its panel, in place of the trades; the Map view opens on a shop when given one (a row's) */
+    readonly show: (shop?: ShopPosition) => void;
     /** Hide it: another view shows */
     readonly hide: () => void;
     /** The search ran again while the view shows */
@@ -92,8 +91,10 @@ export interface Views {
     readonly enable: (view: ViewId, handler: ViewHandler) => void;
     /** Count a view's items in the search's trades, for its tab (shown while the search narrows); undefined for not known yet */
     readonly setCounter: (view: ViewId, count: (trades: readonly Trade[]) => number | undefined) => void;
-    /** Show a view, with a history entry */
-    readonly show: (view: ViewId) => void;
+    /** Show a view, with a history entry; the Map view on a shop when given one (a row's) */
+    readonly show: (view: ViewId, shop?: ShopPosition) => void;
+    /** Leave the view shown (its ✕, Escape): back to the view before when this page showed it, else to the trades */
+    readonly back: () => void;
     /** A view's code failed to load: if it is the one chosen, the trades show again in its place (no new history entry) */
     readonly fallBack: (view: ViewId) => void;
     /** The view shown */

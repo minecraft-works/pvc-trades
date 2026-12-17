@@ -10,7 +10,7 @@
     inset: 0;
     margin: auto;
 
-    /* Exactly as large as map-dialog */
+    /* Square, as large as the window allows; its players' markers stand on its round rim */
     width: min(calc(100vw - 32px), calc(100vh - 64px), 1100px);
     height: min(calc(100vw - 32px), calc(100vh - 64px), 1100px);
     overflow: visible;

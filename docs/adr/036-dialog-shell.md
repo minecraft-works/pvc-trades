@@ -36,7 +36,7 @@ asked for one shared, touch-friendly design that every modal follows.
 | Help (900px) | "Help", ✕; tabs | fixed min(84dvh, 620px) | sample grids | tabs | none |
 | Item details (400px) | "Item Details", ✕ | content-sized | sections, not rows | none | none |
 | Shared cart (520px) | "Shared Cart", no ✕ (a decision) | content-sized | info and "×qty" | Import / Replace, Add, Cancel in the body, right-aligned | none |
-| Shop map, navigation, results map | own round layout, floating title pill and ✕ | own | — | — | — |
+| Shop map, navigation, results map | own full-map layout (shop map a rectangle, navigation round), floating title pill and ✕ | own | — | — | — |
 
 Differences that made them read as different apps: two header conventions
 (a single title, the bulk dialog's two-line block); three heights (content,
@@ -172,7 +172,7 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   the shop map's group list) have `overscroll-behavior: contain`. iOS
   Safari honours both from 16; a JavaScript lock (fixed body) was not worth
   its code for older versions.
-- The map and navigation dialogs keep their own round, full-map layout.
+- The map and navigation dialogs keep their own full-map layout (the shop map a rectangle since ADR-058, the navigation map round).
 - **Tabs slide and swipe**: every tabbed dialog (the cart's Cart/Route, the help's
   Table/Search/Keys; no other dialog has tabs, the maps are left out) uses
   one shared mechanism, `attachTabSlide({ tablist, host })` in
@@ -287,7 +287,8 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
 
 ### Exceptions
 
-The map, navigation and results map dialogs keep their own round layout,
+The map, navigation and results map dialogs keep their own full-map layout
+(the shop and results map a rectangle since ADR-058, the navigation map round),
 and the Map Art viewer (`#map-art-dialog`, ADR-049) is a full-screen photo
 viewer: the picture is the point, so it fills a dark stage with the details
 in a panel beside it; its controls are the shared ones, 44px on touch.

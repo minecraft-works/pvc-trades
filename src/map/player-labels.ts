@@ -313,34 +313,56 @@ export interface MapPoint {
     readonly lng: number;
 }
 
-/** Things on the round map, and those off it with the direction from its centre */
+/** Things on the map, and those off it with the direction from its centre */
 export interface RimSplit<T> {
     readonly onMap: { readonly item: T; readonly coords: MapPoint }[];
     readonly onRim: { readonly item: T; readonly coords: MapPoint; readonly angle: number }[];
 }
 
+/** Half the map's width and height */
+export interface HalfSize {
+    readonly x: number;
+    readonly y: number;
+}
+
 /**
- * Split things into those on the round map and those on its rim (off the map).
+ * Split things into those on the map and those on its rim (off the map).
  * @param items - Things with a position
  * @param coordsOf - Where each one is
  * @param center - The map's centre
- * @param radius - The round map's radius, in map units
- * @returns The ones within the radius, and the others with their angle (radians, counter-clockwise from east)
+ * @param half - Half the map's width and height, in map units
+ * @returns The ones within the map, and the others with their angle (radians, counter-clockwise from east)
  *
  * @example
- * splitAtRim([{ lat: 0, lng: 5 }], point => point, { lat: 0, lng: 0 }, 2).onRim[0].angle // 0
+ * splitAtRim([{ lat: 0, lng: 5 }], point => point, { lat: 0, lng: 0 }, { x: 2, y: 2 }).onRim[0].angle // 0
  */
-export function splitAtRim<T>(items: Iterable<T>, coordsOf: (item: T) => MapPoint, center: MapPoint, radius: number): RimSplit<T> {
+export function splitAtRim<T>(items: Iterable<T>, coordsOf: (item: T) => MapPoint, center: MapPoint, half: HalfSize): RimSplit<T> {
     const split: { onMap: RimSplit<T>['onMap']; onRim: RimSplit<T>['onRim'] } = { onMap: [], onRim: [] };
     for (const item of items) {
         const coords = coordsOf(item);
         const dLat = coords.lat - center.lat;
         const dLng = coords.lng - center.lng;
-        if (Math.hypot(dLat, dLng) <= radius) {
+        if (Math.abs(dLng) <= half.x && Math.abs(dLat) <= half.y) {
             split.onMap.push({ item, coords });
         } else {
             split.onRim.push({ item, coords, angle: Math.atan2(dLat, dLng) });
         }
     }
     return split;
+}
+
+/**
+ * Where a direction from the map's centre meets its edge
+ * @param angle - Direction in radians (0 = right, π/2 = up)
+ * @param half - Half the map's width and height, in pixels
+ * @returns The offset from the centre in pixels (y grows downward, as on screen)
+ *
+ * @example
+ * rimPoint(Math.PI / 2, { x: 200, y: 100 }) // { x: 0, y: -100 }
+ */
+export function rimPoint(angle: number, half: HalfSize): { readonly x: number; readonly y: number } {
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const reach = Math.min(cos === 0 ? Infinity : half.x / Math.abs(cos), sin === 0 ? Infinity : half.y / Math.abs(sin));
+    return { x: cos * reach, y: -sin * reach };
 }

@@ -28,14 +28,15 @@ export function setupDialogBackdropClose(dialog: HTMLDialogElement): void {
     let mouseDownOutside = false;
 
     dialog.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) {
+        // A dialog shown in the page (the Map view) leaves Escape to the page
+        if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing && dialog.matches(':modal')) {
             event.preventDefault();
             dialog.close();
         }
     });
     
     // Only the backdrop itself counts: content that sticks out of the dialog
-    // box (like player markers around the round map) does not close it
+    // box does not close it
     const isOutsideDialog = (event: MouseEvent): boolean => {
         if (event.target !== dialog) { return false; }
         const rect = dialog.getBoundingClientRect();

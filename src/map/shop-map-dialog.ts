@@ -3,8 +3,9 @@
  *
  * The results map (ADR-043): the shops of the current results, coloured by
  * their best deal, with the Nearby circle, one world at a time, players
- * faint beneath the shops. It opens fitted to the results (the header
- * button) or on one shop, selected (a clicked row, a flip, a route stop).
+ * faint beneath the shops. The Map view shows it in the page (ADR-058),
+ * fitted to the results (its tab) or on one shop, selected (a clicked row);
+ * a modal shows one shop alone (a flip, a route stop).
  * Each time the dialog opens (or switches world) it starts a map session
  * (map, tiles, markers, live players); closing the dialog ends it:
  * listeners, the player feed and the frame loop stop and the map is
@@ -21,7 +22,6 @@ import type { ShopFilter } from '../search/shop-filter.js';
 import type { ShopSummary } from '../search/shop-summary.js';
 import { getTileCoords } from '../tile-coords.js';
 import { loadLeaflet } from './leaflet.js';
-import { setupOutsideGestures } from './outside-gestures.js';
 import { loadPlayerFeed } from './player-feed-loader.js';
 import { countShopsPerWorld, pickStartWorld, type ResultShop, type ShopPosition, toShopWithoutResults } from './result-shops.js';
 import { describeResults, describeResultsTitle, describeShopTitle, fitResults, focusResultShop, getResultsCenter, type ResultsMapView, viewOfShop } from './results-map.js';
@@ -48,16 +48,16 @@ export interface ShopMapDialogDependencies {
     showShopTrades: (filter: ShopFilter) => void;
     /** The shops of the current results, for the results map; with a focus, also the shop there */
     getResultsView: (focus?: ShopPosition) => ResultsMapView;
+    /** Leave the Map view (its ✕): back to the view before */
+    leaveView: () => void;
 }
 
 /** Handler returned by factory */
 export interface ShopMapDialogHandler {
-    /** Open the results map on the shop at these coordinates, selected, among the current results (a row) */
-    open: (x: number, y: number, z: number, world: string) => void;
     /** Open the map on the shop at these coordinates alone, selected (a route stop, a flip); `title` names a place that isn't a shop (map art) */
     openShop: (x: number, y: number, z: number, world: string, title?: string) => void;
-    /** Show the map of the current results in the page, not as a modal: the Map view (ADR-058) */
-    showResultsView: () => void;
+    /** Show the map of the current results in the page, not as a modal: the Map view (ADR-058); with a shop (a row's), on it, selected */
+    showResultsView: (shop?: ShopPosition) => void;
     /** Get the current Leaflet map instance (for testing) */
     getMap: () => L.Map | undefined;
 }
@@ -76,14 +76,17 @@ interface MapContent {
 }
 
 /**
- * Make the close button close the dialog (once per page)
+ * Make the close button close the map (once per page): a modal closes; the Map view goes back to the view before
  * @param dialog - Map dialog
+ * @param leaveView - Leave the Map view
  */
-function setupCloseButton(dialog: HTMLDialogElement): void {
+function setupCloseButton(dialog: HTMLDialogElement, leaveView: () => void): void {
     const closeButton = dialog.querySelector<HTMLElement>('#close-map');
     if (closeButton && !Object.hasOwn(closeButton.dataset, 'initialized')) {
         closeButton.dataset['initialized'] = 'true';
-        closeButton.addEventListener('click', () => dialog.close());
+        closeButton.addEventListener('click', () => {
+            if (dialog.matches(':modal')) { dialog.close(); } else { leaveView(); }
+        });
     }
 }
 
@@ -255,8 +258,7 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
         sessionController = controller;
         const { signal } = controller;
 
-        setupCloseButton(dialog);
-        setupOutsideGestures(dialog, () => session?.map, signal);
+        setupCloseButton(dialog, deps.leaveView);
         dialog.addEventListener('close', () => {
             // The close of a map that gave way to this one comes later, when this one is already open
             if (dialog.open) { return; }
@@ -325,9 +327,10 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
     }
 
     return {
-        open: (x, y, z, world) => { show(() => ({ content: resultsAround(deps, { x, y, z, world }), worldId: getWorldId(world) })); },
         openShop: (x, y, z, world, title) => { show(() => ({ content: shopAlone(deps, { x, y, z, world }, title), worldId: getWorldId(world) })); },
-        showResultsView: () => { show(allResults, true); },
+        showResultsView: (shop) => {
+            show(shop ? () => ({ content: resultsAround(deps, shop), worldId: getWorldId(shop.world) }) : allResults, true);
+        },
         getMap: () => session?.map
     };
 }
