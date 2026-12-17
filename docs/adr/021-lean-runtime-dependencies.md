@@ -226,7 +226,11 @@ renamed or split chunk fails the check until its entry is updated. A new
 chunk over ~2 kB gets an entry; a budget is raised in the change that
 grows the chunk, with the reason in the commit. After item 15 the initial
 chunk's budget is 37.7 kB (the measured 37.2–37.3 kB plus ~0.4 kB) and
-the shared `valibot` chunk has one of 2.5 kB.
+the shared `valibot` chunk has one of 2.5 kB. The view tabs (ADR-058) raised
+it to 38.7 kB (37.34 → 38.27 kB, ~3.3 kB minified): the address can name a
+view at load and the tabs, their keys and the Trades count work before any
+lazy code, while the galleries' filter (`views/gallery-filter.ts`) and the
+Map view's wiring (`app/map-view-setup.ts`) stay lazy.
 
 What keeps code out of the initial chunk, as rules (AGENTS.md keeps them
 short): a module lands whole in the chunk of its static importers, so code

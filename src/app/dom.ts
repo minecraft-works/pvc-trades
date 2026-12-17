@@ -33,6 +33,14 @@ export function getInputValue(id: string): string {
 }
 
 /**
+ * The Buying and Paying fields as typed: what a view other than the trades shows of the search (ADR-058)
+ * @returns Their text
+ */
+export function readSearchFields(): { readonly buy: string; readonly pay: string } {
+    return { buy: getElement<HTMLInputElement>(SEARCH_WANT_ID).value, pay: getElement<HTMLInputElement>(SEARCH_GIVE_ID).value };
+}
+
+/**
  * Focus a search field and select its text, so typing replaces the old query
  * @param input - Search field to focus
  */

@@ -341,12 +341,15 @@ map dialog, which is the results map (`map/shop-map-dialog.ts` with `-session-vi
 stops its listeners, player feed and frame loop and removes the map with
 `removeMap()`.
 
-The dialog shows the **results map** (ADR-043): fitted to the results from
-the header map button (`openResults()`), or on one shop, selected and zoomed
+The dialog shows the **results map** (ADR-043): in the Map view (ADR-058),
+opened with `show()` in the page instead of as a modal and fitted to the
+results (`showResultsView()`, drawn again a moment after the search
+changes), or as a modal on one shop, selected and zoomed
 in on its neighbourhood in its world, from a trade row (click or Enter,
 `open(x, y, z, world)`; the shop keeps its dot and world even past the cap,
 and is selected again when its world shows again). A route stop or a flip
-shows its shop alone (`openShop()`). It has one dot per shop of the current results (`map/result-shops.ts`,
+shows its shop alone (`openShop()`); a modal map takes the Map view's place
+while open, and gives it back when it closes (`app/map-view-setup.ts`). It has one dot per shop of the current results (`map/result-shops.ts`,
 capped at `RESULTS_MAP.MAX_SHOPS`), coloured by its best deal, the Nearby
 circle while that filter is on, one world at a time with a toggle, and the
 selected shop's matching trades with + buttons for the cart
@@ -558,15 +561,17 @@ and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
   dialog loads `map-art-view` and draws the pictures on canvases from the
   game's palette, a bundle's maps as a grid in slot order. Without pictures
   the section stays hidden.
-- **Map Art page:** linking is optional, so every picture is in the index's
-  `gallery` (migration 0007, `map_gallery`). The header's Map Art button,
-  turned on by the `history-lazy` chunk, opens the Map Art page at `#map-art`
+- **Map Art view:** linking is optional, so every picture is in the index's
+  `gallery` (migration 0007, `map_gallery`). Its tab (ADR-058), enabled by
+  the `history-lazy` chunk, shows the Map Art view at `#map-art`
   (`map-art/map-art-page.ts` wiring, its pure state in `map-art-page-state.ts`
   and its frame in `map-art-page-view.ts`; `map-art-cards.ts` and `map-art-viewer.ts`,
-  loaded on demand: the rows open the page through an opener they are given,
-  `map-art-page-loader.ts`; Back, ✕ or Esc returns, and the address opens it
-  directly): a section over the trades, which stay as they were underneath
-  (inert). The pictures as photos in justified rows, newest first, no text,
+  loaded on demand: the rows show the view through an opener they are given,
+  `map-art-page-loader.ts`; another tab or Back leaves, and the address opens it
+  directly): in place of the trade table, as wide as it, under the search. It
+  follows the search: the gallery is built from the search's trades, All seen
+  shows those they sell and every other picture whose name the Buying field
+  matches, In shops only those they sell. The pictures as photos in justified rows, newest first, no text,
   a faint cart on those in stock; a click opens one full screen (the
   viewer, `#map-art-dialog`, ‹ › to the next) with its name, **Seen at** the item frames it
   hangs in (the newest 3, the rest behind Show more; each shows on the shop
@@ -590,18 +595,36 @@ and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
   `#map-art-arrange-dialog`), fix a larger picture's layout, or remove it,
   through the sync Worker (`POST /map-art/piece`, `DELETE /map-art/piece/<key>`).
 
+## Views over one search
+
+ADR-058. The search card's last row holds the view tabs, **Trades · Map ·
+Map Art · Collectables** (`app/views-setup.ts`, pure parts in
+`views/views.ts`): each shows the search's results (`renderer.getResults()`)
+its own way, in place of the trade table (`main` is hidden), never wider than
+it; the search, pills and header tools stay. The fragment names the view
+(`#map`, `#map-art`, `#collectables`, none for Trades) and a tab click is a
+history entry. The Trades tab works at once; Map (`app/map-view-setup.ts`)
+and Collectables are enabled after the first data load, Map Art with the
+history updates; each lazy view enables its tab with a `ViewHandler` (show,
+hide, searched) and gives a counter for its tab, shown while the search
+narrows. A view whose code fails to load falls back to the trades
+(`Views.fallBack`). The galleries' filter is shared: **All seen** (what the
+search's trades have, and every other item whose text the Buying field
+matches) or **In shops**; a Paying text keeps them on In shops.
+
 ## Collectables and item textures
 
-ADR-057. The header's Collectables button (turned on after the first data
-load by `collectables/collectables-page-loader.ts`) opens a page over the
-trades at `#collectables`, as the Map Art page does. It finds the server's
+ADR-057. The Collectables tab (enabled after the first data load by
+`collectables/collectables-page-loader.ts`, which also counts the search's
+collectables for it) shows the view at `#collectables`, as Map Art's does. It finds the server's
 own items in the trades (`collectable-items.ts`: lore, a glint on an item
 that can't be enchanted, or a level above the game's;
 the mapping rules of `trade_conversions.json` undone so each item is the
-game's again; hidden shops left out) and draws one row each in the trade
+game's again, `collectable-sources-loader.ts`; hidden shops left out) and draws one row each in the trade
 table's style, grouped by kind (`collectables-page-view.ts`, names and lore through
-`minecraft-text.ts`), with one quiet "N trades →" that leaves the page for
-the item's exact-name search in the trade table.
+`minecraft-text.ts`), with one quiet "N trades →" that goes to the Trades
+view with the item's exact-name search. The header's Buying field searches
+names and lore (All seen), and All seen or In shops filters them as Map Art's.
 
 The game mod adds the server's items it sees (ADR-057 section 6): its
 `POST /collectables` (sync Worker, `workers/sync/collectables.ts`: the same
@@ -800,9 +823,9 @@ everything else loads on demand (ADR-021):
 | `price-history-view` | With the trade details, when `historyUrl` is set |
 | `history-lazy` (trend arrows, new trades, the rows with map art pictures) | After the first load, when `historyUrl` is set |
 | `map-art-view` (map art pictures in the trade details, ADR-049) | With the trade details of a filled map or a bundle, when `historyUrl` is set |
-| `map-art-page` (the Map Art page at `#map-art`, ADR-049) | The header's Map Art button, which the `history-lazy` chunk turns on, or an address with `#map-art` |
-| `collectables-page-loader` (turns on the Collectables button, follows `#collectables`, ADR-057) | After the first load |
-| `collectables-page` (the Collectables page, its icons and the texture fetches) | The header's Collectables button, or an address with `#collectables` |
+| `map-art-page` (the Map Art view at `#map-art`, ADR-049, ADR-058) | Its tab, which the `history-lazy` chunk enables, or an address with `#map-art` |
+| `collectables-page-loader` (enables the Collectables tab and counts the search's collectables for it, ADR-057, ADR-058) | After the first load |
+| `collectables-page` (the Collectables view, its icons and the texture fetches) | Its tab, or an address with `#collectables` |
 | `toast-view` | First toast |
 | `route-copy` | First click on a Route tab copy button |
 | `cart-route` (the cart's route and the route optimiser, shared by `maps-lazy` and `route-copy`) | With either of them |

@@ -91,34 +91,15 @@ Given('the app is open at {string}', async ({ page }, address: string) => {
     await expect(page.locator(PAGE)).toBeVisible();
 });
 
-When('I open the Collectables page', async ({ page }) => {
-    await page.locator('#open-collectables').click();
+When('I open the Collectables view', async ({ page }) => {
+    await page.locator('#view-tab-collectables:enabled').click();
     await expect(page.locator(PAGE)).toBeVisible();
     await expect(page).toHaveURL(/#collectables$/u);
 });
 
-When('I press Enter on the Collectables button', async ({ page }) => {
-    const button = page.locator('#open-collectables');
-    await expect(button).toBeEnabled();
-    await button.focus();
-    await page.keyboard.press('Enter');
-});
-
-When('I search the collectables for {string}', async ({ page }, query: string) => {
-    await page.locator(`${PAGE} .collectables-search`).fill(query);
-});
-
-When('I type {string} in the collectables search', async ({ page }, query: string) => {
-    await page.locator(`${PAGE} .collectables-search`).focus();
-    await page.keyboard.type(query);
-});
-
-When('I show only the collectables of kind {string}', async ({ page }, kind: string) => {
-    await page.locator(`${PAGE} .collectables-kinds .dialog-chip`, { hasText: kind }).click();
-});
-
-When('I leave the Collectables page', async ({ page }) => {
-    await page.locator(`${PAGE} .collectables-back`).click();
+When('I show only the collectables in the shops of the search', async ({ page }) => {
+    if (await page.locator('#searchWant-suggestions').isVisible()) { await page.keyboard.press('Escape'); }
+    await page.locator(`${PAGE} .dialog-segment`, { hasText: 'In shops' }).click();
 });
 
 Then('the collectables are {string}', async ({ page }, name: string) => {
@@ -194,13 +175,13 @@ When('I press {string} of {string}', async ({ page }, label: string, name: strin
 Then('the results list {int} trades', async ({ page }, count: number) => {
     await expect(page.locator('.trade-row')).toHaveCount(count);
 });
-Then('the page says no collectables match', async ({ page }) => {
-    await expect(page.locator(`${PAGE} .collectables-empty`)).toHaveText('No collectables match.');
+Then('the view says no collectables match the search', async ({ page }) => {
+    await expect(page.locator(`${PAGE} .collectables-empty`)).toHaveText('No collectables match your search.');
 });
 
 Then('the trades show again and the address has no {string}', async ({ page }, fragment: string) => {
     await expect(page.locator(PAGE)).toBeHidden();
-    await expect(page.locator('#searchWant')).not.toHaveAttribute('inert');
+    await expect(page.locator('#table-container')).toBeVisible();
     expect(page.url()).not.toContain(fragment);
 });
 
@@ -209,13 +190,9 @@ Then('every row shows its item\'s first letter', async ({ page }) => {
     await expect(page.locator(`${PAGE} .item-icon[data-drawn]`)).toHaveCount(0);
 });
 
-Then('the Collectables page takes the focus', async ({ page }) => {
+Then('the Collectables view shows and the {string} tab has the focus', async ({ page }, name: string) => {
     await expect(page.locator(PAGE)).toBeVisible();
-    await expect(page.locator(`${PAGE} .collectables-page-body`)).toBeFocused();
-});
-
-Then('the Collectables button has the focus', async ({ page }) => {
-    await expect(page.locator('#open-collectables')).toBeFocused();
+    await expect(page.getByRole('tab', { name: new RegExp(`^${name}`, 'u') })).toBeFocused();
 });
 
 Then('each row is as wide as the page', async ({ page }) => {
@@ -225,7 +202,7 @@ Then('each row is as wide as the page', async ({ page }) => {
 
 Then('the page\'s buttons are at least {int} pixels tall', async ({ page }, height: number) => {
     await expect(page.locator(`${PAGE} .collectable`).first()).toBeVisible();
-    const heights = await page.locator(`${PAGE} button, ${PAGE} .collectables-search, ${PAGE} select`).evaluateAll(elements => elements
+    const heights = await page.locator(`${PAGE} button, ${PAGE} select`).evaluateAll(elements => elements
         .filter(element => element.getClientRects().length > 0)
         .map(element => element.getBoundingClientRect().height));
     expect(heights.length).toBeGreaterThan(0);

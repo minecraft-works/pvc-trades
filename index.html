@@ -44,13 +44,8 @@
         <div class="search-actions">
             <button id="open-help" type="button" title="Help (?): what the columns and symbols mean, search and keys" aria-label="Open help"><span data-icon="help"></span></button>
             <span class="search-actions-divider" aria-hidden="true"></span>
-            <button id="open-results-map" type="button" title="Map of these results: their shops, coloured by price" aria-label="Map of these results"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4l4-1.5 5 2 4-1.5v9l-4 1.5-5-2-4 1.5zM5.5 2.5v9M10.5 4.5v9"/></svg></button>
             <button id="open-rates" type="button" title="Exchange rates: every currency in one unit" aria-label="Exchange rates"><span data-icon="scale"></span></button>
             <button id="open-flips" type="button" title="Flips: buy low, sell high" aria-label="Flips: buy low, sell high"><span data-icon="trend"></span></button>
-            <!-- Disabled until the history updates load (map-art/map-art-rows.ts): the Map Art page needs the history Worker -->
-            <button id="open-map-art" type="button" disabled title="Map Art: the pictures players saw in the game, where they hang and who sells them" aria-label="Map Art"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3h11v10h-11zM2.5 10.5l3.5-3.5 3 3 2-2 2.5 2.5M10.5 6h.01"/></svg></button>
-            <!-- Disabled until the shop data is in (collectables/collectables-page-loader.ts) -->
-            <button id="open-collectables" type="button" disabled title="Collectables: the server's own items, who sells them and who takes them" aria-label="Collectables"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5h7L14 6l-6 7.5L2 6zM2 6h12M6 2.5L5.5 6 8 13.5 10.5 6 10 2.5"/></svg></button>
             <!-- Groups: help, exploring the market, your own data (the cart stays last) -->
             <span class="search-actions-divider" aria-hidden="true"></span>
             <!-- Disabled until the config says there is a sync server (removed when there is none), so the buttons don't shift -->
@@ -66,6 +61,14 @@
             <div id="scope-pills" class="scope-pills hidden" role="list" aria-label="Active categories, shop and filters"></div>
             <p id="data-freshness" class="data-freshness"></p>
         </div>
+        <!-- The views over the search (ADR-058, app/views-setup.ts): each tab shows the same results
+             another way. Map Art waits for the history updates, the others for the shop data -->
+        <nav class="view-tabs" role="tablist" aria-label="Views">
+            <button id="view-tab-trades" type="button" role="tab" class="view-tab" data-view="trades" aria-controls="table-container" aria-selected="true" title="The trades of your search">Trades<span class="view-tab-count"></span></button>
+            <button id="view-tab-map" type="button" role="tab" class="view-tab" data-view="map" aria-controls="map-dialog" aria-selected="false" tabindex="-1" disabled title="The shops of your search on the map, coloured by price">Map<span class="view-tab-count"></span></button>
+            <button id="view-tab-map-art" type="button" role="tab" class="view-tab" data-view="map-art" aria-controls="map-art-page" aria-selected="false" tabindex="-1" disabled title="The pictures players saw in the game, where they hang and who sells them">Map Art<span class="view-tab-count"></span></button>
+            <button id="view-tab-collectables" type="button" role="tab" class="view-tab" data-view="collectables" aria-controls="collectables-page" aria-selected="false" tabindex="-1" disabled title="The server's own items, who sells them and who takes them">Collectables<span class="view-tab-count"></span></button>
+        </nav>
     </header>
 
     <main>
@@ -77,19 +80,21 @@
         <p id="results-status" class="visually-hidden" role="status"></p>
     </main>
 
+    <!-- The other views, in place of the trades (ADR-058); each shows the search's results its own way.
+         The Map view is the map dialog, opened in the page instead of as a modal (app/map-view-setup.ts) -->
+    <!-- The Map Art view: drawn by map-art/map-art-page.ts -->
+    <section id="map-art-page" class="map-art-page" role="tabpanel" hidden aria-labelledby="view-tab-map-art"></section>
+    <!-- The Collectables view: drawn by collectables/collectables-page.ts -->
+    <section id="collectables-page" class="collectables-page" role="tabpanel" hidden aria-labelledby="view-tab-collectables"></section>
+
     <!-- Header and body drawn on opening: dialogs/rates-flips-dialogs.ts -->
     <dialog id="rates-dialog" class="app-dialog app-dialog--tall" aria-labelledby="rates-title"></dialog>
     <dialog id="flips-dialog" class="app-dialog app-dialog--tall" aria-labelledby="flips-title"></dialog>
 
-    <!-- The Map Art page at #map-art, over the trades: drawn by map-art/map-art-page.ts -->
-    <section id="map-art-page" class="map-art-page" hidden aria-labelledby="map-art-page-title"></section>
-    <!-- A photo of the Map Art page, large, with its details: drawn by map-art/map-art-viewer.ts -->
+    <!-- A photo of the Map Art view, large, with its details: drawn by map-art/map-art-viewer.ts -->
     <dialog id="map-art-dialog" class="map-art-viewer" aria-labelledby="map-art-dialog-title"></dialog>
     <!-- Arranging maps into one larger picture by hand: map-art/map-art-arrange.ts -->
     <dialog id="map-art-arrange-dialog" class="app-dialog app-dialog--tall" aria-labelledby="map-art-arrange-title"></dialog>
-
-    <!-- The Collectables page at #collectables, over the trades: drawn by collectables/collectables-page.ts -->
-    <section id="collectables-page" class="collectables-page" hidden aria-labelledby="collectables-page-title"></section>
 
     <dialog id="map-dialog">
         <div id="map-container"></div>

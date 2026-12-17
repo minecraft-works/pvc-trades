@@ -49,7 +49,12 @@ test.describe('CSS Layout - Search Container', () => {
 
     test('the header buttons come in order, each with its own name, in groups: help, the market\'s, your own data with the cart last', async ({ page }) => {
         const names = await page.locator('.search-actions > :is(button, .search-actions-divider)').evaluateAll(items => items.map(item => item.getAttribute('aria-label') ?? '|'));
-        expect(names).toEqual(['Open help', '|', 'Map of these results', 'Exchange rates', 'Flips: buy low, sell high', 'Map Art', 'Collectables', '|', 'Sync devices', 'Open watchlist', 'Open shopping cart']);
+        expect(names).toEqual(['Open help', '|', 'Exchange rates', 'Flips: buy low, sell high', '|', 'Sync devices', 'Open watchlist', 'Open shopping cart']);
+    });
+
+    test('the view tabs come under the search, Trades first and chosen', async ({ page }) => {
+        await expect(page.getByRole('tablist', { name: 'Views' }).getByRole('tab')).toHaveText(['Trades', 'Map', 'Map Art', 'Collectables']);
+        await expect(page.getByRole('tab', { name: 'Trades' })).toHaveAttribute('aria-selected', 'true');
     });
 });
 
@@ -125,23 +130,26 @@ test.describe('CSS Layout - Mobile Responsiveness', () => {
         expect(buttonCenter).toBeLessThan(pillsBox!.y + pillsBox!.height);
     });
 
-    test('the nine header buttons (Sync, Map Art and Collectables too) share one row on a phone, without overlapping', async ({ page }) => {
-        // The Sync button shows when a sync server is configured, Map Art's works with the history Worker
+    test('the six header buttons share one row on a phone, and the four view tabs fit under them', async ({ page }) => {
+        // The Sync button shows when a sync server is configured, Map Art's tab works with the history Worker
         await mockConfigRoute(page, { syncUrl: SYNC_URL, historyUrl: 'https://pvc-history.minecraft-works.workers.dev/' });
         await page.reload();
         await waitForAppReady(page);
         await expect(page.locator('#open-sync')).toBeVisible();
-        await expect(page.locator('#open-map-art')).toBeEnabled();
-        await expect(page.locator('#open-collectables')).toBeEnabled();
-        const boxes = await page.locator('.search-actions > button').evaluateAll(buttons => buttons.map(button => {
-            const { top, left, right } = button.getBoundingClientRect();
-            return { top, left, right };
-        }));
-        expect(boxes).toHaveLength(9);
-        for (const [index, box] of boxes.entries()) {
-            expect(Math.abs(box.top - boxes[0]!.top)).toBeLessThanOrEqual(1);
-            expect(box.right).toBeLessThanOrEqual(MOBILE_VIEWPORT.width);
-            if (index > 0) { expect(box.left).toBeGreaterThanOrEqual(boxes[index - 1]!.right); }
+        await expect(page.locator('#view-tab-map-art')).toBeEnabled();
+        await expect(page.locator('#view-tab-collectables')).toBeEnabled();
+        const rows = { buttons: '.search-actions > button', tabs: '.view-tabs > .view-tab' };
+        for (const [kind, selector] of Object.entries(rows)) {
+            const boxes = await page.locator(selector).evaluateAll(elements => elements.map(element => {
+                const { top, left, right } = element.getBoundingClientRect();
+                return { top, left, right };
+            }));
+            expect(boxes, kind).toHaveLength(kind === 'buttons' ? 6 : 4);
+            for (const [index, box] of boxes.entries()) {
+                expect(Math.abs(box.top - boxes[0]!.top)).toBeLessThanOrEqual(1);
+                expect(box.right).toBeLessThanOrEqual(MOBILE_VIEWPORT.width);
+                if (index > 0) { expect(box.left).toBeGreaterThanOrEqual(boxes[index - 1]!.right); }
+            }
         }
     });
 

@@ -123,8 +123,8 @@ Then('the row of {string} has no picture icon', async ({ page }, name: string) =
 });
 
 Then('no row has a picture icon', async ({ page }) => {
-    // The Map Art button comes on with the history updates, before the index is asked for
-    await expect(page.locator('#open-map-art')).toBeEnabled();
+    // The Map Art tab comes on with the history updates, before the index is asked for
+    await expect(page.locator('#view-tab-map-art')).toBeEnabled();
     await expect(page.locator('.trade-row').first()).toBeVisible();
     await expect(page.locator('.trade-row .map-art-icon')).toHaveCount(0);
 });

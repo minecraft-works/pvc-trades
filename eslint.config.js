@@ -435,10 +435,11 @@ export default tseslint.config(
             'src/map-art/map-art-sort-menu.ts',
             // Groups made by hand: dragging photos between groups
             'src/map-art/map-art-group-edit.ts',
-            // Collectables (ADR-057): the page over the trades, its icons, and the texture fetches with their cache
+            // Collectables (ADR-057): the view, its icons, the texture fetches with their cache, and the sources loaded once
             'src/collectables/collectables-page.ts',
             'src/collectables/collectables-page-view.ts',
             'src/collectables/collectables-page-loader.ts',
+            'src/collectables/collectable-sources-loader.ts',
             'src/collectables/item-icon-view.ts',
             'src/collectables/texture-loader.ts'
         ],

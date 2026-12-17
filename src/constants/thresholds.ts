@@ -82,6 +82,12 @@ export const RESULTS_MAP = {
     MAX_FIT_ZOOM: 1,
 } as const;
 
+/** The views over the search (ADR-058) */
+export const VIEW_TIMING = {
+    /** How long the search rests before the Map view draws its results again: the tiles aren't fetched at every key */
+    MAP_REFRESH_MS: 500,
+} as const;
+
 /** Trade row context menu */
 export const CONTEXT_MENU = {
     /** How long "Copied" stays visible before the menu closes */

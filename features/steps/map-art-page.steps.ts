@@ -49,7 +49,7 @@ Given('the app is open at the Map Art page', async ({ page }) => {
 });
 
 When('I open the Map Art page', async ({ page }) => {
-    await page.locator('#open-map-art').click();
+    await page.locator('#view-tab-map-art:enabled').click();
     await expect(page.locator(PAGE)).toBeVisible();
     await expect(page).toHaveURL(/#map-art$/u);
 });
@@ -61,7 +61,11 @@ When('I sort the map art by {string}', async ({ page }, order: string) => {
 
 When('I show only the map art for sale', async ({ page }) => {
     await closeViewer(page);
-    await page.locator(`${PAGE} .dialog-segment`, { hasText: 'For sale' }).click();
+    await page.locator(`${PAGE} .dialog-segment`, { hasText: 'In shops' }).click();
+});
+
+When('I show every map art picture', async ({ page }) => {
+    await page.locator(`${PAGE} .dialog-segment`, { hasText: 'All seen' }).click();
 });
 
 Then('the page lists {string} then {string}', async ({ page }, first: string, second: string) => {
@@ -110,16 +114,11 @@ Then('{string} is in the cart', async ({ page }, name: string) => {
     await expect.poll(() => page.evaluate(() => globalThis.__cartStore.items.length)).toBe(1);
 });
 
-When('I go back from the Map Art page', async ({ page }) => {
-    await closeViewer(page);
-    await page.keyboard.press('Escape');
-});
-
 Then('the trades show again', async ({ page }) => {
     await expect(page.locator(PAGE)).toBeHidden();
     await expect(page).not.toHaveURL(/#/u);
-    await expect(page.locator('#open-map-art')).toBeFocused();
-    await expect(page.locator('main')).not.toHaveAttribute('inert');
+    await expect(page.locator('#table-container')).toBeVisible();
+    await expect(page.locator('#view-tab-trades')).toHaveAttribute('aria-selected', 'true');
 });
 
 When('I show where {string} hangs in the Nether on the map', async ({ page }, name: string) => {
@@ -240,13 +239,14 @@ When('I open the Map Art page again', async ({ page }) => {
 });
 
 When('I try to open the Map Art page', async ({ page }) => {
-    await page.locator('#open-map-art').click();
+    await page.locator('#view-tab-map-art:enabled').click();
 });
 
 Then('the trades still show', async ({ page }) => {
     await expect(page.locator(PAGE)).toBeHidden();
     await expect(page.locator('.trade-row').first()).toBeVisible();
-    await expect(page.locator('main')).not.toHaveAttribute('inert');
+    await expect(page.locator('#view-tab-trades')).toHaveAttribute('aria-selected', 'true');
+    await expect(page).not.toHaveURL(/#map-art/u);
 });
 
 Then('the Map Art page says {string}', async ({ page }, text: string) => {

@@ -50,7 +50,11 @@ export function createShopMap(app: App): ShopMap {
             getConfig: () => getConfig(),
             getShopSummary: (x, y, z, world) => summarizeShopAt(app.dataLoader.getAllTrades(), { x, y, z, world }),
             getOwnerSummary: (player) => summarizeOwner(app.dataLoader.getAllTrades(), player),
-            showShopTrades: (filter) => { app.quickSearch.showShopTrades(filter); },
+            // The shop's trades show in the trade table, whichever view the map was in
+            showShopTrades: (filter) => {
+                app.quickSearch.showShopTrades(filter);
+                app.views.show('trades');
+            },
             getResultsView: (focus) => getResultsMapView(app, focus),
         });
     });
@@ -61,13 +65,18 @@ export function createShopMap(app: App): ShopMap {
         load: handler.load,
         open: (x, y, z, world) => { use((shopMap) => { shopMap.open(x, y, z, world); }); },
         openShop: (x, y, z, world, title) => { use((shopMap) => { shopMap.openShop(x, y, z, world, title); }); },
-        openResults: () => { use((shopMap) => { shopMap.openResults(); }); },
+        showResultsView: () => {
+            const failed = toastLoadFailure('the map');
+            handler.use((shopMap) => { shopMap.showResultsView(); }, (error) => {
+                failed(error);
+                app.views.fallBack('map');
+            });
+        },
     };
 }
 
 /**
- * Set up the dialogs opened from the header: exchange rates, flips and map
- * (the Map Art gallery's button is wired by the history updates, map-art/map-art-rows.ts)
+ * Set up the dialogs opened from the header: exchange rates and flips
  * @param app - The app's handlers
  */
 export function setupDialogs(app: App): void {
@@ -75,7 +84,6 @@ export function setupDialogs(app: App): void {
     for (const dialog of ['rates', 'flips'] as const) {
         getElement(`open-${dialog}`).addEventListener('click', () => { void app.exchangeRates.open(dialog); });
     }
-    getElement('open-results-map').addEventListener('click', () => { app.shopMapDialog.openResults(); });
 
     // Map dialog
     const mapDialog = document.querySelector<HTMLDialogElement>(SELECTORS.MAP_DIALOG);

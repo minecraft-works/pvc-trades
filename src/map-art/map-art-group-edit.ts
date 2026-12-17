@@ -187,20 +187,19 @@ function follow(page: HTMLElement, drag: Drag, event: PointerEvent): void {
 }
 
 /**
- * Scroll the photos while a drag is near the top or bottom of them
- * @param page - The page's element
+ * Scroll the page while a drag is near the top (under the search header) or the bottom of the window
+ * @param _page - The page's element
  * @param drag - The drag
  * @param y - The pointer's client y
  */
-function scrollNearEdges(page: HTMLElement, drag: Drag, y: number): void {
-    const body = page.querySelector<HTMLElement>('.map-art-page-body');
-    const box = body?.getBoundingClientRect();
+function scrollNearEdges(_page: HTMLElement, drag: Drag, y: number): void {
+    const top = document.querySelector('body > header')?.getBoundingClientRect().bottom ?? 0;
     drag.scroll = 0;
-    if (box && y < box.top + SCROLL_EDGE_PX) { drag.scroll = -SCROLL_STEP_PX; }
-    if (box && y > box.bottom - SCROLL_EDGE_PX) { drag.scroll = SCROLL_STEP_PX; }
-    if (drag.scroll !== 0 && drag.frame === undefined && body) {
+    if (y < Math.max(top, 0) + SCROLL_EDGE_PX) { drag.scroll = -SCROLL_STEP_PX; }
+    if (y > globalThis.innerHeight - SCROLL_EDGE_PX) { drag.scroll = SCROLL_STEP_PX; }
+    if (drag.scroll !== 0 && drag.frame === undefined) {
         const step = (): void => {
-            body.scrollTop += drag.scroll;
+            globalThis.scrollBy(0, drag.scroll);
             drag.frame = drag.scroll === 0 ? undefined : requestAnimationFrame(step);
         };
         drag.frame = requestAnimationFrame(step);

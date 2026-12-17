@@ -52,7 +52,7 @@
     {
       "name": "initial chunk",
       "path": "dist/assets/index-????????.js",
-      "limit": "37.7 kB"
+      "limit": "38.7 kB"
     },
     {
       "name": "service worker",
@@ -120,9 +120,14 @@
       "limit": "2.7 kB"
     },
     {
-      "name": "lazy: collectables page (collectables-page)",
+      "name": "lazy: collectables view (collectables-page)",
       "path": "dist/assets/collectables-page-????????.js",
-      "limit": "7.5 kB"
+      "limit": "4.95 kB"
+    },
+    {
+      "name": "lazy: collectables tab and its count (collectables-page-loader)",
+      "path": "dist/assets/collectables-page-loader-????????.js",
+      "limit": "3.6 kB"
     },
     {
       "name": "lazy: bulk planner dialog (bulk-trade-dialog)",
@@ -137,7 +142,7 @@
     {
       "name": "lazy: help dialog (help-dialog)",
       "path": "dist/assets/help-dialog-????????.js",
-      "limit": "6.6 kB"
+      "limit": "6.9 kB"
     },
     {
       "name": "lazy: cart dialog parts (cart-lazy)",

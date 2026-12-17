@@ -36,6 +36,7 @@ export default {
         'src/app-config.ts',
         'src/data-loader/mapping-rules.ts',
         'src/map-art/map-art-page-state.ts',
+        'src/views/*.ts',
         'src/quick-search/scope-pill-specs.ts',
         'src/stores/cart-store.ts',
         'src/stores/navigation-store.ts',

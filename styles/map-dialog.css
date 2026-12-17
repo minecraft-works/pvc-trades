@@ -377,3 +377,22 @@
     color: var(--color-overworld);
 }
 
+
+/* The Map view (ADR-058): the same round map, opened in the page in place of the trades instead
+   of as a modal. As large as fits under the search, never wider than the trade table; it sits
+   below the sticky search (z-index 0 keeps Leaflet's panes under it) and has no ✕: a tab leaves it */
+#map-dialog[open]:not(:modal) {
+    --map-view-size: min(100%, 1200px, calc(100dvh - var(--view-top, 200px) - var(--spacing-lg)));
+
+    position: relative;
+    inset: auto;
+    z-index: 0;
+    width: var(--map-view-size);
+    height: auto;
+    aspect-ratio: 1;
+    margin: 0 auto;
+}
+
+#map-dialog:not(:modal) #close-map {
+    display: none;
+}

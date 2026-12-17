@@ -1,0 +1,137 @@
+# ADR-058: Views Over One Search
+
+## Status
+**Implemented** - 2026-12
+
+## Context
+
+The site began as one trade table under a search: Buying, Paying, pills.
+Three ways to look at the same market were added beside it, each its own way:
+
+- the **results map** (ADR-043): a modal dialog from a header button, showing
+  the shops of the current search;
+- the **Map Art page** (ADR-049 section 10): a full-screen overlay at
+  `#map-art`, from its own header button, with its own bar (✕, title,
+  filter "All / For sale", order, size, cart) and every picture players saw,
+  whatever the search;
+- the **Collectables page** (ADR-057): another full-screen overlay at
+  `#collectables`, from another header button, with its own bar (✕, title,
+  its own search field, order, kind chips) and a centred column.
+
+Each covered the search, so the search had nothing to do with what they
+showed: a player searching "signpost" got every picture; one searching
+"berserk" had to type it again in the Collectables page's own field, whose
+"N trades →" then replaced the search. The header's market group mixed
+buttons that open dialogs (rates, flips) with buttons that replace the page,
+and each new collection (banners next) would add another button and
+another bar.
+
+## Decision
+
+### 1. Tabs under the search, one search for all
+
+The search card gets a last row of tabs: **Trades · Map · Map Art ·
+Collectables** (`index.html`, `app/views-setup.ts`). The search fields, the
+pills, the field menus and the header's tools stay; a tab only changes how
+the search's results show, in place of the trade table. The results map,
+Map Art and Collectables header buttons are gone; the header keeps the tools
+that act on the market and give you back (help, rates, flips, sync,
+watchlist, cart), all dialogs.
+
+A view is **never wider than the trade table** (1200 px) and scrolls with the
+page under the sticky search. The Map view's map stays round (its players sit
+on the rim), as large as fits the window under the search.
+
+### 2. What each view shows of the search
+
+Every view reads the search's results (`app.renderer.getResults()`): the text,
+lenses, biomes, shop filter, quick filters, Nearby and hidden shops all apply
+without each view knowing them.
+
+- **Trades**: the table, as before.
+- **Map**: the results map (ADR-043), the same dialog opened with `show()` in
+  the page instead of as a modal (`map/shop-map-dialog.ts`
+  `showResultsView`). It draws again half a second after the typing stops
+  (`VIEW_TIMING.MAP_REFRESH_MS`), so tiles aren't fetched at every key. A
+  modal map (a route stop from the cart, a place from a collectable) takes its
+  place while open and gives it back when closed. "Show trades" of a shop goes
+  to the Trades view.
+- **Map Art** and **Collectables**: galleries of items that exist whether a
+  shop trades them or not (a museum). Their filter has the same two options:
+  - **All seen** (the default): the items the search's trades sell (or, for
+    collectables, take), and every other one players saw whose text the
+    Buying field matches (a picture's name; a collectable's name, lore and
+    type; `views/views.ts` `matchesBuyingText`, which honours `-word`). With
+    an empty search: all of them.
+  - **In shops**: only those the search's trades sell or take.
+
+  A Paying text asks what shops take, which an item no shop trades can't
+  answer: while the Paying field has text, All seen is disabled (its tooltip
+  says why) and the view shows In shops. The Collectables view's own search
+  field is gone; its kind chips count what the search found. Its "N trades →"
+  goes to the Trades view with that item's search.
+
+### 3. Tab counts
+
+While the search narrows (a field has text or a pill is on), each tab counts
+what its view shows by default: Trades its rows, Map its shops
+(`countShops`), Map Art its photos with All seen (a wall of maps is one photo,
+as the view shows it), Collectables its items with All seen. A view's code
+gives its counter when its data is in (`Views.setCounter`); until then the
+tab shows no count. With an empty search the tabs show no counts: everything
+is there.
+
+### 4. The address and Back
+
+The fragment names the view: none for Trades, `#map`, `#map-art`,
+`#collectables` (`parseViewHash`), next to the search's query
+(`?buy=signpost#map-art`); the search's URL sync keeps the fragment. A tab
+click is a history entry, typing isn't (the search's own entries settle as
+before): Back goes to the view before. A fragment that names no view (a cart link, a pairing
+code) is left to its owner, which takes it out first. A view whose code isn't
+in yet shows once its tab is enabled; one whose code fails to load is told
+(`toastLoadFailure`) and the trades show again in the same history entry
+(`Views.fallBack`), so the next click tries again.
+
+### 5. Keys and touch
+
+The tabs are a `tablist` with automatic activation: ←/→ move along the
+tabs (round), Home and End to the ends, past tabs whose data isn't in yet;
+only the chosen tab is in the Tab order (`stepView`). The Map view keeps the
+focus where it was (the tab, or the search field being typed in). On a touch
+screen the tabs are 44 px tall and scroll sideways if they don't fit.
+
+### 6. One control for the views' bars
+
+The segmented control both galleries use (filter, photo size) moved out of
+map-art to `rendering/segmented-view.ts`, its options and keys to
+`views/views.ts` (`SegmentOption`, `stepOption`, `SHOW_OPTIONS`), so every
+view's bar has the same control with the same words.
+
+## Alternatives
+
+- **Keep them as pages over the trades, with a shared frame** (one bar, one
+  viewer): consistent, but the search still doesn't reach them, and every
+  new collection is another header button.
+- **One "Collections" button with tabs inside a page**: fewer header icons,
+  same disconnection from the search.
+- **Modal dialogs**: they can't keep the search live behind them, and the
+  galleries open their own viewer, which would be a modal on a modal.
+- **Only a lens (show only what the search's trades have)**: warm, but loses
+  the museum: pictures and collectables nobody sells, which players want to
+  see too. All seen keeps them, found by name.
+
+## Consequences
+
+- One search for everything: a search for "signpost" shows the trades, the
+  shops on the map, the signpost pictures (sold or not) and no collectables,
+  and the tabs say so before they are chosen.
+- The header lost three buttons; a new collection (banners) is a tab and a
+  view, not a button and a page with its own bar.
+- The Map Art and Collectables views no longer cover the page: no inert
+  header, no focus juggling, no Esc to leave; a tab or Back leaves.
+- The results map is no longer a modal from the header; a row's map (ADR-043
+  section 6), a route stop and a flip still open it as a modal.
+- Counting a gallery tab at every search costs a gallery build over the
+  results (a few milliseconds for 7k trades and 1.2k pictures), only while
+  the search narrows. No request, Worker or storage changes.
