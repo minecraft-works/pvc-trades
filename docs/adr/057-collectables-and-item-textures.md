@@ -22,6 +22,10 @@ and supports byte ranges.
 
 ### 1. A Collectables page at `#collectables`
 
+(Since ADR-058 it is the Collectables view: a tab under the search, in place
+of the trade table, that follows the search; its own search field and ✕ are
+gone, the header's Buying field finds collectables by name and lore.)
+
 A page over the trades, opened by its header button (turned on after the
 first data load by a small lazy chunk, `collectables-page-loader.ts`; the
 page is a chunk of its own), as the Map Art page is (ADR-049). One row per

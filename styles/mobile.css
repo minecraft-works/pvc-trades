@@ -8,7 +8,8 @@
         grid-template:
             "box box" auto
             "bar actions" auto
-            "fresh fresh" auto / minmax(0, 1fr) auto;
+            "fresh fresh" auto
+            "tabs tabs" auto / minmax(0, 1fr) auto;
         column-gap: 8px;
 
         /* Not sticky on mobile (prevents a keyboard freeze), but still positioned,
@@ -275,6 +276,15 @@
         height: min(calc(100vw - 40px), calc(100dvh - 240px));
         max-width: none;
         max-height: none;
+    }
+
+    /* The Map view on a phone: room above the round map for a shop's pill and below it for the legend */
+    #map-dialog[open]:not(:modal) {
+        --map-view-size: min(calc(100vw - 40px), calc(100dvh - 330px));
+
+        width: var(--map-view-size);
+        height: auto;
+        margin: 96px auto 140px;
     }
 
     /* Centred, clear of the close button (40px + a 10px gap on each side), and

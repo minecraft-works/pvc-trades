@@ -18,9 +18,6 @@ import { describePriceChange, type PriceChange, priceChangePillLabel } from '../
 import { TRADE_FILTERS } from '../search/scope.js';
 import { anyOf, cell, type HelpGroup, type HelpTab, keys, menuEntry, muted, pill, rowButton, typed } from './help-samples.js';
 
-/** The results map button's icon, as in index.html */
-const MAP_ICON = html`<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4l4-1.5 5 2 4-1.5v9l-4 1.5-5-2-4 1.5zM5.5 2.5v9M10.5 4.5v9"/></svg>`;
-
 /** The search fields' bulk button icon, as in index.html */
 const BULK_ICON = html`<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l5.5 2.75L8 8 2.5 5.25zM2.5 8L8 10.75 13.5 8M2.5 10.75L8 13.5l5.5-2.75"/></svg>`;
 
@@ -183,6 +180,28 @@ const MENU: HelpGroup = {
     ],
 };
 
+const VIEWS: HelpGroup = {
+    title: 'Views: the tabs under the search',
+    items: [
+        {
+            sample: html`Map <span class="view-tab-count">12</span>`, name: 'Map, 12', caption: 'Shops of your search',
+            more: `The search\u2019s shops on the map, the first ${String(RESULTS_MAP.MAX_SHOPS)}, coloured by their best Deal %: green below market, orange above. Close shops share a dot with their count: click or tap it to zoom in. With Nearby on, its circle shows too. A number on a tab is what your search has there.`,
+        },
+        {
+            sample: muted('Map Art'), caption: 'Pictures from the game',
+            more: 'The map art pictures players with the PVC Trades game mod saw in the game, newest first, as photos. Maps side by side on a wall show as one larger picture. The cart on a photo buys it from a shop that has it. Click a photo to see it large, with where it hangs and every shop that sells it (\u2190 \u2192 for the next); a pin shows the place or shop on the map. Sort orders them by when they were found, name, when last seen, size or colour; S M L makes the photos smaller or larger. In a browser paired with Sync to a trusted account, Arrange lets you pick maps and drag them into one larger picture, fix one, or remove it.',
+        },
+        {
+            sample: muted('Collectables'), caption: 'The server\u2019s own items',
+            more: 'The server\u2019s own items the shops trade or the game mod saw: coins, certificates, vouchers, named gear, mob eggs, claim blocks\u2026, items with lore, a glint or levels no player can give. One row each, grouped by kind: the item as the game draws it, its name and lore; \u201CN trades \u2192\u201D lists its trades, a pin shows where it hangs. Buying finds them by name and lore too.',
+        },
+        {
+            sample: muted('All seen \u00B7 In shops'), caption: 'Also what nobody sells',
+            more: 'Map Art and Collectables: All seen shows what your search\u2019s shops have and every other one whose name (or lore) Buying matches, everything without a search. In shops only what your search\u2019s shops have. With Paying, only In shops.',
+        },
+    ],
+};
+
 const BUTTONS: HelpGroup = {
     title: 'Buttons',
     items: [
@@ -196,24 +215,12 @@ const BUTTONS: HelpGroup = {
             more: 'In Paying: how many you have. The shops that pay the most for it first, in the currency you get paid in (most buyers\' by default), within what each can pay, then Add to cart.',
         },
         {
-            sample: muted(MAP_ICON), name: 'Map button', caption: 'Map of these results',
-            more: `By the search: the first ${String(RESULTS_MAP.MAX_SHOPS)} shops, coloured by their best Deal %: green below market, orange above. Close shops share a dot with their count: click or tap it to zoom in. With Nearby on, its circle shows too.`,
-        },
-        {
             sample: muted(icon('scale')), name: 'Scale button', caption: 'Rates',
             more: 'Exchange rates: type an amount of a currency and see what it is worth in every other, buying or selling. Tap a currency to start from it.',
         },
         {
             sample: muted(icon('trend')), name: 'Rising arrow button', caption: 'Flips',
             more: 'Buy low at one shop, sell high to another: the profit per trip, and + Cart plans the route. The bell in its header alerts you when the top 3 change.',
-        },
-        {
-            sample: muted(extraIcon('picture')), name: 'Picture button', caption: 'Map Art',
-            more: 'Every map art picture players with the PVC Trades game mod saw in the game, newest first, as photos. Maps side by side on a wall show as one larger picture. The cart on a photo buys it from a shop that has it. Click a photo to see it large, with where it hangs and every shop that sells it (← → for the next); a pin shows the place or shop on the map. Sort orders them by when they were found, name, when last seen or size; S M L makes the photos smaller or larger. In a browser paired with Sync to a trusted account, Arrange lets you pick maps and drag them into one larger picture, fix one, or remove it. Esc or ✕ goes back.',
-        },
-        {
-            sample: muted(extraIcon('gem')), name: 'Gem button', caption: 'Collectables',
-            more: 'The server\u2019s own items the shops trade or the game mod saw: coins, certificates, vouchers, named gear, mob eggs, claim blocks\u2026, items with lore, a glint or levels no player can give. One row each, grouped by kind: the item as the game draws it, its name and lore; \u201CN trades \u2192\u201D lists its trades, a pin shows where it hangs. Search names and lore, pick a kind, sort by most traded or name. Esc or \u2715 goes back.',
         },
         {
             sample: muted(extraIcon('sync')), name: 'Cloud button', caption: 'Sync devices',
@@ -230,6 +237,14 @@ const ANYWHERE_KEYS: HelpGroup = {
         { sample: keys('Alt', '1…4'), name: 'Alt 1 to 4', caption: 'Filters on, off', more: FILTER_SHORTCUTS },
         { sample: keys('Ctrl', 'Shift', 'X'), name: 'Control Shift X', caption: 'Swap Buying, Paying' },
         { sample: keys('Esc'), name: 'Escape', caption: 'Close a dialog' },
+    ],
+};
+
+const TAB_KEYS: HelpGroup = {
+    title: 'On the view tabs',
+    items: [
+        { sample: anyOf(['\u2190'], ['\u2192']), name: 'Left, Right', caption: 'Previous, next view', more: 'Trades, Map, Map Art, Collectables, round; Tab onto the chosen tab first' },
+        { sample: anyOf(['Home'], ['End']), caption: 'First, last view' },
     ],
 };
 
@@ -285,6 +300,6 @@ const NAVIGATING: HelpGroup = {
 /** The tabs of the help dialog, in order; the first opens first */
 export const HELP_TABS: readonly HelpTab[] = [
     { id: 'table', label: 'Table', columns: [[SAMPLE_ROW, CLICKS, NAVIGATING], [SYMBOLS, MENUS_AND_CART]] },
-    { id: 'search', label: 'Search', columns: [[TYPE, PILLS], [MENU, BUTTONS]] },
-    { id: 'keys', label: 'Keys', columns: [[ANYWHERE_KEYS, SEARCH_KEYS], [ROW_KEYS]], note: 'On a Mac, ⌘ for Ctrl.' },
+    { id: 'search', label: 'Search', columns: [[TYPE, PILLS, VIEWS], [MENU, BUTTONS]] },
+    { id: 'keys', label: 'Keys', columns: [[ANYWHERE_KEYS, SEARCH_KEYS, TAB_KEYS], [ROW_KEYS]], note: 'On a Mac, ⌘ for Ctrl.' },
 ];

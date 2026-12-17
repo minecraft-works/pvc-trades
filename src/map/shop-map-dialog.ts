@@ -56,8 +56,8 @@ export interface ShopMapDialogHandler {
     open: (x: number, y: number, z: number, world: string) => void;
     /** Open the map on the shop at these coordinates alone, selected (a route stop, a flip); `title` names a place that isn't a shop (map art) */
     openShop: (x: number, y: number, z: number, world: string, title?: string) => void;
-    /** Open the map of the current results */
-    openResults: () => void;
+    /** Show the map of the current results in the page, not as a modal: the Map view (ADR-058) */
+    showResultsView: () => void;
     /** Get the current Leaflet map instance (for testing) */
     getMap: () => L.Map | undefined;
 }
@@ -240,14 +240,17 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
     }
 
     /**
-     * Open the dialog (if it is not open yet) with a new map session
+     * Open the dialog (if it is not open that way yet) with a new map session
      * @param elements - Map dialog elements
      * @param content - What the map shows
+     * @param inPage - Open in the page (the Map view), not as a modal
      */
-    function openSession(elements: MapElements, content: SessionContent): void {
+    function openSession(elements: MapElements, content: SessionContent, inPage: boolean): void {
         const { dialog } = elements;
         // A map that is still open (or still loading) ends before the new one starts
         sessionController?.abort();
+        // The Map view's map gives way to a modal one (a route stop from the cart), and the other way round
+        if (dialog.open && dialog.matches(':modal') === inPage) { dialog.close(); }
         const controller = new AbortController();
         sessionController = controller;
         const { signal } = controller;
@@ -255,13 +258,24 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
         setupCloseButton(dialog);
         setupOutsideGestures(dialog, () => session?.map, signal);
         dialog.addEventListener('close', () => {
+            // The close of a map that gave way to this one comes later, when this one is already open
+            if (dialog.open) { return; }
             controller.abort();
             if (deps.isOpenedFromCart()) {
                 deps.clearOpenedFromCart();
                 deps.onCloseFromCart();
             }
-        }, { once: true, signal });
-        if (!dialog.open) { openDialog(DIALOG_IDS.MAP); }
+        }, { signal });
+        if (!dialog.open) {
+            if (inPage) {
+                // Shown in the page, the map leaves the focus where it was: a tab, or the search being typed in
+                const focused = document.activeElement;
+                dialog.show();
+                if (focused instanceof HTMLElement) { focused.focus({ preventScroll: true }); }
+            } else {
+                openDialog(DIALOG_IDS.MAP);
+            }
+        }
 
         void Promise.all([loadPlayerFeed(deps.getConfig().squaremap.playerRefreshMs), loadLeaflet()]).then(([feed]) => requestAnimationFrame(() => {
             // Closed (or opened elsewhere) before Leaflet was ready
@@ -280,34 +294,40 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
      * @param elements - Map dialog elements
      * @param content - What the map shows
      * @param worldId - World to show
+     * @param inPage - In the page (the Map view), not as a modal
      */
-    function showResultsWorld(elements: MapElements, content: MapContent, worldId: string): void {
+    function showResultsWorld(elements: MapElements, content: MapContent, worldId: string, inPage: boolean): void {
         const next = offerNextWorld(elements.worldToggle, content, worldId, () => { showNextWorld?.(); });
-        showNextWorld = next === undefined ? undefined : () => { showResultsWorld(elements, content, next); };
-        openSession(elements, showWorld(elements, deps, content, worldId));
+        showNextWorld = next === undefined ? undefined : () => { showResultsWorld(elements, content, next, inPage); };
+        openSession(elements, showWorld(elements, deps, content, worldId), inPage);
     }
 
     /**
      * Show the map, if the page has it
      * @param build - What it shows, and the world to show first
+     * @param inPage - In the page (the Map view), not as a modal
      */
-    function show(build: () => { content: MapContent; worldId: string }): void {
+    function show(build: () => { content: MapContent; worldId: string }, inPage = false): void {
         const elements = findMapElements();
         if (!elements) { return; }
         const { content, worldId } = build();
-        showResultsWorld(elements, content, worldId);
+        showResultsWorld(elements, content, worldId, inPage);
+    }
+
+    /**
+     * The map of the current results, on the world with the most of them (or the Nearby filter's)
+     * @returns What it shows, and the world to show first
+     */
+    function allResults(): { content: MapContent; worldId: string } {
+        const view = deps.getResultsView();
+        const content = { view, focus: undefined, shops: view.shops, title: describeResultsTitle(view) };
+        return { content, worldId: pickStartWorld(countShopsPerWorld(view.shops), view.nearby?.origin.world) };
     }
 
     return {
         open: (x, y, z, world) => { show(() => ({ content: resultsAround(deps, { x, y, z, world }), worldId: getWorldId(world) })); },
         openShop: (x, y, z, world, title) => { show(() => ({ content: shopAlone(deps, { x, y, z, world }, title), worldId: getWorldId(world) })); },
-        openResults: () => {
-            show(() => {
-                const view = deps.getResultsView();
-                const content = { view, focus: undefined, shops: view.shops, title: describeResultsTitle(view) };
-                return { content, worldId: pickStartWorld(countShopsPerWorld(view.shops), view.nearby?.origin.world) };
-            });
-        },
+        showResultsView: () => { show(allResults, true); },
         getMap: () => session?.map
     };
 }

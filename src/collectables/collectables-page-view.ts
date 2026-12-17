@@ -1,11 +1,12 @@
 /**
- * The Collectables page drawn (ADR-057): its bar (✕, title and count, search,
- * kind, order) and its rows, in the site's own style, grouped by kind: per
- * collectable the item as the game draws it, its name, its lore (with the
- * colours its own codes give it) and real enchantments, and one quiet button
- * to its trades. The item's picture is drawn into its slot later
- * (item-icon-view.ts), once its row is in view. What the controls do comes
- * from the page (collectables-page.ts).
+ * The Collectables view drawn (ADR-057, ADR-058): its bar (All seen or In
+ * shops, the count, the order; the kinds under it) and its rows, in the
+ * site's own style, grouped by kind: per collectable the item as the game
+ * draws it, its name, its lore (with the colours its own codes give it) and
+ * real enchantments, and one quiet button to its trades. Its tab names it and
+ * the search fields search it. The item's picture is drawn into its slot
+ * later (item-icon-view.ts), once its row is in view. What the controls do
+ * comes from the view (collectables-page.ts).
  *
  * @module collectables/collectables-page-view
  */
@@ -14,12 +15,14 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { getEnchantmentLabel } from '../enchantments.js';
 import { icon } from '../rendering/icons.js';
+import { segmentedTemplate } from '../rendering/segmented-view.js';
+import { SHOW_OPTIONS, type ViewShow } from '../views/gallery-filter.js';
 import type { Collectable, CollectablePlace } from './collectable-items.js';
 import { type CollectableGroup, type CollectableSort, describePlace, type KindFilter, KINDS, type PageState, parseSort, SORTS } from './collectables-page-state.js';
 import { formattedTemplate } from './item-icon-view.js';
 import { parseFormatted, type TextStyle } from './minecraft-text.js';
 
-/** The page's scrolling body, which holds the rows */
+/** The view's body, which holds the rows */
 export const PAGE_BODY = '.collectables-page-body';
 
 /** A row's item picture slot */
@@ -37,8 +40,9 @@ export interface PageBar {
     /** e.g. "178", or "12 of 178" */
     readonly count: string;
     readonly kindCounts: Readonly<Record<KindFilter, number>> | undefined;
-    readonly leave: () => void;
-    readonly search: (query: string) => void;
+    /** Why "All seen" can't be chosen now (a Paying text), if it can't */
+    readonly allSeenOff: string | undefined;
+    readonly chooseShow: (show: ViewShow) => void;
     readonly chooseKind: (kind: KindFilter) => void;
     readonly chooseSort: (sort: CollectableSort) => void;
 }
@@ -68,7 +72,7 @@ function kindsTemplate(bar: PageBar): TemplateResult | typeof nothing {
 }
 
 /**
- * The page's bar
+ * The view's bar
  * @param bar - What it shows and does
  * @returns Template
  */
@@ -76,11 +80,10 @@ export function barTemplate(bar: PageBar): TemplateResult {
     const onSort = (event: Event): void => {
         if (event.currentTarget instanceof HTMLSelectElement) { bar.chooseSort(parseSort(event.currentTarget.value)); }
     };
+    const off = bar.allSeenOff === undefined ? undefined : new Map<ViewShow, string>([['all', bar.allSeenOff]]);
     return html`<div class="collectables-page-row">
-            <button type="button" class="icon-button collectables-back" title="Back to the trades (Esc)" aria-label="Back to the trades" @click=${() => { bar.leave(); }}>${icon('close')}</button>
-            <h1 id="collectables-page-title" class="collectables-page-title">Collectables<span class="collectables-page-count">${bar.count}</span></h1>
-            <input type="search" class="dialog-input collectables-search" placeholder="Search names and lore…" aria-label="Search collectables"
-                .value=${bar.state.query} @input=${(event: Event) => { if (event.currentTarget instanceof HTMLInputElement) { bar.search(event.currentTarget.value); } }}>
+            ${segmentedTemplate({ label: 'Show', options: SHOW_OPTIONS, current: off ? 'shops' : bar.state.show, choose: bar.chooseShow, off })}
+            <span class="collectables-page-count">${bar.count}</span>
             <label class="collectables-sort"><span class="collectables-sort-label">Sort</span>
                 <select class="dialog-input collectables-sort-select" aria-label="Sort collectables" @change=${onSort}>
                     ${SORTS.map(sort => html`<option value=${sort.value} ?selected=${sort.value === bar.state.sort}>${sort.label}</option>`)}
@@ -100,11 +103,11 @@ export function emptyTemplate(text: string): TemplateResult {
 }
 
 /**
- * The page's frame: its bar and its scrolling body, both drawn later
+ * The view's frame: its bar and its body, both drawn later
  * @returns Template
  */
 export function frameTemplate(): TemplateResult {
-    return html`<header class="collectables-page-bar"></header><div class="collectables-page-body" tabindex="-1"></div>`;
+    return html`<div class="collectables-page-bar"></div><div class="collectables-page-body"></div>`;
 }
 
 /**

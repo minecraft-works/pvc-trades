@@ -24,6 +24,7 @@ on:
       - 'src/search/**'
       - 'src/data-loader/**'
       - 'src/map-art/map-art-page-state*.ts'
+      - 'src/views/**'
       - 'src/quick-search/scope-pill-specs*.ts'
       - 'src/stores/**'
       - 'src/pwa/sw-*.ts'

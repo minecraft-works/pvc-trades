@@ -1,12 +1,14 @@
 /**
- * The Map Art page (ADR-049 section 10): every map art picture players sent
- * from the game, as photos over the trades (which stay as they were, inert,
- * underneath), like a photo gallery: the pictures only, a faint cart button on
- * those for sale; a click opens one large with where it hangs and who sells it
- * (map-art-viewer.ts). The wiring: it loads the pictures, keeps the page's
- * state (map-art-page-state.ts) and draws it (map-art-page-view.ts, the photos
- * with map-art-cards.ts). Opened at `#map-art` through map-art-page-loader.ts;
- * loaded on demand.
+ * The Map Art view (ADR-049 section 10, ADR-058): the map art pictures
+ * players sent from the game, as photos in place of the trades, like a photo
+ * gallery: the pictures only, a faint cart button on those for sale; a click
+ * opens one large with where it hangs and who sells it (map-art-viewer.ts).
+ * It follows the search: "In shops" shows the pictures the search's trades
+ * sell, "All seen" also every other one the Buying field names (all of them
+ * without a search). The wiring: it loads the pictures, keeps the view's
+ * state (map-art-page-state.ts) and draws it (map-art-page-view.ts, the
+ * photos with map-art-cards.ts). Shown by its tab through
+ * map-art-page-loader.ts; loaded on demand.
  *
  * @module map-art/map-art-page
  */
@@ -15,6 +17,7 @@ import { nothing } from 'lit-html';
 
 import type { App } from '../app/app.js';
 import { openCartDialog } from '../app/cart-setup.js';
+import { readSearchFields } from '../app/dom.js';
 import { isHiddenTrade } from '../app/hidden-shops-setup.js';
 import { refreshCartButtonStates } from '../cart/cart-actions.js';
 import { replaceContent } from '../rendering/render.js';
@@ -23,13 +26,14 @@ import { configStore } from '../stores/config-store.js';
 import { cartStore } from '../stores/index.js';
 import { describeTradeLine } from '../trade-line.js';
 import type { Trade } from '../types.js';
+import { canShowAllSeen, type ViewShow } from '../views/gallery-filter.js';
 import { canArrange } from './map-art-arrange-api.js';
 import { arrangeBarTemplate, arrangeToggleTemplate, clearSelection, isArranging, pickedPictures, rearrange, removeClicked, toggleSelect } from './map-art-arrange-mode.js';
 import { type CardActions, cardsTemplate } from './map-art-cards.js';
 import { loadMapArtGroups, loadMapArtIndex, loadMapArtSignatures, loadMapPicture } from './map-art-client.js';
 import { attachGroupDrag, groupActions, groupBarTemplate, type GroupEditContext } from './map-art-group-edit.js';
 import { buildGallery, type GalleryPicture } from './map-art-index.js';
-import { type CardSize, describeCount, type PageFilter, type PageState, parseCardSize, photosOf, showPhotos, startPageState } from './map-art-page-state.js';
+import { type CardSize, describeCount, type PageState, parseCardSize, photosOf, showPhotos, startPageState } from './map-art-page-state.js';
 import { emptyTemplate, focusChosen, frameTemplate, PAGE_BODY, type PageControls, showCardSize } from './map-art-page-view.js';
 import type { MapArtSort } from './map-art-sort.js';
 import { savedSort } from './map-art-sort-menu.js';
@@ -39,20 +43,20 @@ import { closeViewer, openViewer } from './map-art-viewer.js';
 /** Where the card size is kept; only this lazy page reads it, so it stays out of the initial bundle's STORAGE_KEYS */
 const SIZE_KEY = 'shop-trades-map-art-size';
 
-/** The parts of the page the Map Art page covers: inert while it shows */
-const COVERED = 'body > header, body > main';
-
-/** Draws the pictures whose cards are in view, once; disconnected when the page hides */
+/** Draws the pictures whose cards are in view, once; disconnected when the view hides */
 let observer: IntersectionObserver | undefined;
 
-/** What had the focus before the page showed, to get it back */
-let focusBefore: HTMLElement | undefined;
-
-/** Leaves the page (Back, ✕, Esc): set by {@link showMapArtPage} */
-let leave: () => void = () => { /* not shown yet */ };
-
-/** What the page shows: started afresh each time it shows, keeping the colours and groups loaded */
+/** What the view shows: started afresh each time it shows, keeping the colours and groups loaded */
 let state: PageState = startPageState({ cardSize: 'large', sort: 'newest' });
+
+/**
+ * The trades the search found: the pictures' sales in the view
+ * @param app - The app's handlers
+ * @returns Its trades (the hidden shops are already left out)
+ */
+function searchTrades(app: App): readonly Trade[] {
+    return app.renderer.getResults().map(result => result.trade);
+}
 
 /**
  * The card size the player chose last time
@@ -134,26 +138,19 @@ function paintInView(body: HTMLElement, pictures: readonly GalleryPicture[], his
             observer?.unobserve(entry.target);
             paint(entry.target, pictures, historyUrl);
         }
-    }, { root: body, rootMargin: '400px 0px' });
+    }, { rootMargin: '400px 0px' });
     for (const canvas of body.querySelectorAll('canvas.map-art-thumb')) { observer.observe(canvas); }
 }
 
 /**
- * Draw the page's frame: its bar and an empty scrolling body
- * @param page - The page's element
- * @param app - The app's handlers
+ * Draw the view's frame: its bar and an empty body
+ * @param page - The view's element
  * @param controls - The filter, order, size and arrange controls, once the pictures are in
  * @returns The body
  */
-function drawFrame(page: HTMLElement, app: App, controls?: PageControls): HTMLElement | undefined {
-    replaceContent(page, frameTemplate({
-        count: state.count,
-        cardSize: state.cardSize,
-        arranging: isArranging(),
-        leave: () => { leave(); },
-        openCart: () => { openCartDialog(app, true); },
-        controls,
-    }));
+function drawFrame(page: HTMLElement, controls?: PageControls): HTMLElement | undefined {
+    const allSeenOff = canShowAllSeen(readSearchFields().pay) ? undefined : 'With a Paying search, only what the shops sell for it shows';
+    replaceContent(page, frameTemplate({ count: state.count, cardSize: state.cardSize, arranging: isArranging(), controls, allSeenOff }));
     return page.querySelector<HTMLElement>(PAGE_BODY) ?? undefined;
 }
 
@@ -223,19 +220,20 @@ function resort(context: PageContext, sort: MapArtSort): void {
 
 /**
  * Draw the cards for a filter, at the chosen size
- * @param context - The page, the app and every picture
- * @param filter - All pictures, or those for sale
+ * @param context - The view, the app and every picture
+ * @param filter - Every picture seen, or those the search's shops sell
  */
-function drawCards(context: PageContext, filter: PageFilter): void {
+function drawCards(context: PageContext, filter: ViewShow): void {
     const { page, app, pictures } = context;
     const historyUrl = configStore.get().historyUrl ?? '';
     state = { ...state, filter };
-    const photos = showPhotos(pictures, state);
+    const photos = showPhotos(pictures, state, readSearchFields());
+    state = { ...state, count: describeCount(photos.listed.length, pictures.length) };
     const refresh = (): void => { refreshPage(page, app); };
     const editing: GroupEditContext | undefined = photos.grouped
         ? { groups: photos.groups, picked: pickedPictures, historyUrl, refresh }
         : undefined;
-    const body = drawFrame(page, app, {
+    const body = drawFrame(page, {
         filter,
         sort: state.sort,
         chooseFilter: (next) => {
@@ -257,55 +255,50 @@ function drawCards(context: PageContext, filter: PageFilter): void {
 }
 
 /**
- * Show the trades again, as they were
+ * Hide the view: another one shows
  */
 export function hideMapArtPage(): void {
     const page = pageElement();
     if (!page || page.hidden) { return; }
     observer?.disconnect();
     page.hidden = true;
-    for (const covered of document.querySelectorAll<HTMLElement>(COVERED)) { covered.inert = false; }
-    focusBefore?.focus();
-    focusBefore = undefined;
 }
 
 /**
- * Show the Map Art page over the trades and load its pictures
- * @param app - The app's handlers: the trades on sale, the cart and the shop map
- * @param onLeave - Leaves the page (its ✕ and Esc): goes back in history
+ * Show the Map Art view in place of the trades and load its pictures
+ * @param app - The app's handlers: the search's trades, the cart and the shop map
  */
-export function showMapArtPage(app: App, onLeave: () => void): void {
+export function showMapArtPage(app: App): void {
     const page = pageElement();
     if (!page) { return; }
-    leave = onLeave;
-    if (page.hidden) {
-        focusBefore = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
-    }
-    if (!page.dataset['ready']) {
-        page.dataset['ready'] = 'true';
-        page.addEventListener('keydown', (event) => { if (event.key === 'Escape') { leave(); } });
-    }
-    for (const covered of document.querySelectorAll<HTMLElement>(COVERED)) { covered.inert = true; }
     page.hidden = false;
     state = startPageState({ cardSize: savedSize(), sort: savedSort() }, state);
-    const body = drawFrame(page, app);
-    body?.focus();
+    const body = drawFrame(page);
     const { historyUrl } = configStore.get();
     if (!body || historyUrl === undefined) {
         if (body) { replaceContent(body, emptyTemplate('Map art isn\'t available here.')); }
         return;
     }
     replaceContent(body, emptyTemplate('Loading map art\u2026'));
-    refreshPage(page, app, () => { page.querySelector<HTMLElement>(PAGE_BODY)?.focus(); });
+    refreshPage(page, app);
 }
 
 /**
- * Load the pictures (the index as loaded, or as an arrangement changed it) and draw the cards again, with the filter shown
- * @param page - The page's element
+ * The search ran again: show what it finds now
  * @param app - The app's handlers
- * @param drawn - Called once the cards are drawn
  */
-function refreshPage(page: HTMLElement, app: App, drawn?: () => void): void {
+export function followSearch(app: App): void {
+    const page = pageElement();
+    if (page && !page.hidden) { refreshPage(page, app); }
+}
+
+/**
+ * Load the pictures (the index as loaded, or as an arrangement changed it)
+ * and draw the cards again for the search, with the filter shown
+ * @param page - The view's element
+ * @param app - The app's handlers
+ */
+function refreshPage(page: HTMLElement, app: App): void {
     const { historyUrl } = configStore.get();
     if (historyUrl === undefined) { return; }
     void Promise.all([loadMapArtIndex(historyUrl), loadSignaturesIfSimilar()]).then(([index]) => {
@@ -315,11 +308,7 @@ function refreshPage(page: HTMLElement, app: App, drawn?: () => void): void {
             if (body) { replaceContent(body, emptyTemplate('Couldn\'t load the map art. Check your connection and try again.')); }
             return;
         }
-        const trades = app.dataLoader.getAllTrades().filter(trade => !isHiddenTrade(trade));
-        const pictures = buildGallery(index, trades);
-        state = { ...state, count: describeCount(pictures.length) };
-        drawCards({ page, app, pictures }, state.filter);
-        drawn?.();
+        drawCards({ page, app, pictures: buildGallery(index, searchTrades(app)) }, state.filter);
     });
 }
 

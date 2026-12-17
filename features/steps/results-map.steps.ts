@@ -28,7 +28,7 @@ async function openResultsMap(page: Page, players?: MultiPlayerMock): Promise<vo
     })));
     // An open field menu would catch the click (its backdrop only closes it)
     if (await page.locator('#searchWant-suggestions').isVisible()) { await page.keyboard.press('Escape'); }
-    await page.locator('#open-results-map').click();
+    await page.locator('#view-tab-map:enabled').click();
     await expect(page.locator('#map-dialog')).toBeVisible();
     // The map appears once Leaflet has loaded
     await expect.poll(() => page.evaluate(() => Boolean((globalThis as unknown as { __leafletMap?: unknown }).__leafletMap))).toBe(true);

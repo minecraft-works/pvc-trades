@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import type { Trade } from '../types.js';
 import type { Collectable, CollectableKind } from './collectable-items.js';
-import { countKinds, describeCount, describePlace, groupCollectables, parseSort, START_STATE } from './collectables-page-state.js';
+import { countKinds, describeCount, describePlace, groupCollectables, parseSort, showCollectables, START_STATE } from './collectables-page-state.js';
 
 const trade = {} as Trade;
 
@@ -30,6 +30,15 @@ function names(groups: ReturnType<typeof groupCollectables>): (readonly [string,
     return groups.map(group => [group.label, group.items.map(item => item.name)] as const);
 }
 
+/**
+ * The keys of the collectables shown
+ * @param shown - What showCollectables gave
+ * @returns Their keys, in order
+ */
+function keys(shown: ReturnType<typeof showCollectables>): string[] {
+    return shown.map(item => item.key);
+}
+
 describe('groupCollectables', () => {
     test('one group per kind that has collectables, in the page\'s order, the most traded first in each', () => {
         expect(names(groupCollectables(all, START_STATE))).toEqual([
@@ -44,10 +53,26 @@ describe('groupCollectables', () => {
         expect(names(groupCollectables(all, { ...START_STATE, sort: 'name' }))[2]).toEqual(['Coins & tokens', ['BB Coin', 'GCU Coin']]);
     });
 
-    test('one kind, and a search whose every word must match name, lore or type', () => {
+    test('one kind', () => {
         expect(names(groupCollectables(all, { ...START_STATE, kind: 'coins' }))).toEqual([['Coins & tokens', ['GCU Coin', 'BB Coin']]]);
-        expect(names(groupCollectables(all, { ...START_STATE, query: '  Warden  helmet ' }))).toEqual([['Armour & tools', ['Revenge']]]);
-        expect(groupCollectables(all, { ...START_STATE, kind: 'gear', query: 'coin' })).toEqual([]);
+        expect(groupCollectables(all.slice(0, 1), { ...START_STATE, kind: 'gear' })).toEqual([]);
+    });
+});
+
+describe('showCollectables', () => {
+    const none = { buy: '', pay: '' };
+
+    test('All seen without a search shows every collectable', () => {
+        expect(keys(showCollectables(all, new Set(), 'all', none))).toHaveLength(5);
+    });
+
+    test('All seen with Buying text: those the search\'s shops trade, and those whose name or lore every word matches', () => {
+        expect(keys(showCollectables(all, new Set(['BB Coin']), 'all', { buy: '  Warden  helmet ', pay: '' }))).toEqual(['BB Coin', 'Revenge']);
+    });
+
+    test('In shops, or any Paying text, shows only those the search\'s shops trade', () => {
+        expect(keys(showCollectables(all, new Set(['BB Coin']), 'shops', none))).toEqual(['BB Coin']);
+        expect(keys(showCollectables(all, new Set(['BB Coin']), 'all', { buy: 'warden', pay: 'emerald' }))).toEqual(['BB Coin']);
     });
 });
 

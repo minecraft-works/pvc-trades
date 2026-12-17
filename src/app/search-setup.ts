@@ -42,6 +42,7 @@ export function createSearch(app: App): SearchSortHandler {
         onSearched: (resultCount) => {
             updateBulkButtons(resultCount);
             app.quickSearch.searched(resultCount);
+            app.views.searched();
         },
     });
 }

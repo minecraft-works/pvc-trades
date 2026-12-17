@@ -6,6 +6,7 @@
  * feature's wiring lives in `src/app/`:
  * - `app/search-setup.ts`       — search/sort handler, renderer, search fields
  * - `app/quick-search-setup.ts` — field menus, scope pills, URL sync
+ * - `app/views-setup.ts`        — the view tabs under the search (ADR-058); `app/map-view-setup.ts` the Map view
  * - `app/keyboard.ts`           — global keyboard shortcuts
  * - `app/trade-rows.ts`         — clicks and keys on trade rows
  * - `app/cart-setup.ts`, `app/cart-tabs.ts` — cart dialog and its tabs
@@ -42,6 +43,7 @@ import { setupSync, startSync } from './app/sync-setup.js';
 import { setupTelemetry } from './app/telemetry-setup.js';
 import { createTradeDetailsLoader } from './app/trade-details-loader.js';
 import { setupTradeRows } from './app/trade-rows.js';
+import { createViews } from './app/views-setup.js';
 import { refreshCartButtonStates, updateCartBadge } from './cart/index.js';
 import { QUICK_SEARCH } from './constants/thresholds.js';
 import { createDataLoaderHandler } from './data-loader/index.js';
@@ -89,8 +91,10 @@ function prefetchAfterLoad(app: App): void {
     app.favoritesUI.loadDialog().catch(() => { /* retried when the watchlist opens */ });
     loadTradeContextMenu().catch(() => { /* retried when the menu opens */ });
     loadHeaderMenu().catch(() => { /* retried when the menu opens */ });
-    // The Collectables button and #collectables: a small chunk that loads the page itself on demand
-    import('./collectables/collectables-page-loader.js').then((loader) => { loader.startCollectables(app); }).catch(() => { /* the button stays disabled */ });
+    // The Map view and its tab: a small chunk (the map's own code is maps-lazy, prefetched above)
+    import('./app/map-view-setup.js').then((setup) => { setup.startMapView(app); }).catch(() => { /* the tab stays disabled */ });
+    // The Collectables view and its tab: a small chunk that loads the view itself on demand
+    import('./collectables/collectables-page-loader.js').then((loader) => { loader.startCollectables(app); }).catch(() => { /* the tab stays disabled */ });
     setupPwa();
     startSync(app);
 }
@@ -113,12 +117,15 @@ document.addEventListener('DOMContentLoaded', () => {
         get tradeDetails() { return tradeDetails; },
         get cart() { return cart; },
         get navigation() { return navigation; },
+        get views() { return views; },
         mapOpenedFromCart: false,
     };
 
     // Before anything reads the URL: a cart link is taken out of it so that no history entry keeps it
     setupShare(app);
     setupSync(app);
+    // After them, so a cart link or pairing code in the address is gone before the views read it
+    const views = createViews(app);
 
     // Initialize data loader (owns trade state, item values, deviation calculator)
     const dataLoader = createDataLoaderHandler({

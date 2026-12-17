@@ -45,7 +45,7 @@ Feature: Map art pictures
     Then the viewer shows "Garden"
 
   @map-art
-  Scenario: The Map Art page shows every picture, where it hangs and who sells it
+  Scenario: The Map Art view shows every picture, where it hangs and who sells it, and follows the search
     Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
     And the app is open
     When I open the Map Art page
@@ -57,7 +57,11 @@ Feature: Map art pictures
     Then "Sunset" is in the cart
     When I show only the map art for sale
     Then the page lists only "Sunset"
-    When I go back from the Map Art page
+    When I show every map art picture
+    And I search the Buying field for "chess"
+    Then the page lists only "Chess"
+    And the "Map Art" tab counts 1
+    When I choose the "Trades" tab
     Then the trades show again
 
   @map-art

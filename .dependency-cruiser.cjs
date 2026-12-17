@@ -35,7 +35,7 @@ const MIXED_FOLDERS = {
 // UI folders: everything in them touches the DOM or wires the page
 const UI_FOLDERS = ['app', 'dialogs', 'navigation', 'quick-search', 'rendering'];
 // Pure folders: nothing in them touches the DOM
-const PURE_FOLDERS = ['routing', 'valuation'];
+const PURE_FOLDERS = ['routing', 'valuation', 'views'];
 
 const anyOf = (names) => `(${names.join('|')})\\.ts$`;
 

@@ -1,0 +1,68 @@
+/**
+ * The views over one search (ADR-058): the trades, their shops on a map,
+ * the map art and the collectables, each a tab under the search fields. The
+ * search stays; a view only shows its results another way. Pure: which view
+ * an address names, the address of a view, the tab a key moves to, and what
+ * the Map tab counts. The galleries' filter is in gallery-filter.ts (lazy
+ * code only).
+ *
+ * @module views/views
+ */
+
+/** The views, in the tabs' order */
+export const VIEWS = ['trades', 'map', 'map-art', 'collectables'] as const;
+
+/** A view */
+export type ViewId = (typeof VIEWS)[number];
+
+/**
+ * The view an address's fragment names
+ * @param hash - `location.hash`, e.g. "#map-art"
+ * @returns The view: the trades for none, undefined for a fragment that names no view (a cart link, a pairing code)
+ */
+export function parseViewHash(hash: string): ViewId | undefined {
+    if (hash === '' || hash === '#') { return 'trades'; }
+    const id = hash.slice(1);
+    return VIEWS.find(view => view === id && view !== 'trades');
+}
+
+/**
+ * A view's fragment
+ * @param view - The view
+ * @returns e.g. "#map-art"; empty for the trades
+ */
+export function viewHash(view: ViewId): string {
+    return view === 'trades' ? '' : `#${view}`;
+}
+
+/** How far a key moves along the tabs */
+const TAB_STEPS: Readonly<Record<string, number | undefined>> = { ArrowLeft: -1, ArrowRight: 1 };
+
+/**
+ * The tab a key moves to among those that can be chosen: the arrows step,
+ * round from the ends; Home and End jump to the ends
+ * @param enabled - The views whose tabs can be chosen, in the tabs' order
+ * @param current - The view shown
+ * @param key - The key pressed
+ * @returns The view, or undefined for another key or no tab to choose
+ */
+export function stepView(enabled: readonly ViewId[], current: ViewId, key: string): ViewId | undefined {
+    if (key === 'Home') { return enabled[0]; }
+    if (key === 'End') { return enabled.at(-1); }
+    const step = TAB_STEPS[key];
+    if (step === undefined || enabled.length === 0) { return undefined; }
+    const index = enabled.indexOf(current);
+    // From a tab that can't be chosen, Right goes to the first and Left to the last
+    const outside = step > 0 ? -1 : 0;
+    const from = index === -1 ? outside : index;
+    return enabled[(from + step + enabled.length) % enabled.length];
+}
+
+/**
+ * How many shops trades are in: what the Map tab counts
+ * @param trades - The search's trades
+ * @returns Distinct shop positions
+ */
+export function countShops(trades: readonly { readonly x: number; readonly y: number; readonly z: number; readonly world: string }[]): number {
+    return new Set(trades.map(trade => `${trade.world} ${String(trade.x)} ${String(trade.y)} ${String(trade.z)}`)).size;
+}
