@@ -271,25 +271,50 @@ function salesOf(sales: ReadonlyMap<string, readonly Trade[]>, hashes: readonly 
  * listed on their own
  * @param index - The document, already validated
  * @param trades - The trades on sale now
+ * @param lookup - The index's lookup, when the caller keeps one (it is the costly part: built here otherwise)
  * @returns The pictures
  */
-export function buildGallery(index: Readonly<MapArtIndex>, trades: readonly Trade[]): readonly GalleryPicture[] {
-    const lookup = buildMapArtLookup(index);
+export function buildGallery(index: Readonly<MapArtIndex>, trades: readonly Trade[], lookup: MapArtLookup = buildMapArtLookup(index)): readonly GalleryPicture[] {
     const sales = new Map<string, Trade[]>();
     for (const trade of trades) {
         for (const hash of new Set(findMapArt(lookup, trade)?.pictures)) {
-            if (hash !== undefined) { sales.set(hash, [...(sales.get(hash) ?? []), trade]); }
+            if (hash === undefined) { continue; }
+            const selling = sales.get(hash);
+            if (selling) { selling.push(trade); } else { sales.set(hash, [trade]); }
         }
     }
-    const pieces = withoutParts(readPieces(index)).map(entry => ({
+    const pieces = layoutOf(index).pieces.map(entry => ({
         ...entry,
         sales: salesOf(sales, entry.piece.cells.flatMap(cell => (cell ? [cell.hash] : []))),
     }));
-    const inPieces = new Set(pieces.flatMap(({ piece }) => piece.cells.flatMap(cell => (cell ? [cell.hash] : []))));
+    const { inPieces } = layoutOf(index);
     const pictures = index.gallery
         .filter(({ hash }) => !inPieces.has(hash))
         .map(({ hash, name, seen, places, at, first }) => ({ hash, name, seen, places, at, first: first ?? at, sales: salesOf(sales, [hash]) }));
     return [...pieces, ...pictures].toSorted((a, b) => b.at - a.at);
+}
+
+/** The larger pictures of an index, and the maps they hold */
+interface GalleryLayout {
+    readonly pieces: readonly (GalleryPicture & { readonly piece: MapArtPiece })[];
+    readonly inPieces: ReadonlySet<string>;
+}
+
+/** The layout of each index seen: it depends on the index alone, and the gallery is built again at every search */
+const layouts = new WeakMap<Readonly<MapArtIndex>, GalleryLayout>();
+
+/**
+ * The larger pictures of an index (none part of another) and the maps they hold, worked out once per index
+ * @param index - The document
+ * @returns Its layout
+ */
+function layoutOf(index: Readonly<MapArtIndex>): GalleryLayout {
+    const known = layouts.get(index);
+    if (known) { return known; }
+    const pieces = withoutParts(readPieces(index));
+    const layout = { pieces, inPieces: new Set(pieces.flatMap(({ piece }) => piece.cells.flatMap(cell => (cell ? [cell.hash] : [])))) };
+    layouts.set(index, layout);
+    return layout;
 }
 
 /** What a place outside the overworld adds after its coordinates */

@@ -85,6 +85,23 @@ export function stepView(enabled: readonly ViewId[], current: ViewId, press: Key
  * @param trades - The search's trades
  * @returns Distinct shop positions
  */
-export function countShops(trades: readonly { readonly x: number; readonly y: number; readonly z: number; readonly world: string }[]): number {
-    return new Set(trades.map(trade => `${trade.world} ${String(trade.x)} ${String(trade.y)} ${String(trade.z)}`)).size;
+export function countShops(trades: readonly ShopPlace[]): number {
+    return new Set(trades.map(({ world, x, y, z }) => `${world} ${String(x)} ${String(y)} ${String(z)}`)).size;
+}
+
+/**
+ * Which shops trades are in, as one text: the Map view draws again only when it changes
+ * @param trades - The search's trades
+ * @returns The shops' positions, sorted, as text
+ */
+export function shopSetKey(trades: readonly ShopPlace[]): string {
+    return [...new Set(trades.map(({ world, x, y, z }) => `${world} ${String(x)} ${String(y)} ${String(z)}`))].toSorted((a, b) => a.localeCompare(b)).join('|');
+}
+
+/** Where a trade's shop is */
+interface ShopPlace {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly world: string;
 }

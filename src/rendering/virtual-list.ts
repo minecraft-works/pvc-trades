@@ -126,9 +126,9 @@ function moveRows(container: HTMLElement, move: { from: RowRange; to: RowRange; 
  * Measure the first row's natural height and fix every row to it, in whole
  * device pixels, with the list starting on one
  * @param container - The list's container
- * @returns The row height in CSS px; undefined (and nothing fixed) without a measurable row
+ * @returns The row height in CSS px and the list's nudge down; undefined (and nothing fixed) without a measurable row
  */
-function fixRowHeight(container: HTMLElement): number | undefined {
+function fixRowHeight(container: HTMLElement): { readonly rowHeight: number; readonly nudge: number } | undefined {
     const row = container.firstElementChild;
     if (!(row instanceof HTMLElement)) { return undefined; }
     const scale = globalThis.devicePixelRatio;
@@ -138,9 +138,53 @@ function fixRowHeight(container: HTMLElement): number | undefined {
     if (natural <= 0) { return undefined; }
     const rowHeight = snapToDevicePixels(natural, scale);
     container.style.setProperty(ROW_HEIGHT_PROPERTY, `${String(rowHeight)}px`);
-    const documentTop = container.getBoundingClientRect().top + globalThis.scrollY;
-    container.style.setProperty('top', `${String(alignToDevicePixels(documentTop, scale))}px`);
-    return rowHeight;
+    const nudge = alignToDevicePixels(container.getBoundingClientRect().top + globalThis.scrollY, scale);
+    container.style.setProperty('top', `${String(nudge)}px`);
+    return { rowHeight, nudge };
+}
+
+/** The rows' height and the list's start on a whole device pixel */
+interface RowMeasure {
+    /** The row height in CSS px: an estimate until a row was measured */
+    readonly height: () => number;
+    /** Whether a real row has been measured: the height only changes with the window's size or zoom */
+    readonly measured: () => boolean;
+    /** Measure the first row and fix every row to it */
+    readonly measure: () => void;
+    /**
+     * Keep the list starting on a whole device pixel when what is above it
+     * changed height (a pill row came or went), from a position read anyway:
+     * no layout of its own, unlike measuring the rows again
+     */
+    readonly realign: (top: number) => void;
+}
+
+/**
+ * Keep a list's row height and its alignment to device pixels
+ * @param container - The list's container
+ * @returns Its measure
+ */
+function createRowMeasure(container: HTMLElement): RowMeasure {
+    let rowHeight = ESTIMATED_ROW_HEIGHT;
+    let measured = false;
+    /** How far the list is moved down to start on a whole device pixel */
+    let nudge = 0;
+    return {
+        height: () => rowHeight,
+        measured: () => measured,
+        measure: () => {
+            const fixed = fixRowHeight(container);
+            if (!fixed) { return; }
+            ({ rowHeight, nudge } = fixed);
+            measured = true;
+        },
+        realign: (top) => {
+            const next = alignToDevicePixels(top - nudge + globalThis.scrollY, globalThis.devicePixelRatio);
+            if (next === nudge) { return; }
+            nudge = next;
+            container.style.setProperty('top', `${String(nudge)}px`);
+        },
+    };
 }
 
 /**
@@ -154,14 +198,10 @@ function fixRowHeight(container: HTMLElement): number | undefined {
  */
 export function createVirtualList<T>(container: HTMLElement, renderItem: (item: T) => HTMLElement): VirtualList<T> {
     let items: readonly T[] = [];
-    let rowHeight = ESTIMATED_ROW_HEIGHT;
+    const rows = createRowMeasure(container);
     let rendered = { start: 0, end: 0 };
     let frame: number | undefined;
     const grid = container.closest('[role="grid"]');
-
-    function measureRowHeight(): void {
-        rowHeight = fixRowHeight(container) ?? rowHeight;
-    }
 
     function currentRange(): { start: number; end: number } {
         return getVisibleRange({
@@ -170,7 +210,7 @@ export function createVirtualList<T>(container: HTMLElement, renderItem: (item: 
             viewportHeight: globalThis.innerHeight,
             count: items.length,
             overscan: OVERSCAN_ROWS,
-            rowHeight,
+            rowHeight: rows.height(),
         });
     }
 
@@ -197,6 +237,7 @@ export function createVirtualList<T>(container: HTMLElement, renderItem: (item: 
             moveRows(container, { from: rendered, to: range, renderRows });
         }
         rendered = { start, end };
+        const rowHeight = rows.height();
         container.style.paddingTop = `${String(start * rowHeight)}px`;
         container.style.paddingBottom = `${String((items.length - end) * rowHeight)}px`;
     }
@@ -212,7 +253,7 @@ export function createVirtualList<T>(container: HTMLElement, renderItem: (item: 
     }
 
     function onResize(): void {
-        measureRowHeight();
+        rows.measure();
         scheduleUpdate();
     }
 
@@ -223,11 +264,17 @@ export function createVirtualList<T>(container: HTMLElement, renderItem: (item: 
         setItems(next): void {
             items = next;
             grid?.setAttribute('aria-rowcount', String(items.length + HEADER_ROWS));
+            if (rows.measured()) {
+                // The rows keep their height: only the list's start may need a nudge
+                rows.realign(container.getBoundingClientRect().top);
+                apply(currentRange(), true);
+                return;
+            }
             apply(currentRange(), true);
-            const estimate = rowHeight;
-            measureRowHeight();
+            const estimate = rows.height();
+            rows.measure();
             // The first real row may differ from the estimate: lay out again with its height
-            if (rowHeight !== estimate) { apply(currentRange(), true); }
+            if (rows.height() !== estimate) { apply(currentRange(), true); }
         },
         destroy(): void {
             globalThis.removeEventListener('scroll', scheduleUpdate);

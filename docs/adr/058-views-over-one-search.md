@@ -52,7 +52,11 @@ without each view knowing them.
 - **Map**: the results map (ADR-043), the same dialog opened with `show()` in
   the page instead of as a modal (`map/shop-map-dialog.ts`
   `showResultsView`). It draws again half a second after the typing stops
-  (`VIEW_TIMING.MAP_REFRESH_MS`), so tiles aren't fetched at every key. A
+  (`VIEW_TIMING.MAP_REFRESH_MS`), so tiles aren't fetched at every key, and
+  only when the search shows other shops, other texts or another Nearby
+  circle (`shopSetKey`): a search in the background (the shop data's
+  refresh, the price trends) leaves the map, and where the player moved it,
+  as it is. A
   modal map (a route stop from the cart, a place from a collectable) takes its
   place while open and gives it back when closed. "Show trades" of a shop goes
   to the Trades view.
@@ -79,7 +83,10 @@ what its view shows by default: Trades its rows, Map its shops
 as the view shows it), Collectables its items with All seen. A view's code
 gives its counter when its data is in (`Views.setCounter`); until then the
 tab shows no count. With an empty search the tabs show no counts: everything
-is there.
+is there. The counts, and the redraw of a view other than the trades, wait
+for an idle moment after a search (`requestIdleCallback`, at most
+`VIEW_TIMING.IDLE_TIMEOUT_MS`), so they never hold back the results of a
+key; a newer search drops a pending one.
 
 ### 4. The address and Back
 
@@ -133,5 +140,6 @@ view's bar has the same control with the same words.
 - The results map is no longer a modal from the header; a row's map (ADR-043
   section 6), a route stop and a flip still open it as a modal.
 - Counting a gallery tab at every search costs a gallery build over the
-  results (a few milliseconds for 7k trades and 1.2k pictures), only while
-  the search narrows. No request, Worker or storage changes.
+  results (a few milliseconds with the index's lookup and wall layout kept,
+  `buildGallery`'s `lookup` and its per-index layout), only while the search
+  narrows, in idle time. No request, Worker or storage changes.

@@ -12,6 +12,7 @@ import { mockConfigRoute } from '../../tests/helpers/test-config';
 import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
 import { HISTORY_URL } from './helpers/map-art';
+import { leaveSearchFields } from './helpers/search-fields';
 
 const PAGE = '#collectables-page';
 
@@ -98,7 +99,8 @@ When('I open the Collectables view', async ({ page }) => {
 });
 
 When('I show only the collectables in the shops of the search', async ({ page }) => {
-    if (await page.locator('#searchWant-suggestions').isVisible()) { await page.keyboard.press('Escape'); }
+    // An open (or opening) field list would catch the click: leave the field first
+    await leaveSearchFields(page);
     await page.locator(`${PAGE} .dialog-segment`, { hasText: 'In shops' }).click();
 });
 

@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import type { Item, Trade } from '../types.js';
 import { loadBiomeRules } from './biomes.js';
 import {
-    buildScopeHref, createItemScopeMatcher, EMPTY_SCOPE, getExcludedLensLabels, getItemScopeLabels, NO_FILTERS, readScope, removeLastPill, type SearchScope,
+    buildScopeHref, createItemScopeMatcher, EMPTY_SCOPE, getExcludedLensLabels, getItemScopeLabels, isScopePartSet, NO_FILTERS, readScope, removeLastPill, type SearchScope,
 toggleExcludedLens,
 } from './scope.js';
 
@@ -89,6 +89,21 @@ describe('removeLastPill', () => {
         expect(removeLastPill(full, 'pay')).toEqual({ ...full, payBiome: undefined });
         expect(removeLastPill({ ...full, payBiome: undefined }, 'pay')).toEqual({ ...full, payBiome: undefined, payLens: undefined });
         expect(removeLastPill({ ...full, payBiome: undefined, payLens: undefined }, 'pay')).toBeUndefined();
+    });
+});
+
+describe('isScopePartSet', () => {
+    test('a part is set only while the scope narrows by it', () => {
+        expect(isScopePartSet(EMPTY_SCOPE, 'buy')).toBe(false);
+        expect(isScopePartSet({ ...EMPTY_SCOPE, buyLens: 'food' }, 'buy')).toBe(true);
+        expect(isScopePartSet({ ...EMPTY_SCOPE, buyLens: 'food' }, 'pay')).toBe(false);
+        expect(isScopePartSet({ ...EMPTY_SCOPE, payBiome: 'ocean' }, 'payBiome')).toBe(true);
+    });
+
+    test('the Buying lenses part is the lens and the excluded lenses together', () => {
+        expect(isScopePartSet({ ...EMPTY_SCOPE, excludedLenses: ['mapart'] }, 'buyLenses')).toBe(true);
+        expect(isScopePartSet({ ...EMPTY_SCOPE, excludedLenses: ['mapart'] }, 'buy')).toBe(false);
+        expect(isScopePartSet({ ...EMPTY_SCOPE, excludedLenses: ['mapart'] }, 'excludedLenses')).toBe(true);
     });
 });
 

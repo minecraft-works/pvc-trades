@@ -7,6 +7,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { PLAYERS_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
 import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
+import { leaveSearchFields } from './helpers/search-fields';
 
 /** The widest a view gets: the trade table's width */
 const TABLE_WIDTH = 1200;
@@ -44,8 +45,8 @@ async function watchKeys(page: Page): Promise<void> {
 }
 
 When('I choose the {string} tab', async ({ page }, name: string) => {
-    // An open field menu would catch the click (its backdrop only closes it)
-    if (await page.locator('#searchWant-suggestions').isVisible()) { await page.keyboard.press('Escape'); }
+    // An open (or opening) field list would catch the click: leave the field first
+    await leaveSearchFields(page);
     await expect(tab(page, name)).toBeEnabled();
     await tab(page, name).click();
 });

@@ -52,7 +52,7 @@
     {
       "name": "initial chunk",
       "path": "dist/assets/index-????????.js",
-      "limit": "38.7 kB"
+      "limit": "39.1 kB"
     },
     {
       "name": "service worker",
@@ -157,7 +157,7 @@
     {
       "name": "lazy: search menus (autocomplete)",
       "path": "dist/assets/autocomplete-????????.js",
-      "limit": "3.4 kB"
+      "limit": "3.6 kB"
     },
     {
       "name": "lazy: search menu rows (field-menu)",

@@ -59,7 +59,7 @@ export async function startMapArtMarks(app: App, baseUrl: string, page: MapArtPa
     if (index) {
         app.views.setCounter('map-art', (trades) => {
             const isShown = createShownCheck('all', readSearchFields());
-            return buildGallery(index, trades).filter(picture => isShown(picture.name, picture.sales.length > 0)).length;
+            return buildGallery(index, trades, lookup).filter(picture => isShown(picture.name, picture.sales.length > 0)).length;
         });
     }
     mapArtMarks.has = (trade) => {

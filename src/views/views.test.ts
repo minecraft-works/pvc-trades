@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { countShops, type KeyPress, parseViewHash, stepView, viewHash } from './views.js';
+import { countShops, type KeyPress, parseViewHash, shopSetKey, stepView, viewHash } from './views.js';
 
 /**
  * A key press for the tests
@@ -59,6 +59,16 @@ describe('stepView', () => {
         expect(stepView(all, 'map', press('ArrowRight', { metaKey: true }))).toBeUndefined();
         expect(stepView(all, 'map', press('Home', { ctrlKey: true }))).toBeUndefined();
         expect(stepView(all, 'map', press('End', { shiftKey: true }))).toBeUndefined();
+    });
+});
+
+describe('shopSetKey', () => {
+    it('is the same for the same shops, in any order and however many trades each', () => {
+        const a = { x: 1, y: 64, z: 2, world: 'overworld' };
+        const b = { x: 5, y: 70, z: 9, world: 'the_nether' };
+        expect(shopSetKey([a, b, a])).toBe(shopSetKey([b, a]));
+        expect(shopSetKey([a])).not.toBe(shopSetKey([a, b]));
+        expect(shopSetKey([])).toBe('');
     });
 });
 
