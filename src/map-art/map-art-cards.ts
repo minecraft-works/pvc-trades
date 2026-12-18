@@ -171,8 +171,8 @@ function dividerTemplate(group: PhotoGroup<GalleryPicture>, index: number, actio
         return html`<span class="map-art-group-dot" style="background: rgb(${red} ${green} ${blue})"></span>`;
     });
     const { id } = group;
-    return html`<div class="map-art-group-divider" role="separator" aria-label=${label}>
-        <span class="map-art-group-pill" title=${label}>
+    return html`<div class="view-divider map-art-group-divider" role="separator" aria-label=${label}>
+        <span class="view-divider-pill map-art-group-pill" title=${label}>
             <span class="map-art-group-dots" aria-hidden="true">${dots}</span>
             <span class="map-art-group-count">${count}</span>
             ${id === undefined ? nothing : html`<span class="map-art-group-hand">by hand</span>`}

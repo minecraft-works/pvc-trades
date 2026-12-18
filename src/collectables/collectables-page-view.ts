@@ -192,7 +192,8 @@ function rowTemplate(collectable: Collectable, actions: CardActions): TemplateRe
 }
 
 /**
- * One category's rows under its title
+ * One category's rows under its divider: a fading line with the category and
+ * its count in a pill, sticking under the search while the rows scroll past
  * @param group - The category and its collectables
  * @param actions - What their buttons do
  * @returns Template
@@ -200,7 +201,7 @@ function rowTemplate(collectable: Collectable, actions: CardActions): TemplateRe
 function groupTemplate(group: CollectableGroup, actions: CardActions): TemplateResult {
     const rows = group.items.map(collectable => rowTemplate(collectable, actions));
     return html`<section class="collectables-group" aria-label=${group.label}>
-        <h2 class="collectables-group-title">${group.label}<span class="collectables-group-count">${group.items.length}</span></h2>
+        <h2 class="view-divider collectables-group-title"><span class="view-divider-pill">${group.label}<span class="view-divider-count">${group.items.length}</span></span></h2>
         <ul class="collectables-rows">${rows}</ul>
     </section>`;
 }
