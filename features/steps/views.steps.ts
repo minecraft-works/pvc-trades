@@ -252,3 +252,38 @@ When('I close the cart', async ({ page }) => {
 When('I go forward in the browser', async ({ page }) => {
     await page.goForward();
 });
+
+/** A gallery view's element, by its tab's label */
+const GALLERY_PAGES: Readonly<Record<string, string>> = { Art: '#map-art-page', Collectables: '#collectables-page' };
+
+When('I scroll the {word} view to its foot in a short window', async ({ page }, view: string) => {
+    await page.setViewportSize({ width: 1280, height: 320 });
+    // Its list drawn: a row or a photo
+    await expect(page.locator(GALLERY_PAGES[view] ?? '').locator('.collectable, .map-art-photo').first()).toBeVisible();
+    await page.evaluate(() => {
+        globalThis.scrollTo(0, document.documentElement.scrollHeight);
+        Object.assign(globalThis, { __leftAt: globalThis.scrollY });
+    });
+    expect(await page.evaluate(() => globalThis.scrollY)).toBeGreaterThan(0);
+});
+
+When('I watch the {word} view for changes', async ({ page }, view: string) => {
+    await page.evaluate((selector) => {
+        const changes: string[] = [];
+        Object.assign(globalThis, { __viewChanges: changes });
+        const root = document.querySelector(selector);
+        // Anything drawn again: rows, icons, pictures; the view's own hidden flag is expected
+        if (root) { new MutationObserver(records => { changes.push(...records.filter(record => record.target !== root).map(record => record.type)); }).observe(root, { subtree: true, childList: true, attributes: true, characterData: true }); }
+    }, GALLERY_PAGES[view] ?? '');
+});
+
+Then('the {word} view is as I left it: the same place, nothing drawn again, the focus on {string}', async ({ page }, view: string, button: string) => {
+    await expect(page.locator(GALLERY_PAGES[view] ?? '')).toBeVisible();
+    await expect(page.getByRole('button', { name: button })).toBeFocused();
+    // The search's check runs when the page is idle: let it run, then nothing may have changed
+    for (let round = 0; round < 3; round++) {
+        await page.evaluate(() => new Promise<void>((resolve) => { requestIdleCallback(() => { resolve(); }, { timeout: 1000 }); }));
+    }
+    expect(await page.evaluate(() => (globalThis as unknown as { __viewChanges: string[] }).__viewChanges)).toEqual([]);
+    expect(await page.evaluate(() => globalThis.scrollY)).toBe(await page.evaluate(() => (globalThis as unknown as { __leftAt: number }).__leftAt));
+});

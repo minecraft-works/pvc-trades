@@ -53,12 +53,15 @@ Feature: Map art pictures
     And "Chess" is seen at "812, 70, −1204" and "13, 79, −96 in the Nether"
     And "Sunset" is for sale at "Gallery"
     And the page draws its pictures
+    And I scroll the Art view to its foot in a short window
     When I show the trades of "Sunset" from its photo
     Then the trades show again
     And the want field should contain '"sunset"'
     And the shop filter should show "Gallery"
+    And I watch the Art view for changes
     When I go back in the browser
-    Then the page lists "Chess" then "Sunset"
+    Then the Art view is as I left it: the same place, nothing drawn again, the focus on "1 trade of Sunset"
+    And the page lists "Chess" then "Sunset"
     And the want field should contain ""
     And the shop filter should be hidden
     When I show only the map art for sale

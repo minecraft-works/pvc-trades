@@ -50,6 +50,15 @@ let observer: IntersectionObserver | undefined;
 /** What the view shows: started afresh each time it shows, keeping the colours and groups loaded */
 let state: PageState = startPageState({ cardSize: 'large', sort: 'newest' });
 
+/** What the photos show, to leave them as they are when a search changes nothing in them; undefined until drawn */
+let drawnKey: string | undefined;
+
+/** The photos drawn, for the pictures of those not painted yet when the view shows again */
+let drawnPhotos: readonly GalleryPicture[] = [];
+
+/** The view showed again as it was left: the next search's check scrolls to its top if the photos changed */
+let shownAgain = false;
+
 /**
  * The trades the search found: the pictures' sales in the view
  * @param app - The app's handlers
@@ -114,6 +123,7 @@ function pageElement(): HTMLElement | undefined {
  * @param historyUrl - The history Worker
  */
 function paint(canvas: HTMLCanvasElement, pictures: readonly GalleryPicture[], historyUrl: string): void {
+    canvas.dataset['painted'] = 'true';
     const key = canvas.dataset['piece'];
     const piece = key === undefined ? undefined : pictures.find(picture => picture.hash === key)?.piece;
     if (piece) {
@@ -130,8 +140,9 @@ function paint(canvas: HTMLCanvasElement, pictures: readonly GalleryPicture[], h
  * @param body - The scrolling body
  * @param pictures - The shown pictures
  * @param historyUrl - The history Worker
+ * @param canvases - The canvases to paint: all, or those not painted yet (the view showing again as it was left)
  */
-function paintInView(body: HTMLElement, pictures: readonly GalleryPicture[], historyUrl: string): void {
+function paintInView(body: HTMLElement, pictures: readonly GalleryPicture[], historyUrl: string, canvases = 'canvas.map-art-thumb'): void {
     observer?.disconnect();
     observer = new IntersectionObserver((entries) => {
         for (const entry of entries) {
@@ -140,7 +151,7 @@ function paintInView(body: HTMLElement, pictures: readonly GalleryPicture[], his
             paint(entry.target, pictures, historyUrl);
         }
     }, { rootMargin: '400px 0px' });
-    for (const canvas of body.querySelectorAll('canvas.map-art-thumb')) { observer.observe(canvas); }
+    for (const canvas of body.querySelectorAll(canvases)) { observer.observe(canvas); }
 }
 
 /**
@@ -230,12 +241,17 @@ function resort(context: PageContext, sort: MapArtSort): void {
  * Draw the cards for a filter, at the chosen size
  * @param context - The view, the app and every picture
  * @param filter - Every picture seen, or those the search's shops sell
+ * @param onlyIfChanged - Leave the photos as they are when they would show the same (a search that changes nothing in them)
+ * @returns Whether they were drawn
  */
-function drawCards(context: PageContext, filter: ViewShow): void {
+function drawCards(context: PageContext, filter: ViewShow, onlyIfChanged = false): boolean {
     const { page, app, pictures } = context;
     const historyUrl = configStore.get().historyUrl ?? '';
     state = { ...state, filter };
     const photos = showPhotos(pictures, state, readGallerySearch());
+    const key = JSON.stringify([filter, state.sort, state.cardSize, photos.counts, photos.empty, photos.grouped, isArranging(), photos.groups.map(group => [group.id, group.photos.map(picture => [picture.hash, picture.sales.length])])]);
+    if (onlyIfChanged && key === drawnKey) { return false; }
+    drawnKey = key;
     const refresh = (): void => { refreshPage(page, app); };
     const editing: GroupEditContext | undefined = photos.grouped
         ? { groups: photos.groups, picked: pickedPictures, historyUrl, refresh }
@@ -253,13 +269,15 @@ function drawCards(context: PageContext, filter: ViewShow): void {
         arrangeToggle: canArrange() ? arrangeToggleTemplate(page) : nothing,
         arrangeBar: arrangeBarTemplate(page, historyUrl, refresh, editing && groupBarTemplate(editing)),
     });
-    if (!body) { return; }
+    if (!body) { return false; }
     clearSelection();
     replaceContent(body, photos.listed.length === 0
         ? emptyTemplate(photos.empty)
         : cardsTemplate(photos.groups, cardActions(app, page, photos.listed), editing && groupActions(editing)));
+    drawnPhotos = photos.listed;
     paintInView(body, photos.listed, historyUrl);
     if (editing) { attachGroupDrag(page, editing); }
+    return true;
 }
 
 /**
@@ -280,9 +298,16 @@ export function showMapArtPage(app: App): void {
     const page = pageElement();
     if (!page) { return; }
     page.hidden = false;
+    const { historyUrl } = configStore.get();
+    const drawn = page.querySelector<HTMLElement>(PAGE_BODY);
+    if (drawnKey !== undefined && drawn && historyUrl !== undefined) {
+        // As it was left (Back from a picture's trades returns to it): the search's check follows when the page is idle
+        shownAgain = true;
+        paintInView(drawn, drawnPhotos, historyUrl, 'canvas.map-art-thumb:not([data-painted])');
+        return;
+    }
     state = startPageState({ cardSize: savedSize(), sort: savedSort() }, state);
     const body = drawFrame(page);
-    const { historyUrl } = configStore.get();
     if (!body || historyUrl === undefined) {
         if (body) { replaceContent(body, emptyTemplate('Map art isn\'t available here.')); }
         return;
@@ -297,7 +322,11 @@ export function showMapArtPage(app: App): void {
  */
 export function followSearch(app: App): void {
     const page = pageElement();
-    if (page && !page.hidden) { refreshPage(page, app); }
+    if (!page || page.hidden) { return; }
+    const again = shownAgain;
+    shownAgain = false;
+    // The photos are left as they are when they would show the same: no flash, the scroll stays
+    refreshPage(page, app, { onlyIfChanged: true, toTop: again });
 }
 
 /**
@@ -305,8 +334,11 @@ export function followSearch(app: App): void {
  * and draw the cards again for the search, with the filter shown
  * @param page - The view's element
  * @param app - The app's handlers
+ * @param how - Leave the photos as they are when they would show the same, scrolling to the view's top when they don't; drawn again without
+ * @param how.onlyIfChanged - Leave them when they would show the same
+ * @param how.toTop - Scroll to the view's top when they change
  */
-function refreshPage(page: HTMLElement, app: App): void {
+function refreshPage(page: HTMLElement, app: App, how?: { readonly onlyIfChanged: boolean; readonly toTop: boolean }): void {
     const { historyUrl } = configStore.get();
     if (historyUrl === undefined) { return; }
     void Promise.all([loadMapArtIndexAndLookup(historyUrl), loadSignaturesIfSimilar()]).then(([loaded]) => {
@@ -316,7 +348,8 @@ function refreshPage(page: HTMLElement, app: App): void {
             if (body) { replaceContent(body, emptyTemplate('Couldn\'t load the map art. Check your connection and try again.')); }
             return;
         }
-        drawCards({ page, app, pictures: buildGallery(loaded.index, searchTrades(app), loaded.lookup) }, state.filter);
+        const drawn = drawCards({ page, app, pictures: buildGallery(loaded.index, searchTrades(app), loaded.lookup) }, state.filter, how?.onlyIfChanged);
+        if (drawn && how?.toTop === true) { globalThis.scrollTo(0, 0); }
     });
 }
 

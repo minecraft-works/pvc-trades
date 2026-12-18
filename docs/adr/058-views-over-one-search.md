@@ -162,7 +162,19 @@ Forward or a reload opens the Map view on the shop again, and the Map
 view's **✕ and Escape** go Back to it (`Views.back`); without such an entry
 (the page opened at `#map`, or a search's entry since) they choose the
 trades. Escape is the view's only while no field, menu or modal has it. A fragment that names no view (a cart link, a pairing
-code) is left to its owner, which takes it out first. A view whose code isn't
+code) is left to its owner, which takes it out first.
+
+A view **comes back as it was left**: each keeps its scroll position
+(`ViewsState.scrolls`, the trades' as before), Back or Forward gives the focus
+back to what had it (the clicked "N trades →", without scrolling), and a
+gallery keeps its rows, pictures and filter while hidden. Showing again it
+draws nothing: once the page is idle it checks whether the search changes
+what it would show (`drawnKey`: the rows or photos, their counts, the
+filter and order) and only then draws again, from its top. Before, Back to
+a gallery showed "Loading…", drew every row and item picture again and
+started at the top, so the item the player came from was gone.
+
+A view whose code isn't
 in yet shows once its tab is enabled; one whose code fails to load is told
 (`toastLoadFailure`) and the trades show again in the same history entry
 (`Views.fallBack`), so the next click tries again.
