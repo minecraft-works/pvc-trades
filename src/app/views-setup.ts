@@ -28,8 +28,10 @@ interface ViewsState {
     current: ViewId;
     readonly handlers: Map<ViewId, ViewHandler>;
     readonly counters: Map<ViewId, (trades: readonly Trade[]) => number | undefined>;
-    /** Where the trades were scrolled to when another view showed */
-    tradesScroll: number;
+    /** Where each view was scrolled to when another showed: it comes back there, as it was left */
+    readonly scrolls: Map<ViewId, number>;
+    /** What had the focus in each view when another showed: Back gives it back */
+    readonly focused: Map<ViewId, HTMLElement>;
     /** The counts and the view's redraw waiting for an idle moment after a search */
     pending: number | undefined;
 }
@@ -65,7 +67,7 @@ function markTabs(current: ViewId): void {
 }
 
 /**
- * Show a view in place of the one shown: the trades come back where they were scrolled to
+ * Show a view in place of the one shown: each comes back as it was left, where it was scrolled to
  * @param app - The app's handlers
  * @param state - The views' state
  * @param view - The view to show
@@ -75,7 +77,8 @@ function switchTo(app: App, state: ViewsState, view: ViewId, shop?: ShopPosition
     const previous = state.current;
     if (view === previous) { return; }
     const main = document.querySelector('main');
-    if (previous === 'trades') { state.tradesScroll = globalThis.scrollY; }
+    state.scrolls.set(previous, globalThis.scrollY);
+    if (document.activeElement instanceof HTMLElement) { state.focused.set(previous, document.activeElement); }
     state.handlers.get(previous)?.hide();
     state.current = view;
     markTabs(view);
@@ -83,7 +86,7 @@ function switchTo(app: App, state: ViewsState, view: ViewId, shop?: ShopPosition
     if (view === 'trades') {
         if (main) { main.hidden = false; }
         app.renderer.refreshRows();
-        globalThis.scrollTo(0, state.tradesScroll);
+        globalThis.scrollTo(0, state.scrolls.get('trades') ?? 0);
         return;
     }
     if (main) { main.hidden = true; }
@@ -98,6 +101,19 @@ function switchTo(app: App, state: ViewsState, view: ViewId, shop?: ShopPosition
         style.setProperty('--view-top', `${String(Math.round(bottom + Number.parseFloat(getComputedStyle(header).marginBottom)))}px`);
     }
     state.handlers.get(view)?.show(shop);
+    // A gallery shows as it was left; whether the search changed anything in it is checked when the page is idle
+    globalThis.scrollTo(0, state.scrolls.get(view) ?? 0);
+    refreshWhenIdle(app, state);
+}
+
+/**
+ * Give the focus back to what had it in a view, when Back or Forward returns to it, without scrolling
+ * @param state - The views' state
+ * @param view - The view shown
+ */
+function restoreFocus(state: ViewsState, view: ViewId): void {
+    const element = state.focused.get(view);
+    if (element?.isConnected && element.checkVisibility()) { element.focus({ preventScroll: true }); }
 }
 
 /**
@@ -118,7 +134,9 @@ function follow(app: App, state: ViewsState): void {
         return;
     }
     // Forward, or a reload, to the Map view opened on a row's shop opens on it again
+    const before = state.current;
     switchTo(app, state, named, readViewEntry(history.state)?.shop);
+    if (state.current !== before) { restoreFocus(state, named); }
 }
 
 /**
@@ -229,7 +247,7 @@ function disableView(app: App, state: ViewsState, view: ViewId): void {
  * @returns The views
  */
 export function createViews(app: App): Views {
-    const state: ViewsState = { current: 'trades', handlers: new Map(), counters: new Map(), tradesScroll: 0, pending: undefined };
+    const state: ViewsState = { current: 'trades', handlers: new Map(), counters: new Map(), scrolls: new Map(), focused: new Map(), pending: undefined };
     state.counters.set('trades', trades => trades.length);
     document.documentElement.dataset['view'] = 'trades';
     wireTabs(app, state);
@@ -263,16 +281,22 @@ export function createViews(app: App): Views {
             switchTo(app, state, 'trades');
         },
         current: () => state.current,
-        searched: () => {
-            // The trades paint first: the counts and the view shown follow when the page is idle, once per burst of typing
-            cancelIdle(state.pending);
-            state.pending = whenIdle(() => {
-                state.pending = undefined;
-                updateCounts(app, state);
-                if (state.current !== 'trades') { state.handlers.get(state.current)?.searched?.(); }
-            });
-        },
+        searched: () => { refreshWhenIdle(app, state); },
     };
+}
+
+/**
+ * Update the counts and the view shown when the page is idle, once per burst of typing: the trades paint first
+ * @param app - The app's handlers
+ * @param state - The views' state
+ */
+function refreshWhenIdle(app: App, state: ViewsState): void {
+    cancelIdle(state.pending);
+    state.pending = whenIdle(() => {
+        state.pending = undefined;
+        updateCounts(app, state);
+        if (state.current !== 'trades') { state.handlers.get(state.current)?.searched?.(); }
+    });
 }
 
 /**

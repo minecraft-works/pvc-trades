@@ -50,6 +50,15 @@ let inShops: InShops = { sold: new Set(), wanted: new Set() };
 /** Gives mapped items their game type and name back, once the rules are in */
 let restoreItem: ((item: Item) => Item) | undefined;
 
+/** What players' game mods saw, once loaded */
+let seenItems: Awaited<ReturnType<typeof loadSeen>> = [];
+
+/** What the list shows, to leave it as it is when a search changes nothing in it */
+let drawnKey: string | undefined;
+
+/** The view showed again as it was left: the next search's check scrolls to its top if the list changed */
+let shownAgain = false;
+
 /**
  * Fetch the texture index
  * @returns It, or undefined when it can't be had
@@ -151,8 +160,9 @@ function drawSlot(slot: HTMLElement, index: TextureIndex | undefined): void {
  * Draw the pictures of the cards in view
  * @param body - The body that holds the cards
  * @param index - The texture index
+ * @param slots - The slots to draw: all, or those not drawn yet (the view showing again as it was left)
  */
-function drawInView(body: HTMLElement, index: TextureIndex | undefined): void {
+function drawInView(body: HTMLElement, index: TextureIndex | undefined, slots = ICON_SLOT): void {
     observer?.disconnect();
     observer = new IntersectionObserver((entries) => {
         for (const entry of entries) {
@@ -161,7 +171,7 @@ function drawInView(body: HTMLElement, index: TextureIndex | undefined): void {
             drawSlot(entry.target, index);
         }
     }, { rootMargin: '400px 0px' });
-    for (const slot of body.querySelectorAll(ICON_SLOT)) { observer.observe(slot); }
+    for (const slot of body.querySelectorAll(slots)) { observer.observe(slot); }
 }
 
 /**
@@ -183,29 +193,35 @@ function cardActions(app: App): CardActions {
  * @param page - The view's element
  * @param app - The app's handlers
  * @param index - The texture index
+ * @param onlyIfChanged - Leave the list as it is when it would show the same (a search that changes nothing in it)
+ * @returns Whether it was drawn
  */
-function draw(page: HTMLElement, app: App, index: TextureIndex | undefined): void {
+function draw(page: HTMLElement, app: App, index: TextureIndex | undefined, onlyIfChanged = false): boolean {
     const search = readGallerySearch();
     const unsoldOff = unsoldBlocker(search);
     const found = showCollectables(all, inShops, state.show, search);
     const groups = groupCollectables(found, state.sort);
     const bar = page.querySelector<HTMLElement>('.collectables-page-bar');
     const body = page.querySelector<HTMLElement>(PAGE_BODY);
-    if (!bar || !body) { return; }
+    if (!bar || !body) { return false; }
+    const counts = {
+        shops: showCollectables(all, inShops, 'shops', search).length,
+        all: showCollectables(all, inShops, 'all', search).length,
+    };
+    const key = JSON.stringify([state, unsoldOff ?? '', counts, all.length, groups.map(group => [group.label, group.items.map(item => [item.key, item.tradeSearch?.count])])]);
+    if (onlyIfChanged && key === drawnKey) { return false; }
+    drawnKey = key;
     const redraw = (next: PageState): void => {
         state = next;
         draw(page, app, index);
     };
     render(barTemplate({
-        counts: {
-            shops: showCollectables(all, inShops, 'shops', search).length,
-            all: showCollectables(all, inShops, 'all', search).length,
-        },
         chooseShow: (show) => { redraw({ ...state, show }); },
         chooseSort: (sort) => {
             try { localStorage.setItem(SORT_KEY, sort); } catch { /* Private mode: it lasts this visit */ }
             redraw({ ...state, sort });
         },
+        counts,
         state,
         unsoldOff,
     }), bar);
@@ -214,6 +230,16 @@ function draw(page: HTMLElement, app: App, index: TextureIndex | undefined): voi
     const empty = all.length === 0 ? 'No collectables in the shops right now.' : noMatch;
     replaceContent(body, found.length === 0 ? emptyTemplate(empty) : listTemplate(groups, cardActions(app)));
     drawInView(body, index);
+    return true;
+}
+
+/**
+ * Find every collectable again, with all the shops' trades (but the hidden shops')
+ * @param app - The app's handlers
+ */
+function findAll(app: App): void {
+    const trades = app.dataLoader.getAllTrades().filter(trade => !isHiddenTrade(trade));
+    all = findCollectables(trades, restoreItem ? { restore: restoreItem, seen: seenItems } : { seen: seenItems });
 }
 
 /**
@@ -233,8 +259,16 @@ export function hideCollectablesPage(): void {
 export function followSearch(app: App): void {
     const page = pageElement();
     if (!page || page.hidden || page.dataset['loaded'] !== 'true') { return; }
+    // Showing again, the shops' trades may have changed since
+    const again = shownAgain;
+    shownAgain = false;
+    if (again) { findAll(app); }
     inShops = findInShops(app);
-    void loadIndex().then((index) => { if (!page.hidden) { draw(page, app, index); } });
+    void loadIndex().then((index) => {
+        if (page.hidden) { return; }
+        // The list is left as it is when it would show the same: no flash, the scroll stays
+        if (draw(page, app, index, true) && again) { globalThis.scrollTo(0, 0); }
+    });
 }
 
 /**
@@ -244,20 +278,28 @@ export function followSearch(app: App): void {
 export function showCollectablesPage(app: App): void {
     const page = pageElement();
     if (!page) { return; }
-    if (page.hidden) { state = { ...START_STATE, sort: savedSort() }; }
     if (!page.dataset['ready']) {
         page.dataset['ready'] = 'true';
+        state = { ...START_STATE, sort: savedSort() };
         replaceContent(page, frameTemplate());
     }
     page.hidden = false;
-    page.dataset['loaded'] = 'false';
+    if (page.dataset['loaded'] === 'true') {
+        // As it was left (Back from an item's trades returns to it): the search's check follows when the page is idle
+        shownAgain = true;
+        void loadIndex().then((index) => {
+            const body = page.querySelector<HTMLElement>(PAGE_BODY);
+            if (!page.hidden && body) { drawInView(body, index, `${ICON_SLOT}:not([data-drawn])`); }
+        });
+        return;
+    }
     const body = page.querySelector<HTMLElement>(PAGE_BODY);
     if (body) { replaceContent(body, emptyTemplate('Loading collectables\u2026')); }
     void Promise.all([loadIndex(), loadRestore(), loadSeen(configStore.get().historyUrl)]).then(([index, restore, seen]) => {
         if (page.hidden) { return; }
         restoreItem = restore;
-        const trades = app.dataLoader.getAllTrades().filter(trade => !isHiddenTrade(trade));
-        all = findCollectables(trades, { restore, seen });
+        seenItems = seen;
+        findAll(app);
         inShops = findInShops(app);
         page.dataset['loaded'] = 'true';
         draw(page, app, index);

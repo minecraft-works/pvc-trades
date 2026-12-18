@@ -33,15 +33,18 @@ Feature: Collectables
     Then the trades show again and the address has no "#collectables"
 
   @collectables
-  Scenario: A row's trades button lists the item's trades, and Back returns to the view and its search
+  Scenario: A row's trades button lists the item's trades, and Back returns to the view as it was left
     Given the game's textures can be read
     And the app is open at "?pay=certificate#collectables"
+    And I scroll the Collectables view to its foot in a short window
     When I press "2 trades →" of "Playtime Certificate"
     Then the trades show again and the address has no "#collectables"
     And the give field should contain '"playtime certificate"'
     And the results list 2 trades
+    And I watch the Collectables view for changes
     When I go back in the browser
-    Then the collectables are "Playtime Certificate"
+    Then the Collectables view is as I left it: the same place, nothing drawn again, the focus on "2 trades of Playtime Certificate"
+    And the collectables are "Playtime Certificate"
     And the give field should contain "certificate"
     When I go forward in the browser
     Then the trades show again and the address has no "#collectables"
