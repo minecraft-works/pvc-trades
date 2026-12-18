@@ -188,7 +188,7 @@ const VIEWS: HelpGroup = {
             more: `The search\u2019s shops on the map, the first ${String(RESULTS_MAP.MAX_SHOPS)}, coloured by their best Deal %: green below market, orange above. Close shops share a dot with their count: click or tap it to zoom in. With Nearby on, its circle shows too. A trade row opens it on that row\u2019s shop; \u2715, Esc or Back go back. A number on a tab is what your search has there.`,
         },
         {
-            sample: muted('Map Art'), caption: 'Pictures from the game',
+            sample: muted('Art'), caption: 'Map art from the game',
             more: 'The map art pictures players with the PVC Trades game mod saw in the game, newest first, as photos. Maps side by side on a wall show as one larger picture. The cart on a photo buys it from a shop that has it. Click a photo to see it large, with where it hangs and every shop that sells it (\u2190 \u2192 for the next); a pin shows the place or shop on the map. Sort orders them by when they were found, name, when last seen, size or colour; S M L makes the photos smaller or larger. In a browser paired with Sync to a trusted account, Arrange lets you pick maps and drag them into one larger picture, fix one, or remove it.',
         },
         {
@@ -197,7 +197,7 @@ const VIEWS: HelpGroup = {
         },
         {
             sample: muted('All seen \u00B7 In shops'), caption: 'Also what nobody sells',
-            more: 'Map Art and Collectables: All seen shows what your search\u2019s shops have and every other one whose name (or lore) Buying matches, everything without a search. In shops only what your search\u2019s shops have. With Paying, only In shops.',
+            more: 'Art and Collectables: All seen shows what your search\u2019s shops have and every other one whose name (or lore) Buying matches, everything without a search. In shops only what your search\u2019s shops have. With Paying, only In shops.',
         },
         {
             sample: muted('Route'), caption: 'Your route, while navigating',
@@ -247,7 +247,7 @@ const ANYWHERE_KEYS: HelpGroup = {
 const TAB_KEYS: HelpGroup = {
     title: 'On the view tabs',
     items: [
-        { sample: anyOf(['\u2190'], ['\u2192']), name: 'Left, Right', caption: 'Previous, next view', more: 'Trades, Map Art, Collectables, Map (and Route while navigating), round; Tab onto the chosen tab first' },
+        { sample: anyOf(['\u2190'], ['\u2192']), name: 'Left, Right', caption: 'Previous, next view', more: 'Trades, Art, Collectables, Map (and Route while navigating), round; Tab onto the chosen tab first' },
         { sample: anyOf(['Home'], ['End']), caption: 'First, last view' },
     ],
 };

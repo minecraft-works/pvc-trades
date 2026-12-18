@@ -30,9 +30,10 @@ another bar.
 
 ### 1. Tabs under the search, one search for all
 
-The search card gets a last row of tabs: **Trades · Map Art · Collectables ·
+The search card gets a last row of tabs: **Trades · Art · Collectables ·
 Map** (and **Route** while navigating, §7: the trades and the galleries
-first, then the maps; `index.html`, `app/views-setup.ts`). The search fields, the
+first, then the maps; the Map Art view's tab is "Art", short and apart
+from "Map"; `index.html`, `app/views-setup.ts`). The search fields, the
 pills, the field menus and the header's tools stay; a tab only changes how
 the search's results show, in place of the trade table. The results map,
 Map Art and Collectables header buttons are gone; the header keeps the tools
