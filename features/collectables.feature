@@ -19,7 +19,7 @@ Feature: Collectables
     And the app is open
     When I open the Collectables view
     Then the collectables are "Revenge", "Playtime Certificate" and "Nerchius Poop"
-    And they are grouped as "Armour & tools", "Tickets & certificates" and "Other"
+    And they are grouped as "Gear", "Admin Currency" and "Other"
     And "Nerchius Poop" is drawn as the game's brown dye, glinting, its name in the site's text
     And its lore is in the game's purple, with scrambled letters where the game scrambles them
     And "Revenge" is drawn with the game's texture, read from the jar in small ranges
@@ -42,15 +42,14 @@ Feature: Collectables
     And the results list 2 trades
 
   @collectables
-  Scenario: The search's category filters the collectables like the trades, and the kinds are links along the list
+  Scenario: The search's category filters the collectables like the trades, which are grouped by the same categories
     Given the game's textures can be read
     And the app is open at "?lens=gear#collectables"
     Then the collectables are "Revenge"
     And the "Collectables" tab counts 1
     When I remove the "Gear" pill
     Then the collectables are "Revenge", "Playtime Certificate" and "Nerchius Poop"
-    When I press the link to the "Other" collectables
-    Then the "Other" collectables start just under the search
+    And the category titles stay just under the search while the rows scroll
 
   @collectables @error
   Scenario: A part of the search only shops can answer leaves the collectables to the shops, and says why

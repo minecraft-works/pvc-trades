@@ -204,7 +204,6 @@ function draw(page: HTMLElement, app: App, index: TextureIndex | undefined): voi
             shops: showCollectables(all, inShops, 'shops', search).length,
             all: showCollectables(all, inShops, 'all', search).length,
         },
-        kinds: groups,
         chooseShow: (show) => { redraw({ ...state, show }); },
         chooseSort: (sort) => {
             try { localStorage.setItem(SORT_KEY, sort); } catch { /* Private mode: it lasts this visit */ }

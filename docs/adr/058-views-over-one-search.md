@@ -89,9 +89,18 @@ without each view knowing them.
   First the filter was "All seen / In shops", All seen matching only the
   Buying *text*: with "buying Claim Blocks" the Trades tab showed 18 trades
   and Collectables all 173 items, Art all 1,247 pictures. The page had two
-  filters that disagreed; Collectables had a third, its kind chips. Those
-  are now links along the list (`collectables-kinds`): they scroll to a
-  kind's section and filter nothing. Its "N trades →" goes to the Trades
+  filters that disagreed; Collectables had a third, its kind chips, a
+  second list of categories ("Claim blocks" there and "Claim Blocks" in
+  the Buying menu, "Coins & tokens" against Admin and Community Currency).
+  So the Collectables list is grouped by the Buying menu's categories
+  themselves (the first that has the item, in the menu's order, else
+  Other), with no row of its own above it: each group's title sticks under
+  the search while its rows scroll past. One vocabulary: the search filters
+  by it, the list groups by it. Grouping by what the menu says also shows
+  where the categories are rough (a donor voucher is a book, so it sits in
+  Enchanting, as "buying Enchanting" finds it among the trades). The
+  category "Collectibles & Rarities" became "Collectables & Rarities", the
+  tab's spelling. Its "N trades →" goes to the Trades
   view with that item's search.
 
 ### 3. Tab counts

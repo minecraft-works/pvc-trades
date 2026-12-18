@@ -36,11 +36,10 @@ obfuscated letters scrambled) and its real enchantments on one line.
 Nothing else: the picture and the lore are what make it interesting. One
 quiet button, "N trades →", leaves the page for the item's trades (sold by,
 or taken as payment by, the shops) in the trade table.
-The rows are grouped by kind, in a fixed order: armour & tools, tickets &
-certificates (paper, books, and anything named a certificate, ticket or
-voucher), coins & tokens (the other currencies of `named-items.ts`), claim
-blocks, mob eggs, other. Chips pick one kind; a search goes over names and
-lore; each group is ordered by most traded or by name.
+The rows are grouped by the Buying menu's categories (since ADR-058 §2; at
+first by kinds of their own: armour & tools, tickets & certificates, coins &
+tokens, claim blocks, mob eggs, other, with chips to pick one); a search
+goes over names and lore; each group is ordered by most traded or by name.
 
 ### 2. What a collectable is
 

@@ -88,11 +88,14 @@ function switchTo(app: App, state: ViewsState, view: ViewId, shop?: ShopPosition
     }
     if (main) { main.hidden = true; }
     globalThis.scrollTo(0, 0);
-    // Where the view starts under the search (the header and its margin): the Map view fits the window below it
+    // Where the view starts under the search (the header and its margin): the Map view fits the window below it,
+    // and a gallery's titles stick at the header's foot
     const header = document.querySelector('body > header');
     if (header) {
-        const top = header.getBoundingClientRect().bottom + Number.parseFloat(getComputedStyle(header).marginBottom);
-        document.documentElement.style.setProperty('--view-top', `${String(Math.round(top))}px`);
+        const bottom = header.getBoundingClientRect().bottom;
+        const style = document.documentElement.style;
+        style.setProperty('--view-header-bottom', `${String(Math.round(bottom))}px`);
+        style.setProperty('--view-top', `${String(Math.round(bottom + Number.parseFloat(getComputedStyle(header).marginBottom)))}px`);
     }
     state.handlers.get(view)?.show(shop);
 }

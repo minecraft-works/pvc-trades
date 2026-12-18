@@ -2,7 +2,7 @@
  * Lenses: built-in item categories ("Redstone", "Food", …) that narrow one
  * side of a trade to a theme. A lens matches on the vanilla item ID, so
  * renamed items still count; a filled shulker box counts by its contents.
- * An item can sit in several lenses (elytra: Gear and Collectibles &
+ * An item can sit in several lenses (elytra: Gear and Collectables &
  * Rarities). Currencies and named claim blocks are the exception: they
  * match on type and name (named-items.ts) and sit in their own lens only.
  *
@@ -65,7 +65,7 @@ export const LENSES: readonly Lens[] = [
     { id: 'claims', label: 'Claim Blocks' },
     { id: 'ores', label: 'Ores & Minerals' },
     { id: 'music', label: 'Music & Discs' },
-    { id: 'collectibles', label: 'Collectibles & Rarities' },
+    { id: 'collectibles', label: 'Collectables & Rarities' },
 ];
 
 /** Earlier lens IDs, so shared links keep working */
@@ -112,7 +112,7 @@ const LENS_RULES: Readonly<Record<LensId, LensRule>> = {
         ],
         suffixes: ['_button', '_pressure_plate', '_door', '_trapdoor', 'copper_bulb'],
     },
-    // Armor, weapons and tools; armor trims are cosmetic and only in Collectibles
+    // Armor, weapons and tools; armor trims are cosmetic and only in Collectables
     gear: {
         ids: [
             'wolf_armor', 'shield', 'elytra', 'netherite_upgrade_smithing_template',

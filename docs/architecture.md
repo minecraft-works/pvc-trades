@@ -634,11 +634,13 @@ own items in the trades (`collectable-items.ts`: lore, a glint on an item
 that can't be enchanted, or a level above the game's;
 the mapping rules of `trade_conversions.json` undone so each item is the
 game's again, `collectable-sources-loader.ts`; hidden shops left out) and draws one row each in the trade
-table's style, grouped by kind (`collectables-page-view.ts`, names and lore through
+table's style, grouped by the Buying menu's categories (`categoryOf` in
+`collectable-items.ts`: the first lens that has the item, in the menu's
+order, else Other), their titles sticking under the search
+(`collectables-page-view.ts`, names and lore through
 `minecraft-text.ts`), with one quiet "N trades →" that goes to the Trades
 view with the item's exact-name search. The search filters them as it
-filters Map Art's pictures (In shops / Also unsold); the kinds above the
-list are links to their sections, not a filter.
+filters Map Art's pictures (In shops / Also unsold).
 
 The game mod adds the server's items it sees (ADR-057 section 6): its
 `POST /collectables` (sync Worker, `workers/sync/collectables.ts`: the same

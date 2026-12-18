@@ -12,14 +12,11 @@
  * @module collectables/collectable-items
  */
 
-import { isGearType, overMaxLevels, type SeenCollectable, type ServerItemReason, serverItemReasons } from '../contracts/collectables.js';
+import { overMaxLevels, type SeenCollectable, type ServerItemReason, serverItemReasons } from '../contracts/collectables.js';
 import { withoutFormatCodes } from '../item-facts.js';
 import { isTradable } from '../library.js';
-import { findNamedItemLens } from '../named-items.js';
+import { isStackInLens, LENSES,type LensId } from '../search/lenses.js';
 import type { Item, Trade } from '../types.js';
-
-/** What a collectable is, to group them on the page */
-export type CollectableKind = 'gear' | 'papers' | 'coins' | 'claims' | 'eggs' | 'other';
 
 /** An item frame or item display a collectable was seen in */
 export type CollectablePlace = SeenCollectable['places'][number];
@@ -34,7 +31,8 @@ export interface Collectable {
     readonly item: Item;
     /** Its name without colour codes, or the item type's for an unnamed one */
     readonly name: string;
-    readonly kind: CollectableKind;
+    /** The Buying menu's category it is in, the first in the menu's order; undefined for none */
+    readonly category: LensId | undefined;
     readonly reasons: readonly CollectableReason[];
     /** Enchantments above the game's highest level, as `[id, level]` */
     readonly overMax: readonly (readonly [string, number])[];
@@ -107,25 +105,14 @@ function enchantmentId(key: string): string {
     return key.replace(/^minecraft:/, '');
 }
 
-/** Paper and books: what the server's tickets, certificates and vouchers are made of */
-const PAPER_TYPES: ReadonlySet<string> = new Set(['PAPER', 'BOOK', 'ENCHANTED_BOOK', 'WRITABLE_BOOK', 'MAP', 'NAME_TAG']);
-
-/** Names of tickets, certificates and vouchers, whatever item they are made of ("50 Votes Certificate" is a diamond) */
-const PAPER_NAMES: Readonly<RegExp> = /certificate|ticket|voucher|note|contract|pass\b/i;
-
 /**
- * What a collectable is
+ * The Buying menu's category a collectable is in: the page groups by the
+ * same words the search filters by (ADR-058)
  * @param item - The stack
- * @returns Its kind
+ * @returns The first category, in the menu's order, that has it; undefined for none
  */
-function kindOf(item: Item): CollectableKind {
-    const type = item.type.toUpperCase();
-    const lens = findNamedItemLens(item.name, type.toLowerCase());
-    if (lens === 'claims') { return 'claims'; }
-    if (type.endsWith('_SPAWN_EGG')) { return 'eggs'; }
-    if (isGearType(type)) { return 'gear'; }
-    if (PAPER_TYPES.has(type) || PAPER_NAMES.test(withoutFormatCodes(item.name))) { return 'papers'; }
-    return lens === 'currency' || lens === 'community' ? 'coins' : 'other';
+function categoryOf(item: Item): LensId | undefined {
+    return LENSES.find(lens => isStackInLens(item, lens))?.id;
 }
 
 /**
@@ -218,7 +205,7 @@ function finish(key: string, draft: Draft): Collectable {
         key,
         item,
         name,
-        kind: kindOf(item),
+        category: categoryOf(item),
         reasons: [...draft.reasons],
         overMax: overMaxLevels(item),
         variants: stacks.length,
