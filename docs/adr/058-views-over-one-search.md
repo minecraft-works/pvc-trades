@@ -67,26 +67,39 @@ without each view knowing them.
   place while open and gives it back when closed. "Show trades" of a shop goes
   to the Trades view.
 - **Map Art** and **Collectables**: galleries of items that exist whether a
-  shop trades them or not (a museum). Their filter has the same two options:
-  - **All seen** (the default): the items the search's trades sell (or, for
-    collectables, take), and every other one players saw whose text the
-    Buying field matches (a picture's name; a collectable's name, lore and
-    type; `views/views.ts` `matchesBuyingText`, which honours `-word`). With
-    an empty search: all of them.
-  - **In shops**: only those the search's trades sell or take.
+  shop trades them or not (a museum). **The search filters them as it filters
+  the trades, pills and all; nothing in their bar overrides it**
+  (`views/gallery-filter.ts` `createShownCheck`). Their filter only answers
+  whether items no shop sells now may show too:
+  - **In shops**: the items the search's trades sell; for collectables also
+    those they take, when the search names nothing to buy or names the item.
+  - **Also unsold** (the default): those, and every other item players saw
+    that the search's *item* parts name: the Buying text (a picture's name; a
+    collectable's name, lore and type, `-word` honoured), the Buying category
+    and biome (tested on the item itself and as the shops list it: "Claim
+    Blocks" finds only claim blocks, and no picture), and none of the
+    categories left out. With an empty search: all of them.
 
-  A Paying text asks what shops take, which an item no shop trades can't
-  answer: while the Paying field has text, All seen is disabled (its tooltip
-  says why) and the view shows In shops. The Collectables view's own search
-  field is gone; its kind chips count what the search found. Its "N trades →"
-  goes to the Trades view with that item's search.
+  The search's *shop* parts (Paying, a shop or owner, Nearby, a price
+  change, a filter on the trades) only a shop can answer: while one is on,
+  Also unsold is disabled, its tooltip says which part (`unsoldBlocker`),
+  and the view shows In shops. Each option shows its count, as the tabs do,
+  so the bar needs no count of its own.
+
+  First the filter was "All seen / In shops", All seen matching only the
+  Buying *text*: with "buying Claim Blocks" the Trades tab showed 18 trades
+  and Collectables all 173 items, Art all 1,247 pictures. The page had two
+  filters that disagreed; Collectables had a third, its kind chips. Those
+  are now links along the list (`collectables-kinds`): they scroll to a
+  kind's section and filter nothing. Its "N trades →" goes to the Trades
+  view with that item's search.
 
 ### 3. Tab counts
 
 While the search narrows (a field has text or a pill is on), each tab counts
 what its view shows by default: Trades its rows, Map its shops
-(`countShops`), Map Art its photos with All seen (a wall of maps is one photo,
-as the view shows it), Collectables its items with All seen. A view's code
+(`countShops`), Map Art its photos with Also unsold (a wall of maps is one photo,
+as the view shows it), Collectables its items with Also unsold. A view's code
 gives its counter when its data is in (`Views.setCounter`); until then the
 tab shows no count. With an empty search the tabs show no counts: everything
 is there. The counts, and the redraw of a view other than the trades, wait
@@ -161,7 +174,7 @@ down to the window's foot, like the Map view; End route sits left of its ✕.
   galleries open their own viewer, which would be a modal on a modal.
 - **Only a lens (show only what the search's trades have)**: warm, but loses
   the museum: pictures and collectables nobody sells, which players want to
-  see too. All seen keeps them, found by name.
+  see too. Also unsold keeps them, found by the search's Buying side.
 
 ## Consequences
 

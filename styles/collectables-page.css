@@ -1,6 +1,7 @@
 /* The Collectables view (src/collectables/collectables-page.ts, ADR-057, ADR-058):
    in place of the trades, as wide as the trade table, under the search: a bar
-   (All seen or In shops, count, order; the kinds under it) and rows like the
+   (In shops or Also unsold with their counts, the order; links to the kinds
+   under it) and rows like the
    trade table's, grouped by kind: the item as the inventory draws it, its name
    and lore, and one quiet button to its trades. It scrolls with the page. Its
    controls are the dialogs' shared ones. */
@@ -47,17 +48,36 @@
     align-items: center;
 }
 
-.collectables-page-count {
-    flex: 1 1 auto;
-    min-width: 0;
-    color: var(--color-text-muted);
-    font-size: 0.8rem;
-}
-
+/* The filter left, the order right */
 .collectables-sort {
     display: flex;
     gap: 6px;
     align-items: center;
+    margin-left: auto;
+}
+
+/* The kinds shown: quiet links along the list, not a filter (the search is the filter) */
+.collectables-kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--spacing-md);
+}
+
+.collectables-kind {
+    min-height: var(--dialog-control-small);
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
+.collectables-kind:hover,
+.collectables-kind:focus-visible {
+    color: var(--color-text);
+    text-decoration: underline;
 }
 
 .collectables-sort-label {

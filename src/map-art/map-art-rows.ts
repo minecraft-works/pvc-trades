@@ -11,10 +11,10 @@
  */
 
 import type { App } from '../app/app.js';
-import { readSearchFields } from '../app/dom.js';
+import { readGallerySearch } from '../app/gallery-search.js';
 import { createShownCheck } from '../views/gallery-filter.js';
 import { loadMapArtIndex, loadMapArtLookup } from './map-art-client.js';
-import { buildGallery, findMapArt } from './map-art-index.js';
+import { buildGallery, findMapArt, pictureEntry } from './map-art-index.js';
 import { mapArtMarks } from './map-art-marks.js';
 
 /** Shows and hides the Map Art view, and opens an item's pictures in its viewer */
@@ -58,8 +58,8 @@ export async function startMapArtMarks(app: App, baseUrl: string, page: MapArtPa
     if (!lookup) { return; }
     if (index) {
         app.views.setCounter('map-art', (trades) => {
-            const isShown = createShownCheck('all', readSearchFields());
-            return buildGallery(index, trades, lookup).filter(picture => isShown(picture.name, picture.sales.length > 0)).length;
+            const isShown = createShownCheck('all', readGallerySearch());
+            return buildGallery(index, trades, lookup).filter(picture => isShown(pictureEntry(picture))).length;
         });
     }
     mapArtMarks.has = (trade) => {

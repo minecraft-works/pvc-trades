@@ -23,6 +23,16 @@ export interface Segments<T extends string> {
 }
 
 /**
+ * An option's count, after its label: not for one that can't be chosen now
+ * @param option - The option
+ * @param isOff - Whether it can't be chosen now
+ * @returns Template, or nothing
+ */
+function countTemplate<T extends string>(option: SegmentOption<T>, isOff: boolean): TemplateResult | typeof nothing {
+    return option.count === undefined || isOff ? nothing : html`<span class="dialog-segment-count">${option.count}</span>`;
+}
+
+/**
  * A segmented control: one option chosen, the arrow keys move along
  * @param segments - Its label, options, the chosen one and how to choose another
  * @returns Template
@@ -44,6 +54,6 @@ export function segmentedTemplate<T extends string>(segments: Segments<T>): Temp
             ?disabled=${off?.has(option.value) === true}
             aria-label=${option.label.length <= 1 ? option.name ?? nothing : nothing}
             title=${off?.get(option.value) ?? option.name ?? nothing}
-            @click=${() => { choose(option.value); }}>${option.label}</button>`)}
+            @click=${() => { choose(option.value); }}>${option.label}${countTemplate(option, off?.has(option.value) === true)}</button>`)}
     </div>`;
 }

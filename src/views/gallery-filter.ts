@@ -1,18 +1,26 @@
 /**
  * The gallery views' filter (ADR-058): Map Art and Collectables show items
- * that exist whether a shop trades them or not. "All seen" shows the search's
- * shops' items and every other one whose text the Buying field matches; "In
- * shops" only the shops' items. Also the segmented control's options and
- * keys, shared by the views' bars. Pure, and only for lazy code (the initial
- * bundle has views.ts).
+ * that exist whether a shop trades them or not. The search filters them as
+ * it filters the trades: "In shops" shows the items of the search's trades,
+ * "Also unsold" adds every other item players saw that the search's item
+ * parts name (the Buying text, its category and biome, the categories left
+ * out). The search's shop parts (Paying, a shop, Nearby, a price change, a
+ * filter on the trades) only a shop can answer, so with one of them only the
+ * shops' items show. Also the segmented control's options and keys, shared
+ * by the views' bars. Pure, and only for lazy code (the initial bundle has
+ * views.ts).
  *
  * @module views/gallery-filter
  */
 
+import { findBiome, receivesFromBiome } from '../search/biomes.js';
 import { splitExclusions } from '../search/exclusion.js';
+import { findLens, isStackInLens } from '../search/lenses.js';
+import { findLenses, type SearchScope } from '../search/scope.js';
+import type { Item } from '../types.js';
 import { isPlainKey, type KeyPress } from './views.js';
 
-/** Which items a gallery view shows: every one players saw, or those the search's shops trade */
+/** Which items a gallery view shows: also those no shop sells, or only those the search's shops trade */
 export type ViewShow = 'all' | 'shops';
 
 /** An option of a segmented control in a view's bar */
@@ -21,13 +29,37 @@ export interface SegmentOption<T extends string> {
     readonly label: string;
     /** Its name for screen readers and its tooltip, when the label is short */
     readonly name?: string;
+    /** How many it shows, after the label */
+    readonly count?: number | undefined;
 }
 
 /** The gallery views' filter: the same words in each */
 export const SHOW_OPTIONS: readonly SegmentOption<ViewShow>[] = [
-    { value: 'all', label: 'All seen', name: 'Every one players saw' },
     { value: 'shops', label: 'In shops', name: 'Those the shops of your search trade' },
+    { value: 'all', label: 'Also unsold', name: 'Also those no shop sells right now that your search names' },
 ];
+
+/** The search as the galleries read it */
+export interface GallerySearch {
+    /** The Buying field, as typed */
+    readonly buy: string;
+    /** The Paying field, as typed */
+    readonly pay: string;
+    /** Its pills: categories, biomes, shop, Nearby, price change and filters */
+    readonly scope: SearchScope;
+}
+
+/** An item of a gallery, as the filter sees it */
+export interface GalleryEntry {
+    /** What it is called and says (name, lore, type), any case */
+    readonly text: string;
+    /** The stacks it is: as the game has it, and as the shops list it */
+    readonly stacks: readonly Item[];
+    /** A trade of the search sells it */
+    readonly sold: boolean;
+    /** A trade of the search takes it as payment */
+    readonly wanted: boolean;
+}
 
 /** How far the arrow keys move along a segmented control */
 const OPTION_STEPS: Readonly<Record<string, number | undefined>> = { ArrowLeft: -1, ArrowRight: 1 };
@@ -63,30 +95,70 @@ export function matchesBuyingText(text: string, query: string): boolean {
 }
 
 /**
- * Which items a gallery view shows of the search: those the search's shops
- * trade, and with "All seen" also every other one players saw whose text the
- * Buying field matches. A Paying field asks what a shop takes, which an item
- * no shop trades can't answer, so with one only the shops' items show
- * @param show - The view's choice
- * @param search - The search fields, as typed
- * @param search.buy - The Buying field
- * @param search.pay - The Paying field
- * @returns For an item, from its text and whether the search's shops trade it: whether it shows
+ * Why items no shop sells can't show: the search has a part only a shop can answer
+ * @param search - The search
+ * @returns What says so, or undefined when they can show
  *
  * @example
- * createShownCheck('all', { buy: 'signpost', pay: '' })('Pink Hub signpost', false) // true
- * createShownCheck('all', { buy: '', pay: 'diamond' })('Pink Hub signpost', false)  // false
+ * unsoldBlocker({ buy: '', pay: 'diamond', scope: EMPTY_SCOPE }) // 'Only shops can answer a Paying search'
  */
-export function createShownCheck(show: ViewShow, search: { readonly buy: string; readonly pay: string }): (text: string, inShops: boolean) => boolean {
-    const allSeen = show === 'all' && canShowAllSeen(search.pay);
-    return (text, inShops) => inShops || (allSeen && matchesBuyingText(text, search.buy));
+export function unsoldBlocker(search: GallerySearch): string | undefined {
+    const { scope } = search;
+    const part = [
+        [search.pay.trim() !== '' || scope.payLens !== undefined || scope.payBiome !== undefined, 'a Paying search'],
+        [scope.shop !== undefined, 'a shop or owner'],
+        [scope.nearby !== undefined, 'Nearby'],
+        [scope.priceChange !== undefined, 'a price change'],
+        [Object.values(scope.filters).some(Boolean), 'a filter on the trades'],
+    ].find(([set]) => set === true)?.[1];
+    return typeof part === 'string' ? `Only shops can answer ${part}` : undefined;
 }
 
 /**
- * Whether "All seen" can show more than the shops' items: not while the Paying field has text
- * @param pay - The Paying field, as typed
- * @returns True when it can
+ * Whether the Buying side asks for something: text, a category or biome, or categories left out
+ * @param search - The search
+ * @returns True when it does
  */
-export function canShowAllSeen(pay: string): boolean {
-    return pay.trim() === '';
+function asksBuying(search: GallerySearch): boolean {
+    const { scope } = search;
+    return search.buy.trim() !== '' || scope.buyLens !== undefined || scope.buyBiome !== undefined || scope.excludedLenses.length > 0;
+}
+
+/**
+ * A check whether an item is what the search's Buying side names: its text,
+ * category and biome, and none of the categories left out
+ * @param search - The search
+ * @returns For an item: whether it matches
+ */
+function createItemMatcher(search: GallerySearch): (entry: GalleryEntry) => boolean {
+    const { scope } = search;
+    const lens = findLens(scope.buyLens);
+    const biome = findBiome(scope.buyBiome);
+    const leftOut = findLenses(scope.excludedLenses);
+    return entry => matchesBuyingText(entry.text, search.buy)
+        && (!lens || entry.stacks.some(stack => isStackInLens(stack, lens)))
+        && (!biome || entry.stacks.some(stack => receivesFromBiome({ resultItem: stack, shulkerItems: undefined }, biome)))
+        && !leftOut.some(out => entry.stacks.some(stack => isStackInLens(stack, out)));
+}
+
+/**
+ * Which items a gallery view shows of the search: those its trades sell (or,
+ * when it names nothing to buy or names this, take), and with "Also unsold"
+ * every other one the search's Buying side names, unless a part of the
+ * search only a shop can answer is on ({@link unsoldBlocker})
+ * @param show - The view's choice
+ * @param search - The search
+ * @returns For an item: whether it shows
+ *
+ * @example
+ * createShownCheck('all', { buy: 'signpost', pay: '', scope: EMPTY_SCOPE })(unsoldSignpost) // true
+ * createShownCheck('all', { buy: '', pay: '', scope: { ...EMPTY_SCOPE, buyLens: 'claims' } })(unsoldCoin) // false
+ */
+export function createShownCheck(show: ViewShow, search: GallerySearch): (entry: GalleryEntry) => boolean {
+    const unsold = show === 'all' && unsoldBlocker(search) === undefined;
+    const buying = asksBuying(search);
+    const matches = createItemMatcher(search);
+    return entry => entry.sold
+        || (entry.wanted && (!buying || matches(entry)))
+        || (unsold && matches(entry));
 }

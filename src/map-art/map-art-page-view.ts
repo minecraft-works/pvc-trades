@@ -28,6 +28,8 @@ const FILTER_LABEL = 'Show';
 /** The bar's controls, once the pictures are in */
 export interface PageControls {
     readonly filter: ViewShow;
+    /** How many each choice of the filter shows */
+    readonly counts: Readonly<Record<ViewShow, number>>;
     readonly sort: MapArtSort;
     readonly chooseFilter: (filter: ViewShow) => void;
     readonly chooseSize: (size: CardSize) => void;
@@ -40,13 +42,12 @@ export interface PageControls {
 
 /** What the frame shows */
 export interface PageFrame {
-    readonly count: string;
     readonly cardSize: CardSize;
     readonly arranging: boolean;
     /** The filter, order, size and arrange controls, once the pictures are in */
     readonly controls?: PageControls | undefined;
-    /** Why "All seen" can't be chosen now (a Paying text), if it can't */
-    readonly allSeenOff?: string | undefined;
+    /** Why "Also unsold" can't be chosen now (a part of the search only shops answer), if it can't */
+    readonly unsoldOff?: string | undefined;
 }
 
 /**
@@ -61,14 +62,14 @@ export function emptyTemplate(text: string): TemplateResult {
 /**
  * The bar's controls
  * @param controls - What they show and do
- * @param frame - The photo size, and whether "All seen" can be chosen
+ * @param frame - The photo size, and whether "Also unsold" can be chosen
  * @returns Template
  */
 function controlsTemplate(controls: PageControls, frame: PageFrame): TemplateResult {
-    const off = frame.allSeenOff === undefined ? undefined : new Map<ViewShow, string>([['all', frame.allSeenOff]]);
+    const off = frame.unsoldOff === undefined ? undefined : new Map<ViewShow, string>([['all', frame.unsoldOff]]);
     const filter = off ? 'shops' : controls.filter;
-    return html`${segmentedTemplate({ label: FILTER_LABEL, options: SHOW_OPTIONS, current: filter, choose: controls.chooseFilter, off })}
-        <span class="map-art-page-count">${frame.count}</span>
+    const options = SHOW_OPTIONS.map(option => ({ count: controls.counts[option.value], ...option }));
+    return html`${segmentedTemplate({ label: FILTER_LABEL, current: filter, choose: controls.chooseFilter, options, off })}
         ${sortMenuTemplate(controls.sort, controls.chooseSort)}
         ${segmentedTemplate({ label: SIZE_LABEL, options: SIZES, current: frame.cardSize, choose: controls.chooseSize })}
         ${controls.arrangeToggle}`;
@@ -82,7 +83,7 @@ function controlsTemplate(controls: PageControls, frame: PageFrame): TemplateRes
 export function frameTemplate(frame: PageFrame): TemplateResult {
     const { controls } = frame;
     return html`<div class="map-art-page-bar">
-            ${controls ? controlsTemplate(controls, frame) : html`<span class="map-art-page-count">${frame.count}</span>`}
+            ${controls ? controlsTemplate(controls, frame) : nothing}
         </div>
         <div class="map-art-page-body" tabindex="-1" data-size=${frame.cardSize} data-arranging=${String(frame.arranging)}></div>
         ${controls ? controls.arrangeBar : nothing}`;

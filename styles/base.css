@@ -39,11 +39,12 @@
     scrollbar-width: thin;
 }
 
-/* Keep keyboard-focused rows clear of the sticky search bar, and always reserve
+/* Keep keyboard-focused rows (and a kind's title the Collectables view jumps to)
+   clear of the sticky search bar with its view tabs, and always reserve
    the scrollbar's space so the page doesn't jump sideways when results shrink.
    The thin dark scrollbar colours are inherited by every scroll container. */
 html {
-    scroll-padding-top: 130px;
+    scroll-padding-top: 160px;
     scrollbar-gutter: stable;
     scrollbar-color: var(--color-border) transparent;
 }

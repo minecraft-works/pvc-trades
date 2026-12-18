@@ -17,7 +17,7 @@ import { nothing } from 'lit-html';
 
 import type { App } from '../app/app.js';
 import { openCartDialog } from '../app/cart-setup.js';
-import { readSearchFields } from '../app/dom.js';
+import { readGallerySearch } from '../app/gallery-search.js';
 import { isHiddenTrade } from '../app/hidden-shops-setup.js';
 import { refreshCartButtonStates } from '../cart/cart-actions.js';
 import { replaceContent } from '../rendering/render.js';
@@ -26,14 +26,14 @@ import { configStore } from '../stores/config-store.js';
 import { cartStore } from '../stores/index.js';
 import { describeTradeLine } from '../trade-line.js';
 import type { Trade } from '../types.js';
-import { canShowAllSeen, type ViewShow } from '../views/gallery-filter.js';
+import { unsoldBlocker, type ViewShow } from '../views/gallery-filter.js';
 import { canArrange } from './map-art-arrange-api.js';
 import { arrangeBarTemplate, arrangeToggleTemplate, clearSelection, isArranging, pickedPictures, rearrange, removeClicked, toggleSelect } from './map-art-arrange-mode.js';
 import { type CardActions, cardsTemplate } from './map-art-cards.js';
 import { loadMapArtGroups, loadMapArtIndexAndLookup, loadMapArtSignatures, loadMapPicture } from './map-art-client.js';
 import { attachGroupDrag, groupActions, groupBarTemplate, type GroupEditContext } from './map-art-group-edit.js';
 import { buildGallery, type GalleryPicture } from './map-art-index.js';
-import { type CardSize, describeCount, type PageState, parseCardSize, photosOf, showPhotos, startPageState } from './map-art-page-state.js';
+import { type CardSize, type PageState, parseCardSize, photosOf, showPhotos, startPageState } from './map-art-page-state.js';
 import { emptyTemplate, focusChosen, frameTemplate, PAGE_BODY, type PageControls, showCardSize } from './map-art-page-view.js';
 import type { MapArtSort } from './map-art-sort.js';
 import { savedSort } from './map-art-sort-menu.js';
@@ -149,8 +149,8 @@ function paintInView(body: HTMLElement, pictures: readonly GalleryPicture[], his
  * @returns The body
  */
 function drawFrame(page: HTMLElement, controls?: PageControls): HTMLElement | undefined {
-    const allSeenOff = canShowAllSeen(readSearchFields().pay) ? undefined : 'With a Paying search, only what the shops sell for it shows';
-    replaceContent(page, frameTemplate({ count: state.count, cardSize: state.cardSize, arranging: isArranging(), controls, allSeenOff }));
+    const unsoldOff = unsoldBlocker(readGallerySearch());
+    replaceContent(page, frameTemplate({ cardSize: state.cardSize, arranging: isArranging(), controls, unsoldOff }));
     return page.querySelector<HTMLElement>(PAGE_BODY) ?? undefined;
 }
 
@@ -227,14 +227,14 @@ function drawCards(context: PageContext, filter: ViewShow): void {
     const { page, app, pictures } = context;
     const historyUrl = configStore.get().historyUrl ?? '';
     state = { ...state, filter };
-    const photos = showPhotos(pictures, state, readSearchFields());
-    state = { ...state, count: describeCount(photos.listed.length, pictures.length) };
+    const photos = showPhotos(pictures, state, readGallerySearch());
     const refresh = (): void => { refreshPage(page, app); };
     const editing: GroupEditContext | undefined = photos.grouped
         ? { groups: photos.groups, picked: pickedPictures, historyUrl, refresh }
         : undefined;
     const body = drawFrame(page, {
         filter,
+        counts: photos.counts,
         sort: state.sort,
         chooseFilter: (next) => {
             drawCards(context, next);

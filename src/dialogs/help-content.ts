@@ -196,8 +196,8 @@ const VIEWS: HelpGroup = {
             more: 'The server\u2019s own items the shops trade or the game mod saw: coins, certificates, vouchers, named gear, mob eggs, claim blocks\u2026, items with lore, a glint or levels no player can give. One row each, grouped by kind: the item as the game draws it, its name and lore; \u201CN trades \u2192\u201D lists its trades, a pin shows where it hangs. Buying finds them by name and lore too.',
         },
         {
-            sample: muted('All seen \u00B7 In shops'), caption: 'Also what nobody sells',
-            more: 'Art and Collectables: All seen shows what your search\u2019s shops have and every other one whose name (or lore) Buying matches, everything without a search. In shops only what your search\u2019s shops have. With Paying, only In shops.',
+            sample: muted('In shops \u00B7 Also unsold'), caption: 'Also what nobody sells',
+            more: 'Art and Collectables follow your whole search, categories and all. In shops shows what your search\u2019s shops sell; Also unsold adds what players saw that no shop sells now, when your search names it (everything without a search). With Paying, a shop, Nearby or a filter, only shops can answer: In shops. The kinds under Collectables jump down the list.',
         },
         {
             sample: muted('Route'), caption: 'Your route, while navigating',

@@ -65,12 +65,13 @@ When('I show only the map art for sale', async ({ page }) => {
 });
 
 When('I show every map art picture', async ({ page }) => {
-    await page.locator(`${PAGE} .dialog-segment`, { hasText: 'All seen' }).click();
+    await page.locator(`${PAGE} .dialog-segment`, { hasText: 'Also unsold' }).click();
 });
 
 Then('the page lists {string} then {string}', async ({ page }, first: string, second: string) => {
     await expect.poll(() => photoNames(page)).toEqual([first, second]);
-    await expect(page.locator(`${PAGE} .map-art-page-count`)).toHaveText('2 pictures seen in the game');
+    // The chosen filter counts what it shows
+    await expect(page.locator(`${PAGE} .dialog-segment[aria-checked="true"] .dialog-segment-count`)).toHaveText('2');
 });
 
 Then('the page lists {string}, {string}, {string} and {string}', async ({ page }, first: string, second: string, third: string, fourth: string) => {

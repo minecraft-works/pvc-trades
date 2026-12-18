@@ -110,7 +110,29 @@ Then('the collectables are {string}', async ({ page }, name: string) => {
 
 Then('the collectables are {string}, {string} and {string}', async ({ page }, first: string, second: string, third: string) => {
     await expect.poll(() => cardNames(page)).toEqual([first, second, third]);
-    await expect(page.locator(`${PAGE} .collectables-page-count`)).toHaveText('3');
+    // The chosen filter counts what it shows
+    await expect(page.locator(`${PAGE} .dialog-segment[aria-checked="true"] .dialog-segment-count`)).toHaveText('3');
+});
+
+Then('the filter can\'t show unsold collectables, because {string}', async ({ page }, reason: string) => {
+    const unsold = page.locator(`${PAGE} .dialog-segment`, { hasText: 'Also unsold' });
+    await expect(unsold).toBeDisabled();
+    await expect(unsold).toHaveAttribute('title', reason);
+    await expect(page.locator(`${PAGE} .dialog-segment`, { hasText: 'In shops' })).toHaveAttribute('aria-checked', 'true');
+});
+
+When('I press the link to the {string} collectables', async ({ page }, kind: string) => {
+    await page.locator(`${PAGE} .collectables-kinds`).getByRole('button', { name: kind }).click();
+});
+
+Then('the {string} collectables start just under the search', async ({ page }, kind: string) => {
+    const title = page.locator(`${PAGE} .collectables-group-title`, { hasText: kind });
+    await expect.poll(async () => {
+        const header = await page.locator('body > header').boundingBox();
+        const box = await title.boundingBox();
+        return (box?.y ?? 0) - ((header?.y ?? 0) + (header?.height ?? 0));
+    }).toBeGreaterThanOrEqual(0);
+    await expect(title).toBeInViewport();
 });
 
 Then('they are grouped as {string}, {string} and {string}', async ({ page }, first: string, second: string, third: string) => {

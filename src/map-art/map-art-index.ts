@@ -10,6 +10,7 @@ import type { MapArtIndex } from '../contracts/map-art-index.js';
 import { isTradable } from '../library.js';
 import { getWorldId } from '../map/worlds.js';
 import type { Item, Trade } from '../types.js';
+import type { GalleryEntry } from '../views/gallery-filter.js';
 
 /** Where a trade is sold and what it gives */
 export interface MapArtTrade {
@@ -292,6 +293,21 @@ export function buildGallery(index: Readonly<MapArtIndex>, trades: readonly Trad
         .filter(({ hash }) => !inPieces.has(hash))
         .map(({ hash, name, seen, places, at, first }) => ({ hash, name, seen, places, at, first: first ?? at, sales: salesOf(sales, [hash]) }));
     return [...pieces, ...pictures].toSorted((a, b) => b.at - a.at);
+}
+
+/**
+ * A picture as the galleries' filter sees it: a filled map with its name,
+ * in the shops when a trade of the search sells it
+ * @param picture - The picture, with the sales the search's trades make
+ * @returns Its entry
+ */
+export function pictureEntry(picture: GalleryPicture): GalleryEntry {
+    return {
+        text: picture.name,
+        stacks: [{ type: 'FILLED_MAP', name: picture.name, amount: 1 }],
+        sold: picture.sales.length > 0,
+        wanted: false,
+    };
 }
 
 /** The larger pictures of an index, and the maps they hold */

@@ -1,8 +1,8 @@
 /**
  * Enables the Collectables view's tab once the shop data is in (ADR-058): its
  * tab shows the view (its code loaded on demand, ADR-021) and counts what the
- * view shows at first ("All seen"): the collectables the search's trades
- * sell or take, and those whose name or lore the Buying field names. A
+ * view shows at first ("Also unsold"): the collectables the search's trades
+ * sell (or take), and those its Buying side names. A
  * failed load is told and tried again at the next use. Lazy: loaded after
  * the first data load (main.ts).
  *
@@ -10,7 +10,7 @@
  */
 
 import type { App } from '../app/app.js';
-import { readSearchFields } from '../app/dom.js';
+import { readGallerySearch } from '../app/gallery-search.js';
 import { isHiddenTrade } from '../app/hidden-shops-setup.js';
 import { loadOnceKeeping } from '../app/load-once.js';
 import type { SeenCollectable } from '../contracts/collectables.js';
@@ -18,7 +18,7 @@ import { toastLoadFailure } from '../rendering/toast.js';
 import type { Item, Trade } from '../types.js';
 import { type Collectable, findCollectables } from './collectable-items.js';
 import { loadRestore, seenSoFar } from './collectable-sources-loader.js';
-import { showCollectables } from './collectables-page-state.js';
+import { inShopsOf, showCollectables } from './collectables-page-state.js';
 
 const page = loadOnceKeeping(async () => import('./collectables-page.js'));
 const failed = toastLoadFailure('the collectables');
@@ -47,8 +47,7 @@ function createCounter(app: App, restore: (item: Item) => Item): (trades: readon
             const items = findCollectables(allTrades.filter(trade => !isHiddenTrade(trade)), { restore, seen });
             catalogue = { seen, items, trades: allTrades };
         }
-        const inShops = new Set(findCollectables(trades, { restore }).map(collectable => collectable.key));
-        return showCollectables(catalogue.items, inShops, 'all', readSearchFields()).length;
+        return showCollectables(catalogue.items, inShopsOf(findCollectables(trades, { restore })), 'all', readGallerySearch()).length;
     };
 }
 

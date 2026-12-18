@@ -1,25 +1,21 @@
 /**
  * What the Collectables view shows (ADR-057, ADR-058): the collectables the
- * search finds (those its shops trade, and with "All seen" also every other
- * one whose name or lore the Buying field names), of one kind or all,
- * grouped by kind in a fixed order, each group in the chosen order. Pure; the
- * view (collectables-page.ts) keeps the state and draws it.
+ * search finds (those its trades sell, or take, and with "Also unsold" every
+ * other one its Buying side names), grouped by kind in a fixed order, each
+ * group in the chosen order. Pure; the view (collectables-page.ts) keeps the
+ * state and draws it.
  *
  * @module collectables/collectables-page-state
  */
 
-import { createShownCheck, type ViewShow } from '../views/gallery-filter.js';
+import { createShownCheck, type GalleryEntry, type GallerySearch, type ViewShow } from '../views/gallery-filter.js';
 import type { Collectable, CollectableKind, CollectablePlace } from './collectable-items.js';
-
-/** The kind filter: one kind, or all */
-export type KindFilter = CollectableKind | 'all';
 
 /** The orders the page offers */
 export type CollectableSort = 'traded' | 'name';
 
 /** What the page shows */
 export interface PageState {
-    readonly kind: KindFilter;
     readonly show: ViewShow;
     readonly sort: CollectableSort;
 }
@@ -31,8 +27,14 @@ export interface CollectableGroup {
     readonly items: readonly Collectable[];
 }
 
+/** The collectables the search's trades have: the keys of those they sell, and of those they take */
+export interface InShops {
+    readonly sold: ReadonlySet<string>;
+    readonly wanted: ReadonlySet<string>;
+}
+
 /** The kinds, in the page's order, with their names */
-export const KINDS: readonly { readonly value: CollectableKind; readonly label: string }[] = [
+const KINDS: readonly { readonly value: CollectableKind; readonly label: string }[] = [
     { value: 'gear', label: 'Armour & tools' },
     { value: 'papers', label: 'Tickets & certificates' },
     { value: 'coins', label: 'Coins & tokens' },
@@ -48,7 +50,7 @@ export const SORTS: readonly { readonly value: CollectableSort; readonly label: 
 ];
 
 /** What the page shows at first */
-export const START_STATE: PageState = { kind: 'all', show: 'all', sort: 'traded' };
+export const START_STATE: PageState = { show: 'all', sort: 'traded' };
 
 /**
  * An order from a stored or chosen value
@@ -60,35 +62,44 @@ export function parseSort(value: unknown): CollectableSort {
 }
 
 /**
- * How many collectables each kind has, for the filter's labels
- * @param all - Every collectable
- * @returns Per kind (and `all`)
+ * What the search's trades have, from the collectables found in them
+ * @param found - The collectables of the search's trades
+ * @returns The keys of those they sell, and of those they take
  */
-export function countKinds(all: readonly Collectable[]): Readonly<Record<KindFilter, number>> {
-    const counts: Record<KindFilter, number> = { all: all.length, gear: 0, papers: 0, coins: 0, claims: 0, eggs: 0, other: 0 };
-    for (const collectable of all) { counts[collectable.kind]++; }
-    return counts;
+export function inShopsOf(found: readonly Collectable[]): InShops {
+    return {
+        sold: new Set(found.filter(collectable => collectable.sold.length > 0).map(collectable => collectable.key)),
+        wanted: new Set(found.filter(collectable => collectable.wanted.length > 0).map(collectable => collectable.key)),
+    };
 }
 
 /**
- * The collectables the search finds: those its shops trade, and with "All
- * seen" also every other one whose name, lore or type the Buying field names
+ * A collectable as the galleries' filter sees it
+ * @param collectable - The collectable
+ * @param inShops - What the search's trades sell and take
+ * @returns Its text, its stacks (as the game has it, and as the shops sell it), and whether the search's trades have it
+ */
+function toEntry(collectable: Collectable, inShops: InShops): GalleryEntry {
+    return {
+        text: collectable.searchText,
+        stacks: [collectable.item, ...collectable.sold.map(trade => trade.resultItem)],
+        sold: inShops.sold.has(collectable.key),
+        wanted: inShops.wanted.has(collectable.key),
+    };
+}
+
+/**
+ * The collectables the search finds: those its trades sell (or take), and
+ * with "Also unsold" every other one its Buying side names
  * @param all - Every collectable, from all the shops and what the game mods saw
- * @param inShops - The keys of those the search's trades sell or take
- * @param show - All seen, or In shops
- * @param search - The search fields, as typed
- * @param search.buy - The Buying field
- * @param search.pay - The Paying field
+ * @param inShops - What the search's trades sell and take
+ * @param show - Also unsold, or In shops
+ * @param search - The search
  * @returns Them, in their order
  */
-export function showCollectables(
-    all: readonly Collectable[],
-    inShops: ReadonlySet<string>,
-    show: ViewShow,
-    search: { readonly buy: string; readonly pay: string },
-): readonly Collectable[] {
+export function showCollectables(all: readonly Collectable[], inShops: InShops, show: ViewShow, search: GallerySearch): readonly Collectable[] {
     const isShown = createShownCheck(show, search);
-    return all.filter(collectable => isShown(collectable.searchText, inShops.has(collectable.key)));
+    return all.filter(collectable => isShown(toEntry(collectable, inShops)));
 }
 
 /**
@@ -103,30 +114,19 @@ function tradeCount(collectable: Collectable): number {
 /**
  * The collectables to show, by kind
  * @param shown - The collectables the search finds
- * @param state - The kind and the order
+ * @param sort - The order
  * @returns The kinds that have one, in the page's order, each sorted
  *
  * @example
- * groupCollectables(found, { kind: 'coins', show: 'all', sort: 'name' }) // [{ label: 'Coins & tokens', items: [BB Coin, Event Coin, …] }]
+ * groupCollectables(found, 'name') // [{ label: 'Coins & tokens', items: [BB Coin, Event Coin, …] }, …]
  */
-export function groupCollectables(shown: readonly Collectable[], state: Pick<PageState, 'kind' | 'sort'>): readonly CollectableGroup[] {
-    const ofKind = shown.filter(collectable => state.kind === 'all' || collectable.kind === state.kind);
-    const sorted = state.sort === 'name'
-        ? ofKind.toSorted((a, b) => a.name.localeCompare(b.name))
-        : ofKind.toSorted((a, b) => tradeCount(b) - tradeCount(a) || a.name.localeCompare(b.name));
+export function groupCollectables(shown: readonly Collectable[], sort: CollectableSort): readonly CollectableGroup[] {
+    const sorted = sort === 'name'
+        ? shown.toSorted((a, b) => a.name.localeCompare(b.name))
+        : shown.toSorted((a, b) => tradeCount(b) - tradeCount(a) || a.name.localeCompare(b.name));
     return KINDS
         .map(({ value, label }) => ({ label, kind: value, items: sorted.filter(collectable => collectable.kind === value) }))
         .filter(group => group.items.length > 0);
-}
-
-/**
- * The page's count, after its title
- * @param shown - How many it shows
- * @param total - How many there are
- * @returns e.g. "178", or "12 of 178" while filtered
- */
-export function describeCount(shown: number, total: number): string {
-    return shown === total ? String(total) : `${String(shown)} of ${String(total)}`;
 }
 
 /** How a place's world is told after its coordinates; the overworld goes without */

@@ -8,9 +8,10 @@
  * @module map-art/map-art-page-state
  */
 
-import { createShownCheck, type SegmentOption, type ViewShow } from '../views/gallery-filter.js';
+import { isScopeActive } from '../search/scope.js';
+import { createShownCheck, type GallerySearch, type SegmentOption, type ViewShow } from '../views/gallery-filter.js';
 import type { PhotoGroup } from './map-art-grouping.js';
-import type { GalleryPicture } from './map-art-index.js';
+import { type GalleryPicture, pictureEntry } from './map-art-index.js';
 import type { MapSignature } from './map-art-signature.js';
 import { groupPictures, type HandGroups, type MapArtSort } from './map-art-sort.js';
 
@@ -26,8 +27,6 @@ export const SIZES: readonly SegmentOption<CardSize>[] = [
 
 /** What the page shows and how; the page replaces it as it changes */
 export interface PageState {
-    /** What the title says after "Map Art": how many pictures, once known */
-    readonly count: string;
     /** The photo size: the player's last choice */
     readonly cardSize: CardSize;
     /** The order of the photos: the player's last choice */
@@ -44,6 +43,8 @@ export interface PageState {
 export interface ShownPhotos {
     readonly groups: readonly PhotoGroup<GalleryPicture>[];
     readonly listed: readonly GalleryPicture[];
+    /** How many each choice of the filter shows */
+    readonly counts: Readonly<Record<ViewShow, number>>;
     /** By Similar with the colours in: groups a trusted player can change */
     readonly grouped: boolean;
     /** What the page says when there are none */
@@ -65,30 +66,13 @@ export function parseCardSize(stored: string | null | undefined): CardSize {
  * @param saved.cardSize - The photo size
  * @param saved.sort - The order
  * @param loaded - The colours and groups already loaded on an earlier visit
- * @returns The state: every picture, nothing counted yet
+ * @returns The state: every picture, the filter at Also unsold
  */
 export function startPageState(
     saved: { readonly cardSize: CardSize; readonly sort: MapArtSort },
     loaded?: Pick<PageState, 'signatures' | 'handGroups'>,
 ): PageState {
-    return { count: '', filter: 'all', ...saved, signatures: loaded?.signatures, handGroups: loaded?.handGroups };
-}
-
-/**
- * What the bar says of the pictures
- * @param shown - How many the page shows
- * @param total - How many players saw
- * @returns e.g. "3 pictures seen in the game", or "2 of 3 pictures" while the search or filter leaves some out
- */
-export function describeCount(shown: number, total: number): string {
-    const plural = total === 1 ? '' : 's';
-    return shown === total ? `${String(total)} picture${plural} seen in the game` : `${String(shown)} of ${String(total)} picture${plural}`;
-}
-
-/** The search fields, as typed: the page shows what they find */
-export interface PageSearch {
-    readonly buy: string;
-    readonly pay: string;
+    return { filter: 'all', ...saved, signatures: loaded?.signatures, handGroups: loaded?.handGroups };
 }
 
 /**
@@ -96,18 +80,21 @@ export interface PageSearch {
  * in the chosen order (by Similar, in groups once the colours are in)
  * @param pictures - Every picture, with the sales the search's trades make
  * @param state - The page's state
- * @param search - The search fields: with "All seen", a picture the shops don't sell shows when the Buying field names it
- * @returns The photos, and what to say without any
+ * @param search - The search: with "Also unsold", a picture no shop sells shows when its Buying side names it
+ * @returns The photos, how many each filter shows, and what to say without any
  */
-export function showPhotos(pictures: readonly GalleryPicture[], state: Readonly<PageState>, search: PageSearch): ShownPhotos {
+export function showPhotos(pictures: readonly GalleryPicture[], state: Readonly<PageState>, search: GallerySearch): ShownPhotos {
     const show = state.filter;
+    const entries = pictures.map(picture => ({ picture, entry: pictureEntry(picture) }));
+    const count = (filter: ViewShow): number => entries.filter(({ entry }) => createShownCheck(filter, search)(entry)).length;
     const isShown = createShownCheck(show, search);
-    const shown = pictures.filter(picture => isShown(picture.name, picture.sales.length > 0));
+    const shown = entries.filter(({ entry }) => isShown(entry)).map(({ picture }) => picture);
     const groups = groupPictures(shown, state.sort, { signatures: state.signatures, handGroups: state.handGroups });
-    const searched = search.buy.trim() !== '' || search.pay.trim() !== '';
+    const searched = search.buy.trim() !== '' || search.pay.trim() !== '' || isScopeActive(search.scope);
     return {
         groups,
         listed: groups.flatMap(group => group.photos),
+        counts: { shops: count('shops'), all: count('all') },
         grouped: state.sort === 'similar' && state.signatures !== undefined,
         empty: describeEmpty(pictures.length, show, searched),
     };

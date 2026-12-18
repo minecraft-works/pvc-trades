@@ -369,7 +369,7 @@ in is kept (2026-12):
   order and retention.
 - **The Map Art page** replaces the gallery dialog. (Since ADR-058 it is the
   Map Art view: a tab under the search, in place of the trade table, that
-  follows the search; All / For sale became All seen / In shops.) The header's Map Art
+  follows the search; All / For sale became All seen / In shops, then In shops / Also unsold.) The header's Map Art
   button opens a page at `#map-art` (Back returns to the trades, and the
   address opens it directly); it covers the trades, which stay as they were
   underneath (inert). Like a photo gallery it is about the pictures (2026-12):
