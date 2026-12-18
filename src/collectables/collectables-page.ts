@@ -16,7 +16,6 @@ import { render } from 'lit-html';
 import type { App } from '../app/app.js';
 import { readGallerySearch } from '../app/gallery-search.js';
 import { isHiddenTrade } from '../app/hidden-shops-setup.js';
-import { withoutFormatCodes } from '../item-facts.js';
 import { replaceContent } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
 import { isScopeActive } from '../search/scope.js';
@@ -172,9 +171,8 @@ function drawInView(body: HTMLElement, index: TextureIndex | undefined): void {
  */
 function cardActions(app: App): CardActions {
     return {
-        showTrades: (collectable) => {
-            const side = collectable.sold.length > 0 ? 'buy' : 'pay';
-            app.quickSearch.showItemTrades(side, withoutFormatCodes(collectable.item.name).trim() || collectable.name);
+        showTrades: ({ tradeSearch }) => {
+            if (tradeSearch) { app.quickSearch.showItemTrades(tradeSearch.side, tradeSearch.name); }
         },
         showPlace: (place, title) => { app.shopMapDialog.openShop(place.x, place.y, place.z, place.world, title); },
     };

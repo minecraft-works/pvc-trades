@@ -9,7 +9,6 @@
 import type { MapArtIndex } from '../contracts/map-art-index.js';
 import { isTradable } from '../library.js';
 import { getWorldId } from '../map/worlds.js';
-import type { ShopFilter } from '../search/shop-filter.js';
 import type { Item, Trade } from '../types.js';
 import type { GalleryEntry } from '../views/gallery-filter.js';
 
@@ -309,45 +308,6 @@ export function pictureEntry(picture: GalleryPicture): GalleryEntry {
         sold: picture.sales.length > 0,
         wanted: false,
     };
-}
-
-/** The search that lists a picture's trades */
-export interface SalesSearch {
-    /** The item's exact name */
-    readonly name: string;
-    /** Its one shop, when all its trades are there: a plain bundle's name finds every bundle of its colour */
-    readonly shop: ShopFilter | undefined;
-}
-
-/**
- * The search that lists a picture's trades: the name its shops sell it under
- * most often (a shop may name a picture otherwise than its sender), in its
- * shop when they all are in one
- * @param picture - The picture, with its sales
- * @returns The search, or undefined when nobody sells it
- */
-export function salesSearch(picture: Pick<GalleryPicture, 'sales'>): SalesSearch | undefined {
-    const counts = new Map<string, number>();
-    for (const { resultName } of picture.sales) { counts.set(resultName, (counts.get(resultName) ?? 0) + 1); }
-    let name: string | undefined;
-    for (const [candidate, count] of counts) {
-        if (name === undefined || count > (counts.get(name) ?? 0)) { name = candidate; }
-    }
-    if (name === undefined) { return undefined; }
-    const shops = new Set(picture.sales.map(({ shopOwner, shopName }) => JSON.stringify([shopOwner?.toLowerCase(), shopName])));
-    const [first] = picture.sales;
-    const owner = first?.shopOwner;
-    return { name, shop: shops.size === 1 && owner ? { owner, shop: first.shopName } : undefined };
-}
-
-/**
- * How many trades sell a picture, in words
- * @param picture - The picture, with its sales
- * @returns e.g. "2 trades"
- */
-export function describeSales(picture: Pick<GalleryPicture, 'sales'>): string {
-    const count = picture.sales.length;
-    return `${String(count)} ${count === 1 ? 'trade' : 'trades'}`;
 }
 
 /** The larger pictures of an index, and the maps they hold */

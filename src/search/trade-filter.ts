@@ -10,7 +10,7 @@ import type { ShulkerItem, Trade, TradeEnchantment } from '../types.js';
 import { getItemStackNames } from '../valuation/item-names.js';
 import { createEnchantmentMatcher } from './enchant-match.js';
 import { splitExclusions } from './exclusion.js';
-import { parseExactQuery } from './query.js';
+import { exactName, parseExactQuery } from './query.js';
 import { createQueryMatcher } from './text-match.js';
 
 export interface FilterResult {
@@ -55,7 +55,7 @@ function prepareQuery(query: string): PreparedQuery {
     const flexible = createQueryMatcher(query);
     return {
         isEmpty: !query,
-        nameMatches: exact === undefined ? flexible : (name) => name.toLowerCase() === exact,
+        nameMatches: exact === undefined ? flexible : (name) => exactName(name) === exact,
         enchantmentMatcher: exact === undefined && query ? createEnchantmentMatcher(query) : undefined,
         exact,
         flexible,
@@ -102,6 +102,17 @@ function findMatchingShulkerItem(
         return { matched: true, name: matched.name, amount: matched.total };
     }
     return undefined;
+}
+
+/**
+ * The name an exact Buying query ("name") finds a trade by: the seller's name
+ * for a renamed item or a named bundle ("Deck of Cards" on a Bundle), else the
+ * item's
+ * @param trade - The trade
+ * @returns The name
+ */
+export function exactResultName(trade: Readonly<Pick<Trade, 'resultLabel' | 'resultName'>>): string {
+    return trade.resultLabel ?? trade.resultName;
 }
 
 function checkWantQueryMatch(

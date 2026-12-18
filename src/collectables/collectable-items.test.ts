@@ -108,4 +108,22 @@ describe('findCollectables', () => {
             ['Playtime Certificate', 'BOOK', 'currency'],
         ]);
     });
+
+    test('its trades are searched by the name the trades know it by: sold, else taken, with stock', () => {
+        const restore = restoreMapped([{ item: 'DIAMOND', originalName: '50 Votes Certificate', customName: 'VOTE_DIAMOND' }]);
+        const vote: Item = { type: 'VOTE_DIAMOND', name: '', amount: 1, lore: ['Thank you for voting'] };
+        const takes = makeTrade({ gives: EMERALD, takes: vote });
+        expect(findCollectables([takes], { restore })[0]?.tradeSearch).toEqual({ side: 'pay', name: 'Vote diamond', count: 1 });
+        // Sold, counting the trades with stock (the search lists no other); none in stock goes to those that take it
+        // The pipeline names a mapped item for its type's name
+        const sell = (offer: Omit<Offer, 'gives'>): Trade => ({ ...makeTrade({ ...offer, gives: vote }), resultName: 'Vote diamond' });
+        const sold = [sell({}), sell({ x: 2, stock: 0 })];
+        expect(findCollectables([takes, ...sold], { restore })[0]?.tradeSearch).toEqual({ side: 'buy', name: 'Vote diamond', count: 1 });
+        expect(findCollectables([takes, sell({ stock: 0 })], { restore })[0]?.tradeSearch).toMatchObject({ side: 'pay' });
+        expect(findCollectables([sell({ stock: 0 })], { restore })[0]?.tradeSearch).toBeUndefined();
+        // The search lists every item the trades call by that name: a plain one without lore too
+        const plain = makeTrade({ gives: EMERALD, takes: { type: 'VOTE_DIAMOND', name: '', amount: 1 }, x: 7 });
+        expect(findCollectables([takes, plain], { restore })[0]?.tradeSearch).toEqual({ side: 'pay', name: 'Vote diamond', count: 2 });
+        expect(findCollectables([], { seen: [{ type: 'DIRT', name: 'Golden Poop', lore: ['Shiny'], enchant: {}, first: 1, last: 1, places: [] }] })[0]?.tradeSearch).toBeUndefined();
+    });
 });

@@ -23,7 +23,7 @@ const MIXED_FOLDERS = {
     },
     'map-art': {
         pure: [
-            'map-art-arrange-model', 'map-art-grouping', 'map-art-index', 'map-art-page-state', 'map-art-seriation',
+            'map-art-arrange-model', 'map-art-grouping', 'map-art-index', 'map-art-page-state', 'map-art-sales', 'map-art-seriation',
             'map-art-signature', 'map-art-similarity', 'map-art-sort', 'map-colors'
         ]
     },

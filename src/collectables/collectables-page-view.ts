@@ -130,12 +130,11 @@ function loreTemplate(collectable: Collectable): TemplateResult | typeof nothing
 }
 
 /**
- * How many trades a collectable has, for its button
- * @param collectable - The collectable
+ * How many trades its button shows, in words
+ * @param count - The trades its search lists
  * @returns e.g. "5 trades"
  */
-function describeTrades(collectable: Collectable): string {
-    const count = collectable.sold.length + collectable.wanted.length;
+function describeTrades(count: number): string {
     return count === 1 ? '1 trade' : `${String(count)} trades`;
 }
 
@@ -162,11 +161,16 @@ function placeTemplate(collectable: Collectable, place: CollectablePlace, action
  * @returns Template
  */
 function tradesTemplate(collectable: Collectable, actions: CardActions): TemplateResult {
+    const { tradeSearch } = collectable;
     if (collectable.sold.length + collectable.wanted.length === 0) {
         return html`<span class="collectable-seen" title="No shop trades it: a player's game mod saw it">Seen in the game</span>`;
     }
-    const trades = describeTrades(collectable);
-    return html`<button type="button" class="collectable-trades-button" title="Show the trades of ${collectable.name}" aria-label="${trades} of ${collectable.name}"
+    if (!tradeSearch) {
+        return html`<span class="collectable-seen" title="The shops that trade it have none left">Out of stock</span>`;
+    }
+    const trades = describeTrades(tradeSearch.count);
+    const shops = tradeSearch.side === 'buy' ? 'selling' : 'buying';
+    return html`<button type="button" class="collectable-trades-button" title="Show the shops ${shops} ${collectable.name}" aria-label="${trades} of ${collectable.name}"
         @click=${() => { actions.showTrades(collectable); }}>${trades} \u2192</button>`;
 }
 

@@ -15,7 +15,8 @@ import { MAP_SIZE, mapColor } from '../contracts/map-colors.js';
 import { extraIcon } from '../rendering/icons-extra.js';
 import type { Trade } from '../types.js';
 import type { PhotoGroup } from './map-art-grouping.js';
-import { describeSales, type GalleryPicture, type MapArtPlace } from './map-art-index.js';
+import type { GalleryPicture, MapArtPlace } from './map-art-index.js';
+import { describeSales, type SalesSearch } from './map-art-sales.js';
 import { pieceCanvas } from './map-art-view.js';
 
 /** What the photos' and the viewer's buttons do */
@@ -24,8 +25,10 @@ export interface CardActions {
     readonly showPlace: (place: MapArtPlace, title: string) => void;
     /** Show a trade's shop on the map */
     readonly showShop: (trade: Trade) => void;
+    /** The search that lists a picture's trades, counting what it lists */
+    readonly salesSearch: (picture: GalleryPicture) => SalesSearch | undefined;
     /** Show the trades that sell a picture in the Trades view */
-    readonly showTrades: (picture: GalleryPicture) => void;
+    readonly showTrades: (search: SalesSearch) => void;
     /** Put a trade in the cart */
     readonly addToCart: (trade: Trade) => void;
     /** Whether a trade is in the cart */
@@ -77,16 +80,17 @@ export function pictureRatio(picture: GalleryPicture): number {
 }
 
 /**
- * A photo's faint tag, for a picture shops sell: its trades in the Trades view
+ * A photo's faint tag, for a picture shops have in stock: its trades in the Trades view
  * @param picture - The picture
  * @param actions - What it does
  * @returns Template, or nothing
  */
 function tradesTemplate(picture: GalleryPicture, actions: CardActions): TemplateResult | typeof nothing {
-    if (picture.sales.length === 0) { return nothing; }
+    const search = actions.salesSearch(picture);
+    if (!search) { return nothing; }
     const title = pictureTitle(picture);
-    return html`<button type="button" class="map-art-photo-trades" aria-label="${describeSales(picture)} of ${title}" title="Show the ${describeSales(picture)} of ${title}"
-        @click=${() => { actions.showTrades(picture); }}>${extraIcon('tag')}</button>`;
+    return html`<button type="button" class="map-art-photo-trades" aria-label="${describeSales(search)} of ${title}" title="Show the ${describeSales(search)} of ${title}"
+        @click=${() => { actions.showTrades(search); }}>${extraIcon('tag')}</button>`;
 }
 
 /**

@@ -16,7 +16,11 @@ import { overMaxLevels, type SeenCollectable, type ServerItemReason, serverItemR
 import { withoutFormatCodes } from '../item-facts.js';
 import { isTradable } from '../library.js';
 import { isStackInLens, LENSES,type LensId } from '../search/lenses.js';
+import { exactName } from '../search/query.js';
+import type { SearchSide } from '../search/scope.js';
+import { exactResultName } from '../search/trade-filter.js';
 import type { Item, Trade } from '../types.js';
+import { getItemName, getItemStackNames } from '../valuation/item-names.js';
 
 /** An item frame or item display a collectable was seen in */
 export type CollectablePlace = SeenCollectable['places'][number];
@@ -48,6 +52,14 @@ export interface Collectable {
     readonly places: readonly CollectablePlace[];
     /** Lowercase text the page's search matches: name, lore, type */
     readonly searchText: string;
+    /**
+     * The search that finds its trades: the name the trades know it by (the
+     * mapping rules may give it another: a 50 Votes Certificate trades as a
+     * Vote diamond), on the side shops sell it, else take it, with how many
+     * trades it lists (the search leaves out those without stock); undefined
+     * when no trade with stock has it
+     */
+    readonly tradeSearch: { readonly side: SearchSide; readonly name: string; readonly count: number } | undefined;
 }
 
 /** How the trades' items are read */
@@ -165,6 +177,8 @@ interface Draft {
     readonly sold: Trade[];
     readonly wanted: Trade[];
     readonly sightings: SeenCollectable[];
+    /** The name the trades know it by, on each side */
+    readonly names: { sold?: string; wanted?: string };
 }
 
 /**
@@ -185,13 +199,58 @@ function detail(item: Item): number {
     return ((item.lore ?? []).length > 0 ? 2 : 0) + (Object.keys(item.enchant ?? {}).length > 0 ? 1 : 0);
 }
 
+/** How many trades with stock an exact search finds by each name (as `exactName` has it), on each side */
+interface ListedNames {
+    readonly sold: ReadonlyMap<string, number>;
+    readonly wanted: ReadonlyMap<string, number>;
+}
+
+/**
+ * Count the trades an exact search lists by each name: Buying matches the
+ * result's text or label, Paying the names of what a trade takes; trades
+ * without stock are never listed
+ * @param trades - The trades
+ * @returns The counts
+ */
+function countListed(trades: readonly Trade[]): ListedNames {
+    const sold = new Map<string, number>();
+    const wanted = new Map<string, number>();
+    const add = (counts: Map<string, number>, names: readonly string[]): void => {
+        for (const name of new Set(names.map(each => exactName(each)))) { counts.set(name, (counts.get(name) ?? 0) + 1); }
+    };
+    for (const trade of trades) {
+        if (trade.stock === 0) { continue; }
+        add(sold, [trade.resultText, ...(trade.resultLabel === undefined ? [] : [trade.resultLabel])]);
+        add(wanted, [trade.item1, trade.item2].flatMap(item => (item ? getItemStackNames(item) : [])));
+    }
+    return { sold, wanted };
+}
+
+/**
+ * The search that finds a collectable's trades: by the name they sell it under, else the one they take it under,
+ * counting the trades it lists: those with stock, of every item the trades call by that name
+ * @param draft - What the trades said
+ * @param listed - What an exact search lists by each name
+ * @returns The search, or undefined when no trade with stock has it
+ */
+function tradeSearchOf(draft: Readonly<Draft>, listed: ListedNames): Collectable['tradeSearch'] {
+    const sold = draft.sold.filter(trade => trade.stock > 0).length;
+    if (sold > 0 && draft.names.sold !== undefined) {
+        return { side: 'buy', name: draft.names.sold, count: listed.sold.get(exactName(draft.names.sold)) ?? sold };
+    }
+    const wanted = draft.wanted.filter(trade => trade.stock > 0).length;
+    if (wanted === 0 || draft.names.wanted === undefined) { return undefined; }
+    return { side: 'pay', name: draft.names.wanted, count: listed.wanted.get(exactName(draft.names.wanted)) ?? wanted };
+}
+
 /**
  * The finished collectable
  * @param key - Its key
  * @param draft - What the trades said
+ * @param listed - What an exact search lists by each name
  * @returns It
  */
-function finish(key: string, draft: Draft): Collectable {
+function finish(key: string, draft: Draft, listed: ListedNames): Collectable {
     const stacks = [...draft.stacks.values()];
     // The stack that tells most (a shop may list it without its lore), then the one most shops trade
     let best = stacks[0];
@@ -214,6 +273,7 @@ function finish(key: string, draft: Draft): Collectable {
         seenInGame: draft.sightings.length > 0,
         places: placesOf(draft.sightings),
         searchText: [name, ...lore, item.type.replaceAll('_', ' ')].join(' ').toLowerCase(),
+        tradeSearch: tradeSearchOf(draft, listed),
     };
 }
 
@@ -258,7 +318,7 @@ export function findCollectables(trades: readonly Trade[], options: CollectableO
         const reasons = serverItemReasons(item);
         if (reasons.length === 0) { return undefined; }
         const key = collectableKey(item);
-        const draft: Draft = drafts.get(key) ?? { stacks: new Map(), reasons: new Set(), sold: [], wanted: [], sightings: [] };
+        const draft: Draft = drafts.get(key) ?? { stacks: new Map(), reasons: new Set(), sold: [], wanted: [], sightings: [], names: {} };
         drafts.set(key, draft);
         for (const reason of reasons) { draft.reasons.add(reason); }
         const variant = variantKey(item);
@@ -269,7 +329,10 @@ export function findCollectables(trades: readonly Trade[], options: CollectableO
     };
     const add = (mapped: Item | undefined, trade: Trade, side: 'sold' | 'wanted'): void => {
         const draft = mapped ? draftOf(restore(mapped), 1) : undefined;
-        if (draft && !draft[side].includes(trade)) { draft[side].push(trade); }
+        if (!mapped || !draft) { return; }
+        if (!draft[side].includes(trade)) { draft[side].push(trade); }
+        // As an exact search finds it: the seller's name on the Buying side, the item's name on the Paying side
+        draft.names[side] ??= side === 'sold' ? exactResultName(trade) : getItemName(mapped);
     };
     for (const trade of trades) {
         add(trade.resultItem, trade, 'sold');
@@ -277,6 +340,7 @@ export function findCollectables(trades: readonly Trade[], options: CollectableO
         add(trade.item2, trade, 'wanted');
     }
     for (const seen of options.seen ?? []) { draftOf(seenItem(seen), 0)?.sightings.push(seen); }
-    return [...drafts].map(([key, draft]) => finish(key, draft)).toSorted((a, b) =>
+    const listed = countListed(trades);
+    return [...drafts].map(([key, draft]) => finish(key, draft, listed)).toSorted((a, b) =>
         (b.sold.length + b.wanted.length) - (a.sold.length + a.wanted.length) || a.name.localeCompare(b.name));
 }

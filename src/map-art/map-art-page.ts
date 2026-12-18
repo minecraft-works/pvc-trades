@@ -32,9 +32,10 @@ import { arrangeBarTemplate, arrangeToggleTemplate, clearSelection, isArranging,
 import { type CardActions, cardsTemplate } from './map-art-cards.js';
 import { loadMapArtGroups, loadMapArtIndexAndLookup, loadMapArtSignatures, loadMapPicture } from './map-art-client.js';
 import { attachGroupDrag, groupActions, groupBarTemplate, type GroupEditContext } from './map-art-group-edit.js';
-import { buildGallery, type GalleryPicture, salesSearch } from './map-art-index.js';
+import { buildGallery, type GalleryPicture } from './map-art-index.js';
 import { type CardSize, type PageState, parseCardSize, photosOf, showPhotos, startPageState } from './map-art-page-state.js';
 import { emptyTemplate, focusChosen, frameTemplate, PAGE_BODY, type PageControls, showCardSize } from './map-art-page-view.js';
+import { indexListedSales, type ListedSales, salesSearch } from './map-art-sales.js';
 import type { MapArtSort } from './map-art-sort.js';
 import { savedSort } from './map-art-sort-menu.js';
 import { paintMapPicture, paintPiece } from './map-art-view.js';
@@ -164,13 +165,16 @@ function drawFrame(page: HTMLElement, controls?: PageControls): HTMLElement | un
 function cardActions(app: App, page: HTMLElement, listed: readonly GalleryPicture[]): CardActions {
     const historyUrl = configStore.get().historyUrl ?? '';
     const refresh = (): void => { refreshPage(page, app); };
+    let salesIndex: ListedSales | undefined;
     const actions: CardActions = {
         showPlace: (place, title) => { app.shopMapDialog.openShop(place.x, place.y, place.z, place.world, title); },
         showShop: (trade) => { app.shopMapDialog.openShop(trade.x, trade.y, trade.z, trade.world); },
-        showTrades: (picture) => {
-            const search = salesSearch(picture);
-            if (search) { app.quickSearch.showItemTrades('buy', search.name, search.shop); }
+        // What the search lists by each name: every trade but the hidden shops', indexed at the first photo that asks
+        salesSearch: (picture) => {
+            salesIndex ??= indexListedSales(app.dataLoader.getAllTrades().filter(trade => !isHiddenTrade(trade)));
+            return salesSearch(picture, salesIndex);
         },
+        showTrades: (search) => { app.quickSearch.showItemTrades('buy', search.name, search.shop); },
         isInCart: trade => cartStore.has(trade),
         addToCart: (trade: Trade) => {
             if (!cartStore.has(trade)) { cartStore.add(trade); }

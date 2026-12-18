@@ -121,6 +121,22 @@ without each view knowing them.
   tab entry and a search entry: Back gave the search before, still on
   Trades, and only a second Back the gallery.)
 
+  The search uses **the name the trades know the item by**, not the
+  gallery's: the mapping rules give some server items a type of their own
+  (a 50 Votes Certificate trades as a Vote diamond, `Collectable.tradeSearch`),
+  and a named bundle is found by its seller's name ("Deck of Cards" on a
+  Bundle, `exactResultName`); an exact name leaves out double quotes, which
+  a query can't hold (`exactName`). A collectable's search is the side
+  shops sell it on, else the side they take it on. The count on the link
+  is **what that search lists**: only trades with stock (the search lists
+  no other), and every trade the search finds by that name, other items
+  called the same included (the mapping rules give several protection
+  blocks one name; a shop sells two "Tomie" maps), counted over all trades
+  but the hidden shops (`countListed`, `indexListedSales`). At first the
+  link searched the gallery's name ("50 Votes Certificate": no trade) and
+  counted the item's own trades, out of stock too ("83 trades" for 19
+  rows).
+
 ### 3. Tab counts
 
 While the search narrows (a field has text or a pill is on), each tab counts
