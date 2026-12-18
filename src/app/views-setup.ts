@@ -1,5 +1,5 @@
 /**
- * The view tabs under the search fields (ADR-058): Trades, Map Art,
+ * The view tabs under the search fields (ADR-058): Trades, Art (map art),
  * Collectables and Map show the same search's results each its own way (and
  * Route the live route while navigating), in place of
  * the trade table; the search, its pills and the header's tools stay. The

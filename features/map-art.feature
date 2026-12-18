@@ -60,7 +60,7 @@ Feature: Map art pictures
     When I show every map art picture
     And I search the Buying field for "chess"
     Then the page lists only "Chess"
-    And the "Map Art" tab counts 1
+    And the "Art" tab counts 1
     When I choose the "Trades" tab
     Then the trades show again
 

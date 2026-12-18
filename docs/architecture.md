@@ -606,7 +606,7 @@ and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
 
 ## Views over one search
 
-ADR-058. The search card's last row holds the view tabs, **Trades · Map Art ·
+ADR-058. The search card's last row holds the view tabs, **Trades · Art ·
 Collectables · Map** (and **Route** while navigating; `app/views-setup.ts`, pure parts in
 `views/views.ts`): each shows the search's results (`renderer.getResults()`)
 its own way, in place of the trade table (`main` is hidden), never wider than
