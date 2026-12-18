@@ -77,11 +77,11 @@ Feature: Views over one search
   Scenario: The arrow keys move along the tabs, past those that can't be chosen yet
     Given the app is open
     When I press "ArrowRight" on the "Trades" tab
+    Then the Collectables view shows and the "Collectables" tab has the focus
+    When I press "ArrowRight" on the "Collectables" tab
     Then the "Map" tab has the focus
     And the Map view shows the results map in the page, under the search
     When I press "ArrowRight" on the "Map" tab
-    Then the Collectables view shows and the "Collectables" tab has the focus
-    When I press "ArrowRight" on the "Collectables" tab
     Then the "Trades" tab has the focus
     And the trades show in the table
 

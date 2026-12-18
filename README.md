@@ -50,7 +50,7 @@ A web application for viewing and analyzing Minecraft shop trades with exchange 
 | `Esc` | Result row | Back to the Buying field |
 | `Alt+1` / `Alt+2` / `Alt+3` / `Alt+4` | Anywhere | Toggle "Deals only" (≤ −75%) / "Best per item" / "Shulkers" (only trades with a filled shulker box) / "New (24 h)" (trades that appeared in the last 24 hours) |
 | `Ctrl+Shift+X` | Anywhere | Swap the Buying and Paying terms and lenses |
-| `←` / `→`, `Home` / `End` | View tabs | Show the previous / next view (Trades, Map, Map Art, Collectables), or the first / last |
+| `←` / `→`, `Home` / `End` | View tabs | Show the previous / next view (Trades, Map Art, Collectables, Map, and Route while navigating), or the first / last |
 
 Put a name in double quotes (`"emerald"`) for an exact match: it matches Emerald but not Emerald block.
 

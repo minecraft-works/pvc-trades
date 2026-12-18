@@ -53,7 +53,7 @@ test.describe('CSS Layout - Search Container', () => {
     });
 
     test('the view tabs come under the search, Trades first and chosen', async ({ page }) => {
-        await expect(page.getByRole('tablist', { name: 'Views' }).getByRole('tab')).toHaveText(['Trades', 'Map', 'Map Art', 'Collectables']);
+        await expect(page.getByRole('tablist', { name: 'Views' }).getByRole('tab')).toHaveText(['Trades', 'Map Art', 'Collectables', 'Map']);
         await expect(page.getByRole('tab', { name: 'Trades' })).toHaveAttribute('aria-selected', 'true');
     });
 });

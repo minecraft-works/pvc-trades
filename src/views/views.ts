@@ -10,8 +10,8 @@
  * @module views/views
  */
 
-/** The views, in the tabs' order */
-export const VIEWS = ['trades', 'map', 'map-art', 'collectables', 'route'] as const;
+/** The views, in the tabs' order: the trades and the galleries, then the maps */
+export const VIEWS = ['trades', 'map-art', 'collectables', 'map', 'route'] as const;
 
 /** A view */
 export type ViewId = (typeof VIEWS)[number];
