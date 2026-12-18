@@ -114,28 +114,13 @@
     aspect-ratio: var(--ratio);
 }
 
-/* Sorted by Similar, each group starts a new line under a hairline that
-   fades out at both ends, with a pill in its middle: the group's main colours
-   as dots and its count ("by hand" for a group made by hand). The first
-   group's line shows only while arranging, for its buttons */
+/* Sorted by Similar, each group starts a new line under its divider (the
+   shared .view-divider: a fading hairline, sticky under the search) with a
+   pill in its middle: the group's main colours as dots and its count ("by
+   hand" for a group made by hand). The first group's line shows only while
+   arranging, for its buttons */
 .map-art-group-divider {
-    display: flex;
-    gap: var(--spacing-sm);
-    align-items: center;
-    justify-content: center;
-    margin: 14px 4px 2px;
-}
-
-.map-art-group-divider::before,
-.map-art-group-divider::after {
-    flex: 1;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-accent) 55%, transparent));
-    content: "";
-}
-
-.map-art-group-divider::after {
-    background: linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 55%, transparent), transparent);
+    margin: 14px 0 2px;
 }
 
 .map-art-group:first-child > .map-art-group-divider {
@@ -148,15 +133,7 @@
 }
 
 .map-art-group-pill {
-    display: inline-flex;
-    gap: 6px;
-    align-items: center;
-    padding: 2px 10px 2px 6px;
-    font-size: 0.75rem;
-    color: var(--color-text-muted);
-    background: color-mix(in srgb, var(--color-accent) 10%, var(--color-bg));
-    border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
-    border-radius: 999px;
+    padding-left: 6px;
 }
 
 .map-art-group-dots {

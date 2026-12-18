@@ -94,8 +94,10 @@ without each view knowing them.
   the Buying menu, "Coins & tokens" against Admin and Community Currency).
   So the Collectables list is grouped by the Buying menu's categories
   themselves (the first that has the item, in the menu's order, else
-  Other), with no row of its own above it: each group's title sticks under
-  the search while its rows scroll past. One vocabulary: the search filters
+  Other), with no row of its own above it: each group starts under the
+  same divider as Art's groups by Similar (a fading hairline with the
+  category and its count in a pill, `.view-divider`), and in both views
+  the divider sticks under the search while its group scrolls past. One vocabulary: the search filters
   by it, the list groups by it. Grouping by what the menu says also shows
   where the categories are rough (a donor voucher is a book, so it sits in
   Enchanting, as "buying Enchanting" finds it among the trades). The

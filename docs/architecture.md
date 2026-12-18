@@ -636,7 +636,7 @@ the mapping rules of `trade_conversions.json` undone so each item is the
 game's again, `collectable-sources-loader.ts`; hidden shops left out) and draws one row each in the trade
 table's style, grouped by the Buying menu's categories (`categoryOf` in
 `collectable-items.ts`: the first lens that has the item, in the menu's
-order, else Other), their titles sticking under the search
+order, else Other), each under a divider that sticks under the search (.view-divider, shared with Art's groups by Similar)
 (`collectables-page-view.ts`, names and lore through
 `minecraft-text.ts`), with one quiet "N trades →" that goes to the Trades
 view with the item's exact-name search. The search filters them as it

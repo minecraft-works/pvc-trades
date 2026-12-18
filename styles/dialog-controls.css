@@ -197,3 +197,52 @@ input.dialog-stepper-value:focus {
 .dialog-chip-count {
     font-variant-numeric: tabular-nums;
 }
+
+/* A group's divider in a gallery view (Art by Similar, Collectables by
+   category): a hairline that fades out at both ends, with a pill in its
+   middle saying what the group is. It sticks just under the search while
+   its group scrolls past, on the page's own background so the rows pass
+   under it (`--view-header-bottom` comes from app/views-setup.ts) */
+.view-divider {
+    position: sticky;
+    top: var(--view-header-bottom, 145px);
+    z-index: 1;
+    display: flex;
+    gap: var(--spacing-sm);
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 6px 4px;
+    background: var(--color-bg);
+    font: inherit;
+}
+
+.view-divider::before,
+.view-divider::after {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-accent) 55%, transparent));
+    content: "";
+}
+
+.view-divider::after {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 55%, transparent), transparent);
+}
+
+.view-divider-pill {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    padding: 2px 10px;
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--color-text-muted);
+    background: color-mix(in srgb, var(--color-accent) 10%, var(--color-bg));
+    border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
+    border-radius: 999px;
+}
+
+.view-divider-count {
+    color: var(--color-text-dimmed);
+    font-variant-numeric: tabular-nums;
+}
