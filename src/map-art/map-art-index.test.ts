@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { type MapArtIndex, MapArtIndexSchema } from '../contracts/map-art-index.js';
 import { createTrade } from '../test-fixtures.js';
 import type { Trade } from '../types.js';
-import { buildGallery, buildMapArtLookup, describeDay, describePlace, findMapArt, findPiece } from './map-art-index.js';
+import { buildGallery, buildMapArtLookup, describeDay, describePlace, describeSales, findMapArt, findPiece, salesSearch } from './map-art-index.js';
 
 const HASH = 'a'.repeat(64);
 const OTHER = 'b'.repeat(64);
@@ -185,5 +185,32 @@ describe('larger pictures', () => {
 
     test('refuses a piece whose cells don\'t fill its grid', () => {
         expect(v.safeParse(MapArtIndexSchema, { ...index, pieces: [{ ...index.pieces[0], width: 3 }] }).success).toBe(false);
+    });
+});
+
+function at(trade: Trade, shopOwner: string, shopName: string): Trade {
+    return { ...trade, shopOwner, shopName };
+}
+
+describe('salesSearch', () => {
+    test('takes the name most of its shops sell it under, in no one shop when there are several', () => {
+        const sales = [at(createTrade(1, 5, 'Sunset', 1), 'Ann', 'Gallery'), at(createTrade(1, 4, 'Dusk', 1), 'Bob', 'Maps'), at(createTrade(1, 3, 'Dusk', 1), 'Bob', 'Maps')];
+        expect(salesSearch({ sales })).toEqual({ name: 'Dusk', shop: undefined });
+    });
+
+    test('searches in its shop when all its trades are there', () => {
+        const sales = [at(createTrade(1, 5, 'Purple Bundle', 1), 'Ann', 'Gallery'), at(createTrade(2, 9, 'Purple Bundle', 1), 'ann', 'Gallery')];
+        expect(salesSearch({ sales })).toEqual({ name: 'Purple Bundle', shop: { owner: 'Ann', shop: 'Gallery' } });
+    });
+
+    test('has none for a picture nobody sells', () => {
+        expect(salesSearch({ sales: [] })).toBeUndefined();
+    });
+});
+
+describe('describeSales', () => {
+    test('counts the trades in words', () => {
+        expect(describeSales({ sales: [createTrade(1, 5, 'Sunset', 1)] })).toBe('1 trade');
+        expect(describeSales({ sales: [createTrade(1, 5, 'Sunset', 1), createTrade(1, 4, 'Sunset', 0)] })).toBe('2 trades');
     });
 });

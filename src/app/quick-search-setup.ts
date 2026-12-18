@@ -132,8 +132,17 @@ export function createQuickSearch(app: App): QuickSearch {
         chunks.prefetch(menus.refresh);
     }
 
+    const itemSearch = createItemSearch(app, applySearchState);
     return {
-        ...createItemSearch(app, applySearchState),
+        ...itemSearch,
+        showItemTrades: (side, name, shop) => {
+            if (app.views.current() !== 'trades') {
+                // The view's entry takes the item's search too: one Back returns to the gallery and the search before
+                app.views.show('trades');
+                urlSync.joinTopEntry();
+            }
+            itemSearch.searchItem(side, name, shop);
+        },
         getSuggestionNames: kind => suggestedNames(app.dataLoader.getAllTrades())[kind],
         loadBiomes: reactions.loadBiomes,
         setup: setupQuickSearch,

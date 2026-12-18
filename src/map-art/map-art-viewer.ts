@@ -21,7 +21,7 @@ import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import { describeTradeLine } from '../trade-line.js';
 import type { Trade } from '../types.js';
 import { type CardActions, pictureRatio, pictureTemplate, pictureTitle } from './map-art-cards.js';
-import { describeDay, describePlace, type GalleryPicture, type MapArtPlace } from './map-art-index.js';
+import { describeDay, describePlace, describeSales, type GalleryPicture, type MapArtPlace } from './map-art-index.js';
 
 /** What the viewer shows, and how */
 export interface ViewerRequest {
@@ -167,8 +167,11 @@ function arrangeTemplate(picture: GalleryPicture, request: ViewerRequest): Templ
  */
 function infoTemplate(picture: GalleryPicture, request: ViewerRequest): TemplateResult {
     const { actions } = request;
+    const title = pictureTitle(picture);
+    const all = html`<button type="button" class="map-art-all-trades" title="Show the trades of ${title}" aria-label="${describeSales(picture)} of ${title}"
+        @click=${() => { state?.dialog.close(); actions.showTrades(picture); }}>${describeSales(picture)} \u2192</button>`;
     const sales = picture.sales.length > 0
-        ? html`<section class="map-art-card-section"><h3 class="map-art-card-heading">For sale</h3><ul class="map-art-rows">${picture.sales.map(trade => saleTemplate(trade, actions))}</ul></section>`
+        ? html`<section class="map-art-card-section"><h3 class="map-art-card-heading map-art-sales-heading"><span>For sale</span>${all}</h3><ul class="map-art-rows">${picture.sales.map(trade => saleTemplate(trade, actions))}</ul></section>`
         : nothing;
     return html`<aside class="map-art-viewer-info" tabindex="-1" autofocus>
         <h2 id="map-art-dialog-title" class="map-art-viewer-title">${pictureTitle(picture)}</h2>

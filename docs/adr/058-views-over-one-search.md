@@ -102,8 +102,24 @@ without each view knowing them.
   where the categories are rough (a donor voucher is a book, so it sits in
   Enchanting, as "buying Enchanting" finds it among the trades). The
   category "Collectibles & Rarities" became "Collectables & Rarities", the
-  tab's spelling. Its "N trades →" goes to the Trades
-  view with that item's search.
+  tab's spelling.
+
+  **An item's trades**: both galleries go to the Trades view for them, the
+  same way. A collectable's row has a quiet "N trades →"; a photo for sale
+  has a faint tag, and the viewer's For sale heading
+  the same "N trades →" (a picture's search is the name its shops sell it
+  under most, in its shop when all its trades are there, `salesSearch`: a
+  plain "Purple bundle" would otherwise find every purple bundle). The Trades view is where a trade is
+  judged: the Deal %, its shop on the map, the watchlist, the cart. Art's
+  photo used to have a cart button that added the first trade in stock: one
+  tap, but the player didn't see which shop or price it chose. The
+  viewer's For sale rows still add a trade they show, shop and price
+  beside it. Going there replaces the search with the item's exact name
+  (`QuickSearch.showItemTrades`), but the tab change and the new search are
+  **one history entry** (`urlSync.joinTopEntry`): one Back returns to the
+  gallery with the search before, Forward to the item's trades. (At first a
+  tab entry and a search entry: Back gave the search before, still on
+  Trades, and only a second Back the gallery.)
 
 ### 3. Tab counts
 

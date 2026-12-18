@@ -53,8 +53,14 @@ Feature: Map art pictures
     And "Chess" is seen at "812, 70, −1204" and "13, 79, −96 in the Nether"
     And "Sunset" is for sale at "Gallery"
     And the page draws its pictures
-    When I add "Sunset" to the cart from the Map Art page
-    Then "Sunset" is in the cart
+    When I show the trades of "Sunset" from its photo
+    Then the trades show again
+    And the want field should contain '"sunset"'
+    And the shop filter should show "Gallery"
+    When I go back in the browser
+    Then the page lists "Chess" then "Sunset"
+    And the want field should contain ""
+    And the shop filter should be hidden
     When I show only the map art for sale
     Then the page lists only "Sunset"
     When I show every map art picture

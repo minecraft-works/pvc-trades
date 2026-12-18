@@ -59,6 +59,12 @@ When('I show the shop that sells it on the map', async ({ page }) => {
     await page.locator(`${VIEWER} .map-art-shop`).click();
 });
 
+When('I press Enter on the viewer\'s {string}', async ({ page }, label: string) => {
+    const link = page.locator(VIEWER).getByRole('button', { name: new RegExp(`^${label.replace(' →', '')}`, 'u') });
+    await link.focus();
+    await page.keyboard.press('Enter');
+});
+
 When('I add it to the cart from the viewer', async ({ page }) => {
     await page.locator(VIEWER).getByRole('button', { name: /^Add .+ to the cart$/u }).click();
 });

@@ -375,7 +375,9 @@ in is kept (2026-12):
   underneath (inert). Like a photo gallery it is about the pictures (2026-12):
   every picture or piece is a photo in justified rows, as wide as its shape
   (a wall stays wide), nothing cropped and no text; a picture a shop has in
-  stock gets a faint cart button that adds the first such trade. All / For
+  stock gets a faint cart button that adds the first such trade (since
+  ADR-058 §2 a faint tag, to its trades in the Trades
+  view: which trade the cart got was not shown). All / For
   sale filter it, Sort orders it (Newest found, Name, Last seen, First seen,
   Size in maps, Similar by colour (section 14); the index's `first`, a larger picture's earliest map; kept
   for next time, `map-art-sort.ts`), and S / M / L set the rows' height only (kept for next

@@ -270,8 +270,8 @@
     image-rendering: pixelated;
 }
 
-/* For sale: a faint cart in the corner, clear on hover; a tick once in the cart */
-.map-art-photo-buy {
+/* For sale: a faint tag in the corner, clear on hover: to its trades */
+.map-art-photo-trades {
     position: absolute;
     right: 6px;
     bottom: 6px;
@@ -289,26 +289,29 @@
     transition: opacity 120ms ease, background-color 120ms ease;
 }
 
-.map-art-photo:hover .map-art-photo-buy,
-.map-art-photo-buy:focus-visible {
+.map-art-photo:hover .map-art-photo-trades,
+.map-art-photo-trades:focus-visible {
     opacity: 1;
 }
 
-.map-art-photo-buy:hover,
-.map-art-photo-buy.is-in-cart {
+.map-art-photo-trades:hover {
     color: var(--color-bg);
     background: var(--color-accent);
     opacity: 1;
 }
 
-.map-art-photo-buy.is-in-cart {
-    cursor: default;
-}
-
 @media (pointer: coarse) {
-    .map-art-photo-buy {
+    .map-art-photo-trades {
         opacity: 0.8;
     }
+}
+
+/* The viewer's For sale heading, with its "N trades →" at the end */
+.map-art-sales-heading {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
 }
 
 .map-art-card-meta,
@@ -332,6 +335,37 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.06em;
+}
+
+/* The heading's quiet "N trades →", as Collectables' rows have it; not in capitals */
+.map-art-all-trades {
+    padding: 4px 8px;
+    margin-inline-end: -8px;
+    background: none;
+    border: none;
+    border-radius: 4px;
+    color: var(--color-text-dimmed);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.map-art-all-trades:hover,
+.map-art-all-trades:focus-visible {
+    color: var(--color-text);
+    background: color-mix(in srgb, var(--color-text) 10%, transparent);
+}
+
+@media (pointer: coarse) {
+    .map-art-all-trades {
+        min-height: 44px;
+        padding-inline: 12px;
+        margin-inline-end: -12px;
+    }
 }
 
 .map-art-rows {
@@ -600,7 +634,7 @@
     cursor: pointer;
 }
 
-[data-arranging="true"] .map-art-photo-buy {
+[data-arranging="true"] .map-art-photo-trades {
     display: none;
 }
 

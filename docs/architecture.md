@@ -582,12 +582,13 @@ and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
   shops shows the pictures they sell, Also unsold also every other picture
   the search's Buying side names (its text, and only the Map Art category).
   The pictures as photos in justified rows, newest first, no text,
-  a faint cart on those in stock; a click opens one full screen (the
+  a faint tag on those for sale (to their trades in the Trades view,
+  as Collectables' `N trades →`); a click opens one full screen (the
   viewer, `#map-art-dialog`, ‹ › to the next) with its name, **Seen at** the item frames it
   hangs in (the newest 3, the rest behind Show more; each shows on the shop
   map, titled with its name: `openShop`'s
   optional title) and **For sale** every trade that sells it, with its shop
-  and + Cart; hidden shops are left out. The bar's Sort (newest found, name,
+  and + Cart, under a heading with the same `N trades →`; hidden shops are left out. The bar's Sort (newest found, name,
   last seen, first seen, size, similar: by colour, the signatures loaded
   when chosen, `map-art-similarity.ts`, `map-art-seriation.ts`; each group of
   like photos starts a new line under a line with its count and colours,
@@ -639,7 +640,7 @@ table's style, grouped by the Buying menu's categories (`categoryOf` in
 order, else Other), each under a divider that sticks under the search (.view-divider, shared with Art's groups by Similar)
 (`collectables-page-view.ts`, names and lore through
 `minecraft-text.ts`), with one quiet "N trades →" that goes to the Trades
-view with the item's exact-name search. The search filters them as it
+view with the item's exact-name search (`QuickSearch.showItemTrades`: the tab the search are one history entry, so one Back returns to the view and the before, ADR-058 §2). The search filters them as it
 filters Map Art's pictures (In shops / Also unsold).
 
 The game mod adds the server's items it sees (ADR-057 section 6): its

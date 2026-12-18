@@ -174,8 +174,7 @@ function cardActions(app: App): CardActions {
     return {
         showTrades: (collectable) => {
             const side = collectable.sold.length > 0 ? 'buy' : 'pay';
-            app.views.show('trades');
-            app.quickSearch.searchItem(side, withoutFormatCodes(collectable.item.name).trim() || collectable.name);
+            app.quickSearch.showItemTrades(side, withoutFormatCodes(collectable.item.name).trim() || collectable.name);
         },
         showPlace: (place, title) => { app.shopMapDialog.openShop(place.x, place.y, place.z, place.world, title); },
     };

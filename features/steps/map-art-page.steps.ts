@@ -102,17 +102,10 @@ Then('the page draws its pictures', async ({ page }) => {
     await expect.poll(alphas).toEqual([255, 255]);
 });
 
-When('I add {string} to the cart from the Map Art page', async ({ page }, name: string) => {
+When('I show the trades of {string} from its photo', async ({ page }, name: string) => {
     await closeViewer(page);
-    // The photo's faint cart button: the first shop that has it in stock
-    await photo(page, name).getByRole('button', { name: /^Add to the cart: 2× Diamond → 1× Filled map “Sunset” at Gallery$/u }).click();
-});
-
-Then('{string} is in the cart', async ({ page }, name: string) => {
-    await expect(photo(page, name).locator('.map-art-photo-buy')).toHaveAccessibleName('In the cart');
-    const viewer = await details(page, name);
-    await expect(viewer.locator('.map-art-add')).toHaveText('\u2713 In cart');
-    await expect.poll(() => page.evaluate(() => globalThis.__cartStore.items.length)).toBe(1);
+    // The photo's faint tag: its trades in the Trades view
+    await photo(page, name).getByRole('button', { name: `1 trade of ${name}` }).click();
 });
 
 Then('the trades show again', async ({ page }) => {
