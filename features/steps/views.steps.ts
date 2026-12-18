@@ -1,6 +1,6 @@
 /**
- * Step definitions for the view tabs under the search (ADR-058): Trades, Map,
- * Map Art and Collectables show the same search each their own way
+ * Step definitions for the view tabs under the search (ADR-058): Trades, Map
+ * Art, Collectables and Map show the same search each their own way
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 

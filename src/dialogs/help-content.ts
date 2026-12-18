@@ -247,7 +247,7 @@ const ANYWHERE_KEYS: HelpGroup = {
 const TAB_KEYS: HelpGroup = {
     title: 'On the view tabs',
     items: [
-        { sample: anyOf(['\u2190'], ['\u2192']), name: 'Left, Right', caption: 'Previous, next view', more: 'Trades, Map, Map Art, Collectables (and Route while navigating), round; Tab onto the chosen tab first' },
+        { sample: anyOf(['\u2190'], ['\u2192']), name: 'Left, Right', caption: 'Previous, next view', more: 'Trades, Map Art, Collectables, Map (and Route while navigating), round; Tab onto the chosen tab first' },
         { sample: anyOf(['Home'], ['End']), caption: 'First, last view' },
     ],
 };

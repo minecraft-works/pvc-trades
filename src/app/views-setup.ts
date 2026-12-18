@@ -1,6 +1,7 @@
 /**
- * The view tabs under the search fields (ADR-058): Trades, Map, Map Art and
- * Collectables show the same search's results each its own way, in place of
+ * The view tabs under the search fields (ADR-058): Trades, Map Art,
+ * Collectables and Map show the same search's results each its own way (and
+ * Route the live route while navigating), in place of
  * the trade table; the search, its pills and the header's tools stay. The
  * address names the view (`#map-art`, none for the trades): a tab click (or
  * a row's click, to the Map view on its shop) is a history entry, so Back
