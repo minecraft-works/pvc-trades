@@ -179,10 +179,57 @@ export function fitResults(map: L.Map, view: ResultsMapView, worldId: string, ce
  * @param center - Centre tile
  */
 export function focusResultShop(map: L.Map, view: ResultsMapView, shop: ResultShop, center: CenterTile): void {
-    const size = map.getSize();
-    const zoom = calculateFitZoom(Math.min(size.x, size.y), TILE_CONFIG.tileSize * FOCUS_VISIBLE_TILES);
-    map.setView(toLeafletCoordsRelative(shop.x, shop.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize), zoom);
+    map.setView(toLeafletCoordsRelative(shop.x, shop.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize), focusZoom(map));
     addNearbyCircle(map, view, getWorldId(shop.world), center);
+}
+
+/**
+ * The zoom that shows a shop's neighbourhood: about three tiles across
+ * @param map - The map, sized
+ * @returns The zoom
+ */
+function focusZoom(map: L.Map): number {
+    const size = map.getSize();
+    return calculateFitZoom(Math.min(size.x, size.y), TILE_CONFIG.tileSize * FOCUS_VISIBLE_TILES);
+}
+
+/** Where a map looked, in blocks, so it can look there again (another session, another centre tile) */
+export interface MapLook {
+    readonly worldId: string;
+    readonly x: number;
+    readonly z: number;
+    readonly zoom: number;
+}
+
+/**
+ * Where a map looks now
+ * @param map - The map
+ * @param worldId - The world it shows
+ * @param center - Its centre tile
+ * @returns Its middle in blocks and its zoom
+ */
+export function readMapLook(map: L.Map, worldId: string, center: CenterTile): MapLook {
+    const middle = map.getCenter();
+    return { worldId, x: middle.lng + center.tileX * TILE_CONFIG.tileSize, z: -middle.lat + center.tileZ * TILE_CONFIG.tileSize, zoom: map.getZoom() };
+}
+
+/**
+ * Look where the map looked before (the Map view shown again); a shop to
+ * select that is out of sight comes into the middle, zoomed in at least
+ * as far as on its own
+ * @param map - Results map, sized
+ * @param view - Results map view
+ * @param look - Where it looked, in the world shown
+ * @param center - Centre tile
+ * @param selected - The shop selected, if any
+ */
+export function restoreMapLook(map: L.Map, view: ResultsMapView, look: MapLook, center: CenterTile, selected?: ResultShop): void {
+    const toLatLng = (x: number, z: number): L.LatLngLiteral => toLeafletCoordsRelative(x, z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
+    map.setView(toLatLng(look.x, look.z), look.zoom, { animate: false });
+    if (selected && !map.getBounds().contains(toLatLng(selected.x, selected.z))) {
+        map.setView(toLatLng(selected.x, selected.z), Math.max(look.zoom, focusZoom(map)), { animate: false });
+    }
+    addNearbyCircle(map, view, look.worldId, center);
 }
 
 /**

@@ -66,3 +66,7 @@ Then('the map dialog should be closed', async ({ page }) => {
     const dialog = page.locator(SELECTOR_MAP_DIALOG);
     await expect(dialog).not.toBeVisible();
 });
+
+When('I close the map with its ✕', async ({ page }) => {
+    await page.locator('#close-map').click();
+});

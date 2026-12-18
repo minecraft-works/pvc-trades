@@ -117,18 +117,13 @@
 /* Sorted by Similar, each group starts a new line under its divider (the
    shared .view-divider: a fading hairline, sticky under the search) with a
    pill in its middle: the group's main colours as dots and its count ("by
-   hand" for a group made by hand). The first group's line shows only while
-   arranging, for its buttons */
+   hand" for a group made by hand). The first group's line sits in the bar on
+   a wide screen (dialog-controls.css), else right under it */
 .map-art-group-divider {
     margin: 14px 0 2px;
 }
 
 .map-art-group:first-child > .map-art-group-divider {
-    display: none;
-}
-
-[data-arranging="true"] .map-art-group:first-child > .map-art-group-divider {
-    display: flex;
     margin-top: 4px;
 }
 

@@ -45,6 +45,11 @@ page under the sticky search. The Map view's map is a rectangle as wide as
 the trade table and down to the window's foot, like the other views (its
 players off the map sit just inside its edge, towards them); it was round
 at first, which left the corners empty and the map smaller than the panel.
+Nothing that scrolls shows above the search or in its rounded corners: the
+page's background covers the window from its top to the card's foot (the
+card's `::before`, the card itself its `::after`). A tab's count has room for
+four digits whether it shows or not, so the tabs never move as counts come
+and go.
 
 ### 2. What each view shows of the search
 
@@ -174,6 +179,24 @@ filter and order) and only then draws again, from its top. Before, Back to
 a gallery showed "Loading…", drew every row and item picture again and
 started at the top, so the item the player came from was gone.
 
+The Map view keeps **where its map looked** (its centre in blocks, its
+zoom and world: `MapLook`, `readLook` when its map closes) and looks there
+again when shown with the same search (another search fits the map to its
+shops); a row's shop out of sight comes into the middle, zoomed in at least
+as far as on its own. **A shop picked on it** (a dot clicked) is a history
+entry (`Views.pick`, the entry's `steps` counting the view's entries, so the
+✕ goes back past all of them, `history.go`); Back and Forward select the
+entry's shop or none without moving the map (`ViewHandler.select`).
+Zooming and moving are no entries. A grouped dot zooms in at most to 16
+pixels a block (closer shops are listed): it used to zoom to the map's
+deepest, 64 pixels a block, a few blocks across.
+
+**A map opened as a modal** (a route stop from the cart, a flip's or a
+plan's shop, where a picture or a collectable hangs) is a history entry too
+(`app/modal-map-history.ts`, `mapEntryState`): Back, its ✕, Escape and its
+backdrop close it (going Back), and what was under it is there again, the
+cart opened again; Forward opens it again. Any other modal has no entry:
+with one open, Back and Forward go through the page beneath it.
 A view whose code isn't
 in yet shows once its tab is enabled; one whose code fails to load is told
 (`toastLoadFailure`) and the trades show again in the same history entry

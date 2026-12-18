@@ -102,3 +102,22 @@ Feature: Views over one search
     Then the tabs fit the width, each at least 44 pixels tall
     When I tap the "Collectables" tab
     Then the collectables are "Revenge", "Playtime Certificate" and "Nerchius Poop"
+
+  @views @map
+  Scenario: The Map view keeps its zoom when shown again, and a shop picked on it is a step Back undoes
+    Given the app is open
+    When I search the Buying field for "diamond"
+    And I choose the "Map" tab
+    And I zoom the Map view in and move it
+    And I choose the "Trades" tab
+    And I choose the "Map" tab
+    Then the Map view looks where I left it
+    When I pick a shop on the Map view
+    Then a shop is selected on the Map view
+    When I go back in the browser
+    Then the results map has no shop selected
+    And the Map view is zoomed in as I left it
+    When I go forward in the browser
+    Then a shop is selected on the Map view
+    When I close the Map view with its ✕
+    Then the trades show in the table

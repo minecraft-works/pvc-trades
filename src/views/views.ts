@@ -47,10 +47,16 @@ export function viewHash(view: ViewId): string {
     return view === 'trades' ? '' : `#${view}`;
 }
 
-/** The history entry of a view chosen in the page: the view the entry before shows, and the shop the Map view opened on */
+/**
+ * The history entry of a view chosen in the page: the view the entry before
+ * shows, the shop the Map view shows selected, and how many entries this
+ * visit of the view has made (a shop picked on the map is one more), so its ✕
+ * goes back past all of them
+ */
 export interface ViewEntryState {
     readonly viewBack: ViewId;
     readonly shop?: ShopPlace | undefined;
+    readonly steps?: number | undefined;
 }
 
 /**
@@ -58,10 +64,19 @@ export interface ViewEntryState {
  * @param value - The value
  * @returns True for numbers x, y, z and a world name
  */
-function isShopPlace(value: unknown): value is ShopPlace {
+export function isShopPlace(value: unknown): value is ShopPlace {
     if (typeof value !== 'object' || value === null) { return false; }
     const place: Partial<Record<keyof ShopPlace, unknown>> = value;
     return typeof place.x === 'number' && typeof place.y === 'number' && typeof place.z === 'number' && typeof place.world === 'string';
+}
+
+/**
+ * How many entries a view's visit made, as an entry says
+ * @param value - The entry's `steps`: a whole number from one
+ * @returns It, or undefined
+ */
+function readSteps(value: unknown): number | undefined {
+    return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
 /**
@@ -75,9 +90,10 @@ export function readViewEntry(state: unknown): ViewEntryState | undefined {
     if (typeof state !== 'object' || state === null || !('viewBack' in state)) { return undefined; }
     const viewBack = VIEWS.find(view => view === state.viewBack);
     if (!viewBack) { return undefined; }
+    const steps = 'steps' in state ? readSteps(state.steps) : undefined;
     const shop = 'shop' in state ? state.shop : undefined;
-    if (shop === undefined) { return { viewBack }; }
-    return isShopPlace(shop) ? { viewBack, shop } : undefined;
+    if (shop !== undefined && !isShopPlace(shop)) { return undefined; }
+    return { viewBack, ...(shop !== undefined && { shop }), ...(steps !== undefined && { steps }) };
 }
 
 /** How far a key moves along the tabs */
@@ -144,7 +160,7 @@ export function shopSetKey(trades: readonly ShopPlace[]): string {
 }
 
 /** Where a trade's shop is */
-interface ShopPlace {
+export interface ShopPlace {
     readonly x: number;
     readonly y: number;
     readonly z: number;

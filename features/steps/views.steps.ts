@@ -287,3 +287,55 @@ Then('the {word} view is as I left it: the same place, nothing drawn again, the 
     expect(await page.evaluate(() => (globalThis as unknown as { __viewChanges: string[] }).__viewChanges)).toEqual([]);
     expect(await page.evaluate(() => globalThis.scrollY)).toBe(await page.evaluate(() => (globalThis as unknown as { __leftAt: number }).__leftAt));
 });
+
+/** The map dialog shown in the page: the Map view */
+const MAP_IN_PAGE = '#map-dialog[open]:not(:modal)';
+
+/** The Map view's map as the tests see it */
+interface TestMap { getZoom: () => number; setView: (center: { lat: number; lng: number }, zoom: number, options: { animate: boolean }) => void; getCenter: () => { lat: number; lng: number } }
+
+When('I zoom the Map view in and move it', async ({ page }) => {
+    await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __leafletMap?: TestMap }).__leafletMap !== undefined)).toBe(true);
+    await page.evaluate(() => {
+        const map = (globalThis as unknown as { __leafletMap: TestMap }).__leafletMap;
+        const centre = map.getCenter();
+        map.setView({ lat: centre.lat + 40, lng: centre.lng - 60 }, map.getZoom() + 1.5, { animate: false });
+        Object.assign(globalThis, { __lookLeft: { zoom: map.getZoom(), ...map.getCenter() } });
+    });
+});
+
+/**
+ * How far the Map view's map is from where it was left
+ * @param page - Page
+ * @returns The zoom's and the centre's differences, undefined until a map shows
+ */
+async function offLook(page: Page): Promise<{ zoom: number; centre: number } | undefined> {
+    return page.evaluate(() => {
+        const { __leafletMap: map, __lookLeft: left } = globalThis as unknown as { __leafletMap?: TestMap; __lookLeft: { zoom: number; lat: number; lng: number } };
+        if (!map) { return; }
+        const centre = map.getCenter();
+        return { zoom: Math.abs(map.getZoom() - left.zoom), centre: Math.hypot(centre.lat - left.lat, centre.lng - left.lng) };
+    });
+}
+
+Then('the Map view looks where I left it', async ({ page }) => {
+    await expect(page.locator(MAP_IN_PAGE)).toBeVisible();
+    await expect.poll(async () => { const off = await offLook(page); return off !== undefined && off.zoom < 0.01 && off.centre < 1; }).toBe(true);
+});
+
+Then('the Map view is zoomed in as I left it', async ({ page }) => {
+    await expect(page.locator(MAP_IN_PAGE)).toBeVisible();
+    await expect.poll(async () => {
+        const off = await offLook(page);
+        return off?.zoom;
+    }).toBeLessThan(0.01);
+});
+
+When('I pick a shop on the Map view', async ({ page }) => {
+    await page.locator('#map-container .shop-dot-marker:not(.shop-dot-marker--group)').first().click();
+});
+
+Then('a shop is selected on the Map view', async ({ page }) => {
+    await expect(page.locator('#map-container .leaflet-pin-marker')).toHaveCSS('opacity', '1');
+    await expect(page.locator('#map-shop-info')).toBeVisible();
+});

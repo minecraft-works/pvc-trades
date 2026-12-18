@@ -9,12 +9,31 @@
     column-gap: 4px;
     max-width: 1200px;
     margin: 0 auto var(--spacing-lg);
-    background: var(--color-bg-secondary);
     border-radius: var(--border-radius-lg);
     padding: var(--spacing-sm);
     position: sticky;
     top: var(--spacing-lg); /* the body padding: the bar sticks where it starts, so it doesn't shift on scroll */
     z-index: 100;
+}
+
+/* What scrolls under the search doesn't show above it or in its rounded corners: the page's
+   background from the window's top to the card's foot (::before), the card itself over it (::after) */
+.search-container::before,
+.search-container::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+}
+
+.search-container::before {
+    inset: calc(-1 * var(--spacing-lg)) 0 0;
+    background: var(--color-bg);
+}
+
+.search-container::after {
+    inset: 0;
+    border-radius: inherit;
+    background: var(--color-bg-secondary);
     box-shadow: 0 4px 20px rgb(0 0 0 / 50%);
 }
 
@@ -313,14 +332,16 @@
     outline-offset: -2px;
 }
 
+/* Room for four digits, counted or not: the tabs stay where they are whatever the counts say */
 .view-tab-count {
+    min-width: 4ch;
     color: var(--color-text-dimmed);
     font-size: 0.7rem;
     font-variant-numeric: tabular-nums;
 }
 
 .view-tab-count:empty {
-    display: none;
+    visibility: hidden;
 }
 
 @media (pointer: coarse) {
