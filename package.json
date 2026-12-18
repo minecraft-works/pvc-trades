@@ -77,7 +77,7 @@
     {
       "name": "lazy: map art client (map-art-client)",
       "path": "dist/assets/map-art-client-????????.js",
-      "limit": "3.4 kB"
+      "limit": "3.2 kB"
     },
     {
       "name": "worker: shop data (shop-data.worker)",

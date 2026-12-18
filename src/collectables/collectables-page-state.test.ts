@@ -11,7 +11,7 @@ const trade = { resultItem: { name: '', type: 'PAPER', amount: 1 } } as Trade;
 function collectable(name: string, category: Collectable['category'], sold: number, wanted: number, searchText = name.toLowerCase()): Collectable {
     return {
         name, category, searchText, key: name, item: { name, type: 'PAPER', amount: 1 }, reasons: ['lore'], overMax: [], variants: 1, seenInGame: false, places: [],
-        sold: Array.from({ length: sold }, () => trade), wanted: Array.from({ length: wanted }, () => trade),
+        sold: Array.from({ length: sold }, () => trade), wanted: Array.from({ length: wanted }, () => trade), tradeSearch: undefined,
     };
 }
 

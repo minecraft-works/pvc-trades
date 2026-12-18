@@ -7,7 +7,8 @@ import { describe, expect, test } from 'vitest';
 import { processTrade } from '../library.js';
 import { createTrade, plainItem } from '../test-fixtures.js';
 import type { Shop, Trade } from '../types.js';
-import { createTradeFilter, filterTrade } from './trade-filter.js';
+import { toExactQuery } from './query.js';
+import { createTradeFilter, exactResultName, filterTrade } from './trade-filter.js';
 
 const EMERALD = 'EMERALD';
 const EMERALD_LOWER = 'emerald';
@@ -54,6 +55,22 @@ describe('filterTrade exact queries', () => {
         const pickaxe = createTrade(1, 9, 'Diamond pickaxe', 5);
         expect(filterTrade(emeraldCost, '"diamond"', '')).toBeDefined();
         expect(filterTrade(pickaxe, '"diamond"', '')).toBeUndefined();
+    });
+});
+
+describe('exactResultName', () => {
+    const shop: Shop = { location: '0, 0, 0', world: MINECRAFT_OVERWORLD, recipes: [] };
+    const diamonds = { type: 'DIAMOND', name: '', amount: 2 };
+
+    test.each([
+        ['a named bundle', { type: 'BUNDLE', name: 'Deck of Cards', amount: 1 }, 'Deck of Cards'],
+        ['a renamed item', { type: 'DIRT', name: 'Diamond', amount: 1 }, 'Diamond'],
+        ['a plain item', { type: 'COOKED_BEEF', name: '', amount: 1 }, COOKED_BEEF_TITLE],
+        ['a name in double quotes, which a query can\u2019t hold', { type: 'BUNDLE', name: '"Bro I am 6\'3"', amount: 1 }, '"Bro I am 6\'3"'],
+    ])('%s is found by its exact name', (_kind, resultItem, name) => {
+        const trade = processTrade({ resultItem, item1: diamonds, stock: 1 }, shop, []);
+        expect(exactResultName(trade)).toBe(name);
+        expect(filterTrade(trade, toExactQuery(exactResultName(trade)), '')).toBeDefined();
     });
 });
 

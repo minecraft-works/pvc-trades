@@ -501,6 +501,7 @@ export default tseslint.config(
             'src/bulk/cheaper-cart.ts',
             'src/map-art/map-art-grouping.ts',
             'src/map-art/map-art-index.ts',
+            'src/map-art/map-art-sales.ts',
             'src/map-art/map-art-seriation.ts',
             'src/map-art/map-art-signature.ts',
             'src/map-art/map-art-similarity.ts',
