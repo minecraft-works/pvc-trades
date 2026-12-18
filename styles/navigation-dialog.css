@@ -441,9 +441,10 @@
     transform: translateX(-50%);
 }
 
-/* Edge markers: the name points from the rim toward the map centre.
-   Anchored at the marker centre and rotated around it; labels that would
-   read upside down are turned half around and end at the marker instead. */
+/* Edge markers: the name runs from the map's edge into it, horizontal from
+   the sides and vertical from the top and bottom (player-labels.ts
+   getEdgeLabelRotation). Anchored at the marker centre and rotated around
+   it; from the right and bottom edges it ends at the marker instead. */
 .player-name.label-radial {
     top: 50%;
     left: 50%;
