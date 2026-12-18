@@ -149,24 +149,34 @@ export function resolvePlayerLabelPositions(
     return placed;
 }
 
+/** An edge marker's name: horizontal from the left and right edges, vertical from the top and bottom */
+const EDGE_LABELS = {
+    left: { degrees: 0, flipped: false },
+    right: { degrees: 0, flipped: true },
+    top: { degrees: 90, flipped: false },
+    bottom: { degrees: 90, flipped: true },
+} as const;
+
 /**
- * Rotation for an edge marker's name so it points from the rim toward the map
- * centre. Labels that would read upside down are turned half around and end
- * at the marker instead of starting there.
+ * Rotation for an edge marker's name so it runs into the map along the edge's
+ * inward direction: horizontal on the left and right edges, vertical (read
+ * top to bottom) on the top and bottom. A name that would start outside the
+ * map (the right and bottom edges) ends at the marker instead.
  *
  * @param angle - Marker angle in radians (0 = right, π/2 = top, as atan2 of map coords)
+ * @param half - Half the width and height of the rectangle the markers stand on
  * @returns CSS rotation in degrees and whether the label ends at the marker
  *
  * @example
- * getRadialLabelRotation(Math.PI)  // left edge: { degrees: 0, flipped: false } (text runs right)
- * getRadialLabelRotation(0)        // right edge: { degrees: 0, flipped: true } (text ends at the dot)
+ * getEdgeLabelRotation(Math.PI, { x: 200, y: 100 })   // left edge: { degrees: 0, flipped: false } (text runs right)
+ * getEdgeLabelRotation(Math.PI / 4, { x: 200, y: 100 }) // top edge: { degrees: 90, flipped: false } (text runs down)
  */
-export function getRadialLabelRotation(angle: number): { readonly degrees: number; readonly flipped: boolean } {
-    // Inward direction on screen (y grows downward): 180° − angle. Exactly
-    // vertical names (top and bottom edge) both read top to bottom.
-    const inward = (((180 - angle * 180 / Math.PI) % 360) + 360) % 360;
-    const flipped = inward > 90 && inward <= 270;
-    return { degrees: Math.round(flipped ? inward - 180 : inward), flipped };
+export function getEdgeLabelRotation(angle: number, half: HalfSize): { readonly degrees: number; readonly flipped: boolean } {
+    const point = rimPoint(angle, half);
+    // The edge it meets: the side whose half it reaches first
+    const onSide = Math.abs(point.x) * half.y >= Math.abs(point.y) * half.x;
+    if (onSide) { return point.x < 0 ? EDGE_LABELS.left : EDGE_LABELS.right; }
+    return point.y < 0 ? EDGE_LABELS.top : EDGE_LABELS.bottom;
 }
 
 interface AngleEntry {

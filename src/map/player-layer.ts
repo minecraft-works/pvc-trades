@@ -15,7 +15,7 @@ import { html } from 'lit-html';
 import { renderToElement } from '../rendering/render.js';
 import { leaflet } from './leaflet.js';
 import { getEdgeMarkerSize } from './map-math.js';
-import { getRadialLabelRotation, type HalfSize, pickNamedRimMarkers, resolvePlayerLabelPositions, rimPoint, type RimSplit, splitAtRim, spreadRimAngles } from './player-labels.js';
+import { getEdgeLabelRotation, type HalfSize, pickNamedRimMarkers, resolvePlayerLabelPositions, rimPoint, type RimSplit, splitAtRim, spreadRimAngles } from './player-labels.js';
 import type { Player } from './player-schema.js';
 
 /** Height of a player name label */
@@ -101,7 +101,7 @@ function updateEdgeMarker(edgeMarker: HTMLElement, parameters: EdgeMarkerParamet
 
     const nameLabel = edgeMarker.querySelector<HTMLElement>('.player-name');
     if (!nameLabel) { return; }
-    const { degrees, flipped } = getRadialLabelRotation(angle);
+    const { degrees, flipped } = getEdgeLabelRotation(angle, edge);
     nameLabel.style.setProperty('--label-angle', `${degrees}deg`);
     nameLabel.classList.toggle('label-radial-end', flipped);
 }

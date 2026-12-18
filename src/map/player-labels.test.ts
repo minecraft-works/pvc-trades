@@ -3,8 +3,8 @@ import { describe, expect,test } from 'vitest';
 import type { LabelRect } from './player-labels.js';
 import {
     estimateLabelWidth,
+    getEdgeLabelRotation,
     getLabelRect,
-    getRadialLabelRotation,
     pickNamedRimMarkers,
     positionToCssClass,
     rectsOverlap,
@@ -19,16 +19,25 @@ import {
 // Edge marker labels
 // ============================================================================
 
-describe('getRadialLabelRotation', () => {
-    test('names point toward the centre and never read upside down', () => {
+describe('getEdgeLabelRotation', () => {
+    const wide = { x: 200, y: 100 };
+
+    test('names run into the map: horizontal from the sides, vertical from the top and bottom', () => {
         // Left edge: text runs right, from the marker inward
-        expect(getRadialLabelRotation(Math.PI)).toEqual({ degrees: 0, flipped: false });
+        expect(getEdgeLabelRotation(Math.PI, wide)).toEqual({ degrees: 0, flipped: false });
+        // Right edge: ends at the marker, so it doesn't start outside the map
+        expect(getEdgeLabelRotation(0, wide)).toEqual({ degrees: 0, flipped: true });
         // Top edge: text runs down from the marker
-        expect(getRadialLabelRotation(Math.PI / 2)).toEqual({ degrees: 90, flipped: false });
-        // Right edge: would run leftward upside down, so it is turned and ends at the marker
-        expect(getRadialLabelRotation(0)).toEqual({ degrees: 0, flipped: true });
-        // Bottom edge: same turn, reading down toward the marker
-        expect(getRadialLabelRotation(-Math.PI / 2)).toEqual({ degrees: 90, flipped: true });
+        expect(getEdgeLabelRotation(Math.PI / 2, wide)).toEqual({ degrees: 90, flipped: false });
+        // Bottom edge: reads down toward the marker
+        expect(getEdgeLabelRotation(-Math.PI / 2, wide)).toEqual({ degrees: 90, flipped: true });
+    });
+
+    test('never at a slant: a diagonal direction takes the edge it meets', () => {
+        // 45° on a wide map meets the top edge; on a tall one the right side
+        expect(getEdgeLabelRotation(Math.PI / 4, wide)).toEqual({ degrees: 90, flipped: false });
+        expect(getEdgeLabelRotation(Math.PI / 4, { x: 100, y: 200 })).toEqual({ degrees: 0, flipped: true });
+        expect(getEdgeLabelRotation(-3 * Math.PI / 4, { x: 100, y: 200 })).toEqual({ degrees: 0, flipped: false });
     });
 });
 
