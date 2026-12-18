@@ -23,7 +23,7 @@ comes from Cloudflare Workers (`workers/`) and the map server:
 | Map tiles | Loaded by the browser straight from the map server as `<img>` | `squaremap.baseUrl` |
 
 Static data sits next to the config in `public/` (`core_currencies.json`, `block_conversions.json`,
-`trade_conversions.json`, and `item-textures.json`: where the Collectables page finds each item
+`trade_conversions.json`, and `item-textures.json`: where the Collectables view finds each item
 texture in Mojang's client jar, ADR-057); `analysis.*` tunes the valuation. Each file is validated with its schema
 (`app-config.ts`, `valuation/block-conversions.ts`, `data-loader/mapping-rules.ts`,
 `collectables/texture-index.ts`). On `localhost`
@@ -97,7 +97,8 @@ Workflow: `.github/skills/new-feature/SKILL.md`.
 ```
 src/
 ├── main.ts              Composition root: creates the handlers in order, calls the app/ setup
-├── app/                 Feature wiring sharing one App object (app.ts): *-setup.ts, lazy loaders, load-once.ts; the parts of createQuickSearch (search-field-menus, scope-reactions, scope-pill-row, item-search, search-suggestions, field-menu-host)
+├── views/               Pure: the views over one search (ADR-058): view ids and their address, the tabs' keys, the Map tab's count, the galleries' All seen / In shops check and the segmented control's options (views.ts); wired by app/views-setup.ts (the tabs) and app/map-view-setup.ts (the Map view)
+├── app/                 Feature wiring sharing one App object (app.ts): *-setup.ts (views-setup: the view tabs and their address, ADR-058; map-view-setup: the Map view), lazy loaders, load-once.ts; the parts of createQuickSearch (search-field-menus, scope-reactions, scope-pill-row, item-search, search-suggestions, field-menu-host)
 ├── app-config.ts        Config schema, type and defaults (config.json)
 ├── contracts/           Pure contracts shared with the Workers, the scripts and the game mod (ADR-051): sync-messages, sync-values, sync-devices, sync-tokens, limits (SYNC_LIMITS, RATE_LIMITS, MAP_ART_PACING), route (arrival), reported-shops, collectables (SERVER_ITEM_RULES, POST and GET /collectables), map-art-reports, map-art-piece-key, map-art-index (the index schema), map-colors (the game's palette, picture checks, inflate), shop-deals, primitives; they import only valibot and each other; docs/contracts is generated from them
 ├── constants/           Pure constants the initial code uses, by concern: storage-keys, selectors (CSS classes, selectors, dialog IDs), game (worlds, admin owner, chat limit), thresholds, history-snapshot, pwa
@@ -123,16 +124,16 @@ src/
 ├── search/              Pure: query, text-match, enchant-match, trade-filter, sort-results, deviation (page lookup) and deviation-calculator (worker), shop-filter, lenses, biomes, scope, scope-sides (scope lens/biome parts for lazy code), price-change, recent-searches, exclusion (`-term`), hidden-shops (+ hide-shop for lazy code), nearby (+ nearby-origin, lazy), shop-suggestions (the Buying menu's shop/owner suggestions, lazy with the field menu), shop-summary (the shop map's summaries, via app/maps-lazy.ts); search-sort.ts (DOM) running the pure result-filters (place, trade filters, results, Best per item), empty-results-hints and sort-state
 ├── stores/              Class-based state stores with localStorage persistence (ADR-005): navigation-store (settings: player, mode, view world), route-progress-store (stops collected, current stop; synced), route-plan-store (route mode), valuation-settings.ts (getValuationSettings()); obsolete-storage.ts deletes the keys of removed features on load
 ├── data-loader/         Fetches and refreshes shop data; processes it in a module worker (shop-data.worker.ts, ADR-032); mapping-rules.ts (trade_conversions.json schema); new-trade-keys.ts (pure, ADR-034)
-├── rendering/           render.ts (lit helpers, Trusted Types default policy), icons.ts (line icons), trade table (trade-renderer, trade-renderer-selection.ts), virtual-list.ts (+ virtual-list-focus.ts: lazy roving tab stop and Home/End keys, ADR-007), toast, context menu
+├── rendering/           render.ts (lit helpers, Trusted Types default policy), icons.ts (line icons), segmented-view.ts (the views' segmented control), trade table (trade-renderer, trade-renderer-selection.ts), virtual-list.ts (+ virtual-list-focus.ts: lazy roving tab stop and Home/End keys, ADR-007), toast, context menu
 ├── quick-search/        Field menus (menu-model.ts pure; lazy-autocomplete.ts (initial) in front of the lazy autocomplete chunk: autocomplete, menu-view, menu-keys, menu-listbox, menu-accept, menu-backdrop via app/search-menu-lazy.ts (wired in app/quick-search-chunks.ts); lazy: field-menu (sections filter-menu, biome-menu, shop-menu; host types in field-menu-deps.ts) + price-change-menu via lazy-field-menu.ts, menu-list, recent-menu, exclude-menu), scope pills (lazy, IDs in submenu-ids.ts; the pills of a scope in scope-pill-specs.ts, pure), URL sync
 ├── dialogs/             openDialog(), Exchange rates and Flips dialogs (rates-flips-dialogs, each with its own header button; rates-panel: the calculator, an amount of one currency in every other; flips-panel; flip-alert-toggle: the alert's bell in the Flips header), trade details, help (lazy; its legend is data in help-content.ts), the tabs' slide and swipe (tab-swipe.ts, lazy; its gesture rules pure in tab-swipe-gesture.ts)
 ├── cart/                Cart dialog, cart-item.ts (pure), shopping list (pure), route and timeline (modes, ADR-050: dynamic or static, static-route.ts pure; the mode in stores/route-plan-store.ts, synced with the game mod), route copy (route-text.ts pure), removal undo (cart-restore.ts pure, cart-undo lazy), share links (share-*.ts, cart-share, import dialog)
 ├── bulk/                Bulk buy and sell planner (ADR-041): pure bulk-item, bulk-rates, bulk-piles, bulk-lots (what both planners share: a need in base units, lots, money over goods, totals), bulk-plan (list of needs → plan), bulk-sell (amount → buyers), bulk-variants (the items a search names), bulk-summary and bulk-sell-summary (the dialog's texts), cheaper-cart (cart → cheaper swaps) and cheaper-cart-summary (the notice's texts); lazy dialog (opened from the search fields' bulk buttons), item picker, amount controls and plan views
 ├── favorites/           Watchlist (dialog lazy; favorite-item.ts pure: the watchlist entry) and price alerts (price-alerts.ts pure, notifier lazy); flip alert text and identity (flip-alerts.ts pure, ADR-044), shared hidden-tab refresh
 ├── history/             Price history: client (and its cache lifetime), pure trend (price-trend.ts, with HISTORY) and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)
-├── map-art/             Map art pictures from the game (ADR-049; docs/architecture.md "Map art pictures"): pure map-art-index (lookup, the page's pictures with their places and sales; its schema and the palette are in contracts/), map-art-signature, -similarity, -seriation and -grouping (Sort by Similar), map-art-arrange-model and map-art-page-state; map-art-marks (initial: the rows' icon state and opener); lazy client, rows (open the page through an opener they are given: map-art-page-loader.ts), view (trade details), page (wiring, its frame in map-art-page-view.ts), cards, viewer, group-edit (Arrange mode), arrange (dialog, its templates in map-art-arrange-view.ts, mode and api)
+├── map-art/             Map art pictures from the game and the Map Art view (ADR-049, ADR-058; docs/architecture.md "Map art pictures"): pure map-art-index (lookup, the page's pictures with their places and sales; its schema and the palette are in contracts/), map-art-sales (a picture's search in the Trades view and what it lists), map-art-signature, -similarity, -seriation and -grouping (Sort by Similar), map-art-arrange-model and map-art-page-state; map-art-marks (initial: the rows' icon state and opener); lazy client, rows (the view's tab and count; show the view through an opener they are given: map-art-page-loader.ts), view (trade details), page (wiring, its frame in map-art-page-view.ts), cards, viewer, group-edit (Arrange mode), arrange (dialog, its templates in map-art-arrange-view.ts, mode and api)
 ├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, arrival (nav-arrival: the 5 s dwell, unticked stops held, ADR-050), shop tooltip; lazy nav-game-extras (the game mod's travel icon and looked-at shop)
-├── collectables/        The Collectables page at #collectables (ADR-057): pure collectable-items (the server's own items in the trades, the mapping rules undone, merged with what the game mods saw), collectables-page-state, minecraft-text (§ codes), texture-index (public/item-textures.json: an item's textures in Mojang's jar), jar-entry (zip offsets, shared with the generator script); lazy page-loader (header button, address), page, page-view, item-icon-view (flat layers, CSS cubes, glint), texture-loader (Range requests, mirror fallback, Cache Storage)
+├── collectables/        The Collectables view at #collectables (ADR-057, ADR-058): pure collectable-items (the server's own items in the trades, the mapping rules undone, merged with what the game mods saw), collectables-page-state (the search's All seen / In shops, kinds, order), minecraft-text (§ codes), texture-index (public/item-textures.json: an item's textures in Mojang's jar), jar-entry (zip offsets, shared with the generator script); lazy page-loader (its tab and the tab's count), collectable-sources-loader (mapping rules and what the mods saw, loaded once), page, page-view, item-icon-view (flat layers, CSS cubes, glint), texture-loader (Range requests, mirror fallback, Cache Storage)
 ├── map/                 leaflet.ts, shop map dialog (+session, tiles, markers, players, info) and results map (result-shops, results-map), tile pyramid, player feed (ADR-027) with the game mod's reported positions (player-presence.ts), my-position tracker (lazy, ADR-043); pure map-math (projection, zoom: map code only) and worlds (world names, also needed by the page)
 ├── sync/                Device sync (ADR-045), lazy: pure sync-entries, sync-engine, sync-client; sync-connection (WebSocket), sync-api, sync-stores (store adapters), sync-service, sync-dialog
 ├── pwa/                 Service worker (own tsconfig), pure sw-routes/sw-cache, lazy register.ts (ADR-026)
@@ -165,7 +166,16 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   that is not persisted stays in its feature (`navigation/nav-state.ts`).
 - Open a modal only with `openDialog()` (`dialogs/dialog-utilities.ts`: initial focus, backdrop
   close, focus restore), never `showModal()`. The page is locked while a modal is open: a new
-  scrolling part of a dialog or menu gets `overscroll-behavior: contain`.
+  scrolling part of a dialog or menu gets `overscroll-behavior: contain`. (The Map view shows the
+  map dialog with `show()`, in the page: not a modal.)
+- Another way to show the search's results is a view, not a page or a header button (ADR-058):
+  a tab in `index.html`'s `.view-tabs`, its id in `VIEWS` (`views/views.ts`), a panel in place of
+  the trade table and never wider than it, enabled through `app.views.enable()` with a
+  `ViewHandler` (show, hide, searched) and counted through `app.views.setCounter()`. It reads the
+  search's results (`app.renderer.getResults()`) and fields (`readSearchFields()`), and a
+  gallery's filter is All seen / In shops (`createShownCheck`, `SHOW_OPTIONS`). A view that
+  exists only while something runs (the Route view, while navigating) is transient
+  (`isTransientView`): its tab is hidden until enabled, and `app.views.disable()` removes it.
 - Build every modal (other than the map dialogs and the full-screen Map Art viewer) from the shared
   shell in `styles/dialog.css` and `styles/dialog-controls.css` (ADR-036), as
   `.github/skills/dialog-design/SKILL.md` says: one family. Its stylesheet goes in the `dialogs`
@@ -290,14 +300,14 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   `MapColor` palette) grows with a Minecraft version that adds map colours. A table or column the
   stored index lists needs its triggers. The mod reads `docs/map-art.md` and its example index: keep
   them in step.
-- **Item textures** (ADR-057): the Collectables page reads each game texture out of Mojang's client
+- **Item textures** (ADR-057): the Collectables view reads each game texture out of Mojang's client
   jar with a `Range` request (a few hundred bytes, inflated in the browser), falls back to
   mcasset.cloud file by file when the jar's answer isn't a 206 (never read a whole jar). Every item
   is drawn as the plain game draws it: no resource pack. The repository holds no texture. A new Minecraft version regenerates the index
   (`scripts/generate-item-textures.ts`); its hosts must stay in `connect-src` (`csp.test.ts`), and
   tests reach none of them (`tests/helpers/item-texture-mocks.ts`, blocked by the default mocks).
-- **Bundle budget** (ADR-021): initial JS ~39.75 kB brotli; `size-limit` fails CI above 40.2 kB (it
-  varies ~50 bytes per build), 2.7 kB for `sw.js` (~2.55 kB), and a named budget ~5 % over every
+- **Bundle budget** (ADR-021): initial JS ~39.6 kB brotli; `size-limit` fails CI above 39.8 kB (it
+  varies ~50 bytes per build), 2.8 kB for `sw.js` (~2.7 kB), and a named budget ~5 % over every
   lazy chunk or worker over ~2 kB (a `path` glob with the 8-character hash matching one file). A new
   chunk over ~2 kB gets an entry; raise a budget only in the change that grows it, saying why. Code
   only lazy code needs goes in its own module, never behind a barrel the initial code imports;
@@ -390,7 +400,7 @@ the nav map state (`src/test-globals.d.ts`).
     047 trade chains, 048 reported shops, 049 map art (§14 Similar order, §15 groups by hand)
   - Search and UI: 007 virtual scrolling, 023 lenses and scopes, 031 share links, 036 dialog shell,
     041 bulk planner and cheaper cart, 042 exclusions and hidden shops, 043 Nearby and the results
-    map, 057 the Collectables page and item textures read from the game's jar
+    map, 057 the Collectables view and item textures read from the game's jar, 058 views over one search
   - Maps and navigation: 004 route optimisation, 008 nether coordinates, 009/010 map server tiles
     and requests, 011 player interpolation, 027 player stream, 050 route modes (shared with the mod)
   - Platform: 002 BDD tests, 003 animations off in tests, 005 stores, 006 zod (superseded by 039

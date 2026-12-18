@@ -1,0 +1,123 @@
+Feature: Views over one search
+  As a player looking for something
+  I want to see my search as trades, on the map, as map art and as collectables
+  So that I find what I look for in the way that shows it best
+
+  The search fields, their pills and the header's tools stay; the tabs under
+  them show the same search each their own way, in place of the trade table
+  and as wide as it (ADR-058). While the search narrows, each tab counts what
+  it has there. The address names the view, so Back goes to the one before.
+  A row's click opens the Map view on its shop; the view's ✕ and Escape go
+  back too.
+
+  Background:
+    Given shops trade "Nerchius Poop", a "Revenge" helmet and the "Playtime Certificate", and plain diamonds
+    And the map server answers with tiles and nobody online
+
+  @views
+  Scenario: The tabs count the search, the Map view shows its shops in the page, and Back returns
+    Given the app is open
+    Then the tabs show no counts
+    When I search the Buying field for "diamond"
+    Then the "Trades" tab counts 3
+    And the "Map" tab counts 2
+    When I choose the "Map" tab
+    Then the Map view shows the results map in the page, under the search
+    And the address names the view "#map" and keeps the search
+    When I go back in the browser
+    Then the trades show in the table
+    When I choose the "Map" tab
+    And I search the Buying field for "revenge"
+    Then the "Map" tab counts 1
+    And the Map view shows 1 shop
+
+  @views @map
+  Scenario: Clicking a row opens the Map view on its shop; its ✕ and Back return to the trades
+    Given the app is open
+    When I search the Buying field for "diamond"
+    And I click the first trade row
+    Then the Map view shows the row's shop, selected, among the results
+    And the Map view shows the results map in the page, under the search
+    When I close the Map view with its ✕
+    Then the trades show in the table
+    When I click the first trade row
+    Then the Map view shows the row's shop, selected, among the results
+    When I go back in the browser
+    Then the trades show in the table
+
+  @views @map @keyboard
+  Scenario: Enter on a row opens the Map view on its shop, and Escape returns to the trades
+    Given the app is open
+    When I press "Enter" on the first trade row
+    Then the Map view shows the row's shop, selected, among the results
+    When I press "Escape"
+    Then the trades show in the table
+
+  @views @map @touch
+  Scenario: On a phone a tapped row opens the Map view, and its ✕ is made for touch
+    Given the screen is a phone's, 390 pixels wide
+    And the app is open
+    When I tap the first trade row
+    Then the Map view shows the row's shop, selected, among the results
+    When I tap the Map view's ✕
+    Then the trades show in the table
+
+  @views @error
+  Scenario: A view whose code fails to load is told, the trades stay, and the next try opens it
+    Given the code of "the Collectables view" fails to load
+    And the app is open
+    When I choose the "Collectables" tab
+    Then I should see the message "Couldn't load the collectables. Check your connection and try again."
+    And the trades show in the table
+    When the connection is back
+    And I choose the "Collectables" tab
+    Then the collectables are "Revenge", "Playtime Certificate" and "Nerchius Poop"
+
+  @views @keyboard
+  Scenario: The arrow keys move along the tabs, past those that can't be chosen yet
+    Given the app is open
+    When I press "ArrowRight" on the "Trades" tab
+    Then the Collectables view shows and the "Collectables" tab has the focus
+    When I press "ArrowRight" on the "Collectables" tab
+    Then the "Map" tab has the focus
+    And the Map view shows the results map in the page, under the search
+    When I press "ArrowRight" on the "Map" tab
+    Then the "Trades" tab has the focus
+    And the trades show in the table
+
+  @views @keyboard
+  Scenario: Alt with an arrow is left to the browser, on the tabs and on a view's filter
+    Given the app is open
+    When I choose the "Collectables" tab
+    And I show only the collectables in the shops of the search
+    And I press "Alt+ArrowLeft" on the view's filter
+    Then the browser gets the key, and the filter still shows "In shops"
+    When I press "Alt+ArrowRight" on the "Collectables" tab
+    Then the browser gets the key, and the "Collectables" tab is still chosen
+
+  @views @touch
+  Scenario: On a phone the tabs fit under the search, made for touch
+    Given the screen is a phone's, 390 pixels wide
+    And the app is open
+    Then the tabs fit the width, each at least 44 pixels tall
+    When I tap the "Collectables" tab
+    Then the collectables are "Revenge", "Playtime Certificate" and "Nerchius Poop"
+
+  @views @map
+  Scenario: The Map view keeps its zoom when shown again, and a shop picked on it is a step Back undoes
+    Given the app is open
+    When I search the Buying field for "diamond"
+    And I choose the "Map" tab
+    And I zoom the Map view in and move it
+    And I choose the "Trades" tab
+    And I choose the "Map" tab
+    Then the Map view looks where I left it
+    When I pick a shop on the Map view
+    Then a shop is selected on the Map view
+    When I go back in the browser
+    Then the results map has no shop selected
+    And the Map view is zoomed in as I left it
+    When I go forward in the browser
+    Then a shop is selected on the Map view
+    When I close the Map view with its ✕
+    Then the trades show in the table

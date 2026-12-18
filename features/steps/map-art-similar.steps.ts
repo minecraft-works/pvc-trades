@@ -41,8 +41,8 @@ Then('a line with its count and colours sets the fire pictures apart', async ({ 
     await expect(fire.locator('.map-art-group-pill')).toBeVisible();
     await expect(fire.locator('.map-art-group-count')).toHaveText('3 pictures');
     await expect(fire.locator('.map-art-group-dot').first()).toBeVisible();
-    // The first group needs no line above it
-    await expect(page.locator(`${PAGE} .map-art-group`).first().locator('.map-art-group-divider')).toBeHidden();
+    // The first group's line too: in the bar, between the filter and the order
+    await expect(page.locator(`${PAGE} .map-art-group`).first().locator('.map-art-group-divider')).toBeVisible();
 });
 
 When('I arrange and drag {string} onto the fire pictures', async ({ page }, name: string) => {

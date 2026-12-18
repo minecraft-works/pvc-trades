@@ -138,6 +138,27 @@ export function isScopeActive(scope: SearchScope): boolean {
 }
 
 /**
+ * Whether a part of the scope narrows the results: leaving out a part that
+ * doesn't changes nothing, so a count without it is the search itself
+ * @param scope - Search scope
+ * @param part - The lens or biome of a field, the excluded lenses, the shop, Nearby or price change filter
+ * @returns True when it is set
+ */
+export function isScopePartSet(scope: SearchScope, part: ScopePart): boolean {
+    switch (part) {
+        case 'buy': { return scope.buyLens !== undefined; }
+        case 'pay': { return scope.payLens !== undefined; }
+        case 'buyBiome': { return scope.buyBiome !== undefined; }
+        case 'payBiome': { return scope.payBiome !== undefined; }
+        case 'excludedLenses': { return scope.excludedLenses.length > 0; }
+        case 'buyLenses': { return scope.buyLens !== undefined || scope.excludedLenses.length > 0; }
+        case 'shop': { return scope.shop !== undefined; }
+        case 'nearby': { return scope.nearby !== undefined; }
+        case 'priceChange': { return scope.priceChange !== undefined; }
+    }
+}
+
+/**
  * A check whether a trade is inside the scope's lenses and biomes (WHAT),
  * optionally leaving one of them out, e.g. to count what each lens would show.
  * @param scope - Search scope

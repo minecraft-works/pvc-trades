@@ -12,6 +12,7 @@ import { mockConfigRoute } from '../../tests/helpers/test-config';
 import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
 import { HISTORY_URL } from './helpers/map-art';
+import { leaveSearchFields } from './helpers/search-fields';
 
 const PAGE = '#collectables-page';
 
@@ -91,34 +92,16 @@ Given('the app is open at {string}', async ({ page }, address: string) => {
     await expect(page.locator(PAGE)).toBeVisible();
 });
 
-When('I open the Collectables page', async ({ page }) => {
-    await page.locator('#open-collectables').click();
+When('I open the Collectables view', async ({ page }) => {
+    await page.locator('#view-tab-collectables:enabled').click();
     await expect(page.locator(PAGE)).toBeVisible();
     await expect(page).toHaveURL(/#collectables$/u);
 });
 
-When('I press Enter on the Collectables button', async ({ page }) => {
-    const button = page.locator('#open-collectables');
-    await expect(button).toBeEnabled();
-    await button.focus();
-    await page.keyboard.press('Enter');
-});
-
-When('I search the collectables for {string}', async ({ page }, query: string) => {
-    await page.locator(`${PAGE} .collectables-search`).fill(query);
-});
-
-When('I type {string} in the collectables search', async ({ page }, query: string) => {
-    await page.locator(`${PAGE} .collectables-search`).focus();
-    await page.keyboard.type(query);
-});
-
-When('I show only the collectables of kind {string}', async ({ page }, kind: string) => {
-    await page.locator(`${PAGE} .collectables-kinds .dialog-chip`, { hasText: kind }).click();
-});
-
-When('I leave the Collectables page', async ({ page }) => {
-    await page.locator(`${PAGE} .collectables-back`).click();
+When('I show only the collectables in the shops of the search', async ({ page }) => {
+    // An open (or opening) field list would catch the click: leave the field first
+    await leaveSearchFields(page);
+    await page.locator(`${PAGE} .dialog-segment`, { hasText: 'In shops' }).click();
 });
 
 Then('the collectables are {string}', async ({ page }, name: string) => {
@@ -127,7 +110,29 @@ Then('the collectables are {string}', async ({ page }, name: string) => {
 
 Then('the collectables are {string}, {string} and {string}', async ({ page }, first: string, second: string, third: string) => {
     await expect.poll(() => cardNames(page)).toEqual([first, second, third]);
-    await expect(page.locator(`${PAGE} .collectables-page-count`)).toHaveText('3');
+    // The chosen filter counts what it shows
+    await expect(page.locator(`${PAGE} .dialog-segment[aria-checked="true"] .dialog-segment-count`)).toHaveText('3');
+});
+
+Then('the filter can\'t show unsold collectables, because {string}', async ({ page }, reason: string) => {
+    const unsold = page.locator(`${PAGE} .dialog-segment`, { hasText: 'Also unsold' });
+    await expect(unsold).toBeDisabled();
+    await expect(unsold).toHaveAttribute('title', reason);
+    await expect(page.locator(`${PAGE} .dialog-segment`, { hasText: 'In shops' })).toHaveAttribute('aria-checked', 'true');
+});
+
+Then('the category titles stay just under the search while the rows scroll', async ({ page }) => {
+    // A short list doesn't scroll in the test: the titles are set to stick at the search's foot
+    const header = await page.locator('body > header').boundingBox();
+    const sticks = await page.locator(`${PAGE} .collectables-group-title`).evaluateAll(titles => titles.map(title => {
+        const style = getComputedStyle(title);
+        return [style.position, Number.parseFloat(style.top)];
+    }));
+    expect(sticks.length).toBeGreaterThan(0);
+    for (const [position, top] of sticks) {
+        expect(position).toBe('sticky');
+        expect(Math.abs(Number(top) - ((header?.y ?? 0) + (header?.height ?? 0)))).toBeLessThanOrEqual(1);
+    }
 });
 
 Then('they are grouped as {string}, {string} and {string}', async ({ page }, first: string, second: string, third: string) => {
@@ -194,13 +199,13 @@ When('I press {string} of {string}', async ({ page }, label: string, name: strin
 Then('the results list {int} trades', async ({ page }, count: number) => {
     await expect(page.locator('.trade-row')).toHaveCount(count);
 });
-Then('the page says no collectables match', async ({ page }) => {
-    await expect(page.locator(`${PAGE} .collectables-empty`)).toHaveText('No collectables match.');
+Then('the view says no collectables match the search', async ({ page }) => {
+    await expect(page.locator(`${PAGE} .collectables-empty`)).toHaveText('No collectables match your search.');
 });
 
 Then('the trades show again and the address has no {string}', async ({ page }, fragment: string) => {
     await expect(page.locator(PAGE)).toBeHidden();
-    await expect(page.locator('#searchWant')).not.toHaveAttribute('inert');
+    await expect(page.locator('#table-container')).toBeVisible();
     expect(page.url()).not.toContain(fragment);
 });
 
@@ -209,13 +214,9 @@ Then('every row shows its item\'s first letter', async ({ page }) => {
     await expect(page.locator(`${PAGE} .item-icon[data-drawn]`)).toHaveCount(0);
 });
 
-Then('the Collectables page takes the focus', async ({ page }) => {
+Then('the Collectables view shows and the {string} tab has the focus', async ({ page }, name: string) => {
     await expect(page.locator(PAGE)).toBeVisible();
-    await expect(page.locator(`${PAGE} .collectables-page-body`)).toBeFocused();
-});
-
-Then('the Collectables button has the focus', async ({ page }) => {
-    await expect(page.locator('#open-collectables')).toBeFocused();
+    await expect(page.getByRole('tab', { name: new RegExp(`^${name}`, 'u') })).toBeFocused();
 });
 
 Then('each row is as wide as the page', async ({ page }) => {
@@ -225,7 +226,7 @@ Then('each row is as wide as the page', async ({ page }) => {
 
 Then('the page\'s buttons are at least {int} pixels tall', async ({ page }, height: number) => {
     await expect(page.locator(`${PAGE} .collectable`).first()).toBeVisible();
-    const heights = await page.locator(`${PAGE} button, ${PAGE} .collectables-search, ${PAGE} select`).evaluateAll(elements => elements
+    const heights = await page.locator(`${PAGE} button, ${PAGE} select`).evaluateAll(elements => elements
         .filter(element => element.getClientRects().length > 0)
         .map(element => element.getBoundingClientRect().height));
     expect(heights.length).toBeGreaterThan(0);

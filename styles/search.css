@@ -5,16 +5,35 @@
     --search-field-height: 36px;
 
     display: grid;
-    grid-template: "box box" auto "meta actions" auto / minmax(0, 1fr) auto;
+    grid-template: "box box" auto "meta actions" auto "tabs tabs" auto / minmax(0, 1fr) auto;
     column-gap: 4px;
     max-width: 1200px;
     margin: 0 auto var(--spacing-lg);
-    background: var(--color-bg-secondary);
     border-radius: var(--border-radius-lg);
     padding: var(--spacing-sm);
     position: sticky;
     top: var(--spacing-lg); /* the body padding: the bar sticks where it starts, so it doesn't shift on scroll */
     z-index: 100;
+}
+
+/* What scrolls under the search doesn't show above it or in its rounded corners: the page's
+   background from the window's top to the card's foot (::before), the card itself over it (::after) */
+.search-container::before,
+.search-container::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+}
+
+.search-container::before {
+    inset: calc(-1 * var(--spacing-lg)) 0 0;
+    background: var(--color-bg);
+}
+
+.search-container::after {
+    inset: 0;
+    border-radius: inherit;
+    background: var(--color-bg-secondary);
     box-shadow: 0 4px 20px rgb(0 0 0 / 50%);
 }
 
@@ -258,4 +277,100 @@
 #searchWant::placeholder,
 #searchGive::placeholder {
     color: var(--color-text-dimmed);
+}
+
+/* The view tabs (ADR-058): the search card's last row, Google-style: the search above stays,
+   the tab says how its results show. A tab's count is what the search has there. */
+.view-tabs {
+    grid-area: tabs;
+    display: flex;
+    gap: 2px;
+    margin: var(--spacing-sm) calc(-1 * var(--spacing-sm)) calc(-1 * var(--spacing-sm));
+    padding: 0 var(--spacing-sm);
+    border-top: 1px solid var(--color-border);
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    /* Scrolling the tabs sideways doesn't move the page */
+    overscroll-behavior-x: contain;
+}
+
+.view-tabs .view-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 12px;
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: 0.85rem;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.view-tabs .view-tab:hover:not(:disabled) {
+    color: var(--color-text);
+}
+
+.view-tabs .view-tab[aria-selected="true"] {
+    color: var(--color-text);
+    border-bottom-color: var(--color-accent);
+}
+
+/* Until its data is in */
+.view-tabs .view-tab:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.view-tabs .view-tab:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+}
+
+/* Room for four digits, counted or not: the tabs stay where they are whatever the counts say */
+.view-tab-count {
+    min-width: 4ch;
+    color: var(--color-text-dimmed);
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.view-tab-count:empty {
+    visibility: hidden;
+}
+
+@media (pointer: coarse) {
+    .view-tabs .view-tab {
+        min-height: 44px;
+    }
+}
+
+/* The Route tab shows only while navigating */
+.view-tabs .view-tab[hidden] {
+    display: none;
+}
+
+/* A phone: the four tabs fit across, counts and all */
+@media (width <= 600px) {
+    .view-tabs {
+        gap: 0;
+    }
+
+    .view-tabs .view-tab {
+        flex: 1 1 auto;
+        justify-content: center;
+        gap: 4px;
+        padding: 0 6px;
+        font-size: 0.8rem;
+    }
+}
+
+/* Another view shows in place of the trades */
+main[hidden] {
+    display: none;
 }

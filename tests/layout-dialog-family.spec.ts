@@ -48,7 +48,7 @@ const FLIPS: DialogOpener = { name: 'Flips', selector: '#flips-dialog', open: as
 
 const RATES: DialogOpener = { name: 'Exchange Rates', selector: '#rates-dialog', open: async (page) => { await page.locator('#open-rates').click(); } };
 
-/** The Map Art page (not a dialog, but its controls are the dialogs'): its button works once the history Worker's updates load, so this one has the Worker */
+/** The Map Art view (not a dialog, but its controls are the dialogs'): its tab works once the history Worker's updates load, so this one has the Worker */
 const MAP_ART: DialogOpener = {
     name: 'Map Art',
     selector: '#map-art-page',
@@ -56,7 +56,7 @@ const MAP_ART: DialogOpener = {
         await mockConfigRoute(page, { historyUrl: 'https://pvc-history.minecraft-works.workers.dev/' });
         await page.reload();
         await waitForTrades(page);
-        await page.locator('#open-map-art:enabled').click();
+        await page.locator('#view-tab-map-art:enabled').click();
     },
 };
 
@@ -95,7 +95,7 @@ const MAP_ART_ARRANGE: DialogOpener = {
         await page.evaluate(() => { localStorage.setItem('shop-trades-sync-device', JSON.stringify({ token: 'trusted-token', deviceId: 'browser' })); });
         await page.reload();
         await waitForTrades(page);
-        await page.locator('#open-map-art:enabled').click();
+        await page.locator('#view-tab-map-art:enabled').click();
         await page.locator('.map-art-arrange-toggle').click();
         for (const card of await page.locator('.map-art-card-select').all()) { await card.click(); }
         await page.locator('.map-art-arrange-go').click();

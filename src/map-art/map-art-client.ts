@@ -16,8 +16,8 @@ import { inflateMapPicture, isMapPicture, mapPictureHash } from '../contracts/ma
 import { buildMapArtLookup, type MapArtLookup } from './map-art-index.js';
 import { decodeMapSignature, type MapSignature } from './map-art-signature.js';
 
-/** The index and its lookup by shop item */
-interface LoadedIndex {
+/** An index and the lookup built from it (by shop item), kept together */
+export interface LoadedIndex {
     readonly index: MapArtIndex;
     readonly lookup: MapArtLookup;
 }
@@ -155,6 +155,16 @@ export async function changeMapArtGroups(baseUrl: string, change: (groups: Reado
 export async function loadMapArtLookup(baseUrl: string): Promise<MapArtLookup | undefined> {
     const loaded = await cached(indexes, baseUrl, () => requestIndex(baseUrl));
     return loaded?.lookup;
+}
+
+/**
+ * The map art index with its lookup, as loaded (or as an arrangement changed
+ * it): building the gallery with the kept lookup costs far less than without
+ * @param baseUrl - The history Worker (`historyUrl`)
+ * @returns Both, or undefined when the Worker fails or answers nonsense
+ */
+export async function loadMapArtIndexAndLookup(baseUrl: string): Promise<LoadedIndex | undefined> {
+    return cached(indexes, baseUrl, () => requestIndex(baseUrl));
 }
 
 /**

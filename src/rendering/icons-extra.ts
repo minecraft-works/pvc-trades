@@ -25,10 +25,6 @@ const EXTRA_ICON_PATHS = {
     eyeOff: 'M1.5 8C3 5 5.3 3.5 8 3.5S13 5 14.5 8C13 11 10.7 12.5 8 12.5S3 11 1.5 8zM6 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0M2.5 2.5l11 11',
     tag: 'M2.5 3.5v4l6 6 5-5-6-6h-4a1 1 0 0 0-1 1zM5 5.75a.75.75 0 1 0 1.5 0a.75.75 0 1 0-1.5 0',
     chevronDown: 'M4 6l4 4 4-4',
-    // A framed picture: the Map Art gallery's header button (index.html draws the same path)
-    picture: 'M2.5 3h11v10h-11zM2.5 10.5l3.5-3.5 3 3 2-2 2.5 2.5M10.5 6h.01',
-    // A cut gem: the Collectables page's header button (index.html draws the same path)
-    gem: 'M4.5 2.5h7L14 6l-6 7.5L2 6zM2 6h12M6 2.5L5.5 6 8 13.5 10.5 6 10 2.5',
     // How a player travels, as the game mod says it (navigation/nav-game-extras.ts, the help): walking and swimming are arrows
     walk: 'M8 2l4.5 11L8 10.5 3.5 13z',
     swim: 'M8 1.5l3.5 8L8 8 4.5 9.5zM2 12.5c1.5-1.3 2.5-1.3 4 0s2.5 1.3 4 0 2.5-1.3 4 0',

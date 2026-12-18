@@ -56,6 +56,8 @@ export const QUICK_SEARCH = {
     MENU_MIN_HEIGHT_PX: 160,
     /** The biome item rules load when the browser is idle after the first data load, at the latest after this */
     BIOME_PREFETCH_TIMEOUT_MS: 5000,
+    /** While typing, the field's list (suggestions and category counts) follows once the keys rest this long; the results follow every key */
+    MENU_REST_MS: 150,
 } as const;
 
 /** The Nearby filter and the distance origin (ADR-043) */
@@ -80,6 +82,16 @@ export const RESULTS_MAP = {
     MAX_SHOP_TRADES: 5,
     /** Most zoom when fitting the shops into view */
     MAX_FIT_ZOOM: 1,
+} as const;
+
+/** The views over the search (ADR-058) */
+export const VIEW_TIMING = {
+    /** How long the search rests before the Map view draws its results again: the tiles aren't fetched at every key */
+    MAP_REFRESH_MS: 500,
+    /** Latest the tab counts and the view shown follow a search, when the page is never idle */
+    IDLE_TIMEOUT_MS: 300,
+    /** Where the browser has no idle callback: how long after a search they follow */
+    IDLE_FALLBACK_MS: 100,
 } as const;
 
 /** Trade row context menu */

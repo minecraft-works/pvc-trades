@@ -26,7 +26,8 @@ Feature: Results map
     And the results map shows a dot for 4 shops
     And the results map shows 2 shop dots
     When I click the dot for 4 shops
-    Then the results map shows a dot for 2 shops
+    Then the results map zooms in no further than 16 pixels a block
+    And the results map shows a dot for 2 shops
     And the results map shows 4 shop dots
     When I click the dot for 2 shops
     Then the results map lists the shops "Ground Elytras" and "Upper Elytras" to pick from

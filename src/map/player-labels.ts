@@ -149,24 +149,34 @@ export function resolvePlayerLabelPositions(
     return placed;
 }
 
+/** An edge marker's name: horizontal from the left and right edges, vertical from the top and bottom */
+const EDGE_LABELS = {
+    left: { degrees: 0, flipped: false },
+    right: { degrees: 0, flipped: true },
+    top: { degrees: 90, flipped: false },
+    bottom: { degrees: 90, flipped: true },
+} as const;
+
 /**
- * Rotation for an edge marker's name so it points from the rim toward the map
- * centre. Labels that would read upside down are turned half around and end
- * at the marker instead of starting there.
+ * Rotation for an edge marker's name so it runs into the map along the edge's
+ * inward direction: horizontal on the left and right edges, vertical (read
+ * top to bottom) on the top and bottom. A name that would start outside the
+ * map (the right and bottom edges) ends at the marker instead.
  *
  * @param angle - Marker angle in radians (0 = right, π/2 = top, as atan2 of map coords)
+ * @param half - Half the width and height of the rectangle the markers stand on
  * @returns CSS rotation in degrees and whether the label ends at the marker
  *
  * @example
- * getRadialLabelRotation(Math.PI)  // left edge: { degrees: 0, flipped: false } (text runs right)
- * getRadialLabelRotation(0)        // right edge: { degrees: 0, flipped: true } (text ends at the dot)
+ * getEdgeLabelRotation(Math.PI, { x: 200, y: 100 })   // left edge: { degrees: 0, flipped: false } (text runs right)
+ * getEdgeLabelRotation(Math.PI / 4, { x: 200, y: 100 }) // top edge: { degrees: 90, flipped: false } (text runs down)
  */
-export function getRadialLabelRotation(angle: number): { readonly degrees: number; readonly flipped: boolean } {
-    // Inward direction on screen (y grows downward): 180° − angle. Exactly
-    // vertical names (top and bottom edge) both read top to bottom.
-    const inward = (((180 - angle * 180 / Math.PI) % 360) + 360) % 360;
-    const flipped = inward > 90 && inward <= 270;
-    return { degrees: Math.round(flipped ? inward - 180 : inward), flipped };
+export function getEdgeLabelRotation(angle: number, half: HalfSize): { readonly degrees: number; readonly flipped: boolean } {
+    const point = rimPoint(angle, half);
+    // The edge it meets: the side whose half it reaches first
+    const onSide = Math.abs(point.x) * half.y >= Math.abs(point.y) * half.x;
+    if (onSide) { return point.x < 0 ? EDGE_LABELS.left : EDGE_LABELS.right; }
+    return point.y < 0 ? EDGE_LABELS.top : EDGE_LABELS.bottom;
 }
 
 interface AngleEntry {
@@ -313,34 +323,56 @@ export interface MapPoint {
     readonly lng: number;
 }
 
-/** Things on the round map, and those off it with the direction from its centre */
+/** Things on the map, and those off it with the direction from its centre */
 export interface RimSplit<T> {
     readonly onMap: { readonly item: T; readonly coords: MapPoint }[];
     readonly onRim: { readonly item: T; readonly coords: MapPoint; readonly angle: number }[];
 }
 
+/** Half the map's width and height */
+export interface HalfSize {
+    readonly x: number;
+    readonly y: number;
+}
+
 /**
- * Split things into those on the round map and those on its rim (off the map).
+ * Split things into those on the map and those on its rim (off the map).
  * @param items - Things with a position
  * @param coordsOf - Where each one is
  * @param center - The map's centre
- * @param radius - The round map's radius, in map units
- * @returns The ones within the radius, and the others with their angle (radians, counter-clockwise from east)
+ * @param half - Half the map's width and height, in map units
+ * @returns The ones within the map, and the others with their angle (radians, counter-clockwise from east)
  *
  * @example
- * splitAtRim([{ lat: 0, lng: 5 }], point => point, { lat: 0, lng: 0 }, 2).onRim[0].angle // 0
+ * splitAtRim([{ lat: 0, lng: 5 }], point => point, { lat: 0, lng: 0 }, { x: 2, y: 2 }).onRim[0].angle // 0
  */
-export function splitAtRim<T>(items: Iterable<T>, coordsOf: (item: T) => MapPoint, center: MapPoint, radius: number): RimSplit<T> {
+export function splitAtRim<T>(items: Iterable<T>, coordsOf: (item: T) => MapPoint, center: MapPoint, half: HalfSize): RimSplit<T> {
     const split: { onMap: RimSplit<T>['onMap']; onRim: RimSplit<T>['onRim'] } = { onMap: [], onRim: [] };
     for (const item of items) {
         const coords = coordsOf(item);
         const dLat = coords.lat - center.lat;
         const dLng = coords.lng - center.lng;
-        if (Math.hypot(dLat, dLng) <= radius) {
+        if (Math.abs(dLng) <= half.x && Math.abs(dLat) <= half.y) {
             split.onMap.push({ item, coords });
         } else {
             split.onRim.push({ item, coords, angle: Math.atan2(dLat, dLng) });
         }
     }
     return split;
+}
+
+/**
+ * Where a direction from the map's centre meets its edge
+ * @param angle - Direction in radians (0 = right, π/2 = up)
+ * @param half - Half the map's width and height, in pixels
+ * @returns The offset from the centre in pixels (y grows downward, as on screen)
+ *
+ * @example
+ * rimPoint(Math.PI / 2, { x: 200, y: 100 }) // { x: 0, y: -100 }
+ */
+export function rimPoint(angle: number, half: HalfSize): { readonly x: number; readonly y: number } {
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const reach = Math.min(cos === 0 ? Infinity : half.x / Math.abs(cos), sin === 0 ? Infinity : half.y / Math.abs(sin));
+    return { x: cos * reach, y: -sin * reach };
 }

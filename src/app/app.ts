@@ -9,11 +9,15 @@
 import type { CartDialogHandler } from '../cart/index.js';
 import type { DataLoaderHandler } from '../data-loader/index.js';
 import type { FavoritesUIHandler } from '../favorites/index.js';
+import type { ShopPosition } from '../map/result-shops.js';
+import type { MapLook } from '../map/results-map.js';
 import type { Autocomplete } from '../quick-search/autocomplete.js';
 import type { TradeRendererHandler } from '../rendering/index.js';
 import type { SearchSortHandler } from '../search/index.js';
 import type { SearchSide } from '../search/scope.js';
 import type { ShopFilter } from '../search/shop-filter.js';
+import type { Trade } from '../types.js';
+import type { ViewId } from '../views/views.js';
 
 /** The quick search, see `createQuickSearch` (app/quick-search-setup.ts) */
 export interface QuickSearch {
@@ -23,8 +27,10 @@ export interface QuickSearch {
     readonly getSuggestionNames: (kind: 'want' | 'give') => readonly string[];
     /** Show all trades of one shop or owner */
     readonly showShopTrades: (filter: ShopFilter) => void;
-    /** Search one item by its exact name, as what to buy or what to pay with; the other field and the item scopes are cleared */
-    readonly searchItem: (side: SearchSide, name: string) => void;
+    /** Search one item by its exact name, as what to buy or what to pay with, in one shop if given; the other field and the item scopes are cleared */
+    readonly searchItem: (side: SearchSide, name: string, shop?: ShopFilter) => void;
+    /** Show one item's trades in the Trades view (from a gallery's "N trades →"): the view and the search are one history step, so Back returns to the view and the search before */
+    readonly showItemTrades: (side: SearchSide, name: string, shop?: ShopFilter) => void;
     /** Whether `searchItem` would find a trade (filters aside) */
     readonly hasItemTrades: (side: SearchSide, name: string) => boolean;
     /** Load the biome item rules (once) */
@@ -66,12 +72,52 @@ export interface TradeDetails {
 export interface ShopMap {
     /** Load the map's code (once) without opening it */
     readonly load: () => Promise<unknown>;
-    /** Open the results map on a row's shop, selected (ADR-043), loading the code first if needed */
-    readonly open: (x: number, y: number, z: number, world: string) => void;
     /** Open the map on one shop alone, selected (a route stop, a flip), loading the code first if needed; `title` names a place that isn't a shop (map art) */
     readonly openShop: (x: number, y: number, z: number, world: string, title?: string) => void;
-    /** Open the map of the current results (ADR-043), loading the code first if needed */
-    readonly openResults: () => void;
+    /** Show the map of the current results in the Map view, not as a modal (ADR-058), loading the code first if needed; with a shop (a row's), on it, selected; looking where it looked before, when given */
+    readonly showResultsView: (request: { readonly shop?: ShopPosition | undefined; readonly look?: MapLook | undefined }) => void;
+    /** The Map view's map: select the shop at a place, or none (Back and Forward over the shops picked on it) */
+    readonly selectResultShop: (shop: ShopPosition | undefined) => void;
+    /** Where the Map view's map looks now, if it shows */
+    readonly readLook: () => MapLook | undefined;
+    /** Close the map opened as a modal: Back, ending its history entry */
+    readonly closeModal: () => void;
+}
+
+/** What shows and hides a view other than the trades (ADR-058) */
+export interface ViewHandler {
+    /** Show the view in its panel, in place of the trades; the Map view opens on a shop when given one (a row's) */
+    readonly show: (shop?: ShopPosition) => void;
+    /** Hide it: another view shows */
+    readonly hide: () => void;
+    /** The search ran again while the view shows */
+    readonly searched?: () => void;
+    /** Escape leaves the view (back to the view before), when no field, menu or modal has it */
+    readonly leavesOnEscape?: boolean;
+    /** Back or Forward within the view: select the shop of the entry, or none (the Map view) */
+    readonly select?: (shop: ShopPosition | undefined) => void;
+}
+
+/** The view tabs, see `createViews` (app/views-setup.ts) */
+export interface Views {
+    /** Make a view's tab usable with what shows and hides it; an address naming the view shows it now */
+    readonly enable: (view: ViewId, handler: ViewHandler) => void;
+    /** Turn a view off (the Route view when navigation ends): its tab goes, and if it shows, the view before comes back */
+    readonly disable: (view: ViewId) => void;
+    /** Count a view's items in the search's trades, for its tab (shown while the search narrows); undefined for not known yet */
+    readonly setCounter: (view: ViewId, count: (trades: readonly Trade[]) => number | undefined) => void;
+    /** Show a view, with a history entry; the Map view on a shop when given one (a row's) */
+    readonly show: (view: ViewId, shop?: ShopPosition) => void;
+    /** A shop picked on the shown view's map: a history entry, so Back selects the one before */
+    readonly pick: (shop: ShopPosition) => void;
+    /** Leave the view shown (its ✕, Escape): back to the view before when this page showed it, else to the trades */
+    readonly back: () => void;
+    /** A view's code failed to load: if it is the one chosen, the trades show again in its place (no new history entry) */
+    readonly fallBack: (view: ViewId) => void;
+    /** The view shown */
+    readonly current: () => ViewId;
+    /** A search ran: count again, and tell the view shown */
+    readonly searched: () => void;
 }
 
 /** Live navigation, see `createNavigation` (app/navigation-setup.ts); its code loads on demand */
@@ -105,6 +151,7 @@ export interface App {
     readonly tradeDetails: TradeDetails;
     readonly cart: CartDialogHandler;
     readonly navigation: Navigation;
+    readonly views: Views;
     /** Whether the map dialog was opened from the cart (closing it goes back there) */
     mapOpenedFromCart: boolean;
     /** Called after each data load that brought new data; set by lazy code (the cheaper cart notice) */

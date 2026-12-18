@@ -38,14 +38,14 @@ describe('findCollectables', () => {
         const payWith = makeTrade({ gives: { type: 'DIAMOND', name: '', amount: 3 }, takes: poop, x: 3 });
         const [found, ...rest] = findCollectables([full, open, openToo, payWith]);
         expect(rest).toEqual([]);
-        expect(found).toMatchObject({ name: 'Nerchius Poop', kind: 'other', variants: 2, reasons: ['lore', 'glint'] });
+        expect(found).toMatchObject({ name: 'Nerchius Poop', category: undefined, variants: 2, reasons: ['lore', 'glint'] });
         expect(found?.sold).toEqual([open, openToo, full]);
         expect(found?.wanted).toEqual([payWith]);
         // The stack with lore is drawn, though more shops list it without
         expect(found?.item.lore).toEqual(poop.lore);
     });
 
-    test('certificates, coins, claim blocks, gear and spawn eggs are told apart; the most traded comes first', () => {
+    test('each is in the Buying menu\'s category that has it, the first in the menu\'s order; the most traded comes first', () => {
         const certificate: Item = { type: 'BOOK', name: 'Playtime Certificate', amount: 1, lore: ['This is a certificate that'] };
         const votes: Item = { type: 'DIAMOND', name: '50 Votes Certificate', amount: 1, lore: ['Thank you for voting'] };
         const coin: Item = { type: 'END_CRYSTAL', name: 'BB Coin', amount: 1, lore: ['BareBones Coin'] };
@@ -56,9 +56,9 @@ describe('findCollectables', () => {
             makeTrade({ gives: claim }), makeTrade({ gives: helmet }), makeTrade({ gives: egg }), makeTrade({ gives: coin }), makeTrade({ gives: votes }),
             makeTrade({ gives: certificate, x: 1 }), makeTrade({ gives: certificate, x: 2 }),
         ];
-        expect(findCollectables(trades).map(found => [found.name, found.kind])).toEqual([
-            ['Playtime Certificate', 'papers'], ['50 Votes Certificate', 'papers'], ['BB Coin', 'coins'], ['Revenge', 'gear'],
-            ['Standard Protection Block', 'claims'], ['Vacca', 'eggs'],
+        expect(findCollectables(trades).map(found => [found.name, found.category])).toEqual([
+            ['Playtime Certificate', 'currency'], ['50 Votes Certificate', 'currency'], ['BB Coin', 'community'], ['Revenge', 'gear'],
+            ['Standard Protection Block', 'claims'], ['Vacca', 'collectibles'],
         ]);
     });
 
@@ -104,8 +104,26 @@ describe('findCollectables', () => {
         expect(restore({ type: 'DONOR_VOUCHER', name: '', amount: 1 }).name).toBe('Supporter Rank Voucher');
         expect(restore({ type: 'PLAYTIME_CERTIFICATE', name: 'Fake', amount: 1 }).type).toBe('PLAYTIME_CERTIFICATE');
         expect(restore(EMERALD)).toBe(EMERALD);
-        expect(findCollectables([makeTrade({ gives: mapped })], { restore }).map(found => [found.name, found.item.type, found.kind])).toEqual([
-            ['Playtime Certificate', 'BOOK', 'papers'],
+        expect(findCollectables([makeTrade({ gives: mapped })], { restore }).map(found => [found.name, found.item.type, found.category])).toEqual([
+            ['Playtime Certificate', 'BOOK', 'currency'],
         ]);
+    });
+
+    test('its trades are searched by the name the trades know it by: sold, else taken, with stock', () => {
+        const restore = restoreMapped([{ item: 'DIAMOND', originalName: '50 Votes Certificate', customName: 'VOTE_DIAMOND' }]);
+        const vote: Item = { type: 'VOTE_DIAMOND', name: '', amount: 1, lore: ['Thank you for voting'] };
+        const takes = makeTrade({ gives: EMERALD, takes: vote });
+        expect(findCollectables([takes], { restore })[0]?.tradeSearch).toEqual({ side: 'pay', name: 'Vote diamond', count: 1 });
+        // Sold, counting the trades with stock (the search lists no other); none in stock goes to those that take it
+        // The pipeline names a mapped item for its type's name
+        const sell = (offer: Omit<Offer, 'gives'>): Trade => ({ ...makeTrade({ ...offer, gives: vote }), resultName: 'Vote diamond' });
+        const sold = [sell({}), sell({ x: 2, stock: 0 })];
+        expect(findCollectables([takes, ...sold], { restore })[0]?.tradeSearch).toEqual({ side: 'buy', name: 'Vote diamond', count: 1 });
+        expect(findCollectables([takes, sell({ stock: 0 })], { restore })[0]?.tradeSearch).toMatchObject({ side: 'pay' });
+        expect(findCollectables([sell({ stock: 0 })], { restore })[0]?.tradeSearch).toBeUndefined();
+        // The search lists every item the trades call by that name: a plain one without lore too
+        const plain = makeTrade({ gives: EMERALD, takes: { type: 'VOTE_DIAMOND', name: '', amount: 1 }, x: 7 });
+        expect(findCollectables([takes, plain], { restore })[0]?.tradeSearch).toEqual({ side: 'pay', name: 'Vote diamond', count: 2 });
+        expect(findCollectables([], { seen: [{ type: 'DIRT', name: 'Golden Poop', lore: ['Shiny'], enchant: {}, first: 1, last: 1, places: [] }] })[0]?.tradeSearch).toBeUndefined();
     });
 });

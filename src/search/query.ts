@@ -34,10 +34,20 @@ export function parseExactQuery(query: string): string | undefined {
  * Wrap an item name as an exact-match query.
  *
  * @param name - Item name
- * @returns Quoted query, e.g. '"emerald block"'
+ * @returns Quoted query, e.g. '"emerald block"'; double quotes in the name are left out (see {@link exactName})
  */
 export function toExactQuery(name: string): string {
-    return `"${name.toLowerCase()}"`;
+    return `"${exactName(name)}"`;
+}
+
+/**
+ * A name as an exact query compares it: lowercase, without double quotes,
+ * which the query can't hold (a shop's "Bro I am 6'3" is bro i am 6'3)
+ * @param name - Item name
+ * @returns The name to compare
+ */
+export function exactName(name: string): string {
+    return name.toLowerCase().replaceAll('"', '');
 }
 
 /**

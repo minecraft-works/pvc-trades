@@ -49,7 +49,7 @@ Given('the app is open at the Map Art page', async ({ page }) => {
 });
 
 When('I open the Map Art page', async ({ page }) => {
-    await page.locator('#open-map-art').click();
+    await page.locator('#view-tab-map-art:enabled').click();
     await expect(page.locator(PAGE)).toBeVisible();
     await expect(page).toHaveURL(/#map-art$/u);
 });
@@ -61,12 +61,17 @@ When('I sort the map art by {string}', async ({ page }, order: string) => {
 
 When('I show only the map art for sale', async ({ page }) => {
     await closeViewer(page);
-    await page.locator(`${PAGE} .dialog-segment`, { hasText: 'For sale' }).click();
+    await page.locator(`${PAGE} .dialog-segment`, { hasText: 'In shops' }).click();
+});
+
+When('I show every map art picture', async ({ page }) => {
+    await page.locator(`${PAGE} .dialog-segment`, { hasText: 'Also unsold' }).click();
 });
 
 Then('the page lists {string} then {string}', async ({ page }, first: string, second: string) => {
     await expect.poll(() => photoNames(page)).toEqual([first, second]);
-    await expect(page.locator(`${PAGE} .map-art-page-count`)).toHaveText('2 pictures seen in the game');
+    // The chosen filter counts what it shows
+    await expect(page.locator(`${PAGE} .dialog-segment[aria-checked="true"] .dialog-segment-count`)).toHaveText('2');
 });
 
 Then('the page lists {string}, {string}, {string} and {string}', async ({ page }, first: string, second: string, third: string, fourth: string) => {
@@ -97,29 +102,17 @@ Then('the page draws its pictures', async ({ page }) => {
     await expect.poll(alphas).toEqual([255, 255]);
 });
 
-When('I add {string} to the cart from the Map Art page', async ({ page }, name: string) => {
+When('I show the trades of {string} from its photo', async ({ page }, name: string) => {
     await closeViewer(page);
-    // The photo's faint cart button: the first shop that has it in stock
-    await photo(page, name).getByRole('button', { name: /^Add to the cart: 2× Diamond → 1× Filled map “Sunset” at Gallery$/u }).click();
-});
-
-Then('{string} is in the cart', async ({ page }, name: string) => {
-    await expect(photo(page, name).locator('.map-art-photo-buy')).toHaveAccessibleName('In the cart');
-    const viewer = await details(page, name);
-    await expect(viewer.locator('.map-art-add')).toHaveText('\u2713 In cart');
-    await expect.poll(() => page.evaluate(() => globalThis.__cartStore.items.length)).toBe(1);
-});
-
-When('I go back from the Map Art page', async ({ page }) => {
-    await closeViewer(page);
-    await page.keyboard.press('Escape');
+    // The photo's faint tag: its trades in the Trades view
+    await photo(page, name).getByRole('button', { name: `1 trade of ${name}` }).click();
 });
 
 Then('the trades show again', async ({ page }) => {
     await expect(page.locator(PAGE)).toBeHidden();
     await expect(page).not.toHaveURL(/#/u);
-    await expect(page.locator('#open-map-art')).toBeFocused();
-    await expect(page.locator('main')).not.toHaveAttribute('inert');
+    await expect(page.locator('#table-container')).toBeVisible();
+    await expect(page.locator('#view-tab-trades')).toHaveAttribute('aria-selected', 'true');
 });
 
 When('I show where {string} hangs in the Nether on the map', async ({ page }, name: string) => {
@@ -240,13 +233,14 @@ When('I open the Map Art page again', async ({ page }) => {
 });
 
 When('I try to open the Map Art page', async ({ page }) => {
-    await page.locator('#open-map-art').click();
+    await page.locator('#view-tab-map-art:enabled').click();
 });
 
 Then('the trades still show', async ({ page }) => {
     await expect(page.locator(PAGE)).toBeHidden();
     await expect(page.locator('.trade-row').first()).toBeVisible();
-    await expect(page.locator('main')).not.toHaveAttribute('inert');
+    await expect(page.locator('#view-tab-trades')).toHaveAttribute('aria-selected', 'true');
+    await expect(page).not.toHaveURL(/#map-art/u);
 });
 
 Then('the Map Art page says {string}', async ({ page }, text: string) => {

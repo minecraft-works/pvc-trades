@@ -15,6 +15,7 @@ import type { App, ShopMap } from './app.js';
 import { openCartDialog } from './cart-setup.js';
 import { getElement } from './dom.js';
 import { loadOnceKeeping } from './load-once.js';
+import type { ModalMapHistory } from './modal-map-history.js';
 
 /**
  * Load the watchlist and create its UI
@@ -41,33 +42,54 @@ export function createFavorites(app: App): FavoritesUIHandler {
  * @returns The shop map dialog
  */
 export function createShopMap(app: App): ShopMap {
+    // The modal map is a history entry: Back and its ✕ close it (wired with the map's code)
+    let modal: ModalMapHistory | undefined;
+    const closeModal = (): void => {
+        if (modal) { modal.close(); } else { document.querySelector<HTMLDialogElement>(SELECTORS.MAP_DIALOG)?.close(); }
+    };
     const handler = loadOnceKeeping(async () => {
-        const { createShopMapDialogHandler, getResultsMapView, summarizeOwner, summarizeShopAt } = await import('./maps-lazy.js');
-        return createShopMapDialogHandler({
+        const { createModalMapHistory, createShopMapDialogHandler, getResultsMapView, summarizeOwner, summarizeShopAt } = await import('./maps-lazy.js');
+        const shopMap = createShopMapDialogHandler({
             onCloseFromCart: () => { openCartDialog(app, false); },
             isOpenedFromCart: () => app.mapOpenedFromCart,
             clearOpenedFromCart: () => { app.mapOpenedFromCart = false; },
             getConfig: () => getConfig(),
             getShopSummary: (x, y, z, world) => summarizeShopAt(app.dataLoader.getAllTrades(), { x, y, z, world }),
             getOwnerSummary: (player) => summarizeOwner(app.dataLoader.getAllTrades(), player),
-            showShopTrades: (filter) => { app.quickSearch.showShopTrades(filter); },
+            // The shop's trades show in the trade table, whichever view the map was in
+            showShopTrades: (filter) => {
+                app.quickSearch.showShopTrades(filter);
+                app.views.show('trades');
+            },
             getResultsView: (focus) => getResultsMapView(app, focus),
+            leaveView: () => { app.views.back(); },
+            pickShop: (shop) => { app.views.pick(shop); },
+            closeModal,
         });
+        modal = createModalMapHistory(app, ({ x, y, z, world, title }) => { shopMap.openShop(x, y, z, world, title); });
+        return shopMap;
     });
     const use = (open: (shopMap: Awaited<ReturnType<typeof handler.load>>) => void): void => {
         handler.use(open, toastLoadFailure('the map'));
     };
     return {
         load: handler.load,
-        open: (x, y, z, world) => { use((shopMap) => { shopMap.open(x, y, z, world); }); },
-        openShop: (x, y, z, world, title) => { use((shopMap) => { shopMap.openShop(x, y, z, world, title); }); },
-        openResults: () => { use((shopMap) => { shopMap.openResults(); }); },
+        openShop: (x, y, z, world, title) => { use(() => { modal?.open({ x, y, z, world, title }); }); },
+        showResultsView: (request) => {
+            const failed = toastLoadFailure('the map');
+            handler.use((shopMap) => { shopMap.showResultsView(request); }, (error) => {
+                failed(error);
+                app.views.fallBack('map');
+            });
+        },
+        selectResultShop: (shop) => { handler.loaded()?.selectResultShop(shop); },
+        readLook: () => handler.loaded()?.readLook(),
+        closeModal,
     };
 }
 
 /**
- * Set up the dialogs opened from the header: exchange rates, flips and map
- * (the Map Art gallery's button is wired by the history updates, map-art/map-art-rows.ts)
+ * Set up the dialogs opened from the header: exchange rates and flips
  * @param app - The app's handlers
  */
 export function setupDialogs(app: App): void {
@@ -75,12 +97,12 @@ export function setupDialogs(app: App): void {
     for (const dialog of ['rates', 'flips'] as const) {
         getElement(`open-${dialog}`).addEventListener('click', () => { void app.exchangeRates.open(dialog); });
     }
-    getElement('open-results-map').addEventListener('click', () => { app.shopMapDialog.openResults(); });
 
     // Map dialog
     const mapDialog = document.querySelector<HTMLDialogElement>(SELECTORS.MAP_DIALOG);
     if (mapDialog) {
-        setupDialogBackdropClose(mapDialog);
+        // Escape and the backdrop end the modal map's history entry, like its ✕
+        setupDialogBackdropClose(mapDialog, () => { app.shopMapDialog.closeModal(); });
     }
 
     // Cart dialog (opened from the cart button and the map, see openCartDialog)

@@ -4,7 +4,7 @@
  */
 
 import { expect, test } from './helpers/global-setup';
-import { type LeafletWindow,MOBILE_VIEWPORT, setupMockRoutes, showAllTrades, VIEWPORT, waitForAppReady, waitForShopMap } from './helpers/layout-fixtures';
+import { MOBILE_VIEWPORT, setupMockRoutes, showAllTrades, VIEWPORT, waitForAppReady } from './helpers/layout-fixtures';
 
 /**
  * The header buttons and the dialogs they open: Rates without a tab bar, Flips with its Round trips and Chains tabs
@@ -129,44 +129,23 @@ test.describe('CSS Layout - Map Dialog', () => {
         await expect(dialog).not.toBeVisible();
     });
 
-    test('map dialog closes when clicking backdrop on mobile', async ({ page }) => {
-        await page.setViewportSize(MOBILE_VIEWPORT);
-        const firstRow = page.locator('.trade-row').first();
-        await firstRow.locator('.distance').click();
-        const dialog = page.locator('#map-dialog');
-        await expect(dialog).toBeVisible();
-        
-        // Click on the backdrop on mobile
-        await page.mouse.click(10, 10);
-        await expect(dialog).not.toBeVisible();
-    });
-
-    test('map dialog has circular styling', async ({ page }) => {
-        const firstRow = page.locator('.trade-row').first();
-        await firstRow.locator('.distance').click();
-        
+    test('a row opens the Map view: a rectangle under the search, as wide as the trade table, down to the window\'s foot', async ({ page }) => {
+        const tableWidth = await page.locator('#table-container').evaluate(element => element.getBoundingClientRect().width);
+        await page.locator('.trade-row').first().locator('.distance').click();
         const container = page.locator('#map-container');
         await expect(container).toBeVisible();
-        
-        const borderRadius = await container.evaluate(element => getComputedStyle(element).borderRadius);
-        expect(borderRadius).toBe('50%');
-        
-        const overflow = await container.evaluate(element => getComputedStyle(element).overflow);
-        expect(overflow).toBe('hidden');
-    });
 
-    test('map dialog has square aspect ratio', async ({ page }) => {
-        const firstRow = page.locator('.trade-row').first();
-        await firstRow.locator('.distance').click();
-        
-        const container = page.locator('#map-container');
-        // The map's code may still be loading (a lazy chunk): wait for the dialog
-        await expect(container).toBeVisible();
+        const style = await container.evaluate(element => ({ borderRadius: getComputedStyle(element).borderRadius, overflow: getComputedStyle(element).overflow }));
+        expect(style.borderRadius).not.toBe('50%');
+        expect(style.overflow).toBe('hidden');
         const box = await container.boundingBox();
+        const header = await page.locator('body > header').boundingBox();
         expect(box).not.toBeNull();
-        
-        // Width and height should be equal (square for circular display)
-        expect(box!.width).toBeCloseTo(box!.height, 1);
+        expect(header).not.toBeNull();
+        expect(box!.width).toBeCloseTo(tableWidth, 0);
+        expect(box!.y).toBeGreaterThanOrEqual(header!.y + header!.height);
+        expect(box!.y + box!.height).toBeLessThanOrEqual(VIEWPORT.height);
+        expect(box!.y + box!.height).toBeGreaterThan(VIEWPORT.height - 40);
     });
 
     test('map dialog close button is positioned in top-right', async ({ page }) => {
@@ -268,9 +247,9 @@ test.describe('Map Dialog - Player Markers Structure', () => {
         const dialog = page.locator('#map-dialog');
         await expect(dialog).toBeVisible();
 
-        // Dialog position should support absolute positioned children
+        // Dialog position should support absolute positioned children (fixed as a modal, relative in the Map view)
         const position = await dialog.evaluate(element => getComputedStyle(element).position);
-        expect(position).toBe('fixed');
+        expect(position).not.toBe('static');
     });
 
     test('player name CSS class is defined', async ({ page }) => {
@@ -309,54 +288,5 @@ test.describe('Map Dialog - Player Markers Structure', () => {
             return rules.length > 0;
         });
         expect(hasEdgeMarkerStyle).toBe(true);
-    });
-});
-
-test.describe('Map Dialog - Backdrop Close Behavior', () => {
-    test.beforeEach(async ({ page }) => {
-        await setupMockRoutes(page);
-        await page.setViewportSize(VIEWPORT);
-        await page.goto('./');
-        await waitForAppReady(page);
-        await showAllTrades(page);
-    });
-
-    test('dragging on the backdrop pans the map and keeps the dialog open', async ({ page }) => {
-        await page.locator('.trade-row').first().locator('.distance').click();
-        const dialog = page.locator('#map-dialog');
-        await expect(dialog).toBeVisible();
-        await waitForShopMap(page);
-        const lng = () => page.evaluate(() => (globalThis as unknown as LeafletWindow).__leafletMap.getCenter().lng);
-        const before = await lng();
-
-        await page.mouse.move(10, 10);
-        await page.mouse.down();
-        await page.mouse.move(110, 60, { steps: 10 });
-        await page.mouse.up();
-
-        await expect(dialog).toBeVisible();
-        await expect.poll(lng).toBeLessThan(before);
-    });
-
-    test('pinching around the map zooms it', async ({ page }) => {
-        await page.locator('.trade-row').first().locator('.distance').click();
-        await expect(page.locator('#map-dialog')).toBeVisible();
-        await waitForShopMap(page);
-        const zoom = () => page.evaluate(() => (globalThis as unknown as LeafletWindow).__leafletMap.getZoom());
-        const before = await zoom();
-
-        // Two fingers on the backdrop left of the map, moving apart
-        const cdp = await page.context().newCDPSession(page);
-        const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: readonly (readonly [number, number])[]) => cdp.send('Input.dispatchTouchEvent', {
-            type, touchPoints: points.map(([x, y], id) => ({ x, y, id })),
-        });
-        await touch('touchStart', [[20, 300], [20, 340]]);
-        for (let index = 1; index <= 10; index++) {
-            await touch('touchMove', [[20, 300 - index * 10], [20, 340 + index * 10]]);
-        }
-        await touch('touchEnd', []);
-
-        await expect(page.locator('#map-dialog')).toBeVisible();
-        await expect.poll(zoom).toBeGreaterThan(before + 0.5);
     });
 });

@@ -1,6 +1,7 @@
 /**
- * Live navigation orchestrator — start/stop and the navigation dialog's
- * controls.
+ * Live navigation orchestrator — start/stop and the Route view's controls.
+ * Navigation shows in the Route view (ADR-058), whose tab is there while
+ * navigating: leaving the view keeps navigating, End route stops.
  *
  * Coordinates between nav-map (Leaflet infrastructure), nav-updates (route
  * recalculation, animation, distance display), nav-controls (follow and view
@@ -48,6 +49,18 @@ export interface LiveNavigationDeps extends NavigateTabDeps, Omit<NavPlayerPollD
     };
     cartStoreUniqueCount: () => number;
     getConfig: () => { squaremap: { playerRefreshMs: number } };
+    /** The Route view the navigation map shows in (ADR-058) */
+    routeView: RouteView;
+}
+
+/** The Route view: its tab shows while navigating */
+export interface RouteView {
+    /** Turn the Route tab on and show the view */
+    show: () => void;
+    /** Leave the view (its ✕): back to the view before, navigating on */
+    leave: () => void;
+    /** Navigation ended: the map closes and the tab goes */
+    end: () => void;
 }
 
 /** Public API returned by the factory */
@@ -102,28 +115,19 @@ function initMapAndStartTracking(deps: LiveNavigationDeps, playerPoll: NavPlayer
 }
 
 /**
- * Wire the navigation dialog's controls (the cart's Start button is wired in app/navigation-setup.ts)
+ * Wire the Route view's controls (the cart's Start button is wired in app/navigation-setup.ts)
  * @param controls - Follow and view world controls
  * @param stopNavigation - Ends navigation
- * @param isActive - Whether navigation is on
+ * @param routeView - The Route view
  */
-function wireNavigationControls(controls: NavControls, stopNavigation: () => void, isActive: () => boolean): void {
+function wireNavigationControls(controls: NavControls, stopNavigation: () => void, routeView: RouteView): void {
     document.querySelector(SELECTORS.RECENTER_MAP)?.addEventListener('click', controls.switchToFollowMode);
-    document.querySelector('#close-nav')?.addEventListener('click', stopNavigation);
+    // ✕ only leaves the view: navigation goes on, and the Route tab brings it back
+    document.querySelector('#close-nav')?.addEventListener('click', routeView.leave);
+    document.querySelector('#stop-nav')?.addEventListener('click', stopNavigation);
     document.querySelector('#nav-follow-toggle')?.addEventListener('click', controls.toggleFollowMode);
     document.querySelector(SELECTORS.NAV_VIEW_MODE_TOGGLE)?.addEventListener('click', controls.toggleViewWorldMode);
     document.querySelector(SELECTORS.NAV_WORLD_TOGGLE)?.addEventListener('click', controls.toggleViewWorld);
-
-    const navDialog = document.querySelector<HTMLDialogElement>(SELECTORS.NAV_DIALOG);
-    navDialog?.addEventListener('click', (event) => {
-        if (event.target === navDialog) {
-            stopNavigation();
-        }
-    });
-    // Escape closes the dialog on its own: end navigation too, so nothing keeps tracking
-    navDialog?.addEventListener('close', () => {
-        if (isActive()) { stopNavigation(); }
-    });
 }
 
 // ============================================================================
@@ -156,7 +160,7 @@ export function createLiveNavigationHandler(state: NavState, deps: LiveNavigatio
             console.error('nav-dialog element not found!');
             return;
         }
-        openDialog(DIALOG_IDS.NAV);
+        deps.routeView.show();
 
         const [feed] = await Promise.all([
             loadPlayerFeed(deps.getConfig().squaremap.playerRefreshMs),
@@ -179,7 +183,7 @@ export function createLiveNavigationHandler(state: NavState, deps: LiveNavigatio
         state.currentRoute = [];
         state.mapWorld = WORLDS.OVERWORLD;
 
-        document.querySelector<HTMLDialogElement>(SELECTORS.NAV_DIALOG)?.close();
+        deps.routeView.end();
 
         openDialog(DIALOG_IDS.CART, () => {
             deps.renderCartDialog();
@@ -197,7 +201,7 @@ export function createLiveNavigationHandler(state: NavState, deps: LiveNavigatio
                 void startNavigation();
             }
         },
-        setupNavigationControls: () => { wireNavigationControls(controls, stopNavigation, () => navigationStore.isActive); },
+        setupNavigationControls: () => { wireNavigationControls(controls, stopNavigation, deps.routeView); },
         switchToManualMode: controls.switchToManualMode,
         initViewWorldButtons: controls.renderViewWorldButtons,
         renderNavigateTab: createNavigateTabRenderer(state, deps),
