@@ -123,6 +123,15 @@ input.dialog-stepper-value:focus {
     outline-offset: -3px;
 }
 
+/* What an option shows, after its label, like a view tab's count */
+.dialog-segment-count {
+    margin-left: 6px;
+    color: var(--color-text-dimmed);
+    font-size: 0.7rem;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
 /* Chips: choices that wrap onto as many lines as they need (the body scrolls,
    never the chips) */
 .dialog-chips {

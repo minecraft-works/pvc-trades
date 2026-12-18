@@ -578,9 +578,10 @@ and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
   loaded on demand: the rows show the view through an opener they are given,
   `map-art-page-loader.ts`; another tab or Back leaves, and the address opens it
   directly): in place of the trade table, as wide as it, under the search. It
-  follows the search: the gallery is built from the search's trades, All seen
-  shows those they sell and every other picture whose name the Buying field
-  matches, In shops only those they sell. The pictures as photos in justified rows, newest first, no text,
+  follows the search: the gallery is built from the search's trades, In
+  shops shows the pictures they sell, Also unsold also every other picture
+  the search's Buying side names (its text, and only the Map Art category).
+  The pictures as photos in justified rows, newest first, no text,
   a faint cart on those in stock; a click opens one full screen (the
   viewer, `#map-art-dialog`, ‹ › to the next) with its name, **Seen at** the item frames it
   hangs in (the newest 3, the rest behind Show more; each shows on the shop
@@ -617,9 +618,12 @@ and Collectables are enabled after the first data load, Map Art with the
 history updates; each lazy view enables its tab with a `ViewHandler` (show,
 hide, searched) and gives a counter for its tab, shown while the search
 narrows. A view whose code fails to load falls back to the trades
-(`Views.fallBack`). The galleries' filter is shared: **All seen** (what the
-search's trades have, and every other item whose text the Buying field
-matches) or **In shops**; a Paying text keeps them on In shops.
+(`Views.fallBack`). The galleries' filter is shared (`views/gallery-filter.ts`):
+the search filters them like the trades, pills and all; **In shops** shows
+what its trades have, **Also unsold** also every unsold item its Buying text,
+category and biome name (`app/gallery-search.ts` reads the fields and the
+scope). A part of the search only shops can answer (Paying, a shop, Nearby, a
+price change, a trade filter) keeps them on In shops (`unsoldBlocker`).
 
 ## Collectables and item textures
 
@@ -632,8 +636,9 @@ the mapping rules of `trade_conversions.json` undone so each item is the
 game's again, `collectable-sources-loader.ts`; hidden shops left out) and draws one row each in the trade
 table's style, grouped by kind (`collectables-page-view.ts`, names and lore through
 `minecraft-text.ts`), with one quiet "N trades →" that goes to the Trades
-view with the item's exact-name search. The header's Buying field searches
-names and lore (All seen), and All seen or In shops filters them as Map Art's.
+view with the item's exact-name search. The search filters them as it
+filters Map Art's pictures (In shops / Also unsold); the kinds above the
+list are links to their sections, not a filter.
 
 The game mod adds the server's items it sees (ADR-057 section 6): its
 `POST /collectables` (sync Worker, `workers/sync/collectables.ts`: the same

@@ -78,7 +78,8 @@ When('I press {string} on the view\'s filter', async ({ page }, key: string) => 
 
 Then('the browser gets the key, and the filter still shows {string}', async ({ page }, label: string) => {
     expect(await page.evaluate(() => (globalThis as unknown as { __keyTaken?: boolean | undefined }).__keyTaken)).toBe(false);
-    await expect(page.locator('#collectables-page .dialog-segment[aria-checked="true"]')).toHaveText(label);
+    // The option's label, with its count after it
+    await expect(page.locator('#collectables-page .dialog-segment[aria-checked="true"]')).toContainText(label);
 });
 
 Then('the browser gets the key, and the {string} tab is still chosen', async ({ page }, name: string) => {

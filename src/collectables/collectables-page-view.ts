@@ -1,6 +1,7 @@
 /**
- * The Collectables view drawn (ADR-057, ADR-058): its bar (All seen or In
- * shops, the count, the order; the kinds under it) and its rows, in the
+ * The Collectables view drawn (ADR-057, ADR-058): its bar (In shops or Also
+ * unsold, each with its count, the order; links to the kinds under it) and
+ * its rows, in the
  * site's own style, grouped by kind: per collectable the item as the game
  * draws it, its name, its lore (with the colours its own codes give it) and
  * real enchantments, and one quiet button to its trades. Its tab names it and
@@ -17,8 +18,8 @@ import { getEnchantmentLabel } from '../enchantments.js';
 import { icon } from '../rendering/icons.js';
 import { segmentedTemplate } from '../rendering/segmented-view.js';
 import { SHOW_OPTIONS, type ViewShow } from '../views/gallery-filter.js';
-import type { Collectable, CollectablePlace } from './collectable-items.js';
-import { type CollectableGroup, type CollectableSort, describePlace, type KindFilter, KINDS, type PageState, parseSort, SORTS } from './collectables-page-state.js';
+import type { Collectable, CollectableKind, CollectablePlace } from './collectable-items.js';
+import { type CollectableGroup, type CollectableSort, describePlace, type PageState, parseSort, SORTS } from './collectables-page-state.js';
 import { formattedTemplate } from './item-icon-view.js';
 import { parseFormatted, type TextStyle } from './minecraft-text.js';
 
@@ -37,13 +38,13 @@ const PLAIN_LORE = { italic: true } as const;
 /** What the bar shows and what its controls do */
 export interface PageBar {
     readonly state: PageState;
-    /** e.g. "178", or "12 of 178" */
-    readonly count: string;
-    readonly kindCounts: Readonly<Record<KindFilter, number>> | undefined;
-    /** Why "All seen" can't be chosen now (a Paying text), if it can't */
-    readonly allSeenOff: string | undefined;
+    /** How many each choice of the switch shows */
+    readonly counts: Readonly<Record<ViewShow, number>>;
+    /** The kinds shown, in their order: the links that jump to them */
+    readonly kinds: readonly Pick<CollectableGroup, 'kind' | 'label'>[];
+    /** Why "Also unsold" can't be chosen now (a part of the search only shops answer), if it can't */
+    readonly unsoldOff: string | undefined;
     readonly chooseShow: (show: ViewShow) => void;
-    readonly chooseKind: (kind: KindFilter) => void;
     readonly chooseSort: (sort: CollectableSort) => void;
 }
 
@@ -56,19 +57,33 @@ export interface CardActions {
 }
 
 /**
- * The kind filter: one chip per kind that has collectables, with its count
- * @param bar - What the bar shows and does
- * @returns Template
+ * A kind's section's id, for the links that jump to it
+ * @param kind - The kind
+ * @returns The id
+ */
+function sectionId(kind: CollectableKind): string {
+    return `collectables-${kind}`;
+}
+
+/**
+ * Scroll a kind's section to the top, under the search
+ * @param kind - The kind
+ */
+function jumpTo(kind: CollectableKind): void {
+    document.querySelector(`#${sectionId(kind)}`)?.scrollIntoView({ block: 'start' });
+}
+
+/**
+ * The kinds shown, as quiet links that scroll to their section: the search is
+ * the only filter, so they move along the list rather than narrow it
+ * @param bar - What the bar shows
+ * @returns Template, or nothing for one kind or none
  */
 function kindsTemplate(bar: PageBar): TemplateResult | typeof nothing {
-    const counts = bar.kindCounts;
-    if (!counts) { return nothing; }
-    const chips = [{ value: 'all' as const, label: 'All' }, ...KINDS].filter(kind => counts[kind.value] > 0);
-    return html`<div class="dialog-chips collectables-kinds" role="radiogroup" aria-label="Kind">
-        ${chips.map(kind => html`<button type="button" role="radio" class="dialog-chip"
-            aria-checked=${kind.value === bar.state.kind ? 'true' : 'false'}
-            @click=${() => { bar.chooseKind(kind.value); }}>${kind.label} <span class="dialog-chip-count">${counts[kind.value]}</span></button>`)}
-    </div>`;
+    if (bar.kinds.length < 2) { return nothing; }
+    return html`<nav class="collectables-kinds" aria-label="Kinds">
+        ${bar.kinds.map(kind => html`<button type="button" class="collectables-kind" @click=${() => { jumpTo(kind.kind); }}>${kind.label}</button>`)}
+    </nav>`;
 }
 
 /**
@@ -80,10 +95,10 @@ export function barTemplate(bar: PageBar): TemplateResult {
     const onSort = (event: Event): void => {
         if (event.currentTarget instanceof HTMLSelectElement) { bar.chooseSort(parseSort(event.currentTarget.value)); }
     };
-    const off = bar.allSeenOff === undefined ? undefined : new Map<ViewShow, string>([['all', bar.allSeenOff]]);
+    const off = bar.unsoldOff === undefined ? undefined : new Map<ViewShow, string>([['all', bar.unsoldOff]]);
+    const options = SHOW_OPTIONS.map(option => ({ count: bar.counts[option.value], ...option }));
     return html`<div class="collectables-page-row">
-            ${segmentedTemplate({ label: 'Show', options: SHOW_OPTIONS, current: off ? 'shops' : bar.state.show, choose: bar.chooseShow, off })}
-            <span class="collectables-page-count">${bar.count}</span>
+            ${segmentedTemplate({ label: 'Show', current: off ? 'shops' : bar.state.show, choose: bar.chooseShow, options, off })}
             <label class="collectables-sort"><span class="collectables-sort-label">Sort</span>
                 <select class="dialog-input collectables-sort-select" aria-label="Sort collectables" @change=${onSort}>
                     ${SORTS.map(sort => html`<option value=${sort.value} ?selected=${sort.value === bar.state.sort}>${sort.label}</option>`)}
@@ -215,7 +230,7 @@ function rowTemplate(collectable: Collectable, actions: CardActions): TemplateRe
  */
 function groupTemplate(group: CollectableGroup, actions: CardActions): TemplateResult {
     const rows = group.items.map(collectable => rowTemplate(collectable, actions));
-    return html`<section class="collectables-group" aria-label=${group.label}>
+    return html`<section class="collectables-group" id=${sectionId(group.kind)} aria-label=${group.label}>
         <h2 class="collectables-group-title">${group.label}<span class="collectables-group-count">${group.items.length}</span></h2>
         <ul class="collectables-rows">${rows}</ul>
     </section>`;

@@ -193,8 +193,8 @@ The **Map** view (its tab under the search): the current results on the map, one
 ### View / View Tab
 One way to show the search's results, chosen with the tabs under the search: **Trades** (the table), **Art** (the map art pictures: the Map Art view), **Collectables** (the server's own items) and **Map** (their shops), and **Route** while navigating. The search fields, pills and header tools stay whichever view shows; the address names it (`#map-art`, `#collectables`, `#map`, `#route`). While the search narrows, each tab counts what its view shows ([ADR-058](adr/058-views-over-one-search.md)).
 
-### All Seen / In Shops
-The filter of the Map Art and Collectables views. **All seen**: what the search's trades sell (or take), and every other item players saw whose name (and, for a collectable, lore) the Buying field matches; everything without a search. **In shops**: only what the search's trades have. A Paying text keeps the view on In shops ([ADR-058](adr/058-views-over-one-search.md)).
+### In Shops / Also Unsold
+The filter of the Map Art and Collectables views, under the search, which filters them like the trades (text, categories, biomes, everything). **In shops**: what the search's trades sell (collectables also what they take, when the search names nothing to buy or names the item). **Also unsold**, the default: also every item players saw that no shop sells now, when the search's Buying text, category and biome name it; everything without a search. A Paying text, a shop, Nearby, a price change or a filter on the trades only shops can answer, so then only In shops can be chosen. Each option shows its count ([ADR-058](adr/058-views-over-one-search.md)).
 
 ### Squaremap
 The web-based live map of the Minecraft server (`squaremap.baseUrl` in `config.json`). Used for:

@@ -37,11 +37,9 @@
     padding: 0 0 var(--spacing-sm);
 }
 
-.map-art-page-count {
-    flex: 1 1 auto;
-    min-width: 0;
-    color: var(--color-text-muted);
-    font-size: 0.8rem;
+/* The filter left, the order and size right */
+.map-art-page-bar > .dialog-segmented:first-child {
+    margin-right: auto;
 }
 
 .map-art-page-body {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { canShowAllSeen, createShownCheck, matchesBuyingText, stepOption } from './gallery-filter.js';
+import { EMPTY_SCOPE, type SearchScope } from '../search/scope.js';
+import type { Item } from '../types.js';
+import { createShownCheck, type GalleryEntry, type GallerySearch, matchesBuyingText, stepOption, unsoldBlocker } from './gallery-filter.js';
 import type { KeyPress } from './views.js';
 
 /**
@@ -31,22 +33,70 @@ describe('matchesBuyingText', () => {
     });
 });
 
+/**
+ * A search for the tests
+ * @param overrides - The fields and pills that differ from an empty search
+ * @returns The search
+ */
+function search(overrides: Partial<Omit<GallerySearch, 'scope'>> & { scope?: Partial<SearchScope> } = {}): GallerySearch {
+    return { buy: overrides.buy ?? '', pay: overrides.pay ?? '', scope: { ...EMPTY_SCOPE, ...overrides.scope } };
+}
+
+/**
+ * A gallery item for the tests
+ * @param text - Its text
+ * @param stack - Its stack
+ * @param place - Whether the search's trades sell or take it
+ * @returns The item
+ */
+function entry(text: string, stack: Item, place: Partial<Pick<GalleryEntry, 'sold' | 'wanted'>> = {}): GalleryEntry {
+    return { text, stacks: [stack], sold: false, wanted: false, ...place };
+}
+
 describe('createShownCheck', () => {
-    it('shows with All seen what the shops trade and what the Buying text names', () => {
-        const shown = createShownCheck('all', { buy: 'signpost', pay: '' });
-        expect(shown('Pink Hub signpost', false)).toBe(true);
-        expect(shown('Penguin', true)).toBe(true);
-        expect(shown('Penguin', false)).toBe(false);
+    const signpost = entry('pink hub signpost filled_map', { type: 'FILLED_MAP', name: 'Pink Hub signpost', amount: 1 });
+    const coin = entry('bb coin end_crystal', { type: 'END_CRYSTAL', name: 'BB Coin', amount: 1 });
+    const claimBlock = entry('mini protection block emerald_ore', { type: 'EMERALD_ORE', name: 'Mini Protection Block', amount: 1 });
+
+    it('shows with Also unsold what the shops trade and every unsold one the Buying text names', () => {
+        const shown = createShownCheck('all', search({ buy: 'signpost' }));
+        expect(shown(signpost)).toBe(true);
+        expect(shown({ ...coin, sold: true })).toBe(true);
+        expect(shown(coin)).toBe(false);
     });
 
-    it('shows everything with All seen and no Buying text', () => {
-        expect(createShownCheck('all', { buy: '', pay: '' })('Penguin', false)).toBe(true);
+    it('shows everything with Also unsold and no search: the museum', () => {
+        expect(createShownCheck('all', search())(coin)).toBe(true);
     });
 
-    it('shows only what the shops trade with In shops, or with a Paying text', () => {
-        expect(createShownCheck('shops', { buy: 'signpost', pay: '' })('Pink Hub signpost', false)).toBe(false);
-        expect(createShownCheck('all', { buy: '', pay: 'diamond' })('Penguin', false)).toBe(false);
-        expect(createShownCheck('all', { buy: '', pay: 'diamond' })('Penguin', true)).toBe(true);
+    it('follows the Buying category for unsold items too: the search filters every view', () => {
+        const shown = createShownCheck('all', search({ scope: { buyLens: 'claims' } }));
+        expect(shown(claimBlock)).toBe(true);
+        expect(shown(coin)).toBe(false);
+        expect(createShownCheck('all', search({ scope: { excludedLenses: ['claims'] } }))(claimBlock)).toBe(false);
+    });
+
+    it('shows what the search\'s trades take only when it names nothing to buy, or names it', () => {
+        expect(createShownCheck('shops', search({ pay: 'coin' }))({ ...coin, wanted: true })).toBe(true);
+        expect(createShownCheck('shops', search({ scope: { buyLens: 'claims' } }))({ ...coin, wanted: true })).toBe(false);
+        expect(createShownCheck('shops', search({ buy: 'coin' }))({ ...coin, wanted: true })).toBe(true);
+    });
+
+    it('shows only the shops\' items with In shops, or with a part only shops can answer', () => {
+        expect(createShownCheck('shops', search({ buy: 'signpost' }))(signpost)).toBe(false);
+        expect(createShownCheck('all', search({ pay: 'diamond' }))(coin)).toBe(false);
+        expect(createShownCheck('all', search({ scope: { nearby: { radius: 500, origin: 'spawn' } } }))(coin)).toBe(false);
+        expect(createShownCheck('all', search({ pay: 'diamond' }))({ ...coin, sold: true })).toBe(true);
+    });
+});
+
+describe('unsoldBlocker', () => {
+    it('names the part of the search only shops can answer', () => {
+        const scope = EMPTY_SCOPE;
+        expect(unsoldBlocker({ buy: 'coin', pay: ' ', scope })).toBeUndefined();
+        expect(unsoldBlocker({ buy: '', pay: 'emerald', scope })).toBe('Only shops can answer a Paying search');
+        expect(unsoldBlocker({ buy: '', pay: '', scope: { ...scope, shop: { owner: 'Ann' } } })).toBe('Only shops can answer a shop or owner');
+        expect(unsoldBlocker({ buy: '', pay: '', scope: { ...scope, filters: { ...scope.filters, dealsOnly: true } } })).toBe('Only shops can answer a filter on the trades');
     });
 });
 
@@ -64,12 +114,5 @@ describe('stepOption', () => {
     it('leaves a key with a modifier to the browser: Alt+← is Back, not the next option', () => {
         expect(stepOption(sizes, 1, press('ArrowLeft', { altKey: true }))).toBeUndefined();
         expect(stepOption(sizes, 1, press('ArrowRight', { ctrlKey: true }))).toBeUndefined();
-    });
-});
-
-describe('canShowAllSeen', () => {
-    it('is off while the Paying field has text', () => {
-        expect(canShowAllSeen(' ')).toBe(true);
-        expect(canShowAllSeen('emerald')).toBe(false);
     });
 });

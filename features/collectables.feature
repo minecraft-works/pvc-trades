@@ -42,6 +42,23 @@ Feature: Collectables
     And the results list 2 trades
 
   @collectables
+  Scenario: The search's category filters the collectables like the trades, and the kinds are links along the list
+    Given the game's textures can be read
+    And the app is open at "?lens=gear#collectables"
+    Then the collectables are "Revenge"
+    And the "Collectables" tab counts 1
+    When I remove the "Gear" pill
+    Then the collectables are "Revenge", "Playtime Certificate" and "Nerchius Poop"
+    When I press the link to the "Other" collectables
+    Then the "Other" collectables start just under the search
+
+  @collectables @error
+  Scenario: A part of the search only shops can answer leaves the collectables to the shops, and says why
+    Given the game's textures can be read
+    And the app is open at "?near=spawn-1000#collectables"
+    Then the filter can't show unsold collectables, because "Only shops can answer Nearby"
+
+  @collectables
   Scenario: What players' game mods saw is listed too, with the item frames it hangs in
     Given the game's textures can be read
     And players' game mods saw "Nerchius Poop" in an item frame and a "Golden Poop" no shop trades
@@ -71,7 +88,7 @@ Feature: Collectables
   Scenario: The keyboard reaches the view through the tabs, searches it and leaves it
     Given the game's textures can be read
     And the app is open
-    When I press "End" on the "Trades" tab
+    When I press "ArrowRight" on the "Trades" tab
     Then the Collectables view shows and the "Collectables" tab has the focus
     When I type "revenge" in the Buying field
     Then the collectables are "Revenge"

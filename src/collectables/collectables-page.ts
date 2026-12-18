@@ -3,9 +3,9 @@
  * the shop data and seen by players' game mods (`GET /collectables`), in place
  * of the trades, each card drawn like the game's tooltip with the item as the
  * inventory shows it, its textures fetched from Mojang's jar once its card
- * scrolls into view. It follows the search: "In shops" shows the collectables
- * the search's trades sell or take, "All seen" also every other one whose
- * name or lore the Buying field names (all of them without a search). Shown
+ * scrolls into view. It follows the search, pills and all: "In shops" shows
+ * the collectables the search's trades sell (or take), "Also unsold" also
+ * every other one its Buying side names (all of them without a search). Shown
  * by its tab through collectables-page-loader.ts; loaded on demand.
  *
  * @module collectables/collectables-page
@@ -14,17 +14,18 @@
 import { render } from 'lit-html';
 
 import type { App } from '../app/app.js';
-import { readSearchFields } from '../app/dom.js';
+import { readGallerySearch } from '../app/gallery-search.js';
 import { isHiddenTrade } from '../app/hidden-shops-setup.js';
 import { withoutFormatCodes } from '../item-facts.js';
 import { replaceContent } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
+import { isScopeActive } from '../search/scope.js';
 import { configStore } from '../stores/config-store.js';
 import type { Item } from '../types.js';
-import { canShowAllSeen } from '../views/gallery-filter.js';
+import { unsoldBlocker } from '../views/gallery-filter.js';
 import { type Collectable, findCollectables } from './collectable-items.js';
 import { loadRestore, loadSeen } from './collectable-sources-loader.js';
-import { countKinds, describeCount, groupCollectables, type KindFilter, type PageState, parseSort, showCollectables, START_STATE } from './collectables-page-state.js';
+import { groupCollectables, type InShops, inShopsOf, type PageState, parseSort, showCollectables, START_STATE } from './collectables-page-state.js';
 import { barTemplate, type CardActions, emptyTemplate, frameTemplate, ICON_SLOT, listTemplate, PAGE_BODY } from './collectables-page-view.js';
 import { type DrawnIcon, iconTemplate } from './item-icon-view.js';
 import { glintTexture, itemIcon, parseTextureIndex, type TextureIndex, type TextureSource } from './texture-index.js';
@@ -44,8 +45,8 @@ let state: PageState = START_STATE;
 /** Every collectable, found when the view shows, with all the shops' trades */
 let all: readonly Collectable[] = [];
 
-/** The keys of the collectables the search's trades sell or take */
-let inShops: ReadonlySet<string> = new Set();
+/** The keys of the collectables the search's trades sell, and of those they take */
+let inShops: InShops = { sold: new Set(), wanted: new Set() };
 
 /** Gives mapped items their game type and name back, once the rules are in */
 let restoreItem: ((item: Item) => Item) | undefined;
@@ -96,13 +97,13 @@ function pageElement(): HTMLElement | undefined {
 }
 
 /**
- * Which collectables the search's trades sell or take
+ * Which collectables the search's trades sell and take
  * @param app - The app's handlers
  * @returns Their keys
  */
-function findInShops(app: App): ReadonlySet<string> {
+function findInShops(app: App): InShops {
     const trades = app.renderer.getResults().map(result => result.trade);
-    return new Set(findCollectables(trades, restoreItem ? { restore: restoreItem } : {}).map(collectable => collectable.key));
+    return inShopsOf(findCollectables(trades, restoreItem ? { restore: restoreItem } : {}));
 }
 
 /**
@@ -187,10 +188,10 @@ function cardActions(app: App): CardActions {
  * @param index - The texture index
  */
 function draw(page: HTMLElement, app: App, index: TextureIndex | undefined): void {
-    const search = readSearchFields();
+    const search = readGallerySearch();
+    const unsoldOff = unsoldBlocker(search);
     const found = showCollectables(all, inShops, state.show, search);
-    const groups = groupCollectables(found, state);
-    const shown = groups.flatMap(group => group.items).length;
+    const groups = groupCollectables(found, state.sort);
     const bar = page.querySelector<HTMLElement>('.collectables-page-bar');
     const body = page.querySelector<HTMLElement>(PAGE_BODY);
     if (!bar || !body) { return; }
@@ -199,21 +200,23 @@ function draw(page: HTMLElement, app: App, index: TextureIndex | undefined): voi
         draw(page, app, index);
     };
     render(barTemplate({
-        state,
-        count: describeCount(shown, all.length),
-        kindCounts: countKinds(found),
-        allSeenOff: canShowAllSeen(search.pay) ? undefined : 'With a Paying search, only what the shops take it for shows',
+        counts: {
+            shops: showCollectables(all, inShops, 'shops', search).length,
+            all: showCollectables(all, inShops, 'all', search).length,
+        },
+        kinds: groups,
         chooseShow: (show) => { redraw({ ...state, show }); },
-        chooseKind: (kind: KindFilter) => { redraw({ ...state, kind }); },
         chooseSort: (sort) => {
             try { localStorage.setItem(SORT_KEY, sort); } catch { /* Private mode: it lasts this visit */ }
             redraw({ ...state, sort });
         },
+        state,
+        unsoldOff,
     }), bar);
-    const searched = search.buy.trim() !== '' || search.pay.trim() !== '';
+    const searched = search.buy.trim() !== '' || search.pay.trim() !== '' || isScopeActive(search.scope);
     const noMatch = searched ? 'No collectables match your search.' : 'No collectables match.';
     const empty = all.length === 0 ? 'No collectables in the shops right now.' : noMatch;
-    replaceContent(body, shown === 0 ? emptyTemplate(empty) : listTemplate(groups, cardActions(app)));
+    replaceContent(body, found.length === 0 ? emptyTemplate(empty) : listTemplate(groups, cardActions(app)));
     drawInView(body, index);
 }
 
