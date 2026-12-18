@@ -135,7 +135,13 @@ function follow(app: App, state: ViewsState): void {
     }
     // Forward, or a reload, to the Map view opened on a row's shop opens on it again
     const before = state.current;
-    switchTo(app, state, named, readViewEntry(history.state)?.shop);
+    const shop = readViewEntry(history.state)?.shop;
+    if (named === before) {
+        // Back or Forward within a view: the shop picked on the map, or none
+        state.handlers.get(named)?.select?.(shop);
+        return;
+    }
+    switchTo(app, state, named, shop);
     if (state.current !== before) { restoreFocus(state, named); }
 }
 
@@ -149,7 +155,7 @@ function follow(app: App, state: ViewsState): void {
 function choose(app: App, state: ViewsState, view: ViewId, shop?: ShopPosition): void {
     if (view === state.current) { return; }
     const { pathname, search } = globalThis.location;
-    const entry: ViewEntryState = shop ? { viewBack: state.current, shop } : { viewBack: state.current };
+    const entry: ViewEntryState = shop ? { viewBack: state.current, steps: 1, shop } : { viewBack: state.current, steps: 1 };
     history.pushState(entry, '', `${pathname}${search}${viewHash(view)}`);
     // A view whose code isn't in yet shows (on the entry's shop) when it enables its tab
     if (view !== 'trades' && !state.handlers.has(view)) { return; }
@@ -163,11 +169,23 @@ function choose(app: App, state: ViewsState, view: ViewId, shop?: ShopPosition):
  */
 function leave(app: App, state: ViewsState): void {
     if (state.current === 'trades') { return; }
-    if (readViewEntry(history.state) === undefined) {
+    const entry = readViewEntry(history.state);
+    if (entry === undefined) {
         choose(app, state, 'trades');
     } else {
-        history.back();
+        // Past the shops picked on the map too
+        history.go(-(entry.steps ?? 1));
     }
+}
+
+/**
+ * A shop picked on the shown view's map (already selected there): one more history entry of this visit, so Back selects the one before
+ * @param shop - The shop
+ */
+function pick(shop: ShopPosition): void {
+    const entry = readViewEntry(history.state);
+    const next: ViewEntryState = { viewBack: entry?.viewBack ?? 'trades', steps: (entry?.steps ?? 0) + 1, shop };
+    history.pushState(next, '', globalThis.location.href);
 }
 
 /**
@@ -273,6 +291,7 @@ export function createViews(app: App): Views {
             updateCounts(app, state);
         },
         show: (view, shop) => { choose(app, state, view, shop); },
+        pick: (shop) => { pick(shop); },
         back: () => { leave(app, state); },
         fallBack: (view) => {
             if (state.current !== view) { return; }

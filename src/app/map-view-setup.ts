@@ -6,7 +6,7 @@
  * moment after the typing stops, so the tiles aren't fetched at every key),
  * but only when the search shows other shops, or names them otherwise: a
  * search in the background (the shop data's refresh, the price trends) leaves
- * the map, and where the player moved it, as it is. It comes back after a
+ * the map, and where the player moved it, as it is; so does showing it again\n * after another view (its zoom and place are kept). A shop picked on it is a\n * history entry; zooming and moving aren't. It comes back after a
  * modal map that took its place (a route stop from the cart) closes. Its tab
  * counts the search's shops.
  *
@@ -44,8 +44,11 @@ export function startMapView(app: App): void {
     let drawn = '';
     const shown = (): boolean => app.views.current() === 'map';
     const draw = (shop?: ShopPosition): void => {
-        drawn = drawnKey(app);
-        app.shopMapDialog.showResultsView(shop);
+        // The same search: the map looks where it looked (zoomed and moved as it was left)
+        const key = drawnKey(app);
+        const look = key === drawn ? app.shopMapDialog.readLook() : undefined;
+        drawn = key;
+        app.shopMapDialog.showResultsView({ shop, look });
     };
     dialog.addEventListener('close', () => {
         // A modal map that took the view's place closed, the view still shows: its map comes back
@@ -55,6 +58,7 @@ export function startMapView(app: App): void {
     app.views.enable('map', {
         leavesOnEscape: true,
         show: draw,
+        select: (shop) => { app.shopMapDialog.selectResultShop(shop); },
         hide: () => {
             clearTimeout(refresh);
             if (dialog.open && !dialog.matches(':modal')) { dialog.close(); }

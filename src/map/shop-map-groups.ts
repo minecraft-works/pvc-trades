@@ -20,6 +20,8 @@ import { getMarkerScale } from './map-math.js';
 const GROUP_DISTANCE_PX = 16;
 /** Share of the map's width kept free on each side when zooming in on a group */
 const ZOOM_IN_PADDING = 0.1;
+/** The deepest a group zooms in: 16 pixels a block, shops a few blocks apart plain to see; closer ones are listed (the map's own maximum, 64 pixels a block, shows a few blocks) */
+const GROUP_MAX_ZOOM = 4;
 /** Zoom steps smaller than this don't separate anything: list the shops instead */
 const MIN_ZOOM_STEP = 0.25;
 /** Most names a grouped dot's hover label lists */
@@ -87,7 +89,7 @@ function listShops<S extends ShopLocation>(map: L.Map, shops: readonly S[], at: 
 function openGroup<S extends ShopLocation>(map: L.Map, shops: readonly ShopDot<S>[], options: ShopDotGroupsOptions<S>): void {
     const bounds = leaflet().latLngBounds(shops.map(({ marker }) => marker.getLatLng()));
     const side = map.getSize().x * ZOOM_IN_PADDING * 2;
-    const zoom = Math.min(map.getBoundsZoom(bounds, false, leaflet().point(side, side)), map.getMaxZoom());
+    const zoom = Math.min(map.getBoundsZoom(bounds, false, leaflet().point(side, side)), GROUP_MAX_ZOOM, map.getMaxZoom());
     if (zoom - map.getZoom() < MIN_ZOOM_STEP) {
         listShops(map, shops.map(({ shop }) => shop), bounds.getCenter(), options);
         return;

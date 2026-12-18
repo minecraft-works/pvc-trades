@@ -246,3 +246,29 @@ input.dialog-stepper-value:focus {
     color: var(--color-text-dimmed);
     font-variant-numeric: tabular-nums;
 }
+
+/* On a wide screen a gallery's first divider rises into its view's bar, in the
+   space between the filter and the order, and sticks from there like the
+   others. The bar stays over it, its controls on the page's background (and
+   a ring of it over the gaps), so the line shows only in the free middle */
+@media (width > 860px) {
+    .map-art-page-bar,
+    .collectables-page-bar {
+        position: relative;
+        z-index: 2;
+    }
+
+    .map-art-page-bar > *,
+    .collectables-page-row > * {
+        background: var(--color-bg);
+        box-shadow: 0 0 0 4px var(--color-bg);
+    }
+
+    [data-arranging="false"] > .map-art-group:first-child > .map-art-group-divider,
+    .collectables-group:first-child > .collectables-group-title {
+        height: calc(var(--dialog-control) + 2px);
+        margin-top: calc(-1 * (var(--dialog-control) + 2px + var(--spacing-sm)));
+        margin-bottom: var(--spacing-sm);
+        padding-block: 0;
+    }
+}

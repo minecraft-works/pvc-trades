@@ -39,6 +39,12 @@ describe('readViewEntry', () => {
         expect(readViewEntry({ viewBack: 'collectables', shop })).toEqual({ viewBack: 'collectables', shop });
     });
 
+    it('reads how many entries the view\'s visit made, a whole number from one', () => {
+        expect(readViewEntry({ viewBack: 'trades', steps: 3 })).toEqual({ viewBack: 'trades', steps: 3 });
+        expect(readViewEntry({ viewBack: 'trades', steps: 0 })).toEqual({ viewBack: 'trades' });
+        expect(readViewEntry({ viewBack: 'trades', steps: 1.5 })).toEqual({ viewBack: 'trades' });
+    });
+
     it('is nothing for an entry made otherwise, or a state naming no view', () => {
         expect(readViewEntry(undefined)).toBeUndefined();
         expect(readViewEntry({ viewBack: 'banners' })).toBeUndefined();

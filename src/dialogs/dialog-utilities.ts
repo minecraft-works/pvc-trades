@@ -21,8 +21,9 @@ const backdropCloseDialogs = new WeakSet<HTMLDialogElement>();
  * Also closes the dialog on Escape unless something already handled the key
  * (open suggestions, a toast): not every browser closes a modal dialog itself.
  * @param dialog - The dialog element to configure for backdrop-close behavior
+ * @param close - How it closes (the modal map goes Back, ending its history entry)
  */
-export function setupDialogBackdropClose(dialog: HTMLDialogElement): void {
+export function setupDialogBackdropClose(dialog: HTMLDialogElement, close = (): void => { dialog.close(); }): void {
     if (backdropCloseDialogs.has(dialog)) { return; }
     backdropCloseDialogs.add(dialog);
     let mouseDownOutside = false;
@@ -31,7 +32,7 @@ export function setupDialogBackdropClose(dialog: HTMLDialogElement): void {
         // A dialog shown in the page (the Map view) leaves Escape to the page
         if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing && dialog.matches(':modal')) {
             event.preventDefault();
-            dialog.close();
+            close();
         }
     });
     
@@ -54,7 +55,7 @@ export function setupDialogBackdropClose(dialog: HTMLDialogElement): void {
     
     dialog.addEventListener('click', event => {
         if (mouseDownOutside && isOutsideDialog(event)) {
-            dialog.close();
+            close();
         }
         mouseDownOutside = false;
     });

@@ -303,3 +303,8 @@ When('I add the first listed trade to the cart', async ({ page }) => {
     await add.click();
     await expect(add).toHaveClass(/in-cart/);
 });
+
+Then('the results map zooms in no further than 16 pixels a block', async ({ page }) => {
+    // Zoom 4: 2^4 pixels a block. Shops a few blocks apart once zoomed to the map's deepest, a few blocks across
+    await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __leafletMap?: { getZoom: () => number } }).__leafletMap?.getZoom())).toBe(4);
+});
