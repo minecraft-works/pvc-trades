@@ -137,8 +137,8 @@ down to the window's foot, like the Map view; End route sits left of its ✕.
 
 - **Leaving keeps navigating.** The ✕, Escape, Back and another tab only
   leave the view: the position is still followed and stops still tick off
-  on arrival (ADR-050), and the Route tab, with a dot that says navigation
-  runs, brings the map back, measured again (`invalidateSize`). Closing the
+  on arrival (ADR-050), and the Route tab (being there says navigation
+  runs) brings the map back, measured again (`invalidateSize`). Closing the
   cart no longer stops navigation either.
 - **An address naming the view while it is off** (Forward to `#route`
   after End route, a reload: navigation doesn't survive one) shows the
