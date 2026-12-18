@@ -43,6 +43,12 @@ export interface UrlSync {
     menuOpened: () => void;
     /** A field menu closed by some other means than Back */
     menuClosed: () => void;
+    /**
+     * The next search belongs to the history entry just made (a view's, as
+     * Collectables' "N trades →" goes to the Trades view): it replaces that
+     * entry instead of pushing one more, so one Back undoes both
+     */
+    joinTopEntry: () => void;
 }
 
 function readState(search: string): UrlSearchState {
@@ -90,7 +96,7 @@ export function createUrlSync(deps: UrlSyncDeps): UrlSync {
         if (href === globalThis.location.href) { return; }
 
         if (menuEntry) {
-            history.replaceState(undefined, '', href);
+            history.replaceState(history.state, '', href);
             menuHref = href;
             return;
         }
@@ -98,7 +104,8 @@ export function createUrlSync(deps: UrlSyncDeps): UrlSync {
             history.pushState(undefined, '', href);
             settled = false;
         } else {
-            history.replaceState(undefined, '', href);
+            // The entry's own state (a view's) stays
+            history.replaceState(history.state, '', href);
         }
         spareEntry = false;
         clearTimeout(settleTimer);
@@ -124,5 +131,13 @@ export function createUrlSync(deps: UrlSyncDeps): UrlSync {
         settled = true;
     }
 
-    return { record, menuOpened, menuClosed };
+    return {
+        record,
+        menuOpened,
+        menuClosed,
+        joinTopEntry: () => {
+            spareEntry = true;
+            settled = true;
+        },
+    };
 }

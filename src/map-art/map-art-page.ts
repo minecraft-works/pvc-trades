@@ -1,7 +1,7 @@
 /**
  * The Map Art view (ADR-049 section 10, ADR-058): the map art pictures
  * players sent from the game, as photos in place of the trades, like a photo
- * gallery: the pictures only, a faint cart button on those for sale; a click
+ * gallery: the pictures only, a faint tag to the trades of those for sale; a click
  * opens one large with where it hangs and who sells it (map-art-viewer.ts).
  * It follows the search: "In shops" shows the pictures the search's trades
  * sell, "All seen" also every other one the Buying field names (all of them
@@ -32,7 +32,7 @@ import { arrangeBarTemplate, arrangeToggleTemplate, clearSelection, isArranging,
 import { type CardActions, cardsTemplate } from './map-art-cards.js';
 import { loadMapArtGroups, loadMapArtIndexAndLookup, loadMapArtSignatures, loadMapPicture } from './map-art-client.js';
 import { attachGroupDrag, groupActions, groupBarTemplate, type GroupEditContext } from './map-art-group-edit.js';
-import { buildGallery, type GalleryPicture } from './map-art-index.js';
+import { buildGallery, type GalleryPicture, salesSearch } from './map-art-index.js';
 import { type CardSize, type PageState, parseCardSize, photosOf, showPhotos, startPageState } from './map-art-page-state.js';
 import { emptyTemplate, focusChosen, frameTemplate, PAGE_BODY, type PageControls, showCardSize } from './map-art-page-view.js';
 import type { MapArtSort } from './map-art-sort.js';
@@ -167,6 +167,10 @@ function cardActions(app: App, page: HTMLElement, listed: readonly GalleryPictur
     const actions: CardActions = {
         showPlace: (place, title) => { app.shopMapDialog.openShop(place.x, place.y, place.z, place.world, title); },
         showShop: (trade) => { app.shopMapDialog.openShop(trade.x, trade.y, trade.z, trade.world); },
+        showTrades: (picture) => {
+            const search = salesSearch(picture);
+            if (search) { app.quickSearch.showItemTrades('buy', search.name, search.shop); }
+        },
         isInCart: trade => cartStore.has(trade),
         addToCart: (trade: Trade) => {
             if (!cartStore.has(trade)) { cartStore.add(trade); }

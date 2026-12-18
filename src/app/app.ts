@@ -26,8 +26,10 @@ export interface QuickSearch {
     readonly getSuggestionNames: (kind: 'want' | 'give') => readonly string[];
     /** Show all trades of one shop or owner */
     readonly showShopTrades: (filter: ShopFilter) => void;
-    /** Search one item by its exact name, as what to buy or what to pay with; the other field and the item scopes are cleared */
-    readonly searchItem: (side: SearchSide, name: string) => void;
+    /** Search one item by its exact name, as what to buy or what to pay with, in one shop if given; the other field and the item scopes are cleared */
+    readonly searchItem: (side: SearchSide, name: string, shop?: ShopFilter) => void;
+    /** Show one item's trades in the Trades view (from a gallery's "N trades →"): the view and the search are one history step, so Back returns to the view and the search before */
+    readonly showItemTrades: (side: SearchSide, name: string, shop?: ShopFilter) => void;
     /** Whether `searchItem` would find a trade (filters aside) */
     readonly hasItemTrades: (side: SearchSide, name: string) => boolean;
     /** Load the biome item rules (once) */

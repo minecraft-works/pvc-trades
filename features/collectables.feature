@@ -33,13 +33,19 @@ Feature: Collectables
     Then the trades show again and the address has no "#collectables"
 
   @collectables
-  Scenario: A row's trades button lists the item's trades
+  Scenario: A row's trades button lists the item's trades, and Back returns to the view and its search
     Given the game's textures can be read
-    And the app is open at "#collectables"
+    And the app is open at "?pay=certificate#collectables"
     When I press "2 trades →" of "Playtime Certificate"
     Then the trades show again and the address has no "#collectables"
     And the give field should contain '"playtime certificate"'
     And the results list 2 trades
+    When I go back in the browser
+    Then the collectables are "Playtime Certificate"
+    And the give field should contain "certificate"
+    When I go forward in the browser
+    Then the trades show again and the address has no "#collectables"
+    And the give field should contain '"playtime certificate"'
 
   @collectables
   Scenario: The search's category filters the collectables like the trades, which are grouped by the same categories

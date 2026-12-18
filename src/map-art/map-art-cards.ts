@@ -1,7 +1,7 @@
 /**
  * The photos of the Map Art page (ADR-049 section 10): every picture or larger
  * picture as a photo in justified rows, wide walls wide, nothing cropped, no
- * text. A photo for sale has a faint cart button; a click opens it large in
+ * text. A photo for sale has a faint tag to its trades; a click opens it large in
  * the viewer (map-art-viewer.ts) with where it hangs and who sells it. Sorted
  * by Similar, each group starts a new line under a line with its count and
  * main colours (section 15). Lazy, with the page.
@@ -12,13 +12,10 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { MAP_SIZE, mapColor } from '../contracts/map-colors.js';
-import { isTradable } from '../library.js';
-import { icon } from '../rendering/icons.js';
 import { extraIcon } from '../rendering/icons-extra.js';
-import { describeTradeLine } from '../trade-line.js';
 import type { Trade } from '../types.js';
 import type { PhotoGroup } from './map-art-grouping.js';
-import type { GalleryPicture, MapArtPlace } from './map-art-index.js';
+import { describeSales, type GalleryPicture, type MapArtPlace } from './map-art-index.js';
 import { pieceCanvas } from './map-art-view.js';
 
 /** What the photos' and the viewer's buttons do */
@@ -27,6 +24,8 @@ export interface CardActions {
     readonly showPlace: (place: MapArtPlace, title: string) => void;
     /** Show a trade's shop on the map */
     readonly showShop: (trade: Trade) => void;
+    /** Show the trades that sell a picture in the Trades view */
+    readonly showTrades: (picture: GalleryPicture) => void;
     /** Put a trade in the cart */
     readonly addToCart: (trade: Trade) => void;
     /** Whether a trade is in the cart */
@@ -78,49 +77,20 @@ export function pictureRatio(picture: GalleryPicture): number {
 }
 
 /**
- * The trade the cart button buys: the first that sells it in stock
- * @param picture - The picture
- * @returns The trade, or undefined when none is in stock
- */
-function buyableTrade(picture: GalleryPicture): Trade | undefined {
-    return picture.sales.find(trade => isTradable(trade));
-}
-
-/**
- * Show a cart button as done: the trade is in the cart
- * @param button - The button
- */
-function markInCart(button: HTMLButtonElement): void {
-    button.disabled = true;
-    button.classList.add('is-in-cart');
-    button.setAttribute('aria-label', 'In the cart');
-    button.title = 'In the cart';
-}
-
-/**
- * A photo's faint cart button, for a picture on sale in stock
+ * A photo's faint tag, for a picture shops sell: its trades in the Trades view
  * @param picture - The picture
  * @param actions - What it does
  * @returns Template, or nothing
  */
-function buyTemplate(picture: GalleryPicture, actions: CardActions): TemplateResult | typeof nothing {
-    const trade = buyableTrade(picture);
-    if (!trade) { return nothing; }
-    const line = describeTradeLine(trade);
-    const shop = trade.shopName ?? trade.shopOwner ?? 'a shop';
-    const inCart = actions.isInCart(trade);
-    const label = inCart ? 'In the cart' : `Add to the cart: ${line.give} \u2192 ${line.get} at ${shop}`;
-    const buy = (event: Event): void => {
-        if (!(event.currentTarget instanceof HTMLButtonElement)) { return; }
-        actions.addToCart(trade);
-        markInCart(event.currentTarget);
-    };
-    return html`<button type="button" class="map-art-photo-buy ${inCart ? 'is-in-cart' : ''}" ?disabled=${inCart} aria-label=${label} title=${label}
-        @click=${buy}>${inCart ? extraIcon('check') : icon('cart')}</button>`;
+function tradesTemplate(picture: GalleryPicture, actions: CardActions): TemplateResult | typeof nothing {
+    if (picture.sales.length === 0) { return nothing; }
+    const title = pictureTitle(picture);
+    return html`<button type="button" class="map-art-photo-trades" aria-label="${describeSales(picture)} of ${title}" title="Show the ${describeSales(picture)} of ${title}"
+        @click=${() => { actions.showTrades(picture); }}>${extraIcon('tag')}</button>`;
 }
 
 /**
- * A photo: the picture, a faint cart button when it is for sale, and the pick button of arrange mode
+ * A photo: the picture, a faint tag to its trades when it is for sale, and the pick button of arrange mode
  * @param picture - The picture
  * @param actions - What its buttons do
  * @returns Template
@@ -143,7 +113,7 @@ function photoTemplate(picture: GalleryPicture, actions: CardActions): TemplateR
         </button>
         <button type="button" class="map-art-card-select" aria-pressed="false" aria-label="Pick ${title} to arrange"
             @click=${(event: Event) => { if (event.currentTarget instanceof HTMLButtonElement) { actions.toggleSelect(picture, event.currentTarget); } }}>${extraIcon('check')}</button>
-        ${buyTemplate(picture, actions)}
+        ${tradesTemplate(picture, actions)}
     </li>`;
 }
 
