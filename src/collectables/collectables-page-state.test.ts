@@ -3,24 +3,24 @@ import { describe, expect, test } from 'vitest';
 import { EMPTY_SCOPE } from '../search/scope.js';
 import type { Trade } from '../types.js';
 import type { GallerySearch } from '../views/gallery-filter.js';
-import type { Collectable, CollectableKind } from './collectable-items.js';
+import type { Collectable } from './collectable-items.js';
 import { describePlace, groupCollectables, type InShops, inShopsOf, parseSort, showCollectables } from './collectables-page-state.js';
 
 const trade = { resultItem: { name: '', type: 'PAPER', amount: 1 } } as Trade;
 
-function collectable(name: string, kind: CollectableKind, sold: number, wanted: number, searchText = name.toLowerCase()): Collectable {
+function collectable(name: string, category: Collectable['category'], sold: number, wanted: number, searchText = name.toLowerCase()): Collectable {
     return {
-        name, kind, searchText, key: name, item: { name, type: 'PAPER', amount: 1 }, reasons: ['lore'], overMax: [], variants: 1, seenInGame: false, places: [],
+        name, category, searchText, key: name, item: { name, type: 'PAPER', amount: 1 }, reasons: ['lore'], overMax: [], variants: 1, seenInGame: false, places: [],
         sold: Array.from({ length: sold }, () => trade), wanted: Array.from({ length: wanted }, () => trade),
     };
 }
 
 const all = [
-    collectable('BB Coin', 'coins', 5, 9),
+    collectable('BB Coin', 'community', 5, 9),
     collectable('Revenge', 'gear', 4, 3, 'revenge part of the warden set netherite helmet'),
-    collectable('GCU Coin', 'coins', 0, 20),
-    collectable('Playtime Certificate', 'papers', 1, 1),
-    collectable('Nerchius Poop', 'other', 1, 1),
+    collectable('GCU Coin', 'community', 0, 20),
+    collectable('Playtime Certificate', 'currency', 1, 1),
+    collectable('Nerchius Poop', undefined, 1, 1),
 ];
 
 /**
@@ -42,17 +42,17 @@ function keys(shown: ReturnType<typeof showCollectables>): string[] {
 }
 
 describe('groupCollectables', () => {
-    test('one group per kind that has collectables, in the page\'s order, the most traded first in each', () => {
+    test('grouped by the Buying menu\'s categories, in the menu\'s order, those in none last, the most traded first in each', () => {
         expect(names(groupCollectables(all, 'traded'))).toEqual([
-            ['Armour & tools', ['Revenge']],
-            ['Tickets & certificates', ['Playtime Certificate']],
-            ['Coins & tokens', ['GCU Coin', 'BB Coin']],
+            ['Gear', ['Revenge']],
+            ['Admin Currency', ['Playtime Certificate']],
+            ['Community Currency', ['GCU Coin', 'BB Coin']],
             ['Other', ['Nerchius Poop']],
         ]);
     });
 
     test('by name within each group', () => {
-        expect(names(groupCollectables(all, 'name'))[2]).toEqual(['Coins & tokens', ['BB Coin', 'GCU Coin']]);
+        expect(names(groupCollectables(all, 'name'))[2]).toEqual(['Community Currency', ['BB Coin', 'GCU Coin']]);
     });
 });
 

@@ -1,15 +1,17 @@
 /**
  * What the Collectables view shows (ADR-057, ADR-058): the collectables the
  * search finds (those its trades sell, or take, and with "Also unsold" every
- * other one its Buying side names), grouped by kind in a fixed order, each
+ * other one its Buying side names), grouped by the Buying menu's categories
+ * (the words the search filters by), each
  * group in the chosen order. Pure; the view (collectables-page.ts) keeps the
  * state and draws it.
  *
  * @module collectables/collectables-page-state
  */
 
+import { LENSES } from '../search/lenses.js';
 import { createShownCheck, type GalleryEntry, type GallerySearch, type ViewShow } from '../views/gallery-filter.js';
-import type { Collectable, CollectableKind, CollectablePlace } from './collectable-items.js';
+import type { Collectable, CollectablePlace } from './collectable-items.js';
 
 /** The orders the page offers */
 export type CollectableSort = 'traded' | 'name';
@@ -20,9 +22,8 @@ export interface PageState {
     readonly sort: CollectableSort;
 }
 
-/** The collectables of one kind, as the page lists them */
+/** The collectables of one category of the Buying menu, or of none ("Other"), as the page lists them */
 export interface CollectableGroup {
-    readonly kind: CollectableKind;
     readonly label: string;
     readonly items: readonly Collectable[];
 }
@@ -33,15 +34,8 @@ export interface InShops {
     readonly wanted: ReadonlySet<string>;
 }
 
-/** The kinds, in the page's order, with their names */
-const KINDS: readonly { readonly value: CollectableKind; readonly label: string }[] = [
-    { value: 'gear', label: 'Armour & tools' },
-    { value: 'papers', label: 'Tickets & certificates' },
-    { value: 'coins', label: 'Coins & tokens' },
-    { value: 'claims', label: 'Claim blocks' },
-    { value: 'eggs', label: 'Mob eggs' },
-    { value: 'other', label: 'Other' },
-];
+/** The group of the collectables in no category, last */
+const OTHER = 'Other';
 
 /** The orders, in the menu's order */
 export const SORTS: readonly { readonly value: CollectableSort; readonly label: string }[] = [
@@ -112,21 +106,23 @@ function tradeCount(collectable: Collectable): number {
 }
 
 /**
- * The collectables to show, by kind
+ * The collectables to show, by the Buying menu's categories: the page groups
+ * by the words the search filters by
  * @param shown - The collectables the search finds
  * @param sort - The order
- * @returns The kinds that have one, in the page's order, each sorted
+ * @returns The categories that have one, in the menu's order, then those in none ("Other"), each sorted
  *
  * @example
- * groupCollectables(found, 'name') // [{ label: 'Coins & tokens', items: [BB Coin, Event Coin, …] }, …]
+ * groupCollectables(found, 'name') // [{ label: 'Gear', items: [Berserk, …] }, …, { label: 'Other', items: [Nerchius Poop] }]
  */
 export function groupCollectables(shown: readonly Collectable[], sort: CollectableSort): readonly CollectableGroup[] {
     const sorted = sort === 'name'
         ? shown.toSorted((a, b) => a.name.localeCompare(b.name))
         : shown.toSorted((a, b) => tradeCount(b) - tradeCount(a) || a.name.localeCompare(b.name));
-    return KINDS
-        .map(({ value, label }) => ({ label, kind: value, items: sorted.filter(collectable => collectable.kind === value) }))
-        .filter(group => group.items.length > 0);
+    return [
+        ...LENSES.map(lens => ({ label: lens.label, items: sorted.filter(collectable => collectable.category === lens.id) })),
+        { label: OTHER, items: sorted.filter(collectable => collectable.category === undefined) },
+    ].filter(group => group.items.length > 0);
 }
 
 /** How a place's world is told after its coordinates; the overworld goes without */

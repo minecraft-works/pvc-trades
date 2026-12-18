@@ -1,8 +1,8 @@
 /**
  * The Collectables view drawn (ADR-057, ADR-058): its bar (In shops or Also
- * unsold, each with its count, the order; links to the kinds under it) and
- * its rows, in the
- * site's own style, grouped by kind: per collectable the item as the game
+ * unsold, each with its count, the order) and its rows, in the
+ * site's own style, grouped by the Buying menu's categories under titles that
+ * stick under the search: per collectable the item as the game
  * draws it, its name, its lore (with the colours its own codes give it) and
  * real enchantments, and one quiet button to its trades. Its tab names it and
  * the search fields search it. The item's picture is drawn into its slot
@@ -18,7 +18,7 @@ import { getEnchantmentLabel } from '../enchantments.js';
 import { icon } from '../rendering/icons.js';
 import { segmentedTemplate } from '../rendering/segmented-view.js';
 import { SHOW_OPTIONS, type ViewShow } from '../views/gallery-filter.js';
-import type { Collectable, CollectableKind, CollectablePlace } from './collectable-items.js';
+import type { Collectable, CollectablePlace } from './collectable-items.js';
 import { type CollectableGroup, type CollectableSort, describePlace, type PageState, parseSort, SORTS } from './collectables-page-state.js';
 import { formattedTemplate } from './item-icon-view.js';
 import { parseFormatted, type TextStyle } from './minecraft-text.js';
@@ -40,8 +40,6 @@ export interface PageBar {
     readonly state: PageState;
     /** How many each choice of the switch shows */
     readonly counts: Readonly<Record<ViewShow, number>>;
-    /** The kinds shown, in their order: the links that jump to them */
-    readonly kinds: readonly Pick<CollectableGroup, 'kind' | 'label'>[];
     /** Why "Also unsold" can't be chosen now (a part of the search only shops answer), if it can't */
     readonly unsoldOff: string | undefined;
     readonly chooseShow: (show: ViewShow) => void;
@@ -57,37 +55,9 @@ export interface CardActions {
 }
 
 /**
- * A kind's section's id, for the links that jump to it
- * @param kind - The kind
- * @returns The id
- */
-function sectionId(kind: CollectableKind): string {
-    return `collectables-${kind}`;
-}
-
-/**
- * Scroll a kind's section to the top, under the search
- * @param kind - The kind
- */
-function jumpTo(kind: CollectableKind): void {
-    document.querySelector(`#${sectionId(kind)}`)?.scrollIntoView({ block: 'start' });
-}
-
-/**
- * The kinds shown, as quiet links that scroll to their section: the search is
- * the only filter, so they move along the list rather than narrow it
- * @param bar - What the bar shows
- * @returns Template, or nothing for one kind or none
- */
-function kindsTemplate(bar: PageBar): TemplateResult | typeof nothing {
-    if (bar.kinds.length < 2) { return nothing; }
-    return html`<nav class="collectables-kinds" aria-label="Kinds">
-        ${bar.kinds.map(kind => html`<button type="button" class="collectables-kind" @click=${() => { jumpTo(kind.kind); }}>${kind.label}</button>`)}
-    </nav>`;
-}
-
-/**
- * The view's bar
+ * The view's bar: the filter and the order. The groups are the Buying menu's
+ * categories, which the search filters by: their titles stick under the search
+ * while their rows scroll past, so the bar needs no list of them
  * @param bar - What it shows and does
  * @returns Template
  */
@@ -104,8 +74,7 @@ export function barTemplate(bar: PageBar): TemplateResult {
                     ${SORTS.map(sort => html`<option value=${sort.value} ?selected=${sort.value === bar.state.sort}>${sort.label}</option>`)}
                 </select>
             </label>
-        </div>
-        ${kindsTemplate(bar)}`;
+        </div>`;
 }
 
 /**
@@ -223,14 +192,14 @@ function rowTemplate(collectable: Collectable, actions: CardActions): TemplateRe
 }
 
 /**
- * One kind's rows under its title
- * @param group - The kind and its collectables
+ * One category's rows under its title
+ * @param group - The category and its collectables
  * @param actions - What their buttons do
  * @returns Template
  */
 function groupTemplate(group: CollectableGroup, actions: CardActions): TemplateResult {
     const rows = group.items.map(collectable => rowTemplate(collectable, actions));
-    return html`<section class="collectables-group" id=${sectionId(group.kind)} aria-label=${group.label}>
+    return html`<section class="collectables-group" aria-label=${group.label}>
         <h2 class="collectables-group-title">${group.label}<span class="collectables-group-count">${group.items.length}</span></h2>
         <ul class="collectables-rows">${rows}</ul>
     </section>`;
@@ -238,7 +207,7 @@ function groupTemplate(group: CollectableGroup, actions: CardActions): TemplateR
 
 /**
  * The groups of rows, and where their textures come from
- * @param groups - The kinds shown, with their collectables
+ * @param groups - The categories shown, with their collectables
  * @param actions - What the buttons do
  * @returns Template
  */

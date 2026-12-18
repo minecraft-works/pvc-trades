@@ -121,18 +121,18 @@ Then('the filter can\'t show unsold collectables, because {string}', async ({ pa
     await expect(page.locator(`${PAGE} .dialog-segment`, { hasText: 'In shops' })).toHaveAttribute('aria-checked', 'true');
 });
 
-When('I press the link to the {string} collectables', async ({ page }, kind: string) => {
-    await page.locator(`${PAGE} .collectables-kinds`).getByRole('button', { name: kind }).click();
-});
-
-Then('the {string} collectables start just under the search', async ({ page }, kind: string) => {
-    const title = page.locator(`${PAGE} .collectables-group-title`, { hasText: kind });
-    await expect.poll(async () => {
-        const header = await page.locator('body > header').boundingBox();
-        const box = await title.boundingBox();
-        return (box?.y ?? 0) - ((header?.y ?? 0) + (header?.height ?? 0));
-    }).toBeGreaterThanOrEqual(0);
-    await expect(title).toBeInViewport();
+Then('the category titles stay just under the search while the rows scroll', async ({ page }) => {
+    // A short list doesn't scroll in the test: the titles are set to stick at the search's foot
+    const header = await page.locator('body > header').boundingBox();
+    const sticks = await page.locator(`${PAGE} .collectables-group-title`).evaluateAll(titles => titles.map(title => {
+        const style = getComputedStyle(title);
+        return [style.position, Number.parseFloat(style.top)];
+    }));
+    expect(sticks.length).toBeGreaterThan(0);
+    for (const [position, top] of sticks) {
+        expect(position).toBe('sticky');
+        expect(Math.abs(Number(top) - ((header?.y ?? 0) + (header?.height ?? 0)))).toBeLessThanOrEqual(1);
+    }
 });
 
 Then('they are grouped as {string}, {string} and {string}', async ({ page }, first: string, second: string, third: string) => {
