@@ -15,6 +15,8 @@ const CHUNKS: Readonly<Record<string, RegExp>> = {
     'the Flips dialog': /\/exchange-rates-dialog(?:\.ts|-[\w-]+\.js)(?:\?|$)/u,
     'the bulk planner': /\/bulk-trade-dialog(?:\.ts|-[\w-]+\.js)(?:\?|$)/u,
     'the Map Art page': /\/map-art-page(?:\.ts|-[\w-]+\.js)(?:\?|$)/u,
+    // Not its loader's chunk (collectables-page-loader-<hash>.js): the tab must come on
+    'the Collectables view': /\/collectables-page(?:\.ts|-[\w-]{8}\.js)(?:\?|$)/u,
 };
 
 Given('the code of {string} fails to load', async ({ page }, what: string) => {

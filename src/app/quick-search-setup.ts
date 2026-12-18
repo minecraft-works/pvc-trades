@@ -119,9 +119,10 @@ export function createQuickSearch(app: App): QuickSearch {
         pills.render();
         searchScopeStore.onChange(reactions.onScopeChanged);
         setupHiddenShops(() => {
-            menus.get('buy').refresh();
-            // Before the first data load there is nothing to search yet
+            // Search first: the menu's counts then reuse its matches, made with the hidden shops as they are now
+            // (before the first data load there is nothing to search yet)
             if (app.dataLoader.getAllTrades().length > 0) { app.search.search(); }
+            menus.get('buy').refresh();
         });
 
         urlSync = createUrlSync({ getState: readSearchState, applyState: applySearchState, closeMenus: menus.close });
@@ -131,8 +132,17 @@ export function createQuickSearch(app: App): QuickSearch {
         chunks.prefetch(menus.refresh);
     }
 
+    const itemSearch = createItemSearch(app, applySearchState);
     return {
-        ...createItemSearch(app, applySearchState),
+        ...itemSearch,
+        showItemTrades: (side, name, shop) => {
+            if (app.views.current() !== 'trades') {
+                // The view's entry takes the item's search too: one Back returns to the gallery and the search before
+                app.views.show('trades');
+                urlSync.joinTopEntry();
+            }
+            itemSearch.searchItem(side, name, shop);
+        },
         getSuggestionNames: kind => suggestedNames(app.dataLoader.getAllTrades())[kind],
         loadBiomes: reactions.loadBiomes,
         setup: setupQuickSearch,

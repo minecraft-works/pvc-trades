@@ -46,7 +46,7 @@ const FLIP_AND_BAKERY_DATA = {
  */
 async function showRouteTab(page: Page): Promise<void> {
     if (await page.locator(SELECTOR_NAV_DIALOG_OPEN).isVisible()) {
-        await page.locator('#close-nav').click();
+        await page.locator('#stop-nav').click();
         await expect(page.locator(SELECTOR_NAV_DIALOG_OPEN)).toBeHidden();
     }
     if (!await page.locator('#cart-dialog[open]').isVisible()) {
@@ -96,7 +96,7 @@ When(String.raw`I navigate as {string} from \({int}, {int})`, async ({ page, pla
 });
 
 When('I stop navigation', async ({ page }) => {
-    await page.locator('#close-nav').click();
+    await page.locator('#stop-nav').click();
     await expect(page.locator(SELECTOR_NAV_DIALOG_OPEN)).toBeHidden();
 });
 

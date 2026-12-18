@@ -481,7 +481,7 @@
 /* Inside the round map, clear of the player edge markers on the rim */
 .map-shop-info {
     position: absolute;
-    top: 12%;
+    top: 12px;
     left: 50%;
     transform: translateX(-50%);
     z-index: 1002;

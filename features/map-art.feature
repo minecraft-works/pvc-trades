@@ -45,7 +45,7 @@ Feature: Map art pictures
     Then the viewer shows "Garden"
 
   @map-art
-  Scenario: The Map Art page shows every picture, where it hangs and who sells it
+  Scenario: The Map Art view shows every picture, where it hangs and who sells it, and follows the search
     Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
     And the app is open
     When I open the Map Art page
@@ -53,11 +53,24 @@ Feature: Map art pictures
     And "Chess" is seen at "812, 70, −1204" and "13, 79, −96 in the Nether"
     And "Sunset" is for sale at "Gallery"
     And the page draws its pictures
-    When I add "Sunset" to the cart from the Map Art page
-    Then "Sunset" is in the cart
+    And I scroll the Art view to its foot in a short window
+    When I show the trades of "Sunset" from its photo
+    Then the trades show again
+    And the want field should contain '"sunset"'
+    And the shop filter should show "Gallery"
+    And I watch the Art view for changes
+    When I go back in the browser
+    Then the Art view is as I left it: the same place, nothing drawn again, the focus on "1 trade of Sunset"
+    And the page lists "Chess" then "Sunset"
+    And the want field should contain ""
+    And the shop filter should be hidden
     When I show only the map art for sale
     Then the page lists only "Sunset"
-    When I go back from the Map Art page
+    When I show every map art picture
+    And I search the Buying field for "chess"
+    Then the page lists only "Chess"
+    And the "Art" tab counts 1
+    When I choose the "Trades" tab
     Then the trades show again
 
   @map-art

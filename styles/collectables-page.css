@@ -1,13 +1,10 @@
-/* The Collectables page (src/collectables/collectables-page.ts, ADR-057): over
-   the trades, a bar (back, title, search, order; the kinds under it) and rows
-   like the trade table's, grouped by kind: the item as the inventory draws it,
-   its name and lore, and one quiet button to its trades. Its controls are the
-   dialogs' shared ones. */
-
-/* The trades stay underneath, as they were: they don't scroll while it shows */
-html:has(#collectables-page:not([hidden])) {
-    overflow: hidden;
-}
+/* The Collectables view (src/collectables/collectables-page.ts, ADR-057, ADR-058):
+   in place of the trades, as wide as the trade table, under the search: a bar
+   (In shops or Also unsold with their counts, the order) and rows like the
+   trade table's, grouped by the Buying menu's categories under titles that
+   stick under the search: the item as the inventory draws it, its name
+   and lore, and one quiet button to its trades. It scrolls with the page. Its
+   controls are the dialogs' shared ones. */
 
 .collectables-page {
     --dialog-control: 32px;
@@ -16,14 +13,10 @@ html:has(#collectables-page:not([hidden])) {
     /* Four times the game's 16 px textures: the page is for looking at the items */
     --item-icon: 64px;
 
-    position: fixed;
-    inset: 0;
-
-    /* Above the page's own overlays (up to 1003), below the toasts (2000); modals are on top */
-    z-index: 1500;
     display: flex;
     flex-direction: column;
-    background: var(--color-bg);
+    max-width: 1200px;
+    margin: 0 auto;
     color: var(--color-text);
     font-size: 0.85rem;
     line-height: 1.4;
@@ -40,13 +33,12 @@ html:has(#collectables-page:not([hidden])) {
     }
 }
 
+/* The view's own bar, like the trade table's header row: under the search, no card of its own */
 .collectables-page-bar {
     display: flex;
     flex-direction: column;
     gap: var(--spacing-sm);
-    padding: var(--spacing-sm) var(--spacing-md);
-    background: var(--color-bg-secondary);
-    border-bottom: 1px solid var(--color-border);
+    padding: 0 0 var(--spacing-sm);
 }
 
 .collectables-page-row {
@@ -56,31 +48,12 @@ html:has(#collectables-page:not([hidden])) {
     align-items: center;
 }
 
-.collectables-page-title {
-    flex: 0 1 auto;
-    min-width: 0;
-    margin: 0;
-    font-size: 1rem;
-    font-weight: 600;
-}
-
-.collectables-page-count {
-    margin-left: var(--spacing-sm);
-    color: var(--color-text-muted);
-    font-size: 0.8rem;
-    font-weight: 400;
-}
-
-.collectables-search {
-    flex: 1 1 12rem;
-    max-width: 24rem;
-    height: var(--dialog-control);
-}
-
+/* The filter left, the order right */
 .collectables-sort {
     display: flex;
     gap: 6px;
     align-items: center;
+    margin-left: auto;
 }
 
 .collectables-sort-label {
@@ -96,9 +69,6 @@ html:has(#collectables-page:not([hidden])) {
 }
 
 .collectables-page-body {
-    flex: 1;
-    overflow: auto;
-    overscroll-behavior: contain;
     outline: none;
 }
 
@@ -114,49 +84,42 @@ html:has(#collectables-page:not([hidden])) {
     font-size: 0.75rem;
 }
 
-/* The rows, as the trade table's: one column as wide as the table, a group per kind */
+/* The rows, as the trade table's: one column as wide as the table, a group per
+   category of the Buying menu */
 .collectables-list {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: var(--spacing-md);
+    padding: 0 0 var(--spacing-md);
 }
 
 .collectables-group + .collectables-group {
-    margin-top: var(--spacing-lg);
+    margin-top: var(--spacing-md);
 }
 
+/* A group's title is the shared .view-divider (dialog-controls.css), sticky under the search */
 .collectables-group-title {
-    margin: 0 0 6px;
-    padding: 0 12px;
-    color: var(--color-text-muted);
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    margin-bottom: 2px;
 }
 
-.collectables-group-count {
-    margin-left: var(--spacing-sm);
-    color: var(--color-text-dimmed);
-    font-weight: 400;
-}
-
+/* A group's rows in one quiet panel, hairlines between them: easier to scan than a stack of cards */
 .collectables-rows {
     display: flex;
     flex-direction: column;
-    gap: 2px;
     list-style: none;
+    background: var(--color-bg-secondary);
+    border-radius: var(--border-radius);
+    overflow: hidden;
 }
 
-/* A row: the item, its name and lore, and its trades at the end */
+/* A row: the item, its name and lore, and its trades level with the name */
 .collectable {
     display: flex;
     gap: 16px;
     align-items: flex-start;
     min-width: 0;
-    padding: 12px 16px;
-    background: var(--color-bg-secondary);
-    border-radius: 4px;
+    padding: 14px 16px;
+}
+
+.collectable + .collectable {
+    border-top: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
 }
 
 @media (hover: hover) {
@@ -165,39 +128,46 @@ html:has(#collectables-page:not([hidden])) {
     }
 }
 
+/* Lines no longer than reads well, whatever the page's width */
 .collectable-text {
     display: flex;
     flex: 1;
     flex-direction: column;
+    gap: 1px;
     min-width: 0;
+    max-width: 72ch;
     color: var(--color-text-muted);
     overflow-wrap: anywhere;
 }
 
 .collectable-name {
-    margin: 0 0 2px;
+    margin: 0 0 4px;
     color: var(--color-text);
-    font-size: 0.9rem;
+    font-size: 0.95rem;
     font-weight: 600;
+    line-height: 1.3;
 }
 
 .collectable-line {
     display: block;
     font-size: 0.8rem;
-    line-height: 1.35;
+    line-height: 1.45;
 }
 
+/* The enchantments under the lore, set apart: smaller, upright, a little space above */
 .collectable-enchantments {
+    margin-top: 6px;
     color: var(--color-text-subtle);
+    font-size: 0.75rem;
 }
 
-/* The one way to the item's trades: quiet, at the row's end */
+/* The one way to the item's trades: quiet, at the row's end, level with the name */
 .collectable-actions {
     display: flex;
     flex: 0 0 auto;
     gap: 2px;
     align-items: center;
-    align-self: center;
+    margin-left: auto;
 }
 
 .collectable-seen {
@@ -358,23 +328,13 @@ html:has(#collectables-page:not([hidden])) {
     transform: rotateY(90deg) translateZ(calc(var(--face) / 2));
 }
 
-/* A phone: ✕ and the title on the first line, search and order under them */
+/* A phone: the order's label goes, the items get smaller */
 @media (width <= 600px) {
-    .collectables-search {
-        flex-basis: 100%;
-        max-width: none;
-        order: 3;
-    }
-
     .collectables-sort-label {
         display: none;
     }
 
     .collectables-page {
         --item-icon: 48px;
-    }
-
-    .collectables-list {
-        padding: var(--spacing-sm);
     }
 }

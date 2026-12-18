@@ -50,8 +50,8 @@ export function setupTradeRows(app: App): void {
             return;
         }
 
-        // Click anywhere else on row → open map dialog
-        app.shopMapDialog.open(x, y, z, world);
+        // Click anywhere else on row → the Map view, on the row's shop among the results
+        app.views.show('map', { x, y, z, world });
     });
 
     // Shift+click extends a selection: keep the browser from selecting text as well

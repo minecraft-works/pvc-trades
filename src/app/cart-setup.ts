@@ -16,7 +16,6 @@ import type { RouteCopyFormat } from '../cart/route-copy.js';
 import { DIALOG_IDS } from '../constants/selectors.js';
 import { openDialog } from '../dialogs/index.js';
 import { toastLoadFailure } from '../rendering/toast.js';
-import { navigationStore } from '../stores/index.js';
 import type { App } from './app.js';
 import { restoreActiveTab } from './cart-tabs.js';
 import { getElement } from './dom.js';
@@ -68,10 +67,7 @@ export function setupCartDialog(app: App): void {
         openCartDialog(app, true);
     });
     getElement('close-cart').addEventListener('click', () => {
-        // Stop navigation when closing cart dialog
-        if (navigationStore.isActive) {
-            app.navigation.stopNavigation();
-        }
+        // Navigation goes on behind the cart: End route, or the Route tab's Stop, ends it
         cartDialog.close();
     });
     setupClearCartButton(cartDialog);

@@ -6,7 +6,7 @@ import { describe, expect, test } from 'vitest';
 import type { DeviationResult } from '../search/deviation.js';
 import { createTrade } from '../test-fixtures.js';
 import type { ResultShop } from './result-shops.js';
-import { describeResults, describeResultsTitle, describeShopTitle, getResultsCenter, type ResultsMapView, viewOfShop } from './results-map.js';
+import { describeResults, describeResultsTitle, describeShopTitle, getResultsCenter, openingCenter, type ResultsMapView, viewOfShop } from './results-map.js';
 
 const shop = (x: number, z: number, world: string): ResultShop => ({
     x, z, world, y: 64, shopName: undefined, shopOwner: undefined, best: undefined, tone: 'none',
@@ -36,6 +36,29 @@ describe('getResultsCenter', () => {
     test('leaves the Nearby circle out of the End', () => {
         const nearby = { origin: { x: 4096, z: 0, world: 'overworld', kind: 'live' as const }, radius: 1024 };
         expect(getResultsCenter(view([shop(-1024, 0, 'world_the_end')], { nearby }), 'the_end')).toEqual({ tileX: -2, tileZ: 0 });
+    });
+});
+
+const at = (x: number, z: number): { x: number; z: number } => ({ x, z });
+
+describe('openingCenter', () => {
+    test('is nothing when the shops fit across the map', () => {
+        expect(openingCenter([at(-4000, 0), at(4000, 100), at(0, -3000)], 10_000)).toBeUndefined();
+    });
+
+    test('is spawn when far-off shops would not fit, though a busier place is nearby', () => {
+        const aroundSpawn = [at(0, 0), at(200, -150), at(-300, 400)];
+        const westOfSpawn = [at(-7000, 0), at(-7100, 50), at(-6900, -50), at(-7000, 100)];
+        expect(openingCenter([at(0, 34_000), ...aroundSpawn, ...westOfSpawn], 10_000)).toEqual({ x: 0, z: 0 });
+    });
+
+    test('is the busiest shop when spawn has fewer than half as many around it', () => {
+        const farEast = [at(30_000, 0), at(30_100, 50), at(29_900, -50)];
+        expect(openingCenter([at(0, 0), ...farEast], 10_000)).toEqual(at(30_000, 0));
+    });
+
+    test('prefers the given place, such as Nearby\'s origin', () => {
+        expect(openingCenter([at(20_000, 0), at(-20_000, 0)], 10_000, at(20_000, 0))).toEqual(at(20_000, 0));
     });
 });
 

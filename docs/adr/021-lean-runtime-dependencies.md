@@ -226,7 +226,24 @@ renamed or split chunk fails the check until its entry is updated. A new
 chunk over ~2 kB gets an entry; a budget is raised in the change that
 grows the chunk, with the reason in the commit. After item 15 the initial
 chunk's budget is 37.7 kB (the measured 37.2–37.3 kB plus ~0.4 kB) and
-the shared `valibot` chunk has one of 2.5 kB.
+the shared `valibot` chunk has one of 2.5 kB. The view tabs (ADR-058) raised
+it to 38.7 kB (37.34 → 38.27 kB, ~3.3 kB minified): the address can name a
+view at load and the tabs, their keys and the Trades count work before any
+lazy code, while the galleries' filter (`views/gallery-filter.ts`) and the
+Map view's wiring (`app/map-view-setup.ts`) stay lazy. Typing without lag
+raised it to 39.1 kB (38.27 → 38.8 kB): the search keeps its matches for
+the menus' counts, the tab counts wait for idle time and the rows keep
+their measured height, all on the path of the first render. A row opening
+the Map view on its shop raised it to 39.3 kB (38.8 → 39.03 kB): the views'
+history entries remember the view before and the row's shop (read back with
+a small check, not a schema, so the validation library stays lazy), and the
+Map view's ✕ and Escape go back to it. The Route view (live navigation in
+a tab while navigating) raised it to 39.5 kB (39.03 → 39.23 kB): a view
+can now be turned off again and an address naming it then shows the
+trades, and Escape leaving a view moved into the views. The service
+worker's budget went from 2.7 to 2.8 kB at the same time: it lists every
+chunk by its content-hashed name, which compresses poorly, so it drifts by
+some 30 bytes between builds (2.68 → 2.71 kB with no change of its own).
 
 What keeps code out of the initial chunk, as rules (AGENTS.md keeps them
 short): a module lands whole in the chunk of its static importers, so code

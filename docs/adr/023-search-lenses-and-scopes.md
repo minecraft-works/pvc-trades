@@ -36,7 +36,7 @@ cheapest offer for each redstone item in ValeriaShares' shops.
 
 `src/search/lenses.ts` defines 13 lenses: Map Art, Flowers,
 Food, Redstone, Gear, Enchanting, Potions, Admin Currency, Community
-Currency, Claim Blocks, Ores & Minerals, Music & Discs, Collectibles &
+Currency, Claim Blocks, Ores & Minerals, Music & Discs, Collectables &
 Rarities.
 
 - **A lens earns its place by collecting a set that typing can't.** Text
@@ -70,7 +70,7 @@ Rarities.
   `src/named-items.ts`) are
   vanilla items with a fixed name. They match on item type plus name, and
   sit in their own lens only: a Vote Certificate is not in Ores, Lux not in
-  Collectibles, a BB Coin not in Gear. In a shulker box the content key of a
+  Collectables, a BB Coin not in Gear. In a shulker box the content key of a
   named item is its name, so a box of Bank-O'-Notes counts too. Diamonds and
   emeralds are neither kind of currency.
   - **Admin Currency** is issued by the server: earned by playing, voting or
@@ -89,7 +89,7 @@ Rarities.
 - The list (`src/named-items.ts`) is also what the valuation prices under the
   name alone (ADR-018): any other renamed item is priced as its type with its
   name, "Dirt “Diamond”".
-- An item can be in several lenses (elytra: Gear and Collectibles; tipped
+- An item can be in several lenses (elytra: Gear and Collectables; tipped
   arrows: Gear and Potions). Overlap is fine because a lens is a view, not a
   category tree.
 - A filled shulker box counts by its contents (any item inside matches).
@@ -133,7 +133,7 @@ There are no new buttons. Each search field is the picker for its side:
 - The Buying menu has tiers, because its options are not equally important:
   the filters come first as pills (their Alt+1…4 shortcuts keep the order of
   `TRADE_FILTERS`, shown in the tooltip), four categories (Admin Currency,
-  Claim Blocks, Collectibles & Rarities, Map Art; `FEATURED_LENSES`) are
+  Claim Blocks, Collectables & Rarities, Map Art; `FEATURED_LENSES`) are
   large two-column tiles, and the other categories are a muted three-column
   list. Categories and biomes are listed by name, filling each column top to
   bottom, so a long list is easy to scan and ↓ moves down a column (sellers

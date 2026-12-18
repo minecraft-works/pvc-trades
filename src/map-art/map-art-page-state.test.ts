@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'vitest';
 
+import { EMPTY_SCOPE } from '../search/scope.js';
 import { createTrade } from '../test-fixtures.js';
+import type { GallerySearch } from '../views/gallery-filter.js';
 import type { GalleryPicture } from './map-art-index.js';
-import { describeCount, parseCardSize, photosOf, showPhotos, SIZES, startPageState, stepOption } from './map-art-page-state.js';
+import { parseCardSize, photosOf, showPhotos, startPageState } from './map-art-page-state.js';
 
 const DAY = 86_400;
 
@@ -26,53 +28,56 @@ describe('the Map Art page\'s state', () => {
         expect(parseCardSize(null)).toBe('large');
     });
 
-    test('each visit starts on every picture, uncounted, keeping the colours and groups loaded before', () => {
+    test('each visit starts on every picture, keeping the colours and groups loaded before', () => {
         const signatures = new Map();
         const handGroups = new Map([['a', 'g']]);
-        const earlier = { ...startPageState({ cardSize: 'small', sort: 'name' }), count: '3 pictures', filter: 'sale' as const, signatures, handGroups };
+        const earlier = { ...startPageState({ cardSize: 'small', sort: 'name' }), filter: 'shops' as const, signatures, handGroups };
         expect(startPageState({ cardSize: 'medium', sort: 'similar' }, earlier)).toEqual({
-            count: '', filter: 'all', cardSize: 'medium', sort: 'similar', signatures, handGroups,
+            filter: 'all', cardSize: 'medium', sort: 'similar', signatures, handGroups,
         });
-    });
-
-    test('the arrow keys step through a control\'s options, round from either end', () => {
-        expect(stepOption(SIZES, 2, 'ArrowRight')?.value).toBe('small');
-        expect(stepOption(SIZES, 0, 'ArrowLeft')?.value).toBe('large');
-        expect(stepOption(SIZES, 0, 'ArrowRight')?.value).toBe('medium');
-        expect(stepOption(SIZES, -1, 'ArrowRight')?.value).toBe('small');
-        expect(stepOption(SIZES, 0, 'Enter')).toBeUndefined();
-    });
-
-    test('the title counts the pictures', () => {
-        expect(describeCount(1)).toBe('1 picture seen in the game');
-        expect(describeCount(0)).toBe('0 pictures seen in the game');
-        expect(describeCount(12)).toBe('12 pictures seen in the game');
     });
 });
 
 describe('the photos the page shows', () => {
-    const sold = picture('sold', { first: 12 * DAY, sales: [createTrade(1, 2, 'Sunset', 3)] });
-    const free = picture('free', { first: 11 * DAY });
+    const sold = picture('sold', { name: 'Pink Hub signpost', first: 12 * DAY, sales: [createTrade(1, 2, 'Sunset', 3)] });
+    const free = picture('free', { name: 'Penguin', first: 11 * DAY });
     const state = startPageState({ cardSize: 'large', sort: 'newest' });
+    const none: GallerySearch = { buy: '', pay: '', scope: EMPTY_SCOPE };
 
-    test('every picture in one group in the chosen order', () => {
-        const shown = showPhotos([free, sold], state);
+    test('every picture in one group in the chosen order, and the count each filter shows', () => {
+        const shown = showPhotos([free, sold], state, none);
         expect(hashes(shown.listed)).toEqual(['sold', 'free']);
         expect(shown.groups).toHaveLength(1);
         expect(shown.grouped).toBe(false);
+        expect(shown.counts).toEqual({ shops: 1, all: 2 });
     });
 
-    test('For sale leaves out the pictures nobody sells, and says so when none is left', () => {
-        expect(hashes(showPhotos([free, sold], { ...state, filter: 'sale' }).listed)).toEqual(['sold']);
-        const none = showPhotos([free], { ...state, filter: 'sale' });
-        expect(none.listed).toEqual([]);
-        expect(none.empty).toBe('None of these pictures is for sale in a shop right now.');
-        expect(showPhotos([], state).empty).toBe('No map art yet.');
+    test('In shops leaves out the pictures the search\'s shops don\'t sell, and says so when none is left', () => {
+        expect(hashes(showPhotos([free, sold], { ...state, filter: 'shops' }, none).listed)).toEqual(['sold']);
+        const empty = showPhotos([free], { ...state, filter: 'shops' }, none);
+        expect(empty.listed).toEqual([]);
+        expect(empty.empty).toBe('None of these pictures is for sale in a shop right now.');
+        expect(showPhotos([], state, none).empty).toBe('No map art yet.');
+    });
+
+    test('Also unsold shows the pictures the Buying field names, and those the search\'s shops sell', () => {
+        expect(hashes(showPhotos([free, sold], state, { ...none, buy: 'penguin' }).listed)).toEqual(['sold', 'free']);
+        expect(hashes(showPhotos([free], state, { ...none, buy: 'signpost' }).listed)).toEqual([]);
+        expect(showPhotos([free], state, { ...none, buy: 'signpost' }).empty).toBe('No map art matches your search.');
+    });
+
+    test('a category on Buying filters the pictures too: only Map Art names them', () => {
+        expect(hashes(showPhotos([free], state, { ...none, scope: { ...EMPTY_SCOPE, buyLens: 'claims' } }).listed)).toEqual([]);
+        expect(hashes(showPhotos([free], state, { ...none, scope: { ...EMPTY_SCOPE, buyLens: 'mapart' } }).listed)).toEqual(['free']);
+    });
+
+    test('a Paying search shows only what the shops sell for it, even with Also unsold', () => {
+        expect(hashes(showPhotos([free, sold], state, { ...none, pay: 'emerald' }).listed)).toEqual(['sold']);
     });
 
     test('by Similar the groups can be changed only once the colours are in', () => {
-        expect(showPhotos([free, sold], { ...state, sort: 'similar' }).grouped).toBe(false);
-        expect(showPhotos([free, sold], { ...state, sort: 'similar', signatures: new Map() }).grouped).toBe(true);
+        expect(showPhotos([free, sold], { ...state, sort: 'similar' }, none).grouped).toBe(false);
+        expect(showPhotos([free, sold], { ...state, sort: 'similar', signatures: new Map() }, none).grouped).toBe(true);
     });
 });
 

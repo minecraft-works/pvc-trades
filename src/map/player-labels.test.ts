@@ -3,12 +3,13 @@ import { describe, expect,test } from 'vitest';
 import type { LabelRect } from './player-labels.js';
 import {
     estimateLabelWidth,
+    getEdgeLabelRotation,
     getLabelRect,
-    getRadialLabelRotation,
     pickNamedRimMarkers,
     positionToCssClass,
     rectsOverlap,
     resolvePlayerLabelPositions,
+    rimPoint,
     splitAtRim,
     spreadAngles,
     spreadRimAngles
@@ -18,16 +19,25 @@ import {
 // Edge marker labels
 // ============================================================================
 
-describe('getRadialLabelRotation', () => {
-    test('names point toward the centre and never read upside down', () => {
+describe('getEdgeLabelRotation', () => {
+    const wide = { x: 200, y: 100 };
+
+    test('names run into the map: horizontal from the sides, vertical from the top and bottom', () => {
         // Left edge: text runs right, from the marker inward
-        expect(getRadialLabelRotation(Math.PI)).toEqual({ degrees: 0, flipped: false });
+        expect(getEdgeLabelRotation(Math.PI, wide)).toEqual({ degrees: 0, flipped: false });
+        // Right edge: ends at the marker, so it doesn't start outside the map
+        expect(getEdgeLabelRotation(0, wide)).toEqual({ degrees: 0, flipped: true });
         // Top edge: text runs down from the marker
-        expect(getRadialLabelRotation(Math.PI / 2)).toEqual({ degrees: 90, flipped: false });
-        // Right edge: would run leftward upside down, so it is turned and ends at the marker
-        expect(getRadialLabelRotation(0)).toEqual({ degrees: 0, flipped: true });
-        // Bottom edge: same turn, reading down toward the marker
-        expect(getRadialLabelRotation(-Math.PI / 2)).toEqual({ degrees: 90, flipped: true });
+        expect(getEdgeLabelRotation(Math.PI / 2, wide)).toEqual({ degrees: 90, flipped: false });
+        // Bottom edge: reads down toward the marker
+        expect(getEdgeLabelRotation(-Math.PI / 2, wide)).toEqual({ degrees: 90, flipped: true });
+    });
+
+    test('never at a slant: a diagonal direction takes the edge it meets', () => {
+        // 45° on a wide map meets the top edge; on a tall one the right side
+        expect(getEdgeLabelRotation(Math.PI / 4, wide)).toEqual({ degrees: 90, flipped: false });
+        expect(getEdgeLabelRotation(Math.PI / 4, { x: 100, y: 200 })).toEqual({ degrees: 0, flipped: true });
+        expect(getEdgeLabelRotation(-3 * Math.PI / 4, { x: 100, y: 200 })).toEqual({ degrees: 0, flipped: false });
     });
 });
 
@@ -80,18 +90,40 @@ describe('spreadRimAngles', () => {
 describe('splitAtRim', () => {
     const center = { lat: 10, lng: 10 };
 
-    test('keeps what is within the radius on the map, and gives the rest its direction', () => {
+    test('keeps what is within the map on it, and gives the rest its direction', () => {
         const points = [{ lat: 10, lng: 12 }, { lat: 10, lng: 15 }, { lat: 16, lng: 10 }, { lat: 10, lng: 4 }];
-        const { onMap, onRim } = splitAtRim(points, point => point, center, 2);
+        const { onMap, onRim } = splitAtRim(points, point => point, center, { x: 2, y: 2 });
 
         expect(onMap.map(({ item }) => item)).toEqual([{ lat: 10, lng: 12 }]);
         expect(onRim.map(({ coords, angle }) => [coords.lng, Number(angle.toFixed(6))]))
             .toEqual([[15, 0], [10, Number((Math.PI / 2).toFixed(6))], [4, Number(Math.PI.toFixed(6))]]);
     });
 
+    test('keeps the map\'s corners on it, and a wide map\'s sides', () => {
+        const corner = { lat: 12, lng: 12 };
+        const side = { lat: 10, lng: 17 };
+        const { onMap } = splitAtRim([corner, side], point => point, center, { x: 8, y: 2 });
+        expect(onMap.map(({ item }) => item)).toEqual([corner, side]);
+    });
+
     test('reads each position through the lookup', () => {
         const players = [{ name: 'Ann', at: { lat: 30, lng: 10 } }];
-        expect(splitAtRim(players, player => player.at, center, 5).onRim[0]?.item.name).toBe('Ann');
+        expect(splitAtRim(players, player => player.at, center, { x: 5, y: 5 }).onRim[0]?.item.name).toBe('Ann');
+    });
+});
+
+// + 0 turns −0 into 0
+const round = (point: { x: number; y: number }): [number, number] => [Math.round(point.x) + 0, Math.round(point.y) + 0];
+
+describe('rimPoint', () => {
+    test('meets the side in the middle of each edge', () => {
+        expect(round(rimPoint(0, { x: 200, y: 100 }))).toEqual([200, 0]);
+        expect(round(rimPoint(Math.PI / 2, { x: 200, y: 100 }))).toEqual([0, -100]);
+    });
+
+    test('meets the nearer edge on a diagonal: a wide map\'s top', () => {
+        expect(round(rimPoint(Math.PI / 4, { x: 200, y: 100 }))).toEqual([100, -100]);
+        expect(round(rimPoint(-3 * Math.PI / 4, { x: 200, y: 100 }))).toEqual([-100, 100]);
     });
 });
 

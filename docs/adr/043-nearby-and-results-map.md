@@ -140,6 +140,12 @@ different content (`openResults()` in `map/shop-map-dialog.ts`,
   scaled ÷8 there.
 - The view fits the world's shops and the circle (at most zoom
   `RESULTS_MAP.MAX_FIT_ZOOM`), so only the tiles of that view are requested.
+  When the shops span more than the map shows at its widest zoom (the
+  server's far-off bases, 30,000 blocks out), it opens at that zoom on spawn
+  (`openingCenter()`; Nearby's origin while Nearby is on), the far shops
+  out of view, not on the empty middle between them. Only when spawn has fewer
+  than half as many shops within the map's width as the busiest place (a
+  search whose shops are far away) does it open on that place.
 - Clicking a dot selects the shop (the pin with its halo) and shows its name,
   owner and "All N trades →" plus its matching trades (the first
   `RESULTS_MAP.MAX_SHOP_TRADES`), each with its Deal % and a + that adds it
@@ -152,8 +158,9 @@ gets the button's listener and `ShopMap.openResults()`.
 
 The header map hides the players and puts the shops first, which is what a
 buyer wants from a row too. So clicking a trade row (or Enter on it) opens
-the **same map, on that shop** (`ShopMap.open(x, y, z, world)`): the results
-map of the current results, with the clicked shop selected (pin and pill,
+the **same map, on that shop**: since ADR-058 the Map view in the page
+(`Views.show('map', shop)`, `ShopMap.showResultsView(shop)`), first a modal
+(`ShopMap.open()`). The results map of the current results, with the clicked shop selected (pin and pill,
 its matching trades with + as on the results map) and the map centred on it,
 zoomed in on its neighbourhood (about three tiles across, as the old shop
 map opened) rather than fitted to all results, so only the tiles of that

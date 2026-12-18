@@ -11,6 +11,7 @@ import { PLAYERS_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
 import { type MultiPlayerMock,setupMultiPlayerApiMock } from '../../tests/helpers/player-mocks';
 import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
+import { leaveSearchFields } from './helpers/search-fields';
 
 const RESULTS_ROW = '#map-shop-info .map-shop-results li:not(.map-result-more)';
 
@@ -26,9 +27,9 @@ async function openResultsMap(page: Page, players?: MultiPlayerMock): Promise<vo
         contentType: 'application/json',
         body: JSON.stringify({ players: [] }),
     })));
-    // An open field menu would catch the click (its backdrop only closes it)
-    if (await page.locator('#searchWant-suggestions').isVisible()) { await page.keyboard.press('Escape'); }
-    await page.locator('#open-results-map').click();
+    // An open (or opening) field list would catch the click: leave the field first
+    await leaveSearchFields(page);
+    await page.locator('#view-tab-map:enabled').click();
     await expect(page.locator('#map-dialog')).toBeVisible();
     // The map appears once Leaflet has loaded
     await expect.poll(() => page.evaluate(() => Boolean((globalThis as unknown as { __leafletMap?: unknown }).__leafletMap))).toBe(true);
@@ -192,8 +193,8 @@ async function waitForMap(page: Page): Promise<void> {
 
 When('I click the row of the Nether shop', async ({ page }) => {
     await expect(page.locator('.trade-row').first()).toBeVisible();
-    // An open field menu would catch the click (its backdrop only closes it)
-    if (await page.locator('#searchWant-suggestions').isVisible()) { await page.keyboard.press('Escape'); }
+    // An open (or opening) field list would catch the click: leave the field first
+    await leaveSearchFields(page);
     // The virtual list only draws the rows in view: scroll down until the last one shows
     await expect.poll(async () => {
         await page.evaluate(() => {
@@ -226,7 +227,8 @@ Then('the results map offers the {string}', async ({ page }, world: string) => {
 When(String.raw`I click the row of the shop at \({int}, {int}\) with the players online`, async ({ page, multiPlayerMock }, x: number, z: number) => {
     await setupMultiPlayerApiMock(page, multiPlayerMock);
     const playersAnswered = page.waitForResponse(PLAYERS_ROUTE_PATTERN);
-    if (await page.locator('#searchWant-suggestions').isVisible()) { await page.keyboard.press('Escape'); }
+    // An open (or opening) field list would catch the click: leave the field first
+    await leaveSearchFields(page);
     await page.locator(`.trade-row[data-x="${String(x)}"][data-z="${String(z)}"]`).first().click();
     await expect(page.locator('#map-dialog')).toBeVisible();
     await expect.poll(() => page.evaluate(() => Boolean((globalThis as unknown as { __leafletMap?: unknown }).__leafletMap))).toBe(true);
@@ -300,4 +302,9 @@ When('I add the first listed trade to the cart', async ({ page }) => {
     const add = page.locator(`${RESULTS_ROW} .map-result-add`).first();
     await add.click();
     await expect(add).toHaveClass(/in-cart/);
+});
+
+Then('the results map zooms in no further than 16 pixels a block', async ({ page }) => {
+    // Zoom 4: 2^4 pixels a block. Shops a few blocks apart once zoomed to the map's deepest, a few blocks across
+    await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __leafletMap?: { getZoom: () => number } }).__leafletMap?.getZoom())).toBe(4);
 });

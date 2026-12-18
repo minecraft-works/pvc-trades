@@ -22,7 +22,7 @@ describe('createLensCountCheck', () => {
     const food = findLens('food');
     const collectibles = findLens('collectibles');
     const beef = plainTrade('BEEF');
-    // In both Food and Collectibles
+    // In both Food and Collectables
     const notchApple = plainTrade('ENCHANTED_GOLDEN_APPLE');
 
     test('an excluded category counts what picking it would show: its own exclusion is ignored, the others apply', () => {

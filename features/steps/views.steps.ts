@@ -1,0 +1,341 @@
+/**
+ * Step definitions for the view tabs under the search (ADR-058): Trades, Map
+ * Art, Collectables and Map show the same search each their own way
+ */
+import { expect, type Locator, type Page } from '@playwright/test';
+
+import { PLAYERS_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
+import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
+import { Given, Then, When } from './fixtures';
+import { leaveSearchFields } from './helpers/search-fields';
+
+/** The widest a view gets: the trade table's width */
+const TABLE_WIDTH = 1200;
+
+/**
+ * A view's tab
+ * @param page - Page
+ * @param name - Its label, e.g. "Map Art"
+ * @returns Locator
+ */
+function tab(page: Page, name: string): Locator {
+    // The view tabs only: the cart has a Route tab of its own
+    return page.locator('.view-tabs').getByRole('tab', { name: new RegExp(`^${name}(\\s*\\d+)?$`, 'u') });
+}
+
+Given('the map server answers with tiles and nobody online', async ({ page }) => {
+    await setupColoredTileMocks(page);
+    await page.route(PLAYERS_ROUTE_PATTERN, route => route.fulfill({
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        json: { players: [] },
+    }));
+});
+
+/**
+ * Record whether the page takes the next key press for itself (prevents the
+ * browser's own use of it, as Alt+← for Back): a listener on the window runs
+ * after the control's own
+ * @param page - Page
+ */
+async function watchKeys(page: Page): Promise<void> {
+    await page.evaluate(() => {
+        const keyed = globalThis as unknown as { __keyTaken?: boolean | undefined };
+        keyed.__keyTaken = undefined;
+        globalThis.addEventListener('keydown', (event) => { keyed.__keyTaken = event.defaultPrevented; }, { once: true });
+    });
+}
+
+When('I choose the {string} tab', async ({ page }, name: string) => {
+    // An open (or opening) field list would catch the click: leave the field first
+    await leaveSearchFields(page);
+    await expect(tab(page, name)).toBeEnabled();
+    await tab(page, name).click();
+});
+
+When('I press {string} on the {string} tab', async ({ page }, key: string, name: string) => {
+    // The other tabs turn on once the shop data is in (Map Art with the history updates); the keys skip those that aren't
+    await expect(page.locator('#view-tab-map')).toBeEnabled();
+    await expect(page.locator('#view-tab-collectables')).toBeEnabled();
+    await tab(page, name).focus();
+    await watchKeys(page);
+    await page.keyboard.press(key);
+});
+
+When('I search the Buying field for {string}', async ({ page }, text: string) => {
+    await page.locator('#searchWant').fill(text);
+});
+
+When('I type {string} in the Buying field', async ({ page }, text: string) => {
+    await page.locator('#searchWant').focus();
+    await page.keyboard.type(text);
+});
+
+When('I press {string} on the view\'s filter', async ({ page }, key: string) => {
+    await watchKeys(page);
+    await page.locator('#collectables-page .dialog-segment[aria-checked="true"]').focus();
+    await page.keyboard.press(key);
+});
+
+Then('the browser gets the key, and the filter still shows {string}', async ({ page }, label: string) => {
+    expect(await page.evaluate(() => (globalThis as unknown as { __keyTaken?: boolean | undefined }).__keyTaken)).toBe(false);
+    // The option's label, with its count after it
+    await expect(page.locator('#collectables-page .dialog-segment[aria-checked="true"]')).toContainText(label);
+});
+
+Then('the browser gets the key, and the {string} tab is still chosen', async ({ page }, name: string) => {
+    expect(await page.evaluate(() => (globalThis as unknown as { __keyTaken?: boolean | undefined }).__keyTaken)).toBe(false);
+    await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true');
+});
+
+When('I clear the Buying field with Escape', async ({ page }) => {
+    const field = page.locator('#searchWant');
+    // The first Escape may only close the field's suggestions
+    await expect.poll(async () => {
+        if (await field.inputValue() !== '') { await field.press('Escape'); }
+        return field.inputValue();
+    }).toBe('');
+});
+
+Then('the {string} tab counts {int}', async ({ page }, name: string, count: number) => {
+    await expect(tab(page, name).locator('.view-tab-count')).toHaveText(String(count));
+});
+
+Then('the {string} tab has the focus', async ({ page }, name: string) => {
+    await expect(tab(page, name)).toBeFocused();
+    await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true');
+});
+
+Then('the tabs show no counts', async ({ page }) => {
+    await expect(page.locator('.trade-row').first()).toBeVisible();
+    await expect(page.locator('.view-tab-count:not(:empty)')).toHaveCount(0);
+});
+
+Then('the Map view shows the results map in the page, under the search', async ({ page }) => {
+    const map = page.locator('#map-dialog');
+    await expect(map).toBeVisible();
+    // In the page, not a modal: the search above it still answers
+    expect(await map.evaluate(element => element.matches(':modal'))).toBe(false);
+    await expect(page.locator('#table-container')).toBeHidden();
+    await expect.poll(() => page.evaluate(() => Boolean((globalThis as unknown as { __leafletMap?: unknown }).__leafletMap))).toBe(true);
+    const header = await page.locator('body > header').boundingBox();
+    const box = await map.boundingBox();
+    const height = page.viewportSize()?.height ?? 0;
+    expect(box?.y ?? 0).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0));
+    // A rectangle as wide as the search above it (never wider than the trade table), down to the window's foot
+    expect(box?.width ?? Infinity).toBeLessThanOrEqual(TABLE_WIDTH);
+    expect(Math.abs((box?.width ?? 0) - (header?.width ?? 0))).toBeLessThanOrEqual(2);
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThan(height - 40);
+    await expect(page.locator('#close-map')).toBeVisible();
+});
+
+When('I click the first trade row', async ({ page }) => {
+    await leaveSearchFields(page);
+    await page.locator('.trade-row').first().locator('.distance').click();
+});
+
+When('I tap the first trade row', async ({ page }) => {
+    await page.locator('.trade-row').first().locator('.distance').tap();
+});
+
+Then('the Map view shows the row\'s shop, selected, among the results', async ({ page }) => {
+    await expect(page).toHaveURL(/#map$/u);
+    await expect(tab(page, 'Map')).toHaveAttribute('aria-selected', 'true');
+    expect(await page.locator('#map-dialog').evaluate(element => element.matches(':modal'))).toBe(false);
+    await expect(page.locator('#map-shop-info')).toBeVisible();
+    await expect(page.locator('.leaflet-pin-marker')).toBeVisible();
+});
+
+When('I close the Map view with its ✕', async ({ page }) => {
+    await page.locator('#close-map').click();
+});
+
+When('I tap the Map view\'s ✕', async ({ page }) => {
+    const close = page.locator('#close-map');
+    const box = await close.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(40);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(40);
+    await close.tap();
+});
+
+Then('the address names the view {string} and keeps the search', async ({ page }, hash: string) => {
+    await expect(page).toHaveURL(new RegExp(`\\?buy=[^#]+${hash}$`, 'u'));
+});
+
+Then('the Map view shows {int} shop', async ({ page }, count: number) => {
+    // It draws again a moment after the typing stops
+    await expect(page.locator('#map-title')).toHaveText(new RegExp(`: ${String(count)} shops?$`, 'u'));
+});
+
+When('I go back in the browser', async ({ page }) => {
+    await page.goBack();
+});
+
+Then('the trades show in the table', async ({ page }) => {
+    await expect(page.locator('#table-container')).toBeVisible();
+    await expect(page.locator('.trade-row').first()).toBeVisible();
+    await expect(tab(page, 'Trades')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#map-dialog:visible, #map-art-page:visible, #collectables-page:visible, #nav-dialog:visible')).toHaveCount(0);
+    await expect(page).not.toHaveURL(/#/u);
+});
+
+Then('the tabs fit the width, each at least {int} pixels tall', async ({ page }, height: number) => {
+    await expect(tab(page, 'Collectables')).toBeEnabled();
+    const width = page.viewportSize()?.width ?? 0;
+    const boxes = await page.locator('.view-tab:not([hidden])').evaluateAll(elements => elements.map((element) => {
+        const { right, height: tall } = element.getBoundingClientRect();
+        return { right, tall };
+    }));
+    expect(boxes).toHaveLength(4);
+    for (const box of boxes) {
+        expect(box.right).toBeLessThanOrEqual(width);
+        expect(box.tall).toBeGreaterThanOrEqual(height);
+    }
+});
+
+When('I tap the {string} tab', async ({ page }, name: string) => {
+    await expect(tab(page, name)).toBeEnabled();
+    await tab(page, name).tap();
+});
+
+// The Route view: live navigation's map, a tab while navigating
+
+Then('the Route view shows the navigation map in the page, under the search', async ({ page }) => {
+    const map = page.locator('#nav-dialog');
+    await expect(map).toBeVisible();
+    expect(await map.evaluate(element => element.matches(':modal'))).toBe(false);
+    await expect(tab(page, 'Route')).toHaveAttribute('aria-selected', 'true');
+    await expect(page).toHaveURL(/#route$/u);
+    await expect(page.locator('#table-container')).toBeHidden();
+    await expect(page.locator('#nav-dialog-map-container.leaflet-container')).toBeVisible();
+    const header = await page.locator('body > header').boundingBox();
+    const box = await map.boundingBox();
+    const height = page.viewportSize()?.height ?? 0;
+    expect(box?.y ?? 0).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0));
+    expect(Math.abs((box?.width ?? 0) - (header?.width ?? 0))).toBeLessThanOrEqual(2);
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThan(height - 40);
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(height);
+});
+
+When('I close the Route view with its ✕', async ({ page }) => {
+    await page.locator('#close-nav').click();
+});
+
+When('I end the route', async ({ page }) => {
+    await page.locator('#stop-nav').click();
+});
+
+When('I tap the Route view\'s End route', async ({ page }) => {
+    for (const button of [page.locator('#stop-nav'), page.locator('#close-nav')]) {
+        const box = await button.boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(40);
+        expect(box?.width ?? 0).toBeGreaterThanOrEqual(40);
+    }
+    await page.locator('#stop-nav').tap();
+});
+
+Then('the Route tab is there', async ({ page }) => {
+    await expect(tab(page, 'Route')).toBeVisible();
+    await expect(tab(page, 'Route')).toBeEnabled();
+});
+
+Then('the Route tab is gone', async ({ page }) => {
+    // Hidden: getByRole would not find it at all
+    await expect(page.locator('#view-tab-route')).toBeHidden();
+    await expect(page.locator('#nav-dialog')).toBeHidden();
+});
+
+When('I close the cart', async ({ page }) => {
+    await page.locator('#close-cart').click();
+    await expect(page.locator('#cart-dialog')).toBeHidden();
+});
+
+When('I go forward in the browser', async ({ page }) => {
+    await page.goForward();
+});
+
+/** A gallery view's element, by its tab's label */
+const GALLERY_PAGES: Readonly<Record<string, string>> = { Art: '#map-art-page', Collectables: '#collectables-page' };
+
+When('I scroll the {word} view to its foot in a short window', async ({ page }, view: string) => {
+    await page.setViewportSize({ width: 1280, height: 320 });
+    // Its list drawn: a row or a photo
+    await expect(page.locator(GALLERY_PAGES[view] ?? '').locator('.collectable, .map-art-photo').first()).toBeVisible();
+    await page.evaluate(() => {
+        globalThis.scrollTo(0, document.documentElement.scrollHeight);
+        Object.assign(globalThis, { __leftAt: globalThis.scrollY });
+    });
+    expect(await page.evaluate(() => globalThis.scrollY)).toBeGreaterThan(0);
+});
+
+When('I watch the {word} view for changes', async ({ page }, view: string) => {
+    await page.evaluate((selector) => {
+        const changes: string[] = [];
+        Object.assign(globalThis, { __viewChanges: changes });
+        const root = document.querySelector(selector);
+        // Anything drawn again: rows, icons, pictures; the view's own hidden flag is expected
+        if (root) { new MutationObserver(records => { changes.push(...records.filter(record => record.target !== root).map(record => record.type)); }).observe(root, { subtree: true, childList: true, attributes: true, characterData: true }); }
+    }, GALLERY_PAGES[view] ?? '');
+});
+
+Then('the {word} view is as I left it: the same place, nothing drawn again, the focus on {string}', async ({ page }, view: string, button: string) => {
+    await expect(page.locator(GALLERY_PAGES[view] ?? '')).toBeVisible();
+    await expect(page.getByRole('button', { name: button })).toBeFocused();
+    // The search's check runs when the page is idle: let it run, then nothing may have changed
+    for (let round = 0; round < 3; round++) {
+        await page.evaluate(() => new Promise<void>((resolve) => { requestIdleCallback(() => { resolve(); }, { timeout: 1000 }); }));
+    }
+    expect(await page.evaluate(() => (globalThis as unknown as { __viewChanges: string[] }).__viewChanges)).toEqual([]);
+    expect(await page.evaluate(() => globalThis.scrollY)).toBe(await page.evaluate(() => (globalThis as unknown as { __leftAt: number }).__leftAt));
+});
+
+/** The map dialog shown in the page: the Map view */
+const MAP_IN_PAGE = '#map-dialog[open]:not(:modal)';
+
+/** The Map view's map as the tests see it */
+interface TestMap { getZoom: () => number; setView: (center: { lat: number; lng: number }, zoom: number, options: { animate: boolean }) => void; getCenter: () => { lat: number; lng: number } }
+
+When('I zoom the Map view in and move it', async ({ page }) => {
+    await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __leafletMap?: TestMap }).__leafletMap !== undefined)).toBe(true);
+    await page.evaluate(() => {
+        const map = (globalThis as unknown as { __leafletMap: TestMap }).__leafletMap;
+        const centre = map.getCenter();
+        map.setView({ lat: centre.lat + 40, lng: centre.lng - 60 }, map.getZoom() + 1.5, { animate: false });
+        Object.assign(globalThis, { __lookLeft: { zoom: map.getZoom(), ...map.getCenter() } });
+    });
+});
+
+/**
+ * How far the Map view's map is from where it was left
+ * @param page - Page
+ * @returns The zoom's and the centre's differences, undefined until a map shows
+ */
+async function offLook(page: Page): Promise<{ zoom: number; centre: number } | undefined> {
+    return page.evaluate(() => {
+        const { __leafletMap: map, __lookLeft: left } = globalThis as unknown as { __leafletMap?: TestMap; __lookLeft: { zoom: number; lat: number; lng: number } };
+        if (!map) { return; }
+        const centre = map.getCenter();
+        return { zoom: Math.abs(map.getZoom() - left.zoom), centre: Math.hypot(centre.lat - left.lat, centre.lng - left.lng) };
+    });
+}
+
+Then('the Map view looks where I left it', async ({ page }) => {
+    await expect(page.locator(MAP_IN_PAGE)).toBeVisible();
+    await expect.poll(async () => { const off = await offLook(page); return off !== undefined && off.zoom < 0.01 && off.centre < 1; }).toBe(true);
+});
+
+Then('the Map view is zoomed in as I left it', async ({ page }) => {
+    await expect(page.locator(MAP_IN_PAGE)).toBeVisible();
+    await expect.poll(async () => {
+        const off = await offLook(page);
+        return off?.zoom;
+    }).toBeLessThan(0.01);
+});
+
+When('I pick a shop on the Map view', async ({ page }) => {
+    await page.locator('#map-container .shop-dot-marker:not(.shop-dot-marker--group)').first().click();
+});
+
+Then('a shop is selected on the Map view', async ({ page }) => {
+    await expect(page.locator('#map-container .leaflet-pin-marker')).toHaveCSS('opacity', '1');
+    await expect(page.locator('#map-shop-info')).toBeVisible();
+});

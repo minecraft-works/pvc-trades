@@ -1,24 +1,26 @@
 import { describe, expect, test } from 'vitest';
 
+import { EMPTY_SCOPE } from '../search/scope.js';
 import type { Trade } from '../types.js';
-import type { Collectable, CollectableKind } from './collectable-items.js';
-import { countKinds, describeCount, describePlace, groupCollectables, parseSort, START_STATE } from './collectables-page-state.js';
+import type { GallerySearch } from '../views/gallery-filter.js';
+import type { Collectable } from './collectable-items.js';
+import { describePlace, groupCollectables, type InShops, inShopsOf, parseSort, showCollectables } from './collectables-page-state.js';
 
-const trade = {} as Trade;
+const trade = { resultItem: { name: '', type: 'PAPER', amount: 1 } } as Trade;
 
-function collectable(name: string, kind: CollectableKind, sold: number, wanted: number, searchText = name.toLowerCase()): Collectable {
+function collectable(name: string, category: Collectable['category'], sold: number, wanted: number, searchText = name.toLowerCase()): Collectable {
     return {
-        name, kind, searchText, key: name, item: { name, type: 'PAPER', amount: 1 }, reasons: ['lore'], overMax: [], variants: 1, seenInGame: false, places: [],
-        sold: Array.from({ length: sold }, () => trade), wanted: Array.from({ length: wanted }, () => trade),
+        name, category, searchText, key: name, item: { name, type: 'PAPER', amount: 1 }, reasons: ['lore'], overMax: [], variants: 1, seenInGame: false, places: [],
+        sold: Array.from({ length: sold }, () => trade), wanted: Array.from({ length: wanted }, () => trade), tradeSearch: undefined,
     };
 }
 
 const all = [
-    collectable('BB Coin', 'coins', 5, 9),
+    collectable('BB Coin', 'community', 5, 9),
     collectable('Revenge', 'gear', 4, 3, 'revenge part of the warden set netherite helmet'),
-    collectable('GCU Coin', 'coins', 0, 20),
-    collectable('Playtime Certificate', 'papers', 1, 1),
-    collectable('Nerchius Poop', 'other', 1, 1),
+    collectable('GCU Coin', 'community', 0, 20),
+    collectable('Playtime Certificate', 'currency', 1, 1),
+    collectable('Nerchius Poop', undefined, 1, 1),
 ];
 
 /**
@@ -30,34 +32,69 @@ function names(groups: ReturnType<typeof groupCollectables>): (readonly [string,
     return groups.map(group => [group.label, group.items.map(item => item.name)] as const);
 }
 
+/**
+ * The keys of the collectables shown
+ * @param shown - What showCollectables gave
+ * @returns Their keys, in order
+ */
+function keys(shown: ReturnType<typeof showCollectables>): string[] {
+    return shown.map(item => item.key);
+}
+
 describe('groupCollectables', () => {
-    test('one group per kind that has collectables, in the page\'s order, the most traded first in each', () => {
-        expect(names(groupCollectables(all, START_STATE))).toEqual([
-            ['Armour & tools', ['Revenge']],
-            ['Tickets & certificates', ['Playtime Certificate']],
-            ['Coins & tokens', ['GCU Coin', 'BB Coin']],
+    test('grouped by the Buying menu\'s categories, in the menu\'s order, those in none last, the most traded first in each', () => {
+        expect(names(groupCollectables(all, 'traded'))).toEqual([
+            ['Gear', ['Revenge']],
+            ['Admin Currency', ['Playtime Certificate']],
+            ['Community Currency', ['GCU Coin', 'BB Coin']],
             ['Other', ['Nerchius Poop']],
         ]);
     });
 
     test('by name within each group', () => {
-        expect(names(groupCollectables(all, { ...START_STATE, sort: 'name' }))[2]).toEqual(['Coins & tokens', ['BB Coin', 'GCU Coin']]);
+        expect(names(groupCollectables(all, 'name'))[2]).toEqual(['Community Currency', ['BB Coin', 'GCU Coin']]);
+    });
+});
+
+/**
+ * What the search's trades have when they only sell
+ * @param names - The keys they sell
+ * @returns Them, and nothing taken
+ */
+function sold(...names: string[]): InShops {
+    return { sold: new Set(names), wanted: new Set() };
+}
+
+describe('showCollectables', () => {
+    const none: GallerySearch = { buy: '', pay: '', scope: EMPTY_SCOPE };
+
+    test('Also unsold without a search shows every collectable', () => {
+        expect(keys(showCollectables(all, sold(), 'all', none))).toHaveLength(5);
     });
 
-    test('one kind, and a search whose every word must match name, lore or type', () => {
-        expect(names(groupCollectables(all, { ...START_STATE, kind: 'coins' }))).toEqual([['Coins & tokens', ['GCU Coin', 'BB Coin']]]);
-        expect(names(groupCollectables(all, { ...START_STATE, query: '  Warden  helmet ' }))).toEqual([['Armour & tools', ['Revenge']]]);
-        expect(groupCollectables(all, { ...START_STATE, kind: 'gear', query: 'coin' })).toEqual([]);
+    test('Also unsold with Buying text: those the search\'s trades sell, and those whose name or lore every word matches', () => {
+        expect(keys(showCollectables(all, sold('BB Coin'), 'all', { ...none, buy: '  Warden  helmet ' }))).toEqual(['BB Coin', 'Revenge']);
+    });
+
+    test('In shops, or any Paying text, shows only those the search\'s trades have', () => {
+        expect(keys(showCollectables(all, sold('BB Coin'), 'shops', none))).toEqual(['BB Coin']);
+        expect(keys(showCollectables(all, sold('BB Coin'), 'all', { ...none, buy: 'warden', pay: 'emerald' }))).toEqual(['BB Coin']);
+    });
+
+    test('what the search\'s trades only take shows when it names nothing else to buy', () => {
+        const taken: InShops = { sold: new Set(), wanted: new Set(['GCU Coin']) };
+        expect(keys(showCollectables(all, taken, 'shops', { ...none, pay: 'coin' }))).toEqual(['GCU Coin']);
+        expect(keys(showCollectables(all, taken, 'shops', { ...none, buy: 'revenge' }))).toEqual([]);
+    });
+
+    test('the search\'s trades\' collectables split into those they sell and those they take', () => {
+        const found = inShopsOf(all);
+        expect([...found.sold]).toEqual(['BB Coin', 'Revenge', 'Playtime Certificate', 'Nerchius Poop']);
+        expect(found.wanted.has('GCU Coin')).toBe(true);
     });
 });
 
 describe('the bar', () => {
-    test('counts per kind, and the count shown while filtered', () => {
-        expect(countKinds(all)).toEqual({ all: 5, gear: 1, papers: 1, coins: 2, claims: 0, eggs: 0, other: 1 });
-        expect(describeCount(5, 5)).toBe('5');
-        expect(describeCount(1, 5)).toBe('1 of 5');
-    });
-
     test('a stored order that isn\'t one, such as the old "rarest first", is the first', () => {
         expect(parseSort('name')).toBe('name');
         expect(parseSort('rare')).toBe('traded');

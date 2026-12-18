@@ -55,6 +55,18 @@ Feature: The Map Art viewer
     And I show the shop that sells it on the map
     Then the shop map should show "Gallery by Ann"
 
+  @map-art @keyboard
+  Scenario: The viewer's trades link shows the picture's trades, and Back returns to the Map Art view
+    Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
+    And the app is open
+    When I open the Map Art page
+    And I open the photo "Sunset" with the keyboard
+    And I press Enter on the viewer's "1 trade →"
+    Then the trades show again
+    And the want field should contain '"sunset"'
+    When I go back in the browser
+    Then the page lists "Chess" then "Sunset"
+
   @map-art @cart
   Scenario: The viewer's cart button puts the trade in the cart
     Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames

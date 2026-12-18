@@ -1,11 +1,13 @@
 /**
- * The Collectables page drawn (ADR-057): its bar (✕, title and count, search,
- * kind, order) and its rows, in the site's own style, grouped by kind: per
- * collectable the item as the game draws it, its name, its lore (with the
- * colours its own codes give it) and real enchantments, and one quiet button
- * to its trades. The item's picture is drawn into its slot later
- * (item-icon-view.ts), once its row is in view. What the controls do comes
- * from the page (collectables-page.ts).
+ * The Collectables view drawn (ADR-057, ADR-058): its bar (In shops or Also
+ * unsold, each with its count, the order) and its rows, in the
+ * site's own style, grouped by the Buying menu's categories under titles that
+ * stick under the search: per collectable the item as the game
+ * draws it, its name, its lore (with the colours its own codes give it) and
+ * real enchantments, and one quiet button to its trades. Its tab names it and
+ * the search fields search it. The item's picture is drawn into its slot
+ * later (item-icon-view.ts), once its row is in view. What the controls do
+ * comes from the view (collectables-page.ts).
  *
  * @module collectables/collectables-page-view
  */
@@ -14,12 +16,14 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { getEnchantmentLabel } from '../enchantments.js';
 import { icon } from '../rendering/icons.js';
+import { segmentedTemplate } from '../rendering/segmented-view.js';
+import { SHOW_OPTIONS, type ViewShow } from '../views/gallery-filter.js';
 import type { Collectable, CollectablePlace } from './collectable-items.js';
-import { type CollectableGroup, type CollectableSort, describePlace, type KindFilter, KINDS, type PageState, parseSort, SORTS } from './collectables-page-state.js';
+import { type CollectableGroup, type CollectableSort, describePlace, type PageState, parseSort, SORTS } from './collectables-page-state.js';
 import { formattedTemplate } from './item-icon-view.js';
 import { parseFormatted, type TextStyle } from './minecraft-text.js';
 
-/** The page's scrolling body, which holds the rows */
+/** The view's body, which holds the rows */
 export const PAGE_BODY = '.collectables-page-body';
 
 /** A row's item picture slot */
@@ -34,12 +38,11 @@ const PLAIN_LORE = { italic: true } as const;
 /** What the bar shows and what its controls do */
 export interface PageBar {
     readonly state: PageState;
-    /** e.g. "178", or "12 of 178" */
-    readonly count: string;
-    readonly kindCounts: Readonly<Record<KindFilter, number>> | undefined;
-    readonly leave: () => void;
-    readonly search: (query: string) => void;
-    readonly chooseKind: (kind: KindFilter) => void;
+    /** How many each choice of the switch shows */
+    readonly counts: Readonly<Record<ViewShow, number>>;
+    /** Why "Also unsold" can't be chosen now (a part of the search only shops answer), if it can't */
+    readonly unsoldOff: string | undefined;
+    readonly chooseShow: (show: ViewShow) => void;
     readonly chooseSort: (sort: CollectableSort) => void;
 }
 
@@ -52,23 +55,9 @@ export interface CardActions {
 }
 
 /**
- * The kind filter: one chip per kind that has collectables, with its count
- * @param bar - What the bar shows and does
- * @returns Template
- */
-function kindsTemplate(bar: PageBar): TemplateResult | typeof nothing {
-    const counts = bar.kindCounts;
-    if (!counts) { return nothing; }
-    const chips = [{ value: 'all' as const, label: 'All' }, ...KINDS].filter(kind => counts[kind.value] > 0);
-    return html`<div class="dialog-chips collectables-kinds" role="radiogroup" aria-label="Kind">
-        ${chips.map(kind => html`<button type="button" role="radio" class="dialog-chip"
-            aria-checked=${kind.value === bar.state.kind ? 'true' : 'false'}
-            @click=${() => { bar.chooseKind(kind.value); }}>${kind.label} <span class="dialog-chip-count">${counts[kind.value]}</span></button>`)}
-    </div>`;
-}
-
-/**
- * The page's bar
+ * The view's bar: the filter and the order. The groups are the Buying menu's
+ * categories, which the search filters by: their titles stick under the search
+ * while their rows scroll past, so the bar needs no list of them
  * @param bar - What it shows and does
  * @returns Template
  */
@@ -76,18 +65,16 @@ export function barTemplate(bar: PageBar): TemplateResult {
     const onSort = (event: Event): void => {
         if (event.currentTarget instanceof HTMLSelectElement) { bar.chooseSort(parseSort(event.currentTarget.value)); }
     };
+    const off = bar.unsoldOff === undefined ? undefined : new Map<ViewShow, string>([['all', bar.unsoldOff]]);
+    const options = SHOW_OPTIONS.map(option => ({ count: bar.counts[option.value], ...option }));
     return html`<div class="collectables-page-row">
-            <button type="button" class="icon-button collectables-back" title="Back to the trades (Esc)" aria-label="Back to the trades" @click=${() => { bar.leave(); }}>${icon('close')}</button>
-            <h1 id="collectables-page-title" class="collectables-page-title">Collectables<span class="collectables-page-count">${bar.count}</span></h1>
-            <input type="search" class="dialog-input collectables-search" placeholder="Search names and lore…" aria-label="Search collectables"
-                .value=${bar.state.query} @input=${(event: Event) => { if (event.currentTarget instanceof HTMLInputElement) { bar.search(event.currentTarget.value); } }}>
+            ${segmentedTemplate({ label: 'Show', current: off ? 'shops' : bar.state.show, choose: bar.chooseShow, options, off })}
             <label class="collectables-sort"><span class="collectables-sort-label">Sort</span>
                 <select class="dialog-input collectables-sort-select" aria-label="Sort collectables" @change=${onSort}>
                     ${SORTS.map(sort => html`<option value=${sort.value} ?selected=${sort.value === bar.state.sort}>${sort.label}</option>`)}
                 </select>
             </label>
-        </div>
-        ${kindsTemplate(bar)}`;
+        </div>`;
 }
 
 /**
@@ -100,11 +87,11 @@ export function emptyTemplate(text: string): TemplateResult {
 }
 
 /**
- * The page's frame: its bar and its scrolling body, both drawn later
+ * The view's frame: its bar and its body, both drawn later
  * @returns Template
  */
 export function frameTemplate(): TemplateResult {
-    return html`<header class="collectables-page-bar"></header><div class="collectables-page-body" tabindex="-1"></div>`;
+    return html`<div class="collectables-page-bar"></div><div class="collectables-page-body"></div>`;
 }
 
 /**
@@ -143,12 +130,11 @@ function loreTemplate(collectable: Collectable): TemplateResult | typeof nothing
 }
 
 /**
- * How many trades a collectable has, for its button
- * @param collectable - The collectable
+ * How many trades its button shows, in words
+ * @param count - The trades its search lists
  * @returns e.g. "5 trades"
  */
-function describeTrades(collectable: Collectable): string {
-    const count = collectable.sold.length + collectable.wanted.length;
+function describeTrades(count: number): string {
     return count === 1 ? '1 trade' : `${String(count)} trades`;
 }
 
@@ -175,11 +161,16 @@ function placeTemplate(collectable: Collectable, place: CollectablePlace, action
  * @returns Template
  */
 function tradesTemplate(collectable: Collectable, actions: CardActions): TemplateResult {
+    const { tradeSearch } = collectable;
     if (collectable.sold.length + collectable.wanted.length === 0) {
         return html`<span class="collectable-seen" title="No shop trades it: a player's game mod saw it">Seen in the game</span>`;
     }
-    const trades = describeTrades(collectable);
-    return html`<button type="button" class="collectable-trades-button" title="Show the trades of ${collectable.name}" aria-label="${trades} of ${collectable.name}"
+    if (!tradeSearch) {
+        return html`<span class="collectable-seen" title="The shops that trade it have none left">Out of stock</span>`;
+    }
+    const trades = describeTrades(tradeSearch.count);
+    const shops = tradeSearch.side === 'buy' ? 'selling' : 'buying';
+    return html`<button type="button" class="collectable-trades-button" title="Show the shops ${shops} ${collectable.name}" aria-label="${trades} of ${collectable.name}"
         @click=${() => { actions.showTrades(collectable); }}>${trades} \u2192</button>`;
 }
 
@@ -205,22 +196,23 @@ function rowTemplate(collectable: Collectable, actions: CardActions): TemplateRe
 }
 
 /**
- * One kind's rows under its title
- * @param group - The kind and its collectables
+ * One category's rows under its divider: a fading line with the category and
+ * its count in a pill, sticking under the search while the rows scroll past
+ * @param group - The category and its collectables
  * @param actions - What their buttons do
  * @returns Template
  */
 function groupTemplate(group: CollectableGroup, actions: CardActions): TemplateResult {
     const rows = group.items.map(collectable => rowTemplate(collectable, actions));
     return html`<section class="collectables-group" aria-label=${group.label}>
-        <h2 class="collectables-group-title">${group.label}<span class="collectables-group-count">${group.items.length}</span></h2>
+        <h2 class="view-divider collectables-group-title"><span class="view-divider-pill">${group.label}<span class="view-divider-count">${group.items.length}</span></span></h2>
         <ul class="collectables-rows">${rows}</ul>
     </section>`;
 }
 
 /**
  * The groups of rows, and where their textures come from
- * @param groups - The kinds shown, with their collectables
+ * @param groups - The categories shown, with their collectables
  * @param actions - What the buttons do
  * @returns Template
  */

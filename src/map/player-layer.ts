@@ -2,7 +2,7 @@
  * Players on the shop map.
  *
  * Every player has one map marker and one rim marker (for when they are off
- * the round map) that live as long as the player is online. `update()` runs
+ * the map, just inside its edge, towards them) that live as long as the player is online. `update()` runs
  * every animation frame and only moves them, so nothing is rebuilt while
  * the map pans or players walk, which keeps the map smooth.
  *
@@ -15,7 +15,7 @@ import { html } from 'lit-html';
 import { renderToElement } from '../rendering/render.js';
 import { leaflet } from './leaflet.js';
 import { getEdgeMarkerSize } from './map-math.js';
-import { getRadialLabelRotation, pickNamedRimMarkers, resolvePlayerLabelPositions, type RimSplit, splitAtRim, spreadRimAngles } from './player-labels.js';
+import { getEdgeLabelRotation, type HalfSize, pickNamedRimMarkers, resolvePlayerLabelPositions, rimPoint, type RimSplit, splitAtRim, spreadRimAngles } from './player-labels.js';
 import type { Player } from './player-schema.js';
 
 /** Height of a player name label */
@@ -24,8 +24,8 @@ const EDGE_LABEL_HEIGHT_PX = 15;
 const EDGE_LABEL_REACH_PX = 89;
 /** Smallest gap between unnamed rim dots */
 const EDGE_DOT_GAP_PX = 10;
-/** Distance of the rim markers outside the round map */
-const EDGE_OFFSET_PX = 8;
+/** Distance of the rim markers inside the map's edge */
+const EDGE_INSET_PX = 10;
 
 /** Options for {@link createPlayerLayer} */
 export interface PlayerLayerOptions {
@@ -58,8 +58,11 @@ interface Entry {
     labelClass: string;
 }
 
-/** Where the round map is on screen: the edge markers' geometry */
-type RimGeometry = Omit<EdgeMarkerParameters, 'player' | 'angle' | 'playerCoords'>;
+/** Where the map is on screen: the edge markers' geometry */
+type RimGeometry = Omit<EdgeMarkerParameters, 'player' | 'angle' | 'playerCoords'> & {
+    /** Half the map's width and height, in map units */
+    readonly visibleHalf: HalfSize;
+};
 
 /** Where an edge marker for an off-map player goes */
 interface EdgeMarkerParameters {
@@ -69,7 +72,8 @@ interface EdgeMarkerParameters {
     angle: number;
     centerX: number;
     centerY: number;
-    edgeRadius: number;
+    /** Half the width and height of the rectangle the rim markers stand on, in pixels */
+    edge: HalfSize;
     visibleRadiusMapUnits: number;
     playerCoords: { lat: number; lng: number };
     mapCenter: { lat: number; lng: number };
@@ -84,19 +88,20 @@ interface EdgeMarkerParameters {
  * @param parameters - Edge marker configuration
  */
 function updateEdgeMarker(edgeMarker: HTMLElement, parameters: EdgeMarkerParameters): void {
-    const { angle, centerX, centerY, edgeRadius, visibleRadiusMapUnits, playerCoords, mapCenter } = parameters;
+    const { angle, centerX, centerY, edge, visibleRadiusMapUnits, playerCoords, mapCenter } = parameters;
     const distance = Math.hypot(playerCoords.lng - mapCenter.lng, playerCoords.lat - mapCenter.lat);
     const size = getEdgeMarkerSize(distance, visibleRadiusMapUnits);
 
-    const edgeX = (centerX + edgeRadius * Math.cos(angle)).toFixed(1);
-    const edgeY = (centerY - edgeRadius * Math.sin(angle)).toFixed(1);
+    const offset = rimPoint(angle, edge);
+    const edgeX = (centerX + offset.x).toFixed(1);
+    const edgeY = (centerY + offset.y).toFixed(1);
     edgeMarker.style.transform = `translate3d(${edgeX}px, ${edgeY}px, 0) translate(-50%, -50%)`;
     edgeMarker.style.width = `${size}px`;
     edgeMarker.style.height = `${size}px`;
 
     const nameLabel = edgeMarker.querySelector<HTMLElement>('.player-name');
     if (!nameLabel) { return; }
-    const { degrees, flipped } = getRadialLabelRotation(angle);
+    const { degrees, flipped } = getEdgeLabelRotation(angle, edge);
     nameLabel.style.setProperty('--label-angle', `${degrees}deg`);
     nameLabel.classList.toggle('label-radial-end', flipped);
 }
@@ -160,7 +165,7 @@ function createEntry(player: Player, layer: L.LayerGroup, rim: HTMLElement, zInd
     }
 
     const edge = createEdgeMarker({
-        player, angle: 0, centerX: 0, centerY: 0, edgeRadius: 0, visibleRadiusMapUnits: 1,
+        player, angle: 0, centerX: 0, centerY: 0, edge: { x: 0, y: 0 }, visibleRadiusMapUnits: 1,
         playerCoords: { lat: 0, lng: 0 }, mapCenter: { lat: 0, lng: 0 },
     });
     edge.title = `Go to ${player.name}`;
@@ -182,7 +187,7 @@ function applySelection(entry: Entry, selected: string | undefined): void {
 }
 
 /**
- * Show the players on the round map at their place, names placed so they don't overlap
+ * Show the players on the map at their place, names placed so they don't overlap
  * @param map - Leaflet map
  * @param onMap - Players on the map and where they are
  */
@@ -205,21 +210,23 @@ function placeOnMap(map: L.Map, onMap: RimSplit<Entry>['onMap']): void {
 }
 
 /**
- * Show the players off the round map on its rim, the nearest (and the selected one) named
+ * Show the players off the map on its rim, the nearest (and the selected one) named
  * @param onRim - Players off the map, where they are and in which direction
- * @param geometry - Where the round map is
+ * @param geometry - Where the map is
  * @param selected - Name of the selected player, if any
  */
 function placeOnRim(onRim: RimSplit<Entry>['onRim'], geometry: RimGeometry, selected: string | undefined): void {
-    const { mapCenter, edgeRadius } = geometry;
+    const { mapCenter, edge } = geometry;
+    // The rim's nearest point to the centre: the spacing holds there, and spreads wider towards the corners
+    const nearest = Math.min(edge.x, edge.y);
     const named = pickNamedRimMarkers(
         onRim.map(({ coords }) => Math.hypot(coords.lat - mapCenter.lat, coords.lng - mapCenter.lng)),
-        edgeRadius - EDGE_OFFSET_PX,
+        nearest,
     ).map((isNamed, index) => isNamed || onRim[index]?.item.player.name === selected);
     // Names point inward, so neighbours converge: named markers are spread so their
     // names are a label height apart at their inner end; unnamed dots by a dot
-    const innerRadius = Math.max(edgeRadius - EDGE_LABEL_REACH_PX, edgeRadius / 2);
-    const spread = spreadRimAngles(onRim.map(edge => edge.angle), named, { named: EDGE_LABEL_HEIGHT_PX / innerRadius, dot: EDGE_DOT_GAP_PX / edgeRadius });
+    const innerRadius = Math.max(nearest - EDGE_LABEL_REACH_PX, nearest / 2);
+    const spread = spreadRimAngles(onRim.map(entry => entry.angle), named, { named: EDGE_LABEL_HEIGHT_PX / innerRadius, dot: EDGE_DOT_GAP_PX / nearest });
     for (const [index, { item: entry, coords, angle }] of onRim.entries()) {
         setVisible(entry.marker.getElement(), false);
         updateEdgeMarker(entry.edge, { ...geometry, player: entry.player, angle: spread[index] ?? angle, playerCoords: coords });
@@ -230,15 +237,23 @@ function placeOnRim(onRim: RimSplit<Entry>['onRim'], geometry: RimGeometry, sele
 }
 
 /**
- * Where the round map is now
+ * Where the map is now
  * @param map - Leaflet map
- * @returns Its centre, radius and rim on screen and in map units
+ * @returns Its centre, size and rim on screen and in map units
  */
 function measureRim(map: L.Map): RimGeometry {
     const size = map.getSize();
     // CRS.Simple: one map unit is 2^zoom pixels
-    const visibleRadiusMapUnits = Math.min(size.x, size.y) / 2 / 2 ** map.getZoom();
-    return { visibleRadiusMapUnits, centerX: size.x / 2, centerY: size.y / 2, edgeRadius: size.x / 2 + EDGE_OFFSET_PX, mapCenter: map.getCenter() };
+    const scale = 2 ** map.getZoom();
+    const visibleHalf = { x: size.x / 2 / scale, y: size.y / 2 / scale };
+    return {
+        visibleHalf,
+        visibleRadiusMapUnits: Math.min(visibleHalf.x, visibleHalf.y),
+        centerX: size.x / 2,
+        centerY: size.y / 2,
+        edge: { x: Math.max(0, size.x / 2 - EDGE_INSET_PX), y: Math.max(0, size.y / 2 - EDGE_INSET_PX) },
+        mapCenter: map.getCenter(),
+    };
 }
 
 /**
@@ -276,7 +291,7 @@ export function createPlayerLayer(options: PlayerLayerOptions): PlayerLayer {
         setPlayers,
         update() {
             const geometry = measureRim(map);
-            const { onMap, onRim } = splitAtRim(entries.values(), entry => getCoords(entry.player), geometry.mapCenter, geometry.visibleRadiusMapUnits);
+            const { onMap, onRim } = splitAtRim(entries.values(), entry => getCoords(entry.player), geometry.mapCenter, geometry.visibleHalf);
             placeOnMap(map, onMap);
             placeOnRim(onRim, geometry, selected);
         },

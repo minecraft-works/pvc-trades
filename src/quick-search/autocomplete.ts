@@ -30,6 +30,7 @@
  * @module quick-search/autocomplete
  */
 
+import { QUICK_SEARCH } from '../constants/thresholds.js';
 import { createMenuAccept, type FieldText } from './menu-accept.js';
 import { createMenuKeyHandler } from './menu-keys.js';
 import {
@@ -183,16 +184,68 @@ export function createAutocomplete(
     const handleMenuKeys = createMenuKeyHandler({ input, menu, view, refresh, openRoot, ...picks, getSubmenuQuery: entries.submenuQuery });
 
     function handleKeydown(event: KeyboardEvent): boolean {
+        // A key that acts on the list acts on the one for the text typed now
+        typing.flush();
         // Escape also drops an opening still waiting for the list's code
         if (event.key === 'Escape') { view.cancelPendingOpen(); }
         return handleMenuKeys(event);
     }
 
-    input.addEventListener('input', update);
+    // Typing redraws the list once the typing rests: building it counts every category with a search
+    // of its own, which would hold back the results of each key (they follow every key)
+    const typing = createWhenResting(() => {
+        // The field lost the focus, and with it the list, before the redraw came: it stays closed
+        if (document.activeElement !== input && state.mode.kind === 'closed') { return; }
+        update();
+    });
+    input.addEventListener('input', () => { typing.schedule(); });
     // A click means browsing: show the menu (typing switches to suggestions)
     input.addEventListener('click', () => {
+        typing.flush();
         if (state.mode.kind === 'closed') { openRoot(); }
     });
 
-    return { handleKeydown, close, openMenu, refresh, update };
+    const closeNow = (): void => {
+        typing.cancel();
+        close();
+    };
+    return { close: closeNow, handleKeydown, openMenu, refresh, update };
+}
+
+/** Work run once the typing rests, however often it is asked for before */
+interface WhenResting {
+    readonly schedule: () => void;
+    /** Run it now if it waits */
+    readonly flush: () => void;
+    /** Drop it if it waits */
+    readonly cancel: () => void;
+}
+
+/**
+ * Run work once no new request came for a moment (`QUICK_SEARCH.MENU_REST_MS`),
+ * however often it is asked for before
+ * @param work - The work
+ * @returns Its scheduler
+ */
+function createWhenResting(work: () => void): WhenResting {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const cancel = (): void => {
+        clearTimeout(timer);
+        timer = undefined;
+    };
+    return {
+        schedule: () => {
+            cancel();
+            timer = setTimeout(() => {
+                timer = undefined;
+                work();
+            }, QUICK_SEARCH.MENU_REST_MS);
+        },
+        flush: () => {
+            if (timer === undefined) { return; }
+            cancel();
+            work();
+        },
+        cancel,
+    };
 }

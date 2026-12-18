@@ -25,9 +25,8 @@ When('I click outside the map dialog', async ({ page }) => {
         throw new Error('Map dialog not visible');
     }
     
-    // Click on the backdrop (outside the dialog)
-    // Click 50px to the left of the dialog
-    await page.mouse.click(box.x - 50, box.y + box.height / 2);
+    // Click on the backdrop, halfway between the window's edge and the dialog
+    await page.mouse.click(box.x / 2, box.y + box.height / 2);
 });
 
 When('I mousedown on the map area', async ({ page }) => {
@@ -49,8 +48,8 @@ When('I drag to outside the dialog', async ({ page }) => {
         throw new Error('Map dialog not visible');
     }
     
-    // Move mouse to outside the dialog (left side)
-    await page.mouse.move(box.x - 100, box.y + box.height / 2);
+    // Move mouse to outside the dialog (left side, on the backdrop)
+    await page.mouse.move(box.x / 2, box.y + box.height / 2);
 });
 
 When('I release the mouse outside the dialog', async ({ page }) => {
@@ -66,4 +65,8 @@ Then('the map dialog should remain open', async ({ page }) => {
 Then('the map dialog should be closed', async ({ page }) => {
     const dialog = page.locator(SELECTOR_MAP_DIALOG);
     await expect(dialog).not.toBeVisible();
+});
+
+When('I close the map with its ✕', async ({ page }) => {
+    await page.locator('#close-map').click();
 });

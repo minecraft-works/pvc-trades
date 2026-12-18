@@ -1,17 +1,18 @@
 /**
- * The Map Art page's frame (ADR-049 section 10), drawn with lit: its bar
- * (back, title, filter, order, photo size, arrange, cart) over a scrolling
- * body that holds the photos (map-art-cards.ts), and the empty texts. What
- * it shows comes from the page's state (map-art-page-state.ts); what the
- * controls do from the page (map-art-page.ts).
+ * The Map Art view's frame (ADR-049 section 10, ADR-058), drawn with lit: its
+ * bar (filter, count, order, photo size, arrange) over the body that holds
+ * the photos (map-art-cards.ts), and the empty texts. Its tab names it and
+ * the header keeps the cart. What it shows comes from the page's state
+ * (map-art-page-state.ts); what the controls do from the page (map-art-page.ts).
  *
  * @module map-art/map-art-page-view
  */
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
-import { icon } from '../rendering/icons.js';
-import { type CardSize, FILTERS, type PageFilter, type SegmentOption, SIZES, stepOption } from './map-art-page-state.js';
+import { segmentedTemplate } from '../rendering/segmented-view.js';
+import { SHOW_OPTIONS, type ViewShow } from '../views/gallery-filter.js';
+import { type CardSize, SIZES } from './map-art-page-state.js';
 import type { MapArtSort } from './map-art-sort.js';
 import { sortMenuTemplate } from './map-art-sort-menu.js';
 
@@ -26,9 +27,11 @@ const FILTER_LABEL = 'Show';
 
 /** The bar's controls, once the pictures are in */
 export interface PageControls {
-    readonly filter: PageFilter;
+    readonly filter: ViewShow;
+    /** How many each choice of the filter shows */
+    readonly counts: Readonly<Record<ViewShow, number>>;
     readonly sort: MapArtSort;
-    readonly chooseFilter: (filter: PageFilter) => void;
+    readonly chooseFilter: (filter: ViewShow) => void;
     readonly chooseSize: (size: CardSize) => void;
     readonly chooseSort: (sort: MapArtSort) => void;
     /** Arrange (a trusted player's paired browser), or nothing */
@@ -37,48 +40,14 @@ export interface PageControls {
     readonly arrangeBar: TemplateResult;
 }
 
-/** What the frame shows and what its buttons do */
+/** What the frame shows */
 export interface PageFrame {
-    readonly count: string;
     readonly cardSize: CardSize;
     readonly arranging: boolean;
-    /** Back to the trades */
-    readonly leave: () => void;
-    readonly openCart: () => void;
     /** The filter, order, size and arrange controls, once the pictures are in */
     readonly controls?: PageControls | undefined;
-}
-
-/** A segmented control's options */
-interface Segments<T extends string> {
-    readonly label: string;
-    readonly options: readonly SegmentOption<T>[];
-    readonly current: T;
-    readonly choose: (value: T) => void;
-}
-
-/**
- * A segmented control: one option chosen, the arrow keys move along
- * @param segments - Its label, options, the chosen one and how to choose another
- * @returns Template
- */
-function segmentedTemplate<T extends string>(segments: Segments<T>): TemplateResult {
-    const { label, options, current, choose } = segments;
-    const onKey = (event: KeyboardEvent): void => {
-        if (!(event.currentTarget instanceof HTMLElement)) { return; }
-        // The chosen option as the control shows it now (a size changes in place)
-        const radios = [...event.currentTarget.querySelectorAll('[role="radio"]')];
-        const next = stepOption(options, radios.findIndex(radio => radio.getAttribute('aria-checked') === 'true'), event.key);
-        if (!next) { return; }
-        event.preventDefault();
-        choose(next.value);
-    };
-    return html`<div class="dialog-segmented" role="radiogroup" aria-label=${label} @keydown=${onKey}>
-        ${options.map(option => html`<button type="button" role="radio" class="dialog-segment"
-            aria-checked=${option.value === current ? 'true' : 'false'} tabindex=${option.value === current ? '0' : '-1'}
-            aria-label=${option.name ?? nothing} title=${option.name ?? nothing}
-            @click=${() => { choose(option.value); }}>${option.label}</button>`)}
-    </div>`;
+    /** Why "Also unsold" can't be chosen now (a part of the search only shops answer), if it can't */
+    readonly unsoldOff?: string | undefined;
 }
 
 /**
@@ -93,29 +62,29 @@ export function emptyTemplate(text: string): TemplateResult {
 /**
  * The bar's controls
  * @param controls - What they show and do
- * @param cardSize - The photo size
+ * @param frame - The photo size, and whether "Also unsold" can be chosen
  * @returns Template
  */
-function controlsTemplate(controls: PageControls, cardSize: CardSize): TemplateResult {
-    return html`${segmentedTemplate({ label: FILTER_LABEL, options: FILTERS, current: controls.filter, choose: controls.chooseFilter })}
+function controlsTemplate(controls: PageControls, frame: PageFrame): TemplateResult {
+    const off = frame.unsoldOff === undefined ? undefined : new Map<ViewShow, string>([['all', frame.unsoldOff]]);
+    const filter = off ? 'shops' : controls.filter;
+    const options = SHOW_OPTIONS.map(option => ({ count: controls.counts[option.value], ...option }));
+    return html`${segmentedTemplate({ label: FILTER_LABEL, current: filter, choose: controls.chooseFilter, options, off })}
         ${sortMenuTemplate(controls.sort, controls.chooseSort)}
-        ${segmentedTemplate({ label: SIZE_LABEL, options: SIZES, current: cardSize, choose: controls.chooseSize })}
+        ${segmentedTemplate({ label: SIZE_LABEL, options: SIZES, current: frame.cardSize, choose: controls.chooseSize })}
         ${controls.arrangeToggle}`;
 }
 
 /**
- * The page's frame: its bar and an empty scrolling body (with the arrange bar under it once the pictures are in)
+ * The view's frame: its bar and an empty body (with the arrange bar under it once the pictures are in)
  * @param frame - What it shows and does
  * @returns Template
  */
 export function frameTemplate(frame: PageFrame): TemplateResult {
     const { controls } = frame;
-    return html`<header class="map-art-page-bar">
-            <button type="button" class="icon-button map-art-back" title="Back to the trades (Esc)" aria-label="Back to the trades" @click=${() => { frame.leave(); }}>${icon('close')}</button>
-            <h1 id="map-art-page-title" class="map-art-page-title">Map Art<span class="map-art-page-count">${frame.count}</span></h1>
-            ${controls ? controlsTemplate(controls, frame.cardSize) : nothing}
-            <button type="button" class="icon-button map-art-cart" title="Shopping cart" aria-label="Open shopping cart" @click=${() => { frame.openCart(); }}>${icon('cart')}</button>
-        </header>
+    return html`<div class="map-art-page-bar">
+            ${controls ? controlsTemplate(controls, frame) : nothing}
+        </div>
         <div class="map-art-page-body" tabindex="-1" data-size=${frame.cardSize} data-arranging=${String(frame.arranging)}></div>
         ${controls ? controls.arrangeBar : nothing}`;
 }
