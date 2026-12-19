@@ -185,7 +185,20 @@ search is restored first (url-sync's listener) and the view shows after
 and zoom for the search it was left with, instead of drawing the next
 entry's results first and the restored search's after, without its shop.
 
-A view **comes back as it was left**: each keeps its scroll position
+**The page owns its scroll places** (`app/scroll-memory.ts`,
+`history.scrollRestoration = 'manual'`): every history entry gets an id in
+its state (stamped where entries are pushed and replaced, so no caller
+needs to know; a pushed copy of a state gets a new one), the place is kept
+under the id while scrolling, and on Back or Forward the views put it back
+once the entry's view shows, again each frame while what loads makes the
+page tall enough, until the player scrolls or 1.5 s have passed. The
+browser's own restoring ran before the views swapped what shows: it clamped
+an entry's place to the other view's height, and the place then recorded
+for the view was wrong too, more at every Back and Forward (Art lost its
+place after a few back-and-forths). Scenarios go back and forth again and
+again from the trades, Art and Collectables and check the place each time.
+
+A view **comes back as it was left** when its tab is chosen: each keeps its scroll position
 (`ViewsState.scrolls`, the trades' as before), Back or Forward gives the focus
 back to what had it (the clicked "N trades →", without scrolling), and a
 gallery keeps its rows, pictures and filter while hidden. Showing again it
