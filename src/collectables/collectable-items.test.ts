@@ -126,4 +126,10 @@ describe('findCollectables', () => {
         expect(findCollectables([takes, plain], { restore })[0]?.tradeSearch).toEqual({ side: 'pay', name: 'Vote diamond', count: 2 });
         expect(findCollectables([], { seen: [{ type: 'DIRT', name: 'Golden Poop', lore: ['Shiny'], enchant: {}, first: 1, last: 1, places: [] }] })[0]?.tradeSearch).toBeUndefined();
     });
-});
+
+    test('a known type nobody trades or saw is listed as it is; one traded or seen is not listed twice', () => {
+        const [egg] = findCollectables([], { known: ['DRAGON_EGG'] });
+        expect(egg).toMatchObject({ name: 'Dragon egg', reasons: ['rare'], sold: [], wanted: [], seenInGame: false, places: [] });
+        const traded = findCollectables([makeTrade({ gives: { type: 'DRAGON_EGG', name: '', amount: 1 } })], { known: ['DRAGON_EGG'] });
+        expect(traded.map(found => found.sold.length)).toEqual([1]);
+    });});

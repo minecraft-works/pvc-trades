@@ -53,7 +53,8 @@ A vanilla client can only rename an item, so an item is the server's when it
 has what a player can't give it (`collectable-items.ts`): lore, an
 enchantment on an item that can't be enchanted (a glint), a level above the
 game's highest. A few items are rare by nature, plain as they are: there is
-one dragon egg a world (`RARE_TYPES`). Shulker boxes, bundles,
+one dragon egg a world (`RARE_TYPES`), listed even when no shop trades
+one and nobody saw one ("Not seen yet"). Shulker boxes, bundles,
 maps (their own page) and written books are left out. The app's mapping rules
 (`trade_conversions.json`) give some of them a type of their own
 (`PLAYTIME_CERTIFICATE`); the page undoes that, so each is drawn and named

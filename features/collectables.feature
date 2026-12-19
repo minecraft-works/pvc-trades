@@ -18,8 +18,10 @@ Feature: Collectables
     Given the game's textures can be read
     And the app is open
     When I open the Collectables view
-    Then the collectables are "Revenge", "Playtime Certificate" and "Nerchius Poop"
-    And they are grouped as "Gear", "Admin Currency" and "Other"
+    Then the collectables are "Revenge", "Playtime Certificate", "Dragon egg" and "Nerchius Poop"
+    And they are grouped as "Gear", "Admin Currency", "Collectables & Rarities" and "Other"
+    # Rare by nature, known before anyone trades or sees one
+    And "Dragon egg" says it was not seen yet, without a trades button or a place
     And "Nerchius Poop" is drawn as the game's brown dye, glinting, its name in the site's text
     And its lore is in the game's purple, with scrambled letters where the game scrambles them
     And "Revenge" is drawn with the game's texture, read from the jar in small ranges
@@ -57,7 +59,7 @@ Feature: Collectables
     Then the collectables are "Revenge"
     And the "Collectables" tab counts 1
     When I remove the "Gear" pill
-    Then the collectables are "Revenge", "Playtime Certificate" and "Nerchius Poop"
+    Then the collectables are "Revenge", "Playtime Certificate", "Dragon egg" and "Nerchius Poop"
     And the category titles stay just under the search while the rows scroll
 
   @collectables @error
@@ -120,7 +122,7 @@ Feature: Collectables
     Given the game's textures can't be had
     And the app is open
     When I open the Collectables view
-    Then the collectables are "Revenge", "Playtime Certificate" and "Nerchius Poop"
+    Then the collectables are "Revenge", "Playtime Certificate", "Dragon egg" and "Nerchius Poop"
     And every row shows its item's first letter
 
   @collectables
@@ -139,7 +141,7 @@ Feature: Collectables
     When I type "revenge" in the Buying field
     Then the collectables are "Revenge"
     When I clear the Buying field with Escape
-    Then the collectables are "Revenge", "Playtime Certificate" and "Nerchius Poop"
+    Then the collectables are "Revenge", "Playtime Certificate", "Dragon egg" and "Nerchius Poop"
     When I press "Home" on the "Collectables" tab
     Then the trades show again and the address has no "#collectables"
     And the "Trades" tab has the focus

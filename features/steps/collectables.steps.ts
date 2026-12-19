@@ -108,10 +108,10 @@ Then('the collectables are {string}', async ({ page }, name: string) => {
     await expect.poll(() => cardNames(page)).toEqual([name]);
 });
 
-Then('the collectables are {string}, {string} and {string}', async ({ page }, first: string, second: string, third: string) => {
-    await expect.poll(() => cardNames(page)).toEqual([first, second, third]);
+Then('the collectables are {string}, {string}, {string} and {string}', async ({ page }, first: string, second: string, third: string, fourth: string) => {
+    await expect.poll(() => cardNames(page)).toEqual([first, second, third, fourth]);
     // The chosen filter counts what it shows
-    await expect(page.locator(`${PAGE} .dialog-segment[aria-checked="true"] .dialog-segment-count`)).toHaveText('3');
+    await expect(page.locator(`${PAGE} .dialog-segment[aria-checked="true"] .dialog-segment-count`)).toHaveText('4');
 });
 
 Then('the filter can\'t show unsold collectables, because {string}', async ({ page }, reason: string) => {
@@ -147,8 +147,13 @@ Then('the category titles stick at the window\'s top, as the search scrolls away
     }
 });
 
-Then('they are grouped as {string}, {string} and {string}', async ({ page }, first: string, second: string, third: string) => {
-    await expect(page.locator(`${PAGE} .collectables-group-title`)).toHaveText([`${first}1`, `${second}1`, `${third}1`]);
+Then('they are grouped as {string}, {string}, {string} and {string}', async ({ page }, first: string, second: string, third: string, fourth: string) => {
+    await expect(page.locator(`${PAGE} .collectables-group-title`)).toHaveText([`${first}1`, `${second}1`, `${third}1`, `${fourth}1`]);
+});
+
+Then('{string} says it was not seen yet, without a trades button or a place', async ({ page }, name: string) => {
+    await expect(card(page, name).locator('.collectable-seen')).toHaveText('Not seen yet');
+    await expect(card(page, name).locator('.collectable-trades-button, .collectable-place-button')).toHaveCount(0);
 });
 
 Then('{string} is drawn as the game\'s brown dye, glinting, its name in the site\'s text', async ({ page }, name: string) => {
@@ -222,7 +227,7 @@ Then('the trades show again and the address has no {string}', async ({ page }, f
 });
 
 Then('every row shows its item\'s first letter', async ({ page }) => {
-    await expect(page.locator(`${PAGE} .item-icon-letter`)).toHaveText(['R', 'P', 'N']);
+    await expect(page.locator(`${PAGE} .item-icon-letter`)).toHaveText(['R', 'P', 'D', 'N']);
     await expect(page.locator(`${PAGE} .item-icon[data-drawn]`)).toHaveCount(0);
 });
 
