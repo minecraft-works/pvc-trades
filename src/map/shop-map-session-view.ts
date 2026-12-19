@@ -62,6 +62,8 @@ export interface MapSessionOptions {
     readonly feed: PlayerFeed;
     /** A shop dot was clicked */
     readonly onSelectShop: (shop: ResultShop) => void;
+    /** A grouped dot was clicked, before the map flies to it */
+    readonly onOpenGroup?: ((shops: readonly ResultShop[]) => void) | undefined;
     /** A player was clicked */
     readonly onPlayerClick: (name: string) => void;
     /** The session ended and its map is gone */
@@ -130,6 +132,7 @@ export function startMapSession(elements: MapElements, content: SessionContent, 
         dotModifier: shop => shop.tone,
         groupModifier: shops => groupTone(shops),
         onSelectShop: options.onSelectShop,
+        onOpenGroup: options.onOpenGroup,
     });
     const players = createShopMapPlayers({
         map,

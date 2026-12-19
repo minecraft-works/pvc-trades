@@ -144,18 +144,8 @@ Then('the results map shows no grouped dot', async ({ page }) => {
 });
 
 When('I click the dot for {int} shops', async ({ page }, count: number) => {
+    await page.evaluate(() => { Object.assign(globalThis, { __zoomBefore: (globalThis as unknown as { __leafletMap: { getZoom: () => number } }).__leafletMap.getZoom() }); });
     await groupDot(page, count).click();
-});
-
-Then('the results map lists the shops {string} and {string} to pick from', async ({ page }, first: string, second: string) => {
-    const picks = page.locator('.map-shop-group-pick');
-    await expect(picks).toHaveCount(2);
-    await expect(picks.filter({ hasText: first })).toHaveCount(1);
-    await expect(picks.filter({ hasText: second })).toHaveCount(1);
-});
-
-When('I pick {string} from the list', async ({ page }, name: string) => {
-    await page.locator('.map-shop-group-pick', { hasText: name }).click();
 });
 
 Then('the results map says {string}', async ({ page }, text: string) => {
@@ -304,7 +294,48 @@ When('I add the first listed trade to the cart', async ({ page }) => {
     await expect(add).toHaveClass(/in-cart/);
 });
 
-Then('the results map zooms in no further than 16 pixels a block', async ({ page }) => {
-    // Zoom 4: 2^4 pixels a block. Shops a few blocks apart once zoomed to the map's deepest, a few blocks across
-    await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __leafletMap?: { getZoom: () => number } }).__leafletMap?.getZoom())).toBe(4);
+/**
+ * The results map's zoom
+ * @param page - Page
+ * @returns It, and the zoom before the group's click
+ */
+async function zooms(page: Page): Promise<{ now: number | undefined; before: number | undefined }> {
+    return page.evaluate(() => {
+        const { __leafletMap: map, __zoomBefore: before } = globalThis as unknown as { __leafletMap?: { getZoom: () => number }; __zoomBefore?: number };
+        return { now: map?.getZoom(), before };
+    });
+}
+
+Then('the results map zooms in two levels', async ({ page }) => {
+    // A little closer, so the player keeps their bearings: the rest is spread
+    await expect.poll(async () => {
+        const { now, before } = await zooms(page);
+        return now !== undefined && before !== undefined ? now - before : undefined;
+    }).toBeCloseTo(2, 5);
+});
+
+Then('the results map zooms back out to where it was', async ({ page }) => {
+    await expect.poll(async () => {
+        const { now, before } = await zooms(page);
+        return now !== undefined && before !== undefined ? now - before : undefined;
+    }).toBeCloseTo(0, 5);
+});
+
+Then('the results map spreads {int} shops around their spot, each with a line to it', async ({ page }, count: number) => {
+    await expect(page.locator('#map-container .shop-dot-marker--spread')).toHaveCount(count);
+    await expect(page.locator('#map-container path.shop-spread-line')).toHaveCount(count);
+    await expect(page.locator('#map-container path.shop-spread-hub')).toHaveCount(1);
+    await expect(page.locator('#map-container .shop-dot-marker--group')).toHaveCount(0);
+});
+
+When('I pick the first spread shop', async ({ page }) => {
+    await page.locator('#map-container .shop-dot-marker--spread').first().click();
+});
+
+Then('the results map shows the picked shop selected, its dot back on its spot', async ({ page }) => {
+    await expect(page.locator('#map-container .leaflet-pin-marker')).toHaveCSS('opacity', '1');
+    await expect(page.locator('#map-shop-info')).toBeVisible();
+    // The others stay spread, with their lines
+    await expect(page.locator('#map-container .shop-dot-marker--spread')).toHaveCount(3);
+    await expect(page.locator('#map-container path.shop-spread-line')).toHaveCount(3);
 });

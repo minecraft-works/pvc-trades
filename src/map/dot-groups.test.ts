@@ -3,7 +3,7 @@
  */
 import { describe, expect, test } from 'vitest';
 
-import { groupNearby, type PixelPoint } from './dot-groups.js';
+import { groupNearby, type PixelPoint, spreadAround } from './dot-groups.js';
 
 interface Dot extends PixelPoint {
     readonly name: string;
@@ -35,5 +35,28 @@ describe('groupNearby', () => {
 
     test('no dots, no groups', () => {
         expect(groupNearby([], item => item, 16)).toEqual([]);
+    });
+});
+
+/**
+ * A point rounded to whole pixels
+ * @param point - The point
+ * @returns It, rounded (no -0)
+ */
+function rounded(point: PixelPoint): PixelPoint {
+    return { x: Math.round(point.x) + 0, y: Math.round(point.y) + 0 };
+}
+
+describe('spreadAround', () => {
+    test('puts the dots on a circle around the spot, from the top, clockwise', () => {
+        expect(spreadAround({ x: 100, y: 100 }, 4, 20, 30).map(point => rounded(point))).toEqual([
+            { x: 100, y: 70 }, { x: 130, y: 100 }, { x: 100, y: 130 }, { x: 70, y: 100 },
+        ]);
+    });
+
+    test('widens the circle so that many dots stay their spacing apart', () => {
+        const [first = { x: 0, y: 0 }, second = { x: 0, y: 0 }] = spreadAround({ x: 0, y: 0 }, 20, 28, 30);
+        expect(Math.hypot(first.x - second.x, first.y - second.y)).toBeCloseTo(28, 0);
+        expect(Math.hypot(first.x, first.y)).toBeCloseTo((20 * 28) / (2 * Math.PI), 6);
     });
 });

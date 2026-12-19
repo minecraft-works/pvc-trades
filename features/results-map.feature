@@ -18,7 +18,7 @@ Feature: Results map
     And the results map offers no other world
 
   @results-map @map
-  Scenario: Shops close together share one dot until the map zooms in
+  Scenario: Shops close together share one dot; a click flies in a little and spreads them, and Back undoes each step
     Given the app is loaded with elytra shops at spawn and one far away
     When I search for "elytra" in the want field
     And I open the results map
@@ -26,13 +26,19 @@ Feature: Results map
     And the results map shows a dot for 4 shops
     And the results map shows 2 shop dots
     When I click the dot for 4 shops
-    Then the results map zooms in no further than 16 pixels a block
-    And the results map shows a dot for 2 shops
-    And the results map shows 4 shop dots
-    When I click the dot for 2 shops
-    Then the results map lists the shops "Ground Elytras" and "Upper Elytras" to pick from
-    When I pick "Upper Elytras" from the list
-    Then the map should show the shop "Upper Elytras" by "Upper Elytras Owner"
+    Then the results map zooms in two levels
+    And the results map spreads 4 shops around their spot, each with a line to it
+    When I pick the first spread shop
+    Then the results map shows the picked shop selected, its dot back on its spot
+    When I go back in the browser
+    Then the results map has no shop selected
+    And the results map spreads 4 shops around their spot, each with a line to it
+    When I go back in the browser
+    Then the results map zooms back out to where it was
+    And the results map shows a dot for 4 shops
+    When I go forward in the browser
+    Then the results map zooms in two levels
+    And the results map spreads 4 shops around their spot, each with a line to it
 
   @results-map @map @players
   Scenario: The results map puts its shops above the players, in a colour of their own

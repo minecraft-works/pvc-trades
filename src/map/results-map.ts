@@ -17,6 +17,7 @@ import { getTileCoords } from '../tile-coords.js';
 import type { Trade } from '../types.js';
 import { leaflet } from './leaflet.js';
 import { calculateFitZoom, toLeafletCoordsRelative } from './map-math.js';
+import type { MapLook } from './map-view-entry.js';
 import type { ResultShop } from './result-shops.js';
 import { Z_BELOW_SHOP_DOTS } from './shop-map-markers.js';
 import { TILE_CONFIG } from './tile-loader.js';
@@ -191,14 +192,6 @@ export function focusResultShop(map: L.Map, view: ResultsMapView, shop: ResultSh
 function focusZoom(map: L.Map): number {
     const size = map.getSize();
     return calculateFitZoom(Math.min(size.x, size.y), TILE_CONFIG.tileSize * FOCUS_VISIBLE_TILES);
-}
-
-/** Where a map looked, in blocks, so it can look there again (another session, another centre tile) */
-export interface MapLook {
-    readonly worldId: string;
-    readonly x: number;
-    readonly z: number;
-    readonly zoom: number;
 }
 
 /**

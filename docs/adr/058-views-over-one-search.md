@@ -183,13 +183,23 @@ The Map view keeps **where its map looked** (its centre in blocks, its
 zoom and world: `MapLook`, `readLook` when its map closes) and looks there
 again when shown with the same search (another search fits the map to its
 shops); a row's shop out of sight comes into the middle, zoomed in at least
-as far as on its own. **A shop picked on it** (a dot clicked) is a history
-entry (`Views.pick`, the entry's `steps` counting the view's entries, so the
-✕ goes back past all of them, `history.go`); Back and Forward select the
-entry's shop or none without moving the map (`ViewHandler.select`).
-Zooming and moving are no entries. A grouped dot zooms in at most to 16
-pixels a block (closer shops are listed): it used to zoom to the map's
-deepest, 64 pixels a block, a few blocks across.
+as far as on its own. **A shop picked on it** (a dot clicked) and **a group
+opened** (a grouped dot clicked) are history entries (`Views.step`, the
+entry's `steps` counting the view's entries, so the ✕ goes back past all of
+them, `history.go`). Zooming and moving are no entries, but each entry
+keeps where its map looks (`Views.note` on every move, `look`), with the
+shop selected (`shop`) and the group spread (`spread`): Back and Forward fly
+the map there and select and spread as the entry says
+(`ViewHandler.restore`, `map/map-view-entry.ts`).
+
+A grouped dot **flies in** (animated, 0.6 s) at most two zoom levels, and at
+most to 16 pixels a block, then **spreads** the shops still overlapping
+around their spot, each with a line back to it and a small hub on the spot
+(`map/shop-map-groups.ts`); a picked shop leaves the spread for its own spot,
+under the pin. The spread lasts until the zoom changes. Before, a group
+zoomed in at once, until its shops separated, as deep as the map goes (64
+pixels a block, a few blocks across), with a list for those on one spot: the
+player lost their bearings, and Back didn't zoom out.
 
 **A map opened as a modal** (a route stop from the cart, a flip's or a
 plan's shop, where a picture or a collectable hangs) is a history entry too

@@ -1,18 +1,21 @@
 /**
- * Grouped shop dots on the results map (ADR-043): dots that would overlap at
- * the current zoom are drawn as one dot with a count, coloured by the best
- * deal among them. Clicking it zooms in until they separate; shops that
- * never separate (the same spot, or the deepest zoom) are listed to pick from.
+ * Grouped shop dots on the results map (ADR-043, ADR-058): dots that would
+ * overlap at the current zoom are drawn as one dot with a count, coloured by
+ * the best deal among them. Clicking it flies in a little (at most two zoom
+ * levels, so the player keeps their bearings) and spreads the shops that
+ * still overlap around their spot, each with a line to where it is, to pick
+ * one. The spread lasts until the zoom changes.
  *
  * @module map/shop-map-groups
  */
 
 import type * as L from 'leaflet';
-import { html, type TemplateResult } from 'lit-html';
+import { html } from 'lit-html';
 
+import { shouldDisableAnimations } from '../rendering/animations.js';
 import { renderToElement } from '../rendering/render.js';
 import type { ShopLocation } from '../search/shop-filter.js';
-import { groupNearby } from './dot-groups.js';
+import { groupNearby, type PixelPoint, spreadAround } from './dot-groups.js';
 import { leaflet } from './leaflet.js';
 import { getMarkerScale } from './map-math.js';
 
@@ -20,10 +23,17 @@ import { getMarkerScale } from './map-math.js';
 const GROUP_DISTANCE_PX = 16;
 /** Share of the map's width kept free on each side when zooming in on a group */
 const ZOOM_IN_PADDING = 0.1;
-/** The deepest a group zooms in: 16 pixels a block, shops a few blocks apart plain to see; closer ones are listed (the map's own maximum, 64 pixels a block, shows a few blocks) */
+/** The most a group's click zooms in: two levels (four times closer), so the player keeps their bearings */
+const GROUP_ZOOM_STEP = 2;
+/** The deepest a group zooms in: 16 pixels a block (the map's own maximum, 64, shows a few blocks) */
 const GROUP_MAX_ZOOM = 4;
-/** Zoom steps smaller than this don't separate anything: list the shops instead */
+/** Zoom steps smaller than this aren't worth a flight: the group spreads where it is */
 const MIN_ZOOM_STEP = 0.25;
+/** Seconds the flight to a group takes */
+const FLY_SECONDS = 0.6;
+/** Pixels between spread dots (at marker scale 1), and the spread's smallest radius */
+const SPREAD_SPACING_PX = 30;
+const SPREAD_MIN_RADIUS_PX = 34;
 /** Most names a grouped dot's hover label lists */
 const MAX_TOOLTIP_NAMES = 3;
 
@@ -45,8 +55,17 @@ export interface ShopDotGroupsOptions<S extends ShopLocation> {
     readonly modifier: (shops: readonly S[]) => string;
     /** Stacking of the dots */
     readonly zIndexOffset: number;
-    /** Called when a shop is picked from a group's list */
-    readonly onSelectShop: (shop: S) => void;
+    /** A group was clicked, before the map flies to it (the Map view makes it a step Back undoes) */
+    readonly onOpenGroup?: ((shops: readonly S[]) => void) | undefined;
+}
+
+/**
+ * How close dots are drawn as one at a zoom: the results map draws its dots at least full size (styles/map-dialog.css)
+ * @param zoom - The zoom
+ * @returns The distance in pixels
+ */
+function distanceAt(zoom: number): number {
+    return GROUP_DISTANCE_PX * Math.max(1, getMarkerScale(zoom));
 }
 
 /**
@@ -59,52 +78,24 @@ function shopLabel(shop: ShopLocation): string {
 }
 
 /**
- * List a group's shops in a popup to pick one from
- * @param map - Results map
- * @param shops - The group's shops
- * @param at - Where the group is
- * @param options - Dot size and what picking does
+ * Fly to a map's view, animated unless animations are off
+ * @param map - The map
+ * @param center - Where to
+ * @param zoom - At what zoom
  */
-function listShops<S extends ShopLocation>(map: L.Map, shops: readonly S[], at: L.LatLng, options: ShopDotGroupsOptions<S>): void {
-    const pick = (shop: S): void => {
-        map.closePopup();
-        options.onSelectShop(shop);
-    };
-    const pickButton = (shop: S): TemplateResult => html`<li>
-        <button type="button" class="map-shop-group-pick" @click=${() => { pick(shop); }}>${shopLabel(shop)}</button>
-    </li>`;
-    const content = renderToElement(html`<ul class="map-shop-group-list">${shops.map(shop => pickButton(shop))}</ul>`);
-    leaflet().popup({ className: 'map-shop-group-popup', closeButton: false, offset: [0, -options.size / 2] })
-        .setLatLng(at)
-        .setContent(content)
-        .openOn(map);
-}
-
-/**
- * Zoom in until a group's shops separate, or list them when zooming can't
- * @param map - Results map
- * @param shops - The group's shops with their dots
- * @param options - Dot size and what picking does
- */
-function openGroup<S extends ShopLocation>(map: L.Map, shops: readonly ShopDot<S>[], options: ShopDotGroupsOptions<S>): void {
-    const bounds = leaflet().latLngBounds(shops.map(({ marker }) => marker.getLatLng()));
-    const side = map.getSize().x * ZOOM_IN_PADDING * 2;
-    const zoom = Math.min(map.getBoundsZoom(bounds, false, leaflet().point(side, side)), GROUP_MAX_ZOOM, map.getMaxZoom());
-    if (zoom - map.getZoom() < MIN_ZOOM_STEP) {
-        listShops(map, shops.map(({ shop }) => shop), bounds.getCenter(), options);
-        return;
-    }
-    map.setView(bounds.getCenter(), zoom);
+export function flyMapTo(map: L.Map, center: L.LatLngExpression, zoom: number): void {
+    map.flyTo(center, zoom, { animate: !shouldDisableAnimations(), duration: FLY_SECONDS });
 }
 
 /**
  * A dot for several shops, with their count
  * @param map - Results map
  * @param group - The shops' dots, the first one placing the group
- * @param options - Size, colour, stacking and picking
+ * @param options - Size, colour and stacking
+ * @param open - What a click does
  * @returns The grouped dot
  */
-function createGroupMarker<S extends ShopLocation>(map: L.Map, group: readonly ShopDot<S>[], options: ShopDotGroupsOptions<S>): L.Marker {
+function createGroupMarker<S extends ShopLocation>(map: L.Map, group: readonly ShopDot<S>[], options: ShopDotGroupsOptions<S>, open: () => void): L.Marker {
     const shops = group.map(({ shop }) => shop);
     const modifier = options.modifier(shops);
     const { size } = options;
@@ -127,7 +118,37 @@ function createGroupMarker<S extends ShopLocation>(map: L.Map, group: readonly S
             direction: 'top',
             offset: [0, -size / 2],
         })
-        .on('click', () => { openGroup(map, group, options); });
+        .on('click', open);
+}
+
+/** Where spread dots are drawn, and where their shops are */
+interface SpreadContext<S extends ShopLocation> {
+    readonly map: L.Map;
+    readonly layer: L.LayerGroup;
+    readonly home: (dot: ShopDot<S>) => L.LatLng;
+}
+
+/**
+ * Draw a group's dots spread around the middle of their spots, each with a line to its shop, a hub on the middle
+ * @param context - Map, layer and where each dot's shop is
+ * @param group - The dots
+ * @param zoom - The zoom they are spread at
+ */
+function drawSpread<S extends ShopLocation>(context: SpreadContext<S>, group: readonly ShopDot<S>[], zoom: number): void {
+    const { map, layer, home } = context;
+    const points = group.map(dot => map.project(home(dot), zoom));
+    const middle: PixelPoint = { x: points.reduce((sum, point) => sum + point.x, 0) / points.length, y: points.reduce((sum, point) => sum + point.y, 0) / points.length };
+    const scale = Math.max(1, getMarkerScale(zoom));
+    const places = spreadAround(middle, group.length, SPREAD_SPACING_PX * scale, SPREAD_MIN_RADIUS_PX * scale);
+    layer.addLayer(leaflet().circleMarker(map.unproject(leaflet().point(middle.x, middle.y), zoom), { radius: 3, className: 'shop-spread-hub', interactive: false }));
+    for (const [index, dot] of group.entries()) {
+        const place = places[index] ?? middle;
+        const at = map.unproject(leaflet().point(place.x, place.y), zoom);
+        layer.addLayer(leaflet().polyline([home(dot), at], { className: 'shop-spread-line', interactive: false }));
+        dot.marker.setLatLng(at);
+        layer.addLayer(dot.marker);
+        dot.marker.getElement()?.classList.add('shop-dot-marker--spread');
+    }
 }
 
 /** The grouped dots of a map */
@@ -136,39 +157,89 @@ export interface ShopDotGroups<S extends ShopLocation> {
     readonly update: () => void;
     /** Keep a shop (the selected one) out of the groups, with a dot of its own; undefined for none */
     readonly setSelected: (shop: S | undefined) => void;
+    /** Spread these shops around their spots at the current zoom (none: close the spread) */
+    readonly spread: (shops: readonly S[]) => void;
+    /** The shops spread now */
+    readonly spreadShops: () => readonly S[];
+}
+
+/** Where the dots were spread, and at what zoom */
+interface Spread<S> {
+    readonly shops: ReadonlySet<S>;
+    readonly zoom: number;
 }
 
 /**
  * Draw the shops' dots, grouping the ones that would overlap. They regroup
  * when the zoom or the selected shop changes; pans keep the groups. The
- * selected shop stands alone under its pin: no group counts it.
+ * selected shop stands alone under its pin: no group counts it, and it
+ * leaves a spread.
  * @param map - Results map
  * @param options - Dots, layer, size, colour and picking
  * @returns Functions that regroup the dots
  */
 export function createShopDotGroups<S extends ShopLocation>(map: L.Map, options: ShopDotGroupsOptions<S>): ShopDotGroups<S> {
     const { dots, layer } = options;
+    // Where each dot's shop is: a spread moves the dot, never the shop
+    const homes = new Map(dots.map(dot => [dot, dot.marker.getLatLng()]));
+    const home = (dot: ShopDot<S>): L.LatLng => homes.get(dot) ?? dot.marker.getLatLng();
     let groupedAt: number | undefined;
     let selected: S | undefined;
+    let spread: Spread<S> | undefined;
+
+    const groupsOf = (some: readonly ShopDot<S>[], zoom: number): ReturnType<typeof groupNearby<ShopDot<S>>> =>
+        groupNearby(some, dot => map.project(home(dot), zoom), distanceAt(zoom));
 
     const regroup = (zoom: number): void => {
         groupedAt = zoom;
-        // The results map draws its dots at least full size (styles/map-dialog.css)
-        const distance = GROUP_DISTANCE_PX * Math.max(1, getMarkerScale(zoom));
-        const others = dots.filter(({ shop }) => shop !== selected);
-        const groups = groupNearby(others, ({ marker }) => map.project(marker.getLatLng(), zoom), distance);
+        if (spread && spread.zoom !== zoom) { spread = undefined; }
         layer.clearLayers();
+        for (const dot of dots) {
+            dot.marker.setLatLng(home(dot));
+            dot.marker.getElement()?.classList.remove('shop-dot-marker--spread');
+        }
         const own = dots.find(({ shop }) => shop === selected);
         if (own) { layer.addLayer(own.marker); }
-        for (const { items } of groups) {
+        const spreading = dots.filter(({ shop }) => shop !== selected && spread?.shops.has(shop) === true);
+        const others = dots.filter(dot => dot.shop !== selected && !spreading.includes(dot));
+        for (const { items } of groupsOf(others, zoom)) {
             const [first] = items;
             if (items.length === 1 && first) {
                 layer.addLayer(first.marker);
             } else {
-                layer.addLayer(createGroupMarker(map, items, options));
+                layer.addLayer(createGroupMarker(map, items, options, () => { openGroup(items); }));
             }
         }
+        for (const { items } of groupsOf(spreading, zoom)) {
+            const [first] = items;
+            if (items.length === 1 && first) { layer.addLayer(first.marker); } else { drawSpread({ map, layer, home }, items, zoom); }
+        }
     };
+
+    const setSpread = (shops: readonly S[]): void => {
+        const zoom = map.getZoom();
+        spread = shops.length > 0 ? { shops: new Set(shops), zoom } : undefined;
+        regroup(zoom);
+    };
+
+    /**
+     * Fly in a little on a group, then spread the shops that still overlap
+     * @param group - The group's dots
+     */
+    function openGroup(group: readonly ShopDot<S>[]): void {
+        const shops = group.map(({ shop }) => shop);
+        options.onOpenGroup?.(shops);
+        const bounds = leaflet().latLngBounds(group.map(dot => home(dot)));
+        const side = map.getSize().x * ZOOM_IN_PADDING * 2;
+        const fit = map.getBoundsZoom(bounds, false, leaflet().point(side, side));
+        const zoom = Math.max(map.getZoom(), Math.min(fit, map.getZoom() + GROUP_ZOOM_STEP, GROUP_MAX_ZOOM, map.getMaxZoom()));
+        if (zoom - map.getZoom() < MIN_ZOOM_STEP) {
+            setSpread(shops);
+            return;
+        }
+        map.once('moveend', () => { setSpread(shops); });
+        flyMapTo(map, bounds.getCenter(), zoom);
+    }
 
     return {
         update() {
@@ -180,5 +251,7 @@ export function createShopDotGroups<S extends ShopLocation>(map: L.Map, options:
             selected = shop;
             if (groupedAt !== undefined) { regroup(groupedAt); }
         },
+        spread: setSpread,
+        spreadShops: () => [...(spread?.shops ?? [])],
     };
 }

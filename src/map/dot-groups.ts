@@ -50,3 +50,24 @@ export function groupNearby<T>(items: readonly T[], position: (item: T) => Pixel
     }
     return groups;
 }
+
+/**
+ * Places for a group's dots spread around its spot, so each can be seen and
+ * picked (each keeps a line to where its shop is): evenly on a circle starting
+ * at the top, going clockwise, wide enough that neighbours are `spacing` apart
+ * @param center - The group's spot in pixels
+ * @param count - How many dots
+ * @param spacing - Pixels between neighbouring dots
+ * @param minRadius - The circle's smallest radius, clear of the spot itself
+ * @returns One place per dot
+ *
+ * @example
+ * spreadAround({ x: 0, y: 0 }, 2, 28, 30) // [{ x: 0, y: -30 }, { x: 0, y: 30 }]
+ */
+export function spreadAround(center: PixelPoint, count: number, spacing: number, minRadius: number): PixelPoint[] {
+    const radius = Math.max(minRadius, (count * spacing) / (2 * Math.PI));
+    return Array.from({ length: count }, (_, index) => {
+        const angle = -Math.PI / 2 + (2 * Math.PI * index) / count;
+        return { x: center.x + radius * Math.cos(angle), y: center.y + radius * Math.sin(angle) };
+    });
+}
