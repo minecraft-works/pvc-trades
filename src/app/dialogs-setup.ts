@@ -59,7 +59,7 @@ export function createShopMap(app: App): ShopMap {
             // The shop's trades show in the trade table, whichever view the map was in (one history entry)
             showShopTrades: (filter) => { app.quickSearch.showShopTrades(filter); },
             getResultsView: (focus) => getResultsMapView(app, focus),
-            leaveView: () => { app.views.back(); },
+
             step: (shown) => { app.views.step(shown); },
             note: (look) => { app.views.note({ look }); },
             closeModal,

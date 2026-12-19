@@ -402,7 +402,7 @@
 
 /* The Map view (ADR-058): the same map, opened in the page in place of the trades instead of as
    a modal: as wide as the trade table, down to the window's foot. It sits below the sticky search
-   (z-index 0 keeps Leaflet's panes under it); its ✕ goes back to the view before */
+   (z-index 0 keeps Leaflet's panes under it) */
 #map-dialog[open]:not(:modal) {
     position: relative;
     inset: auto;
@@ -410,4 +410,9 @@
     width: min(100%, 1200px);
     height: max(320px, calc(100dvh - var(--view-top, 200px) - var(--spacing-lg)));
     margin: 0 auto;
+}
+
+/* A view has no ✕: its tabs, Escape and Back leave it, as the other views. Only a modal map closes */
+#map-dialog:not(:modal) #close-map {
+    display: none;
 }

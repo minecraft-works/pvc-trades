@@ -173,7 +173,7 @@ click (or a row's click, to the Map view) is a history entry, typing isn't
 (the search's own entries settle as before): Back goes to the view before.
 The entry remembers that view and the row's shop (`readViewEntry`), so
 Forward or a reload opens the Map view on the shop again, and the Map
-view's **✕ and Escape** go Back to it (`Views.back`); without such an entry
+view's **Escape** goes Back to it (`Views.back`); without such an entry
 (the page opened at `#map`, or a search's entry since) they choose the
 trades. Escape is the view's only while no field, menu or modal has it. A fragment that names no view (a cart link, a pairing
 code) is left to its owner, which takes it out first.
@@ -223,7 +223,7 @@ again when shown with the same search (another search fits the map to its
 shops); a row's shop out of sight comes into the middle, zoomed in at least
 as far as on its own. **A shop picked on it** (a dot clicked) and **a group
 opened** (a grouped dot clicked) are history entries (`Views.step`, the
-entry's `steps` counting the view's entries, so the ✕ goes back past all of
+entry's `steps` counting the view's entries, so Escape goes back past all of
 them, `history.go`). Zooming and moving are no entries, but each entry
 keeps where its map looks (`Views.note` on every move, `look`), with the
 shop selected (`shop`) and the group spread (`spread`): Back and Forward fly

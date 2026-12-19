@@ -32,13 +32,13 @@ Feature: Views over one search
     And the Map view shows 1 shop
 
   @views @map
-  Scenario: Clicking a row opens the Map view on its shop; its ✕ and Back return to the trades
+  Scenario: Clicking a row opens the Map view on its shop; the Trades tab and Back return to the trades
     Given the app is open
     When I search the Buying field for "diamond"
     And I click the first trade row
     Then the Map view shows the row's shop, selected, among the results
     And the Map view shows the results map in the page, under the search
-    When I close the Map view with its ✕
+    When I choose the "Trades" tab
     Then the trades show in the table
     When I click the first trade row
     Then the Map view shows the row's shop, selected, among the results
@@ -54,12 +54,12 @@ Feature: Views over one search
     Then the trades show in the table
 
   @views @map @touch
-  Scenario: On a phone a tapped row opens the Map view, and its ✕ is made for touch
+  Scenario: On a phone a tapped row opens the Map view, and a tap on the Trades tab returns to the trades
     Given the screen is a phone's, 390 pixels wide
     And the app is open
     When I tap the first trade row
     Then the Map view shows the row's shop, selected, among the results
-    When I tap the Map view's ✕
+    When I tap the "Trades" tab
     Then the trades show in the table
 
   @views @error
@@ -119,5 +119,5 @@ Feature: Views over one search
     And the Map view is zoomed in as I left it
     When I go forward in the browser
     Then a shop is selected on the Map view
-    When I close the Map view with its ✕
+    When I press "Escape"
     Then the trades show in the table

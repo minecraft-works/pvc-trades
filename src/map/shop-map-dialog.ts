@@ -52,8 +52,6 @@ export interface ShopMapDialogDependencies {
     showShopTrades: (filter: ShopFilter) => void;
     /** The shops of the current results, for the results map; with a focus, also the shop there */
     getResultsView: (focus?: ShopPosition) => ResultsMapView;
-    /** Leave the Map view (its ✕): back to the view before */
-    leaveView: () => void;
     /** A step on the Map view's map Back undoes (a shop picked, a group opened): a history entry with what it shows */
     step: (entry: MapStep) => void;
     /** Where the Map view's map looks now, kept in its history entry (zooming and moving are no steps) */
@@ -103,16 +101,16 @@ interface MapContent {
 }
 
 /**
- * Make the close button close the map (once per page): a modal closes; the Map view goes back to the view before
+ * Make the close button close the modal map (once per page); the Map view has none: its tabs, Escape and Back leave it
  * @param dialog - Map dialog
- * @param deps - Leave the Map view, close the modal
+ * @param deps - Close the modal
  */
-function setupCloseButton(dialog: HTMLDialogElement, deps: Pick<ShopMapDialogDependencies, 'leaveView' | 'closeModal'>): void {
+function setupCloseButton(dialog: HTMLDialogElement, deps: Pick<ShopMapDialogDependencies, 'closeModal'>): void {
     const closeButton = dialog.querySelector<HTMLElement>('#close-map');
     if (closeButton && !Object.hasOwn(closeButton.dataset, 'initialized')) {
         closeButton.dataset['initialized'] = 'true';
         closeButton.addEventListener('click', () => {
-            if (dialog.matches(':modal')) { deps.closeModal(); } else { deps.leaveView(); }
+            if (dialog.matches(':modal')) { deps.closeModal(); }
         });
     }
 }
