@@ -200,30 +200,21 @@
     pointer-events: none;
 }
 
-/* A group opened: its shops spread around their spot, each with a thin line
-   back to where it is, a small hub on the spot (shop-map-groups.ts) */
-.shop-spread-line {
+/* Close in, shops that would overlap are set apart (shop-map-groups.ts,
+   declutter.ts): a thin line from each moved dot back to its spot, a small
+   hub on the spot; the lines never cross */
+.shop-leader-line {
     stroke: #fff;
     stroke-width: 1.5;
     stroke-opacity: 0.85;
     filter: drop-shadow(0 0 1px #262626);
 }
 
-.shop-spread-hub {
+.shop-leader-hub {
     fill: #fff;
     fill-opacity: 1;
     stroke: #262626;
     stroke-width: 1.5;
-}
-
-.shop-dot-marker--spread .shop-dot {
-    animation: shop-spread-in 0.2s ease-out;
-}
-
-@keyframes shop-spread-in {
-    from {
-        opacity: 0;
-    }
 }
 
 /* On the results map the shops are the point: players shrink to faint dots

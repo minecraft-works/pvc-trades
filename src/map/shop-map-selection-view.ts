@@ -1,7 +1,7 @@
 /**
  * What the shop map dialog keeps between its sessions, and what is selected
- * on it: a shop (its pin and details), a player, or nothing; the group spread
- * around its spot; and where the Map view's map looked, so it looks there
+ * on it: a shop (its pin and details), a player, or nothing; and where the
+ * Map view's map looked, so it looks there
  * again when shown again and when Back or Forward returns to an entry
  * (ADR-058). Lazy, with the map.
  *
@@ -97,7 +97,7 @@ function looksAt(state: MapDialogState, look: MapLook): boolean {
 
 /**
  * Back or Forward within the Map view: fly to where the entry's map looked,
- * then select its shop (or none) and spread its group (or none)
+ * then select its shop (or none)
  * @param state - The dialog's state
  * @param raw - `history.state` of the entry
  * @returns False when the entry's shop has no dot on the map shown (another world): the caller shows it
@@ -111,7 +111,6 @@ export function restoreEntry(state: MapDialogState, raw: unknown): boolean {
     if (entry.shop && !shop) { return false; }
     const apply = (): void => {
         if (shop) { selectShop(state, shop, content, false); } else { deselect(state, shown); }
-        session.markers.spread(content.shops.filter(each => entry.spread.some(place => isAtPlace(each, place))));
     };
     const { look } = entry;
     if (look?.worldId !== content.worldId || looksAt(state, look)) {

@@ -62,7 +62,7 @@
     {
       "name": "lazy: maps and live navigation (maps-lazy)",
       "path": "dist/assets/maps-lazy-????????.js",
-      "limit": "20.6 kB"
+      "limit": "21.4 kB"
     },
     {
       "name": "lazy: Leaflet (leaflet-src)",

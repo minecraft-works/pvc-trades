@@ -61,10 +61,9 @@ export interface ShopMapDialogDependencies {
     closeModal: () => void;
 }
 
-/** What a step on the Map view's map shows: the shop selected and the group spread, by their places */
+/** What a step on the Map view's map shows: the shop selected, by its place */
 export interface MapStep {
     readonly shop?: ShopPlace | undefined;
-    readonly spread: readonly ShopPlace[];
 }
 
 /** Where the Map view opens again: where it looked, and the shop to select */
@@ -280,10 +279,10 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
                 signal, feed,
                 onSelectShop: (shop) => {
                     // On the Map view a picked shop is a step Back undoes (made before the map pans); zooming and moving aren't
-                    if (inPage) { deps.step({ shop: placeOf(shop), spread: spreadPlaces(state) }); }
+                    if (inPage) { deps.step({ shop: placeOf(shop) }); }
                     selectShop(state, shop, content);
                 },
-                onOpenGroup: inPage ? (spread) => { deps.step({ shop: state.selected && placeOf(state.selected), spread: spread.map(placeOf) }); } : undefined,
+                onOpenGroup: inPage ? () => { deps.step({ shop: state.selected && placeOf(state.selected) }); } : undefined,
                 onPlayerClick: (name) => { selectPlayer({ state, deps, elements }, name); },
                 onEnd: (map) => { if (state.session?.map === map) { state.session = undefined; } },
             });
@@ -365,15 +364,6 @@ function selectPlayer(context: { readonly state: MapDialogState; readonly deps: 
     state.session?.markers.pin.setOpacity(0);
     if (elements.shopInfo) { renderPlayerInfo(elements.shopInfo, name, deps.getOwnerSummary(name), deps.showShopTrades); }
     state.session?.players.select(name);
-}
-
-/**
- * The places of the shops spread now
- * @param state - The dialog's state
- * @returns Them, for a history entry
- */
-function spreadPlaces(state: MapDialogState): ShopPlace[] {
-    return (state.session?.markers.spreadShops() ?? []).map(shop => placeOf(shop));
 }
 
 /**

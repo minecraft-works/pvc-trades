@@ -62,8 +62,8 @@ export interface MapSessionOptions {
     readonly feed: PlayerFeed;
     /** A shop dot was clicked */
     readonly onSelectShop: (shop: ResultShop) => void;
-    /** A grouped dot was clicked, before the map flies to it */
-    readonly onOpenGroup?: ((shops: readonly ResultShop[]) => void) | undefined;
+    /** A grouped dot was clicked, before the map flies in */
+    readonly onOpenGroup?: (() => void) | undefined;
     /** A player was clicked */
     readonly onPlayerClick: (name: string) => void;
     /** The session ended and its map is gone */

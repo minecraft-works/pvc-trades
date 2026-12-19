@@ -18,7 +18,7 @@ Feature: Results map
     And the results map offers no other world
 
   @results-map @map
-  Scenario: A few shops close together share one dot; a click fans them out, zooming in keeps the fan, and Back undoes each step
+  Scenario: Shops close together share one dot far out; close in each has its own dot, set apart, with a line to its spot
     Given the app is loaded with elytra shops at spawn and one far away
     When I search for "elytra" in the want field
     And I open the results map
@@ -26,33 +26,17 @@ Feature: Results map
     And the results map shows a dot for 4 shops
     And the results map shows 2 shop dots
     When I click the dot for 4 shops
-    Then the results map stays at its zoom
-    And the results map spreads 4 shops around their spot, each with a line to it
-    When I zoom the results map in one level
-    Then the results map spreads 4 shops around their spot, each with a line to it
-    When I pick the first spread shop
-    Then the results map shows the picked shop selected, its dot back on its spot
-    When I go back in the browser
-    Then the results map has no shop selected
-    And the results map spreads 4 shops around their spot, each with a line to it
+    Then the results map zooms in at most two levels, and no closer than a pixel a block
     When I go back in the browser
     Then the results map stays at its zoom
     And the results map shows a dot for 4 shops
-    When I go forward in the browser
-    Then the results map spreads 4 shops around their spot, each with a line to it
-
-  @results-map @map
-  Scenario: Many shops close together share one dot; a click flies in two levels to split them, and Back flies out
-    Given the app is loaded with 12 elytra shops around spawn and one far away
-    When I search for "elytra" in the want field
-    And I open the results map
-    Then the results map shows a dot for 12 shops
-    When I click the dot for 12 shops
-    Then the results map zooms in two levels
-    And the results map spreads no shops
-    When I go back in the browser
-    Then the results map stays at its zoom
-    And the results map shows a dot for 12 shops
+    When I zoom the results map in to a pixel a block on the dot for 4 shops
+    Then the results map shows no grouped dot
+    And the results map shows 5 shop dots
+    And no shop dot covers another, and the moved ones have a line to their spot
+    When I pick the first shop dot
+    Then a shop is selected on the Map view
+    And no shop dot covers another, and the moved ones have a line to their spot
 
   @results-map @map @players
   Scenario: The results map puts its shops above the players, in a colour of their own

@@ -1,6 +1,6 @@
 /**
  * What a history entry of the Map view says about its map (ADR-058): where
- * it looked, the shop selected and the group spread around its spot. The
+ * it looked and the shop selected. The
  * page writes these entries itself, so a small check does instead of a
  * schema. Pure; lazy, with the map.
  *
@@ -23,8 +23,6 @@ export interface MapViewEntry {
     readonly shop: ShopPlace | undefined;
     /** Where the map looked; undefined when the entry doesn't say */
     readonly look: MapLook | undefined;
-    /** The shops of an opened group, spread around their spot */
-    readonly spread: readonly ShopPlace[];
 }
 
 /**
@@ -41,14 +39,13 @@ function isMapLook(value: unknown): value is MapLook {
 /**
  * Read what a history entry says about the Map view's map
  * @param state - `history.state`
- * @returns The selected shop, the look and the spread group; nothing for an entry that says nothing
+ * @returns The selected shop and the look; nothing for an entry that says nothing
  */
 export function readMapViewEntry(state: unknown): MapViewEntry {
     const entry: Partial<Record<keyof MapViewEntry, unknown>> = typeof state === 'object' && state !== null ? state : {};
     return {
         shop: isShopPlace(entry.shop) ? entry.shop : undefined,
         look: isMapLook(entry.look) ? entry.look : undefined,
-        spread: Array.isArray(entry.spread) ? entry.spread.filter(place => isShopPlace(place)) : [],
     };
 }
 

@@ -53,8 +53,8 @@ export interface ShopMapMarkersOptions<S extends ShopLocation = ShopLocation> {
     readonly groupModifier: (shops: readonly S[]) => string;
     /** Called when a shop dot is clicked */
     readonly onSelectShop: (shop: S) => void;
-    /** A grouped dot was clicked, before the map flies to it */
-    readonly onOpenGroup?: ((shops: readonly S[]) => void) | undefined;
+    /** A grouped dot was clicked, before the map flies in */
+    readonly onOpenGroup?: (() => void) | undefined;
 }
 
 /** Public API */
@@ -65,10 +65,6 @@ export interface ShopMapMarkers<S extends ShopLocation = ShopLocation> {
     select: (shop: S) => void;
     /** Select no shop: the pin hides and the shop's dot joins the others */
     deselect: () => void;
-    /** Spread these shops around their spots, each with a line to it (none: close the spread) */
-    spread: (shops: readonly S[]) => void;
-    /** The shops spread now */
-    spreadShops: () => readonly S[];
     /** Bring dots, marker size and zoom class up to date with the view (after setting it) */
     refresh: () => void;
 }
@@ -187,8 +183,6 @@ export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options
             pin.setOpacity(0);
             groups.setSelected(undefined);
         },
-        spread: groups.spread,
-        spreadShops: groups.spreadShops,
         refresh() {
             setMarkerScale(map.getZoom());
             groups.update();

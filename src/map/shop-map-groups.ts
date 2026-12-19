@@ -1,12 +1,12 @@
 /**
- * Grouped shop dots on the results map (ADR-043, ADR-058): dots that would
- * overlap at the current zoom are drawn as one dot with a count, coloured by
- * the best deal among them. Clicking a small group (a handful of shops)
- * spreads its shops in one fan around their spot, each with a line to where
- * it is, to pick one; the fan stays while zooming in (laid out again for the
- * shops still overlapping) and closes when zooming out past it. Clicking a
- * larger group flies in (at most two zoom levels, so the player keeps their
- * bearings), where it splits into smaller groups.
+ * The shop dots of the results map (ADR-043, ADR-058). Far out, dots that
+ * would overlap are drawn as one dot with a count, coloured by the best deal
+ * among them; clicking it flies in (at most two zoom levels, so the player
+ * keeps their bearings). From {@link DECLUTTER_ZOOM} on there are no groups:
+ * every shop has its dot, set apart where they would overlap
+ * (map/declutter.ts), each moved dot with a line back to its spot and a small
+ * hub on the spot, the lines never crossing. The selected shop stays on its
+ * spot, under its pin; the others make room.
  *
  * @module map/shop-map-groups
  */
@@ -17,27 +17,27 @@ import { html } from 'lit-html';
 import { shouldDisableAnimations } from '../rendering/animations.js';
 import { renderToElement } from '../rendering/render.js';
 import type { ShopLocation } from '../search/shop-filter.js';
-import { groupNearby, type PixelPoint, spreadAround } from './dot-groups.js';
+import { declutter } from './declutter.js';
+import { groupNearby } from './dot-groups.js';
 import { leaflet } from './leaflet.js';
 import { getMarkerScale } from './map-math.js';
 
 /** Dots closer than this (in pixels, at marker scale 1) are drawn as one */
 const GROUP_DISTANCE_PX = 16;
+/** From this zoom on (1 pixel a block) every shop has its own dot, set apart where they would overlap */
+const DECLUTTER_ZOOM = 0;
+/** Least distance between set-apart dots' centres (pixels, at marker scale 1): a dot is 16 px across */
+const DOT_SPACING_PX = 20;
+/** A dot moved less than this (pixels) needs no line back to its spot */
+const MOVED_PX = 2;
 /** Share of the map's width kept free on each side when zooming in on a group */
 const ZOOM_IN_PADDING = 0.1;
 /** The most a group's click zooms in: two levels (four times closer), so the player keeps their bearings */
 const GROUP_ZOOM_STEP = 2;
-/** The deepest a group zooms in: 16 pixels a block (the map's own maximum, 64, shows a few blocks) */
-const GROUP_MAX_ZOOM = 4;
-/** Zoom steps smaller than this aren't worth a flight: the group spreads where it is */
+/** The least a group's click zooms in */
 const MIN_ZOOM_STEP = 0.25;
-/** The most shops a click spreads in a fan: a larger group flies in instead, to split */
-const MAX_SPREAD = 8;
 /** Seconds the flight to a group takes */
 const FLY_SECONDS = 0.6;
-/** Pixels between spread dots (at marker scale 1), and the spread's smallest radius */
-const SPREAD_SPACING_PX = 30;
-const SPREAD_MIN_RADIUS_PX = 34;
 /** Most names a grouped dot's hover label lists */
 const MAX_TOOLTIP_NAMES = 3;
 
@@ -59,8 +59,8 @@ export interface ShopDotGroupsOptions<S extends ShopLocation> {
     readonly modifier: (shops: readonly S[]) => string;
     /** Stacking of the dots */
     readonly zIndexOffset: number;
-    /** A group was clicked, before the map moves (the Map view makes it a step Back undoes): the shops it spreads, none when it flies in */
-    readonly onOpenGroup?: ((spread: readonly S[]) => void) | undefined;
+    /** A group was clicked, before the map flies in (the Map view makes it a step Back undoes) */
+    readonly onOpenGroup?: (() => void) | undefined;
 }
 
 /**
@@ -125,89 +125,78 @@ function createGroupMarker<S extends ShopLocation>(map: L.Map, group: readonly S
         .on('click', open);
 }
 
-/** Where spread dots are drawn, and where their shops are */
-interface SpreadContext<S extends ShopLocation> {
+/** The dots of a map */
+export interface ShopDotGroups<S extends ShopLocation> {
+    /** Bring the dots up to date with the zoom */
+    readonly update: () => void;
+    /** Keep a shop (the selected one) on its spot, out of any group; undefined for none */
+    readonly setSelected: (shop: S | undefined) => void;
+}
+
+/** Where the dots are drawn, and where their shops are */
+interface DrawContext<S extends ShopLocation> {
     readonly map: L.Map;
     readonly layer: L.LayerGroup;
     readonly home: (dot: ShopDot<S>) => L.LatLng;
 }
 
 /**
- * Draw a group's dots spread around the middle of their spots, each with a line to its shop, a hub on the middle
+ * Draw every dot, set apart where they would overlap: a moved dot gets a line back to its spot, and the spot a hub
  * @param context - Map, layer and where each dot's shop is
- * @param group - The dots
- * @param zoom - The zoom they are spread at
+ * @param dots - The dots
+ * @param selected - The selected shop: it stays on its spot
+ * @param zoom - The zoom
  */
-function drawSpread<S extends ShopLocation>(context: SpreadContext<S>, group: readonly ShopDot<S>[], zoom: number): void {
+function drawApart<S extends ShopLocation>(context: DrawContext<S>, dots: readonly ShopDot<S>[], selected: S | undefined, zoom: number): void {
     const { map, layer, home } = context;
-    const points = group.map(dot => map.project(home(dot), zoom));
-    const middle: PixelPoint = { x: points.reduce((sum, point) => sum + point.x, 0) / points.length, y: points.reduce((sum, point) => sum + point.y, 0) / points.length };
-    const scale = Math.max(1, getMarkerScale(zoom));
-    const places = spreadAround(middle, group.length, SPREAD_SPACING_PX * scale, SPREAD_MIN_RADIUS_PX * scale);
-    layer.addLayer(leaflet().circleMarker(map.unproject(leaflet().point(middle.x, middle.y), zoom), { radius: 3, className: 'shop-spread-hub', interactive: false }));
-    for (const [index, dot] of group.entries()) {
-        const place = places[index] ?? middle;
-        const at = map.unproject(leaflet().point(place.x, place.y), zoom);
-        layer.addLayer(leaflet().polyline([home(dot), at], { className: 'shop-spread-line', interactive: false }));
-        dot.marker.setLatLng(at);
+    const anchors = dots.map(dot => map.project(home(dot), zoom));
+    const places = declutter(anchors.map((anchor, index) => ({ anchor, fixed: dots[index]?.shop === selected })), DOT_SPACING_PX * Math.max(1, getMarkerScale(zoom)));
+    const hubs = new Set<string>();
+    for (const [index, dot] of dots.entries()) {
+        const anchor = anchors[index];
+        const place = places[index];
+        if (anchor && place && Math.hypot(place.x - anchor.x, place.y - anchor.y) > MOVED_PX) {
+            const at = map.unproject(leaflet().point(place.x, place.y), zoom);
+            layer.addLayer(leaflet().polyline([home(dot), at], { className: 'shop-leader-line', interactive: false }));
+            const spot = `${String(Math.round(anchor.x))},${String(Math.round(anchor.y))}`;
+            if (!hubs.has(spot)) {
+                hubs.add(spot);
+                layer.addLayer(leaflet().circleMarker(home(dot), { radius: 2.5, className: 'shop-leader-hub', interactive: false }));
+            }
+            dot.marker.setLatLng(at);
+        }
         layer.addLayer(dot.marker);
-        dot.marker.getElement()?.classList.add('shop-dot-marker--spread');
     }
 }
 
-/** The grouped dots of a map */
-export interface ShopDotGroups<S extends ShopLocation> {
-    /** Bring the groups up to date with the zoom */
-    readonly update: () => void;
-    /** Keep a shop (the selected one) out of the groups, with a dot of its own; undefined for none */
-    readonly setSelected: (shop: S | undefined) => void;
-    /** Spread these shops around their spots at the current zoom (none: close the spread) */
-    readonly spread: (shops: readonly S[]) => void;
-    /** The shops spread now */
-    readonly spreadShops: () => readonly S[];
-}
-
-/** Where the dots were spread, and at what zoom */
-interface Spread<S> {
-    readonly shops: ReadonlySet<S>;
-    readonly zoom: number;
-}
-
 /**
- * Draw the shops' dots, grouping the ones that would overlap. They regroup
- * when the zoom or the selected shop changes; pans keep the groups. The
- * selected shop stands alone under its pin: no group counts it, and it
- * leaves a spread.
+ * Draw the shops' dots: grouped far out, set apart close in. They are drawn
+ * again when the zoom or the selected shop changes; pans keep them. The
+ * selected shop stands alone under its pin: no group counts it.
  * @param map - Results map
- * @param options - Dots, layer, size, colour and picking
- * @returns Functions that regroup the dots
+ * @param options - Dots, layer, size, colour and what a group's click tells
+ * @returns Functions that draw the dots again
  */
 export function createShopDotGroups<S extends ShopLocation>(map: L.Map, options: ShopDotGroupsOptions<S>): ShopDotGroups<S> {
     const { dots, layer } = options;
-    // Where each dot's shop is: a spread moves the dot, never the shop
+    // Where each dot's shop is: setting dots apart moves the dot, never the shop
     const homes = new Map(dots.map(dot => [dot, dot.marker.getLatLng()]));
     const home = (dot: ShopDot<S>): L.LatLng => homes.get(dot) ?? dot.marker.getLatLng();
-    let groupedAt: number | undefined;
+    let drawnAt: number | undefined;
     let selected: S | undefined;
-    let spread: Spread<S> | undefined;
 
-    const groupsOf = (some: readonly ShopDot<S>[], zoom: number): ReturnType<typeof groupNearby<ShopDot<S>>> =>
-        groupNearby(some, dot => map.project(home(dot), zoom), distanceAt(zoom));
-
-    const regroup = (zoom: number): void => {
-        groupedAt = zoom;
-        // Zoomed out past the fan: its shops group again
-        if (spread && zoom < spread.zoom - MIN_ZOOM_STEP) { spread = undefined; }
+    const draw = (zoom: number): void => {
+        drawnAt = zoom;
         layer.clearLayers();
-        for (const dot of dots) {
-            dot.marker.setLatLng(home(dot));
-            dot.marker.getElement()?.classList.remove('shop-dot-marker--spread');
+        for (const dot of dots) { dot.marker.setLatLng(home(dot)); }
+        if (zoom >= DECLUTTER_ZOOM) {
+            drawApart({ map, layer, home }, dots, selected, zoom);
+            return;
         }
         const own = dots.find(({ shop }) => shop === selected);
         if (own) { layer.addLayer(own.marker); }
-        const spreading = dots.filter(({ shop }) => shop !== selected && spread?.shops.has(shop) === true);
-        const others = dots.filter(dot => dot.shop !== selected && !spreading.includes(dot));
-        for (const { items } of groupsOf(others, zoom)) {
+        const others = dots.filter(dot => dot.shop !== selected);
+        for (const { items } of groupNearby(others, dot => map.project(home(dot), zoom), distanceAt(zoom))) {
             const [first] = items;
             if (items.length === 1 && first) {
                 layer.addLayer(first.marker);
@@ -215,52 +204,31 @@ export function createShopDotGroups<S extends ShopLocation>(map: L.Map, options:
                 layer.addLayer(createGroupMarker(map, items, options, () => { openGroup(items); }));
             }
         }
-        // One fan for those still overlapping (fans never overlap each other); those apart sit on their spots
-        const apart = groupsOf(spreading, zoom).filter(({ items }) => items.length === 1).flatMap(({ items }) => items);
-        for (const dot of apart) { layer.addLayer(dot.marker); }
-        const fanned = spreading.filter(dot => !apart.includes(dot));
-        if (fanned.length > 0) { drawSpread({ map, layer, home }, fanned, zoom); }
-    };
-
-    const setSpread = (shops: readonly S[]): void => {
-        const zoom = map.getZoom();
-        spread = shops.length > 0 ? { shops: new Set(shops), zoom } : undefined;
-        regroup(zoom);
     };
 
     /**
-     * Spread a small group in a fan where it is (brought into view); fly in a little on a larger one, so it splits
+     * Fly in on a group: at most two zoom levels, and no further than where every shop has its dot
      * @param group - The group's dots
      */
     function openGroup(group: readonly ShopDot<S>[]): void {
-        const shops = group.map(({ shop }) => shop);
+        options.onOpenGroup?.();
         const bounds = leaflet().latLngBounds(group.map(dot => home(dot)));
         const side = map.getSize().x * ZOOM_IN_PADDING * 2;
         const fit = map.getBoundsZoom(bounds, false, leaflet().point(side, side));
-        const zoom = Math.max(map.getZoom(), Math.min(fit, map.getZoom() + GROUP_ZOOM_STEP, GROUP_MAX_ZOOM, map.getMaxZoom()));
-        const flies = shops.length > MAX_SPREAD && zoom - map.getZoom() >= MIN_ZOOM_STEP;
-        options.onOpenGroup?.(flies ? [] : shops);
-        if (flies) {
-            flyMapTo(map, bounds.getCenter(), zoom);
-            return;
-        }
-        setSpread(shops);
-        // The fan in view, with room around it
-        const radius = (SPREAD_MIN_RADIUS_PX + SPREAD_SPACING_PX * 2) * Math.max(1, getMarkerScale(zoom));
-        map.panInside(bounds.getCenter(), { padding: [radius, radius], animate: !shouldDisableAnimations() });
+        const now = map.getZoom();
+        const zoom = Math.max(now + MIN_ZOOM_STEP, Math.min(fit, now + GROUP_ZOOM_STEP, DECLUTTER_ZOOM, map.getMaxZoom()));
+        flyMapTo(map, bounds.getCenter(), zoom);
     }
 
     return {
         update() {
             const zoom = map.getZoom();
-            if (zoom !== groupedAt) { regroup(zoom); }
+            if (zoom !== drawnAt) { draw(zoom); }
         },
         setSelected(shop) {
             if (shop === selected) { return; }
             selected = shop;
-            if (groupedAt !== undefined) { regroup(groupedAt); }
+            if (drawnAt !== undefined) { draw(drawnAt); }
         },
-        spread: setSpread,
-        spreadShops: () => [...(spread?.shops ?? [])],
     };
 }
