@@ -16,6 +16,7 @@ The map code only requests what is visible and never requests the same tile twic
 3. **Deduplication.** `addedToMap` sets in `tile-loader.ts`, the navigation map and the shop map ensure a tile is added to a map once.
 4. **Browser HTTP cache.** Tiles are plain `<img>` loads; the server's `max-age=14400` means repeat visits do not hit the server.
 5. **Missing tiles are dropped.** The server answers unrendered tiles with an empty 200; the overlay is removed on `error`, so a failed tile costs one request and no DOM.
+6. **How far a map zooms out depends on its size** (`getMinZoom` in `map/map-math.ts`): until its longer side spans 38,400 blocks, what a desktop map of 1200 px shows at zoom -5 (32 blocks a pixel). A fixed -5 left a phone's map at a third of that; now it zooms out to about -6 and asks for about as many overview tiles as a desktop does, so a phone costs the server no more than a desktop.
 
 ## Consequences
 

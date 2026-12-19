@@ -12,6 +12,7 @@ import type * as L from 'leaflet';
 import { SELECTORS } from '../constants/selectors.js';
 import { shouldDisableAnimations } from '../rendering/animations.js';
 import { leaflet, removeMap } from './leaflet.js';
+import { getMinZoom } from './map-math.js';
 import type { PlayerFeed } from './player-feed.js';
 import type { ResultShop } from './result-shops.js';
 import { createShopMapMarkers, type ShopMapMarkers, Z_BELOW_SHOP_DOTS, Z_OVER_SHOP_DOTS } from './shop-map-markers.js';
@@ -100,7 +101,6 @@ function createMapConfig(): L.MapOptions {
 
     return {
         crs: leaflet().CRS.Simple,
-        minZoom: -5,
         maxZoom: 6,
         zoomControl: false,
         attributionControl: false,
@@ -108,6 +108,19 @@ function createMapConfig(): L.MapOptions {
         zoomDelta: 0.5,
         ...animationOptions
     };
+}
+
+/**
+ * Let the map zoom out as far as its size allows ({@link getMinZoom}), now and whenever it is resized
+ * @param map - The map
+ */
+export function followMinZoom(map: L.Map): void {
+    const limit = (): void => {
+        const size = map.getSize();
+        map.setMinZoom(getMinZoom(size.x, size.y));
+    };
+    limit();
+    map.on('resize', limit);
 }
 
 /**
@@ -122,6 +135,7 @@ export function startMapSession(elements: MapElements, content: SessionContent, 
     const { worldId, center } = content;
     const { signal } = options;
     const map = leaflet().map(elements.container, createMapConfig());
+    followMinZoom(map);
     const tiles = createShopMapTiles(map, { worldId, center });
     const markers = createShopMapMarkers(map, {
         worldId,
