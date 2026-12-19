@@ -56,14 +56,18 @@ Feature: Map art pictures
     And I scroll the Art view to its foot in a short window
     When I show the trades of "Sunset" from its photo
     Then the trades show again
-    And the want field should contain '"sunset"'
-    And the shop filter should show "Gallery"
+    # The picture itself, not its name: only the trades that sell it, in every shop
+    And the search shows the trades of the picture "Sunset"
+    And 1 trade should be displayed
+    And the want field should contain ""
     And I watch the Art view for changes
     When I go back in the browser
     Then the Art view is as I left it: the same place, nothing drawn again, the focus on "1 trade of Sunset"
     And the page lists "Chess" then "Sunset"
-    And the want field should contain ""
-    And the shop filter should be hidden
+    And the search shows no picture
+    When I go forward in the browser
+    Then the search shows the trades of the picture "Sunset"
+    When I go back in the browser
     When I show only the map art for sale
     Then the page lists only "Sunset"
     When I show every map art picture
@@ -80,6 +84,17 @@ Feature: Map art pictures
     Then the page lists "Chess" then "Sunset"
     When I show where "Chess" hangs in the Nether on the map
     Then the map shows "Chess" in the Nether
+
+  @map-art
+  Scenario: A picture seen at several places shows them all on one map, in each world
+    Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
+    And the app is open at the Map Art page
+    When I show all the places of "Chess" on the map
+    Then the map is titled "Chess: 2 places" and says "Overworld: 1 place"
+    And the results map offers the "Nether"
+    When I press "Escape"
+    Then the map dialog should be closed
+    And the viewer shows "Chess"
 
   @map-art
   Scenario: A picture seen in many frames shows the newest 3, the rest on request
@@ -167,3 +182,38 @@ Feature: Map art pictures
     When I remove "Chess at sunset" from the website
     Then the sync Worker removed it
     And the page no longer shows "Chess at sunset"
+
+  @map-art @back
+  Scenario: Back and Forward, again and again, between a picture's trades and the Art view keep the Art view's place
+    Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
+    And the app is open
+    When I open the Map Art page
+    And I scroll the page halfway down in a short window
+    And I show the trades of "Sunset" from its photo, where the page is
+    And I go back in the browser
+    Then the page lists "Chess" then "Sunset"
+    And the page is back where I left it
+    When I go forward in the browser
+    Then the trades show again
+    When I go back in the browser
+    Then the page is back where I left it
+    When I go forward in the browser
+    And I go back in the browser
+    And I go forward in the browser
+    And I go back in the browser
+    Then the page is back where I left it
+
+  @map-art @back
+  Scenario: A picture's trades are its own, whatever they are called; the address keeps the picture, and its pill removes it
+    Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
+    And the app is open
+    When I open the Map Art page
+    And I show the trades of "Sunset" from its photo
+    Then the search shows the trades of the picture "Sunset"
+    And 1 trade should be displayed
+    When I reload the page
+    Then the search shows the trades of the picture "Sunset"
+    And 1 trade should be displayed
+    When I remove the "Sunset" pill
+    Then the search shows no picture
+    And more than 1 trade should be displayed

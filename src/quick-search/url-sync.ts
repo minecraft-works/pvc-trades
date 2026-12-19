@@ -49,6 +49,12 @@ export interface UrlSync {
      * entry instead of pushing one more, so one Back undoes both
      */
     joinTopEntry: () => void;
+    /**
+     * The next search is a step of its own (made by a click: a row menu's
+     * Buy, a shop's trades), even right after typing: it never replaces the
+     * typed search's entry, so Back returns to it
+     */
+    startStep: () => void;
 }
 
 function readState(search: string): UrlSearchState {
@@ -137,6 +143,11 @@ export function createUrlSync(deps: UrlSyncDeps): UrlSync {
         menuClosed,
         joinTopEntry: () => {
             spareEntry = true;
+            settled = true;
+        },
+        startStep: () => {
+            clearTimeout(settleTimer);
+            spareEntry = false;
             settled = true;
         },
     };

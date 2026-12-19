@@ -125,7 +125,8 @@ Then('the Map view shows the results map in the page, under the search', async (
     expect(box?.width ?? Infinity).toBeLessThanOrEqual(TABLE_WIDTH);
     expect(Math.abs((box?.width ?? 0) - (header?.width ?? 0))).toBeLessThanOrEqual(2);
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThan(height - 40);
-    await expect(page.locator('#close-map')).toBeVisible();
+    // A view, not a dialog: no close button, its tabs, Escape and Back leave it
+    await expect(page.locator('#close-map')).toBeHidden();
 });
 
 When('I click the first trade row', async ({ page }) => {
@@ -143,18 +144,6 @@ Then('the Map view shows the row\'s shop, selected, among the results', async ({
     expect(await page.locator('#map-dialog').evaluate(element => element.matches(':modal'))).toBe(false);
     await expect(page.locator('#map-shop-info')).toBeVisible();
     await expect(page.locator('.leaflet-pin-marker')).toBeVisible();
-});
-
-When('I close the Map view with its ✕', async ({ page }) => {
-    await page.locator('#close-map').click();
-});
-
-When('I tap the Map view\'s ✕', async ({ page }) => {
-    const close = page.locator('#close-map');
-    const box = await close.boundingBox();
-    expect(box?.width ?? 0).toBeGreaterThanOrEqual(40);
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(40);
-    await close.tap();
 });
 
 Then('the address names the view {string} and keeps the search', async ({ page }, hash: string) => {
@@ -216,21 +205,18 @@ Then('the Route view shows the navigation map in the page, under the search', as
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(height);
 });
 
-When('I close the Route view with its ✕', async ({ page }) => {
-    await page.locator('#close-nav').click();
-});
-
 When('I end the route', async ({ page }) => {
     await page.locator('#stop-nav').click();
 });
 
 When('I tap the Route view\'s End route', async ({ page }) => {
-    for (const button of [page.locator('#stop-nav'), page.locator('#close-nav')]) {
-        const box = await button.boundingBox();
-        expect(box?.height ?? 0).toBeGreaterThanOrEqual(40);
-        expect(box?.width ?? 0).toBeGreaterThanOrEqual(40);
-    }
-    await page.locator('#stop-nav').tap();
+    const button = page.locator('#stop-nav');
+    const box = await button.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(40);
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(40);
+    // A view has no close button: the tabs leave it
+    await expect(page.locator('#nav-dialog button[aria-label="Close"]')).toHaveCount(0);
+    await button.tap();
 });
 
 Then('the Route tab is there', async ({ page }) => {
@@ -332,7 +318,8 @@ Then('the Map view is zoomed in as I left it', async ({ page }) => {
 });
 
 When('I pick a shop on the Map view', async ({ page }) => {
-    await page.locator('#map-container .shop-dot-marker:not(.shop-dot-marker--group)').first().click();
+    // A shop's own dot: no "+N" (that zooms in)
+    await page.locator('#map-container .shop-dot-marker:not(.shop-dot-marker--hidden)').filter({ hasNot: page.locator('.shop-dot-more:not(:empty)') }).first().click();
 });
 
 Then('a shop is selected on the Map view', async ({ page }) => {

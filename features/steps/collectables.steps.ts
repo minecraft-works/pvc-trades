@@ -256,8 +256,61 @@ Then('{string} says it was seen in the game, without a trades button', async ({ 
     await expect(card(page, name).locator('.collectable-trades-button')).toHaveCount(0);
 });
 
-When('I press where {string} hangs', async ({ page }, name: string) => {
-    await card(page, name).getByRole('button', { name: new RegExp(`^Where ${name} hangs`, 'u') }).click();
+/**
+ * A row's button to where its item was seen
+ * @param page - Page
+ * @param name - The item's name
+ * @returns Locator
+ */
+function placeButton(page: Page, name: string): Locator {
+    return card(page, name).getByRole('button', { name: new RegExp(`^Where ${name} was seen`, 'u') });
+}
+
+Given('players\' game mods saw a {string} placed at 3 places, 2 in the Overworld and 1 in the End', async ({ page }, name: string) => {
+    await setupColoredTileMocks(page);
+    await mockConfigRoute(page, { historyUrl: HISTORY_URL });
+    const places = [{ x: 100, y: 64, z: 100, world: 'overworld' }, { x: -2000, y: 64, z: 1500, world: 'overworld' }, { x: 0, y: 66, z: 0, world: 'the_end' }];
+    const type = name.toUpperCase().replaceAll(' ', '_');
+    await page.route(HISTORY_COLLECTABLES_ROUTE_PATTERN, route => route.fulfill({
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        json: { v: 1, items: [{ type, name: '', first: 1, last: 2, places }] },
+    }));
+});
+
+When('I press where {string} was seen', async ({ page }, name: string) => {
+    await placeButton(page, name).click();
+});
+
+When('I press Enter on where {string} was seen', async ({ page }, name: string) => {
+    await placeButton(page, name).focus();
+    await page.keyboard.press('Enter');
+});
+
+When('I tap where {string} was seen', async ({ page }, name: string) => {
+    await placeButton(page, name).tap();
+});
+
+Then('the focus is on where {string} was seen', async ({ page }, name: string) => {
+    await expect(placeButton(page, name)).toBeFocused();
+});
+
+Then('{string} has no place to show on the map', async ({ page }, name: string) => {
+    await expect(card(page, name)).toBeVisible();
+    await expect(card(page, name).locator('.collectable-place-button')).toHaveCount(0);
+});
+
+Then('the place button of {string} counts {int} places', async ({ page }, name: string, count: number) => {
+    await expect(placeButton(page, name)).toHaveText(String(count));
+    await expect(placeButton(page, name)).toHaveAccessibleName(`Where ${name} was seen: ${String(count)} places`);
+});
+
+Then('the map has no legend of deals: places have none', async ({ page }) => {
+    await expect(page.locator('#map-dialog .map-legend')).toBeHidden();
+});
+
+Then('the map is titled {string} and says {string}', async ({ page }, title: string, text: string) => {
+    await expect(page.locator('#map-title')).toHaveText(title);
+    await expect(page.locator('#map-coords')).toHaveText(text);
 });
 
 Then('the map shows {string} at {string}', async ({ page }, name: string, coordinates: string) => {

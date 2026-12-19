@@ -105,6 +105,7 @@ describe('describeRecentSearch', () => {
         ['only a Paying term', search('', 'diamond'), '← diamond', 'paying diamond'],
         ['an owner', search('', '', VALERIA), 'by ValeriaShares', 'by ValeriaShares'],
         ['a shop', search('', '', { shop: { owner: 'Val', shop: 'Val Mart' } }), 'at Val Mart', 'at Val Mart'],
+        ['a map art picture', search('', '', { picture: { key: 'ab12', name: 'Golden Raccoon' } }), 'picture Golden Raccoon', 'picture Golden Raccoon'],
         ['the admin shops', search('', '', { shop: { owner: 'Server Admins' } }), 'Admin shops', 'Admin shops'],
         [
             'categories and biomes',

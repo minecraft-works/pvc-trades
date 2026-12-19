@@ -52,7 +52,7 @@
     {
       "name": "initial chunk",
       "path": "dist/assets/index-????????.js",
-      "limit": "39.8 kB"
+      "limit": "40.3 kB"
     },
     {
       "name": "service worker",
@@ -62,7 +62,7 @@
     {
       "name": "lazy: maps and live navigation (maps-lazy)",
       "path": "dist/assets/maps-lazy-????????.js",
-      "limit": "20.6 kB"
+      "limit": "21 kB"
     },
     {
       "name": "lazy: Leaflet (leaflet-src)",
@@ -142,7 +142,7 @@
     {
       "name": "lazy: help dialog (help-dialog)",
       "path": "dist/assets/help-dialog-????????.js",
-      "limit": "6.9 kB"
+      "limit": "7.2 kB"
     },
     {
       "name": "lazy: cart dialog parts (cart-lazy)",

@@ -17,6 +17,7 @@ import { getTileCoords } from '../tile-coords.js';
 import type { Trade } from '../types.js';
 import { leaflet } from './leaflet.js';
 import { calculateFitZoom, toLeafletCoordsRelative } from './map-math.js';
+import type { MapLook } from './map-view-entry.js';
 import type { ResultShop } from './result-shops.js';
 import { Z_BELOW_SHOP_DOTS } from './shop-map-markers.js';
 import { TILE_CONFIG } from './tile-loader.js';
@@ -41,6 +42,10 @@ export interface ResultsMapView {
     readonly nearby: { readonly origin: DistanceOrigin; readonly radius: number } | undefined;
     /** The shop the map opens on (a clicked row's), when the results have it */
     readonly focused?: ResultShop | undefined;
+    /** The dots are places that are no shops (where an item was seen): counted as places */
+    readonly places?: true;
+    /** No deals are judged (a shop alone, places): the dots' legend has nothing to say */
+    readonly unjudged?: true;
 }
 
 /** The Nearby circle in one world's coordinates */
@@ -193,14 +198,6 @@ function focusZoom(map: L.Map): number {
     return calculateFitZoom(Math.min(size.x, size.y), TILE_CONFIG.tileSize * FOCUS_VISIBLE_TILES);
 }
 
-/** Where a map looked, in blocks, so it can look there again (another session, another centre tile) */
-export interface MapLook {
-    readonly worldId: string;
-    readonly x: number;
-    readonly z: number;
-    readonly zoom: number;
-}
-
 /**
  * Where a map looks now
  * @param map - The map
@@ -240,7 +237,8 @@ export function restoreMapLook(map: L.Map, view: ResultsMapView, look: MapLook, 
  */
 export function describeResults(view: ResultsMapView, worldId: string): string {
     const count = view.shops.filter(shop => getWorldId(shop.world) === worldId).length;
-    return `${getWorldDisplayName(worldId)}: ${String(count)} shop${count === 1 ? '' : 's'}`;
+    const noun = view.places === true ? 'place' : 'shop';
+    return `${getWorldDisplayName(worldId)}: ${String(count)} ${noun}${count === 1 ? '' : 's'}`;
 }
 
 /**
@@ -270,7 +268,29 @@ function noDeviation(): DeviationResult | undefined {
  * @returns A view with only that shop
  */
 export function viewOfShop(shop: ResultShop): ResultsMapView {
-    return { shops: [shop], search: '', total: 1, nearby: undefined, getDeviation: noDeviation };
+    return { shops: [shop], search: '', total: 1, nearby: undefined, getDeviation: noDeviation, unjudged: true };
+}
+
+/**
+ * A map of places that are no shops (everywhere an item was seen), without results around them
+ * @param places - The places, as dots
+ * @returns A view with only those places, counted as places
+ */
+export function viewOfPlaces(places: readonly ResultShop[]): ResultsMapView {
+    return { shops: places, search: '', total: places.length, nearby: undefined, getDeviation: noDeviation, places: true, unjudged: true };
+}
+
+/**
+ * The title of a map of several places: what was seen there, when they all
+ * show the same, and how many places
+ * @param titles - Each place's title
+ * @returns E.g. "Dragon Egg: 3 places", or "3 places"
+ */
+export function describePlacesTitle(titles: readonly (string | undefined)[]): string {
+    const count = `${String(titles.length)} place${titles.length === 1 ? '' : 's'}`;
+    const [first] = titles;
+    if (first !== undefined && titles.every(title => title === first)) { return `${first}: ${count}`; }
+    return count;
 }
 
 /**

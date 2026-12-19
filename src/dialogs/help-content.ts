@@ -158,6 +158,7 @@ const PILLS: HelpGroup = {
     title: 'Pills',
     items: [
         { sample: pill('what', 'not', 'Map Art'), caption: 'Category left out', more: 'Buying menu › Exclude categories' },
+        { sample: pill('what', 'picture', 'Sunset'), caption: 'One picture\u2019s trades', more: 'The tag on a map art photo: every trade that sells that picture, whatever its item is called' },
         { sample: pill('who', 'within', `${formatRadius(NEARBY.DEFAULT_RADIUS)} of me`), caption: 'Near you', more: NEARBY_MORE },
         { sample: pill('who', 'by', 'Steve'), caption: 'One owner\'s shops', more: 'Buying menu › Browse by: a shop, an owner or the admin shops' },
         { sample: pill('how', undefined, DEALS_FILTER?.label ?? 'Deals'), caption: 'A filter', more: `Filters: ${FILTER_SHORTCUTS}` },
@@ -185,15 +186,15 @@ const VIEWS: HelpGroup = {
     items: [
         {
             sample: html`Map <span class="view-tab-count">12</span>`, name: 'Map, 12', caption: 'Shops of your search',
-            more: `The search\u2019s shops on the map, the first ${String(RESULTS_MAP.MAX_SHOPS)}, coloured by their best Deal %: green below market, orange above. Close shops share a dot with their count: click or tap it to zoom in. With Nearby on, its circle shows too. A trade row opens it on that row\u2019s shop; \u2715, Esc or Back go back. A number on a tab is what your search has there.`,
+            more: `The search\u2019s shops on the map, the first ${String(RESULTS_MAP.MAX_SHOPS)}, coloured by their best Deal %: green below market, orange above. Close shops: the best deal shows with +N; click or tap it to zoom in. With Nearby on, its circle shows too. A trade row opens it on that row\u2019s shop; another tab, Esc or Back go back. A number on a tab is what your search has there.`,
         },
         {
             sample: muted('Art'), caption: 'Map art from the game',
-            more: 'The map art pictures players with the PVC Trades game mod saw in the game, newest first, as photos. Maps side by side on a wall show as one larger picture. The tag on a photo lists its trades. Click a photo to see it large, with where it hangs and every shop that sells it (\u2190 \u2192 for the next); a pin shows the place or shop on the map. Sort orders them by when they were found, name, when last seen, size or colour; S M L makes the photos smaller or larger. In a browser paired with Sync to a trusted account, Arrange lets you pick maps and drag them into one larger picture, fix one, or remove it.',
+            more: 'The map art pictures players with the PVC Trades game mod saw in the game, newest first, as photos. Maps side by side on a wall show as one larger picture. The tag on a photo lists the trades that sell that picture. Click a photo to see it large, with where it hangs and every shop that sells it (\u2190 \u2192 for the next); a pin shows the place or shop on the map, \u201CShow all on the map\u201D every place at once. Sort orders them by when they were found, name, when last seen, size or colour; S M L makes the photos smaller or larger. In a browser paired with Sync to a trusted account, Arrange lets you pick maps and drag them into one larger picture, fix one, or remove it.',
         },
         {
             sample: muted('Collectables'), caption: 'The server\u2019s own items',
-            more: 'The server\u2019s own items the shops trade or the game mod saw: coins, certificates, vouchers, named gear, mob eggs, claim blocks\u2026, items with lore, a glint or levels no player can give. One row each, grouped by the Buying menu\u2019s categories: the item as the game draws it, its name and lore; \u201CN trades \u2192\u201D lists its trades, a pin shows where it hangs. Buying finds them by name and lore too.',
+            more: 'The server\u2019s own items the shops trade or the game mod saw: coins, certificates, vouchers, named gear, mob eggs, claim blocks\u2026, items with lore, a glint or levels no player can give. One row each, grouped by the Buying menu\u2019s categories: the item as the game draws it, its name and lore; \u201CN trades \u2192\u201D lists its trades, a pin (with a count for several) shows on one map everywhere it was seen: item frames, displays, a placed dragon egg. Buying finds them by name and lore too.',
         },
         {
             sample: muted('In shops \u00B7 Also unsold'), caption: 'Also what nobody sells',
@@ -201,7 +202,7 @@ const VIEWS: HelpGroup = {
         },
         {
             sample: muted('Route'), caption: 'Your route, while navigating',
-            more: 'Start in the cart\u2019s Route tab: your route and you, live on the map. \u2715, Esc or another tab look elsewhere and keep navigating (stops still tick off when you arrive); the tab brings the map back. End route stops.',
+            more: 'Start in the cart\u2019s Route tab: your route and you, live on the map. Another tab, Esc or Back look elsewhere and keep navigating (stops still tick off when you arrive); the tab brings the map back. End route stops.',
         },
     ],
 };

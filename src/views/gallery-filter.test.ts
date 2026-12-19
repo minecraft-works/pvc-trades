@@ -96,6 +96,7 @@ describe('unsoldBlocker', () => {
         expect(unsoldBlocker({ buy: 'coin', pay: ' ', scope })).toBeUndefined();
         expect(unsoldBlocker({ buy: '', pay: 'emerald', scope })).toBe('Only shops can answer a Paying search');
         expect(unsoldBlocker({ buy: '', pay: '', scope: { ...scope, shop: { owner: 'Ann' } } })).toBe('Only shops can answer a shop or owner');
+        expect(unsoldBlocker({ buy: '', pay: '', scope: { ...scope, picture: { key: 'ab12', name: 'Sunset' } } })).toBe('Only shops can answer one picture\u2019s trades');
         expect(unsoldBlocker({ buy: '', pay: '', scope: { ...scope, filters: { ...scope.filters, dealsOnly: true } } })).toBe('Only shops can answer a filter on the trades');
     });
 });

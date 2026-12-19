@@ -18,7 +18,7 @@ const plainItem = (type: string): Item => ({ type, name: '', amount: 1 });
 const plainTrade = (result: string): Trade => ({ resultItem: plainItem(result), item1: plainItem('EMERALD') }) as Trade;
 
 describe('scope URL state', () => {
-    test('round-trips lenses, biomes, shop, Nearby, filters and the price change, keeping other parameters', () => {
+    test('round-trips lenses, biomes, shop, picture, Nearby, filters and the price change, keeping other parameters', () => {
         const scope: SearchScope = {
             buyLens: 'redstone',
             payLens: 'ores',
@@ -26,6 +26,7 @@ describe('scope URL state', () => {
             payBiome: 'the_end',
             excludedLenses: ['mapart', 'food'],
             shop: { owner: 'ValeriaShares' },
+            picture: { key: 'ab12', name: 'Golden Raccoon' },
             nearby: { radius: 1000, origin: 'me' },
             filters: { ...NO_FILTERS, bestPerItem: true, newOnly: true },
             priceChange: { direction: 'down', window: '24h' },
@@ -41,6 +42,8 @@ describe('scope URL state', () => {
         expect(url.searchParams.get('change')).toBe('drop-24h');
         expect(url.searchParams.get('notlens')).toBe('mapart,food');
         expect(url.searchParams.get('near')).toBe('me-1000');
+        expect(url.searchParams.get('art')).toBe('ab12');
+        expect(url.searchParams.get('artname')).toBe('Golden Raccoon');
         expect(readScope(url.search)).toEqual(scope);
         expect(readScope('?change=rise-7d').priceChange).toEqual({ direction: 'up', window: '7d' });
     });
@@ -54,33 +57,37 @@ describe('scope URL state', () => {
         expect(readScope('?lens=nether&biome=moon&filters=deals,sparkly&change=drop-2d&near=home-500')).toEqual({ ...EMPTY_SCOPE, filters: { ...NO_FILTERS, dealsOnly: true } });
         expect(readScope('?change=fall-24h').priceChange).toBeUndefined();
         expect(readScope('?notlens=nether,MapArt,mapart').excludedLenses).toEqual(['mapart']);
+        // A picture without a name in the address is named for what it is
+        expect(readScope('?art=ab12').picture).toEqual({ key: 'ab12', name: 'Map art' });
+        expect(readScope('?art=+&artname=Gone').picture).toBeUndefined();
     });
 });
 
 describe('removeLastPill', () => {
     const full: SearchScope = {
-        buyLens: 'redstone', payLens: 'ores', buyBiome: 'jungle', payBiome: 'ocean', excludedLenses: ['mapart', 'food'], shop: { owner: 'Val' }, nearby: { radius: 250, origin: 'spawn' },
+        buyLens: 'redstone', payLens: 'ores', buyBiome: 'jungle', payBiome: 'ocean', excludedLenses: ['mapart', 'food'], shop: { owner: 'Val' }, picture: { key: 'ab12', name: 'Sunset' }, nearby: { radius: 250, origin: 'spawn' },
         filters: { ...NO_FILTERS, dealsOnly: true, newOnly: true }, priceChange: { direction: 'down', window: '24h' },
     };
 
-    test('Backspace in Buying removes the price change, filters from the end, Nearby, the shop, the excluded categories, then the Buying biome and lens', () => {
+    test('Backspace in Buying removes the price change, filters from the end, Nearby, the shop, the picture, the excluded categories, then the Buying biome and lens', () => {
         const steps: SearchScope[] = [];
         let scope: SearchScope | undefined = full;
         while (scope) {
             steps.push(scope);
             scope = removeLastPill(scope, 'buy');
         }
-        const describeStep = (step: SearchScope) => [step.priceChange?.window, step.filters.newOnly, step.filters.dealsOnly, step.nearby?.radius, step.shop?.owner, step.excludedLenses.join(','), step.buyBiome, step.buyLens];
+        const describeStep = (step: SearchScope) => [step.priceChange?.window, step.filters.newOnly, step.filters.dealsOnly, step.nearby?.radius, step.shop?.owner, step.picture?.name, step.excludedLenses.join(','), step.buyBiome, step.buyLens];
         expect(steps.slice(1).map(step => describeStep(step))).toEqual([
-            [undefined, true, true, 250, 'Val', 'mapart,food', 'jungle', 'redstone'],
-            [undefined, false, true, 250, 'Val', 'mapart,food', 'jungle', 'redstone'],
-            [undefined, false, false, 250, 'Val', 'mapart,food', 'jungle', 'redstone'],
-            [undefined, false, false, undefined, 'Val', 'mapart,food', 'jungle', 'redstone'],
-            [undefined, false, false, undefined, undefined, 'mapart,food', 'jungle', 'redstone'],
-            [undefined, false, false, undefined, undefined, 'mapart', 'jungle', 'redstone'],
-            [undefined, false, false, undefined, undefined, '', 'jungle', 'redstone'],
-            [undefined, false, false, undefined, undefined, '', undefined, 'redstone'],
-            [undefined, false, false, undefined, undefined, '', undefined, undefined],
+            [undefined, true, true, 250, 'Val', 'Sunset', 'mapart,food', 'jungle', 'redstone'],
+            [undefined, false, true, 250, 'Val', 'Sunset', 'mapart,food', 'jungle', 'redstone'],
+            [undefined, false, false, 250, 'Val', 'Sunset', 'mapart,food', 'jungle', 'redstone'],
+            [undefined, false, false, undefined, 'Val', 'Sunset', 'mapart,food', 'jungle', 'redstone'],
+            [undefined, false, false, undefined, undefined, 'Sunset', 'mapart,food', 'jungle', 'redstone'],
+            [undefined, false, false, undefined, undefined, undefined, 'mapart,food', 'jungle', 'redstone'],
+            [undefined, false, false, undefined, undefined, undefined, 'mapart', 'jungle', 'redstone'],
+            [undefined, false, false, undefined, undefined, undefined, '', 'jungle', 'redstone'],
+            [undefined, false, false, undefined, undefined, undefined, '', undefined, 'redstone'],
+            [undefined, false, false, undefined, undefined, undefined, '', undefined, undefined],
         ]);
         expect(steps.at(-1)?.payLens).toBe('ores');
     });

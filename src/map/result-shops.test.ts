@@ -7,7 +7,7 @@ import type { DeviationResult } from '../search/deviation.js';
 import type { FilterResult } from '../search/trade-filter.js';
 import { createTrade } from '../test-fixtures.js';
 import type { Trade } from '../types.js';
-import { aggregateResultShops, countShopsPerWorld, groupTone, pickStartWorld, type ResultShop } from './result-shops.js';
+import { aggregateResultShops, countShopsPerWorld, pickStartWorld } from './result-shops.js';
 
 const at = (name: string, x: number, world = 'world', extra: Partial<Trade> = {}): Trade => ({ ...createTrade(1, 1, name, 1), x, y: 64, z: 0, world, ...extra });
 const resultOf = (trade: Trade): FilterResult => ({ trade, matchResult: true, matchCost: false, displayName: trade.resultName, displayAmount: 1 });
@@ -54,23 +54,6 @@ describe('aggregateResultShops', () => {
         expect(past.focused?.results.map(result => result.trade.resultName)).toEqual(['Unjudged']);
         expect(aggregateResultShops(results, getDeviation, 10, { x: 0, y: 65, z: 0, world: 'world' }).focused).toBeUndefined();
         expect(aggregateResultShops(results, getDeviation, 10).focused).toBeUndefined();
-    });
-});
-
-const shopWith = (percent: number | undefined): ResultShop => {
-    const best = percent === undefined ? undefined : deviation(percent);
-    return { best, x: 0, y: 64, z: 0, world: 'world', shopName: undefined, shopOwner: undefined, results: [], tone: 'none' };
-};
-
-describe('groupTone', () => {
-    test('a grouped dot takes the best deal among its shops', () => {
-        expect(groupTone([shopWith(40), shopWith(undefined), shopWith(-5)])).toBe('good');
-        expect(groupTone([shopWith(undefined), shopWith(40), shopWith(10)])).toBe('bad');
-    });
-
-    test('is not judged without a deal, or when the best is the market price', () => {
-        expect(groupTone([shopWith(undefined), shopWith(undefined)])).toBe('none');
-        expect(groupTone([shopWith(0), shopWith(40)])).toBe('none');
     });
 });
 

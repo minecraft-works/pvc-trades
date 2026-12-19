@@ -40,7 +40,7 @@ Feature: Live Navigation
   Scenario: Navigation shows in the Route view; leaving it keeps navigating, and End route ends it
     Given I am navigating as "TestPlayer" at (0, 0)
     Then the Route view shows the navigation map in the page, under the search
-    When I close the Route view with its ✕
+    When I choose the "Trades" tab
     Then the trades show in the table
     And the Route tab is there
     # Navigating on: arriving at a shop still ticks it off

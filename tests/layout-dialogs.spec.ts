@@ -3,6 +3,8 @@
  * Tests computed CSS and DOM rather than screenshots, to avoid false positives.
  */
 
+import type { Page } from '@playwright/test';
+
 import { expect, test } from './helpers/global-setup';
 import { MOBILE_VIEWPORT, setupMockRoutes, showAllTrades, VIEWPORT, waitForAppReady } from './helpers/layout-fixtures';
 
@@ -88,6 +90,18 @@ for (const { button, dialog: selector, heading, width, tabs } of RATES_AND_FLIPS
     });
 }
 
+/**
+ * Open a route stop's shop on the map, as a modal: the first row's trade in the cart, its stop in the Route tab
+ * @param page - Page
+ */
+async function openRouteStopMap(page: Page): Promise<void> {
+    await page.locator('.trade-row').first().locator('.add-to-cart-btn').click();
+    await page.locator('#open-cart').click();
+    await page.locator('#tab-navigate').click();
+    await page.locator('#cart-dialog .timeline-content').first().click();
+    await expect(page.locator('#map-dialog')).toBeVisible();
+}
+
 test.describe('CSS Layout - Map Dialog', () => {
     test.beforeEach(async ({ page }) => {
         await setupMockRoutes(page);
@@ -148,10 +162,15 @@ test.describe('CSS Layout - Map Dialog', () => {
         expect(box!.y + box!.height).toBeGreaterThan(VIEWPORT.height - 40);
     });
 
+    test('the Map view has no close button: its tabs, Escape and Back leave it', async ({ page }) => {
+        await page.locator('.trade-row').first().locator('.distance').click();
+        await expect(page.locator('#map-dialog')).toBeVisible();
+        await expect(page.locator('#close-map')).toBeHidden();
+    });
+
     test('map dialog close button is positioned in top-right', async ({ page }) => {
-        const firstRow = page.locator('.trade-row').first();
-        await firstRow.locator('.distance').click();
-        
+        await openRouteStopMap(page);
+
         const closeButton = page.locator('#close-map');
         await expect(closeButton).toBeVisible();
         
@@ -179,14 +198,10 @@ test.describe('CSS Layout - Map Dialog', () => {
     });
 
     test('map dialog closes via close button', async ({ page }) => {
-        const firstRow = page.locator('.trade-row').first();
-        await firstRow.locator('.distance').click();
-        
-        const dialog = page.locator('#map-dialog');
-        await expect(dialog).toBeVisible();
+        await openRouteStopMap(page);
         
         await page.locator('#close-map').click();
-        await expect(dialog).not.toBeVisible();
+        await expect(page.locator('#map-dialog')).not.toBeVisible();
     });
 });
 

@@ -30,7 +30,7 @@ function pillTemplate(pill: PillSpec, onRemove: () => void): TemplateResult {
         <button type="button" class="scope-pill-body" title=${pill.title ?? 'Change'} aria-label=${`${pill.description}. Change`} @click=${pill.edit}>
             ${pill.prefix ? html`<span class="scope-pill-prefix">${pill.prefix}</span> ` : nothing}<span class="scope-pill-label">${pill.label}</span>
         </button>
-        <button type="button" class="scope-pill-clear" title="Remove" aria-label=${`Remove ${pill.description}`} @click=${onRemove}>?</button>
+        <button type="button" class="scope-pill-clear" title="Remove" aria-label=${`Remove ${pill.description}`} @click=${onRemove}>✕</button>
     </span>`;
 }
 

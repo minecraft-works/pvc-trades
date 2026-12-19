@@ -144,17 +144,18 @@
 }
 
 /* Other shops: two-tone so they show on any terrain (dark centre on snow,
-   white ring on dark ground). The 22 px marker is the click area. They don't
-   shrink below full size when zoomed out. */
+   white ring on dark ground). The 22 px marker is the click area, the dot
+   12 px inside it, the same at every zoom: nothing moves or grows while the
+   map zooms (shop-map-groups.ts). */
 .shop-dot-marker .shop-dot {
     position: absolute;
-    inset: 3px;
+    inset: 5px;
     background: #262626;
     border: 2px solid #fff;
     border-radius: 50%;
-    transform: scale(max(1, var(--marker-scale, 1)));
     transition:
-        transform 0.25s cubic-bezier(0, 0, 0.25, 1),
+        transform 0.15s cubic-bezier(0, 0, 0.25, 1),
+        opacity 0.25s ease,
         background-color 0.1s,
         border-color 0.1s;
 }
@@ -162,7 +163,19 @@
 .shop-dot-marker:hover .shop-dot {
     background: #fff;
     border-color: #262626;
-    transform: scale(calc(max(1, var(--marker-scale, 1)) * 1.4));
+    transform: scale(1.4);
+}
+
+/* A dot hidden behind a better deal where they would overlap: it fades out,
+   and fades in when the map zooms in far enough to set it apart. The fade is
+   on the dot inside the marker: a transition on the marker itself would take
+   the place of Leaflet's, and the dots wouldn't move with the zooming map */
+.shop-dot-marker--hidden {
+    pointer-events: none;
+}
+
+.shop-dot-marker--hidden > * {
+    opacity: 0;
 }
 
 /* Results map (ADR-043): a shop's dot takes the colour of its best deal, kept
@@ -183,15 +196,15 @@
     box-shadow: 0 0 0 2px #262626;
 }
 
-/* Shops whose dots would overlap at this zoom: one dot with their count */
-.shop-dot-count {
+/* How many shops hide behind a dot: "+3" at its top right; a click zooms in on them */
+.shop-dot-more {
     position: absolute;
-    bottom: 55%;
-    left: 55%;
-    min-width: 15px;
-    height: 15px;
+    bottom: 62%;
+    left: 78%;
+    min-width: 14px;
+    height: 13px;
     padding: 0 3px;
-    font: 700 0.6rem/13px var(--font-mono);
+    font: 700 0.55rem/11px var(--font-mono);
     text-align: center;
     color: #262626;
     background: #fff;
@@ -200,7 +213,11 @@
     pointer-events: none;
 }
 
-/* The shops of a group that zooming can't separate, to pick one */
+.shop-dot-more:empty {
+    display: none;
+}
+
+/* The shops behind a dot that zooming can't set apart, to pick one */
 .map-shop-group-popup .leaflet-popup-content-wrapper,
 .map-shop-group-popup .leaflet-popup-tip {
     color: var(--color-text);
@@ -238,6 +255,12 @@
 .map-shop-group-pick:hover,
 .map-shop-group-pick:focus-visible {
     background: var(--color-bg-hover);
+}
+
+@media (pointer: coarse) {
+    .map-shop-group-pick {
+        min-height: 44px;
+    }
 }
 
 /* On the results map the shops are the point: players shrink to faint dots
@@ -379,7 +402,7 @@
 
 /* The Map view (ADR-058): the same map, opened in the page in place of the trades instead of as
    a modal: as wide as the trade table, down to the window's foot. It sits below the sticky search
-   (z-index 0 keeps Leaflet's panes under it); its ✕ goes back to the view before */
+   (z-index 0 keeps Leaflet's panes under it) */
 #map-dialog[open]:not(:modal) {
     position: relative;
     inset: auto;
@@ -387,4 +410,9 @@
     width: min(100%, 1200px);
     height: max(320px, calc(100dvh - var(--view-top, 200px) - var(--spacing-lg)));
     margin: 0 auto;
+}
+
+/* A view has no ✕: its tabs, Escape and Back leave it, as the other views. Only a modal map closes */
+#map-dialog:not(:modal) #close-map {
+    display: none;
 }

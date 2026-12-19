@@ -1,5 +1,5 @@
 /**
- * The Map view on a phone: the shop card and close button at the top of the
+ * The Map view on a phone: the shop card at the top of the
  * map, the label, legend and world toggle stacked at its foot. No part may
  * cover another or leave the map, and the card's trades stay inside the card,
  * also with the larger text a phone's font setting gives.
@@ -13,7 +13,7 @@ import { MOBILE_VIEWPORT, setupMockRoutes, showAllTrades, waitForAppReady, waitF
 interface Box { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number }
 
 /** The parts on the map */
-const PARTS = ['#map-shop-info', '#close-map', '#map-coords', '.map-legend', '#map-world-toggle'] as const;
+const PARTS = ['#map-shop-info', '#map-coords', '.map-legend', '#map-world-toggle'] as const;
 
 /**
  * An element's box on the page
@@ -77,7 +77,7 @@ for (const { label, rootFontSize } of [{ label: '', rootFontSize: undefined }, {
             await expect(page.locator('#map-coords')).toHaveText('Overworld: -7374, 69, -1772');
         });
 
-        test('keeps the card, close button, label, legend and world toggle apart, on the map and on the screen', async ({ page }) => {
+        test('keeps the card, label, legend and world toggle apart, on the map and on the screen', async ({ page }) => {
             const { map, parts } = await measure(page);
             const screen = { left: 0, top: 0, right: MOBILE_VIEWPORT.width, bottom: MOBILE_VIEWPORT.height };
             expect(isWithin(map, screen), 'the map leaves the screen').toBe(true);

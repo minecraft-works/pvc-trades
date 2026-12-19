@@ -112,9 +112,18 @@ without each view knowing them.
   **An item's trades**: both galleries go to the Trades view for them, the
   same way. A collectable's row has a quiet "N trades →"; a photo for sale
   has a faint tag, and the viewer's For sale heading
-  the same "N trades →" (a picture's search is the name its shops sell it
-  under most, in its shop when all its trades are there, `salesSearch`: a
-  plain "Purple bundle" would otherwise find every purple bundle). The Trades view is where a trade is
+  the same "N trades →". A picture's search is **the picture itself**: the
+  scope's picture filter (`SearchScope.picture`, `?art=<hash>&artname=<name>`,
+  a pill "picture Golden Raccoon"), which keeps the trades that give a map or
+  bundle showing it, in every shop, whatever the item is called
+  (`createSellsCheck` in `map-art/map-art-sales.ts`, through `mapArtMarks.sells`
+  once the history updates load the map art index; until then it keeps none,
+  and the search runs again when the index is in). The tag counts them over
+  every shop but the hidden ones. At first it searched a name, the one most
+  of its shops sold it under, and narrowed that to the shop when the name was
+  shared (a plain "Purple bundle" finds every purple bundle): a guess, and a
+  shop pill the player hadn't asked for. Galleries treat the picture filter
+  like the shop filter: only shops can answer it, so Also unsold is off. The Trades view is where a trade is
   judged: the Deal %, its shop on the map, the watchlist, the cart. Art's
   photo used to have a cart button that added the first trade in stock: one
   tap, but the player didn't see which shop or price it chose. The
@@ -164,12 +173,41 @@ click (or a row's click, to the Map view) is a history entry, typing isn't
 (the search's own entries settle as before): Back goes to the view before.
 The entry remembers that view and the row's shop (`readViewEntry`), so
 Forward or a reload opens the Map view on the shop again, and the Map
-view's **✕ and Escape** go Back to it (`Views.back`); without such an entry
+view's **Escape** goes Back to it (`Views.back`); without such an entry
 (the page opened at `#map`, or a search's entry since) they choose the
 trades. Escape is the view's only while no field, menu or modal has it. A fragment that names no view (a cart link, a pairing
 code) is left to its owner, which takes it out first.
 
-A view **comes back as it was left**: each keeps its scroll position
+**Back undoes exactly the last step** (`features/back.feature` walks the
+routes). Each step is one history entry: a view chosen, a row's map, a
+shop picked or a "+N" flight on the map, a map opened from a dialog, and a
+jump to the Trades view with a search: a shop's or a player's "All N
+trades" from the map does what a collectable's "N trades →" does, the view
+and the search one entry (`QuickSearch.showShopTrades`, `inTradesView`).
+First it made two (the filtered search while the map still showed, then the
+Trades view), so Back left the shop filter on, over the map. A search made
+by a click (a row menu's Buy, a shop's trades) is a step of its own even
+right after typing (`urlSync.startStep`): it used to replace the typed
+search's entry when it came within a moment of the typing. On Back the
+search is restored first (url-sync's listener) and the view shows after
+(`views-setup` follows a tick later), so the Map view finds its map, shop
+and zoom for the search it was left with, instead of drawing the next
+entry's results first and the restored search's after, without its shop.
+
+**The page owns its scroll places** (`app/scroll-memory.ts`,
+`history.scrollRestoration = 'manual'`): every history entry gets an id in
+its state (stamped where entries are pushed and replaced, so no caller
+needs to know; a pushed copy of a state gets a new one), the place is kept
+under the id while scrolling, and on Back or Forward the views put it back
+once the entry's view shows, again each frame while what loads makes the
+page tall enough, until the player scrolls or 1.5 s have passed. The
+browser's own restoring ran before the views swapped what shows: it clamped
+an entry's place to the other view's height, and the place then recorded
+for the view was wrong too, more at every Back and Forward (Art lost its
+place after a few back-and-forths). Scenarios go back and forth again and
+again from the trades, Art and Collectables and check the place each time.
+
+A view **comes back as it was left** when its tab is chosen: each keeps its scroll position
 (`ViewsState.scrolls`, the trades' as before), Back or Forward gives the focus
 back to what had it (the clicked "N trades →", without scrolling), and a
 gallery keeps its rows, pictures and filter while hidden. Showing again it
@@ -183,20 +221,53 @@ The Map view keeps **where its map looked** (its centre in blocks, its
 zoom and world: `MapLook`, `readLook` when its map closes) and looks there
 again when shown with the same search (another search fits the map to its
 shops); a row's shop out of sight comes into the middle, zoomed in at least
-as far as on its own. **A shop picked on it** (a dot clicked) is a history
-entry (`Views.pick`, the entry's `steps` counting the view's entries, so the
-✕ goes back past all of them, `history.go`); Back and Forward select the
-entry's shop or none without moving the map (`ViewHandler.select`).
-Zooming and moving are no entries. A grouped dot zooms in at most to 16
-pixels a block (closer shops are listed): it used to zoom to the map's
-deepest, 64 pixels a block, a few blocks across.
+as far as on its own. **A shop picked on it** (a dot clicked) and **a group
+opened** (a grouped dot clicked) are history entries (`Views.step`, the
+entry's `steps` counting the view's entries, so Escape goes back past all of
+them, `history.go`). Zooming and moving are no entries, but each entry
+keeps where its map looks (`Views.note` on every move, `look`), with the
+shop selected (`shop`) and the group spread (`spread`): Back and Forward fly
+the map there and select and spread as the entry says
+(`ViewHandler.restore`, `map/map-view-entry.ts`).
+
+**Every shop's dot sits on its spot, at one size, and never moves**, so
+zooming is smooth. Where dots would overlap at the current zoom, only the
+best deal among them shows (the lowest Deal %, the selected shop always),
+with a small **"+N"** for the shops behind it; those fade out, and fade in once
+the map is zoomed in far enough to set them apart (`map/shop-map-groups.ts`;
+collision hiding, as Mapbox and Google Maps place their symbols). Clicking a
+dot with a "+N" **flies in** (animated, 0.6 s) at most two zoom levels, at most
+to 16 pixels a block; shops zooming can't set apart (one spot) are listed to
+pick from. The dots are 12 px, smaller than before (16 px, growing with the
+zoom). The fade is on the dot inside each marker: a transition on the marker
+itself replaces Leaflet's own transform transition, and the dots then jumped
+to their places while the map was still zooming (a step of the results map
+scenario checks no rule of ours does). Where the map looks is kept in its
+history entry once it has been still for 300 ms (and right before a step),
+not at every step of a wheel zoom or drag.
+
+Two layouts came first. A click fanned a group out on a circle (as the
+Leaflet and Google Maps "spiderfiers" do, which only work for a handful of
+markers): around spawn dozens of dots in overlapping fans, gone again at the
+next zoom step. Then, close in, overlapping dots were pushed apart with lines
+back to their spots (collision relaxation with crossing removal): tidy, but
+the dots packed into a honeycomb over the town and jumped after every zoom,
+as the layout was made again for the new zoom.Before that, a group
+zoomed in at once, until its shops separated, as deep as the map goes (64
+pixels a block, a few blocks across), with a list for those on one spot: the
+player lost their bearings, and Back didn't zoom out.
 
 **A map opened as a modal** (a route stop from the cart, a flip's or a
 plan's shop, where a picture or a collectable hangs) is a history entry too
-(`app/modal-map-history.ts`, `mapEntryState`): Back, its ✕, Escape and its
+(`app/modal-map-history.ts`, `mapEntryState`, holding its places): Back, its ✕, Escape and its
 backdrop close it (going Back), and what was under it is there again, the
 cart opened again; Forward opens it again. Any other modal has no entry:
 with one open, Back and Forward go through the page beneath it.
+Everywhere an item was seen shows on one such map: a collectable's pin
+(with the count when there are several) and the Art viewer's "Show all N on
+the map" open all its places at once, fitted to them on the world with the
+most (`openPlaces`, counted as places, not shops); a picture's row still
+opens its one place.
 A view whose code isn't
 in yet shows once its tab is enabled; one whose code fails to load is told
 (`toastLoadFailure`) and the trades show again in the same history entry
@@ -226,9 +297,10 @@ exists only while navigating (`isTransientView`): Start in the cart's Route
 tab turns the tab on and shows it (`app/route-view-setup.ts`, enabled from
 the maps chunk), End route (or the cart's Stop) turns it off
 (`Views.disable`). The map is a rectangle as wide as the trade table and
-down to the window's foot, like the Map view; End route sits left of its ✕.
+down to the window's foot, like the Map view, with End route at its top right and no ✕:
+a ✕ next to End route read as "stop" but only left the view.
 
-- **Leaving keeps navigating.** The ✕, Escape, Back and another tab only
+- **Leaving keeps navigating.** Escape, Back and another tab only
   leave the view: the position is still followed and stops still tick off
   on arrival (ADR-050), and the Route tab (being there says navigation
   runs) brings the map back, measured again (`invalidateSize`). Closing the

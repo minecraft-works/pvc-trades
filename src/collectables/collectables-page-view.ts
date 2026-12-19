@@ -50,8 +50,8 @@ export interface PageBar {
 export interface CardActions {
     /** Leave the page for the item's trades */
     readonly showTrades: (collectable: Collectable) => void;
-    /** Show an item frame or display it hangs in on the map, titled with its name */
-    readonly showPlace: (place: CollectablePlace, title: string) => void;
+    /** Show where it was seen on the map, each place titled with its name: one alone, several at once */
+    readonly showPlaces: (places: readonly CollectablePlace[], title: string) => void;
 }
 
 /**
@@ -138,20 +138,24 @@ function describeTrades(count: number): string {
     return count === 1 ? '1 trade' : `${String(count)} trades`;
 }
 
-/** Most item frames shown on a row: the newest */
-const PLACES_SHOWN = 3;
-
 /**
- * A quiet button to where the item hangs
+ * A quiet button to where the item was seen (an item frame, a display, a
+ * placed block): every place at once on the map, with their count when
+ * there are several
  * @param collectable - The collectable
- * @param place - An item frame or display it was seen in
  * @param actions - What the button does
- * @returns Template
+ * @returns Template, or nothing when nobody saw where it is
  */
-function placeTemplate(collectable: Collectable, place: CollectablePlace, actions: CardActions): TemplateResult {
-    const where = describePlace(place);
-    return html`<button type="button" class="collectable-place-button" title="Hangs at ${where}: show it on the map" aria-label="Where ${collectable.name} hangs: ${where}"
-        @click=${() => { actions.showPlace(place, collectable.name); }}>${icon('pin')}</button>`;
+function placesTemplate(collectable: Collectable, actions: CardActions): TemplateResult | typeof nothing {
+    const { places } = collectable;
+    const [first] = places;
+    if (!first) { return nothing; }
+    const where = places.length === 1 ? describePlace(first) : `${String(places.length)} places`;
+    const them = places.length === 1 ? 'it' : 'them';
+    const count = places.length === 1 ? nothing : html`<span class="collectable-place-count">${places.length}</span>`;
+    return html`<button type="button" class="collectable-place-button" title="Seen at ${where}: show ${them} on the map"
+        aria-label="Where ${collectable.name} was seen: ${where}"
+        @click=${() => { actions.showPlaces(places, collectable.name); }}>${icon('pin')}${count}</button>`;
 }
 
 /**
@@ -189,7 +193,7 @@ function rowTemplate(collectable: Collectable, actions: CardActions): TemplateRe
             ${enchantmentsTemplate(collectable)}
         </div>
         <div class="collectable-actions">
-            ${collectable.places.slice(0, PLACES_SHOWN).map(place => placeTemplate(collectable, place, actions))}
+            ${placesTemplate(collectable, actions)}
             ${tradesTemplate(collectable, actions)}
         </div>
     </li>`;

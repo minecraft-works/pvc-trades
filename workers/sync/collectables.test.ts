@@ -55,15 +55,16 @@ async function placesOf(name: string): Promise<readonly unknown[] | undefined> {
 const at = (x: number, z = -1204): Record<string, unknown> => ({ ...POOP, seen: { x, z, y: 70, world: 'overworld' } });
 
 describe('POST /collectables', () => {
-    test('a trusted account\'s items publish; a hung one with where it hangs, a pocketed one without', async () => {
+    test('a trusted account\'s items publish; a hung one with where it hangs, a placed rare block with its block, a pocketed one without', async () => {
         expect(await status(await moduleToken(), REPORT)).toBe(204);
 
         const items = await published();
-        expect(items.map(item => [item.name, item.places])).toEqual([
-            ['Nerchius Poop', [{ x: 812, y: 70, z: -1204, world: 'overworld' }]],
-            ['Playtime Certificate', []],
+        expect(items.map(item => [item.type, item.places])).toEqual([
+            ['DRAGON_EGG', [{ x: 0, y: 66, z: 0, world: 'the_end' }]],
+            ['BROWN_DYE', [{ x: 812, y: 70, z: -1204, world: 'overworld' }]],
+            ['PAPER', []],
         ]);
-        expect(items[0]).toMatchObject({ type: 'BROWN_DYE', lore: POOP['lore'], enchant: POOP['enchant'] });
+        expect(items[1]).toMatchObject({ type: 'BROWN_DYE', lore: POOP['lore'], enchant: POOP['enchant'] });
     });
 
     test('another account\'s wait, can\'t change a published item, and publish once it is trusted', async () => {

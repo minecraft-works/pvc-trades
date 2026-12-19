@@ -325,10 +325,11 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   sees, which the website's Collectables page lists. An item is the server's
   when it has lore (a line with more than `§` codes and spaces), an
   enchantment on an item that can't be enchanted, or a level above the
-  game's highest: `SERVER_ITEM_RULES` in
-  [`constants.json`](contracts/constants.json) has the lists (gear, what
-  else takes enchantments, what is left out: shulker boxes, bundles, maps,
-  written books). Send `POST /collectables` with `items`
+  game's highest, or when its type is rare by nature (the dragon egg):
+  `SERVER_ITEM_RULES` in [`constants.json`](contracts/constants.json) has
+  the lists (gear, what else takes enchantments, the rare types, what is
+  left out: shulker boxes, bundles, maps, written books). Send
+  `POST /collectables` with `items`
   `[{ type, name, lore, enchant, seen? }]`, 1–10 items
   ([example](sync-protocol/examples/http-collectables.json)): `type` and
   `enchant` as the feed writes them, `name` the custom name as plain text
@@ -338,7 +339,11 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   nothing tells where anyone keeps their things. An item in an **item frame
   or item display** (also in private land or claims) comes with `seen`
   `{ x, y, z, world }`, the frame's block, and again whenever it is seen more
-  than 8 blocks from every place sent for it before. Never read what other
+  than 8 blocks from every place sent for it before. A **rare block placed
+  in the world** (a type of `RARE_TYPES`) comes the same way: its type, `name`
+  `""`, no lore or enchantments, and `seen` its block. Look for them only in
+  the loaded chunks near the player, at most every few seconds, and skip a
+  chunk section whose block palette doesn't have one. Never read what other
   players wear or hold. Send each item (its type, name, lore and
   enchantments) once a game session, and each place once; collect them and
   send at most once a minute, paced with the map art requests. Keep them for

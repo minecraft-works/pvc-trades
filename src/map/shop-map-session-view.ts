@@ -13,7 +13,7 @@ import { SELECTORS } from '../constants/selectors.js';
 import { shouldDisableAnimations } from '../rendering/animations.js';
 import { leaflet, removeMap } from './leaflet.js';
 import type { PlayerFeed } from './player-feed.js';
-import { groupTone, type ResultShop } from './result-shops.js';
+import type { ResultShop } from './result-shops.js';
 import { createShopMapMarkers, type ShopMapMarkers, Z_BELOW_SHOP_DOTS, Z_OVER_SHOP_DOTS } from './shop-map-markers.js';
 import { createShopMapPlayers, type ShopMapPlayers } from './shop-map-players.js';
 import { createShopMapTiles } from './shop-map-tiles.js';
@@ -62,6 +62,8 @@ export interface MapSessionOptions {
     readonly feed: PlayerFeed;
     /** A shop dot was clicked */
     readonly onSelectShop: (shop: ResultShop) => void;
+    /** A grouped dot was clicked, before the map flies in */
+    readonly onOpenGroup?: (() => void) | undefined;
     /** A player was clicked */
     readonly onPlayerClick: (name: string) => void;
     /** The session ended and its map is gone */
@@ -128,8 +130,10 @@ export function startMapSession(elements: MapElements, content: SessionContent, 
         selected: content.selected,
         shops: content.shops,
         dotModifier: shop => shop.tone,
-        groupModifier: shops => groupTone(shops),
+        // Where dots would overlap the best deal shows: the lowest Deal %, a shop not judged last
+        dotPriority: shop => shop.best?.percent ?? Number.POSITIVE_INFINITY,
         onSelectShop: options.onSelectShop,
+        onOpenGroup: options.onOpenGroup,
     });
     const players = createShopMapPlayers({
         map,

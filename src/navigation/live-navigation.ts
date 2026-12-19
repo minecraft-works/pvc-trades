@@ -57,8 +57,7 @@ export interface LiveNavigationDeps extends NavigateTabDeps, Omit<NavPlayerPollD
 export interface RouteView {
     /** Turn the Route tab on and show the view */
     show: () => void;
-    /** Leave the view (its ✕): back to the view before, navigating on */
-    leave: () => void;
+
     /** Navigation ended: the map closes and the tab goes */
     end: () => void;
 }
@@ -118,12 +117,9 @@ function initMapAndStartTracking(deps: LiveNavigationDeps, playerPoll: NavPlayer
  * Wire the Route view's controls (the cart's Start button is wired in app/navigation-setup.ts)
  * @param controls - Follow and view world controls
  * @param stopNavigation - Ends navigation
- * @param routeView - The Route view
  */
-function wireNavigationControls(controls: NavControls, stopNavigation: () => void, routeView: RouteView): void {
+function wireNavigationControls(controls: NavControls, stopNavigation: () => void): void {
     document.querySelector(SELECTORS.RECENTER_MAP)?.addEventListener('click', controls.switchToFollowMode);
-    // ✕ only leaves the view: navigation goes on, and the Route tab brings it back
-    document.querySelector('#close-nav')?.addEventListener('click', routeView.leave);
     document.querySelector('#stop-nav')?.addEventListener('click', stopNavigation);
     document.querySelector('#nav-follow-toggle')?.addEventListener('click', controls.toggleFollowMode);
     document.querySelector(SELECTORS.NAV_VIEW_MODE_TOGGLE)?.addEventListener('click', controls.toggleViewWorldMode);
@@ -201,7 +197,7 @@ export function createLiveNavigationHandler(state: NavState, deps: LiveNavigatio
                 void startNavigation();
             }
         },
-        setupNavigationControls: () => { wireNavigationControls(controls, stopNavigation, deps.routeView); },
+        setupNavigationControls: () => { wireNavigationControls(controls, stopNavigation); },
         switchToManualMode: controls.switchToManualMode,
         initViewWorldButtons: controls.renderViewWorldButtons,
         renderNavigateTab: createNavigateTabRenderer(state, deps),

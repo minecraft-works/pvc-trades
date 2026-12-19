@@ -119,13 +119,12 @@ different content (`openResults()` in `map/shop-map-dialog.ts`,
   dot keeps the white ring with a dark halo, so it shows on grass, snow and
   netherrack alike; the results map's dots are bigger (22 px markers) and
   don't shrink below full size when zoomed out.
-- **Dots that would overlap** at the current zoom (within 16 px of a group's
-  first dot, `map/dot-groups.ts`, pure) are drawn as **one dot with a count**,
-  coloured by the best deal among them, and regrouped when the zoom changes
+- **Dots that would overlap** at the current zoom (within 18 px of a better
+  one, `map/dot-groups.ts`, pure): only the best deal shows, with a "+N" for
+  the shops behind it, which fade in as the map zooms in
   (`map/shop-map-groups.ts`; no clustering library, ADR-021). Clicking it
-  zooms in until they separate; shops that never do (the same spot, or the
-  deepest zoom) are listed in a popup to pick from.
-- The **shops are the point**: player markers stack beneath the shop dots
+  flies in at most two zoom levels; shops on one spot are listed to pick
+  from (ADR-058 §4).- The **shops are the point**: player markers stack beneath the shop dots
   (and the Nearby origin, which sits on the spawn's admin shops) and shrink
   to faint dots, named on hover; the rim markers fade too. Both are a
   neutral grey in a dark ring, the reverse of a shop dot, so no player reads
