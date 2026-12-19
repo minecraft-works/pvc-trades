@@ -16,6 +16,7 @@ import { render } from 'lit-html';
 import type { App } from '../app/app.js';
 import { readGallerySearch } from '../app/gallery-search.js';
 import { isHiddenTrade } from '../app/hidden-shops-setup.js';
+import { SERVER_ITEM_RULES } from '../contracts/collectables.js';
 import { followBarOnScroll } from '../rendering/gallery-bar-view.js';
 import { replaceContent } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
@@ -222,7 +223,8 @@ function draw(page: HTMLElement, app: App, index: TextureIndex | undefined, only
  */
 function findAll(app: App): void {
     const trades = app.dataLoader.getAllTrades().filter(trade => !isHiddenTrade(trade));
-    all = findCollectables(trades, restoreItem ? { restore: restoreItem, seen: seenItems } : { seen: seenItems });
+    const known = SERVER_ITEM_RULES.RARE_TYPES;
+    all = findCollectables(trades, restoreItem ? { restore: restoreItem, seen: seenItems, known } : { seen: seenItems, known });
 }
 
 /**

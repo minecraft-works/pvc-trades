@@ -13,7 +13,7 @@ import type { App } from '../app/app.js';
 import { readGallerySearch } from '../app/gallery-search.js';
 import { isHiddenTrade } from '../app/hidden-shops-setup.js';
 import { loadOnceKeeping } from '../app/load-once.js';
-import type { SeenCollectable } from '../contracts/collectables.js';
+import { type SeenCollectable, SERVER_ITEM_RULES } from '../contracts/collectables.js';
 import { toastLoadFailure } from '../rendering/toast.js';
 import type { Item, Trade } from '../types.js';
 import { type Collectable, findCollectables } from './collectable-items.js';
@@ -44,7 +44,7 @@ function createCounter(app: App, restore: (item: Item) => Item): (trades: readon
         const allTrades = app.dataLoader.getAllTrades();
         const seen = seenSoFar();
         if (catalogue?.trades !== allTrades || catalogue.seen !== seen) {
-            const items = findCollectables(allTrades.filter(trade => !isHiddenTrade(trade)), { restore, seen });
+            const items = findCollectables(allTrades.filter(trade => !isHiddenTrade(trade)), { restore, seen, known: SERVER_ITEM_RULES.RARE_TYPES });
             catalogue = { seen, items, trades: allTrades };
         }
         return showCollectables(catalogue.items, inShopsOf(findCollectables(trades, { restore })), 'all', readGallerySearch()).length;
