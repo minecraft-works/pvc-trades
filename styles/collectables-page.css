@@ -59,11 +59,6 @@
     text-align: center;
 }
 
-.collectables-credit {
-    padding: 0 var(--spacing-md) var(--spacing-md);
-    color: var(--color-text-subtle);
-    font-size: 0.75rem;
-}
 
 /* The tiles, like a museum's cases: a group per category of the Buying menu */
 .collectables-list {
@@ -203,7 +198,7 @@
     background: color-mix(in srgb, var(--color-text) 10%, transparent);
 }
 
-/* Seen at several places: how many, after the pin */
+/* How many places it was seen at, after the pin */
 .collectable-place-count {
     font-size: 0.8rem;
     font-variant-numeric: tabular-nums;

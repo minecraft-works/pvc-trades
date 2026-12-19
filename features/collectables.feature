@@ -77,6 +77,7 @@ Feature: Collectables
     Then the collectables of kind "Other" are "Golden Poop" and "Nerchius Poop"
     And "Golden Poop" says it was seen in the game, without a trades button
     And "Golden Poop" has no place to show on the map
+    And the place button of "Nerchius Poop" counts 1 place
     When I press where "Nerchius Poop" was seen
     Then the map shows "Nerchius Poop" at "812, 70, -1204"
 
