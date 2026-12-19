@@ -134,6 +134,16 @@ When('I click the first trade row', async ({ page }) => {
     await page.locator('.trade-row').first().locator('.distance').click();
 });
 
+Then('the Map view zooms out as far as a desktop\'s: its longer side spans {int} blocks', async ({ page }, blocks: number) => {
+    await expect.poll(() => page.evaluate(() => Boolean((globalThis as unknown as { __leafletMap?: unknown }).__leafletMap))).toBe(true);
+    const span = await page.evaluate(() => {
+        const map = (globalThis as unknown as { __leafletMap: { getMinZoom: () => number; getSize: () => { x: number; y: number } } }).__leafletMap;
+        const size = map.getSize();
+        return Math.max(size.x, size.y) * 2 ** -map.getMinZoom();
+    });
+    expect(Math.round(span)).toBe(blocks);
+});
+
 When('I tap the first trade row', async ({ page }) => {
     await page.locator('.trade-row').first().locator('.distance').tap();
 });

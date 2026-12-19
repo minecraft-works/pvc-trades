@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
     calculateFitZoom, clampToCircle, fromLeafletCoordsRelative, getEdgeMarkerSize, getFlightSeconds,
-    getMarkerScale, getTileOffset, toLeafletCoords, toLeafletCoordsRelative,
+    getMarkerScale, getMinZoom, getTileOffset, toLeafletCoords, toLeafletCoordsRelative,
 } from './map-math.js';
 
 describe('getMarkerScale', () => {
@@ -37,6 +37,19 @@ describe('getTileOffset', () => {
 
     test('respects custom tile size for offset calculation', () => {
         expect(getTileOffset(300, 300, 256)).toEqual({ offsetX: 44, offsetZ: 44 });
+    });
+});
+
+describe('getMinZoom', () => {
+    test('a desktop map zooms out to -5, as before', () => {
+        expect(getMinZoom(1200, 650)).toBe(-5);
+        expect(getMinZoom(1600, 900)).toBe(-5);
+    });
+
+    test('a smaller map zooms out further, until its longer side spans as much of the world', () => {
+        expect(getMinZoom(370, 600)).toBe(-6);
+        expect(getMinZoom(600, 300)).toBe(-6);
+        expect(getMinZoom(0, 0)).toBe(-5);
     });
 });
 
