@@ -14,7 +14,9 @@ When('I turn on the {string} filter in the Buying menu', async ({ page }, label:
 });
 
 When('I remove the {string} pill', async ({ page }, label: string) => {
-    await page.locator('#scope-pills .scope-pill', { hasText: label }).locator('.scope-pill-clear').click();
+    const clear = page.locator('#scope-pills .scope-pill', { hasText: label }).locator('.scope-pill-clear');
+    await expect(clear).toHaveText('\u2715');
+    await clear.click();
 });
 
 When('I open {string} in the Buying menu', async ({ page }, label: string) => {
