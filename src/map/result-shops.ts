@@ -13,9 +13,9 @@ import type { Trade } from '../types.js';
 import { getWorldId } from './worlds.js';
 
 /** How a shop's best deal colours its marker: below market, above it, or not judged */
-export type DealTone = 'good' | 'bad' | 'none';
+export type DealTone = 'good' | 'bad' | 'none' | 'place';
 
-/** A shop on the results map */
+/** A shop on the results map; `place` for a place that is no shop (where an item was seen), drawn to stand out */
 export interface ResultShop extends ShopLocation {
     /** The shop's trades among the results, in their order */
     readonly results: readonly FilterResult[];
