@@ -8,6 +8,9 @@ Feature: Map art that shows at once and fills in as it loads
   # near), each a shimmering placeholder until its picture arrives
   # (map-art-batches-view.ts, ADR-049 section 10)
 
+  Background:
+    Given a map art shop sells "Sunset", "Unsent" and the bundle "Garden"
+
   @map-art
   Scenario: Placeholders show while the pictures load, and each picture shows when it arrives
     Given players sent 3 pictures, one of them gone, and the map art is slow to arrive
