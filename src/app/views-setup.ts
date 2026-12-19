@@ -269,7 +269,8 @@ export function createViews(app: App): Views {
     state.counters.set('trades', trades => trades.length);
     document.documentElement.dataset['view'] = 'trades';
     wireTabs(app, state);
-    globalThis.addEventListener('popstate', () => { follow(app, state); });
+    // After the other Back listeners: the search is the entry's again (url-sync.ts) when the view shows, so the Map view finds its map as it was
+    globalThis.addEventListener('popstate', () => { setTimeout(() => { follow(app, state); }, 0); });
     globalThis.addEventListener('hashchange', () => { follow(app, state); });
     // Escape leaves the Map and Route views, like their ✕ and Back
     document.addEventListener('keydown', (event) => {

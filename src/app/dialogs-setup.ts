@@ -56,11 +56,8 @@ export function createShopMap(app: App): ShopMap {
             getConfig: () => getConfig(),
             getShopSummary: (x, y, z, world) => summarizeShopAt(app.dataLoader.getAllTrades(), { x, y, z, world }),
             getOwnerSummary: (player) => summarizeOwner(app.dataLoader.getAllTrades(), player),
-            // The shop's trades show in the trade table, whichever view the map was in
-            showShopTrades: (filter) => {
-                app.quickSearch.showShopTrades(filter);
-                app.views.show('trades');
-            },
+            // The shop's trades show in the trade table, whichever view the map was in (one history entry)
+            showShopTrades: (filter) => { app.quickSearch.showShopTrades(filter); },
             getResultsView: (focus) => getResultsMapView(app, focus),
             leaveView: () => { app.views.back(); },
             step: (shown) => { app.views.step(shown); },

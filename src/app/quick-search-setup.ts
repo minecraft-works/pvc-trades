@@ -133,16 +133,29 @@ export function createQuickSearch(app: App): QuickSearch {
     }
 
     const itemSearch = createItemSearch(app, applySearchState);
+    /**
+     * Show the Trades view with a search from another view: the view's entry
+     * takes the search too, so one Back returns to the view and the search before
+     * @param run - Puts the search in
+     */
+    const inTradesView = (run: () => void): void => {
+        if (app.views.current() === 'trades') {
+            urlSync.startStep();
+        } else {
+            app.views.show('trades');
+            urlSync.joinTopEntry();
+        }
+        run();
+    };
     return {
         ...itemSearch,
-        showItemTrades: (side, name, shop) => {
-            if (app.views.current() !== 'trades') {
-                // The view's entry takes the item's search too: one Back returns to the gallery and the search before
-                app.views.show('trades');
-                urlSync.joinTopEntry();
-            }
+        // A search made by a click is a step of its own, even right after typing
+        searchItem: (side, name, shop) => {
+            urlSync.startStep();
             itemSearch.searchItem(side, name, shop);
         },
+        showShopTrades: (filter) => { inTradesView(() => { itemSearch.showShopTrades(filter); }); },
+        showItemTrades: (side, name, shop) => { inTradesView(() => { itemSearch.searchItem(side, name, shop); }); },
         getSuggestionNames: kind => suggestedNames(app.dataLoader.getAllTrades())[kind],
         loadBiomes: reactions.loadBiomes,
         setup: setupQuickSearch,

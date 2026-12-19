@@ -25,7 +25,7 @@ export interface QuickSearch {
     readonly setup: () => void;
     /** Item names for autocomplete ("want" for Buying, "give" for Paying) */
     readonly getSuggestionNames: (kind: 'want' | 'give') => readonly string[];
-    /** Show all trades of one shop or owner */
+    /** Show all trades of one shop or owner in the Trades view: the view and the search are one history step */
     readonly showShopTrades: (filter: ShopFilter) => void;
     /** Search one item by its exact name, as what to buy or what to pay with, in one shop if given; the other field and the item scopes are cleared */
     readonly searchItem: (side: SearchSide, name: string, shop?: ShopFilter) => void;
