@@ -12,6 +12,7 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { MAP_SIZE, mapColor } from '../contracts/map-colors.js';
+import { icon } from '../rendering/icons.js';
 import { extraIcon } from '../rendering/icons-extra.js';
 import type { Trade } from '../types.js';
 import type { PhotoGroup } from './map-art-grouping.js';
@@ -94,7 +95,22 @@ function tradesTemplate(picture: GalleryPicture, actions: CardActions): Template
 }
 
 /**
- * A photo: the picture, a faint tag to its trades when it is for sale, and the pick button of arrange mode
+ * A photo's faint pin with how many item frames it hangs in: all of them on one map
+ * @param picture - The picture
+ * @param actions - What it does
+ * @returns Template, or nothing when nobody said where it hangs
+ */
+function placesTemplate(picture: GalleryPicture, actions: CardActions): TemplateResult | typeof nothing {
+    const { places } = picture;
+    if (places.length === 0) { return nothing; }
+    const title = pictureTitle(picture);
+    const where = places.length === 1 ? '1 place' : `${String(places.length)} places`;
+    return html`<button type="button" class="map-art-photo-places" aria-label="Where ${title} hangs: ${where}" title="Hangs at ${where}: show on the map"
+        @click=${() => { actions.showPlaces(places, title); }}>${icon('pin')}<span class="map-art-photo-places-count">${places.length}</span></button>`;
+}
+
+/**
+ * A photo: the picture, a faint pin to where it hangs and a tag to its trades when it is for sale, and the pick button of arrange mode
  * @param picture - The picture
  * @param actions - What its buttons do
  * @returns Template
@@ -117,6 +133,7 @@ function photoTemplate(picture: GalleryPicture, actions: CardActions): TemplateR
         </button>
         <button type="button" class="map-art-card-select" aria-pressed="false" aria-label="Pick ${title} to arrange"
             @click=${(event: Event) => { if (event.currentTarget instanceof HTMLButtonElement) { actions.toggleSelect(picture, event.currentTarget); } }}>${extraIcon('check')}</button>
+        ${placesTemplate(picture, actions)}
         ${tradesTemplate(picture, actions)}
     </li>`;
 }

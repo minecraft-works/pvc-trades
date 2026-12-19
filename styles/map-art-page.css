@@ -282,7 +282,41 @@
     height: 1px;
 }
 
-/* For sale: a faint tag in the corner, clear on hover: to its trades */
+/* Where it hangs, and for sale: a faint pin with its count at the bottom left
+   (to its places on the map) and a tag at the bottom right (to its trades),
+   clear on hover */
+.map-art-photo-places {
+    position: absolute;
+    bottom: 6px;
+    left: 6px;
+    display: inline-flex;
+    gap: 2px;
+    align-items: center;
+    height: var(--dialog-control-small);
+    padding: 0 8px 0 6px;
+    color: #fff;
+    font: inherit;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    background: rgb(0 0 0 / 55%);
+    border: none;
+    border-radius: 999px;
+    opacity: 0.6;
+    cursor: pointer;
+    transition: opacity 120ms ease, background-color 120ms ease;
+}
+
+.map-art-photo:hover .map-art-photo-places,
+.map-art-photo-places:focus-visible {
+    opacity: 1;
+}
+
+.map-art-photo-places:hover {
+    color: var(--color-bg);
+    background: var(--color-accent);
+    opacity: 1;
+}
+
 .map-art-photo-trades {
     position: absolute;
     right: 6px;
@@ -313,9 +347,15 @@
 }
 
 @media (pointer: coarse) {
-    .map-art-photo-trades {
+    .map-art-photo-trades,
+    .map-art-photo-places {
         opacity: 0.8;
     }
+}
+
+/* Small photos: no room for the pin and the tag */
+[data-size="small"] .map-art-photo-places {
+    display: none;
 }
 
 /* The viewer's For sale heading, with its "N trades →" at the end */
@@ -646,7 +686,7 @@
     cursor: pointer;
 }
 
-[data-arranging="true"] .map-art-photo-trades {
+[data-arranging="true"] :is(.map-art-photo-trades, .map-art-photo-places) {
     display: none;
 }
 

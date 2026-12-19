@@ -149,7 +149,8 @@ export function openingCenter(spots: readonly Spot[], span: number, preferred: S
 
 /**
  * Show the world's shops and the Nearby circle: fit them into the round map,
- * or open on spawn when they don't fit (`openingCenter`)
+ * or open on spawn when they don't fit (`openingCenter`); places (where an
+ * item was seen) that don't fit open on the newest of them, close up
  * @param map - Results map, sized
  * @param view - Results map view
  * @param worldId - Viewed world
@@ -165,7 +166,11 @@ export function fitResults(map: L.Map, view: ResultsMapView, worldId: string, ce
     if (circle) { spots.push({ x: circle.x - circle.radius, z: circle.z - circle.radius }, { x: circle.x + circle.radius, z: circle.z + circle.radius }); }
     const opening = openingCenter(spots, widest, circle ?? SPAWN);
     const bounds = leaflet().latLngBounds(spots.map(spot => toLatLng(spot)));
-    if (opening) {
+    const [newest] = spots;
+    if (opening && view.places === true && newest) {
+        // Places too far apart to show at once (a wall at spawn, another at the world border): the newest close up, the others a scroll away
+        map.setView(toLatLng(newest), focusZoom(map), { animate: false });
+    } else if (opening) {
         map.setView(toLatLng(opening), map.getMinZoom(), { animate: false });
     } else if (bounds.isValid()) {
         map.fitBounds(bounds, { padding: [FIT_PADDING_PX, FIT_PADDING_PX], maxZoom: RESULTS_MAP.MAX_FIT_ZOOM, animate: false });

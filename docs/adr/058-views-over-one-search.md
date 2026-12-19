@@ -267,7 +267,12 @@ Everywhere an item was seen shows on one such map: a collectable's pin
 (with the count when there are several) and the Art viewer's "Show all N on
 the map" open all its places at once, fitted to them on the world with the
 most (`openPlaces`, counted as places, not shops); a picture's row still
-opens its one place.
+opens its one place. Art's photos have the same pin with the count as
+Collectables' tiles. On busy ground (map art at spawn) a white place dot
+was hard to find, so places are drawn in the selected shop's blue with its
+halo and a ring that pulses three times as the map opens; places too far
+apart to show at once (a wall at spawn, another at the world border) open
+close up on the newest instead of on the whole world.
 A view whose code isn't
 in yet shows once its tab is enabled; one whose code fails to load is told
 (`toastLoadFailure`) and the trades show again in the same history entry

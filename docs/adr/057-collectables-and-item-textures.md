@@ -120,8 +120,8 @@ one per type, name, lore and enchantments (SHA-256 of them).
   frame's block and world), also in private land or claims: a frame is how a
   player shows an item on purpose. A frame is sent again only more than 8
   blocks from the places known, as map art's are; each item keeps its 10
-  newest. The page's tile has one quiet pin (with their count when there are
-  several) that shows them all on one map.
+  newest. The page's tile has one quiet pin with the count of its places
+  (since 2026-12 also for one) that shows them all on one map.
 - **Rare blocks placed in the world** (`RARE_TYPES`: a dragon egg on its
   pedestal) send their type, without a name, lore or enchantments (a placed
   block keeps none), with the block's place, as a frame's: placed, the item
