@@ -187,38 +187,11 @@
     display: none;
 }
 
-/* Close navigation button */
-#close-nav {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    background: var(--color-bg-secondary);
-    border: 1px solid var(--color-border);
-    border-radius: 50%;
-    color: var(--color-text-dimmed);
-    font-size: 1.25rem;
-    width: 32px;
-    height: 32px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    line-height: 1;
-    z-index: 1001;
-    box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
-    transition: all 0.15s ease;
-}
-
-#close-nav:hover {
-    background: var(--color-bg-tertiary);
-    color: #fff;
-}
-
-/* Ends navigation (the ✕ only leaves the view): left of the ✕ */
+/* Ends navigation; the tabs, Escape and Back only leave the view (a view has no ✕) */
 .nav-stop {
     position: absolute;
     top: 8px;
-    right: 48px;
+    right: 8px;
     z-index: 1001;
     height: 32px;
     padding: 0 12px;

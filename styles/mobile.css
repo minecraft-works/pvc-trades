@@ -357,14 +357,8 @@
         width: 18px;
     }
 
-    /* Made for touch, like the Map view's */
-    #close-nav {
-        width: 40px;
-        height: 40px;
-    }
-
+    /* Made for touch */
     .nav-stop {
-        right: 56px;
         height: 40px;
     }
 }
