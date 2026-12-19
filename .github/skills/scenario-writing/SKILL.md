@@ -23,6 +23,12 @@ happy path, an error, touch and keyboard (the `new-feature` skill).
 
 ## Mocks (never hit real endpoints)
 
+Every scenario sets up its own shop data (`mockShopData`, or a Background
+step that calls it). On `localhost` the app reads `public/data.json` when
+nothing is mocked, so a scenario without it passes on a machine that ran
+`npm run fetch-data` and fails in CI, which has no such file: run new
+scenarios once with `public/data.json` moved away.
+
 | What | Helper |
 |------|--------|
 | Any endpoint | `page.route` with the patterns in `tests/helpers/endpoints.ts` |
