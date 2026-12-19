@@ -124,6 +124,12 @@ input.dialog-stepper-value:focus {
 }
 
 /* What an option shows, after its label, like a view tab's count */
+
+/* A short label, for a phone's narrow bar (mobile.css swaps them) */
+.dialog-segment-short {
+    display: none;
+}
+
 .dialog-segment-count {
     margin-left: 6px;
     color: var(--color-text-dimmed);

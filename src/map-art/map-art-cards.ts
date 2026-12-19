@@ -188,8 +188,10 @@ interface CardsContext {
  * @param groups - The pictures to show, in groups
  * @param actions - What their buttons do
  * @param groupActions - Sorted by Similar: what the groups' arrange buttons do
+ * @param more - More photos are to come: an end the next batch is drawn at when it nears the view (map-art-batches-view.ts)
  * @returns Template
  */
-export function cardsTemplate(groups: readonly PhotoGroup<GalleryPicture>[], actions: CardActions, groupActions?: GroupActions): TemplateResult {
-    return html`${groups.map((group, index) => groupTemplate(group, index, { actions, groupActions }))}`;
+export function cardsTemplate(groups: readonly PhotoGroup<GalleryPicture>[], actions: CardActions, groupActions?: GroupActions, more = false): TemplateResult {
+    const end = more ? html`<div class="map-art-photos-more" aria-hidden="true"></div>` : nothing;
+    return html`${groups.map((group, index) => groupTemplate(group, index, { actions, groupActions }))}${end}`;
 }

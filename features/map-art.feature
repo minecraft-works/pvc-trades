@@ -122,31 +122,26 @@ Feature: Map art pictures
     Then the photos are small and show no text
 
   @map-art
-  Scenario: Maps seen side by side on a wall show as one larger picture, sorted as asked
+  Scenario: Maps seen side by side on a wall show as one larger picture
     Given players saw "Sunset" twice side by side on a wall, the right one upside down, and "Chess" on its own
     And the app is open
     When I open the Map Art page
     Then the page lists "Chess" then "Wall"
-    When I sort the map art by "Size"
-    Then the page lists "Wall" then "Chess"
     And the page shows the wall as one picture of 2 × 1 maps
     And the right map is drawn upside down
 
   @map-art
-  Scenario: Sorted by Similar, pictures of like colours stand side by side
+  Scenario: Pictures of like colours stand side by side, newest first within their colours
     Given players sent "Sea", "Fire", "Lake" and "Embers", newest first, in two colours
     And the app is open
     When I open the Map Art page
-    Then the page lists "Sea", "Fire", "Lake" and "Embers"
-    When I sort the map art by "Similar"
     Then the page lists "Sea", "Lake", "Fire" and "Embers"
 
   @map-art
-  Scenario: Sorted by Similar, each group of like pictures starts a new line
+  Scenario: Each group of like pictures starts a new line
     Given players sent three pictures of water and three of fire, mixed
     And the app is open
     When I open the Map Art page
-    And I sort the map art by "Similar"
     Then the water pictures stand on a line of their own, and so do the fire pictures
 
   @map-art
@@ -155,7 +150,6 @@ Feature: Map art pictures
     And this browser is paired with a trusted account
     And the app is open
     When I open the Map Art page
-    And I sort the map art by "Similar"
     Then a line with its count and colours sets the fire pictures apart
     When I arrange and drag "Water 1" onto the fire pictures
     Then "Water 1" stands with the fire pictures, in a group made by hand

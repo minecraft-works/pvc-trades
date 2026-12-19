@@ -32,6 +32,23 @@ export interface PhotoGroup<T> {
 }
 
 /**
+ * The first photos of a page of groups, in their order: the groups they
+ * fill, the last one cut short (what a batch of the gallery draws)
+ * @param groups - The groups, in order
+ * @param count - How many photos
+ * @returns The groups up to that photo
+ */
+export function firstPhotos<T>(groups: readonly PhotoGroup<T>[], count: number): readonly PhotoGroup<T>[] {
+    let left = count;
+    return groups.flatMap((group) => {
+        if (left <= 0) { return []; }
+        const photos = group.photos.slice(0, left);
+        left -= photos.length;
+        return [photos.length === group.photos.length ? group : { ...group, photos }];
+    });
+}
+
+/**
  * The step length that splits the steps best into short (within a group) and
  * long (between groups): Otsu's threshold, the least spread within the two
  * classes, but never below the {@link SHORT_STEPS} quantile (most steps are within groups)

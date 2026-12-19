@@ -72,7 +72,7 @@ Feature: Collectables
     And players' game mods saw "Nerchius Poop" in an item frame and a "Golden Poop" no shop trades
     And the app is open
     When I open the Collectables view
-    Then the collectables of kind "Other" are "Nerchius Poop" and "Golden Poop"
+    Then the collectables of kind "Other" are "Golden Poop" and "Nerchius Poop"
     And "Golden Poop" says it was seen in the game, without a trades button
     And "Golden Poop" has no place to show on the map
     When I press where "Nerchius Poop" was seen
@@ -145,11 +145,11 @@ Feature: Collectables
     And the "Trades" tab has the focus
 
   @collectables @touch
-  Scenario: On a phone the rows fill the width and the controls are made for touch
+  Scenario: On a phone the tiles stand two across and the controls are made for touch
     Given the game's textures can be read
     And the screen is a phone's, 390 pixels wide
     And the app is open at "#collectables"
-    Then each row is as wide as the page
+    Then the tiles stand two across the page
     And the category titles stick at the window's top, as the search scrolls away on a phone
     And the page's buttons are at least 44 pixels tall
 

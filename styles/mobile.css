@@ -18,9 +18,44 @@
         top: 0;
     }
 
-    /* The search scrolls away on a phone: a gallery's group titles stick at the window's top, not under it */
+    /* A segmented control's short labels: "All", not "Also unsold" */
+    .dialog-segment-label:has(+ .dialog-segment-short) {
+        display: none;
+    }
+
+    .dialog-segment-short {
+        display: inline;
+    }
+
+    /* How the bar and the title under it slide: together */
+    :root {
+        --gallery-bar-slide: 0.2s ease;
+    }
+
+    /* A gallery's bar scrolls away with its rows; scrolling up a little brings it
+       back at the top (rendering/gallery-bar-view.ts sets data-bar past its place),
+       its group titles under it. It slides by transform: the compositor moves it */
+    .gallery-bar {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: var(--color-bg);
+        transition: transform var(--gallery-bar-slide);
+    }
+
+    [data-bar="tucked"] > .gallery-bar {
+        transform: translateY(-100%);
+    }
+
+    [data-bar="shown"] .view-divider {
+        top: var(--gallery-bar-height, 0);
+    }
+
+    /* The search scrolls away on a phone: a gallery's group titles stick at the window's top, not under it.
+       The title in view slides down with the bar and back up with it, at the bar's pace */
     .view-divider {
         top: 0;
+        transition: top var(--gallery-bar-slide);
     }
 
     /* Field menus and suggestions hang from the search box instead of their

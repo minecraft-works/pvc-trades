@@ -1,9 +1,9 @@
-Feature: Map art sorted by Similar, in groups
+Feature: Map art grouped by colour
   As a player browsing map art
   I want like pictures together, each group on lines of its own
   So that a series stays together, and trusted players can fix what the colours got wrong
 
-  Sorted by Similar, the colours group the photos (ADR-049 section 14); in a
+  The colours group the photos (ADR-049 section 14); in a
   browser paired with a trusted account, Arrange moves photos between groups
   by hand, for everyone (section 15).
 
@@ -16,7 +16,6 @@ Feature: Map art sorted by Similar, in groups
     And this browser is paired with the trusted player's account
     And the app is open
     When I open the Map Art page
-    And I sort the map art by "Similar"
     Then the water pictures stand on a line of their own, and so do the fire pictures
     When I arrange and drag "Water 1" onto the fire pictures
     Then "Water 1" stands with the fire pictures, in a group made by hand
@@ -29,7 +28,6 @@ Feature: Map art sorted by Similar, in groups
     And this browser is paired with an account that is not trusted
     And the app is open
     When I open the Map Art page
-    And I sort the map art by "Similar"
     And I arrange and drag "Water 1" onto the fire pictures
     Then I should see the message "Your account may not change the map art on the website (it is not a trusted one)."
     And the water pictures stand on a line of their own, and so do the fire pictures
@@ -39,7 +37,6 @@ Feature: Map art sorted by Similar, in groups
     Given players sent three pictures of water and three of fire, mixed
     And the app is open
     When I open the Map Art page
-    And I sort the map art by "Similar"
     Then the water pictures stand on a line of their own, and so do the fire pictures
     And the Map Art page offers no Arrange
 
@@ -49,7 +46,6 @@ Feature: Map art sorted by Similar, in groups
     And this browser is paired with a trusted account
     And the app is open
     When I open the Map Art page
-    And I sort the map art by "Similar"
     And I turn on Arrange and pick "Water 1" with the keyboard
     And I press Enter on Move here of the fire pictures
     Then "Water 1" stands with the fire pictures, in a group made by hand
@@ -61,7 +57,6 @@ Feature: Map art sorted by Similar, in groups
     And this browser is paired with a trusted account
     And the app is open
     When I open the Map Art page
-    And I sort the map art by "Similar"
     And I turn on Arrange and pick "Water 1" with the keyboard
     And I choose "New group" in the arrange bar
     Then "Water 1" stands in a group of its own, made by hand
@@ -77,7 +72,6 @@ Feature: Map art sorted by Similar, in groups
     And this browser is paired with a trusted account
     And the app is open
     When I open the Map Art page
-    And I sort the map art by "Similar"
     And I arrange and choose "New group" with nothing picked
     Then I should see the message "Pick the pictures to move first, or drag them."
 
@@ -88,7 +82,6 @@ Feature: Map art sorted by Similar, in groups
     And the sync Worker cannot be reached
     And the app is open
     When I open the Map Art page
-    And I sort the map art by "Similar"
     And I arrange and drag "Water 1" onto the fire pictures
     Then I should see the message "Couldn’t save. Check your connection and try again."
     And the water pictures stand on a line of their own, and so do the fire pictures
@@ -98,8 +91,7 @@ Feature: Map art sorted by Similar, in groups
     Given players sent three pictures of water and three of fire, but their colours cannot be loaded
     And the app is open
     When I open the Map Art page
-    And I sort the map art by "Similar"
-    Then I should see the message "Couldn’t load the colours to sort by. Check your connection and try again."
+    Then I should see the message "Couldn’t load the colours to group by. Check your connection and try again."
     And the photos stay newest first, on one line
 
   @map-art @touch
@@ -108,7 +100,6 @@ Feature: Map art sorted by Similar, in groups
     And this browser is paired with a trusted account
     And the app is open
     When I open the Map Art page
-    And I sort the map art by "Similar"
     And I turn on Arrange and tap the pick circle of "Water 1"
     And I tap Move here of the fire pictures
     Then "Water 1" stands with the fire pictures, in a group made by hand

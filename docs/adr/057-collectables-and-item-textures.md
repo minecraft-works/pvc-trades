@@ -28,9 +28,13 @@ gone, the header's Buying field finds collectables by name and lore.)
 
 A page over the trades, opened by its header button (turned on after the
 first data load by a small lazy chunk, `collectables-page-loader.ts`; the
-page is a chunk of its own), as the Map Art page is (ADR-049). One row per
-collectable, in the trade table's style (same column width, row colours and
-hover): the item as the inventory draws it, its name, its lore (in the site's
+page is a chunk of its own), as the Map Art page is (ADR-049). One tile per
+collectable, like a museum's case (since 2026-12; rows in the trade table's
+style before left two thirds of a wide screen empty and squeezed the lore
+into a narrow column on a phone): in a grid as wide as the trade table (two
+across on a phone), the item large and on show (a faint light behind it, a
+soft shadow under it, no slot), as the inventory draws it, its name, its
+lore (up to five lines, in the site's
 muted text, with the colours its own `§` codes give it, `minecraft-text.ts`;
 obfuscated letters scrambled) and its real enchantments on one line.
 Nothing else: the picture and the lore are what make it interesting. One
@@ -39,7 +43,9 @@ or taken as payment by, the shops) in the trade table.
 The rows are grouped by the Buying menu's categories (since ADR-058 §2; at
 first by kinds of their own: armour & tools, tickets & certificates, coins &
 tokens, claim blocks, mob eggs, other, with chips to pick one); a search
-goes over names and lore; each group is ordered by most traded or by name.
+goes over names and lore; each group is in name order (a menu also offered
+most traded first until 2026-12: on a phone it crowded the bar, and a player
+looks for an item by its name).
 
 ### 2. What a collectable is
 
@@ -69,7 +75,12 @@ The page asks Mojang for a texture's bytes alone (`Range`, a few hundred
 bytes), inflates them in the browser (`DecompressionStream`) and keeps the
 PNG as a `data:` URL, for the visit and in Cache Storage. Blocks are CSS 3D
 cubes; the game's glint texture scrolls over enchanted items, masked to their
-shape. The repository and the site host no texture: each browser fetches
+shape, as the game moves it in the inventory (Minecraft 26.2's
+`TextureTransform.GLINT_TEXTURING`, read from the jar, at the default glint
+speed: the glint spans 4 items on the 512 px items atlas and drifts 0.15
+items a second right and 0.53 up, an 82.5 s loop; its 10 degree turn is left
+out). It first moved a guess: 1 item a second left, 7 times too fast. The
+repository and the site host no texture: each browser fetches
 from Mojang, as the launcher does.
 
 Mojang's CDN answers a range with the whole 40 MB file when its edge doesn't
@@ -108,7 +119,7 @@ one per type, name, lore and enchantments (SHA-256 of them).
   frame's block and world), also in private land or claims: a frame is how a
   player shows an item on purpose. A frame is sent again only more than 8
   blocks from the places known, as map art's are; each item keeps its 10
-  newest. The page's row has one quiet pin (with their count when there are
+  newest. The page's tile has one quiet pin (with their count when there are
   several) that shows them all on one map.
 - **Rare blocks placed in the world** (`RARE_TYPES`: a dragon egg on its
   pedestal) send their type, without a name, lore or enchantments (a placed
