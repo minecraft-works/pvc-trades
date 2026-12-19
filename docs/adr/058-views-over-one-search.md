@@ -297,9 +297,10 @@ exists only while navigating (`isTransientView`): Start in the cart's Route
 tab turns the tab on and shows it (`app/route-view-setup.ts`, enabled from
 the maps chunk), End route (or the cart's Stop) turns it off
 (`Views.disable`). The map is a rectangle as wide as the trade table and
-down to the window's foot, like the Map view; End route sits left of its ✕.
+down to the window's foot, like the Map view, with End route at its top right and no ✕:
+a ✕ next to End route read as "stop" but only left the view.
 
-- **Leaving keeps navigating.** The ✕, Escape, Back and another tab only
+- **Leaving keeps navigating.** Escape, Back and another tab only
   leave the view: the position is still followed and stops still tick off
   on arrival (ADR-050), and the Route tab (being there says navigation
   runs) brings the map back, measured again (`invalidateSize`). Closing the

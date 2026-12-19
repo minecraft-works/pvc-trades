@@ -202,7 +202,7 @@ const VIEWS: HelpGroup = {
         },
         {
             sample: muted('Route'), caption: 'Your route, while navigating',
-            more: 'Start in the cart\u2019s Route tab: your route and you, live on the map. \u2715, Esc or another tab look elsewhere and keep navigating (stops still tick off when you arrive); the tab brings the map back. End route stops.',
+            more: 'Start in the cart\u2019s Route tab: your route and you, live on the map. Another tab, Esc or Back look elsewhere and keep navigating (stops still tick off when you arrive); the tab brings the map back. End route stops.',
         },
     ],
 };

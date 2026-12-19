@@ -281,7 +281,7 @@ export function createViews(app: App): Views {
         }, 0);
     });
     globalThis.addEventListener('hashchange', () => { follow(app, state); });
-    // Escape leaves the Map and Route views, like their ✕ and Back
+    // Escape leaves the Map and Route views, like Back and their tabs
     document.addEventListener('keydown', (event) => {
         if (state.handlers.get(state.current)?.leavesOnEscape === true && isLeavingKey(event)) {
             event.preventDefault();

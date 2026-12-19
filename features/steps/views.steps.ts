@@ -205,21 +205,18 @@ Then('the Route view shows the navigation map in the page, under the search', as
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(height);
 });
 
-When('I close the Route view with its ✕', async ({ page }) => {
-    await page.locator('#close-nav').click();
-});
-
 When('I end the route', async ({ page }) => {
     await page.locator('#stop-nav').click();
 });
 
 When('I tap the Route view\'s End route', async ({ page }) => {
-    for (const button of [page.locator('#stop-nav'), page.locator('#close-nav')]) {
-        const box = await button.boundingBox();
-        expect(box?.height ?? 0).toBeGreaterThanOrEqual(40);
-        expect(box?.width ?? 0).toBeGreaterThanOrEqual(40);
-    }
-    await page.locator('#stop-nav').tap();
+    const button = page.locator('#stop-nav');
+    const box = await button.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(40);
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(40);
+    // A view has no close button: the tabs leave it
+    await expect(page.locator('#nav-dialog button[aria-label="Close"]')).toHaveCount(0);
+    await button.tap();
 });
 
 Then('the Route tab is there', async ({ page }) => {

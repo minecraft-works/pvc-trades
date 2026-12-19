@@ -49,7 +49,7 @@ export function createRouteView(app: App, getMap: () => L.Map | undefined): Rout
             app.views.enable('route', handler);
             app.views.show('route');
         },
-        leave: () => { app.views.back(); },
+
         end: () => {
             app.views.disable('route');
             navDialog()?.close();
