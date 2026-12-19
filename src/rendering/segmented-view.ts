@@ -33,6 +33,16 @@ function countTemplate<T extends string>(option: SegmentOption<T>, isOff: boolea
 }
 
 /**
+ * An option's label: with a short one, both, the stylesheet showing the short one on a phone
+ * @param option - The option
+ * @returns Template, or its label as text
+ */
+function labelTemplate<T extends string>(option: SegmentOption<T>): TemplateResult | string {
+    if (option.short === undefined) { return option.label; }
+    return html`<span class="dialog-segment-label">${option.label}</span><span class="dialog-segment-short">${option.short}</span>`;
+}
+
+/**
  * A segmented control: one option chosen, the arrow keys move along
  * @param segments - Its label, options, the chosen one and how to choose another
  * @returns Template
@@ -54,6 +64,6 @@ export function segmentedTemplate<T extends string>(segments: Segments<T>): Temp
             ?disabled=${off?.has(option.value) === true}
             aria-label=${option.label.length <= 1 ? option.name ?? nothing : nothing}
             title=${off?.get(option.value) ?? option.name ?? nothing}
-            @click=${() => { choose(option.value); }}>${option.label}${countTemplate(option, off?.has(option.value) === true)}</button>`)}
+            @click=${() => { choose(option.value); }}>${labelTemplate(option)}${countTemplate(option, off?.has(option.value) === true)}</button>`)}
     </div>`;
 }

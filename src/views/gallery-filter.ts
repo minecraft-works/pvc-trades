@@ -31,12 +31,14 @@ export interface SegmentOption<T extends string> {
     readonly name?: string;
     /** How many it shows, after the label */
     readonly count?: number | undefined;
+    /** A shorter label for a phone's narrow bar */
+    readonly short?: string;
 }
 
 /** The gallery views' filter: the same words in each */
 export const SHOW_OPTIONS: readonly SegmentOption<ViewShow>[] = [
     { value: 'shops', label: 'In shops', name: 'Those the shops of your search trade' },
-    { value: 'all', label: 'Also unsold', name: 'Also those no shop sells right now that your search names' },
+    { value: 'all', label: 'Also unsold', short: 'All', name: 'Also those no shop sells right now that your search names' },
 ];
 
 /** The search as the galleries read it */

@@ -50,9 +50,26 @@ function addShares(sum: Float64Array, colors: readonly SignatureColor[]): void {
  * @returns The colours
  */
 function toColors(sum: Float64Array): Colors {
-    const total = sum.reduce((all, share) => all + share, 0);
-    const indices = [...sum.keys()].filter(index => (sum[index] ?? 0) > 0);
-    return { indices: Uint8Array.from(indices), roots: Float32Array.from(indices, index => Math.sqrt((sum[index] ?? 0) / total)) };
+    // Plain loops over the values: it runs for every part of every photo
+    let total = 0;
+    let count = 0;
+    for (const share of sum) {
+        total += share;
+        if (share > 0) { count++; }
+    }
+    const indices = new Uint8Array(count);
+    const roots = new Float32Array(count);
+    let at = 0;
+    let index = 0;
+    for (const share of sum) {
+        if (share > 0) {
+            indices[at] = index;
+            roots[at] = Math.sqrt(share / total);
+            at++;
+        }
+        index++;
+    }
+    return { indices, roots };
 }
 
 /** Where a map lies in a photo */
@@ -124,20 +141,52 @@ function fillDense(dense: Float32Array, photo: PhotoColors): void {
 }
 
 /**
- * How different two photos look
+ * A photo's colours in flat arrays, for the hot loop of {@link distances}:
+ * each colour's place in a dense row (`part * MAP_COLOR_COUNT + index`) and
+ * root, part after part, and where each part ends
+ */
+interface FlatColors {
+    readonly keys: Uint16Array;
+    readonly roots: Float32Array;
+    readonly ends: Uint16Array;
+}
+
+/**
+ * A photo's colours, flat
+ * @param photo - The photo
+ * @returns Its colours, flat
+ */
+function flatten(photo: PhotoColors): FlatColors {
+    const keys = photo.parts.flatMap((part, at) => [...part.indices].map(index => at * MAP_COLOR_COUNT + index));
+    const roots = photo.parts.flatMap(part => [...part.roots]);
+    const ends = new Uint16Array(photo.parts.length);
+    let end = 0;
+    for (const [at, part] of photo.parts.entries()) {
+        end += part.indices.length;
+        ends[at] = end;
+    }
+    return { keys: Uint16Array.from(keys), roots: Float32Array.from(roots), ends };
+}
+
+/**
+ * How different two photos look: indexed loops over flat arrays, as it runs
+ * for every pair (780,000 for 1,250 photos); the same sums in the same order
+ * as over the photos' parts
  * @param dense - The first photo's roots, `MAP_COLOR_COUNT` per part
- * @param photo - The first photo
- * @param other - The second photo
+ * @param photo - The first photo, flat
+ * @param other - The second photo, flat
  * @returns The distance, 0 for the same colours
  */
-function distance(dense: Float32Array, photo: PhotoColors, other: PhotoColors): number {
+function distance(dense: Float32Array, photo: FlatColors, other: FlatColors): number {
     let total = 0;
-    for (const [part, { indices, roots }] of other.parts.entries()) {
-        const offset = part * MAP_COLOR_COUNT;
+    let at = 0;
+    for (let part = 0; part < other.ends.length; part++) {
+        const start = at;
+        const end = other.ends[part] ?? 0;
         let dot = 0;
-        for (const [at, index] of indices.entries()) { dot += (dense[offset + index] ?? 0) * (roots[at] ?? 0); }
-        const own = (photo.parts[part]?.indices.length ?? 0) > 0 ? 1 : 0;
-        const theirs = indices.length > 0 ? 1 : 0;
+        for (; at < end; at++) { dot += (dense[other.keys[at] ?? 0] ?? 0) * (other.roots[at] ?? 0); }
+        const own = (photo.ends[part] ?? 0) > (photo.ends[part - 1] ?? 0) ? 1 : 0;
+        const theirs = end > start ? 1 : 0;
         total += (part === 0 ? 1 : QUARTER_WEIGHT) * Math.sqrt(Math.max(0, own + theirs - 2 * dot));
     }
     return total;
@@ -152,11 +201,16 @@ function distances(photos: readonly PhotoColors[]): Float32Array {
     const count = photos.length;
     const matrix = new Float32Array(count * count);
     const dense = new Float32Array((photos[0]?.parts.length ?? 0) * MAP_COLOR_COUNT);
-    for (const [row, photo] of photos.entries()) {
+    const flat = photos.map(photo => flatten(photo));
+    for (let row = 0; row < count; row++) {
+        const photo = photos[row];
+        const flatRow = flat[row];
+        if (!photo || !flatRow) { continue; }
         fillDense(dense, photo);
-        for (const [column, other] of photos.entries()) {
-            if (column <= row) { continue; }
-            const value = distance(dense, photo, other);
+        for (let column = row + 1; column < count; column++) {
+            const other = flat[column];
+            if (!other) { continue; }
+            const value = distance(dense, flatRow, other);
             matrix[row * count + column] = value;
             matrix[column * count + row] = value;
         }

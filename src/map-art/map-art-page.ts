@@ -13,7 +13,7 @@
  * @module map-art/map-art-page
  */
 
-import { nothing } from 'lit-html';
+import { nothing, render } from 'lit-html';
 
 import type { App } from '../app/app.js';
 import { openCartDialog } from '../app/cart-setup.js';
@@ -21,6 +21,7 @@ import { readGallerySearch } from '../app/gallery-search.js';
 import { isHiddenTrade } from '../app/hidden-shops-setup.js';
 import { refreshCartButtonStates } from '../cart/cart-actions.js';
 import type { MapArtIndex } from '../contracts/map-art-index.js';
+import { followBarOnScroll } from '../rendering/gallery-bar-view.js';
 import { replaceContent } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
 import { configStore } from '../stores/config-store.js';
@@ -30,26 +31,29 @@ import type { Trade } from '../types.js';
 import { unsoldBlocker, type ViewShow } from '../views/gallery-filter.js';
 import { canArrange } from './map-art-arrange-api.js';
 import { arrangeBarTemplate, arrangeToggleTemplate, clearSelection, isArranging, pickedPictures, rearrange, removeClicked, toggleSelect } from './map-art-arrange-mode.js';
+import { drawInBatches, pauseBatches, resumeBatches } from './map-art-batches-view.js';
 import { type CardActions, cardsTemplate } from './map-art-cards.js';
 import { loadMapArtGroups, loadMapArtIndexAndLookup, loadMapArtSignatures, loadMapPicture } from './map-art-client.js';
 import { attachGroupDrag, groupActions, groupBarTemplate, type GroupEditContext } from './map-art-group-edit.js';
+import { firstPhotos } from './map-art-grouping.js';
 import { buildGallery, type GalleryPicture, type MapArtLookup } from './map-art-index.js';
 import { type CardSize, type PageState, parseCardSize, photosOf, showPhotos, startPageState } from './map-art-page-state.js';
-import { emptyTemplate, focusChosen, frameTemplate, PAGE_BODY, type PageControls, showCardSize } from './map-art-page-view.js';
+import { emptyTemplate, focusChosen, frameTemplate, loadingTemplate, PAGE_BODY, type PageControls, showCardSize } from './map-art-page-view.js';
 import { countSales, pictureSearch } from './map-art-sales.js';
-import type { MapArtSort } from './map-art-sort.js';
-import { savedSort } from './map-art-sort-menu.js';
 import { paintMapPicture, paintPiece } from './map-art-view.js';
 import { closeViewer, openViewer } from './map-art-viewer.js';
 
 /** Where the card size is kept; only this lazy page reads it, so it stays out of the initial bundle's STORAGE_KEYS */
 const SIZE_KEY = 'shop-trades-map-art-size';
 
+/** The photos' canvases not painted yet */
+const UNPAINTED = 'canvas.map-art-thumb:not([data-painted])';
+
 /** Draws the pictures whose cards are in view, once; disconnected when the view hides */
 let observer: IntersectionObserver | undefined;
 
 /** What the view shows: started afresh each time it shows, keeping the colours and groups loaded */
-let state: PageState = startPageState({ cardSize: 'large', sort: 'newest' });
+let state: PageState = startPageState({ cardSize: 'large' });
 
 /** What the photos show, to leave them as they are when a search changes nothing in them; undefined until drawn */
 let drawnKey: string | undefined;
@@ -94,19 +98,20 @@ function saveSize(size: CardSize): void {
 }
 
 /**
- * Load the colour signatures when the photos are sorted by Similar and they
- * aren't in yet, and the groups made by hand; a failure is told, and the photos stay newest first
+ * Load the colour signatures the photos are ordered by, when they aren't in
+ * yet, and the groups made by hand; the photos stay newest first without them
+ * @param tell - Tell a failure (not again when only the search changed)
  */
-async function loadSignaturesIfSimilar(): Promise<void> {
+async function loadColours(tell: boolean): Promise<void> {
     const { historyUrl } = configStore.get();
-    if (state.sort !== 'similar' || historyUrl === undefined) { return; }
+    if (historyUrl === undefined) { return; }
     // Cached once loaded; a change by hand replaces the loaded copy
     const handGroups = await loadMapArtGroups(historyUrl);
     state = { ...state, handGroups };
     if (state.signatures) { return; }
     const signatures = await loadMapArtSignatures(historyUrl);
     state = { ...state, signatures };
-    if (!signatures) { showToast({ message: 'Couldn\u2019t load the colours to sort by. Check your connection and try again.', tone: 'alert' }); }
+    if (!signatures && tell) { showToast({ message: 'Couldn\u2019t load the colours to group by. Check your connection and try again.', tone: 'alert' }); }
 }
 
 /**
@@ -127,12 +132,14 @@ function paint(canvas: HTMLCanvasElement, pictures: readonly GalleryPicture[], h
     canvas.dataset['painted'] = 'true';
     const key = canvas.dataset['piece'];
     const piece = key === undefined ? undefined : pictures.find(picture => picture.hash === key)?.piece;
+    // Shown: its placeholder stops shimmering and the picture fades in
     if (piece) {
-        void paintPiece(canvas, piece, historyUrl);
+        void paintPiece(canvas, piece, historyUrl).then(() => { canvas.dataset['shown'] = 'true'; });
         return;
     }
     void loadMapPicture(historyUrl, canvas.dataset['hash'] ?? '').then((indices) => {
         if (indices) { paintMapPicture(canvas, indices); } else { canvas.classList.add('map-art-failed'); }
+        canvas.dataset['shown'] = 'true';
     });
 }
 
@@ -239,22 +246,6 @@ function resizeCards(page: HTMLElement, size: CardSize): void {
 }
 
 /**
- * Sort the photos another way: by Similar once its colours are in
- * @param context - The page, the app and every picture
- * @param sort - The order
- */
-function resort(context: PageContext, sort: MapArtSort): void {
-    const { page } = context;
-    const { filter } = state;
-    state = { ...state, sort };
-    void loadSignaturesIfSimilar().then(() => {
-        if (page.hidden || state.sort !== sort) { return; }
-        drawCards(context, filter);
-        page.querySelector<HTMLElement>('.map-art-sort-select')?.focus();
-    });
-}
-
-/**
  * Draw the cards for a filter, at the chosen size
  * @param context - The view, the app and every picture
  * @param filter - Every picture seen, or those the search's shops sell
@@ -266,7 +257,7 @@ function drawCards(context: PageContext, filter: ViewShow, onlyIfChanged = false
     const historyUrl = configStore.get().historyUrl ?? '';
     state = { ...state, filter };
     const photos = showPhotos(pictures, state, readGallerySearch());
-    const key = JSON.stringify([filter, state.sort, state.cardSize, photos.counts, photos.empty, photos.grouped, isArranging(), photos.groups.map(group => [group.id, group.photos.map(picture => [picture.hash, picture.sales.length])])]);
+    const key = JSON.stringify([filter, state.cardSize, photos.counts, photos.empty, photos.grouped, isArranging(), photos.groups.map(group => [group.id, group.photos.map(picture => [picture.hash, picture.sales.length])])]);
     if (onlyIfChanged && key === drawnKey) { return false; }
     drawnKey = key;
     const refresh = (): void => { refreshPage(page, app); };
@@ -276,23 +267,30 @@ function drawCards(context: PageContext, filter: ViewShow, onlyIfChanged = false
     const body = drawFrame(page, {
         filter,
         counts: photos.counts,
-        sort: state.sort,
+
         chooseFilter: (next) => {
             drawCards(context, next);
             focusChosen(page, 'filter');
         },
         chooseSize: (size) => { resizeCards(page, size); },
-        chooseSort: (sort) => { resort(context, sort); },
+
         arrangeToggle: canArrange() ? arrangeToggleTemplate(page) : nothing,
         arrangeBar: arrangeBarTemplate(page, historyUrl, refresh, editing && groupBarTemplate(editing)),
     });
     if (!body) { return false; }
     clearSelection();
-    replaceContent(body, photos.listed.length === 0
-        ? emptyTemplate(photos.empty)
-        : cardsTemplate(photos.groups, cardActions(app, page, photos.listed), editing && groupActions(editing)));
     drawnPhotos = photos.listed;
-    paintInView(body, photos.listed, historyUrl);
+    if (photos.listed.length === 0) {
+        replaceContent(body, emptyTemplate(photos.empty));
+    } else {
+        const actions = cardActions(app, page, photos.listed);
+        const groupEdit = editing && groupActions(editing);
+        // A batch at a time: the body is new, so lit adds each batch's photos to those drawn
+        drawInBatches(body, photos.listed.length, (count, more) => {
+            render(cardsTemplate(firstPhotos(photos.groups, count), actions, groupEdit, more), body);
+            paintInView(body, photos.listed, historyUrl, UNPAINTED);
+        });
+    }
     if (editing) { attachGroupDrag(page, editing); }
     return true;
 }
@@ -304,6 +302,7 @@ export function hideMapArtPage(): void {
     const page = pageElement();
     if (!page || page.hidden) { return; }
     observer?.disconnect();
+    pauseBatches();
     page.hidden = true;
 }
 
@@ -315,21 +314,23 @@ export function showMapArtPage(app: App): void {
     const page = pageElement();
     if (!page) { return; }
     page.hidden = false;
+    followBarOnScroll(page, '.gallery-bar');
     const { historyUrl } = configStore.get();
     const drawn = page.querySelector<HTMLElement>(PAGE_BODY);
     if (drawnKey !== undefined && drawn && historyUrl !== undefined) {
         // As it was left (Back from a picture's trades returns to it): the search's check follows when the page is idle
         shownAgain = true;
-        paintInView(drawn, drawnPhotos, historyUrl, 'canvas.map-art-thumb:not([data-painted])');
+        paintInView(drawn, drawnPhotos, historyUrl, UNPAINTED);
+        resumeBatches(drawn);
         return;
     }
-    state = startPageState({ cardSize: savedSize(), sort: savedSort() }, state);
+    state = startPageState({ cardSize: savedSize() }, state);
     const body = drawFrame(page);
     if (!body || historyUrl === undefined) {
         if (body) { replaceContent(body, emptyTemplate('Map art isn\'t available here.')); }
         return;
     }
-    replaceContent(body, emptyTemplate('Loading map art\u2026'));
+    replaceContent(body, loadingTemplate());
     refreshPage(page, app);
 }
 
@@ -358,7 +359,8 @@ export function followSearch(app: App): void {
 function refreshPage(page: HTMLElement, app: App, how?: { readonly onlyIfChanged: boolean; readonly toTop: boolean }): void {
     const { historyUrl } = configStore.get();
     if (historyUrl === undefined) { return; }
-    void Promise.all([loadMapArtIndexAndLookup(historyUrl), loadSignaturesIfSimilar()]).then(([loaded]) => {
+    // The colours load alongside the index: the photos are drawn once, in their groups
+    void Promise.all([loadMapArtIndexAndLookup(historyUrl), loadColours(how?.onlyIfChanged !== true)]).then(([loaded]) => {
         if (page.hidden) { return; }
         if (!loaded) {
             const body = page.querySelector<HTMLElement>(PAGE_BODY);

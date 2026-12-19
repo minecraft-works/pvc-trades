@@ -426,6 +426,8 @@ export default tseslint.config(
             'src/map-art/map-art-page-view.ts',
             'src/map-art/map-art-page-loader.ts',
             'src/map-art/map-art-cards.ts',
+            // The photos drawn a batch at a time, as the view scrolls
+            'src/map-art/map-art-batches-view.ts',
             // Arranging by hand: a dialog's state, the page's arrange mode, the requests with this browser's token
             'src/map-art/map-art-arrange.ts',
             'src/map-art/map-art-arrange-view.ts',

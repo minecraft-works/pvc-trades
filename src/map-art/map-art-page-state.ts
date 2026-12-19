@@ -1,7 +1,7 @@
 /**
  * The Map Art view's state (ADR-049 section 10, ADR-058), pure: the filter,
- * photo size and order the player chose, the colours and groups for the
- * Similar order, and what the view shows from them and the search (the
+ * photo size the player chose, the colours and groups the photos are ordered
+ * by, and what the view shows from them and the search (the
  * photos in their groups, the count and the empty text). The view
  * (map-art-page.ts) keeps one and draws it with map-art-page-view.ts.
  *
@@ -13,7 +13,7 @@ import { createShownCheck, type GallerySearch, type SegmentOption, type ViewShow
 import type { PhotoGroup } from './map-art-grouping.js';
 import { type GalleryPicture, pictureEntry } from './map-art-index.js';
 import type { MapSignature } from './map-art-signature.js';
-import { groupPictures, type HandGroups, type MapArtSort } from './map-art-sort.js';
+import { groupPictures, type HandGroups } from './map-art-sort.js';
 
 /** How large the photos are: the height of their rows */
 export type CardSize = 'small' | 'medium' | 'large';
@@ -29,11 +29,10 @@ export const SIZES: readonly SegmentOption<CardSize>[] = [
 export interface PageState {
     /** The photo size: the player's last choice */
     readonly cardSize: CardSize;
-    /** The order of the photos: the player's last choice */
-    readonly sort: MapArtSort;
+
     /** The filter shown, kept when the photos are drawn again after an arrangement */
     readonly filter: ViewShow;
-    /** The maps' colour signatures, loaded the first time the photos are sorted by Similar */
+    /** The maps' colour signatures the photos are ordered by, loaded with the index the first time the view shows */
     readonly signatures: ReadonlyMap<string, MapSignature> | undefined;
     /** The groups trusted players made by hand, loaded with the signatures and again after each change */
     readonly handGroups: HandGroups | undefined;
@@ -45,7 +44,7 @@ export interface ShownPhotos {
     readonly listed: readonly GalleryPicture[];
     /** How many each choice of the filter shows */
     readonly counts: Readonly<Record<ViewShow, number>>;
-    /** By Similar with the colours in: groups a trusted player can change */
+    /** With the colours in: groups a trusted player can change */
     readonly grouped: boolean;
     /** What the page says when there are none */
     readonly empty: string;
@@ -62,14 +61,13 @@ export function parseCardSize(stored: string | null | undefined): CardSize {
 
 /**
  * The state the page starts with each time it shows
- * @param saved - The photo size and order the player chose last time
+ * @param saved - The photo size the player chose last time
  * @param saved.cardSize - The photo size
- * @param saved.sort - The order
  * @param loaded - The colours and groups already loaded on an earlier visit
  * @returns The state: every picture, the filter at Also unsold
  */
 export function startPageState(
-    saved: { readonly cardSize: CardSize; readonly sort: MapArtSort },
+    saved: { readonly cardSize: CardSize },
     loaded?: Pick<PageState, 'signatures' | 'handGroups'>,
 ): PageState {
     return { filter: 'all', ...saved, signatures: loaded?.signatures, handGroups: loaded?.handGroups };
@@ -77,7 +75,7 @@ export function startPageState(
 
 /**
  * The photos the page shows: those the search and the filter let through,
- * in the chosen order (by Similar, in groups once the colours are in)
+ * like colours side by side, in groups once the colours are in
  * @param pictures - Every picture, with the sales the search's trades make
  * @param state - The page's state
  * @param search - The search: with "Also unsold", a picture no shop sells shows when its Buying side names it
@@ -89,13 +87,13 @@ export function showPhotos(pictures: readonly GalleryPicture[], state: Readonly<
     const count = (filter: ViewShow): number => entries.filter(({ entry }) => createShownCheck(filter, search)(entry)).length;
     const isShown = createShownCheck(show, search);
     const shown = entries.filter(({ entry }) => isShown(entry)).map(({ picture }) => picture);
-    const groups = groupPictures(shown, state.sort, { signatures: state.signatures, handGroups: state.handGroups });
+    const groups = groupPictures(shown, { signatures: state.signatures, handGroups: state.handGroups });
     const searched = search.buy.trim() !== '' || search.pay.trim() !== '' || isScopeActive(search.scope);
     return {
         groups,
         listed: groups.flatMap(group => group.photos),
         counts: { shops: count('shops'), all: count('all') },
-        grouped: state.sort === 'similar' && state.signatures !== undefined,
+        grouped: state.signatures !== undefined,
         empty: describeEmpty(pictures.length, show, searched),
     };
 }
