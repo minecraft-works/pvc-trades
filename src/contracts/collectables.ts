@@ -1,7 +1,8 @@
 /**
  * Collectables the game mod sees (ADR-057 section 6, docs/sync-protocol.md
  * "What the mod does"): the server's own items in the player's inventory,
- * chests and trade windows, and in item frames and item displays, which the
+ * chests and trade windows, in item frames and item displays, and the rare
+ * blocks placed in the world (a dragon egg on its pedestal), which the
  * mod reports to the sync Worker (`POST /collectables`); the history Worker
  * lists the published ones (`GET /collectables`) for the Collectables page.
  * Also what makes an item the server's ({@link serverItemReasons}), the same
@@ -18,7 +19,8 @@ import { BlockXZ, BlockY, Integer, Name128, WORLD_IDS } from './primitives.js';
 /**
  * What makes an item the server's: a vanilla client can only rename an item,
  * so lore, an enchantment on an item that can't carry one (a glint), or a
- * level above the game's highest is the server's (or a plugin's) doing.
+ * level above the game's highest is the server's (or a plugin's) doing. A
+ * few items exist once per world, or close to it: collectables as they are.
  * Types are as the shop feed writes them (`NETHERITE_HELMET`)
  */
 export const SERVER_ITEM_RULES = {
@@ -37,13 +39,15 @@ export const SERVER_ITEM_RULES = {
     /** Besides gear, what can carry enchantments in the game (a plain book is enchanted as an enchanted book) */
     ENCHANTABLE_TYPES: ['FLINT_AND_STEEL', 'BRUSH', 'ENCHANTED_BOOK', 'CARVED_PUMPKIN', 'WOLF_ARMOR', 'COMPASS', 'RECOVERY_COMPASS'],
     ENCHANTABLE_ENDINGS: ['_HORSE_ARMOR', '_ON_A_STICK', '_HEAD', '_SKULL'],
+    /** Rare by nature, plain as they are: one per world (the dragon egg); the mod also reports where one is placed */
+    RARE_TYPES: ['DRAGON_EGG'],
     /** Never a collectable: what holds other items, and what has a page of its own (map art) */
     LEFT_OUT_TYPES: ['FILLED_MAP', 'WRITTEN_BOOK'],
     LEFT_OUT_ENDINGS: ['SHULKER_BOX', 'BUNDLE'],
 } as const;
 
 /** Why an item is the server's */
-export type ServerItemReason = 'lore' | 'glint' | 'over-max';
+export type ServerItemReason = 'lore' | 'glint' | 'over-max' | 'rare';
 
 /** What the rules read of an item */
 export interface ServerItemFacts {
@@ -104,6 +108,7 @@ export function serverItemReasons(item: ServerItemFacts): readonly ServerItemRea
         ['lore', (item.lore ?? []).some(line => line.replaceAll(FORMAT_CODE, '').trim() !== '')],
         ['glint', Object.keys(item.enchant ?? {}).length > 0 && !enchantable],
         ['over-max', overMaxLevels(item).length > 0],
+        ['rare', (SERVER_ITEM_RULES.RARE_TYPES as readonly string[]).includes(type)],
     ];
     return found.filter(([, has]) => has).map(([reason]) => reason);
 }
@@ -128,13 +133,14 @@ const CollectableItemSchema = v.object({
     enchant: v.optional(v.record(EnchantmentIdSchema, v.pipe(Integer, v.minValue(1), v.maxValue(255))), {}),
 });
 
-/** A block in a world: where an item frame or item display is */
+/** A block in a world: where an item frame or item display is, or a rare block is placed */
 const PlaceSchema = v.object({ x: BlockXZ, y: BlockY, z: BlockXZ, world: v.picklist(WORLD_IDS) });
 
 /**
  * Body of `POST /collectables`: the server's items the mod saw. An item in
- * an item frame or item display says where (`seen`); one in the player's
- * inventory, a chest or a trade window never does
+ * an item frame or item display, or a rare block placed in the world (its
+ * type, no name, lore or enchantments), says where (`seen`); one in the
+ * player's inventory, a chest or a trade window never does
  */
 export const CollectablesReportSchema = v.object({
     items: v.pipe(
@@ -154,7 +160,7 @@ export const COLLECTABLES_VERSION = 1;
 
 /**
  * Answer of `GET /collectables`: the published collectables the mod saw,
- * each with the item frames and displays it was seen in (newest first)
+ * each with the item frames, displays and placed blocks it was seen at (newest first)
  */
 export const CollectablesIndexSchema = v.object({
     v: v.literal(COLLECTABLES_VERSION),

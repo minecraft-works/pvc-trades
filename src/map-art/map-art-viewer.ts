@@ -60,7 +60,7 @@ let state: ViewerState | undefined;
 function placeTemplate(place: MapArtPlace, title: string, actions: CardActions): TemplateResult {
     const where = describePlace(place);
     const now = Math.floor(Date.now() / 1000);
-    return html`<li><button type="button" class="map-art-row-button" title="Show ${where} on the map" @click=${() => { actions.showPlace(place, title); }}>
+    return html`<li><button type="button" class="map-art-row-button" title="Show ${where} on the map" @click=${() => { actions.showPlaces([place], title); }}>
         ${icon('pin')}<span class="map-art-row-text">${where}</span>${place.at === undefined ? nothing : html`<span class="map-art-row-aside">seen ${describeDay(place.at, now)}</span>`}
     </button></li>`;
 }
@@ -101,10 +101,13 @@ function placesTemplate(picture: GalleryPicture, actions: CardActions): Template
             ${extraIcon('chevronDown')}<span class="map-art-row-text">${more}</span>
         </button>
     `;
+    const all = places.length < 2 ? nothing : html`<button type="button" class="map-art-row-button map-art-all-places" title="Show every place it was seen at on one map"
+        @click=${() => { actions.showPlaces(places, title); }}>${icon('globe')}<span class="map-art-row-text">Show all ${places.length} on the map</span></button>`;
     return html`<section class="map-art-card-section">
         <h3 class="map-art-card-heading">${heading}</h3>
         <ul class="map-art-rows">${places.slice(0, PLACES_SHOWN).map(place => placeTemplate(place, title, actions))}</ul>
         ${toggle}
+        ${all}
     </section>`;
 }
 

@@ -259,10 +259,15 @@ player lost their bearings, and Back didn't zoom out.
 
 **A map opened as a modal** (a route stop from the cart, a flip's or a
 plan's shop, where a picture or a collectable hangs) is a history entry too
-(`app/modal-map-history.ts`, `mapEntryState`): Back, its ✕, Escape and its
+(`app/modal-map-history.ts`, `mapEntryState`, holding its places): Back, its ✕, Escape and its
 backdrop close it (going Back), and what was under it is there again, the
 cart opened again; Forward opens it again. Any other modal has no entry:
 with one open, Back and Forward go through the page beneath it.
+Everywhere an item was seen shows on one such map: a collectable's pin
+(with the count when there are several) and the Art viewer's "Show all N on
+the map" open all its places at once, fitted to them on the world with the
+most (`openPlaces`, counted as places, not shops); a picture's row still
+opens its one place.
 A view whose code isn't
 in yet shows once its tab is enabled; one whose code fails to load is told
 (`toastLoadFailure`) and the trades show again in the same history entry

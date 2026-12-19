@@ -199,7 +199,7 @@ function cardActions(app: App, page: HTMLElement, listed: readonly GalleryPictur
     const historyUrl = configStore.get().historyUrl ?? '';
     const refresh = (): void => { refreshPage(page, app); };
     const actions: CardActions = {
-        showPlace: (place, title) => { app.shopMapDialog.openShop(place.x, place.y, place.z, place.world, title); },
+        showPlaces: (places, title) => { app.shopMapDialog.openPlaces(places.map(({ x, y, z, world }) => ({ x, y, z, world, title }))); },
         showShop: (trade) => { app.shopMapDialog.openShop(trade.x, trade.y, trade.z, trade.world); },
         salesSearch: picture => pictureSearch(picture, saleCounts(app)),
         showTrades: (search) => { app.quickSearch.showPictureTrades(search.picture); },

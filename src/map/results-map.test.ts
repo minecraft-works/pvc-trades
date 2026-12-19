@@ -6,7 +6,7 @@ import { describe, expect, test } from 'vitest';
 import type { DeviationResult } from '../search/deviation.js';
 import { createTrade } from '../test-fixtures.js';
 import type { ResultShop } from './result-shops.js';
-import { describeResults, describeResultsTitle, describeShopTitle, getResultsCenter, openingCenter, type ResultsMapView, viewOfShop } from './results-map.js';
+import { describePlacesTitle, describeResults, describeResultsTitle, describeShopTitle, getResultsCenter, openingCenter, type ResultsMapView, viewOfPlaces, viewOfShop } from './results-map.js';
 
 const shop = (x: number, z: number, world: string): ResultShop => ({
     x, z, world, y: 64, shopName: undefined, shopOwner: undefined, best: undefined, tone: 'none',
@@ -96,7 +96,30 @@ describe('viewOfShop', () => {
         const view = viewOfShop(alone);
         expect(view.shops).toEqual([alone]);
         expect(view.nearby).toBeUndefined();
+        expect(view.unjudged).toBe(true);
         expect(view.getDeviation(createTrade(1, 1, 'A', 1))).toBeUndefined();
         expect(getResultsCenter(view, 'the_nether')).toEqual({ tileX: 0, tileZ: 0 });
+    });
+});
+
+describe('viewOfPlaces', () => {
+    test('marks every place and counts them as places, not shops', () => {
+        const places = [shop(0, 0, 'world'), shop(9, 9, 'world'), shop(5, 5, 'world_nether')];
+        const view = viewOfPlaces(places);
+        expect(view.shops).toEqual(places);
+        expect(view.getDeviation(createTrade(1, 1, 'A', 1))).toBeUndefined();
+        expect(describeResults(view, 'overworld')).toBe('Overworld: 2 places');
+        expect(describeResults(view, 'the_nether')).toBe('Nether: 1 place');
+    });
+});
+
+describe('describePlacesTitle', () => {
+    test('names what was seen when every place shows the same', () => {
+        expect(describePlacesTitle(['Dragon Egg', 'Dragon Egg'])).toBe('Dragon Egg: 2 places');
+    });
+
+    test('only counts places that show different things, or untitled ones', () => {
+        expect(describePlacesTitle(['Sunset', 'Harbour', 'Sunset'])).toBe('3 places');
+        expect(describePlacesTitle([undefined])).toBe('1 place');
     });
 });

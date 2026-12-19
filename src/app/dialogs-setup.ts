@@ -64,7 +64,7 @@ export function createShopMap(app: App): ShopMap {
             note: (look) => { app.views.note({ look }); },
             closeModal,
         });
-        modal = createModalMapHistory(app, ({ x, y, z, world, title }) => { shopMap.openShop(x, y, z, world, title); });
+        modal = createModalMapHistory(app, (places) => { shopMap.openPlaces(places); });
         return shopMap;
     });
     const use = (open: (shopMap: Awaited<ReturnType<typeof handler.load>>) => void): void => {
@@ -72,7 +72,8 @@ export function createShopMap(app: App): ShopMap {
     };
     return {
         load: handler.load,
-        openShop: (x, y, z, world, title) => { use(() => { modal?.open({ x, y, z, world, title }); }); },
+        openShop: (x, y, z, world, title) => { use(() => { modal?.open([{ x, y, z, world, title }]); }); },
+        openPlaces: (places) => { use(() => { modal?.open(places); }); },
         showResultsView: (request) => {
             const failed = toastLoadFailure('the map');
             handler.use((shopMap) => { shopMap.showResultsView(request); }, (error) => {

@@ -180,6 +180,7 @@
 
 .collectable-place-button {
     display: inline-flex;
+    gap: 2px;
     align-items: center;
     justify-content: center;
     padding: 4px;
@@ -194,6 +195,12 @@
 .collectable-place-button:focus-visible {
     color: var(--color-text);
     background: color-mix(in srgb, var(--color-text) 10%, transparent);
+}
+
+/* Seen at several places: how many, after the pin */
+.collectable-place-count {
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
 }
 
 .collectable-trades-button {

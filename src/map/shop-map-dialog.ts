@@ -21,12 +21,13 @@ import { openDialog } from '../dialogs/dialog-utilities.js';
 import type { ShopFilter } from '../search/shop-filter.js';
 import type { ShopSummary } from '../search/shop-summary.js';
 import { getTileCoords } from '../tile-coords.js';
+import type { MapPlace } from '../views/map-entry.js';
 import type { ShopPlace } from '../views/views.js';
 import { loadLeaflet } from './leaflet.js';
 import { type MapLook, placeOf, readMapViewEntry } from './map-view-entry.js';
 import { loadPlayerFeed } from './player-feed-loader.js';
 import { countShopsPerWorld, pickStartWorld, type ResultShop, type ShopPosition, toShopWithoutResults } from './result-shops.js';
-import { describeResults, describeResultsTitle, describeShopTitle, fitResults, focusResultShop, getResultsCenter, restoreMapLook, type ResultsMapView, viewOfShop } from './results-map.js';
+import { describePlacesTitle, describeResults, describeResultsTitle, describeShopTitle, fitResults, focusResultShop, getResultsCenter, restoreMapLook, type ResultsMapView, viewOfPlaces, viewOfShop } from './results-map.js';
 import { renderPlayerInfo, renderResultShopInfo } from './shop-map-info.js';
 import { type MapDialogState, readLook, restoreEntry, selectShop } from './shop-map-selection-view.js';
 import { findMapElements, type MapElements, type SessionContent, startMapSession } from './shop-map-session-view.js';
@@ -76,6 +77,8 @@ export interface ResultsViewRequest {
 export interface ShopMapDialogHandler {
     /** Open the map on the shop at these coordinates alone, selected (a route stop, a flip); `title` names a place that isn't a shop (map art) */
     openShop: (x: number, y: number, z: number, world: string, title?: string) => void;
+    /** Open the map on titled places that are no shops (everywhere an item was seen): one alone, selected; several fitted */
+    openPlaces: (places: readonly MapPlace[]) => void;
     /** Show the map of the current results in the page, not as a modal: the Map view (ADR-058); with a shop (a row's), on it, selected; where it looked before, when given */
     showResultsView: (request: ResultsViewRequest) => void;
     /** Back or Forward within the Map view: look where the entry's map looked, with its shop selected and its group spread */
@@ -167,6 +170,7 @@ function showResultShop(elements: MapElements, deps: ShopMapDialogDependencies, 
 function showWorld(elements: MapElements, deps: ShopMapDialogDependencies, content: MapContent, worldId: string, look?: MapLook): SessionContent {
     const { view, focus } = content;
     if (elements.title) { elements.title.textContent = content.title; }
+    elements.dialog.querySelector('.map-legend')?.classList.toggle('hidden', view.unjudged === true);
     const selected = focus && getWorldId(focus.world) === worldId ? focus : undefined;
     const center = selected ? getTileCoords(selected.x, selected.z, TILE_CONFIG.tileSize) : getResultsCenter(view, worldId);
     if (selected) {
@@ -232,6 +236,18 @@ function shopAlone(deps: ShopMapDialogDependencies, position: ShopPosition, titl
     // Only this shop: the current search has nothing to do with a route stop or a flip
     const view = viewOfShop(focus);
     return { view, focus, shops: view.shops, title: describeShopTitle(focus), playersOverShops: true };
+}
+
+/**
+ * The map of several titled places that are no shops (everywhere an item was seen), fitted to them
+ * @param places - The places
+ * @returns Them, and the world with the most of them
+ */
+function placesAlone(places: readonly MapPlace[]): { content: MapContent; worldId: string } {
+    const shops = places.map(place => toShopWithoutResults({ ...place, shopName: place.title, shopOwner: undefined }));
+    const title = describePlacesTitle(places.map(place => place.title));
+    const content = { shops, title, view: viewOfPlaces(shops), focus: undefined, playersOverShops: true };
+    return { content, worldId: pickStartWorld(countShopsPerWorld(shops), undefined) };
 }
 
 /**
@@ -321,6 +337,14 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
 
     return {
         openShop: (x, y, z, world, title) => { show(() => ({ content: shopAlone(deps, { x, y, z, world }, title), worldId: getWorldId(world) })); },
+        openPlaces: (places) => {
+            const [only] = places;
+            if (only && places.length === 1) {
+                show(() => ({ content: shopAlone(deps, only, only.title), worldId: getWorldId(only.world) }));
+            } else if (only) {
+                show(() => placesAlone(places));
+            }
+        },
         showResultsView: ({ shop, look }) => {
             // A shop in another world than the map looked at: its world, as on its own
             const where = shop && look && getWorldId(shop.world) !== look.worldId ? undefined : look;
