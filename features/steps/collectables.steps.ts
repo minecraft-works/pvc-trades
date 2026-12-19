@@ -231,9 +231,15 @@ Then('the Collectables view shows and the {string} tab has the focus', async ({ 
     await expect(page.getByRole('tab', { name: new RegExp(`^${name}`, 'u') })).toBeFocused();
 });
 
-Then('each row is as wide as the page', async ({ page }) => {
+Then('the tiles stand two across the page', async ({ page }) => {
     const width = page.viewportSize()?.width ?? 0;
-    await expect.poll(async () => page.locator(`${PAGE} .collectable`).first().evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThan(width - 40);
+    // Each tile takes half the page, less the gap between them and the page's padding
+    await expect.poll(async () => {
+        const box = await page.locator(`${PAGE} .collectable`).first().boundingBox();
+        return Math.round(box?.width ?? 0);
+    }).toBeGreaterThan(width / 2 - 30);
+    const box = await page.locator(`${PAGE} .collectable`).first().boundingBox();
+    expect(box?.width ?? Infinity).toBeLessThan(width / 2);
 });
 
 Then('the page\'s buttons are at least {int} pixels tall', async ({ page }, height: number) => {

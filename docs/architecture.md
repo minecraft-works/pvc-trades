@@ -640,8 +640,8 @@ collectables for it) shows the view at `#collectables`, as Map Art's does. It fi
 own items in the trades (`collectable-items.ts`: lore, a glint on an item
 that can't be enchanted, or a level above the game's;
 the mapping rules of `trade_conversions.json` undone so each item is the
-game's again, `collectable-sources-loader.ts`; hidden shops left out) and draws one row each in the trade
-table's style, grouped by the Buying menu's categories (`categoryOf` in
+game's again, `collectable-sources-loader.ts`; hidden shops left out) and draws one tile each, like a museum's
+case, grouped by the Buying menu's categories (`categoryOf` in
 `collectable-items.ts`: the first lens that has the item, in the menu's
 order, else Other), each under a divider that sticks under the search (.view-divider, shared with Art's groups by Similar)
 (`collectables-page-view.ts`, names and lore through

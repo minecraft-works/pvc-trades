@@ -65,8 +65,7 @@
     font-size: 0.75rem;
 }
 
-/* The rows, as the trade table's: one column as wide as the table, a group per
-   category of the Buying menu */
+/* The tiles, like a museum's cases: a group per category of the Buying menu */
 .collectables-list {
     padding: 0 0 var(--spacing-md);
 }
@@ -80,27 +79,28 @@
     margin-bottom: 2px;
 }
 
-/* A group's rows in one quiet panel, hairlines between them: easier to scan than a stack of cards */
+/* A group's tiles: five across the trade table's width, two on a phone */
 .collectables-rows {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* A tile: the item large, as if on show, its name and lore under it, its trades at the foot */
+.collectable {
+    --item-icon: 80px;
+
     display: flex;
     flex-direction: column;
-    list-style: none;
+    align-items: center;
+    min-width: 0;
+    padding: 20px 12px 12px;
+    text-align: center;
     background: var(--color-bg-secondary);
     border-radius: var(--border-radius);
-    overflow: hidden;
-}
-
-/* A row: the item, its name and lore, and its trades level with the name */
-.collectable {
-    display: flex;
-    gap: 16px;
-    align-items: flex-start;
-    min-width: 0;
-    padding: 14px 16px;
-}
-
-.collectable + .collectable {
-    border-top: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
 }
 
 @media (hover: hover) {
@@ -109,14 +109,38 @@
     }
 }
 
-/* Lines no longer than reads well, whatever the page's width */
+/* On show: a faint light behind the item and a soft shadow under it, nothing more */
+.collectable > .item-icon {
+    isolation: isolate;
+    margin-bottom: 16px;
+}
+
+.collectable > .item-icon::before {
+    position: absolute;
+    inset: -25%;
+    z-index: -1;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--color-text) 6%, transparent), transparent);
+    content: "";
+}
+
+.collectable > .item-icon::after {
+    position: absolute;
+    right: 15%;
+    bottom: -10px;
+    left: 15%;
+    height: 6px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(0 0 0 / 30%), transparent);
+    content: "";
+}
+
 .collectable-text {
     display: flex;
-    flex: 1;
     flex-direction: column;
     gap: 1px;
+    align-items: center;
     min-width: 0;
-    max-width: 72ch;
+    max-width: 100%;
     color: var(--color-text-muted);
     overflow-wrap: anywhere;
 }
@@ -124,7 +148,7 @@
 .collectable-name {
     margin: 0 0 4px;
     color: var(--color-text);
-    font-size: 0.95rem;
+    font-size: 0.9rem;
     font-weight: 600;
     line-height: 1.3;
 }
@@ -142,17 +166,18 @@
     font-size: 0.75rem;
 }
 
-/* The one way to the item's trades: quiet, at the row's end, level with the name */
+/* The pin and the one way to the item's trades: quiet, at the tile's foot */
 .collectable-actions {
     display: flex;
-    flex: 0 0 auto;
     gap: 2px;
     align-items: center;
-    margin-left: auto;
+    justify-content: center;
+    margin-top: auto;
+    padding-top: 10px;
 }
 
 .collectable-seen {
-    padding: 4px 8px;
+    padding: 3px 10px;
     color: var(--color-text-dimmed);
     font-size: 0.8rem;
     font-style: italic;
@@ -185,10 +210,10 @@
 }
 
 .collectable-trades-button {
-    padding: 4px 8px;
-    background: none;
+    padding: 3px 10px;
+    background: color-mix(in srgb, var(--color-text) 6%, transparent);
     border: none;
-    border-radius: 4px;
+    border-radius: 999px;
     color: var(--color-text-dimmed);
     font: inherit;
     font-size: 0.8rem;
@@ -234,16 +259,15 @@
     image-rendering: pixelated;
 }
 
+/* Without its texture: the item's first letter, on show like the item would be */
 .item-icon-letter {
     display: grid;
     place-items: center;
     width: 100%;
     height: 100%;
-    color: var(--color-text-muted);
+    color: var(--color-text-subtle);
     font-size: calc(var(--item-icon) * 0.45);
     font-weight: 700;
-    background: var(--color-bg-tertiary);
-    border-radius: 6px;
 }
 
 /* The glint: the game's texture scrolling over the item, only where the item has pixels */
@@ -316,9 +340,16 @@
     transform: rotateY(90deg) translateZ(calc(var(--face) / 2));
 }
 
-/* A phone: the items get smaller */
+/* A phone: two tiles across, the items a little smaller */
 @media (width <= 600px) {
-    .collectables-page {
-        --item-icon: 48px;
+    .collectables-rows {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .collectable {
+        --item-icon: 64px;
+
+        padding-inline: 8px;
     }
 }
