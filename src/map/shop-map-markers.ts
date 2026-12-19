@@ -1,7 +1,7 @@
 /**
- * Markers on the results map: a dot for every shop (grouped where they
- * would overlap), the pin on the selected shop, and marker sizes that follow
- * the zoom.
+ * Markers on the results map: a dot for every shop (the better deal showing
+ * where they would overlap), the pin on the selected shop, and marker sizes
+ * that follow the zoom.
  *
  * @module map/shop-map-markers
  */
@@ -22,8 +22,6 @@ import { getWorldId } from './worlds.js';
 const SHOP_DOT_ICON_SIZE = 22;
 /** Stacking: shop dots below the selected shop */
 const Z_SHOP_DOT = -10_000;
-/** A grouped dot (with its count) above the single dots, still below the selected shop */
-const Z_GROUP_DOT = Z_SHOP_DOT / 2;
 /** Stacking for what the results map puts under its shop dots (players, the Nearby origin) */
 export const Z_BELOW_SHOP_DOTS = 2 * Z_SHOP_DOT;
 /** Stacking of the players on the map of one shop alone: over its dot, so pressing a player never selects the shop under it; under the pin */
@@ -49,11 +47,11 @@ export interface ShopMapMarkersOptions<S extends ShopLocation = ShopLocation> {
     readonly shops: readonly S[];
     /** A modifier for a shop's dot, e.g. its deal (`shop-dot-marker--good`) */
     readonly dotModifier: (shop: S) => string;
-    /** Dots that would overlap are drawn as one with a count, with this modifier */
-    readonly groupModifier: (shops: readonly S[]) => string;
+    /** Which shop shows where dots would overlap: the lowest number */
+    readonly dotPriority: (shop: S) => number;
     /** Called when a shop dot is clicked */
     readonly onSelectShop: (shop: S) => void;
-    /** A grouped dot was clicked, before the map flies in */
+    /** A dot's "+N" was clicked, before the map flies in */
     readonly onOpenGroup?: (() => void) | undefined;
 }
 
@@ -61,9 +59,9 @@ export interface ShopMapMarkersOptions<S extends ShopLocation = ShopLocation> {
 export interface ShopMapMarkers<S extends ShopLocation = ShopLocation> {
     /** Pin on the selected shop */
     readonly pin: L.Marker;
-    /** Select a shop: the pin moves there and its dot leaves any group */
+    /** Select a shop: the pin moves there and its dot always shows */
     select: (shop: S) => void;
-    /** Select no shop: the pin hides and the shop's dot joins the others */
+    /** Select no shop: the pin hides and the shop's dot takes its turn with the others */
     deselect: () => void;
     /** Bring dots, marker size and zoom class up to date with the view (after setting it) */
     refresh: () => void;
@@ -73,9 +71,9 @@ export interface ShopMapMarkers<S extends ShopLocation = ShopLocation> {
  * Create a clickable dot for every shop in this world; hovering shows the
  * shop's name. A modifier gives a dot its deal's colour, else it is
  * black-and-white, so it doesn't compete with the selected shop (blue).
- * They are map markers, so they move with the zoom animation and scale with
- * `--marker-scale`. All dots (at most a few hundred shops) are on the map,
- * overlapping ones grouped (shop-map-groups.ts).
+ * They are map markers, so they move with the zoom animation, at one size.
+ * All dots (at most a few hundred shops) are on the map; where they would
+ * overlap only the best deal shows, with a "+N" (shop-map-groups.ts).
  * @param map - Results map
  * @param options - Shops, world and click handler
  * @returns The grouped dots
@@ -91,7 +89,7 @@ function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkers
         if (!icon) {
             icon = leaflet().divIcon({
                 className: modifier ? `shop-dot-marker shop-dot-marker--${modifier}` : 'shop-dot-marker',
-                html: '<span class="shop-dot"></span>',
+                html: '<span class="shop-dot"></span><span class="shop-dot-more"></span>',
                 iconSize: [dotSize, dotSize],
                 iconAnchor: [half, half],
             });
@@ -113,12 +111,11 @@ function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkers
                 className: 'map-shop-tooltip',
                 direction: 'top',
                 offset: [0, -half],
-            })
-            .on('click', () => { onSelectShop(shop); });
+            });
+        layer.addLayer(marker);
         dots.push({ shop, marker });
     }
-    // Grouped dots stack above single ones, so their count stays readable
-    return createShopDotGroups(map, { dots, layer, onOpenGroup, size: dotSize, modifier: options.groupModifier, zIndexOffset: Z_GROUP_DOT });
+    return createShopDotGroups(map, { dots, onSelectShop, onOpenGroup, size: dotSize, priority: options.dotPriority });
 }
 
 /**
@@ -153,7 +150,7 @@ export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options
     const { container, center } = options;
     const setMarkerScale = bindMarkerScale(map, container);
     const groups = addShopDots(map, options);
-    map.on('moveend', groups.update);
+    map.on('moveend', () => { groups.update(); });
     const toLatLng = (shop: S): L.LatLngLiteral => toLeafletCoordsRelative(shop.x, shop.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
 
     const pin = leaflet().marker(options.selected ? toLatLng(options.selected) : [0, 0], {
@@ -185,7 +182,7 @@ export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options
         },
         refresh() {
             setMarkerScale(map.getZoom());
-            groups.update();
+            groups.update(true);
             updateZoomClass();
         },
     };

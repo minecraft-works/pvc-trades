@@ -192,23 +192,24 @@ shop selected (`shop`) and the group spread (`spread`): Back and Forward fly
 the map there and select and spread as the entry says
 (`ViewHandler.restore`, `map/map-view-entry.ts`).
 
-**Close in, every shop has its own dot.** From 1 pixel a block
-(`DECLUTTER_ZOOM`) there are no grouped dots: dots that would overlap are set
-apart (`map/declutter.ts`, pure), each as near its spot as it can be, a
-moved one with a thin line back to its spot and a small hub on the spot. The
-recipe is the cheap one cartographers and chart labellers use: dots on one
-spot start on a sunflower spiral, collision relaxation (as d3-force's
-collide) pushes overlapping dots apart while a weak spring pulls each back
-to its spot, and where two lines cross the dots swap places, which shortens
-the lines and keeps the set of places, so it ends and no overlap comes back.
-The selected shop stays on its spot under the pin; the others make room. It
-is laid out again at each zoom change (about 20 ms for 120 shops), not on a
-pan. Farther out, a grouped dot's click **flies in** (animated, 0.6 s) at
-most two zoom levels, no further than where every shop has its dot.
+**Every shop's dot sits on its spot, at one size, and never moves**, so
+zooming is smooth. Where dots would overlap at the current zoom, only the
+best deal among them shows (the lowest Deal %, the selected shop always),
+with a small **"+N"** for the shops behind it; those fade out, and fade in once
+the map is zoomed in far enough to set them apart (`map/shop-map-groups.ts`;
+collision hiding, as Mapbox and Google Maps place their symbols). Clicking a
+dot with a "+N" **flies in** (animated, 0.6 s) at most two zoom levels, at most
+to 16 pixels a block; shops zooming can't set apart (one spot) are listed to
+pick from. The dots are 12 px, smaller than before (16 px, growing with the
+zoom).
 
-At first a click fanned a group out on a circle (as the Leaflet and Google
-Maps "spiderfiers" do, which only work for a handful of markers): around
-spawn dozens of dots in overlapping fans, gone again at the next zoom step.Before that, a group
+Two layouts came first. A click fanned a group out on a circle (as the
+Leaflet and Google Maps "spiderfiers" do, which only work for a handful of
+markers): around spawn dozens of dots in overlapping fans, gone again at the
+next zoom step. Then, close in, overlapping dots were pushed apart with lines
+back to their spots (collision relaxation with crossing removal): tidy, but
+the dots packed into a honeycomb over the town and jumped after every zoom,
+as the layout was made again for the new zoom.Before that, a group
 zoomed in at once, until its shops separated, as deep as the map goes (64
 pixels a block, a few blocks across), with a list for those on one spot: the
 player lost their bearings, and Back didn't zoom out.
