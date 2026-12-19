@@ -68,6 +68,8 @@ export interface CollectableOptions {
     readonly restore?: (item: Item) => Item;
     /** The items players' game mods saw (`GET /collectables`) */
     readonly seen?: readonly SeenCollectable[];
+    /** Item types listed even when no trade has one and nobody saw one: those rare by nature (`SERVER_ITEM_RULES.RARE_TYPES`) */
+    readonly known?: readonly string[];
 }
 
 /** A mapping rule of public/trade_conversions.json, as far as it says what the item was */
@@ -303,7 +305,8 @@ function seenItem(seen: Readonly<SeenCollectable>): Item {
 }
 
 /**
- * The collectables the trades sell or take as payment, and those the game mods saw
+ * The collectables the trades sell or take as payment, those the game mods
+ * saw, and the known types even when neither has one
  * @param trades - The trades (without hidden shops)
  * @param options - What else decides whether an item is one, and what the mods saw
  * @returns One per collectable, the most traded first, then by name
@@ -340,6 +343,11 @@ export function findCollectables(trades: readonly Trade[], options: CollectableO
         add(trade.item2, trade, 'wanted');
     }
     for (const seen of options.seen ?? []) { draftOf(seenItem(seen), 0)?.sightings.push(seen); }
+    // Known before anyone trades or sees one (a dragon egg): listed as they are
+    const types = new Set([...drafts.values()].flatMap(draft => [...draft.stacks.values()].map(stack => stack.item.type)));
+    for (const type of options.known ?? []) {
+        if (!types.has(type)) { draftOf({ type, name: '', amount: 1 }, 0); }
+    }
     const listed = countListed(trades);
     return [...drafts].map(([key, draft]) => finish(key, draft, listed)).toSorted((a, b) =>
         (b.sold.length + b.wanted.length) - (a.sold.length + a.wanted.length) || a.name.localeCompare(b.name));

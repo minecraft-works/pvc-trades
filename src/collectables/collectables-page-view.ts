@@ -158,6 +158,9 @@ function placesTemplate(collectable: Collectable, actions: CardActions): Templat
  */
 function tradesTemplate(collectable: Collectable, actions: CardActions): TemplateResult {
     const { tradeSearch } = collectable;
+    if (collectable.sold.length + collectable.wanted.length === 0 && !collectable.seenInGame) {
+        return html`<span class="collectable-seen" title="Rare by nature: no shop trades one and no player's game mod saw one yet">Not seen yet</span>`;
+    }
     if (collectable.sold.length + collectable.wanted.length === 0) {
         return html`<span class="collectable-seen" title="No shop trades it: a player's game mod saw it">Seen in the game</span>`;
     }

@@ -72,7 +72,7 @@ Feature: Views over one search
     And the trades show in the table
     When the connection is back
     And I choose the "Collectables" tab
-    Then the collectables are "Revenge", "Playtime Certificate" and "Nerchius Poop"
+    Then the collectables are "Revenge", "Playtime Certificate", "Dragon egg" and "Nerchius Poop"
 
   @views @keyboard
   Scenario: The arrow keys move along the tabs, past those that can't be chosen yet
@@ -102,7 +102,7 @@ Feature: Views over one search
     And the app is open
     Then the tabs fit the width, each at least 44 pixels tall
     When I tap the "Collectables" tab
-    Then the collectables are "Revenge", "Playtime Certificate" and "Nerchius Poop"
+    Then the collectables are "Revenge", "Playtime Certificate", "Dragon egg" and "Nerchius Poop"
 
   @views @map
   Scenario: The Map view keeps its zoom when shown again, and a shop picked on it is a step Back undoes
