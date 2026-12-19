@@ -107,7 +107,9 @@ function showDot<S extends ShopLocation>(dot: ShopDot<S>, behind: number): void 
     const element = dot.marker.getElement();
     element?.classList.remove(HIDDEN);
     const more = element?.querySelector('.shop-dot-more');
-    if (more) { more.textContent = behind > 0 ? `+${String(behind)}` : ''; }
+    const text = behind > 0 ? `+${String(behind)}` : '';
+    // Only what changed: a zoom sorts out every dot
+    if (more && more.textContent !== text) { more.textContent = text; }
 }
 
 /** The dots of a map */
