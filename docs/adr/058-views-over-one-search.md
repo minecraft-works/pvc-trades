@@ -192,11 +192,17 @@ shop selected (`shop`) and the group spread (`spread`): Back and Forward fly
 the map there and select and spread as the entry says
 (`ViewHandler.restore`, `map/map-view-entry.ts`).
 
-A grouped dot **flies in** (animated, 0.6 s) at most two zoom levels, and at
-most to 16 pixels a block, then **spreads** the shops still overlapping
-around their spot, each with a line back to it and a small hub on the spot
-(`map/shop-map-groups.ts`); a picked shop leaves the spread for its own spot,
-under the pin. The spread lasts until the zoom changes. Before, a group
+A grouped dot of **a few shops (up to 8)** opens as **one fan** where it is:
+its shops on rings around their spot, each with a line back to it and a
+small hub on the spot (`map/shop-map-groups.ts`, `spreadAround`), brought
+into view; a picked shop leaves the fan for its own spot, under the pin.
+Zooming in keeps the fan, laid out again for the shops still overlapping
+(those apart sit on their spots); zooming out past it closes it. A grouped
+dot of **more shops flies in** (animated, 0.6 s) at most two zoom levels, and
+at most to 16 pixels a block, where it splits into smaller groups. At first
+every group flew in and then fanned whatever still overlapped, one fan per
+cluster: around spawn dozens of dots in overlapping fans, gone again at the
+next zoom step. Before that, a group
 zoomed in at once, until its shops separated, as deep as the map goes (64
 pixels a block, a few blocks across), with a list for those on one spot: the
 player lost their bearings, and Back didn't zoom out.

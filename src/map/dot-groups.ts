@@ -53,21 +53,29 @@ export function groupNearby<T>(items: readonly T[], position: (item: T) => Pixel
 
 /**
  * Places for a group's dots spread around its spot, so each can be seen and
- * picked (each keeps a line to where its shop is): evenly on a circle starting
- * at the top, going clockwise, wide enough that neighbours are `spacing` apart
+ * picked (each keeps a line to where its shop is): on rings around it, the
+ * first `minRadius` out and each next one `spacing` further, as many on a
+ * ring as fit `spacing` apart, from the top going clockwise
  * @param center - The group's spot in pixels
  * @param count - How many dots
- * @param spacing - Pixels between neighbouring dots
- * @param minRadius - The circle's smallest radius, clear of the spot itself
- * @returns One place per dot
+ * @param spacing - Pixels between neighbouring dots, and between rings
+ * @param minRadius - The first ring's radius, clear of the spot itself
+ * @returns One place per dot, the inner rings first
  *
  * @example
  * spreadAround({ x: 0, y: 0 }, 2, 28, 30) // [{ x: 0, y: -30 }, { x: 0, y: 30 }]
  */
 export function spreadAround(center: PixelPoint, count: number, spacing: number, minRadius: number): PixelPoint[] {
-    const radius = Math.max(minRadius, (count * spacing) / (2 * Math.PI));
-    return Array.from({ length: count }, (_, index) => {
-        const angle = -Math.PI / 2 + (2 * Math.PI * index) / count;
-        return { x: center.x + radius * Math.cos(angle), y: center.y + radius * Math.sin(angle) };
-    });
+    const places: PixelPoint[] = [];
+    let radius = minRadius;
+    while (places.length < count) {
+        const fits = Math.max(1, Math.floor((2 * Math.PI * radius) / spacing));
+        const here = Math.min(fits, count - places.length);
+        for (let index = 0; index < here; index++) {
+            const angle = -Math.PI / 2 + (2 * Math.PI * index) / here;
+            places.push({ x: center.x + radius * Math.cos(angle), y: center.y + radius * Math.sin(angle) });
+        }
+        radius += spacing;
+    }
+    return places;
 }

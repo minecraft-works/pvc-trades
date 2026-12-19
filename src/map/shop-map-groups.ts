@@ -1,10 +1,12 @@
 /**
  * Grouped shop dots on the results map (ADR-043, ADR-058): dots that would
  * overlap at the current zoom are drawn as one dot with a count, coloured by
- * the best deal among them. Clicking it flies in a little (at most two zoom
- * levels, so the player keeps their bearings) and spreads the shops that
- * still overlap around their spot, each with a line to where it is, to pick
- * one. The spread lasts until the zoom changes.
+ * the best deal among them. Clicking a small group (a handful of shops)
+ * spreads its shops in one fan around their spot, each with a line to where
+ * it is, to pick one; the fan stays while zooming in (laid out again for the
+ * shops still overlapping) and closes when zooming out past it. Clicking a
+ * larger group flies in (at most two zoom levels, so the player keeps their
+ * bearings), where it splits into smaller groups.
  *
  * @module map/shop-map-groups
  */
@@ -29,6 +31,8 @@ const GROUP_ZOOM_STEP = 2;
 const GROUP_MAX_ZOOM = 4;
 /** Zoom steps smaller than this aren't worth a flight: the group spreads where it is */
 const MIN_ZOOM_STEP = 0.25;
+/** The most shops a click spreads in a fan: a larger group flies in instead, to split */
+const MAX_SPREAD = 8;
 /** Seconds the flight to a group takes */
 const FLY_SECONDS = 0.6;
 /** Pixels between spread dots (at marker scale 1), and the spread's smallest radius */
@@ -55,8 +59,8 @@ export interface ShopDotGroupsOptions<S extends ShopLocation> {
     readonly modifier: (shops: readonly S[]) => string;
     /** Stacking of the dots */
     readonly zIndexOffset: number;
-    /** A group was clicked, before the map flies to it (the Map view makes it a step Back undoes) */
-    readonly onOpenGroup?: ((shops: readonly S[]) => void) | undefined;
+    /** A group was clicked, before the map moves (the Map view makes it a step Back undoes): the shops it spreads, none when it flies in */
+    readonly onOpenGroup?: ((spread: readonly S[]) => void) | undefined;
 }
 
 /**
@@ -192,7 +196,8 @@ export function createShopDotGroups<S extends ShopLocation>(map: L.Map, options:
 
     const regroup = (zoom: number): void => {
         groupedAt = zoom;
-        if (spread && spread.zoom !== zoom) { spread = undefined; }
+        // Zoomed out past the fan: its shops group again
+        if (spread && zoom < spread.zoom - MIN_ZOOM_STEP) { spread = undefined; }
         layer.clearLayers();
         for (const dot of dots) {
             dot.marker.setLatLng(home(dot));
@@ -210,10 +215,11 @@ export function createShopDotGroups<S extends ShopLocation>(map: L.Map, options:
                 layer.addLayer(createGroupMarker(map, items, options, () => { openGroup(items); }));
             }
         }
-        for (const { items } of groupsOf(spreading, zoom)) {
-            const [first] = items;
-            if (items.length === 1 && first) { layer.addLayer(first.marker); } else { drawSpread({ map, layer, home }, items, zoom); }
-        }
+        // One fan for those still overlapping (fans never overlap each other); those apart sit on their spots
+        const apart = groupsOf(spreading, zoom).filter(({ items }) => items.length === 1).flatMap(({ items }) => items);
+        for (const dot of apart) { layer.addLayer(dot.marker); }
+        const fanned = spreading.filter(dot => !apart.includes(dot));
+        if (fanned.length > 0) { drawSpread({ map, layer, home }, fanned, zoom); }
     };
 
     const setSpread = (shops: readonly S[]): void => {
@@ -223,22 +229,25 @@ export function createShopDotGroups<S extends ShopLocation>(map: L.Map, options:
     };
 
     /**
-     * Fly in a little on a group, then spread the shops that still overlap
+     * Spread a small group in a fan where it is (brought into view); fly in a little on a larger one, so it splits
      * @param group - The group's dots
      */
     function openGroup(group: readonly ShopDot<S>[]): void {
         const shops = group.map(({ shop }) => shop);
-        options.onOpenGroup?.(shops);
         const bounds = leaflet().latLngBounds(group.map(dot => home(dot)));
         const side = map.getSize().x * ZOOM_IN_PADDING * 2;
         const fit = map.getBoundsZoom(bounds, false, leaflet().point(side, side));
         const zoom = Math.max(map.getZoom(), Math.min(fit, map.getZoom() + GROUP_ZOOM_STEP, GROUP_MAX_ZOOM, map.getMaxZoom()));
-        if (zoom - map.getZoom() < MIN_ZOOM_STEP) {
-            setSpread(shops);
+        const flies = shops.length > MAX_SPREAD && zoom - map.getZoom() >= MIN_ZOOM_STEP;
+        options.onOpenGroup?.(flies ? [] : shops);
+        if (flies) {
+            flyMapTo(map, bounds.getCenter(), zoom);
             return;
         }
-        map.once('moveend', () => { setSpread(shops); });
-        flyMapTo(map, bounds.getCenter(), zoom);
+        setSpread(shops);
+        // The fan in view, with room around it
+        const radius = (SPREAD_MIN_RADIUS_PX + SPREAD_SPACING_PX * 2) * Math.max(1, getMarkerScale(zoom));
+        map.panInside(bounds.getCenter(), { padding: [radius, radius], animate: !shouldDisableAnimations() });
     }
 
     return {

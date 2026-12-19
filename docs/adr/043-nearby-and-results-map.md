@@ -122,10 +122,10 @@ different content (`openResults()` in `map/shop-map-dialog.ts`,
 - **Dots that would overlap** at the current zoom (within 16 px of a group's
   first dot, `map/dot-groups.ts`, pure) are drawn as **one dot with a count**,
   coloured by the best deal among them, and regrouped when the zoom changes
-  (`map/shop-map-groups.ts`; no clustering library, ADR-021). Clicking it
-  flies in at most two zoom levels and spreads the shops still overlapping
-  around their spot, each with a line back to it (`spreadAround`), to pick
-  one (ADR-058 §4). It first zoomed in until they separated, without an
+  (`map/shop-map-groups.ts`; no clustering library, ADR-021). Clicking a
+  group of up to 8 fans its shops out around their spot, each with a line back
+  to it (`spreadAround`), to pick one; a larger group flies in at most two
+  zoom levels, where it splits (ADR-058 §4). It first zoomed in until they separated, without an
   animation and as deep as the map goes, and listed the rest in a popup: the
   player lost their bearings, and Back didn't zoom out.
 - The **shops are the point**: player markers stack beneath the shop dots
