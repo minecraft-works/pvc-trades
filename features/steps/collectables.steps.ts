@@ -135,6 +135,18 @@ Then('the category titles stay just under the search while the rows scroll', asy
     }
 });
 
+Then('the category titles stick at the window\'s top, as the search scrolls away on a phone', async ({ page }) => {
+    expect(await page.locator('body > header').evaluate(element => getComputedStyle(element).position)).not.toBe('sticky');
+    const sticks = await page.locator(`${PAGE} .collectables-group-title`).evaluateAll(titles => titles.map(title => {
+        const style = getComputedStyle(title);
+        return [style.position, style.top];
+    }));
+    expect(sticks.length).toBeGreaterThan(0);
+    for (const stick of sticks) {
+        expect(stick).toEqual(['sticky', '0px']);
+    }
+});
+
 Then('they are grouped as {string}, {string} and {string}', async ({ page }, first: string, second: string, third: string) => {
     await expect(page.locator(`${PAGE} .collectables-group-title`)).toHaveText([`${first}1`, `${second}1`, `${third}1`]);
 });
