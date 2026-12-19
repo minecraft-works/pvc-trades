@@ -1,6 +1,6 @@
 /* The Map Art view (src/map-art/map-art-page.ts, ADR-049 section 10, ADR-058):
    in place of the trades, as wide as the trade table, under the search: a bar
-   (filter, count, order, size, arrange) and the photos, each a picture at the
+   (filter, count, size, arrange) and the photos, each a picture at the
    game's pixels. It scrolls with the page. Its controls are the dialogs' shared
    ones, at the same sizes. */
 
@@ -37,7 +37,7 @@
     padding: 0 0 var(--spacing-sm);
 }
 
-/* The filter left, the order and size right */
+/* The filter left, the size right */
 .map-art-page-bar > .dialog-segmented:first-child {
     margin-right: auto;
 }
@@ -46,30 +46,6 @@
     outline: none;
 }
 
-/* The bar's Sort menu: a compact select beside the photo size */
-.map-art-sort {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-}
-
-.map-art-sort-label {
-    color: var(--color-text-muted);
-    font-size: 0.8rem;
-}
-
-.map-art-sort-select {
-    width: auto;
-    height: var(--dialog-control);
-    padding-block: 0;
-    cursor: pointer;
-}
-
-@media (width <= 600px) {
-    .map-art-sort-label {
-        display: none;
-    }
-}
 
 /* The photos, like a photo gallery: justified rows, each photo as wide as its
    picture's shape (a wall stays wide), nothing cropped, no text. The bar's

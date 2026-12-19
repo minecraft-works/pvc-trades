@@ -288,6 +288,18 @@ map-art to `rendering/segmented-view.ts`, its options and keys to
 `views/views.ts` (`SegmentOption`, `stepOption`, `SHOW_OPTIONS`), so every
 view's bar has the same control with the same words.
 
+On a phone a gallery's bar was the first thing the page scrolled past, and
+back at the top only by scrolling all the way up; on Art it took two lines
+(filter and Sort, then S M L) over the first group's line. Now an option
+may have a short label the phone shows (`SegmentOption.short`: "All", not
+"Also unsold"), and the bar scrolls away with the rows but comes back,
+sticking at the window's top over them, when the page scrolls up a few
+pixels; scrolling down tucks it away again, and the group titles stick
+under it while it shows (`rendering/gallery-bar-view.ts` sets `data-bar`
+on the view past the bar's place, mobile.css slides it by `transform`).
+The keyboard reaching it brings it back. Art lost its Sort menu: its
+photos are always by colour (ADR-049 §14).
+
 ### 7. The Route view, while navigating
 
 Live navigation was a round modal over whatever view showed: the search
