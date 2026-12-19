@@ -116,6 +116,49 @@ When('I show where {string} hangs in the Nether on the map', async ({ page }, na
     await viewer.getByRole('button', { name: /in the Nether/u }).click();
 });
 
+Then('the photo {string} has a pin counting {int} places', async ({ page }, name: string, count: number) => {
+    const pin = photo(page, name).locator('.map-art-photo-places');
+    await expect(pin).toHaveText(String(count));
+    await expect(pin).toHaveAccessibleName(`Where ${name} hangs: ${String(count)} places`);
+});
+
+Then('the photo {string} has no pin', async ({ page }, name: string) => {
+    await expect(photo(page, name)).toBeVisible();
+    await expect(photo(page, name).locator('.map-art-photo-places')).toHaveCount(0);
+});
+
+Given('players saw {string} near spawn, and earlier at the world border', async ({ page }, name: string) => {
+    await mockMapArt(page, [], [{ picture: plain(29 * 4 + 1), name, places: [{ x: -597, y: 70, z: -3696, world: 'overworld' }, { x: -35_991, y: 70, z: 88, world: 'overworld' }] }]);
+});
+
+Then('the map shows the newest place close up, not the whole world', async ({ page }) => {
+    await expect(page.locator('#map-container .shop-dot-marker--place').first()).toBeVisible();
+    const view = await page.evaluate(() => {
+        const map = (globalThis as unknown as { __leafletMap: { getZoom: () => number; getMinZoom: () => number } }).__leafletMap;
+        return { zoom: map.getZoom(), min: map.getMinZoom() };
+    });
+    expect(view.zoom).toBeGreaterThan(view.min + 3);
+    // The newest place is in the middle of the map
+    const map = await page.locator('#map-container').boundingBox();
+    const places = await page.locator('#map-container .shop-dot-marker--place').evaluateAll(markers => markers.map(marker => marker.getBoundingClientRect()));
+    const middle = { x: (map?.x ?? 0) + (map?.width ?? 0) / 2, y: (map?.y ?? 0) + (map?.height ?? 0) / 2 };
+    expect(places.some(box => Math.hypot(box.x + box.width / 2 - middle.x, box.y + box.height / 2 - middle.y) < 4)).toBe(true);
+});
+
+When('I press the pin of the photo {string}', async ({ page }, name: string) => {
+    await setupColoredTileMocks(page);
+    await photo(page, name).locator('.map-art-photo-places').click();
+});
+
+Then('the places are drawn to stand out, unlike shops', async ({ page }) => {
+    const place = page.locator('#map-container .shop-dot-marker--place').first();
+    await expect(place).toBeVisible();
+    const colour = await place.locator('.shop-dot').evaluate(element => getComputedStyle(element).backgroundColor);
+    const marker = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-map-marker').trim());
+    const probe = await page.evaluate((value) => { const element = document.createElement('i'); element.style.color = value; document.body.append(element); const rgb = getComputedStyle(element).color; element.remove(); return rgb; }, marker);
+    expect(colour).toBe(probe);
+});
+
 When('I show all the places of {string} on the map', async ({ page }, name: string) => {
     await setupColoredTileMocks(page);
     const viewer = await details(page, name);
@@ -180,7 +223,8 @@ Then('the photos are small and show no text', async ({ page }) => {
     await expect(page.locator(`${PAGE} .map-art-photo`)).toHaveCount(2);
     const heights = await page.locator(`${PAGE} .map-art-photo`).evaluateAll(photos => photos.map(each => each.getBoundingClientRect().height));
     expect(Math.max(...heights)).toBeLessThan(150);
-    await expect(page.locator(`${PAGE} .map-art-photos`)).toHaveText('');
+    // What shows: the pin's count is hidden on small photos
+    await expect(page.locator(`${PAGE} .map-art-photos`)).toHaveText('', { useInnerText: true });
 });
 
 /** Where the photos were before one opened, and how to measure them again */

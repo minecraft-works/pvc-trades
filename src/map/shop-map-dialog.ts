@@ -242,7 +242,8 @@ function shopAlone(deps: ShopMapDialogDependencies, position: ShopPosition, titl
  * @returns Them, and the world with the most of them
  */
 function placesAlone(places: readonly MapPlace[]): { content: MapContent; worldId: string } {
-    const shops = places.map(place => toShopWithoutResults({ ...place, shopName: place.title, shopOwner: undefined }));
+    // Drawn as places, not shops: they stand out on any ground, as the pin does
+    const shops = places.map(place => ({ ...toShopWithoutResults({ ...place, shopName: place.title, shopOwner: undefined }), tone: 'place' as const }));
     const title = describePlacesTitle(places.map(place => place.title));
     const content = { shops, title, view: viewOfPlaces(shops), focus: undefined, playersOverShops: true };
     return { content, worldId: pickStartWorld(countShopsPerWorld(shops), undefined) };

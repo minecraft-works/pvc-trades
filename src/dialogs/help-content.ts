@@ -190,7 +190,7 @@ const VIEWS: HelpGroup = {
         },
         {
             sample: muted('Art'), caption: 'Map art from the game',
-            more: 'The map art pictures players with the PVC Trades game mod saw in the game, as photos. Maps side by side on a wall show as one larger picture. The tag on a photo lists the trades that sell that picture. Click a photo to see it large, with where it hangs and every shop that sells it (\u2190 \u2192 for the next); a pin shows the place or shop on the map, \u201CShow all on the map\u201D every place at once. Like pictures stand together, each group of like colours on lines of its own; S M L makes the photos smaller or larger. In a browser paired with Sync to a trusted account, Arrange lets you pick maps and drag them into one larger picture, fix one, or remove it.',
+            more: 'The map art pictures players with the PVC Trades game mod saw in the game, as photos. Maps side by side on a wall show as one larger picture. The pin on a photo shows on one map where it hangs, with how many places; the tag lists the trades that sell that picture. Click a photo to see it large, with where it hangs and every shop that sells it (\u2190 \u2192 for the next); a pin shows the place or shop on the map, \u201CShow all on the map\u201D every place at once. Like pictures stand together, each group of like colours on lines of its own; S M L makes the photos smaller or larger. In a browser paired with Sync to a trusted account, Arrange lets you pick maps and drag them into one larger picture, fix one, or remove it.',
         },
         {
             sample: muted('Collectables'), caption: 'The server\u2019s own items',
