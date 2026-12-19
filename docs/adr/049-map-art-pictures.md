@@ -391,6 +391,20 @@ in is kept (2026-12):
   it, tradable first, with the shop and + Cart). It is lazy
   like the gallery was (`map-art/map-art-page.ts`, opened by the history
   chunk), so the initial bundle only gains `openShop`'s optional title.
+- **It shows at once and fills in** (2026-12). With 2,800 pictures the view
+  said "Loading map art…" while its index loaded (270 kB), then built every
+  photo at once: on a phone (CPU slowed 4×) 2.3 s of text, then a freeze of
+  most of a second laying out over a thousand photos. Now placeholder photos
+  shimmer in the gallery's own rows while the index loads
+  (`loadingTemplate`, `role="status"`); the photos are drawn a batch of 120
+  at a time, the next when the end of what is drawn comes within 1,500 px of
+  the view (`map-art-batches-view.ts`, lit adding to what it drew; what is
+  never scrolled to is never built, and tabbing or Back to a deep place draws
+  the batches on the way); each photo shimmers until its picture arrives
+  (`data-shown`) and the picture fades in. The sweep moves by `transform`,
+  so the compositor runs it, and reduced motion leaves a plain tint. On that
+  phone the photos show 0.8 s after the click, without a long freeze;
+  pictures still load one request each as they near the view.
 
 ### 12. Staying within D1's free reads
 

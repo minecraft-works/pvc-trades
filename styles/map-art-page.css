@@ -263,6 +263,47 @@
     height: 100%;
     object-fit: contain;
     image-rendering: pixelated;
+    opacity: 0;
+    transition: opacity 200ms ease;
+}
+
+/* Its picture is in (or failed): it fades in over its placeholder */
+.map-art-thumb[data-shown] {
+    opacity: 1;
+}
+
+/* While the pictures load, each photo is a placeholder where it will be, a
+   light sweeping across it (transform only: the compositor moves it, also
+   for a screen of them); reduced motion leaves the plain tint */
+.map-art-placeholder {
+    overflow: hidden;
+    background: color-mix(in srgb, var(--color-border) 40%, transparent);
+    border-radius: 2px;
+}
+
+.map-art-photo-open:has(> .map-art-thumb:not([data-shown])) {
+    position: relative;
+}
+
+.map-art-placeholder::after,
+.map-art-photo-open:has(> .map-art-thumb:not([data-shown]))::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--color-text) 9%, transparent) 50%, transparent 80%);
+    transform: translateX(-100%);
+    animation: map-art-shimmer 1.4s ease-in-out infinite;
+    content: "";
+}
+
+@keyframes map-art-shimmer {
+    to {
+        transform: translateX(100%);
+    }
+}
+
+/* Where the next photos are drawn when it nears the view (map-art-batches-view.ts) */
+.map-art-photos-more {
+    height: 1px;
 }
 
 /* For sale: a faint tag in the corner, clear on hover: to its trades */
