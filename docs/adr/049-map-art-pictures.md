@@ -501,7 +501,16 @@ colour it shows. Weights learned per split did no better than the plain sum.
   { <hash>: <signature> } }` for the published pictures (the gallery's and
   shown larger pictures' maps), edge-cached an hour (`max-age=3600`). The
   page loads it only when the photos are sorted by Similar (~560 kB, once
-  per page), so the index stays as it was.
+  per page), so the index stays as it was. Since the photos are always in
+  this order (below) the view loads it alongside the index (435 kB,
+  2026-12) and draws the photos once both are in.
+- **The only order** (2026-12): on a phone the bar held the filter, a Sort
+  menu and S M L on two lines, over the first group's line: three lines of
+  controls before a picture. The other orders (newest, name, last seen,
+  first seen, size) were seldom what a player browsing wanted, so the menu
+  went and the photos are always by colour, the newest first until the
+  colours are in (or when they fail, told once). The stored choice is
+  removed (`OBSOLETE_STORAGE_KEYS`).
 - **The order** (`map-art-similarity.ts`, `map-art-seriation.ts`): photos
   differ by the Hellinger distance of their blurred colours plus a quarter of
   that of their quarters'. A nearest-neighbour path from the newest photo,

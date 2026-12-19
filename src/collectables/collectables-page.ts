@@ -16,6 +16,7 @@ import { render } from 'lit-html';
 import type { App } from '../app/app.js';
 import { readGallerySearch } from '../app/gallery-search.js';
 import { isHiddenTrade } from '../app/hidden-shops-setup.js';
+import { followBarOnScroll } from '../rendering/gallery-bar-view.js';
 import { replaceContent } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
 import { isScopeActive } from '../search/scope.js';
@@ -284,6 +285,7 @@ export function showCollectablesPage(app: App): void {
         replaceContent(page, frameTemplate());
     }
     page.hidden = false;
+    followBarOnScroll(page, '.gallery-bar');
     if (page.dataset['loaded'] === 'true') {
         // As it was left (Back from an item's trades returns to it): the search's check follows when the page is idle
         shownAgain = true;

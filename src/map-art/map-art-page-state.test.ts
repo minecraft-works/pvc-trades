@@ -31,9 +31,9 @@ describe('the Map Art page\'s state', () => {
     test('each visit starts on every picture, keeping the colours and groups loaded before', () => {
         const signatures = new Map();
         const handGroups = new Map([['a', 'g']]);
-        const earlier = { ...startPageState({ cardSize: 'small', sort: 'name' }), filter: 'shops' as const, signatures, handGroups };
-        expect(startPageState({ cardSize: 'medium', sort: 'similar' }, earlier)).toEqual({
-            filter: 'all', cardSize: 'medium', sort: 'similar', signatures, handGroups,
+        const earlier = { ...startPageState({ cardSize: 'small' }), filter: 'shops' as const, signatures, handGroups };
+        expect(startPageState({ cardSize: 'medium' }, earlier)).toEqual({
+            filter: 'all', cardSize: 'medium', signatures, handGroups,
         });
     });
 });
@@ -41,10 +41,10 @@ describe('the Map Art page\'s state', () => {
 describe('the photos the page shows', () => {
     const sold = picture('sold', { name: 'Pink Hub signpost', first: 12 * DAY, sales: [createTrade(1, 2, 'Sunset', 3)] });
     const free = picture('free', { name: 'Penguin', first: 11 * DAY });
-    const state = startPageState({ cardSize: 'large', sort: 'newest' });
+    const state = startPageState({ cardSize: 'large' });
     const none: GallerySearch = { buy: '', pay: '', scope: EMPTY_SCOPE };
 
-    test('every picture in one group in the chosen order, and the count each filter shows', () => {
+    test('every picture newest first in one group until the colours are in, and the count each filter shows', () => {
         const shown = showPhotos([free, sold], state, none);
         expect(hashes(shown.listed)).toEqual(['sold', 'free']);
         expect(shown.groups).toHaveLength(1);
@@ -75,9 +75,9 @@ describe('the photos the page shows', () => {
         expect(hashes(showPhotos([free, sold], state, { ...none, pay: 'emerald' }).listed)).toEqual(['sold']);
     });
 
-    test('by Similar the groups can be changed only once the colours are in', () => {
-        expect(showPhotos([free, sold], { ...state, sort: 'similar' }, none).grouped).toBe(false);
-        expect(showPhotos([free, sold], { ...state, sort: 'similar', signatures: new Map() }, none).grouped).toBe(true);
+    test('the groups can be changed only once the colours are in', () => {
+        expect(showPhotos([free, sold], state, none).grouped).toBe(false);
+        expect(showPhotos([free, sold], { ...state, signatures: new Map() }, none).grouped).toBe(true);
     });
 });
 

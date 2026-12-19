@@ -50,3 +50,17 @@ Feature: Map art that shows at once and fills in as it loads
     When the list of pictures arrives
     And I scroll to the end of the photos
     Then the page has drawn 240 photos
+
+  @map-art @touch
+  Scenario: On a phone a gallery's bar is short, scrolls away, and comes back when scrolling up a little
+    Given the screen is a phone's, 390 pixels wide
+    And players sent 300 pictures
+    And the app is open
+    When I open the Map Art page
+    Then the gallery's filter reads "In shops" and "All"
+    When I scroll down the page
+    Then the gallery's bar is tucked away above the window
+    When I scroll up a little
+    Then the gallery's bar shows at the window's top, the group titles under it
+    When I scroll down the page
+    Then the gallery's bar is tucked away above the window

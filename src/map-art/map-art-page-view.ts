@@ -1,6 +1,6 @@
 /**
  * The Map Art view's frame (ADR-049 section 10, ADR-058), drawn with lit: its
- * bar (filter, count, order, photo size, arrange) over the body that holds
+ * bar (filter, count, photo size, arrange) over the body that holds
  * the photos (map-art-cards.ts), and the empty texts. Its tab names it and
  * the header keeps the cart. What it shows comes from the page's state
  * (map-art-page-state.ts); what the controls do from the page (map-art-page.ts).
@@ -13,8 +13,6 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 import { segmentedTemplate } from '../rendering/segmented-view.js';
 import { SHOW_OPTIONS, type ViewShow } from '../views/gallery-filter.js';
 import { type CardSize, SIZES } from './map-art-page-state.js';
-import type { MapArtSort } from './map-art-sort.js';
-import { sortMenuTemplate } from './map-art-sort-menu.js';
 
 /** The page's scrolling body, which holds the photos */
 export const PAGE_BODY = '.map-art-page-body';
@@ -30,10 +28,8 @@ export interface PageControls {
     readonly filter: ViewShow;
     /** How many each choice of the filter shows */
     readonly counts: Readonly<Record<ViewShow, number>>;
-    readonly sort: MapArtSort;
     readonly chooseFilter: (filter: ViewShow) => void;
     readonly chooseSize: (size: CardSize) => void;
-    readonly chooseSort: (sort: MapArtSort) => void;
     /** Arrange (a trusted player's paired browser), or nothing */
     readonly arrangeToggle: TemplateResult | typeof nothing;
     /** The arrange bar, with the groups' bar by Similar, under the body */
@@ -44,7 +40,7 @@ export interface PageControls {
 export interface PageFrame {
     readonly cardSize: CardSize;
     readonly arranging: boolean;
-    /** The filter, order, size and arrange controls, once the pictures are in */
+    /** The filter, size and arrange controls, once the pictures are in */
     readonly controls?: PageControls | undefined;
     /** Why "Also unsold" can't be chosen now (a part of the search only shops answer), if it can't */
     readonly unsoldOff?: string | undefined;
@@ -86,7 +82,7 @@ function controlsTemplate(controls: PageControls, frame: PageFrame): TemplateRes
     const filter = off ? 'shops' : controls.filter;
     const options = SHOW_OPTIONS.map(option => ({ count: controls.counts[option.value], ...option }));
     return html`${segmentedTemplate({ label: FILTER_LABEL, current: filter, choose: controls.chooseFilter, options, off })}
-        ${sortMenuTemplate(controls.sort, controls.chooseSort)}
+
         ${segmentedTemplate({ label: SIZE_LABEL, options: SIZES, current: frame.cardSize, choose: controls.chooseSize })}
         ${controls.arrangeToggle}`;
 }
@@ -98,7 +94,7 @@ function controlsTemplate(controls: PageControls, frame: PageFrame): TemplateRes
  */
 export function frameTemplate(frame: PageFrame): TemplateResult {
     const { controls } = frame;
-    return html`<div class="map-art-page-bar">
+    return html`<div class="map-art-page-bar gallery-bar">
             ${controls ? controlsTemplate(controls, frame) : nothing}
         </div>
         <div class="map-art-page-body" tabindex="-1" data-size=${frame.cardSize} data-arranging=${String(frame.arranging)}></div>

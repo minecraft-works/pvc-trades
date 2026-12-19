@@ -554,7 +554,7 @@ Worker. The Worker checks it is a picture (16,384 known colour indices,
 trusted accounts of `TRUSTED_SHOP_REPORTERS`, pending otherwise. The history
 Worker serves `GET /map-art` (the index by shop and item),
 `GET /map-art/<hash>` (a picture, immutable) and `GET /map-art/signatures`
-(the pictures' colour signatures, for the Similar order), and its daily retention drops
+(the pictures' colour signatures, the order of the Art view's photos), and its daily retention drops
 what nobody reported for 180 days (`workers/history/retention.ts`). The index
 is stored on write (ADR-055, migration 0015): triggers mark it dirty, a GET
 rebuilds a dirty index at most every 5 minutes (`map-art-index.ts` builds
@@ -588,13 +588,16 @@ and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
   hangs in (the newest 3, the rest behind Show more; each shows on the shop
   map, titled with its name: `openShop`'s
   optional title) and **For sale** every trade that sells it, with its shop
-  and + Cart, under a heading with the same `N trades →`; hidden shops are left out. The bar's Sort (newest found, name,
-  last seen, first seen, size, similar: by colour, the signatures loaded
-  when chosen, `map-art-similarity.ts`, `map-art-seriation.ts`; each group of
-  like photos starts a new line under a line with its count and colours,
-  `map-art-grouping.ts`; trusted players drag photos between groups in Arrange
-  mode, `map-art-group-edit.ts`, `GET /map-art/groups`, ADR-049 §15) orders the photos and S / M / L set their
-  height (both in localStorage, read only by this chunk). Placeholder photos
+  and + Cart, under a heading with the same `N trades →`; hidden shops are left out. The photos are always by
+  colour (the signatures load with the index, `map-art-similarity.ts`,
+  `map-art-seriation.ts`; each group of like photos starts a new line under
+  a line with its count and colours, `map-art-grouping.ts`; trusted players
+  drag photos between groups in Arrange mode, `map-art-group-edit.ts`,
+  `GET /map-art/groups`, ADR-049 §14, §15) and S / M / L set their height
+  (in localStorage, read only by this chunk). On a phone the bar (and
+  Collectables') scrolls away with the photos and comes back, sticking at
+  the top, when the page scrolls up a little (`rendering/gallery-bar-view.ts`),
+  and the filter reads In shops / All. Placeholder photos
   shimmer while the index loads; the photos are drawn 120 at a time, the next
   batch as the end nears the view (`map-art-batches-view.ts`), and each
   picture is drawn as it scrolls into view, its photo shimmering until then

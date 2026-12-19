@@ -91,7 +91,7 @@ export function emptyTemplate(text: string): TemplateResult {
  * @returns Template
  */
 export function frameTemplate(): TemplateResult {
-    return html`<div class="collectables-page-bar"></div><div class="collectables-page-body"></div>`;
+    return html`<div class="collectables-page-bar gallery-bar"></div><div class="collectables-page-body"></div>`;
 }
 
 /**
