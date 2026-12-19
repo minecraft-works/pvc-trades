@@ -113,3 +113,18 @@ Feature: Collectables
     And the app is open at "#collectables"
     Then each row is as wide as the page
     And the page's buttons are at least 44 pixels tall
+
+  @collectables @back
+  Scenario: Back and Forward, again and again, between an item's trades and the view keep the view's place
+    Given the game's textures can be read
+    And the app is open at "#collectables"
+    When I scroll the page halfway down in a short window
+    And I show the trades of "Playtime Certificate" from its row, where the page is
+    And I go back in the browser
+    Then the page is back where I left it
+    When I go forward in the browser
+    And I go back in the browser
+    Then the page is back where I left it
+    When I go forward in the browser
+    And I go back in the browser
+    Then the page is back where I left it

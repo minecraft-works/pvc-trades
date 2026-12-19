@@ -167,3 +167,23 @@ Feature: Map art pictures
     When I remove "Chess at sunset" from the website
     Then the sync Worker removed it
     And the page no longer shows "Chess at sunset"
+
+  @map-art @back
+  Scenario: Back and Forward, again and again, between a picture's trades and the Art view keep the Art view's place
+    Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
+    And the app is open
+    When I open the Map Art page
+    And I scroll the page halfway down in a short window
+    And I show the trades of "Sunset" from its photo, where the page is
+    And I go back in the browser
+    Then the page lists "Chess" then "Sunset"
+    And the page is back where I left it
+    When I go forward in the browser
+    Then the trades show again
+    When I go back in the browser
+    Then the page is back where I left it
+    When I go forward in the browser
+    And I go back in the browser
+    And I go forward in the browser
+    And I go back in the browser
+    Then the page is back where I left it

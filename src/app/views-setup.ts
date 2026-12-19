@@ -21,6 +21,7 @@ import type { Trade } from '../types.js';
 import { isPlainKey, isTransientView, parseViewHash, readViewEntry, stepView, type ViewEntryState, viewHash, type ViewId, VIEWS } from '../views/views.js';
 import type { App, ViewHandler, Views } from './app.js';
 import { getInputValue, SEARCH_GIVE_ID, SEARCH_WANT_ID } from './dom.js';
+import { createScrollMemory } from './scroll-memory.js';
 
 /** What the views share */
 interface ViewsState {
@@ -269,8 +270,16 @@ export function createViews(app: App): Views {
     state.counters.set('trades', trades => trades.length);
     document.documentElement.dataset['view'] = 'trades';
     wireTabs(app, state);
-    // After the other Back listeners: the search is the entry's again (url-sync.ts) when the view shows, so the Map view finds its map as it was
-    globalThis.addEventListener('popstate', () => { setTimeout(() => { follow(app, state); }, 0); });
+    // The page owns the scroll places of its history entries; created before anything pushes one
+    const memory = createScrollMemory();
+    // After the other Back listeners: the search is the entry's again (url-sync.ts) when the view shows, so the Map view finds
+    // its map as it was; then the entry's scroll place is put back
+    globalThis.addEventListener('popstate', () => {
+        setTimeout(() => {
+            follow(app, state);
+            memory.restore();
+        }, 0);
+    });
     globalThis.addEventListener('hashchange', () => { follow(app, state); });
     // Escape leaves the Map and Route views, like their ✕ and Back
     document.addEventListener('keydown', (event) => {

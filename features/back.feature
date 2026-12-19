@@ -85,3 +85,18 @@ Feature: Back goes back
     When I go forward in the browser
     And I go forward in the browser
     Then the Map view shows the results map in the page, under the search
+
+  @back @views
+  Scenario: Back and Forward, again and again, between the trades and a row's map keep the trades' place
+    When I scroll the page halfway down in a short window
+    And I open the map of the trade row in the middle of the window
+    And I go back in the browser
+    Then the trades show in the table
+    And the page is back where I left it
+    When I go forward in the browser
+    Then the Map view shows the results map in the page, under the search
+    When I go back in the browser
+    Then the page is back where I left it
+    When I go forward in the browser
+    And I go back in the browser
+    Then the page is back where I left it

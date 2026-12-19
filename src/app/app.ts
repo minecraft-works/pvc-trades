@@ -94,7 +94,7 @@ export interface ViewHandler {
     readonly searched?: () => void;
     /** Escape leaves the view (back to the view before), when no field, menu or modal has it */
     readonly leavesOnEscape?: boolean;
-    /** Back or Forward within the view: show what the entry (`history.state`) says (the Map view's look, shop and spread group) */
+    /** Back or Forward within the view: show what the entry (`history.state`) says (the Map view's look and shop) */
     readonly restore?: (entry: unknown) => void;
 }
 

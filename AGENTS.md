@@ -181,6 +181,11 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   `.github/skills/dialog-design/SKILL.md` says: one family. Its stylesheet goes in the `dialogs`
   layer and adds only what is its own (no width or fixed control sizes).
 - Tell the user something with `showToast()` (`rendering/toast.ts`).
+- History entries: push and replace them with `history.pushState`/`replaceState` as usual;
+  `app/scroll-memory.ts` gives every entry an id and its scroll place, and the views put the place
+  back on Back and Forward (ADR-058 §4). Never scroll on `popstate` yourself, and keep a step the
+  player takes as one entry (`urlSync.joinTopEntry`, `startStep`); `features/back.feature` walks
+  the routes.
 - A trade shown outside the trade table reads give → get, the get side the stronger one:
   `describeTradeLine()`/`formatTradeLine()` (`trade-line.ts`), `tradeLineTemplate()`
   (`rendering/trade-line-view.ts`). Cart lines are shopping lines (product left, price right,
@@ -306,7 +311,7 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   is drawn as the plain game draws it: no resource pack. The repository holds no texture. A new Minecraft version regenerates the index
   (`scripts/generate-item-textures.ts`); its hosts must stay in `connect-src` (`csp.test.ts`), and
   tests reach none of them (`tests/helpers/item-texture-mocks.ts`, blocked by the default mocks).
-- **Bundle budget** (ADR-021): initial JS ~39.6 kB brotli; `size-limit` fails CI above 39.8 kB (it
+- **Bundle budget** (ADR-021): initial JS ~40.1 kB brotli; `size-limit` fails CI above 40.3 kB (it
   varies ~50 bytes per build), 2.8 kB for `sw.js` (~2.7 kB), and a named budget ~5 % over every
   lazy chunk or worker over ~2 kB (a `path` glob with the 8-character hash matching one file). A new
   chunk over ~2 kB gets an entry; raise a budget only in the change that grows it, saying why. Code

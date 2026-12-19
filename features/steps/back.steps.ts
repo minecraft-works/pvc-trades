@@ -18,3 +18,34 @@ Then('the Collectables view shows', async ({ page }) => {
     await expect(page.locator('#collectables-page')).toBeVisible();
     await expect(page.locator('#view-tab-collectables')).toHaveAttribute('aria-selected', 'true');
 });
+
+When('I scroll the page halfway down in a short window', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 320 });
+    // What the view lists is in: trade rows, photos or collectables
+    await expect(page.locator('.trade-row:visible, .map-art-photo:visible, .collectable:visible').first()).toBeVisible();
+    await page.evaluate(() => {
+        globalThis.scrollTo(0, Math.round((document.documentElement.scrollHeight - globalThis.innerHeight) / 2));
+        Object.assign(globalThis, { __leftAt: globalThis.scrollY });
+    });
+    expect(await page.evaluate(() => globalThis.scrollY)).toBeGreaterThan(0);
+});
+
+When('I open the map of the trade row in the middle of the window', async ({ page }) => {
+    // The row's own click, where the page is (a pointer click would scroll it into view first)
+    await page.evaluate(() => {
+        const row = document.elementFromPoint(globalThis.innerWidth / 2, globalThis.innerHeight * 0.75)?.closest<HTMLElement>('.trade-row');
+        if (!row) { throw new Error('No trade row in the middle of the window'); }
+        row.click();
+    });
+    await expect(page.locator('#map-dialog[open]:not(:modal)')).toBeVisible();
+});
+
+When('I show the trades of {string} from its {word}, where the page is', async ({ page }, name: string, kind: string) => {
+    const selector = kind === 'photo' ? `.map-art-photo-trades[aria-label$="of ${name}"]` : `.collectable-trades-button[aria-label$="of ${name}"]`;
+    await page.evaluate((button) => { document.querySelector<HTMLElement>(button)?.click(); }, selector);
+    await expect(page.locator('#table-container')).toBeVisible();
+});
+
+Then('the page is back where I left it', async ({ page }) => {
+    await expect.poll(() => page.evaluate(() => Math.abs(globalThis.scrollY - (globalThis as unknown as { __leftAt: number }).__leftAt))).toBeLessThanOrEqual(1);
+});
