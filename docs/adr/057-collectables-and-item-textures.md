@@ -75,7 +75,12 @@ The page asks Mojang for a texture's bytes alone (`Range`, a few hundred
 bytes), inflates them in the browser (`DecompressionStream`) and keeps the
 PNG as a `data:` URL, for the visit and in Cache Storage. Blocks are CSS 3D
 cubes; the game's glint texture scrolls over enchanted items, masked to their
-shape. The repository and the site host no texture: each browser fetches
+shape, as the game moves it in the inventory (Minecraft 26.2's
+`TextureTransform.GLINT_TEXTURING`, read from the jar, at the default glint
+speed: the glint spans 4 items on the 512 px items atlas and drifts 0.15
+items a second right and 0.53 up, an 82.5 s loop; its 10 degree turn is left
+out). It first moved a guess: 1 item a second left, 7 times too fast. The
+repository and the site host no texture: each browser fetches
 from Mojang, as the launcher does.
 
 Mojang's CDN answers a range with the whole 40 MB file when its edge doesn't
