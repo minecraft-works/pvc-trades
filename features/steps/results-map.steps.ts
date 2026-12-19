@@ -121,7 +121,7 @@ const elytraShop = (shopName: string, location: string, diamonds = 20): Record<s
 
 Given('the app is loaded with elytra shops at spawn and one far away', async ({ page }) => {
     await setupColoredTileMocks(page);
-    // Two shops on the same spot (one above the other) never separate: the fan sets them apart
+    // Two shops on the same spot (one above the other) never separate: close in they are set apart
     await mockShopData(page, { data: [
         elytraShop('Ground Elytras', '0.0, 64.0, 0.0'),
         elytraShop('Upper Elytras', '0.0, 70.0, 0.0'),
@@ -306,14 +306,6 @@ async function zooms(page: Page): Promise<{ now: number | undefined; before: num
     });
 }
 
-Then('the results map zooms in two levels', async ({ page }) => {
-    // A little closer, so the player keeps their bearings: the rest is spread
-    await expect.poll(async () => {
-        const { now, before } = await zooms(page);
-        return now !== undefined && before !== undefined ? now - before : undefined;
-    }).toBeCloseTo(2, 5);
-});
-
 Then('the results map stays at its zoom', async ({ page }) => {
     await expect.poll(async () => {
         const { now, before } = await zooms(page);
@@ -321,48 +313,36 @@ Then('the results map stays at its zoom', async ({ page }) => {
     }).toBeCloseTo(0, 5);
 });
 
-Then('the results map spreads {int} shops around their spot, each with a line to it', async ({ page }, count: number) => {
-    await expect(page.locator('#map-container .shop-dot-marker--spread')).toHaveCount(count);
-    await expect(page.locator('#map-container path.shop-spread-line')).toHaveCount(count);
-    await expect(page.locator('#map-container path.shop-spread-hub')).toHaveCount(1);
-    await expect(page.locator('#map-container .shop-dot-marker--group')).toHaveCount(0);
+Then('the results map zooms in at most two levels, and no closer than a pixel a block', async ({ page }) => {
+    await expect.poll(async () => {
+        const { now, before } = await zooms(page);
+        return now !== undefined && before !== undefined && now > before && now - before <= 2 && now <= 0;
+    }).toBe(true);
 });
 
-When('I pick the first spread shop', async ({ page }) => {
-    await page.locator('#map-container .shop-dot-marker--spread').first().click();
+When('I zoom the results map in to a pixel a block on the dot for {int} shops', async ({ page }, count: number) => {
+    const dot = await groupDot(page, count).boundingBox();
+    const map = await page.locator('#map-container').boundingBox();
+    if (!dot || !map) { throw new Error('No dot to zoom on'); }
+    const at = [dot.x + dot.width / 2 - map.x, dot.y + dot.height / 2 - map.y];
+    await page.evaluate((point) => {
+        const leafletMap = (globalThis as unknown as { __leafletMap: { containerPointToLatLng: (p: number[]) => unknown; setZoomAround: (at: unknown, zoom: number, options: { animate: boolean }) => void } }).__leafletMap;
+        leafletMap.setZoomAround(leafletMap.containerPointToLatLng(point), 0, { animate: false });
+    }, at);
 });
 
-Then('the results map shows the picked shop selected, its dot back on its spot', async ({ page }) => {
-    await expect(page.locator('#map-container .leaflet-pin-marker')).toHaveCSS('opacity', '1');
-    await expect(page.locator('#map-shop-info')).toBeVisible();
-    // The others stay spread, with their lines
-    await expect(page.locator('#map-container .shop-dot-marker--spread')).toHaveCount(3);
-    await expect(page.locator('#map-container path.shop-spread-line')).toHaveCount(3);
+Then('no shop dot covers another, and the moved ones have a line to their spot', async ({ page }) => {
+    await expect(page.locator('#map-container path.shop-leader-line').first()).toBeAttached();
+    await expect(page.locator('#map-container path.shop-leader-hub').first()).toBeAttached();
+    const centres = await page.locator('#map-container .shop-dot-marker').evaluateAll(elements => elements.map((element) => {
+        const box = element.getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    }));
+    const closest = Math.min(...centres.flatMap((a, index) => centres.slice(index + 1).map(b => Math.hypot(a.x - b.x, a.y - b.y))));
+    // A dot is 16 px across: centres at least that far apart
+    expect(closest).toBeGreaterThanOrEqual(16);
 });
 
-Given('the app is loaded with 12 elytra shops around spawn and one far away', async ({ page }) => {
-    await setupColoredTileMocks(page);
-    // A few blocks apart: one dot far out, a few once closer
-    const near = Array.from({ length: 12 }, (_, index) => elytraShop(`Elytras ${String(index + 1)}`, `${String((index % 4) * 4)}.0, 64.0, ${String(Math.floor(index / 4) * 4)}.0`));
-    await mockShopData(page, { data: [...near, elytraShop('Far Elytras', '3000.0, 64.0, 3000.0')] });
-    await openApp(page);
-});
-
-When('I zoom the results map in one level', async ({ page }) => {
-    // Around the fan, as a player zooms where they look
-    await page.evaluate(() => {
-        interface TestMap { getZoom: () => number; containerPointToLatLng: (point: [number, number]) => unknown; setZoomAround: (at: unknown, zoom: number, options: { animate: boolean }) => void }
-        const map = (globalThis as unknown as { __leafletMap: TestMap }).__leafletMap;
-        const container = document.querySelector('#map-container')?.getBoundingClientRect();
-        const hub = document.querySelector('#map-container path.shop-spread-hub')?.getBoundingClientRect();
-        if (!container || !hub) { throw new Error('No fan to zoom on'); }
-        const at = map.containerPointToLatLng([hub.x + hub.width / 2 - container.x, hub.y + hub.height / 2 - container.y]);
-        map.setZoomAround(at, map.getZoom() + 1, { animate: false });
-    });
-});
-
-Then('the results map spreads no shops', async ({ page }) => {
-    await expect(page.locator('#map-container .shop-dot-marker').first()).toBeVisible();
-    await expect(page.locator('#map-container .shop-dot-marker--spread')).toHaveCount(0);
-    await expect(page.locator('#map-container path.shop-spread-line')).toHaveCount(0);
+When('I pick the first shop dot', async ({ page }) => {
+    await page.locator('#map-container .shop-dot-marker').first().click();
 });

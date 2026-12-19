@@ -6,14 +6,14 @@ const shop = { x: 1, y: 64, z: -2, world: 'world' };
 const look = { worldId: 'overworld', x: 10, z: -20, zoom: 1.5 };
 
 describe('readMapViewEntry', () => {
-    test('reads the selected shop, the look and the spread group', () => {
-        expect(readMapViewEntry({ viewBack: 'trades', spread: [shop, { x: 'bad' }], shop, look })).toEqual({ shop, look, spread: [shop] });
+    test('reads the selected shop and the look', () => {
+        expect(readMapViewEntry({ viewBack: 'trades', shop, look })).toEqual({ shop, look });
     });
 
     test('says nothing for an entry without them, or with broken ones', () => {
-        const nothing = { shop: undefined, look: undefined, spread: [] };
+        const nothing = { shop: undefined, look: undefined };
         expect(readMapViewEntry(undefined)).toEqual(nothing);
-        expect(readMapViewEntry({ shop: { x: 1 }, look: { ...look, zoom: Number.NaN }, spread: 'all' })).toEqual(nothing);
+        expect(readMapViewEntry({ shop: { x: 1 }, look: { ...look, zoom: Number.NaN } })).toEqual(nothing);
     });
 });
 
