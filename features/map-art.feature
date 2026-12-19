@@ -86,6 +86,24 @@ Feature: Map art pictures
     Then the map shows "Chess" in the Nether
 
   @map-art
+  Scenario: A photo's pin counts where it hangs and shows those places on one map, standing out
+    Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
+    And the app is open at the Map Art page
+    Then the photo "Chess" has a pin counting 2 places
+    And the photo "Sunset" has no pin
+    When I press the pin of the photo "Chess"
+    Then the map is titled "Chess: 2 places" and says "Overworld: 1 place"
+    And the places are drawn to stand out, unlike shops
+
+  @map-art
+  Scenario: Places too far apart to show at once open close up on the newest
+    Given players saw "Denied" near spawn, and earlier at the world border
+    And the app is open at the Map Art page
+    When I press the pin of the photo "Denied"
+    Then the map is titled "Denied: 2 places" and says "Overworld: 2 places"
+    And the map shows the newest place close up, not the whole world
+
+  @map-art
   Scenario: A picture seen at several places shows them all on one map, in each world
     Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
     And the app is open at the Map Art page
