@@ -86,6 +86,17 @@ Feature: Map art pictures
     Then the map shows "Chess" in the Nether
 
   @map-art
+  Scenario: A picture seen at several places shows them all on one map, in each world
+    Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
+    And the app is open at the Map Art page
+    When I show all the places of "Chess" on the map
+    Then the map is titled "Chess: 2 places" and says "Overworld: 1 place"
+    And the results map offers the "Nether"
+    When I press "Escape"
+    Then the map dialog should be closed
+    And the viewer shows "Chess"
+
+  @map-art
   Scenario: A picture seen in many frames shows the newest 3, the rest on request
     Given players saw "Chess" in 5 item frames
     And the app is open

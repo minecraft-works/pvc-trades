@@ -23,8 +23,8 @@ function openModalMap(): HTMLDialogElement | undefined {
 
 /** Open the modal map with a history entry, and close it */
 export interface ModalMapHistory {
-    /** Open the map on a place, with an entry */
-    readonly open: (place: MapPlace) => void;
+    /** Open the map on its places (one, or several to see all at once), with an entry */
+    readonly open: (places: readonly MapPlace[]) => void;
     /** Close it: Back when the entry is the map's */
     readonly close: () => void;
 }
@@ -32,10 +32,10 @@ export interface ModalMapHistory {
 /**
  * Wire the modal map's history: call once, with the map's opener (lazy, with the map's code)
  * @param app - The app's handlers
- * @param open - Open the map on a place, as a modal (without an entry)
+ * @param open - Open the map on its places, as a modal (without an entry)
  * @returns Open the map on a place with an entry, and close it (Back when the entry is the map's)
  */
-export function createModalMapHistory(app: App, open: (place: MapPlace) => void): ModalMapHistory {
+export function createModalMapHistory(app: App, open: (places: readonly MapPlace[]) => void): ModalMapHistory {
     globalThis.addEventListener('popstate', () => {
         const entry = readMapEntry(history.state);
         if (!entry) {
@@ -48,13 +48,13 @@ export function createModalMapHistory(app: App, open: (place: MapPlace) => void)
             app.mapOpenedFromCart = true;
             document.querySelector<HTMLDialogElement>(`#${DIALOG_IDS.CART}`)?.close();
         }
-        open(entry.place);
+        open(entry.places);
     });
     return {
-        open: (place) => {
+        open: (places) => {
             const dialog = app.mapOpenedFromCart ? DIALOG_IDS.CART : undefined;
-            history.pushState(mapEntryState(history.state, { place, dialog }), '', globalThis.location.href);
-            open(place);
+            history.pushState(mapEntryState(history.state, { places, dialog }), '', globalThis.location.href);
+            open(places);
         },
         close: () => {
             if (readMapEntry(history.state)) { history.back(); } else { openModalMap()?.close(); }

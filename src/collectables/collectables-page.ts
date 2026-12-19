@@ -184,7 +184,7 @@ function cardActions(app: App): CardActions {
         showTrades: ({ tradeSearch }) => {
             if (tradeSearch) { app.quickSearch.showItemTrades(tradeSearch.side, tradeSearch.name); }
         },
-        showPlace: (place, title) => { app.shopMapDialog.openShop(place.x, place.y, place.z, place.world, title); },
+        showPlaces: (places, title) => { app.shopMapDialog.openPlaces(places.map(({ x, y, z, world }) => ({ x, y, z, world, title }))); },
     };
 }
 

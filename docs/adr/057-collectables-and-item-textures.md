@@ -46,7 +46,8 @@ goes over names and lore; each group is ordered by most traded or by name.
 A vanilla client can only rename an item, so an item is the server's when it
 has what a player can't give it (`collectable-items.ts`): lore, an
 enchantment on an item that can't be enchanted (a glint), a level above the
-game's highest. Shulker boxes, bundles,
+game's highest. A few items are rare by nature, plain as they are: there is
+one dragon egg a world (`RARE_TYPES`). Shulker boxes, bundles,
 maps (their own page) and written books are left out. The app's mapping rules
 (`trade_conversions.json`) give some of them a type of their own
 (`PLAYTIME_CERTIFICATE`); the page undoes that, so each is drawn and named
@@ -107,7 +108,14 @@ one per type, name, lore and enchantments (SHA-256 of them).
   frame's block and world), also in private land or claims: a frame is how a
   player shows an item on purpose. A frame is sent again only more than 8
   blocks from the places known, as map art's are; each item keeps its 10
-  newest. The page's row shows up to three as quiet pins to the map.
+  newest. The page's row has one quiet pin (with their count when there are
+  several) that shows them all on one map.
+- **Rare blocks placed in the world** (`RARE_TYPES`: a dragon egg on its
+  pedestal) send their type, without a name, lore or enchantments (a placed
+  block keeps none), with the block's place, as a frame's: placed, the item
+  is still where it can be seen. The mod looks for them only in the chunks
+  around the player, a few times a minute, through the chunk sections'
+  block palettes, so a world without one costs next to nothing.
 - **The player's inventory, containers opened, trade windows** send the item
   without any place: nothing tells where anyone keeps their things.
 - **What other players wear or hold** is never read.

@@ -121,6 +121,12 @@ When('I show where {string} hangs in the Nether on the map', async ({ page }, na
     await viewer.getByRole('button', { name: /in the Nether/u }).click();
 });
 
+When('I show all the places of {string} on the map', async ({ page }, name: string) => {
+    await setupColoredTileMocks(page);
+    const viewer = await details(page, name);
+    await viewer.getByRole('button', { name: /^Show all \d+ on the map$/u }).click();
+});
+
 Then('the map shows {string} in the Nether', async ({ page }, name: string) => {
     await expect(page.locator('#map-title')).toHaveText(name);
     await expect(page.locator('#map-coords')).toContainText('13, 79, -96');

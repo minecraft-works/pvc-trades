@@ -12,6 +12,7 @@ describe('serverItemReasons', () => {
         expect(serverItemReasons({ type: 'NETHERITE_SWORD', enchant: { 'minecraft:sharpness': 10 } })).toEqual(['over-max']);
         // A plain book is enchanted as an enchanted book: Efficiency on a book is a certificate's glint
         expect(serverItemReasons({ type: 'BOOK', enchant: { efficiency: 1 } })).toEqual(['glint']);
+        expect(serverItemReasons({ type: 'dragon_egg' })).toEqual(['rare']);
     });
 
     test('a plain or renamed item, real enchantments on gear, blank lore, boxes of items and maps are not', () => {
