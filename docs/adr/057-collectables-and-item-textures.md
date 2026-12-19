@@ -28,9 +28,13 @@ gone, the header's Buying field finds collectables by name and lore.)
 
 A page over the trades, opened by its header button (turned on after the
 first data load by a small lazy chunk, `collectables-page-loader.ts`; the
-page is a chunk of its own), as the Map Art page is (ADR-049). One row per
-collectable, in the trade table's style (same column width, row colours and
-hover): the item as the inventory draws it, its name, its lore (in the site's
+page is a chunk of its own), as the Map Art page is (ADR-049). One tile per
+collectable, like a museum's case (since 2026-12; rows in the trade table's
+style before left two thirds of a wide screen empty and squeezed the lore
+into a narrow column on a phone): in a grid as wide as the trade table (two
+across on a phone), the item large and on show (a faint light behind it, a
+soft shadow under it, no slot), as the inventory draws it, its name, its
+lore (up to five lines, in the site's
 muted text, with the colours its own `§` codes give it, `minecraft-text.ts`;
 obfuscated letters scrambled) and its real enchantments on one line.
 Nothing else: the picture and the lore are what make it interesting. One
@@ -110,7 +114,7 @@ one per type, name, lore and enchantments (SHA-256 of them).
   frame's block and world), also in private land or claims: a frame is how a
   player shows an item on purpose. A frame is sent again only more than 8
   blocks from the places known, as map art's are; each item keeps its 10
-  newest. The page's row has one quiet pin (with their count when there are
+  newest. The page's tile has one quiet pin (with their count when there are
   several) that shows them all on one map.
 - **Rare blocks placed in the world** (`RARE_TYPES`: a dragon egg on its
   pedestal) send their type, without a name, lore or enchantments (a placed

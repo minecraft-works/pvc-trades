@@ -29,8 +29,8 @@ export const PAGE_BODY = '.collectables-page-body';
 /** A row's item picture slot */
 export const ICON_SLOT = '.item-icon';
 
-/** Lore lines a row shows */
-const LORE_LINES = 8;
+/** Lore lines a tile shows */
+const LORE_LINES = 5;
 
 /** Lore keeps the game's italics, and the site's muted colour where its codes give none */
 const PLAIN_LORE = { italic: true } as const;
