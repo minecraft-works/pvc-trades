@@ -48,25 +48,6 @@
     align-items: center;
 }
 
-/* The filter left, the order right */
-.collectables-sort {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    margin-left: auto;
-}
-
-.collectables-sort-label {
-    color: var(--color-text-muted);
-    font-size: 0.8rem;
-}
-
-.collectables-sort-select {
-    width: auto;
-    height: var(--dialog-control);
-    padding-block: 0;
-    cursor: pointer;
-}
 
 .collectables-page-body {
     outline: none;
@@ -335,12 +316,8 @@
     transform: rotateY(90deg) translateZ(calc(var(--face) / 2));
 }
 
-/* A phone: the order's label goes, the items get smaller */
+/* A phone: the items get smaller */
 @media (width <= 600px) {
-    .collectables-sort-label {
-        display: none;
-    }
-
     .collectables-page {
         --item-icon: 48px;
     }

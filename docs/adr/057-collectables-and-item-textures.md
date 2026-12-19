@@ -39,7 +39,9 @@ or taken as payment by, the shops) in the trade table.
 The rows are grouped by the Buying menu's categories (since ADR-058 §2; at
 first by kinds of their own: armour & tools, tickets & certificates, coins &
 tokens, claim blocks, mob eggs, other, with chips to pick one); a search
-goes over names and lore; each group is ordered by most traded or by name.
+goes over names and lore; each group is in name order (a menu also offered
+most traded first until 2026-12: on a phone it crowded the bar, and a player
+looks for an item by its name).
 
 ### 2. What a collectable is
 

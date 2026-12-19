@@ -19,7 +19,7 @@ import { icon } from '../rendering/icons.js';
 import { segmentedTemplate } from '../rendering/segmented-view.js';
 import { SHOW_OPTIONS, type ViewShow } from '../views/gallery-filter.js';
 import type { Collectable, CollectablePlace } from './collectable-items.js';
-import { type CollectableGroup, type CollectableSort, describePlace, type PageState, parseSort, SORTS } from './collectables-page-state.js';
+import { type CollectableGroup, describePlace, type PageState } from './collectables-page-state.js';
 import { formattedTemplate } from './item-icon-view.js';
 import { parseFormatted, type TextStyle } from './minecraft-text.js';
 
@@ -43,7 +43,6 @@ export interface PageBar {
     /** Why "Also unsold" can't be chosen now (a part of the search only shops answer), if it can't */
     readonly unsoldOff: string | undefined;
     readonly chooseShow: (show: ViewShow) => void;
-    readonly chooseSort: (sort: CollectableSort) => void;
 }
 
 /** What a row's button does */
@@ -55,25 +54,18 @@ export interface CardActions {
 }
 
 /**
- * The view's bar: the filter and the order. The groups are the Buying menu's
- * categories, which the search filters by: their titles stick under the search
- * while their rows scroll past, so the bar needs no list of them
+ * The view's bar: the filter. The groups are the Buying menu's categories,
+ * which the search filters by, each by name: their titles stick under the
+ * search while their rows scroll past, so the bar needs no list of them
  * @param bar - What it shows and does
  * @returns Template
  */
 export function barTemplate(bar: PageBar): TemplateResult {
-    const onSort = (event: Event): void => {
-        if (event.currentTarget instanceof HTMLSelectElement) { bar.chooseSort(parseSort(event.currentTarget.value)); }
-    };
+
     const off = bar.unsoldOff === undefined ? undefined : new Map<ViewShow, string>([['all', bar.unsoldOff]]);
     const options = SHOW_OPTIONS.map(option => ({ count: bar.counts[option.value], ...option }));
     return html`<div class="collectables-page-row">
             ${segmentedTemplate({ label: 'Show', current: off ? 'shops' : bar.state.show, choose: bar.chooseShow, options, off })}
-            <label class="collectables-sort"><span class="collectables-sort-label">Sort</span>
-                <select class="dialog-input collectables-sort-select" aria-label="Sort collectables" @change=${onSort}>
-                    ${SORTS.map(sort => html`<option value=${sort.value} ?selected=${sort.value === bar.state.sort}>${sort.label}</option>`)}
-                </select>
-            </label>
         </div>`;
 }
 

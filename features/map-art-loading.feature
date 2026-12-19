@@ -62,5 +62,6 @@ Feature: Map art that shows at once and fills in as it loads
     Then the gallery's bar is tucked away above the window
     When I scroll up a little
     Then the gallery's bar shows at the window's top, the group titles under it
+    And the group title slides with the bar, at its pace
     When I scroll down the page
     Then the gallery's bar is tucked away above the window

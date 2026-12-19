@@ -72,7 +72,7 @@ Feature: Collectables
     And players' game mods saw "Nerchius Poop" in an item frame and a "Golden Poop" no shop trades
     And the app is open
     When I open the Collectables view
-    Then the collectables of kind "Other" are "Nerchius Poop" and "Golden Poop"
+    Then the collectables of kind "Other" are "Golden Poop" and "Nerchius Poop"
     And "Golden Poop" says it was seen in the game, without a trades button
     And "Golden Poop" has no place to show on the map
     When I press where "Nerchius Poop" was seen

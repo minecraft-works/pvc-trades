@@ -4,7 +4,7 @@ import { EMPTY_SCOPE } from '../search/scope.js';
 import type { Trade } from '../types.js';
 import type { GallerySearch } from '../views/gallery-filter.js';
 import type { Collectable } from './collectable-items.js';
-import { describePlace, groupCollectables, type InShops, inShopsOf, parseSort, showCollectables } from './collectables-page-state.js';
+import { describePlace, groupCollectables, type InShops, inShopsOf, showCollectables } from './collectables-page-state.js';
 
 const trade = { resultItem: { name: '', type: 'PAPER', amount: 1 } } as Trade;
 
@@ -42,17 +42,13 @@ function keys(shown: ReturnType<typeof showCollectables>): string[] {
 }
 
 describe('groupCollectables', () => {
-    test('grouped by the Buying menu\'s categories, in the menu\'s order, those in none last, the most traded first in each', () => {
-        expect(names(groupCollectables(all, 'traded'))).toEqual([
+    test('grouped by the Buying menu\'s categories, in the menu\'s order, those in none last, by name in each', () => {
+        expect(names(groupCollectables(all))).toEqual([
             ['Gear', ['Revenge']],
             ['Admin Currency', ['Playtime Certificate']],
-            ['Community Currency', ['GCU Coin', 'BB Coin']],
+            ['Community Currency', ['BB Coin', 'GCU Coin']],
             ['Other', ['Nerchius Poop']],
         ]);
-    });
-
-    test('by name within each group', () => {
-        expect(names(groupCollectables(all, 'name'))[2]).toEqual(['Community Currency', ['BB Coin', 'GCU Coin']]);
     });
 });
 
@@ -91,14 +87,6 @@ describe('showCollectables', () => {
         const found = inShopsOf(all);
         expect([...found.sold]).toEqual(['BB Coin', 'Revenge', 'Playtime Certificate', 'Nerchius Poop']);
         expect(found.wanted.has('GCU Coin')).toBe(true);
-    });
-});
-
-describe('the bar', () => {
-    test('a stored order that isn\'t one, such as the old "rarest first", is the first', () => {
-        expect(parseSort('name')).toBe('name');
-        expect(parseSort('rare')).toBe('traded');
-        expect(parseSort(undefined)).toBe('traded');
     });
 });
 
