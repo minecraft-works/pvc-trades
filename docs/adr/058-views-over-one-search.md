@@ -112,11 +112,18 @@ without each view knowing them.
   **An item's trades**: both galleries go to the Trades view for them, the
   same way. A collectable's row has a quiet "N trades →"; a photo for sale
   has a faint tag, and the viewer's For sale heading
-  the same "N trades →" (a picture's search is the name its shops sell it
-  under most, `salesSearch`; narrowed to its shop only when that name also
-  finds other trades and all the picture's are in one shop: a plain "Purple
-  bundle" would otherwise find every purple bundle, while a name of its own,
-  "Golden Raccoon", needs no shop pill). The Trades view is where a trade is
+  the same "N trades →". A picture's search is **the picture itself**: the
+  scope's picture filter (`SearchScope.picture`, `?art=<hash>&artname=<name>`,
+  a pill "picture Golden Raccoon"), which keeps the trades that give a map or
+  bundle showing it, in every shop, whatever the item is called
+  (`createSellsCheck` in `map-art/map-art-sales.ts`, through `mapArtMarks.sells`
+  once the history updates load the map art index; until then it keeps none,
+  and the search runs again when the index is in). The tag counts them over
+  every shop but the hidden ones. At first it searched a name, the one most
+  of its shops sold it under, and narrowed that to the shop when the name was
+  shared (a plain "Purple bundle" finds every purple bundle): a guess, and a
+  shop pill the player hadn't asked for. Galleries treat the picture filter
+  like the shop filter: only shops can answer it, so Also unsold is off. The Trades view is where a trade is
   judged: the Deal %, its shop on the map, the watchlist, the cart. Art's
   photo used to have a cart button that added the first trade in stock: one
   tap, but the player didn't see which shop or price it chose. The

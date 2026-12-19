@@ -58,6 +58,9 @@ Trades that one shop lists more than once: the same items (type, name, amount, e
 ### Shop
 A shopkeeper at specific coordinates that offers trades. The shop data gives most shops a **name** (the shopkeeper's name tag, e.g. "End Item Vendor") and an **owner** (the player). Both are kept out of the trade table and shown where a player looks for the shop: the map dialog, route stops, the cart, the navigation tooltip, and the distance cell's tooltip.
 
+### Picture Filter
+Limits the results to the trades that sell one map art picture, in every shop, whatever their item is called: what a picture's tag on the Art view (or the viewer's "N trades →") searches. Shown as a removable "picture" pill and kept in the URL (`?art=…&artname=…`); the trades are told by the map art index, so it shows nothing until that has loaded ([ADR-058](adr/058-views-over-one-search.md)).
+
 ### Shop Filter
 Limits the results to one owner's shops, or to one named shop of that owner. Set by picking a shop or owner in the Buying field's menu (typed, or from **Shops & owners**), or with "All N trades →" on the map. Shown as a removable pill under the search and kept in the URL (`?owner=…&shop=…`).
 

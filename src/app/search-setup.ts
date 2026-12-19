@@ -6,6 +6,7 @@
  */
 
 import { CSS_CLASSES } from '../constants/selectors.js';
+import { mapArtMarks } from '../map-art/map-art-marks.js';
 import type { Autocomplete } from '../quick-search/autocomplete.js';
 import type { TradeRendererHandler } from '../rendering/index.js';
 import { createTradeRendererHandler } from '../rendering/index.js';
@@ -39,6 +40,7 @@ export function createSearch(app: App): SearchSortHandler {
         clearPriceChange: () => { searchScopeStore.setPriceChange(undefined); },
         showHiddenShops: () => { app.quickSearch.showHiddenShops(); },
         isHiddenShop: isHiddenTrade,
+        sellsPicture: (trade, key) => mapArtMarks.sells(trade, key),
         onSearched: (resultCount) => {
             updateBulkButtons(resultCount);
             app.quickSearch.searched(resultCount);

@@ -1,99 +1,41 @@
 /**
- * The search that lists a map art picture's trades in the Trades view (ADR-058
- * section 2): the name its shops sell it under, in its shop when they all are
- * in one, and how many trades that search lists. Pure.
+ * What a map art picture's tag (and the viewer's "N trades →") does (ADR-058
+ * section 2): the Trades view with the picture filter, the trades that sell
+ * the picture whatever their item is called, and how many there are; and\n * which trades sell a picture, for the search's picture filter. Pure.
  *
  * @module map-art/map-art-sales
  */
 
-import { exactName } from '../search/query.js';
-import { matchesShopFilter, type ShopFilter } from '../search/shop-filter.js';
-import { exactResultName } from '../search/trade-filter.js';
+import type { MapArtIndex } from '../contracts/map-art-index.js';
+import type { PictureFilter } from '../search/scope.js';
 import type { Trade } from '../types.js';
-import type { GalleryPicture } from './map-art-index.js';
+import { buildGallery, findMapArt, type GalleryPicture, type MapArtLookup, photoMaps } from './map-art-index.js';
 
-/** The search that lists a picture's trades */
-export interface SalesSearch {
-    /** The item's exact name */
-    readonly name: string;
-    /** Its one shop, when all its trades are there: a plain bundle's name finds every bundle of its colour */
-    readonly shop: ShopFilter | undefined;
-    /** How many trades the search lists */
+/** A picture's trades, as its tag lists them */
+export interface PictureSearch {
+    readonly picture: PictureFilter;
+    /** How many trades the search lists: those that sell it with stock */
     readonly count: number;
 }
 
-/** The trades with stock an exact Buying search lists, by the name (as `exactName` has it) it finds them by */
-export type ListedSales = ReadonlyMap<string, readonly Trade[]>;
-
 /**
- * Index the trades an exact Buying search lists by the names it finds them
- * by: the result's text or the seller's label. Trades without stock are never
- * listed
- * @param trades - Every trade the search could list (hidden shops left out)
- * @returns The index, for {@link salesSearch}
+ * How many trades with stock sell each picture (the search lists no other)
+ * @param pictures - The pictures, with their sales over every trade (hidden shops left out)
+ * @returns The counts by picture hash (or a larger picture's key)
  */
-export function indexListedSales(trades: readonly Trade[]): ListedSales {
-    const listed = new Map<string, Trade[]>();
-    for (const trade of trades) {
-        if (trade.stock === 0) { continue; }
-        for (const name of new Set([trade.resultText, trade.resultLabel ?? ''].map(each => exactName(each)))) {
-            if (name !== '') { listed.set(name, [...(listed.get(name) ?? []), trade]); }
-        }
-    }
-    return listed;
+export function countSales(pictures: readonly GalleryPicture[]): ReadonlyMap<string, number> {
+    return new Map(pictures.map(picture => [picture.hash, picture.sales.filter(trade => trade.stock > 0).length]));
 }
 
 /**
- * The name most of some trades sell their item under, as an exact search finds it
- * @param trades - The trades
- * @returns The name and how many sell it so, or undefined for no trades
- */
-function commonestName(trades: readonly Trade[]): { readonly name: string; readonly count: number } | undefined {
-    const counts = new Map<string, number>();
-    for (const trade of trades) {
-        const name = exactResultName(trade);
-        counts.set(name, (counts.get(name) ?? 0) + 1);
-    }
-    let best: { name: string; count: number } | undefined;
-    for (const [name, count] of counts) {
-        if (!best || count > best.count) { best = { name, count }; }
-    }
-    return best;
-}
-
-/**
- * The one shop some trades are all in
- * @param trades - The trades
- * @returns Its filter, or undefined when they are in more shops (or none has an owner)
- */
-function onlyShop(trades: readonly Trade[]): ShopFilter | undefined {
-    const shops = new Set(trades.map(({ shopOwner, shopName }) => JSON.stringify([shopOwner?.toLowerCase(), shopName])));
-    const [first] = trades;
-    return shops.size === 1 && first?.shopOwner ? { owner: first.shopOwner, shop: first.shopName } : undefined;
-}
-
-/**
- * The search that lists a picture's trades: the name its shops sell it under
- * most often (a shop may name a picture otherwise than its sender). Only
- * when that name also finds other trades (a plain "Purple bundle") and all
- * the picture's are in one shop is the search narrowed to that shop: a name
- * of its own needs no shop pill. Only trades with stock count: the search
- * leaves out the others
- * @param picture - The picture, with its sales
- * @param listed - What the search lists by each name, to count every trade it shows (other items of that name too); without it, its own
+ * The search that lists a picture's trades
+ * @param picture - The picture
+ * @param counts - The trades with stock that sell each picture
  * @returns The search, or undefined when no shop has it in stock
  */
-export function salesSearch(picture: Pick<GalleryPicture, 'sales'>, listed?: ListedSales): SalesSearch | undefined {
-    const own = picture.sales.filter(trade => trade.stock > 0);
-    const commonest = commonestName(own);
-    if (!commonest) { return undefined; }
-    const { name } = commonest;
-    const byName = listed?.get(exactName(name));
-    // Without the index it can't tell whether the name is the picture's alone: narrow to be safe
-    const others = byName ? byName.some(trade => !own.includes(trade)) : true;
-    const shop = others ? onlyShop(own) : undefined;
-    const found = byName?.filter(trade => !shop || matchesShopFilter(trade, shop));
-    return { name, shop, count: found?.length ?? commonest.count };
+export function pictureSearch(picture: Pick<GalleryPicture, 'hash' | 'name'>, counts: ReadonlyMap<string, number>): PictureSearch | undefined {
+    const count = counts.get(picture.hash) ?? 0;
+    return count > 0 ? { picture: { key: picture.hash, name: picture.name.trim() || 'Unnamed map' }, count } : undefined;
 }
 
 /**
@@ -101,6 +43,31 @@ export function salesSearch(picture: Pick<GalleryPicture, 'sales'>, listed?: Lis
  * @param search - The search
  * @returns e.g. "2 trades"
  */
-export function describeSales(search: Pick<SalesSearch, 'count'>): string {
+export function describeSales(search: Pick<PictureSearch, 'count'>): string {
     return `${String(search.count)} ${search.count === 1 ? 'trade' : 'trades'}`;
+}
+
+/**
+ * Whether a trade sells a picture: any of the maps it gives is one of the
+ * picture's (a larger picture: any of its maps), as the Map Art view counts
+ * its sales
+ * @param lookup - The index's lookup
+ * @param index - The index, for a larger picture's maps
+ * @returns The check, its pictures' maps kept per key
+ */
+export function createSellsCheck(lookup: MapArtLookup, index: Readonly<MapArtIndex> | undefined): (trade: Readonly<Trade>, key: string) => boolean {
+    const maps = new Map<string, ReadonlySet<string>>();
+    const mapsOf = (key: string): ReadonlySet<string> => {
+        let found = maps.get(key);
+        if (!found) {
+            const picture = index ? buildGallery(index, [], lookup).find(each => each.hash === key) : undefined;
+            found = new Set(picture ? photoMaps(picture) : [key]);
+            maps.set(key, found);
+        }
+        return found;
+    };
+    return (trade, key) => {
+        const wanted = mapsOf(key);
+        return findMapArt(lookup, trade)?.pictures.some(hash => hash !== undefined && wanted.has(hash)) === true;
+    };
 }

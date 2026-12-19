@@ -164,13 +164,14 @@ function sellerLabel(shop: ShopFilter): string {
 }
 
 /**
- * The shop filter, Nearby, trade filters and price change, as their pills read
+ * The picture, the shop filter, Nearby, trade filters and price change, as their pills read
  * @param scope - Search scope
  * @returns Parts in pill order, e.g. ["by ValeriaShares", "within 1k of me", "Best per item"]
  */
 function scopeParts(scope: SearchScope): readonly string[] {
-    const { shop, nearby, filters, priceChange } = scope;
+    const { picture, shop, nearby, filters, priceChange } = scope;
     return [
+        picture ? `picture ${picture.name}` : '',
         shop ? sellerLabel(shop) : '',
         nearby ? `within ${formatRadius(nearby.radius)} of ${nearby.origin}` : '',
         ...TRADE_FILTERS.filter(spec => filters[spec.key]).map(spec => spec.label),

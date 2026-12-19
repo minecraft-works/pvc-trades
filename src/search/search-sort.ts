@@ -72,6 +72,8 @@ export interface SearchSortDeps {
     showHiddenShops: () => void;
     /** Whether a trade is in a shop the player hid (ADR-042) */
     isHiddenShop: (trade: Trade) => boolean;
+    /** Whether a trade sells a map art picture (the picture filter); false until the map art index is in */
+    sellsPicture: (trade: Trade, key: string) => boolean;
     /** Called after every search with the number of results, e.g. to sync the URL and keep recent searches */
     onSearched: (resultCount: number) => void;
 }
@@ -162,6 +164,7 @@ function isExcludedByFilters(
 ): boolean {
     const { origin, toggles } = context;
     if (isOutsidePlace(trade, scope, origin)) { return true; }
+    if (scope.picture && !deps.sellsPicture(trade, scope.picture.key)) { return true; }
     if (toggles.cartOnly && !cartStore.has(trade)) { return true; }
     if (toggles.watched && !toggles.watched.has(trade.resultName.toLowerCase())) { return true; }
     if (scope.priceChange && trendStore.forTrade(trade, scope.priceChange.window)?.direction !== scope.priceChange.direction) { return true; }
