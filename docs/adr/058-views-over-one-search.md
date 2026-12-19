@@ -201,7 +201,12 @@ collision hiding, as Mapbox and Google Maps place their symbols). Clicking a
 dot with a "+N" **flies in** (animated, 0.6 s) at most two zoom levels, at most
 to 16 pixels a block; shops zooming can't set apart (one spot) are listed to
 pick from. The dots are 12 px, smaller than before (16 px, growing with the
-zoom).
+zoom). The fade is on the dot inside each marker: a transition on the marker
+itself replaces Leaflet's own transform transition, and the dots then jumped
+to their places while the map was still zooming (a step of the results map
+scenario checks no rule of ours does). Where the map looks is kept in its
+history entry once it has been still for 300 ms (and right before a step),
+not at every step of a wheel zoom or drag.
 
 Two layouts came first. A click fanned a group out on a circle (as the
 Leaflet and Google Maps "spiderfiers" do, which only work for a handful of

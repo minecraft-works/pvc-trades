@@ -274,19 +274,7 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
         void Promise.all([loadPlayerFeed(deps.getConfig().squaremap.playerRefreshMs), loadLeaflet()]).then(([feed]) => requestAnimationFrame(() => {
             // Closed (or opened elsewhere) before Leaflet was ready
             if (signal.aborted) { return; }
-            state.selected = content.selected;
-            state.session = startMapSession(elements, content, {
-                signal, feed,
-                onSelectShop: (shop) => {
-                    // On the Map view a picked shop is a step Back undoes (made before the map pans); zooming and moving aren't
-                    if (inPage) { deps.step({ shop: placeOf(shop) }); }
-                    selectShop(state, shop, content);
-                },
-                onOpenGroup: inPage ? () => { deps.step({ shop: state.selected && placeOf(state.selected) }); } : undefined,
-                onPlayerClick: (name) => { selectPlayer({ state, deps, elements }, name); },
-                onEnd: (map) => { if (state.session?.map === map) { state.session = undefined; } },
-            });
-            if (inPage) { keepLookInEntry(state, deps.note); }
+            startSession({ state, deps, elements, content, inPage }, { signal, feed });
         }));
     }
 
@@ -366,18 +354,73 @@ function selectPlayer(context: { readonly state: MapDialogState; readonly deps: 
     state.session?.players.select(name);
 }
 
+/** How long the map must be still before where it looks is kept in its history entry */
+const LOOK_KEEP_DELAY_MS = 300;
+
 /**
- * Keep where the Map view's map looks in its history entry, now and after every move
+ * Keep where the Map view's map looks in its history entry, now and once it is still after a move
  * @param state - The dialog's state
  * @param note - Keep a look in the entry
+ * @returns Keep it now (before a step makes a new entry)
  */
-function keepLookInEntry(state: MapDialogState, note: (look: MapLook) => void): void {
+function keepLookInEntry(state: MapDialogState, note: (look: MapLook) => void): () => void {
+    const map = state.session?.map;
     const keep = (): void => {
-        const look = readLook(state);
+        clearTimeout(timer);
+        // This map's entry only: not after it closed and another view's entry is on top
+        const look = state.session?.map === map ? readLook(state) : undefined;
         if (look) { note(look); }
     };
-    state.session?.map.on('moveend', keep);
+    // Once the map is still: not at every step of a wheel zoom or a drag
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    map?.on('movestart unload', () => { clearTimeout(timer); });
+    map?.on('moveend', () => {
+        clearTimeout(timer);
+        timer = setTimeout(keep, LOOK_KEEP_DELAY_MS);
+    });
     keep();
+    return keep;
+}
+
+/** A map session's dialog: its state and dependencies, elements, content, and whether it is the Map view's */
+interface SessionContext {
+    readonly state: MapDialogState;
+    readonly deps: ShopMapDialogDependencies;
+    readonly elements: MapElements;
+    readonly content: SessionContent;
+    readonly inPage: boolean;
+}
+
+/**
+ * Start a map session once Leaflet is in: on the Map view a picked shop and
+ * a "+N" flight are steps Back undoes, and where the map looks is kept in
+ * its history entry
+ * @param context - The dialog and what the map shows
+ * @param run - Ends the session when aborted; the player feed
+ * @param run.signal - Ends the session when aborted
+ * @param run.feed - The player feed
+ */
+function startSession(context: SessionContext, run: Pick<Parameters<typeof startMapSession>[2], 'signal' | 'feed'>): void {
+    const { state, deps, elements, content, inPage } = context;
+    state.selected = content.selected;
+    // Keeps where the map looks in its entry now, before a step makes the next one
+    let keepNow: (() => void) | undefined;
+    const step = (entry: MapStep): void => {
+        keepNow?.();
+        deps.step(entry);
+    };
+    state.session = startMapSession(elements, content, {
+        ...run,
+        // Made before the map pans; zooming and moving are no steps
+        onSelectShop: (shop) => {
+            if (inPage) { step({ shop: placeOf(shop) }); }
+            selectShop(state, shop, content);
+        },
+        onOpenGroup: inPage ? () => { step({ shop: state.selected && placeOf(state.selected) }); } : undefined,
+        onPlayerClick: (name) => { selectPlayer({ state, deps, elements }, name); },
+        onEnd: (map) => { if (state.session?.map === map) { state.session = undefined; } },
+    });
+    if (inPage) { keepNow = keepLookInEntry(state, deps.note); }
 }
 
 /**

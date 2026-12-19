@@ -359,3 +359,20 @@ Then('the results map lists the shops {string} and {string} to pick from', async
 When('I pick {string} from the list', async ({ page }, name: string) => {
     await page.locator('.map-shop-group-pick', { hasText: name }).click();
 });
+
+Then('the shop dots move with the map while it zooms', async ({ page }) => {
+    // Leaflet animates a marker's place with its own transform transition; a transition rule of ours on the marker would replace it
+    const rules = await page.evaluate(() => {
+        const marker = document.querySelector('#map-container .shop-dot-marker');
+        const found: string[] = [];
+        const visit = (list: CSSRuleList): void => {
+            for (const rule of list) {
+                if (rule instanceof CSSStyleRule && marker?.matches(rule.selectorText) && rule.style.transition && rule.selectorText.includes('shop-dot-marker')) { found.push(rule.selectorText); }
+                if ('cssRules' in rule && rule.cssRules instanceof CSSRuleList) { visit(rule.cssRules); }
+            }
+        };
+        for (const sheet of document.styleSheets) { visit(sheet.cssRules); }
+        return found;
+    });
+    expect(rules).toEqual([]);
+});

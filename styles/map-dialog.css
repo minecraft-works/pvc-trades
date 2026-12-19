@@ -155,6 +155,7 @@
     border-radius: 50%;
     transition:
         transform 0.15s cubic-bezier(0, 0, 0.25, 1),
+        opacity 0.25s ease,
         background-color 0.1s,
         border-color 0.1s;
 }
@@ -166,14 +167,15 @@
 }
 
 /* A dot hidden behind a better deal where they would overlap: it fades out,
-   and fades in when the map zooms in far enough to set it apart */
-.shop-dot-marker {
-    transition: opacity 0.25s ease;
+   and fades in when the map zooms in far enough to set it apart. The fade is
+   on the dot inside the marker: a transition on the marker itself would take
+   the place of Leaflet's, and the dots wouldn't move with the zooming map */
+.shop-dot-marker--hidden {
+    pointer-events: none;
 }
 
-.shop-dot-marker--hidden {
+.shop-dot-marker--hidden > * {
     opacity: 0;
-    pointer-events: none;
 }
 
 /* Results map (ADR-043): a shop's dot takes the colour of its best deal, kept

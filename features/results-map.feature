@@ -25,6 +25,7 @@ Feature: Results map
     Then the results map is titled "Elytra: 5 shops"
     And the results map shows a dot for 4 shops
     And the results map shows 2 shop dots
+    And the shop dots move with the map while it zooms
     When I click the dot for 4 shops
     Then the results map zooms in at most two levels
     When I go back in the browser
