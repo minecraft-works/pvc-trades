@@ -26,6 +26,11 @@ describe('salesSearch', () => {
 });
 
 describe('salesSearch counting what the search lists', () => {
+    test('a name only the picture\'s trades have needs no shop: the search is the name alone', () => {
+        const sales = [at(createTrade(1, 5, 'Golden Raccoon', 1), 'Ann', 'Single Ladies'), at(createTrade(1, 6, 'Golden Raccoon', 2), 'Ann', 'Single Ladies')];
+        expect(salesSearch({ sales }, indexListedSales([...sales, at(createTrade(1, 5, 'Sunset', 1), 'Bob', 'Maps')]))).toEqual({ name: 'Golden Raccoon', shop: undefined, count: 2 });
+    });
+
     test('counts every trade with stock the search finds by its name, in its shop: the shop\'s other maps of that name too', () => {
         const own = at(createTrade(1, 5, 'Tomie', 1), 'Ann', 'Gallery');
         const other = at(createTrade(1, 7, 'Tomie', 2), 'Ann', 'Gallery');
@@ -36,7 +41,7 @@ describe('salesSearch counting what the search lists', () => {
 
     test('finds a named bundle by its seller\'s name', () => {
         const bundle: Trade = { ...at(createTrade(1, 5, 'Bundle', 1), 'Ann', 'Gallery'), resultLabel: 'Deck of Cards', resultText: 'bundle deck of cards' };
-        expect(salesSearch({ sales: [bundle] }, indexListedSales([bundle]))).toEqual({ name: 'Deck of Cards', shop: { owner: 'Ann', shop: 'Gallery' }, count: 1 });
+        expect(salesSearch({ sales: [bundle] }, indexListedSales([bundle]))).toEqual({ name: 'Deck of Cards', shop: undefined, count: 1 });
     });
 });
 

@@ -74,8 +74,10 @@ function onlyShop(trades: readonly Trade[]): ShopFilter | undefined {
 
 /**
  * The search that lists a picture's trades: the name its shops sell it under
- * most often (a shop may name a picture otherwise than its sender), in its
- * shop when they all are in one. Only trades with stock count: the search
+ * most often (a shop may name a picture otherwise than its sender). Only
+ * when that name also finds other trades (a plain "Purple bundle") and all
+ * the picture's are in one shop is the search narrowed to that shop: a name
+ * of its own needs no shop pill. Only trades with stock count: the search
  * leaves out the others
  * @param picture - The picture, with its sales
  * @param listed - What the search lists by each name, to count every trade it shows (other items of that name too); without it, its own
@@ -86,8 +88,11 @@ export function salesSearch(picture: Pick<GalleryPicture, 'sales'>, listed?: Lis
     const commonest = commonestName(own);
     if (!commonest) { return undefined; }
     const { name } = commonest;
-    const shop = onlyShop(own);
-    const found = listed?.get(exactName(name))?.filter(trade => !shop || matchesShopFilter(trade, shop));
+    const byName = listed?.get(exactName(name));
+    // Without the index it can't tell whether the name is the picture's alone: narrow to be safe
+    const others = byName ? byName.some(trade => !own.includes(trade)) : true;
+    const shop = others ? onlyShop(own) : undefined;
+    const found = byName?.filter(trade => !shop || matchesShopFilter(trade, shop));
     return { name, shop, count: found?.length ?? commonest.count };
 }
 

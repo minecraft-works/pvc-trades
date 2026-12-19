@@ -113,8 +113,10 @@ without each view knowing them.
   same way. A collectable's row has a quiet "N trades →"; a photo for sale
   has a faint tag, and the viewer's For sale heading
   the same "N trades →" (a picture's search is the name its shops sell it
-  under most, in its shop when all its trades are there, `salesSearch`: a
-  plain "Purple bundle" would otherwise find every purple bundle). The Trades view is where a trade is
+  under most, `salesSearch`; narrowed to its shop only when that name also
+  finds other trades and all the picture's are in one shop: a plain "Purple
+  bundle" would otherwise find every purple bundle, while a name of its own,
+  "Golden Raccoon", needs no shop pill). The Trades view is where a trade is
   judged: the Deal %, its shop on the map, the watchlist, the cart. Art's
   photo used to have a cart button that added the first trade in stock: one
   tap, but the player didn't see which shop or price it chose. The
