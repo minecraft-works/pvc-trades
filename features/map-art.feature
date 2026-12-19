@@ -57,7 +57,8 @@ Feature: Map art pictures
     When I show the trades of "Sunset" from its photo
     Then the trades show again
     And the want field should contain '"sunset"'
-    And the shop filter should show "Gallery"
+    # A name only its own trade has: no shop pill
+    And the shop filter should be hidden
     And I watch the Art view for changes
     When I go back in the browser
     Then the Art view is as I left it: the same place, nothing drawn again, the focus on "1 trade of Sunset"
