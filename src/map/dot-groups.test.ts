@@ -54,9 +54,12 @@ describe('spreadAround', () => {
         ]);
     });
 
-    test('widens the circle so that many dots stay their spacing apart', () => {
-        const [first = { x: 0, y: 0 }, second = { x: 0, y: 0 }] = spreadAround({ x: 0, y: 0 }, 20, 28, 30);
-        expect(Math.hypot(first.x - second.x, first.y - second.y)).toBeCloseTo(28, 0);
-        expect(Math.hypot(first.x, first.y)).toBeCloseTo((20 * 28) / (2 * Math.PI), 6);
+    test('puts many dots on rings, each ring a spacing further out, neighbours at least a spacing apart', () => {
+        const points = spreadAround({ x: 0, y: 0 }, 20, 28, 30);
+        expect(points).toHaveLength(20);
+        // 6 fit on the first ring (30 px), 13 on the second (58 px), the last on the third
+        expect(points.map(point => Math.round(Math.hypot(point.x, point.y)))).toEqual([...Array.from({ length: 6 }, () => 30), ...Array.from({ length: 13 }, () => 58), 86]);
+        const [first = { x: 0, y: 0 }, second = { x: 0, y: 0 }] = points;
+        expect(Math.hypot(first.x - second.x, first.y - second.y)).toBeGreaterThanOrEqual(28);
     });
 });

@@ -121,7 +121,7 @@ const elytraShop = (shopName: string, location: string, diamonds = 20): Record<s
 
 Given('the app is loaded with elytra shops at spawn and one far away', async ({ page }) => {
     await setupColoredTileMocks(page);
-    // Two shops on the same spot (one above the other) never separate: they are listed instead
+    // Two shops on the same spot (one above the other) never separate: the fan sets them apart
     await mockShopData(page, { data: [
         elytraShop('Ground Elytras', '0.0, 64.0, 0.0'),
         elytraShop('Upper Elytras', '0.0, 70.0, 0.0'),
@@ -314,7 +314,7 @@ Then('the results map zooms in two levels', async ({ page }) => {
     }).toBeCloseTo(2, 5);
 });
 
-Then('the results map zooms back out to where it was', async ({ page }) => {
+Then('the results map stays at its zoom', async ({ page }) => {
     await expect.poll(async () => {
         const { now, before } = await zooms(page);
         return now !== undefined && before !== undefined ? now - before : undefined;
@@ -338,4 +338,31 @@ Then('the results map shows the picked shop selected, its dot back on its spot',
     // The others stay spread, with their lines
     await expect(page.locator('#map-container .shop-dot-marker--spread')).toHaveCount(3);
     await expect(page.locator('#map-container path.shop-spread-line')).toHaveCount(3);
+});
+
+Given('the app is loaded with 12 elytra shops around spawn and one far away', async ({ page }) => {
+    await setupColoredTileMocks(page);
+    // A few blocks apart: one dot far out, a few once closer
+    const near = Array.from({ length: 12 }, (_, index) => elytraShop(`Elytras ${String(index + 1)}`, `${String((index % 4) * 4)}.0, 64.0, ${String(Math.floor(index / 4) * 4)}.0`));
+    await mockShopData(page, { data: [...near, elytraShop('Far Elytras', '3000.0, 64.0, 3000.0')] });
+    await openApp(page);
+});
+
+When('I zoom the results map in one level', async ({ page }) => {
+    // Around the fan, as a player zooms where they look
+    await page.evaluate(() => {
+        interface TestMap { getZoom: () => number; containerPointToLatLng: (point: [number, number]) => unknown; setZoomAround: (at: unknown, zoom: number, options: { animate: boolean }) => void }
+        const map = (globalThis as unknown as { __leafletMap: TestMap }).__leafletMap;
+        const container = document.querySelector('#map-container')?.getBoundingClientRect();
+        const hub = document.querySelector('#map-container path.shop-spread-hub')?.getBoundingClientRect();
+        if (!container || !hub) { throw new Error('No fan to zoom on'); }
+        const at = map.containerPointToLatLng([hub.x + hub.width / 2 - container.x, hub.y + hub.height / 2 - container.y]);
+        map.setZoomAround(at, map.getZoom() + 1, { animate: false });
+    });
+});
+
+Then('the results map spreads no shops', async ({ page }) => {
+    await expect(page.locator('#map-container .shop-dot-marker').first()).toBeVisible();
+    await expect(page.locator('#map-container .shop-dot-marker--spread')).toHaveCount(0);
+    await expect(page.locator('#map-container path.shop-spread-line')).toHaveCount(0);
 });

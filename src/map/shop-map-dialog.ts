@@ -283,7 +283,7 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
                     if (inPage) { deps.step({ shop: placeOf(shop), spread: spreadPlaces(state) }); }
                     selectShop(state, shop, content);
                 },
-                onOpenGroup: inPage ? (shops) => { deps.step({ shop: state.selected && placeOf(state.selected), spread: shops.map(placeOf) }); } : undefined,
+                onOpenGroup: inPage ? (spread) => { deps.step({ shop: state.selected && placeOf(state.selected), spread: spread.map(placeOf) }); } : undefined,
                 onPlayerClick: (name) => { selectPlayer({ state, deps, elements }, name); },
                 onEnd: (map) => { if (state.session?.map === map) { state.session = undefined; } },
             });
