@@ -53,6 +53,8 @@ export interface ShopMapMarkersOptions<S extends ShopLocation = ShopLocation> {
     readonly groupModifier: (shops: readonly S[]) => string;
     /** Called when a shop dot is clicked */
     readonly onSelectShop: (shop: S) => void;
+    /** A grouped dot was clicked, before the map flies to it */
+    readonly onOpenGroup?: ((shops: readonly S[]) => void) | undefined;
 }
 
 /** Public API */
@@ -61,6 +63,12 @@ export interface ShopMapMarkers<S extends ShopLocation = ShopLocation> {
     readonly pin: L.Marker;
     /** Select a shop: the pin moves there and its dot leaves any group */
     select: (shop: S) => void;
+    /** Select no shop: the pin hides and the shop's dot joins the others */
+    deselect: () => void;
+    /** Spread these shops around their spots, each with a line to it (none: close the spread) */
+    spread: (shops: readonly S[]) => void;
+    /** The shops spread now */
+    spreadShops: () => readonly S[];
     /** Bring dots, marker size and zoom class up to date with the view (after setting it) */
     refresh: () => void;
 }
@@ -77,7 +85,7 @@ export interface ShopMapMarkers<S extends ShopLocation = ShopLocation> {
  * @returns The grouped dots
  */
 function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkersOptions<S>): ShopDotGroups<S> {
-    const { shops, worldId, center, onSelectShop } = options;
+    const { shops, worldId, center, onSelectShop, onOpenGroup } = options;
     const dotSize = SHOP_DOT_ICON_SIZE;
     const half = dotSize / 2;
     const icons = new Map<string, L.DivIcon>();
@@ -114,7 +122,7 @@ function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkers
         dots.push({ shop, marker });
     }
     // Grouped dots stack above single ones, so their count stays readable
-    return createShopDotGroups(map, { dots, layer, onSelectShop, size: dotSize, modifier: options.groupModifier, zIndexOffset: Z_GROUP_DOT });
+    return createShopDotGroups(map, { dots, layer, onOpenGroup, size: dotSize, modifier: options.groupModifier, zIndexOffset: Z_GROUP_DOT });
 }
 
 /**
@@ -175,6 +183,12 @@ export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options
             pin.setOpacity(1);
             groups.setSelected(shop);
         },
+        deselect() {
+            pin.setOpacity(0);
+            groups.setSelected(undefined);
+        },
+        spread: groups.spread,
+        spreadShops: groups.spreadShops,
         refresh() {
             setMarkerScale(map.getZoom());
             groups.update();

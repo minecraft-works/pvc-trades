@@ -123,8 +123,11 @@ different content (`openResults()` in `map/shop-map-dialog.ts`,
   first dot, `map/dot-groups.ts`, pure) are drawn as **one dot with a count**,
   coloured by the best deal among them, and regrouped when the zoom changes
   (`map/shop-map-groups.ts`; no clustering library, ADR-021). Clicking it
-  zooms in until they separate; shops that never do (the same spot, or the
-  deepest zoom) are listed in a popup to pick from.
+  flies in at most two zoom levels and spreads the shops still overlapping
+  around their spot, each with a line back to it (`spreadAround`), to pick
+  one (ADR-058 §4). It first zoomed in until they separated, without an
+  animation and as deep as the map goes, and listed the rest in a popup: the
+  player lost their bearings, and Back didn't zoom out.
 - The **shops are the point**: player markers stack beneath the shop dots
   (and the Nearby origin, which sits on the spawn's admin shops) and shrink
   to faint dots, named on hover; the rim markers fade too. Both are a

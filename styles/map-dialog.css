@@ -200,44 +200,30 @@
     pointer-events: none;
 }
 
-/* The shops of a group that zooming can't separate, to pick one */
-.map-shop-group-popup .leaflet-popup-content-wrapper,
-.map-shop-group-popup .leaflet-popup-tip {
-    color: var(--color-text);
-    background: var(--color-bg-secondary);
-    border: 1px solid var(--color-border);
+/* A group opened: its shops spread around their spot, each with a thin line
+   back to where it is, a small hub on the spot (shop-map-groups.ts) */
+.shop-spread-line {
+    stroke: #fff;
+    stroke-width: 1.5;
+    stroke-opacity: 0.85;
+    filter: drop-shadow(0 0 1px #262626);
 }
 
-.map-shop-group-popup .leaflet-popup-content {
-    margin: 6px;
-    font-size: 0.85rem;
+.shop-spread-hub {
+    fill: #fff;
+    fill-opacity: 1;
+    stroke: #262626;
+    stroke-width: 1.5;
 }
 
-.map-shop-group-list {
-    max-height: 200px;
-    margin: 0;
-    padding: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    list-style: none;
+.shop-dot-marker--spread .shop-dot {
+    animation: shop-spread-in 0.2s ease-out;
 }
 
-.map-shop-group-pick {
-    display: block;
-    width: 100%;
-    padding: 4px 8px;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    background: none;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-}
-
-.map-shop-group-pick:hover,
-.map-shop-group-pick:focus-visible {
-    background: var(--color-bg-hover);
+@keyframes shop-spread-in {
+    from {
+        opacity: 0;
+    }
 }
 
 /* On the results map the shops are the point: players shrink to faint dots

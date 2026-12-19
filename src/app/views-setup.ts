@@ -137,8 +137,8 @@ function follow(app: App, state: ViewsState): void {
     const before = state.current;
     const shop = readViewEntry(history.state)?.shop;
     if (named === before) {
-        // Back or Forward within a view: the shop picked on the map, or none
-        state.handlers.get(named)?.select?.(shop);
+        // Back or Forward within a view: the Map view's map as the entry left it
+        state.handlers.get(named)?.restore?.(history.state);
         return;
     }
     switchTo(app, state, named, shop);
@@ -179,13 +179,13 @@ function leave(app: App, state: ViewsState): void {
 }
 
 /**
- * A shop picked on the shown view's map (already selected there): one more history entry of this visit, so Back selects the one before
- * @param shop - The shop
+ * A step on the shown view's map (a shop picked, a group opened): one more
+ * history entry of this visit with what it shows, so Back returns to the one before
+ * @param shown - What the map shows after the step: the selected shop, the spread group
  */
-function pick(shop: ShopPosition): void {
+function step(shown: object): void {
     const entry = readViewEntry(history.state);
-    const next: ViewEntryState = { viewBack: entry?.viewBack ?? 'trades', steps: (entry?.steps ?? 0) + 1, shop };
-    history.pushState(next, '', globalThis.location.href);
+    history.pushState({ ...shown, viewBack: entry?.viewBack ?? 'trades', steps: (entry?.steps ?? 0) + 1 }, '', globalThis.location.href);
 }
 
 /**
@@ -291,7 +291,11 @@ export function createViews(app: App): Views {
             updateCounts(app, state);
         },
         show: (view, shop) => { choose(app, state, view, shop); },
-        pick: (shop) => { pick(shop); },
+        step: (shown) => { step(shown); },
+        note: (patch) => {
+            const current: unknown = history.state;
+            history.replaceState({ ...(typeof current === 'object' && current !== null && current), ...patch }, '', globalThis.location.href);
+        },
         back: () => { leave(app, state); },
         fallBack: (view) => {
             if (state.current !== view) { return; }

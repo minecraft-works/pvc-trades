@@ -21,12 +21,14 @@ import { openDialog } from '../dialogs/dialog-utilities.js';
 import type { ShopFilter } from '../search/shop-filter.js';
 import type { ShopSummary } from '../search/shop-summary.js';
 import { getTileCoords } from '../tile-coords.js';
+import type { ShopPlace } from '../views/views.js';
 import { loadLeaflet } from './leaflet.js';
+import { type MapLook, placeOf, readMapViewEntry } from './map-view-entry.js';
 import { loadPlayerFeed } from './player-feed-loader.js';
 import { countShopsPerWorld, pickStartWorld, type ResultShop, type ShopPosition, toShopWithoutResults } from './result-shops.js';
-import { describeResults, describeResultsTitle, describeShopTitle, fitResults, focusResultShop, getResultsCenter, type MapLook, restoreMapLook, type ResultsMapView, viewOfShop } from './results-map.js';
+import { describeResults, describeResultsTitle, describeShopTitle, fitResults, focusResultShop, getResultsCenter, restoreMapLook, type ResultsMapView, viewOfShop } from './results-map.js';
 import { renderPlayerInfo, renderResultShopInfo } from './shop-map-info.js';
-import { type MapDialogState, readLook, selectResultShop, selectShop } from './shop-map-selection-view.js';
+import { type MapDialogState, readLook, restoreEntry, selectShop } from './shop-map-selection-view.js';
 import { findMapElements, type MapElements, type SessionContent, startMapSession } from './shop-map-session-view.js';
 import { TILE_CONFIG } from './tile-loader.js';
 import { getWorldDisplayName, getWorldId } from './worlds.js';
@@ -51,10 +53,18 @@ export interface ShopMapDialogDependencies {
     getResultsView: (focus?: ShopPosition) => ResultsMapView;
     /** Leave the Map view (its ✕): back to the view before */
     leaveView: () => void;
-    /** A shop picked on the Map view's map (a dot clicked): a history entry */
-    pickShop: (shop: ShopPosition) => void;
+    /** A step on the Map view's map Back undoes (a shop picked, a group opened): a history entry with what it shows */
+    step: (entry: MapStep) => void;
+    /** Where the Map view's map looks now, kept in its history entry (zooming and moving are no steps) */
+    note: (look: MapLook) => void;
     /** Close the map opened as a modal (its ✕): Back, ending its history entry */
     closeModal: () => void;
+}
+
+/** What a step on the Map view's map shows: the shop selected and the group spread, by their places */
+export interface MapStep {
+    readonly shop?: ShopPlace | undefined;
+    readonly spread: readonly ShopPlace[];
 }
 
 /** Where the Map view opens again: where it looked, and the shop to select */
@@ -69,8 +79,8 @@ export interface ShopMapDialogHandler {
     openShop: (x: number, y: number, z: number, world: string, title?: string) => void;
     /** Show the map of the current results in the page, not as a modal: the Map view (ADR-058); with a shop (a row's), on it, selected; where it looked before, when given */
     showResultsView: (request: ResultsViewRequest) => void;
-    /** The Map view's map: select the shop at a place among its dots, or none (Back and Forward) */
-    selectResultShop: (shop: ShopPosition | undefined) => void;
+    /** Back or Forward within the Map view: look where the entry's map looked, with its shop selected and its group spread */
+    restoreResultsView: (entry: unknown) => void;
     /** Where the Map view's map looks now, if it shows */
     readLook: () => MapLook | undefined;
     /** Get the current Leaflet map instance (for testing) */
@@ -231,19 +241,7 @@ function shopAlone(deps: ShopMapDialogDependencies, position: ShopPosition, titl
  * @returns Handler with open/close functions for the shop map dialog
  */
 export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): ShopMapDialogHandler {
-    const state: MapDialogState = { session: undefined, sessionController: undefined, showNextWorld: undefined, shown: undefined, lastLook: undefined };
-
-    /**
-     * Make a player the selection instead of the shop: hide the shop circle,
-     * show the player (and a button for their shops' trades) and fly there
-     * @param elements - Map dialog elements
-     * @param name - Clicked player
-     */
-    function selectPlayer(elements: MapElements, name: string): void {
-        state.session?.markers.pin.setOpacity(0);
-        if (elements.shopInfo) { renderPlayerInfo(elements.shopInfo, name, deps.getOwnerSummary(name), deps.showShopTrades); }
-        state.session?.players.select(name);
-    }
+    const state: MapDialogState = { session: undefined, sessionController: undefined, showNextWorld: undefined, shown: undefined, selected: undefined, lastLook: undefined };
 
     /**
      * Open the dialog (if it is not open that way yet) with a new map session
@@ -277,16 +275,19 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
         void Promise.all([loadPlayerFeed(deps.getConfig().squaremap.playerRefreshMs), loadLeaflet()]).then(([feed]) => requestAnimationFrame(() => {
             // Closed (or opened elsewhere) before Leaflet was ready
             if (signal.aborted) { return; }
+            state.selected = content.selected;
             state.session = startMapSession(elements, content, {
                 signal, feed,
                 onSelectShop: (shop) => {
+                    // On the Map view a picked shop is a step Back undoes (made before the map pans); zooming and moving aren't
+                    if (inPage) { deps.step({ shop: placeOf(shop), spread: spreadPlaces(state) }); }
                     selectShop(state, shop, content);
-                    // On the Map view a picked shop is a step Back undoes; zooming and panning aren't
-                    if (inPage) { deps.pickShop(shop); }
                 },
-                onPlayerClick: (name) => { selectPlayer(elements, name); },
+                onOpenGroup: inPage ? (shops) => { deps.step({ shop: state.selected && placeOf(state.selected), spread: shops.map(placeOf) }); } : undefined,
+                onPlayerClick: (name) => { selectPlayer({ state, deps, elements }, name); },
                 onEnd: (map) => { if (state.session?.map === map) { state.session = undefined; } },
             });
+            if (inPage) { keepLookInEntry(state, deps.note); }
         }));
     }
 
@@ -338,14 +339,55 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
             const where = shop && look && getWorldId(shop.world) !== look.worldId ? undefined : look;
             show(shop ? () => ({ content: resultsAround(deps, shop), worldId: getWorldId(shop.world) }) : allResults, true, where);
         },
-        selectResultShop: (position) => {
-            // A shop picked in another world: the map shows its world
-            if (position && !selectResultShop(state, position)) { show(() => ({ content: resultsAround(deps, position), worldId: getWorldId(position.world) }), true); }
-            if (!position) { selectResultShop(state, undefined); }
+        restoreResultsView: (entry) => {
+            // A shop picked in another world: the map shows its world, on it
+            if (!restoreEntry(state, entry)) {
+                const position = readMapViewEntry(entry).shop;
+                if (position) { show(() => ({ content: resultsAround(deps, position), worldId: getWorldId(position.world) }), true); }
+            }
         },
         readLook: () => readLook(state),
         getMap: () => state.session?.map
     };
+}
+
+/**
+ * Make a player the selection instead of the shop: hide the shop circle,
+ * show the player (and a button for their shops' trades) and fly there
+ * @param context - The dialog's state and dependencies, and its elements
+ * @param context.state - The dialog's state
+ * @param context.deps - Its dependencies
+ * @param context.elements - Map dialog elements
+ * @param name - Clicked player
+ */
+function selectPlayer(context: { readonly state: MapDialogState; readonly deps: ShopMapDialogDependencies; readonly elements: MapElements }, name: string): void {
+    const { state, deps, elements } = context;
+    state.session?.markers.pin.setOpacity(0);
+    if (elements.shopInfo) { renderPlayerInfo(elements.shopInfo, name, deps.getOwnerSummary(name), deps.showShopTrades); }
+    state.session?.players.select(name);
+}
+
+/**
+ * The places of the shops spread now
+ * @param state - The dialog's state
+ * @returns Them, for a history entry
+ */
+function spreadPlaces(state: MapDialogState): ShopPlace[] {
+    return (state.session?.markers.spreadShops() ?? []).map(shop => placeOf(shop));
+}
+
+/**
+ * Keep where the Map view's map looks in its history entry, now and after every move
+ * @param state - The dialog's state
+ * @param note - Keep a look in the entry
+ */
+function keepLookInEntry(state: MapDialogState, note: (look: MapLook) => void): void {
+    const keep = (): void => {
+        const look = readLook(state);
+        if (look) { note(look); }
+    };
+    state.session?.map.on('moveend', keep);
+    keep();
 }
 
 /**
