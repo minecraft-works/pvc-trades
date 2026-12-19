@@ -18,6 +18,7 @@ import { CSS_CLASSES } from '../constants/selectors.js';
 import { debugMap } from '../debug.js';
 import { leaflet } from '../map/leaflet.js';
 import { toLeafletCoordsRelative } from '../map/map-math.js';
+import { followMinZoom } from '../map/shop-map-session-view.js';
 import { TILE_CONFIG } from '../map/tile-loader.js';
 import type { TileRange } from '../map/tile-types.js';
 import { isNether } from '../map/worlds.js';
@@ -89,7 +90,6 @@ function createNavLeafletMap(container: HTMLElement, onMapDrag: () => void): L.M
 
     const map = leaflet().map(container, {
         crs: leaflet().CRS.Simple,
-        minZoom: -5,
         maxZoom: 2,
         zoomControl: false,
         attributionControl: false,
@@ -97,6 +97,7 @@ function createNavLeafletMap(container: HTMLElement, onMapDrag: () => void): L.M
         ...animationOptions,
     });
 
+    followMinZoom(map);
     map.createPane('tilesOverview').style.zIndex = '350';
     map.createPane('tilesDetail').style.zIndex = '360';
 

@@ -56,6 +56,30 @@ export function calculateFitZoom(containerSize: number, contentSize: number): nu
     return Math.log2(containerSize / contentSize);
 }
 
+/** Blocks the map's longer side spans zoomed out all the way: a desktop map's 1200 px at zoom -5 */
+const FAR_SPAN_BLOCKS = 38_400;
+/** The zoom-out limit of a map at least that large (32 blocks a pixel) */
+const LARGE_MAP_MIN_ZOOM = -5;
+
+/**
+ * How far a map may zoom out: until its longer side spans as many blocks as a
+ * desktop's does, so a phone sees as much of the world (and asks the map
+ * server for about as many overview tiles), never less far than zoom -5
+ *
+ * @param width - Map width in pixels
+ * @param height - Map height in pixels
+ * @returns Leaflet's minZoom
+ *
+ * @example
+ * getMinZoom(1200, 650) // -5
+ * getMinZoom(370, 600)  // -6
+ */
+export function getMinZoom(width: number, height: number): number {
+    const side = Math.max(width, height);
+    if (side <= 0) { return LARGE_MAP_MIN_ZOOM; }
+    return Math.min(LARGE_MAP_MIN_ZOOM, calculateFitZoom(side, FAR_SPAN_BLOCKS));
+}
+
 /** Smallest and largest marker scale on the shop map */
 const MARKER_SCALE_MIN = 0.7;
 const MARKER_SCALE_MAX = 1.6;

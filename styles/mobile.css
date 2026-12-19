@@ -18,6 +18,11 @@
         top: 0;
     }
 
+    /* The search scrolls away on a phone: a gallery's group titles stick at the window's top, not under it */
+    .view-divider {
+        top: 0;
+    }
+
     /* Field menus and suggestions hang from the search box instead of their
        field (the fields are static), so they span the whole search card */
     .search-box {
