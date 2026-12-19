@@ -169,6 +169,22 @@ view's **✕ and Escape** go Back to it (`Views.back`); without such an entry
 trades. Escape is the view's only while no field, menu or modal has it. A fragment that names no view (a cart link, a pairing
 code) is left to its owner, which takes it out first.
 
+**Back undoes exactly the last step** (`features/back.feature` walks the
+routes). Each step is one history entry: a view chosen, a row's map, a
+shop picked or a "+N" flight on the map, a map opened from a dialog, and a
+jump to the Trades view with a search: a shop's or a player's "All N
+trades" from the map does what a collectable's "N trades →" does, the view
+and the search one entry (`QuickSearch.showShopTrades`, `inTradesView`).
+First it made two (the filtered search while the map still showed, then the
+Trades view), so Back left the shop filter on, over the map. A search made
+by a click (a row menu's Buy, a shop's trades) is a step of its own even
+right after typing (`urlSync.startStep`): it used to replace the typed
+search's entry when it came within a moment of the typing. On Back the
+search is restored first (url-sync's listener) and the view shows after
+(`views-setup` follows a tick later), so the Map view finds its map, shop
+and zoom for the search it was left with, instead of drawing the next
+entry's results first and the restored search's after, without its shop.
+
 A view **comes back as it was left**: each keeps its scroll position
 (`ViewsState.scrolls`, the trades' as before), Back or Forward gives the focus
 back to what had it (the clicked "N trades →", without scrolling), and a
