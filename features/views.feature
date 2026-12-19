@@ -59,6 +59,7 @@ Feature: Views over one search
     And the app is open
     When I tap the first trade row
     Then the Map view shows the row's shop, selected, among the results
+    And the Map view zooms out as far as a desktop's: its longer side spans 38400 blocks
     When I tap the "Trades" tab
     Then the trades show in the table
 
