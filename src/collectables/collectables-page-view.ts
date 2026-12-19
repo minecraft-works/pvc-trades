@@ -132,8 +132,7 @@ function describeTrades(count: number): string {
 
 /**
  * A quiet button to where the item was seen (an item frame, a display, a
- * placed block): every place at once on the map, with their count when
- * there are several
+ * placed block): every place at once on the map, with how many places
  * @param collectable - The collectable
  * @param actions - What the button does
  * @returns Template, or nothing when nobody saw where it is
@@ -144,10 +143,9 @@ function placesTemplate(collectable: Collectable, actions: CardActions): Templat
     if (!first) { return nothing; }
     const where = places.length === 1 ? describePlace(first) : `${String(places.length)} places`;
     const them = places.length === 1 ? 'it' : 'them';
-    const count = places.length === 1 ? nothing : html`<span class="collectable-place-count">${places.length}</span>`;
     return html`<button type="button" class="collectable-place-button" title="Seen at ${where}: show ${them} on the map"
         aria-label="Where ${collectable.name} was seen: ${where}"
-        @click=${() => { actions.showPlaces(places, collectable.name); }}>${icon('pin')}${count}</button>`;
+        @click=${() => { actions.showPlaces(places, collectable.name); }}>${icon('pin')}<span class="collectable-place-count">${places.length}</span></button>`;
 }
 
 /**
@@ -217,5 +215,5 @@ function groupTemplate(group: CollectableGroup, actions: CardActions): TemplateR
  */
 export function listTemplate(groups: readonly CollectableGroup[], actions: CardActions): TemplateResult {
     const sections = groups.map(group => groupTemplate(group, actions));
-    return html`<div class="collectables-list">${sections}<p class="collectables-credit">Item textures: Minecraft, by Mojang, read from the game's own files.</p></div>`;
+    return html`<div class="collectables-list">${sections}</div>`;
 }

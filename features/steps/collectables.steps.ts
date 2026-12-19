@@ -322,9 +322,9 @@ Then('{string} has no place to show on the map', async ({ page }, name: string) 
     await expect(card(page, name).locator('.collectable-place-button')).toHaveCount(0);
 });
 
-Then('the place button of {string} counts {int} places', async ({ page }, name: string, count: number) => {
-    await expect(placeButton(page, name)).toHaveText(String(count));
-    await expect(placeButton(page, name)).toHaveAccessibleName(`Where ${name} was seen: ${String(count)} places`);
+Then(/^the place button of "([^"]+)" counts (\d+) places?$/u, async ({ page }, name: unknown, count: unknown) => {
+    await expect(placeButton(page, String(name))).toHaveText(String(count));
+    if (String(count) !== '1') { await expect(placeButton(page, String(name))).toHaveAccessibleName(`Where ${String(name)} was seen: ${String(count)} places`); }
 });
 
 Then('the map has no legend of deals: places have none', async ({ page }) => {
