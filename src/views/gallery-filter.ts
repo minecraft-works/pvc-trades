@@ -107,6 +107,7 @@ export function unsoldBlocker(search: GallerySearch): string | undefined {
     const part = [
         [search.pay.trim() !== '' || scope.payLens !== undefined || scope.payBiome !== undefined, 'a Paying search'],
         [scope.shop !== undefined, 'a shop or owner'],
+        [scope.picture !== undefined, 'one picture\u2019s trades'],
         [scope.nearby !== undefined, 'Nearby'],
         [scope.priceChange !== undefined, 'a price change'],
         [Object.values(scope.filters).some(Boolean), 'a filter on the trades'],

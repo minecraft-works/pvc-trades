@@ -49,3 +49,13 @@ When('I show the trades of {string} from its {word}, where the page is', async (
 Then('the page is back where I left it', async ({ page }) => {
     await expect.poll(() => page.evaluate(() => Math.abs(globalThis.scrollY - (globalThis as unknown as { __leftAt: number }).__leftAt))).toBeLessThanOrEqual(1);
 });
+
+Then('the search shows the trades of the picture {string}', async ({ page }, name: string) => {
+    await expect(page.locator('#scope-pills [data-pill="picture"]')).toContainText(name);
+    await expect(page).toHaveURL(/[?&]art=/u);
+});
+
+Then('the search shows no picture', async ({ page }) => {
+    await expect(page.locator('#scope-pills [data-pill="picture"]')).toHaveCount(0);
+    await expect(page).not.toHaveURL(/[?&]art=/u);
+});

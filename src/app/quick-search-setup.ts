@@ -10,7 +10,7 @@ import { HIDDEN_SUBMENU_ID } from '../quick-search/submenu-ids.js';
 import type { UrlSearchState, UrlSync } from '../quick-search/url-sync.js';
 import { createUrlSync } from '../quick-search/url-sync.js';
 import { updateClearButtonVisibility } from '../search/index.js';
-import type { SearchSide } from '../search/scope.js';
+import { EMPTY_SCOPE, type PictureFilter, type SearchScope, type SearchSide } from '../search/scope.js';
 import { searchScopeStore } from '../stores/index.js';
 import type { App, QuickSearch } from './app.js';
 import { CLEAR_SEARCH_GIVE_ID, CLEAR_SEARCH_WANT_ID, getElement, SEARCH_GIVE_ID, SEARCH_WANT_ID } from './dom.js';
@@ -59,6 +59,15 @@ function fillSearch(state: UrlSearchState, menus: SearchFieldMenus, setScope: (s
     updateClearButtonVisibility(want, CLEAR_SEARCH_WANT_ID);
     updateClearButtonVisibility(give, CLEAR_SEARCH_GIVE_ID);
     menus.close();
+}
+
+/**
+ * The search of one map art picture's trades, whatever their item is called: only the filters stay
+ * @param picture - The picture
+ * @returns The scope
+ */
+function pictureScope(picture: PictureFilter): SearchScope {
+    return { ...EMPTY_SCOPE, filters: searchScopeStore.get().filters, picture };
 }
 
 /**
@@ -150,12 +159,13 @@ export function createQuickSearch(app: App): QuickSearch {
     return {
         ...itemSearch,
         // A search made by a click is a step of its own, even right after typing
-        searchItem: (side, name, shop) => {
+        searchItem: (side, name) => {
             urlSync.startStep();
-            itemSearch.searchItem(side, name, shop);
+            itemSearch.searchItem(side, name);
         },
         showShopTrades: (filter) => { inTradesView(() => { itemSearch.showShopTrades(filter); }); },
-        showItemTrades: (side, name, shop) => { inTradesView(() => { itemSearch.searchItem(side, name, shop); }); },
+        showItemTrades: (side, name) => { inTradesView(() => { itemSearch.searchItem(side, name); }); },
+        showPictureTrades: (picture) => { inTradesView(() => { applySearchState({ buy: '', pay: '', scope: pictureScope(picture) }, true); }); },
         getSuggestionNames: kind => suggestedNames(app.dataLoader.getAllTrades())[kind],
         loadBiomes: reactions.loadBiomes,
         setup: setupQuickSearch,

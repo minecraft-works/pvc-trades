@@ -63,9 +63,10 @@ Feature: The Map Art viewer
     And I open the photo "Sunset" with the keyboard
     And I press Enter on the viewer's "1 trade →"
     Then the trades show again
-    And the want field should contain '"sunset"'
+    And the search shows the trades of the picture "Sunset"
     When I go back in the browser
     Then the page lists "Chess" then "Sunset"
+    And the search shows no picture
 
   @map-art @cart
   Scenario: The viewer's cart button puts the trade in the cart
