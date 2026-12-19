@@ -1,6 +1,6 @@
 /**
  * The pills of the pill row (scope-pills.ts) for a search scope: one per
- * active lens, biome, excluded lens ("not Map Art"), shop filter, Nearby
+ * active lens, biome, excluded lens ("not Map Art"), shop filter, map art\n * picture, Nearby
  * filter and trade filter, in WHAT → WHO → HOW order, each with what
  * changing and removing it does. Pure: the row draws them.
  *
@@ -11,7 +11,7 @@ import { findBiome } from '../search/biomes.js';
 import { findLens } from '../search/lenses.js';
 import type { NearbyDescription, NearbyFilter } from '../search/nearby.js';
 import { describePriceChange, priceChangePillLabel } from '../search/price-change.js';
-import { getScopeBiome, type SearchScope, type SearchSide, toggleExcludedLens, TRADE_FILTERS } from '../search/scope.js';
+import { getScopeBiome, type PictureFilter, type SearchScope, type SearchSide, toggleExcludedLens, TRADE_FILTERS } from '../search/scope.js';
 import { ADMIN_SHOPS_LABEL, formatShopFilter, isAdminFilter, type ShopFilter } from '../search/shop-filter.js';
 import type { ScopeTone } from './menu-model.js';
 import { BIOME_SUBMENU_ID, EXCLUDE_SUBMENU_ID, NEARBY_SUBMENU_ID, PRICE_CHANGE_SUBMENU_ID, SHOP_SUBMENU_ID } from './submenu-ids.js';
@@ -106,6 +106,21 @@ function shopPill(shop: ShopFilter, deps: ScopePillActions): PillSpec {
     };
 }
 
+/**
+ * The picture filter's pill: the trades that sell one map art picture
+ * @param picture - The picture
+ * @param deps - What the pills change
+ * @returns The pill
+ */
+function picturePill(picture: PictureFilter, deps: ScopePillActions): PillSpec {
+    return {
+        id: 'picture', tone: 'what', side: 'buy', prefix: 'picture', label: picture.name,
+        description: `Map art picture ${picture.name}`, title: 'The trades that sell this picture, whatever their item is called',
+        edit: () => { deps.openMenu('buy'); },
+        remove: () => { deps.setScope({ ...deps.getScope(), picture: undefined }); },
+    };
+}
+
 function nearbyPill(nearby: NearbyFilter, deps: ScopePillActions): PillSpec {
     const { label, title } = deps.describeNearby(nearby);
     return {
@@ -162,6 +177,7 @@ export function collectPills(scope: SearchScope, deps: ScopePillActions): readon
         }
         if (side === 'buy') { pills.push(...excludedLensPills(scope, deps)); }
     }
+    if (scope.picture) { pills.push(picturePill(scope.picture, deps)); }
     if (scope.shop) { pills.push(shopPill(scope.shop, deps)); }
     if (scope.nearby) { pills.push(nearbyPill(scope.nearby, deps)); }
     pills.push(...filterPills(scope, deps));

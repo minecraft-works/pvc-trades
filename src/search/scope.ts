@@ -1,7 +1,7 @@
 /**
  * Search scope: everything that narrows the results besides the typed text.
  * WHAT (a lens and a biome per side, and categories left out of Buying), WHO
- * (a shop or owner), WHERE (shops near spawn or the player, ADR-043) and HOW
+ * (a shop or owner), WHICH (one map art picture, ADR-058), WHERE (shops near\n * spawn or the player, ADR-043) and HOW
  * (trade filters such as "Best per item", and the price change). Pure helpers
  * for the filter catalogue and URL state.
  *
@@ -30,6 +30,17 @@ export interface QuickFilters {
     readonly newOnly: boolean;
 }
 
+/**
+ * One map art picture: the trades that sell it, whatever their item's name
+ * (map-art/map-art-rows.ts tells which do, once the map art index is in)
+ */
+export interface PictureFilter {
+    /** The picture's hash, or a larger picture's key */
+    readonly key: string;
+    /** Its name, for the pill */
+    readonly name: string;
+}
+
 /** Search field a scope option belongs to: Buying (received) or Paying (cost) */
 export type SearchSide = 'buy' | 'pay';
 
@@ -56,6 +67,8 @@ export interface SearchScope {
     readonly shop: ShopFilter | undefined;
     /** Only shops within a radius of spawn or the player (search/nearby.ts) */
     readonly nearby: NearbyFilter | undefined;
+    /** Only the trades that sell one map art picture (its tag on the Art view) */
+    readonly picture: PictureFilter | undefined;
     /** Trade filters */
     readonly filters: QuickFilters;
     /** Only trades whose pair's price moved this way over this window (search/price-change.ts) */
@@ -105,7 +118,7 @@ export const NO_FILTERS: QuickFilters = { dealsOnly: false, bestPerItem: false, 
 
 /** Nothing narrows the results */
 export const EMPTY_SCOPE: SearchScope = {
-    buyLens: undefined, payLens: undefined, buyBiome: undefined, payBiome: undefined, excludedLenses: [], shop: undefined, nearby: undefined, filters: NO_FILTERS, priceChange: undefined,
+    buyLens: undefined, payLens: undefined, buyBiome: undefined, payBiome: undefined, excludedLenses: [], shop: undefined, picture: undefined, nearby: undefined, filters: NO_FILTERS, priceChange: undefined,
 };
 
 const LENS_PARAM: Readonly<Record<SearchSide, string>> = { buy: 'lens', pay: 'paylens' };
@@ -114,6 +127,8 @@ const EXCLUDED_LENSES_PARAM = 'notlens';
 const FILTERS_PARAM = 'filters';
 const PRICE_CHANGE_PARAM = 'change';
 const NEARBY_PARAM = 'near';
+const PICTURE_PARAM = 'art';
+const PICTURE_NAME_PARAM = 'artname';
 
 /**
  * The biome of one side of the scope.
@@ -133,6 +148,7 @@ export function getScopeBiome(scope: SearchScope, side: SearchSide): BiomeId | u
 export function isScopeActive(scope: SearchScope): boolean {
     return scope.buyLens !== undefined || scope.payLens !== undefined
         || scope.buyBiome !== undefined || scope.payBiome !== undefined || scope.excludedLenses.length > 0 || scope.shop !== undefined
+        || scope.picture !== undefined
         || scope.nearby !== undefined
         || scope.priceChange !== undefined || Object.values(scope.filters).some(Boolean);
 }
@@ -246,9 +262,23 @@ export function readScope(search: string): SearchScope {
         payBiome: findBiome(parameters.get(BIOME_PARAM.pay) ?? undefined)?.id,
         excludedLenses: [...new Set(findLenses(readList(parameters.get(EXCLUDED_LENSES_PARAM))).map(lens => lens.id))],
         shop: readShopFilter(search),
+        picture: readPicture(parameters),
         nearby: readNearbyValue(parameters.get(NEARBY_PARAM)),
         priceChange: readPriceChangeValue(parameters.get(PRICE_CHANGE_PARAM)),
     };
+}
+
+/**
+ * The picture filter of a URL
+ * @param parameters - Its query
+ * @returns The picture, named "Map art" when the address has no name; undefined without one
+ */
+function readPicture(parameters: Readonly<URLSearchParams>): PictureFilter | undefined {
+    const key = parameters.get(PICTURE_PARAM)?.trim();
+    const name = parameters.get(PICTURE_NAME_PARAM)?.trim();
+    if (!key) { return undefined; }
+    if (!name) { return { key, name: 'Map art' }; }
+    return { key, name };
 }
 
 /**
@@ -275,6 +305,8 @@ export function buildScopeHref(href: string, scope: SearchScope): string {
         [NEARBY_PARAM, scope.nearby && toNearbyValue(scope.nearby)],
         [PRICE_CHANGE_PARAM, scope.priceChange && toPriceChangeValue(scope.priceChange)],
         [EXCLUDED_LENSES_PARAM, scope.excludedLenses.join(',')],
+        [PICTURE_PARAM, scope.picture?.key],
+        [PICTURE_NAME_PARAM, scope.picture?.name],
     ];
     for (const [key, value] of parameters) {
         if (value) {
@@ -295,7 +327,7 @@ export function buildScopeHref(href: string, scope: SearchScope): string {
 /**
  * The scope without the last pill a field's Backspace removes: in Buying the
  * last pill of the row (the price change, the trade filters, Nearby, then the
- * shop, then the excluded lenses from the last, then the Buying biome and
+ * shop, the picture, then the excluded lenses from the last, then the Buying biome and
  * lens); in Paying the Paying biome, then the Paying lens.
  *
  * @param scope - Search scope
@@ -312,6 +344,7 @@ export function removeLastPill(scope: SearchScope, side: SearchSide): SearchScop
     if (lastFilter) { return { ...scope, filters: { ...scope.filters, [lastFilter.key]: false } }; }
     if (scope.nearby) { return { ...scope, nearby: undefined }; }
     if (scope.shop) { return { ...scope, shop: undefined }; }
+    if (scope.picture) { return { ...scope, picture: undefined }; }
     if (scope.excludedLenses.length > 0) { return { ...scope, excludedLenses: scope.excludedLenses.slice(0, -1) }; }
     if (scope.buyBiome) { return { ...scope, buyBiome: undefined }; }
     if (scope.buyLens) { return { ...scope, buyLens: undefined }; }

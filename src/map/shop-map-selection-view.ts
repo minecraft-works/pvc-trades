@@ -1,16 +1,20 @@
 /**
  * What the shop map dialog keeps between its sessions, and what is selected
  * on it: a shop (its pin and details), a player, or nothing; and where the
- * Map view's map looked, so it looks there again when shown again (ADR-058).
- * Lazy, with the map.
+ * Map view's map looked, so it looks there
+ * again when shown again and when Back or Forward returns to an entry
+ * (ADR-058). Lazy, with the map.
  *
  * @module map/shop-map-selection-view
  */
 
-import type { ShopPosition } from './result-shops.js';
+import { toLeafletCoordsRelative } from './map-math.js';
+import { isAtPlace, type MapLook, readMapViewEntry } from './map-view-entry.js';
 import type { ResultShop } from './result-shops.js';
-import { describeResults, type MapLook, readMapLook, type ResultsMapView } from './results-map.js';
+import { describeResults, readMapLook, type ResultsMapView } from './results-map.js';
+import { flyMapTo } from './shop-map-groups.js';
 import type { MapElements, MapSession, SessionContent } from './shop-map-session-view.js';
+import { TILE_CONFIG } from './tile-loader.js';
 import { getWorldId } from './worlds.js';
 
 /** What the open map shows */
@@ -33,6 +37,8 @@ export interface MapDialogState {
     showNextWorld: (() => void) | undefined;
     /** What the open map shows */
     shown: ShownMap | undefined;
+    /** The shop selected on it, if any */
+    selected: ResultShop | undefined;
     /** Where the Map view's map looked when it last closed */
     lastLook: MapLook | undefined;
 }
@@ -54,35 +60,64 @@ export function readLook(state: MapDialogState): MapLook | undefined {
  * @param state - The dialog's state
  * @param shop - Clicked shop
  * @param content - What the map shows: it shows the shop's details
+ * @param pan - Bring it into the middle (a click; not when Back returns to it)
  */
-export function selectShop(state: MapDialogState, shop: ResultShop, content: SessionContent): void {
+export function selectShop(state: MapDialogState, shop: ResultShop, content: SessionContent, pan = true): void {
     const { session } = state;
+    state.selected = shop;
     session?.players.select(undefined);
     content.showShop(shop);
     if (!session) { return; }
-    session.markers.pin.setOpacity(1);
     session.markers.select(shop);
-    session.map.panTo(session.markers.pin.getLatLng());
+    if (pan) { session.map.panTo(session.markers.pin.getLatLng()); }
 }
 
 /**
- * Select the Map view's shop at a place, or none (Back and Forward over the shops picked on it)
+ * Select no shop: the map's summary shows again
  * @param state - The dialog's state
- * @param position - The shop's place, or undefined for none
- * @returns False when the shop has no dot on the map shown (another world): the caller shows it
+ * @param shown - What the map shows
  */
-export function selectResultShop(state: MapDialogState, position: ShopPosition | undefined): boolean {
+function deselect(state: MapDialogState, shown: ShownMap): void {
+    state.selected = undefined;
+    state.session?.markers.deselect();
+    shown.elements.coords.textContent = describeResults(shown.view, shown.content.worldId);
+    shown.elements.shopInfo?.classList.add('hidden');
+}
+
+/**
+ * Whether the map looks (nearly) where a look says
+ * @param state - The dialog's state
+ * @param look - The look
+ * @returns True within a block and a hundredth of a zoom level
+ */
+function looksAt(state: MapDialogState, look: MapLook): boolean {
+    const now = readLook(state);
+    return now !== undefined && now.worldId === look.worldId && Math.abs(now.zoom - look.zoom) < 0.01 && Math.hypot(now.x - look.x, now.z - look.z) < 1;
+}
+
+/**
+ * Back or Forward within the Map view: fly to where the entry's map looked,
+ * then select its shop (or none)
+ * @param state - The dialog's state
+ * @param raw - `history.state` of the entry
+ * @returns False when the entry's shop has no dot on the map shown (another world): the caller shows it
+ */
+export function restoreEntry(state: MapDialogState, raw: unknown): boolean {
     const { shown, session } = state;
     if (!shown?.inPage || !session) { return true; }
-    const { elements, content } = shown;
-    if (!position) {
-        session.markers.pin.setOpacity(0);
-        elements.coords.textContent = describeResults(shown.view, content.worldId);
-        elements.shopInfo?.classList.add('hidden');
+    const entry = readMapViewEntry(raw);
+    const { content } = shown;
+    const shop = entry.shop && content.shops.find(each => entry.shop !== undefined && isAtPlace(each, entry.shop) && getWorldId(each.world) === content.worldId);
+    if (entry.shop && !shop) { return false; }
+    const apply = (): void => {
+        if (shop) { selectShop(state, shop, content, false); } else { deselect(state, shown); }
+    };
+    const { look } = entry;
+    if (look?.worldId !== content.worldId || looksAt(state, look)) {
+        apply();
         return true;
     }
-    const shop = content.shops.find(each => each.x === position.x && each.y === position.y && each.z === position.z && getWorldId(each.world) === content.worldId);
-    if (!shop) { return false; }
-    selectShop(state, shop, content);
+    session.map.once('moveend', apply);
+    flyMapTo(session.map, toLeafletCoordsRelative(look.x, look.z, content.center.tileX, content.center.tileZ, TILE_CONFIG.tileSize), look.zoom);
     return true;
 }

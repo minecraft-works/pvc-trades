@@ -49,7 +49,7 @@ Then('the results map shows its shops above the player {string}', async ({ page 
     // Only named on hover: the shops are the point
     await expect(player.locator('.player-name')).toBeHidden();
     const playerZ = Number(await player.evaluate(element => getComputedStyle(element).zIndex));
-    const dots = await page.locator('#map-container .shop-dot-marker').evaluateAll(elements => elements.map(element => {
+    const dots = await page.locator(SHOWN_DOT).evaluateAll(elements => elements.map(element => {
         const dot = element.querySelector('.shop-dot');
         return {
             z: Number(getComputedStyle(element).zIndex),
@@ -121,7 +121,7 @@ const elytraShop = (shopName: string, location: string, diamonds = 20): Record<s
 
 Given('the app is loaded with elytra shops at spawn and one far away', async ({ page }) => {
     await setupColoredTileMocks(page);
-    // Two shops on the same spot (one above the other) never separate: they are listed instead
+    // Two shops on the same spot (one above the other) never separate: close in they are set apart
     await mockShopData(page, { data: [
         elytraShop('Ground Elytras', '0.0, 64.0, 0.0'),
         elytraShop('Upper Elytras', '0.0, 70.0, 0.0'),
@@ -132,30 +132,28 @@ Given('the app is loaded with elytra shops at spawn and one far away', async ({ 
     await openApp(page);
 });
 
+/** A shop's dot that shows: not hidden behind a better deal */
+const SHOWN_DOT = '#map-container .shop-dot-marker:not(.shop-dot-marker--hidden)';
+
+/**
+ * The dot that shows for a number of shops: it and a "+N" for those behind it
+ * @param page
+ * @param count
+ */
 const groupDot = (page: Page, count: number): Locator =>
-    page.locator('#map-container .shop-dot-marker--group').filter({ has: page.locator('.shop-dot-count', { hasText: new RegExp(`^${String(count)}$`) }) });
+    page.locator(SHOWN_DOT).filter({ has: page.locator('.shop-dot-more', { hasText: `+${String(count - 1)}` }) });
 
 Then('the results map shows a dot for {int} shops', async ({ page }, count: number) => {
     await expect(groupDot(page, count)).toHaveCount(1);
 });
 
 Then('the results map shows no grouped dot', async ({ page }) => {
-    await expect(page.locator('#map-container .shop-dot-marker--group')).toHaveCount(0);
+    await expect(page.locator('#map-container .shop-dot-more:not(:empty)')).toHaveCount(0);
 });
 
 When('I click the dot for {int} shops', async ({ page }, count: number) => {
+    await page.evaluate(() => { Object.assign(globalThis, { __zoomBefore: (globalThis as unknown as { __leafletMap: { getZoom: () => number } }).__leafletMap.getZoom() }); });
     await groupDot(page, count).click();
-});
-
-Then('the results map lists the shops {string} and {string} to pick from', async ({ page }, first: string, second: string) => {
-    const picks = page.locator('.map-shop-group-pick');
-    await expect(picks).toHaveCount(2);
-    await expect(picks.filter({ hasText: first })).toHaveCount(1);
-    await expect(picks.filter({ hasText: second })).toHaveCount(1);
-});
-
-When('I pick {string} from the list', async ({ page }, name: string) => {
-    await page.locator('.map-shop-group-pick', { hasText: name }).click();
 });
 
 Then('the results map says {string}', async ({ page }, text: string) => {
@@ -163,7 +161,7 @@ Then('the results map says {string}', async ({ page }, text: string) => {
 });
 
 Then(/^the results map shows (\d+) shop dots?$/, async ({ page }, count: string) => {
-    await expect(page.locator('#map-container .shop-dot-marker')).toHaveCount(Number(count));
+    await expect(page.locator(SHOWN_DOT)).toHaveCount(Number(count));
 });
 
 Then('the results map offers no other world', async ({ page }) => {
@@ -271,7 +269,7 @@ Then('the map coordinates should start with {string}', async ({ page }, text: st
 Then('{int} of the shop dots is/are in view', async ({ page }, count: number) => {
     const map = await page.locator('#map-container').boundingBox();
     expect(map).not.toBeNull();
-    const centres = await page.locator('#map-container .shop-dot-marker').evaluateAll(elements => elements.map(element => {
+    const centres = await page.locator(SHOWN_DOT).evaluateAll(elements => elements.map(element => {
         const box = element.getBoundingClientRect();
         return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     }));
@@ -304,7 +302,77 @@ When('I add the first listed trade to the cart', async ({ page }) => {
     await expect(add).toHaveClass(/in-cart/);
 });
 
-Then('the results map zooms in no further than 16 pixels a block', async ({ page }) => {
-    // Zoom 4: 2^4 pixels a block. Shops a few blocks apart once zoomed to the map's deepest, a few blocks across
-    await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __leafletMap?: { getZoom: () => number } }).__leafletMap?.getZoom())).toBe(4);
+/**
+ * The results map's zoom
+ * @param page - Page
+ * @returns It, and the zoom before the group's click
+ */
+async function zooms(page: Page): Promise<{ now: number | undefined; before: number | undefined }> {
+    return page.evaluate(() => {
+        const { __leafletMap: map, __zoomBefore: before } = globalThis as unknown as { __leafletMap?: { getZoom: () => number }; __zoomBefore?: number };
+        return { now: map?.getZoom(), before };
+    });
+}
+
+Then('the results map stays at its zoom', async ({ page }) => {
+    await expect.poll(async () => {
+        const { now, before } = await zooms(page);
+        return now !== undefined && before !== undefined ? now - before : undefined;
+    }).toBeCloseTo(0, 5);
+});
+
+Then('the results map zooms in at most two levels', async ({ page }) => {
+    await expect.poll(async () => {
+        const { now, before } = await zooms(page);
+        return now !== undefined && before !== undefined && now > before && now - before <= 2;
+    }).toBe(true);
+});
+
+When('I zoom the results map in to {int} pixels a block on the dot for {int} shops', async ({ page }, pixels: number, count: number) => {
+    const dot = await groupDot(page, count).boundingBox();
+    const map = await page.locator('#map-container').boundingBox();
+    if (!dot || !map) { throw new Error('No dot to zoom on'); }
+    const at = [dot.x + dot.width / 2 - map.x, dot.y + dot.height / 2 - map.y];
+    await page.evaluate(([point, zoom]) => {
+        const leafletMap = (globalThis as unknown as { __leafletMap: { containerPointToLatLng: (p: unknown) => unknown; setZoomAround: (at: unknown, zoom: number, options: { animate: boolean }) => void } }).__leafletMap;
+        leafletMap.setZoomAround(leafletMap.containerPointToLatLng(point), zoom, { animate: false });
+    }, [at, Math.log2(pixels)] as const);
+});
+
+Then('no shown shop dot covers another', async ({ page }) => {
+    const centres = await page.locator(SHOWN_DOT).evaluateAll(elements => elements.map((element) => {
+        const box = element.getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    }));
+    const closest = Math.min(...centres.flatMap((a, index) => centres.slice(index + 1).map(b => Math.hypot(a.x - b.x, a.y - b.y))));
+    // A dot is 12 px across
+    expect(closest).toBeGreaterThanOrEqual(12);
+});
+
+Then('the results map lists the shops {string} and {string} to pick from', async ({ page }, first: string, second: string) => {
+    const picks = page.locator('.map-shop-group-pick');
+    await expect(picks).toHaveCount(2);
+    await expect(picks.filter({ hasText: first })).toHaveCount(1);
+    await expect(picks.filter({ hasText: second })).toHaveCount(1);
+});
+
+When('I pick {string} from the list', async ({ page }, name: string) => {
+    await page.locator('.map-shop-group-pick', { hasText: name }).click();
+});
+
+Then('the shop dots move with the map while it zooms', async ({ page }) => {
+    // Leaflet animates a marker's place with its own transform transition; a transition rule of ours on the marker would replace it
+    const rules = await page.evaluate(() => {
+        const marker = document.querySelector('#map-container .shop-dot-marker');
+        const found: string[] = [];
+        const visit = (list: CSSRuleList): void => {
+            for (const rule of list) {
+                if (rule instanceof CSSStyleRule && marker?.matches(rule.selectorText) && rule.style.transition && rule.selectorText.includes('shop-dot-marker')) { found.push(rule.selectorText); }
+                if ('cssRules' in rule && rule.cssRules instanceof CSSRuleList) { visit(rule.cssRules); }
+            }
+        };
+        for (const sheet of document.styleSheets) { visit(sheet.cssRules); }
+        return found;
+    });
+    expect(rules).toEqual([]);
 });

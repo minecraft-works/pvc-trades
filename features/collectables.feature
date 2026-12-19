@@ -74,8 +74,46 @@ Feature: Collectables
     When I open the Collectables view
     Then the collectables of kind "Other" are "Nerchius Poop" and "Golden Poop"
     And "Golden Poop" says it was seen in the game, without a trades button
-    When I press where "Nerchius Poop" hangs
+    And "Golden Poop" has no place to show on the map
+    When I press where "Nerchius Poop" was seen
     Then the map shows "Nerchius Poop" at "812, 70, -1204"
+
+  @collectables @back
+  Scenario: An item seen at several places shows them all on one map, and Back closes it
+    Given the game's textures can be read
+    And players' game mods saw a "Dragon egg" placed at 3 places, 2 in the Overworld and 1 in the End
+    And the app is open
+    When I open the Collectables view
+    Then the place button of "Dragon egg" counts 3 places
+    When I press where "Dragon egg" was seen
+    Then the map is titled "Dragon egg: 3 places" and says "Overworld: 2 places"
+    And the results map shows 2 shop dots
+    And the results map offers the "The End"
+    And the map has no legend of deals: places have none
+    When I go back in the browser
+    Then the map dialog should be closed
+    And the Collectables view shows
+
+  @collectables @keyboard
+  Scenario: The keyboard opens everywhere an item was seen
+    Given the game's textures can be read
+    And players' game mods saw a "Dragon egg" placed at 3 places, 2 in the Overworld and 1 in the End
+    And the app is open at "#collectables"
+    When I press Enter on where "Dragon egg" was seen
+    Then the map is titled "Dragon egg: 3 places" and says "Overworld: 2 places"
+    When I press "Escape"
+    Then the map dialog should be closed
+    And the focus is on where "Dragon egg" was seen
+
+  @collectables @touch
+  Scenario: On a phone the place button is made for a finger
+    Given the game's textures can be read
+    And players' game mods saw a "Dragon egg" placed at 3 places, 2 in the Overworld and 1 in the End
+    And the screen is a phone's, 390 pixels wide
+    And the app is open at "#collectables"
+    Then the page's buttons are at least 44 pixels tall
+    When I tap where "Dragon egg" was seen
+    Then the map is titled "Dragon egg: 3 places" and says "Overworld: 2 places"
 
   @collectables
   Scenario: Without the textures every row shows its item's first letter
@@ -113,3 +151,18 @@ Feature: Collectables
     And the app is open at "#collectables"
     Then each row is as wide as the page
     And the page's buttons are at least 44 pixels tall
+
+  @collectables @back
+  Scenario: Back and Forward, again and again, between an item's trades and the view keep the view's place
+    Given the game's textures can be read
+    And the app is open at "#collectables"
+    When I scroll the page halfway down in a short window
+    And I show the trades of "Playtime Certificate" from its row, where the page is
+    And I go back in the browser
+    Then the page is back where I left it
+    When I go forward in the browser
+    And I go back in the browser
+    Then the page is back where I left it
+    When I go forward in the browser
+    And I go back in the browser
+    Then the page is back where I left it

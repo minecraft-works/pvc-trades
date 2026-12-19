@@ -18,17 +18,23 @@ Feature: Results map
     And the results map offers no other world
 
   @results-map @map
-  Scenario: Shops close together share one dot until the map zooms in
+  Scenario: Where shops' dots would overlap the best deal shows with a "+N"; its click flies in, and shops on one spot are listed
     Given the app is loaded with elytra shops at spawn and one far away
     When I search for "elytra" in the want field
     And I open the results map
     Then the results map is titled "Elytra: 5 shops"
     And the results map shows a dot for 4 shops
     And the results map shows 2 shop dots
+    And the shop dots move with the map while it zooms
     When I click the dot for 4 shops
-    Then the results map zooms in no further than 16 pixels a block
-    And the results map shows a dot for 2 shops
+    Then the results map zooms in at most two levels
+    When I go back in the browser
+    Then the results map stays at its zoom
+    And the results map shows a dot for 4 shops
+    When I zoom the results map in to 16 pixels a block on the dot for 4 shops
+    Then the results map shows a dot for 2 shops
     And the results map shows 4 shop dots
+    And no shown shop dot covers another
     When I click the dot for 2 shops
     Then the results map lists the shops "Ground Elytras" and "Upper Elytras" to pick from
     When I pick "Upper Elytras" from the list
@@ -67,10 +73,10 @@ Feature: Results map
     And the results map is centred on the selected shop
     And the results map is titled "Elytra: 5 shops"
     And the results map explains the dot colours
-    # The selected shop stands alone under its pin: the group of its neighbours doesn't count it
-    And the results map shows a dot for 3 shops
-    And the results map shows 3 shop dots
-    And 2 of the shop dots are in view
+    # The selected shop always shows, under its pin: its neighbours too close to set apart hide behind it
+    And the results map shows a dot for 4 shops
+    And the results map shows 2 shop dots
+    And 1 of the shop dots is in view
     And the results map shows its shops above the player "Alice"
     And the results map colours the players "Alice" and "FarAwayPlayer" unlike its legend
     When I click the shop "Far Elytras" on the map

@@ -16,19 +16,19 @@ import { extraIcon } from '../rendering/icons-extra.js';
 import type { Trade } from '../types.js';
 import type { PhotoGroup } from './map-art-grouping.js';
 import type { GalleryPicture, MapArtPlace } from './map-art-index.js';
-import { describeSales, type SalesSearch } from './map-art-sales.js';
+import { describeSales, type PictureSearch } from './map-art-sales.js';
 import { pieceCanvas } from './map-art-view.js';
 
 /** What the photos' and the viewer's buttons do */
 export interface CardActions {
-    /** Show a place on the map, titled with the picture's name */
-    readonly showPlace: (place: MapArtPlace, title: string) => void;
+    /** Show places on the map, each titled with the picture's name: one alone, several at once */
+    readonly showPlaces: (places: readonly MapArtPlace[], title: string) => void;
     /** Show a trade's shop on the map */
     readonly showShop: (trade: Trade) => void;
     /** The search that lists a picture's trades, counting what it lists */
-    readonly salesSearch: (picture: GalleryPicture) => SalesSearch | undefined;
+    readonly salesSearch: (picture: GalleryPicture) => PictureSearch | undefined;
     /** Show the trades that sell a picture in the Trades view */
-    readonly showTrades: (search: SalesSearch) => void;
+    readonly showTrades: (search: PictureSearch) => void;
     /** Put a trade in the cart */
     readonly addToCart: (trade: Trade) => void;
     /** Whether a trade is in the cart */

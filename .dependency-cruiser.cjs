@@ -4,7 +4,7 @@
 const MIXED_FOLDERS = {
     map: {
         pure: [
-            'dot-groups', 'gesture-math', 'level-switcher', 'map-math', 'player-labels', 'player-presence',
+            'dot-groups', 'gesture-math', 'level-switcher', 'map-math', 'map-view-entry', 'player-labels', 'player-presence',
             'player-schema', 'result-shops', 'tile-layout', 'tile-pyramid', 'tile-types', 'worlds'
         ]
     },
@@ -145,7 +145,7 @@ module.exports = {
         },
         // The newer feature folders are reached through their lazy entries (ADR-021)
         ...featureBoundary('map-art', {
-            'map-art-marks': ['src/app/trade-rows.ts', 'src/rendering/trade-renderer.ts'],
+            'map-art-marks': ['src/app/search-setup.ts', 'src/app/trade-rows.ts', 'src/rendering/trade-renderer.ts'],
             'map-art-page-loader': ['src/app/history-lazy.ts'],
             'map-art-rows': ['src/app/history-lazy.ts']
         }),

@@ -56,17 +56,15 @@ export function createShopMap(app: App): ShopMap {
             getConfig: () => getConfig(),
             getShopSummary: (x, y, z, world) => summarizeShopAt(app.dataLoader.getAllTrades(), { x, y, z, world }),
             getOwnerSummary: (player) => summarizeOwner(app.dataLoader.getAllTrades(), player),
-            // The shop's trades show in the trade table, whichever view the map was in
-            showShopTrades: (filter) => {
-                app.quickSearch.showShopTrades(filter);
-                app.views.show('trades');
-            },
+            // The shop's trades show in the trade table, whichever view the map was in (one history entry)
+            showShopTrades: (filter) => { app.quickSearch.showShopTrades(filter); },
             getResultsView: (focus) => getResultsMapView(app, focus),
-            leaveView: () => { app.views.back(); },
-            pickShop: (shop) => { app.views.pick(shop); },
+
+            step: (shown) => { app.views.step(shown); },
+            note: (look) => { app.views.note({ look }); },
             closeModal,
         });
-        modal = createModalMapHistory(app, ({ x, y, z, world, title }) => { shopMap.openShop(x, y, z, world, title); });
+        modal = createModalMapHistory(app, (places) => { shopMap.openPlaces(places); });
         return shopMap;
     });
     const use = (open: (shopMap: Awaited<ReturnType<typeof handler.load>>) => void): void => {
@@ -74,7 +72,8 @@ export function createShopMap(app: App): ShopMap {
     };
     return {
         load: handler.load,
-        openShop: (x, y, z, world, title) => { use(() => { modal?.open({ x, y, z, world, title }); }); },
+        openShop: (x, y, z, world, title) => { use(() => { modal?.open([{ x, y, z, world, title }]); }); },
+        openPlaces: (places) => { use(() => { modal?.open(places); }); },
         showResultsView: (request) => {
             const failed = toastLoadFailure('the map');
             handler.use((shopMap) => { shopMap.showResultsView(request); }, (error) => {
@@ -82,7 +81,7 @@ export function createShopMap(app: App): ShopMap {
                 app.views.fallBack('map');
             });
         },
-        selectResultShop: (shop) => { handler.loaded()?.selectResultShop(shop); },
+        restoreResultsView: (entry) => { handler.loaded()?.restoreResultsView(entry); },
         readLook: () => handler.loaded()?.readLook(),
         closeModal,
     };

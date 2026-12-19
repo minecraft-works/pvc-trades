@@ -10,7 +10,7 @@ import { MOBILE_VIEWPORT, setupMockRoutes, showAllTrades, VIEWPORT, waitForAppRe
 import { createPlayerMock, setupPlayerApiMock } from './helpers/player-mocks';
 
 /** Controls that must be clickable: the element hit at their centre is the control itself */
-const CONTROLS = ['#nav-follow-toggle', '#nav-view-mode-toggle', '#stop-nav', '#close-nav'];
+const CONTROLS = ['#nav-follow-toggle', '#nav-view-mode-toggle', '#stop-nav'];
 
 async function openNavigationDialog(page: Page): Promise<void> {
     await setupMockRoutes(page);

@@ -20,6 +20,7 @@ import { openCartDialog } from '../app/cart-setup.js';
 import { readGallerySearch } from '../app/gallery-search.js';
 import { isHiddenTrade } from '../app/hidden-shops-setup.js';
 import { refreshCartButtonStates } from '../cart/cart-actions.js';
+import type { MapArtIndex } from '../contracts/map-art-index.js';
 import { replaceContent } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
 import { configStore } from '../stores/config-store.js';
@@ -32,10 +33,10 @@ import { arrangeBarTemplate, arrangeToggleTemplate, clearSelection, isArranging,
 import { type CardActions, cardsTemplate } from './map-art-cards.js';
 import { loadMapArtGroups, loadMapArtIndexAndLookup, loadMapArtSignatures, loadMapPicture } from './map-art-client.js';
 import { attachGroupDrag, groupActions, groupBarTemplate, type GroupEditContext } from './map-art-group-edit.js';
-import { buildGallery, type GalleryPicture } from './map-art-index.js';
+import { buildGallery, type GalleryPicture, type MapArtLookup } from './map-art-index.js';
 import { type CardSize, type PageState, parseCardSize, photosOf, showPhotos, startPageState } from './map-art-page-state.js';
 import { emptyTemplate, focusChosen, frameTemplate, PAGE_BODY, type PageControls, showCardSize } from './map-art-page-view.js';
-import { indexListedSales, type ListedSales, salesSearch } from './map-art-sales.js';
+import { countSales, pictureSearch } from './map-art-sales.js';
 import type { MapArtSort } from './map-art-sort.js';
 import { savedSort } from './map-art-sort-menu.js';
 import { paintMapPicture, paintPiece } from './map-art-view.js';
@@ -166,6 +167,27 @@ function drawFrame(page: HTMLElement, controls?: PageControls): HTMLElement | un
     return page.querySelector<HTMLElement>(PAGE_BODY) ?? undefined;
 }
 
+/** The index and its lookup, once loaded: what a photo's tag counts with */
+let loadedArt: { readonly index: MapArtIndex; readonly lookup: MapArtLookup } | undefined;
+
+/** The trades with stock that sell each picture, over every trade but the hidden shops', for the trades and index they were counted from */
+let counted: { readonly trades: readonly Trade[]; readonly index: MapArtIndex; readonly counts: ReadonlyMap<string, number> } | undefined;
+
+/**
+ * How many trades with stock sell each picture, in every shop but the hidden ones: what its tag's search lists
+ * @param app - The app's handlers
+ * @returns The counts by picture, counted again when the trades or the index change
+ */
+function saleCounts(app: App): ReadonlyMap<string, number> {
+    const trades = app.dataLoader.getAllTrades();
+    if (!loadedArt) { return new Map(); }
+    if (counted?.trades !== trades || counted.index !== loadedArt.index) {
+        const gallery = buildGallery(loadedArt.index, trades.filter(trade => !isHiddenTrade(trade)), loadedArt.lookup);
+        counted = { trades, index: loadedArt.index, counts: countSales(gallery) };
+    }
+    return counted.counts;
+}
+
 /**
  * What the photos' and the viewer's buttons do
  * @param app - The app's handlers
@@ -176,16 +198,11 @@ function drawFrame(page: HTMLElement, controls?: PageControls): HTMLElement | un
 function cardActions(app: App, page: HTMLElement, listed: readonly GalleryPicture[]): CardActions {
     const historyUrl = configStore.get().historyUrl ?? '';
     const refresh = (): void => { refreshPage(page, app); };
-    let salesIndex: ListedSales | undefined;
     const actions: CardActions = {
-        showPlace: (place, title) => { app.shopMapDialog.openShop(place.x, place.y, place.z, place.world, title); },
+        showPlaces: (places, title) => { app.shopMapDialog.openPlaces(places.map(({ x, y, z, world }) => ({ x, y, z, world, title }))); },
         showShop: (trade) => { app.shopMapDialog.openShop(trade.x, trade.y, trade.z, trade.world); },
-        // What the search lists by each name: every trade but the hidden shops', indexed at the first photo that asks
-        salesSearch: (picture) => {
-            salesIndex ??= indexListedSales(app.dataLoader.getAllTrades().filter(trade => !isHiddenTrade(trade)));
-            return salesSearch(picture, salesIndex);
-        },
-        showTrades: (search) => { app.quickSearch.showItemTrades('buy', search.name, search.shop); },
+        salesSearch: picture => pictureSearch(picture, saleCounts(app)),
+        showTrades: (search) => { app.quickSearch.showPictureTrades(search.picture); },
         isInCart: trade => cartStore.has(trade),
         addToCart: (trade: Trade) => {
             if (!cartStore.has(trade)) { cartStore.add(trade); }
@@ -348,6 +365,7 @@ function refreshPage(page: HTMLElement, app: App, how?: { readonly onlyIfChanged
             if (body) { replaceContent(body, emptyTemplate('Couldn\'t load the map art. Check your connection and try again.')); }
             return;
         }
+        loadedArt = loaded;
         const drawn = drawCards({ page, app, pictures: buildGallery(loaded.index, searchTrades(app), loaded.lookup) }, state.filter, how?.onlyIfChanged);
         if (drawn && how?.toTop === true) { globalThis.scrollTo(0, 0); }
     });
@@ -372,6 +390,7 @@ export function openMapArtOf(app: App, item: { readonly hashes: readonly string[
             showToast({ message: 'Couldn\u2019t load the map art. Check your connection and try again.', tone: 'alert' });
             return;
         }
+        loadedArt = loaded;
         const gallery = buildGallery(loaded.index, app.dataLoader.getAllTrades().filter(trade => !isHiddenTrade(trade)), loaded.lookup);
         const pictures = photosOf(gallery, item);
         openViewer({ pictures, actions: cardActions(app, page, pictures), index: 0, arrangeable: canArrange(), paint: (canvas) => { paint(canvas, pictures, historyUrl); } });

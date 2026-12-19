@@ -12,10 +12,12 @@
 
 import type { App } from '../app/app.js';
 import { readGallerySearch } from '../app/gallery-search.js';
+import { searchScopeStore } from '../stores/index.js';
 import { createShownCheck } from '../views/gallery-filter.js';
 import { loadMapArtIndex, loadMapArtLookup } from './map-art-client.js';
 import { buildGallery, findMapArt, pictureEntry } from './map-art-index.js';
 import { mapArtMarks } from './map-art-marks.js';
+import { createSellsCheck } from './map-art-sales.js';
 
 /** Shows and hides the Map Art view, and opens an item's pictures in its viewer */
 export interface MapArtPageOpener {
@@ -67,6 +69,7 @@ export async function startMapArtMarks(app: App, baseUrl: string, page: MapArtPa
         if (found) { return found.pictures.some(hash => hash !== undefined); }
         return trade.resultItem.type === 'FILLED_MAP' ? false : undefined;
     };
+    mapArtMarks.sells = createSellsCheck(lookup, index);
     mapArtMarks.open = (tradeKey) => {
         const trade = app.dataLoader.getTradeByKey(tradeKey);
         if (!trade) { return; }
@@ -74,5 +77,6 @@ export async function startMapArtMarks(app: App, baseUrl: string, page: MapArtPa
         page.openPicturesOf(app, { hashes: pictures, name: trade.resultItem.name });
     };
     app.renderer.refreshRows();
+    // A picture filter from the address found nothing until now
+    if (searchScopeStore.get().picture) { app.search.search(); }
 }
-

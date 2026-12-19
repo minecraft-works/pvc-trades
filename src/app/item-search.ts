@@ -34,10 +34,10 @@ export function createItemSearch(app: App, applySearchState: ApplySearchState): 
             document.querySelector<HTMLDialogElement>(`#${DIALOG_IDS.FLIPS}`)?.close();
             applySearchState({ buy: '', pay: '', scope: { ...EMPTY_SCOPE, shop: filter } }, true);
         },
-        // Lenses, biomes, another shop and the price change would hide the item's other trades, so only the filters stay
-        searchItem: (side: SearchSide, name: string, shop?: ShopFilter) => {
+        // Lenses, biomes, the shop and the price change would hide the item's other trades, so only the filters stay
+        searchItem: (side: SearchSide, name: string) => {
             const query = toExactQuery(name);
-            const scope = { ...EMPTY_SCOPE, filters: searchScopeStore.get().filters, shop };
+            const scope = { ...EMPTY_SCOPE, filters: searchScopeStore.get().filters };
             applySearchState({ buy: side === 'buy' ? query : '', pay: side === 'pay' ? query : '', scope }, true);
         },
         hasItemTrades: (side: SearchSide, name: string) => {
