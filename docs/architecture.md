@@ -594,8 +594,11 @@ and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
   like photos starts a new line under a line with its count and colours,
   `map-art-grouping.ts`; trusted players drag photos between groups in Arrange
   mode, `map-art-group-edit.ts`, `GET /map-art/groups`, ADR-049 §15) orders the photos and S / M / L set their
-  height (both in localStorage, read only by this chunk). Pictures are drawn as they scroll
-  into view. Maps seen side by side on a wall (`POST /map-art/piece`,
+  height (both in localStorage, read only by this chunk). Placeholder photos
+  shimmer while the index loads; the photos are drawn 120 at a time, the next
+  batch as the end nears the view (`map-art-batches-view.ts`), and each
+  picture is drawn as it scrolls into view, its photo shimmering until then
+  (ADR-049 §10). Maps seen side by side on a wall (`POST /map-art/piece`,
   migration 0008, the index's `pieces`) show as one larger picture, there and
   in the trade details of its maps. The frames come from the mod
   (`POST /map-art/seen`, migration 0009 `map_place`,

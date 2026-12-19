@@ -59,6 +59,22 @@ export function emptyTemplate(text: string): TemplateResult {
     return html`<p class="map-art-empty">${text}</p>`;
 }
 
+/** The placeholder photos' shapes while the pictures load: a few rows of mixed widths, like a gallery's */
+const LOADING_SHAPES = [1, 1, 2, 1, 1, 1, 1.5, 1, 2, 1, 1, 1, 1, 3, 1, 1, 1, 2, 1, 1, 1.5, 1, 1, 1, 2, 1, 1, 1, 1, 2];
+
+/**
+ * What the body shows while the pictures load: shimmering placeholder photos where they will be
+ * @returns Template
+ */
+export function loadingTemplate(): TemplateResult {
+    return html`<div class="map-art-loading" role="status" aria-busy="true">
+        <span class="visually-hidden">Loading map art\u2026</span>
+        <ul class="map-art-photos" aria-hidden="true">
+            ${LOADING_SHAPES.map(ratio => html`<li class="map-art-photo map-art-placeholder" style="--ratio: ${ratio}"></li>`)}<li class="map-art-photos-end"></li>
+        </ul>
+    </div>`;
+}
+
 /**
  * The bar's controls
  * @param controls - What they show and do

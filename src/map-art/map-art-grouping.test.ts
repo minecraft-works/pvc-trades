@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { similarGroups } from './map-art-grouping.js';
+import { firstPhotos, similarGroups } from './map-art-grouping.js';
 import type { PhotoColors, SimilarPath } from './map-art-similarity.js';
 
 const WATER = 4 * 12 + 2;
@@ -66,5 +66,19 @@ describe('the groups of the Similar order', () => {
 
     test('no photos, no groups', () => {
         expect(similarGroups(line([]), none)).toEqual([]);
+    });
+});
+
+describe('firstPhotos', () => {
+    const groups = [{ photos: ['a', 'b', 'c'], colors: [1] }, { id: 'hand', photos: ['d', 'e'], colors: [2] }, { photos: ['f'], colors: [3] }];
+
+    test('takes whole groups, then cuts the last one short, keeping its id and colours', () => {
+        expect(firstPhotos(groups, 4)).toEqual([groups[0], { id: 'hand', photos: ['d'], colors: [2] }]);
+        expect(firstPhotos(groups, 5)).toEqual(groups.slice(0, 2));
+    });
+
+    test('gives every group when there are fewer photos than asked, and none for none', () => {
+        expect(firstPhotos(groups, 100)).toEqual(groups);
+        expect(firstPhotos(groups, 0)).toEqual([]);
     });
 });

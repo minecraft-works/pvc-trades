@@ -13,7 +13,7 @@
  * @module map-art/map-art-page
  */
 
-import { nothing } from 'lit-html';
+import { nothing, render } from 'lit-html';
 
 import type { App } from '../app/app.js';
 import { openCartDialog } from '../app/cart-setup.js';
@@ -30,12 +30,14 @@ import type { Trade } from '../types.js';
 import { unsoldBlocker, type ViewShow } from '../views/gallery-filter.js';
 import { canArrange } from './map-art-arrange-api.js';
 import { arrangeBarTemplate, arrangeToggleTemplate, clearSelection, isArranging, pickedPictures, rearrange, removeClicked, toggleSelect } from './map-art-arrange-mode.js';
+import { drawInBatches, pauseBatches, resumeBatches } from './map-art-batches-view.js';
 import { type CardActions, cardsTemplate } from './map-art-cards.js';
 import { loadMapArtGroups, loadMapArtIndexAndLookup, loadMapArtSignatures, loadMapPicture } from './map-art-client.js';
 import { attachGroupDrag, groupActions, groupBarTemplate, type GroupEditContext } from './map-art-group-edit.js';
+import { firstPhotos } from './map-art-grouping.js';
 import { buildGallery, type GalleryPicture, type MapArtLookup } from './map-art-index.js';
 import { type CardSize, type PageState, parseCardSize, photosOf, showPhotos, startPageState } from './map-art-page-state.js';
-import { emptyTemplate, focusChosen, frameTemplate, PAGE_BODY, type PageControls, showCardSize } from './map-art-page-view.js';
+import { emptyTemplate, focusChosen, frameTemplate, loadingTemplate, PAGE_BODY, type PageControls, showCardSize } from './map-art-page-view.js';
 import { countSales, pictureSearch } from './map-art-sales.js';
 import type { MapArtSort } from './map-art-sort.js';
 import { savedSort } from './map-art-sort-menu.js';
@@ -44,6 +46,9 @@ import { closeViewer, openViewer } from './map-art-viewer.js';
 
 /** Where the card size is kept; only this lazy page reads it, so it stays out of the initial bundle's STORAGE_KEYS */
 const SIZE_KEY = 'shop-trades-map-art-size';
+
+/** The photos' canvases not painted yet */
+const UNPAINTED = 'canvas.map-art-thumb:not([data-painted])';
 
 /** Draws the pictures whose cards are in view, once; disconnected when the view hides */
 let observer: IntersectionObserver | undefined;
@@ -127,12 +132,14 @@ function paint(canvas: HTMLCanvasElement, pictures: readonly GalleryPicture[], h
     canvas.dataset['painted'] = 'true';
     const key = canvas.dataset['piece'];
     const piece = key === undefined ? undefined : pictures.find(picture => picture.hash === key)?.piece;
+    // Shown: its placeholder stops shimmering and the picture fades in
     if (piece) {
-        void paintPiece(canvas, piece, historyUrl);
+        void paintPiece(canvas, piece, historyUrl).then(() => { canvas.dataset['shown'] = 'true'; });
         return;
     }
     void loadMapPicture(historyUrl, canvas.dataset['hash'] ?? '').then((indices) => {
         if (indices) { paintMapPicture(canvas, indices); } else { canvas.classList.add('map-art-failed'); }
+        canvas.dataset['shown'] = 'true';
     });
 }
 
@@ -288,11 +295,18 @@ function drawCards(context: PageContext, filter: ViewShow, onlyIfChanged = false
     });
     if (!body) { return false; }
     clearSelection();
-    replaceContent(body, photos.listed.length === 0
-        ? emptyTemplate(photos.empty)
-        : cardsTemplate(photos.groups, cardActions(app, page, photos.listed), editing && groupActions(editing)));
     drawnPhotos = photos.listed;
-    paintInView(body, photos.listed, historyUrl);
+    if (photos.listed.length === 0) {
+        replaceContent(body, emptyTemplate(photos.empty));
+    } else {
+        const actions = cardActions(app, page, photos.listed);
+        const groupEdit = editing && groupActions(editing);
+        // A batch at a time: the body is new, so lit adds each batch's photos to those drawn
+        drawInBatches(body, photos.listed.length, (count, more) => {
+            render(cardsTemplate(firstPhotos(photos.groups, count), actions, groupEdit, more), body);
+            paintInView(body, photos.listed, historyUrl, UNPAINTED);
+        });
+    }
     if (editing) { attachGroupDrag(page, editing); }
     return true;
 }
@@ -304,6 +318,7 @@ export function hideMapArtPage(): void {
     const page = pageElement();
     if (!page || page.hidden) { return; }
     observer?.disconnect();
+    pauseBatches();
     page.hidden = true;
 }
 
@@ -320,7 +335,8 @@ export function showMapArtPage(app: App): void {
     if (drawnKey !== undefined && drawn && historyUrl !== undefined) {
         // As it was left (Back from a picture's trades returns to it): the search's check follows when the page is idle
         shownAgain = true;
-        paintInView(drawn, drawnPhotos, historyUrl, 'canvas.map-art-thumb:not([data-painted])');
+        paintInView(drawn, drawnPhotos, historyUrl, UNPAINTED);
+        resumeBatches(drawn);
         return;
     }
     state = startPageState({ cardSize: savedSize(), sort: savedSort() }, state);
@@ -329,7 +345,7 @@ export function showMapArtPage(app: App): void {
         if (body) { replaceContent(body, emptyTemplate('Map art isn\'t available here.')); }
         return;
     }
-    replaceContent(body, emptyTemplate('Loading map art\u2026'));
+    replaceContent(body, loadingTemplate());
     refreshPage(page, app);
 }
 
