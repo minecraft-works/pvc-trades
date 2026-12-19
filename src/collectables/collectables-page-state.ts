@@ -13,13 +13,9 @@ import { LENSES } from '../search/lenses.js';
 import { createShownCheck, type GalleryEntry, type GallerySearch, type ViewShow } from '../views/gallery-filter.js';
 import type { Collectable, CollectablePlace } from './collectable-items.js';
 
-/** The orders the page offers */
-export type CollectableSort = 'traded' | 'name';
-
 /** What the page shows */
 export interface PageState {
     readonly show: ViewShow;
-    readonly sort: CollectableSort;
 }
 
 /** The collectables of one category of the Buying menu, or of none ("Other"), as the page lists them */
@@ -37,23 +33,8 @@ export interface InShops {
 /** The group of the collectables in no category, last */
 const OTHER = 'Other';
 
-/** The orders, in the menu's order */
-export const SORTS: readonly { readonly value: CollectableSort; readonly label: string }[] = [
-    { value: 'traded', label: 'Most traded' },
-    { value: 'name', label: 'Name' },
-];
-
 /** What the page shows at first */
-export const START_STATE: PageState = { show: 'all', sort: 'traded' };
-
-/**
- * An order from a stored or chosen value
- * @param value - Anything
- * @returns It when it is one, else the first
- */
-export function parseSort(value: unknown): CollectableSort {
-    return SORTS.find(sort => sort.value === value)?.value ?? 'traded';
-}
+export const START_STATE: PageState = { show: 'all' };
 
 /**
  * What the search's trades have, from the collectables found in them
@@ -97,28 +78,16 @@ export function showCollectables(all: readonly Collectable[], inShops: InShops, 
 }
 
 /**
- * The shops that trade it, sold or taken
- * @param collectable - The collectable
- * @returns How many trades
- */
-function tradeCount(collectable: Collectable): number {
-    return collectable.sold.length + collectable.wanted.length;
-}
-
-/**
  * The collectables to show, by the Buying menu's categories: the page groups
  * by the words the search filters by
  * @param shown - The collectables the search finds
- * @param sort - The order
- * @returns The categories that have one, in the menu's order, then those in none ("Other"), each sorted
+ * @returns The categories that have one, in the menu's order, then those in none ("Other"), each by name
  *
  * @example
- * groupCollectables(found, 'name') // [{ label: 'Gear', items: [Berserk, …] }, …, { label: 'Other', items: [Nerchius Poop] }]
+ * groupCollectables(found) // [{ label: 'Gear', items: [Berserk, …] }, …, { label: 'Other', items: [Nerchius Poop] }]
  */
-export function groupCollectables(shown: readonly Collectable[], sort: CollectableSort): readonly CollectableGroup[] {
-    const sorted = sort === 'name'
-        ? shown.toSorted((a, b) => a.name.localeCompare(b.name))
-        : shown.toSorted((a, b) => tradeCount(b) - tradeCount(a) || a.name.localeCompare(b.name));
+export function groupCollectables(shown: readonly Collectable[]): readonly CollectableGroup[] {
+    const sorted = shown.toSorted((a, b) => a.name.localeCompare(b.name));
     return [
         ...LENSES.map(lens => ({ label: lens.label, items: sorted.filter(collectable => collectable.category === lens.id) })),
         { label: OTHER, items: sorted.filter(collectable => collectable.category === undefined) },

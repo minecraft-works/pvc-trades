@@ -25,14 +25,11 @@ import type { Item } from '../types.js';
 import { unsoldBlocker } from '../views/gallery-filter.js';
 import { type Collectable, findCollectables } from './collectable-items.js';
 import { loadRestore, loadSeen } from './collectable-sources-loader.js';
-import { groupCollectables, type InShops, inShopsOf, type PageState, parseSort, showCollectables, START_STATE } from './collectables-page-state.js';
+import { groupCollectables, type InShops, inShopsOf, type PageState, showCollectables, START_STATE } from './collectables-page-state.js';
 import { barTemplate, type CardActions, emptyTemplate, frameTemplate, ICON_SLOT, listTemplate, PAGE_BODY } from './collectables-page-view.js';
 import { type DrawnIcon, iconTemplate } from './item-icon-view.js';
 import { glintTexture, itemIcon, parseTextureIndex, type TextureIndex, type TextureSource } from './texture-index.js';
 import { loadTexture } from './texture-loader.js';
-
-/** Where the order is kept; only this lazy page reads it */
-const SORT_KEY = 'shop-trades-collectables-sort';
 
 /** The texture index, loaded once; undefined when it couldn't be (the cards then show letters) */
 let textureIndex: Promise<TextureIndex | undefined> | undefined;
@@ -83,18 +80,6 @@ async function loadIndex(): Promise<TextureIndex | undefined> {
         return index;
     });
     return textureIndex;
-}
-
-/**
- * The order the player chose last time
- * @returns It, the most traded at first
- */
-function savedSort(): PageState['sort'] {
-    try {
-        return parseSort(localStorage.getItem(SORT_KEY));
-    } catch {
-        return 'traded';
-    }
 }
 
 /**
@@ -201,7 +186,7 @@ function draw(page: HTMLElement, app: App, index: TextureIndex | undefined, only
     const search = readGallerySearch();
     const unsoldOff = unsoldBlocker(search);
     const found = showCollectables(all, inShops, state.show, search);
-    const groups = groupCollectables(found, state.sort);
+    const groups = groupCollectables(found);
     const bar = page.querySelector<HTMLElement>('.collectables-page-bar');
     const body = page.querySelector<HTMLElement>(PAGE_BODY);
     if (!bar || !body) { return false; }
@@ -218,10 +203,7 @@ function draw(page: HTMLElement, app: App, index: TextureIndex | undefined, only
     };
     render(barTemplate({
         chooseShow: (show) => { redraw({ ...state, show }); },
-        chooseSort: (sort) => {
-            try { localStorage.setItem(SORT_KEY, sort); } catch { /* Private mode: it lasts this visit */ }
-            redraw({ ...state, sort });
-        },
+
         counts,
         state,
         unsoldOff,
@@ -281,7 +263,7 @@ export function showCollectablesPage(app: App): void {
     if (!page) { return; }
     if (!page.dataset['ready']) {
         page.dataset['ready'] = 'true';
-        state = { ...START_STATE, sort: savedSort() };
+        state = START_STATE;
         replaceContent(page, frameTemplate());
     }
     page.hidden = false;

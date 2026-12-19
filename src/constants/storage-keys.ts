@@ -46,6 +46,7 @@ export const OBSOLETE_STORAGE_KEYS = [
     'shop-trades-snapshot-dev4',
     'shop-trades-alerts-seen',
     'shop-trades-telemetry',
-    // The Art view's sort: it is always by colour now
+    // The galleries' sort menus: Art is always by colour, Collectables by name
     'shop-trades-map-art-sort',
+    'shop-trades-collectables-sort',
 ] as const;

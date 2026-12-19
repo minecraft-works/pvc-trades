@@ -56,3 +56,26 @@ Then('the gallery\'s bar shows at the window\'s top, the group titles under it',
     const top = await page.locator('.view-divider').first().evaluate(element => Number.parseFloat(getComputedStyle(element).top));
     expect(Math.abs(top - height)).toBeLessThanOrEqual(1);
 });
+
+Then('the group title slides with the bar, at its pace', async ({ page }) => {
+    // Tests switch transitions off: read what the stylesheets give each, on this screen
+    const slides = await page.evaluate(() => {
+        const found = { bar: '', title: '' };
+        const visit = (rules: CSSRuleList): void => {
+            for (const rule of rules) {
+                if (rule instanceof CSSMediaRule && globalThis.matchMedia(rule.conditionText).matches) { visit(rule.cssRules); }
+                if (rule instanceof CSSLayerBlockRule) { visit(rule.cssRules); }
+                if (rule instanceof CSSStyleRule && rule.style.transition) {
+                    if (rule.selectorText === '.gallery-bar') { found.bar = rule.style.transition; } else if (rule.selectorText === '.view-divider') { found.title = rule.style.transition; }
+                }
+            }
+        };
+        for (const sheet of document.styleSheets) {
+            try { visit(sheet.cssRules); } catch { /* another origin's sheet */ }
+        }
+        return found;
+    });
+    expect(slides.bar).toMatch(/^transform /u);
+    expect(slides.title).toMatch(/^top /u);
+    expect(slides.title.replace(/^top /u, '')).toBe(slides.bar.replace(/^transform /u, ''));
+});
