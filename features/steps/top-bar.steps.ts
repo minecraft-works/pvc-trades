@@ -1,0 +1,153 @@
+/**
+ * Step definitions for the top bar on a phone: the search scrolls away and
+ * comes back when the page goes up a little, a gallery's bar and its titles
+ * under it (rendering/top-bar-view.ts); the fields' width; a gallery's short
+ * filter labels
+ */
+import { expect, type Locator, type Page } from '@playwright/test';
+
+import { mockShopData } from '../../tests/helpers/app';
+import { Given, Then, When } from './fixtures';
+
+/** The search card, with the view tabs */
+const SEARCH = 'body > header';
+
+/**
+ * Where an element is on the screen
+ * @param locator - The element
+ * @returns Its top, bottom and height, in pixels
+ */
+async function box(locator: Locator): Promise<{ readonly y: number; readonly bottom: number; readonly height: number }> {
+    const found = await locator.boundingBox();
+    const y = found?.y ?? 0;
+    const height = found?.height ?? 0;
+    return { y, bottom: y + height, height };
+}
+
+/**
+ * Where an element's top is on the screen, rounded
+ * @param locator - The element
+ * @returns Pixels
+ */
+async function topOf(locator: Locator): Promise<number> {
+    const { y } = await box(locator);
+    return Math.round(y);
+}
+
+/**
+ * Where an element's foot is on the screen
+ * @param locator - The element
+ * @returns Pixels
+ */
+async function bottomOf(locator: Locator): Promise<number> {
+    const { bottom } = await box(locator);
+    return bottom;
+}
+
+/**
+ * The bar of the gallery that shows
+ * @param page - Page
+ * @returns Locator
+ */
+function bar(page: Page): Locator {
+    return page.locator('.gallery-bar').filter({ visible: true });
+}
+
+/**
+ * A search field's width, its buttons included
+ * @param page - Page
+ * @param id - The field's id
+ * @returns Pixels
+ */
+async function fieldWidth(page: Page, id: string): Promise<number> {
+    const found = await page.locator(`.search-input-wrapper:has(> #${id})`).boundingBox();
+    return found?.width ?? 0;
+}
+
+Given('shops sell {int} different items', async ({ page }, count: number) => {
+    const types = ['STONE', 'DIRT', 'SAND', 'GRAVEL', 'GLASS', 'OAK_LOG', 'COBBLESTONE', 'CLAY', 'BRICKS', 'TERRACOTTA'];
+    const recipes = Array.from({ length: count }, (_, index) => ({
+        resultItem: { type: types[index % types.length], name: '', amount: index + 1 },
+        item1: { type: 'DIAMOND', name: '', amount: 1 },
+        stock: 5,
+    }));
+    await mockShopData(page, { data: [{ shopName: 'Big shop', shopOwner: 'Ann', location: '100.0, 64.0, 10.0', world: 'World', recipes }] });
+});
+
+Then('the gallery\'s filter reads {string} and {string}', async ({ page }, first: string, second: string) => {
+    const segments = bar(page).locator('[aria-label="Show"] .dialog-segment');
+    await expect(segments.nth(0)).toHaveText(new RegExp(`^${first}\\s*\\d*$`, 'u'), { useInnerText: true });
+    await expect(segments.nth(1)).toHaveText(new RegExp(`^${second}\\s*\\d*$`, 'u'), { useInnerText: true });
+});
+
+When('I scroll down the page', async ({ page }) => {
+    await expect(page.locator('.map-art-photo-open').first()).toBeVisible();
+    await page.evaluate(() => { globalThis.scrollBy(0, 1500); });
+});
+
+When('I scroll down the trades', async ({ page }) => {
+    await expect(page.locator('.trade-row').first()).toBeVisible();
+    await page.evaluate(() => { globalThis.scrollBy(0, 1000); });
+});
+
+When('I scroll up a little', async ({ page }) => {
+    await page.evaluate(() => { globalThis.scrollBy(0, -40); });
+});
+
+Then('the search is tucked away above the window', async ({ page }) => {
+    await expect.poll(() => bottomOf(page.locator(SEARCH))).toBeLessThanOrEqual(0);
+});
+
+Then('the search and the gallery\'s bar are tucked away above the window', async ({ page }) => {
+    await expect.poll(() => bottomOf(page.locator(SEARCH))).toBeLessThanOrEqual(0);
+    await expect.poll(() => bottomOf(bar(page))).toBeLessThanOrEqual(0);
+});
+
+Then('the search shows at the window\'s top', async ({ page }) => {
+    // At the window's top, or at its own place under the body's padding when the page went all the way up
+    await expect.poll(() => topOf(page.locator(SEARCH))).toBeGreaterThanOrEqual(0);
+    expect(await topOf(page.locator(SEARCH))).toBeLessThanOrEqual(10);
+});
+
+Then('the search shows at the window\'s top, the gallery\'s bar and the group titles under it', async ({ page }) => {
+    await expect.poll(() => topOf(page.locator(SEARCH))).toBe(0);
+    const search = await box(page.locator(SEARCH));
+    await expect.poll(() => topOf(bar(page))).toBe(Math.round(search.bottom));
+    const { bottom } = await box(bar(page));
+    const top = await page.locator('.view-divider').first().evaluate(element => Number.parseFloat(getComputedStyle(element).top));
+    expect(Math.abs(top - bottom)).toBeLessThanOrEqual(1);
+});
+
+Then('the search, the gallery\'s bar and the group title slide together', async ({ page }) => {
+    // Tests switch transitions off: read what the stylesheets give each, on this screen
+    const slides = await page.evaluate(() => {
+        const found: Record<string, string> = {};
+        const visit = (rules: CSSRuleList): void => {
+            for (const rule of rules) {
+                if (rule instanceof CSSMediaRule && globalThis.matchMedia(rule.conditionText).matches) { visit(rule.cssRules); }
+                if (rule instanceof CSSLayerBlockRule) { visit(rule.cssRules); }
+                if (rule instanceof CSSStyleRule && rule.style.transition) { found[rule.selectorText] = rule.style.transition; }
+            }
+        };
+        for (const sheet of document.styleSheets) {
+            try { visit(sheet.cssRules); } catch { /* another origin's sheet */ }
+        }
+        return [found['.search-container'], found['.gallery-bar'], found['.view-divider']];
+    });
+    const [search] = slides;
+    expect(search).toMatch(/^top /u);
+    expect(slides).toEqual([search, search, search]);
+});
+
+Then('the Buying field has the focus, as wide as the Paying field', async ({ page }) => {
+    await expect(page.locator('#searchWant')).toBeFocused();
+    expect(Math.abs(await fieldWidth(page, 'searchWant') - await fieldWidth(page, 'searchGive'))).toBeLessThanOrEqual(1);
+});
+
+When('I tap the Buying field', async ({ page }) => {
+    await page.locator('#searchWant').tap();
+});
+
+Then('the Buying field is wider than the Paying field', async ({ page }) => {
+    await expect.poll(async () => await fieldWidth(page, 'searchWant') - await fieldWidth(page, 'searchGive')).toBeGreaterThan(50);
+});
