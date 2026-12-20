@@ -83,7 +83,14 @@ When('I tap the placed {string} on the map', async ({ page }, name: string) => {
     await placedTile(page, name).tap();
 });
 
-Then('the map says it is at {string}', async ({ page }, coordinates: string) => {
-    await expect(page.locator('#map-coords')).toContainText(coordinates);
-    await expect(page.locator('.leaflet-pin-marker')).toHaveCSS('opacity', '1');
+Then('the map draws {string} at {int} places', async ({ page }, name: string, count: number) => {
+    await expect(placedTile(page, name)).toHaveCount(count);
+});
+
+Then('the Collectables view shows {string} in front of me, its place button focused', async ({ page }, name: string) => {
+    await expect(page).toHaveURL(/#collectables$/u);
+    const card = page.locator(`${GALLERIES.collectables} .collectable`, { has: page.locator('.collectable-name', { hasText: new RegExp(`^${name}$`, 'u') }) });
+    await expect(card).toBeInViewport();
+    await expect(card).toHaveClass(/collectable--found/u);
+    await expect(card.locator('.collectable-place-button')).toBeFocused();
 });

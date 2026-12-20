@@ -185,9 +185,24 @@ collision distance). **A tile is drawn only once it shows near the view**:
 Art places some 2,000 pictures, and each picture is a request to the
 history Worker, so only the tens in sight are fetched (the gallery paints
 its photos the same way). The drawing stays in the galleries' lazy chunks:
-the map positions what it is given and calls `draw(slot)`. A tile is a
-place the map selects like a shop (the pin, its coordinates, a step Back
-undoes).
+the map positions what it is given and calls `draw(slot)`.
+
+**Pressing a tile shows the thing where it belongs** (`PlacedMark.open`):
+on the Map view a collectable's tile goes to the Collectables view with its
+item scrolled to the middle, lit up a moment and its pin focused; a
+picture's goes to the Art view with the picture open large in the viewer.
+Both are a view change, so Back returns to the map as it was left; the
+Art view closes its viewer when it hides, so one Back from a picture opened
+this way is enough. A tile is not selected like a shop: the player asked
+what it is, and the gallery says that better than a pin and coordinates.
+
+The maps a gallery opens itself (a collectable's or photo's pin, the
+viewer's places) draw the item the same way, not as a dot
+(`openPlaces(places, draw)`; the modal map's history entry holds only the
+places, the draw function is kept beside it for Forward). Their single
+place is ringed in the pin's colour instead of carrying the pin, which
+would cover it, and pressing a tile there closes the map: back to the item
+it came from.
 
 The galleries' filter isn't remembered across visits, so the layer goes
 with the gallery's choice: leaving Art on Placed keeps its pictures on the

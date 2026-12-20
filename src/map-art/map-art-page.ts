@@ -40,7 +40,7 @@ import { firstPhotos } from './map-art-grouping.js';
 import { buildGallery, type GalleryPicture, type MapArtLookup } from './map-art-index.js';
 import { type CardSize, type PageState, parseCardSize, photosOf, showPhotos, startPageState } from './map-art-page-state.js';
 import { emptyTemplate, focusChosen, frameTemplate, loadingTemplate, PAGE_BODY, type PageControls, showCardSize } from './map-art-page-view.js';
-import { paint, placedPictureMarks } from './map-art-placed-view.js';
+import { drawPictureOnMap, paint, placedPictureMarks } from './map-art-placed-view.js';
 import { countSales, pictureSearch } from './map-art-sales.js';
 import { closeViewer, openViewer } from './map-art-viewer.js';
 
@@ -186,7 +186,7 @@ function cardActions(app: App, page: HTMLElement, listed: readonly GalleryPictur
     const historyUrl = configStore.get().historyUrl ?? '';
     const refresh = (): void => { refreshPage(page, app); };
     const actions: CardActions = {
-        showPlaces: (places, title) => { app.shopMapDialog.openPlaces(places.map(({ x, y, z, world }) => ({ x, y, z, world, title }))); },
+        showPlaces: (places, title, picture) => { app.shopMapDialog.openPlaces(places.map(({ x, y, z, world }) => ({ x, y, z, world, title })), (slot) => { drawPictureOnMap(slot, picture, historyUrl); }); },
         showShop: (trade) => { app.shopMapDialog.openShop(trade.x, trade.y, trade.z, trade.world); },
         salesSearch: picture => pictureSearch(picture, saleCounts(app)),
         showTrades: (search) => { app.quickSearch.showPictureTrades(search.picture); },
@@ -276,11 +276,13 @@ function drawCards(context: PageContext, filter: ViewShow, onlyIfChanged = false
 }
 
 /**
- * Hide the view: another one shows
+ * Hide the view: another one shows, and a picture open large closes with it
+ * (Back from a picture opened on the Map view returns to the map)
  */
 export function hideMapArtPage(): void {
     const page = pageElement();
     if (!page || page.hidden) { return; }
+    closeViewer();
     observer?.disconnect();
     pauseBatches();
     page.hidden = true;
@@ -360,7 +362,23 @@ function refreshPage(page: HTMLElement, app: App, how?: { readonly onlyIfChanged
 export function placedMarks(app: App): readonly PlacedMark[] {
     const { historyUrl } = configStore.get();
     if (state.filter !== 'placed' || !loadedArt || historyUrl === undefined) { return []; }
-    return placedPictureMarks(buildGallery(loadedArt.index, searchTrades(app), loadedArt.lookup), readGallerySearch(), historyUrl);
+    const open = (picture: GalleryPicture): void => { showFromMap(app, picture.hash); };
+    return placedPictureMarks(buildGallery(loadedArt.index, searchTrades(app), loadedArt.lookup), readGallerySearch(), { historyUrl, open });
+}
+
+/**
+ * Show a picture pressed on the Map view in this view, large in the viewer (Back returns to the photos, then the map)
+ * @param app - The app's handlers
+ * @param hash - The picture's hash, or a piece's key
+ */
+function showFromMap(app: App, hash: string): void {
+    app.views.show('map-art');
+    // After the view's own scroll place is put back
+    requestAnimationFrame(() => {
+        const page = pageElement();
+        const picture = drawnPhotos.find(photo => photo.hash === hash);
+        if (page && !page.hidden && picture) { cardActions(app, page, drawnPhotos).openDetails(picture); }
+    });
 }
 
 /**

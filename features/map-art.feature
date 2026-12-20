@@ -87,6 +87,11 @@ Feature: Map art pictures
     When I choose the "Map" tab
     Then the Map view counts 2 placed
     And the map draws the picture "Chess"
+    When I click the placed "Chess" on the map
+    Then the viewer shows "Chess"
+    When I go back in the browser
+    Then the Map view shows the results map in the page, under the search
+    And the viewer is closed
 
   @map-art
   Scenario: The address opens the Map Art page, and a place shows on the map
@@ -97,14 +102,17 @@ Feature: Map art pictures
     Then the map shows "Chess" in the Nether
 
   @map-art
-  Scenario: A photo's pin counts where it hangs and shows those places on one map, standing out
+  Scenario: A photo's pin counts where it hangs and shows those places on one map as the picture, which leads back to the photo
     Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
     And the app is open at the Map Art page
     Then the photo "Chess" has a pin counting 2 places
     And the photo "Sunset" has no pin
     When I press the pin of the photo "Chess"
     Then the map is titled "Chess: 2 places" and says "Overworld: 1 place"
-    And the places are drawn to stand out, unlike shops
+    And the map draws the picture "Chess"
+    When I click the placed "Chess" on the map
+    Then the map dialog should be closed
+    And the focus is on the pin of the photo "Chess"
 
   @map-art
   Scenario: Places too far apart to show at once open close up on the newest
