@@ -11,17 +11,11 @@
             "fresh fresh" auto
             "tabs tabs" auto / minmax(0, 1fr) auto;
         column-gap: 8px;
-
-        /* Not pinned on a phone: it scrolls away with the page, sticking just above the window
-           (its shadow too), and a few pixels up bring it back at the window's top
-           (rendering/top-bar-view.ts sets data-top-bar and the heights). Sliding by `top`,
-           it leaves its own place and comes back to it without a jump */
-        top: calc(-1 * var(--top-bar-height, 100vh) - 24px);
-        transition: top var(--top-bar-slide);
     }
 
-    [data-top-bar="shown"] .search-container {
-        top: 0;
+    /* The search comes back right at the window's top: the page's padding is small here */
+    :root {
+        --top-bar-top: 0px;
     }
 
     /* A segmented control's short labels: "All", not "Also unsold" */
@@ -33,34 +27,6 @@
         display: inline;
     }
 
-    /* How the search, a gallery's bar and the title under them slide: together */
-    :root {
-        --top-bar-slide: 0.2s ease;
-    }
-
-    /* A gallery's bar scrolls away with its rows and comes back with the search, under it */
-    .gallery-bar {
-        position: sticky;
-        top: calc(-1 * var(--gallery-bar-height, 100px));
-        z-index: 2;
-        background: var(--color-bg);
-        transition: top var(--top-bar-slide);
-    }
-
-    [data-top-bar="shown"] .gallery-bar {
-        top: var(--top-bar-height, 0);
-    }
-
-    /* A gallery's group titles stick at the window's top while the search is away, under it and
-       the gallery's bar while they show; the title in view slides with them */
-    .view-divider {
-        top: 0;
-        transition: top var(--top-bar-slide);
-    }
-
-    [data-top-bar="shown"] .view-divider {
-        top: calc(var(--top-bar-height, 0px) + var(--gallery-bar-height, 0px));
-    }
 
     /* Field menus and suggestions hang from the search box instead of their
        field (the fields are static), so they span the whole search card */

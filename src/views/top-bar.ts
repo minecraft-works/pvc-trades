@@ -1,5 +1,5 @@
 /**
- * When the top bar shows on a phone (ADR-058): the search with its tabs, and
+ * When the top bar shows (ADR-058): the search with its tabs, and
  * a gallery's own bar under it, scroll away as the page goes down and come
  * back at once when it goes up a little. Pure: the scroll steps in, whether
  * the bar shows out (drawn by rendering/top-bar-view.ts).

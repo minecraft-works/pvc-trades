@@ -206,13 +206,15 @@ input.dialog-stepper-value:focus {
 
 /* A group's divider in a gallery view (Art by Similar, Collectables by
    category): a hairline that fades out at both ends, with a pill in its
-   middle saying what the group is. It sticks just under the search while
-   its group scrolls past, on the page's own background so the rows pass
-   under it (`--view-header-bottom` comes from app/views-setup.ts) */
+   middle saying what the group is. It sticks at the window's top while its
+   group scrolls past, under the search and the gallery's bar while they show
+   (search.css), on the page's own background so the rows pass under it; the
+   title in view slides with them */
 .view-divider {
     position: sticky;
-    top: var(--view-header-bottom, 145px);
+    top: 0;
     z-index: 1;
+    transition: top var(--top-bar-slide);
     display: flex;
     gap: var(--spacing-sm);
     align-items: center;
@@ -253,17 +255,33 @@ input.dialog-stepper-value:focus {
     font-variant-numeric: tabular-nums;
 }
 
+[data-top-bar="shown"] .view-divider {
+    top: calc(var(--top-bar-top) + var(--top-bar-height, 0px) + var(--gallery-bar-height, 0px));
+}
+
+/* A gallery's bar (filter, size) scrolls away with its rows and comes back with the search, under
+   it; stuck past its own place it takes the page's background (rendering/top-bar-view.ts) */
+.gallery-bar {
+    position: sticky;
+    top: calc(-1 * var(--gallery-bar-height, 100px));
+    z-index: 2;
+    transition: top var(--top-bar-slide);
+}
+
+[data-top-bar="shown"] .gallery-bar {
+    top: calc(var(--top-bar-top) + var(--top-bar-height, 0px));
+}
+
+[data-gallery-bar-stuck="true"] .gallery-bar {
+    background: var(--color-bg);
+}
+
 /* On a wide screen a gallery's first divider rises into its view's bar, in the
    space between the filter and the order, and sticks from there like the
    others. The bar stays over it, its controls on the page's background (and
-   a ring of it over the gaps), so the line shows only in the free middle */
+   a ring of it over the gaps), so the line shows only in the free middle (the bar
+   is sticky and over the titles: .gallery-bar) */
 @media (width > 860px) {
-    .map-art-page-bar,
-    .collectables-page-bar {
-        position: relative;
-        z-index: 2;
-    }
-
     .map-art-page-bar > *,
     .collectables-page-row > * {
         background: var(--color-bg);

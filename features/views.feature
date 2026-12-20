@@ -104,6 +104,17 @@ Feature: Views over one search
     When I tap the "Collectables" tab
     Then the collectables are "Revenge", "Playtime Certificate", "Dragon egg" and "Nerchius Poop"
 
+  @views
+  Scenario: The search scrolls away with the trades and comes back when scrolling up a little
+    Given shops sell 60 different items
+    And the app is open
+    When I scroll down the trades
+    Then the search is tucked away above the window
+    When I scroll up a little
+    Then the search shows at the window's top
+    When I scroll down the trades
+    Then the search is tucked away above the window
+
   @views @touch
   Scenario: On a phone the search scrolls away with the trades and comes back when scrolling up a little; the Buying field grows when used
     Given shops sell 60 different items

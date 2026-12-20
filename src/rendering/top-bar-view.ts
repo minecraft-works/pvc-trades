@@ -1,23 +1,23 @@
 /**
- * The top bar on a phone (ADR-058): the search isn't pinned there, so it
- * scrolls away with the page, and a few pixels up bring it back at once,
- * sticking at the window's top over whatever view shows; a gallery's bar
- * (filter, size) and its group titles stick under it. Scrolling down tucks
- * them away again; a view that shows comes with the tabs that chose it in
- * sight. This sets `data-top-bar` on the root and the heights the
- * stylesheet needs (mobile.css does the rest); on a wider screen the search
- * is pinned and this does nothing. The field in use grows there too, but
- * not for the Buying field's focus on load: only once a field is touched, a
- * key pressed or the focus moved on (`data-fields-used`). Lazy, with the
- * search menus' chunk (app/search-menu-lazy.ts), started as it arrives.
+ * The top bar (ADR-058), on every screen: the search with its tabs scrolls
+ * away with the page, and a few pixels up bring it back at once, sticking at
+ * the window's top over whatever view shows; a gallery's bar (filter, size)
+ * and its group titles stick under it. Scrolling down tucks them away again;
+ * a view that shows comes with the tabs that chose it in sight. This sets
+ * `data-top-bar` on the root and the heights the stylesheets need (search.css,
+ * dialog-controls.css), and `data-gallery-bar-stuck`: a gallery's bar takes the
+ * page's background then. On a phone the field in use grows, but not for the Buying
+ * field's focus on load: only once a field is touched, a key pressed or the
+ * focus moved on (`data-fields-used`). Lazy, with the search menus' chunk
+ * (app/search-menu-lazy.ts), started as it arrives.
  *
  * @module rendering/top-bar-view
  */
 
 import { followScroll, type TopBarState } from '../views/top-bar.js';
 
-/** Where the bar follows the scroll: a phone, as mobile.css's breakpoint */
-const PHONE = '(width <= 600px)';
+/** A touch screen: its keyboard scrolls the page as it comes up */
+const TOUCH = '(pointer: coarse)';
 
 /** The bar of the view that shows, if it is a gallery */
 const GALLERY_BAR = '[role="tabpanel"]:not([hidden]) > .gallery-bar';
@@ -44,54 +44,79 @@ function markFieldsUsed(header: HTMLElement): void {
     document.addEventListener('focusout', used, options);
 }
 
-/** Let the top bar follow the page's scroll on a phone */
+/**
+ * Set a data attribute only when it changes
+ * @param element - The element
+ * @param key - The dataset key
+ * @param value - Its value
+ */
+function mark(element: HTMLElement, key: string, value: string): void {
+    if (element.dataset[key] !== value) { element.dataset[key] = value; }
+}
+
+/**
+ * Measure the bars for the stylesheet, and mark (on the root) the gallery's bar stuck once
+ * the page went past its own place (it then needs the page's background)
+ * @param header - The search card
+ * @param shown - Whether the search shows
+ */
+function measure(header: HTMLElement, shown: boolean): void {
+    const root = document.documentElement;
+    root.style.setProperty('--top-bar-height', `${String(header.offsetHeight)}px`);
+    const bar = document.querySelector<HTMLElement>(GALLERY_BAR);
+    if (!bar) { return; }
+    root.style.setProperty('--gallery-bar-height', `${String(bar.offsetHeight)}px`);
+    const top = Number.parseFloat(getComputedStyle(root).getPropertyValue('--top-bar-top')) || 0;
+    const sticksAt = shown ? top + header.offsetHeight : -bar.offsetHeight;
+    mark(root, 'galleryBarStuck', String((bar.parentElement?.getBoundingClientRect().top ?? 0) < sticksAt));
+}
+
+/** Let the top bar follow the page's scroll, on every screen */
 export function followTopBar(): void {
     const header = document.querySelector<HTMLElement>('body > header');
     if (!header) { return; }
     const root = document.documentElement;
-    const phone = globalThis.matchMedia(PHONE);
+    const touch = globalThis.matchMedia(TOUCH);
     let last = globalThis.scrollY;
     let state: TopBarState = { travel: 0, shown: false };
     let frame = 0;
 
     const apply = (): void => {
-        if (!phone.matches) {
-            root.dataset['topBar'] = 'off';
-            return;
-        }
-        root.style.setProperty('--top-bar-height', `${String(header.offsetHeight)}px`);
-        const bar = document.querySelector<HTMLElement>(GALLERY_BAR);
-        if (bar) { root.style.setProperty('--gallery-bar-height', `${String(bar.offsetHeight)}px`); }
-        root.dataset['topBar'] = state.shown ? 'shown' : 'tucked';
+        measure(header, state.shown);
+        mark(root, 'topBar', state.shown ? 'shown' : 'tucked');
     };
     const show = (): void => {
         last = globalThis.scrollY;
         state = { travel: 0, shown: true };
         apply();
     };
-    // Typing in a field: the keyboard coming up scrolls the page, and the bar stays as it is
-    const typing = (): boolean => document.activeElement instanceof HTMLInputElement
-        && header.contains(document.activeElement)
-        && root.dataset['fieldsUsed'] === 'true';
+    // A field's menu hangs from the bar; on a touch screen, typing brings up a keyboard that scrolls the page
+    const holding = (): boolean => {
+        const field = document.activeElement;
+        if (!(field instanceof HTMLInputElement) || !header.contains(field)) { return false; }
+        return field.getAttribute('aria-expanded') === 'true' || (touch.matches && root.dataset['fieldsUsed'] === 'true');
+    };
     const follow = (): void => {
         frame = 0;
         const y = globalThis.scrollY;
         const delta = y - last;
         last = y;
-        if (typing()) { return; }
-        state = followScroll(state, delta);
+        if (!holding()) { state = followScroll(state, delta); }
         apply();
     };
 
     globalThis.addEventListener('scroll', () => {
         if (frame === 0) { frame = requestAnimationFrame(follow); }
     }, { passive: true });
-    // The keyboard reaching the bar brings it back
+    // The keyboard reaching the bar brings it back, and stops a smooth scroll still under way (End on the rows),
+    // which would tuck it away again
     document.addEventListener('focusin', (event) => {
-        if (event.target instanceof Element && (header.contains(event.target) || event.target.closest(GALLERY_BAR))) { show(); }
+        if (event.target instanceof Element && (header.contains(event.target) || event.target.closest(GALLERY_BAR))) {
+            globalThis.scrollTo({ top: globalThis.scrollY, behavior: 'instant' });
+            show();
+        }
     });
-    phone.addEventListener('change', apply);
-    // Pills come and go: the bar tucks away by its whole height
+    // Pills come and go, the window narrows: the bar tucks away by its whole height
     new ResizeObserver(apply).observe(header);
     // Another view shows (app/views-setup.ts marks it on the root, then puts back its scroll place)
     new MutationObserver(show).observe(root, { attributeFilter: ['data-view'] });
