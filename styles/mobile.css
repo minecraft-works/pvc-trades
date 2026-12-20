@@ -11,11 +11,11 @@
             "fresh fresh" auto
             "tabs tabs" auto / minmax(0, 1fr) auto;
         column-gap: 8px;
+    }
 
-        /* Not sticky on mobile (prevents a keyboard freeze), but still positioned,
-           so the open field menu stays above its backdrop */
-        position: relative;
-        top: 0;
+    /* The search comes back right at the window's top: the page's padding is small here */
+    :root {
+        --top-bar-top: 0px;
     }
 
     /* A segmented control's short labels: "All", not "Also unsold" */
@@ -27,36 +27,6 @@
         display: inline;
     }
 
-    /* How the bar and the title under it slide: together */
-    :root {
-        --gallery-bar-slide: 0.2s ease;
-    }
-
-    /* A gallery's bar scrolls away with its rows; scrolling up a little brings it
-       back at the top (rendering/gallery-bar-view.ts sets data-bar past its place),
-       its group titles under it. It slides by transform: the compositor moves it */
-    .gallery-bar {
-        position: sticky;
-        top: 0;
-        z-index: 2;
-        background: var(--color-bg);
-        transition: transform var(--gallery-bar-slide);
-    }
-
-    [data-bar="tucked"] > .gallery-bar {
-        transform: translateY(-100%);
-    }
-
-    [data-bar="shown"] .view-divider {
-        top: var(--gallery-bar-height, 0);
-    }
-
-    /* The search scrolls away on a phone: a gallery's group titles stick at the window's top, not under it.
-       The title in view slides down with the bar and back up with it, at the bar's pace */
-    .view-divider {
-        top: 0;
-        transition: top var(--gallery-bar-slide);
-    }
 
     /* Field menus and suggestions hang from the search box instead of their
        field (the fields are static), so they span the whole search card */
@@ -126,8 +96,9 @@
         padding: 0 6px;
     }
 
-    /* The field in use has room for a bulk button as wide as its touch area is tall */
-    .search-input-wrapper:focus-within > .field-bulk-btn {
+    /* The field in use has room for a bulk button as wide as its touch area is tall
+       (the Buying field's focus on load isn't use: rendering/top-bar-view.ts sets data-fields-used) */
+    :root[data-fields-used="true"] .search-input-wrapper:focus-within > .field-bulk-btn {
         min-width: 44px;
     }
 
@@ -137,12 +108,12 @@
         transition: flex-grow 0.15s ease-out;
     }
 
-    .search-box > .search-input-wrapper:focus-within {
+    :root[data-fields-used="true"] .search-box > .search-input-wrapper:focus-within {
         flex-grow: 2.5;
     }
 
     /* The other field keeps its little room for its text; its buttons return when it's used */
-    .search-box:has(> .search-input-wrapper:focus-within) > .search-input-wrapper:not(:focus-within) > button {
+    :root[data-fields-used="true"] .search-box:has(> .search-input-wrapper:focus-within) > .search-input-wrapper:not(:focus-within) > button {
         display: none;
     }
 

@@ -300,11 +300,33 @@ may have a short label the phone shows (`SegmentOption.short`: "All", not
 "Also unsold"), and the bar scrolls away with the rows but comes back,
 sticking at the window's top over them, when the page scrolls up a few
 pixels; scrolling down tucks it away again, and the group titles stick
-under it while it shows (`rendering/gallery-bar-view.ts` sets `data-bar`
-on the view past the bar's place, mobile.css slides it by `transform`).
-The keyboard reaching it brings it back. Art lost its Sort menu: its
-photos are always by colour (ADR-049 §14).
+under it while it shows. The keyboard reaching it brings it back. Art lost
+its Sort menu: its photos are always by colour (ADR-049 §14).
 
+Amended 2026-12: the whole top bar follows the scroll, on every screen and
+every view, the trades too. On a phone the search card (fields, pills, tabs)
+used to scroll away for good, so changing the search or the view meant
+scrolling all the way up; on a desktop it was pinned and took the top of
+every view. Now it tucks away as the page goes down and the smallest scroll
+up (8 px the same way, `views/top-bar.ts`) brings it back at the window's
+top, a gallery's bar under it and its group titles under both. It is sticky
+with a `top` that the state sets (`rendering/top-bar-view.ts` sets
+`data-top-bar` on the root and the heights): tucked, `top` is minus its
+height, so it scrolls away from its own place and waits just above the
+window; shown, `top` is `--top-bar-top` (the body's padding on a desktop, 0
+on a phone). Sliding `top` (not `transform`) moves it from wherever it is
+without a jump. A gallery's bar takes the page's background only once stuck
+past its own place (`data-gallery-bar-stuck`, on the root: a view that shows
+again finds nothing in it written, §4), so on a wide screen the first group's
+line still shows in the bar's free middle. Showing a view shows the bar (its
+tabs chose it), the keyboard reaching it does too; an open field menu holds
+it (the menu hangs from it), and so does typing on a touch screen (the
+keyboard coming up scrolls the page). The Buying field still takes the
+focus on load, but on a phone the field in use grows only once a field is
+touched, a key pressed or the focus moved (`data-fields-used`), not at once.
+The bar's code comes with the search menus' chunk (`app/search-menu-lazy.ts`,
+loaded at the start), out of the initial bundle; until it is in, the search
+scrolls away with the page.
 ### 7. The Route view, while navigating
 
 Live navigation was a round modal over whatever view showed: the search
