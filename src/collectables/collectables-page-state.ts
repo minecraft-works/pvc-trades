@@ -1,7 +1,8 @@
 /**
  * What the Collectables view shows (ADR-057, ADR-058): the collectables the
- * search finds (those its trades sell, or take, and with "Also unsold" every
- * other one its Buying side names), grouped by the Buying menu's categories
+ * search finds (those its trades sell, or take, with "All" every other one
+ * its Buying side names, and with "Placed" those of them players saw in an
+ * item frame or display), grouped by the Buying menu's categories
  * (the words the search filters by), each
  * group in the chosen order. Pure; the view (collectables-page.ts) keeps the
  * state and draws it.
@@ -52,7 +53,7 @@ export function inShopsOf(found: readonly Collectable[]): InShops {
  * A collectable as the galleries' filter sees it
  * @param collectable - The collectable
  * @param inShops - What the search's trades sell and take
- * @returns Its text, its stacks (as the game has it, and as the shops sell it), and whether the search's trades have it
+ * @returns Its text, its stacks (as the game has it, and as the shops sell it), whether the search's trades have it, and whether players saw it placed
  */
 function toEntry(collectable: Collectable, inShops: InShops): GalleryEntry {
     return {
@@ -60,15 +61,17 @@ function toEntry(collectable: Collectable, inShops: InShops): GalleryEntry {
         stacks: [collectable.item, ...collectable.sold.map(trade => trade.resultItem)],
         sold: inShops.sold.has(collectable.key),
         wanted: inShops.wanted.has(collectable.key),
+        placed: collectable.places.length > 0,
     };
 }
 
 /**
- * The collectables the search finds: those its trades sell (or take), and
- * with "Also unsold" every other one its Buying side names
+ * The collectables the search finds: those its trades sell (or take), with
+ * "All" every other one its Buying side names, and with "Placed" those of
+ * them players saw placed
  * @param all - Every collectable, from all the shops and what the game mods saw
  * @param inShops - What the search's trades sell and take
- * @param show - Also unsold, or In shops
+ * @param show - In shops, Placed or All
  * @param search - The search
  * @returns Them, in their order
  */

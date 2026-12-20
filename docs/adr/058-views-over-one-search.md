@@ -74,11 +74,17 @@ without each view knowing them.
 - **Map Art** and **Collectables**: galleries of items that exist whether a
   shop trades them or not (a museum). **The search filters them as it filters
   the trades, pills and all; nothing in their bar overrides it**
-  (`views/gallery-filter.ts` `createShownCheck`). Their filter only answers
-  whether items no shop sells now may show too:
+  (`views/gallery-filter.ts` `createShownCheck`). Their filter answers
+  where the items are: in the search's shops, placed in the world, or
+  anywhere (In shops | Placed | All):
   - **In shops**: the items the search's trades sell; for collectables also
     those they take, when the search names nothing to buy or names the item.
-  - **Also unsold** (the default): those, and every other item players saw
+  - **Placed** (amended 2026-12): those of All that players' game mods saw
+    placed in the world: a collectable in an item frame or display, a
+    picture in an item frame (`GalleryEntry.placed`). While a gallery is on
+    Placed, **the Map view shows them where they are, each drawn as itself**
+    (§2a below).
+  - **All** (the default; "Also unsold" until 2026-12): those, and every other item players saw
     that the search's *item* parts name: the Buying text (a picture's name; a
     collectable's name, lore and type, `-word` honoured), the Buying category
     and biome (tested on the item itself and as the shops list it: "Claim
@@ -87,9 +93,16 @@ without each view knowing them.
 
   The search's *shop* parts (Paying, a shop or owner, Nearby, a price
   change, a filter on the trades) only a shop can answer: while one is on,
-  Also unsold is disabled, its tooltip says which part (`unsoldBlocker`),
-  and the view shows In shops. Each option shows its count, as the tabs do,
-  so the bar needs no count of its own.
+  All is disabled, its tooltip says which part (`unsoldBlocker`), the view
+  shows In shops, and Placed only what those shops sell. Each option shows
+  its count, as the tabs do, so the bar needs no count of its own.
+
+  Three groups rather than "In shops / Also unsold / Seen": a "Seen" next to
+  "Also unsold" would have been a part of it, and the shops' items are seen
+  too, so the three overlapped like three worlds. They answer one question
+  now, where to find it. "Placed", not "Seen": the mods see what shops sell
+  as well. On Art every picture players sent hangs in a frame, so Placed
+  lists what All does; there it is the map's switch.
 
   First the filter was "All seen / In shops", All seen matching only the
   Buying *text*: with "buying Claim Blocks" the Trades tab showed 18 trades
@@ -123,7 +136,7 @@ without each view knowing them.
   of its shops sold it under, and narrowed that to the shop when the name was
   shared (a plain "Purple bundle" finds every purple bundle): a guess, and a
   shop pill the player hadn't asked for. Galleries treat the picture filter
-  like the shop filter: only shops can answer it, so Also unsold is off. The Trades view is where a trade is
+  like the shop filter: only shops can answer it, so All is off. The Trades view is where a trade is
   judged: the Deal %, its shop on the map, the watchlist, the cart. Art's
   photo used to have a cart button that added the first trade in stock: one
   tap, but the player didn't see which shop or price it chose. The
@@ -151,12 +164,56 @@ without each view knowing them.
   counted the item's own trades, out of stock too ("83 trades" for 19
   rows).
 
+### 2a. What was placed, on the Map view (amended 2026-12)
+
+A player looking at what hangs in item frames asks where, and the Map tab
+is where the page answers where. So the Map view takes a layer from each
+gallery: a view's handler may give `placed()`, the marks of what it shows
+on Placed for the search now (`PlacedMark`: the place, a key, a title and
+how to draw it), and `Views.placed()` gathers them. The Map view puts them
+on the results map next to the search's shops (`ResultsMapView.placed`:
+centred and fitted with them, counted in the title and under the map,
+"Elytra: 15 shops, 3 placed"), and draws again when their keys change. A
+gallery on another filter, or not loaded yet, gives none.
+
+Each is drawn **as itself**, not as a dot: a collectable as the game draws
+it (its textures from the jar, a letter without them), a picture as its
+thumbnail (a wall of maps at its shape), on a small framed tile over the
+shop dots (`shop-map-markers.ts`). Tiles that would overlap group like the
+dots, the first showing with a "+N" (`createShopDotGroups` with a larger
+collision distance). **A tile is drawn only once it shows near the view**:
+Art places some 2,000 pictures, and each picture is a request to the
+history Worker, so only the tens in sight are fetched (the gallery paints
+its photos the same way). The drawing stays in the galleries' lazy chunks:
+the map positions what it is given and calls `draw(slot)`.
+
+**Pressing a tile shows the thing where it belongs** (`PlacedMark.open`):
+on the Map view a collectable's tile goes to the Collectables view with its
+item scrolled to the middle, lit up a moment and its pin focused; a
+picture's goes to the Art view with the picture open large in the viewer.
+Both are a view change, so Back returns to the map as it was left; the
+Art view closes its viewer when it hides, so one Back from a picture opened
+this way is enough. A tile is not selected like a shop: the player asked
+what it is, and the gallery says that better than a pin and coordinates.
+
+The maps a gallery opens itself (a collectable's or photo's pin, the
+viewer's places) draw the item the same way, not as a dot
+(`openPlaces(places, draw)`; the modal map's history entry holds only the
+places, the draw function is kept beside it for Forward). Their single
+place is ringed in the pin's colour instead of carrying the pin, which
+would cover it, and pressing a tile there closes the map: back to the item
+it came from.
+
+The galleries' filter isn't remembered across visits, so the layer goes
+with the gallery's choice: leaving Art on Placed keeps its pictures on the
+map until another filter is chosen there.
+
 ### 3. Tab counts
 
 While the search narrows (a field has text or a pill is on), each tab counts
 what its view shows by default: Trades its rows, Map its shops
-(`countShops`), Map Art its photos with Also unsold (a wall of maps is one photo,
-as the view shows it), Collectables its items with Also unsold. A view's code
+(`countShops`), Map Art its photos with All (a wall of maps is one photo,
+as the view shows it), Collectables its items with All. A view's code
 gives its counter when its data is in (`Views.setCounter`); until then the
 tab shows no count. With an empty search the tabs show no counts: everything
 is there. The counts, and the redraw of a view other than the trades, wait
@@ -297,7 +354,7 @@ On a phone a gallery's bar was the first thing the page scrolled past, and
 back at the top only by scrolling all the way up; on Art it took two lines
 (filter and Sort, then S M L) over the first group's line. Now an option
 may have a short label the phone shows (`SegmentOption.short`: "All", not
-"Also unsold"), and the bar scrolls away with the rows but comes back,
+"Also unsold"; since Placed, "Shops", not "In shops"), and the bar scrolls away with the rows but comes back,
 sticking at the window's top over them, when the page scrolls up a few
 pixels; scrolling down tucks it away again, and the group titles stick
 under it while it shows. The keyboard reaching it brings it back. Art lost
@@ -363,7 +420,7 @@ a ✕ next to End route read as "stop" but only left the view.
   galleries open their own viewer, which would be a modal on a modal.
 - **Only a lens (show only what the search's trades have)**: warm, but loses
   the museum: pictures and collectables nobody sells, which players want to
-  see too. Also unsold keeps them, found by the search's Buying side.
+  see too. All keeps them, found by the search's Buying side.
 
 ## Consequences
 

@@ -4,19 +4,22 @@
  * of the trades, each card drawn like the game's tooltip with the item as the
  * inventory shows it, its textures fetched from Mojang's jar once its card
  * scrolls into view. It follows the search, pills and all: "In shops" shows
- * the collectables the search's trades sell (or take), "Also unsold" also
- * every other one its Buying side names (all of them without a search). Shown
- * by its tab through collectables-page-loader.ts; loaded on demand.
+ * the collectables the search's trades sell (or take), "All" also every
+ * other one its Buying side names (all of them without a search), and
+ * "Placed" those of them players saw in an item frame or display, which the
+ * Map view then shows where they are, as themselves. Shown by its tab
+ * through collectables-page-loader.ts; loaded on demand.
  *
  * @module collectables/collectables-page
  */
 
-import { render } from 'lit-html';
+import { html, render } from 'lit-html';
 
 import type { App } from '../app/app.js';
 import { readGallerySearch } from '../app/gallery-search.js';
 import { isHiddenTrade } from '../app/hidden-shops-setup.js';
 import { SERVER_ITEM_RULES } from '../contracts/collectables.js';
+import type { PlacedMark } from '../map/result-shops.js';
 import { replaceContent } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
 import { isScopeActive } from '../search/scope.js';
@@ -56,6 +59,12 @@ let drawnKey: string | undefined;
 
 /** The view showed again as it was left: the next search's check scrolls to its top if the list changed */
 let shownAgain = false;
+
+/** The item to bring in front of the player once the view shows (pressed on the Map view), until the search's check is done */
+let revealing: string | undefined;
+
+/** Marks an item brought in front of the player: it lights up a moment */
+const FOUND = 'collectable--found';
 
 /**
  * Fetch the texture index
@@ -143,6 +152,67 @@ function drawSlot(slot: HTMLElement, index: TextureIndex | undefined): void {
 }
 
 /**
+ * Draw an item on the map: its letter at once, its picture once its textures are in
+ * @param slot - Its tile on the map
+ * @param collectable - The item
+ */
+function drawOnMap(slot: HTMLElement, collectable: Collectable): void {
+    render(html`<span class="item-icon">${iconTemplate(undefined, collectable.name)}</span>`, slot);
+    void loadIndex().then(async index => (index ? drawnIcon(index, collectable.item) : undefined)).then((icon) => {
+        if (icon) { render(html`<span class="item-icon">${iconTemplate(icon, collectable.name)}</span>`, slot); }
+    });
+}
+
+/**
+ * Bring an item's tile in front of the player: scrolled to the middle, lit up a moment, its pin focused (back to the map)
+ * @param page - The view's element
+ * @param key - The item's key
+ */
+function reveal(page: HTMLElement, key: string): void {
+    const card = page.querySelector(`.item-icon[data-key="${CSS.escape(key)}"]`)?.closest<HTMLElement>('.collectable');
+    if (!card) { return; }
+    card.scrollIntoView({ block: 'center', behavior: 'instant' });
+    card.classList.remove(FOUND);
+    // A new frame: the light comes on again for an item found twice in a row
+    requestAnimationFrame(() => { card.classList.add(FOUND); });
+    card.querySelector<HTMLElement>('.collectable-place-button')?.focus({ preventScroll: true });
+}
+
+/**
+ * Show an item pressed on the Map view in this view, in front of the player
+ * @param app - The app's handlers
+ * @param key - The item's key
+ */
+function showFromMap(app: App, key: string): void {
+    revealing = key;
+    app.views.show('collectables');
+    // After the view's own scroll place is put back
+    requestAnimationFrame(() => {
+        const page = pageElement();
+        if (page && !page.hidden) { reveal(page, key); }
+    });
+}
+
+/**
+ * What the view shows on Placed, for the Map view: each item in every item frame and display it was seen in
+ * @param app - The app's handlers: the search's trades
+ * @returns The marks; none on another filter or before the collectables are in
+ */
+export function placedMarks(app: App): readonly PlacedMark[] {
+    if (state.show !== 'placed' || pageElement()?.dataset['loaded'] !== 'true') { return []; }
+    return showCollectables(all, findInShops(app), 'placed', readGallerySearch()).flatMap(collectable => collectable.places.map(place => ({
+        x: place.x,
+        y: place.y,
+        z: place.z,
+        world: place.world,
+        key: `item:${collectable.key}@${String(place.x)},${String(place.y)},${String(place.z)},${place.world}`,
+        title: collectable.name,
+        draw: (slot: HTMLElement) => { drawOnMap(slot, collectable); },
+        open: () => { showFromMap(app, collectable.key); },
+    })));
+}
+
+/**
  * Draw the pictures of the cards in view
  * @param body - The body that holds the cards
  * @param index - The texture index
@@ -170,7 +240,10 @@ function cardActions(app: App): CardActions {
         showTrades: ({ tradeSearch }) => {
             if (tradeSearch) { app.quickSearch.showItemTrades(tradeSearch.side, tradeSearch.name); }
         },
-        showPlaces: (places, title) => { app.shopMapDialog.openPlaces(places.map(({ x, y, z, world }) => ({ x, y, z, world, title }))); },
+        showPlaces: (collectable) => {
+            const title = collectable.name;
+            app.shopMapDialog.openPlaces(collectable.places.map(({ x, y, z, world }) => ({ x, y, z, world, title })), (slot) => { drawOnMap(slot, collectable); });
+        },
     };
 }
 
@@ -192,6 +265,7 @@ function draw(page: HTMLElement, app: App, index: TextureIndex | undefined, only
     if (!bar || !body) { return false; }
     const counts = {
         shops: showCollectables(all, inShops, 'shops', search).length,
+        placed: showCollectables(all, inShops, 'placed', search).length,
         all: showCollectables(all, inShops, 'all', search).length,
     };
     const key = JSON.stringify([state, unsoldOff ?? '', counts, all.length, groups.map(group => [group.label, group.items.map(item => [item.key, item.tradeSearch?.count])])]);
@@ -251,7 +325,11 @@ export function followSearch(app: App): void {
     void loadIndex().then((index) => {
         if (page.hidden) { return; }
         // The list is left as it is when it would show the same: no flash, the scroll stays
-        if (draw(page, app, index, true) && again) { globalThis.scrollTo(0, 0); }
+        const drawn = draw(page, app, index, true);
+        if (drawn && again) { globalThis.scrollTo(0, 0); }
+        // An item shown from the map stays in front of the player when the list is drawn again
+        if (drawn && revealing !== undefined) { reveal(page, revealing); }
+        revealing = undefined;
     });
 }
 

@@ -1,7 +1,8 @@
 /**
  * Markers on the results map: a dot for every shop (the better deal showing
- * where they would overlap), the pin on the selected shop, and marker sizes
- * that follow the zoom.
+ * where they would overlap), what players placed in the world drawn as
+ * itself on a small framed tile (the Map view with a gallery on Placed), the
+ * pin on the selected shop, and marker sizes that follow the zoom.
  *
  * @module map/shop-map-markers
  */
@@ -13,7 +14,8 @@ import { renderToElement } from '../rendering/render.js';
 import { isAdminShop, type ShopLocation } from '../search/shop-filter.js';
 import { leaflet } from './leaflet.js';
 import { getMarkerScale, toLeafletCoordsRelative } from './map-math.js';
-import { createShopDotGroups, type ShopDot, type ShopDotGroups } from './shop-map-groups.js';
+import type { PlacedMark } from './result-shops.js';
+import { createShopDotGroups, HIDDEN_DOT, type ShopDot, type ShopDotGroups } from './shop-map-groups.js';
 import { TILE_CONFIG } from './tile-loader.js';
 import type { CenterTile } from './tile-pyramid.js';
 import { getWorldId } from './worlds.js';
@@ -33,6 +35,14 @@ const MARKER_SCALE_STEP = 0.04;
 const ZOOMED_OUT_BELOW = 0.5;
 /** Pin on the selected shop, in pixels */
 const PIN_SIZE = 18;
+/** A placed thing's tile, in pixels: its click area too */
+const PLACED_SIZE = 34;
+/** Placed tiles whose centres are closer than this (pixels) would overlap */
+const PLACED_COLLIDE_PX = 30;
+/** Stacking: placed things over the shop dots, under the selected shop */
+const Z_PLACED = Z_SHOP_DOT / 2;
+/** How far past the map's edges a placed thing is drawn ahead, as a share of the map: drawn before it scrolls in */
+const DRAW_AHEAD = 0.25;
 
 /** Options for {@link createShopMapMarkers} */
 export interface ShopMapMarkersOptions<S extends ShopLocation = ShopLocation> {
@@ -47,6 +57,8 @@ export interface ShopMapMarkersOptions<S extends ShopLocation = ShopLocation> {
     readonly shops: readonly S[];
     /** A modifier for a shop's dot, e.g. its deal (`shop-dot-marker--good`) */
     readonly dotModifier: (shop: S) => string;
+    /** How to draw a placed thing, which shows as itself, not as a dot; undefined for a shop */
+    readonly placedDraw?: (shop: S) => PlacedMark['draw'] | undefined;
     /** Which shop shows where dots would overlap: the lowest number */
     readonly dotPriority: (shop: S) => number;
     /** Called when a shop dot is clicked */
@@ -100,7 +112,7 @@ function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkers
     const layer = leaflet().layerGroup().addTo(map);
     const dots: ShopDot<S>[] = [];
     for (const shop of shops) {
-        if (getWorldId(shop.world) !== worldId) { continue; }
+        if (getWorldId(shop.world) !== worldId || options.placedDraw?.(shop)) { continue; }
         const { lat, lng } = toLeafletCoordsRelative(shop.x, shop.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
         const name = shop.shopName ?? shop.shopOwner ?? 'Shop';
         const ownerName = isAdminShop(shop) ? 'admin shop' : shop.shopOwner;
@@ -116,6 +128,69 @@ function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkers
         dots.push({ shop, marker });
     }
     return createShopDotGroups(map, { dots, onSelectShop, onOpenGroup, size: dotSize, priority: options.dotPriority });
+}
+
+/** What players placed in the world, on the map: grouped like the dots, each drawn once it comes in sight */
+interface PlacedTiles<S extends ShopLocation> {
+    readonly groups: ShopDotGroups<S>;
+    /** Draw the tiles in sight (and a little past the edges) that show and aren't drawn yet */
+    readonly drawInSight: () => void;
+    /** Ring the selected thing's tile (the pin would cover it); undefined for none */
+    readonly ring: (shop: S | undefined) => void;
+}
+
+/** A selected tile's class: ringed in the pin's colour, in place of the pin */
+const SELECTED_TILE = 'placed-marker--selected';
+
+/**
+ * Add a tile for everything placed in this world: the thing itself (an item,
+ * a picture) on a small framed tile, over the shop dots; where tiles would
+ * overlap the first shows with a "+N", as the dots do. A tile is drawn only
+ * once it shows near the map's view: a far-off picture isn't fetched
+ * @param map - Results map
+ * @param options - Shops, world and click handler
+ * @returns The grouped tiles, or undefined without any
+ */
+function addPlacedTiles<S extends ShopLocation>(map: L.Map, options: ShopMapMarkersOptions<S>): PlacedTiles<S> | undefined {
+    const { shops, worldId, center, onSelectShop, onOpenGroup, placedDraw } = options;
+    const half = PLACED_SIZE / 2;
+    const layer = leaflet().layerGroup();
+    const tiles: (ShopDot<S> & { readonly draw: PlacedMark['draw'] })[] = [];
+    for (const shop of shops) {
+        const draw = placedDraw?.(shop);
+        if (!draw || getWorldId(shop.world) !== worldId) { continue; }
+        const { lat, lng } = toLeafletCoordsRelative(shop.x, shop.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
+        const name = shop.shopName ?? 'Placed';
+        const icon = leaflet().divIcon({
+            className: 'placed-marker',
+            html: renderToElement(html`<span class="placed-marker-picture" role="img" aria-label=${name}></span><span class="shop-dot-more"></span>`),
+            iconSize: [PLACED_SIZE, PLACED_SIZE],
+            iconAnchor: [half, half],
+        });
+        const marker = leaflet().marker([lat, lng], { icon, keyboard: false, zIndexOffset: Z_PLACED })
+            .bindTooltip(() => renderToElement(html`<strong>${name}</strong>`), { className: 'map-shop-tooltip', direction: 'top', offset: [0, -half] });
+        layer.addLayer(marker);
+        tiles.push({ shop, marker, draw });
+    }
+    if (tiles.length === 0) { return undefined; }
+    layer.addTo(map);
+    const groups = createShopDotGroups(map, { onSelectShop, onOpenGroup, dots: tiles, size: PLACED_SIZE, collide: PLACED_COLLIDE_PX, priority: () => 0 });
+    return {
+        groups,
+        drawInSight: () => {
+            const near = map.getBounds().pad(DRAW_AHEAD);
+            for (const { marker, draw } of tiles) {
+                const element = marker.getElement();
+                const slot = element?.querySelector<HTMLElement>('.placed-marker-picture');
+                if (!element || !slot || slot.dataset['drawn'] === 'true' || element.classList.contains(HIDDEN_DOT) || !near.contains(marker.getLatLng())) { continue; }
+                slot.dataset['drawn'] = 'true';
+                draw(slot);
+            }
+        },
+        ring: (selected) => {
+            for (const { shop, marker } of tiles) { marker.getElement()?.classList.toggle(SELECTED_TILE, shop === selected); }
+        },
+    };
 }
 
 /**
@@ -150,7 +225,16 @@ export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options
     const { container, center } = options;
     const setMarkerScale = bindMarkerScale(map, container);
     const groups = addShopDots(map, options);
-    map.on('moveend', () => { groups.update(); });
+    const placed = addPlacedTiles(map, options);
+    let selected = options.selected;
+    const update = (always = false): void => {
+        groups.update(always);
+        placed?.groups.update(always);
+        placed?.drawInSight();
+        // The tiles are in the page only once the map has its view
+        placed?.ring(selected);
+    };
+    map.on('moveend', () => { update(); });
     const toLatLng = (shop: S): L.LatLngLiteral => toLeafletCoordsRelative(shop.x, shop.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
 
     const pin = leaflet().marker(options.selected ? toLatLng(options.selected) : [0, 0], {
@@ -164,7 +248,15 @@ export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options
         zIndexOffset: Z_SELECTED_SHOP,
         opacity: options.selected ? 1 : 0,
     }).addTo(map);
-    groups.setSelected(options.selected);
+    const setSelected = (shop: S | undefined): void => {
+        selected = shop;
+        groups.setSelected(shop);
+        placed?.groups.setSelected(shop);
+        placed?.ring(shop);
+        // A placed thing's tile is ringed instead: the pin would cover what it shows
+        if (shop && options.placedDraw?.(shop)) { pin.setOpacity(0); }
+    };
+    setSelected(options.selected);
 
     const updateZoomClass = (): void => { container.classList.toggle('zoomed-out', map.getZoom() < ZOOMED_OUT_BELOW); };
     map.on('zoomend', updateZoomClass);
@@ -174,15 +266,15 @@ export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options
         select(shop) {
             pin.setLatLng(toLatLng(shop));
             pin.setOpacity(1);
-            groups.setSelected(shop);
+            setSelected(shop);
         },
         deselect() {
             pin.setOpacity(0);
-            groups.setSelected(undefined);
+            setSelected(undefined);
         },
         refresh() {
             setMarkerScale(map.getZoom());
-            groups.update(true);
+            update(true);
             updateZoomClass();
         },
     };

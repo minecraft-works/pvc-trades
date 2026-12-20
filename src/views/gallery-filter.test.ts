@@ -46,11 +46,11 @@ function search(overrides: Partial<Omit<GallerySearch, 'scope'>> & { scope?: Par
  * A gallery item for the tests
  * @param text - Its text
  * @param stack - Its stack
- * @param place - Whether the search's trades sell or take it
+ * @param place - Whether the search's trades sell or take it, and whether players saw it placed
  * @returns The item
  */
-function entry(text: string, stack: Item, place: Partial<Pick<GalleryEntry, 'sold' | 'wanted'>> = {}): GalleryEntry {
-    return { text, stacks: [stack], sold: false, wanted: false, ...place };
+function entry(text: string, stack: Item, place: Partial<Pick<GalleryEntry, 'sold' | 'wanted' | 'placed'>> = {}): GalleryEntry {
+    return { text, stacks: [stack], sold: false, wanted: false, placed: false, ...place };
 }
 
 describe('createShownCheck', () => {
@@ -58,14 +58,14 @@ describe('createShownCheck', () => {
     const coin = entry('bb coin end_crystal', { type: 'END_CRYSTAL', name: 'BB Coin', amount: 1 });
     const claimBlock = entry('mini protection block emerald_ore', { type: 'EMERALD_ORE', name: 'Mini Protection Block', amount: 1 });
 
-    it('shows with Also unsold what the shops trade and every unsold one the Buying text names', () => {
+    it('shows with All what the shops trade and every unsold one the Buying text names', () => {
         const shown = createShownCheck('all', search({ buy: 'signpost' }));
         expect(shown(signpost)).toBe(true);
         expect(shown({ ...coin, sold: true })).toBe(true);
         expect(shown(coin)).toBe(false);
     });
 
-    it('shows everything with Also unsold and no search: the museum', () => {
+    it('shows everything with All and no search: the museum', () => {
         expect(createShownCheck('all', search())(coin)).toBe(true);
     });
 
@@ -87,6 +87,16 @@ describe('createShownCheck', () => {
         expect(createShownCheck('all', search({ pay: 'diamond' }))(coin)).toBe(false);
         expect(createShownCheck('all', search({ scope: { nearby: { radius: 500, origin: 'spawn' } } }))(coin)).toBe(false);
         expect(createShownCheck('all', search({ pay: 'diamond' }))({ ...coin, sold: true })).toBe(true);
+    });
+
+    it('shows with Placed only what players saw placed, of what All shows', () => {
+        const placed = createShownCheck('placed', search({ buy: 'signpost' }));
+        expect(placed({ ...signpost, placed: true })).toBe(true);
+        expect(placed(signpost)).toBe(false);
+        expect(placed({ ...coin, placed: true })).toBe(false);
+        // Sold and placed, with a part only shops can answer: the shop's item still shows
+        expect(createShownCheck('placed', search({ pay: 'diamond' }))({ ...coin, sold: true, placed: true })).toBe(true);
+        expect(createShownCheck('placed', search({ pay: 'diamond' }))({ ...signpost, placed: true })).toBe(false);
     });
 });
 

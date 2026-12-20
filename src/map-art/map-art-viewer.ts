@@ -53,14 +53,16 @@ let state: ViewerState | undefined;
 /**
  * A place's row: pin, coordinates and the day it was last seen, a button that shows it on the map
  * @param place - The place
- * @param title - The picture's title, for the map
+ * @param picture - The picture, drawn on the map, and its title
+ * @param picture.picture - The picture
+ * @param picture.title - Its title, for the map
  * @param actions - What it does
  * @returns Template
  */
-function placeTemplate(place: MapArtPlace, title: string, actions: CardActions): TemplateResult {
+function placeTemplate(place: MapArtPlace, { picture, title }: { readonly picture: GalleryPicture; readonly title: string }, actions: CardActions): TemplateResult {
     const where = describePlace(place);
     const now = Math.floor(Date.now() / 1000);
-    return html`<li><button type="button" class="map-art-row-button" title="Show ${where} on the map" @click=${() => { actions.showPlaces([place], title); }}>
+    return html`<li><button type="button" class="map-art-row-button" title="Show ${where} on the map" @click=${() => { actions.showPlaces([place], title, picture); }}>
         ${icon('pin')}<span class="map-art-row-text">${where}</span>${place.at === undefined ? nothing : html`<span class="map-art-row-aside">seen ${describeDay(place.at, now)}</span>`}
     </button></li>`;
 }
@@ -95,17 +97,17 @@ function placesTemplate(picture: GalleryPicture, actions: CardActions): Template
     const id = `map-art-places-${picture.hash.slice(0, 16)}`;
     const more = `Show ${String(hidden.length)} more`;
     const toggle = hidden.length === 0 ? nothing : html`
-        <ul id=${id} class="map-art-rows" hidden>${hidden.map(place => placeTemplate(place, title, actions))}</ul>
+        <ul id=${id} class="map-art-rows" hidden>${hidden.map(place => placeTemplate(place, { picture, title }, actions))}</ul>
         <button type="button" class="map-art-row-button map-art-more" aria-expanded="false" aria-controls=${id} data-more=${more}
             @click=${(event: Event) => { if (event.currentTarget instanceof HTMLButtonElement) { togglePlaces(event.currentTarget); } }}>
             ${extraIcon('chevronDown')}<span class="map-art-row-text">${more}</span>
         </button>
     `;
     const all = places.length < 2 ? nothing : html`<button type="button" class="map-art-row-button map-art-all-places" title="Show every place it was seen at on one map"
-        @click=${() => { actions.showPlaces(places, title); }}>${icon('globe')}<span class="map-art-row-text">Show all ${places.length} on the map</span></button>`;
+        @click=${() => { actions.showPlaces(places, title, picture); }}>${icon('globe')}<span class="map-art-row-text">Show all ${places.length} on the map</span></button>`;
     return html`<section class="map-art-card-section">
         <h3 class="map-art-card-heading">${heading}</h3>
-        <ul class="map-art-rows">${places.slice(0, PLACES_SHOWN).map(place => placeTemplate(place, title, actions))}</ul>
+        <ul class="map-art-rows">${places.slice(0, PLACES_SHOWN).map(place => placeTemplate(place, { picture, title }, actions))}</ul>
         ${toggle}
         ${all}
     </section>`;

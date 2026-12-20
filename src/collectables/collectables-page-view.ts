@@ -18,7 +18,7 @@ import { getEnchantmentLabel } from '../enchantments.js';
 import { icon } from '../rendering/icons.js';
 import { segmentedTemplate } from '../rendering/segmented-view.js';
 import { SHOW_OPTIONS, type ViewShow } from '../views/gallery-filter.js';
-import type { Collectable, CollectablePlace } from './collectable-items.js';
+import type { Collectable } from './collectable-items.js';
 import { type CollectableGroup, describePlace, type PageState } from './collectables-page-state.js';
 import { formattedTemplate } from './item-icon-view.js';
 import { parseFormatted, type TextStyle } from './minecraft-text.js';
@@ -40,7 +40,7 @@ export interface PageBar {
     readonly state: PageState;
     /** How many each choice of the switch shows */
     readonly counts: Readonly<Record<ViewShow, number>>;
-    /** Why "Also unsold" can't be chosen now (a part of the search only shops answer), if it can't */
+    /** Why "All" can't be chosen now (a part of the search only shops answer), if it can't */
     readonly unsoldOff: string | undefined;
     readonly chooseShow: (show: ViewShow) => void;
 }
@@ -49,8 +49,8 @@ export interface PageBar {
 export interface CardActions {
     /** Leave the page for the item's trades */
     readonly showTrades: (collectable: Collectable) => void;
-    /** Show where it was seen on the map, each place titled with its name: one alone, several at once */
-    readonly showPlaces: (places: readonly CollectablePlace[], title: string) => void;
+    /** Show where it was seen on the map, each place titled with its name and drawn as the item: one alone, several at once */
+    readonly showPlaces: (collectable: Collectable) => void;
 }
 
 /**
@@ -145,7 +145,7 @@ function placesTemplate(collectable: Collectable, actions: CardActions): Templat
     const them = places.length === 1 ? 'it' : 'them';
     return html`<button type="button" class="collectable-place-button" title="Seen at ${where}: show ${them} on the map"
         aria-label="Where ${collectable.name} was seen: ${where}"
-        @click=${() => { actions.showPlaces(places, collectable.name); }}>${icon('pin')}<span class="collectable-place-count">${places.length}</span></button>`;
+        @click=${() => { actions.showPlaces(collectable); }}>${icon('pin')}<span class="collectable-place-count">${places.length}</span></button>`;
 }
 
 /**

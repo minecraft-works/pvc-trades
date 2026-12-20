@@ -60,7 +60,7 @@ Feature: Map art that shows at once and fills in as it loads
     And players sent 300 pictures
     And the app is open
     When I open the Map Art page
-    Then the gallery's filter reads "In shops" and "All"
+    Then the gallery's filter reads "Shops", "Placed" and "All"
     When I scroll down the page
     Then the search and the gallery's bar are tucked away above the window
     When I scroll up a little

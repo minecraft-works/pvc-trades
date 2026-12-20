@@ -46,6 +46,17 @@ export interface ResultsMapView {
     readonly places?: true;
     /** No deals are judged (a shop alone, places): the dots' legend has nothing to say */
     readonly unjudged?: true;
+    /** What players placed in the world that a gallery on Placed shows (the Map view), drawn as themselves */
+    readonly placed?: readonly ResultShop[];
+}
+
+/**
+ * Everything the map marks: the shops, then what was placed
+ * @param view - Results map view
+ * @returns The spots
+ */
+export function spotsOf(view: ResultsMapView): readonly ResultShop[] {
+    return view.placed && view.placed.length > 0 ? [...view.shops, ...view.placed] : view.shops;
 }
 
 /** The Nearby circle in one world's coordinates */
@@ -77,7 +88,7 @@ function circleIn(view: ResultsMapView, worldId: string): Circle | undefined {
 export function getResultsCenter(view: ResultsMapView, worldId: string): CenterTile {
     const xs: number[] = [];
     const zs: number[] = [];
-    for (const shop of view.shops) {
+    for (const shop of spotsOf(view)) {
         if (getWorldId(shop.world) === worldId) { xs.push(shop.x); zs.push(shop.z); }
     }
     const circle = circleIn(view, worldId);
@@ -161,7 +172,7 @@ export function fitResults(map: L.Map, view: ResultsMapView, worldId: string, ce
     const size = map.getSize();
     // Blocks across the map's shorter side at its widest zoom (CRS.Simple: 2^zoom pixels a block)
     const widest = (Math.min(size.x, size.y) - 2 * FIT_PADDING_PX) / map.getZoomScale(map.getMinZoom(), 0);
-    const spots: Spot[] = view.shops.filter(shop => getWorldId(shop.world) === worldId);
+    const spots: Spot[] = spotsOf(view).filter(shop => getWorldId(shop.world) === worldId);
     const circle = circleIn(view, worldId);
     if (circle) { spots.push({ x: circle.x - circle.radius, z: circle.z - circle.radius }, { x: circle.x + circle.radius, z: circle.z + circle.radius }); }
     const opening = openingCenter(spots, widest, circle ?? SPAWN);
@@ -238,25 +249,29 @@ export function restoreMapLook(map: L.Map, view: ResultsMapView, look: MapLook, 
  * The label under the results map
  * @param view - Results map view
  * @param worldId - Viewed world
- * @returns E.g. "Overworld: 12 shops"
+ * @returns E.g. "Overworld: 12 shops", or "Overworld: 12 shops, 3 placed"
  */
 export function describeResults(view: ResultsMapView, worldId: string): string {
     const count = view.shops.filter(shop => getWorldId(shop.world) === worldId).length;
     const noun = view.places === true ? 'place' : 'shop';
-    return `${getWorldDisplayName(worldId)}: ${String(count)} ${noun}${count === 1 ? '' : 's'}`;
+    const placed = (view.placed ?? []).filter(spot => getWorldId(spot.world) === worldId).length;
+    const andPlaced = placed > 0 ? `, ${String(placed)} placed` : '';
+    return `${getWorldDisplayName(worldId)}: ${String(count)} ${noun}${count === 1 ? '' : 's'}${andPlaced}`;
 }
 
 /**
  * The results map's title: what was searched and how many shops it marks
  * @param view - Results map view
- * @returns E.g. "Elytra: 15 shops", or "All results: the first 300 of 812 shops"
+ * @returns E.g. "Elytra: 15 shops", "All results: the first 300 of 812 shops", or "Dragon egg: 0 shops, 2 placed"
  */
 export function describeResultsTitle(view: ResultsMapView): string {
     const search = view.search ? `${view.search.charAt(0).toUpperCase()}${view.search.slice(1)}` : 'All results';
     const { total } = view;
     const shown = view.shops.length;
-    if (total > shown) { return `${search}: the first ${String(shown)} of ${String(total)} shops`; }
-    return `${search}: ${String(total)} shop${total === 1 ? '' : 's'}`;
+    const placed = view.placed?.length ?? 0;
+    const andPlaced = placed > 0 ? `, ${String(placed)} placed` : '';
+    if (total > shown) { return `${search}: the first ${String(shown)} of ${String(total)} shops${andPlaced}`; }
+    return `${search}: ${String(total)} shop${total === 1 ? '' : 's'}${andPlaced}`;
 }
 
 /**

@@ -80,6 +80,65 @@ Feature: Collectables
     And the place button of "Nerchius Poop" counts 1 place
     When I press where "Nerchius Poop" was seen
     Then the map shows "Nerchius Poop" at "812, 70, -1204"
+    And the map draws "Nerchius Poop" as the game draws it
+    # From the item, the map leads back to it
+    When I click the placed "Nerchius Poop" on the map
+    Then the map dialog should be closed
+    And the focus is on where "Nerchius Poop" was seen
+
+  @collectables @map
+  Scenario: Placed lists what players saw in item frames, and the Map tab shows each where it is, as the game draws it
+    Given the game's textures can be read
+    And players' game mods saw "Nerchius Poop" in an item frame and a "Golden Poop" no shop trades
+    And the app is open
+    When I open the Collectables view
+    And I show only the collectables placed in the world
+    Then the collectables are "Nerchius Poop"
+    When I choose the "Map" tab
+    Then the Map view counts 1 placed
+    And the map draws "Nerchius Poop" as the game draws it
+    When I click the placed "Nerchius Poop" on the map
+    Then the Collectables view shows "Nerchius Poop" in front of me, its place button focused
+    When I go back in the browser
+    Then the Map view counts 1 placed
+    When I choose the "Collectables" tab
+    And I show every collectable
+    And I choose the "Map" tab
+    Then the Map view shows nothing placed
+
+  @collectables @map @error
+  Scenario: Without the game's textures a placed item shows on the map by its first letter
+    Given the game's textures can't be had
+    And players' game mods saw "Nerchius Poop" in an item frame and a "Golden Poop" no shop trades
+    And the app is open
+    When I open the Collectables view
+    And I show only the collectables placed in the world
+    And I choose the "Map" tab
+    Then the map draws "Nerchius Poop" by its first letter
+
+  @collectables @map @keyboard
+  Scenario: The keyboard chooses Placed, and the Map tab shows what was placed
+    Given the game's textures can be read
+    And players' game mods saw "Nerchius Poop" in an item frame and a "Golden Poop" no shop trades
+    And the app is open
+    When I open the Collectables view
+    And I press "ArrowLeft" on the view's filter
+    Then the collectables are "Nerchius Poop"
+    When I press "ArrowRight" on the "Collectables" tab
+    Then the Map view counts 1 placed
+
+  @collectables @map @touch
+  Scenario: On a phone the filter is short, and a tap on what was placed on the map shows it in the view
+    Given the game's textures can be read
+    And players' game mods saw "Nerchius Poop" in an item frame and a "Golden Poop" no shop trades
+    And the screen is a phone's, 390 pixels wide
+    And the app is open
+    When I tap the "Collectables" tab
+    Then the gallery's filter reads "Shops", "Placed" and "All"
+    When I tap Placed on the collectables' filter
+    And I tap the "Map" tab
+    And I tap the placed "Nerchius Poop" on the map
+    Then the Collectables view shows "Nerchius Poop" in front of me, its place button focused
 
   @collectables @back
   Scenario: An item seen at several places shows them all on one map, and Back closes it
@@ -90,7 +149,7 @@ Feature: Collectables
     Then the place button of "Dragon egg" counts 3 places
     When I press where "Dragon egg" was seen
     Then the map is titled "Dragon egg: 3 places" and says "Overworld: 2 places"
-    And the results map shows 2 shop dots
+    And the map draws "Dragon egg" at 2 places
     And the results map offers the "The End"
     And the map has no legend of deals: places have none
     When I go back in the browser

@@ -11,7 +11,7 @@ import type { DataLoaderHandler } from '../data-loader/index.js';
 import type { OpportunityTab } from '../dialogs/rates-flips-dialogs.js';
 import type { FavoritesUIHandler } from '../favorites/index.js';
 import type { MapLook } from '../map/map-view-entry.js';
-import type { ShopPosition } from '../map/result-shops.js';
+import type { PlacedMark, ShopPosition } from '../map/result-shops.js';
 import type { Autocomplete } from '../quick-search/autocomplete.js';
 import type { TradeRendererHandler } from '../rendering/index.js';
 import type { SearchSortHandler } from '../search/index.js';
@@ -78,8 +78,8 @@ export interface ShopMap {
     readonly load: () => Promise<unknown>;
     /** Open the map on one shop alone, selected (a route stop, a flip), loading the code first if needed; `title` names a place that isn't a shop (map art) */
     readonly openShop: (x: number, y: number, z: number, world: string, title?: string) => void;
-    /** Open the map on several titled places at once (everywhere an item was seen), loading the code first if needed */
-    readonly openPlaces: (places: readonly MapPlace[]) => void;
+    /** Open the map on several titled places at once (everywhere an item was seen), loading the code first if needed; drawn as the item when `draw` is given */
+    readonly openPlaces: (places: readonly MapPlace[], draw?: PlacedMark['draw']) => void;
     /** Show the map of the current results in the Map view, not as a modal (ADR-058), loading the code first if needed; with a shop (a row's), on it, selected; looking where it looked before, when given */
     readonly showResultsView: (request: { readonly shop?: ShopPosition | undefined; readonly look?: MapLook | undefined }) => void;
     /** Back or Forward within the Map view: its map as the entry (`history.state`) left it */
@@ -102,6 +102,8 @@ export interface ViewHandler {
     readonly leavesOnEscape?: boolean;
     /** Back or Forward within the view: show what the entry (`history.state`) says (the Map view's look and shop) */
     readonly restore?: (entry: unknown) => void;
+    /** A gallery on Placed: what it shows that players placed in the world, for the Map view; nothing otherwise */
+    readonly placed?: () => readonly PlacedMark[];
 }
 
 /** The view tabs, see `createViews` (app/views-setup.ts) */
@@ -126,6 +128,8 @@ export interface Views {
     readonly current: () => ViewId;
     /** A search ran: count again, and tell the view shown */
     readonly searched: () => void;
+    /** What the galleries on Placed show that players placed in the world: the Map view draws it */
+    readonly placed: () => readonly PlacedMark[];
 }
 
 /** Live navigation, see `createNavigation` (app/navigation-setup.ts); its code loads on demand */

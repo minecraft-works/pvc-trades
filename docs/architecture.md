@@ -593,8 +593,9 @@ and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
   `map-art-page-loader.ts`; another tab or Back leaves, and the address opens it
   directly): in place of the trade table, as wide as it, under the search. It
   follows the search: the gallery is built from the search's trades, In
-  shops shows the pictures they sell, Also unsold also every other picture
-  the search's Buying side names (its text, and only the Map Art category).
+  shops shows the pictures they sell, All also every other picture
+  the search's Buying side names (its text, and only the Map Art category),
+  Placed those of them that hang in an item frame.
   The pictures as photos in justified rows, newest first, no text,
   a faint tag on those for sale (to their trades in the Trades view,
   as Collectables' `N trades →`); a click opens one full screen (the
@@ -612,7 +613,7 @@ and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
   Collectables') scrolls away with the photos and comes back under the
   search, which does the same on every view and screen, when the page
   scrolls up a little (`rendering/top-bar-view.ts`, ADR-058 §6); on a
-  phone the filter reads In shops / All. Placeholder photos
+  phone the filter reads Shops / Placed / All. Placeholder photos
   shimmer while the index loads; the photos are drawn 120 at a time, the next
   batch as the end nears the view (`map-art-batches-view.ts`), and each
   picture is drawn as it scrolls into view, its photo shimmering until then
@@ -642,10 +643,21 @@ hide, searched) and gives a counter for its tab, shown while the search
 narrows. A view whose code fails to load falls back to the trades
 (`Views.fallBack`). The galleries' filter is shared (`views/gallery-filter.ts`):
 the search filters them like the trades, pills and all; **In shops** shows
-what its trades have, **Also unsold** also every unsold item its Buying text,
+what its trades have, **All** also every unsold item its Buying text,
 category and biome name (`app/gallery-search.ts` reads the fields and the
-scope). A part of the search only shops can answer (Paying, a shop, Nearby, a
-price change, a trade filter) keeps them on In shops (`unsoldBlocker`).
+scope), **Placed** those of them players saw placed in the world. A part of
+the search only shops can answer (Paying, a shop, Nearby, a price change, a
+trade filter) keeps them on In shops (`unsoldBlocker`). While a gallery is
+on Placed its handler gives the Map view what it shows placed
+(`ViewHandler.placed`, `PlacedMark`; `Views.placed()` gathers them): the
+results map puts each where it is, next to the shops, as itself (an item's
+icon, a picture's thumbnail) on a small framed tile, drawn by the gallery's
+own code once the tile is in sight (`shop-map-markers.ts`,
+`map-art/map-art-placed-view.ts`; ADR-058 §2a). Pressing a tile shows the thing in
+its gallery (`PlacedMark.open`: a collectable scrolled into view and lit up, a
+picture large in the viewer); the maps a gallery opens from an item's pin
+draw it the same way (`openPlaces(places, draw)`), and a tile there closes the
+map, back to the item.
 
 ## Collectables and item textures
 
@@ -662,7 +674,7 @@ order, else Other), each under a divider that sticks under the search (.view-div
 (`collectables-page-view.ts`, names and lore through
 `minecraft-text.ts`), with one quiet "N trades →" that goes to the Trades
 view with the item's exact-name search (`QuickSearch.showItemTrades`: the tab the search are one history entry, so one Back returns to the view and the before, ADR-058 §2). The search filters them as it
-filters Map Art's pictures (In shops / Also unsold).
+filters Map Art's pictures (In shops / Placed / All).
 
 The game mod adds the server's items it sees (ADR-057 section 6): its
 `POST /collectables` (sync Worker, `workers/sync/collectables.ts`: the same

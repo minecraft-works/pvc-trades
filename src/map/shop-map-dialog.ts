@@ -26,8 +26,8 @@ import type { ShopPlace } from '../views/views.js';
 import { loadLeaflet } from './leaflet.js';
 import { type MapLook, placeOf, readMapViewEntry } from './map-view-entry.js';
 import { loadPlayerFeed } from './player-feed-loader.js';
-import { countShopsPerWorld, pickStartWorld, type ResultShop, type ShopPosition, toShopWithoutResults } from './result-shops.js';
-import { describePlacesTitle, describeResults, describeResultsTitle, describeShopTitle, fitResults, focusResultShop, getResultsCenter, restoreMapLook, type ResultsMapView, viewOfPlaces, viewOfShop } from './results-map.js';
+import { countShopsPerWorld, pickStartWorld, type PlacedMark, type ResultShop, type ShopPosition, toShopWithoutResults } from './result-shops.js';
+import { describePlacesTitle, describeResults, describeResultsTitle, describeShopTitle, fitResults, focusResultShop, getResultsCenter, restoreMapLook, type ResultsMapView, spotsOf, viewOfPlaces, viewOfShop } from './results-map.js';
 import { renderPlayerInfo, renderResultShopInfo } from './shop-map-info.js';
 import { type MapDialogState, readLook, restoreEntry, selectShop } from './shop-map-selection-view.js';
 import { findMapElements, type MapElements, type SessionContent, startMapSession } from './shop-map-session-view.js';
@@ -75,8 +75,8 @@ export interface ResultsViewRequest {
 export interface ShopMapDialogHandler {
     /** Open the map on the shop at these coordinates alone, selected (a route stop, a flip); `title` names a place that isn't a shop (map art) */
     openShop: (x: number, y: number, z: number, world: string, title?: string) => void;
-    /** Open the map on titled places that are no shops (everywhere an item was seen): one alone, selected; several fitted */
-    openPlaces: (places: readonly MapPlace[]) => void;
+    /** Open the map on titled places that are no shops (everywhere an item was seen): one alone, selected; several fitted; drawn as the item when `draw` is given */
+    openPlaces: (places: readonly MapPlace[], draw?: PlacedMark['draw']) => void;
     /** Show the map of the current results in the page, not as a modal: the Map view (ADR-058); with a shop (a row's), on it, selected; where it looked before, when given */
     showResultsView: (request: ResultsViewRequest) => void;
     /** Back or Forward within the Map view: look where the entry's map looked, with its shop selected and its group spread */
@@ -217,7 +217,8 @@ function resultsAround(deps: ShopMapDialogDependencies, position: ShopPosition):
     const view = deps.getResultsView(position);
     const focus = view.focused ?? shopAt(deps, position);
     // A shop past the cap, or not among the results, still gets its dot and its world
-    const shops = view.shops.includes(focus) ? view.shops : [...view.shops, focus];
+    const spots = spotsOf(view);
+    const shops = spots.includes(focus) ? spots : [...spots, focus];
     return { view, focus, shops, title: describeResultsTitle(view) };
 }
 
@@ -226,11 +227,13 @@ function resultsAround(deps: ShopMapDialogDependencies, position: ShopPosition):
  * @param deps - The dialog's dependencies
  * @param position - Its location
  * @param title - The place's name, for a place that is no shop
+ * @param draw - Draws what was placed there, as itself, on its tile; a dot without
  * @returns Only that shop
  */
-function shopAlone(deps: ShopMapDialogDependencies, position: ShopPosition, title: string | undefined): MapContent {
+function shopAlone(deps: ShopMapDialogDependencies, position: ShopPosition, title: string | undefined, draw?: PlacedMark['draw']): MapContent {
     // A titled place's dot carries the title
-    const focus = title === undefined ? shopAt(deps, position) : toShopWithoutResults({ ...position, shopName: title, shopOwner: undefined });
+    const place = title === undefined ? shopAt(deps, position) : toShopWithoutResults({ ...position, shopName: title, shopOwner: undefined });
+    const focus = draw ? { ...place, draw, tone: 'place' as const } : place;
     // Only this shop: the current search has nothing to do with a route stop or a flip
     const view = viewOfShop(focus);
     return { view, focus, shops: view.shops, title: describeShopTitle(focus), playersOverShops: true };
@@ -239,11 +242,12 @@ function shopAlone(deps: ShopMapDialogDependencies, position: ShopPosition, titl
 /**
  * The map of several titled places that are no shops (everywhere an item was seen), fitted to them
  * @param places - The places
+ * @param draw - Draws what was placed there, as itself, on each tile; dots without
  * @returns Them, and the world with the most of them
  */
-function placesAlone(places: readonly MapPlace[]): { content: MapContent; worldId: string } {
-    // Drawn as places, not shops: they stand out on any ground, as the pin does
-    const shops = places.map(place => ({ ...toShopWithoutResults({ ...place, shopName: place.title, shopOwner: undefined }), tone: 'place' as const }));
+function placesAlone(places: readonly MapPlace[], draw?: PlacedMark['draw']): { content: MapContent; worldId: string } {
+    // Drawn as places, not shops: they stand out on any ground, as the pin does; as the thing itself when it can be drawn
+    const shops = places.map(place => ({ ...toShopWithoutResults({ ...place, shopName: place.title, shopOwner: undefined }), tone: 'place' as const, ...(draw && { draw }) }));
     const title = describePlacesTitle(places.map(place => place.title));
     const content = { shops, title, view: viewOfPlaces(shops), focus: undefined, playersOverShops: true };
     return { content, worldId: pickStartWorld(countShopsPerWorld(shops), undefined) };
@@ -330,18 +334,19 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
      */
     function allResults(): { content: MapContent; worldId: string } {
         const view = deps.getResultsView();
-        const content = { view, focus: undefined, shops: view.shops, title: describeResultsTitle(view) };
-        return { content, worldId: pickStartWorld(countShopsPerWorld(view.shops), view.nearby?.origin.world) };
+        const shops = spotsOf(view);
+        const content = { shops, view, focus: undefined, title: describeResultsTitle(view) };
+        return { content, worldId: pickStartWorld(countShopsPerWorld(shops), view.nearby?.origin.world) };
     }
 
     return {
         openShop: (x, y, z, world, title) => { show(() => ({ content: shopAlone(deps, { x, y, z, world }, title), worldId: getWorldId(world) })); },
-        openPlaces: (places) => {
+        openPlaces: (places, draw) => {
             const [only] = places;
             if (only && places.length === 1) {
-                show(() => ({ content: shopAlone(deps, only, only.title), worldId: getWorldId(only.world) }));
+                show(() => ({ content: shopAlone(deps, only, only.title, draw), worldId: getWorldId(only.world) }));
             } else if (only) {
-                show(() => placesAlone(places));
+                show(() => placesAlone(places, draw));
             }
         },
         showResultsView: ({ shop, look }) => {
@@ -436,6 +441,7 @@ function startSession(context: SessionContext, run: Pick<Parameters<typeof start
         ...run,
         // Made before the map pans; zooming and moving are no steps
         onSelectShop: (shop) => {
+            if (shop.draw && openPlaced(shop, inPage, deps)) { return; }
             if (inPage) { step({ shop: placeOf(shop) }); }
             selectShop(state, shop, content);
         },
@@ -444,6 +450,24 @@ function startSession(context: SessionContext, run: Pick<Parameters<typeof start
         onEnd: (map) => { if (state.session?.map === map) { state.session = undefined; } },
     });
     if (inPage) { keepNow = keepLookInEntry(state, deps.note); }
+}
+
+/**
+ * Pressed on the map, something placed shows where it belongs: on the Map
+ * view in its gallery, in front of the player; on a modal map (opened from
+ * the item itself) the map closes, back to the item
+ * @param shop - The placed thing
+ * @param inPage - The Map view's map, not a modal
+ * @param deps - Closes the modal map
+ * @returns Whether it went there (else it is selected, as a shop is)
+ */
+function openPlaced(shop: ResultShop, inPage: boolean, deps: Pick<ShopMapDialogDependencies, 'closeModal'>): boolean {
+    if (!inPage) {
+        deps.closeModal();
+        return true;
+    }
+    shop.open?.();
+    return shop.open !== undefined;
 }
 
 /**
