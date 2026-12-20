@@ -1,7 +1,8 @@
 /**
- * Exchange rates dialog and the flip finder's dialog, with the trade chains
- * on its second tab (ADR-047). Loaded on demand (ADR-021) through
- * app/exchange-rates.ts, together with the rates, flips and chains modules.
+ * Exchange rates dialog and the Opportunities dialog: bargains (ADR-059),
+ * round trips and trade chains (ADR-047) on its tabs. Loaded on demand
+ * (ADR-021) through app/exchange-rates.ts, together with the rates, bargains,
+ * flips and chains modules.
  *
  * @module app/exchange-rates-dialog
  */
@@ -10,7 +11,7 @@ import { refreshCartButtonStates } from '../cart/index.js';
 import { appendToRouteOrder } from '../cart/route-order.js';
 import { DIALOG_IDS } from '../constants/selectors.js';
 import { openDialog } from '../dialogs/index.js';
-import { renderFlipsDialog, renderRatesDialog } from '../dialogs/rates-flips-dialogs.js';
+import { type OpportunityTab, renderOpportunitiesDialog, renderRatesDialog } from '../dialogs/rates-flips-dialogs.js';
 import type { FlipAlertContext } from '../favorites/flip-alerts.js';
 import { isFlipAlertOn } from '../stores/flip-alert-store.js';
 import { cartStore } from '../stores/index.js';
@@ -19,6 +20,7 @@ import type { Trade } from '../types.js';
 import type { Flip } from '../valuation/flips.js';
 import type { Valuation } from '../valuation/valuation-model.js';
 import type { App, ExchangeDialog } from './app.js';
+import { getBargains } from './bargains-data.js';
 import { getChainSearch } from './chains-data.js';
 import { getElement } from './dom.js';
 import { setFlipAlert, syncFlipAlertRefresh } from './flip-alert-notifier.js';
@@ -36,21 +38,23 @@ function getValuation(app: App): Valuation | undefined {
 }
 
 /**
- * Open the Exchange rates or the Flips dialog
+ * Open the Exchange rates or the Opportunities dialog
  * @param app - The app's handlers
  * @param dialog - Which one
+ * @param tab - The Opportunities dialog's tab to show (default Bargains)
  */
-export function openExchangeDialog(app: App, dialog: ExchangeDialog): void {
+export function openExchangeDialog(app: App, dialog: ExchangeDialog, tab?: OpportunityTab): void {
     if (dialog === 'rates') {
         openDialog(DIALOG_IDS.RATES, () => {
             renderRatesDialog(getElement<HTMLDialogElement>(DIALOG_IDS.RATES), getValuation(app)?.currencies);
         });
         return;
     }
-    const alertContext: FlipAlertContext = { dataLoader: app.dataLoader, openFlips: () => { void app.exchangeRates.open('flips'); } };
+    const alertContext: FlipAlertContext = { dataLoader: app.dataLoader, openFlips: () => { void app.exchangeRates.open('flips', 'flips'); } };
     const openShop = (trade: Trade): void => { app.shopMapDialog.openShop(trade.x, trade.y, trade.z, trade.world); };
     openDialog(DIALOG_IDS.FLIPS, () => {
-        renderFlipsDialog(getElement<HTMLDialogElement>(DIALOG_IDS.FLIPS), {
+        renderOpportunitiesDialog(getElement<HTMLDialogElement>(DIALOG_IDS.FLIPS), {
+            tab,
             openShop,
             getFlips: () => getFlips(app.dataLoader),
             addToCart: addFlipToCart,
@@ -59,6 +63,15 @@ export function openExchangeDialog(app: App, dialog: ExchangeDialog): void {
                 isOn: isFlipAlertOn,
                 setOn: (on) => { setFlipAlert(alertContext, on); },
                 onNotificationsEnabled: () => { syncFlipAlertRefresh(alertContext); },
+            },
+            bargains: {
+                openShop,
+                getBargains: () => getBargains(app.dataLoader),
+                addToCart: (trade) => {
+                    if (!cartStore.has(trade)) { cartStore.add(trade); }
+                    refreshCartButtonStates();
+                },
+                isInCart: trade => cartStore.has(trade),
             },
             chains: {
                 openShop,

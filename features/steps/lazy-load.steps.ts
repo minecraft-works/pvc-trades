@@ -12,7 +12,7 @@ import { connectionBack, failUntilBack } from './helpers/outage';
  * `.ts` module, or the build's `<name>-<hash>.js`
  */
 const CHUNKS: Readonly<Record<string, RegExp>> = {
-    'the Flips dialog': /\/exchange-rates-dialog(?:\.ts|-[\w-]+\.js)(?:\?|$)/u,
+    'the Opportunities dialog': /\/exchange-rates-dialog(?:\.ts|-[\w-]+\.js)(?:\?|$)/u,
     'the bulk planner': /\/bulk-trade-dialog(?:\.ts|-[\w-]+\.js)(?:\?|$)/u,
     'the Map Art page': /\/map-art-page(?:\.ts|-[\w-]+\.js)(?:\?|$)/u,
     // Not its loader's chunk (collectables-page-loader-<hash>.js): the tab must come on
@@ -30,10 +30,10 @@ When('the connection is back', async ({ page }) => {
     await connectionBack(page);
 });
 
-When('I try to open the Flips dialog', async ({ page }) => {
-    await page.getByRole('button', { name: 'Flips: buy low, sell high' }).click();
+When('I try to open the Opportunities dialog', async ({ page }) => {
+    await page.getByRole('button', { name: 'Opportunities: bargains and flips' }).click();
 });
 
-Then('the Flips dialog should not be open', async ({ page }) => {
+Then('the Opportunities dialog should not be open', async ({ page }) => {
     await expect(page.locator('#flips-dialog')).toBeHidden();
 });

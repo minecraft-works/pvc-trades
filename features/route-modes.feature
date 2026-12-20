@@ -60,7 +60,7 @@ Feature: Route modes
   @route @route-mode @flips
   Scenario: A flip's steps come first, even when another stop is nearer
     Given the app is loaded with a flip and a bakery past the Smithy
-    And I add the flip to the cart from the Flips dialog
+    And I add the flip to the cart from the Opportunities dialog
     And I add the "Bread" trade to the cart
     When I navigate as "TestPlayer" from (600, 0)
     Then the navigation should lead to the "Iron ingot" trade

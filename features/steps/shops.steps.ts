@@ -172,9 +172,15 @@ Then('the map coordinates should read {string}', async ({ page }, text: string) 
 // Flip finder
 // ============================================================================
 
-When('I open the Flips dialog', async ({ page }) => {
-    await page.getByRole('button', { name: 'Flips: buy low, sell high' }).click();
-    await expect(page.getByRole('dialog', { name: 'Flips' })).toBeVisible();
+When('I open the Opportunities dialog', async ({ page }) => {
+    await page.getByRole('button', { name: 'Opportunities: bargains and flips' }).click();
+    await expect(page.getByRole('dialog', { name: 'Opportunities' })).toBeVisible();
+});
+
+When('I open the Round trips tab of the Opportunities dialog', async ({ page }) => {
+    await page.getByRole('button', { name: 'Opportunities: bargains and flips' }).click();
+    await page.locator('#flips-dialog').getByRole('tab', { name: 'Round trips' }).click();
+    await expect(page.locator('#flips-body')).toBeVisible();
 });
 
 Then('I should see {int} flip(s)', async ({ page }, count: number) => {
@@ -192,7 +198,7 @@ Then('the flip\'s first line should read {string}', async ({ page }, text: strin
     })).toBe(text);
 });
 
-Then('the Flips dialog should only hold the cards, without explanations', async ({ page }) => {
+Then('the Round trips tab should only hold the cards, without explanations', async ({ page }) => {
     const body = page.locator('#flips-body');
     await expect(body.locator(':scope > *')).toHaveCount(1);
     await expect(body.locator(':scope > .flip-list')).toBeVisible();
