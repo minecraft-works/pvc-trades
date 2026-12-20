@@ -102,7 +102,7 @@
     {
       "name": "lazy: valuation model (valuation-model)",
       "path": "dist/assets/valuation-model-????????.js",
-      "limit": "2.2 kB"
+      "limit": "2.3 kB"
     },
     {
       "name": "lazy: device sync (sync-lazy)",

@@ -11,6 +11,7 @@
  * @module valuation/currency-graph
  */
 
+import { findNamedItemLens } from '../named-items.js';
 import { getPairKey, toBaseUnit } from './item-identity.js';
 import type { PairPrices } from './item-values.js';
 import { countIndependentShops, median, type PriceEntry } from './statistics.js';
@@ -76,9 +77,24 @@ export function getCoreCurrencies(settings: Pick<ValuationSettings, 'coreBlocks'
 }
 
 /**
+ * Whether a valuation name is one of the server's or the community's
+ * currencies (named-items.ts): its name with the enchantments that make it
+ * real, never a renamed item ("Dirt “Bb coin”")
+ * @param name - Lowercase valuation name, e.g. "inactivity certificate [efficiency 1]"
+ * @returns True for a known currency
+ */
+function isNamedCurrency(name: string): boolean {
+    if (name.includes('\u201C')) { return false; }
+    const lens = findNamedItemLens(name.replace(/ \[[^\]]*\]$/, ''), undefined);
+    return lens === 'currency' || lens === 'community';
+}
+
+/**
  * Find the currencies in a market: the core currencies plus any other item
- * used to pay for many different items at several independent shops
- * (coins, certificates).
+ * used to pay at several independent shops, either for many different items
+ * (coins, certificates) or, for the server's and community's own currencies
+ * (named-items.ts), for anything: a certificate only ever traded for
+ * diamonds is still money.
  *
  * @param pairPrices - In-stock prices per (result, cost) pair, in base units
  * @param settings - Valuation settings
@@ -102,7 +118,7 @@ export function findCurrencies(pairPrices: PairPrices, settings: ValuationSettin
 
     const minShops = settings.config.analysis.minIndependentShops;
     const custom = [...paidFor]
-        .filter(([, usage]) => usage.items.size >= MIN_ITEMS_PAID_FOR && countIndependentShops(usage.entries, settings) >= minShops)
+        .filter(([cost, usage]) => (usage.items.size >= MIN_ITEMS_PAID_FOR || isNamedCurrency(cost)) && countIndependentShops(usage.entries, settings) >= minShops)
         .map(([cost]) => capitalize(cost))
         .toSorted((a, b) => a.localeCompare(b));
     return [...core, ...custom];
