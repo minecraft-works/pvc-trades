@@ -98,6 +98,23 @@
     border-radius: var(--border-radius);
 }
 
+/* An item pressed on the Map view, brought in front of the player: its tile lights up a moment in the pin's colour */
+.collectable--found {
+    animation: collectable-found 1.8s ease-out 1;
+}
+
+@keyframes collectable-found {
+    from {
+        outline: 3px solid var(--color-map-marker);
+        outline-offset: 2px;
+    }
+
+    to {
+        outline: 3px solid transparent;
+        outline-offset: 6px;
+    }
+}
+
 @media (hover: hover) {
     .collectable:hover {
         background: var(--color-bg-hover);

@@ -64,17 +64,24 @@ function sold(...names: string[]): InShops {
 describe('showCollectables', () => {
     const none: GallerySearch = { buy: '', pay: '', scope: EMPTY_SCOPE };
 
-    test('Also unsold without a search shows every collectable', () => {
+    test('All without a search shows every collectable', () => {
         expect(keys(showCollectables(all, sold(), 'all', none))).toHaveLength(5);
     });
 
-    test('Also unsold with Buying text: those the search\'s trades sell, and those whose name or lore every word matches', () => {
+    test('All with Buying text: those the search\'s trades sell, and those whose name or lore every word matches', () => {
         expect(keys(showCollectables(all, sold('BB Coin'), 'all', { ...none, buy: '  Warden  helmet ' }))).toEqual(['BB Coin', 'Revenge']);
     });
 
     test('In shops, or any Paying text, shows only those the search\'s trades have', () => {
         expect(keys(showCollectables(all, sold('BB Coin'), 'shops', none))).toEqual(['BB Coin']);
         expect(keys(showCollectables(all, sold('BB Coin'), 'all', { ...none, buy: 'warden', pay: 'emerald' }))).toEqual(['BB Coin']);
+    });
+
+    test('Placed shows those players saw in an item frame or display, sold or not', () => {
+        const frame = { x: 4, y: 70, z: -9, world: 'overworld' as const, at: 1 };
+        const placed = all.map(item => (item.name === 'GCU Coin' || item.name === 'Revenge' ? { ...item, places: [frame] } : item));
+        expect(keys(showCollectables(placed, sold('Revenge'), 'placed', none))).toEqual(['Revenge', 'GCU Coin']);
+        expect(keys(showCollectables(placed, sold(), 'placed', { ...none, buy: 'coin' }))).toEqual(['GCU Coin']);
     });
 
     test('what the search\'s trades only take shows when it names nothing else to buy', () => {

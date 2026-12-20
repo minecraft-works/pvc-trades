@@ -9,6 +9,7 @@
  */
 
 import { DIALOG_IDS, SELECTORS } from '../constants/selectors.js';
+import type { PlacedMark } from '../map/result-shops.js';
 import { mapEntryState, type MapPlace, readMapEntry } from '../views/map-entry.js';
 import type { App } from './app.js';
 
@@ -23,8 +24,8 @@ function openModalMap(): HTMLDialogElement | undefined {
 
 /** Open the modal map with a history entry, and close it */
 export interface ModalMapHistory {
-    /** Open the map on its places (one, or several to see all at once), with an entry */
-    readonly open: (places: readonly MapPlace[]) => void;
+    /** Open the map on its places (one, or several to see all at once), with an entry; drawn as the item when `draw` is given */
+    readonly open: (places: readonly MapPlace[], draw?: PlacedMark['draw']) => void;
     /** Close it: Back when the entry is the map's */
     readonly close: () => void;
 }
@@ -32,10 +33,12 @@ export interface ModalMapHistory {
 /**
  * Wire the modal map's history: call once, with the map's opener (lazy, with the map's code)
  * @param app - The app's handlers
- * @param open - Open the map on its places, as a modal (without an entry)
+ * @param open - Open the map on its places, as a modal (without an entry), drawn as the item when `draw` is given
  * @returns Open the map on a place with an entry, and close it (Back when the entry is the map's)
  */
-export function createModalMapHistory(app: App, open: (places: readonly MapPlace[]) => void): ModalMapHistory {
+export function createModalMapHistory(app: App, open: (places: readonly MapPlace[], draw?: PlacedMark['draw']) => void): ModalMapHistory {
+    // How the item at the places is drawn: a function the entry can't hold, kept here for Forward
+    const draws = new Map<string, PlacedMark['draw']>();
     globalThis.addEventListener('popstate', () => {
         const entry = readMapEntry(history.state);
         if (!entry) {
@@ -48,13 +51,14 @@ export function createModalMapHistory(app: App, open: (places: readonly MapPlace
             app.mapOpenedFromCart = true;
             document.querySelector<HTMLDialogElement>(`#${DIALOG_IDS.CART}`)?.close();
         }
-        open(entry.places);
+        open(entry.places, draws.get(JSON.stringify(entry.places)));
     });
     return {
-        open: (places) => {
+        open: (places, draw) => {
             const dialog = app.mapOpenedFromCart ? DIALOG_IDS.CART : undefined;
+            if (draw) { draws.set(JSON.stringify(places), draw); }
             history.pushState(mapEntryState(history.state, { places, dialog }), '', globalThis.location.href);
-            open(places);
+            open(places, draw);
         },
         close: () => {
             if (readMapEntry(history.state)) { history.back(); } else { openModalMap()?.close(); }

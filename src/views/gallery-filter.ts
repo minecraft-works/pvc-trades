@@ -2,11 +2,13 @@
  * The gallery views' filter (ADR-058): Map Art and Collectables show items
  * that exist whether a shop trades them or not. The search filters them as
  * it filters the trades: "In shops" shows the items of the search's trades,
- * "Also unsold" adds every other item players saw that the search's item
- * parts name (the Buying text, its category and biome, the categories left
- * out). The search's shop parts (Paying, a shop, Nearby, a price change, a
- * filter on the trades) only a shop can answer, so with one of them only the
- * shops' items show. Also the segmented control's options and keys, shared
+ * "All" adds every other item players saw that the search's item parts name
+ * (the Buying text, its category and biome, the categories left out), and
+ * "Placed" shows those of them players saw placed in the world (an item in
+ * a frame, a picture on a wall; the Map tab shows where). The search's shop
+ * parts (Paying, a shop, Nearby, a price change, a filter on the trades)
+ * only a shop can answer, so with one of them only the shops' items show.
+ * Also the segmented control's options and keys, shared
  * by the views' bars. Pure, and only for lazy code (the initial bundle has
  * views.ts).
  *
@@ -20,8 +22,8 @@ import { findLenses, type SearchScope } from '../search/scope.js';
 import type { Item } from '../types.js';
 import { isPlainKey, type KeyPress } from './views.js';
 
-/** Which items a gallery view shows: also those no shop sells, or only those the search's shops trade */
-export type ViewShow = 'all' | 'shops';
+/** Which items a gallery view shows: only those the search's shops trade, those placed in the world, or all */
+export type ViewShow = 'shops' | 'placed' | 'all';
 
 /** An option of a segmented control in a view's bar */
 export interface SegmentOption<T extends string> {
@@ -37,8 +39,9 @@ export interface SegmentOption<T extends string> {
 
 /** The gallery views' filter: the same words in each */
 export const SHOW_OPTIONS: readonly SegmentOption<ViewShow>[] = [
-    { value: 'shops', label: 'In shops', name: 'Those the shops of your search trade' },
-    { value: 'all', label: 'Also unsold', short: 'All', name: 'Also those no shop sells right now that your search names' },
+    { value: 'shops', label: 'In shops', short: 'Shops', name: 'Those the shops of your search trade' },
+    { value: 'placed', label: 'Placed', name: 'Those players saw placed in the world, in item frames and on walls: the Map tab shows where' },
+    { value: 'all', label: 'All', name: 'Also those no shop sells right now that your search names' },
 ];
 
 /** The search as the galleries read it */
@@ -61,6 +64,8 @@ export interface GalleryEntry {
     readonly sold: boolean;
     /** A trade of the search takes it as payment */
     readonly wanted: boolean;
+    /** Players saw it placed in the world: in an item frame or a display, or on a wall */
+    readonly placed: boolean;
 }
 
 /** How far the arrow keys move along a segmented control */
@@ -146,9 +151,10 @@ function createItemMatcher(search: GallerySearch): (entry: GalleryEntry) => bool
 
 /**
  * Which items a gallery view shows of the search: those its trades sell (or,
- * when it names nothing to buy or names this, take), and with "Also unsold"
- * every other one the search's Buying side names, unless a part of the
- * search only a shop can answer is on ({@link unsoldBlocker})
+ * when it names nothing to buy or names this, take), and with "All" every
+ * other one the search's Buying side names, unless a part of the search only
+ * a shop can answer is on ({@link unsoldBlocker}); "Placed" shows those of
+ * "All" that players saw placed
  * @param show - The view's choice
  * @param search - The search
  * @returns For an item: whether it shows
@@ -156,12 +162,14 @@ function createItemMatcher(search: GallerySearch): (entry: GalleryEntry) => bool
  * @example
  * createShownCheck('all', { buy: 'signpost', pay: '', scope: EMPTY_SCOPE })(unsoldSignpost) // true
  * createShownCheck('all', { buy: '', pay: '', scope: { ...EMPTY_SCOPE, buyLens: 'claims' } })(unsoldCoin) // false
+ * createShownCheck('placed', { buy: '', pay: '', scope: EMPTY_SCOPE })(soldNotPlacedHelmet) // false
  */
 export function createShownCheck(show: ViewShow, search: GallerySearch): (entry: GalleryEntry) => boolean {
-    const unsold = show === 'all' && unsoldBlocker(search) === undefined;
+    const unsold = show !== 'shops' && unsoldBlocker(search) === undefined;
     const buying = asksBuying(search);
     const matches = createItemMatcher(search);
-    return entry => entry.sold
+    const found = (entry: GalleryEntry): boolean => entry.sold
         || (entry.wanted && (!buying || matches(entry)))
         || (unsold && matches(entry));
+    return show === 'placed' ? entry => entry.placed && found(entry) : found;
 }

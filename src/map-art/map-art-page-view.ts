@@ -42,7 +42,7 @@ export interface PageFrame {
     readonly arranging: boolean;
     /** The filter, size and arrange controls, once the pictures are in */
     readonly controls?: PageControls | undefined;
-    /** Why "Also unsold" can't be chosen now (a part of the search only shops answer), if it can't */
+    /** Why "All" can't be chosen now (a part of the search only shops answer), if it can't */
     readonly unsoldOff?: string | undefined;
 }
 
@@ -74,7 +74,7 @@ export function loadingTemplate(): TemplateResult {
 /**
  * The bar's controls
  * @param controls - What they show and do
- * @param frame - The photo size, and whether "Also unsold" can be chosen
+ * @param frame - The photo size, and whether "All" can be chosen
  * @returns Template
  */
 function controlsTemplate(controls: PageControls, frame: PageFrame): TemplateResult {

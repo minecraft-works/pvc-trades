@@ -64,7 +64,7 @@ export function parseCardSize(stored: string | null | undefined): CardSize {
  * @param saved - The photo size the player chose last time
  * @param saved.cardSize - The photo size
  * @param loaded - The colours and groups already loaded on an earlier visit
- * @returns The state: every picture, the filter at Also unsold
+ * @returns The state: every picture, the filter at All
  */
 export function startPageState(
     saved: { readonly cardSize: CardSize },
@@ -78,7 +78,7 @@ export function startPageState(
  * like colours side by side, in groups once the colours are in
  * @param pictures - Every picture, with the sales the search's trades make
  * @param state - The page's state
- * @param search - The search: with "Also unsold", a picture no shop sells shows when its Buying side names it
+ * @param search - The search: with "All", a picture no shop sells shows when its Buying side names it
  * @returns The photos, how many each filter shows, and what to say without any
  */
 export function showPhotos(pictures: readonly GalleryPicture[], state: Readonly<PageState>, search: GallerySearch): ShownPhotos {
@@ -92,7 +92,7 @@ export function showPhotos(pictures: readonly GalleryPicture[], state: Readonly<
     return {
         groups,
         listed: groups.flatMap(group => group.photos),
-        counts: { shops: count('shops'), all: count('all') },
+        counts: { shops: count('shops'), placed: count('placed'), all: count('all') },
         grouped: state.signatures !== undefined,
         empty: describeEmpty(pictures.length, show, searched),
     };
@@ -108,6 +108,7 @@ export function showPhotos(pictures: readonly GalleryPicture[], state: Readonly<
 function describeEmpty(total: number, show: ViewShow, searched: boolean): string {
     if (total === 0) { return 'No map art yet.'; }
     if (searched) { return 'No map art matches your search.'; }
+    if (show === 'placed') { return 'Nobody saw these pictures hanging yet.'; }
     return show === 'shops' ? 'None of these pictures is for sale in a shop right now.' : 'No map art yet.';
 }
 

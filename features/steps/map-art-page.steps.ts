@@ -60,7 +60,7 @@ When('I show only the map art for sale', async ({ page }) => {
 });
 
 When('I show every map art picture', async ({ page }) => {
-    await page.locator(`${PAGE} .dialog-segment`, { hasText: 'Also unsold' }).click();
+    await page.locator(`${PAGE} .dialog-segment`, { hasText: /^All/u }).click();
 });
 
 Then('the page lists {string} then {string}', async ({ page }, first: string, second: string) => {
@@ -132,7 +132,7 @@ Given('players saw {string} near spawn, and earlier at the world border', async 
 });
 
 Then('the map shows the newest place close up, not the whole world', async ({ page }) => {
-    await expect(page.locator('#map-container .shop-dot-marker--place').first()).toBeVisible();
+    await expect(page.locator('#map-container .placed-marker').first()).toBeVisible();
     const view = await page.evaluate(() => {
         const map = (globalThis as unknown as { __leafletMap: { getZoom: () => number; getMinZoom: () => number } }).__leafletMap;
         return { zoom: map.getZoom(), min: map.getMinZoom() };
@@ -140,7 +140,7 @@ Then('the map shows the newest place close up, not the whole world', async ({ pa
     expect(view.zoom).toBeGreaterThan(view.min + 3);
     // The newest place is in the middle of the map
     const map = await page.locator('#map-container').boundingBox();
-    const places = await page.locator('#map-container .shop-dot-marker--place').evaluateAll(markers => markers.map(marker => marker.getBoundingClientRect()));
+    const places = await page.locator('#map-container .placed-marker').evaluateAll(markers => markers.map(marker => marker.getBoundingClientRect()));
     const middle = { x: (map?.x ?? 0) + (map?.width ?? 0) / 2, y: (map?.y ?? 0) + (map?.height ?? 0) / 2 };
     expect(places.some(box => Math.hypot(box.x + box.width / 2 - middle.x, box.y + box.height / 2 - middle.y) < 4)).toBe(true);
 });
@@ -150,13 +150,12 @@ When('I press the pin of the photo {string}', async ({ page }, name: string) => 
     await photo(page, name).locator('.map-art-photo-places').click();
 });
 
-Then('the places are drawn to stand out, unlike shops', async ({ page }) => {
-    const place = page.locator('#map-container .shop-dot-marker--place').first();
-    await expect(place).toBeVisible();
-    const colour = await place.locator('.shop-dot').evaluate(element => getComputedStyle(element).backgroundColor);
-    const marker = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-map-marker').trim());
-    const probe = await page.evaluate((value) => { const element = document.createElement('i'); element.style.color = value; document.body.append(element); const rgb = getComputedStyle(element).color; element.remove(); return rgb; }, marker);
-    expect(colour).toBe(probe);
+Then('the focus is on the pin of the photo {string}', async ({ page }, name: string) => {
+    await expect(photo(page, name).locator('.map-art-photo-places')).toBeFocused();
+});
+
+Then('the viewer is closed', async ({ page }) => {
+    await expect(page.locator(VIEWER)).toBeHidden();
 });
 
 When('I show all the places of {string} on the map', async ({ page }, name: string) => {

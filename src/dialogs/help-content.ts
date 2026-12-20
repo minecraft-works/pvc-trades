@@ -197,8 +197,8 @@ const VIEWS: HelpGroup = {
             more: 'The server\u2019s own items the shops trade or the game mod saw: coins, certificates, vouchers, named gear, mob eggs, claim blocks\u2026, items with lore, a glint or levels no player can give. One tile each, grouped by the Buying menu\u2019s categories: the item as the game draws it, its name and lore; \u201CN trades \u2192\u201D lists its trades, a pin with the count of its places shows on one map everywhere it was seen: item frames, displays, a placed dragon egg. Buying finds them by name and lore too.',
         },
         {
-            sample: muted('In shops \u00B7 Also unsold'), caption: 'Also what nobody sells',
-            more: 'Art and Collectables follow your whole search, categories and all. In shops shows what your search\u2019s shops sell; Also unsold adds what players saw that no shop sells now, when your search names it (everything without a search). With Paying, a shop, Nearby or a filter, only shops can answer: In shops.',
+            sample: muted('In shops \u00B7 Placed \u00B7 All'), caption: 'Sold, placed, or all',
+            more: 'Art and Collectables follow your whole search, categories and all. In shops shows what your search\u2019s shops sell; All adds what players saw that no shop sells now, when your search names it (everything without a search); Placed shows what of it players saw placed in the world: items in item frames and displays, pictures on walls. With Placed on, the Map tab shows each where it is, drawn as itself: press one to see it in its view (Back returns to the map). A pin on an item or photo shows its places the same way. With Paying, a shop, Nearby or a filter, only shops can answer: In shops, and Placed only what they sell.',
         },
         {
             sample: muted('Route'), caption: 'Your route, while navigating',

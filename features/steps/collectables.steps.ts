@@ -115,7 +115,7 @@ Then('the collectables are {string}, {string}, {string} and {string}', async ({ 
 });
 
 Then('the filter can\'t show unsold collectables, because {string}', async ({ page }, reason: string) => {
-    const unsold = page.locator(`${PAGE} .dialog-segment`, { hasText: 'Also unsold' });
+    const unsold = page.locator(`${PAGE} .dialog-segment`, { hasText: /^All/u });
     await expect(unsold).toBeDisabled();
     await expect(unsold).toHaveAttribute('title', reason);
     await expect(page.locator(`${PAGE} .dialog-segment`, { hasText: 'In shops' })).toHaveAttribute('aria-checked', 'true');

@@ -297,7 +297,8 @@ export function buildGallery(index: Readonly<MapArtIndex>, trades: readonly Trad
 
 /**
  * A picture as the galleries' filter sees it: a filled map with its name,
- * in the shops when a trade of the search sells it
+ * in the shops when a trade of the search sells it, placed when it hangs in
+ * an item frame
  * @param picture - The picture, with the sales the search's trades make
  * @returns Its entry
  */
@@ -307,6 +308,7 @@ export function pictureEntry(picture: GalleryPicture): GalleryEntry {
         stacks: [{ type: 'FILLED_MAP', name: picture.name, amount: 1 }],
         sold: picture.sales.length > 0,
         wanted: false,
+        placed: picture.places.length > 0,
     };
 }
 
