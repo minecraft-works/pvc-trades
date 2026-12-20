@@ -27,7 +27,7 @@ import { loadLeaflet } from './leaflet.js';
 import { type MapLook, placeOf, readMapViewEntry } from './map-view-entry.js';
 import { loadPlayerFeed } from './player-feed-loader.js';
 import { countShopsPerWorld, pickStartWorld, type ResultShop, type ShopPosition, toShopWithoutResults } from './result-shops.js';
-import { describePlacesTitle, describeResults, describeResultsTitle, describeShopTitle, fitResults, focusResultShop, getResultsCenter, restoreMapLook, type ResultsMapView, viewOfPlaces, viewOfShop } from './results-map.js';
+import { describePlacesTitle, describeResults, describeResultsTitle, describeShopTitle, fitResults, focusResultShop, getResultsCenter, restoreMapLook, type ResultsMapView, spotsOf, viewOfPlaces, viewOfShop } from './results-map.js';
 import { renderPlayerInfo, renderResultShopInfo } from './shop-map-info.js';
 import { type MapDialogState, readLook, restoreEntry, selectShop } from './shop-map-selection-view.js';
 import { findMapElements, type MapElements, type SessionContent, startMapSession } from './shop-map-session-view.js';
@@ -217,7 +217,8 @@ function resultsAround(deps: ShopMapDialogDependencies, position: ShopPosition):
     const view = deps.getResultsView(position);
     const focus = view.focused ?? shopAt(deps, position);
     // A shop past the cap, or not among the results, still gets its dot and its world
-    const shops = view.shops.includes(focus) ? view.shops : [...view.shops, focus];
+    const spots = spotsOf(view);
+    const shops = spots.includes(focus) ? spots : [...spots, focus];
     return { view, focus, shops, title: describeResultsTitle(view) };
 }
 
@@ -330,8 +331,9 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
      */
     function allResults(): { content: MapContent; worldId: string } {
         const view = deps.getResultsView();
-        const content = { view, focus: undefined, shops: view.shops, title: describeResultsTitle(view) };
-        return { content, worldId: pickStartWorld(countShopsPerWorld(view.shops), view.nearby?.origin.world) };
+        const shops = spotsOf(view);
+        const content = { shops, view, focus: undefined, title: describeResultsTitle(view) };
+        return { content, worldId: pickStartWorld(countShopsPerWorld(shops), view.nearby?.origin.world) };
     }
 
     return {

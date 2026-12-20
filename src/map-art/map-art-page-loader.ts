@@ -28,6 +28,7 @@ export function createMapArtPageLoader(): MapArtPageOpener {
         },
         hide: () => { page.loaded()?.hideMapArtPage(); },
         searched: (app) => { page.loaded()?.followSearch(app); },
+        placed: app => page.loaded()?.placedMarks(app) ?? [],
         openPicturesOf: (app, item) => { page.use((loaded) => { loaded.openMapArtOf(app, item); }, failed); },
     };
 }

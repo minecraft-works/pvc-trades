@@ -11,7 +11,7 @@ import type { DataLoaderHandler } from '../data-loader/index.js';
 import type { OpportunityTab } from '../dialogs/rates-flips-dialogs.js';
 import type { FavoritesUIHandler } from '../favorites/index.js';
 import type { MapLook } from '../map/map-view-entry.js';
-import type { ShopPosition } from '../map/result-shops.js';
+import type { PlacedMark, ShopPosition } from '../map/result-shops.js';
 import type { Autocomplete } from '../quick-search/autocomplete.js';
 import type { TradeRendererHandler } from '../rendering/index.js';
 import type { SearchSortHandler } from '../search/index.js';
@@ -102,6 +102,8 @@ export interface ViewHandler {
     readonly leavesOnEscape?: boolean;
     /** Back or Forward within the view: show what the entry (`history.state`) says (the Map view's look and shop) */
     readonly restore?: (entry: unknown) => void;
+    /** A gallery on Placed: what it shows that players placed in the world, for the Map view; nothing otherwise */
+    readonly placed?: () => readonly PlacedMark[];
 }
 
 /** The view tabs, see `createViews` (app/views-setup.ts) */
@@ -126,6 +128,8 @@ export interface Views {
     readonly current: () => ViewId;
     /** A search ran: count again, and tell the view shown */
     readonly searched: () => void;
+    /** What the galleries on Placed show that players placed in the world: the Map view draws it */
+    readonly placed: () => readonly PlacedMark[];
 }
 
 /** Live navigation, see `createNavigation` (app/navigation-setup.ts); its code loads on demand */

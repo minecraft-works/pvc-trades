@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 
 import type { DeviationResult } from '../search/deviation.js';
 import { createTrade } from '../test-fixtures.js';
-import type { ResultShop } from './result-shops.js';
+import { type ResultShop, toPlacedShop } from './result-shops.js';
 import { describePlacesTitle, describeResults, describeResultsTitle, describeShopTitle, getResultsCenter, openingCenter, type ResultsMapView, viewOfPlaces, viewOfShop } from './results-map.js';
 
 const shop = (x: number, z: number, world: string): ResultShop => ({
@@ -31,6 +31,11 @@ describe('getResultsCenter', () => {
         // In the Nether the circle is at (512, 0) with a radius of 128
         expect(getResultsCenter(view([], { nearby }), 'the_nether')).toEqual({ tileX: 1, tileZ: 0 });
         expect(getResultsCenter(view([], { nearby }), 'overworld')).toEqual({ tileX: 8, tileZ: 0 });
+    });
+
+    test('takes in what was placed, as the shops', () => {
+        const frame = toPlacedShop({ key: 'egg', title: 'Dragon egg', x: 4096, y: 64, z: 0, world: 'overworld', draw: () => {} });
+        expect(getResultsCenter(view([shop(0, 0, 'world')], { placed: [frame] }), 'overworld')).toEqual({ tileX: 4, tileZ: 0 });
     });
 
     test('leaves the Nearby circle out of the End', () => {
@@ -67,6 +72,14 @@ describe('describeResults', () => {
         const shops = [shop(0, 0, 'world'), shop(5, 5, 'world_nether'), shop(9, 9, 'world_nether')];
         expect(describeResults(view(shops), 'overworld')).toBe('Overworld: 1 shop');
         expect(describeResults(view(shops, { total: 400 }), 'the_nether')).toBe('Nether: 2 shops');
+    });
+
+    test('counts what was placed in the world after its shops, here and in the title', () => {
+        const egg = toPlacedShop({ key: 'egg', title: 'Dragon egg', x: 9, y: 64, z: 9, world: 'overworld', draw: () => {} });
+        const shops = [shop(0, 0, 'world'), shop(5, 5, 'world_nether')];
+        expect(describeResults(view(shops, { placed: [egg, egg] }), 'overworld')).toBe('Overworld: 1 shop, 2 placed');
+        expect(describeResults(view(shops, { placed: [egg] }), 'the_nether')).toBe('Nether: 1 shop');
+        expect(describeResultsTitle(view([], { search: 'dragon egg', placed: [egg] }))).toBe('Dragon egg: 0 shops, 1 placed');
     });
 });
 

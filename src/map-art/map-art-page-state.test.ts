@@ -40,7 +40,7 @@ describe('the Map Art page\'s state', () => {
 
 describe('the photos the page shows', () => {
     const sold = picture('sold', { name: 'Pink Hub signpost', first: 12 * DAY, sales: [createTrade(1, 2, 'Sunset', 3)] });
-    const free = picture('free', { name: 'Penguin', first: 11 * DAY });
+    const free = picture('free', { name: 'Penguin', first: 11 * DAY, places: [{ x: 10, y: 70, z: -20, world: 'overworld' }] });
     const state = startPageState({ cardSize: 'large' });
     const none: GallerySearch = { buy: '', pay: '', scope: EMPTY_SCOPE };
 
@@ -49,7 +49,12 @@ describe('the photos the page shows', () => {
         expect(hashes(shown.listed)).toEqual(['sold', 'free']);
         expect(shown.groups).toHaveLength(1);
         expect(shown.grouped).toBe(false);
-        expect(shown.counts).toEqual({ shops: 1, all: 2 });
+        expect(shown.counts).toEqual({ shops: 1, placed: 1, all: 2 });
+    });
+
+    test('Placed shows the pictures that hang in an item frame, and says so when none does', () => {
+        expect(hashes(showPhotos([free, sold], { ...state, filter: 'placed' }, none).listed)).toEqual(['free']);
+        expect(showPhotos([sold], { ...state, filter: 'placed' }, none).empty).toBe('Nobody saw these pictures hanging yet.');
     });
 
     test('In shops leaves out the pictures the search\'s shops don\'t sell, and says so when none is left', () => {

@@ -86,10 +86,11 @@ Given('shops sell {int} different items', async ({ page }, count: number) => {
     await mockShopData(page, { data: [{ shopName: 'Big shop', shopOwner: 'Ann', location: '100.0, 64.0, 10.0', world: 'World', recipes }] });
 });
 
-Then('the gallery\'s filter reads {string} and {string}', async ({ page }, first: string, second: string) => {
+Then('the gallery\'s filter reads {string}, {string} and {string}', async ({ page }, first: string, second: string, third: string) => {
     const segments = bar(page).locator('[aria-label="Show"] .dialog-segment');
-    await expect(segments.nth(0)).toHaveText(new RegExp(`^${first}\\s*\\d*$`, 'u'), { useInnerText: true });
-    await expect(segments.nth(1)).toHaveText(new RegExp(`^${second}\\s*\\d*$`, 'u'), { useInnerText: true });
+    for (const [index, label] of [first, second, third].entries()) {
+        await expect(segments.nth(index)).toHaveText(new RegExp(`^${label}\\s*\\d*$`, 'u'), { useInnerText: true });
+    }
 });
 
 When('I scroll down the page', async ({ page }) => {

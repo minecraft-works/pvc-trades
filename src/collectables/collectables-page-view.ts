@@ -40,7 +40,7 @@ export interface PageBar {
     readonly state: PageState;
     /** How many each choice of the switch shows */
     readonly counts: Readonly<Record<ViewShow, number>>;
-    /** Why "Also unsold" can't be chosen now (a part of the search only shops answer), if it can't */
+    /** Why "All" can't be chosen now (a part of the search only shops answer), if it can't */
     readonly unsoldOff: string | undefined;
     readonly chooseShow: (show: ViewShow) => void;
 }

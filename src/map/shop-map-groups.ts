@@ -35,7 +35,7 @@ const MIN_ZOOM_STEP = 0.25;
 /** Seconds the flight in takes */
 const FLY_SECONDS = 0.6;
 /** A hidden dot's class: faded out, not clickable */
-const HIDDEN = 'shop-dot-marker--hidden';
+export const HIDDEN_DOT = 'shop-dot-marker--hidden';
 
 /** A shop with its own dot */
 export interface ShopDot<S extends ShopLocation> {
@@ -49,6 +49,8 @@ export interface ShopDotGroupsOptions<S extends ShopLocation> {
     readonly dots: readonly ShopDot<S>[];
     /** Size of a dot's marker in pixels */
     readonly size: number;
+    /** Markers whose centres are closer than this (pixels) would overlap; a shop dot's by default */
+    readonly collide?: number;
     /** Which shop shows where dots overlap: the lowest number (the lowest Deal %); ties keep the results' order */
     readonly priority: (shop: S) => number;
     /** A shop's dot was clicked (or picked from a list) */
@@ -105,7 +107,7 @@ function listShops<S extends ShopLocation>(map: L.Map, shops: readonly S[], at: 
  */
 function showDot<S extends ShopLocation>(dot: ShopDot<S>, behind: number): void {
     const element = dot.marker.getElement();
-    element?.classList.remove(HIDDEN);
+    element?.classList.remove(HIDDEN_DOT);
     const more = element?.querySelector('.shop-dot-more');
     const text = behind > 0 ? `+${String(behind)}` : '';
     // Only what changed: a zoom sorts out every dot
@@ -143,12 +145,12 @@ export function createShopDotGroups<S extends ShopLocation>(map: L.Map, options:
     const sortOut = (zoom: number): void => {
         shownAt = zoom;
         behind = new Map();
-        for (const { items } of groupNearby(ranked(), dot => map.project(dot.marker.getLatLng(), zoom), COLLIDE_PX)) {
+        for (const { items } of groupNearby(ranked(), dot => map.project(dot.marker.getLatLng(), zoom), options.collide ?? COLLIDE_PX)) {
             const [first, ...rest] = items;
             if (!first) { continue; }
             showDot(first, rest.length);
             behind.set(first, rest);
-            for (const dot of rest) { dot.marker.getElement()?.classList.add(HIDDEN); }
+            for (const dot of rest) { dot.marker.getElement()?.classList.add(HIDDEN_DOT); }
         }
     };
 

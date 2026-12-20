@@ -12,6 +12,7 @@
 
 import type { App } from '../app/app.js';
 import { readGallerySearch } from '../app/gallery-search.js';
+import type { PlacedMark } from '../map/result-shops.js';
 import { searchScopeStore } from '../stores/index.js';
 import { createShownCheck } from '../views/gallery-filter.js';
 import { loadMapArtIndex, loadMapArtLookup } from './map-art-client.js';
@@ -27,6 +28,8 @@ export interface MapArtPageOpener {
     readonly hide: () => void;
     /** The search ran again while the view shows: its pictures follow it */
     readonly searched: (app: App) => void;
+    /** With its filter on Placed: each picture where it hangs, for the Map view; nothing while the view's code isn't in */
+    readonly placed: (app: App) => readonly PlacedMark[];
     /** Show the pictures of what a trade gives in the viewer: their hashes in the item's order, and its name */
     readonly openPicturesOf: (app: App, item: { readonly hashes: readonly string[]; readonly name: string }) => void;
 }
@@ -41,6 +44,7 @@ function enablePage(app: App, page: MapArtPageOpener): void {
         show: () => { page.show(app, () => app.views.current() === 'map-art', () => { app.views.fallBack('map-art'); }); },
         hide: () => { page.hide(); },
         searched: () => { page.searched(app); },
+        placed: () => page.placed(app),
     });
 }
 
@@ -48,7 +52,7 @@ function enablePage(app: App, page: MapArtPageOpener): void {
  * Enable the Map Art view, then load the map art index once and give the
  * rows their map art icon: a picture to open, or greyed for a map (or a
  * bundle of maps a trade window showed) nobody sent. The tab counts the
- * photos the view shows at first ("All seen"): those the search's trades
+ * photos the view shows at first ("All"): those the search's trades
  * sell and those the Buying field names (a wall of maps is one photo)
  * @param app - The app's handlers
  * @param baseUrl - The history Worker (`historyUrl`)

@@ -22,6 +22,8 @@ export interface ResultShop extends ShopLocation {
     /** Its best Deal % among them, if any can be judged and bought */
     readonly best: DeviationResult | undefined;
     readonly tone: DealTone;
+    /** Something placed in the world, drawn on the map as itself, not as a dot ({@link PlacedMark}) */
+    readonly draw?: PlacedMark['draw'];
 }
 
 /** The shops of the results, capped */
@@ -36,6 +38,30 @@ export interface ResultShops {
 
 /** A shop's place in the world */
 export type ShopPosition = Pick<ShopLocation, 'x' | 'y' | 'z' | 'world'>;
+
+/**
+ * Something players placed in the world, as a gallery view gives it to the
+ * Map view while its filter is on Placed (ADR-058): an item in an item frame
+ * or display, a picture on a wall, drawn on the map as itself
+ */
+export interface PlacedMark extends ShopPosition {
+    /** The same while it shows the same thing at the same place: the map draws again when the marks' keys change */
+    readonly key: string;
+    /** What it is: its tooltip and its card's title */
+    readonly title: string;
+    /** Draw it into its marker, once the marker shows (a picture to fetch, textures to load) */
+    readonly draw: (slot: HTMLElement) => void;
+}
+
+/**
+ * A placed mark as the results map shows it: a place, not a shop, drawn as itself
+ * @param mark - The mark
+ * @returns It, as a spot of the map
+ */
+export function toPlacedShop(mark: PlacedMark): ResultShop {
+    const { x, y, z, world, title, draw } = mark;
+    return { x, y, z, world, draw, shopName: title, shopOwner: undefined, best: undefined, results: [], tone: 'place' };
+}
 
 /**
  * The key of a shop location
