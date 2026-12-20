@@ -129,7 +129,7 @@ The calculated worth of an item in emerald-equivalent units, derived through:
 Only in-stock trades count (ADR-019).
 
 ### Currency Graph
-Exchange rates between currencies (ADR-019): the core currencies plus any item used to pay for at least 5 different goods at 3 or more independent shops (coins, certificates). Buy and Sell come from the direct market between two currencies when it is trusted; otherwise they are composed through other currencies (buy along buy rates, sell along sell rates). Sell is never above Buy: a crossed market shows the mid rate.
+Exchange rates between currencies (ADR-019): the core currencies plus any item used to pay for at least 5 different goods at 3 or more independent shops (coins, certificates), and the server's and community's own currencies once they pay at 3 or more. Buy and Sell come from the direct market between two currencies when it is trusted; otherwise they are composed through other currencies (buy along buy rates, sell along sell rates). Sell is never above Buy: a crossed market shows the mid rate.
 
 Used by `buildCurrencyGraph()` for the exchange rates dialog (its calculator), to value currencies in emeralds for flips, and to compare the Deal % across currencies (see **Yardstick**).
 
