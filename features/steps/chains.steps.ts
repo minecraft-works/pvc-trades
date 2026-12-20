@@ -1,5 +1,5 @@
 /**
- * Step definitions for the trade chains (Chains tab of the Flips dialog, ADR-047)
+ * Step definitions for the trade chains (Chains tab of the Opportunities dialog, ADR-047)
  */
 import { expect, type Page } from '@playwright/test';
 
@@ -41,7 +41,7 @@ const CHAIN_SHOP_DATA = {
 };
 
 const SELECTOR_CHAIN_CARD = '.chain-card';
-const FLIPS_BUTTON = 'Flips: buy low, sell high';
+const FLIPS_BUTTON = 'Opportunities: bargains and flips';
 
 /**
  * Serve shop data and open the app
@@ -86,7 +86,7 @@ Given('the app is loaded with an iron chain from emeralds and a lapis chain from
     ]);
 });
 
-When('I open the Chains tab of the Flips dialog', async ({ page }) => {
+When('I open the Chains tab of the Opportunities dialog', async ({ page }) => {
     await page.getByRole('button', { name: FLIPS_BUTTON }).click();
     await page.locator('#flips-dialog').getByRole('tab', { name: 'Chains' }).click();
     await expect(page.locator('.chains-progress')).toHaveCount(0, { timeout: 20_000 });
@@ -139,7 +139,7 @@ Given('the chain search cannot run in the background', async ({ page }) => {
     await page.route(CHAIN_SCAN_WORKER, route => route.abort('internetdisconnected'));
 });
 
-When('I open the Flips dialog with the keyboard', async ({ page }) => {
+When('I open the Opportunities dialog with the keyboard', async ({ page }) => {
     await page.getByRole('button', { name: FLIPS_BUTTON }).focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('#flips-dialog')).toBeVisible();
@@ -164,14 +164,16 @@ When('I press Enter on the chain\'s cart button', async ({ page }) => {
     await expect(button).toHaveText('✓ In cart');
 });
 
-When('I tap the Flips button', async ({ page }) => {
+When('I tap the Opportunities button', async ({ page }) => {
     await page.getByRole('button', { name: FLIPS_BUTTON }).tap();
     await expect(page.locator('#flips-dialog')).toBeVisible();
 });
 
-When('I swipe left on the Flips dialog', async ({ page }) => {
+When('I swipe left twice on the Opportunities dialog', async ({ page }) => {
     // The swipe is wired once its code has loaded
     await expect(page.locator('#flips-dialog .flips-content')).toHaveClass(/tab-slide-host/u);
+    await swipeAcross(page, page.locator('#bargains-body'), -240);
+    await expect(page.locator('#flips-dialog').getByRole('tab', { name: 'Round trips' })).toHaveAttribute('aria-selected', 'true');
     await swipeAcross(page, page.locator('#flips-body'), -240);
 });
 

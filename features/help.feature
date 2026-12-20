@@ -33,7 +33,7 @@ Feature: Help and legend
     And the help should explain "glass" with "Buy in bulk"
     And the help should explain "diamond" with "Sell in bulk"
     And the help should draw the "Exchange rates" button's icon for "Rates"
-    And the help should draw the "Flips: buy low, sell high" button's icon for "Flips"
+    And the help should draw the "Opportunities: bargains and flips" button's icon for "Opportunities"
     When I open the "Keys" help tab
     Then the help should explain "Ctrl+Shift+X" with "Swap Buying, Paying"
     And the help should explain "Shift+F10" with "Row menu"

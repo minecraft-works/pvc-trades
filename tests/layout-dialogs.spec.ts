@@ -9,12 +9,12 @@ import { expect, test } from './helpers/global-setup';
 import { MOBILE_VIEWPORT, setupMockRoutes, showAllTrades, VIEWPORT, waitForAppReady } from './helpers/layout-fixtures';
 
 /**
- * The header buttons and the dialogs they open: Rates without a tab bar, Flips with its Round trips and Chains tabs
- * (ADR-047); Flips is wider on a desktop for its steps (ADR-036)
+ * The header buttons and the dialogs they open: Rates without a tab bar, Opportunities with its Bargains, Round trips
+ * and Chains tabs (ADR-047, ADR-059); Opportunities is wider on a desktop for its steps (ADR-036)
  */
 const RATES_AND_FLIPS = [
     { button: '#open-rates', dialog: '#rates-dialog', heading: 'Exchange Rates', width: 900, tabs: [] },
-    { button: '#open-flips', dialog: '#flips-dialog', heading: 'Flips', width: 900, tabs: ['Round trips', 'Chains'] },
+    { button: '#open-flips', dialog: '#flips-dialog', heading: 'Opportunities', width: 900, tabs: ['Bargains', 'Round trips', 'Chains'] },
 ] as const;
 
 for (const { button, dialog: selector, heading, width, tabs } of RATES_AND_FLIPS) {

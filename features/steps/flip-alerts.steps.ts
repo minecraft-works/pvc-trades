@@ -13,7 +13,7 @@ import { waitForAnimationFrames } from './helpers/page';
 
 const FLIP_ALERTS_KEY = 'shop-trades-flip-alerts';
 const ALERT_TOAST = '.toast.toast-alert';
-/** The bell in the Flips dialog's header */
+/** The bell in the Opportunities dialog's header */
 const FLIP_BELL = '#flips-dialog .dialog-header button.flips-alert-toggle';
 const FLIP_BELL_LABEL = 'Alert me when the top 3 flips change';
 
@@ -151,7 +151,7 @@ When('I click {string} on the message', async ({ page }, label: string) => {
     await page.locator('#toast-region .toast').getByRole('button', { name: label }).click();
 });
 
-When('I close the Flips dialog', async ({ page }) => {
+When('I close the Opportunities dialog', async ({ page }) => {
     await page.keyboard.press('Escape');
     await expect(page.locator('#flips-dialog')).toBeHidden();
 });
@@ -160,7 +160,7 @@ When('I click {string} on the flip alert', async ({ page }, label: string) => {
     await page.locator(ALERT_TOAST).getByRole('button', { name: label }).click();
 });
 
-When('the service worker asks to open the Flips dialog', async ({ page }) => {
+When('the service worker asks to open the Opportunities dialog', async ({ page }) => {
     // What the PWA service worker posts after a notification click (src/pwa/service-worker.ts)
     await page.evaluate(() => {
         const url = `${location.origin}${location.pathname}?flips=1`;
@@ -197,8 +197,8 @@ Then('the flip alert is off for the next visit', async ({ page }) => {
     expect(await page.evaluate((key) => localStorage.getItem(key), FLIP_ALERTS_KEY)).not.toBe('on');
 });
 
-Then('the Flips dialog shows {int} flips', async ({ page }, count: number) => {
-    await expect(page.getByRole('dialog', { name: 'Flips' })).toBeVisible();
+Then('the Opportunities dialog shows {int} flips', async ({ page }, count: number) => {
+    await expect(page.getByRole('dialog', { name: 'Opportunities' })).toBeVisible();
     await expect(page.locator('.flip-card')).toHaveCount(count);
 });
 
@@ -206,7 +206,7 @@ Then('the Buying search is empty', async ({ page }) => {
     await expect(page.locator('#searchWant')).toHaveValue('');
 });
 
-Then('a system notification {string} opens the Flips dialog', async ({ page }, title: string) => {
+Then('a system notification {string} opens the Opportunities dialog', async ({ page }, title: string) => {
     await expect.poll(() => shownNotifications(page).then(list => list.length)).toBe(1);
     const shown = await shownNotifications(page);
     const [notification] = shown;

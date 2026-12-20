@@ -71,7 +71,7 @@ test.describe('Dialog focus and backdrop', () => {
             await button.focus();
             await page.keyboard.press('Enter');
             await expect(dialog).toBeVisible();
-            // The panel shown: Flips has a second, hidden one (Chains)
+            // The panel shown: Opportunities has two more, hidden (Round trips, Chains)
             await expect(dialog.locator('.dialog-body:not([hidden])')).toBeFocused();
 
             await page.keyboard.press('Escape');

@@ -1,4 +1,4 @@
-/* --- Flips dialog (its frame and width: dialog.css, rates-dialog.css) --- */
+/* --- Opportunities dialog (its frame and width: dialog.css, rates-dialog.css) --- */
 
 /* The flip alert's bell (dialogs/flip-alert-toggle.ts) sits in the header,
    before the ? and as large: an outline while off, filled in the accent while on */
@@ -37,8 +37,10 @@
 /* A card tells one trip: the profit and "+ Cart", then step 1 (the money →
    the item, named as in the table) and step 2 (the item → more money), each
    give → get with its shop after it, then the distance. Money is in one
-   unit per card (valuation/flip-story.ts). */
-.flip-card {
+   unit per card (valuation/flip-story.ts). A bargain's card (ADR-059) is
+   framed the same. */
+.flip-card,
+.bargain-card {
     padding: 10px 12px;
     font-size: 0.85rem;
     background: var(--color-bg);
@@ -185,9 +187,53 @@
 }
 
 
+/* --- Bargains tab: one trade per card, read as a flip's step (ADR-059) --- */
+
+.bargain-trade {
+    margin: 0;
+    padding: 8px 10px;
+    line-height: 1.4;
+    background: var(--color-bg-secondary);
+    border-radius: 6px;
+}
+
+.bargain-trade :is(.trade-give, .trade-get) {
+    display: inline-block;
+    max-width: 100%;
+}
+
+/* "Saves 5 Playtime certificate −63% ≈ 952 Diamond": each part whole, the
+   diamonds under the rest when the line is full */
+.bargain-card .flip-gain {
+    flex-wrap: wrap;
+    white-space: normal;
+}
+
+.bargain-card .flip-gain > * {
+    white-space: nowrap;
+}
+
+/* On a phone the three tabs, the bell and ✕ fill the header: the title only
+   names the dialog for screen readers there, and no tab wraps */
+#flips-dialog .dialog-tab {
+    white-space: nowrap;
+}
+
+@media (width <= 600px) {
+    #flips-title {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
+
+
 /* --- Chains tab: what the player has, the search's progress, the chains (ADR-047) --- */
 
-/* Holds the Round trips and Chains panels, as the help's content does: they slide between the tabs */
+/* Holds the Bargains, Round trips and Chains panels, as the help's content does: they slide between the tabs */
 .flips-content {
     display: flex;
     flex: 1 1 auto;

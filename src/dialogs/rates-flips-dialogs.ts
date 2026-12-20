@@ -1,43 +1,50 @@
 /**
- * The Exchange rates and Flips dialogs, each opened from its own header
- * button: the shared dialog shell (ADR-036) around the Rates panel
- * (rates-panel.ts: what an amount of one currency is worth in every other) or the
- * flips list (flips-panel.ts), with the trade chains on a second tab
- * (chains-panel.ts, ADR-047).
+ * The Exchange rates and Opportunities dialogs, each opened from its own
+ * header button: the shared dialog shell (ADR-036) around the Rates panel
+ * (rates-panel.ts: what an amount of one currency is worth in every other),
+ * or three tabs: the bargains (bargains-panel.ts, ADR-059), the round trips
+ * (flips-panel.ts) and the trade chains (chains-panel.ts, ADR-047).
  *
  * @module dialogs/rates-flips-dialogs
  */
 
-import { html, nothing, type TemplateResult } from 'lit-html';
+import { html, nothing } from 'lit-html';
 
 import { icon } from '../rendering/icons.js';
 import { replaceContent } from '../rendering/render.js';
 import type { CurrencyGraph } from '../valuation/currency-graph.js';
+import { type BargainsPanelDeps, renderBargainsPanel } from './bargains-panel.js';
 import { type ChainsPanelDeps, renderChainsPanel } from './chains-panel.js';
 import { type FlipAlertDeps, renderFlipAlertToggle } from './flip-alert-toggle.js';
 import { type FlipsPanelDeps, renderFlipsPanel } from './flips-panel.js';
 import { renderRatesPanel } from './rates-panel.js';
 
-/** What the Flips dialog needs: the list's callbacks, the alert's bell and the chains */
-export interface FlipsDialogDeps extends FlipsPanelDeps {
-    /** The flip alert's switch (ADR-044) */
-    readonly alert: FlipAlertDeps;
-    /** The Chains tab's callbacks (ADR-047); without them the dialog has no tabs */
-    readonly chains?: ChainsPanelDeps;
-}
-
-/** The Flips dialog's tabs; the first shows on opening */
-const FLIPS_TABS = [
+/** The Opportunities dialog's tabs; the first shows on opening unless another is asked for */
+const OPPORTUNITY_TABS = [
+    { id: 'bargains', label: 'Bargains', title: 'Expensive items and currencies far below what others ask' },
     { id: 'flips', label: 'Round trips', title: 'Buy at one shop, sell to another for profit' },
     { id: 'chains', label: 'Chains', title: 'Trade step by step from what you have to more' },
 ] as const;
+
+/** A tab of the Opportunities dialog */
+export type OpportunityTab = typeof OPPORTUNITY_TABS[number]['id'];
+
+/** What the Opportunities dialog needs: each tab's callbacks and the flip alert's bell */
+export interface OpportunitiesDialogDeps extends FlipsPanelDeps {
+    /** The flip alert's switch (ADR-044) */
+    readonly alert: FlipAlertDeps;
+    /** The Bargains tab's callbacks (ADR-059) */
+    readonly bargains: BargainsPanelDeps;
+    /** The Chains tab's callbacks (ADR-047) */
+    readonly chains: ChainsPanelDeps;
+    /** The tab shown on opening (default Bargains) */
+    readonly tab?: OpportunityTab | undefined;
+}
 
 /** What a dialog's shell shows besides its title */
 interface ShellOptions {
     /** Note shown in the body instead of content */
     readonly hint?: string | undefined;
-    /** Header actions, before the ✕ */
-    readonly actions?: TemplateResult;
 }
 
 /**
@@ -45,13 +52,13 @@ interface ShellOptions {
  * @param dialog - The dialog; its title's ID is `<name>-title`, as index.html labels it
  * @param name - Short name: "rates" or "flips"
  * @param title - Heading
- * @param options - Hint and header actions
+ * @param options - Hint
  * @returns The body, to fill
  */
 function renderShell(dialog: HTMLDialogElement, name: string, title: string, options: ShellOptions = {}): HTMLElement | undefined {
-    const { hint, actions } = options;
+    const { hint } = options;
     const note = hint === undefined ? nothing : html`<p class="dialog-hint">${hint}</p>`;
-    replaceContent(dialog, html`<header class="dialog-header"><h2 id="${name}-title" class="dialog-title">${title}</h2>${actions ?? nothing}<button type="button" class="dialog-close" aria-label="Close">${icon('close')}</button></header>
+    replaceContent(dialog, html`<header class="dialog-header"><h2 id="${name}-title" class="dialog-title">${title}</h2><button type="button" class="dialog-close" aria-label="Close">${icon('close')}</button></header>
         <div id="${name}-body" class="dialog-body" tabindex="-1" autofocus>${note}</div>`);
     dialog.querySelector('.dialog-close')?.addEventListener('click', () => { dialog.close(); });
     return dialog.querySelector<HTMLElement>('.dialog-body') ?? undefined;
@@ -74,43 +81,41 @@ export function renderRatesDialog(dialog: HTMLDialogElement, graph: CurrencyGrap
 }
 
 /**
- * Render the Flips dialog: profitable round trips between shops, with the
- * flip alert's bell in the header. Flips do not depend on exchange rates, so
- * the list shows even without any rate. With chains, the header holds two
- * tabs, Round trips and Chains (ADR-047); the chains are searched the first
- * time their tab shows.
- * @param dialog - The flips dialog
- * @param deps - The flips, what their buttons do, the alert's switch and the chains
+ * Render the Opportunities dialog: three tabs, Bargains, Round trips and
+ * Chains, each drawn the first time it shows (the chains are searched then),
+ * with the flip alert's bell in the header. None depends on the exchange
+ * rates' quotes, so they show even without any rate.
+ * @param dialog - The Opportunities dialog
+ * @param deps - Each tab's callbacks, the alert's switch and the tab to show first
  */
-export function renderFlipsDialog(dialog: HTMLDialogElement, deps: FlipsDialogDeps): void {
+export function renderOpportunitiesDialog(dialog: HTMLDialogElement, deps: OpportunitiesDialogDeps): void {
+    const first = deps.tab ?? 'bargains';
     const bellSlot = html`<span class="flips-alert"></span>`;
-    if (!deps.chains) {
-        const body = renderShell(dialog, 'flips', 'Flips', { actions: bellSlot });
-        renderBell(dialog, deps.alert);
-        if (body) { renderFlipsPanel(body, deps); }
-        return;
-    }
-
-    const tabs = FLIPS_TABS.map((tab, index) => html`<button type="button" id="${tab.id}-tab" class="dialog-tab" role="tab" aria-selected=${String(index === 0)} aria-controls="${tab.id}-body" tabindex=${index === 0 ? '0' : '-1'} title="${tab.title}">${tab.label}</button>`);
-    const panels = FLIPS_TABS.map((tab, index) => html`<div id="${tab.id}-body" class="dialog-body" role="tabpanel" aria-labelledby="${tab.id}-tab" tabindex="-1" ?hidden=${index > 0} ?autofocus=${index === 0}></div>`);
-    replaceContent(dialog, html`<header class="dialog-header"><h2 id="flips-title" class="dialog-title">Flips</h2>
-            <div class="dialog-tabs" role="tablist" aria-label="Kinds of trips">${tabs}</div>${bellSlot}<button type="button" class="dialog-close" aria-label="Close">${icon('close')}</button></header>
+    const tabs = OPPORTUNITY_TABS.map(tab => html`<button type="button" id="${tab.id}-tab" class="dialog-tab" role="tab" aria-selected=${String(tab.id === first)} aria-controls="${tab.id}-body" tabindex=${tab.id === first ? '0' : '-1'} title="${tab.title}">${tab.label}</button>`);
+    const panels = OPPORTUNITY_TABS.map(tab => html`<div id="${tab.id}-body" class="dialog-body" role="tabpanel" aria-labelledby="${tab.id}-tab" tabindex="-1" ?hidden=${tab.id !== first} ?autofocus=${tab.id === first}></div>`);
+    replaceContent(dialog, html`<header class="dialog-header"><h2 id="flips-title" class="dialog-title">Opportunities</h2>
+            <div class="dialog-tabs" role="tablist" aria-label="Kinds of opportunities">${tabs}</div>${bellSlot}<button type="button" class="dialog-close" aria-label="Close">${icon('close')}</button></header>
         <div class="flips-content">${panels}</div>`);
     dialog.querySelector('.dialog-close')?.addEventListener('click', () => { dialog.close(); });
     renderBell(dialog, deps.alert);
 
-    const flipsBody = dialog.querySelector<HTMLElement>('#flips-body');
-    if (flipsBody) { renderFlipsPanel(flipsBody, deps); }
-    const { chains } = deps;
+    const renderers: Readonly<Record<string, (panel: HTMLElement) => void>> = {
+        'bargains-body': (panel) => { renderBargainsPanel(panel, deps.bargains); },
+        'flips-body': (panel) => { renderFlipsPanel(panel, deps); },
+        'chains-body': (panel) => { renderChainsPanel(panel, deps.chains); },
+    };
+    const drawn = new Set<string>();
+    const show = (panel: HTMLElement): void => {
+        if (drawn.has(panel.id)) { return; }
+        drawn.add(panel.id);
+        renderers[panel.id]?.(panel);
+    };
+    const firstPanel = dialog.querySelector<HTMLElement>(`#${first}-body`);
+    if (firstPanel) { show(firstPanel); }
     const tablist = dialog.querySelector<HTMLElement>('[role="tablist"]');
     const host = dialog.querySelector<HTMLElement>('.flips-content');
     if (!tablist || !host) { return; }
-    let chainsShown = false;
-    wireTabs(tablist, (panel) => {
-        if (panel.id !== 'chains-body' || chainsShown) { return; }
-        chainsShown = true;
-        renderChainsPanel(panel, chains);
-    });
+    wireTabs(tablist, show);
     // Its own chunk, shared with the cart and the help: the tabs switch at once without it
     import('./tab-swipe.js').then(({ attachTabSlide }) => { attachTabSlide({ tablist, host }); })
         .catch(() => { /* the tabs switch at once without it */ });

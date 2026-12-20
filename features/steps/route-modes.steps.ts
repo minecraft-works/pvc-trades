@@ -68,13 +68,14 @@ Given('the app is loaded with a flip and a bakery past the Smithy', async ({ pag
     await expect(page.locator('.trade-row').first()).toBeVisible();
 });
 
-Given('I add the flip to the cart from the Flips dialog', async ({ page }) => {
-    await page.getByRole('button', { name: 'Flips: buy low, sell high' }).click();
+Given('I add the flip to the cart from the Opportunities dialog', async ({ page }) => {
+    await page.getByRole('button', { name: 'Opportunities: bargains and flips' }).click();
+    await page.locator('#flips-dialog').getByRole('tab', { name: 'Round trips' }).click();
     const add = page.locator('.flip-card').first().locator('.flip-add');
     await add.click();
     await expect(add).toHaveText('✓ In cart');
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog', { name: 'Flips' })).toBeHidden();
+    await expect(page.getByRole('dialog', { name: 'Opportunities' })).toBeHidden();
 });
 
 // ============================================================================
