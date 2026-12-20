@@ -135,16 +135,24 @@ Then('the category titles stay just under the search while the rows scroll', asy
     }
 });
 
-Then('the category titles stick at the window\'s top, as the search scrolls away on a phone', async ({ page }) => {
-    expect(await page.locator('body > header').evaluate(element => getComputedStyle(element).position)).not.toBe('sticky');
-    const sticks = await page.locator(`${PAGE} .collectables-group-title`).evaluateAll(titles => titles.map(title => {
-        const style = getComputedStyle(title);
-        return [style.position, style.top];
-    }));
-    expect(sticks.length).toBeGreaterThan(0);
-    for (const stick of sticks) {
-        expect(stick).toEqual(['sticky', '0px']);
-    }
+Then('the category titles stick under the search and the bar while they show, at the window\'s top while they\'re away', async ({ page }) => {
+    // The page is too short to scroll: a scroll event has the bar measured, then its two states are set
+    // as rendering/top-bar-view.ts sets them
+    await expect(page.locator(`${PAGE} .collectables-group-title`).first()).toBeVisible();
+    await page.evaluate(() => { globalThis.dispatchEvent(new Event('scroll')); });
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--gallery-bar-height'))).not.toBe('');
+    const tops = await page.evaluate((selector) => {
+        const read = (state: string): readonly string[] => {
+            document.documentElement.dataset['topBar'] = state;
+            return [...document.querySelectorAll(selector)].map(title => `${getComputedStyle(title).position} ${getComputedStyle(title).top}`);
+        };
+        const header = document.querySelector<HTMLElement>('body > header')?.offsetHeight ?? 0;
+        const bar = document.querySelector<HTMLElement>('#collectables-page > .gallery-bar')?.offsetHeight ?? 0;
+        return { shown: read('shown'), tucked: read('tucked'), under: `sticky ${String(header + bar)}px` };
+    }, `${PAGE} .collectables-group-title`);
+    expect(tops.shown.length).toBeGreaterThan(0);
+    expect(new Set(tops.shown)).toEqual(new Set([tops.under]));
+    expect(new Set(tops.tucked)).toEqual(new Set(['sticky 0px']));
 });
 
 Then('they are grouped as {string}, {string}, {string} and {string}', async ({ page }, first: string, second: string, third: string, fourth: string) => {

@@ -153,7 +153,7 @@ Feature: Collectables
     And the screen is a phone's, 390 pixels wide
     And the app is open at "#collectables"
     Then the tiles stand two across the page
-    And the category titles stick at the window's top, as the search scrolls away on a phone
+    And the category titles stick under the search and the bar while they show, at the window's top while they're away
     And the page's buttons are at least 44 pixels tall
 
   @collectables @back

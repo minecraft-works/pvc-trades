@@ -595,9 +595,10 @@ and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
   drag photos between groups in Arrange mode, `map-art-group-edit.ts`,
   `GET /map-art/groups`, ADR-049 §14, §15) and S / M / L set their height
   (in localStorage, read only by this chunk). On a phone the bar (and
-  Collectables') scrolls away with the photos and comes back, sticking at
-  the top, when the page scrolls up a little (`rendering/gallery-bar-view.ts`),
-  and the filter reads In shops / All. Placeholder photos
+  Collectables') scrolls away with the photos and comes back under the
+  search, which does the same on every view, when the page scrolls up a
+  little (`rendering/top-bar-view.ts`, ADR-058 §6), and the filter reads In
+  shops / All. Placeholder photos
   shimmer while the index loads; the photos are drawn 120 at a time, the next
   batch as the end nears the view (`map-art-batches-view.ts`), and each
   picture is drawn as it scrolls into view, its photo shimmering until then
