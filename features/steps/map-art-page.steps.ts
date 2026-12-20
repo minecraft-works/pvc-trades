@@ -60,7 +60,7 @@ When('I show only the map art for sale', async ({ page }) => {
 });
 
 When('I show every map art picture', async ({ page }) => {
-    await page.locator(`${PAGE} .dialog-segment`, { hasText: 'Also unsold' }).click();
+    await page.locator(`${PAGE} .dialog-segment`, { hasText: /^All/u }).click();
 });
 
 Then('the page lists {string} then {string}', async ({ page }, first: string, second: string) => {

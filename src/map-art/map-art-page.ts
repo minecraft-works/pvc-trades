@@ -4,8 +4,9 @@
  * gallery: the pictures only, a faint tag to the trades of those for sale; a click
  * opens one large with where it hangs and who sells it (map-art-viewer.ts).
  * It follows the search: "In shops" shows the pictures the search's trades
- * sell, "All seen" also every other one the Buying field names (all of them
- * without a search). The wiring: it loads the pictures, keeps the view's
+ * sell, "All" also every other one the Buying field names (all of them
+ * without a search), "Placed" those of them that hang in an item frame,
+ * which the Map view then shows where they hang. The wiring: it loads the pictures, keeps the view's
  * state (map-art-page-state.ts) and draws it (map-art-page-view.ts, the
  * photos with map-art-cards.ts). Shown by its tab through
  * map-art-page-loader.ts; loaded on demand.
@@ -21,6 +22,7 @@ import { readGallerySearch } from '../app/gallery-search.js';
 import { isHiddenTrade } from '../app/hidden-shops-setup.js';
 import { refreshCartButtonStates } from '../cart/cart-actions.js';
 import type { MapArtIndex } from '../contracts/map-art-index.js';
+import type { PlacedMark } from '../map/result-shops.js';
 import { replaceContent } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
 import { configStore } from '../stores/config-store.js';
@@ -32,14 +34,14 @@ import { canArrange } from './map-art-arrange-api.js';
 import { arrangeBarTemplate, arrangeToggleTemplate, clearSelection, isArranging, pickedPictures, rearrange, removeClicked, toggleSelect } from './map-art-arrange-mode.js';
 import { drawInBatches, pauseBatches, resumeBatches } from './map-art-batches-view.js';
 import { type CardActions, cardsTemplate } from './map-art-cards.js';
-import { loadMapArtGroups, loadMapArtIndexAndLookup, loadMapArtSignatures, loadMapPicture } from './map-art-client.js';
+import { loadMapArtGroups, loadMapArtIndexAndLookup, loadMapArtSignatures } from './map-art-client.js';
 import { attachGroupDrag, groupActions, groupBarTemplate, type GroupEditContext } from './map-art-group-edit.js';
 import { firstPhotos } from './map-art-grouping.js';
 import { buildGallery, type GalleryPicture, type MapArtLookup } from './map-art-index.js';
 import { type CardSize, type PageState, parseCardSize, photosOf, showPhotos, startPageState } from './map-art-page-state.js';
 import { emptyTemplate, focusChosen, frameTemplate, loadingTemplate, PAGE_BODY, type PageControls, showCardSize } from './map-art-page-view.js';
+import { paint, placedPictureMarks } from './map-art-placed-view.js';
 import { countSales, pictureSearch } from './map-art-sales.js';
-import { paintMapPicture, paintPiece } from './map-art-view.js';
 import { closeViewer, openViewer } from './map-art-viewer.js';
 
 /** Where the card size is kept; only this lazy page reads it, so it stays out of the initial bundle's STORAGE_KEYS */
@@ -119,27 +121,6 @@ async function loadColours(tell: boolean): Promise<void> {
  */
 function pageElement(): HTMLElement | undefined {
     return document.querySelector<HTMLElement>('#map-art-page') ?? undefined;
-}
-
-/**
- * Draw a canvas's picture or larger picture
- * @param canvas - A card's canvas
- * @param pictures - The shown pictures, for a piece's layout
- * @param historyUrl - The history Worker
- */
-function paint(canvas: HTMLCanvasElement, pictures: readonly GalleryPicture[], historyUrl: string): void {
-    canvas.dataset['painted'] = 'true';
-    const key = canvas.dataset['piece'];
-    const piece = key === undefined ? undefined : pictures.find(picture => picture.hash === key)?.piece;
-    // Shown: its placeholder stops shimmering and the picture fades in
-    if (piece) {
-        void paintPiece(canvas, piece, historyUrl).then(() => { canvas.dataset['shown'] = 'true'; });
-        return;
-    }
-    void loadMapPicture(historyUrl, canvas.dataset['hash'] ?? '').then((indices) => {
-        if (indices) { paintMapPicture(canvas, indices); } else { canvas.classList.add('map-art-failed'); }
-        canvas.dataset['shown'] = 'true';
-    });
 }
 
 /**
@@ -369,6 +350,17 @@ function refreshPage(page: HTMLElement, app: App, how?: { readonly onlyIfChanged
         const drawn = drawCards({ page, app, pictures: buildGallery(loaded.index, searchTrades(app), loaded.lookup) }, state.filter, how?.onlyIfChanged);
         if (drawn && how?.toTop === true) { globalThis.scrollTo(0, 0); }
     });
+}
+
+/**
+ * What the view shows on Placed, for the Map view: each picture where it hangs
+ * @param app - The app's handlers: the search's trades
+ * @returns The marks; none on another filter or before the pictures are in
+ */
+export function placedMarks(app: App): readonly PlacedMark[] {
+    const { historyUrl } = configStore.get();
+    if (state.filter !== 'placed' || !loadedArt || historyUrl === undefined) { return []; }
+    return placedPictureMarks(buildGallery(loadedArt.index, searchTrades(app), loadedArt.lookup), readGallerySearch(), historyUrl);
 }
 
 /**

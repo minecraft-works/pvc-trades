@@ -311,6 +311,7 @@ export function createViews(app: App): Views {
             switchTo(app, state, 'trades');
         },
         current: () => state.current,
+        placed: () => [...state.handlers.values()].flatMap(handler => handler.placed?.() ?? []),
         searched: () => { refreshWhenIdle(app, state); },
     };
 }
