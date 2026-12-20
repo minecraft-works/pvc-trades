@@ -42,11 +42,12 @@ function formatDistance(blocks: number): string {
 /**
  * What the table shows after the item's name: the name the seller gave it
  * (unless the title already holds it) and the enchantment badge, drawn here:
- * importing the table's would add an export to the initial chunk
+ * importing the table's would add an export to the initial chunk. Shared
+ * with the Bargains tab (bargains-panel.ts).
  * @param trade - The trade that sells the item
  * @returns The label and badge, each after a space
  */
-function itemExtras(trade: Trade): TemplateResult {
+export function itemExtras(trade: Trade): TemplateResult {
     const label = trade.resultLabel !== undefined && trade.resultTypeName === undefined
         ? html` <span class="item-label" title="Name the seller gave it">“${trade.resultLabel}”</span>`
         : nothing;

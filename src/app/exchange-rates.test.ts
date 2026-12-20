@@ -27,12 +27,12 @@ describe('createExchangeRates', () => {
         const exchangeRates = createExchangeRates(app);
 
         await expect(exchangeRates.open('flips')).resolves.toBeUndefined();
-        expect(toast.told).toEqual(['the flips']);
+        expect(toast.told).toEqual(['the opportunities']);
         expect(chunk.openExchangeDialog).not.toHaveBeenCalled();
 
         chunk.fails = false;
         await exchangeRates.open('rates');
-        expect(chunk.openExchangeDialog).toHaveBeenCalledWith(app, 'rates');
-        expect(toast.told).toEqual(['the flips']);
+        expect(chunk.openExchangeDialog).toHaveBeenCalledWith(app, 'rates', undefined);
+        expect(toast.told).toEqual(['the opportunities']);
     });
 });

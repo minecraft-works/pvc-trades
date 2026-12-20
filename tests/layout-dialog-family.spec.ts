@@ -1,6 +1,6 @@
 /**
  * The dialogs are one family (ADR-036): the list dialogs take all the
- * height there is, like Flips; a row's own action (remove, the ★ that
+ * height there is, like Opportunities; a row's own action (remove, the ★ that
  * stops watching, the stop's collected toggle) leads it; and on a touch
  * screen every control is a 44px target. Measured in the browser, not in
  * screenshots.
@@ -44,7 +44,14 @@ const WATCHLIST: DialogOpener = {
     },
 };
 
-const FLIPS: DialogOpener = { name: 'Flips', selector: '#flips-dialog', open: async (page) => { await page.locator('#open-flips').click(); } };
+const FLIPS: DialogOpener = {
+    name: 'Opportunities (Round trips)',
+    selector: '#flips-dialog',
+    open: async (page) => {
+        await page.locator('#open-flips').click();
+        await page.locator('#flips-dialog').getByRole('tab', { name: 'Round trips' }).click();
+    },
+};
 
 const RATES: DialogOpener = { name: 'Exchange Rates', selector: '#rates-dialog', open: async (page) => { await page.locator('#open-rates').click(); } };
 
@@ -157,13 +164,17 @@ async function leadingAction(row: Locator): Promise<{ readonly offset: number; r
  */
 async function headerLine(dialog: Locator): Promise<string> {
     return dialog.locator('.dialog-header').evaluate((header) => {
-        const title = header.querySelector('.dialog-title')?.getBoundingClientRect();
+        // A title only screen readers read (the Opportunities dialog on a phone) leaves the line to the tabs
+        const titleElement = header.querySelector<HTMLElement>('.dialog-title');
+        const titleShown = titleElement !== null && titleElement.getBoundingClientRect().width > 1;
+        const title = (titleShown ? titleElement : header.querySelector('[role="tablist"]'))?.getBoundingClientRect();
         const parts = [...header.querySelectorAll<HTMLElement>('[role="tab"], button:not([role="tab"])')].filter(part => part.offsetParent !== null);
         if (!title || parts.length === 0) { return 'no title or tabs'; }
         const middle = title.top + title.height / 2;
         const off = parts.filter((part) => { const box = part.getBoundingClientRect(); return box.top > middle || box.bottom < middle; });
         if (off.length > 0) { return `off the line: ${off.map(part => part.textContent.trim()).join(', ')}`; }
-        const cut = header.scrollWidth > header.clientWidth || [...header.querySelectorAll<HTMLElement>('.dialog-title, [role="tab"]')].some(part => part.scrollWidth > part.clientWidth);
+        const measured = [...header.querySelectorAll<HTMLElement>(titleShown ? '.dialog-title, [role="tab"]' : '[role="tab"]')];
+        const cut = header.scrollWidth > header.clientWidth || measured.some(part => part.scrollWidth > part.clientWidth);
         return cut ? 'cut off' : 'one line';
     });
 }
@@ -357,7 +368,7 @@ const ALL_DIALOGS: readonly DialogOpener[] = [
     { name: 'Help', selector: '#help-dialog', open: async (page) => { await page.locator('#open-help').click(); } },
 ];
 
-test.describe('Flips on a desktop', () => {
+test.describe('Round trips on a desktop', () => {
     test('a long step and its shop share one line, and the profit and "+ Cart" another', async ({ page }) => {
         await mockShopData(page, NAMED_SHULKER_FLIP_DATA);
         await page.setViewportSize(VIEWPORT);
@@ -390,7 +401,7 @@ test.describe('Flips on a desktop', () => {
     });
 });
 
-test.describe('Flips on a phone', () => {
+test.describe('Round trips on a phone', () => {
     const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices['Pixel 7'];
     test.use({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch });
 

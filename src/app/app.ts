@@ -8,6 +8,7 @@
 
 import type { CartDialogHandler } from '../cart/index.js';
 import type { DataLoaderHandler } from '../data-loader/index.js';
+import type { OpportunityTab } from '../dialogs/rates-flips-dialogs.js';
 import type { FavoritesUIHandler } from '../favorites/index.js';
 import type { MapLook } from '../map/map-view-entry.js';
 import type { ShopPosition } from '../map/result-shops.js';
@@ -46,15 +47,15 @@ export interface QuickSearch {
     readonly showHiddenShops: () => void;
 }
 
-/** A dialog of the exchange rates chunk: the Exchange rates or the Flips dialog */
+/** A dialog of the exchange rates chunk: the Exchange rates or the Opportunities dialog (`flips`) */
 export type ExchangeDialog = 'rates' | 'flips';
 
-/** The Exchange rates and Flips dialogs, see `createExchangeRates` (app/exchange-rates.ts) */
+/** The Exchange rates and Opportunities dialogs, see `createExchangeRates` (app/exchange-rates.ts) */
 export interface ExchangeRates {
     /** Load the dialogs' code (once) without opening one */
     readonly load: () => Promise<unknown>;
-    /** Open one of the dialogs, loading their code first if needed */
-    readonly open: (dialog: ExchangeDialog) => Promise<void>;
+    /** Open one of the dialogs, loading their code first if needed; the Opportunities dialog on a tab (default Bargains) */
+    readonly open: (dialog: ExchangeDialog, tab?: OpportunityTab) => Promise<void>;
 }
 
 /** The bulk planner, see `createBulkTrade` (app/bulk-trade.ts); its code loads on demand */
