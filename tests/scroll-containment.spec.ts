@@ -42,14 +42,26 @@ const scrollY = (page: Page): Promise<number> => page.evaluate(() => new Promise
 const scrollTop = (element: Locator): Promise<number> => element.evaluate(node => node.scrollTop);
 
 /**
- * Open the app and scroll the trade table (the window) down.
+ * Open the app and scroll the trade table (the window) down, then a little up:
+ * the search comes back at the window's top, its buttons at hand
  * @param page - Page
  * @param top - Scroll position
  */
 async function openScrolledApp(page: Page, top = PAGE_SCROLL): Promise<void> {
     await mockShopData(page, SHOP_DATA);
     await openApp(page);
-    await page.evaluate((y) => { globalThis.scrollTo(0, y); }, top);
+    const root = page.locator('html');
+    // The search follows the scroll once its code is in
+    await expect(root).toHaveAttribute('data-top-bar', /./u);
+    if (top === 0) { return; }
+    // Each scroll in a frame of its own: the bar follows a frame's scroll
+    const scrollTo = (y: number): Promise<void> => page.evaluate(async (to) => {
+        globalThis.scrollTo(0, to);
+        await new Promise((resolve) => { requestAnimationFrame(() => { requestAnimationFrame(resolve); }); });
+    }, y);
+    await scrollTo(top + 40);
+    await scrollTo(top);
+    await expect(root).toHaveAttribute('data-top-bar', 'shown');
     await expect.poll(() => scrollY(page)).toBe(top);
 }
 

@@ -21,7 +21,6 @@ import { readGallerySearch } from '../app/gallery-search.js';
 import { isHiddenTrade } from '../app/hidden-shops-setup.js';
 import { refreshCartButtonStates } from '../cart/cart-actions.js';
 import type { MapArtIndex } from '../contracts/map-art-index.js';
-import { followBarOnScroll } from '../rendering/gallery-bar-view.js';
 import { replaceContent } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
 import { configStore } from '../stores/config-store.js';
@@ -314,7 +313,6 @@ export function showMapArtPage(app: App): void {
     const page = pageElement();
     if (!page) { return; }
     page.hidden = false;
-    followBarOnScroll(page, '.gallery-bar');
     const { historyUrl } = configStore.get();
     const drawn = page.querySelector<HTMLElement>(PAGE_BODY);
     if (drawnKey !== undefined && drawn && historyUrl !== undefined) {

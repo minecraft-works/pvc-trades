@@ -92,14 +92,11 @@ function switchTo(app: App, state: ViewsState, view: ViewId, shop?: ShopPosition
     }
     if (main) { main.hidden = true; }
     globalThis.scrollTo(0, 0);
-    // Where the view starts under the search (the header and its margin): the Map view fits the window below it,
-    // and a gallery's titles stick at the header's foot
+    // Where the view starts under the search (the header and its margin): the Map view fits the window below it
     const header = document.querySelector('body > header');
     if (header) {
         const bottom = header.getBoundingClientRect().bottom;
-        const style = document.documentElement.style;
-        style.setProperty('--view-header-bottom', `${String(Math.round(bottom))}px`);
-        style.setProperty('--view-top', `${String(Math.round(bottom + Number.parseFloat(getComputedStyle(header).marginBottom)))}px`);
+        document.documentElement.style.setProperty('--view-top', `${String(Math.round(bottom + Number.parseFloat(getComputedStyle(header).marginBottom)))}px`);
     }
     state.handlers.get(view)?.show(shop);
     // A gallery shows as it was left; whether the search changed anything in it is checked when the page is idle
