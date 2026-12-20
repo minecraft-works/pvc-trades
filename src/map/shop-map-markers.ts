@@ -135,7 +135,12 @@ interface PlacedTiles<S extends ShopLocation> {
     readonly groups: ShopDotGroups<S>;
     /** Draw the tiles in sight (and a little past the edges) that show and aren't drawn yet */
     readonly drawInSight: () => void;
+    /** Ring the selected thing's tile (the pin would cover it); undefined for none */
+    readonly ring: (shop: S | undefined) => void;
 }
+
+/** A selected tile's class: ringed in the pin's colour, in place of the pin */
+const SELECTED_TILE = 'placed-marker--selected';
 
 /**
  * Add a tile for everything placed in this world: the thing itself (an item,
@@ -182,6 +187,9 @@ function addPlacedTiles<S extends ShopLocation>(map: L.Map, options: ShopMapMark
                 draw(slot);
             }
         },
+        ring: (selected) => {
+            for (const { shop, marker } of tiles) { marker.getElement()?.classList.toggle(SELECTED_TILE, shop === selected); }
+        },
     };
 }
 
@@ -218,10 +226,13 @@ export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options
     const setMarkerScale = bindMarkerScale(map, container);
     const groups = addShopDots(map, options);
     const placed = addPlacedTiles(map, options);
+    let selected = options.selected;
     const update = (always = false): void => {
         groups.update(always);
         placed?.groups.update(always);
         placed?.drawInSight();
+        // The tiles are in the page only once the map has its view
+        placed?.ring(selected);
     };
     map.on('moveend', () => { update(); });
     const toLatLng = (shop: S): L.LatLngLiteral => toLeafletCoordsRelative(shop.x, shop.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
@@ -238,8 +249,12 @@ export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options
         opacity: options.selected ? 1 : 0,
     }).addTo(map);
     const setSelected = (shop: S | undefined): void => {
+        selected = shop;
         groups.setSelected(shop);
         placed?.groups.setSelected(shop);
+        placed?.ring(shop);
+        // A placed thing's tile is ringed instead: the pin would cover what it shows
+        if (shop && options.placedDraw?.(shop)) { pin.setOpacity(0); }
     };
     setSelected(options.selected);
 

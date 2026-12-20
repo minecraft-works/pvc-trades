@@ -38,15 +38,34 @@ export function paint(canvas: HTMLCanvasElement, pictures: readonly GalleryPictu
 }
 
 /**
+ * Draw a picture on its tile of the map: its thumbnail, painted from its colours
+ * @param slot - The tile
+ * @param picture - The picture
+ * @param historyUrl - The history Worker
+ */
+export function drawPictureOnMap(slot: HTMLElement, picture: GalleryPicture, historyUrl: string): void {
+    render(pictureTemplate(picture, 'placed-marker-thumb'), slot);
+    const canvas = slot.querySelector('canvas');
+    if (canvas) { paint(canvas, [picture], historyUrl); }
+}
+
+/**
  * The pictures the view shows on Placed, as the Map view draws them: one mark
  * for each item frame a picture hangs in, its thumbnail painted once the map
  * shows it
  * @param pictures - Every picture, with the sales the search's trades make
  * @param search - The search
- * @param historyUrl - The history Worker
+ * @param how - The history Worker, and how a picture pressed on the map opens
+ * @param how.historyUrl - The history Worker
+ * @param how.open - Show a picture in the view, large
  * @returns The marks
  */
-export function placedPictureMarks(pictures: readonly GalleryPicture[], search: GallerySearch, historyUrl: string): readonly PlacedMark[] {
+export function placedPictureMarks(
+    pictures: readonly GalleryPicture[],
+    search: GallerySearch,
+    how: { readonly historyUrl: string; readonly open: (picture: GalleryPicture) => void },
+): readonly PlacedMark[] {
+    const { historyUrl, open } = how;
     const isShown = createShownCheck('placed', search);
     return pictures.filter(picture => isShown(pictureEntry(picture))).flatMap(picture => picture.places.map(place => ({
         x: place.x,
@@ -55,10 +74,7 @@ export function placedPictureMarks(pictures: readonly GalleryPicture[], search: 
         world: place.world,
         key: `art:${picture.hash}@${String(place.x)},${String(place.y)},${String(place.z)},${place.world}`,
         title: picture.name || 'Map art',
-        draw: (slot: HTMLElement) => {
-            render(pictureTemplate(picture, 'placed-marker-thumb'), slot);
-            const canvas = slot.querySelector('canvas');
-            if (canvas) { paint(canvas, [picture], historyUrl); }
-        },
+        draw: (slot: HTMLElement) => { drawPictureOnMap(slot, picture, historyUrl); },
+        open: () => { open(picture); },
     })));
 }

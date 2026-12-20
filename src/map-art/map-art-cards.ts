@@ -23,7 +23,7 @@ import { pieceCanvas } from './map-art-view.js';
 /** What the photos' and the viewer's buttons do */
 export interface CardActions {
     /** Show places on the map, each titled with the picture's name: one alone, several at once */
-    readonly showPlaces: (places: readonly MapArtPlace[], title: string) => void;
+    readonly showPlaces: (places: readonly MapArtPlace[], title: string, picture: GalleryPicture) => void;
     /** Show a trade's shop on the map */
     readonly showShop: (trade: Trade) => void;
     /** The search that lists a picture's trades, counting what it lists */
@@ -106,7 +106,7 @@ function placesTemplate(picture: GalleryPicture, actions: CardActions): Template
     const title = pictureTitle(picture);
     const where = places.length === 1 ? '1 place' : `${String(places.length)} places`;
     return html`<button type="button" class="map-art-photo-places" aria-label="Where ${title} hangs: ${where}" title="Hangs at ${where}: show on the map"
-        @click=${() => { actions.showPlaces(places, title); }}>${icon('pin')}<span class="map-art-photo-places-count">${places.length}</span></button>`;
+        @click=${() => { actions.showPlaces(places, title, picture); }}>${icon('pin')}<span class="map-art-photo-places-count">${places.length}</span></button>`;
 }
 
 /**

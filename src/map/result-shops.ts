@@ -24,6 +24,8 @@ export interface ResultShop extends ShopLocation {
     readonly tone: DealTone;
     /** Something placed in the world, drawn on the map as itself, not as a dot ({@link PlacedMark}) */
     readonly draw?: PlacedMark['draw'];
+    /** Show it in its gallery, in front of the player: pressing it on the Map view does */
+    readonly open?: PlacedMark['open'];
 }
 
 /** The shops of the results, capped */
@@ -51,6 +53,8 @@ export interface PlacedMark extends ShopPosition {
     readonly title: string;
     /** Draw it into its marker, once the marker shows (a picture to fetch, textures to load) */
     readonly draw: (slot: HTMLElement) => void;
+    /** Show it in its gallery, in front of the player (the item's tile, the picture large) */
+    readonly open: () => void;
 }
 
 /**
@@ -59,8 +63,8 @@ export interface PlacedMark extends ShopPosition {
  * @returns It, as a spot of the map
  */
 export function toPlacedShop(mark: PlacedMark): ResultShop {
-    const { x, y, z, world, title, draw } = mark;
-    return { x, y, z, world, draw, shopName: title, shopOwner: undefined, best: undefined, results: [], tone: 'place' };
+    const { x, y, z, world, title, draw, open } = mark;
+    return { x, y, z, world, draw, open, shopName: title, shopOwner: undefined, best: undefined, results: [], tone: 'place' };
 }
 
 /**

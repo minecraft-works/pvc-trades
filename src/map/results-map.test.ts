@@ -34,7 +34,7 @@ describe('getResultsCenter', () => {
     });
 
     test('takes in what was placed, as the shops', () => {
-        const frame = toPlacedShop({ key: 'egg', title: 'Dragon egg', x: 4096, y: 64, z: 0, world: 'overworld', draw: () => {} });
+        const frame = toPlacedShop({ key: 'egg', title: 'Dragon egg', x: 4096, y: 64, z: 0, world: 'overworld', draw: () => {}, open: () => {} });
         expect(getResultsCenter(view([shop(0, 0, 'world')], { placed: [frame] }), 'overworld')).toEqual({ tileX: 4, tileZ: 0 });
     });
 
@@ -75,7 +75,7 @@ describe('describeResults', () => {
     });
 
     test('counts what was placed in the world after its shops, here and in the title', () => {
-        const egg = toPlacedShop({ key: 'egg', title: 'Dragon egg', x: 9, y: 64, z: 9, world: 'overworld', draw: () => {} });
+        const egg = toPlacedShop({ key: 'egg', title: 'Dragon egg', x: 9, y: 64, z: 9, world: 'overworld', draw: () => {}, open: () => {} });
         const shops = [shop(0, 0, 'world'), shop(5, 5, 'world_nether')];
         expect(describeResults(view(shops, { placed: [egg, egg] }), 'overworld')).toBe('Overworld: 1 shop, 2 placed');
         expect(describeResults(view(shops, { placed: [egg] }), 'the_nether')).toBe('Nether: 1 shop');

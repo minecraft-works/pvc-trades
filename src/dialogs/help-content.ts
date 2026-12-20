@@ -198,7 +198,7 @@ const VIEWS: HelpGroup = {
         },
         {
             sample: muted('In shops \u00B7 Placed \u00B7 All'), caption: 'Sold, placed, or all',
-            more: 'Art and Collectables follow your whole search, categories and all. In shops shows what your search\u2019s shops sell; All adds what players saw that no shop sells now, when your search names it (everything without a search); Placed shows what of it players saw placed in the world: items in item frames and displays, pictures on walls. With Placed on, the Map tab shows each where it is, drawn as itself. With Paying, a shop, Nearby or a filter, only shops can answer: In shops, and Placed only what they sell.',
+            more: 'Art and Collectables follow your whole search, categories and all. In shops shows what your search\u2019s shops sell; All adds what players saw that no shop sells now, when your search names it (everything without a search); Placed shows what of it players saw placed in the world: items in item frames and displays, pictures on walls. With Placed on, the Map tab shows each where it is, drawn as itself: press one to see it in its view (Back returns to the map). A pin on an item or photo shows its places the same way. With Paying, a shop, Nearby or a filter, only shops can answer: In shops, and Placed only what they sell.',
         },
         {
             sample: muted('Route'), caption: 'Your route, while navigating',

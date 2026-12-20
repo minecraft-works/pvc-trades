@@ -78,8 +78,8 @@ export interface ShopMap {
     readonly load: () => Promise<unknown>;
     /** Open the map on one shop alone, selected (a route stop, a flip), loading the code first if needed; `title` names a place that isn't a shop (map art) */
     readonly openShop: (x: number, y: number, z: number, world: string, title?: string) => void;
-    /** Open the map on several titled places at once (everywhere an item was seen), loading the code first if needed */
-    readonly openPlaces: (places: readonly MapPlace[]) => void;
+    /** Open the map on several titled places at once (everywhere an item was seen), loading the code first if needed; drawn as the item when `draw` is given */
+    readonly openPlaces: (places: readonly MapPlace[], draw?: PlacedMark['draw']) => void;
     /** Show the map of the current results in the Map view, not as a modal (ADR-058), loading the code first if needed; with a shop (a row's), on it, selected; looking where it looked before, when given */
     readonly showResultsView: (request: { readonly shop?: ShopPosition | undefined; readonly look?: MapLook | undefined }) => void;
     /** Back or Forward within the Map view: its map as the entry (`history.state`) left it */

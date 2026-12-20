@@ -60,6 +60,12 @@ let drawnKey: string | undefined;
 /** The view showed again as it was left: the next search's check scrolls to its top if the list changed */
 let shownAgain = false;
 
+/** The item to bring in front of the player once the view shows (pressed on the Map view), until the search's check is done */
+let revealing: string | undefined;
+
+/** Marks an item brought in front of the player: it lights up a moment */
+const FOUND = 'collectable--found';
+
 /**
  * Fetch the texture index
  * @returns It, or undefined when it can't be had
@@ -158,6 +164,36 @@ function drawOnMap(slot: HTMLElement, collectable: Collectable): void {
 }
 
 /**
+ * Bring an item's tile in front of the player: scrolled to the middle, lit up a moment, its pin focused (back to the map)
+ * @param page - The view's element
+ * @param key - The item's key
+ */
+function reveal(page: HTMLElement, key: string): void {
+    const card = page.querySelector(`.item-icon[data-key="${CSS.escape(key)}"]`)?.closest<HTMLElement>('.collectable');
+    if (!card) { return; }
+    card.scrollIntoView({ block: 'center', behavior: 'instant' });
+    card.classList.remove(FOUND);
+    // A new frame: the light comes on again for an item found twice in a row
+    requestAnimationFrame(() => { card.classList.add(FOUND); });
+    card.querySelector<HTMLElement>('.collectable-place-button')?.focus({ preventScroll: true });
+}
+
+/**
+ * Show an item pressed on the Map view in this view, in front of the player
+ * @param app - The app's handlers
+ * @param key - The item's key
+ */
+function showFromMap(app: App, key: string): void {
+    revealing = key;
+    app.views.show('collectables');
+    // After the view's own scroll place is put back
+    requestAnimationFrame(() => {
+        const page = pageElement();
+        if (page && !page.hidden) { reveal(page, key); }
+    });
+}
+
+/**
  * What the view shows on Placed, for the Map view: each item in every item frame and display it was seen in
  * @param app - The app's handlers: the search's trades
  * @returns The marks; none on another filter or before the collectables are in
@@ -172,6 +208,7 @@ export function placedMarks(app: App): readonly PlacedMark[] {
         key: `item:${collectable.key}@${String(place.x)},${String(place.y)},${String(place.z)},${place.world}`,
         title: collectable.name,
         draw: (slot: HTMLElement) => { drawOnMap(slot, collectable); },
+        open: () => { showFromMap(app, collectable.key); },
     })));
 }
 
@@ -203,7 +240,10 @@ function cardActions(app: App): CardActions {
         showTrades: ({ tradeSearch }) => {
             if (tradeSearch) { app.quickSearch.showItemTrades(tradeSearch.side, tradeSearch.name); }
         },
-        showPlaces: (places, title) => { app.shopMapDialog.openPlaces(places.map(({ x, y, z, world }) => ({ x, y, z, world, title }))); },
+        showPlaces: (collectable) => {
+            const title = collectable.name;
+            app.shopMapDialog.openPlaces(collectable.places.map(({ x, y, z, world }) => ({ x, y, z, world, title })), (slot) => { drawOnMap(slot, collectable); });
+        },
     };
 }
 
@@ -285,7 +325,11 @@ export function followSearch(app: App): void {
     void loadIndex().then((index) => {
         if (page.hidden) { return; }
         // The list is left as it is when it would show the same: no flash, the scroll stays
-        if (draw(page, app, index, true) && again) { globalThis.scrollTo(0, 0); }
+        const drawn = draw(page, app, index, true);
+        if (drawn && again) { globalThis.scrollTo(0, 0); }
+        // An item shown from the map stays in front of the player when the list is drawn again
+        if (drawn && revealing !== undefined) { reveal(page, revealing); }
+        revealing = undefined;
     });
 }
 

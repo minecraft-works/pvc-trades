@@ -653,7 +653,11 @@ on Placed its handler gives the Map view what it shows placed
 results map puts each where it is, next to the shops, as itself (an item's
 icon, a picture's thumbnail) on a small framed tile, drawn by the gallery's
 own code once the tile is in sight (`shop-map-markers.ts`,
-`map-art/map-art-placed-view.ts`; ADR-058 §2a).
+`map-art/map-art-placed-view.ts`; ADR-058 §2a). Pressing a tile shows the thing in
+its gallery (`PlacedMark.open`: a collectable scrolled into view and lit up, a
+picture large in the viewer); the maps a gallery opens from an item's pin
+draw it the same way (`openPlaces(places, draw)`), and a tile there closes the
+map, back to the item.
 
 ## Collectables and item textures
 

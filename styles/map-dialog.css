@@ -265,6 +265,14 @@
     transform: scale(1.2);
 }
 
+/* The selected thing: ringed in the pin's colour, which would cover it */
+.placed-marker--selected .placed-marker-picture {
+    border-color: var(--color-map-marker);
+    box-shadow:
+        0 0 0 3px color-mix(in srgb, var(--color-map-marker) 45%, transparent),
+        0 2px 6px rgb(0 0 0 / 70%);
+}
+
 /* A picture fills its tile, its shape kept (a wall of maps is wider) */
 .placed-marker-picture > canvas {
     width: 100%;
