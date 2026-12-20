@@ -180,8 +180,8 @@ Then('the item chips wrap rather than scroll', async ({ page }) => {
     await expect.poll(async () => group.evaluate(describeChipsLayout)).toBe('wraps');
 });
 
-Then('the bulk dialog takes the full height, like Flips', async ({ page }) => {
-    // Flips and the other list dialogs take min(84dvh, 760px): .app-dialog--tall
+Then('the bulk dialog takes the full height, like Opportunities', async ({ page }) => {
+    // Opportunities and the other list dialogs take min(84dvh, 760px): .app-dialog--tall
     await expect.poll(async () => dialog(page).evaluate(element => element.getBoundingClientRect().height / Math.min(innerHeight * 0.84, 760))).toBeCloseTo(1, 2);
 });
 

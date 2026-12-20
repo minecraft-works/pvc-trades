@@ -1,7 +1,7 @@
 # ADR-047: Trade Chains
 
 ## Status
-**Implemented** - 2026-12. A second tab of the Flips dialog (ADR-044).
+**Implemented** - 2026-12. A second tab of the Flips dialog (ADR-044). Amended by [ADR-059](059-bargains-and-opportunities.md): the dialog is now **Opportunities**, and Chains its third tab, after Bargains and Round trips.
 
 ## Context
 

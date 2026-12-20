@@ -224,8 +224,8 @@ const BUTTONS: HelpGroup = {
             more: 'Exchange rates: type an amount of a currency and see what it is worth in every other, buying or selling. Tap a currency to start from it.',
         },
         {
-            sample: muted(icon('trend')), name: 'Rising arrow button', caption: 'Flips',
-            more: 'Buy low at one shop, sell high to another: the profit per trip, and + Cart plans the route. The bell in its header alerts you when the top 3 change.',
+            sample: muted(icon('trend')), name: 'Rising arrow button', caption: 'Opportunities',
+            more: 'Bargains: expensive items and currencies far below what the other owners ask, the most saved first. Round trips: buy low at one shop, sell high to another. Chains: trade step by step to more. + Cart plans the route; the bell alerts you when the top 3 round trips change.',
         },
         {
             sample: muted(extraIcon('sync')), name: 'Cloud button', caption: 'Sync devices',

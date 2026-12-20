@@ -11,7 +11,7 @@ again 2026-12: the same deal at several pairs of places is one card, and one
 flip of the top 3 (decision 8; decision 3 now names shops by name and owner).
 Amended 2026-12 (compact cards): the option is a bell in the dialog's header,
 the card has no item title row (step 1 names the item), and no explanatory
-lines (decisions 1 and 7).
+lines (decisions 1 and 7). Amended by [ADR-059](059-bargains-and-opportunities.md): the Flips dialog is now **Opportunities**; the flips are its Round trips tab, which a flip notification opens.
 
 ## Context
 

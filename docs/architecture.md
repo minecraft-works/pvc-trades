@@ -442,9 +442,23 @@ notification, in front or hidden (through the
 service worker when there is one). A notification click makes the service
 worker post `open-search` to the page (ADR-030, ADR-035).
 
+## Bargains
+
+The Opportunities dialog (header button with a rising arrow; until 2026-12 the
+Flips dialog) opens on its Bargains tab (ADR-059): `getBargains()`
+(`app/bargains-data.ts`) runs `findBargains()` (`valuation/bargains.ts`,
+pure) on the page over all trades, without hidden shops: per item and
+currency the cheapest offer, compared with the median of the other owners'
+cheapest prices, kept when it is 15 % below, sells a currency or an item worth
+2 diamonds, and saves 5 diamonds a use at market value (at most what it gives
+is worth); the most saved first. `dialogs/bargains-panel.ts` draws a card per
+bargain (saving, trade at its shop, usual price); "+ Cart" adds the trade.
+Each of the dialog's three tabs (Bargains, Round trips, Chains) is drawn the
+first time it shows.
+
 ## Trade chains
 
-The Flips dialog's Chains tab (ADR-047) finds sequences of up to 20 trades
+The Opportunities dialog's Chains tab (ADR-047) finds sequences of up to 20 trades
 that turn a currency into more value, without asking where to start:
 `scanChains()` (`valuation/chain-scan.ts`, pure) runs `searchChains()`
 (`valuation/chains.ts`, a beam search that yields after each trade; the
@@ -467,7 +481,7 @@ adds every trade with its uses.
 
 ## Flip alert
 
-The Flips dialog has a bell in its header (`dialogs/flip-alert-toggle.ts`), off by default,
+The Opportunities dialog has a bell in its header (`dialogs/flip-alert-toggle.ts`), off by default,
 "Alert me when the top 3 flips change"
 (`stores/flip-alert-store.ts`, ADR-044). While it is on, every changed refresh
 (after the fresh data and the hidden shops are known) groups the flips of
@@ -478,7 +492,7 @@ shops is one card), takes the first three, compares their identities
 (`favorites/flip-alerts.ts`, pure) and announces what entered or left the same way as a price drop (toast, sound, system notification). The check rides on
 the watchlist chunk's alert check (`favorites-dialog.ts`) and loads
 `app/flip-alert-notifier.ts` only while the option is on. A notification click
-posts `open-search` with a `?flips=1` URL, which opens the Flips dialog
+posts `open-search` with a `?flips=1` URL, which opens the Opportunities dialog on its Round trips tab
 (`isFlipsAlertUrl()`).
 
 ## Price history
@@ -836,11 +850,11 @@ everything else loads on demand (ADR-021):
 | `recent-menu` (recent searches, their store and rules) | First search, or a field menu |
 | `exclude-menu` (Exclude categories, hidden shops, their Undo toasts) | First Buying menu, a "not" pill or the hidden-shops hint (ADR-042) |
 | `hidden-shops-store` | At startup when something is hidden, or when a shop is first hidden (ADR-042) |
-| `exchange-rates-dialog` (the Exchange rates and Flips dialogs: rates panel, flips, trade chains on the Flips dialog's Chains tab; `app.exchangeRates.open('rates' \| 'flips')`) | Prefetched after the first load |
+| `exchange-rates-dialog` (the Exchange rates and Opportunities dialogs: rates panel, bargains, flips and trade chains on the Opportunities dialog's tabs; `app.exchangeRates.open('rates' \| 'flips', tab?)`) | Prefetched after the first load |
 | `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, the bulk dialog or the cheaper cart, or the `shop-pipeline` fallback |
 | `bulk-trade-dialog` (bulk planner, buying and selling, its wiring and the items a search names, ADR-041) | The bulk button of the Buying or Paying field |
 | `cart-lazy` (cheaper cart notice and the planner, ADR-041; the Cart/Route tabs' slide and swipe) | Opening the cart dialog |
-| `tab-swipe` (tab slide and swipe of the tabbed dialogs, ADR-036; shared by `cart-lazy`, `help-dialog` and the Flips dialog) | With any of them |
+| `tab-swipe` (tab slide and swipe of the tabbed dialogs, ADR-036; shared by `cart-lazy`, `help-dialog` and the Opportunities dialog) | With any of them |
 | `trade-details`, `favorites-dialog`, `trade-context-menu-view` | Prefetched after the first load |
 | `help-dialog` (Table, Search and Keys tabs, each a legend of short captions and their samples; content in `dialogs/help-content.ts`) | Pointer or focus on the help button, or its click |
 | `price-history-view` | With the trade details, when `historyUrl` is set |
@@ -860,7 +874,7 @@ everything else loads on demand (ADR-021):
 | `share-lazy` (codec, resolver, import dialog, share) | First share, or a cart link in the address |
 | `sync-lazy` (device sync: engine, client, socket, store adapters, dialog; ADR-045) | The Sync button, a `#pair=` link, or after the first load on a paired device |
 | `alert-notifier` | Once an item has alerts on |
-| `flip-alert-notifier` | With the Flips dialog, or after a data change while the flip alert is on (ADR-044) |
+| `flip-alert-notifier` | With the Opportunities dialog, or after a data change while the flip alert is on (ADR-044) |
 | `register` | After the first load (production builds) |
 | `session`, `rum`, `web-vitals` | Telemetry, see above |
 | `shop-data.worker` (+ `shop-pipeline` fallback) | Worker started with the data loader; fallback only without a worker |
