@@ -16,14 +16,15 @@ let shopCount = 0;
  * @param gives - Amount and item type the shop gives
  * @param takes - Amount and item type the shop takes
  * @param stock - Uses left
+ * @param takesName - The name of the item the shop takes
  * @returns Processed trade
  */
-function offer(gives: readonly [number, string], takes: readonly [number, string], stock = 5): Trade {
+function offer(gives: readonly [number, string], takes: readonly [number, string], stock = 5, takesName = ''): Trade {
     shopCount++;
     return processTrade(
         {
             resultItem: { type: gives[1], name: '', amount: gives[0] },
-            item1: { type: takes[1], name: '', amount: takes[0] },
+            item1: { type: takes[1], name: takesName, amount: takes[0] },
             stock,
         },
         { shopOwner: `Owner ${shopCount}`, location: `${shopCount * 100}.0, 64.0, 0.0`, world: 'World', recipes: [] },
@@ -32,6 +33,9 @@ function offer(gives: readonly [number, string], takes: readonly [number, string
 }
 
 const atShops = (count: number, make: () => Trade): Trade[] => Array.from({ length: count }, make);
+
+// A shop pays a diamond for one of an item
+const paysWith = (type: string, name: string): Trade => offer([1, 'DIAMOND'], [1, type], 5, name);
 
 // 3 shops sell a netherite ingot for 16 diamond blocks, 3 buy one for 72 diamonds
 const netheriteMarket = (): Trade[] => [
@@ -113,5 +117,17 @@ describe('currency graph', () => {
         expect(currencies.currencies).toContain('Sunflower');
         expect(currencies.currencies).not.toContain('Bamboo');
         expect(currencies.quote('Diamond', 'Sunflower')).toMatchObject({ buy: 8, sell: 6 });
+    });
+
+    test('the server\'s own currencies count when they pay at several shops, even for one good', () => {
+        const trades = [
+            ...atShops(3, () => paysWith('BOOK', 'Inactivity Certificate')),
+            // A dirt renamed like it, and an ordinary item, with the same single market
+            ...atShops(3, () => paysWith('DIRT', 'Inactivity Certificate')),
+            ...atShops(3, () => paysWith('SUNFLOWER', '')),
+        ];
+        const { currencies } = buildValuation(trades);
+        expect(currencies.currencies).toEqual(['Diamond', 'Inactivity certificate']);
+        expect(currencies.quote('Inactivity certificate', 'Diamond')).toMatchObject({ sell: 1 });
     });
 });
