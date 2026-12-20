@@ -1,3 +1,10 @@
+/* Where the search shows at the window's top (the body's padding), and how it, a gallery's bar and the
+   title under them slide: together */
+:root {
+    --top-bar-top: var(--spacing-lg);
+    --top-bar-slide: 0.2s ease;
+}
+
 /* Search: fields with the action buttons beside them, quick filters below.
    On small screens the actions move to the quick-filter row (see the media query). */
 .search-container {
@@ -11,9 +18,18 @@
     margin: 0 auto var(--spacing-lg);
     border-radius: var(--border-radius-lg);
     padding: var(--spacing-sm);
+
+    /* It scrolls away with the page, sticking just above the window (its shadow too), and a few
+       pixels up bring it back at the window's top (rendering/top-bar-view.ts sets data-top-bar
+       and the heights). Sliding by `top`, it leaves its own place and comes back to it without a jump */
     position: sticky;
-    top: var(--spacing-lg); /* the body padding: the bar sticks where it starts, so it doesn't shift on scroll */
+    top: calc(-1 * var(--top-bar-height, 100vh) - 24px);
     z-index: 100;
+    transition: top var(--top-bar-slide);
+}
+
+[data-top-bar="shown"] .search-container {
+    top: var(--top-bar-top);
 }
 
 /* What scrolls under the search doesn't show above it or in its rounded corners: the page's

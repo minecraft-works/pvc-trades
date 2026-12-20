@@ -121,20 +121,6 @@ Then('the filter can\'t show unsold collectables, because {string}', async ({ pa
     await expect(page.locator(`${PAGE} .dialog-segment`, { hasText: 'In shops' })).toHaveAttribute('aria-checked', 'true');
 });
 
-Then('the category titles stay just under the search while the rows scroll', async ({ page }) => {
-    // A short list doesn't scroll in the test: the titles are set to stick at the search's foot
-    const header = await page.locator('body > header').boundingBox();
-    const sticks = await page.locator(`${PAGE} .collectables-group-title`).evaluateAll(titles => titles.map(title => {
-        const style = getComputedStyle(title);
-        return [style.position, Number.parseFloat(style.top)];
-    }));
-    expect(sticks.length).toBeGreaterThan(0);
-    for (const [position, top] of sticks) {
-        expect(position).toBe('sticky');
-        expect(Math.abs(Number(top) - ((header?.y ?? 0) + (header?.height ?? 0)))).toBeLessThanOrEqual(1);
-    }
-});
-
 Then('the category titles stick under the search and the bar while they show, at the window\'s top while they\'re away', async ({ page }) => {
     // The page is too short to scroll: a scroll event has the bar measured, then its two states are set
     // as rendering/top-bar-view.ts sets them
@@ -146,7 +132,9 @@ Then('the category titles stick under the search and the bar while they show, at
             document.documentElement.dataset['topBar'] = state;
             return [...document.querySelectorAll(selector)].map(title => `${getComputedStyle(title).position} ${getComputedStyle(title).top}`);
         };
-        const header = document.querySelector<HTMLElement>('body > header')?.offsetHeight ?? 0;
+        // Where the search shows: under the body's padding on a desktop, at the window's top on a phone
+        const shownAt = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top-bar-top')) || 0;
+        const header = shownAt + (document.querySelector<HTMLElement>('body > header')?.offsetHeight ?? 0);
         const bar = document.querySelector<HTMLElement>('#collectables-page > .gallery-bar')?.offsetHeight ?? 0;
         return { shown: read('shown'), tucked: read('tucked'), under: `sticky ${String(header + bar)}px` };
     }, `${PAGE} .collectables-group-title`);

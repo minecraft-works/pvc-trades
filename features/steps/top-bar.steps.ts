@@ -45,6 +45,18 @@ async function bottomOf(locator: Locator): Promise<number> {
 }
 
 /**
+ * Wait until the page stops scrolling: End scrolls smoothly, over several frames
+ * @param page - Page
+ */
+async function scrollSettled(page: Page): Promise<void> {
+    await expect.poll(() => page.evaluate(async () => {
+        const before = globalThis.scrollY;
+        await new Promise((resolve) => { requestAnimationFrame(() => { requestAnimationFrame(resolve); }); });
+        return globalThis.scrollY === before;
+    })).toBe(true);
+}
+
+/**
  * The bar of the gallery that shows
  * @param page - Page
  * @returns Locator
@@ -96,6 +108,8 @@ When('I scroll up a little', async ({ page }) => {
 
 Then('the search is tucked away above the window', async ({ page }) => {
     await expect.poll(() => bottomOf(page.locator(SEARCH))).toBeLessThanOrEqual(0);
+    await scrollSettled(page);
+    expect(await bottomOf(page.locator(SEARCH))).toBeLessThanOrEqual(0);
 });
 
 Then('the search and the gallery\'s bar are tucked away above the window', async ({ page }) => {
@@ -104,9 +118,9 @@ Then('the search and the gallery\'s bar are tucked away above the window', async
 });
 
 Then('the search shows at the window\'s top', async ({ page }) => {
-    // At the window's top, or at its own place under the body's padding when the page went all the way up
+    // At the window's top (under the body's padding on a desktop), or at its own place when the page went all the way up
     await expect.poll(() => topOf(page.locator(SEARCH))).toBeGreaterThanOrEqual(0);
-    expect(await topOf(page.locator(SEARCH))).toBeLessThanOrEqual(10);
+    expect(await topOf(page.locator(SEARCH))).toBeLessThanOrEqual(20);
 });
 
 Then('the search shows at the window\'s top, the gallery\'s bar and the group titles under it', async ({ page }) => {

@@ -60,7 +60,7 @@ Feature: Collectables
     And the "Collectables" tab counts 1
     When I remove the "Gear" pill
     Then the collectables are "Revenge", "Playtime Certificate", "Dragon egg" and "Nerchius Poop"
-    And the category titles stay just under the search while the rows scroll
+    And the category titles stick under the search and the bar while they show, at the window's top while they're away
 
   @collectables @error
   Scenario: A part of the search only shops can answer leaves the collectables to the shops, and says why
