@@ -2,7 +2,8 @@
  * The Map view's layers (ADR-058 §2a): players, the search's shops and, for
  * each gallery view (Collectables, Art), its items, each on or off apart.
  * A gallery's layer shows its items in the search's shops, where players
- * placed them, or both, drawn as themselves. Pure; lazy, with the maps.
+ * placed them, or both, drawn as themselves (where: layerSpots in
+ * views/gallery-filter.ts, shared with the galleries' code). Pure; lazy, with the maps.
  *
  * @module map/map-layers
  */
@@ -10,8 +11,6 @@
 import * as v from 'valibot';
 
 import type { ViewShow } from '../views/gallery-filter.js';
-import type { ShopPosition } from './result-shops.js';
-import { getWorldId } from './worlds.js';
 
 /** A gallery's layer: on or off, and which of its items it shows */
 export interface GalleryLayer {
@@ -83,40 +82,4 @@ export function galleriesOn(layers: MapLayers, ids: readonly string[]): readonly
         const layer = galleryLayer(layers, id);
         return layer.on ? [{ id, show: layer.show }] : [];
     });
-}
-
-/** An item of a gallery as its layer sees it */
-export interface LayerItem {
-    /** The item's key in its gallery */
-    readonly key: string;
-    /** The search's trades of it: where it is in the shops */
-    readonly trades: readonly ShopPosition[];
-    /** Where players saw it placed: item frames, displays, walls */
-    readonly places: readonly ShopPosition[];
-}
-
-/** A place on the map where a layer draws an item */
-export interface LayerSpot extends ShopPosition {
-    /** The same while it shows the same item at the same place */
-    readonly key: string;
-}
-
-/**
- * Where a layer draws an item: at each shop of the search that trades it
- * (once a shop), where players placed it, or both
- * @param item - The item, of those its gallery shows with this choice
- * @param show - The layer's choice
- * @returns The places, shops first
- *
- * @example
- * layerSpots({ key: 'egg', trades: [shop, shop], places: [frame] }, 'all').length // 2
- */
-export function layerSpots(item: LayerItem, show: ViewShow): readonly LayerSpot[] {
-    const spotOf = (where: string) => (position: ShopPosition): LayerSpot => {
-        const { x, y, z, world } = position;
-        return { x, y, z, world, key: `${item.key}@${where}:${String(x)},${String(y)},${String(z)},${getWorldId(world)}` };
-    };
-    const shops = show === 'placed' ? [] : item.trades.map(spotOf('shop'));
-    const placed = show === 'shops' ? [] : item.places.map(spotOf('placed'));
-    return [...new Map([...shops, ...placed].map(spot => [spot.key, spot])).values()];
 }
