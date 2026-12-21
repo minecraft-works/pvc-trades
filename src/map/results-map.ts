@@ -46,8 +46,12 @@ export interface ResultsMapView {
     readonly places?: true;
     /** No deals are judged (a shop alone, places): the dots' legend has nothing to say */
     readonly unjudged?: true;
-    /** What players placed in the world that a gallery on Placed shows (the Map view), drawn as themselves */
+    /** The gallery layers' items (the Map view): drawn as themselves, counted by their nouns */
     readonly placed?: readonly ResultShop[];
+    /** The Map view with its Shops layer off: no shop dots, none counted */
+    readonly shopsOff?: true;
+    /** The Map view with its Players layer off */
+    readonly playersOff?: true;
 }
 
 /**
@@ -246,32 +250,58 @@ export function restoreMapLook(map: L.Map, view: ResultsMapView, look: MapLook, 
 }
 
 /**
+ * How many of the gallery layers' items there are, by what they are
+ * @param marks - The items
+ * @returns E.g. ["3 collectables", "1 picture"], in the order they come
+ */
+function countMarks(marks: readonly ResultShop[]): readonly string[] {
+    const counts = new Map<string, { noun: readonly [string, string]; count: number }>();
+    for (const mark of marks) {
+        const noun = mark.noun ?? ['placed', 'placed'];
+        const entry = counts.get(noun[0]) ?? { noun, count: 0 };
+        counts.set(noun[0], { noun, count: entry.count + 1 });
+    }
+    return [...counts.values()].map(({ noun, count }) => `${String(count)} ${count === 1 ? noun[0] : noun[1]}`);
+}
+
+/**
+ * What the map shows, counted: its shops (unless the Shops layer is off), then the layers' items
+ * @param shops - How the shops are counted, or undefined with the layer off
+ * @param marks - The layers' items
+ * @returns E.g. "12 shops, 3 collectables", or "nothing" when it shows none
+ */
+function countShown(shops: string | undefined, marks: readonly ResultShop[]): string {
+    const parts = [...(shops === undefined ? [] : [shops]), ...countMarks(marks)];
+    return parts.length === 0 ? 'nothing' : parts.join(', ');
+}
+
+/**
  * The label under the results map
  * @param view - Results map view
  * @param worldId - Viewed world
- * @returns E.g. "Overworld: 12 shops", or "Overworld: 12 shops, 3 placed"
+ * @returns E.g. "Overworld: 12 shops", or "Overworld: 12 shops, 3 collectables"
  */
 export function describeResults(view: ResultsMapView, worldId: string): string {
     const count = view.shops.filter(shop => getWorldId(shop.world) === worldId).length;
     const noun = view.places === true ? 'place' : 'shop';
-    const placed = (view.placed ?? []).filter(spot => getWorldId(spot.world) === worldId).length;
-    const andPlaced = placed > 0 ? `, ${String(placed)} placed` : '';
-    return `${getWorldDisplayName(worldId)}: ${String(count)} ${noun}${count === 1 ? '' : 's'}${andPlaced}`;
+    const marks = (view.placed ?? []).filter(spot => getWorldId(spot.world) === worldId);
+    const plural = count === 1 ? '' : 's';
+    const shops = view.shopsOff === true ? undefined : `${String(count)} ${noun}${plural}`;
+    return `${getWorldDisplayName(worldId)}: ${countShown(shops, marks)}`;
 }
 
 /**
- * The results map's title: what was searched and how many shops it marks
+ * The results map's title: what was searched and what it marks
  * @param view - Results map view
- * @returns E.g. "Elytra: 15 shops", "All results: the first 300 of 812 shops", or "Dragon egg: 0 shops, 2 placed"
+ * @returns E.g. "Elytra: 15 shops", "All results: the first 300 of 812 shops", or "Dragon egg: 0 shops, 2 collectables"
  */
 export function describeResultsTitle(view: ResultsMapView): string {
     const search = view.search ? `${view.search.charAt(0).toUpperCase()}${view.search.slice(1)}` : 'All results';
     const { total } = view;
     const shown = view.shops.length;
-    const placed = view.placed?.length ?? 0;
-    const andPlaced = placed > 0 ? `, ${String(placed)} placed` : '';
-    if (total > shown) { return `${search}: the first ${String(shown)} of ${String(total)} shops${andPlaced}`; }
-    return `${search}: ${String(total)} shop${total === 1 ? '' : 's'}${andPlaced}`;
+    const all = `${String(total)} shop${total === 1 ? '' : 's'}`;
+    const counted = total > shown ? `the first ${String(shown)} of ${String(total)} shops` : all;
+    return `${search}: ${countShown(view.shopsOff === true ? undefined : counted, view.placed ?? [])}`;
 }
 
 /**

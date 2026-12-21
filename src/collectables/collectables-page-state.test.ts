@@ -4,7 +4,7 @@ import { EMPTY_SCOPE } from '../search/scope.js';
 import type { Trade } from '../types.js';
 import type { GallerySearch } from '../views/gallery-filter.js';
 import type { Collectable } from './collectable-items.js';
-import { describePlace, groupCollectables, type InShops, inShopsOf, showCollectables } from './collectables-page-state.js';
+import { describePlace, groupCollectables, type InShops, inShopsOf, layerCollectables, showCollectables } from './collectables-page-state.js';
 
 const trade = { resultItem: { name: '', type: 'PAPER', amount: 1 } } as Trade;
 
@@ -94,6 +94,20 @@ describe('showCollectables', () => {
         const found = inShopsOf(all);
         expect([...found.sold]).toEqual(['BB Coin', 'Revenge', 'Playtime Certificate', 'Nerchius Poop']);
         expect(found.wanted.has('GCU Coin')).toBe(true);
+    });
+});
+
+describe('layerCollectables', () => {
+    test('what the view shows with the same choice, with the search\'s shops that sell or take each one', () => {
+        const atShop = { ...trade, x: 1, y: 64, z: 2, world: 'overworld' } as Trade;
+        const frame = { x: 4, y: 70, z: -9, world: 'overworld' as const, at: 1 };
+        const everything = all.map(item => (item.name === 'GCU Coin' ? { ...item, places: [frame] } : item));
+        const inSearch = [{ ...collectable('BB Coin', 'community', 0, 0), sold: [atShop], wanted: [atShop] }];
+        const none: GallerySearch = { buy: '', pay: '', scope: EMPTY_SCOPE };
+        expect(layerCollectables(everything, inSearch, 'shops', none).map(({ item }) => item))
+            .toEqual([{ key: 'BB Coin', trades: [atShop, atShop], places: [] }]);
+        expect(layerCollectables(everything, inSearch, 'placed', none).map(({ item }) => item))
+            .toEqual([{ key: 'GCU Coin', trades: [], places: [frame] }]);
     });
 });
 

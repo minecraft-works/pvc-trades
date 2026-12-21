@@ -310,6 +310,17 @@
         height: 40px;
     }
 
+    /* The Map view's Layers button is its icon alone on a phone, clear of the title */
+    .map-layers-toggle {
+        width: 44px;
+        padding: 0;
+        justify-content: center;
+    }
+
+    .map-layers-label {
+        display: none;
+    }
+
     /* Label, legend and world toggle in one column at the map's foot: a label
        that wraps pushes the rest up instead of being covered */
     #map-dialog .map-footer {

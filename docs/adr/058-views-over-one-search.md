@@ -81,9 +81,9 @@ without each view knowing them.
     those they take, when the search names nothing to buy or names the item.
   - **Placed** (amended 2026-12): those of All that players' game mods saw
     placed in the world: a collectable in an item frame or display, a
-    picture in an item frame (`GalleryEntry.placed`). While a gallery is on
-    Placed, **the Map view shows them where they are, each drawn as itself**
-    (§2a below).
+    picture in an item frame (`GalleryEntry.placed`). Where they are is
+    the Map view's to show, through its layers (§2a below): the gallery's
+    filter is its own and leaves the map as it is.
   - **All** (the default; "Also unsold" until 2026-12): those, and every other item players saw
     that the search's *item* parts name: the Buying text (a picture's name; a
     collectable's name, lore and type, `-word` honoured), the Buying category
@@ -102,7 +102,7 @@ without each view knowing them.
   too, so the three overlapped like three worlds. They answer one question
   now, where to find it. "Placed", not "Seen": the mods see what shops sell
   as well. On Art every picture players sent hangs in a frame, so Placed
-  lists what All does; there it is the map's switch.
+  lists what All does.
 
   First the filter was "All seen / In shops", All seen matching only the
   Buying *text*: with "buying Claim Blocks" the Trades tab showed 18 trades
@@ -164,37 +164,64 @@ without each view knowing them.
   counted the item's own trades, out of stock too ("83 trades" for 19
   rows).
 
-### 2a. What was placed, on the Map view (amended 2026-12)
+### 2a. The Map view's layers (amended 2026-12)
 
 A player looking at what hangs in item frames asks where, and the Map tab
-is where the page answers where. So the Map view takes a layer from each
-gallery: a view's handler may give `placed()`, the marks of what it shows
-on Placed for the search now (`PlacedMark`: the place, a key, a title and
-how to draw it), and `Views.placed()` gathers them. The Map view puts them
-on the results map next to the search's shops (`ResultsMapView.placed`:
-centred and fitted with them, counted in the title and under the map,
-"Elytra: 15 shops, 3 placed"), and draws again when their keys change. A
-gallery on another filter, or not loaded yet, gives none.
+is where the page answers where. So the Map view has **layers, each on or
+off apart**, chosen in its Layers menu (a button top right, where a modal
+map has its ✕; `map/map-layers-view.ts`): **Players**, **Shops** (the
+search's shops, coloured by their best deal) and one for each gallery
+view, **Collectables** and **Art**, with the gallery's choice of where:
+**In shops** (each item at the search's shops that sell it, or take it),
+**Placed** (where players placed it) or **All** (both). Choosing where
+turns its layer on. The layers are remembered on the device
+(`stores/map-layers-store.ts`, not synced); at first Players and Shops are
+on and the galleries off, the map as it always was.
+
+A gallery layer **follows the search as its view does** (`createShownCheck`
+with the layer's choice): "buying coin" shows the coins on the map. A view
+gives the Map view its layer through its handler (`ViewHandler.mapLayer`:
+a noun for the title and `marks(show)`, which loads the view's code and
+data as needed and gives `PlacedMark`s: the place, a key, a title and how
+to draw it), so another gallery (banners) adds one the same way, and
+`Views.mapLayers()` lists those of the enabled views. Where an item goes is
+pure (`layerSpots` in `map/map-layers.ts`: once at each shop, then each
+place). The Map view loads the layers' items before it draws
+(`loadLayerItems` in `app/results-map-view.ts`; only the latest load
+draws), so the map is fitted to them too, and counts them by what they are
+in its title and under it ("Elytra: 15 shops, 3 collectables, 2 pictures";
+"nothing" with every layer off). A layer whose code or data can't be had
+is told (`toastLoadFailure`, "Couldn't load the Art layer") and shows
+nothing; the next drawing tries again. A change of the layers draws the
+map again, fitted to what it shows now (on the shop selected, if any);
+turning the players on or off keeps where it looks.
+
+At first (2026-12) a gallery on Placed put its items on the map, and only
+then: the map's content hung on another view's filter, the player couldn't
+see the art and the collectables together, nor the shops that sell them,
+and "Placed" had to be chosen in a view that wasn't showing.
 
 Each is drawn **as itself**, not as a dot: a collectable as the game draws
 it (its textures from the jar, a letter without them), a picture as its
 thumbnail (a wall of maps at its shape), on a small framed tile over the
 shop dots (`shop-map-markers.ts`). Tiles that would overlap group like the
 dots, the first showing with a "+N" (`createShopDotGroups` with a larger
-collision distance). **A tile is drawn only once it shows near the view**:
-Art places some 2,000 pictures, and each picture is a request to the
-history Worker, so only the tens in sight are fetched (the gallery paints
-its photos the same way). The drawing stays in the galleries' lazy chunks:
-the map positions what it is given and calls `draw(slot)`.
+collision distance): Art on All with no search puts some 2,500 pictures on
+the map, grouped to a few tens of tiles. **A tile is drawn only once it
+shows near the view**: each picture is a request to the history Worker, so
+only the tens in sight are fetched (the gallery paints its photos the same
+way). The drawing stays in the galleries' lazy chunks: the map positions
+what it is given and calls `draw(slot)`.
 
 **Pressing a tile shows the thing where it belongs** (`PlacedMark.open`):
 on the Map view a collectable's tile goes to the Collectables view with its
-item scrolled to the middle, lit up a moment and its pin focused; a
-picture's goes to the Art view with the picture open large in the viewer.
-Both are a view change, so Back returns to the map as it was left; the
-Art view closes its viewer when it hides, so one Back from a picture opened
-this way is enough. A tile is not selected like a shop: the player asked
-what it is, and the gallery says that better than a pin and coordinates.
+filter on the layer's choice (which shows it) and its item scrolled to the
+middle, lit up a moment and its pin focused; a picture's goes to the Art
+view, the same filter, with the picture open large in the viewer. Both are
+a view change, so Back returns to the map as it was left; the Art view
+closes its viewer when it hides, so one Back from a picture opened this way
+is enough. A tile is not selected like a shop: the player asked what it is,
+and the gallery says that better than a pin and coordinates.
 
 The maps a gallery opens itself (a collectable's or photo's pin, the
 viewer's places) draw the item the same way, not as a dot
@@ -202,11 +229,7 @@ viewer's places) draw the item the same way, not as a dot
 places, the draw function is kept beside it for Forward). Their single
 place is ringed in the pin's colour instead of carrying the pin, which
 would cover it, and pressing a tile there closes the map: back to the item
-it came from.
-
-The galleries' filter isn't remembered across visits, so the layer goes
-with the gallery's choice: leaving Art on Placed keeps its pictures on the
-map until another filter is chosen there.
+it came from. They have no Layers menu: they show what they were opened for.
 
 ### 3. Tab counts
 

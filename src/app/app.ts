@@ -18,6 +18,7 @@ import type { SearchSortHandler } from '../search/index.js';
 import type { PictureFilter, SearchSide } from '../search/scope.js';
 import type { ShopFilter } from '../search/shop-filter.js';
 import type { Trade } from '../types.js';
+import type { ViewShow } from '../views/gallery-filter.js';
 import type { MapPlace } from '../views/map-entry.js';
 import type { ViewId } from '../views/views.js';
 
@@ -102,8 +103,16 @@ export interface ViewHandler {
     readonly leavesOnEscape?: boolean;
     /** Back or Forward within the view: show what the entry (`history.state`) says (the Map view's look and shop) */
     readonly restore?: (entry: unknown) => void;
-    /** A gallery on Placed: what it shows that players placed in the world, for the Map view; nothing otherwise */
-    readonly placed?: () => readonly PlacedMark[];
+    /** A gallery's layer on the Map view (Collectables, Art), if it has one */
+    readonly mapLayer?: MapLayerSource;
+}
+
+/** A gallery view's layer on the Map view (ADR-058 §2a): its items for the search, drawn as themselves */
+export interface MapLayerSource {
+    /** What one item is, and more than one, for the map's title: ["picture", "pictures"] */
+    readonly noun: readonly [string, string];
+    /** Its items in the search's shops, where players placed them, or both, loading what it needs first; rejects when that can't be had */
+    readonly marks: (show: ViewShow) => Promise<readonly PlacedMark[]>;
 }
 
 /** The view tabs, see `createViews` (app/views-setup.ts) */
@@ -128,8 +137,8 @@ export interface Views {
     readonly current: () => ViewId;
     /** A search ran: count again, and tell the view shown */
     readonly searched: () => void;
-    /** What the galleries on Placed show that players placed in the world: the Map view draws it */
-    readonly placed: () => readonly PlacedMark[];
+    /** A view's layer on the Map view (a gallery's), while the view is enabled */
+    readonly layer: (view: ViewId) => MapLayerSource | undefined;
 }
 
 /** Live navigation, see `createNavigation` (app/navigation-setup.ts); its code loads on demand */

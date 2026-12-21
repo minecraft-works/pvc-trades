@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { EMPTY_SCOPE, type SearchScope } from '../search/scope.js';
 import type { Item } from '../types.js';
-import { createShownCheck, type GalleryEntry, type GallerySearch, matchesBuyingText, stepOption, unsoldBlocker } from './gallery-filter.js';
+import { createShownCheck, type GalleryEntry, type GallerySearch, layerSpots, matchesBuyingText, stepOption, unsoldBlocker } from './gallery-filter.js';
 import type { KeyPress } from './views.js';
 
 /**
@@ -125,5 +125,22 @@ describe('stepOption', () => {
     it('leaves a key with a modifier to the browser: Alt+← is Back, not the next option', () => {
         expect(stepOption(sizes, 1, press('ArrowLeft', { altKey: true }))).toBeUndefined();
         expect(stepOption(sizes, 1, press('ArrowRight', { ctrlKey: true }))).toBeUndefined();
+    });
+});
+
+const shop = { x: 10, y: 64, z: 20, world: 'world' };
+const otherShop = { x: -5, y: 70, z: 8, world: 'world_nether' };
+const frame = { x: 300, y: 80, z: -40, world: 'overworld' };
+
+describe('layerSpots', () => {
+    const item = { key: 'egg', trades: [shop, otherShop, shop], places: [frame] };
+
+    it('In shops draws an item once at each shop of the search that trades it', () => {
+        expect(layerSpots(item, 'shops').map(spot => spot.key)).toEqual(['egg@shop:10,64,20,overworld', 'egg@shop:-5,70,8,the_nether']);
+    });
+
+    it('Placed draws it where it was placed, All at both', () => {
+        expect(layerSpots(item, 'placed')).toEqual([{ ...frame, key: 'egg@placed:300,80,-40,overworld' }]);
+        expect(layerSpots(item, 'all')).toHaveLength(3);
     });
 });

@@ -501,3 +501,101 @@
 #map-dialog:not(:modal) #close-map {
     display: none;
 }
+
+/* The Map view's Layers menu (map/map-layers-view.ts, ADR-058 §2a): top right, where a modal map has
+   its ✕; the panel opens under its button, over the map */
+.map-layers {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 1003;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    max-height: calc(100% - 16px);
+}
+
+.map-layers[hidden],
+.map-layers-panel[hidden] {
+    display: none;
+}
+
+.map-layers-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    color: var(--color-text);
+    font-size: 0.8rem;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
+}
+
+.map-layers-toggle:hover,
+.map-layers-toggle:focus-visible,
+.map-layers-toggle[aria-expanded="true"] {
+    background: var(--color-bg-tertiary);
+}
+
+.map-layers-panel {
+    --dialog-control: 32px;
+
+    display: grid;
+    gap: 4px;
+    min-width: 220px;
+    padding: 8px 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    color: var(--color-text);
+    font-size: 0.85rem;
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
+}
+
+.map-layer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    cursor: pointer;
+}
+
+.map-layer input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--color-map-marker);
+}
+
+/* A gallery's layer: its switch, then which of its items it shows */
+.map-layer-gallery {
+    display: grid;
+    gap: 4px;
+    padding-top: 6px;
+    border-top: 1px solid var(--color-border);
+}
+
+.map-layer-gallery .dialog-segmented {
+    margin-left: 24px;
+}
+
+@media (pointer: coarse) {
+    .map-layers-toggle {
+        height: 44px;
+    }
+
+    .map-layers-panel {
+        --dialog-control: 44px;
+    }
+
+    .map-layer {
+        min-height: 44px;
+    }
+}

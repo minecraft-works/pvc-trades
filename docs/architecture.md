@@ -652,17 +652,20 @@ what its trades have, **All** also every unsold item its Buying text,
 category and biome name (`app/gallery-search.ts` reads the fields and the
 scope), **Placed** those of them players saw placed in the world. A part of
 the search only shops can answer (Paying, a shop, Nearby, a price change, a
-trade filter) keeps them on In shops (`unsoldBlocker`). While a gallery is
-on Placed its handler gives the Map view what it shows placed
-(`ViewHandler.placed`, `PlacedMark`; `Views.placed()` gathers them): the
-results map puts each where it is, next to the shops, as itself (an item's
-icon, a picture's thumbnail) on a small framed tile, drawn by the gallery's
-own code once the tile is in sight (`shop-map-markers.ts`,
+trade filter) keeps them on In shops (`unsoldBlocker`). The Map view has
+layers, each on or off in its Layers menu (`map/map-layers-view.ts`, kept on
+the device by `stores/map-layers-store.ts`): Players, Shops, and each gallery
+view's items (`ViewHandler.mapLayer`, `PlacedMark`; `Views.mapLayers()` lists
+them) in the search's shops, placed, or both (`layerSpots`,
+`map/map-layers.ts`). The map loads the layers' items before it draws
+(`loadLayerItems`, `app/results-map-view.ts`) and puts each where it is, as
+itself (an item's icon, a picture's thumbnail) on a small framed tile, drawn
+by the gallery's own code once the tile is in sight (`shop-map-markers.ts`,
 `map-art/map-art-placed-view.ts`; ADR-058 §2a). Pressing a tile shows the thing in
-its gallery (`PlacedMark.open`: a collectable scrolled into view and lit up, a
-picture large in the viewer); the maps a gallery opens from an item's pin
-draw it the same way (`openPlaces(places, draw)`), and a tile there closes the
-map, back to the item.
+its gallery, its filter on the layer's choice (`PlacedMark.open`: a collectable
+scrolled into view and lit up, a picture large in the viewer); the maps a
+gallery opens from an item's pin draw it the same way (`openPlaces(places,
+draw)`), and a tile there closes the map, back to the item.
 
 ## Collectables and item textures
 
@@ -826,6 +829,7 @@ empty state):
 | `shop-trades-favorites` | Watchlist: per item its alert flag (loaded entry by entry; unknown keys kept, such as the thresholds and target prices of ADR-030) |
 | `shop-trades-nav-progress` | Completed route stops (`routeProgressStore`, synced) |
 | `shop-trades-route-plan` | The route's mode (dynamic or static) and a static route's order (ADR-050, synced) |
+| `shop-trades-map-layers` | The Map view's layers: players, shops, and each gallery's on or off with In shops / Placed / All (`stores/map-layers-store.ts`, lazy, ADR-058 §2a) |
 | `shop-trades-nav-player`, `-nav-tab`, `-nav-mode` | Player name (also "me" of Nearby), cart dialog tab, follow/manual mode |
 | `shop-trades-my-last-position` | Where that player was last seen, for Nearby while they are offline |
 | `shop-trades-nav-view-world`, `-nav-view-world-mode` | World the nav map shows, and whether it was chosen manually |
