@@ -127,9 +127,9 @@ Feature: Navigating with the position my game reports
     And the next shop is at (100, 200)
     When the map server shows me in the overworld at (100, 197)
     And 6 seconds pass
-    Then the first shop should not be marked as completed
+    Then the shop at (100, 200) is still in my cart
     When the game mod marks the first stop collected
-    Then the first shop should be marked as completed
+    Then the shop at (100, 200) is bought: off my cart
     And the next shop should become the current target
 
   # ADR-050: while the mod reports the player's position, only the mod ticks
@@ -139,21 +139,18 @@ Feature: Navigating with the position my game reports
     Given I am navigating as "TestPlayer" with the game reporting me at (100, 197)
     And the next shop is at (100, 200)
     When 6 seconds pass
-    Then the first shop should not be marked as completed
+    Then the shop at (100, 200) is still in my cart
     When the game mod marks the first stop collected
-    Then the first shop should be marked as completed
+    Then the shop at (100, 200) is bought: off my cart
 
-  # ADR-050: a stop unticked (on any device) while the player stands at it is
-  # not ticked off again by standing there until they have left it once; the
-  # mod keeps the same rule
+  # The web ticks a stop off by hand while the game reports: it is bought,
+  # for the game too
   @game-position @arrival @keyboard
-  Scenario: A shop I unticked stays open while I stand at it
-    Given I am navigating as "TestPlayer" with the game reporting me at (100, 197)
-    And the first shop is marked as completed
-    When I untick the first shop on the navigation map with the keyboard
-    And the game reports me in the overworld at (100, 198)
-    And 6 seconds pass
-    Then the first shop should not be marked as completed
+  Scenario: Enter on a stop's marker buys it while the game reports where I am
+    Given I am navigating as "TestPlayer" with the game reporting me at (0, 0)
+    And the next shop is at (100, 200)
+    When I buy the first stop on the navigation map with the keyboard
+    Then the shop at (100, 200) is bought: off my cart
 
   @game-position @arrival @height
   Scenario: The next stop says how far up or down it is

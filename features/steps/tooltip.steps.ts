@@ -38,13 +38,14 @@ Given(String.raw`I have both trades of the shop at \({int}, {int}) in my cart`, 
     await expect(page.locator('#cart-badge')).toHaveText('2');
 });
 
-Given('{int} trade of the shop is marked complete', async ({ page }, count: number) => {
+Given('{int} trade of the shop is bought', async ({ page }, count: number) => {
     await openNavigateTab(page);
-    const dots = page.locator('.timeline-dot');
+    const stops = page.locator('.timeline-stop');
+    const before = await stops.count();
     for (let index = 0; index < count; index++) {
-        await dots.nth(index).click();
+        await page.locator('.timeline-dot').first().click();
     }
-    await expect(page.locator('.timeline-stop.timeline-status-completed')).toHaveCount(count);
+    await expect(stops).toHaveCount(before - count);
     await page.locator('#close-cart').click();
     await expect(page.locator('#cart-dialog')).toBeHidden();
 });

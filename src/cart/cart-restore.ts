@@ -82,6 +82,17 @@ export function restoreProgress(current: Omit<CartSnapshot, 'items'>, before: Ca
 }
 
 /**
+ * Toast text for lines that left the cart because they were bought (ticked off in the game or on the route)
+ * @param removed - The lines
+ * @returns e.g. "Bought 1× Elytra: off your cart", or "Bought 3 trades: off your cart"
+ */
+export function describeBought(removed: readonly CartItem[]): string {
+    const [only] = removed;
+    const what = removed.length === 1 && only ? formatQuantity(only.trade.resultAmount * only.quantity, getResultTitle(only.trade)) : `${String(removed.length)} trades`;
+    return `Bought ${what}: off your cart`;
+}
+
+/**
  * Toast text for a removal
  * @param removed - The lines it took
  * @returns e.g. "Removed 1× Elytra", "Removed 1× Elytra (quantity 3)" or "Cleared the cart (3 trades)"

@@ -155,7 +155,7 @@ would put too many entries in a collection, is refused whole.
 |------------|-----|-------|------|
 | [`cart`](sync-protocol/examples/value-cart.json) | trade key | `{ q, t }`: quantity (0–9999) and the trade: `x`, `y`, `z`, `world`, `result`, `resultAmount`, `costs` (1–2 of `{ name, amount }`), `shop`?, `owner`? | 60 |
 | [`route`](sync-protocol/examples/value-route.json) | `plan` | `{ order, at, mode, fixed }`: cart trade keys in visiting order, when it was planned (ms), the route's mode (`dynamic` or `static`; missing: `dynamic`) and how many keys at the start of `order` are a flip's or chain's steps (missing: 0) | 1 |
-| [`progress`](sync-protocol/examples/value-progress.json) | trade key | `true`: collected. Not collected: no entry | 60 |
+| [`progress`](sync-protocol/examples/value-progress.json) | trade key | `true`: ticked off, so bought: the server deletes it with the cart entry (see "Tick off stops"). Not ticked off: no entry | 60 |
 | [`watchlist`](sync-protocol/examples/value-watchlist.json) | lowercase item name | `{ addedAt, alert? }` | 500 |
 | `hidden` | [`owner:<lowercase name>`](sync-protocol/examples/value-hidden-owner.json) or [`shop:<x,y,z,world>`](sync-protocol/examples/value-hidden-shop.json) | `{ owner, name?, place? }` | 500 |
 | `prefs` | [`player`](sync-protocol/examples/value-prefs-player.json), [`flipAlerts`](sync-protocol/examples/value-prefs-flip-alerts.json) | player name (≤ 32); `true` (off: no entry) | 2 |
@@ -171,8 +171,8 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
 - **Show the route** ([ADR-050](adr/050-route-modes.md)): the open stops are
   the cart keys with `q > 0` and no `progress` entry, ordered by the route's
   `mode`, exactly as the web does, so both name the same next stop:
-  - `static`: in `route.plan.order` (every cart key, collected ones too, so
-    unticking keeps a stop's place); open keys missing from it are put in:
+  - `static`: in `route.plan.order` (every cart key, collected ones too);
+    open keys missing from it are put in:
     those with a `step` (a flip's or chain's) after the plan's last stop with
     a step, in step order, then each other one, in cart order, where it adds
     the least walking (from spawn before the first stop) after those
@@ -208,11 +208,18 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   [`constants.json`](contracts/constants.json)),
   send `ops` with `{ "c": "progress", "k": <trade key>, "v": true }`
   ([ADR-050](adr/050-route-modes.md): walking past a shop doesn't tick it off).
-  Unticking deletes the entry. A stop whose entry is deleted (on any device)
-  while the player is within its 4 blocks stays open while they stand there:
-  it is ticked off by standing only after the player has been outside those
-  4 blocks (or in another world) at least once since; then the 5 seconds
-  count again.
+  **A stop ticked off is bought:** the server stores no `progress` entry but
+  deletes the cart entry and any `progress` entry of that key instead
+  (2026-12-21). Every other device gets those deletions as `changes`; the
+  sender gets its `ack` and then a `changes` with the same deletions (`by`
+  its own id). So the stop leaves the cart and the route on every device,
+  the web's Cart tab included. A web page that ticks a stop off (on arrival,
+  or its dot or marker) takes it out of its cart itself, with an Undo that
+  puts the line back. A stop whose `progress` entry is deleted (as one just
+  bought) while the player is within its 4 blocks stays open while they
+  stand there, should its cart entry come back (that Undo, or added again): it is ticked off by standing only after the player has been
+  outside those 4 blocks (or in another world) at least once since; then
+  the 5 seconds count again.
 - **Cart changes** are allowed (`q` changes, deletions); send the whole value.
 - **The player name:** set `prefs.player` to the player's name after pairing
   (when it differs), so the web knows who "me" is.

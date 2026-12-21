@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { createTrade } from '../test-fixtures.js';
 import { getTradeKey } from '../trade-key.js';
 import type { CartItem } from './cart-item.js';
-import { type CartSnapshot, describeRemoval, getRemovedLines, restoreLines, restoreProgress } from './cart-restore.js';
+import { type CartSnapshot, describeBought, describeRemoval, getRemovedLines, restoreLines, restoreProgress } from './cart-restore.js';
 
 const elytra = createTrade(1, 32, 'Elytra', 5);
 const sword = createTrade(1, 20, 'Diamond Sword', 5);
@@ -63,5 +63,12 @@ describe('describeRemoval', () => {
         expect(describeRemoval([line(elytra, 1)])).toBe('Removed 1× Elytra');
         expect(describeRemoval([line(pearls, 3)])).toBe('Removed 16× Ender Pearl (quantity 3)');
         expect(describeRemoval([line(elytra, 1), line(sword, 2)])).toBe('Cleared the cart (2 trades)');
+    });
+});
+
+describe('describeBought', () => {
+    test('names a bought line with all it brought, and counts several', () => {
+        expect(describeBought([line(pearls, 3)])).toBe('Bought 48× Ender Pearl: off your cart');
+        expect(describeBought([line(elytra, 1), line(sword, 2)])).toBe('Bought 2 trades: off your cart');
     });
 });

@@ -19,8 +19,8 @@ Feature: Shop Tooltip
     And the shop tooltip should list "Diamond Sword"
 
   @tooltip @arrival
-  Scenario: Tooltip shows only uncompleted items
-    Given 1 trade of the shop is marked complete
+  Scenario: Tooltip lists only what is still to buy
+    Given 1 trade of the shop is bought
     And I am navigating as "TestPlayer" far from the shop
     When the player enters the area of the shop at (50, 50)
     Then the shop tooltip should list 1 item
