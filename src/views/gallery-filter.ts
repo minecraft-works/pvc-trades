@@ -5,7 +5,7 @@
  * "All" adds every other item players saw that the search's item parts name
  * (the Buying text, its category and biome, the categories left out), and
  * "Placed" shows those of them players saw placed in the world (an item in
- * a frame, a picture on a wall; the Map tab shows where). The search's shop
+ * a frame, a picture on a wall; the Map tab's layers show where). The search's shop
  * parts (Paying, a shop, Nearby, a price change, a filter on the trades)
  * only a shop can answer, so with one of them only the shops' items show.
  * Also the segmented control's options and keys, shared
@@ -40,7 +40,7 @@ export interface SegmentOption<T extends string> {
 /** The gallery views' filter: the same words in each */
 export const SHOW_OPTIONS: readonly SegmentOption<ViewShow>[] = [
     { value: 'shops', label: 'In shops', short: 'Shops', name: 'Those the shops of your search trade' },
-    { value: 'placed', label: 'Placed', name: 'Those players saw placed in the world, in item frames and on walls: the Map tab shows where' },
+    { value: 'placed', label: 'Placed', name: 'Those players saw placed in the world, in item frames and on walls' },
     { value: 'all', label: 'All', name: 'Also those no shop sells right now that your search names' },
 ];
 

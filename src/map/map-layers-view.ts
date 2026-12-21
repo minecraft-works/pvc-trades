@@ -1,0 +1,134 @@
+/**
+ * The Map view's Layers menu (ADR-058 §2a): a button on the map that opens a
+ * panel of what the map shows, each on or off apart: Players, Shops, and a
+ * layer for each gallery view (Collectables, Art) with its choice: In shops,
+ * Placed or All (a choice turns its layer on). Only on the Map view: a map
+ * opened as a modal shows what it was opened for. Escape, the button again
+ * or a press outside close it. Lazy, with the maps.
+ *
+ * @module map/map-layers-view
+ */
+
+import { html, render, type TemplateResult } from 'lit-html';
+
+import { extraIcon } from '../rendering/icons-extra.js';
+import { segmentedTemplate } from '../rendering/segmented-view.js';
+import { mapLayersStore } from '../stores/map-layers-store.js';
+import { SHOW_OPTIONS } from '../views/gallery-filter.js';
+import { galleryLayer, type MapLayers, withGalleryLayer } from './map-layers.js';
+
+/** What the Layers menu needs from the app */
+export interface LayersMenuDependencies {
+    /** The gallery views with a layer, in the tabs' order, by their tab's name */
+    readonly galleries: () => readonly { readonly id: string; readonly label: string }[];
+    /** Draw the map again with the layers as they are now; it keeps its look when only the players changed */
+    readonly redraw: (keepLook: boolean) => void;
+}
+
+/** Whether the panel is open; it stays so while the map draws again */
+let open = false;
+
+/** Ends the listener that closes the panel on a press outside it */
+let outside: AbortController | undefined;
+
+/**
+ * A layer's switch
+ * @param label - Its name
+ * @param on - Whether it shows
+ * @param turn - Turn it on or off
+ * @returns Template
+ */
+function switchTemplate(label: string, on: boolean, turn: (on: boolean) => void): TemplateResult {
+    const change = (event: Event): void => {
+        if (event.currentTarget instanceof HTMLInputElement) { turn(event.currentTarget.checked); }
+    };
+    return html`<label class="map-layer"><input type="checkbox" .checked=${on} @change=${change}><span>${label}</span></label>`;
+}
+
+/**
+ * The panel's layers
+ * @param layers - The layers chosen
+ * @param deps - The galleries
+ * @param set - Choose other layers
+ * @returns Template
+ */
+function panelTemplate(layers: MapLayers, deps: LayersMenuDependencies, set: (layers: MapLayers) => void): TemplateResult {
+    return html`
+        ${switchTemplate('Players', layers.players, (on) => { set({ ...layers, players: on }); })}
+        ${switchTemplate('Shops', layers.shops, (on) => { set({ ...layers, shops: on }); })}
+        ${deps.galleries().map(({ id, label }) => {
+            const layer = galleryLayer(layers, id);
+            return html`<div class="map-layer-gallery">
+                ${switchTemplate(label, layer.on, (on) => { set(withGalleryLayer(layers, id, { on })); })}
+                ${segmentedTemplate({ label: `Which ${label.toLowerCase()} the map shows`, options: SHOW_OPTIONS, current: layer.show, choose: (show) => { set(withGalleryLayer(layers, id, { show, on: true })); } })}
+            </div>`;
+        })}
+    `;
+}
+
+/**
+ * Draw the menu: its button, and its panel when open
+ * @param host - The menu's element on the map
+ * @param deps - The galleries and the map's redraw
+ */
+function draw(host: HTMLElement, deps: LayersMenuDependencies): void {
+    const set = (layers: MapLayers): void => {
+        // Players take no part in where the map looks: it stays put for them
+        const before = mapLayersStore.get();
+        const keepLook = layers.shops === before.shops && layers.galleries === before.galleries;
+        mapLayersStore.set(layers);
+        draw(host, deps);
+        deps.redraw(keepLook);
+    };
+    const toggle = (): void => { setOpen(host, deps, !open); };
+    const onKey = (event: KeyboardEvent): void => {
+        if (event.key !== 'Escape' || !open) { return; }
+        // The panel's, not the view's: Escape on the map otherwise leaves the Map view
+        event.preventDefault();
+        setOpen(host, deps, false);
+        host.querySelector<HTMLElement>('.map-layers-toggle')?.focus();
+    };
+    render(html`<button type="button" class="map-layers-toggle" aria-expanded=${open ? 'true' : 'false'} aria-controls="map-layers-panel"
+            aria-label="Layers" title="Choose what the map shows" @click=${toggle} @keydown=${onKey}>${extraIcon('layers')}<span class="map-layers-label">Layers</span></button>
+        <div id="map-layers-panel" class="map-layers-panel" role="group" aria-label="What the map shows" ?hidden=${!open} @keydown=${onKey}>
+            ${open ? panelTemplate(mapLayersStore.get(), deps, set) : ''}
+        </div>`, host);
+}
+
+/**
+ * Open or close the panel
+ * @param host - The menu's element
+ * @param deps - The galleries and the map's redraw
+ * @param opened - Open it
+ */
+function setOpen(host: HTMLElement, deps: LayersMenuDependencies, opened: boolean): void {
+    open = opened;
+    outside?.abort();
+    if (opened) {
+        outside = new AbortController();
+        document.addEventListener('pointerdown', (event) => {
+            if (event.target instanceof Node && !host.contains(event.target)) { setOpen(host, deps, false); }
+        }, { signal: outside.signal });
+    }
+    draw(host, deps);
+}
+
+/**
+ * Show the Layers menu on the Map view's map, as the layers are now
+ * @param host - The menu's element on the map
+ * @param deps - The galleries and the map's redraw
+ */
+export function showLayersMenu(host: HTMLElement, deps: LayersMenuDependencies): void {
+    host.hidden = false;
+    draw(host, deps);
+}
+
+/**
+ * Hide the Layers menu: a map opened as a modal shows what it was opened for
+ * @param host - The menu's element
+ */
+export function hideLayersMenu(host: HTMLElement): void {
+    host.hidden = true;
+    open = false;
+    outside?.abort();
+}

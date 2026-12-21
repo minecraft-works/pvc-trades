@@ -1,0 +1,128 @@
+/**
+ * Step definitions for the Map view's layers (ADR-058 §2a): its Layers menu
+ * turns players, shops and the galleries' items on and off, and chooses which
+ * of a gallery's items show (In shops, Placed, All)
+ */
+import { expect, type Locator, type Page } from '@playwright/test';
+
+import { Then, When } from './fixtures';
+
+const TOGGLE = '#map-layers .map-layers-toggle';
+const PANEL = '#map-layers-panel';
+
+/**
+ * A layer's switch in the open menu
+ * @param page - Page
+ * @param label - The layer's name
+ * @returns Its checkbox
+ */
+function layerSwitch(page: Page, label: string): Locator {
+    return page.locator(`${PANEL} .map-layer`, { hasText: new RegExp(`^${label}$`, 'u') }).locator('input');
+}
+
+/**
+ * A gallery layer's choice in the open menu
+ * @param page - Page
+ * @param label - The layer's name
+ * @param choice - In shops, Placed or All
+ * @returns Its option
+ */
+function layerChoice(page: Page, label: string, choice: string): Locator {
+    return page.locator(`${PANEL} [role="radiogroup"][aria-label="Which ${label.toLowerCase()} the map shows"] [role="radio"]`, { hasText: new RegExp(`^${choice}`, 'u') });
+}
+
+/**
+ * Open the Layers menu, unless it is open
+ * @param page - Page
+ * @param touch - Tap its button instead of clicking
+ */
+async function openLayers(page: Page, touch = false): Promise<void> {
+    const toggle = page.locator(TOGGLE);
+    if (await toggle.getAttribute('aria-expanded') !== 'true') { await (touch ? toggle.tap() : toggle.click()); }
+    await expect(page.locator(PANEL)).toBeVisible();
+}
+
+When('I show the {string} layer on the map as {string}', async ({ page }, label: string, choice: string) => {
+    await openLayers(page);
+    await layerChoice(page, label, choice).click();
+    await expect(layerSwitch(page, label)).toBeChecked();
+});
+
+When('I tap {string} of the {string} layer on the map', async ({ page }, choice: string, label: string) => {
+    await openLayers(page, true);
+    await layerChoice(page, label, choice).tap();
+    await expect(layerSwitch(page, label)).toBeChecked();
+});
+
+When('I tap the Layers button to close its menu', async ({ page }) => {
+    await page.locator(TOGGLE).tap();
+    await expect(page.locator(PANEL)).toBeHidden();
+});
+
+When('I turn the {string} layer off', async ({ page }, label: string) => {
+    await openLayers(page);
+    await layerSwitch(page, label).uncheck();
+});
+
+When('I open the map\'s Layers menu with the keyboard', async ({ page }) => {
+    await page.locator(TOGGLE).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator(PANEL)).toBeVisible();
+});
+
+When('I press {string} on the choice of the {string} layer', async ({ page }, key: string, label: string) => {
+    await page.locator(`${PANEL} [role="radiogroup"][aria-label="Which ${label.toLowerCase()} the map shows"] [aria-checked="true"]`).focus();
+    await page.keyboard.press(key);
+});
+
+When('I press Space on the {string} layer\'s switch', async ({ page }, label: string) => {
+    await layerSwitch(page, label).focus();
+    await page.keyboard.press('Space');
+});
+
+Then('the {string} layer shows {string} on the map', async ({ page }, label: string, choice: string) => {
+    await expect(layerSwitch(page, label)).toBeChecked();
+    await expect(layerChoice(page, label, choice)).toHaveAttribute('aria-checked', 'true');
+});
+
+Then('the map\'s title counts {string}', async ({ page }, counted: string) => {
+    await expect(page.locator('#map-title')).toHaveText(new RegExp(`(: |, )${counted}(,|$)`, 'u'));
+});
+
+Then('the map shows no collectables or pictures', async ({ page }) => {
+    await expect(page.locator('#map-title')).toBeVisible();
+    await expect(page.locator('#map-dialog .placed-marker')).toHaveCount(0);
+});
+
+Then('the player {string} is on the map', async ({ page }, name: string) => {
+    await expect(page.locator(`#map-container .leaflet-player-marker[data-player="${name}"]`)).toBeVisible();
+});
+
+Then('no player is on the map', async ({ page }) => {
+    await expect(page.locator('#map-container .leaflet-player-marker')).toHaveCount(0);
+});
+
+Then('the results map hides the dot colours', async ({ page }) => {
+    await expect(page.locator('#map-dialog .map-legend')).toBeHidden();
+});
+
+Then('the Layers menu is closed, its button focused', async ({ page }) => {
+    await expect(page.locator(PANEL)).toBeHidden();
+    await expect(page.locator(TOGGLE)).toBeFocused();
+    await expect(page.locator(TOGGLE)).toHaveAttribute('aria-expanded', 'false');
+});
+
+Then('the Map view still shows', async ({ page }) => {
+    await expect(page).toHaveURL(/#map$/u);
+    await expect(page.locator('#map-dialog')).toBeVisible();
+});
+
+Then('the Layers menu\'s button and choices are at least 44 pixels tall', async ({ page }) => {
+    const heights = await page.locator(`${TOGGLE}, ${PANEL} .map-layer, ${PANEL} [role="radio"]`).evaluateAll(elements => elements.map(element => element.getBoundingClientRect().height));
+    expect(heights.length).toBeGreaterThan(3);
+    for (const height of heights) { expect(height).toBeGreaterThanOrEqual(44); }
+});
+
+Then('the collectables\' filter is on {string}', async ({ page }, choice: string) => {
+    await expect(page.locator('#collectables-page .dialog-segment[aria-checked="true"]')).toHaveText(new RegExp(`^${choice}`, 'u'));
+});
