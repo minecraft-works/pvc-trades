@@ -8,7 +8,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { waitForTrades } from '../../tests/helpers/app';
 import { type MultiPlayerMock, setupMultiPlayerApiMock } from '../../tests/helpers/player-mocks';
-import { type GamePosition, routeOrder, type SyncServerMock } from '../../tests/helpers/sync-server-mock';
+import { type GamePosition, type SyncServerMock } from '../../tests/helpers/sync-server-mock';
 import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
 import {
@@ -21,7 +21,6 @@ import { openWithSync, pairedGame, pairGameClient, turnOnSync } from './helpers/
 const STANDING_STILL_REPORT_MS = 5000;
 
 /** A stop on the navigation map that is ticked off */
-const SELECTOR_COMPLETED_STOP_MARKER = '.nav-route-marker--completed';
 
 /** The ring on the shop the player looks at in the game */
 const SELECTOR_LOOK_MARKER = '.nav-look-marker';
@@ -234,21 +233,15 @@ When('the game reports that I look at no shop', async ({ page, syncServer }) => 
     await report(page, syncServer, rest);
 });
 
-Given('the first shop is marked as completed', async ({ page, syncServer }) => {
-    const game = pairedGame(syncServer);
-    const key = routeOrder(game)[0];
-    if (key === undefined) { throw new Error('The game mod has no route'); }
-    await game.send({ type: 'ops', id: 11, ops: [{ c: 'progress', k: key, v: true }] });
-    await expect(page.locator(SELECTOR_COMPLETED_STOP_MARKER)).toHaveCount(1);
-});
-
-When('I untick the first shop on the navigation map with the keyboard', async ({ page }) => {
-    // A stop's marker is a button: Enter toggles it, as a click does
-    await page.locator(SELECTOR_COMPLETED_STOP_MARKER).focus();
+When('I buy the first stop on the navigation map with the keyboard', async ({ page }) => {
+    // A stop's marker is a button: Enter ticks it off, as a click does
+    const markers = page.locator('.nav-route-marker');
+    await expect(markers.first()).toBeAttached();
+    const before = await markers.count();
+    await markers.first().focus();
     await page.keyboard.press('Enter');
-    await expect(page.locator(SELECTOR_COMPLETED_STOP_MARKER)).toHaveCount(0);
+    await expect(markers).toHaveCount(before - 1);
 });
-
 // ============================================================================
 // THEN Steps
 // ============================================================================

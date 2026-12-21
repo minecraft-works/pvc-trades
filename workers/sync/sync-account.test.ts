@@ -52,12 +52,26 @@ describe('WebSocket session', () => {
         phone.clear();
         game.clear();
 
-        await stub.message(accountId, phone, { type: 'ops', id: 7, ops: [{ c: 'progress', k: 'key-1', v: true }] });
+        await stub.message(accountId, phone, { type: 'ops', id: 7, ops: [{ c: 'prefs', k: 'player', v: 'Steve' }] });
         expect(phone.messages()).toEqual([{ type: 'ack', id: 7, rev: 1 }]);
-        expect(game.messages()).toMatchObject([{ type: 'changes', rev: 1, entries: [{ c: 'progress', k: 'key-1', v: true }] }]);
+        expect(game.messages()).toMatchObject([{ type: 'changes', rev: 1, entries: [{ c: 'prefs', k: 'player', v: 'Steve' }] }]);
 
-        await stub.message(accountId, game, { type: 'ops', id: 1, ops: [{ c: 'progress', k: 'key-1', v: null }] });
-        expect(phone.messages().at(-1)).toMatchObject({ type: 'changes', rev: 2, entries: [{ c: 'progress', k: 'key-1' }] });
+        await stub.message(accountId, game, { type: 'ops', id: 1, ops: [{ c: 'prefs', k: 'player', v: null }] });
+        expect(phone.messages().at(-1)).toMatchObject({ type: 'changes', rev: 2, entries: [{ c: 'prefs', k: 'player' }] });
+    });
+
+    test('a stop the game ticks off leaves every device\'s cart at once', async () => {
+        const { token, accountId } = await createAccount();
+        const phone = await connect(accountId, token);
+        const game = await connect(accountId, token);
+        const line = { q: 1, t: { x: 1, y: 64, z: 2, world: 'overworld', result: 'Diamond', resultAmount: 1, costs: [{ name: 'Emerald', amount: 3 }] } };
+        await stub.message(accountId, phone, { type: 'ops', id: 1, ops: [{ c: 'cart', k: 'key-1', v: line }] });
+        phone.clear();
+        game.clear();
+
+        await stub.message(accountId, game, { type: 'ops', id: 2, ops: [{ c: 'progress', k: 'key-1', v: true }] });
+        expect(phone.messages()).toMatchObject([{ type: 'changes', rev: 2, entries: [{ c: 'cart', k: 'key-1' }] }]);
+        expect(game.messages()).toMatchObject([{ type: 'ack', id: 2, rev: 2 }, { type: 'changes', rev: 2, entries: [{ c: 'cart', k: 'key-1' }, { c: 'progress', k: 'key-1' }] }]);
     });
 
     test('a device that reconnects gets only what changed since its revision', async () => {

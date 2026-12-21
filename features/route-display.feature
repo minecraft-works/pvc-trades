@@ -38,12 +38,6 @@ Feature: Route Display
     Then I should see nether coords "100, 50"
     And I should see overworld equivalent "800, 400"
 
-  @route @timeline
-  Scenario: Completed stops show checkmark
-    Given I have a shop marked as complete
-    When I open the navigate tab
-    Then the completed stop should show a checkmark
-    And it should have completed styling
 
   # ============================================================================
   # Copying the Route
@@ -60,23 +54,15 @@ Feature: Route Display
     And the clipboard should hold "Route: 1) 1× Diamond → 1× Emerald from TestOwner at 100, 64, 200; 2) 4× Emerald → 2× Blaze rod from NetherCoordsOwner at 100, 64, 50 in the Nether"
 
   @route @copy
-  Scenario: Copying the coordinates of the stops not yet complete
+  Scenario: Copying the coordinates of the stops left after buying one
     Given the browser can use the clipboard
     And I add an overworld shop at (100, 200) to my cart
     And I add a nether shop at (100, 50) to my cart
     When I open the navigate tab
-    And I mark the first stop complete
+    And I buy the first stop by its dot
     And I copy the route as "Coordinates"
-    Then I should see the message "Copied 1 remaining stop"
+    Then I should see the message "Copied 1 stop"
     And the clipboard should hold "1. 4× Emerald → 2× Blaze rod — Nether Coords Shop (NetherCoordsOwner): 100 64 50 nether (overworld 800 400)"
-
-  @route @copy
-  Scenario: The route cannot be copied once every stop is complete
-    Given I add an overworld shop at (100, 200) to my cart
-    When I open the navigate tab
-    Then the route copy buttons should be enabled
-    When I mark the first stop complete
-    Then the route copy buttons should be disabled
 
   # ============================================================================
   # Total Distance
@@ -140,25 +126,17 @@ Feature: Route Display
     And it should be centered on that shop
 
   @route @click
-  Scenario: Clicking a route marker completes the stop (when navigating)
+  Scenario: Clicking a route marker buys the stop: off the cart, the map stays open
     Given I am actively navigating
     When I click on a shop stop
-    Then the stop should be recorded as completed
+    Then the cart is empty: the stop was bought
     And the map should stay open
 
+  # Navigation starts again with what is left in the cart
   @route @click
-  Scenario: A clicked route marker shows its stop as completed
-    Given I am actively navigating
-    When I click on a shop stop
-    Then the clicked marker should show the stop as completed
-
-  # Navigation restarts with the saved progress: the map must still show (and
-  # keep) the stops completed before
-  @route @click
-  Scenario: Completing a stop keeps the stops completed before
+  Scenario: Stops bought one after another stay off the cart
     Given I am actively navigating to 2 shops
     And I click the route marker of an open stop
     When I close and reopen the navigation dialog
     And I click the route marker of an open stop
-    Then 2 stops should be recorded as completed
-    And 2 route markers should show their stops as completed
+    Then the cart is empty: the stop was bought

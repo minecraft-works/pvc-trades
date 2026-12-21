@@ -39,8 +39,8 @@ quantity above zero, not collected) the same way:
   again when the player has moved more than 10 blocks on x or z since the
   last plan, changes world, or the cart, progress or route changes. Without a
   position it starts at spawn. Collected stops come first, unnumbered.
-- **Static**: the saved order holds, collected stops in their place (so
-  unticking a stop keeps it). A trade the cart gains goes where it adds the
+- **Static**: the saved order holds, collected stops in their place. A
+  trade the cart gains goes where it adds the
   least walking, after the chain's stops; a chain's new steps follow its
   steps (`cart/static-route.ts`). Removing a trade never reorders the rest.
 
@@ -75,6 +75,21 @@ site keeps the held stops in `navigation/nav-arrival.ts`
 (`holdUntickedStops()` in `routing/navigation-helpers.ts`, measured when
 the progress changes and at every position); the mod keeps the same rule in
 its `ArrivalTimer`/`RouteTicker`.
+
+**A stop ticked off is bought** (2026-12-21): ticking a stop off (on
+arrival, in the game or on the site, or by its dot or marker) means the
+player bought it, so it leaves the cart. The sync server turns a `progress`
+put into deletions of the cart entry and the progress entry, sends them to
+the other devices and, after its `ack`, to the sender (`buyTickedOff()` in
+`workers/sync/account-entries.ts`); the site takes a stop it ticks off out
+of its own cart at once, with an Undo toast that puts the line back
+(`removeBought()`, `cart/cart-undo.ts`), and on load takes out stops it kept
+ticked off from before. Before, a stop bought in the game left the mod's
+list but stayed in the site's Cart tab until the player removed it by hand.
+An untick is gone with it: Undo is the way back, and the hold rule above
+keeps a stop put back while the player stands at it open until they leave.
+Old clients need no change: they apply `changes` whoever sent them, and the
+echo comes after the `ack`.
 
 ## Alternatives
 

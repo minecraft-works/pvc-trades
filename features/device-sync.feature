@@ -53,7 +53,7 @@ Feature: Sync my data between my devices and the game mod
     Then my phone should show the message "this device was removed"
 
   @sync
-  Scenario: The game mod sees the route and ticks off a stop
+  Scenario: The game mod sees the route, and a stop it ticks off is bought: off every cart
     Given sync is on on my laptop
     And I add a trade to the cart on my laptop
     And I make a pairing code on my laptop
@@ -61,7 +61,7 @@ Feature: Sync my data between my devices and the game mod
     When the game mod joins with a code from my laptop
     Then the game mod should see 1 stop on the route
     When the game mod marks the first stop collected
-    Then the first stop should be collected on my laptop
+    Then the stop is bought: off the cart on my laptop and in the game
 
   @sync @route
   Scenario: The game mod and the site share the route's mode

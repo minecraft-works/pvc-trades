@@ -69,13 +69,22 @@ describe('an authenticated socket', () => {
     const state = { deviceId: 'phone' };
 
     test('ops are acknowledged to it and sent to the others as changes', async () => {
-        const result = await handleMessage(context(account(), state), JSON.stringify({ type: 'ops', id: 5, ops: [{ c: 'progress', k: 'a', v: true }] }));
+        const result = await handleMessage(context(account(), state), JSON.stringify({ type: 'ops', id: 5, ops: [{ c: 'watchlist', k: 'elytra', v: { addedAt: 1 } }] }));
 
         expect(result).toEqual({
             reply: [{ type: 'ack', id: 5, rev: 1 }],
-            others: [{ type: 'changes', rev: 1, by: 'phone', entries: [{ c: 'progress', k: 'a', v: true }] }],
+            others: [{ type: 'changes', rev: 1, by: 'phone', entries: [{ c: 'watchlist', k: 'elytra', v: { addedAt: 1 } }] }],
             state,
         });
+    });
+
+    test('a stop it ticks off leaves the cart: after its ack it is told what the server made of the tick', async () => {
+        const result = await handleMessage(context(account(), state), JSON.stringify({ type: 'ops', id: 6, ops: [{ c: 'progress', k: 'a', v: true }] }));
+
+        expect(result.reply).toEqual([
+            { type: 'ack', id: 6, rev: 0 },
+            { type: 'changes', rev: 0, by: 'phone', entries: [{ c: 'cart', k: 'a' }, { c: 'progress', k: 'a' }] },
+        ]);
     });
 
     test('refused ops get an error with their id; ops that change nothing send no changes', async () => {

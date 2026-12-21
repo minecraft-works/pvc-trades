@@ -7,6 +7,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { routeMode, routeOrder } from '../../tests/helpers/sync-server-mock';
 import { Given, Then, When } from './fixtures';
+import { cartLineCount } from './helpers/bought';
 import { addTradeToCart } from './helpers/navigation';
 import {
     closeSyncDialog, ensureOpen, enterCode, expectSynced, makePairingCode, openSyncDialog, openWithSync, pairedGame, pairGameClient, turnOnSync,
@@ -211,8 +212,10 @@ Then('my laptop\'s route should visit {string} first', async ({ page }, item: st
     await expect(page.locator('#nav-timeline .stop-text .trade-get').first()).toContainText(item);
 });
 
-Then('the first stop should be collected on my laptop', async ({ page }) => {
-    await page.locator('#open-cart').click();
-    await page.locator('#tab-navigate').click();
-    await expect(page.locator('#nav-timeline [aria-label="Mark incomplete"]')).toHaveCount(1);
+Then('the stop is bought: off the cart on my laptop and in the game', async ({ page, syncServer }) => {
+    await expect.poll(() => cartLineCount(page)).toBe(0);
+    // The server told the game too: after its ack, the cart entry and the tick are gone
+    const told = () => (syncServer.game?.messages() ?? []).some(message => message.type === 'changes'
+        && message.entries.some(entry => entry.c === 'cart' && entry.v === undefined));
+    await expect.poll(told).toBe(true);
 });
