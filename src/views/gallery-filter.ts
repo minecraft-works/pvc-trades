@@ -5,7 +5,7 @@
  * "All" adds every other item players saw that the search's item parts name
  * (the Buying text, its category and biome, the categories left out), and
  * "Placed" shows those of them players saw placed in the world (an item in
- * a frame, a picture on a wall; the Map tab shows where). The search's shop
+ * a frame, a picture on a wall; the Map tab's layers show where). The search's shop
  * parts (Paying, a shop, Nearby, a price change, a filter on the trades)
  * only a shop can answer, so with one of them only the shops' items show.
  * Also the segmented control's options and keys, shared
@@ -15,6 +15,8 @@
  * @module views/gallery-filter
  */
 
+import type { ShopPosition } from '../map/result-shops.js';
+import { getWorldId } from '../map/worlds.js';
 import { findBiome, receivesFromBiome } from '../search/biomes.js';
 import { splitExclusions } from '../search/exclusion.js';
 import { findLens, isStackInLens } from '../search/lenses.js';
@@ -40,7 +42,7 @@ export interface SegmentOption<T extends string> {
 /** The gallery views' filter: the same words in each */
 export const SHOW_OPTIONS: readonly SegmentOption<ViewShow>[] = [
     { value: 'shops', label: 'In shops', short: 'Shops', name: 'Those the shops of your search trade' },
-    { value: 'placed', label: 'Placed', name: 'Those players saw placed in the world, in item frames and on walls: the Map tab shows where' },
+    { value: 'placed', label: 'Placed', name: 'Those players saw placed in the world, in item frames and on walls' },
     { value: 'all', label: 'All', name: 'Also those no shop sells right now that your search names' },
 ];
 
@@ -172,4 +174,40 @@ export function createShownCheck(show: ViewShow, search: GallerySearch): (entry:
         || (entry.wanted && (!buying || matches(entry)))
         || (unsold && matches(entry));
     return show === 'placed' ? entry => entry.placed && found(entry) : found;
+}
+
+/** An item of a gallery as its layer on the Map view sees it (ADR-058 §2a) */
+export interface LayerItem {
+    /** The item's key in its gallery */
+    readonly key: string;
+    /** The search's trades of it: where it is in the shops */
+    readonly trades: readonly ShopPosition[];
+    /** Where players saw it placed: item frames, displays, walls */
+    readonly places: readonly ShopPosition[];
+}
+
+/** A place on the map where a layer draws an item */
+export interface LayerSpot extends ShopPosition {
+    /** The same while it shows the same item at the same place */
+    readonly key: string;
+}
+
+/**
+ * Where a layer draws an item: at each shop of the search that trades it
+ * (once a shop), where players placed it, or both
+ * @param item - The item, of those its gallery shows with this choice
+ * @param show - The layer's choice
+ * @returns The places, shops first
+ *
+ * @example
+ * layerSpots({ key: 'egg', trades: [shop, shop], places: [frame] }, 'all').length // 2
+ */
+export function layerSpots(item: LayerItem, show: ViewShow): readonly LayerSpot[] {
+    const spotOf = (where: string) => (position: ShopPosition): LayerSpot => {
+        const { x, y, z, world } = position;
+        return { x, y, z, world, key: `${item.key}@${where}:${String(x)},${String(y)},${String(z)},${getWorldId(world)}` };
+    };
+    const shops = show === 'placed' ? [] : item.trades.map(spotOf('shop'));
+    const placed = show === 'shops' ? [] : item.places.map(spotOf('placed'));
+    return [...new Map([...shops, ...placed].map(spot => [spot.key, spot])).values()];
 }

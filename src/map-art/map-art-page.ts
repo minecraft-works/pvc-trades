@@ -5,8 +5,8 @@
  * opens one large with where it hangs and who sells it (map-art-viewer.ts).
  * It follows the search: "In shops" shows the pictures the search's trades
  * sell, "All" also every other one the Buying field names (all of them
- * without a search), "Placed" those of them that hang in an item frame,
- * which the Map view then shows where they hang. The wiring: it loads the pictures, keeps the view's
+ * without a search), "Placed" those of them that hang in an item frame. It
+ * also gives the Map view its Art layer (`layerMarks()`). The wiring: it loads the pictures, keeps the view's
  * state (map-art-page-state.ts) and draws it (map-art-page-view.ts, the
  * photos with map-art-cards.ts). Shown by its tab through
  * map-art-page-loader.ts; loaded on demand.
@@ -40,7 +40,7 @@ import { firstPhotos } from './map-art-grouping.js';
 import { buildGallery, type GalleryPicture, type MapArtLookup } from './map-art-index.js';
 import { type CardSize, type PageState, parseCardSize, photosOf, showPhotos, startPageState } from './map-art-page-state.js';
 import { emptyTemplate, focusChosen, frameTemplate, loadingTemplate, PAGE_BODY, type PageControls, showCardSize } from './map-art-page-view.js';
-import { drawPictureOnMap, paint, placedPictureMarks } from './map-art-placed-view.js';
+import { drawPictureOnMap, paint, pictureLayerMarks } from './map-art-placed-view.js';
 import { countSales, pictureSearch } from './map-art-sales.js';
 import { closeViewer, openViewer } from './map-art-viewer.js';
 
@@ -305,7 +305,10 @@ export function showMapArtPage(app: App): void {
         resumeBatches(drawn);
         return;
     }
+    // Shown first from the Map view, the filter is already the layer's
+    const filter = revealing === undefined ? undefined : state.filter;
     state = startPageState({ cardSize: savedSize() }, state);
+    if (filter) { state = { ...state, filter }; }
     const body = drawFrame(page);
     if (!body || historyUrl === undefined) {
         if (body) { replaceContent(body, emptyTemplate('Map art isn\'t available here.')); }
@@ -351,34 +354,55 @@ function refreshPage(page: HTMLElement, app: App, how?: { readonly onlyIfChanged
         loadedArt = loaded;
         const drawn = drawCards({ page, app, pictures: buildGallery(loaded.index, searchTrades(app), loaded.lookup) }, state.filter, how?.onlyIfChanged);
         if (drawn && how?.toTop === true) { globalThis.scrollTo(0, 0); }
+        openRevealed(app);
     });
 }
 
 /**
- * What the view shows on Placed, for the Map view: each picture where it hangs
+ * The Map view's Art layer: the pictures the view shows for the search with
+ * the same choice, at the search's shops that sell them, where they hang, or both
  * @param app - The app's handlers: the search's trades
- * @returns The marks; none on another filter or before the pictures are in
+ * @param show - In shops, Placed or All
+ * @returns The marks, once the pictures are in; rejects when they can't be had
  */
-export function placedMarks(app: App): readonly PlacedMark[] {
+export async function layerMarks(app: App, show: ViewShow): Promise<readonly PlacedMark[]> {
     const { historyUrl } = configStore.get();
-    if (state.filter !== 'placed' || !loadedArt || historyUrl === undefined) { return []; }
-    const open = (picture: GalleryPicture): void => { showFromMap(app, picture.hash); };
-    return placedPictureMarks(buildGallery(loadedArt.index, searchTrades(app), loadedArt.lookup), readGallerySearch(), { historyUrl, open });
+    const loaded = historyUrl === undefined ? undefined : await loadMapArtIndexAndLookup(historyUrl);
+    if (!loaded || historyUrl === undefined) { throw new Error('The map art couldn\u2019t be loaded'); }
+    const open = (picture: GalleryPicture): void => { showFromMap(app, picture.hash, show); };
+    const pictures = buildGallery(loaded.index, searchTrades(app), loaded.lookup);
+    return pictureLayerMarks(pictures, { show, search: readGallerySearch() }, { historyUrl, open });
 }
 
+/** A picture pressed on the Map view, to open large once the photos show it */
+let revealing: string | undefined;
+
 /**
- * Show a picture pressed on the Map view in this view, large in the viewer (Back returns to the photos, then the map)
+ * Show a picture pressed on the Map view in this view, large in the viewer
+ * (Back returns to the photos, then the map), the view's filter on the
+ * layer's choice, which shows it
  * @param app - The app's handlers
  * @param hash - The picture's hash, or a piece's key
+ * @param filter - The layer's choice
  */
-function showFromMap(app: App, hash: string): void {
+function showFromMap(app: App, hash: string, filter: ViewShow): void {
+    revealing = hash;
+    state = { ...state, filter };
     app.views.show('map-art');
     // After the view's own scroll place is put back
-    requestAnimationFrame(() => {
-        const page = pageElement();
-        const picture = drawnPhotos.find(photo => photo.hash === hash);
-        if (page && !page.hidden && picture) { cardActions(app, page, drawnPhotos).openDetails(picture); }
-    });
+    requestAnimationFrame(() => { openRevealed(app); });
+}
+
+/**
+ * Open the picture pressed on the Map view large, once the photos show it
+ * @param app - The app's handlers
+ */
+function openRevealed(app: App): void {
+    const page = pageElement();
+    const picture = drawnPhotos.find(photo => photo.hash === revealing);
+    if (!page || page.hidden || !picture) { return; }
+    revealing = undefined;
+    cardActions(app, page, drawnPhotos).openDetails(picture);
 }
 
 /**

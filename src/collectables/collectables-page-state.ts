@@ -11,7 +11,7 @@
  */
 
 import { LENSES } from '../search/lenses.js';
-import { createShownCheck, type GalleryEntry, type GallerySearch, type ViewShow } from '../views/gallery-filter.js';
+import { createShownCheck, type GalleryEntry, type GallerySearch, type LayerItem, type ViewShow } from '../views/gallery-filter.js';
 import type { Collectable, CollectablePlace } from './collectable-items.js';
 
 /** What the page shows */
@@ -78,6 +78,30 @@ function toEntry(collectable: Collectable, inShops: InShops): GalleryEntry {
 export function showCollectables(all: readonly Collectable[], inShops: InShops, show: ViewShow, search: GallerySearch): readonly Collectable[] {
     const isShown = createShownCheck(show, search);
     return all.filter(collectable => isShown(toEntry(collectable, inShops)));
+}
+
+/** A collectable as the Map view's Collectables layer draws it: where it is in the search's shops and where it was placed */
+export interface LayerCollectable {
+    readonly collectable: Collectable;
+    readonly item: LayerItem;
+}
+
+/**
+ * The collectables the Map view's layer draws for the search, as the view
+ * shows them with the same choice, with the shops of the search that sell
+ * or take each one
+ * @param all - Every collectable, from all the shops and what the game mods saw
+ * @param inSearch - The collectables of the search's trades
+ * @param show - In shops, Placed or All
+ * @param search - The search
+ * @returns Them, with their shops and places
+ */
+export function layerCollectables(all: readonly Collectable[], inSearch: readonly Collectable[], show: ViewShow, search: GallerySearch): readonly LayerCollectable[] {
+    const traded = new Map(inSearch.map(found => [found.key, [...found.sold, ...found.wanted]]));
+    return showCollectables(all, inShopsOf(inSearch), show, search).map(collectable => ({
+        collectable,
+        item: { key: collectable.key, trades: traded.get(collectable.key) ?? [], places: collectable.places },
+    }));
 }
 
 /**

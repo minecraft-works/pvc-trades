@@ -77,21 +77,13 @@ Feature: Map art pictures
     When I choose the "Trades" tab
     Then the trades show again
 
-  @map-art @map
-  Scenario: Placed shows on the Map tab each picture where it hangs, as the picture itself
+  @map-art
+  Scenario: Placed lists only the pictures that hang in an item frame
     Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
     And the app is open
     When I open the Map Art page
     And I show only the map art placed in the world
     Then the page lists only "Chess"
-    When I choose the "Map" tab
-    Then the Map view counts 2 placed
-    And the map draws the picture "Chess"
-    When I click the placed "Chess" on the map
-    Then the viewer shows "Chess"
-    When I go back in the browser
-    Then the Map view shows the results map in the page, under the search
-    And the viewer is closed
 
   @map-art
   Scenario: The address opens the Map Art page, and a place shows on the map

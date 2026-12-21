@@ -74,12 +74,21 @@ describe('describeResults', () => {
         expect(describeResults(view(shops, { total: 400 }), 'the_nether')).toBe('Nether: 2 shops');
     });
 
-    test('counts what was placed in the world after its shops, here and in the title', () => {
-        const egg = toPlacedShop({ key: 'egg', title: 'Dragon egg', x: 9, y: 64, z: 9, world: 'overworld', draw: () => {}, open: () => {} });
+    test('counts the layers\' items after the shops, by what they are, here and in the title', () => {
+        const mark = { x: 9, y: 64, z: 9, world: 'overworld', draw: () => {}, open: () => {} };
+        const egg = toPlacedShop({ ...mark, key: 'egg', title: 'Dragon egg' }, ['collectable', 'collectables']);
+        const chess = toPlacedShop({ ...mark, key: 'chess', title: 'Chess' }, ['picture', 'pictures']);
         const shops = [shop(0, 0, 'world'), shop(5, 5, 'world_nether')];
-        expect(describeResults(view(shops, { placed: [egg, egg] }), 'overworld')).toBe('Overworld: 1 shop, 2 placed');
+        expect(describeResults(view(shops, { placed: [egg, chess, egg] }), 'overworld')).toBe('Overworld: 1 shop, 2 collectables, 1 picture');
         expect(describeResults(view(shops, { placed: [egg] }), 'the_nether')).toBe('Nether: 1 shop');
-        expect(describeResultsTitle(view([], { search: 'dragon egg', placed: [egg] }))).toBe('Dragon egg: 0 shops, 1 placed');
+        expect(describeResultsTitle(view([], { search: 'dragon egg', placed: [egg] }))).toBe('Dragon egg: 0 shops, 1 collectable');
+    });
+
+    test('leaves the shops out with their layer off, and says when nothing shows', () => {
+        const egg = toPlacedShop({ key: 'egg', title: 'Dragon egg', x: 9, y: 64, z: 9, world: 'overworld', draw: () => {}, open: () => {} }, ['collectable', 'collectables']);
+        const shops = [shop(0, 0, 'world')];
+        expect(describeResults(view(shops, { placed: [egg], shopsOff: true }), 'overworld')).toBe('Overworld: 1 collectable');
+        expect(describeResultsTitle(view(shops, { search: 'egg', shopsOff: true }))).toBe('Egg: nothing');
     });
 });
 

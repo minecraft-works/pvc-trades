@@ -30,6 +30,8 @@ export interface MapElements {
     readonly worldToggle: HTMLButtonElement | null;
     /** The results map's title */
     readonly title: HTMLElement | null;
+    /** The Map view's Layers menu */
+    readonly layers: HTMLElement | null;
 }
 
 /** What a map session shows */
@@ -47,6 +49,8 @@ export interface SessionContent {
     readonly setView: (map: L.Map) => void;
     /** Players stack over the shop dots (one shop alone); on the results map the shops stay on top */
     readonly playersOverShops: boolean;
+    /** Whether the players show (the Map view's Players layer) */
+    readonly players: boolean;
 }
 
 /** One opening of the map, from `open()` until the dialog closes */
@@ -72,6 +76,16 @@ export interface MapSessionOptions {
 }
 
 /**
+ * Nothing to do: the players of a map without them
+ */
+function noPlayerAction(): void {
+    // No players on this map
+}
+
+/** The players of a map without them: nothing to select or stop */
+const NO_PLAYERS: ShopMapPlayers = { select: noPlayerAction, dispose: noPlayerAction };
+
+/**
  * Find the map dialog's elements
  * @returns The elements, or undefined when the page lacks them
  */
@@ -85,6 +99,7 @@ export function findMapElements(): MapElements | undefined {
         shopInfo: document.querySelector<HTMLElement>('#map-shop-info'),
         worldToggle: document.querySelector<HTMLButtonElement>('#map-world-toggle'),
         title: document.querySelector<HTMLElement>('#map-title'),
+        layers: document.querySelector<HTMLElement>('#map-layers'),
     };
 }
 
@@ -150,7 +165,8 @@ export function startMapSession(elements: MapElements, content: SessionContent, 
         onSelectShop: options.onSelectShop,
         onOpenGroup: options.onOpenGroup,
     });
-    const players = createShopMapPlayers({
+    // The Players layer off: none follow the feed
+    const players = content.players ? createShopMapPlayers({
         map,
         worldId,
         center,
@@ -163,7 +179,7 @@ export function startMapSession(elements: MapElements, content: SessionContent, 
         // a player standing at it goes over its dot, so pressing the player selects the player
         zIndexOffset: content.playersOverShops ? Z_OVER_SHOP_DOTS : Z_BELOW_SHOP_DOTS,
         onPlayerClick: options.onPlayerClick,
-    });
+    }) : NO_PLAYERS;
 
     map.invalidateSize();
     content.setView(map);

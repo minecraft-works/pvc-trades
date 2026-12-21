@@ -3,8 +3,8 @@
  * tab shows the view (its code loaded on demand, ADR-021) and counts what the
  * view shows at first ("All"): the collectables the search's trades
  * sell (or take), and those its Buying side names. A
- * failed load is told and tried again at the next use. With the view's filter
- * on Placed, the Map view shows its items where they were seen. Lazy: loaded after
+ * failed load is told and tried again at the next use. It gives the Map view
+ * its Collectables layer, loading the view's code for it. Lazy: loaded after
  * the first data load (main.ts).
  *
  * @module collectables/collectables-page-loader
@@ -68,7 +68,13 @@ export function startCollectables(app: App): void {
         },
         hide: () => { page.loaded()?.hideCollectablesPage(); },
         searched: () => { page.loaded()?.followSearch(app); },
-        placed: () => page.loaded()?.placedMarks(app) ?? [],
+        mapLayer: {
+            noun: ['collectable', 'collectables'],
+            marks: async (show) => {
+                const loaded = await page.load();
+                return loaded.layerMarks(app, show);
+            },
+        },
     });
     void loadRestore().then((restore) => {
         app.views.setCounter('collectables', createCounter(app, restore));

@@ -1,8 +1,9 @@
 /**
  * Map art pictures drawn on canvases, in the view's photos and on the map: a
  * picture's canvas painted from its colour indices, a wall of maps cell by
- * cell. With the view's filter on Placed, the Map view shows each picture
- * where it hangs, as a small thumbnail (ADR-058). Lazy, with the Map Art view.
+ * cell. The Map view's Art layer shows each picture at the search's shops
+ * that sell it and where it hangs, as a small thumbnail (ADR-058). Lazy, with
+ * the Map Art view.
  *
  * @module map-art/map-art-placed-view
  */
@@ -10,7 +11,7 @@
 import { render } from 'lit-html';
 
 import type { PlacedMark } from '../map/result-shops.js';
-import { createShownCheck, type GallerySearch } from '../views/gallery-filter.js';
+import { createShownCheck, type GallerySearch, layerSpots, type ViewShow } from '../views/gallery-filter.js';
 import { pictureTemplate } from './map-art-cards.js';
 import { loadMapPicture } from './map-art-client.js';
 import { type GalleryPicture, pictureEntry } from './map-art-index.js';
@@ -50,31 +51,33 @@ export function drawPictureOnMap(slot: HTMLElement, picture: GalleryPicture, his
 }
 
 /**
- * The pictures the view shows on Placed, as the Map view draws them: one mark
- * for each item frame a picture hangs in, its thumbnail painted once the map
- * shows it
+ * The Map view's Art layer: the pictures the view shows for the search with
+ * the same choice, each at the search's shops that sell it, where it hangs,
+ * or both, as a small thumbnail painted once the map shows it
  * @param pictures - Every picture, with the sales the search's trades make
- * @param search - The search
+ * @param choice - The layer's choice and the search
+ * @param choice.show - In shops, Placed or All
+ * @param choice.search - The search
  * @param how - The history Worker, and how a picture pressed on the map opens
  * @param how.historyUrl - The history Worker
  * @param how.open - Show a picture in the view, large
  * @returns The marks
  */
-export function placedPictureMarks(
+export function pictureLayerMarks(
     pictures: readonly GalleryPicture[],
-    search: GallerySearch,
+    choice: { readonly show: ViewShow; readonly search: GallerySearch },
     how: { readonly historyUrl: string; readonly open: (picture: GalleryPicture) => void },
 ): readonly PlacedMark[] {
     const { historyUrl, open } = how;
-    const isShown = createShownCheck('placed', search);
-    return pictures.filter(picture => isShown(pictureEntry(picture))).flatMap(picture => picture.places.map(place => ({
-        x: place.x,
-        y: place.y,
-        z: place.z,
-        world: place.world,
-        key: `art:${picture.hash}@${String(place.x)},${String(place.y)},${String(place.z)},${place.world}`,
-        title: picture.name || 'Map art',
-        draw: (slot: HTMLElement) => { drawPictureOnMap(slot, picture, historyUrl); },
-        open: () => { open(picture); },
-    })));
+    const isShown = createShownCheck(choice.show, choice.search);
+    return pictures.filter(picture => isShown(pictureEntry(picture))).flatMap((picture) => {
+        const item = { key: picture.hash, trades: picture.sales, places: picture.places };
+        return layerSpots(item, choice.show).map(spot => ({
+            ...spot,
+            key: `art:${spot.key}`,
+            title: picture.name || 'Map art',
+            draw: (slot: HTMLElement) => { drawPictureOnMap(slot, picture, historyUrl); },
+            open: () => { open(picture); },
+        }));
+    });
 }
