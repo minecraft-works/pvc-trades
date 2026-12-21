@@ -46,6 +46,23 @@ export function normalizeOps(ops: readonly SyncEntry[]): readonly NormalizedOp[]
 }
 
 /**
+ * A stop ticked off is bought: it leaves the cart. A `progress` entry set by
+ * any device (the game mod at a shop, the web) becomes the deletion of its
+ * cart entry and of itself, so every device's cart says the same at once
+ * (docs/sync-protocol.md). Other operations pass as they are; for one entry
+ * the last counts
+ * @param ops - Normalized operations
+ * @returns The operations to write, and the deletions the sender must be told (it set the progress entry itself)
+ */
+export function buyTickedOff(ops: readonly NormalizedOp[]): { readonly ops: readonly NormalizedOp[]; readonly echo: readonly NormalizedOp[] } {
+    const buy = (op: NormalizedOp): NormalizedOp[] => [{ c: 'cart', k: op.k, json: DELETED }, { c: 'progress', k: op.k, json: DELETED }];
+    const isTick = (op: NormalizedOp): boolean => op.c === 'progress' && op.json !== DELETED;
+    const expanded = ops.flatMap(op => isTick(op) ? buy(op) : [op]);
+    const last = (list: readonly NormalizedOp[]): NormalizedOp[] => [...new Map(list.map(op => [`${op.c}\n${op.k}`, op])).values()];
+    return { ops: last(expanded), echo: last(ops.filter(op => isTick(op)).flatMap(op => buy(op))) };
+}
+
+/**
  * Entries as the protocol sends them; rows of a collection this version doesn't know are left out
  * @param rows - Rows with `c`, `k` and `v`
  * @returns The entries; a deleted one without `v`

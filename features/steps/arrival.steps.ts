@@ -1,16 +1,16 @@
 /**
  * Arrival step definitions: a stop is reached once the player has stood
  * within 4 blocks of it (across and up or down, in its world) for 5 seconds
- * (ADR-050, routing/navigation-helpers.ts). The page's clock is paused, so
- * the scenarios step it to the millisecond instead of waiting.
+ * (ADR-050, routing/navigation-helpers.ts), and is then bought: it leaves the
+ * cart. The page's clock is paused, so the scenarios step it to the
+ * millisecond instead of waiting.
  */
 import { expect } from '@playwright/test';
 
 import { PLAYERS_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
 import { Given, Then, When } from './fixtures';
+import { expectBoughtAt, linesAt, undoBought } from './helpers/bought';
 import { addTradeToCart, clearCart, stepClockUntilPosition } from './helpers/navigation';
-
-const SELECTOR_COMPLETED_MARKER = '.nav-route-marker--completed';
 
 Given('time runs on a controllable clock', async ({ page }) => {
     // Before the app loads: its timers (polls, the arrival check) then run on Playwright's clock
@@ -38,9 +38,8 @@ When(String.raw`player goes through a portal to the nether at \({int}, {int}) on
     await stepClockUntilPosition(page, { x, z });
 });
 
-When('I untick that shop on the navigation map', async ({ page }) => {
-    await page.locator(SELECTOR_COMPLETED_MARKER).click();
-    await expect(page.locator(SELECTOR_COMPLETED_MARKER)).toHaveCount(0);
+When('I put that shop back with Undo', async ({ page }) => {
+    await undoBought(page);
 });
 
 When('the map server stops sending positions', async ({ page }) => {
@@ -48,11 +47,11 @@ When('the map server stops sending positions', async ({ page }) => {
     await page.route(PLAYERS_ROUTE_PATTERN, route => route.abort());
 });
 
-Then('the next shop should not be ticked off yet', async ({ page }) => {
+Then(String.raw`the shop at \({int}, {int}) is still in my cart`, async ({ page }, x: number, z: number) => {
     await expect(page.locator('.nav-route-marker').first()).toBeAttached();
-    await expect(page.locator(SELECTOR_COMPLETED_MARKER)).toHaveCount(0);
+    expect(await linesAt(page, x, z)).toBeGreaterThan(0);
 });
 
-Then('the next shop should be ticked off', async ({ page }) => {
-    await expect(page.locator(SELECTOR_COMPLETED_MARKER)).toHaveCount(1);
+Then(String.raw`the shop at \({int}, {int}) is bought: off my cart`, async ({ page }, x: number, z: number) => {
+    await expectBoughtAt(page, x, z);
 });

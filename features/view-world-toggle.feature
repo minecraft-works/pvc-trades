@@ -151,24 +151,15 @@ Feature: View World Toggle
     When I close and reopen the navigation dialog
     Then the map should show only nether tiles
 
-  @navigation @view-toggle @manual @tiles
-  Scenario: Toggling the world of a fully completed route shows the new world's tiles
+  # A bought stop leaves the cart: with every stop of both worlds bought there
+  # is no route left to draw
+  @navigation @view-toggle
+  Scenario: Buying every stop of both worlds on the map completes the route
     Given player "TestPlayer" is in the overworld at (0, 0)
     And I open the navigation dialog with items from both worlds
-    And I complete every stop on the navigation map
-    And I switch to manual view mode
-    When I toggle to nether view
-    Then the map should show only nether tiles
-    And 2 route markers should show their stops as completed
-
-  @navigation @view-toggle @auto @portal @tiles
-  Scenario: Crossing a portal with a fully completed route shows the new world's tiles
-    Given player "TestPlayer" is in the overworld at (0, 0)
-    And I open the navigation dialog with items from both worlds
-    And I complete every stop on the navigation map
-    When the player crosses a portal to the nether
-    Then the map should show only nether tiles
-    And 2 route markers should show their stops as completed
+    When I buy every stop on the navigation map
+    Then the cart is empty: the stop was bought
+    And I should see "Route complete! 🎉"
 
   # ============================================================================
   # Follow Mode + World Toggle (Nether Player Bug Scenarios)

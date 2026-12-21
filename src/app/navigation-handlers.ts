@@ -6,6 +6,7 @@
  * @module app/navigation-handlers
  */
 
+import { useCartUndo } from '../cart/cart-actions.js';
 import { orderCartItems } from '../cart/cart-order.js';
 import { computeRoute, getAllCartStops, getRemainingStops, syncNavProgressWithCart } from '../cart/cart-route.js';
 import { withRouteOrder } from '../cart/route-order.js';
@@ -107,12 +108,32 @@ function toggleStopCompletion(app: App, stop: RouteStop, route: RouteStop[]): vo
 }
 
 /**
+ * A stop ticked off was bought: take it out of the cart (with Undo) and redraw
+ * what shows the cart and the route. Ticked off here on arrival or by hand, or
+ * in the game (an older sync server passes the tick on as it is)
+ * @param app - The app's handlers
+ */
+function takeOutBought(app: App): void {
+    const { completedKeys } = routeProgressStore.progress;
+    if (!cartStore.items.some(item => completedKeys.has(getTradeKey(item.trade)))) { return; }
+    useCartUndo((undo) => {
+        undo.removeBought(() => {
+            app.cart.renderCartDialog();
+            refreshRoute(app);
+        });
+    });
+}
+
+/**
  * Create the navigation handlers and wire the navigation dialog's controls
  * @param app - The app's handlers
  * @returns Nav map, live updates and live navigation handlers
  */
 export function createNavigationHandlers(app: App): NavigationHandlers {
     const navState = createNavState();
+    // Bought stops leave the cart: those ticked off from now on, and those ticked off before
+    routeProgressStore.onProgressChange(() => { takeOutBought(app); });
+    takeOutBought(app);
 
     // The stops of the Route tab and the nav panel: only navigation draws them
     const createStop = createRouteTimeline({
