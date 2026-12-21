@@ -137,8 +137,8 @@ export interface Views {
     readonly current: () => ViewId;
     /** A search ran: count again, and tell the view shown */
     readonly searched: () => void;
-    /** The enabled gallery views with a layer on the Map view, in the tabs' order, each with its tab's name */
-    readonly mapLayers: () => readonly { readonly id: ViewId; readonly label: string; readonly source: MapLayerSource }[];
+    /** A view's layer on the Map view (a gallery's), while the view is enabled */
+    readonly layer: (view: ViewId) => MapLayerSource | undefined;
 }
 
 /** Live navigation, see `createNavigation` (app/navigation-setup.ts); its code loads on demand */

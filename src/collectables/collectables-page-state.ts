@@ -10,9 +10,8 @@
  * @module collectables/collectables-page-state
  */
 
-import type { LayerItem } from '../map/map-layers.js';
 import { LENSES } from '../search/lenses.js';
-import { createShownCheck, type GalleryEntry, type GallerySearch, type ViewShow } from '../views/gallery-filter.js';
+import { createShownCheck, type GalleryEntry, type GallerySearch, type LayerItem, type ViewShow } from '../views/gallery-filter.js';
 import type { Collectable, CollectablePlace } from './collectable-items.js';
 
 /** What the page shows */

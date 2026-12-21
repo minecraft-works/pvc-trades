@@ -12,4 +12,4 @@ export { createShopMapDialogHandler } from '../map/index.js';
 export { summarizeOwner, summarizeShopAt } from '../search/shop-summary.js';
 export { createModalMapHistory } from './modal-map-history.js';
 export { createNavigationHandlers } from './navigation-handlers.js';
-export { getResultsMapView, loadLayerItems } from './results-map-view.js';
+export { resultsMapDependencies } from './results-map-view.js';

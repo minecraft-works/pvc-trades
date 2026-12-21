@@ -10,9 +10,8 @@
 
 import { render } from 'lit-html';
 
-import { layerSpots } from '../map/map-layers.js';
 import type { PlacedMark } from '../map/result-shops.js';
-import { createShownCheck, type GallerySearch, type ViewShow } from '../views/gallery-filter.js';
+import { createShownCheck, type GallerySearch, layerSpots, type ViewShow } from '../views/gallery-filter.js';
 import { pictureTemplate } from './map-art-cards.js';
 import { loadMapPicture } from './map-art-client.js';
 import { type GalleryPicture, pictureEntry } from './map-art-index.js';
