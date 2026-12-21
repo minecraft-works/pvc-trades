@@ -5,6 +5,7 @@ import { expect } from '@playwright/test';
 
 import { setupPlayerApiMock } from '../../tests/helpers/player-mocks';
 import { Given, Then,When } from './fixtures';
+import { cartLineCount } from './helpers/bought';
 import { startNavigation } from './helpers/navigation';
 
 // ============================================================================
@@ -77,25 +78,6 @@ Given(String.raw`I add a nether shop at \({int}, {int}) to my cart`, async ({ pa
         const netherRow = page.locator('.trade-row').filter({ hasText: 'Netherite' });
         await netherRow.locator('.add-to-cart-btn').click();
     }
-});
-
-Given('I have a shop marked as complete', async ({ page }) => {
-    await page.waitForSelector('.trade-row', { state: 'visible', timeout: 5000 });
-    const row = page.locator('.trade-row').first();
-    await row.locator('.add-to-cart-btn').click();
-    
-    await page.locator('#open-cart').click();
-    await page.waitForSelector('#cart-dialog', { state: 'visible' });
-    await page.locator('#tab-navigate').click();
-    
-    // Wait for timeline to render before clicking
-    await page.waitForSelector('.timeline-dot', { state: 'visible', timeout: 5000 });
-    const dot = page.locator('.timeline-dot').first();
-    await dot.click();
-    
-    // Close the cart dialog so next step can reopen it
-    await page.locator('#close-cart').click();
-    await page.waitForSelector('#cart-dialog', { state: 'hidden' });
 });
 
 Given('I have items from shops spread across the world', async ({ page }) => {
@@ -198,9 +180,12 @@ When('I close and reopen the cart', async ({ page }) => {
     await page.waitForSelector('#cart-dialog', { state: 'visible' });
 });
 
-When('I mark the first stop complete', async ({ page }) => {
+When('I buy the first stop by its dot', async ({ page }) => {
+    const stops = page.locator('#nav-timeline .timeline-stop');
+    await expect(stops.first()).toBeVisible();
+    const before = await stops.count();
     await page.locator('#nav-timeline .timeline-dot').first().click();
-    await expect(page.locator('#nav-timeline .timeline-status-completed')).toHaveCount(1);
+    await expect(stops).toHaveCount(before - 1);
 });
 
 When('I copy the route as {string}', async ({ page }, caption: string) => {
@@ -244,19 +229,6 @@ Then('I should see nether coords {string}', async ({ page }, coords: string) => 
 Then('I should see overworld equivalent {string}', async ({ page }, coords: string) => {
     const timeline = page.locator('#nav-timeline');
     await expect(timeline).toContainText(coords);
-});
-
-Then('the completed stop should show a checkmark', async ({ page }) => {
-    // The completed class is on the parent stop element as timeline-status-completed
-    const completedDot = page.locator('.timeline-status-completed .timeline-dot');
-    await expect(completedDot).toBeVisible();
-    await expect(completedDot).toHaveAttribute('aria-label', 'Mark incomplete');
-    await expect(completedDot.locator('svg')).toBeVisible();
-});
-
-Then('it should have completed styling', async ({ page }) => {
-    const completedStop = page.locator('.timeline-stop.timeline-status-completed');
-    await expect(completedStop).toBeVisible();
 });
 
 Then('I should see the total distance in blocks', async ({ page }) => {
@@ -380,16 +352,8 @@ Given('I am actively navigating', async ({ page, playerMock }) => {
     await startNavigation(page);
 });
 
-Then('the stop should be recorded as completed', async ({ page }) => {
-    // The click handler stores the completed trade key in the navigation progress
-    await expect.poll(() => page.evaluate(() => {
-        const stored = localStorage.getItem('shop-trades-nav-progress');
-        return stored ? (JSON.parse(stored) as { completedKeys?: unknown[] }).completedKeys?.length ?? 0 : 0;
-    }), { message: 'completed stops in the saved navigation progress' }).toBe(1);
-});
-
-Then('the clicked marker should show the stop as completed', async ({ page }) => {
-    await expect(page.locator('.nav-route-marker--completed')).toHaveCount(1);
+Then('the cart is empty: the stop was bought', async ({ page }) => {
+    await expect.poll(() => cartLineCount(page)).toBe(0);
 });
 
 Then('the map should stay open', async ({ page }) => {
@@ -414,7 +378,7 @@ Given('I am actively navigating to {int} shops', async ({ page, playerMock }, co
 });
 
 When('I click the route marker of an open stop', async ({ page }) => {
-    const open = page.locator('.nav-route-marker:not(.nav-route-marker--completed)');
+    const open = page.locator('.nav-route-marker');
     // The map (with all its markers) is drawn once Leaflet has loaded
     await expect(open.first()).toBeAttached();
     const before = await open.count();
@@ -423,23 +387,12 @@ When('I click the route marker of an open stop', async ({ page }) => {
     await expect(open).toHaveCount(before - 1);
 });
 
-When('I complete every stop on the navigation map', async ({ page }) => {
-    const open = page.locator('.nav-route-marker:not(.nav-route-marker--completed)');
+When('I buy every stop on the navigation map', async ({ page }) => {
+    const open = page.locator('.nav-route-marker');
     for (let remaining = await open.count(); remaining > 0; remaining--) {
         await open.first().dispatchEvent('click');
         await expect(open).toHaveCount(remaining - 1);
     }
-});
-
-Then('{int} stops should be recorded as completed', async ({ page }, count: number) => {
-    await expect.poll(() => page.evaluate(() => {
-        const stored = localStorage.getItem('shop-trades-nav-progress');
-        return stored ? (JSON.parse(stored) as { completedKeys?: unknown[] }).completedKeys?.length ?? 0 : 0;
-    }), { message: 'completed stops in the saved navigation progress' }).toBe(count);
-});
-
-Then('{int} route markers should show their stops as completed', async ({ page }, count: number) => {
-    await expect(page.locator('.nav-route-marker--completed')).toHaveCount(count);
 });
 
 Then('the clipboard should hold {string}', async ({ page }, text: string) => {

@@ -151,8 +151,8 @@ A point on the route. Types:
 - `shop`: A cart item's shop location
 - `portal`: A dimension crossing point (auto-inserted)
 
-### Completed Stop
-A shop that has been marked as visited/collected during navigation.
+### Completed Stop (Bought)
+A shop ticked off on the route: the player stood at it for 5 seconds (on the site or in the game mod), or ticked it off by its dot or map marker. Ticked off means bought: the stop leaves the cart on every device, with an Undo toast on the site ([ADR-050](adr/050-route-modes.md)).
 
 ### Current Stop
 The next shop the user should visit (first non-completed stop).
@@ -186,7 +186,7 @@ Aggregated view of cart contents:
 
 ### Timeline
 Visual representation of the route with stops showing:
-- Completion status (dot: ○ pending, ✓ completed)
+- Completion: a dot (○) to tick the stop off as bought, which takes it out of the cart
 - Coordinates (Overworld and Nether equivalent)
 - Trade details
 

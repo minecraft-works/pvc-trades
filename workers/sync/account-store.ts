@@ -7,6 +7,8 @@
  *
  * Merging is last write wins per entry, in the order the object receives the
  * operations; each `ops` message that changes something gets the next revision.
+ * A stop ticked off (`progress`) is bought: its cart entry and the tick are
+ * deleted at once (`buyTickedOff`).
  *
  * @module workers/sync/account-store
  */
@@ -15,7 +17,7 @@ import { SYNC_LIMITS } from '../../src/contracts/limits.js';
 import type { SyncDevice } from '../../src/contracts/sync-devices.js';
 import type { SyncEntry } from '../../src/contracts/sync-values.js';
 import { DEVICE_SCHEMA, DeviceTable, type NewDevice } from './account-devices.js';
-import { ENTRY_SCHEMA, EntryTable, type NormalizedOp, normalizeOps, opsAsEntries } from './account-entries.js';
+import { buyTickedOff, ENTRY_SCHEMA, EntryTable, type NormalizedOp, normalizeOps, opsAsEntries } from './account-entries.js';
 import type { SqlStorage } from './runtime.js';
 import { toNumber } from './sql-rows.js';
 
@@ -39,7 +41,14 @@ export type ApplyError = 'invalid' | 'limit';
 
 /** The outcome of {@link AccountStore.apply} */
 export type ApplyResult =
-    | { readonly ok: true; readonly rev: number; readonly entries: readonly SyncEntry[] }
+    | {
+        readonly ok: true;
+        readonly rev: number;
+        /** The entries that changed: what the other devices are sent */
+        readonly entries: readonly SyncEntry[];
+        /** What the server made of the sender's own operations that it must be told (a ticked-off stop left the cart) */
+        readonly echo: readonly SyncEntry[];
+    }
     | { readonly ok: false; readonly code: ApplyError };
 
 /** Changes for a device that has seen up to some revision */
@@ -174,12 +183,13 @@ export class AccountStore {
      */
     apply(ops: readonly SyncEntry[], message: { readonly deviceId: string; readonly id: number }): ApplyResult {
         const seen = this.#sql.exec('SELECT 1 FROM applied WHERE device = ? AND id = ?', message.deviceId, message.id).toArray().length > 0;
-        if (seen) { return { ok: true, rev: this.revision(), entries: [] }; }
+        if (seen) { return { ok: true, rev: this.revision(), entries: [], echo: [] }; }
         const normalized = normalizeOps(ops);
         if (!normalized) { return { ok: false, code: 'invalid' }; }
+        const bought = buyTickedOff(normalized);
         try {
             return this.#transaction(() => {
-                const result = this.#write(normalized);
+                const result = { ...this.#write(bought.ops), echo: opsAsEntries(bought.echo) };
                 this.#sql.exec('INSERT INTO applied (device, id, at) VALUES (?, ?, ?)', message.deviceId, message.id, this.#now());
                 this.#sql.exec(`DELETE FROM applied WHERE device = ?1 AND id NOT IN
                     (SELECT id FROM applied WHERE device = ?1 ORDER BY at DESC, id DESC LIMIT ?2)`, message.deviceId, APPLIED_KEPT);
@@ -221,7 +231,7 @@ export class AccountStore {
         return active !== undefined && this.#now() - Number(active) > SYNC_LIMITS.ACCOUNT_TTL_MS;
     }
 
-    #write(ops: readonly NormalizedOp[]): ApplyResult {
+    #write(ops: readonly NormalizedOp[]): { readonly ok: true; readonly rev: number; readonly entries: readonly SyncEntry[] } {
         const changed = this.#entries.changing(ops);
         if (changed.length === 0) { return { ok: true, rev: this.revision(), entries: [] }; }
         const rev = this.revision() + 1;

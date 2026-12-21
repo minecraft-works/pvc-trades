@@ -318,10 +318,15 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   player feed, smooths the position with a spring-damper
   (`stores/player-position-service.ts`, ADR-011), marks the next stop done
   once the player has stood within `ARRIVAL_DISTANCE` (4) blocks of it for
-  `ARRIVAL_DWELL_MS` (5 s; `contracts/route.ts`, ADR-050; a stop unticked
+  `ARRIVAL_DWELL_MS` (5 s; `contracts/route.ts`, ADR-050; a stop put back
   while the player stands at it stays open until they leave it once:
   `navigation/nav-arrival.ts`), and
-  recalculates the route every 10 blocks walked. `navigationStore` holds the
+  recalculates the route every 10 blocks walked. A stop ticked off is
+  bought: `app/navigation-handlers.ts` listens to the progress and takes
+  ticked-off stops out of the cart (`removeBought()` in the lazy
+  `cart/cart-undo.ts`, with an Undo toast), and the sync server does the
+  same for a tick from any device (ADR-050, `docs/sync-protocol.md`).
+  `navigationStore` holds the
   plain and persisted navigation settings (player name, mode, view world) and
   `routeProgressStore` the progress along the route (stops collected, current
   stop; synced between devices); the runtime state (map, layers, frame loop,

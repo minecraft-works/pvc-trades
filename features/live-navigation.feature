@@ -43,14 +43,14 @@ Feature: Live Navigation
     When I choose the "Trades" tab
     Then the trades show in the table
     And the Route tab is there
-    # Navigating on: arriving at a shop still ticks it off
+    # Navigating on: arriving at a shop still buys it
     When player moves to (100, 197)
     And I stay at the shop for 5 seconds
     And I choose the "Route" tab
     Then the Route view shows the navigation map in the page, under the search
     When I end the route
     Then the Route tab is gone
-    And the first shop should be marked as completed
+    And the shop at (100, 200) is bought: off my cart
 
   @navigation @views @keyboard
   Scenario: Escape leaves the Route view, and the Route tab brings it back by keyboard
@@ -156,12 +156,12 @@ Feature: Live Navigation
   # ============================================================================
 
   @navigation @auto-advance
-  Scenario: Auto-completes shop when player arrives
+  Scenario: A shop I arrive at is bought: it leaves the cart and the route goes on to the next
     Given I am navigating as "TestPlayer" at (0, 0)
     And the next shop is at (100, 200)
     When player moves to (100, 197)
     And I stay at the shop for 5 seconds
-    Then the first shop should be marked as completed
+    Then the shop at (100, 200) is bought: off my cart
     And the next shop should become the current target
 
   @navigation @auto-advance
@@ -190,9 +190,9 @@ Feature: Live Navigation
     And the clock is paused
     When player moves to (100, 197) on the next poll
     And 4900 milliseconds pass
-    Then the next shop should not be ticked off yet
+    Then the shop at (100, 200) is still in my cart
     When 100 milliseconds pass
-    Then the next shop should be ticked off
+    Then the shop at (100, 200) is bought: off my cart
 
   @navigation @arrival
   Scenario: Leaving the shop starts the 5 seconds over
@@ -204,9 +204,9 @@ Feature: Live Navigation
     And player moves to (100, 190) on the next poll
     And player moves to (100, 197) on the next poll
     And 4900 milliseconds pass
-    Then the next shop should not be ticked off yet
+    Then the shop at (100, 200) is still in my cart
     When 100 milliseconds pass
-    Then the next shop should be ticked off
+    Then the shop at (100, 200) is bought: off my cart
 
   @navigation @arrival
   Scenario: 4 blocks from the shop is not at it
@@ -215,25 +215,25 @@ Feature: Live Navigation
     And the clock is paused
     When player moves to (100, 196) on the next poll
     And 6 seconds pass
-    Then the next shop should not be ticked off yet
+    Then the shop at (100, 200) is still in my cart
 
-  # ADR-050: unticking a stop while standing at it keeps it open until the
+  # ADR-050: a stop put back while standing at it stays open until the
   # player has left it once; then the 5 seconds count again
   @navigation @arrival
-  Scenario: A shop I unticked stays open while I stand at it, and is reached again after I leave
+  Scenario: A shop I put back with Undo stays open while I stand at it, and is bought again after I leave
     Given I am navigating as "TestPlayer" at (0, 0)
     And the next shop is at (100, 200)
     And the clock is paused
     When player moves to (100, 197) on the next poll
     And 5 seconds pass
-    Then the next shop should be ticked off
-    When I untick that shop on the navigation map
+    Then the shop at (100, 200) is bought: off my cart
+    When I put that shop back with Undo
     And 6 seconds pass
-    Then the next shop should not be ticked off yet
+    Then the shop at (100, 200) is still in my cart
     When player moves to (100, 190) on the next poll
     And player moves to (100, 197) on the next poll
     And 5 seconds pass
-    Then the next shop should be ticked off
+    Then the shop at (100, 200) is bought: off my cart
 
   # Nether (100, 50) is overworld (800, 400): the same place on the map, not the shop.
   # The poll that crosses a portal redraws the map and starts the 5 seconds.
@@ -244,12 +244,12 @@ Feature: Live Navigation
     And the clock is paused
     When player moves to the overworld at (800, 400) on the next poll
     And 6 seconds pass
-    Then the next shop should not be ticked off yet
+    Then the shop at (100, 50) is still in my cart
     When player goes through a portal to the nether at (100, 50) on the next poll
     And 4900 milliseconds pass
-    Then the next shop should not be ticked off yet
+    Then the shop at (100, 50) is still in my cart
     When 100 milliseconds pass
-    Then the next shop should be ticked off
+    Then the shop at (100, 50) is bought: off my cart
 
   # The map server sends nothing while a player stands still
   @navigation @arrival
@@ -260,31 +260,25 @@ Feature: Live Navigation
     When player moves to (100, 197) on the next poll
     And the map server stops sending positions
     And 5 seconds pass
-    Then the next shop should be ticked off
+    Then the shop at (100, 200) is bought: off my cart
 
   # ============================================================================
-  # Manual Completion
+  # Ticking a stop off by hand: it was bought
   # ============================================================================
 
   @navigation @manual-complete
-  Scenario: Click timeline dot to mark shop complete
+  Scenario: A stop's dot buys it: it leaves the route, and Undo puts it back
     Given I am navigating with shops in my route
     When I click the dot for the first shop
-    Then the shop should be marked as completed
-    And the dot should show a checkmark
+    Then the stop leaves the route, and a toast says it was bought
+    When I undo buying it
+    Then the route has 2 stops again
 
   @navigation @manual-complete
-  Scenario: Click completed dot to unmark
-    Given a shop is marked as completed
-    When I click the dot for that shop
-    Then the shop should be unmarked
-    And the dot should be empty
-
-  @navigation @manual-complete
-  Scenario: Manual completion syncs across dialogs
+  Scenario: A stop bought on the route leaves the Cart tab too
     Given I am navigating and have the cart dialog visible
     When I mark a shop as complete in the navigation dialog
-    Then the cart dialog should also show it as complete
+    Then the Cart tab no longer lists it
 
   # ============================================================================
   # Route Recalculation
@@ -310,17 +304,16 @@ Feature: Live Navigation
   # ============================================================================
 
   @navigation @persistence
-  Scenario: Completed shops persist after page reload
-    Given I mark shop 1 as complete
+  Scenario: What I bought stays off the cart after a reload
+    Given I buy the stop on the route by its dot
     When I reload the page
-    And I start navigation again
-    Then shop 1 should still be marked as complete
+    Then my cart is still empty
 
+  # Ticks this device kept before a ticked-off stop was bought
   @navigation @persistence
-  Scenario: Progress syncs with cart changes
-    Given I have completed some shops
-    When I remove a completed item from the cart
-    Then that completion status should be removed
+  Scenario: A stop ticked off before is bought when the page opens
+    Given a stop of my cart was ticked off before this page opened
+    Then that stop is bought: off my cart, with an Undo
   # ============================================================================
   # Route Optimization Display
   # ============================================================================

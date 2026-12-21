@@ -37,6 +37,7 @@ describe('AccountStore', () => {
             ok: true,
             rev: 1,
             entries: [{ c: 'cart', k: 'key-1', v: { q: 2, t: SNAPSHOT } }, { c: 'watchlist', k: 'elytra', v: { addedAt: 5 } }],
+            echo: [],
         });
         expect(store.revision()).toBe(1);
     });
@@ -45,7 +46,7 @@ describe('AccountStore', () => {
         apply([{ c: 'prefs', k: 'player', v: 'Steve' }]);
         apply([{ c: 'prefs', k: 'player', v: 'Alex' }, { c: 'prefs', k: 'player', v: 'Notch' }]);
 
-        expect(apply([{ c: 'prefs', k: 'player', v: 'Notch' }])).toEqual({ ok: true, rev: 2, entries: [] });
+        expect(apply([{ c: 'prefs', k: 'player', v: 'Notch' }])).toEqual({ ok: true, rev: 2, entries: [], echo: [] });
         expect(store.changesSince(undefined).entries).toEqual([{ c: 'prefs', k: 'player', v: 'Notch' }]);
     });
 
@@ -65,23 +66,37 @@ describe('AccountStore', () => {
     });
 
     test('refuses a message that would put too many entries in a collection, and keeps the rest unchanged', () => {
-        const ops = Array.from({ length: 60 }, (_, index) => ({ c: 'progress' as const, k: `key-${index}`, v: true }));
+        const ops = Array.from({ length: 60 }, (_, index) => ({ c: 'cart' as const, k: `key-${index}`, v: { q: 1, t: SNAPSHOT } }));
         expect(apply(ops)).toMatchObject({ ok: true });
 
-        expect(apply([{ c: 'progress', k: 'key-60', v: true }])).toEqual({ ok: false, code: 'limit' });
+        expect(apply([{ c: 'cart', k: 'key-60', v: { q: 1, t: SNAPSHOT } }])).toEqual({ ok: false, code: 'limit' });
         expect(store.changesSince(undefined).entries).toHaveLength(60);
         expect(store.revision()).toBe(1);
     });
 
     test('a deleted entry stops counting towards the limit', () => {
-        const ops = Array.from({ length: 60 }, (_, index) => ({ c: 'progress' as const, k: `key-${index}`, v: true }));
+        const ops = Array.from({ length: 60 }, (_, index) => ({ c: 'cart' as const, k: `key-${index}`, v: { q: 1, t: SNAPSHOT } }));
         apply(ops);
 
-        expect(apply([{ c: 'progress', k: 'key-0' }, { c: 'progress', k: 'key-60', v: true }])).toMatchObject({ ok: true, rev: 2 });
+        expect(apply([{ c: 'cart', k: 'key-0' }, { c: 'cart', k: 'key-60', v: { q: 1, t: SNAPSHOT } }])).toMatchObject({ ok: true, rev: 2 });
     });
 
     test('deleting a missing entry changes nothing', () => {
-        expect(apply([{ c: 'hidden', k: 'owner:ann' }])).toEqual({ ok: true, rev: 0, entries: [] });
+        expect(apply([{ c: 'hidden', k: 'owner:ann' }])).toEqual({ ok: true, rev: 0, entries: [], echo: [] });
+    });
+
+    test('a stop ticked off is bought: its cart entry and the tick go, and the sender is told', () => {
+        apply([{ c: 'cart', k: 'key-1', v: { q: 2, t: SNAPSHOT } }, { c: 'cart', k: 'key-2', v: { q: 1, t: SNAPSHOT } }]);
+
+        expect(apply([{ c: 'progress', k: 'key-1', v: true }])).toEqual({
+            ok: true,
+            rev: 2,
+            entries: [{ c: 'cart', k: 'key-1' }],
+            echo: [{ c: 'cart', k: 'key-1' }, { c: 'progress', k: 'key-1' }],
+        });
+        expect(store.changesSince(undefined).entries).toEqual([{ c: 'cart', k: 'key-2', v: { q: 1, t: SNAPSHOT } }]);
+        // A stale tick (the stop is gone already) changes nothing, but the sender still drops it
+        expect(apply([{ c: 'progress', k: 'key-1', v: true }])).toEqual({ ok: true, rev: 2, entries: [], echo: [{ c: 'cart', k: 'key-1' }, { c: 'progress', k: 'key-1' }] });
     });
 
     test('sends the changes after a revision, deletions included', () => {
@@ -143,7 +158,7 @@ describe('AccountStore', () => {
         store.apply([{ c: 'prefs', k: 'player', v: 'Steve' }], { deviceId: 'd0', id: 5 });
         store.apply([{ c: 'prefs', k: 'player', v: 'Alex' }], { deviceId: 'd1', id: 1 });
 
-        expect(store.apply([{ c: 'prefs', k: 'player', v: 'Steve' }], { deviceId: 'd0', id: 5 })).toEqual({ ok: true, rev: 2, entries: [] });
+        expect(store.apply([{ c: 'prefs', k: 'player', v: 'Steve' }], { deviceId: 'd0', id: 5 })).toEqual({ ok: true, rev: 2, entries: [], echo: [] });
         expect(store.changesSince(undefined).entries).toEqual([{ c: 'prefs', k: 'player', v: 'Alex' }]);
         expect(store.appliedIds('d0')).toContain(5);
     });

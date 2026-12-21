@@ -142,7 +142,7 @@ When('I go back to the page before the search', async ({ page }) => {
 // ============================================================================
 
 Then('I should see the message {string}', async ({ page }, message: string) => {
-    await expect(page.locator('#toast-region .toast')).toContainText(message);
+    await expect(page.locator('#toast-region .toast', { hasText: message })).toBeVisible();
 });
 
 Then('the clipboard should hold a link to the {string} trade', async ({ page }, name: string) => {
