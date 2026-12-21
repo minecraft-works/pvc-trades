@@ -14,7 +14,7 @@ import type { App } from '../app/app.js';
 import { readGallerySearch } from '../app/gallery-search.js';
 import type { PlacedMark } from '../map/result-shops.js';
 import { searchScopeStore } from '../stores/index.js';
-import { createShownCheck } from '../views/gallery-filter.js';
+import { createShownCheck, type ViewShow } from '../views/gallery-filter.js';
 import { loadMapArtIndex, loadMapArtLookup } from './map-art-client.js';
 import { buildGallery, findMapArt, pictureEntry } from './map-art-index.js';
 import { mapArtMarks } from './map-art-marks.js';
@@ -28,8 +28,8 @@ export interface MapArtPageOpener {
     readonly hide: () => void;
     /** The search ran again while the view shows: its pictures follow it */
     readonly searched: (app: App) => void;
-    /** With its filter on Placed: each picture where it hangs, for the Map view; nothing while the view's code isn't in */
-    readonly placed: (app: App) => readonly PlacedMark[];
+    /** The Map view's Art layer for the search: its pictures in the search's shops, where they hang, or both (the view's code loads for it) */
+    readonly layerMarks: (app: App, show: ViewShow) => Promise<readonly PlacedMark[]>;
     /** Show the pictures of what a trade gives in the viewer: their hashes in the item's order, and its name */
     readonly openPicturesOf: (app: App, item: { readonly hashes: readonly string[]; readonly name: string }) => void;
 }
@@ -44,7 +44,7 @@ function enablePage(app: App, page: MapArtPageOpener): void {
         show: () => { page.show(app, () => app.views.current() === 'map-art', () => { app.views.fallBack('map-art'); }); },
         hide: () => { page.hide(); },
         searched: () => { page.searched(app); },
-        placed: () => page.placed(app),
+        mapLayer: { noun: ['picture', 'pictures'], marks: async show => page.layerMarks(app, show) },
     });
 }
 

@@ -48,7 +48,7 @@ export function createShopMap(app: App): ShopMap {
         if (modal) { modal.close(); } else { document.querySelector<HTMLDialogElement>(SELECTORS.MAP_DIALOG)?.close(); }
     };
     const handler = loadOnceKeeping(async () => {
-        const { createModalMapHistory, createShopMapDialogHandler, getResultsMapView, summarizeOwner, summarizeShopAt } = await import('./maps-lazy.js');
+        const { createModalMapHistory, createShopMapDialogHandler, getResultsMapView, loadLayerItems, summarizeOwner, summarizeShopAt } = await import('./maps-lazy.js');
         const shopMap = createShopMapDialogHandler({
             onCloseFromCart: () => { openCartDialog(app, false); },
             isOpenedFromCart: () => app.mapOpenedFromCart,
@@ -59,6 +59,9 @@ export function createShopMap(app: App): ShopMap {
             // The shop's trades show in the trade table, whichever view the map was in (one history entry)
             showShopTrades: (filter) => { app.quickSearch.showShopTrades(filter); },
             getResultsView: (focus) => getResultsMapView(app, focus),
+            loadLayers: async () => loadLayerItems(app),
+            galleryLayers: () => app.views.mapLayers().map(({ id, label }) => ({ id, label })),
+            inView: () => app.views.current() === 'map',
 
             step: (shown) => { app.views.step(shown); },
             note: (look) => { app.views.note({ look }); },

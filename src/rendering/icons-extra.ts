@@ -25,6 +25,8 @@ const EXTRA_ICON_PATHS = {
     eyeOff: 'M1.5 8C3 5 5.3 3.5 8 3.5S13 5 14.5 8C13 11 10.7 12.5 8 12.5S3 11 1.5 8zM6 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0M2.5 2.5l11 11',
     tag: 'M2.5 3.5v4l6 6 5-5-6-6h-4a1 1 0 0 0-1 1zM5 5.75a.75.75 0 1 0 1.5 0a.75.75 0 1 0-1.5 0',
     chevronDown: 'M4 6l4 4 4-4',
+    // The Map view's layers: three sheets stacked
+    layers: 'M8 2l6 3-6 3-6-3zM2 8l6 3 6-3M2 11l6 3 6-3',
     // How a player travels, as the game mod says it (navigation/nav-game-extras.ts, the help): walking and swimming are arrows
     walk: 'M8 2l4.5 11L8 10.5 3.5 13z',
     swim: 'M8 1.5l3.5 8L8 8 4.5 9.5zM2 12.5c1.5-1.3 2.5-1.3 4 0s2.5 1.3 4 0 2.5-1.3 4 0',

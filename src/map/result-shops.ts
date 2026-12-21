@@ -26,6 +26,8 @@ export interface ResultShop extends ShopLocation {
     readonly draw?: PlacedMark['draw'];
     /** Show it in its gallery, in front of the player: pressing it on the Map view does */
     readonly open?: PlacedMark['open'];
+    /** What it is, one and more than one, for the map's title (a gallery layer's item) */
+    readonly noun?: readonly [string, string];
 }
 
 /** The shops of the results, capped */
@@ -42,9 +44,9 @@ export interface ResultShops {
 export type ShopPosition = Pick<ShopLocation, 'x' | 'y' | 'z' | 'world'>;
 
 /**
- * Something players placed in the world, as a gallery view gives it to the
- * Map view while its filter is on Placed (ADR-058): an item in an item frame
- * or display, a picture on a wall, drawn on the map as itself
+ * An item of a gallery view's layer on the Map view (ADR-058 §2a): an item
+ * in a shop or in an item frame or display, a picture in a shop or on a
+ * wall, drawn on the map as itself
  */
 export interface PlacedMark extends ShopPosition {
     /** The same while it shows the same thing at the same place: the map draws again when the marks' keys change */
@@ -58,13 +60,14 @@ export interface PlacedMark extends ShopPosition {
 }
 
 /**
- * A placed mark as the results map shows it: a place, not a shop, drawn as itself
+ * A layer's mark as the results map shows it: a place, not a shop, drawn as itself
  * @param mark - The mark
+ * @param noun - What its layer's items are, one and more than one
  * @returns It, as a spot of the map
  */
-export function toPlacedShop(mark: PlacedMark): ResultShop {
+export function toPlacedShop(mark: PlacedMark, noun?: readonly [string, string]): ResultShop {
     const { x, y, z, world, title, draw, open } = mark;
-    return { x, y, z, world, draw, open, shopName: title, shopOwner: undefined, best: undefined, results: [], tone: 'place' };
+    return { x, y, z, world, draw, open, ...(noun && { noun }), shopName: title, shopOwner: undefined, best: undefined, results: [], tone: 'place' };
 }
 
 /**

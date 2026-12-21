@@ -62,7 +62,7 @@
     {
       "name": "lazy: maps and live navigation (maps-lazy)",
       "path": "dist/assets/maps-lazy-????????.js",
-      "limit": "21 kB"
+      "limit": "22.8 kB"
     },
     {
       "name": "lazy: Leaflet (leaflet-src)",
@@ -122,7 +122,7 @@
     {
       "name": "lazy: collectables view (collectables-page)",
       "path": "dist/assets/collectables-page-????????.js",
-      "limit": "4.95 kB"
+      "limit": "5.2 kB"
     },
     {
       "name": "lazy: collectables tab and its count (collectables-page-loader)",
@@ -142,7 +142,7 @@
     {
       "name": "lazy: help dialog (help-dialog)",
       "path": "dist/assets/help-dialog-????????.js",
-      "limit": "7.2 kB"
+      "limit": "7.6 kB"
     },
     {
       "name": "lazy: cart dialog parts (cart-lazy)",

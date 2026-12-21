@@ -6,9 +6,10 @@
  * scrolls into view. It follows the search, pills and all: "In shops" shows
  * the collectables the search's trades sell (or take), "All" also every
  * other one its Buying side names (all of them without a search), and
- * "Placed" those of them players saw in an item frame or display, which the
- * Map view then shows where they are, as themselves. Shown by its tab
- * through collectables-page-loader.ts; loaded on demand.
+ * "Placed" those of them players saw in an item frame or display. It also
+ * gives the Map view its Collectables layer (`layerMarks()`): the same items,
+ * drawn as themselves where they are. Shown by its tab through
+ * collectables-page-loader.ts; loaded on demand.
  *
  * @module collectables/collectables-page
  */
@@ -19,16 +20,17 @@ import type { App } from '../app/app.js';
 import { readGallerySearch } from '../app/gallery-search.js';
 import { isHiddenTrade } from '../app/hidden-shops-setup.js';
 import { SERVER_ITEM_RULES } from '../contracts/collectables.js';
+import { layerSpots } from '../map/map-layers.js';
 import type { PlacedMark } from '../map/result-shops.js';
 import { replaceContent } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
 import { isScopeActive } from '../search/scope.js';
 import { configStore } from '../stores/config-store.js';
 import type { Item } from '../types.js';
-import { unsoldBlocker } from '../views/gallery-filter.js';
+import { unsoldBlocker, type ViewShow } from '../views/gallery-filter.js';
 import { type Collectable, findCollectables } from './collectable-items.js';
 import { loadRestore, loadSeen } from './collectable-sources-loader.js';
-import { groupCollectables, type InShops, inShopsOf, type PageState, showCollectables, START_STATE } from './collectables-page-state.js';
+import { groupCollectables, type InShops, inShopsOf, layerCollectables, type PageState, showCollectables, START_STATE } from './collectables-page-state.js';
 import { barTemplate, type CardActions, emptyTemplate, frameTemplate, ICON_SLOT, listTemplate, PAGE_BODY } from './collectables-page-view.js';
 import { type DrawnIcon, iconTemplate } from './item-icon-view.js';
 import { glintTexture, itemIcon, parseTextureIndex, type TextureIndex, type TextureSource } from './texture-index.js';
@@ -179,12 +181,15 @@ function reveal(page: HTMLElement, key: string): void {
 }
 
 /**
- * Show an item pressed on the Map view in this view, in front of the player
+ * Show an item pressed on the Map view in this view, in front of the player,
+ * with the view's filter on the layer's choice, which shows it
  * @param app - The app's handlers
  * @param key - The item's key
+ * @param show - The layer's choice
  */
-function showFromMap(app: App, key: string): void {
+function showFromMap(app: App, key: string, show: ViewShow): void {
     revealing = key;
+    state = { ...state, show };
     app.views.show('collectables');
     // After the view's own scroll place is put back
     requestAnimationFrame(() => {
@@ -194,21 +199,25 @@ function showFromMap(app: App, key: string): void {
 }
 
 /**
- * What the view shows on Placed, for the Map view: each item in every item frame and display it was seen in
+ * The Map view's Collectables layer: what the view shows for the search with
+ * the same choice, each item at the search's shops that trade it, where
+ * players placed it, or both, drawn as itself
  * @param app - The app's handlers: the search's trades
- * @returns The marks; none on another filter or before the collectables are in
+ * @param show - In shops, Placed or All
+ * @returns The marks, once the collectables' sources are in
  */
-export function placedMarks(app: App): readonly PlacedMark[] {
-    if (state.show !== 'placed' || pageElement()?.dataset['loaded'] !== 'true') { return []; }
-    return showCollectables(all, findInShops(app), 'placed', readGallerySearch()).flatMap(collectable => collectable.places.map(place => ({
-        x: place.x,
-        y: place.y,
-        z: place.z,
-        world: place.world,
-        key: `item:${collectable.key}@${String(place.x)},${String(place.y)},${String(place.z)},${place.world}`,
+export async function layerMarks(app: App, show: ViewShow): Promise<readonly PlacedMark[]> {
+    const [restore, seen] = await Promise.all([loadRestore(), loadSeen(configStore.get().historyUrl)]);
+    // Found again each time, as the view does when it shows: a shop hidden since leaves them out
+    const trades = app.dataLoader.getAllTrades().filter(trade => !isHiddenTrade(trade));
+    const everything = findCollectables(trades, { restore, seen, known: SERVER_ITEM_RULES.RARE_TYPES });
+    const inSearch = findCollectables(app.renderer.getResults().map(result => result.trade), { restore });
+    return layerCollectables(everything, inSearch, show, readGallerySearch()).flatMap(({ collectable, item }) => layerSpots(item, show).map(spot => ({
+        ...spot,
+        key: `item:${spot.key}`,
         title: collectable.name,
         draw: (slot: HTMLElement) => { drawOnMap(slot, collectable); },
-        open: () => { showFromMap(app, collectable.key); },
+        open: () => { showFromMap(app, collectable.key, show); },
     })));
 }
 
@@ -342,7 +351,8 @@ export function showCollectablesPage(app: App): void {
     if (!page) { return; }
     if (!page.dataset['ready']) {
         page.dataset['ready'] = 'true';
-        state = START_STATE;
+        // Shown first from the Map view, the filter is already the layer's
+        state = revealing === undefined ? START_STATE : state;
         replaceContent(page, frameTemplate());
     }
     page.hidden = false;
@@ -365,5 +375,8 @@ export function showCollectablesPage(app: App): void {
         inShops = findInShops(app);
         page.dataset['loaded'] = 'true';
         draw(page, app, index);
+        // An item pressed on the Map view before the view ever showed
+        if (revealing !== undefined) { reveal(page, revealing); }
+        revealing = undefined;
     });
 }

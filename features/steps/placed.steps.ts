@@ -52,16 +52,6 @@ When('I tap Placed on the collectables\' filter', async ({ page }) => {
     await chooseShow(page, GALLERIES.collectables, /^Placed/u, true);
 });
 
-Then('the Map view counts {int} placed', async ({ page }, count: number) => {
-    await expect(page.locator('#map-title')).toContainText(`, ${String(count)} placed`);
-});
-
-Then('the Map view shows nothing placed', async ({ page }) => {
-    await expect(page.locator('#map-title')).toBeVisible();
-    await expect(page.locator('#map-title')).not.toContainText('placed');
-    await expect(page.locator('#map-dialog .placed-marker')).toHaveCount(0);
-});
-
 Then('the map draws {string} as the game draws it', async ({ page }, name: string) => {
     await expect(placedTile(page, name).locator('.item-icon-layer').first()).toBeAttached();
 });
@@ -76,11 +66,12 @@ Then('the map draws the picture {string}', async ({ page }, name: string) => {
 });
 
 When('I click the placed {string} on the map', async ({ page }, name: string) => {
-    await placedTile(page, name).click();
+    // An item in a shop and in a frame shows twice: either leads to it
+    await placedTile(page, name).first().click();
 });
 
 When('I tap the placed {string} on the map', async ({ page }, name: string) => {
-    await placedTile(page, name).tap();
+    await placedTile(page, name).first().tap();
 });
 
 Then('the map draws {string} at {int} places', async ({ page }, name: string, count: number) => {

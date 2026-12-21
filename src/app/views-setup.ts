@@ -311,7 +311,12 @@ export function createViews(app: App): Views {
             switchTo(app, state, 'trades');
         },
         current: () => state.current,
-        placed: () => [...state.handlers.values()].flatMap(handler => handler.placed?.() ?? []),
+        mapLayers: () => enabledViews().flatMap((id) => {
+            const source = state.handlers.get(id)?.mapLayer;
+            // The tab's name, without its count
+            const label = tabOf(id)?.firstChild?.textContent?.trim() ?? id;
+            return source ? [{ id, label, source }] : [];
+        }),
         searched: () => { refreshWhenIdle(app, state); },
     };
 }

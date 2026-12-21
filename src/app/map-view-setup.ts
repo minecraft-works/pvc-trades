@@ -8,8 +8,9 @@
  * search in the background (the shop data's refresh, the price trends) leaves
  * the map, and where the player moved it, as it is; so does showing it again\n * after another view (its zoom and place are kept). A shop picked on it is a\n * history entry, and so is a group opened; zooming and moving aren't (they\n * are kept in the entry). It comes back after a
  * modal map that took its place (a route stop from the cart) closes. Its tab
- * counts the search's shops. With a gallery on Placed it also shows what that
- * gallery shows placed in the world, each drawn as itself (ADR-058).
+ * counts the search's shops. Its Layers menu chooses what it shows (players,
+ * shops, and the galleries' items drawn as themselves; ADR-058 §2a): the map
+ * draws again itself when they change (map/shop-map-dialog.ts).
  *
  * @module app/map-view-setup
  */
@@ -24,15 +25,14 @@ import { readSearchFields } from './dom.js';
 
 /**
  * What the map shows for the search now: its texts (the map's title), its
- * shops, the Nearby circle, and what the galleries on Placed show placed
+ * shops and the Nearby circle (the layers' items follow the texts and shops)
  * @param app - The app's handlers
  * @returns It, as one text
  */
 function drawnKey(app: App): string {
     const { buy, pay } = readSearchFields();
     const shops = shopSetKey(app.renderer.getResults().map(result => result.trade));
-    const placed = app.views.placed().map(mark => mark.key);
-    return JSON.stringify([buy.trim(), pay.trim(), shops, searchScopeStore.get().nearby ?? 'no nearby', placed]);
+    return JSON.stringify([buy.trim(), pay.trim(), shops, searchScopeStore.get().nearby ?? 'no nearby']);
 }
 
 /**

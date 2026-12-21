@@ -16,14 +16,17 @@
 
 import type * as L from 'leaflet';
 
+import { loadOnceKeeping } from '../app/load-once.js';
 import { DIALOG_IDS } from '../constants/selectors.js';
 import { openDialog } from '../dialogs/dialog-utilities.js';
+import { toastLoadFailure } from '../rendering/toast.js';
 import type { ShopFilter } from '../search/shop-filter.js';
 import type { ShopSummary } from '../search/shop-summary.js';
 import { getTileCoords } from '../tile-coords.js';
 import type { MapPlace } from '../views/map-entry.js';
 import type { ShopPlace } from '../views/views.js';
 import { loadLeaflet } from './leaflet.js';
+import type { LayersMenuDependencies } from './map-layers-view.js';
 import { type MapLook, placeOf, readMapViewEntry } from './map-view-entry.js';
 import { loadPlayerFeed } from './player-feed-loader.js';
 import { countShopsPerWorld, pickStartWorld, type PlacedMark, type ResultShop, type ShopPosition, toShopWithoutResults } from './result-shops.js';
@@ -58,6 +61,12 @@ export interface ShopMapDialogDependencies {
     note: (look: MapLook) => void;
     /** Close the map opened as a modal (its ✕): Back, ending its history entry */
     closeModal: () => void;
+    /** Load the items of the Map view's gallery layers for the search now; false when a later load took over */
+    loadLayers: () => Promise<boolean>;
+    /** The gallery views with a layer on the Map view, for its Layers menu */
+    galleryLayers: LayersMenuDependencies['galleries'];
+    /** Whether the Map view shows: a map that loaded its layers after the view was left stays closed */
+    inView: () => boolean;
 }
 
 /** What a step on the Map view's map shows: the shop selected, by its place */
@@ -168,7 +177,7 @@ function showResultShop(elements: MapElements, deps: ShopMapDialogDependencies, 
 function showWorld(elements: MapElements, deps: ShopMapDialogDependencies, content: MapContent, worldId: string, look?: MapLook): SessionContent {
     const { view, focus } = content;
     if (elements.title) { elements.title.textContent = content.title; }
-    elements.dialog.querySelector('.map-legend')?.classList.toggle('hidden', view.unjudged === true);
+    elements.dialog.querySelector('.map-legend')?.classList.toggle('hidden', view.unjudged === true || view.shopsOff === true);
     const selected = focus && getWorldId(focus.world) === worldId ? focus : undefined;
     const center = selected ? getTileCoords(selected.x, selected.z, TILE_CONFIG.tileSize) : getResultsCenter(view, worldId);
     if (selected) {
@@ -182,6 +191,7 @@ function showWorld(elements: MapElements, deps: ShopMapDialogDependencies, conte
         selected,
         shops: content.shops,
         playersOverShops: content.playersOverShops === true,
+        players: view.playersOff !== true,
         center: { tileX: center.tileX, tileZ: center.tileZ },
         showShop: (shop) => { showResultShop(elements, deps, view, shop); },
         setView: (map) => {
@@ -253,6 +263,39 @@ function placesAlone(places: readonly MapPlace[], draw?: PlacedMark['draw']): { 
     return { content, worldId: pickStartWorld(countShopsPerWorld(shops), undefined) };
 }
 
+/** The Map view's Layers menu (ADR-058 §2a): its own small chunk, loaded with the Map view's first map; a modal map has none */
+const layersMenu = loadOnceKeeping(async () => import('./map-layers-view.js'));
+const failedLayersMenu = toastLoadFailure('the map\u2019s Layers menu');
+
+/**
+ * Show the Layers menu on the Map view's map, once its code is in; hide it on a modal map
+ * @param host - The menu's element, if the page has it
+ * @param menu - The galleries, the map's redraw and whether the Map view's map still shows; false on a modal map
+ */
+function placeLayersMenu(host: HTMLElement | null, menu: false | (LayersMenuDependencies & { readonly shows: () => boolean })): void {
+    if (!host) { return; }
+    if (!menu) {
+        host.hidden = true;
+        layersMenu.loaded()?.hideLayersMenu(host);
+        return;
+    }
+    layersMenu.use((loaded) => {
+        if (menu.shows()) { loaded.showLayersMenu(host, menu); }
+    }, failedLayersMenu);
+}
+
+/**
+ * The map of the current results, on the world with the most of them (or the Nearby filter's)
+ * @param deps - The dialog's dependencies
+ * @returns What it shows, and the world to show first
+ */
+function allResults(deps: ShopMapDialogDependencies): { content: MapContent; worldId: string } {
+    const view = deps.getResultsView();
+    const shops = spotsOf(view);
+    const content = { shops, view, focus: undefined, title: describeResultsTitle(view) };
+    return { content, worldId: pickStartWorld(countShopsPerWorld(shops), view.nearby?.origin.world) };
+}
+
 /**
  * Create shop map dialog handler
  * @param deps - External dependencies injected from main.ts
@@ -312,7 +355,27 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
         // The Map view's map keeps where it looked, before another takes its place
         readLook(state);
         state.shown = { content: sessionContent, view: content.view, elements, inPage };
+        // A change of the players keeps where the map looks; any other fits it again, on the shop selected if any
+        placeLayersMenu(elements.layers, inPage && {
+            galleries: deps.galleryLayers,
+            redraw: (keepLook) => { showInPage(state.selected, keepLook ? readLook(state) : undefined); },
+            shows: () => state.shown?.inPage === true,
+        });
         openSession(elements, sessionContent, inPage);
+    }
+
+    /**
+     * Show the Map view's map once the layers' items are in (the map is
+     * fitted to them too): on a shop, selected, or the results. A modal map
+     * opened meanwhile (a route stop) stays, and so does another view
+     * @param shop - The shop to select, if any
+     * @param look - Where the map looked before, to look there again
+     */
+    function showInPage(shop: ShopPosition | undefined, look: MapLook | undefined): void {
+        void deps.loadLayers().then((latest) => {
+            if (!latest || !deps.inView() || findMapElements()?.dialog.matches(':modal') === true) { return; }
+            show(shop ? () => ({ content: resultsAround(deps, shop), worldId: getWorldId(shop.world) }) : () => allResults(deps), true, look);
+        });
     }
 
     /**
@@ -328,17 +391,6 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
         showResultsWorld(elements, content, look?.worldId ?? worldId, inPage, look);
     }
 
-    /**
-     * The map of the current results, on the world with the most of them (or the Nearby filter's)
-     * @returns What it shows, and the world to show first
-     */
-    function allResults(): { content: MapContent; worldId: string } {
-        const view = deps.getResultsView();
-        const shops = spotsOf(view);
-        const content = { shops, view, focus: undefined, title: describeResultsTitle(view) };
-        return { content, worldId: pickStartWorld(countShopsPerWorld(shops), view.nearby?.origin.world) };
-    }
-
     return {
         openShop: (x, y, z, world, title) => { show(() => ({ content: shopAlone(deps, { x, y, z, world }, title), worldId: getWorldId(world) })); },
         openPlaces: (places, draw) => {
@@ -351,8 +403,7 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
         },
         showResultsView: ({ shop, look }) => {
             // A shop in another world than the map looked at: its world, as on its own
-            const where = shop && look && getWorldId(shop.world) !== look.worldId ? undefined : look;
-            show(shop ? () => ({ content: resultsAround(deps, shop), worldId: getWorldId(shop.world) }) : allResults, true, where);
+            showInPage(shop, shop && look && getWorldId(shop.world) !== look.worldId ? undefined : look);
         },
         restoreResultsView: (entry) => {
             // A shop picked in another world: the map shows its world, on it
