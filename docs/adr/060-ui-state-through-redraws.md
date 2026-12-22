@@ -80,6 +80,17 @@ leftover rule from an old side-by-side layout (a border under an unnamed
 section) drew a second line 4px from the first under typed names and under
 the back row of list submenus.
 
+### 4. Toasts follow the top dialog
+
+A toast shows inside the top modal dialog (everything outside it is inert),
+but the toast view only placed its region when a toast was shown or its
+dialog closed. A toast already on screen when a dialog opened (the cart's
+"Removed … Undo", then the watchlist) stayed under the new dialog's backdrop:
+dimmed, half covered and out of reach. `openDialog()`, the one way to open a
+modal, now sends `MODAL_OPENED_EVENT` (`constants/selectors.ts`) from the
+dialog, and the toast view moves its region into the new top dialog while
+toasts are on screen.
+
 ## Consequences
 
 - New rendering code gets the focus behaviour without doing anything; a
@@ -93,4 +104,5 @@ the back row of list submenus.
   redraws the dialog's rows": cart stepper and removal, watchlist) and the
   Bargains keyboard scenario; the menus by `tests/quick-search.spec.ts`
   ("Field menu layout": every submenu at the menu's place and width, no
-  boundary with two lines) and `getListLayout()`'s unit test.
+  boundary with two lines) and `getListLayout()`'s unit test; the toasts by
+  `tests/toast.spec.ts` ("a dialog that opens over a toast takes it along").

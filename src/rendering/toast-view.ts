@@ -9,6 +9,7 @@
 
 import { html, nothing } from 'lit-html';
 
+import { MODAL_OPENED_EVENT } from '../constants/selectors.js';
 import { renderTemplate } from './render.js';
 import { pushToast, type ToastOptions,toastTimeout } from './toast-model.js';
 
@@ -77,6 +78,11 @@ function placeRegion(region: HTMLElement): void {
         }, { once: true });
     }
 }
+
+// A dialog that opens over toasts on screen takes them along: left behind, its backdrop would cover them
+document.addEventListener(MODAL_OPENED_EVENT, () => {
+    if (visible.length > 0) { placeRegion(getRegion()); }
+});
 
 function startTimer(toast: Toast): void {
     clearTimeout(toast.timer);
