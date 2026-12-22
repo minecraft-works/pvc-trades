@@ -54,6 +54,8 @@ export interface NavUpdatesDeps extends NavRouteLayersDeps, NavPlayerMarkerDeps,
 export interface NavUpdatesHandler extends NavRouteLayers, NavPlayerMarker {
     /** Show how the player travels and the shop they look at, while the game mod says it */
     updateGameExtras: () => void;
+    /** Draw the player's marker, the line to the next stop and the game's extras (a new map) */
+    drawPlayerLayers: () => void;
     updateLiveDistance: () => void;
     checkAutoAdvance: () => void;
 }
@@ -195,6 +197,11 @@ export function createNavUpdatesHandler(state: NavState, deps: NavUpdatesDeps): 
         ...routeLayers,
         ...playerMarker,
         updateGameExtras,
+        drawPlayerLayers: () => {
+            playerMarker.updatePlayerMarker();
+            routeLayers.updatePlayerToNextLine();
+            updateGameExtras();
+        },
         updateLiveDistance,
         checkAutoAdvance,
     };

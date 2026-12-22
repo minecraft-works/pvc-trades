@@ -189,7 +189,9 @@ When('I open the navigation map with a nether item', async ({ page }) => {
     await openNavigationMapWithItem(page, 'Netherite');
 });
 
-When('I open the navigation map with a far-away shop item', async ({ page }) => {
+When('I open the navigation map with a far-away shop item', async ({ page, playerMock }) => {
+    // The map shows where the player is when following them (ADR-060): they stand at the shop
+    playerMock.setPosition(50_010, 50_010);
     await openNavigationMapWithItem(page, 'Iron');
 });
 

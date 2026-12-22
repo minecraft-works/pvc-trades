@@ -159,7 +159,9 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
     const navMapHandler = createNavMapHandler(navState, {
         navigationStore,
         toggleStopCompletion: (stop, route) => { toggleStopCompletion(app, stop, route); },
-        onMapDrag: () => liveNav.switchToManualMode(),
+        onUserMove: () => { liveNav.switchToManualMode(); },
+        centerMapOnPlayer: () => navUpdatesHandler.centerMapOnPlayer(),
+        drawPlayerLayers: () => { navUpdatesHandler.drawPlayerLayers(); },
         routeProgress: routeProgressStore,
     });
 
@@ -202,7 +204,7 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
         renderCartDialog: () => app.cart.renderCartDialog(),
         getConfig: () => getConfig(),
         cartStoreUniqueCount: () => cartStore.uniqueCount,
-        routeView: createRouteView(app, () => navState.map),
+        routeView: createRouteView(app, { shown: () => { liveNav.showMap(); }, hidden: () => { liveNav.hideMap(); } }),
     });
     liveNav.setupNavigationControls();
 

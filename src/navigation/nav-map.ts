@@ -17,6 +17,7 @@ import { html } from 'lit-html';
 import { CSS_CLASSES } from '../constants/selectors.js';
 import { debugMap } from '../debug.js';
 import { leaflet } from '../map/leaflet.js';
+import { moveAsApp, onUserMove } from '../map/map-camera.js';
 import { toLeafletCoordsRelative } from '../map/map-math.js';
 import { followMinZoom } from '../map/shop-map-session-view.js';
 import { TILE_CONFIG } from '../map/tile-loader.js';
@@ -49,13 +50,20 @@ export interface NavMapDeps {
         progress: { completedKeys: Set<string> };
     };
     toggleStopCompletion: (stop: RouteStop, route: RouteStop[]) => void;
-    onMapDrag: () => void;
+    /** The user started moving or zooming the map, by any gesture (map/map-camera.ts) */
+    onUserMove: () => void;
+    /** Centre the map on the player when following them */
+    centerMapOnPlayer: () => boolean;
+    /** Draw what belongs to the player on a map that has its view: their marker, the line to the next stop, the game's extras */
+    drawPlayerLayers: () => void;
 }
 
 /** Public API returned by the factory */
 export interface NavMapHandler {
-    /** Draw the route (every stop, completed ones included) on a new map of the view world */
+    /** Draw the route (every stop, completed ones included) on a new map of the view world; it gets its view once the Route view shows it */
     initNavigationMapDialog: (route: RouteStop[]) => void;
+    /** The Route view shows the map: give it its first view, or measure it again and follow the player again */
+    frameNavMap: () => void;
     createRouteMarkersUnified: (
         allStops: RouteStop[],
         centerTileX: number,
@@ -78,10 +86,10 @@ export function addRouteLine(map: L.Map, points: L.LatLngExpression[]): L.Polyli
 /**
  * Create a Leaflet map configured for navigation
  * @param container - DOM element to mount the Leaflet map into
- * @param onMapDrag - Callback fired when the user starts dragging the map
+ * @param handleUserMove - Callback fired when the user starts moving or zooming the map
  * @returns Configured Leaflet map instance
  */
-function createNavLeafletMap(container: HTMLElement, onMapDrag: () => void): L.Map {
+function createNavLeafletMap(container: HTMLElement, handleUserMove: () => void): L.Map {
     const animationOptions = shouldDisableAnimations() ? {
         fadeAnimation: false,
         zoomAnimation: false,
@@ -101,7 +109,8 @@ function createNavLeafletMap(container: HTMLElement, onMapDrag: () => void): L.M
     map.createPane('tilesOverview').style.zIndex = '350';
     map.createPane('tilesDetail').style.zIndex = '360';
 
-    map.on('dragstart', onMapDrag);
+    // Any move the app does not make is the user's: a drag, the wheel, a pinch, the keys
+    onUserMove(map, handleUserMove);
 
     return map;
 }
@@ -224,12 +233,40 @@ function showNoRoute(container: HTMLElement): void {
 /**
  * Fit the map to the route line, or to the stops when every stop is done (no line)
  * @param map - Navigation map
- * @param routePoints - Points of the route line
- * @param stopMarkers - Every stop's marker
+ * @param state - Its route line and stop markers
  */
-function fitRoute(map: L.Map, routePoints: L.LatLngExpression[], stopMarkers: readonly L.Marker[]): void {
-    const fitPoints = routePoints.length > 0 ? routePoints : stopMarkers.map(marker => marker.getLatLng());
-    map.fitBounds(leaflet().latLngBounds(fitPoints), { padding: [50, 50] });
+function fitRoute(map: L.Map, state: Pick<NavState, 'routePolyline' | 'stopMarkers'>): void {
+    const line = state.routePolyline?.getBounds();
+    const bounds = line?.isValid() === true ? line : leaflet().latLngBounds(state.stopMarkers.map(marker => marker.getLatLng()));
+    if (!bounds.isValid()) { return; }
+    moveAsApp(map, () => map.fitBounds(bounds, { padding: [50, 50] }));
+}
+
+/**
+ * Give the map its view when the Route view shows it: the first time on the
+ * player when following them (else the whole route), with the player's
+ * layers and the tiles of that view; after that, measure it again (hidden,
+ * it kept its old size) and follow the player again
+ * @param state - Shared navigation state
+ * @param deps - Centring on the player and drawing their layers
+ */
+function frameNavMap(state: NavState, deps: Pick<NavMapDeps, 'centerMapOnPlayer' | 'drawPlayerLayers'>): void {
+    const map = state.map;
+    // A hidden map has no size to frame anything in, and shows no tiles: it waits for the Route view
+    if (!map || !state.shown) { return; }
+    map.invalidateSize();
+    if (state.framed) {
+        deps.centerMapOnPlayer();
+        return;
+    }
+    state.framed = true;
+    if (!deps.centerMapOnPlayer()) { fitRoute(map, state); }
+    deps.drawPlayerLayers();
+    loadNavMapTilesInView(map, {
+        worldId: state.mapWorld,
+        center: { tileX: state.centerTileX, tileZ: state.centerTileZ },
+        isShown: () => state.shown,
+    });
 }
 
 // ============================================================================
@@ -299,22 +336,17 @@ export function createNavMapHandler(state: NavState, deps: NavMapDeps): NavMapHa
         state.centerTileX = tileRange.centerTileX;
         state.centerTileZ = tileRange.centerTileZ;
 
-        const map = createNavLeafletMap(container, () => deps.onMapDrag());
+        const map = createNavLeafletMap(container, () => { deps.onUserMove(); });
         state.map = map;
         exposeNavTestGlobals(state, tileRange);
 
         const routePoints = createRouteMarkersUnified(route, tileRange.centerTileX, tileRange.centerTileZ, completedKeys);
         state.routePolyline = addRouteLine(map, routePoints);
-        fitRoute(map, routePoints, state.stopMarkers);
-
-        // Only request the tiles in view; panning and zooming load the rest
-        loadNavMapTilesInView(map, {
-            worldId: worldToShow,
-            center: { tileX: tileRange.centerTileX, tileZ: tileRange.centerTileZ },
-        });
+        frameNavMap(state, deps);
     }
 
     return {
+        frameNavMap: () => { frameNavMap(state, deps); },
         initNavigationMapDialog,
         createRouteMarkersUnified,
         cleanupNavMap,

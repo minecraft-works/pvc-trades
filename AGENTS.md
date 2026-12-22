@@ -134,7 +134,7 @@ src/
 ├── map-art/             Map art pictures from the game and the Map Art view (ADR-049, ADR-058; docs/architecture.md "Map art pictures"): pure map-art-index (lookup, the page's pictures with their places and sales; its schema and the palette are in contracts/), map-art-sales (a picture's search in the Trades view and what it lists), map-art-signature, -similarity, -seriation and -grouping (the photos' order by colour), map-art-arrange-model and map-art-page-state; map-art-marks (initial: the rows' icon state and opener); lazy client, rows (the view's tab and count; show the view through an opener they are given: map-art-page-loader.ts), view (trade details), page (wiring, its frame and loading placeholders in map-art-page-view.ts), cards (drawn a batch at a time by map-art-batches-view.ts; canvases painted by map-art-placed-view.ts, which also gives the Map view's Art layer its pictures), viewer, group-edit (Arrange mode), arrange (dialog, its templates in map-art-arrange-view.ts, mode and api)
 ├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, arrival (nav-arrival: the 5 s dwell, unticked stops held, ADR-050), shop tooltip; lazy nav-game-extras (the game mod's travel icon and looked-at shop)
 ├── collectables/        The Collectables view at #collectables (ADR-057, ADR-058): pure collectable-items (the server's own items in the trades, the mapping rules undone, merged with what the game mods saw), collectables-page-state (the search's All seen / In shops, kinds, order), minecraft-text (§ codes), texture-index (public/item-textures.json: an item's textures in Mojang's jar), jar-entry (zip offsets, shared with the generator script); lazy page-loader (its tab and the tab's count), collectable-sources-loader (mapping rules and what the mods saw, loaded once), page, page-view, item-icon-view (flat layers, CSS cubes, glint), texture-loader (Range requests, mirror fallback, Cache Storage)
-├── map/                 leaflet.ts, shop map dialog (+session, tiles, markers, players, info) and results map (result-shops, results-map), tile pyramid, player feed (ADR-027) with the game mod's reported positions (player-presence.ts), my-position tracker (lazy, ADR-043), the Map view's Layers menu (map-layers-view.ts; pure map-layers: the layers and where a gallery's item goes, ADR-058 §2a); pure map-math (projection, zoom: map code only) and worlds (world names, also needed by the page)
+├── map/                 leaflet.ts, shop map dialog (+session, tiles, markers, players, info) and results map (result-shops, results-map), tile pyramid, player feed (ADR-027) with the game mod's reported positions (player-presence.ts), my-position tracker (lazy, ADR-043), the Map view's Layers menu (map-layers-view.ts; pure map-layers: the layers and where a gallery's item goes, ADR-058 §2a); map-camera (the app's moves and the user's, ADR-060); pure map-math (projection, zoom: map code only) and worlds (world names, also needed by the page)
 ├── sync/                Device sync (ADR-045), lazy: pure sync-entries, sync-engine, sync-client; sync-connection (WebSocket), sync-api, sync-stores (store adapters), sync-service, sync-dialog
 ├── pwa/                 Service worker (own tsconfig), pure sw-routes/sw-cache, lazy register.ts (ADR-026)
 └── telemetry/           Error buffer (initial), pure consent/batch/vitals-queue, lazy session/rum
@@ -247,7 +247,10 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
 - **Leaflet is loaded on demand:** await `loadLeaflet()` (`src/map/leaflet.ts`) before creating a
   map; code that runs only while a map exists calls `leaflet()`; remove a map with `removeMap()`,
   not `map.remove()`. Types via `import type * as L from 'leaflet'`; never import `leaflet` at
-  runtime elsewhere (it would land in the initial bundle).
+  runtime elsewhere (it would land in the initial bundle). The app changes a map's view only
+  through `moveAsApp()`/`setViewAsApp()` (`map/map-camera.ts`): any other move is the user's
+  (`onUserMove()`, ADR-060), whatever the gesture. A map hidden in the page (the Route view left)
+  neither moves nor requests tiles.
 - Test-only behaviour belongs in test fixtures, not production code (ADR-003). Test hooks on
   `globalThis` are guarded by `import.meta.env.DEV || import.meta.env.MODE === 'e2e'`.
 
@@ -408,7 +411,8 @@ the nav map state (`src/test-globals.d.ts`).
     041 bulk planner and cheaper cart, 042 exclusions and hidden shops, 043 Nearby and the results
     map, 057 the Collectables view and item textures read from the game's jar, 058 views over one search
   - Maps and navigation: 004 route optimisation, 008 nether coordinates, 009/010 map server tiles
-    and requests, 011 player interpolation, 027 player stream, 050 route modes (shared with the mod)
+    and requests, 011 player interpolation, 027 player stream, 050 route modes (shared with the mod),
+    060 who moves the navigation map (app or user) and when it draws
   - Platform: 002 BDD tests, 003 animations off in tests, 005 stores, 006 zod (superseded by 039
     Valibot), 021 lean dependencies and lazy chunks, 022 agent feedback loop, 025 tiered tooling,
     026 PWA, 028 real-user monitoring, 033 cascade layers and Trusted Types, 040 Workers edge
