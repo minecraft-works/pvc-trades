@@ -88,6 +88,8 @@ export interface Place {
 export interface MockPiece {
     readonly name: string;
     readonly seen?: Place;
+    /** The item frames it hangs in */
+    readonly places?: readonly Place[];
     readonly width: number;
     readonly height: number;
     readonly cells: readonly ({ readonly picture: Buffer; readonly rotation: number } | null)[];
@@ -136,8 +138,9 @@ export async function mockMapArt(page: Page, items: readonly { type: string; nam
             const at = Math.floor(Date.now() / 1000) - order * 86_400;
             return { hash: hashOf(picture), name, ...(seen && { seen }), places: places.map(place => ({ ...place, at })), at };
         }),
-        pieces: pieces.map(({ name, seen, width, height, cells }) => ({
+        pieces: pieces.map(({ name, seen, places = [], width, height, cells }) => ({
             key: 'e'.repeat(64), name, ...(seen && { seen }), width, height, at: Math.floor(Date.now() / 1000) + 60,
+            places: places.map(place => ({ ...place, at: Math.floor(Date.now() / 1000) })),
             cells: cells.map(cell => (cell ? [hashOf(cell.picture), cell.rotation] : null)),
         })),
     };

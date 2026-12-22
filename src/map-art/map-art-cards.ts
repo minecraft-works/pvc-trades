@@ -133,8 +133,7 @@ function photoTemplate(picture: GalleryPicture, actions: CardActions): TemplateR
         </button>
         <button type="button" class="map-art-card-select" aria-pressed="false" aria-label="Pick ${title} to arrange"
             @click=${(event: Event) => { if (event.currentTarget instanceof HTMLButtonElement) { actions.toggleSelect(picture, event.currentTarget); } }}>${extraIcon('check')}</button>
-        ${placesTemplate(picture, actions)}
-        ${tradesTemplate(picture, actions)}
+        <div class="map-art-photo-badges">${placesTemplate(picture, actions)}${tradesTemplate(picture, actions)}</div>
     </li>`;
 }
 
