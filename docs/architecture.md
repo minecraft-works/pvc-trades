@@ -641,7 +641,7 @@ Collectables · Map** (and **Route** while navigating; `app/views-setup.ts`, pur
 its own way, in place of the trade table (`main` is hidden), never wider than
 it; the search, pills and header tools stay. The fragment names the view
 (`#map`, `#map-art`, `#collectables`, none for Trades) and a tab click is a
-history entry. The Trades tab works at once; Map (`app/map-view-setup.ts`)
+history entry (a run of arrow keys along the tabs is one, `tabKeyStep`). The Trades tab works at once; Map (`app/map-view-setup.ts`)
 and Collectables are enabled after the first data load, Map Art with the
 history updates; each lazy view enables its tab with a `ViewHandler` (show,
 hide, searched) and gives a counter for its tab, shown while the search

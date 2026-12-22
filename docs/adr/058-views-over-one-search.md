@@ -252,6 +252,10 @@ The fragment names the view: none for Trades, `#map`, `#map-art`,
 (`?buy=signpost#map-art`); the search's URL sync keeps the fragment. A tab
 click (or a row's click, to the Map view) is a history entry, typing isn't
 (the search's own entries settle as before): Back goes to the view before.
+A run of arrow keys along the tabs is one entry too, as typing is
+(`tabKeyStep`): the next key takes the run's entry, one back to where the run
+started goes Back, and the run ends when the focus leaves the tabs (before,
+every key was an entry, and Back went through each tab passed on the way).
 The entry remembers that view and the row's shop (`readViewEntry`), so
 Forward or a reload opens the Map view on the shop again, and the Map
 view's **Escape** goes Back to it (`Views.back`); without such an entry
