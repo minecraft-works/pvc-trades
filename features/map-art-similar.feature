@@ -60,6 +60,15 @@ Feature: Map art grouped by colour
     And I turn on Arrange
     And I scroll the page halfway down in a short window
     Then the arrange bar stands at the window's foot
+  @map-art @touch
+  Scenario: On a phone the arrange bar says what is picked on one line, its buttons under it
+    Given players sent three pictures of water and three of fire, mixed
+    And this browser is paired with a trusted account
+    And the screen is a phone's, 390 pixels wide
+    And the app is open
+    When I open the Map Art page
+    And I turn on Arrange
+    Then the arrange bar says "Pick the maps to put together" on one line
   @map-art @keyboard
   Scenario: A picked photo stays picked when the view shows again
     Given players sent three pictures of water and three of fire, mixed

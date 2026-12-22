@@ -159,3 +159,10 @@ Then('the arrange bar stands at the window\'s foot', async ({ page }) => {
     const [box, height] = [await bar.boundingBox(), await page.evaluate(() => globalThis.innerHeight)];
     expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(height);
 });
+
+Then('the arrange bar says {string} on one line', async ({ page }, text: string) => {
+    const count = page.locator(`${PAGE} .map-art-arrange-count`);
+    await expect(count).toHaveText(text);
+    const [height, line] = await count.evaluate(element => [element.getBoundingClientRect().height, Number.parseFloat(getComputedStyle(element).lineHeight)]);
+    expect(height).toBeLessThan((line ?? 0) * 1.5);
+});
