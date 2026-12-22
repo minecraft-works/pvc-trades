@@ -141,7 +141,8 @@ There are no new buttons. Each search field is the picker for its side:
   6): shown with the categories they made the menu three times as tall and
   hard to take in. Each tier is its own section in the list (`data-section`:
   filters, featured, more, browse), so the menu hangs from the search bar in
-  one column (620 px) and shows without scrolling. Counts, shortcuts and
+  one column (620 px) and shows without scrolling; its submenus open in the
+  same place and width, whether their rows are tiles or a list (ADR-060 §3). Counts, shortcuts and
   headings are a step dimmer than the names, so the names carry the menu.
   Menu rows have no icons: the names are short and clear, emoji look
   different on every platform and nothing like Minecraft, and the space is

@@ -101,14 +101,16 @@ describe('getSubmenuQuery', () => {
 
 describe('getListLayout', () => {
     test('a list of item names is no menu', () => {
-        expect(getListLayout({ kind: 'typing' }, [name('a')], 'grid')).toEqual({ isMenu: false, isGrid: false });
+        expect(getListLayout({ kind: 'typing' }, [name('a')], 'grid')).toEqual({ isMenu: false, isGrid: false, isPanel: false });
     });
 
-    test('the root menu follows the field layout and a submenu its own', () => {
-        expect(getListLayout({ kind: 'root' }, menu, 'grid')).toEqual({ isMenu: true, isGrid: true });
-        expect(getListLayout({ kind: 'root' }, menu, undefined)).toEqual({ isMenu: true, isGrid: false });
+    test('the root menu follows the field layout and a submenu its own, in the field menu\'s panel', () => {
+        expect(getListLayout({ kind: 'root' }, menu, 'grid')).toEqual({ isMenu: true, isGrid: true, isPanel: true });
+        expect(getListLayout({ kind: 'root' }, menu, undefined)).toEqual({ isMenu: true, isGrid: false, isPanel: false });
         const submenu = { id: 'shops', title: 'Shops', layout: 'list', getEntries: () => [] } as const;
-        expect(getListLayout({ kind: 'submenu', submenu }, menu, 'grid')).toEqual({ isMenu: true, isGrid: false });
+        // A list submenu of a grid menu keeps the panel's place and width: only its rows are a list
+        expect(getListLayout({ kind: 'submenu', submenu }, menu, 'grid')).toEqual({ isMenu: true, isGrid: false, isPanel: true });
+        expect(getListLayout({ kind: 'submenu', submenu }, menu, undefined)).toEqual({ isMenu: true, isGrid: false, isPanel: false });
     });
 });
 
