@@ -86,6 +86,18 @@ Feature: Views over one search
     Then the "Trades" tab has the focus
     And the trades show in the table
 
+  @views @keyboard @back
+  Scenario: A run of arrow keys along the tabs is one step: Back returns to where it started
+    Given the app is open
+    When I press "ArrowRight" on the "Trades" tab
+    And I press "ArrowRight" on the "Collectables" tab
+    Then the Map view shows the results map in the page, under the search
+    When I go back in the browser
+    Then the trades show in the table
+    And the "Trades" tab has the focus
+    When I go forward in the browser
+    Then the Map view shows the results map in the page, under the search
+
   @views @keyboard
   Scenario: Alt with an arrow is left to the browser, on the tabs and on a view's filter
     Given the app is open
