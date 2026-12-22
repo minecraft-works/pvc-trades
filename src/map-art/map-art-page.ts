@@ -20,6 +20,7 @@ import type { App } from '../app/app.js';
 import { openCartDialog } from '../app/cart-setup.js';
 import { readGallerySearch } from '../app/gallery-search.js';
 import { isHiddenTrade } from '../app/hidden-shops-setup.js';
+import type { ModalHistory } from '../app/modal-history.js';
 import { refreshCartButtonStates } from '../cart/cart-actions.js';
 import type { MapArtIndex } from '../contracts/map-art-index.js';
 import type { PlacedMark } from '../map/result-shops.js';
@@ -42,7 +43,8 @@ import { type CardSize, type PageState, parseCardSize, photosOf, showPhotos, sta
 import { emptyTemplate, focusChosen, frameTemplate, loadingTemplate, PAGE_BODY, type PageControls, showCardSize } from './map-art-page-view.js';
 import { drawPictureOnMap, paint, pictureLayerMarks } from './map-art-placed-view.js';
 import { countSales, pictureSearch } from './map-art-sales.js';
-import { closeViewer, openViewer } from './map-art-viewer.js';
+import { closeViewer, openViewer, viewerPicture, type ViewerRequest } from './map-art-viewer.js';
+import { readViewerEntry, type ViewerEntry } from './map-art-viewer-entry.js';
 
 /** Where the card size is kept; only this lazy page reads it, so it stays out of the initial bundle's STORAGE_KEYS */
 const SIZE_KEY = 'shop-trades-map-art-size';
@@ -179,13 +181,12 @@ function saleCounts(app: App): ReadonlyMap<string, number> {
  * What the photos' and the viewer's buttons do
  * @param app - The app's handlers
  * @param page - The page's element
- * @param listed - The photos shown, for the viewer's ‹ ›
  * @returns The actions
  */
-function cardActions(app: App, page: HTMLElement, listed: readonly GalleryPicture[]): CardActions {
+function cardActions(app: App, page: HTMLElement): CardActions {
     const historyUrl = configStore.get().historyUrl ?? '';
     const refresh = (): void => { refreshPage(page, app); };
-    const actions: CardActions = {
+    return {
         showPlaces: (places, title, picture) => { app.shopMapDialog.openPlaces(places.map(({ x, y, z, world }) => ({ x, y, z, world, title })), (slot) => { drawPictureOnMap(slot, picture, historyUrl); }); },
         showShop: (trade) => { app.shopMapDialog.openShop(trade.x, trade.y, trade.z, trade.world); },
         salesSearch: picture => pictureSearch(picture, saleCounts(app)),
@@ -196,14 +197,11 @@ function cardActions(app: App, page: HTMLElement, listed: readonly GalleryPictur
             refreshCartButtonStates();
             showToast({ message: `${describeTradeLine(trade).get} is in the cart`, action: { label: 'Open cart', run: () => { openCartDialog(app, false); } } });
         },
-        openDetails: (picture) => {
-            openViewer({ actions, pictures: listed, index: Math.max(0, listed.indexOf(picture)), arrangeable: canArrange(), paint: (canvas) => { paint(canvas, listed, historyUrl); } });
-        },
+        openDetails: (picture) => { viewer?.open({ picture: picture.hash }); },
         toggleSelect: (picture, button) => { toggleSelect(page, picture, button); },
         rearrange: (picture) => { rearrange(picture, historyUrl, refresh); },
-        removePiece: (picture, button) => { removeClicked(picture, button, { historyUrl, refresh: () => { closeViewer(); refresh(); } }); },
+        removePiece: (picture, button) => { removeClicked(picture, button, { historyUrl, refresh: () => { viewer?.dismiss(); refresh(); } }); },
     };
-    return actions;
 }
 
 /** The page, the app and every picture */
@@ -263,7 +261,7 @@ function drawCards(context: PageContext, filter: ViewShow, onlyIfChanged = false
     if (photos.listed.length === 0) {
         replaceContent(body, emptyTemplate(photos.empty));
     } else {
-        const actions = cardActions(app, page, photos.listed);
+        const actions = cardActions(app, page);
         const groupEdit = editing && groupActions(editing);
         // A batch at a time: the body is new, so lit adds each batch's photos to those drawn
         drawInBatches(body, photos.listed.length, (count, more) => {
@@ -303,6 +301,8 @@ export function showMapArtPage(app: App): void {
         shownAgain = true;
         paintInView(drawn, drawnPhotos, historyUrl, UNPAINTED);
         resumeBatches(drawn);
+        // The viewer's entry (Back from a picture's trades, Forward to one pressed on the map) opens it again
+        if (revealing !== undefined) { showViewerEntry(app, { picture: revealing }); }
         return;
     }
     // Shown first from the Map view, the filter is already the layer's
@@ -374,48 +374,112 @@ export async function layerMarks(app: App, show: ViewShow): Promise<readonly Pla
     return pictureLayerMarks(pictures, { show, search: readGallerySearch() }, { historyUrl, open });
 }
 
-/** A picture pressed on the Map view, to open large once the photos show it */
+/** The picture the viewer's history entry shows in this view, to open once the photos show it */
 let revealing: string | undefined;
 
+/** The viewer's history entries (map-art-page-loader.ts keeps them) */
+let viewer: ModalHistory<ViewerEntry> | undefined;
+
 /**
- * Show a picture pressed on the Map view in this view, large in the viewer
- * (Back returns to the photos, then the map), the view's filter on the
- * layer's choice, which shows it
+ * Take the viewer's history entries: the viewer opens through them, so Back closes it and Forward opens it again
+ * @param entries - The viewer's entries
+ */
+export function connectViewer(entries: ModalHistory<ViewerEntry>): void {
+    viewer = entries;
+}
+
+/**
+ * Show a picture pressed on the Map view in this view, large in the viewer,
+ * the view's filter on the layer's choice, which shows it: one step, so one
+ * Back or one Escape returns to the map as it was left
  * @param app - The app's handlers
  * @param hash - The picture's hash, or a piece's key
  * @param filter - The layer's choice
  */
 function showFromMap(app: App, hash: string, filter: ViewShow): void {
-    revealing = hash;
     state = { ...state, filter };
     app.views.show('map-art');
-    // After the view's own scroll place is put back
-    requestAnimationFrame(() => { openRevealed(app); });
+    viewer?.open({ picture: hash, show: filter }, true);
 }
 
 /**
- * Open the picture pressed on the Map view large, once the photos show it
+ * What the viewer shows and does for photos
+ * @param app - The app's handlers
+ * @param page - The page's element
+ * @param listed - The photos ‹ › go through
+ * @param picture - The one shown
+ * @returns The viewer's request
+ */
+function viewerRequest(app: App, page: HTMLElement, listed: readonly GalleryPicture[], picture: GalleryPicture | undefined): ViewerRequest {
+    const historyUrl = configStore.get().historyUrl ?? '';
+    return {
+        actions: cardActions(app, page),
+        pictures: listed,
+        index: picture ? Math.max(0, listed.indexOf(picture)) : 0,
+        arrangeable: canArrange(),
+        paint: (canvas) => { paint(canvas, listed, historyUrl); },
+        dismiss: () => { viewer?.dismiss(); },
+        moved: (shown) => {
+            const entry = readViewerEntry(history.state);
+            if (entry) { viewer?.note({ ...entry, picture: shown.hash }); }
+        },
+    };
+}
+
+/**
+ * Open the picture the viewer's entry shows in this view, once the photos show it (drawn again with the entry's filter when they don't)
  * @param app - The app's handlers
  */
 function openRevealed(app: App): void {
     const page = pageElement();
+    if (!page || page.hidden || drawnKey === undefined || revealing === undefined) { return; }
     const picture = drawnPhotos.find(photo => photo.hash === revealing);
-    if (!page || page.hidden || !picture) { return; }
     revealing = undefined;
-    cardActions(app, page, drawnPhotos).openDetails(picture);
+    if (picture) { openViewer(viewerRequest(app, page, drawnPhotos, picture)); }
 }
 
 /**
- * Show the pictures of what a trade gives in the viewer, from a trade row's
- * map art icon: a map, a bundle's maps in its order, each as the larger
- * picture it is part of. A picture the gallery doesn't list (an older index)
- * shows on its own
+ * Open the viewer as its history entry says (opened, Back or Forward to it, a
+ * reload): the pictures of an item (a trade row's map art icon: a map, a
+ * bundle's maps in its order, each as the larger picture it is part of; one
+ * the gallery doesn't list shows on its own), or a photo of this view, once it shows
  * @param app - The app's handlers
- * @param item - The pictures' hashes, and the item's name for one without its own
+ * @param entry - What the entry says the viewer shows
+ */
+export function showViewerEntry(app: App, entry: ViewerEntry): void {
+    if (viewerPicture() === entry.picture) { return; }
+    if (entry.of) {
+        openPicturesOf(app, entry.of, entry.picture);
+        return;
+    }
+    revealing = entry.picture;
+    if (entry.show) { state = { ...state, filter: entry.show }; }
+    const page = pageElement();
+    if (!page || page.hidden || drawnKey === undefined) { return; }
+    if (drawnPhotos.some(photo => photo.hash === entry.picture)) {
+        openRevealed(app);
+    } else {
+        refreshPage(page, app, { onlyIfChanged: true, toTop: false });
+    }
+}
+
+/**
+ * The viewer's entry ended: it closes, and a photo waiting to open no longer does
+ */
+export function hideViewer(): void {
+    revealing = undefined;
+    closeViewer();
+}
+
+/**
+ * Show the pictures of an item in the viewer
+ * @param app - The app's handlers
+ * @param item - The pictures' hashes, in the item's order, and the item's name for one without its own
  * @param item.hashes - The pictures' hashes, in the item's order
  * @param item.name - The item's name
+ * @param shown - The picture shown (the first when the item's photos don't hold it)
  */
-export function openMapArtOf(app: App, item: { readonly hashes: readonly string[]; readonly name: string }): void {
+function openPicturesOf(app: App, item: { readonly hashes: readonly string[]; readonly name: string }, shown: string): void {
     const { historyUrl } = configStore.get();
     const page = pageElement();
     if (historyUrl === undefined || !page || item.hashes.length === 0) { return; }
@@ -424,9 +488,11 @@ export function openMapArtOf(app: App, item: { readonly hashes: readonly string[
             showToast({ message: 'Couldn\u2019t load the map art. Check your connection and try again.', tone: 'alert' });
             return;
         }
+        // The entry ended while the index loaded
+        if (readViewerEntry(history.state)?.picture !== shown) { return; }
         loadedArt = loaded;
         const gallery = buildGallery(loaded.index, app.dataLoader.getAllTrades().filter(trade => !isHiddenTrade(trade)), loaded.lookup);
         const pictures = photosOf(gallery, item);
-        openViewer({ pictures, actions: cardActions(app, page, pictures), index: 0, arrangeable: canArrange(), paint: (canvas) => { paint(canvas, pictures, historyUrl); } });
+        openViewer(viewerRequest(app, page, pictures, pictures.find(picture => picture.hash === shown)));
     });
 }

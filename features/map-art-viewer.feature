@@ -55,8 +55,8 @@ Feature: The Map Art viewer
     And I show the shop that sells it on the map
     Then the shop map should show "Gallery by Ann"
 
-  @map-art @keyboard
-  Scenario: The viewer's trades link shows the picture's trades, and Back returns to the Map Art view
+  @map-art @keyboard @back
+  Scenario: The viewer's trades link shows the picture's trades, and Back returns to the picture
     Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
     And the app is open
     When I open the Map Art page
@@ -65,8 +65,28 @@ Feature: The Map Art viewer
     Then the trades show again
     And the search shows the trades of the picture "Sunset"
     When I go back in the browser
-    Then the page lists "Chess" then "Sunset"
+    Then the viewer shows "Sunset"
+    And the page lists "Chess" then "Sunset"
     And the search shows no picture
+    When I press Escape in the viewer
+    Then the viewer is closed, over the Map Art page
+
+  @map-art @back
+  Scenario: A photo opened large is a step of its own: Back closes it, Forward opens it on the photo it showed
+    Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
+    And the app is open
+    When I open the Map Art page
+    And I open the photo "Chess"
+    And I click the viewer's "Next picture" button
+    Then the viewer shows "Sunset"
+    When I go back in the browser
+    Then the viewer is closed, over the Map Art page
+    When I go forward in the browser
+    Then the viewer shows "Sunset"
+    When I press Escape in the viewer
+    Then the viewer is closed, over the Map Art page
+    When I go back in the browser
+    Then the trades show in the table
 
   @map-art @cart
   Scenario: The viewer's cart button puts the trade in the cart
