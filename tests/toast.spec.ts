@@ -83,4 +83,23 @@ test.describe('Toasts', () => {
         await page.evaluate(() => { globalThis.__showToast({ message: 'After the cart', timeoutMs: 0 }); });
         await expect(page.locator('body > #toast-region .toast')).toHaveText(/After the cart/);
     });
+
+    test('a dialog that opens over a toast takes it along, still usable, and gives it back when it closes', async ({ page }) => {
+        await page.evaluate(() => {
+            globalThis.__showToast({ message: 'Removed a line', action: { label: 'Undo', run: () => { document.body.dataset['toastAction'] = 'undo'; } }, timeoutMs: 0 });
+        });
+        await expect(page.locator('body > #toast-region .toast')).toHaveCount(1);
+
+        await page.locator('#open-watchlist').click();
+        await expect(page.locator('#favorites-dialog')).toBeVisible();
+        await expect(page.locator('#favorites-dialog > #toast-region .toast')).toHaveCount(1);
+        // Not under the backdrop: a click reaches it
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await expect(page.locator('body')).toHaveAttribute('data-toast-action', 'undo');
+
+        await page.evaluate(() => { globalThis.__showToast({ message: 'Still here', timeoutMs: 0 }); });
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#favorites-dialog')).toBeHidden();
+        await expect(page.locator('body > #toast-region .toast')).toHaveText(/Still here/);
+    });
 });

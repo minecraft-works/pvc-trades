@@ -6,6 +6,8 @@
  * @module dialogs/dialog-utils
  */
 
+import { MODAL_OPENED_EVENT } from '../constants/selectors.js';
+
 // ============================================================================
 // Dialog Backdrop Close
 // ============================================================================
@@ -145,6 +147,7 @@ export function openDialog(dialogOrId: HTMLDialogElement | string, prepare?: () 
     const tradeKey = opener?.closest<HTMLElement>('[data-trade-key]')?.dataset['tradeKey'];
     setupDialogBackdropClose(dialog);
     dialog.showModal();
+    dialog.dispatchEvent(new Event(MODAL_OPENED_EVENT, { bubbles: true }));
     if (document.activeElement === dialog || !dialog.contains(document.activeElement)) {
         getInitialFocus(dialog)?.focus();
     }
