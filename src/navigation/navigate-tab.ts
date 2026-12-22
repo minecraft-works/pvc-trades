@@ -1,6 +1,7 @@
 /**
  * Navigate tab of the cart dialog: the route as a timeline of stops, its
- * total distance, and its copy buttons, enabled while a stop is open.
+ * total distance, its copy buttons (enabled while a stop is open), and the
+ * button that starts navigation or, while it runs, stops it.
  *
  * @module navigation/navigate-tab
  */
@@ -12,10 +13,11 @@ import { CSS_CLASSES } from '../constants/selectors.js';
 import { calculateTotalRouteDistance } from '../routing/navigation-helpers.js';
 import type { RouteStop } from '../routing/route-stop.js';
 import type { RouteMode } from '../stores/route-plan-store.js';
-import type { NavState } from './nav-state.js';
 
 /** Dependencies of {@link createNavigateTabRenderer} */
 export interface NavigateTabDeps {
+    /** Whether navigation runs: the tab's button then ends it */
+    navigationStore: { readonly isActive: boolean };
     computeRoute: (origin?: { x: number; z: number; world: string }, excludeCompleted?: boolean) => RouteStop[];
     syncNavProgressWithCart: (route: RouteStop[]) => void;
     createTimelineStop: (stop: RouteStop, index: number, route: RouteStop[], previous: RouteStop | undefined, forNavPanel?: boolean) => TemplateResult;
@@ -107,11 +109,10 @@ function renderDistance(element: HTMLElement, route: RouteStop[]): void {
  * Create the renderer of the navigate tab. Its parts are drawn with lit's
  * render() into elements only it fills: a redraw (a stop collected, the mode
  * chosen, a synced change) updates them in place, so the focus stays.
- * @param state - Shared navigation state (whether navigation polls)
- * @param deps - Route computation and timeline rendering
+ * @param deps - Whether navigation runs, route computation and timeline rendering
  * @returns Function that renders the tab
  */
-export function createNavigateTabRenderer(state: NavState, deps: NavigateTabDeps): () => void {
+export function createNavigateTabRenderer(deps: NavigateTabDeps): () => void {
     function renderTimeline(container: HTMLElement, route: RouteStop[]): void {
         if (route.length === 0) {
             render(html`<p class="${CSS_CLASSES.CART_EMPTY}">Add items to cart to see route</p>`, container);
@@ -119,7 +120,7 @@ export function createNavigateTabRenderer(state: NavState, deps: NavigateTabDeps
         }
         deps.syncNavProgressWithCart(route);
         render(html`${route.map((stop, index) => deps.createTimelineStop(stop, index, route, route[index - 1]))}`, container);
-        container.classList.toggle('navigating', state.stopPlayerFeed !== undefined);
+        container.classList.toggle('navigating', deps.navigationStore.isActive);
     }
 
     return () => {
@@ -128,9 +129,12 @@ export function createNavigateTabRenderer(state: NavState, deps: NavigateTabDeps
         const navDistance = document.querySelector('#nav-distance');
         const orderNote = document.querySelector('#route-order');
         const modeSwitch = document.querySelector('#route-mode');
+        const navigate = document.querySelector('#start-navigation');
         if (navTimeline instanceof HTMLElement) { renderTimeline(navTimeline, route); }
         if (navDistance instanceof HTMLElement) { renderDistance(navDistance, route); }
         if (modeSwitch instanceof HTMLElement) { renderMode(modeSwitch, deps, route.length > 0); }
+        // The button starts navigation, or ends the one running (as End route does)
+        if (navigate) { navigate.textContent = deps.navigationStore.isActive ? 'Stop Navigation' : 'Start Navigation'; }
         // A static route keeps its own order: the chain's note only explains a dynamic one
         const ordered = route.length > 0 && deps.routeMode() === 'dynamic' ? deps.countOrderedStops() : 0;
         if (orderNote instanceof HTMLElement) { renderOrderNote(orderNote, ordered, deps.clearRouteOrder); }

@@ -143,6 +143,10 @@ When('I type {string} as the player name in the cart', async ({ page }, name: st
     await expect(page.locator('#cart-dialog')).toBeHidden();
 });
 
+Then('the navigation button says {string}', async ({ page }, label: string) => {
+    await expect(page.locator('#start-navigation')).toHaveText(label);
+});
+
 // ============================================================================
 // THEN Steps
 // ============================================================================
