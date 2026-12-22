@@ -546,6 +546,13 @@
     padding: 2px 0;
 }
 
+/* Room for the + to reach a finger's size (.touch-reach) without overlapping the next one */
+@media (pointer: coarse) {
+    .map-shop-results li {
+        min-height: var(--touch-target);
+    }
+}
+
 /* A long line wraps: the item got is the point, so it is never cut short */
 .map-result-text {
     flex: 1;

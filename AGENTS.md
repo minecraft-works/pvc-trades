@@ -204,6 +204,11 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   `styles/base.css` (the Pale Garden palette, described there; tints are `color-mix()` of a token),
   never a new literal. Colour only carries meaning: deals, no stock, overworld and Nether
   coordinates, stale data; overlays on map tiles use `--color-map-marker`.
+- Touch sizes follow the pointer (`@media (pointer: coarse)`), never the window's width
+  (ADR-060): a phone on its side and a tablet are touch screens too. A control a finger hits is
+  `--touch-target` tall, or takes the class `touch-reach` (an invisible extension; in a row its
+  container sets `--touch-reach-x` to half the gap). Fields need nothing: `base.css` gives every
+  field 16px text on touch (iOS zooms in on a smaller one).
 - A lint rule lives in exactly one linter: `.oxlintrc.json` if oxlint gives the same result here
   (type-aware rules included, through tsgolint), otherwise `eslint.config.js` (ADR-025). File and
   function size live in `lint:size`.
@@ -406,7 +411,8 @@ the nav map state (`src/test-globals.d.ts`).
     bargains and the Opportunities dialog
   - Search and UI: 007 virtual scrolling, 023 lenses and scopes, 031 share links, 036 dialog shell,
     041 bulk planner and cheaper cart, 042 exclusions and hidden shops, 043 Nearby and the results
-    map, 057 the Collectables view and item textures read from the game's jar, 058 views over one search
+    map, 057 the Collectables view and item textures read from the game's jar, 058 views over one search,
+    060 touch floors sized by the pointer
   - Maps and navigation: 004 route optimisation, 008 nether coordinates, 009/010 map server tiles
     and requests, 011 player interpolation, 027 player stream, 050 route modes (shared with the mod)
   - Platform: 002 BDD tests, 003 animations off in tests, 005 stores, 006 zod (superseded by 039

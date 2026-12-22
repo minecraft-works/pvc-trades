@@ -53,41 +53,17 @@
        they sit beside the first line of pills when the pills wrap
        (centred on it: buttons are 30px, pills 24px) */
     .search-actions {
+        --actions-gap: 2px;
+
         align-self: start;
-        margin-top: calc(var(--spacing-sm) - 3px);
-        gap: 2px;
     }
 
     .search-actions button {
-        height: 30px;
-        min-width: 30px;
         font-size: 1rem;
     }
 
     .search-actions-divider {
         margin: 0 3px;
-    }
-
-    /* Touch targets without changing what is drawn: an invisible extension of the
-       button, which only reaches into free space around it (44px tall; as wide as
-       the 2px gap between the action buttons allows) */
-    .search-actions button,
-    .search-input-wrapper button,
-    #swap-search {
-        position: relative;
-    }
-
-    .search-actions button::after {
-        content: "";
-        position: absolute;
-        inset: -7px -1px;
-    }
-
-    .search-input-wrapper button::after,
-    #swap-search::after {
-        content: "";
-        position: absolute;
-        inset: -4px 0;
     }
 
     /* Narrower ✕ inside the fields leaves more room for the text */
@@ -137,7 +113,7 @@
         grid-area: bar;
         align-self: start;
         min-width: 0;
-        margin-top: var(--spacing-sm);
+        margin-top: var(--meta-gap);
 
         /* Pills wrap onto more lines rather than hiding off-screen */
         flex-wrap: wrap;

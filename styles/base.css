@@ -30,6 +30,25 @@
     --spacing-lg: 20px;
     --border-radius: 8px;
     --border-radius-lg: 12px;
+
+    /* How tall a control a finger hits is on a touch screen (ADR-060) */
+    --touch-target: 44px;
+}
+
+/* Touch reach (ADR-060): a small control drawn smaller than a finger takes the class: on a touch
+   screen of any width an invisible extension makes it --touch-target tall, without changing what
+   is drawn or the layout. Sideways it reaches --touch-reach-x (none by default): only into free
+   space, so its container sets it to half the gap between its controls. */
+@media (pointer: coarse) {
+    .touch-reach {
+        position: relative;
+    }
+
+    .touch-reach::after {
+        content: "";
+        position: absolute;
+        inset: min(0px, (100% - var(--touch-target)) / 2) calc(-1 * var(--touch-reach-x, 0px));
+    }
 }
 
 * {
