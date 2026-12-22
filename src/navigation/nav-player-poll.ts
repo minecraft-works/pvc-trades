@@ -135,20 +135,18 @@ function pushSample(deps: NavPlayerPollDeps, player: Player): void {
  * @param worlds - World they are in now, and world they were in
  * @param worlds.now - World they are in now
  * @param worlds.before - World they were in
- * @returns True when the map was rebuilt for the new world
  */
-function handlePortalCrossing(state: NavState, deps: NavPlayerPollDeps, player: Player, worlds: { now: string; before: string }): boolean {
+function handlePortalCrossing(state: NavState, deps: NavPlayerPollDeps, player: Player, worlds: { now: string; before: string }): void {
     debugNavigation('Player crossed portal from %s to %s, auto-switching view', worlds.before, worlds.now);
     deps.navigationStore.setViewWorld(worlds.now);
+    // The marker jumps to the new world instead of gliding there
     deps.playerPositionService.resetPlayer(player.name);
-    pushSample(deps, player);
     deps.renderViewWorldButtons();
 
     if (state.map && state.mapWorld !== worlds.now) {
+        // The new map draws the route and the player itself, framed once the Route view shows it
         deps.navMapHandler.initNavigationMapDialog(state.currentWorldRoute);
-        return true;
     }
-    return false;
 }
 
 /**
@@ -197,12 +195,8 @@ export function createNavPlayerPoll(state: NavState, deps: NavPlayerPollDeps): N
         const previousWorld = previousPosition?.world;
         const crossedPortal = previousWorld !== undefined && previousWorld !== position.world;
         const updates = deps.navUpdatesHandler;
-        if (navigationStore.viewWorldMode === 'auto' && crossedPortal && handlePortalCrossing(state, deps, player, { now: position.world, before: previousWorld })) {
-            // The map of the new world is drawn: the arrival there starts with this position, not the next one
-            updates.updateLiveDistance();
-            updates.checkAutoAdvance();
-            updates.updateGameExtras();
-            return;
+        if (navigationStore.viewWorldMode === 'auto' && crossedPortal) {
+            handlePortalCrossing(state, deps, player, { now: position.world, before: previousWorld });
         }
 
         pushSample(deps, player);

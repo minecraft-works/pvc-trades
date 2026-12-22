@@ -52,6 +52,15 @@ Feature: Live Navigation
     Then the Route tab is gone
     And the shop at (100, 200) is bought: off my cart
 
+  @navigation @views
+  Scenario: Away from the Route view the map neither moves nor loads tiles; back, it follows me again
+    Given I am navigating as "TestPlayer" at (0, 0)
+    When I leave the Route view while the player walks to (3000, 3000)
+    Then the hidden map requested no tiles
+    When I choose the "Route" tab
+    Then the map should be centered on the player position
+    And the map loads the tiles around (3000, 3000)
+
   @navigation @views @keyboard
   Scenario: Escape leaves the Route view, and the Route tab brings it back by keyboard
     Given I am navigating as "TestPlayer" at (0, 0)
@@ -95,6 +104,26 @@ Feature: Live Navigation
     When I pan the map
     Then the follow toggle button should show manual mode
     And the follow toggle button tooltip should say "Auto-follow disabled (click to re-center)"
+
+  # Any move the app does not make is mine (ADR-060), whatever the gesture
+  @navigation @follow-toggle @keyboard
+  Scenario: Zooming the map with a key or the wheel hands it to me, and it stays where I put it
+    Given I am navigating as "TestPlayer" at (100, 200)
+    When I zoom the navigation map out with the "-" key
+    Then the follow toggle button should show manual mode
+    And the map keeps the zoom I chose while the player moves
+    When I click the follow toggle button
+    And I zoom the navigation map out with the mouse wheel
+    Then the follow toggle button should show manual mode
+    And the map keeps the zoom I chose while the player moves
+
+  @navigation @follow-toggle @view-toggle
+  Scenario: Switching the world shown keeps me on the new map, without waiting for a new position
+    Given I am navigating as "TestPlayer" at (100, 200)
+    And I switch to manual view mode
+    And the clock is paused
+    When I click the world toggle button
+    Then the player marker is on the map at once
 
   @navigation @follow-toggle
   Scenario: Clicking toggle in manual mode re-centers on player

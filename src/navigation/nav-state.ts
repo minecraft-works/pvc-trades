@@ -30,6 +30,10 @@ export interface NavState {
     mapWorld: string;
     centerTileX: number;
     centerTileZ: number;
+    /** The Route view shows the map: only then does it get a view, load tiles and run its frame loop */
+    shown: boolean;
+    /** The map has had its first view (framed on the player or the route); a map made while hidden waits for the Route view */
+    framed: boolean;
     animationFrameId: number | undefined;
     /** Stops following the player feed; set while navigating */
     stopPlayerFeed: (() => void) | undefined;
@@ -56,6 +60,8 @@ export function createNavState(): NavState {
         mapWorld: WORLDS.OVERWORLD,
         centerTileX: 0,
         centerTileZ: 0,
+        shown: false,
+        framed: false,
         animationFrameId: undefined,
         stopPlayerFeed: undefined,
         game: undefined,
@@ -99,4 +105,5 @@ export function destroyNavMap(state: NavState): void {
         try { removeMap(state.map); } catch { /* already removed */ }
     }
     state.map = undefined;
+    state.framed = false;
 }
