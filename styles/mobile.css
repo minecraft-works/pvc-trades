@@ -141,11 +141,6 @@
         max-height: var(--menu-room, 100vh);
     }
 
-    /* Dim the page behind an open field menu: a tap there only closes the menu */
-    .search-menu-backdrop {
-        background: rgb(0 0 0 / 40%);
-    }
-
     .data-freshness {
         clear: both;
         margin: 4px 0 0;

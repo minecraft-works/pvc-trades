@@ -16,7 +16,9 @@ touch needs was decided in two different ways, and each failed somewhere:
   `width <= 600px`. A phone on its side (844 × 390) or a tablet (820 × 1180)
   is wider, so there the same 30 px buttons had no extension at all, while a
   narrow desktop window got extensions it doesn't need. A touch screen is a
-  matter of the pointer, not of the width.
+  matter of the pointer, not of the width. The same went for the dimmed page
+  behind an open field menu, which tells a finger that a tap there only
+  closes the menu: a tablet showed the bar that closes it, but no dimming.
 - **One component at a time.** iOS zooms the page in when a field whose text
   is under 16 px takes the focus, and doesn't zoom back out: the page is then
   wider than the screen. The dialog fields (`.dialog-input`) and the

@@ -63,6 +63,13 @@ for (const [screen, viewport] of Object.entries(SCREENS)) {
             for (const { field, size } of sizes) { expect(size, field).toBeGreaterThanOrEqual(16); }
         });
 
+        test('the page behind an open field menu is dimmed, with the bar that closes it: a tap there only closes the menu', async ({ page }) => {
+            await page.locator('#searchWant').tap();
+            await expect(page.locator('#searchWant-suggestions')).toBeVisible();
+            await expect(page.locator('.search-menu-done')).toBeVisible();
+            await expect(page.locator('.search-menu-backdrop')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        });
+
         test('a quick second tap on any control is a second press, never a double-tap zoom', async ({ page }) => {
             // Controls drawn later (a dialog's) are no exception
             await page.locator('.trade-row .add-to-cart-btn').first().tap();
