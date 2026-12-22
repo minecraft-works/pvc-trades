@@ -50,13 +50,16 @@ function labelTemplate<T extends string>(option: SegmentOption<T>): TemplateResu
 export function segmentedTemplate<T extends string>(segments: Segments<T>): TemplateResult {
     const { label, options, current, choose, off } = segments;
     const onKey = (event: KeyboardEvent): void => {
-        if (!(event.currentTarget instanceof HTMLElement)) { return; }
+        const group = event.currentTarget;
+        if (!(group instanceof HTMLElement)) { return; }
         // The chosen option as the control shows it now (a size changes in place)
-        const radios = [...event.currentTarget.querySelectorAll('[role="radio"]')];
+        const radios = [...group.querySelectorAll('[role="radio"]')];
         const next = stepOption(options, radios.findIndex(radio => radio.getAttribute('aria-checked') === 'true'), event);
         if (!next || off?.has(next.value)) { return; }
         event.preventDefault();
         choose(next.value);
+        // The focus goes with the choice, as in any radio group; the view draws the control again in place
+        group.querySelectorAll<HTMLElement>('[role="radio"]')[options.indexOf(next)]?.focus();
     };
     return html`<div class="dialog-segmented" role="radiogroup" aria-label=${label} @keydown=${onKey}>
         ${options.map(option => html`<button type="button" role="radio" class="dialog-segment"
