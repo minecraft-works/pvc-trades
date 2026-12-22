@@ -5,14 +5,15 @@
  * on a phone) says what it is, where it hangs (each place shows on the map)
  * and every trade that sells it with + Cart. A trusted player's paired
  * browser also gets Fix layout and Remove for a larger picture. Lazy, with the
- * page.
+ * page. It is a history entry (ADR-060): its opener gives it `dismiss`, which
+ * its ✕, Escape and backdrop call, and `moved`, told the photo ‹ › show.
  *
  * @module map-art/map-art-viewer
  */
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
-import { openDialog } from '../dialogs/dialog-utilities.js';
+import { openDialog, setupDialogBackdropClose } from '../dialogs/dialog-utilities.js';
 import { isTradable } from '../library.js';
 import { icon } from '../rendering/icons.js';
 import { extraIcon } from '../rendering/icons-extra.js';
@@ -35,6 +36,10 @@ export interface ViewerRequest {
     readonly arrangeable: boolean;
     /** Draws a canvas's picture */
     readonly paint: (canvas: HTMLCanvasElement) => void;
+    /** The player closes it (its ✕, Escape, the backdrop, or a button that leaves it): ends its history entry, which closes it */
+    readonly dismiss: () => void;
+    /** ‹ › showed another photo */
+    readonly moved: (picture: GalleryPicture) => void;
 }
 
 /** The viewer's state while it is open */
@@ -160,7 +165,7 @@ function arrangeTemplate(picture: GalleryPicture, request: ViewerRequest): Templ
     if (!picture.piece || !request.arrangeable) { return nothing; }
     const { actions } = request;
     return html`<div class="map-art-card-arrange">
-        <button type="button" class="dialog-button" @click=${() => { state?.dialog.close(); actions.rearrange(picture); }}>Fix layout</button>
+        <button type="button" class="dialog-button" @click=${() => { request.dismiss(); actions.rearrange(picture); }}>Fix layout</button>
         <button type="button" class="dialog-button dialog-button--danger" @click=${(event: Event) => { if (event.currentTarget instanceof HTMLButtonElement) { actions.removePiece(picture, event.currentTarget); } }}>Remove</button>
     </div>`;
 }
@@ -176,7 +181,7 @@ function infoTemplate(picture: GalleryPicture, request: ViewerRequest): Template
     const title = pictureTitle(picture);
     const search = actions.salesSearch(picture);
     const all = search ? html`<button type="button" class="map-art-all-trades" title="Show the trades of ${title}" aria-label="${describeSales(search)} of ${title}"
-        @click=${() => { state?.dialog.close(); actions.showTrades(search); }}>${describeSales(search)} \u2192</button>` : nothing;
+        @click=${() => { closeViewer(); actions.showTrades(search); }}>${describeSales(search)} \u2192</button>` : nothing;
     const sales = picture.sales.length > 0
         ? html`<section class="map-art-card-section"><h3 class="map-art-card-heading map-art-sales-heading"><span>For sale</span>${all}</h3><ul class="map-art-rows">${picture.sales.map(trade => saleTemplate(trade, actions))}</ul></section>`
         : nothing;
@@ -199,6 +204,8 @@ function go(current: ViewerState, step: number): void {
     if (count < 2) { return; }
     current.index = (current.index + step + count) % count;
     draw(current);
+    const picture = current.request.pictures[current.index];
+    if (picture) { current.request.moved(picture); }
 }
 
 /**
@@ -210,7 +217,7 @@ function draw(current: ViewerState): void {
     const picture = request.pictures[index];
     if (!picture) { return; }
     const many = request.pictures.length > 1;
-    const close = (): void => { dialog.close(); };
+    const close = (): void => { request.dismiss(); };
     replaceContent(dialog, html`<div class="map-art-viewer-stage">
             <button type="button" class="icon-button map-art-viewer-close" aria-label="Close" title="Close (Esc)" @click=${close}>${icon('close')}</button>
             ${many ? html`<button type="button" class="icon-button map-art-viewer-step map-art-viewer-step--previous" aria-label="Previous picture" title="Previous (\u2190)" @click=${() => { go(current, -1); }}>${extraIcon('chevronDown')}</button>` : nothing}
@@ -245,6 +252,8 @@ export function openViewer(request: ViewerRequest): void {
         dialog.dataset['listening'] = 'true';
         dialog.addEventListener('keydown', onKeyDown);
         dialog.addEventListener('close', () => { state = undefined; });
+        // Escape and the backdrop close it as its ✕ does: its history entry ends
+        setupDialogBackdropClose(dialog, () => { state?.request.dismiss(); });
     }
     state = { dialog, request, index: request.index };
     draw(state);
@@ -252,8 +261,16 @@ export function openViewer(request: ViewerRequest): void {
 }
 
 /**
- * Close the viewer, if it is open
+ * Close the viewer, if it is open, without going anywhere in history (its entry ended, or a step leaves it below)
  */
 export function closeViewer(): void {
     state?.dialog.close();
+}
+
+/**
+ * The picture the viewer shows
+ * @returns Its hash (a larger picture's key), or undefined while it is closed
+ */
+export function viewerPicture(): string | undefined {
+    return state ? state.request.pictures[state.index]?.hash : undefined;
 }

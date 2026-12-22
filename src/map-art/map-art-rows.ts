@@ -32,6 +32,8 @@ export interface MapArtPageOpener {
     readonly layerMarks: (app: App, show: ViewShow) => Promise<readonly PlacedMark[]>;
     /** Show the pictures of what a trade gives in the viewer: their hashes in the item's order, and its name */
     readonly openPicturesOf: (app: App, item: { readonly hashes: readonly string[]; readonly name: string }) => void;
+    /** Keep the viewer's history entries from now on, and open the viewer the entry shown now names (a reload on it) */
+    readonly resume: (app: App) => void;
 }
 
 /**
@@ -60,6 +62,7 @@ function enablePage(app: App, page: MapArtPageOpener): void {
  */
 export async function startMapArtMarks(app: App, baseUrl: string, page: MapArtPageOpener): Promise<void> {
     enablePage(app, page);
+    page.resume(app);
     const [lookup, index] = await Promise.all([loadMapArtLookup(baseUrl), loadMapArtIndex(baseUrl)]);
     if (!lookup) { return; }
     if (index) {

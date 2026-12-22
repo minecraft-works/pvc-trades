@@ -75,6 +75,24 @@ Feature: Map layers
     Then the Map view shows the results map in the page, under the search
     And the viewer is closed
 
+  @map @layers @map-art @keyboard
+  Scenario: Escape closes a picture opened on the map, back on the Map view; Forward opens it again
+    Given a map art shop sells "Sunset", "Unsent" and the bundle "Garden"
+    And players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
+    And the app is open
+    When I choose the "Map" tab
+    And I show the "Art" layer on the map as "Placed"
+    And I click the placed "Chess" on the map
+    Then the viewer shows "Chess"
+    When I press Escape in the viewer
+    Then the viewer is closed
+    And the Map view still shows
+    When I go forward in the browser
+    Then the viewer shows "Chess"
+    When I click the viewer's "Close" button
+    Then the viewer is closed
+    And the Map view still shows
+
   @map @layers @map-art @error
   Scenario: A layer whose items can't be had says so, and the map shows the rest
     Given a map art shop sells "Sunset", "Unsent" and the bundle "Garden"
