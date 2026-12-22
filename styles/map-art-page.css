@@ -625,14 +625,21 @@
 }
 
 .map-art-viewer-info {
-    min-height: 0;
     padding: 20px;
-    overflow: auto;
-    overscroll-behavior: contain;
     background: var(--color-bg-secondary);
     border-left: 1px solid var(--color-border);
     outline: none;
     container-type: inline-size;
+}
+
+/* Beside the picture the panel scrolls in its own column; under it (a phone)
+   it is as tall as what it lists, and the whole viewer scrolls */
+@media (width > 760px) {
+    .map-art-viewer-info {
+        min-height: 0;
+        overflow: auto;
+        overscroll-behavior: contain;
+    }
 }
 
 .map-art-viewer-title {
@@ -662,7 +669,6 @@
     }
 
     .map-art-viewer-info {
-        overflow: visible;
         border-top: 1px solid var(--color-border);
         border-left: none;
     }
