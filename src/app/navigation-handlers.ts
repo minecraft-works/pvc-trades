@@ -12,6 +12,7 @@ import { computeRoute, getAllCartStops, getRemainingStops, syncNavProgressWithCa
 import { withRouteOrder } from '../cart/route-order.js';
 import { createRouteTimeline } from '../cart/route-timeline.js';
 import { DIALOG_IDS } from '../constants/selectors.js';
+import { giveWay } from '../dialogs/dialog-utilities.js';
 import type { LiveNavigationHandler, NavMapHandler, NavUpdatesHandler } from '../navigation/index.js';
 import { createLiveNavigationHandler, createNavMapHandler, createNavState, createNavUpdatesHandler, createShopTooltipHandler } from '../navigation/index.js';
 import type { RouteStop } from '../routing/route-stop.js';
@@ -140,7 +141,8 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
         toggleStopCompletion: (stop, route) => { toggleStopCompletion(app, stop, route); },
         showOnMap: (stop, y) => {
             app.mapOpenedFromCart = true;
-            getElement<HTMLDialogElement>(DIALOG_IDS.CART).close();
+            // The cart comes back when the map closes, the focus on this stop
+            giveWay(getElement<HTMLDialogElement>(DIALOG_IDS.CART));
             app.shopMapDialog.openShop(stop.x, y, stop.z, stop.world);
         },
     });
