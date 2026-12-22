@@ -256,11 +256,12 @@ When('I scroll the {word} view to its foot in a short window', async ({ page }, 
     await page.setViewportSize({ width: 1280, height: 320 });
     // Its list drawn: a row or a photo
     await expect(page.locator(GALLERY_PAGES[view] ?? '').locator('.collectable, .map-art-photo').first()).toBeVisible();
-    await page.evaluate(() => {
+    // The window's new size settles a frame later: scroll until the page is taller than it
+    await expect.poll(() => page.evaluate(() => {
         globalThis.scrollTo(0, document.documentElement.scrollHeight);
         Object.assign(globalThis, { __leftAt: globalThis.scrollY });
-    });
-    expect(await page.evaluate(() => globalThis.scrollY)).toBeGreaterThan(0);
+        return globalThis.scrollY;
+    })).toBeGreaterThan(0);
 });
 
 When('I watch the {word} view for changes', async ({ page }, view: string) => {
