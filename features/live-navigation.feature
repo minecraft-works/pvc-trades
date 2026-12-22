@@ -173,6 +173,16 @@ Feature: Live Navigation
     When the player moves to (50, 100)
     Then the distance display should show "112 blocks"
 
+  # The name field may change while navigating (typing, a synced device): navigation keeps its player
+  @navigation @player-tracking @error
+  Scenario: Typing another name while navigating keeps following the player navigation started for
+    Given I am navigating as "TestPlayer" at (0, 0)
+    And the next shop is at (100, 200)
+    When I type "SomeoneElse" as the player name in the cart
+    And the player moves to (50, 100)
+    Then the distance display should show "112 blocks"
+    And I should not see "not found" in the distance display
+
   @navigation @distance @nether
   Scenario: Shows distance to nether shop using overworld-equivalent coordinates
     Given I am navigating as "TestPlayer" in the overworld
