@@ -41,6 +41,10 @@ Feature: Bargains
     Then the Bargains tab should be selected
     When I press Enter on the bargain's cart button
     Then the cart badge should show 1
+    # Its "✓ In cart" keeps the focus, and does nothing more
+    And the bargain's cart button should have the focus
+    When I press "Enter"
+    Then the cart badge should show 1
 
   @bargains @touch
   Scenario: On a touch screen a tap adds a bargain, its button a full touch target

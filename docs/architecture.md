@@ -45,6 +45,18 @@ Before anything else, `setupTelemetry()` installs the error buffer,
 `setupShare()` takes a cart link out of the address (below) and `setupSync()`
 takes a pairing link out of it (Device sync).
 
+**Rendering keeps the focus** (ADR-060). Every template goes into the page
+through `rendering/render.ts`: `replaceContent()` (a fresh copy each time) or
+`renderTemplate()` (lit's diffing `render()`, which lint allows nowhere else).
+Both run the redraw through `keepingFocus()` (`rendering/focus-keeper.ts`, loaded by the first redraw):
+when it removed or disabled the focused control and nothing else took the
+focus, the control at the same place in the new content takes it (the next
+line's ✕ after a removal, the line above after removing the last), with the
+scrolled parts on the way there scrolled back. A dialog that redraws its rows
+after an action (cart, watchlist, Opportunities) needs no focus code of its
+own; a button that is done (a card's "✓ In cart", `rendering/cart-add-button.ts`)
+is `aria-disabled`, not `disabled`, so it keeps the focus.
+
 ## Startup and data flow
 
 1. **Share fragment.** `setupShare()` reads `#cart=…` and removes it with

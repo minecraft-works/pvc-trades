@@ -14,14 +14,14 @@
  * @module collectables/collectables-page
  */
 
-import { html, render } from 'lit-html';
+import { html } from 'lit-html';
 
 import type { App } from '../app/app.js';
 import { readGallerySearch } from '../app/gallery-search.js';
 import { isHiddenTrade } from '../app/hidden-shops-setup.js';
 import { SERVER_ITEM_RULES } from '../contracts/collectables.js';
 import type { PlacedMark } from '../map/result-shops.js';
-import { replaceContent } from '../rendering/render.js';
+import { renderTemplate, replaceContent } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
 import { isScopeActive } from '../search/scope.js';
 import { configStore } from '../stores/config-store.js';
@@ -141,12 +141,12 @@ function drawSlot(slot: HTMLElement, index: TextureIndex | undefined): void {
     const key = slot.dataset['key'];
     const collectable = all.find(entry => entry.key === key);
     if (!collectable) { return; }
-    render(iconTemplate(undefined, collectable.name), slot);
+    renderTemplate(iconTemplate(undefined, collectable.name), slot);
     if (!index) { return; }
     void drawnIcon(index, collectable.item).then((icon) => {
         // The card may show another item by now
         if (icon && slot.dataset['key'] === key) {
-            render(iconTemplate(icon, collectable.name), slot);
+            renderTemplate(iconTemplate(icon, collectable.name), slot);
             slot.dataset['drawn'] = 'true';
         }
     });
@@ -158,9 +158,9 @@ function drawSlot(slot: HTMLElement, index: TextureIndex | undefined): void {
  * @param collectable - The item
  */
 function drawOnMap(slot: HTMLElement, collectable: Collectable): void {
-    render(html`<span class="item-icon">${iconTemplate(undefined, collectable.name)}</span>`, slot);
+    renderTemplate(html`<span class="item-icon">${iconTemplate(undefined, collectable.name)}</span>`, slot);
     void loadIndex().then(async index => (index ? drawnIcon(index, collectable.item) : undefined)).then((icon) => {
-        if (icon) { render(html`<span class="item-icon">${iconTemplate(icon, collectable.name)}</span>`, slot); }
+        if (icon) { renderTemplate(html`<span class="item-icon">${iconTemplate(icon, collectable.name)}</span>`, slot); }
     });
 }
 
@@ -283,7 +283,7 @@ function draw(page: HTMLElement, app: App, index: TextureIndex | undefined, only
         state = next;
         draw(page, app, index);
     };
-    render(barTemplate({
+    renderTemplate(barTemplate({
         chooseShow: (show) => { redraw({ ...state, show }); },
 
         counts,

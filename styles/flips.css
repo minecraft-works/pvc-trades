@@ -179,13 +179,6 @@
     margin-left: auto;
 }
 
-.flip-add:disabled {
-    border-color: transparent;
-    color: var(--color-good-deal);
-    opacity: 1;
-    cursor: default;
-}
-
 
 /* --- Bargains tab: one trade per card, read as a flip's step (ADR-059) --- */
 

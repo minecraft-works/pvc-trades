@@ -9,9 +9,10 @@
  * @module map/map-layers-view
  */
 
-import { html, render, type TemplateResult } from 'lit-html';
+import { html, type TemplateResult } from 'lit-html';
 
 import { extraIcon } from '../rendering/icons-extra.js';
+import { renderTemplate } from '../rendering/render.js';
 import { segmentedTemplate } from '../rendering/segmented-view.js';
 import { mapLayersStore } from '../stores/map-layers-store.js';
 import { SHOW_OPTIONS } from '../views/gallery-filter.js';
@@ -88,7 +89,7 @@ function draw(host: HTMLElement, deps: LayersMenuDependencies): void {
         setOpen(host, deps, false);
         host.querySelector<HTMLElement>('.map-layers-toggle')?.focus();
     };
-    render(html`<button type="button" class="map-layers-toggle" aria-expanded=${open ? 'true' : 'false'} aria-controls="map-layers-panel"
+    renderTemplate(html`<button type="button" class="map-layers-toggle" aria-expanded=${open ? 'true' : 'false'} aria-controls="map-layers-panel"
             aria-label="Layers" title="Choose what the map shows" @click=${toggle} @keydown=${onKey}>${extraIcon('layers')}<span class="map-layers-label">Layers</span></button>
         <div id="map-layers-panel" class="map-layers-panel" role="group" aria-label="What the map shows" ?hidden=${!open} @keydown=${onKey}>
             ${open ? panelTemplate(mapLayersStore.get(), deps, set) : ''}

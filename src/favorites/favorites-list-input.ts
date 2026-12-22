@@ -114,7 +114,6 @@ export function createFavoritesListInput(deps: FavoritesListInputDeps): Favorite
         if (!favorite) { return; }
         favoritesStore.update(itemName, { alert: !isAlerting(favorite) });
         afterChange();
-        document.querySelector<HTMLElement>(`.alert-favorite[data-item="${CSS.escape(itemName)}"]`)?.focus();
     }
 
     /**

@@ -5,10 +5,11 @@
  * @module favorites/favorites-list
  */
 
-import { html, render } from 'lit-html';
+import { html, type TemplateResult } from 'lit-html';
 
 import { icon } from '../rendering/icons.js';
 import { extraIcon } from '../rendering/icons-extra.js';
+import { replaceContent } from '../rendering/render.js';
 import type { FavoritesStore } from '../stores/favorites-store.js';
 import type { FavoriteItem } from './favorite-item.js';
 import { alertToggleTemplate } from './favorites-alert-fields.js';
@@ -23,17 +24,13 @@ const ITEM_NAME_INPUT_SELECTOR = '.favorites-item-name-input';
 export const NEW_ITEM_INPUT_ID = 'favorites-new-item-input';
 
 /**
- * Create the element for a watched item's row
+ * A watched item's row
  * @param fav - Favorite item data
- * @returns A fully rendered HTMLDivElement for the favorites list
+ * @returns The row
  */
-function createFavoriteItemElement(fav: FavoriteItem): HTMLDivElement {
-    const item = document.createElement('div');
-    item.className = 'dialog-row favorites-item';
-    item.dataset['item'] = fav.itemName;
-
+function favoriteRowTemplate(fav: FavoriteItem): TemplateResult {
     // The ★ stops watching, as it does on the trade rows; the name is the row's main part, its alert and rename trail it
-    render(html`
+    return html`<div class="dialog-row favorites-item" data-item="${fav.itemName}">
         <button type="button" class="icon-button dialog-row-lead remove-favorite" data-item="${fav.itemName}" title="Stop watching" aria-label="Stop watching ${fav.itemName}">★</button>
         <div class="dialog-row-main">
             <span class="dialog-row-title favorites-item-display favorites-item-name">${fav.itemName}</span>
@@ -46,25 +43,20 @@ function createFavoriteItemElement(fav: FavoriteItem): HTMLDivElement {
             <button type="button" class="icon-button edit-favorite" data-item="${fav.itemName}" title="Rename" aria-label="Rename ${fav.itemName}">${extraIcon('pencil')}</button>
             <button type="button" class="icon-button save-favorite hidden" data-item="${fav.itemName}" title="Save" aria-label="Save ${fav.itemName}">${extraIcon('check')}</button>
         </div>
-    `, item);
-
-    return item;
+    </div>`;
 }
 
 /**
- * Create the "add new item" row
- * @returns A new HTMLDivElement for adding favorites at the top of the list
+ * The "add new item" row, at the top of the list
+ * @returns The row
  */
-function createAddRow(): HTMLDivElement {
-    const addRow = document.createElement('div');
-    addRow.className = 'favorites-item favorites-item-add';
-    render(html`
+function addRowTemplate(): TemplateResult {
+    return html`<div class="favorites-item favorites-item-add">
         <div class="dialog-row-main favorites-name-field">
             <input type="text" class="dialog-input favorites-item-name-input" id="${NEW_ITEM_INPUT_ID}" placeholder="Add an item to watch…" aria-label="Item to watch">
         </div>
         <button type="button" class="icon-button add-favorite-btn" title="Add to watchlist" aria-label="Add to watchlist">${icon('plus')}</button>
-    `, addRow);
-    return addRow;
+    </div>`;
 }
 
 /**
@@ -85,7 +77,8 @@ export function renderFavoritesList(favoritesStore: FavoritesStore): void {
     list.classList.remove(HIDDEN_CLASS);
     empty.classList.toggle(HIDDEN_CLASS, favorites.length > 0);
 
-    list.replaceChildren(createAddRow(), ...favorites.map(fav => createFavoriteItemElement(fav)));
+    // Redrawn whole on each change; replaceContent keeps the focus on the row's control
+    replaceContent(list, html`${addRowTemplate()}${favorites.map(fav => favoriteRowTemplate(fav))}`);
 }
 
 /**

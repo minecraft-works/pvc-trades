@@ -17,7 +17,7 @@
  * @module cart/cheaper-cart-notice
  */
 
-import { html, nothing, render, type TemplateResult } from 'lit-html';
+import { html, nothing, type TemplateResult } from 'lit-html';
 
 import type { RateSource } from '../bulk/bulk-rates.js';
 import { applySwaps, type CartSwap, type CheaperCart, findCheaperCart } from '../bulk/cheaper-cart.js';
@@ -26,6 +26,7 @@ import {
 } from '../bulk/cheaper-cart-summary.js';
 import { icon } from '../rendering/icons.js';
 import { extraIcon } from '../rendering/icons-extra.js';
+import { renderTemplate } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
 import { blockConversionsStore } from '../stores/block-conversions-store.js';
 import { cartStore } from '../stores/index.js';
@@ -228,7 +229,7 @@ export function createCheaperCartNotice(deps: CheaperCartNoticeDeps): CheaperCar
         const shown = cheaper !== undefined && getSuggestionKey(cheaper) !== dismissed;
         if (!shown) { expanded = false; }
         container.hidden = !shown;
-        render(shown && cheaper ? noticeTemplate(cheaper, expanded, actions) : nothing, container);
+        renderTemplate(shown && cheaper ? noticeTemplate(cheaper, expanded, actions) : nothing, container);
     }
 
     function update(): void {

@@ -14,6 +14,7 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { openDialog } from '../dialogs/dialog-utilities.js';
 import { isTradable } from '../library.js';
+import { cartAddButtonTemplate } from '../rendering/cart-add-button.js';
 import { icon } from '../rendering/icons.js';
 import { extraIcon } from '../rendering/icons-extra.js';
 import { replaceContent } from '../rendering/render.js';
@@ -117,26 +118,39 @@ function placesTemplate(picture: GalleryPicture, actions: CardActions): Template
  * A trade that sells it: the trade line over its shop (shown on the map), + Cart at the end
  * @param trade - The trade
  * @param actions - What its buttons do
+ * @param redraw - Draws the sales again (+ Cart reads "✓ In cart")
  * @returns Template
  */
-function saleTemplate(trade: Trade, actions: CardActions): TemplateResult {
+function saleTemplate(trade: Trade, actions: CardActions, redraw: () => void): TemplateResult {
     const shop = trade.shopName ?? trade.shopOwner ?? 'Shop';
     const inCart = actions.isInCart(trade);
     const line = describeTradeLine(trade);
     const stock = isTradable(trade) ? nothing : html`<span class="map-art-row-aside">out of stock</span>`;
-    const add = (event: Event): void => {
-        if (!(event.currentTarget instanceof HTMLButtonElement)) { return; }
-        actions.addToCart(trade);
-        event.currentTarget.textContent = '\u2713 In cart';
-        event.currentTarget.disabled = true;
-    };
+    const addButton = cartAddButtonTemplate({
+        inCart,
+        className: 'map-art-add',
+        label: `Add ${line.get} from ${shop} to the cart`,
+        add: () => { actions.addToCart(trade); redraw(); },
+    });
     return html`<li class="map-art-sale">
         <span class="map-art-sale-line">${tradeLineTemplate(line)}</span>
         <button type="button" class="map-art-row-button map-art-shop" title="Show ${shop} on the map" @click=${() => { actions.showShop(trade); }}>
             ${icon('pin')}<span class="map-art-row-text">${shop}</span>${stock}
         </button>
-        <button type="button" class="dialog-button map-art-add" ?disabled=${inCart} aria-label="Add ${line.get} from ${shop} to the cart" @click=${add}>${inCart ? '\u2713 In cart' : '+ Cart'}</button>
+        ${addButton}
     </li>`;
+}
+
+/**
+ * Draw who sells a picture into its list, again after one of them went in the
+ * cart: only the list, so the photo above it is not painted again
+ * @param list - The list
+ * @param picture - The picture
+ * @param actions - What the rows do
+ */
+function drawSales(list: HTMLElement, picture: GalleryPicture, actions: CardActions): void {
+    const redraw = (): void => { drawSales(list, picture, actions); };
+    replaceContent(list, html`${picture.sales.map(trade => saleTemplate(trade, actions, redraw))}`);
 }
 
 /**
@@ -178,7 +192,7 @@ function infoTemplate(picture: GalleryPicture, request: ViewerRequest): Template
     const all = search ? html`<button type="button" class="map-art-all-trades" title="Show the trades of ${title}" aria-label="${describeSales(search)} of ${title}"
         @click=${() => { state?.dialog.close(); actions.showTrades(search); }}>${describeSales(search)} \u2192</button>` : nothing;
     const sales = picture.sales.length > 0
-        ? html`<section class="map-art-card-section"><h3 class="map-art-card-heading map-art-sales-heading"><span>For sale</span>${all}</h3><ul class="map-art-rows">${picture.sales.map(trade => saleTemplate(trade, actions))}</ul></section>`
+        ? html`<section class="map-art-card-section"><h3 class="map-art-card-heading map-art-sales-heading"><span>For sale</span>${all}</h3><ul class="map-art-rows map-art-sales"></ul></section>`
         : nothing;
     return html`<aside class="map-art-viewer-info" tabindex="-1" autofocus>
         <h2 id="map-art-dialog-title" class="map-art-viewer-title">${pictureTitle(picture)}</h2>
@@ -218,6 +232,8 @@ function draw(current: ViewerState): void {
             ${many ? html`<button type="button" class="icon-button map-art-viewer-step map-art-viewer-step--next" aria-label="Next picture" title="Next (\u2192)" @click=${() => { go(current, 1); }}>${extraIcon('chevronDown')}</button>` : nothing}
         </div>
         ${infoTemplate(picture, request)}`);
+    const sales = dialog.querySelector<HTMLElement>('.map-art-sales');
+    if (sales) { drawSales(sales, picture, request.actions); }
     const canvas = dialog.querySelector('canvas.map-art-viewer-picture');
     if (canvas instanceof HTMLCanvasElement) { request.paint(canvas); }
 }

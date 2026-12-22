@@ -14,7 +14,7 @@
  * @module map-art/map-art-page
  */
 
-import { nothing, render } from 'lit-html';
+import { nothing } from 'lit-html';
 
 import type { App } from '../app/app.js';
 import { openCartDialog } from '../app/cart-setup.js';
@@ -23,7 +23,7 @@ import { isHiddenTrade } from '../app/hidden-shops-setup.js';
 import { refreshCartButtonStates } from '../cart/cart-actions.js';
 import type { MapArtIndex } from '../contracts/map-art-index.js';
 import type { PlacedMark } from '../map/result-shops.js';
-import { replaceContent } from '../rendering/render.js';
+import { renderTemplate, replaceContent } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
 import { configStore } from '../stores/config-store.js';
 import { cartStore } from '../stores/index.js';
@@ -267,7 +267,7 @@ function drawCards(context: PageContext, filter: ViewShow, onlyIfChanged = false
         const groupEdit = editing && groupActions(editing);
         // A batch at a time: the body is new, so lit adds each batch's photos to those drawn
         drawInBatches(body, photos.listed.length, (count, more) => {
-            render(cardsTemplate(firstPhotos(photos.groups, count), actions, groupEdit, more), body);
+            renderTemplate(cardsTemplate(firstPhotos(photos.groups, count), actions, groupEdit, more), body);
             paintInView(body, photos.listed, historyUrl, UNPAINTED);
         });
     }
