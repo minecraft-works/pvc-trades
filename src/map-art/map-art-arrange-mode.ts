@@ -44,10 +44,32 @@ export function pickedPictures(): readonly GalleryPicture[] {
 }
 
 /**
- * Forget the picked pictures: the cards were drawn again
+ * Whether a picture is picked
+ * @param picture - The picture
+ * @returns True when picked
+ */
+export function isPicked(picture: GalleryPicture): boolean {
+    return selected.has(picture.hash);
+}
+
+/**
+ * Forget the picked pictures: what they were picked for is done (a move, a save)
  */
 export function clearSelection(): void {
     selected.clear();
+}
+
+/**
+ * Keep the picks the photos drawn again still show (a search, new shop
+ * data, the view shown again), as those photos; the others are let go
+ * @param shown - The photos shown now
+ */
+export function keepPicked(shown: readonly GalleryPicture[]): void {
+    const now = new Map(shown.map(picture => [picture.hash, picture]));
+    for (const hash of selected.keys()) {
+        const picture = now.get(hash);
+        if (picture) { selected.set(hash, picture); } else { selected.delete(hash); }
+    }
 }
 
 /**
@@ -60,47 +82,38 @@ function mapsOf(pictures: readonly GalleryPicture[]): readonly string[] {
 }
 
 /**
- * Update the bottom bar: how many maps are picked, and whether they can be arranged
- * @param page - The page's element
+ * What the arrange bar says: how many maps are picked
+ * @param maps - The picked maps
+ * @returns Its text
  */
-function updateBar(page: HTMLElement): void {
-    const maps = mapsOf([...selected.values()]).length;
-    const label = page.querySelector('.map-art-arrange-count');
-    const picked = maps === 1 ? '1 map picked' : `${String(maps)} maps picked`;
-    if (label) { label.textContent = maps === 0 ? 'Pick the maps to put together' : picked; }
-    const go = page.querySelector<HTMLButtonElement>('.map-art-arrange-go');
-    if (go) { go.disabled = maps < 2; }
+function describePicked(maps: number): string {
+    if (maps === 0) { return 'Pick the maps to put together'; }
+    return maps === 1 ? '1 map picked' : `${String(maps)} maps picked`;
 }
 
 /**
  * Turn arrange mode on or off
- * @param page - The page's element
  * @param on - Arranging or not
+ * @param redraw - Draws the page for the new state
  */
-function setArranging(page: HTMLElement, on: boolean): void {
+function setArranging(on: boolean, redraw: () => void): void {
     if (on && !canArrange()) {
         showToast({ message: describeOutcome('not-paired'), tone: 'alert' });
         return;
     }
     arranging = on;
     selected.clear();
-    page.querySelector('.map-art-page-body')?.setAttribute('data-arranging', String(on));
-    page.querySelector('.map-art-arrange-toggle')?.setAttribute('aria-pressed', String(on));
-    for (const button of page.querySelectorAll('.map-art-card-select')) { button.setAttribute('aria-pressed', 'false'); }
-    page.querySelector<HTMLElement>('.map-art-arrange-bar')?.toggleAttribute('hidden', !on);
-    updateBar(page);
+    redraw();
 }
 
 /**
  * Pick a picture to arrange, or take it off the picked ones
- * @param page - The page's element
  * @param picture - The picture
- * @param button - Its select button
+ * @param redraw - Draws the page for the new picks
  */
-export function toggleSelect(page: HTMLElement, picture: GalleryPicture, button: HTMLButtonElement): void {
+export function toggleSelect(picture: GalleryPicture, redraw: () => void): void {
     if (selected.has(picture.hash)) { selected.delete(picture.hash); } else { selected.set(picture.hash, picture); }
-    button.setAttribute('aria-pressed', String(selected.has(picture.hash)));
-    updateBar(page);
+    redraw();
 }
 
 /**
@@ -193,27 +206,28 @@ export function removeClicked(picture: GalleryPicture, button: HTMLButtonElement
 
 /**
  * The bar's Arrange switch
- * @param page - The page's element
+ * @param redraw - Draws the page for the new state
  * @returns Template
  */
-export function arrangeToggleTemplate(page: HTMLElement): TemplateResult {
+export function arrangeToggleTemplate(redraw: () => void): TemplateResult {
     return html`<button type="button" class="dialog-button map-art-arrange-toggle" aria-pressed=${String(arranging)}
-        title="Put maps together into one larger picture, or fix or remove one" @click=${() => { setArranging(page, !arranging); }}>Arrange</button>`;
+        title="Put maps together into one larger picture, or fix or remove one" @click=${() => { setArranging(!arranging, redraw); }}>Arrange</button>`;
 }
 
 /**
  * The bottom bar while arranging: how many maps are picked, Done and Arrange…
- * @param page - The page's element
+ * @param redraw - Draws the page for the new state
  * @param historyUrl - The history Worker
  * @param refresh - Draws the page again after a save
- * @param groups - Sorted by Similar: the group buttons
+ * @param groups - Grouped by colour: the group buttons
  * @returns Template
  */
-export function arrangeBarTemplate(page: HTMLElement, historyUrl: string, refresh: () => void, groups?: TemplateResult): TemplateResult {
+export function arrangeBarTemplate(redraw: () => void, historyUrl: string, refresh: () => void, groups?: TemplateResult): TemplateResult {
+    const maps = mapsOf([...selected.values()]).length;
     return html`<footer class="map-art-arrange-bar" ?hidden=${!arranging}>
-        <span class="map-art-arrange-count">Pick the maps to put together</span>
+        <span class="map-art-arrange-count">${describePicked(maps)}</span>
         ${groups ?? nothing}
-        <button type="button" class="dialog-button" @click=${() => { setArranging(page, false); }}>Done</button>
-        <button type="button" class="dialog-button dialog-button--primary map-art-arrange-go" disabled @click=${() => { arrangeSelected(historyUrl, refresh); }}>Arrange\u2026</button>
+        <button type="button" class="dialog-button" @click=${() => { setArranging(false, redraw); }}>Done</button>
+        <button type="button" class="dialog-button dialog-button--primary map-art-arrange-go" ?disabled=${maps < 2} @click=${() => { arrangeSelected(historyUrl, refresh); }}>Arrange\u2026</button>
     </footer>`;
 }

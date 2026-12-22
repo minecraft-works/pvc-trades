@@ -165,6 +165,18 @@ Feature: Collectables
     Then the map is titled "Dragon egg: 3 places" and says "Overworld: 2 places"
 
   @collectables
+  Scenario: New shop data keeps the items drawn where they are; another filter shows its items from the top
+    Given the game's textures can be read
+    And the app is open
+    When I open the Collectables view
+    And I scroll the Collectables view to its foot in a short window
+    And I mark what the Collectables view shows
+    And the shop data refreshes with one trade of "Playtime Certificate" gone
+    Then "Playtime Certificate" offers "1 trade →"
+    And the Collectables view kept what it showed, drawn, at the same place
+    When I show only the collectables in the shops of the search
+    Then the Collectables view shows from its top
+  @collectables
   Scenario: Without the textures every row shows its item's first letter
     Given the game's textures can't be had
     And the app is open

@@ -24,22 +24,51 @@ let observer: IntersectionObserver | undefined;
 /** Draws the next batch of the photos drawn last, until a new drawing starts */
 let next: (() => void) | undefined;
 
+/** Draws the photos drawn last again, as many as are drawn: their state changed (a pick) */
+let again: (() => void) | undefined;
+
+/** How many photos the last drawing shows: a drawing that keeps the place draws as many */
+let drawn = 0;
+
 /**
- * Draw photos a batch at a time, the next batch when the end of what is drawn comes within {@link AHEAD} of the view
+ * Draw photos a batch at a time, the next batch when the end of what is drawn
+ * comes within {@link AHEAD} of the view. The same question drawn again (new
+ * shop data) draws as many as were drawn at once, so the page keeps its
+ * height and the player's place; a new one starts again with one batch
  * @param body - The view's body
  * @param total - How many photos there are
  * @param draw - Draws the first `count` photos, with the end element when `more` are to come
+ * @param keep - Draw as many as the last drawing at once
  */
-export function drawInBatches(body: HTMLElement, total: number, draw: (count: number, more: boolean) => void): void {
+export function drawInBatches(body: HTMLElement, total: number, draw: (count: number, more: boolean) => void, keep = false): void {
     let count = 0;
-    const batch = (): void => {
-        if (next !== batch || !body.isConnected) { return; }
-        count = Math.min(total, count + BATCH);
+    const show = (upTo: number): void => {
+        count = Math.min(total, upTo);
+        drawn = count;
         draw(count, count < total);
         watchEnd(body);
     };
+    const batch = (): void => {
+        if (next === batch && body.isConnected) { show(count + BATCH); }
+    };
     next = batch;
-    batch();
+    again = () => {
+        if (next === batch && body.isConnected) { draw(count, count < total); }
+    };
+    show(keep ? Math.max(drawn, BATCH) : BATCH);
+}
+
+/** Draw the photos drawn last again, as many as are drawn, for a change of their state */
+export function redrawBatches(): void {
+    again?.();
+}
+
+/** Stop drawing batches: the body shows no photos now */
+export function stopBatches(): void {
+    observer?.disconnect();
+    next = undefined;
+    again = undefined;
+    drawn = 0;
 }
 
 /**

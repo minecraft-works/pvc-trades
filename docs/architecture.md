@@ -622,7 +622,10 @@ and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
   shimmer while the index loads; the photos are drawn 120 at a time, the next
   batch as the end nears the view (`map-art-batches-view.ts`), and each
   picture is drawn as it scrolls into view, its photo shimmering until then
-  (ADR-049 §10). Maps seen side by side on a wall (`POST /map-art/piece`,
+  (ADR-049 §10). Drawn again (new shop data, an arrangement, the view shown
+  again) the view keeps each photo it showed, painted, and as many as it showed:
+  lit keys them by picture, and only a new filter or search starts at the top
+  (ADR-060); Arrange mode's picks stay while their photos show. Maps seen side by side on a wall (`POST /map-art/piece`,
   migration 0008, the index's `pieces`) show as one larger picture, there and
   in the trade details of its maps. The frames come from the mod
   (`POST /map-art/seen`, migration 0009 `map_place`,
@@ -652,7 +655,9 @@ what its trades have, **All** also every unsold item its Buying text,
 category and biome name (`app/gallery-search.ts` reads the fields and the
 scope), **Placed** those of them players saw placed in the world. A part of
 the search only shops can answer (Paying, a shop, Nearby, a price change, a
-trade filter) keeps them on In shops (`unsoldBlocker`). The Map view has
+trade filter) keeps them on In shops (`unsoldBlocker`). A gallery draws again in place (ADR-060):
+lit keeps each item it showed (keyed), so new shop data changes only what changed and the place
+stays; a new question (`galleryQuestion`: the filter and the search) shows its answer from the top. The Map view has
 layers, each on or off in its Layers menu (`map/map-layers-view.ts`, kept on
 the device by `stores/map-layers-store.ts`): Players, Shops, and each gallery
 view's items (`ViewHandler.mapLayer`, `PlacedMark`; `Views.mapLayers()` lists
