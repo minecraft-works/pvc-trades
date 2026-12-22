@@ -285,3 +285,14 @@ Then('the totals should be under a rule, the items under what you buy and the co
         return Math.abs(items.x - item.x) <= 1 && Math.abs(costs.x - price.x) <= 1 && items.y > price.y ? 'aligned' : 'misaligned';
     }).toBe('aligned');
 });
+
+When('I press Enter twice on the plus button of cart line {int}', async ({ page }, line: number) => {
+    const plus = page.locator(CART_LINE_SELECTOR).nth(line - 1).locator('.qty-plus');
+    await plus.focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+});
+
+Then('the plus button of cart line {int} has the focus', async ({ page }, line: number) => {
+    await expect(page.locator(CART_LINE_SELECTOR).nth(line - 1).locator('.qty-plus')).toBeFocused();
+});

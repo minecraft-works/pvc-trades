@@ -233,7 +233,11 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
 - **Rendering:** lit-html `html` templates, which insert values as text/attributes:
   `replaceContent(container, template)` to (re)fill an element, `renderToElement(template)` for
   Leaflet icons and tooltips (`src/rendering/render.ts`), lit's `render()` for a new element you
-  own. Never `innerHTML`/`outerHTML`/`insertAdjacentHTML` (ESLint blocks them) or `unsafeHTML`:
+  own. Content with controls that is drawn again while in use (cart lines, route stops, the route
+  mode switch) is rendered with lit's `render()` into an element only it fills, so a redraw
+  updates it in place and the focus stays on the control just used; `replaceContent()` and
+  `replaceChildren()` rebuild it and drop the focus. Never `innerHTML`/`outerHTML`/
+  `insertAdjacentHTML` (ESLint blocks them) or `unsafeHTML`:
   shop, item, owner and player names are untrusted. Search highlighting: `highlightSegments()`
   (`search/text-match.ts`) and `<mark>`.
 - **Trusted Types** (ADR-033): the CSP requires them. The `default` policy in `render.ts` only
