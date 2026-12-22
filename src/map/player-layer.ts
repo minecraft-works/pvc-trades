@@ -156,6 +156,8 @@ function createEntry(player: Player, layer: L.LayerGroup, rim: HTMLElement, zInd
             iconAnchor: [6, 6],
         }),
         title: `Go to ${player.name}`,
+        // A press selects a player (shop-map-players.ts); the map's markers are no tab stops, as the shops' dots aren't
+        keyboard: false,
         zIndexOffset,
     }).addTo(layer);
     const markerElement = marker.getElement();

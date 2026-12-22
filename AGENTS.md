@@ -97,7 +97,7 @@ Workflow: `.github/skills/new-feature/SKILL.md`.
 ```
 src/
 ├── main.ts              Composition root: creates the handlers in order, calls the app/ setup
-├── views/               Pure: the views over one search (ADR-058): view ids and their address, the tabs' keys, the Map tab's count, the galleries' In shops / Placed / All check and the segmented control's options (views.ts); when the top bar shows (top-bar.ts); wired by app/views-setup.ts (the tabs) and app/map-view-setup.ts (the Map view)
+├── views/               Pure: the views over one search (ADR-058): view ids and their address, the tabs' keys, the Map tab's count, the galleries' In shops / Placed / All check and the segmented control's options (views.ts); when the top bar shows (top-bar.ts); when the Map view's map fits its results or stays where it looks (map-draw.ts, ADR-060); wired by app/views-setup.ts (the tabs) and app/map-view-setup.ts (the Map view)
 ├── app/                 Feature wiring sharing one App object (app.ts): *-setup.ts (views-setup: the view tabs and their address, ADR-058; map-view-setup: the Map view), lazy loaders, load-once.ts; the parts of createQuickSearch (search-field-menus, scope-reactions, scope-pill-row, item-search, search-suggestions, field-menu-host)
 ├── app-config.ts        Config schema, type and defaults (config.json)
 ├── contracts/           Pure contracts shared with the Workers, the scripts and the game mod (ADR-051): sync-messages, sync-values, sync-devices, sync-tokens, limits (SYNC_LIMITS, RATE_LIMITS, MAP_ART_PACING), route (arrival), reported-shops, collectables (SERVER_ITEM_RULES, POST and GET /collectables), map-art-reports, map-art-piece-key, map-art-index (the index schema), map-colors (the game's palette, picture checks, inflate), shop-deals, primitives; they import only valibot and each other; docs/contracts is generated from them
@@ -176,6 +176,10 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   gallery's filter is In shops / Placed / All (`createShownCheck`, `SHOW_OPTIONS`), and a gallery gives the Map view a layer of its items (`ViewHandler.mapLayer`, chosen in its Layers menu). A view that
   exists only while something runs (the Route view, while navigating) is transient
   (`isTransientView`): its tab is hidden until enabled, and `app.views.disable()` removes it.
+- The Map view's map is made once per world while it shows: anything else it shows (a layer, a
+  refresh, a search) changes in place through `MapSession.show`, never by a new map session, and
+  it moves only when the player's search finds other shops (`views/map-draw.ts`) or they ask for
+  it (Show all, a row's shop) (ADR-060).
 - Build every modal (other than the map dialogs and the full-screen Map Art viewer) from the shared
   shell in `styles/dialog.css` and `styles/dialog-controls.css` (ADR-036), as
   `.github/skills/dialog-design/SKILL.md` says: one family. Its stylesheet goes in the `dialogs`
@@ -408,7 +412,8 @@ the nav map state (`src/test-globals.d.ts`).
     041 bulk planner and cheaper cart, 042 exclusions and hidden shops, 043 Nearby and the results
     map, 057 the Collectables view and item textures read from the game's jar, 058 views over one search
   - Maps and navigation: 004 route optimisation, 008 nether coordinates, 009/010 map server tiles
-    and requests, 011 player interpolation, 027 player stream, 050 route modes (shared with the mod)
+    and requests, 011 player interpolation, 027 player stream, 050 route modes (shared with the mod),
+    060 the Map view's map changed in place (layers, refreshes) and fitted only for other shops
   - Platform: 002 BDD tests, 003 animations off in tests, 005 stores, 006 zod (superseded by 039
     Valibot), 021 lean dependencies and lazy chunks, 022 agent feedback loop, 025 tiered tooling,
     026 PWA, 028 real-user monitoring, 033 cascade layers and Trusted Types, 040 Workers edge
