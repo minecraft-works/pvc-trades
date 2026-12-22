@@ -152,6 +152,31 @@ Then('the focused photo shows whole under the search, the gallery\'s bar and the
     expect(photo.bottom).toBeLessThanOrEqual(page.viewportSize()?.height ?? 0);
 });
 
+Then('the first group\'s title stands as far from the gallery\'s bar at the page\'s top as when it sticks', async ({ page }) => {
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--gallery-bar-height'))).not.toBe('');
+    const gaps = await page.evaluate(() => {
+        const root = document.documentElement;
+        const header = document.querySelector<HTMLElement>('body > header');
+        const bar = document.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden]) > .gallery-bar');
+        const title = document.querySelector('[role="tabpanel"]:not([hidden]) .view-divider');
+        if (!header || !bar || !title) { return { rest: Number.NaN, stuck: 0 }; }
+        root.dataset['topBar'] = 'shown';
+        const shownAt = Number.parseFloat(getComputedStyle(root).getPropertyValue('--top-bar-top')) || 0;
+        const barFoot = shownAt + header.offsetHeight + bar.offsetHeight;
+        return {
+            rest: Math.round(title.getBoundingClientRect().top - bar.getBoundingClientRect().bottom),
+            stuck: Math.round(Number.parseFloat(getComputedStyle(title).top) - barFoot),
+        };
+    });
+    expect(gaps.rest).toBe(gaps.stuck);
+});
+
+When('I tap the photo size {string}', async ({ page }, size: string) => {
+    await bar(page).locator('[aria-label="Photo size"] .dialog-segment', { hasText: new RegExp(`^${size}$`, 'u') }).tap();
+    await expect(page.locator('.map-art-page-body')).toHaveAttribute('data-size', { S: 'small', M: 'medium', L: 'large' }[size] ?? size);
+    await scrollSettled(page);
+});
+
 Then('the first group\'s divider stands in the gallery\'s bar, between its filter and its sizes', async ({ page }) => {
     await scrollSettled(page);
     const divider = await box(page.locator('[role="tabpanel"]:not([hidden]) .view-divider').first());

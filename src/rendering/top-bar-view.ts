@@ -70,19 +70,20 @@ function measureBars(header: HTMLElement): void {
         const value = `${String(element.offsetHeight)}px`;
         if (root.style.getPropertyValue(name) !== value) { root.style.setProperty(name, value); }
     };
-    const resized = new ResizeObserver(() => {
+    const observer = new ResizeObserver(() => {
         setHeight('--top-bar-height', header);
         const bar = document.querySelector<HTMLElement>(GALLERY_BAR);
-        if (!bar) { return; }
-        setHeight('--gallery-bar-height', bar);
-        if (!watched.has(bar)) {
-            watched.add(bar);
-            resized.observe(bar);
+        if (bar) {
+            setHeight('--gallery-bar-height', bar);
+            if (!watched.has(bar)) {
+                watched.add(bar);
+                observer.observe(bar);
+            }
         }
     });
-    resized.observe(header);
+    observer.observe(header);
     // A view's panel resizes as it shows, and as its bar and content are drawn
-    for (const panel of document.querySelectorAll(VIEW_PANELS)) { resized.observe(panel); }
+    for (const panel of document.querySelectorAll(VIEW_PANELS)) { observer.observe(panel); }
 }
 
 /** Let the top bar follow the page's scroll, on every screen */
@@ -92,6 +93,8 @@ export function followTopBar(): void {
     const root = document.documentElement;
     const touch = globalThis.matchMedia(TOUCH);
     let last = globalThis.scrollY;
+    // The page's height when last seen: the browser moves the scroll itself when it changes
+    let height = root.scrollHeight;
     let state: TopBarState = { travel: 0, shown: false };
     let frame = 0;
 
@@ -114,7 +117,9 @@ export function followTopBar(): void {
         const y = globalThis.scrollY;
         const delta = y - last;
         last = y;
-        if (!holding()) { state = followScroll(state, delta); }
+        const resized = root.scrollHeight !== height;
+        height = root.scrollHeight;
+        if (!holding()) { state = followScroll(state, delta, resized); }
         apply();
     };
 
@@ -131,6 +136,12 @@ export function followTopBar(): void {
     });
     // Another view shows (app/views-setup.ts marks it on the root, then puts back its scroll place)
     new MutationObserver(show).observe(root, { attributeFilter: ['data-view'] });
+    // The page changing height moves the scroll itself (the browser keeping the reader's place as photos
+    // grow, a shorter page): from there on, and in the scroll it makes (followScroll), not the reader's
+    new ResizeObserver(() => {
+        last = globalThis.scrollY;
+        height = root.scrollHeight;
+    }).observe(document.body);
     measureBars(header);
     markFieldsUsed(header);
     apply();
