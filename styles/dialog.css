@@ -495,10 +495,3 @@ button.dialog-row:focus-visible {
     outline: none;
     border-color: var(--color-accent);
 }
-
-/* 16px at least on a touch screen, or iOS zooms in when a field takes the focus */
-@media (pointer: coarse) {
-    .dialog-input {
-        font-size: max(16px, 1rem);
-    }
-}

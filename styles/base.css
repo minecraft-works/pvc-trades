@@ -123,6 +123,15 @@ body {
     }
 }
 
+/* On a touch screen the text of every field is 16px at least: iOS zooms the page in when a
+   smaller one takes the focus, and doesn't zoom back out. A floor no stylesheet can lower, like
+   reduced motion above: important in the first layer beats every later layer. */
+@media (pointer: coarse) {
+    :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"]), textarea, select) {
+        font-size: max(16px, 1rem) !important;
+    }
+}
+
 /* Focus: one indicator color everywhere. Free-standing controls get a ring
    just outside; controls that sit inside a framed container draw it inside,
    so it follows the container's edges instead of crossing them. */
