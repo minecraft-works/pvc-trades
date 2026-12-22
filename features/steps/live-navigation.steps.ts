@@ -7,7 +7,7 @@ import { expect } from '@playwright/test';
 
 import { PLAYERS_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
 import { Given, Then, When } from './fixtures';
-import { addTradeToCart, clearCart, startNavigation, waitForPlayerPolls, waitForPlayerPosition } from './helpers/navigation';
+import { addTradeToCart, clearCart, openNavigateTab, startNavigation, waitForPlayerPolls, waitForPlayerPosition } from './helpers/navigation';
 
 const SELECTOR_TRADE_ROW = '.trade-row';
 const SELECTOR_FOLLOW_TOGGLE = '#nav-follow-toggle';
@@ -134,6 +134,13 @@ When('I pan the map', async ({ page }) => {
 
 When('I click the follow toggle button', async ({ page }) => {
     await page.locator(SELECTOR_FOLLOW_TOGGLE).click();
+});
+
+When('I type {string} as the player name in the cart', async ({ page }, name: string) => {
+    await openNavigateTab(page);
+    await page.locator('#player-name-input').fill(name);
+    await page.locator('#close-cart').click();
+    await expect(page.locator('#cart-dialog')).toBeHidden();
 });
 
 // ============================================================================

@@ -7,7 +7,6 @@
  * @module navigation/nav-player-poll
  */
 
-import { SELECTORS } from '../constants/selectors.js';
 import { debugInterpolation, debugNavigation, debugPlayerPoll } from '../debug.js';
 import type { PlayerFeed } from '../map/player-feed.js';
 import { withReportedPositions } from '../map/player-presence.js';
@@ -27,6 +26,8 @@ interface NavPlayerPosition { x: number; y: number; z: number; world: string; ya
 export interface NavPlayerPollDeps {
     navigationStore: {
         isActive: boolean;
+        /** The player navigation started for: the name field may change meanwhile (typing, another device) */
+        playerName: string;
         playerPosition: NavPlayerPosition | undefined;
         viewWorldMode: 'auto' | 'manual';
         setPlayerPosition: (pos: NavPlayerPosition) => void;
@@ -63,24 +64,15 @@ export interface NavPlayerPoll {
 }
 
 /**
- * The player name field and the name typed into it, lowercased
- * @returns The field (if on the page) and the name (empty when none)
- */
-function getPlayerNameInput(): { input: HTMLInputElement | null; name: string } {
-    const input = document.querySelector<HTMLInputElement>(SELECTORS.PLAYER_NAME_INPUT);
-    return { input, name: input?.value.trim().toLowerCase() ?? '' };
-}
-
-/**
  * Show "player not found" message in distance display
- * @param playerNameInput - The player name input element, or null if not found
+ * @param playerName - The navigated player, as typed when navigation started
  */
-function showPlayerNotFound(playerNameInput: HTMLInputElement | null): void {
+function showPlayerNotFound(playerName: string): void {
     const distanceDisplay = document.querySelector('#nav-dialog-distance');
     if (distanceDisplay) {
         const label = document.createElement('span');
         label.className = 'distance-label';
-        label.textContent = `Player "${playerNameInput?.value ?? ''}" not found`;
+        label.textContent = `Player "${playerName}" not found`;
         distanceDisplay.replaceChildren(label);
     }
 }
@@ -222,13 +214,13 @@ export function createNavPlayerPoll(state: NavState, deps: NavPlayerPollDeps): N
      * @param players - Players from the feed
      */
     function onPlayers(players: Player[]): void {
-        const { input, name } = getPlayerNameInput();
+        const name = navigationStore.playerName.trim().toLowerCase();
         if (!name || !state.map || !navigationStore.isActive) { return; }
 
         const player = players.find(candidate => candidate.name.toLowerCase() === name);
         if (!player) {
             debugPlayerPoll('Player not found: %s', name);
-            showPlayerNotFound(input);
+            showPlayerNotFound(navigationStore.playerName);
             return;
         }
         const previousPosition = navigationStore.playerPosition;
