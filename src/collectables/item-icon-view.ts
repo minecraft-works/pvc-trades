@@ -31,7 +31,17 @@ function cssUrl(url: string): string {
 }
 
 /**
- * The glint over a flat item, only where its layers have pixels
+ * The glint's texture, smooth as the game filters it, inside its box
+ * @param glint - The glint texture
+ * @returns Template
+ */
+function glintTextureTemplate(glint: string): TemplateResult {
+    return html`<span class="item-glint-texture" style="background-image: ${cssUrl(glint)}"></span>`;
+}
+
+/**
+ * The glint over a flat item, only where its layers have pixels: the box is
+ * masked by the layers at their pixels, the texture inside it smooth
  * @param glint - The glint texture
  * @param layers - The item's layers
  * @returns Template
@@ -39,7 +49,7 @@ function cssUrl(url: string): string {
 function glintTemplate(glint: string | undefined, layers: readonly string[]): TemplateResult | typeof nothing {
     if (glint === undefined) { return nothing; }
     const mask = layers.map(layer => cssUrl(layer)).join(', ');
-    return html`<span class="item-glint" style="background-image: ${cssUrl(glint)}; mask-image: ${mask}; -webkit-mask-image: ${mask}"></span>`;
+    return html`<span class="item-glint" style="mask-image: ${mask}; -webkit-mask-image: ${mask}">${glintTextureTemplate(glint)}</span>`;
 }
 
 /**
@@ -48,7 +58,7 @@ function glintTemplate(glint: string | undefined, layers: readonly string[]): Te
  * @returns Template, or nothing
  */
 function faceGlintTemplate(glint: string | undefined): TemplateResult | typeof nothing {
-    return glint === undefined ? nothing : html`<span class="item-glint" style="background-image: ${cssUrl(glint)}"></span>`;
+    return glint === undefined ? nothing : html`<span class="item-glint">${glintTextureTemplate(glint)}</span>`;
 }
 
 /**

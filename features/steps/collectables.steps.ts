@@ -167,8 +167,10 @@ Then('{string} is drawn as the game\'s brown dye, glinting, its name in the site
             probe.remove();
             return value;
         }, text));
-    // The poop is cursed: it glints
+    // The poop is cursed: it glints, only on its pixels (the mask at the item's pixels), the glint itself smooth as in the game
     await expect(found.locator('.item-glint')).toHaveCount(1);
+    await expect(found.locator('.item-glint')).toHaveCSS('image-rendering', 'pixelated');
+    await expect(found.locator('.item-glint .item-glint-texture')).toHaveCSS('image-rendering', 'auto');
 });
 
 Then('its lore is in the game\'s purple, with scrambled letters where the game scrambles them', async ({ page }) => {
