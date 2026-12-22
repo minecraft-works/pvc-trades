@@ -92,7 +92,7 @@ function deselect(state: MapDialogState, shown: ShownMap): void {
  */
 function looksAt(state: MapDialogState, look: MapLook): boolean {
     const now = readLook(state);
-    return now !== undefined && now.worldId === look.worldId && Math.abs(now.zoom - look.zoom) < 0.01 && Math.hypot(now.x - look.x, now.z - look.z) < 1;
+    return now?.worldId === look.worldId && Math.abs(now.zoom - look.zoom) < 0.01 && Math.hypot(now.x - look.x, now.z - look.z) < 1;
 }
 
 /**
