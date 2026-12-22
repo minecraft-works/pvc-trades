@@ -27,6 +27,9 @@ touch needs was decided in two different ways, and each failed somewhere:
 - The extensions reached into whatever was around them: on a phone the
   actions' extensions covered the bottom of the swap and field buttons' own,
   so a touch there went to the button below.
+- iOS Safari zooms on a double tap. Tapping a stepper's + twice quickly, or
+  two rows' + one after the other, zoomed the page instead of pressing twice;
+  only the map art arrangement had opted out (`touch-action: manipulation`).
 
 ## Decision
 
@@ -54,6 +57,12 @@ touch needs was decided in two different ways, and each failed somewhere:
    fields drops by `--meta-gap` (from the field's height, the pill's and the
    target), and a list of reaching buttons (the Map view's shop card) has rows
    `--touch-target` tall.
+5. **Controls are `touch-action: manipulation`**, in `base.css`: buttons,
+   links, fields, labels, tabs, options and rows. A quick second tap is a
+   second press; pinching and panning still work. It is a normal declaration
+   in the first layer, so a component that needs less (a map: `none`; tab
+   panels: `pan-y pinch-zoom`) still sets its own, and the browser intersects
+   them.
 
 ## Consequences
 
@@ -67,5 +76,6 @@ touch needs was decided in two different ways, and each failed somewhere:
   on a field cannot bring the iOS zoom back.
 - `tests/layout-touch.spec.ts` checks, on a touch phone, a phone on its side
   and a tablet, that every field (one added with an 11 px inline style too) is
-  16 px at least, and that a touch just inside a finger's height above and
-  below each reaching control lands on that control and no other.
+  16 px at least, that a touch just inside a finger's height above and
+  below each reaching control lands on that control and no other, and that
+  no shown control (a dialog's too) is left to double-tap zoom.

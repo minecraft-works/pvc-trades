@@ -59,6 +59,18 @@ for (const [screen, viewport] of Object.entries(SCREENS)) {
             for (const { field, size } of sizes) { expect(size, field).toBeGreaterThanOrEqual(16); }
         });
 
+        test('a quick second tap on any control is a second press, never a double-tap zoom', async ({ page }) => {
+            // Controls drawn later (a dialog's) are no exception
+            await page.locator('.trade-row .add-to-cart-btn').first().tap();
+            await page.locator('#open-cart').tap();
+            await expect(page.locator('#cart-dialog .dialog-stepper-button').first()).toBeVisible();
+            const zoomable = await page.evaluate(() => [
+                ...document.querySelectorAll<HTMLElement>('button, a[href], input, select, [role="tab"], [role="row"]'),
+            ].filter(control => control.getClientRects().length > 0 && getComputedStyle(control).touchAction === 'auto')
+                .map(control => control.id || control.className));
+            expect(zoomable).toEqual([]);
+        });
+
         test('the small buttons of the search and the map reach a finger\'s height, each its own', async ({ page }) => {
             // The field's own buttons show once it has a search
             await page.locator('#searchWant').fill('diamond');
