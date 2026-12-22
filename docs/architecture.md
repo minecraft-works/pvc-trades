@@ -352,7 +352,9 @@ neither moves nor loads tiles and its frame loop stops; a new map (start, portal
 draws the route and the player's layers and gets its first view when it shows, on the player
 when following them, else fitted to the route. The app moves a map only through
 `map/map-camera.ts` (`moveAsApp()`, `setViewAsApp()`); any other move is the user's
-(`onUserMove()`), which hands the navigation map to them (manual mode) whatever the gesture. Both use
+(`onUserMove()`), which hands the navigation map to them (manual mode) whatever the gesture. The
+stops' markers are kept by stop and updated in place as the route changes
+(`navigation/nav-stop-markers.ts`). Both use
 `CRS.Simple` with coordinates relative to a centre tile (`lat = -z`,
 `lng = x`). Each opening of the shop map is a session: closing the dialog
 stops its listeners, player feed and frame loop and removes the map with

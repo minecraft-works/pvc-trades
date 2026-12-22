@@ -379,3 +379,15 @@ Feature: Live Navigation
     And player "TestPlayer" is in the overworld at (0, 0)
     And I start navigation as "TestPlayer"
     Then the first stop on the nav map should be the near shop at (50, 50)
+
+  # The stop markers are kept by stop and updated in place (ADR-060): the
+  # numbers follow the new order, and the stop I am on keeps the focus and its tooltip
+  @navigation @route-order @keyboard
+  Scenario: When the route order changes as I walk, the stop marker I am on by keyboard keeps the focus
+    Given I clear the cart and add the far shop first then the near shop
+    And I am navigating as "TestPlayer" at (0, 0)
+    And the mode is manual
+    When I move the keyboard focus to the stop marker at (50, 50)
+    And the player moves to (900, 450)
+    Then the stop marker at (50, 50) shows the number 2
+    And it still has the focus and its tooltip
