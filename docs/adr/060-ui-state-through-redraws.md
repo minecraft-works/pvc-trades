@@ -62,6 +62,24 @@ unavailable and keeps it. The cards' "+ Cart" is one stateless template,
 trades and draws the card again, where it reads "✓ In cart" in the deal
 colour (`.cart-add[aria-disabled="true"]`, dialog.css).
 
+### 3. A field's menu keeps its frame; its submenus only change the rows
+
+On a wide screen the Buying and Paying menus are a panel that hangs from the
+search bar, 620px wide. That placement was tied to the `--grid` class, which
+also lays rows out as tiles, so a submenu with list rows (Price change,
+Nearby, Shops & owners) dropped back under the field: the menu jumped a
+pixel, shrank by 52px and moved its edge each time one opened. Placement and
+row layout are now two flags of `getListLayout()` (`quick-search/menu-model.ts`):
+`isPanel` (every menu of a field whose menu is a grid, its submenus too:
+`.search-suggestions--panel`, the placement and width) and `isGrid` (the
+root's or the submenu's own row layout: `.search-suggestions--grid`, tiles).
+
+Each divider in a menu is drawn once: by a section's heading, or under the
+back row; the first heading and one right under the back row draw none. A
+leftover rule from an old side-by-side layout (a border under an unnamed
+section) drew a second line 4px from the first under typed names and under
+the back row of list submenus.
+
 ## Consequences
 
 - New rendering code gets the focus behaviour without doing anything; a
@@ -73,4 +91,6 @@ colour (`.cart-add[aria-disabled="true"]`, dialog.css).
   Round trips) instead of computing it again, so the cards don't move.
 - Guarded by `tests/dialog-focus.spec.ts` ("Dialog focus when an action
   redraws the dialog's rows": cart stepper and removal, watchlist) and the
-  Bargains keyboard scenario.
+  Bargains keyboard scenario; the menus by `tests/quick-search.spec.ts`
+  ("Field menu layout": every submenu at the menu's place and width, no
+  boundary with two lines) and `getListLayout()`'s unit test.
