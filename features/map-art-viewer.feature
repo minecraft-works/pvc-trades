@@ -37,6 +37,36 @@ Feature: The Map Art viewer
     Then the viewer is closed, over the Map Art page
     And the photo "Sunset" has the focus
 
+  @map-art @keyboard @cart
+  Scenario: The viewer keeps the focus from photo to photo, and the arrow keys still work after + Cart
+    Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
+    And the app is open
+    When I open the Map Art page
+    And I open the photo "Chess" with the keyboard
+    And I press Enter on the viewer's "Next picture"
+    Then the viewer shows "Sunset"
+    When I press Enter again
+    Then the viewer shows "Chess"
+    When I go to the next photo
+    And I add it to the cart from the viewer
+    Then the viewer says it is in the cart
+    When I go to the next photo
+    Then the viewer shows "Chess"
+
+  @map-art
+  Scenario: The older places open for one photo only
+    Given players sent "Sunset" seen in 5 item frames and "Chess" seen in 4
+    And the app is open
+    When I open the Map Art page
+    And I open the photo "Sunset"
+    And I show the viewer's older places
+    Then the viewer shows 5 places and offers "Show fewer"
+    When I go to the next photo
+    Then the viewer shows "Chess"
+    And the viewer shows 3 places and offers "Show 1 more"
+    When I go to the next photo
+    Then the viewer shows 3 places and offers "Show 2 more"
+
   @map-art
   Scenario: The ✕ closes the viewer, and the page stays
     Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
