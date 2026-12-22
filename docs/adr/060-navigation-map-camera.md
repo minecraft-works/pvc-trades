@@ -64,6 +64,17 @@ map built while hidden (a portal crossed away from the Route view) waits for
 the view to show. The callers (start, portal, world toggle) only ask for a
 new map.
 
+### 4. The stops' markers are kept, not redrawn
+
+The route's markers were removed and drawn again whenever the order changed
+(a dynamic route as the player walks) or a stop was collected: a marker
+focused by keyboard lost the focus and its tooltip. They are now kept by
+stop (`navigation/nav-stop-markers.ts`): a redraw moves them, draws an icon
+again only when its number or look changed (a `DivIcon` keeps its element),
+removes the markers of stops that left the route, and the route line takes
+its new points (`setLatLngs()`), as the shop map's player layer keeps its
+players by name.
+
 ## Consequences
 
 - Any new gesture or control that moves the navigation map hands it to the
@@ -75,4 +86,5 @@ new map.
   `drawPlayerLayers()`, and every new map has it at once.
 - Scenarios in `features/live-navigation.feature` (zooming by key and wheel,
   leaving the Route view while the player walks, the world toggle with the
-  clock paused) and `map/map-camera.test.ts` guard the rule.
+  clock paused, a focused stop marker while the order changes) and
+  `map/map-camera.test.ts` guard the rule.

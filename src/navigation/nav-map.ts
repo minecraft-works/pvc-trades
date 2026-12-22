@@ -3,7 +3,7 @@
  *
  * Manages the Leaflet map used during live navigation:
  * - Map creation and teardown
- * - Unified route marker creation (completed/incomplete)
+ * - Route markers, kept by stop and updated in place (see nav-stop-markers.ts)
  * - Tiles in view (see nav-map-tiles.ts)
  *
  * Uses factory pattern to receive shared NavState + external deps.
@@ -18,24 +18,17 @@ import { CSS_CLASSES } from '../constants/selectors.js';
 import { debugMap } from '../debug.js';
 import { leaflet } from '../map/leaflet.js';
 import { moveAsApp, onUserMove } from '../map/map-camera.js';
-import { toLeafletCoordsRelative } from '../map/map-math.js';
 import { followMinZoom } from '../map/shop-map-session-view.js';
-import { TILE_CONFIG } from '../map/tile-loader.js';
 import type { TileRange } from '../map/tile-types.js';
-import { isNether } from '../map/worlds.js';
 import { shouldDisableAnimations } from '../rendering/animations.js';
-import { renderToElement, replaceContent } from '../rendering/render.js';
-import { buildMarkerContent, buildStopTooltip } from '../routing/navigation-helpers.js';
-import { toViewCoords } from '../routing/route-optimizer.js';
+import { replaceContent } from '../rendering/render.js';
 import type { RouteStop } from '../routing/route-stop.js';
-import { getTradeKey } from '../trade-key.js';
 import { getRouteTileRange, loadNavMapTilesInView } from './nav-map-tiles.js';
 import { completedSignature, destroyNavMap, type NavState } from './nav-state.js';
+import { isStopCompleted, syncStopMarkers } from './nav-stop-markers.js';
 
 /** Style of the dashed line along the route */
 const ROUTE_LINE_STYLE: L.PolylineOptions = { color: '#3b82f6', weight: 3, opacity: 0.8, dashArray: '10, 5' };
-/** Route stop marker, in pixels */
-const STOP_MARKER_SIZE = 36;
 
 // ============================================================================
 // Dependencies and handler interfaces
@@ -134,95 +127,6 @@ function exposeNavTestGlobals(state: NavState, tileRange: TileRange): void {
 }
 
 /**
- * Marker for one route stop: its number, or a check when done
- * @param options - Stop and how to show it
- * @param options.stop - Route stop
- * @param options.isCompleted - Whether the stop is done
- * @param options.displayIndex - Number shown on the marker
- * @param options.viewIsNether - Whether the map shows the nether
- * @returns Marker icon
- */
-function createStopIcon(options: { stop: RouteStop; isCompleted: boolean; displayIndex: number; viewIsNether: boolean }): L.DivIcon {
-    const { stop, isCompleted, displayIndex, viewIsNether } = options;
-    const netherClass = stop.isNether ? ' nav-route-marker--nether' : '';
-    const crossWorldClass = stop.isNether === viewIsNether ? '' : ' nav-route-marker--cross-world';
-    const completedClass = isCompleted ? ' nav-route-marker--completed' : '';
-    return leaflet().divIcon({
-        className: `nav-route-marker${netherClass}${crossWorldClass}${completedClass}`,
-        html: buildMarkerContent(isCompleted, displayIndex, stop.isNether),
-        iconSize: [STOP_MARKER_SIZE, STOP_MARKER_SIZE],
-        iconAnchor: [STOP_MARKER_SIZE / 2, STOP_MARKER_SIZE / 2],
-    });
-}
-
-/**
- * Whether a stop's trade is done
- * @param stop - Route stop
- * @param completedKeys - Keys of the completed trades
- * @returns True when its trade is among them
- */
-function isStopCompleted(stop: RouteStop, completedKeys: ReadonlySet<string>): boolean {
-    return Boolean(stop.cartItem && completedKeys.has(getTradeKey(stop.cartItem.trade)));
-}
-
-/**
- * Put a stop's marker on the map, with its tooltip
- * @param map - Navigation map
- * @param latLng - Where it goes
- * @param icon - Options of its icon
- * @returns The marker, on the map
- */
-function addStopMarker(map: L.Map, latLng: L.LatLngTuple, icon: Parameters<typeof createStopIcon>[0]): L.Marker {
-    return leaflet().marker(latLng, { icon: createStopIcon(icon) })
-        .bindTooltip(() => renderToElement(html`${buildStopTooltip(icon.stop, icon.isCompleted)}`), { permanent: false, direction: 'top', offset: [0, -STOP_MARKER_SIZE / 2] })
-        .addTo(map);
-}
-
-/** How {@link drawStops} draws the stops */
-interface DrawStopsOptions {
-    /** Tile the map's coordinates are relative to */
-    readonly centerTileX: number;
-    readonly centerTileZ: number;
-    readonly completedKeys: ReadonlySet<string>;
-    /** World the map shows */
-    readonly viewWorld: string;
-    /** A stop's marker was clicked */
-    readonly onClick: (stop: RouteStop) => void;
-}
-
-/**
- * Draw every stop: numbered in route order, a check when done
- * @param map - Navigation map
- * @param stops - Route stops, completed ones included
- * @param options - Map centre, progress, view world and click handler
- * @returns The route line's points (stops not done yet) and every stop's marker
- */
-function drawStops(map: L.Map, stops: readonly RouteStop[], options: DrawStopsOptions): { routePoints: L.LatLngExpression[]; markers: L.Marker[] } {
-    const { centerTileX, centerTileZ, completedKeys, viewWorld } = options;
-    const routePoints: L.LatLngExpression[] = [];
-    const markers: L.Marker[] = [];
-    const viewIsNether = isNether(viewWorld);
-    let incompleteIndex = 0;
-    for (const stop of stops) {
-        const viewCoords = toViewCoords(stop.x, stop.z, stop.world, viewWorld);
-        const { lat, lng } = toLeafletCoordsRelative(viewCoords.x, viewCoords.z, centerTileX, centerTileZ, TILE_CONFIG.tileSize);
-        const isCompleted = isStopCompleted(stop, completedKeys);
-        if (!isCompleted) {
-            routePoints.push([lat, lng]);
-            incompleteIndex++;
-        }
-        const marker = addStopMarker(map, [lat, lng], { stop, isCompleted, viewIsNether, displayIndex: isCompleted ? 0 : incompleteIndex });
-        marker.on('click', () => { options.onClick(stop); });
-        // A stop's marker is focusable: Enter toggles it as a click does (Leaflet only opens popups on it)
-        marker.on('keypress', (event: L.LeafletKeyboardEvent) => {
-            if (event.originalEvent.key === 'Enter') { options.onClick(stop); }
-        });
-        markers.push(marker);
-    }
-    return { routePoints, markers };
-}
-
-/**
  * Say there is no route instead of drawing a map
  * @param container - The map's container
  */
@@ -237,7 +141,7 @@ function showNoRoute(container: HTMLElement): void {
  */
 function fitRoute(map: L.Map, state: Pick<NavState, 'routePolyline' | 'stopMarkers'>): void {
     const line = state.routePolyline?.getBounds();
-    const bounds = line?.isValid() === true ? line : leaflet().latLngBounds(state.stopMarkers.map(marker => marker.getLatLng()));
+    const bounds = line?.isValid() === true ? line : leaflet().latLngBounds([...state.stopMarkers.values()].map(({ marker }) => marker.getLatLng()));
     if (!bounds.isValid()) { return; }
     moveAsApp(map, () => map.fitBounds(bounds, { padding: [50, 50] }));
 }
@@ -294,12 +198,12 @@ export function createNavMapHandler(state: NavState, deps: NavMapDeps): NavMapHa
     ): L.LatLngExpression[] {
         const map = state.map;
         if (!map) { return []; }
-        const { routePoints, markers } = drawStops(map, allStops, {
+        // Kept by stop: markers already on the map are updated in place
+        const routePoints = syncStopMarkers(map, state.stopMarkers, allStops, {
             centerTileX, centerTileZ, completedKeys,
             viewWorld: deps.navigationStore.viewWorld,
-            onClick: (stop) => { deps.toggleStopCompletion(stop, allStops); },
+            onClick: (stop) => { deps.toggleStopCompletion(stop, state.currentWorldRoute); },
         });
-        state.stopMarkers = markers;
         state.drawnCompleted = completedSignature(completedKeys);
         return routePoints;
     }

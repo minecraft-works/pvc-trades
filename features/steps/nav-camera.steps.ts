@@ -1,7 +1,7 @@
 /**
- * Who moves the navigation map (ADR-060): any gesture of mine hands it over
- * from following the player, and away from the Route view it neither moves
- * nor loads tiles.
+ * The navigation map as I use it (ADR-060): any gesture of mine hands it over
+ * from following the player, away from the Route view it neither moves nor
+ * loads tiles, and the stops' markers are updated in place.
  */
 import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
@@ -90,4 +90,51 @@ Then('the hidden map requested no tiles', async ({ page }) => {
 Then(String.raw`the map loads the tiles around \({int}, {int})`, async ({ page }, x: number, z: number) => {
     const tile = tilePathFragment({ world: 'overworld', zoom: DETAIL_ZOOM, tileX: Math.floor(x / DETAIL_TILE_BLOCKS), tileZ: Math.floor(z / DETAIL_TILE_BLOCKS) });
     await expect.poll(() => tilesSinceLeaving.get(page)?.some(url => url.endsWith(tile)), { message: `${tile} requested` }).toBe(true);
+});
+
+/**
+ * The element of the stop marker at a block position of the overworld map
+ * @param page
+ * @param x
+ * @param z
+ * @returns Its centre on screen and its number; undefined when no marker is there
+ */
+async function stopMarkerAt(page: Page, x: number, z: number): Promise<{ x: number; y: number; text: string } | undefined> {
+    return page.evaluate(({ blockX, blockZ }) => {
+        const tileSize = 512;
+        let found: { x: number; y: number; text: string } | undefined;
+        globalThis.__navMap?.eachLayer((layer) => {
+            const marker = layer as Partial<Pick<import('leaflet').Marker, 'getElement' | 'getLatLng'>>;
+            const element = marker.getElement?.();
+            if (!element?.classList.contains('nav-route-marker') || !marker.getLatLng) { return; }
+            const { lat, lng } = marker.getLatLng();
+            if (Math.round(lng + globalThis.__navMapCenterTileX * tileSize) !== blockX || Math.round(-lat + globalThis.__navMapCenterTileZ * tileSize) !== blockZ) { return; }
+            const box = element.getBoundingClientRect();
+            found = { x: box.left + box.width / 2, y: box.top + box.height / 2, text: element.textContent.trim() };
+        });
+        return found;
+    }, { blockX: x, blockZ: z });
+}
+
+When(String.raw`I move the keyboard focus to the stop marker at \({int}, {int})`, async ({ page }, x: number, z: number) => {
+    const marker = await stopMarkerAt(page, x, z);
+    if (!marker) { throw new Error(`No stop marker at (${x}, ${z})`); }
+    // Leaflet makes a marker focusable; Tab would reach it after the map's other controls
+    await page.evaluate(({ left, top }) => {
+        const element = document.elementFromPoint(left, top)?.closest<HTMLElement>('.nav-route-marker');
+        element?.focus();
+    }, { left: marker.x, top: marker.y });
+    await expect(page.locator('#nav-dialog-map-container .leaflet-tooltip')).toBeVisible();
+});
+
+Then(String.raw`the stop marker at \({int}, {int}) shows the number {int}`, async ({ page }, x: number, z: number, number: number) => {
+    await expect.poll(async () => {
+        const marker = await stopMarkerAt(page, x, z);
+        return marker?.text;
+    }, { message: `the stop at (${x}, ${z}) is number ${number}` }).toBe(String(number));
+});
+
+Then('it still has the focus and its tooltip', async ({ page }) => {
+    await expect(page.locator('#nav-dialog-map-container .nav-route-marker:focus')).toHaveCount(1);
+    await expect(page.locator('#nav-dialog-map-container .leaflet-tooltip')).toBeVisible();
 });
