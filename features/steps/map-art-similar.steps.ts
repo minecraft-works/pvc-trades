@@ -140,3 +140,9 @@ When('I arrange and choose {string} with nothing picked', async ({ page }, label
     await page.locator(`${PAGE} .map-art-arrange-toggle`).click();
     await page.locator(`${PAGE} .map-art-arrange-bar`).getByRole('button', { name: label, exact: true }).click();
 });
+
+Then('{string} is still picked, and the arrange bar says {string}', async ({ page }, name: string, text: string) => {
+    await expect(page.locator(`${PAGE} .map-art-arrange-toggle`)).toHaveAttribute('aria-pressed', 'true');
+    await expect(photo(page, name).locator('.map-art-card-select')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator(`${PAGE} .map-art-arrange-count`)).toHaveText(text);
+});

@@ -11,6 +11,7 @@ import { mockItemTextures } from '../../tests/helpers/item-texture-mocks';
 import { mockConfigRoute } from '../../tests/helpers/test-config';
 import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
+import { refreshShopDataWith } from './helpers/dynamic-data';
 import { HISTORY_URL } from './helpers/map-art';
 import { leaveSearchFields } from './helpers/search-fields';
 
@@ -49,13 +50,22 @@ async function cardNames(page: Page): Promise<string[]> {
     return page.locator(`${PAGE} .collectable-name`).allTextContents();
 }
 
-Given('shops trade {string}, a {string} helmet and the {string}, and plain diamonds', async ({ page }, poop: string, helmet: string, certificate: string) => {
+/**
+ * The shops of the test data
+ * @param names - The items' names
+ * @param names.poop - The dye's
+ * @param names.helmet - The helmet's
+ * @param names.certificate - The certificate's
+ * @param claims - How many trades take the certificate: 2, or 1 when one is gone
+ * @returns The shops
+ */
+function collectableShops({ poop, helmet, certificate }: { readonly poop: string; readonly helmet: string; readonly certificate: string }, claims = 2): unknown[] {
     const diamond = { type: 'DIAMOND', name: '', amount: 1 };
     const book = {
         type: 'BOOK', name: certificate, amount: 2, enchant: { 'minecraft:efficiency': 1 },
         lore: ['This is a certificate that', 'Use it to buy a claim block at the spawn'],
     };
-    await mockShopData(page, { data: [
+    return [
         shop('Museum', 100, [{
             resultItem: { type: 'BROWN_DYE', name: poop, amount: 1, lore: ['\u00A75Pray to our only lord N\u00A75\u00A7ke\u00A75rchius'], enchant: { 'minecraft:vanishing_curse': 1 } },
             item1: diamond, stock: 3,
@@ -67,8 +77,16 @@ Given('shops trade {string}, a {string} helmet and the {string}, and plain diamo
         shop('Claims', 300, [
             { resultItem: { ...diamond, amount: 4 }, item1: book, stock: 5 },
             { resultItem: { ...diamond, amount: 9 }, item1: { ...book, amount: 4 }, stock: 5 },
-        ]),
-    ] });
+        ].slice(0, claims)),
+    ];
+}
+
+Given('shops trade {string}, a {string} helmet and the {string}, and plain diamonds', async ({ page }, poop: string, helmet: string, certificate: string) => {
+    await mockShopData(page, { data: collectableShops({ poop, helmet, certificate }) });
+});
+
+When('the shop data refreshes with one trade of {string} gone', async ({ page }, certificate: string) => {
+    await refreshShopDataWith(page, { data: collectableShops({ poop: 'Nerchius Poop', helmet: 'Revenge', certificate }, 1) });
 });
 
 Given('the game\'s textures can be read', async ({ page }) => {
@@ -337,4 +355,7 @@ Then('the map is titled {string} and says {string}', async ({ page }, title: str
 Then('the map shows {string} at {string}', async ({ page }, name: string, coordinates: string) => {
     await expect(page.locator('#map-title')).toHaveText(name);
     await expect(page.locator('#map-coords')).toContainText(coordinates);
+});
+Then('{string} offers {string}', async ({ page }, name: string, label: string) => {
+    await expect(card(page, name).locator('.collectable-trades-button')).toHaveText(label);
 });

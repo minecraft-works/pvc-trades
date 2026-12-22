@@ -151,6 +151,18 @@ Feature: Map art pictures
     Then the photos are small and show no text
 
   @map-art
+  Scenario: New shop data keeps the photos drawn where they are; another filter shows its photos from the top
+    Given players sent 150 pictures, "Sunset" among them
+    And the app is open
+    When I open the Map Art page
+    And I scroll the Art view to its foot in a short window
+    And I mark what the Art view shows
+    And the shop no longer sells "Sunset", only "Unsent" and the bundle "Garden"
+    Then the Art view kept what it showed, drawn, at the same place
+    When I show only the map art for sale
+    Then the Art view shows from its top
+
+  @map-art
   Scenario: Maps seen side by side on a wall show as one larger picture
     Given players saw "Sunset" twice side by side on a wall, the right one upside down, and "Chess" on its own
     And the app is open

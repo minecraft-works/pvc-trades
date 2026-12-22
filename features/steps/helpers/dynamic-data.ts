@@ -22,3 +22,13 @@ export function dataMockOf(page: Page): DynamicDataMock {
     if (!mock) { throw new Error('The dynamic data mock is not set up'); }
     return mock;
 }
+
+/**
+ * Refresh the shop data the app shows: the mock serves the new data from now on
+ * @param page - Page
+ * @param data - The new shop data
+ */
+export async function refreshShopDataWith(page: Page, data: unknown): Promise<void> {
+    await page.route('**/data.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) }));
+    await page.evaluate(() => globalThis.refreshShopData());
+}

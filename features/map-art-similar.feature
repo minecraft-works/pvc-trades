@@ -51,6 +51,16 @@ Feature: Map art grouped by colour
     Then "Water 1" stands with the fire pictures, in a group made by hand
     And the sync Worker was told to put those 4 maps in one group
 
+  @map-art @keyboard
+  Scenario: A picked photo stays picked when the view shows again
+    Given players sent three pictures of water and three of fire, mixed
+    And this browser is paired with a trusted account
+    And the app is open
+    When I open the Map Art page
+    And I turn on Arrange and pick "Water 1" with the keyboard
+    And I choose the "Trades" tab
+    And I open the Map Art page
+    Then "Water 1" is still picked, and the arrange bar says "1 map picked"
   @map-art
   Scenario: A picked photo goes into a new group, and back to the colours
     Given players sent three pictures of water and three of fire, mixed
