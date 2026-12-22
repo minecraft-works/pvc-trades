@@ -218,9 +218,10 @@ on the Map view a collectable's tile goes to the Collectables view with its
 filter on the layer's choice (which shows it) and its item scrolled to the
 middle, lit up a moment and its pin focused; a picture's goes to the Art
 view, the same filter, with the picture open large in the viewer. Both are
-a view change, so Back returns to the map as it was left; the Art view
-closes its viewer when it hides, so one Back from a picture opened this way
-is enough. A tile is not selected like a shop: the player asked what it is,
+a view change, so Back returns to the map as it was left. The viewer joins
+the Art view's entry (ADR-060), so one Back, its ✕ or one Escape from a
+picture opened this way returns to the map (Escape used to close only the
+viewer and leave the player on the Art view, which they never chose). A tile is not selected like a shop: the player asked what it is,
 and the gallery says that better than a pin and coordinates.
 
 The maps a gallery opens itself (a collectable's or photo's pin, the
@@ -341,7 +342,8 @@ player lost their bearings, and Back didn't zoom out.
 plan's shop, where a picture or a collectable hangs) is a history entry too
 (`app/modal-map-history.ts`, `mapEntryState`, holding its places): Back, its ✕, Escape and its
 backdrop close it (going Back), and what was under it is there again, the
-cart opened again; Forward opens it again. Any other modal has no entry:
+cart opened again; Forward opens it again. So is the Map Art viewer
+(ADR-060, which makes both one mechanism, `app/modal-history.ts`). Any other modal has no entry:
 with one open, Back and Forward go through the page beneath it.
 Everywhere an item was seen shows on one such map: a collectable's pin
 (with the count when there are several) and the Art viewer's "Show all N on

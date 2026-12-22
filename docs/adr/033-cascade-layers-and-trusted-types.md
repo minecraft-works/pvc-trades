@@ -31,7 +31,7 @@ icons. Script URL sinks appeared too: registering the service worker
 `styles.css` declares the order once and imports every file into a layer:
 
 ```css
-@layer base, leaflet, layout, dialogs, components, mobile, overlays, test;
+@layer base, leaflet, layout, dialogs, components, mobile, overlays, states, test;
 ```
 
 | Layer | Files |
@@ -43,6 +43,7 @@ icons. Script URL sinks appeared too: registering the service worker
 | `components` | `quick-search.css`, `flips.css` (`dashboard.css` until the dashboard was removed, ADR-034) |
 | `mobile` | `mobile.css` |
 | `overlays` | `trade-details.css`, `favorites.css` (the trade table's watch star and filter), `toast.css` (`privacy.css` until the privacy dialog was removed, ADR-028) |
+| `states` | `states.css`: states of the page that every component's look gives way to (the focus given back, drawn without a ring; ADR-060) |
 | `test` | `test-mode.css` (animations off in E2E, ADR-003) |
 
 A later layer beats an earlier one whatever the selector specificity, so a

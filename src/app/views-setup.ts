@@ -15,6 +15,7 @@
 
 import { VIEW_TIMING } from '../constants/thresholds.js';
 import type { ShopPosition } from '../map/result-shops.js';
+import { giveFocusBack } from '../rendering/focus-back.js';
 import { isScopeActive } from '../search/scope.js';
 import { searchScopeStore } from '../stores/index.js';
 import type { Trade } from '../types.js';
@@ -111,7 +112,7 @@ function switchTo(app: App, state: ViewsState, view: ViewId, shop?: ShopPosition
  */
 function restoreFocus(state: ViewsState, view: ViewId): void {
     const element = state.focused.get(view);
-    if (element?.isConnected && element.checkVisibility()) { element.focus({ preventScroll: true }); }
+    if (element?.isConnected && element.checkVisibility()) { giveFocusBack(element, { preventScroll: true }); }
 }
 
 /**
