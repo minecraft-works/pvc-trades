@@ -43,8 +43,8 @@
 
 @media (pointer: coarse) {
     .app-dialog {
-        --dialog-control: 44px;
-        --dialog-control-small: 44px;
+        --dialog-control: var(--touch-target);
+        --dialog-control-small: var(--touch-target);
     }
 }
 

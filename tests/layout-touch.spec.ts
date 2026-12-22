@@ -58,5 +58,48 @@ for (const [screen, viewport] of Object.entries(SCREENS)) {
             expect(sizes.map(({ field }) => field)).toEqual(expect.arrayContaining(['searchWant', 'searchGive', 'later-field']));
             for (const { field, size } of sizes) { expect(size, field).toBeGreaterThanOrEqual(16); }
         });
+
+        test('the small buttons of the search and the map reach a finger\'s height, each its own', async ({ page }) => {
+            // The field's own buttons show once it has a search
+            await page.locator('#searchWant').fill('diamond');
+            await page.locator('#searchWant').press('Enter');
+            await expect(page.locator('#clear-search-want')).toBeVisible();
+            const searchMisses = await reachMisses(page);
+            expect(searchMisses.checked).toEqual(expect.arrayContaining(['open-help', 'open-rates', 'open-cart', 'swap-search', 'clear-search-want']));
+            expect(searchMisses.misses).toEqual([]);
+
+            // The Map view's shop card: its trades button and each trade's +
+            await page.locator('.trade-row').first().locator('.distance').tap();
+            await expect(page.locator('.map-result-add').first()).toBeVisible();
+            const mapMisses = await reachMisses(page);
+            expect(mapMisses.checked).toEqual(expect.arrayContaining(['map-shop-trades-btn touch-reach', 'map-result-add touch-reach']));
+            expect(mapMisses.misses).toEqual([]);
+        });
+    });
+}
+
+/**
+ * Touch each shown control that reaches (.touch-reach) just inside a finger's height above and
+ * below its middle: the touch must land on that control, not beside it or on another one
+ * @param page - Page
+ * @returns The controls checked (id or class) and the touches that missed
+ */
+function reachMisses(page: Page): Promise<{ checked: string[]; misses: string[] }> {
+    return page.evaluate(() => {
+        const reach = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--touch-target')) / 2 - 1;
+        const checked: string[] = [];
+        const misses: string[] = [];
+        for (const control of document.querySelectorAll<HTMLElement>('.touch-reach')) {
+            const box = control.getBoundingClientRect();
+            if (box.width === 0 || box.height === 0) { continue; }
+            const name = control.id || control.className;
+            checked.push(name);
+            const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+            for (const dy of [-reach, reach]) {
+                const hit = document.elementFromPoint(x, y + dy);
+                if (!hit || !control.contains(hit)) { misses.push(`${name} at ${String(dy)}: ${hit?.id || hit?.className || 'nothing'}`); }
+            }
+        }
+        return { checked, misses };
     });
 }

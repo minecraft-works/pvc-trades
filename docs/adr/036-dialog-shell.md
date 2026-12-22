@@ -119,7 +119,7 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   buttons, the ✕, steppers, segments, chips and fields;
   `--dialog-control-small` (28px) icon buttons and the steppers on rows.
   Both are 44px on `(pointer: coarse)`, where fields also get 16px text (iOS
-  zoom). A desktop stays as compact as the trade table, a phone gets 44px
+  zoom; since ADR-060 a floor in `base.css` for every field of the app). A desktop stays as compact as the trade table, a phone gets 44px
   targets, and no dialog sets its own control sizes. Every dialog's
   stylesheet is in the `dialogs` layer: from a later layer (the watchlist's
   rules sat in `overlays`) a fixed size beats the shared one whatever the
