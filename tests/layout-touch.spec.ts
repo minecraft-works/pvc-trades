@@ -16,6 +16,10 @@ const SHOP_DATA = {
             { resultItem: { type: 'DIAMOND', name: '', amount: 1 }, item1: { type: 'EMERALD', name: '', amount: 5 }, stock: 10 },
             { resultItem: { type: 'COOKED_BEEF', name: '', amount: 8 }, item1: { type: 'EMERALD', name: '', amount: 1 }, stock: 10 },
         ],
+    }, {
+        // A shop in the other world: the Map view offers to switch to it
+        shopName: 'Nether shop', shopOwner: 'Owner', location: '10.0, 64.0, 20.0', world: 'world_nether',
+        recipes: [{ resultItem: { type: 'QUARTZ', name: '', amount: 16 }, item1: { type: 'EMERALD', name: '', amount: 1 }, stock: 10 }],
     }],
 };
 
@@ -71,7 +75,7 @@ for (const [screen, viewport] of Object.entries(SCREENS)) {
             expect(zoomable).toEqual([]);
         });
 
-        test('the small buttons of the search and the map reach a finger\'s height, each its own', async ({ page }) => {
+        test('the small buttons of the search and the Map view reach a finger\'s height, each its own', async ({ page }) => {
             // The field's own buttons show once it has a search
             await page.locator('#searchWant').fill('diamond');
             await page.locator('#searchWant').press('Enter');
@@ -80,11 +84,14 @@ for (const [screen, viewport] of Object.entries(SCREENS)) {
             expect(searchMisses.checked).toEqual(expect.arrayContaining(['open-help', 'open-rates', 'open-cart', 'swap-search', 'clear-search-want']));
             expect(searchMisses.misses).toEqual([]);
 
-            // The Map view's shop card: its trades button and each trade's +
+            // The Map view's shop card (its trades button and each trade's +) and its world switch,
+            // for the whole search: its shops are in both worlds
+            await page.locator('#clear-search-want').tap();
             await page.locator('.trade-row').first().locator('.distance').tap();
             await expect(page.locator('.map-result-add').first()).toBeVisible();
+            await expect(page.locator('#map-world-toggle')).toBeVisible();
             const mapMisses = await reachMisses(page);
-            expect(mapMisses.checked).toEqual(expect.arrayContaining(['map-shop-trades-btn touch-reach', 'map-result-add touch-reach']));
+            expect(mapMisses.checked).toEqual(expect.arrayContaining(['map-shop-trades-btn touch-reach', 'map-result-add touch-reach', 'map-world-toggle']));
             expect(mapMisses.misses).toEqual([]);
         });
     });
@@ -99,19 +106,17 @@ for (const [screen, viewport] of Object.entries(SCREENS)) {
 function reachMisses(page: Page): Promise<{ checked: string[]; misses: string[] }> {
     return page.evaluate(() => {
         const reach = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--touch-target')) / 2 - 1;
-        const checked: string[] = [];
-        const misses: string[] = [];
-        for (const control of document.querySelectorAll<HTMLElement>('.touch-reach')) {
+        const shown = [...document.querySelectorAll<HTMLElement>('.touch-reach')].filter(control => control.getClientRects().length > 0);
+        const missesOf = (control: HTMLElement, name: string): string[] => {
             const box = control.getBoundingClientRect();
-            if (box.width === 0 || box.height === 0) { continue; }
-            const name = control.id || control.className;
-            checked.push(name);
             const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
-            for (const dy of [-reach, reach]) {
-                const hit = document.elementFromPoint(x, y + dy);
-                if (!hit || !control.contains(hit)) { misses.push(`${name} at ${String(dy)}: ${hit?.id || hit?.className || 'nothing'}`); }
-            }
-        }
-        return { checked, misses };
+            const misses = [-reach, reach].map(dy => [dy, document.elementFromPoint(x, y + dy)] as const)
+                .filter(([, hit]) => !hit || !control.contains(hit))
+                .map(([dy, hit]) => `${name} at ${String(dy)}: ${hit?.id || hit?.className || 'nothing'}`);
+            // Its reach is drawn from the control itself, which must be positioned
+            return getComputedStyle(control).position === 'static' ? [...misses, `${name} is static`] : misses;
+        };
+        const named = shown.map(control => [control, control.id || control.className] as const);
+        return { checked: named.map(([, name]) => name), misses: named.flatMap(([control, name]) => missesOf(control, name)) };
     });
 }

@@ -38,7 +38,8 @@
 /* Touch reach (ADR-060): a small control drawn smaller than a finger takes the class: on a touch
    screen of any width an invisible extension makes it --touch-target tall, without changing what
    is drawn or the layout. Sideways it reaches --touch-reach-x (none by default): only into free
-   space, so its container sets it to half the gap between its controls. */
+   space, so its container sets it to half the gap between its controls. A stylesheet that moves
+   it into the flow keeps it positioned (relative), never static. */
 @media (pointer: coarse) {
     .touch-reach {
         position: relative;
