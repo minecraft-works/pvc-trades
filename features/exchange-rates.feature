@@ -47,6 +47,10 @@ Feature: Exchange rates
     When I type the amount 36
     Then "Netherite ingot" reads "½"
 
+  # "1 per 72 Diamond" is one line, as an amount is: the list holds still while the amount is typed
+  Scenario: The rows keep their height whichever way their values read
+    Then typing the amounts "36, 9, 100, 1" never changes a rate row's height
+
   Scenario: Tapping a currency makes it the source and keeps the amount
     When I type the amount 2
     And I tap "Netherite ingot"

@@ -113,7 +113,9 @@ function sidesTemplate(context: PanelContext, question: RateQuestion): TemplateR
 
 /**
  * A currency's row: its name, and what the amount is worth in it as the
- * figure ("1 per 72" over "Diamond" the other way round); tapping it makes it the source
+ * figure ("1 per 72 Diamond" the other way round), on one line whichever way
+ * it reads, so typing an amount never changes the rows' height; tapping it
+ * makes it the source
  * @param context - What a tap does
  * @param row - Row
  * @param question - Current question
@@ -128,8 +130,8 @@ function rowTemplate(context: PanelContext, row: Equivalent, question: RateQuest
             ?data-estimate=${row.estimate} title=${`Show what ${formatRate(question.amount)} ${name} is worth`}
             @click=${() => { context.pick(row.currency); }}>
         <span class="dialog-row-main"><span class="dialog-row-title calc-name">${name}</span></span>
-        <span class="dialog-row-figures calc-value" title=${title === '' ? nothing : title}><span class="dialog-row-figure">${row.estimate ? '≈' : ''}${shown.text}</span>${shown.kind === 'ratio'
-            ? html` <span class="dialog-row-meta">${currencyDisplayName(question.source)}</span>` : nothing}</span>
+        <span class="dialog-row-figures calc-value" title=${title === '' ? nothing : title}><span class="dialog-row-figure">${row.estimate ? '≈' : ''}${shown.text}${shown.kind === 'ratio'
+            ? html` <span class="calc-unit">${currencyDisplayName(question.source)}</span>` : nothing}</span></span>
     </button></li>`;
 }
 
