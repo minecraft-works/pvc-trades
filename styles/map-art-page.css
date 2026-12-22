@@ -751,10 +751,11 @@
     display: none;
 }
 
+/* Never squeezed onto several lines: on a narrow screen the buttons wrap under it */
 .map-art-arrange-count {
-    flex: 1;
-    min-width: 0;
+    flex: 1 0 auto;
     color: var(--color-text-muted);
+    white-space: nowrap;
 }
 
 /* The arrange dialog (map-art-arrange.ts): a name, the grid, and under it the
