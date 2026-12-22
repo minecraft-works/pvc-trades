@@ -107,6 +107,10 @@ When('I press Enter on the bargain\'s cart button', async ({ page }) => {
     await expect(button).toHaveText('✓ In cart');
 });
 
+Then('the bargain\'s cart button should have the focus', async ({ page }) => {
+    await expect(page.locator(SELECTOR_BARGAIN_CARD).first().locator('.flip-add')).toBeFocused();
+});
+
 Then('the bargain\'s cart button should be at least {int} pixels tall', async ({ page }, pixels: number) => {
     const box = await page.locator(SELECTOR_BARGAIN_CARD).first().locator('.flip-add').boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(pixels);

@@ -454,6 +454,15 @@ button.dialog-row:focus-visible {
     cursor: not-allowed;
 }
 
+/* A card's "+ Cart" once its trades are in the cart (rendering/cart-add-button.ts):
+   "✓ In cart" in the deal colour, still focusable (aria-disabled), so it keeps the focus */
+.cart-add[aria-disabled="true"],
+.cart-add[aria-disabled="true"]:hover {
+    border-color: transparent;
+    color: var(--color-good-deal);
+    cursor: default;
+}
+
 .dialog-button--primary,
 .dialog-button--primary:hover {
     border-color: var(--color-accent);

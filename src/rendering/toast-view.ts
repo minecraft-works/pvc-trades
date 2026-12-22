@@ -7,8 +7,9 @@
  * @module rendering/toast-view
  */
 
-import { html, nothing, render } from 'lit-html';
+import { html, nothing } from 'lit-html';
 
+import { renderTemplate } from './render.js';
 import { pushToast, type ToastOptions,toastTimeout } from './toast-model.js';
 
 /** Toast notifications */
@@ -111,7 +112,7 @@ function createToast(options: ToastOptions): Toast {
         dismiss(toast);
         action?.run();
     };
-    render(html`
+    renderTemplate(html`
         <p class="toast-message">${message}</p>
         ${action ? html`<button type="button" class="toast-action" @click=${runAction}>${action.label}</button>` : nothing}
         <button type="button" class="toast-close" aria-label="Dismiss" @click=${() => { dismiss(toast); }}>&times;</button>

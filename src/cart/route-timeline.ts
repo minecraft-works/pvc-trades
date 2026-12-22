@@ -5,11 +5,12 @@
  * @module cart/route-timeline
  */
 
-import { html, nothing, render } from 'lit-html';
+import { html, nothing } from 'lit-html';
 
 import { WORLDS } from '../constants/game.js';
 import { isNether } from '../map/worlds.js';
 import { extraIcon } from '../rendering/icons-extra.js';
+import { renderTemplate } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import { toOverworldEquivalent } from '../routing/route-distance.js';
 import type { RouteStop } from '../routing/route-stop.js';
@@ -53,7 +54,7 @@ function createDot(stop: RouteStop, status: string, onToggle: () => void): HTMLB
     const completed = status === 'completed';
     dot.setAttribute('aria-label', completed ? 'Mark incomplete' : 'Mark complete');
     dot.title = completed ? 'Collected: mark it not collected' : 'Mark collected';
-    render(completed ? extraIcon('check') : html`<span class="timeline-mark"></span>`, dot);
+    renderTemplate(completed ? extraIcon('check') : html`<span class="timeline-mark"></span>`, dot);
 
     if (stop.type === 'shop') {
         dot.addEventListener('click', (event) => {
@@ -101,7 +102,7 @@ export function createRouteTimeline(deps: RouteTimelineDeps): (stop: RouteStop, 
             }
         };
 
-        render(html`
+        renderTemplate(html`
             <button type="button" class="dialog-row-main timeline-content" @click=${showOnMap}>
                 <span class="dialog-row-title stop-text trade-line">${tradeLineTemplate(describeTradeLine(item.trade, { times: item.quantity }))}</span>
                 ${shopLabel ? html`<span class="dialog-row-meta stop-shop">${shopLabel}</span>` : nothing}

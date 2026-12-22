@@ -8,9 +8,10 @@
  * @module dialogs/rates-panel
  */
 
-import { html, nothing, render, type TemplateResult } from 'lit-html';
+import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { currencyDisplayName } from '../formatting.js';
+import { renderTemplate } from '../rendering/render.js';
 import { getValuationSettings } from '../stores/valuation-settings.js';
 import { type CurrencyGraph, getCoreCurrencies } from '../valuation/currency-graph.js';
 import {
@@ -158,7 +159,7 @@ export function renderRatesPanel(panel: HTMLElement, graph: CurrencyGraph): void
 
     const update = (): readonly Equivalent[] => {
         const rows = calculateEquivalents(graph, question, lists);
-        render(html`${questionTemplate(context, question)}${sidesTemplate(context, question)}
+        renderTemplate(html`${questionTemplate(context, question)}${sidesTemplate(context, question)}
             <ul class="dialog-rows calc-rows" aria-label="What it is worth">${rows.core.map(row => rowTemplate(context, row, question))}</ul>
             ${rows.other.length > 0 ? html`<ul class="dialog-rows calc-rows calc-other" aria-label="Server currencies">${rows.other.map(row => rowTemplate(context, row, question))}</ul>` : nothing}
             <p id="rates-announce" class="visually-hidden" aria-live="polite"></p>`, panel);
