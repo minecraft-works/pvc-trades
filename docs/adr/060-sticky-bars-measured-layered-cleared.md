@@ -34,6 +34,13 @@ had one cause each in how those sticky bars were built:
    size (also from code, `focusChosen()`, the tabs' arrow keys) scrolled the
    page by a few hundred pixels, and a view came back from another one
    hundreds of pixels higher than it was left, each time.
+5. **On a phone the first line sat 4 px lower at rest than stuck**: Art gave
+   its first divider a top margin of its own, which the sticky place (the
+   bar's foot) does not have; Collectables spaces its groups between them.
+6. **A scroll the page made itself tucked the bar away.** The bar followed
+   every scroll delta. Choosing L after S in the stuck bar grows the photos;
+   the browser keeps the reader's place by scrolling a long way down (scroll
+   anchoring), and the bar the finger had just pressed vanished.
 
 ## Decision
 
@@ -61,6 +68,15 @@ had one cause each in how those sticky bars were built:
    divider (`--view-divider-height`, every divider's fixed height). The bars'
    own controls have no margin: they are in sight, so the browser never
    scrolls to them.
+5. **A gallery's groups are spaced between them** (`.x-group + .x-group`),
+   never above the first: a title's place under the bar at rest is the place
+   it sticks at.
+6. **Only the reader's scroll moves the bar.** A `ResizeObserver` on the
+   body takes the page's height and scroll as the new starting point whenever
+   the page changes height, and a scroll seen while the height differs from
+   the last one seen is the browser keeping the place (anchoring, a page
+   grown shorter): `followScroll(state, delta, resized)` (pure,
+   `views/top-bar.ts`) keeps the bar as it is and starts counting again.
 
 ## Consequences
 
@@ -71,8 +87,12 @@ had one cause each in how those sticky bars were built:
 - Focus and `scrollIntoView` from the bars never move the page; a row, photo
   or tile the focus reaches stands whole under the bars. A view switched away
   from and back to comes back exactly where it was left.
-- A gallery's scrolling does no layout reads in its scroll handler.
+- A gallery's scrolling does no layout reads in its scroll handler beyond the
+  page's height.
+- Whatever relays the page out (a size, a filter, results, a batch of photos)
+  leaves the bar as it was.
 - Guarded by `features/map-art-loading.feature` (the first line in the bar
-  scrolled or not; the keyboard along the bars; a photo the focus goes back
-  to clear of them) and `features/collectables.feature` (each title's sticky
-  place equals its place at rest).
+  scrolled or not, and as far from the bar at rest as stuck; the keyboard
+  along the bars; a photo the focus goes back to clear of them; a photo size
+  chosen in the stuck bar on a phone) and `features/collectables.feature`
+  (each title's sticky place equals its place at rest).

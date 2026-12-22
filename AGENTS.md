@@ -208,7 +208,8 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   `ResizeObserver` (`rendering/top-bar-view.ts`), never per scroll; what scrolls under them keeps
   clear with its own `scroll-margin-top` (`--page-clearance`), never `scroll-padding` on the
   window, which would scroll the page to the bars' own controls; a bar's background is a layer
-  sliding with it, not a "stuck" state.
+  sliding with it, not a "stuck" state; a scroll the page makes as it changes height never moves
+  the bar (`followScroll(…, resized)`); a gallery spaces its groups between them, none above the first.
 - A lint rule lives in exactly one linter: `.oxlintrc.json` if oxlint gives the same result here
   (type-aware rules included, through tsgolint), otherwise `eslint.config.js` (ADR-025). File and
   function size live in `lint:size`.
