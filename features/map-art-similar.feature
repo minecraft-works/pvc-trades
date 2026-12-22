@@ -51,6 +51,15 @@ Feature: Map art grouped by colour
     Then "Water 1" stands with the fire pictures, in a group made by hand
     And the sync Worker was told to put those 4 maps in one group
 
+  @map-art
+  Scenario: While arranging, the arrange bar stays at the window's foot, however far the photos go
+    Given players sent 150 pictures, "Sunset" among them
+    And this browser is paired with a trusted account
+    And the app is open
+    When I open the Map Art page
+    And I turn on Arrange
+    And I scroll the page halfway down in a short window
+    Then the arrange bar stands at the window's foot
   @map-art @keyboard
   Scenario: A picked photo stays picked when the view shows again
     Given players sent three pictures of water and three of fire, mixed

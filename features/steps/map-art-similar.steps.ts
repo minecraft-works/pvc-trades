@@ -146,3 +146,16 @@ Then('{string} is still picked, and the arrange bar says {string}', async ({ pag
     await expect(photo(page, name).locator('.map-art-card-select')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator(`${PAGE} .map-art-arrange-count`)).toHaveText(text);
 });
+
+When('I turn on Arrange', async ({ page }) => {
+    const toggle = page.locator(`${PAGE} .map-art-arrange-toggle`);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+});
+
+Then('the arrange bar stands at the window\'s foot', async ({ page }) => {
+    const bar = page.locator(`${PAGE} .map-art-arrange-bar`);
+    await expect(bar).toBeInViewport();
+    const [box, height] = [await bar.boundingBox(), await page.evaluate(() => globalThis.innerHeight)];
+    expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(height);
+});
