@@ -61,6 +61,16 @@ Feature: Live Navigation
     Then the map should be centered on the player position
     And the map loads the tiles around (3000, 3000)
 
+  # The cart's button follows navigation: it ends the one running, as End route does
+  @navigation @views
+  Scenario: While navigating, the cart's Route tab offers to stop navigating, not to start again
+    Given I am navigating as "TestPlayer" at (0, 0)
+    When I open the navigate tab
+    Then the navigation button says "Stop Navigation"
+    When I click "Stop Navigation"
+    Then the Route tab is gone
+    And the navigation button says "Start Navigation"
+
   @navigation @views @keyboard
   Scenario: Escape leaves the Route view, and the Route tab brings it back by keyboard
     Given I am navigating as "TestPlayer" at (0, 0)

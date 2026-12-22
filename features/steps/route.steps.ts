@@ -404,6 +404,7 @@ Then('the route copy buttons should be {word}', async ({ page }, state: string) 
     await expect(page.locator('.route-copy button')).toHaveCount(2);
     await expect(buttons).toHaveCount(state === 'disabled' ? 2 : 0);
 });
+
 When('I press Enter on the first stop\'s dot', async ({ page }) => {
     const dot = page.locator('#nav-timeline .timeline-dot').first();
     await dot.focus();

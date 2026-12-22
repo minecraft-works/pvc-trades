@@ -214,6 +214,6 @@ export function createLiveNavigationHandler(state: NavState, deps: LiveNavigatio
         setupNavigationControls: () => { wireNavigationControls(controls, stopNavigation); },
         switchToManualMode: controls.switchToManualMode,
         initViewWorldButtons: controls.renderViewWorldButtons,
-        renderNavigateTab: createNavigateTabRenderer(state, deps),
+        renderNavigateTab: createNavigateTabRenderer(deps),
     };
 }
