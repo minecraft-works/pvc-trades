@@ -16,7 +16,7 @@ dialogs are one family; a dialog's own stylesheet only adds what is its own.
 
 1. **Open** it with `openDialog()`; never `showModal()`. Popups contain
    their scroll; the page is locked while a modal is open (`html:has(dialog:modal)`
-   in dialog.css): a
+   in base.css, with any shown layer marked `data-locks-page`): a
    scrolling part other than `.dialog-body` gets `overscroll-behavior: contain`.
 2. **Frame**: `<dialog class="app-dialog">`. A list (rows that come and
    go: cart, bulk, flips, watchlist, rates) adds `.app-dialog--tall`, as

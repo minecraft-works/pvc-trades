@@ -63,6 +63,12 @@ touch needs was decided in two different ways, and each failed somewhere:
    in the first layer, so a component that needs less (a map: `none`; tab
    panels: `pan-y pinch-zoom`) still sets its own, and the browser intersects
    them.
+6. **What covers the page locks it, like a modal.** The modal lock
+   (`html:has(dialog:modal)`, ADR-036) moved to `base.css` and also holds
+   while a layer marked `data-locks-page` shows. The field menus' backdrop
+   carries it: on a phone it dims the page and a tap on it only closes the
+   menu, but a swipe on it scrolled the trades, and the search card with the
+   menu hanging from it, away (on a desktop the wheel did the same).
 
 ## Consequences
 

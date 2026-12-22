@@ -171,7 +171,10 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   popups that scroll (the field menus' `.search-suggestions`, the row menu,
   the shop map's group list) have `overscroll-behavior: contain`. iOS
   Safari honours both from 16; a JavaScript lock (fixed body) was not worth
-  its code for older versions.
+  its code for older versions. Since ADR-060 the rule (in `base.css`) also
+  locks the page while a layer marked `data-locks-page` shows: an open field
+  menu's backdrop, which dims the page on a phone, so a swipe on it no
+  longer scrolls the trades, and the search with its menu, away.
 - The map and navigation dialogs keep their own full-map layout (rectangles in the page since ADR-058: the Map and Route views).
 - **Tabs slide and swipe**: every tabbed dialog (the cart's Cart/Route, the help's
   Table/Search/Keys; no other dialog has tabs, the maps are left out) uses

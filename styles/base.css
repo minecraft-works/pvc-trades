@@ -69,6 +69,16 @@ html {
     scrollbar-color: var(--color-border) transparent;
 }
 
+/* The page is locked while something covers it: a modal (the maps' too), or a shown layer marked
+   data-locks-page (an open field menu's backdrop). A wheel, swipe or page key that reaches the end
+   of the popup's scrolling part, or lands on what covers the page, never scrolls the trade table
+   behind it (nor the search, and a menu hanging from it, away), nor pulls to refresh. The page
+   keeps its scroll position and its scrollbar gutter, so nothing shifts when it unlocks. */
+html:has(dialog:modal, [data-locks-page]:not(.hidden, [hidden])) {
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+
 /* Browsers without scrollbar-color (older Safari) */
 ::-webkit-scrollbar {
     width: 10px;
