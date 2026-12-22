@@ -122,25 +122,33 @@ Then('the filter can\'t show unsold collectables, because {string}', async ({ pa
 });
 
 Then('the category titles stick under the search and the bar while they show, at the window\'s top while they\'re away', async ({ page }) => {
-    // The page is too short to scroll: a scroll event has the bar measured, then its two states are set
-    // as rendering/top-bar-view.ts sets them
+    // The page is too short to scroll: once the bar is measured, its two states are set as rendering/top-bar-view.ts sets them
     await expect(page.locator(`${PAGE} .collectables-group-title`).first()).toBeVisible();
-    await page.evaluate(() => { globalThis.dispatchEvent(new Event('scroll')); });
     await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--gallery-bar-height'))).not.toBe('');
     const tops = await page.evaluate((selector) => {
-        const read = (state: string): readonly string[] => {
+        const titles = [...document.querySelectorAll(selector)];
+        const read = (state: string): { readonly sticky: readonly string[]; readonly places: readonly number[] } => {
             document.documentElement.dataset['topBar'] = state;
-            return [...document.querySelectorAll(selector)].map(title => `${getComputedStyle(title).position} ${getComputedStyle(title).top}`);
+            return {
+                sticky: titles.map(title => `${getComputedStyle(title).position} ${getComputedStyle(title).top}`),
+                places: titles.map(title => Math.round(title.getBoundingClientRect().top)),
+            };
         };
         // Where the search shows: under the body's padding on a desktop, at the window's top on a phone
         const shownAt = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top-bar-top')) || 0;
         const header = shownAt + (document.querySelector<HTMLElement>('body > header')?.offsetHeight ?? 0);
-        const bar = document.querySelector<HTMLElement>('#collectables-page > .gallery-bar')?.offsetHeight ?? 0;
-        return { shown: read('shown'), tucked: read('tucked'), under: `sticky ${String(header + bar)}px` };
+        const bar = document.querySelector<HTMLElement>('#collectables-page > .gallery-bar');
+        const tucked = read('tucked');
+        // A title standing in the bar (the first, on a wide screen) sticks where it stands, as far up in it
+        const barFoot = Math.round(bar?.getBoundingClientRect().bottom ?? 0);
+        const under = tucked.places.map(top => `sticky ${String(header + (bar?.offsetHeight ?? 0) - Math.max(0, barFoot - top))}px`);
+        return { shown: read('shown'), tucked, under };
     }, `${PAGE} .collectables-group-title`);
-    expect(tops.shown.length).toBeGreaterThan(0);
-    expect(new Set(tops.shown)).toEqual(new Set([tops.under]));
-    expect(new Set(tops.tucked)).toEqual(new Set(['sticky 0px']));
+    expect(tops.shown.sticky.length).toBeGreaterThan(0);
+    expect(tops.shown.sticky).toEqual(tops.under);
+    expect(new Set(tops.tucked.sticky)).toEqual(new Set(['sticky 0px']));
+    // At the page's top neither state moves a title from its place
+    expect(tops.shown.places).toEqual(tops.tucked.places);
 });
 
 Then('they are grouped as {string}, {string}, {string} and {string}', async ({ page }, first: string, second: string, third: string, fourth: string) => {

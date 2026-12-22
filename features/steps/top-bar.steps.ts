@@ -12,6 +12,9 @@ import { Given, Then, When } from './fixtures';
 /** The search card, with the view tabs */
 const SEARCH = 'body > header';
 
+/** Where the page was scrolled before the keyboard moved along the bars */
+const scrolledBefore = new WeakMap<Page, number>();
+
 /**
  * Where an element is on the screen
  * @param locator - The element
@@ -107,6 +110,61 @@ When('I scroll up a little', async ({ page }) => {
     await page.evaluate(() => { globalThis.scrollBy(0, -40); });
 });
 
+When('I scroll back to the page\'s top', async ({ page }) => {
+    await page.evaluate(() => { globalThis.scrollTo(0, 0); });
+});
+
+When('I press Tab from the {string} tab into the gallery\'s bar', async ({ page }, name: string) => {
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset['topBar'])).toBe('shown');
+    await scrollSettled(page);
+    scrolledBefore.set(page, await page.evaluate(() => globalThis.scrollY));
+    await page.getByRole('tab', { name, exact: false }).focus();
+    await page.keyboard.press('Tab');
+    await expect.poll(() => page.evaluate(() => document.activeElement?.closest('.gallery-bar') !== null)).toBe(true);
+});
+
+Then('the page stayed where it was', async ({ page }) => {
+    await scrollSettled(page);
+    expect(await page.evaluate(() => globalThis.scrollY)).toBe(scrolledBefore.get(page));
+});
+
+When('the focus goes back to a photo above the window', async ({ page }) => {
+    await page.evaluate(() => {
+        const above = [...document.querySelectorAll<HTMLElement>('.map-art-photo-open')].filter(photo => photo.getBoundingClientRect().bottom < 0);
+        above.at(-1)?.focus();
+    });
+});
+
+Then('the focused photo shows whole under the search, the gallery\'s bar and the divider stuck under it', async ({ page }) => {
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset['topBar'])).toBe('shown');
+    await scrollSettled(page);
+    const photo = await box(page.locator('.map-art-photo-open:focus'));
+    // What covers the window's top: the search, the bar, and the titles stuck under or in it
+    const covered = await page.evaluate(() => {
+        const bar = document.querySelector('[role="tabpanel"]:not([hidden]) > .gallery-bar')?.getBoundingClientRect().bottom ?? 0;
+        const stuck = [...document.querySelectorAll('[role="tabpanel"]:not([hidden]) .view-divider')]
+            .map(divider => divider.getBoundingClientRect())
+            .filter(divider => divider.top <= bar)
+            .map(divider => divider.bottom);
+        return Math.max(document.querySelector('body > header')?.getBoundingClientRect().bottom ?? 0, bar, ...stuck);
+    });
+    expect(photo.y).toBeGreaterThanOrEqual(covered);
+    expect(photo.bottom).toBeLessThanOrEqual(page.viewportSize()?.height ?? 0);
+});
+
+Then('the first group\'s divider stands in the gallery\'s bar, between its filter and its sizes', async ({ page }) => {
+    await scrollSettled(page);
+    const divider = await box(page.locator('[role="tabpanel"]:not([hidden]) .view-divider').first());
+    const inBar = await box(bar(page));
+    expect(divider.y).toBeGreaterThanOrEqual(inBar.y);
+    expect(divider.bottom).toBeLessThanOrEqual(inBar.bottom);
+    const pill = await page.locator('[role="tabpanel"]:not([hidden]) .view-divider-pill').first().boundingBox();
+    const filter = await bar(page).locator('[aria-label="Show"]').boundingBox();
+    const sizes = await bar(page).locator('[aria-label="Photo size"]').boundingBox();
+    expect(pill?.x ?? 0).toBeGreaterThan((filter?.x ?? 0) + (filter?.width ?? 0));
+    expect((pill?.x ?? 0) + (pill?.width ?? 0)).toBeLessThan(sizes?.x ?? 0);
+});
+
 Then('the search is tucked away above the window', async ({ page }) => {
     await expect.poll(() => bottomOf(page.locator(SEARCH))).toBeLessThanOrEqual(0);
     await scrollSettled(page);
@@ -133,7 +191,7 @@ Then('the search shows at the window\'s top, the gallery\'s bar and the group ti
     expect(Math.abs(top - bottom)).toBeLessThanOrEqual(1);
 });
 
-Then('the search, the gallery\'s bar and the group title slide together', async ({ page }) => {
+Then('the search, the gallery\'s bar with its background and the group title slide together', async ({ page }) => {
     // Tests switch transitions off: read what the stylesheets give each, on this screen
     const slides = await page.evaluate(() => {
         const found: Record<string, string> = {};
@@ -147,11 +205,11 @@ Then('the search, the gallery\'s bar and the group title slide together', async 
         for (const sheet of document.styleSheets) {
             try { visit(sheet.cssRules); } catch { /* another origin's sheet */ }
         }
-        return [found['.search-container'], found['.gallery-bar'], found['.view-divider']];
+        return [found['.search-container'], found['.gallery-bar'], found[':has(> .gallery-bar)::before'], found['.view-divider']];
     });
     const [search] = slides;
     expect(search).toMatch(/^top /u);
-    expect(slides).toEqual([search, search, search]);
+    expect(slides).toEqual([search, search, search, search]);
 });
 
 Then('the Buying field has the focus, as wide as the Paying field', async ({ page }) => {

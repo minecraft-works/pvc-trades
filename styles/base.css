@@ -39,14 +39,20 @@
     scrollbar-width: thin;
 }
 
-/* Keep keyboard-focused rows (and a kind's title the Collectables view jumps to)
-   clear of the sticky search bar with its view tabs, and always reserve
-   the scrollbar's space so the page doesn't jump sideways when results shrink.
+/* Always reserve the scrollbar's space so the page doesn't jump sideways when results shrink.
    The thin dark scrollbar colours are inherited by every scroll container. */
 html {
-    scroll-padding-top: 160px;
     scrollbar-gutter: stable;
     scrollbar-color: var(--color-border) transparent;
+}
+
+/* What scrolls under the search (the trades, a view's content) comes into view clear of it
+   (--page-clearance, search.css): a focused row, a title jumped to. The clearance is the
+   content's own margin, not the window's padding, which would count the search's own controls
+   as covered and scroll the page whenever one takes the focus. A gallery adds its bar and
+   divider (dialog-controls.css) */
+:where(body > main, body > [role="tabpanel"]) * {
+    scroll-margin-top: var(--page-clearance);
 }
 
 /* Browsers without scrollbar-color (older Safari) */

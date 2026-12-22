@@ -395,10 +395,10 @@ with a `top` that the state sets (`rendering/top-bar-view.ts` sets
 height, so it scrolls away from its own place and waits just above the
 window; shown, `top` is `--top-bar-top` (the body's padding on a desktop, 0
 on a phone). Sliding `top` (not `transform`) moves it from wherever it is
-without a jump. A gallery's bar takes the page's background only once stuck
-past its own place (`data-gallery-bar-stuck`, on the root: a view that shows
-again finds nothing in it written, §4), so on a wide screen the first group's
-line still shows in the bar's free middle. Showing a view shows the bar (its
+without a jump. A gallery's bar has its page background from a layer under
+it, not a state, and a first group's line standing in it sticks there too;
+the heights are measured as they change, and what scrolls under the bars
+clears them by its own `scroll-margin-top` (ADR-060). Showing a view shows the bar (its
 tabs chose it), the keyboard reaching it does too; an open field menu holds
 it (the menu hangs from it), and so does typing on a touch screen (the
 keyboard coming up scrolls the page). The Buying field still takes the
