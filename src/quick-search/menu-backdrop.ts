@@ -61,6 +61,8 @@ function setLayers(open: boolean): void {
     if (!backdrop || !doneBar) {
         backdrop = createLayer('div', 'search-menu-backdrop');
         backdrop.setAttribute('aria-hidden', 'true');
+        // Like a modal's backdrop, it locks the page while shown (base.css)
+        backdrop.dataset['locksPage'] = '';
         doneBar = createLayer('button', 'search-menu-done');
         const status = document.querySelector(`#${RESULTS_STATUS_ID}`);
         if (status) { new MutationObserver(updateDoneLabel).observe(status, { childList: true, characterData: true, subtree: true }); }

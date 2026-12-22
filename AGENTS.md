@@ -165,7 +165,8 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   `App`. Shared state lives in a store class (`stores/`), exported as a singleton; runtime state
   that is not persisted stays in its feature (`navigation/nav-state.ts`).
 - Open a modal only with `openDialog()` (`dialogs/dialog-utilities.ts`: initial focus, backdrop
-  close, focus restore), never `showModal()`. The page is locked while a modal is open: a new
+  close, focus restore), never `showModal()`. The page is locked while a modal is open, and
+  while a layer marked `data-locks-page` shows (an open field menu's backdrop; `base.css`): a new
   scrolling part of a dialog or menu gets `overscroll-behavior: contain`. (The Map view shows the
   map dialog with `show()`, in the page: not a modal.)
 - Another way to show the search's results is a view, not a page or a header button (ADR-058):
