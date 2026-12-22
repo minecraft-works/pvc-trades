@@ -4,13 +4,11 @@
         padding: 10px;
     }
 
+    /* The card flows rather than being a grid: under the fields the actions float right, and the
+       pills fill the lines beside and below them, so a pill that doesn't fit beside the actions
+       gets the card's full width on the next line instead of being cut short */
     .search-container {
-        grid-template:
-            "box box" auto
-            "bar actions" auto
-            "fresh fresh" auto
-            "tabs tabs" auto / minmax(0, 1fr) auto;
-        column-gap: 8px;
+        display: block;
     }
 
     /* The search comes back right at the window's top: the page's padding is small here */
@@ -50,12 +48,12 @@
     }
 
     /* Actions share the pill row, so the search fields get the full width;
-       they sit beside the first line of pills when the pills wrap
-       (centred on it: buttons are 30px, pills 24px) */
+       they sit beside the first line of pills (centred on it: see .scope-pill) */
     .search-actions {
         --actions-gap: 2px;
 
-        align-self: start;
+        float: right;
+        margin-left: 8px;
     }
 
     .search-actions button {
@@ -103,21 +101,32 @@
         grid-template-columns: 22px 28px 1.5fr 28px 1fr 40px 34px 42px 24px;
     }
 
-    /* The pills and freshness note become rows of the search grid,
-       so the actions always line up with the pills */
+    /* The pills and freshness note flow under the fields, around the floated actions; the row
+       ends below both (an empty block that clears them, so the tabs keep their own margin) */
     .search-meta {
         display: contents;
     }
 
-    .scope-pills {
-        grid-area: bar;
-        align-self: start;
-        min-width: 0;
-        margin-top: var(--meta-gap);
+    .search-meta::after {
+        content: "";
+        display: block;
+        clear: both;
+    }
 
-        /* Pills wrap onto more lines rather than hiding off-screen */
-        flex-wrap: wrap;
-        row-gap: 6px;
+    /* Lines of pills, which wrap rather than hide off-screen. Each pill is the middle of a line
+       as tall as an action button: the first line is level with the actions, and the lines are
+       the difference apart. The lines have no height of their own (no strut). */
+    .scope-pills {
+        display: block;
+        margin-top: calc(var(--meta-gap) - (var(--action-size) - var(--pill-height)) / 2);
+        line-height: 0;
+    }
+
+    .scope-pill {
+        --pill-margin: calc((var(--action-size) - var(--pill-height)) / 2);
+
+        margin: var(--pill-margin) 6px var(--pill-margin) 0;
+        vertical-align: top;
     }
 
     /* The menus span the search card (see .search-box) and take all the room
@@ -138,7 +147,7 @@
     }
 
     .data-freshness {
-        grid-area: fresh;
+        clear: both;
         margin: 4px 0 0;
         text-align: left;
     }
