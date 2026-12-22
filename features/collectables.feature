@@ -114,6 +114,7 @@ Feature: Collectables
     When I open the Collectables view
     And I press "ArrowLeft" on the view's filter
     Then the collectables are "Nerchius Poop"
+    And the view's filter has the focus on "Placed"
 
   @collectables @touch
   Scenario: On a phone the filter is short, and a tap chooses Placed

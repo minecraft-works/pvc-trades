@@ -336,3 +336,8 @@ Then('a shop is selected on the Map view', async ({ page }) => {
     await expect(page.locator('#map-container .leaflet-pin-marker')).toHaveCSS('opacity', '1');
     await expect(page.locator('#map-shop-info')).toBeVisible();
 });
+Then('the view\'s filter has the focus on {string}', async ({ page }, label: string) => {
+    const focused = page.locator('.dialog-segment:focus');
+    await expect(focused).toHaveAttribute('aria-checked', 'true');
+    await expect(focused).toContainText(label);
+});
