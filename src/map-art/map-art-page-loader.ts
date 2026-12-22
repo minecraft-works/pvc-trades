@@ -29,7 +29,8 @@ export function createMapArtPageLoader(): MapArtPageOpener {
         viewer ??= createModalHistory<ViewerEntry>({
             read: readViewerEntry,
             write: viewerEntryState,
-            show: (entry) => { usePage(app, (loaded) => { loaded.showViewerEntry(app, entry); }); },
+            // Its code can't be had (told): the entry, which can't show it, is left
+            show: (entry) => { usePage(app, (loaded) => { loaded.showViewerEntry(app, entry); }, () => { viewer?.dismiss(); }); },
             hide: () => { page.loaded()?.hideViewer(); },
         });
         return viewer;

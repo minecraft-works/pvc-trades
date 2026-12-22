@@ -169,6 +169,12 @@ When('I go back in the browser', async ({ page }) => {
     await page.goBack();
 });
 
+Then('the step that failed left no history entry: Back leaves the app', async ({ page }) => {
+    // A step whose view or picture couldn't show is undone; Back would otherwise change nothing the player sees
+    await page.goBack();
+    await expect(page).not.toHaveURL(/\/pvc-trades\//u);
+});
+
 Then('the trades show in the table', async ({ page }) => {
     await expect(page.locator('#table-container')).toBeVisible();
     await expect(page.locator('.trade-row').first()).toBeVisible();

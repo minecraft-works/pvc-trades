@@ -66,8 +66,13 @@ place they showed up:
 - A new modal that is a step gets all of this from `createModalHistory`
   with a read/write pair and show/hide.
 - History states carry a little more (the viewer's picture, and for a row's
-  item its hashes); a failed load of the viewer's code leaves its entry
-  without a viewer (Back then changes nothing visible once).
+  item its hashes).
+- **A step that can't show is undone**: a modal whose code or data can't be
+  had leaves its entry (`dismiss`, after the failure is told), and a view
+  whose code can't be had goes Back to the view it was chosen from
+  (`Views.fallBack`; for an address that named it, the trades in the same
+  entry). Before, both left an entry that showed nothing new, so the next
+  Back seemed to do nothing.
 - Guarded by `src/app/modal-history.test.ts`, the viewer's entry tests, the
   Back scenarios of `map-art-viewer.feature`, `map-art-rows.feature` and
   `map-layers.feature`, and `tests/dialog-focus.spec.ts` (no visible button

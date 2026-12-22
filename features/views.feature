@@ -74,6 +74,15 @@ Feature: Views over one search
     And I choose the "Collectables" tab
     Then the collectables are "Revenge", "Playtime Certificate", "Dragon egg" and "Nerchius Poop"
 
+  @views @error @back
+  Scenario: A view whose code fails to load leaves no history entry behind
+    Given the code of "the Collectables view" fails to load
+    And the app is open
+    When I choose the "Collectables" tab
+    Then I should see the message "Couldn't load the collectables. Check your connection and try again."
+    And the trades show in the table
+    And the step that failed left no history entry: Back leaves the app
+
   @views @keyboard
   Scenario: The arrow keys move along the tabs, past those that can't be chosen yet
     Given the app is open

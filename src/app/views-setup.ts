@@ -338,6 +338,13 @@ export function createViews(app: App): Views {
         back: () => { leave(app, state); },
         fallBack: (view) => {
             if (state.current !== view) { return; }
+            const entry = readViewEntry(history.state);
+            if (entry) {
+                // The step that chose it is undone (no entry left behind that shows nothing new): the view before shows
+                history.go(-(entry.steps ?? 1));
+                return;
+            }
+            // An address that named it (a reload, a link): the trades, in the same entry
             const { pathname, search } = globalThis.location;
             history.replaceState(history.state, '', `${pathname}${search}`);
             switchTo(app, state, 'trades');

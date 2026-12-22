@@ -645,8 +645,8 @@ history entry (a run of arrow keys along the tabs is one, `tabKeyStep`). The Tra
 and Collectables are enabled after the first data load, Map Art with the
 history updates; each lazy view enables its tab with a `ViewHandler` (show,
 hide, searched) and gives a counter for its tab, shown while the search
-narrows. A view whose code fails to load falls back to the trades
-(`Views.fallBack`). The galleries' filter is shared (`views/gallery-filter.ts`):
+narrows. A view whose code fails to load undoes the step that chose it, back to the view before, or falls back to the trades for an address that named it
+(`Views.fallBack`, ADR-060). The galleries' filter is shared (`views/gallery-filter.ts`):
 the search filters them like the trades, pills and all; **In shops** shows
 what its trades have, **All** also every unsold item its Buying text,
 category and biome name (`app/gallery-search.ts` reads the fields and the
