@@ -209,7 +209,12 @@ input.dialog-stepper-value:focus {
    middle saying what the group is. It sticks at the window's top while its
    group scrolls past, under the search and the gallery's bar while they show
    (search.css), on the page's own background so the rows pass under it; the
-   title in view slides with them */
+   title in view slides with them. Every divider is as tall, so the page knows
+   how much of the window a stuck one covers (scroll-padding-top, below) */
+:root {
+    --view-divider-height: 2.125rem;
+}
+
 .view-divider {
     position: sticky;
     top: 0;
@@ -219,8 +224,9 @@ input.dialog-stepper-value:focus {
     gap: var(--spacing-sm);
     align-items: center;
     justify-content: center;
+    height: var(--view-divider-height);
     margin: 0;
-    padding: 6px 4px;
+    padding: 0 4px;
     background: var(--color-bg);
     font: inherit;
 }
@@ -255,12 +261,16 @@ input.dialog-stepper-value:focus {
     font-variant-numeric: tabular-nums;
 }
 
+/* Under the bar while it shows. A divider that rises into the bar at rest (--view-divider-rise, below)
+   sticks there too, where it stands, never under the bar */
 [data-top-bar="shown"] .view-divider {
-    top: calc(var(--top-bar-top) + var(--top-bar-height, 0px) + var(--gallery-bar-height, 0px));
+    top: calc(var(--top-bar-top) + var(--top-bar-height, 0px) + var(--gallery-bar-height, 0px) - var(--view-divider-rise, 0px));
 }
 
 /* A gallery's bar (filter, size) scrolls away with its rows and comes back with the search, under
-   it; stuck past its own place it takes the page's background (rendering/top-bar-view.ts) */
+   it. Its background is its view's ::before, the same box sliding with it, one layer under it:
+   the rows pass under both, and a divider standing in the bar (below) shows over the background,
+   under the controls, wherever the page is scrolled */
 .gallery-bar {
     position: sticky;
     top: calc(-1 * var(--gallery-bar-height, 100px));
@@ -268,19 +278,40 @@ input.dialog-stepper-value:focus {
     transition: top var(--top-bar-slide);
 }
 
-[data-top-bar="shown"] .gallery-bar {
+:has(> .gallery-bar)::before {
+    position: sticky;
+    top: calc(-1 * var(--gallery-bar-height, 100px));
+    z-index: 1;
+    height: var(--gallery-bar-height, 0);
+    margin-bottom: calc(-1 * var(--gallery-bar-height, 0px));
+    background: var(--color-bg);
+    transition: top var(--top-bar-slide);
+    content: "";
+}
+
+[data-top-bar="shown"] .gallery-bar,
+[data-top-bar="shown"] :has(> .gallery-bar)::before {
     top: calc(var(--top-bar-top) + var(--top-bar-height, 0px));
 }
 
-[data-gallery-bar-stuck="true"] .gallery-bar {
-    background: var(--color-bg);
+/* A gallery's content comes into view clear of its bar and the divider stuck under it too
+   (base.css); the bar's own controls, sticky in sight, never scroll the page to themselves */
+:where([role="tabpanel"]:has(> .gallery-bar)) * {
+    scroll-margin-top: calc(var(--page-clearance) + var(--gallery-bar-height, 0px) + var(--view-divider-height));
+}
+
+.gallery-bar,
+.gallery-bar * {
+    scroll-margin-top: 0;
 }
 
 /* On a wide screen a gallery's first divider rises into its view's bar, in the
-   space between the filter and the order, and sticks from there like the
-   others. The bar stays over it, its controls on the page's background (and
-   a ring of it over the gaps), so the line shows only in the free middle (the bar
-   is sticky and over the titles: .gallery-bar) */
+   space between the filter and the order, by --view-divider-rise: the sticky
+   divider rises by as much (.view-divider), so it stands in the bar whether the
+   page was scrolled or not. The bar stays over it,
+   its controls on the page's background (and a ring of it over the gaps), so
+   the line shows only in the free middle (the bar is sticky and over the
+   titles: .gallery-bar) */
 @media (width > 860px) {
     .map-art-page-bar > *,
     .collectables-page-row > * {
@@ -290,9 +321,10 @@ input.dialog-stepper-value:focus {
 
     [data-arranging="false"] > .map-art-group:first-child > .map-art-group-divider,
     .collectables-group:first-child > .collectables-group-title {
+        --view-divider-rise: calc(var(--dialog-control) + 2px + var(--spacing-sm));
+
         height: calc(var(--dialog-control) + 2px);
-        margin-top: calc(-1 * (var(--dialog-control) + 2px + var(--spacing-sm)));
+        margin-top: calc(-1 * var(--view-divider-rise));
         margin-bottom: var(--spacing-sm);
-        padding-block: 0;
     }
 }

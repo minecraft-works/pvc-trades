@@ -617,7 +617,8 @@ and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
   (in localStorage, read only by this chunk). The bar (and
   Collectables') scrolls away with the photos and comes back under the
   search, which does the same on every view and screen, when the page
-  scrolls up a little (`rendering/top-bar-view.ts`, ADR-058 §6); on a
+  scrolls up a little (`rendering/top-bar-view.ts`, ADR-058 §6, its heights,
+  background layer and the content's clearance ADR-060); on a
   phone the filter reads Shops / Placed / All. Placeholder photos
   shimmer while the index loads; the photos are drawn 120 at a time, the next
   batch as the end nears the view (`map-art-batches-view.ts`), and each

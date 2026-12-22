@@ -1,8 +1,10 @@
 /* Where the search shows at the window's top (the body's padding), and how it, a gallery's bar and the
-   title under them slide: together */
+   title under them slide: together. What scrolls under it keeps clear of it by --page-clearance (base.css),
+   its height as measured (rendering/top-bar-view.ts) */
 :root {
     --top-bar-top: var(--spacing-lg);
     --top-bar-slide: 0.2s ease;
+    --page-clearance: calc(var(--top-bar-top) + var(--top-bar-height, 140px) + var(--spacing-sm));
 }
 
 /* Search: fields with the action buttons beside them, quick filters below.
