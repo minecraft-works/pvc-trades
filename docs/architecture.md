@@ -351,7 +351,12 @@ navigating, and the map is measured again when it shows). Both use
 `CRS.Simple` with coordinates relative to a centre tile (`lat = -z`,
 `lng = x`). Each opening of the shop map is a session: closing the dialog
 stops its listeners, player feed and frame loop and removes the map with
-`removeMap()`.
+`removeMap()`. A session keeps its map and tiles while it shows one world;
+what it shows (dots, placed things, the Nearby circle, players) changes in
+place through `MapSession.show()`, so the Map view's layers, the shop
+data's refresh and a search never rebuild the map, fetch its tiles again or
+move it (ADR-060). It is fitted again only when the player's search finds
+other shops (`views/map-draw.ts`) or on the Layers menu's Show all.
 
 The dialog shows the **results map** (ADR-043): in the Map view (ADR-058),
 opened with `show()` in the page instead of as a modal, fitted to the
@@ -661,7 +666,8 @@ them) in the search's shops, placed, or both (`layerSpots`,
 (`loadLayerItems`, `app/results-map-view.ts`) and puts each where it is, as
 itself (an item's icon, a picture's thumbnail) on a small framed tile, drawn
 by the gallery's own code once the tile is in sight (`shop-map-markers.ts`,
-`map-art/map-art-placed-view.ts`; ADR-058 §2a). Pressing a tile shows the thing in
+`map-art/map-art-placed-view.ts`; ADR-058 §2a); a drawing moves onto the
+next markers by its `PlacedMark.key`, never drawn twice (ADR-060). Pressing a tile shows the thing in
 its gallery, its filter on the layer's choice (`PlacedMark.open`: a collectable
 scrolled into view and lit up, a picture large in the viewer); the maps a
 gallery opens from an item's pin draw it the same way (`openPlaces(places,

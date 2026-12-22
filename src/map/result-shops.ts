@@ -26,6 +26,8 @@ export interface ResultShop extends ShopLocation {
     readonly draw?: PlacedMark['draw'];
     /** Show it in its gallery, in front of the player: pressing it on the Map view does */
     readonly open?: PlacedMark['open'];
+    /** A placed thing's {@link PlacedMark.key}: the same key, the same drawing */
+    readonly key?: PlacedMark['key'];
     /** What it is, one and more than one, for the map's title (a gallery layer's item) */
     readonly noun?: readonly [string, string];
 }
@@ -66,8 +68,8 @@ export interface PlacedMark extends ShopPosition {
  * @returns It, as a spot of the map
  */
 export function toPlacedShop(mark: PlacedMark, noun?: readonly [string, string]): ResultShop {
-    const { x, y, z, world, title, draw, open } = mark;
-    return { x, y, z, world, draw, open, ...(noun && { noun }), shopName: title, shopOwner: undefined, best: undefined, results: [], tone: 'place' };
+    const { x, y, z, world, key, title, draw, open } = mark;
+    return { x, y, z, world, key, draw, open, ...(noun && { noun }), shopName: title, shopOwner: undefined, best: undefined, results: [], tone: 'place' };
 }
 
 /**

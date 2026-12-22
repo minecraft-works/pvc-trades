@@ -116,20 +116,20 @@ function middleOf(values: readonly number[]): number {
  * @param view - Results map view
  * @param worldId - Viewed world
  * @param center - Centre tile
+ * @returns Them, as one layer to take off again; undefined without Nearby
  */
-function addNearbyCircle(map: L.Map, view: ResultsMapView, worldId: string, center: CenterTile): void {
+export function addNearbyCircle(map: L.Map, view: ResultsMapView, worldId: string, center: CenterTile): L.Layer | undefined {
     const circle = circleIn(view, worldId);
-    if (!circle || !view.nearby) { return; }
+    if (!circle || !view.nearby) { return undefined; }
     const position = toLeafletCoordsRelative(circle.x, circle.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
-    leaflet().circle(position, { radius: circle.radius, className: 'results-map-radius', interactive: false }).addTo(map);
     const isMe = view.nearby.origin.kind !== 'spawn';
-    leaflet().marker(position, {
+    return leaflet().layerGroup([leaflet().circle(position, { radius: circle.radius, className: 'results-map-radius', interactive: false }), leaflet().marker(position, {
         icon: leaflet().divIcon({ className: `results-map-origin${isMe ? ' results-map-origin--me' : ''}`, iconSize: [14, 14], iconAnchor: [7, 7] }),
         interactive: false,
         keyboard: false,
         // Spawn has the admin shops: their dots stay on top
         zIndexOffset: Z_BELOW_SHOP_DOTS,
-    }).addTo(map);
+    })]).addTo(map);
 }
 
 /** A place in a world's block coordinates */
@@ -163,7 +163,7 @@ export function openingCenter(spots: readonly Spot[], span: number, preferred: S
 }
 
 /**
- * Show the world's shops and the Nearby circle: fit them into the round map,
+ * Look at the world's shops and the Nearby circle: fit them into the round map,
  * or open on spawn when they don't fit (`openingCenter`); places (where an
  * item was seen) that don't fit open on the newest of them, close up
  * @param map - Results map, sized
@@ -192,20 +192,17 @@ export function fitResults(map: L.Map, view: ResultsMapView, worldId: string, ce
     } else {
         map.setView([0, 0], 0);
     }
-    addNearbyCircle(map, view, worldId, center);
 }
 
 /**
  * Open on one shop: centred on it, zoomed in to show its neighbourhood
- * (about three tiles across), with the Nearby circle
+ * (about three tiles across)
  * @param map - Results map, sized
- * @param view - Results map view
  * @param shop - The shop to centre on, in the viewed world
  * @param center - Centre tile
  */
-export function focusResultShop(map: L.Map, view: ResultsMapView, shop: ResultShop, center: CenterTile): void {
+export function focusResultShop(map: L.Map, shop: ResultShop, center: CenterTile): void {
     map.setView(toLeafletCoordsRelative(shop.x, shop.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize), focusZoom(map));
-    addNearbyCircle(map, view, getWorldId(shop.world), center);
 }
 
 /**
@@ -235,18 +232,16 @@ export function readMapLook(map: L.Map, worldId: string, center: CenterTile): Ma
  * select that is out of sight comes into the middle, zoomed in at least
  * as far as on its own
  * @param map - Results map, sized
- * @param view - Results map view
  * @param look - Where it looked, in the world shown
  * @param center - Centre tile
  * @param selected - The shop selected, if any
  */
-export function restoreMapLook(map: L.Map, view: ResultsMapView, look: MapLook, center: CenterTile, selected?: ResultShop): void {
+export function restoreMapLook(map: L.Map, look: MapLook, center: CenterTile, selected?: ResultShop): void {
     const toLatLng = (x: number, z: number): L.LatLngLiteral => toLeafletCoordsRelative(x, z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
     map.setView(toLatLng(look.x, look.z), look.zoom, { animate: false });
     if (selected && !map.getBounds().contains(toLatLng(selected.x, selected.z))) {
         map.setView(toLatLng(selected.x, selected.z), Math.max(look.zoom, focusZoom(map)), { animate: false });
     }
-    addNearbyCircle(map, view, look.worldId, center);
 }
 
 /**

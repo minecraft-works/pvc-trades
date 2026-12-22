@@ -300,6 +300,16 @@ When('I zoom the Map view in and move it', async ({ page }) => {
     });
 });
 
+When('I move the Map view far from the shop selected', async ({ page }) => {
+    await page.evaluate(() => {
+        const map = (globalThis as unknown as { __leafletMap: TestMap }).__leafletMap;
+        const centre = map.getCenter();
+        // A few thousand blocks away, zoomed in: the shop is out of sight
+        map.setView({ lat: centre.lat + 3000, lng: centre.lng + 3000 }, Math.max(map.getZoom(), 0), { animate: false });
+        Object.assign(globalThis, { __lookLeft: { zoom: map.getZoom(), ...map.getCenter() } });
+    });
+});
+
 /**
  * How far the Map view's map is from where it was left
  * @param page - Page
@@ -317,6 +327,31 @@ async function offLook(page: Page): Promise<{ zoom: number; centre: number } | u
 Then('the Map view looks where I left it', async ({ page }) => {
     await expect(page.locator(MAP_IN_PAGE)).toBeVisible();
     await expect.poll(async () => { const off = await offLook(page); return off !== undefined && off.zoom < 0.01 && off.centre < 1; }).toBe(true);
+});
+
+Then('the Map view no longer looks where I left it', async ({ page }) => {
+    await expect(page.locator(MAP_IN_PAGE)).toBeVisible();
+    await expect.poll(async () => { const off = await offLook(page); return off !== undefined && (off.zoom > 0.01 || off.centre > 1); }).toBe(true);
+});
+
+When('I mark the Map view\'s map and its tiles', async ({ page }) => {
+    // Tiles load as the map settles: mark them once some show
+    await expect(page.locator('#map-container img').first()).toBeAttached();
+    await page.evaluate(() => {
+        const tiles = [...document.querySelectorAll<HTMLImageElement>('#map-container img')];
+        for (const tile of tiles) { tile.dataset['marked'] = 'true'; }
+        Object.assign(globalThis, { __markedMap: (globalThis as unknown as { __leafletMap?: TestMap }).__leafletMap, __markedTiles: tiles.length });
+    });
+});
+
+Then('the Map view\'s map is the one I marked, its tiles in place', async ({ page }) => {
+    // Shown in place: the same map, none of its tiles taken off and fetched again
+    const kept = await page.evaluate(() => {
+        const { __leafletMap: map, __markedMap: marked, __markedTiles: tiles } = globalThis as unknown as { __leafletMap?: TestMap; __markedMap?: TestMap; __markedTiles: number };
+        return { sameMap: map !== undefined && map === marked, tiles: document.querySelectorAll('#map-container img[data-marked]').length, marked: tiles };
+    });
+    expect(kept.sameMap).toBe(true);
+    expect(kept.tiles).toBe(kept.marked);
 });
 
 Then('the Map view is zoomed in as I left it', async ({ page }) => {

@@ -157,3 +157,31 @@ Feature: Views over one search
     Then a shop is selected on the Map view
     When I press "Escape"
     Then the trades show in the table
+
+  @views @map
+  Scenario: The Map view stays where it looks, its shop selected, when the shop data refreshes; a search that finds other shops fits it to them
+    Given the app is loaded with dynamic mock data
+    When I choose the "Map" tab
+    And I pick a shop on the Map view
+    And I zoom the Map view in and move it
+    And I mark the Map view's map and its tiles
+    And the shop data refreshes with a new "Iron Ingot" trade
+    Then the results map is titled "All results: 6 shops"
+    And the Map view's map is the one I marked, its tiles in place
+    And the Map view looks where I left it
+    And a shop is selected on the Map view
+    When I search for "iron" in the want field
+    Then the results map is titled "Iron: 2 shops"
+    And the Map view no longer looks where I left it
+
+  @views @map
+  Scenario: The Map view comes back as it was left: where it looked, its shop selected out of sight
+    Given the app is open
+    When I search the Buying field for "diamond"
+    And I choose the "Map" tab
+    And I pick a shop on the Map view
+    And I move the Map view far from the shop selected
+    And I choose the "Trades" tab
+    And I choose the "Map" tab
+    Then a shop is selected on the Map view
+    And the Map view looks where I left it

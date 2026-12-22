@@ -61,7 +61,7 @@ export function createShopMap(app: App): ShopMap {
             ...resultsMapDependencies(app),
 
             step: (shown) => { app.views.step(shown); },
-            note: (look) => { app.views.note({ look }); },
+            note: (shown) => { app.views.note(shown); },
             closeModal,
         });
         modal = createModalMapHistory(app, (places, draw) => { shopMap.openPlaces(places, draw); });
@@ -82,7 +82,7 @@ export function createShopMap(app: App): ShopMap {
             });
         },
         restoreResultsView: (entry) => { handler.loaded()?.restoreResultsView(entry); },
-        readLook: () => handler.loaded()?.readLook(),
+        readView: () => handler.loaded()?.readView(),
         closeModal,
     };
 }
