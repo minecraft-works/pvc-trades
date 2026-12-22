@@ -268,8 +268,15 @@ When('I watch the {word} view for changes', async ({ page }, view: string) => {
         const changes: string[] = [];
         Object.assign(globalThis, { __viewChanges: changes });
         const root = document.querySelector(selector);
-        // Anything drawn again: rows, icons, pictures; the view's own hidden flag is expected
-        if (root) { new MutationObserver(records => { changes.push(...records.filter(record => record.target !== root).map(record => record.type)); }).observe(root, { subtree: true, childList: true, attributes: true, characterData: true }); }
+        // Anything drawn again: rows, icons, pictures; the view's own hidden flag is expected, and so is the mark of the
+        // focus given back (rendering/focus-back.ts, added last), which changes how a button is drawn, not what is drawn
+        if (root) {
+            new MutationObserver((records) => {
+                changes.push(...records.filter(record => record.target !== root && !(record.attributeName === 'class' && record.target instanceof Element
+                    && (record.oldValue ?? '').replace('focus-restored', '').trim() === (record.target.getAttribute('class') ?? '').replace('focus-restored', '').trim()))
+                    .map(record => record.type));
+            }).observe(root, { subtree: true, childList: true, attributes: true, attributeOldValue: true, characterData: true });
+        }
     }, GALLERY_PAGES[view] ?? '');
 });
 
