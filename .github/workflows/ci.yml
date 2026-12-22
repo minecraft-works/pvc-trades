@@ -102,7 +102,7 @@ jobs:
     # so the workspace, HOME (/github/home) and the npm cache stay writable and git trusts the
     # checkout; --ipc=host and --init as Playwright's Docker guide recommends
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
       options: --user 1001 --ipc=host --init
     env:
       E2E_PREVIEW: '1'

@@ -106,9 +106,6 @@ export class PlayerInterpolator {
     /** Last confirmed position from API */
     private _lastSample: PositionSample | undefined;
 
-    /** Previous confirmed position from API (for velocity estimation) */
-    private _prevSample: PositionSample | undefined;
-
     /** Current phase of the interpolator */
     private _phase: Phase = 'idle';
 
@@ -170,7 +167,6 @@ export class PlayerInterpolator {
             this._phase = 'idle';
         }
 
-        this._prevSample = this._lastSample;
         this._prevYaw = this._yaw;
         this._lastSample = sample;
         this._yaw = sample.yaw;
@@ -280,7 +276,6 @@ export class PlayerInterpolator {
     reset(): void {
         this._velocity = { vx: 0, vz: 0 };
         this._lastSample = undefined;
-        this._prevSample = undefined;
         this._phase = 'idle';
         this._displayPosition = { x: 0, z: 0 };
         this._displayVelocity = { vx: 0, vz: 0 };
