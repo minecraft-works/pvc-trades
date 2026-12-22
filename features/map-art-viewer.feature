@@ -141,3 +141,13 @@ Feature: The Map Art viewer
     Then the viewer shows "Sunset"
     When I tap the viewer's "Close" button
     Then the viewer is closed, over the Map Art page
+
+  @map-art @touch
+  Scenario: On a phone the details under the picture hold all they list
+    Given players sent "Sunset" seen in 5 item frames and "Chess" seen in 4
+    And the screen is a phone's, 390 pixels wide
+    And the app is open
+    When I open the Map Art page
+    And I tap the photo "Sunset"
+    And I show the viewer's older places
+    Then the viewer's details hold all they list

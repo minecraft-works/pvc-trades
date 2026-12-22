@@ -117,3 +117,11 @@ Then('the viewer\'s buttons are at least {int} pixels', async ({ page }, pixels:
         expect(Math.min(box?.width ?? 0, box?.height ?? 0), label).toBeGreaterThanOrEqual(pixels);
     }
 });
+
+Then('the viewer\'s details hold all they list', async ({ page }) => {
+    const info = page.locator(`${VIEWER} .map-art-viewer-info`);
+    await expect(info.locator('.map-art-all-places')).toBeVisible();
+    // Its own box reaches past its last line: nothing hangs out of it over the dark stage
+    const [box, last] = await Promise.all([info.boundingBox(), info.locator('.map-art-card-section').last().boundingBox()]);
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThanOrEqual((last?.y ?? 0) + (last?.height ?? 0));
+});
