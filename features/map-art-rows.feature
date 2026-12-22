@@ -67,6 +67,15 @@ Feature: Map art icons on the trade rows
     And I open the picture of "Sunset" from its row
     Then the viewer shows "Sunset"
 
+  @map-art @error @back
+  Scenario: A row's picture whose code fails to load leaves no history entry behind
+    Given a player sent the picture of "Sunset" from the game
+    And the code of "the Map Art page" fails to load
+    And the app is open
+    When I try to open the picture of "Sunset" from its row
+    Then I should see the message "Couldn't load the map art. Check your connection and try again."
+    And the step that failed left no history entry: Back leaves the app
+
   @map-art @error
   Scenario: A Map Art page that fails to load is told, and opens on the next try
     Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames

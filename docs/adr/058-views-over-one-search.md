@@ -361,8 +361,9 @@ apart to show at once (a wall at spawn, another at the world border) open
 close up on the newest instead of on the whole world.
 A view whose code isn't
 in yet shows once its tab is enabled; one whose code fails to load is told
-(`toastLoadFailure`) and the trades show again in the same history entry
-(`Views.fallBack`), so the next click tries again.
+(`toastLoadFailure`) and the step that chose it is undone, back to the view
+before (the trades in the same entry for an address that named it;
+`Views.fallBack`, ADR-060), so the next click tries again.
 
 ### 5. Keys and touch
 

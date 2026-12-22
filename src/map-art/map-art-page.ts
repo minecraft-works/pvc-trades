@@ -486,6 +486,8 @@ function openPicturesOf(app: App, item: { readonly hashes: readonly string[]; re
     void loadMapArtIndexAndLookup(historyUrl).then((loaded) => {
         if (!loaded) {
             showToast({ message: 'Couldn\u2019t load the map art. Check your connection and try again.', tone: 'alert' });
+            // The entry can't show it: it is left
+            viewer?.dismiss();
             return;
         }
         // The entry ended while the index loaded

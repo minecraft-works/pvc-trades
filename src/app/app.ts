@@ -131,7 +131,7 @@ export interface Views {
     readonly note: (patch: object) => void;
     /** Leave the view shown (its ✕, Escape): back to the view before when this page showed it, else to the trades */
     readonly back: () => void;
-    /** A view's code failed to load: if it is the one chosen, the trades show again in its place (no new history entry) */
+    /** A view's code failed to load: if it is the one chosen, the step that chose it is undone (Back to the view before), or, for an address that named it, the trades show in its place (no new history entry) */
     readonly fallBack: (view: ViewId) => void;
     /** The view shown */
     readonly current: () => ViewId;
