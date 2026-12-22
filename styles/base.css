@@ -142,6 +142,12 @@ body {
     }
 }
 
+/* A quick second tap on a control (a stepper's +, a row's +) is a second press, not iOS's
+   double-tap zoom; pinching still zooms (ADR-060). A component may still restrict more. */
+:where(button, a[href], input, select, textarea, label, summary, [role="button"], [role="tab"], [role="row"], [role="option"]) {
+    touch-action: manipulation;
+}
+
 /* On a touch screen the text of every field is 16px at least: iOS zooms the page in when a
    smaller one takes the focus, and doesn't zoom back out. A floor no stylesheet can lower, like
    reduced motion above: important in the first layer beats every later layer. */
