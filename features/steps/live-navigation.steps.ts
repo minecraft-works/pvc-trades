@@ -201,10 +201,15 @@ Then('the distance display should show a fire indicator for nether', async ({ pa
     await expect(page.locator(SELECTOR_DISTANCE).first()).toContainText('🔥');
 });
 
-Then(String.raw`the first stop on the nav map should be the near shop at \({int}, {int})`, async ({ page }, expectedX: number, expectedZ: number) => {
+Then(String.raw`the first stop on the nav map should be the {word} shop at \({int}, {int})`, async ({ page }, _which: string, expectedX: number, expectedZ: number) => {
     // The nav map draws its stops in the optimised route order, not cart insertion order
     await expect.poll(() => page.evaluate(() => {
         const stop = globalThis.__navCurrentWorldRoute?.[0];
         return stop ? { x: stop.x, z: stop.z } : undefined;
     }), { message: 'first stop of the nav map route' }).toEqual({ x: expectedX, z: expectedZ });
+});
+
+Then('the cart\'s Route tab, opened while navigating, lists {string} first', async ({ page }, item: string) => {
+    await openNavigateTab(page);
+    await expect(page.locator('#nav-timeline .timeline-stop .stop-text').first()).toContainText(item);
 });

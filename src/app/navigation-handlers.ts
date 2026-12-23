@@ -8,7 +8,7 @@
 
 import { useCartUndo } from '../cart/cart-actions.js';
 import { orderCartItems } from '../cart/cart-order.js';
-import { computeRoute, getAllCartStops, getRemainingStops, syncNavProgressWithCart } from '../cart/cart-route.js';
+import { computeRoute, getAllCartStops, getRemainingStops, getRouteOrigin, syncNavProgressWithCart } from '../cart/cart-route.js';
 import { withRouteOrder } from '../cart/route-order.js';
 import { createRouteTimeline } from '../cart/route-timeline.js';
 import { DIALOG_IDS } from '../constants/selectors.js';
@@ -51,7 +51,7 @@ function shortestOrder(): string[] {
     const { completedKeys } = routeProgressStore.progress;
     const active = cartStore.items.filter(item => item.quantity > 0);
     const isDone = (key: string): boolean => completedKeys.has(key);
-    const open = orderCartItems(active.filter(item => !isDone(getTradeKey(item.trade))), navigationStore.playerPosition);
+    const open = orderCartItems(active.filter(item => !isDone(getTradeKey(item.trade))), getRouteOrigin());
     return [...active.filter(item => isDone(getTradeKey(item.trade))), ...open].map(item => getTradeKey(item.trade));
 }
 

@@ -313,7 +313,11 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   order (`step`: a flip or trade chain added from the exchange rates
   dialog, in its own order; `cart/cart-order.ts`, `cart/route-order.ts`,
   ADR-047). The Route tab says how many stops come first and offers
-  "Shortest route" to sort them all by distance again.
+  "Shortest route" to sort them all by distance again. A dynamic route starts
+  where the player is, or was last seen while navigating, else at spawn
+  (`getRouteOrigin()` in `cart/cart-route.ts`): the Route tab, its copy, the
+  navigation map and a static route planned now list the stops in the same
+  order.
 - Live navigation (`src/navigation/`) follows the player from the shared
   player feed, smooths the position with a spring-damper
   (`stores/player-position-service.ts`, ADR-011), marks the next stop done
