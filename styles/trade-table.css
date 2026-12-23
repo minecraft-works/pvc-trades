@@ -3,8 +3,38 @@
  * 9 columns on desktop: star, #, item, #, cost, deal, stock, distance, cart
  */
 #table-container {
+    /* The first and last columns: the row's ★ and + (on a touch screen a finger's width, below) */
+    --col-star-drawn: 28px;
+    --col-cart-drawn: 36px;
+    --col-star: var(--col-star-drawn);
+    --col-cart: var(--col-cart-drawn);
+
     max-width: 1200px;
     margin: 0 auto;
+}
+
+/* On a touch screen the row's ★ and + are a finger's target (ADR-062 §7). Rows lie one against
+   the other, so nothing is free above or below a control: the rows are a --touch-target tall, the
+   one thing that had to grow. Sideways the ★ and + reach into the page's gutter beside the table
+   (.touch-reach, --touch-reach-left and -right), so their columns only grow by what the gutter
+   lacks */
+@media (pointer: coarse) {
+    #table-container {
+        --col-star: max(var(--col-star-drawn), var(--touch-target) - var(--page-gutter));
+        --col-cart: max(var(--col-cart-drawn), var(--touch-target) - var(--page-gutter));
+    }
+
+    .trade-row {
+        min-height: var(--touch-target);
+    }
+
+    .trade-row > .favorite-star {
+        --touch-reach-left: calc(var(--touch-target) - 100%);
+    }
+
+    .trade-row > .add-to-cart-btn {
+        --touch-reach-right: calc(var(--touch-target) - 100%);
+    }
 }
 
 /* Header row as its own grid */
@@ -12,7 +42,7 @@
     display: grid;
 
     /* Match trade-row: star, #, name, #, name, deal, stock, dist, cart */
-    grid-template-columns: 28px 45px minmax(100px, 1fr) 50px minmax(100px, 1fr) 70px 84px 76px 36px;
+    grid-template-columns: var(--col-star) 45px minmax(100px, 1fr) 50px minmax(100px, 1fr) 70px 84px 76px var(--col-cart);
     gap: 2px 0;
 }
 
@@ -31,7 +61,7 @@
     height: var(--row-height, auto);
 
     /* Match header's column definition exactly: star, #, name, #, name, deal, stock, dist, cart */
-    grid-template-columns: 28px 45px minmax(100px, 1fr) 50px minmax(100px, 1fr) 70px 84px 76px 36px;
+    grid-template-columns: var(--col-star) 45px minmax(100px, 1fr) 50px minmax(100px, 1fr) 70px 84px 76px var(--col-cart);
     cursor: pointer;
     position: relative; /* For ::before indicator */
 }

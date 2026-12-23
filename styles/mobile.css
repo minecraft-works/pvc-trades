@@ -1,7 +1,9 @@
 /* Mobile: show all columns in compressed form */
 @media (width <= 600px) {
-    body {
-        padding: 10px;
+    /* The page's padding is small here, and the search comes back right at the window's top */
+    :root {
+        --page-gutter: 10px;
+        --top-bar-top: 0px;
     }
 
     /* The card flows rather than being a grid: under the fields the actions float right, and the
@@ -9,11 +11,6 @@
        gets the card's full width on the next line instead of being cut short */
     .search-container {
         display: block;
-    }
-
-    /* The search comes back right at the window's top: the page's padding is small here */
-    :root {
-        --top-bar-top: 0px;
     }
 
     /* A segmented control's short labels: "All", not "Also unsold" */
@@ -93,12 +90,14 @@
 
     /* Compact 9-column layout: star, #, name, #, name, deal, stock, dist, cart.
        Item names run longer than cost names (mostly Diamond or Emerald), so the item gets more room. */
-    #table-header {
-        grid-template-columns: 22px 28px 1.5fr 28px 1fr 40px 34px 42px 24px;
+    #table-container {
+        --col-star-drawn: 22px;
+        --col-cart-drawn: 24px;
     }
 
+    #table-header,
     .trade-row {
-        grid-template-columns: 22px 28px 1.5fr 28px 1fr 40px 34px 42px 24px;
+        grid-template-columns: var(--col-star) 28px 1.5fr 28px 1fr 40px 34px 42px var(--col-cart);
     }
 
     /* The pills and freshness note flow under the fields, around the floated actions; the row
@@ -114,16 +113,17 @@
     }
 
     /* Lines of pills, which wrap rather than hide off-screen. Each pill is the middle of a line
-       as tall as an action button: the first line is level with the actions, and the lines are
-       the difference apart. The lines have no height of their own (no strut). */
+       --pill-line tall (an action button's height; a finger's on a touch screen, search.css): the
+       first line is level with the actions, and the lines are the difference apart. The lines have
+       no height of their own (no strut). */
     .scope-pills {
         display: block;
-        margin-top: calc(var(--meta-gap) - (var(--action-size) - var(--pill-height)) / 2);
+        margin-top: calc(var(--meta-gap) - (var(--pill-line) - var(--pill-height)) / 2);
         line-height: 0;
     }
 
     .scope-pill {
-        --pill-margin: calc((var(--action-size) - var(--pill-height)) / 2);
+        --pill-margin: calc((var(--pill-line) - var(--pill-height)) / 2);
 
         margin: var(--pill-margin) 6px var(--pill-margin) 0;
         vertical-align: top;
@@ -163,7 +163,7 @@
     }
 
     .cart-col-header {
-        width: 24px;
+        width: var(--col-cart);
     }
 
     /* Distance column mobile styling */
