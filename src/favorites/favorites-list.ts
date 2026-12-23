@@ -6,10 +6,11 @@
  */
 
 import { html, type TemplateResult } from 'lit-html';
+import { live } from 'lit-html/directives/live.js';
 
 import { icon } from '../rendering/icons.js';
 import { extraIcon } from '../rendering/icons-extra.js';
-import { replaceContent } from '../rendering/render.js';
+import { renderTemplate } from '../rendering/render.js';
 import type { FavoritesStore } from '../stores/favorites-store.js';
 import type { FavoriteItem } from './favorite-item.js';
 import { alertToggleTemplate } from './favorites-alert-fields.js';
@@ -25,10 +26,12 @@ export const NEW_ITEM_INPUT_ID = 'favorites-new-item-input';
 
 /** What the list shows besides the watchlist: the item being renamed, and what the add row holds */
 export interface FavoritesListView {
-    /** The watched item whose name is being edited, if any */
-    readonly editing: string | undefined;
+    /** The watched item whose name is being edited, if any, and the name typed for it so far */
+    readonly editing: { readonly name: string; readonly text: string } | undefined;
     /** Text typed in the add row, kept through redraws */
     readonly draft: string;
+    /** Keeps what is typed in the rename field, so a redraw draws it again */
+    readonly onRenameInput: (text: string) => void;
 }
 
 /**
@@ -41,19 +44,30 @@ function hiddenIf(hidden: boolean): string {
 }
 
 /**
+ * The text typed into a field, from its input event
+ * @param event - The input event
+ * @returns The field's text
+ */
+function typedText(event: Event): string {
+    return event.target instanceof HTMLInputElement ? event.target.value : '';
+}
+
+/**
  * A watched item's row, shown or with its name in a field to rename it
  * @param fav - Favorite item data
- * @param editing - Whether its name is being edited
+ * @param view - The row being renamed (its name typed so far) and where typing goes
  * @returns The row
  */
-function favoriteRowTemplate(fav: FavoriteItem, editing: boolean): TemplateResult {
+function favoriteRowTemplate(fav: FavoriteItem, view: FavoritesListView): TemplateResult {
+    const renaming = view.editing?.name === fav.itemName ? view.editing : undefined;
+    const editing = renaming !== undefined;
     // The ★ stops watching, as it does on the trade rows; the name is the row's main part, its alert and rename trail it
     return html`<div class="dialog-row favorites-item" data-item="${fav.itemName}">
         <button type="button" class="icon-button dialog-row-lead remove-favorite ${hiddenIf(editing)}" data-item="${fav.itemName}" title="Stop watching" aria-label="Stop watching ${fav.itemName}">★</button>
         <div class="dialog-row-main">
             <span class="dialog-row-title favorites-item-display favorites-item-name ${hiddenIf(editing)}">${fav.itemName}</span>
             <div class="favorites-item-edit ${hiddenIf(!editing)}">
-                <input type="text" class="dialog-input favorites-item-name-input" .value=${fav.itemName} aria-label="Rename ${fav.itemName}" enterkeyhint="done">
+                <input type="text" class="dialog-input favorites-item-name-input" .value=${live(renaming?.text ?? fav.itemName)} @input=${(event: Event) => { if (editing) { view.onRenameInput(typedText(event)); } }} aria-label="Rename ${fav.itemName}" enterkeyhint="done">
             </div>
         </div>
         <div class="favorites-item-actions">
@@ -72,7 +86,7 @@ function favoriteRowTemplate(fav: FavoriteItem, editing: boolean): TemplateResul
 function addRowTemplate(draft: string): TemplateResult {
     return html`<div class="favorites-item favorites-item-add">
         <div class="dialog-row-main favorites-name-field">
-            <input type="text" class="dialog-input favorites-item-name-input" id="${NEW_ITEM_INPUT_ID}" .value=${draft} placeholder="Add an item to watch…" aria-label="Item to watch">
+            <input type="text" class="dialog-input favorites-item-name-input" id="${NEW_ITEM_INPUT_ID}" .value=${live(draft)} placeholder="Add an item to watch…" aria-label="Item to watch">
         </div>
         <button type="button" class="icon-button add-favorite-btn" title="Add to watchlist" aria-label="Add to watchlist">${icon('plus')}</button>
     </div>`;
@@ -84,7 +98,7 @@ function addRowTemplate(draft: string): TemplateResult {
  * @param view - The row being renamed and the add row's text
  */
 export function renderFavoritesList(favoritesStore: FavoritesStore, view: FavoritesListView): void {
-    const list = document.querySelector('.favorites-list');
+    const list = document.querySelector<HTMLElement>('.favorites-list');
     const empty = document.querySelector('.favorites-empty');
 
     if (!list || !empty) {
@@ -97,8 +111,8 @@ export function renderFavoritesList(favoritesStore: FavoritesStore, view: Favori
     list.classList.remove(HIDDEN_CLASS);
     empty.classList.toggle(HIDDEN_CLASS, favorites.length > 0);
 
-    // Redrawn whole on each change; replaceContent keeps the focus on the row's control
-    replaceContent(list, html`${addRowTemplate(view.draft)}${favorites.map(fav => favoriteRowTemplate(fav, fav.itemName === view.editing))}`);
+    // Drawn in place (ADR-066 §1): the fields stay the same elements, their caret and selection with them
+    renderTemplate(html`${addRowTemplate(view.draft)}${favorites.map(fav => favoriteRowTemplate(fav, view))}`, list);
 }
 
 /**
