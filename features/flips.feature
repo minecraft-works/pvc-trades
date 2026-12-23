@@ -12,6 +12,19 @@ Feature: Flip finder
     And I open the Opportunities dialog
     Then the Round trips show where I left them
 
+  # The panels are kept between openings: drawing them again adds no second handler
+  @flips @map
+  Scenario: Opened again and again, a step's shop opens one map, on that shop
+    Given the app is loaded with many profitable flips
+    When I open the Round trips tab of the Opportunities dialog
+    And I close the Opportunities dialog
+    And I open the Opportunities dialog
+    And I close the Opportunities dialog
+    And I open the Opportunities dialog
+    And I count the history entries the page adds
+    And I show the shop of step 1 of flip 3 on the map
+    Then one map opened, on that shop
+
   @flips
   Scenario: The Round trips tab lists a profitable round trip and adds it to the cart
     Given the app is loaded with a profitable flip between two players

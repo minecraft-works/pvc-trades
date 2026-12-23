@@ -21,7 +21,10 @@ dialogs are one family; a dialog's own stylesheet only adds what is its own.
    Build its frame (header, tabs, panels) on the first opening and keep it;
    each opening draws the content again in place (`renderTemplate()`), so the
    dialog comes back on the tab and at the scroll it was left at, as the
-   help, the cart and Opportunities do (ADR-066 §7).
+   help, the cart and Opportunities do (ADR-066 §7). The content's handlers
+   go in its templates (`@click`; a component on a field given to it as it first takes the focus),
+   never `addEventListener` on a kept element at each drawing: they would
+   pile up, one per opening.
 2. **Frame**: `<dialog class="app-dialog">`. A list (rows that come and
    go: cart, bulk, flips, watchlist, rates) adds `.app-dialog--tall`, as
    does a long dialog whose tabs must not resize it (help): it gets the full

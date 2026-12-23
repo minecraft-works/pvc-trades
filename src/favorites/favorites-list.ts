@@ -24,6 +24,16 @@ const ITEM_NAME_INPUT_SELECTOR = '.favorites-item-name-input';
 /** ID of the add row's item name field */
 export const NEW_ITEM_INPUT_ID = 'favorites-new-item-input';
 
+/** What the add row's field does: the list is kept between redraws (drawn in place), so its handlers are in the template, never added to the field per drawing */
+export interface AddRowHandlers {
+    /** Typing: keeps the text */
+    readonly input: (event: Event) => void;
+    /** Enter adds the item unless it picks a suggestion; Esc closes the suggestions first */
+    readonly keydown: (event: KeyboardEvent) => void;
+    /** Gives the field its item-name suggestions as it first takes the focus (once per field) */
+    readonly attach: (event: Event) => void;
+}
+
 /** What the list shows besides the watchlist: the item being renamed, and what the add row holds */
 export interface FavoritesListView {
     /** The watched item whose name is being edited, if any, and the name typed for it so far */
@@ -32,6 +42,8 @@ export interface FavoritesListView {
     readonly draft: string;
     /** Keeps what is typed in the rename field, so a redraw draws it again */
     readonly onRenameInput: (text: string) => void;
+    /** The add row's field */
+    readonly addRow: AddRowHandlers;
 }
 
 /**
@@ -81,12 +93,13 @@ function favoriteRowTemplate(fav: FavoriteItem, view: FavoritesListView): Templa
 /**
  * The "add new item" row, at the top of the list
  * @param draft - What is typed in it
+ * @param handlers - What its field does
  * @returns The row
  */
-function addRowTemplate(draft: string): TemplateResult {
+function addRowTemplate(draft: string, handlers: AddRowHandlers): TemplateResult {
     return html`<div class="favorites-item favorites-item-add">
         <div class="dialog-row-main favorites-name-field">
-            <input type="text" class="dialog-input favorites-item-name-input" id="${NEW_ITEM_INPUT_ID}" .value=${live(draft)} placeholder="Add an item to watch…" aria-label="Item to watch">
+            <input type="text" class="dialog-input favorites-item-name-input" id="${NEW_ITEM_INPUT_ID}" .value=${live(draft)} placeholder="Add an item to watch…" aria-label="Item to watch" @input=${handlers.input} @keydown=${handlers.keydown} @focus=${handlers.attach}>
         </div>
         <button type="button" class="icon-button add-favorite-btn" title="Add to watchlist" aria-label="Add to watchlist">${icon('plus')}</button>
     </div>`;
@@ -112,7 +125,7 @@ export function renderFavoritesList(favoritesStore: FavoritesStore, view: Favori
     empty.classList.toggle(HIDDEN_CLASS, favorites.length > 0);
 
     // Drawn in place (ADR-066 §1): the fields stay the same elements, their caret and selection with them
-    renderTemplate(html`${addRowTemplate(view.draft)}${favorites.map(fav => favoriteRowTemplate(fav, view))}`, list);
+    renderTemplate(html`${addRowTemplate(view.draft, view.addRow)}${favorites.map(fav => favoriteRowTemplate(fav, view))}`, list);
 }
 
 /**

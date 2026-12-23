@@ -182,7 +182,11 @@ function watchScan(state: PanelState): () => void {
     return stop;
 }
 
-/** What each chains panel watches: stopped when the panel is drawn again */
+/**
+ * The scan each chains panel watches, and stops watching when the panel is
+ * drawn again: the panel is kept between openings (ADR-066 §7), so it owns
+ * one subscription at a time (its buttons' handlers are in the templates)
+ */
 const watching = new WeakMap<HTMLElement, () => void>();
 
 /**
