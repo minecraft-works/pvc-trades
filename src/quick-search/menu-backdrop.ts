@@ -64,6 +64,8 @@ function setLayers(open: boolean): void {
         // Like a modal's backdrop, it locks the page while shown (base.css)
         backdrop.dataset['locksPage'] = '';
         doneBar = createLayer('button', 'search-menu-done');
+        // Docked at the window's bottom: the toasts stand above it
+        doneBar.dataset['bottomBar'] = '';
         const status = document.querySelector(`#${RESULTS_STATUS_ID}`);
         if (status) { new MutationObserver(updateDoneLabel).observe(status, { childList: true, characterData: true, subtree: true }); }
     }

@@ -36,3 +36,10 @@ export const DIALOG_IDS = {
  * what shows above the page (the toasts) moves into the new top dialog
  */
 export const MODAL_OPENED_EVENT = 'app-modal-opened';
+
+/**
+ * A bar docked at the window's bottom (a touch screen's "Show N trades"
+ * under a field menu, the Arrange bar) marks itself `data-bottom-bar`: the
+ * toasts stand above it (rendering/toast-view.ts, ADR-060 §7)
+ */
+export const BOTTOM_BAR_SELECTOR = '[data-bottom-bar]';

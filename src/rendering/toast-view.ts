@@ -9,7 +9,7 @@
 
 import { html, nothing } from 'lit-html';
 
-import { MODAL_OPENED_EVENT } from '../constants/selectors.js';
+import { BOTTOM_BAR_SELECTOR, MODAL_OPENED_EVENT } from '../constants/selectors.js';
 import { renderTemplate } from './render.js';
 import { pushToast, type ToastOptions,toastTimeout } from './toast-model.js';
 
@@ -70,6 +70,7 @@ function topModalDialog(): HTMLDialogElement | undefined {
  */
 function placeRegion(region: HTMLElement): void {
     const host = topModalDialog() ?? document.body;
+    clearBottomBars(region);
     if (region.parentElement === host) { return; }
     host.append(region);
     if (host instanceof HTMLDialogElement) {
@@ -77,6 +78,52 @@ function placeRegion(region: HTMLElement): void {
             if (region.parentElement === host) { placeRegion(region); }
         }, { once: true });
     }
+}
+
+/**
+ * How far up from the window's bottom the bars docked there reach (a touch
+ * screen's "Show N trades" under a field menu, the Arrange bar): the bars
+ * mark themselves `data-bottom-bar`
+ * @returns Pixels, 0 with none shown
+ */
+function bottomBarsReach(): number {
+    const reaches = [...document.querySelectorAll(BOTTOM_BAR_SELECTOR)].map((bar) => {
+        const { top, bottom, height } = bar.getBoundingClientRect();
+        // Docked: shown, and standing on the window's bottom edge
+        return height > 0 && bottom >= globalThis.innerHeight - 1 ? globalThis.innerHeight - top : 0;
+    });
+    return Math.max(0, ...reaches);
+}
+
+/** Watches the bottom bars while toasts are on screen: one that shows, hides, grows or is added moves the toasts */
+let barWatch: { readonly resizes: ResizeObserver; readonly additions: MutationObserver } | undefined;
+
+/**
+ * Keep the toasts above the bars docked at the window's bottom, whatever
+ * shows there while they are on screen; stop watching when none is
+ * @param region - The live region
+ */
+function clearBottomBars(region: HTMLElement): void {
+    if (visible.length === 0) {
+        barWatch?.resizes.disconnect();
+        barWatch?.additions.disconnect();
+        barWatch = undefined;
+        return;
+    }
+    const measure = (): void => { region.style.setProperty('--toast-clearance', `${String(bottomBarsReach())}px`); };
+    const observeBars = (): void => {
+        for (const bar of document.querySelectorAll(BOTTOM_BAR_SELECTOR)) { barWatch?.resizes.observe(bar); }
+        measure();
+    };
+    if (!barWatch) {
+        const additions = new MutationObserver((records) => {
+            const added = records.some(record => record.type === 'attributes' || [...record.addedNodes].some(node => node instanceof Element && (node.matches(BOTTOM_BAR_SELECTOR) || node.querySelector(BOTTOM_BAR_SELECTOR) !== null)));
+            if (added) { observeBars(); }
+        });
+        barWatch = { resizes: new ResizeObserver(measure), additions };
+        additions.observe(document.body, { childList: true, subtree: true, attributeFilter: ['data-bottom-bar'] });
+    }
+    observeBars();
 }
 
 // A dialog that opens over toasts on screen takes them along: left behind, its backdrop would cover them
@@ -100,6 +147,8 @@ function dismiss(toast: Toast): void {
     holdTimer(toast);
     visible = visible.filter(other => other !== toast);
     toast.element.remove();
+    // The last one gone: nothing to keep above the bottom bars
+    if (visible.length === 0) { clearBottomBars(getRegion()); }
 }
 
 /**
