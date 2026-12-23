@@ -200,6 +200,18 @@ Feature: Collectables
     When I open the Collectables view
     Then "Revenge" is drawn with the game's texture
 
+  @collectables @error
+  Scenario: Pictures that couldn't be had at first are drawn when the view shows again
+    Given the game's textures can be read
+    And the list of the game's textures can't be had until the connection is back
+    And the app is open
+    When I open the Collectables view
+    Then every row shows its item's first letter
+    When the connection is back
+    And I choose the "Trades" tab
+    And I choose the "Collectables" tab
+    Then "Revenge" is drawn with the game's texture, read from the jar in small ranges
+
   @collectables @keyboard
   Scenario: The keyboard reaches the view through the tabs, searches it and leaves it
     Given the game's textures can be read

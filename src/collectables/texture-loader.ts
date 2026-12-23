@@ -10,6 +10,7 @@
  * @module collectables/texture-loader
  */
 
+import { LoadCache } from '../load-cache.js';
 import { LOCAL_HEADER_SIZE, localDataStart } from './jar-entry.js';
 import type { TextureSource } from './texture-index.js';
 
@@ -33,7 +34,7 @@ function textureKey(jar: string, source: TextureSource): string {
 }
 
 /** Textures by key: the visit's copy */
-const loaded = new Map<string, Promise<string | undefined>>();
+const loaded = new LoadCache<string>();
 
 /** Requests waiting for a free slot */
 const waiting: (() => void)[] = [];
@@ -187,14 +188,8 @@ async function load(jar: string, source: TextureSource): Promise<string | undefi
  * A texture as a `data:` URL, fetched once per visit
  * @param jar - The jar's URL
  * @param source - The texture
- * @returns Its URL, or undefined when it can't be had (tried again next visit)
+ * @returns Its URL, or undefined when it can't be had (tried again when a card asks for it again, ADR-067 §4)
  */
 export async function loadTexture(jar: string, source: TextureSource): Promise<string | undefined> {
-    const key = textureKey(jar, source);
-    let found = loaded.get(key);
-    if (!found) {
-        found = load(jar, source);
-        loaded.set(key, found);
-    }
-    return found;
+    return loaded.load(textureKey(jar, source), () => load(jar, source));
 }

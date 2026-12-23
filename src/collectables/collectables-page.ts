@@ -20,6 +20,7 @@ import type { App } from '../app/app.js';
 import { readGallerySearch } from '../app/gallery-search.js';
 import { isHiddenTrade } from '../app/hidden-shops-setup.js';
 import { SERVER_ITEM_RULES } from '../contracts/collectables.js';
+import { LoadCache } from '../load-cache.js';
 import type { PlacedMark } from '../map/result-shops.js';
 import { renderTemplate, replaceContent } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
@@ -35,8 +36,11 @@ import { type DrawnIcon, iconTemplate } from './item-icon-view.js';
 import { glintTexture, itemIcon, parseTextureIndex, type TextureIndex, type TextureSource } from './texture-index.js';
 import { loadTexture } from './texture-loader.js';
 
-/** The texture index, loaded once; undefined when it couldn't be (the cards then show letters) */
-let textureIndex: Promise<TextureIndex | undefined> | undefined;
+/** The texture index, loaded once (a failure is tried again the next time the view asks); without it the cards show letters */
+const textureIndex = new LoadCache<TextureIndex>();
+
+/** The texture index's key in its cache: there is one */
+const TEXTURE_INDEX = 'item-textures.json';
 
 /** Draws the pictures of the cards in view; disconnected when the view hides */
 let observer: IntersectionObserver | undefined;
@@ -87,15 +91,16 @@ async function fetchIndex(): Promise<TextureIndex | undefined> {
 }
 
 /**
- * The texture index, fetched once next to the config
- * @returns It, or undefined (told once)
+ * The texture index, fetched once next to the config; a failure is told, and
+ * tried again the next time the view or a map asks for it
+ * @returns It, or undefined
  */
 async function loadIndex(): Promise<TextureIndex | undefined> {
-    textureIndex ??= fetchIndex().then((index) => {
-        if (!index) { showToast({ message: 'Couldn\u2019t load the item pictures. The collectables show without them.', tone: 'alert' }); }
-        return index;
-    });
-    return textureIndex;
+    const loaded = textureIndex.loaded(TEXTURE_INDEX);
+    const index = await textureIndex.load(TEXTURE_INDEX, fetchIndex);
+    // Told by the load that failed, not by every card waiting for it
+    if (!index && loaded === undefined) { showToast({ message: 'Couldn\u2019t load the item pictures. The collectables show without them.', tone: 'alert' }); }
+    return index;
 }
 
 /**
@@ -377,9 +382,16 @@ export function showCollectablesPage(app: App): void {
     if (page.dataset['loaded'] === 'true') {
         // As it was left (Back from an item's trades returns to it): the search's check follows when the page is idle
         shownAgain = true;
-        void loadIndex().then((index) => {
+        void Promise.all([loadIndex(), loadSeen(configStore.get().historyUrl)]).then(([index, seen]) => {
             const body = page.querySelector<HTMLElement>(PAGE_BODY);
-            if (!page.hidden && body) { drawInView(body, index, `${ICON_SLOT}:not([data-drawn])`); }
+            if (page.hidden || !body) { return; }
+            // What the game mods saw, had now after a failure: the list grows by it
+            if (seen !== seenItems && seen.length > 0) {
+                seenItems = seen;
+                findAll(app);
+                draw(page, app, index, true);
+            }
+            drawInView(body, index, `${ICON_SLOT}:not([data-drawn])`);
         });
         return;
     }

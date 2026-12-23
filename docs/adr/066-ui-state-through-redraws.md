@@ -45,7 +45,12 @@ bundle, ADR-021):
   removing the last row lands on the row above), scrolls the scrolled parts
   back, and focuses the element found, or the first control at or after it,
   or the last one before it, or the nearest focusable element around the
-  container (a dialog's body), with `preventScroll`.
+  container (a dialog's body), or else, inside a dialog, the element the
+  dialog opened with (its `autofocus` body, else its first control), with
+  `preventScroll`. That last step covers a container with nothing focusable
+  in or around it: a dialog's footer whose buttons a request disabled all
+  at once (the Sync dialog's "Turn on sync"), which sent the focus to the
+  page's body before.
 - It does nothing when the focus was outside the container, stayed where it
   was, or the update moved it on purpose.
 
@@ -162,7 +167,8 @@ index in the list), which no general redraw can know.
 - Hosts of "+ Cart" redraw from the list they already computed (Bargains,
   Round trips) instead of computing it again, so the cards don't move.
 - Guarded by `tests/dialog-focus.spec.ts` ("Dialog focus when an action
-  redraws the dialog's rows": cart stepper and removal, watchlist) and the
+  redraws the dialog's rows": cart stepper and removal, watchlist; "Dialog
+  focus while a request holds every button": the Sync dialog's footer) and the
   Bargains keyboard scenario; the menus by `tests/quick-search.spec.ts`
   ("Field menu layout": every submenu at the menu's place and width, no
   boundary with two lines) and `getListLayout()`'s unit test; the toasts by

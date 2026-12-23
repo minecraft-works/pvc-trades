@@ -57,7 +57,9 @@ loaded by the first redraw), as does code that builds its elements itself
 disabled the focused control and nothing else took the focus, the control at
 the same place in the new content takes it (the next line's ✕ after a
 removal, the line above after removing the last), with the scrolled parts on
-the way there scrolled back. So no view or dialog has focus code of its own
+the way there scrolled back; with nothing left to focus in or around it (a
+dialog's footer whose buttons all wait for a request), the element its dialog
+opened with, never the page's body. So no view or dialog has focus code of its own
 for a redraw; a button that is done (a card's "✓ In cart",
 `rendering/cart-add-button.ts`) is `aria-disabled`, not `disabled`, so it
 keeps the focus. When something closes (a dialog, the row menu, the Layers
@@ -627,7 +629,9 @@ it, `map-art-index-store.ts` stores it in parts under D1's 2 MB row limit)
 and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
 
 - **Rows:** after the first data load the `history-lazy` chunk loads the index
-  once (`map-art/map-art-rows.ts`, `map-art-client.ts`) and replaces the rows'
+  once (`map-art/map-art-rows.ts`, `map-art-client.ts`; when it can't be had
+  then, the rows wait for the next load that succeeds, `whenMapArtIndexLoads`,
+  ADR-067 §4) and replaces the rows'
   check and opener (`map-art/map-art-marks.ts`, the only part in the initial
   bundle): a map art row gets a picture icon after its name that opens the
   picture in the Map Art viewer, greyed on a filled map (or a bundle of maps a trade window showed) nobody sent yet; a bundle nobody sent takes the pictures of its name hanging near its shop.
@@ -777,6 +781,12 @@ GET assets.mcasset.cloud/<version>/…/<path>.png  ►  data: URL
 item-icon-view.ts: layers at the game's pixels, blocks as CSS 3D cubes, the glint masked to the item
 ```
 
+The index, each texture and what the mods saw are loaded once through
+`LoadCache` (`src/load-cache.ts`, as the map art client's index and
+pictures): a failure is forgotten, so a card still showing its letter is
+drawn when the view shows again online (ADR-067 §4). The Art view's
+"Couldn't load the map art" has a Try again button (§5).
+
 ## Device sync
 
 Optional (`syncUrl`), ADR-045; the protocol is in
@@ -785,7 +795,11 @@ Optional (`syncUrl`), ADR-045; the protocol is in
 creates an account with this browser's data, **Add a device** shows a pairing
 code with a `#pair=` link and the game command, and a code (or link) joins an
 account, replacing this browser's data after naming it. A paired device
-resumes after the first data load.
+resumes after the first data load. What the dialog shows of an account (the
+code made for it, its devices, a request's error) is kept with that account's
+device id and starts empty for another (ADR-067 §1); a device list that can't
+be had says so with Try again, and is asked for again when the socket is back
+online (§2).
 
 ```
 stores ─onChange─► sync-stores (adapters) ─► sync-client ─► sync-engine (known, pending, baseline)
@@ -812,7 +826,9 @@ stores ─onChange─► sync-stores (adapters) ─► sync-client ─► sync-e
   for the game mod.
 - **Presence** from the mod goes to `map/player-presence.ts` (Live players).
 - The socket pings every 50 s, closes after the page is hidden for a minute
-  and reconnects with backoff; 4001/4003 (token refused, device removed) turn
+  and reconnects with backoff; it closes when the browser goes offline (the
+  dialog says Offline at once) and opens again when it is back online, with no
+  tries in between (ADR-067 §3); 4001/4003 (token refused, device removed) turn
   sync off with a toast.
 
 The Worker (`workers/sync`: `index.ts` with the route table, origins and CORS;

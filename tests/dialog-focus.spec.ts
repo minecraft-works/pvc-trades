@@ -4,8 +4,9 @@
  * closing on a backdrop click.
  */
 
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 
+import { SYNC_ROUTE_PATTERN, SYNC_URL } from './helpers/endpoints';
 import { expect, test } from './helpers/global-setup';
 import { setupMockRoutes, VIEWPORT, waitForAppReady } from './helpers/layout-fixtures';
 import { mockConfigRoute } from './helpers/test-config';
@@ -231,6 +232,37 @@ test.describe('Dialog focus when an action redraws the dialog\'s rows', () => {
         await expect(stars).toHaveCount(1);
         await expect(stars.nth(0)).toBeFocused();
         await expect(stars.nth(0)).toHaveAttribute('aria-label', next ?? '');
+    });
+});
+
+test.describe('Dialog focus while a request holds every button', () => {
+    test.beforeEach(async ({ page }) => {
+        await setupMockRoutes(page);
+        await mockConfigRoute(page, { syncUrl: SYNC_URL });
+        await page.setViewportSize(VIEWPORT);
+        await page.goto('./');
+        await waitForAppReady(page);
+    });
+
+    test('a footer whose every button waits keeps the focus in the dialog, on what it opened with', async ({ page }) => {
+        const held: Route[] = [];
+        await page.route(SYNC_ROUTE_PATTERN, (route) => { held.push(route); });
+        const dialog = page.locator('#sync-dialog');
+        await expect(page.locator('#open-sync')).toBeEnabled();
+        await page.locator('#open-sync').focus();
+        await page.keyboard.press('Enter');
+        await expect(dialog).toBeVisible();
+
+        // The footer's only button, disabled while the account is made: nothing in the footer can have the focus
+        await page.locator('#sync-turn-on').focus();
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#sync-turn-on')).toBeDisabled();
+        await expect(page.locator('#sync-content')).toBeFocused();
+
+        await expect.poll(() => held.length).toBe(1);
+        await held[0]?.abort('internetdisconnected');
+        await expect(dialog.locator('.sync-error')).toBeVisible();
+        await expect(page.locator('#sync-content')).toBeFocused();
     });
 });
 
