@@ -57,7 +57,9 @@ loaded by the first redraw), as does code that builds its elements itself
 disabled the focused control and nothing else took the focus, the control at
 the same place in the new content takes it (the next line's ✕ after a
 removal, the line above after removing the last), with the scrolled parts on
-the way there scrolled back. So no view or dialog has focus code of its own
+the way there scrolled back; with nothing left to focus in or around it (a
+dialog's footer whose buttons all wait for a request), the element its dialog
+opened with, never the page's body. So no view or dialog has focus code of its own
 for a redraw; a button that is done (a card's "✓ In cart",
 `rendering/cart-add-button.ts`) is `aria-disabled`, not `disabled`, so it
 keeps the focus. When something closes (a dialog, the row menu, the Layers
