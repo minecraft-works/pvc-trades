@@ -59,15 +59,17 @@ and is part of that lazy chunk (ADR-021). It creates its `<dialog>` element
 itself. It is built for touch and few words:
 
 - When the search names **several items** ("elytra": a plain Elytra and
-  one with Mending · Unb III; "sword": many), the dialog starts with a
-  picker (`bulk/bulk-chips-view.ts`): one chip per item (the shared
+  one with Mending · Unb III; "sword": many), the dialog offers a
+  picker (`bulk/bulk-chips-view.ts`) under the amount: one chip per item (the shared
   `.dialog-chips` of ADR-036), as the table names it with its
   enchantments' badge and how many results show it, wrapping onto as many
   lines as it needs (the body scrolls, never the chips: a scrolled box of
   chips hid the third item), a radio group the arrow keys move.
   The item named in full comes first and is chosen (a plain one before an
   enchanted one), else the one most results show. With one item there is
-  no picker.
+  no picker. The amount comes before the picker: it takes the focus on
+  opening, and with the picker above it ninety swords' chips scrolled the
+  body to it on opening, the chosen item out of sight.
 - The **title** reads "Buy in bulk" or "Sell in bulk" with the item as
   its muted subtitle on the same line (ADR-036), as the table names it, its enchantments as the table's short muted badge
   ("Elytra  Mending · Unb III"), never the valuation name ("[mending 1,
@@ -98,8 +100,11 @@ itself. It is built for touch and few words:
   line ("2 offers skipped", the reasons in its tooltip).
 - The **footer** sums the plan up ("2 Elytra · 2 shops" and the total, see
   section 3; "Sell 128 Diamond · 3 shops" and what it brings in when
-  selling) next to **Add to cart**, full width on a phone. Nothing for
-  sale is one line and a disabled button. A polite live region reads the
+  selling) next to **Add to cart**, full width on a phone. Its three
+  lines (what, the total, the total at the rates) are always drawn, one
+  line each, so it keeps its height whatever the plan (dialog-design
+  skill); nothing for sale leaves them empty and the button disabled. A
+  polite live region reads the
   new total once the amount has settled.
 
 The texts are pure functions in `bulk/bulk-summary.ts`.

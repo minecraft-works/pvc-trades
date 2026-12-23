@@ -62,6 +62,15 @@ Feature: Buy in bulk
     When I add the plan to the cart
     Then the cart holds the trade "1 Elytra for 40 Emerald block" 1 time
 
+  # The amount, which takes the focus, comes before the items: opening never
+  # scrolls the planner past them (dialog-design skill: the focus on opening)
+  @bulk
+  Scenario: With many items to choose from, the planner opens at its top, the chosen item and the amount in view
+    Given shops sell ninety kinds of enchanted diamond swords
+    When I search for "diamond sword" in the want field
+    And I open "Buy in bulk" from the Buying field
+    Then the bulk dialog opens at its top, the chosen item and the amount in view
+
   @bulk @map
   Scenario: Show a shop of the plan on the map and go on with the plan
     When I search for "Golden carrot" in the want field

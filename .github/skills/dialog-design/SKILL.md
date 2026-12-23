@@ -41,6 +41,9 @@ dialogs are one family; a dialog's own stylesheet only adds what is its own.
    `.dialog-body` with `tabindex="-1" autofocus`: it takes the focus on
    opening, not the ✕
    (a dialog that asks for a decision puts `autofocus` on its main button).
+   A control that takes the focus on opening (the bulk planner's amount)
+   comes before anything that can grow (chips, rows): focusing it never
+   scrolls the body on opening.
    **Tabbed dialogs put their tabs on the header's line**, right after
    the title ("Shopping  Cart · Route  [Share] ✕", "Help  Table · Search ·
    Keys  ✕"): `.dialog-tabs` inside `.dialog-header`, the selected tab's
@@ -102,7 +105,12 @@ dialogs are one family; a dialog's own stylesheet only adds what is its own.
 6. **Footer**: `.dialog-footer`, left to right: [a destructive `--danger`
    action such as Clear Cart, or Cancel] [`.dialog-summary`:
    `.dialog-summary-label` muted over `.dialog-summary-total` bold]
-   [`--primary` action, full width on a phone].
+   [`--primary` action, full width on a phone]. The summary keeps its lines
+   whatever its values, as a row does: each part is one line (cut short,
+   its full text in its `title`), and a part that may be empty is always
+   drawn (an empty part keeps its line, dialog.css), so the footer never
+   grows or shrinks while what it sums up changes (the bulk planner's
+   detail line).
 7. **Type and icons**: 0.85rem text, 0.75–0.8rem secondary; line icons from
    `icon()` (`rendering/icons.ts`) or `extraIcon()`, no emoji; colours from the `styles/base.css` tokens.
 8. **Layers and lazy code**: the dialog's `styles/*.css` file is imported

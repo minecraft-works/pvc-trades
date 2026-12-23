@@ -197,7 +197,19 @@ dialog:modal {
 
 .dialog-summary-total {
     font-weight: 600;
-    overflow-wrap: anywhere;
+}
+
+/* A summary keeps its lines whatever its values, as a row does: each part is
+   one line, cut short (its full text in its title), and an empty part keeps
+   its line, so the footer holds still while what it sums up changes */
+.dialog-summary > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dialog-summary > :empty::before {
+    content: "\a0";
 }
 
 .dialog-footer > .dialog-button--primary {
