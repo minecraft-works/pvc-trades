@@ -111,6 +111,8 @@ Feature: Map layers
     And the app is open
     When I choose the "Map" tab
     And I show the "Art" layer on the map as "Placed"
+    Then the map's title counts "2 pictures"
+    When I show all on the map
     And I click the placed "Chess" on the map
     Then the viewer shows "Chess"
     When I press Escape in the viewer
