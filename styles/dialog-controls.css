@@ -83,13 +83,6 @@ input.dialog-stepper-value:focus {
     box-shadow: inset 0 0 0 2px var(--color-accent);
 }
 
-/* 16px at least on a touch screen, or iOS zooms in when the field takes the focus */
-@media (pointer: coarse) {
-    input.dialog-stepper-value {
-        font-size: max(16px, 1rem);
-    }
-}
-
 /* One of a few options side by side (a radio group), as tall as the stepper */
 .dialog-segmented {
     display: inline-flex;

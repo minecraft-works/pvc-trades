@@ -165,7 +165,8 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   `App`. Shared state lives in a store class (`stores/`), exported as a singleton; runtime state
   that is not persisted stays in its feature (`navigation/nav-state.ts`).
 - Open a modal only with `openDialog()` (`dialogs/dialog-utilities.ts`: initial focus, backdrop
-  close, focus restore), never `showModal()`. The page is locked while a modal is open: a new
+  close, focus restore), never `showModal()`. The page is locked while a modal is open, and
+  while a layer marked `data-locks-page` shows (an open field menu's backdrop; `base.css`): a new
   scrolling part of a dialog or menu gets `overscroll-behavior: contain`. (The Map view shows the
   map dialog with `show()`, in the page: not a modal.)
 - Another way to show the search's results is a view, not a page or a header button (ADR-058):
@@ -214,6 +215,11 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   window, which would scroll the page to the bars' own controls; a bar's background is a layer
   sliding with it, not a "stuck" state; a scroll the page makes as it changes height never moves
   the bar (`followScroll(…, resized)`); a gallery spaces its groups between them, none above the first.
+- Touch sizes follow the pointer (`@media (pointer: coarse)`), never the window's width
+  (ADR-062): a phone on its side and a tablet are touch screens too. A control a finger hits is
+  `--touch-target` tall, or takes the class `touch-reach` (an invisible extension; in a row its
+  container sets `--touch-reach-x` to half the gap). Fields need nothing: `base.css` gives every
+  field 16px text on touch (iOS zooms in on a smaller one).
 - A lint rule lives in exactly one linter: `.oxlintrc.json` if oxlint gives the same result here
   (type-aware rules included, through tsgolint), otherwise `eslint.config.js` (ADR-025). File and
   function size live in `lint:size`.
@@ -417,7 +423,8 @@ the nav map state (`src/test-globals.d.ts`).
   - Search and UI: 007 virtual scrolling, 023 lenses and scopes, 031 share links, 036 dialog shell,
     041 bulk planner and cheaper cart, 042 exclusions and hidden shops, 043 Nearby and the results
     map, 057 the Collectables view and item textures read from the game's jar, 058 views over one search,
-    060 sticky bars (measured heights, background layer, the content's scroll clearance)
+    060 sticky bars (measured heights, background layer, the content's scroll clearance),
+    062 touch floors sized by the pointer
   - Maps and navigation: 004 route optimisation, 008 nether coordinates, 009/010 map server tiles
     and requests, 011 player interpolation, 027 player stream, 050 route modes (shared with the mod),
     061 the Map view's map changed in place (layers, refreshes) and fitted only for other shops

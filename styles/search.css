@@ -13,6 +13,12 @@
     /* Height of a search field; its wrapper adds a 1px border (see the field menu in quick-search.css) */
     --search-field-height: 36px;
 
+    /* The row under the fields: action buttons centred on the pills (quick-search.css draws a pill
+       --pill-height tall), --meta-gap under the fields */
+    --action-size: 30px;
+    --pill-height: 24px;
+    --meta-gap: var(--spacing-sm);
+
     display: grid;
     grid-template: "box box" auto "meta actions" auto "tabs tabs" auto / minmax(0, 1fr) auto;
     column-gap: 4px;
@@ -65,17 +71,29 @@
 /* The actions share the second row with the pills and the freshness note, so the
    fields get the full width; the buttons are centred on a pill (30px vs 24px) */
 .search-actions {
+    /* The buttons reach half the gap sideways on a touch screen (.touch-reach) */
+    --actions-gap: 4px;
+    --touch-reach-x: calc(var(--actions-gap) / 2);
+
     grid-area: actions;
     display: flex;
     align-items: center;
     align-self: start;
-    gap: 4px;
-    margin-top: calc(var(--spacing-sm) - 3px);
+    gap: var(--actions-gap);
+    margin-top: calc(var(--meta-gap) - (var(--action-size) - var(--pill-height)) / 2);
 }
 
 .search-container .search-actions button {
-    height: 30px;
-    min-width: 30px;
+    height: var(--action-size);
+    min-width: var(--action-size);
+}
+
+/* On a touch screen the buttons of the fields and those under them each reach a finger's height
+   (.touch-reach), so their middles are a --touch-target apart */
+@media (pointer: coarse) {
+    .search-container {
+        --meta-gap: calc(var(--touch-target) - (var(--search-field-height) + 2px + var(--pill-height)) / 2);
+    }
 }
 
 /* The Sync button waits, dimmed, until the config is known */
@@ -114,11 +132,11 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-top: var(--spacing-sm);
+    margin-top: var(--meta-gap);
     padding: 0 2px;
 
     /* The height of a pill, so the bar doesn't grow when the first pill appears */
-    min-height: 24px;
+    min-height: var(--pill-height);
 }
 
 /* Nothing to show: no pills and no freshness note */

@@ -106,6 +106,14 @@ Feature: Map art pictures
     Then the map dialog should be closed
     And the focus is on the pin of the photo "Chess"
 
+  @map-art @touch
+  Scenario: On a phone a tall picture's tag stands above its pin, both whole for a finger
+    Given players saw "Tower", two maps tall with the shop's "Sunset" on top, hanging in two item frames
+    And the screen is a phone's, 390 pixels wide
+    And the app is open at the Map Art page
+    Then the photo "Tower" has a pin counting 2 places
+    And the tag of the photo "Tower" stands above its pin, both whole inside it
+
   @map-art
   Scenario: Places too far apart to show at once open close up on the newest
     Given players saw "Denied" near spawn, and earlier at the world border
