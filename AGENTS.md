@@ -208,7 +208,9 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   ADR-041); the exceptions are in the dialog-design skill.
 - The help dialog explains every column, symbol, row action, search syntax and shortcut: add or
   update its item in `dialogs/help-content.ts` (and the column header's `title` in
-  `rendering/table-header.ts`), as "The help dialog" in the new-feature skill says.
+  `rendering/table-header.ts`), as "The help dialog" in the new-feature skill says. Every button
+  of the header is in its "Buttons" group, drawn with the button's own icon, with what its
+  right-click menu does (`help.feature` checks the icons).
 - Poll with `createVisibilityPoller()`: it pauses while the page is hidden, never overlaps polls and
   aborts slow ones. No `setInterval` for network.
 - Load what the first render does not need on demand (ADR-021): wrap the `import()` in `loadOnce()`
