@@ -13,6 +13,7 @@ import { isReportedPlayer } from '../map/player-presence.js';
 import { type Arrival, distanceToStop, holdUntickedStops, type StopDistance, trackArrival } from '../routing/navigation-helpers.js';
 import type { RouteStop } from '../routing/route-stop.js';
 import { getTradeKey } from '../trade-key.js';
+import { sessionPart, sessionTimeout } from './nav-session.js';
 import type { NavState } from './nav-state.js';
 
 /** Dependencies of {@link createNavArrival} */
@@ -47,12 +48,14 @@ export interface NavArrival {
  */
 export function createNavArrival(state: NavState, deps: NavArrivalDeps, onReached: () => void): NavArrival {
     const { navigationStore, routeProgress } = deps;
-    /** The next stop the player stands at, and since when */
-    let arrival: Arrival | undefined;
-    /** Checks again once the player has stood long enough: the feed sends nothing while they stand still */
-    let dwellTimer: ReturnType<typeof setTimeout> | undefined;
-    /** Stops unticked while the player stood at them: not reached again before they leave */
-    let held: ReadonlySet<string> = new Set();
+    /**
+     * The navigation's arrival: the next stop the player stands at and since
+     * when; the check again once they have stood long enough (the feed sends
+     * nothing while they stand still); the stops unticked while the player
+     * stood at them, not reached again before they leave
+     */
+    const arrivalOf = sessionPart((): { arrival: Arrival | undefined; cancelDwell: (() => void) | undefined; held: ReadonlySet<string> } =>
+        ({ arrival: undefined, cancelDwell: undefined, held: new Set() }));
     let completedBefore = new Set(routeProgress.progress.completedKeys);
 
     function distanceTo(key: string): StopDistance | undefined {
@@ -65,7 +68,8 @@ export function createNavArrival(state: NavState, deps: NavArrivalDeps, onReache
         const completed = routeProgress.progress.completedKeys;
         const unticked = [...completedBefore].filter(key => !completed.has(key));
         completedBefore = new Set(completed);
-        if (unticked.length > 0) { held = holdUntickedStops(held, { unticked, distanceTo }); }
+        const now = arrivalOf(state.session);
+        if (unticked.length > 0) { now.held = holdUntickedStops(now.held, { unticked, distanceTo }); }
     });
 
     /**
@@ -83,22 +87,24 @@ export function createNavArrival(state: NavState, deps: NavArrivalDeps, onReache
     }
 
     function checkAutoAdvance(): void {
-        held = holdUntickedStops(held, { unticked: [], distanceTo });
+        const { session } = state;
+        const now = arrivalOf(session);
+        now.held = holdUntickedStops(now.held, { unticked: [], distanceTo });
         const next = nextStopDistance();
         // While the game mod reports the player, only the mod ticks stops off (ADR-050)
-        const tracked = isReportedPlayer(navigationStore.playerName) || (next !== undefined && held.has(next.key))
+        const tracked = isReportedPlayer(navigationStore.playerName) || (next !== undefined && now.held.has(next.key))
             ? { arrival: undefined, reached: false }
-            : trackArrival(arrival, next, Date.now());
-        const started = tracked.arrival !== undefined && tracked.arrival !== arrival;
-        arrival = tracked.arrival;
-        if (started || !arrival) {
-            clearTimeout(dwellTimer);
-            dwellTimer = arrival ? setTimeout(checkAutoAdvance, ARRIVAL_DWELL_MS) : undefined;
+            : trackArrival(now.arrival, next, Date.now());
+        const started = tracked.arrival !== undefined && tracked.arrival !== now.arrival;
+        now.arrival = tracked.arrival;
+        if (started || !now.arrival) {
+            now.cancelDwell?.();
+            now.cancelDwell = now.arrival ? sessionTimeout(session, checkAutoAdvance, ARRIVAL_DWELL_MS) : undefined;
         }
-        if (!tracked.reached || !arrival) { return; }
+        if (!tracked.reached || !now.arrival) { return; }
 
-        routeProgress.markStopComplete(arrival.key);
-        arrival = undefined;
+        routeProgress.markStopComplete(now.arrival.key);
+        now.arrival = undefined;
         onReached();
     }
 

@@ -77,6 +77,26 @@ removes the markers of stops that left the route, and the route line takes
 its new points (`setLatLngs()`), as the shop map's player layer keeps its
 players by name.
 
+### 5. One navigation, one session
+
+What a navigation learns while it runs was kept in the closures of the
+modules that learned it (the shop whose list the tooltip showed, the stop
+being reached and its dwell timer, the stops held after an untick, where the
+route was last planned from) and in `NavState.game`. End route reset only the
+map and the route, so the next navigation started with the last one's
+memory: started again at the same shop, its list never showed, since it
+"already had"; a dwell timer could fire into it.
+
+A navigation is now a session (`navigation/nav-session.ts`,
+`NavState.session`): `startNavSession()` makes a new one at every start and
+`endNavSession()` ends it at End route with the map and the route. A module
+keeps its per-navigation state in its own part of the session
+(`sessionPart(create)`: made new the first time each session asks), runs its
+timers with `sessionTimeout()` (none fires after the session ended) and
+undoes what it showed on the session's `signal` (the tooltip hides). State
+that must outlive navigations (the settings, the route progress) stays in
+the stores.
+
 ## Consequences
 
 - Any new gesture or control that moves the navigation map hands it to the
@@ -86,7 +106,11 @@ players by name.
   Route view costs no tiles and no frames.
 - A new layer the navigation map draws from the player's state goes in
   `drawPlayerLayers()`, and every new map has it at once.
+- A module's state that belongs to one navigation goes in a `sessionPart`,
+  never in a `let` of its factory: it cannot outlive the navigation.
 - Scenarios in `features/live-navigation.feature` (zooming by key and wheel,
   leaving the Route view while the player walks, the world toggle with the
-  clock paused, a focused stop marker while the order changes) and
-  `map/map-camera.test.ts` guard the rule.
+  clock paused, a focused stop marker while the order changes),
+  `features/shop-tooltip.feature` ("A new navigation shows the list again at
+  the shop where the last one ended"), `map/map-camera.test.ts` and
+  `navigation/nav-session.test.ts` guard the rules.
