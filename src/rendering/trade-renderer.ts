@@ -111,17 +111,15 @@ interface RowView {
 
 /**
  * The star's click: watch the item, or stop watching it. The search
- * re-renders the row: the new star takes over the focus and shows the click.
+ * redraws the row (the focus stays on its star, as in every redraw): the new star shows the click.
  * @param event - The click
  * @param tradeKey - The row's trade
  * @param toggle - Toggles the item on the watchlist
  */
 function onStarClick(event: Event, tradeKey: string, toggle: () => void): void {
     event.stopPropagation();
-    const hadFocus = event.currentTarget === document.activeElement;
     toggle();
     const newStar = getElement('results').querySelector<HTMLElement>(`[data-trade-key="${CSS.escape(tradeKey)}"] .favorite-star`);
-    if (hadFocus) { newStar?.focus(); }
     if (newStar) { flashRowButton(newStar); }
 }
 

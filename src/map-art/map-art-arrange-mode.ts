@@ -11,6 +11,7 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 
 import type { MapArtIndex } from '../contracts/map-art-index.js';
+import { giveFocusBack } from '../rendering/focus-back.js';
 import { showToast } from '../rendering/toast.js';
 import { openArrangeDialog } from './map-art-arrange.js';
 import { canArrange, describeOutcome, removePiece } from './map-art-arrange-api.js';
@@ -228,7 +229,8 @@ export function arrangeBarTemplate(redraw: () => void, historyUrl: string, refre
         const page = event.currentTarget instanceof HTMLElement ? event.currentTarget.closest('.map-art-page') : undefined;
         setArranging(false, redraw);
         // The bar goes with arrange mode: the focus goes back to the switch that turned it on
-        page?.querySelector<HTMLElement>('.map-art-arrange-toggle')?.focus();
+        const toggle = page?.querySelector<HTMLElement>('.map-art-arrange-toggle');
+        if (toggle) { giveFocusBack(toggle); }
     };
     return html`<footer class="map-art-arrange-bar" ?hidden=${!arranging}>
         <span class="map-art-arrange-count">${describePicked(maps)}</span>

@@ -167,10 +167,11 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
 - Open a modal only with `openDialog()` (`dialogs/dialog-utilities.ts`: initial focus, backdrop
   close, focus restore), never `showModal()`. A modal that gives way to another and opens again
   after it (the cart under a route stop's map) closes with `giveWay()`: it comes back with the
-  focus where it was. The page is locked while a modal is open, and
+  focus where it was; whatever closes gives the focus back with `giveFocusBack()`
+  (`rendering/focus-back.ts`), never `.focus()` (ADR-063, ADR-066 §7). The page is locked while a modal is open, and
   while a layer marked `data-locks-page` shows (an open field menu's backdrop; `base.css`): a new
-  scrolling part of a dialog or menu gets `overscroll-behavior: contain`. (The Map view shows the
-  map dialog with `show()`, in the page: not a modal.)
+  scrolling part of a dialog or menu gets `overscroll-behavior: contain`. (The Map and Route views
+  show their dialog in the page with `showInPage()`, not as a modal: the focus stays where it was.)
 - Another way to show the search's results is a view, not a page or a header button (ADR-058):
   a tab in `index.html`'s `.view-tabs`, its id in `VIEWS` (`views/views.ts`), a panel in place of
   the trade table and never wider than it, enabled through `app.views.enable()` with a
@@ -261,7 +262,8 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   so a redraw (cart lines, route stops, a gallery, the map art viewer) updates it in place and the
   focused control, hover, scroll and painted canvases stay; `replaceContent(container, template)`
   only for content that is replaced rather than updated (a message, another state);
-  `renderToElement(template)` for Leaflet icons and tooltips. Both run through `keepingFocus()`
+  `renderToElement(template)` for Leaflet icons and tooltips; code that builds its elements itself
+  redraws them through `keepFocusThrough()` (the virtual list). All run through `keepingFocus()`
   (ADR-066): when a redraw removes or disables the focused control, the one that took its place
   gets the focus, so a view needs no focus code of its own; a control that is done is
   `aria-disabled`, not `disabled`. Never `innerHTML`/`outerHTML`/`insertAdjacentHTML` (ESLint blocks

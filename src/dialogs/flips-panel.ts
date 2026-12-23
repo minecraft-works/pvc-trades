@@ -13,7 +13,7 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { cartAddButtonTemplate } from '../rendering/cart-add-button.js';
-import { replaceContent } from '../rendering/render.js';
+import { renderTemplate } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import { blockConversionsStore } from '../stores/block-conversions-store.js';
 import type { Trade } from '../types.js';
@@ -145,12 +145,12 @@ function buildCard(group: FlipGroup, index: number, addButton: TemplateResult): 
 export function renderFlipsPanel(panel: HTMLElement, deps: FlipsPanelDeps): void {
     const groups = groupFlips(deps.getFlips(), blockConversionsStore.get()).slice(0, MAX_FLIPS_SHOWN);
     if (groups.length === 0) {
-        replaceContent(panel, html`<p class="muted flips-empty">No flips right now. Check back after the next shop update.</p>`);
+        renderTemplate(html`<p class="muted flips-empty">No flips right now. Check back after the next shop update.</p>`, panel);
         return;
     }
-    // Drawn again, from the same flips, when a card's trades go in the cart
+    // Drawn again in place, from the same flips, when a card's trades go in the cart
     const redraw = (): void => {
-        replaceContent(panel, html`<ul class="flip-list">${groups.map((group, index) => buildCard(group, index, addButton(group, deps, redraw)))}</ul>`);
+        renderTemplate(html`<ul class="flip-list">${groups.map((group, index) => buildCard(group, index, addButton(group, deps, redraw)))}</ul>`, panel);
     };
     redraw();
 

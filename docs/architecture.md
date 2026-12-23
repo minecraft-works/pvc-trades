@@ -45,17 +45,27 @@ Before anything else, `setupTelemetry()` installs the error buffer,
 `setupShare()` takes a cart link out of the address (below) and `setupSync()`
 takes a pairing link out of it (Device sync).
 
-**Rendering keeps the focus** (ADR-066). Every template goes into the page
-through `rendering/render.ts`: `replaceContent()` (a fresh copy each time) or
-`renderTemplate()` (lit's diffing `render()`, which lint allows nowhere else).
-Both run the redraw through `keepingFocus()` (`rendering/focus-keeper.ts`, loaded by the first redraw):
-when it removed or disabled the focused control and nothing else took the
-focus, the control at the same place in the new content takes it (the next
-line's ✕ after a removal, the line above after removing the last), with the
-scrolled parts on the way there scrolled back. A dialog that redraws its rows
-after an action (cart, watchlist, Opportunities) needs no focus code of its
-own; a button that is done (a card's "✓ In cart", `rendering/cart-add-button.ts`)
-is `aria-disabled`, not `disabled`, so it keeps the focus.
+**Rendering and the focus: one design** (ADR-066 §7, with ADR-063 and ADR-064).
+Every template goes into the page through `rendering/render.ts`:
+`renderTemplate()` (lit's diffing `render()`, which lint allows nowhere else)
+for content updated in place (cart and route lists, galleries, the map art
+viewer, the Opportunities cards: elements, focus, hover, scroll and painted
+canvases stay), `replaceContent()` for content replaced by another state.
+Both run the redraw through `keepingFocus()` (`rendering/focus-keeper.ts`,
+loaded by the first redraw), as does code that builds its elements itself
+(`keepFocusThrough()`: the virtual list's new rows): when a redraw removed or
+disabled the focused control and nothing else took the focus, the control at
+the same place in the new content takes it (the next line's ✕ after a
+removal, the line above after removing the last), with the scrolled parts on
+the way there scrolled back. So no view or dialog has focus code of its own
+for a redraw; a button that is done (a card's "✓ In cart",
+`rendering/cart-add-button.ts`) is `aria-disabled`, not `disabled`, so it
+keeps the focus. When something closes (a dialog, the row menu, the Layers
+panel, the arrange bar, Back to a view) the focus is given back through
+`giveFocusBack()` (`rendering/focus-back.ts`, no ring); a modal that gives way
+to another (`giveWay()`, the cart under a stop's map) gets it back on the
+control that had it when `openDialog()` opens it again; a dialog shown in the
+page (`showInPage()`: the Map and Route views) leaves it where it was.
 
 ## Startup and data flow
 
@@ -714,8 +724,8 @@ the Art view), it joins that entry: one Back or one Escape returns to the
 map. A step out of the modal (the viewer's `N trades →`) leaves its entry
 below, so Back returns to the picture. A Back or Forward between entries of
 the search shown re-applies nothing (`quick-search/url-sync.ts`): the rows,
-the map and the focus stay. The focus given back (a dialog closed, Back to a
-view) goes through `rendering/focus-back.ts`, which draws it without a ring
+the map and the focus stay. The focus given back (a dialog or menu closed,
+Back to a view) goes through `rendering/focus-back.ts` (Composition, above), which draws it without a ring
 (`.focus-restored`, in the `states` layer, after every component's own).
 
 ## Collectables and item textures
