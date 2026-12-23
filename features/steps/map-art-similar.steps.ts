@@ -166,3 +166,15 @@ Then('the arrange bar says {string} on one line', async ({ page }, text: string)
     const [height, line] = await count.evaluate(element => [element.getBoundingClientRect().height, Number.parseFloat(getComputedStyle(element).lineHeight)]);
     expect(height).toBeLessThan((line ?? 0) * 1.5);
 });
+
+When('I press Enter on the arrange bar\'s {string}', async ({ page }, label: string) => {
+    await page.locator(`${PAGE} .map-art-arrange-bar`).getByRole('button', { name: label, exact: true }).focus();
+    await page.keyboard.press('Enter');
+});
+
+Then('Arrange is off, with the focus', async ({ page }) => {
+    await expect(page.locator(`${PAGE} .map-art-arrange-bar`)).toBeHidden();
+    const toggle = page.locator(`${PAGE} .map-art-arrange-toggle`);
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(toggle).toBeFocused();
+});
