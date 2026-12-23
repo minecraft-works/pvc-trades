@@ -32,6 +32,13 @@ describe('ShopDealsSchema', () => {
         expect(accepts(withOffer({ ...OFFER, name: '' }))).toBe(false);
     });
 
+    test('the closed shops are optional places at whole blocks of a known world', () => {
+        const place = { x: 3, y: 64, z: -9, world: 'the_nether' };
+        expect(accepts({ v: SHOP_DEALS_VERSION, at: 1, shops: [], closed: [place] })).toBe(true);
+        expect(accepts({ v: SHOP_DEALS_VERSION, at: 1, shops: [], closed: [{ ...place, x: 0.5 }] })).toBe(false);
+        expect(accepts({ v: SHOP_DEALS_VERSION, at: 1, shops: [], closed: [{ ...place, world: 'world' }] })).toBe(false);
+    });
+
     test('a reader of version 1 ignores fields it doesn\'t know', () => {
         const parsed = v.safeParse(ShopDealsSchema, withOffer({ ...OFFER, colour: 'gold' }));
         const offer = parsed.success ? parsed.output.shops[0]?.offers[0] : undefined;

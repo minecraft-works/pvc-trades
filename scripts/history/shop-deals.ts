@@ -46,7 +46,8 @@ function toOffer(trade: Readonly<Trade>, deviation: Readonly<DeviationResult> | 
 
 /**
  * The shop deals document: the tradable offers (in stock, chest not full,
- * ADR-038) grouped by shop, in the order of the trades
+ * ADR-038) grouped by shop, in the order of the trades, and the places of the
+ * shops with none
  * @param trades - Processed trades (the app's pipeline)
  * @param deviations - Each trade's deviation, in the same order
  * @param at - Snapshot time (unix seconds)
@@ -54,10 +55,14 @@ function toOffer(trade: Readonly<Trade>, deviation: Readonly<DeviationResult> | 
  */
 export function buildShopDeals(trades: readonly Trade[], deviations: readonly (DeviationResult | undefined)[], at: number): ShopDeals {
     const shops = new Map<string, ShopDeals['shops'][number] & { offers: Offer[] }>();
+    const others = new Map<string, NonNullable<ShopDeals['closed']>[number]>();
     for (const [index, trade] of trades.entries()) {
-        if (!isTradable(trade)) { continue; }
         const world = getWorldId(trade.world);
         const place = `${String(trade.x)},${String(trade.y)},${String(trade.z)},${world}`;
+        if (!isTradable(trade)) {
+            others.set(place, { x: trade.x, y: trade.y, z: trade.z, world });
+            continue;
+        }
         let shop = shops.get(place);
         if (!shop) {
             shop = {
@@ -70,7 +75,8 @@ export function buildShopDeals(trades: readonly Trade[], deviations: readonly (D
         }
         shop.offers.push(toOffer(trade, deviations[index]));
     }
-    return { at, v: SHOP_DEALS_VERSION, shops: [...shops.values()] };
+    const closedPlaces = [...others].filter(([place]) => !shops.has(place)).map(([, place]) => place);
+    return { at, v: SHOP_DEALS_VERSION, shops: [...shops.values()], closed: closedPlaces };
 }
 
 /**

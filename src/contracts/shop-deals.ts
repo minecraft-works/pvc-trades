@@ -36,11 +36,16 @@ const ShopDealsOfferSchema = v.object({
     estimate: v.optional(v.literal(true)),
 });
 
-const ShopDealsShopSchema = v.object({
+/** A shop's place, whole blocks */
+const ShopDealsPlaceSchema = v.object({
     x: Coordinate,
     y: Coordinate,
     z: Coordinate,
     world: v.picklist(WORLD_IDS),
+});
+
+const ShopDealsShopSchema = v.object({
+    ...ShopDealsPlaceSchema.entries,
     shop: v.optional(Name),
     owner: v.optional(Name),
     offers: v.pipe(v.array(ShopDealsOfferSchema), v.minLength(1)),
@@ -52,6 +57,11 @@ export const ShopDealsSchema = v.object({
     /** Snapshot it belongs to (hour-aligned unix seconds) */
     at: Count,
     shops: v.array(ShopDealsShopSchema),
+    /**
+     * The places of the other shops: nothing tradable (no stock, or every chest
+     * full), so the mod knows every shopkeeper. Missing in documents from before
+     */
+    closed: v.optional(v.array(ShopDealsPlaceSchema)),
 });
 
 export type ShopDeals = v.InferOutput<typeof ShopDealsSchema>;
