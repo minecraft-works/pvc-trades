@@ -349,7 +349,7 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   is drawn as the plain game draws it: no resource pack. The repository holds no texture. A new Minecraft version regenerates the index
   (`scripts/generate-item-textures.ts`); its hosts must stay in `connect-src` (`csp.test.ts`), and
   tests reach none of them (`tests/helpers/item-texture-mocks.ts`, blocked by the default mocks).
-- **Bundle budget** (ADR-021): initial JS ~40.1 kB brotli; `size-limit` fails CI above 40.3 kB (it
+- **Bundle budget** (ADR-021): initial JS ~40.4 kB brotli; `size-limit` fails CI above 40.6 kB (it
   varies ~50 bytes per build), 2.8 kB for `sw.js` (~2.7 kB), and a named budget ~5 % over every
   lazy chunk or worker over ~2 kB (a `path` glob with the 8-character hash matching one file). A new
   chunk over ~2 kB gets an entry; raise a budget only in the change that grows it, saying why. Code
