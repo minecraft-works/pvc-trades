@@ -52,6 +52,35 @@ Feature: Sync my data between my devices and the game mod
     When I remove the other device on my laptop
     Then my phone should show the message "this device was removed"
 
+  # ADR-068: the code ends on the device's own clock, and nothing is asked for until New code
+  @sync
+  Scenario: A pairing code that expired says so, and New code makes another with the keyboard
+    Given time runs on a controllable clock
+    And sync is on on my laptop
+    When I show a pairing code in Sync on my laptop
+    And 300 seconds pass
+    Then my laptop should say the code expired, with no new code asked for
+    When I make a new code with the keyboard in Sync on my laptop
+    Then my laptop should show a new pairing code
+
+  # ADR-068: the server tells the account's devices; the code a device joined with is used up
+  @sync @touch
+  Scenario: A device that joins while Sync is open is listed, and the code it used closes
+    Given sync is on on my laptop
+    When I tap "Add a device" in Sync on my laptop, a full touch target
+    And the game mod joins with the code shown on my laptop
+    Then my laptop should list 2 devices
+    And my laptop should say "PVC Trades mod" was added with the code
+
+  @sync
+  Scenario: A device removed on another device leaves the list of an open Sync
+    Given my laptop and my phone are synced
+    And the game mod joins with a code from my laptop
+    When I open Sync on my phone
+    Then my phone should list 3 devices
+    When I remove the game mod on my laptop
+    Then my phone should list 2 devices
+
   @sync
   Scenario: The game mod sees the route, and a stop it ticks off is bought: off every cart
     Given sync is on on my laptop
