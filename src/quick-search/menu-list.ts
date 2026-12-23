@@ -106,7 +106,7 @@ function fillOption(suggestion: Selectable, option: HTMLLIElement): void {
  */
 function createForgetButton(forget: () => void): HTMLSpanElement {
     const element = document.createElement('span');
-    element.className = 'suggestion-forget';
+    element.className = 'suggestion-forget touch-reach';
     element.setAttribute('aria-hidden', 'true');
     element.title = 'Forget (Delete)';
     element.textContent = '✕';

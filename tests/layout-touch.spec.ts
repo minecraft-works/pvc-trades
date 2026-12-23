@@ -101,7 +101,63 @@ for (const [screen, viewport] of Object.entries(SCREENS)) {
             expect(mapMisses.checked).toEqual(expect.arrayContaining(['map-shop-trades-btn touch-reach', 'map-result-add touch-reach', 'map-world-toggle']));
             expect(mapMisses.misses).toEqual([]);
         });
+
+        test('a row\'s ★ and +, a filter\'s ✕ and a recent search\'s ✕ are a finger wide and tall, each its own', async ({ page }) => {
+            await page.goto('./?near=spawn-1000');
+            await expect(page.locator('.trade-row').first()).toBeVisible();
+            const rows = await fingerMisses(page, ['.trade-row .favorite-star', '.trade-row .add-to-cart-btn', '.scope-pill-clear']);
+            expect(rows).toEqual([]);
+
+            // A search made is offered again when the field is empty
+            await page.locator('#searchWant').fill('diamond');
+            await page.locator('#searchWant').press('Enter');
+            await expect(page.locator('.trade-row').first()).toBeVisible();
+            await page.locator('#searchWant').fill('');
+            await page.locator('#searchWant').tap();
+            await expect(page.locator('.suggestion-forget').first()).toBeVisible();
+            expect(await fingerMisses(page, ['.suggestion-forget'])).toEqual([]);
+        });
     });
+}
+
+/**
+ * How wide and tall the first shown control of each kind is to a finger: the run of points
+ * through its middle, across and down, where a touch lands on it (its reach included)
+ * @param page - Page
+ * @param selectors - The kinds of control
+ * @returns Each kind with the width and height a touch finds it over (0 when none shows)
+ */
+function fingerMisses(page: Page, selectors: readonly string[]): Promise<string[]> {
+    return page.evaluate((kinds) => {
+        const target = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--touch-target'));
+        /**
+         * The length of the run of points through a point, along one axis, where a touch lands on the control
+         * @param control - The control
+         * @param from - Its middle
+         * @param from.x - Across
+         * @param from.y - Down
+         * @param axis - Along which
+         * @returns Pixels
+         */
+        const run = (control: HTMLElement, from: { x: number; y: number }, axis: 'x' | 'y'): number => {
+            const lands = (offset: number): boolean => {
+                const hit = document.elementFromPoint(from.x + (axis === 'x' ? offset : 0), from.y + (axis === 'y' ? offset : 0));
+                return hit !== null && control.contains(hit);
+            };
+            let [before, after] = [0, 0];
+            while (before < target && lands(-before - 1)) { before++; }
+            while (after < target && lands(after + 1)) { after++; }
+            return before + after + 1;
+        };
+        return kinds.flatMap((kind) => {
+            const control = [...document.querySelectorAll<HTMLElement>(kind)].find(element => element.getClientRects().length > 0);
+            if (!control) { return [`${kind}: none shown`]; }
+            const box = control.getBoundingClientRect();
+            const middle = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+            const [wide, tall] = [run(control, middle, 'x'), run(control, middle, 'y')];
+            return wide >= target - 1 && tall >= target - 1 ? [] : [`${kind}: ${String(wide)} × ${String(tall)}`];
+        });
+    }, selectors);
 }
 
 /**

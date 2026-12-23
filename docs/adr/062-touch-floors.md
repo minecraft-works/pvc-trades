@@ -71,6 +71,24 @@ touch needs was decided in two different ways, and each failed somewhere:
    carries it: on a phone it dims the page and a tap on it only closes the
    menu, but a swipe on it scrolled the trades, and the search card with the
    menu hanging from it, away (on a desktop the wheel did the same).
+7. **A control with no free space beside it is a finger wide by itself.**
+   A reach only goes into free space, and some small controls have none
+   sideways: a pill's ✕ sits against the pill's own button (a filter's) or
+   inside the pill that is pressed (a recent search's), a trade row's ★ and +
+   against the row's other cells, which open the row. They were 20 to 24 px
+   wide. On `(pointer: coarse)`:
+   - a pill's ✕ is drawn `--touch-target` wide (the pill grows sideways,
+     never taller) and reaches its height (`.touch-reach`); the lines of
+     pills are a `--touch-target` apart (`--pill-line`, search.css), so the
+     reaches of two lines never meet;
+   - a row's ★ and + reach sideways into the page's gutter beside the table
+     (`--page-gutter`, the body's padding) by the new one-sided
+     `--touch-reach-left` / `--touch-reach-right`, and their columns grow by
+     what the gutter lacks (`max(drawn, --touch-target - --page-gutter)`):
+     34 px on a phone, the names giving up 22 px;
+   - the trade rows are a `--touch-target` tall. This one was unavoidable:
+     the rows lie one against the other, so a ★ or + only gets a finger's
+     height from its own row. A phone shows about 14 rows instead of 20.
 
 ## Consequences
 
@@ -85,5 +103,7 @@ touch needs was decided in two different ways, and each failed somewhere:
 - `tests/layout-touch.spec.ts` checks, on a touch phone, a phone on its side
   and a tablet, that every field (one added with an 11 px inline style too) is
   16 px at least, that a touch just inside a finger's height above and
-  below each reaching control lands on that control and no other, and that
+  below each reaching control lands on that control and no other, that a
+  row's ★ and +, a filter's ✕ and a recent search's ✕ are found by a touch
+  over a finger's width and height, and that
   no shown control (a dialog's too) is left to double-tap zoom.
