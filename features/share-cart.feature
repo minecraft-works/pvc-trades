@@ -28,28 +28,34 @@ Feature: Share a cart as a link
     When I open the cart dialog
     Then the share button should be hidden
 
-  @share
-  Scenario: A link in the copy field is hidden again when the cart dialog is reopened
-    Given the browser has no system share sheet and refuses clipboard access
-    And the app is loaded with mock shop data
+  # The browser may refuse the clipboard (no permission, a page that is not
+  # secure, Safari once a share sheet was tried): the link is never lost
+  @share @copy
+  Scenario: A cart link the browser won't copy shows selected, to copy by hand
+    Given the app is loaded with mock shop data
+    And the browser refuses to copy
     And I add a trade to the cart
     When I open the cart dialog
     And I click the share button
-    Then the cart link field should show a link
-    When I close the cart dialog
-    And I open the cart dialog
-    Then the cart link field should be hidden
+    Then the copy dialog should show a link to a cart of 1 trade, selected
+    When I press "Escape"
+    Then the copy dialog should be closed
+    And the cart's Share button should have the focus
 
-  @share
-  Scenario: A link in the copy field is hidden when the cart changes
-    Given the browser has no system share sheet and refuses clipboard access
-    And the app is loaded with mock shop data
+  @share @copy
+  Scenario: The copy dialog's Copy button tries the clipboard again
+    Given the app is loaded with mock shop data
+    And the browser refuses to copy
     And I add a trade to the cart
     When I open the cart dialog
     And I click the share button
-    Then the cart link field should show a link
-    When I add one more of the trade in the cart dialog
-    Then the cart link field should be hidden
+    Then the copy dialog should show a link to a cart of 1 trade, selected
+    When the browser lets the page copy again
+    And I choose Copy in the copy dialog
+    Then I should see the message "Link copied"
+    And the copy dialog should be closed
+    And the clipboard should hold what the copy dialog showed
+    And the cart's Share button should have the focus
 
   @share
   Scenario: A cart link can be opened again when its code could not be loaded

@@ -1,12 +1,12 @@
 /**
  * The cart dialog's Share button (ADR-031): put the cart in a link and hand
- * it to the system share sheet, the clipboard, or show it for copying.
+ * it to the system share sheet, or copy it (`copyText()`).
  * Loaded on demand (ADR-021).
  *
  * @module cart/cart-share
  */
 
-import { getElement } from '../rendering/dom.js';
+import { copyText } from '../dialogs/copy-dialog.js';
 import { showToast } from '../rendering/toast.js';
 import { cartStore } from '../stores/index.js';
 import { getTradeKey } from '../trade-key.js';
@@ -43,42 +43,10 @@ export async function shareWithSystem(url: string, title: string = SHARE_TITLE):
 }
 
 /**
- * Hide the link field and forget the link
- */
-function hideLinkField(): void {
-    const field = getElement<HTMLInputElement>('share-cart-url');
-    field.hidden = true;
-    field.value = '';
-}
-
-/**
- * Show the link in a field, selected, for when nothing can copy it. The field
- * goes away again when the cart changes or its dialog closes, so a stale link
- * cannot be copied.
- * @param url - The link
- */
-function showLinkField(url: string): void {
-    const field = getElement<HTMLInputElement>('share-cart-url');
-    field.value = url;
-    field.hidden = false;
-    field.focus();
-    field.select();
-    const unsubscribe = cartStore.onChange(() => {
-        unsubscribe();
-        hideLinkField();
-    });
-    getElement('cart-dialog').addEventListener('close', () => {
-        unsubscribe();
-        hideLinkField();
-    }, { once: true });
-}
-
-/**
- * Share the cart as a link: system share sheet if there is one, else the
- * clipboard (with a toast), else a field to copy from.
+ * Share the cart as a link: the system share sheet if there is one, else the
+ * clipboard (`copyText()`: a dialog to copy it from when the browser refuses)
  */
 export async function shareCart(): Promise<void> {
-    hideLinkField();
     const url = await buildCartLink();
     if (url === undefined) {
         showToast({ message: `This cart is too large to share (up to ${SHARE.MAX_ITEMS} trades)`, tone: 'alert' });
@@ -86,10 +54,5 @@ export async function shareCart(): Promise<void> {
     }
     if (await shareWithSystem(url)) { return; }
     const long = url.length - SHARE.FRAGMENT_PREFIX.length > SHARE.WARN_CHARS;
-    try {
-        await navigator.clipboard.writeText(url);
-        showToast({ message: long ? 'Link copied. It is long: some chat apps cut long links' : 'Link copied' });
-    } catch {
-        showLinkField(url);
-    }
+    await copyText(url, { label: 'Cart link', success: long ? 'Link copied. It is long: some chat apps cut long links' : 'Link copied' });
 }

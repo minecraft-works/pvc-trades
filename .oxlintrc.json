@@ -597,6 +597,29 @@
       "rules": {
         "eslint/no-restricted-imports": "off"
       }
+    },
+    {
+      "files": [
+        "src/**/*.ts"
+      ],
+      "rules": {
+        "eslint/no-restricted-properties": [
+          "error",
+          {
+            "object": "navigator",
+            "property": "clipboard",
+            "message": "Copy with copyText() from dialogs/copy-dialog.ts: when the browser refuses, it shows the text selected to copy by hand (ADR-031)."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/dialogs/copy-dialog.ts"
+      ],
+      "rules": {
+        "eslint/no-restricted-properties": "off"
+      }
     }
   ],
   "ignorePatterns": [

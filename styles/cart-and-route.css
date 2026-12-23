@@ -7,7 +7,7 @@
 }
 
 /* Nothing to list or share while the cart is empty */
-#cart-dialog:has(.cart-empty) :is(.cart-lists, .share-cart-btn, .share-cart-url) {
+#cart-dialog:has(.cart-empty) :is(.cart-lists, .share-cart-btn) {
     display: none;
 }
 
@@ -549,14 +549,6 @@
 
 .route-distance:empty {
     display: none;
-}
-
-/* Sharing the cart as a link (src/cart/cart-share.ts): the field shows the
-   link when nothing can copy it */
-.share-cart-url {
-    flex-shrink: 0;
-    margin: 10px 16px 0;
-    font-size: 0.8rem;
 }
 
 /* Opening a shared cart (src/cart/cart-import-dialog.ts) */

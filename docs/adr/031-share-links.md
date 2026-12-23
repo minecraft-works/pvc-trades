@@ -1,7 +1,7 @@
 # ADR-031: Share Links for Carts
 
 ## Status
-**Implemented** - 2026-11
+**Implemented** - 2026-11; §5a (one way to copy, with a fallback) 2026-12
 
 ## Context
 
@@ -72,8 +72,36 @@ address) is kept in memory and a toast offers **Retry**.
 
 `#share-cart` in the cart dialog's header (hidden while the cart is empty) uses
 the system share sheet when the browser can share a URL, else copies the link
-and confirms with a toast, else shows the link in a field to copy. The field goes
-away when the cart changes or the dialog closes.
+with `copyText()` (§5a). The watchlist's Share (its header menu) does the same.
+
+### 5a. One way to copy, with a fallback (2026-12)
+
+Every copy action (the cart and watchlist links, the Route tab's Chat and
+Coordinates, the row menu's location, chat message and advert, Sync's pairing
+link) goes through `copyText(text, { label, success })` in
+`src/dialogs/copy-dialog.ts`. Each used to call `navigator.clipboard.writeText()`
+itself and handle a refusal its own way: the watchlist and the route only said
+"Could not copy" (the link was lost), the cart showed a field of its own in its
+dialog (which had to go when the cart changed or the dialog closed), the row
+menu said "Failed". The browser refuses often enough: no permission, no
+clipboard on a page that is not secure, or the click's permission spent while
+a share sheet or lazy code was awaited (Safari).
+
+`copyText()` writes the clipboard and shows `success` as a toast. Refused, it
+opens the copy dialog (`openDialog()`, the shared dialog shell, ADR-036): the
+text in a read-only field, focused and selected, with a hint (Ctrl+C or
+⌘C, or a long press) and a Copy button that tries the clipboard again from
+its own click. It is modal, so the text cannot go stale under it (the cart's
+field could). Opened over another modal (the cart, Sync) it gives the focus
+back to the control that copied when it closes (ADR-066 §7); a menu that
+copied closes first (`beforeFallback`) and gives the focus back to its row,
+which the dialog then returns to. It loads with the lazy code that copies
+(a shared chunk). Lint (`no-restricted-properties` in `.oxlintrc.json`)
+forbids `navigator.clipboard` anywhere else in `src/`, so a new copy action
+gets the fallback without code of its own. `features/share-cart.feature`,
+`header-menus.feature`, `trade-context-menu.feature` and
+`route-display.feature` refuse the clipboard and check the dialog shows the
+exact text, selected, and gives the focus back.
 
 ### 6. Lazy code
 
