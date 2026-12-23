@@ -348,6 +348,20 @@ Feature: Live Navigation
     When player moves to (50, 100)
     Then the dotted line should update to new positions
 
+  # ADR-011, ADR-065 §6: the marker glides to each new position; the line starts
+  # where the marker is drawn, frame by frame, and stays the same line
+  @navigation @recalculate
+  Scenario: The dotted line starts at the player's marker while it glides
+    Given I am navigating as "TestPlayer" at (0, 0)
+    And the next shop is at (100, 200)
+    And the clock is paused
+    And I note the dotted line
+    When player moves to (20, 30) on the next poll
+    Then the dotted line should start at the player's marker in every frame while the marker glides
+    When player moves to (40, 20) on the next poll
+    Then the dotted line should start at the player's marker in every frame while the marker glides
+    And the dotted line should be the one I noted
+
   # ============================================================================
   # Navigation Progress Persistence
   # ============================================================================

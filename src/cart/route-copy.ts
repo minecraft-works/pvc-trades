@@ -1,11 +1,12 @@
 /**
  * The Route tab's copy buttons: the stops not yet complete, in route order,
- * as a chat message or as coordinates, to the clipboard. Loaded on demand
+ * as a chat message or as coordinates, to the clipboard (`copyText()`). Loaded on demand
  * (ADR-021).
  *
  * @module cart/route-copy
  */
 
+import { copyText } from '../dialogs/copy-dialog.js';
 import { showToast } from '../rendering/toast.js';
 import { computeRoute, getRemainingStops } from './cart-route.js';
 import { describeCopiedRoute, formatRouteChat, formatRouteCoordinates } from './route-text.js';
@@ -26,15 +27,12 @@ export async function copyRoute(format: RouteCopyFormat): Promise<void> {
     }
     const chat = format === 'chat' ? formatRouteChat(stops) : undefined;
     const text = chat?.text ?? formatRouteCoordinates(stops);
-    try {
-        await navigator.clipboard.writeText(text);
-    } catch {
-        showToast({ message: "Couldn't copy the route", tone: 'alert' });
-        return;
-    }
-    showToast({ message: describeCopiedRoute({
-        copied: chat?.stopCount ?? stops.length,
-        remaining: stops.length,
-        skippedCompleted: stops.length < route.length,
-    }) });
+    await copyText(text, {
+        label: chat ? 'Route for chat' : 'Route coordinates',
+        success: describeCopiedRoute({
+            copied: chat?.stopCount ?? stops.length,
+            remaining: stops.length,
+            skippedCompleted: stops.length < route.length,
+        }),
+    });
 }

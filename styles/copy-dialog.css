@@ -1,0 +1,17 @@
+/* Copy dialog (frame, header and footer in dialog.css; src/dialogs/copy-dialog.ts):
+   text the browser would not copy, selected in a field to copy by hand */
+.copy-dialog-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.copy-dialog-text {
+    height: auto;
+    padding: 6px 10px;
+    font-family: ui-monospace, monospace;
+    line-height: 1.4;
+    resize: vertical;
+    overflow-wrap: anywhere;
+    overscroll-behavior: contain;
+}

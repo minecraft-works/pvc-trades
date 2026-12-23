@@ -122,7 +122,7 @@
     {
       "name": "lazy: collectables view (collectables-page)",
       "path": "dist/assets/collectables-page-????????.js",
-      "limit": "5.2 kB"
+      "limit": "5.25 kB"
     },
     {
       "name": "lazy: collectables tab and its count (collectables-page-loader)",

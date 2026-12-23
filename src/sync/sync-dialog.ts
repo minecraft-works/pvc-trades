@@ -12,6 +12,7 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 import { DIALOG_IDS } from '../constants/selectors.js';
 import type { SyncDevice } from '../contracts/sync-devices.js';
 import { formatPairingCode } from '../contracts/sync-tokens.js';
+import { copyText } from '../dialogs/copy-dialog.js';
 import { openDialog } from '../dialogs/dialog-utilities.js';
 import { getElement } from '../rendering/dom.js';
 import { replaceContent } from '../rendering/render.js';
@@ -275,9 +276,7 @@ class SyncDialog {
         const link = `${globalThis.location.origin}${globalThis.location.pathname}#pair=${pairing.code}`;
         const until = new Date(pairing.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const copy = (): void => {
-            navigator.clipboard.writeText(link)
-                .then(() => { showToast({ message: 'Link copied: open it on your other device' }); })
-                .catch(() => { showToast({ message: 'Couldn’t copy the link', tone: 'alert' }); });
+            void copyText(link, { label: 'Pairing link', success: 'Link copied: open it on your other device' });
         };
         return html`
             <div class="sync-pairing">

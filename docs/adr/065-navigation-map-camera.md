@@ -109,6 +109,25 @@ undoes what it showed on the session's `signal` (the tooltip hides). State
 that must outlive navigations (the settings, the route progress) stays in
 the stores.
 
+### 6. The line to the next stop starts at the marker (2026-12)
+
+The dashed line from the player to the next stop was removed and made again
+from the raw reported position at every position update, while the player's
+marker glides there (ADR-011): after each update the line started ahead of
+the marker until the next one, and each update added and removed a layer.
+
+The line is now one polyline per map (`navigation/nav-next-stop-line.ts`,
+`NavState.nextStopLine`), made when the map first has the player and a next
+stop (`drawPlayerLayers()` or an update) and removed with the map: End route
+(`endNavSession()`), a new map for another world (portal, world toggle). Its
+two ends have one owner each. The start is wherever the marker is drawn:
+`nav-player-marker.ts` moves the marker only through `placeMarker()`, which
+moves the start with it in the same call, so the frame loop's glide, an
+update and a hidden map's update (no frame loop, §2) all keep them together;
+an unchanged start costs nothing per frame. The end is the next stop,
+`setLatLngs()` only when that stop changes (`updatePlayerToNextLine()`);
+with none left the line draws nothing until there is one again.
+
 ## Consequences
 
 - Any new gesture or control that moves the navigation map hands it to the
@@ -120,9 +139,13 @@ the stores.
   `drawPlayerLayers()`, and every new map has it at once.
 - A module's state that belongs to one navigation goes in a `sessionPart`,
   never in a `let` of its factory: it cannot outlive the navigation.
+- Whatever is drawn from the player's position on the navigation map moves
+  with the marker (`placeMarker()`), never from the raw position, and is
+  made once per map, never per update (§6).
 - Scenarios in `features/live-navigation.feature` (zooming by key and wheel,
   leaving the Route view while the player walks, the world toggle with the
-  clock paused, a focused stop marker while the order changes),
+  clock paused, a focused stop marker while the order changes, the dotted
+  line starting at the gliding marker frame by frame and staying one line),
   `features/shop-tooltip.feature` ("A new navigation shows the list again at
   the shop where the last one ended"), `map/map-camera.test.ts` and
   `navigation/nav-session.test.ts` guard the rules.
