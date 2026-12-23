@@ -67,12 +67,10 @@ interface Stored {
 }
 
 let memory: MemoryCache | undefined;
-let inFlight: Promise<AdminShops | undefined> | undefined;
 
 /** Forget the cached admin shops (tests only) */
 export function resetAdminShops(): void {
     memory = undefined;
-    inFlight = undefined;
 }
 
 async function loadFromMapper(url: string): Promise<Stored | undefined> {
@@ -140,6 +138,7 @@ async function refresh(url: string, kv: KvStore | undefined): Promise<AdminShops
 
 /**
  * Get the admin shops: from memory, else from KV, else from the mapper (at most once a week).
+ * Each request refreshes for itself; no request awaits another's promise (ADR-040).
  * @param source - Mapper URL and optional KV namespace
  * @returns The admin shops, or undefined when none are available
  */
@@ -148,9 +147,7 @@ export async function getAdminShops(source: AdminShopsSource): Promise<AdminShop
     if (memory && Date.now() < memory.expiresAt) {
         return memory.value;
     }
-    const { url, kv } = source;
-    inFlight ??= refresh(url, kv).finally(() => { inFlight = undefined; });
-    return inFlight;
+    return refresh(source.url, source.kv);
 }
 
 /**

@@ -115,11 +115,21 @@ describe('shops worker', () => {
         expect(await response.text()).toBe(BODY);
     });
 
-    test('reuses the upstream response for concurrent and quick repeat requests', async () => {
-        await Promise.all([worker.fetch(request(), env), worker.fetch(request(), env)]);
+    test('reuses the upstream response for quick repeat requests', async () => {
+        await worker.fetch(request(), env);
         await worker.fetch(request(), env);
 
         expect(upstream).toHaveBeenCalledTimes(1);
+    });
+
+    test('never makes a request wait on the upstream fetch of another request, which may have ended', async () => {
+        upstream.mockImplementationOnce(() => new Promise<Response>(() => { /* its request was cancelled */ }));
+        void worker.fetch(request(), env);
+
+        const response = await worker.fetch(request(), env);
+
+        expect(response.status).toBe(200);
+        expect(await response.text()).toBe(BODY);
     });
 
     test('reports upstream failures as 502 that no cache keeps', async () => {
