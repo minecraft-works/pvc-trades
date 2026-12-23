@@ -77,15 +77,21 @@ had one cause each in how those sticky bars were built:
    the last one seen is the browser keeping the place (anchoring, a page
    grown shorter): `followScroll(state, delta, resized)` (pure,
    `views/top-bar.ts`) keeps the bar as it is and starts counting again.
-7. **Bars docked at the window's bottom are cleared by the toasts.** A touch
-   screen's "Show N trades" under an open field menu and the Map Art page's
-   Arrange bar sit at the window's bottom; a toast stood over them, hiding
-   the button the player was about to press. Such a bar marks itself
-   `data-bottom-bar` (`BOTTOM_BAR_SELECTOR`); while toasts show, the toast
-   view measures how far up the docked bars reach (`--toast-clearance` on
-   the region), again whenever one is added, shows, hides or resizes (a
-   `ResizeObserver` and a `MutationObserver`, both disconnected with the
-   last toast), and the region stands that much higher.
+7. **Bars at the window's bottom are cleared by the toasts.** A touch
+   screen's "Show N trades" under an open field menu (docked to the edge)
+   and the Map Art page's Arrange bar (sticky: stuck to the edge while the
+   photos go on, at rest a gutter above it at the page's end) sit at the
+   window's bottom; a toast stood over them, hiding the button the player
+   was about to press. Such a bar marks itself `data-bottom-bar`
+   (`BOTTOM_BAR_SELECTOR`). While toasts show, the toast view measures how
+   far up every shown bar that reaches into the toasts' band (their height
+   and gap above the window's bottom) goes, `innerHeight - bar.top`, and
+   raises the region that much (`--toast-clearance`). It measures again
+   whenever a bar is added, shows, hides or resizes, the toasts come or go
+   (a `ResizeObserver` and a `MutationObserver`), and on any scroll or
+   resize (a passive, capturing listener: a sticky bar sticks and comes
+   loose without changing size). All of it is added with the first toast
+   and removed with the last.
 
 ## Consequences
 
@@ -100,9 +106,10 @@ had one cause each in how those sticky bars were built:
   page's height.
 - Whatever relays the page out (a size, a filter, results, a batch of photos)
   leaves the bar as it was.
-- A new bar docked at the window's bottom adds `data-bottom-bar`, and the
-  toasts stand above it (`tests/toast.spec.ts`, "Toasts over the bars docked
-  at the window's bottom").
+- A new bar at the window's bottom adds `data-bottom-bar`, and the toasts
+  stand above it, docked or sticky (`tests/toast.spec.ts`, "Toasts over the
+  bars docked at the window's bottom" and "Toasts over a sticky bar at the
+  page's end"; `features/map-art-arrange.feature`, the Arrange bar).
 - Guarded by `features/map-art-loading.feature` (the first line in the bar
   scrolled or not, and as far from the bar at rest as stuck; the keyboard
   along the bars; a photo the focus goes back to clear of them; a photo size

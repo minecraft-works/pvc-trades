@@ -145,3 +145,37 @@ test.describe('Toasts over the bars docked at the window\'s bottom', () => {
         await expect.poll(async () => { const { toastBottom, barTop } = await toastAndBar(page); return toastBottom <= barTop; }).toBe(true);
     });
 });
+
+test.describe('Toasts over a sticky bar at the page\'s end', () => {
+    test('a toast stands above a sticky bottom bar (as the Arrange bar) at rest a gutter above the window\'s bottom, and stuck to it', async ({ page }) => {
+        await setupMockRoutes(page);
+        await page.setViewportSize(VIEWPORT);
+        await page.goto('./');
+        await waitForAppReady(page);
+        await expect(page.locator('.trade-row').first()).toBeVisible();
+        // A bar as the Map Art page's Arrange bar: sticky at the bottom, the last part of a long page
+        await page.evaluate(() => {
+            const content = document.createElement('div');
+            content.style.height = '2000px';
+            document.body.append(content);
+            const bar = document.createElement('footer');
+            bar.dataset['bottomBar'] = '';
+            bar.className = 'test-bottom-bar';
+            Object.assign(bar.style, { position: 'sticky', bottom: '0', height: '60px', background: 'gray' });
+            document.body.append(bar);
+            globalThis.scrollTo(0, document.documentElement.scrollHeight);
+        });
+        await page.evaluate(() => { globalThis.__showToast({ message: 'Saved', timeoutMs: 0 }); });
+        const above = (): Promise<boolean> => page.evaluate(() => {
+            const toast = document.querySelector('#toast-region .toast')?.getBoundingClientRect();
+            const bar = document.querySelector('.test-bottom-bar')?.getBoundingClientRect();
+            return toast !== undefined && bar !== undefined && toast.bottom <= bar.top;
+        });
+        // At rest at the page's end, a gutter above the window's bottom
+        await expect.poll(above).toBe(true);
+        // Stuck to the window's bottom once the page scrolls up: a scroll changes no size
+        await page.evaluate(() => { globalThis.scrollTo(0, 0); });
+        await expect.poll(() => page.locator('.test-bottom-bar').evaluate(element => Math.round(innerHeight - element.getBoundingClientRect().bottom))).toBe(0);
+        await expect.poll(above).toBe(true);
+    });
+});
