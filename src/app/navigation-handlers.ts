@@ -8,10 +8,11 @@
 
 import { useCartUndo } from '../cart/cart-actions.js';
 import { orderCartItems } from '../cart/cart-order.js';
-import { computeRoute, getAllCartStops, getRemainingStops, syncNavProgressWithCart } from '../cart/cart-route.js';
+import { computeRoute, getAllCartStops, getRemainingStops, getRouteOrigin, syncNavProgressWithCart } from '../cart/cart-route.js';
 import { withRouteOrder } from '../cart/route-order.js';
 import { createRouteTimeline } from '../cart/route-timeline.js';
 import { DIALOG_IDS } from '../constants/selectors.js';
+import { giveWay } from '../dialogs/dialog-utilities.js';
 import type { LiveNavigationHandler, NavMapHandler, NavUpdatesHandler } from '../navigation/index.js';
 import { createLiveNavigationHandler, createNavMapHandler, createNavState, createNavUpdatesHandler, createShopTooltipHandler } from '../navigation/index.js';
 import type { RouteStop } from '../routing/route-stop.js';
@@ -50,7 +51,7 @@ function shortestOrder(): string[] {
     const { completedKeys } = routeProgressStore.progress;
     const active = cartStore.items.filter(item => item.quantity > 0);
     const isDone = (key: string): boolean => completedKeys.has(key);
-    const open = orderCartItems(active.filter(item => !isDone(getTradeKey(item.trade))), navigationStore.playerPosition);
+    const open = orderCartItems(active.filter(item => !isDone(getTradeKey(item.trade))), getRouteOrigin());
     return [...active.filter(item => isDone(getTradeKey(item.trade))), ...open].map(item => getTradeKey(item.trade));
 }
 
@@ -140,7 +141,8 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
         toggleStopCompletion: (stop, route) => { toggleStopCompletion(app, stop, route); },
         showOnMap: (stop, y) => {
             app.mapOpenedFromCart = true;
-            getElement<HTMLDialogElement>(DIALOG_IDS.CART).close();
+            // The cart comes back when the map closes, the focus on this stop
+            giveWay(getElement<HTMLDialogElement>(DIALOG_IDS.CART));
             app.shopMapDialog.openShop(stop.x, y, stop.z, stop.world);
         },
     });
@@ -153,13 +155,16 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
             !routeProgressStore.progress.completedKeys.has(getTradeKey(item.trade))
         ),
         getTooltipElement: () => document.querySelector('#nav-shop-tooltip'),
-        getPlayerPosition: () => navigationStore.playerPosition
+        getPlayerPosition: () => navigationStore.playerPosition,
+        getSession: () => navState.session,
     });
 
     const navMapHandler = createNavMapHandler(navState, {
         navigationStore,
         toggleStopCompletion: (stop, route) => { toggleStopCompletion(app, stop, route); },
-        onMapDrag: () => liveNav.switchToManualMode(),
+        onUserMove: () => { liveNav.switchToManualMode(); },
+        centerMapOnPlayer: () => navUpdatesHandler.centerMapOnPlayer(),
+        drawPlayerLayers: () => { navUpdatesHandler.drawPlayerLayers(); },
         routeProgress: routeProgressStore,
     });
 
@@ -202,7 +207,7 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
         renderCartDialog: () => app.cart.renderCartDialog(),
         getConfig: () => getConfig(),
         cartStoreUniqueCount: () => cartStore.uniqueCount,
-        routeView: createRouteView(app, () => navState.map),
+        routeView: createRouteView(app, { shown: () => { liveNav.showMap(); }, hidden: () => { liveNav.hideMap(); } }),
     });
     liveNav.setupNavigationControls();
 

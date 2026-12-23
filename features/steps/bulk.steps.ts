@@ -84,6 +84,55 @@ Given('shops sell golden carrots in lots of different sizes, one with a full che
     ]);
 });
 
+/** Ninety enchantments of a diamond sword: Sharpness I to V, Unbreaking I to III and Looting 0 to II, with and without Mending */
+const SWORD_ENCHANTMENTS = Array.from({ length: 90 }, (_unused, index) => ({
+    'minecraft:sharpness': (index % 5) + 1,
+    'minecraft:unbreaking': (Math.floor(index / 5) % 3) + 1,
+    ...(Math.floor(index / 15) % 3 > 0 && { 'minecraft:looting': Math.floor(index / 15) % 3 }),
+    ...(index >= 45 && { 'minecraft:mending': 1 }),
+}));
+
+Given('shops sell ninety kinds of enchanted diamond swords', async ({ page }) => {
+    await openWithShops(page, SWORD_ENCHANTMENTS.map((enchant, index) => shop({
+        name: 'Sword shop', index: index + 1, gives: { type: 'DIAMOND_SWORD', amount: 1, name: '', enchant }, takes: [5, 'EMERALD_BLOCK'], stock: 2,
+    })));
+});
+
+Then('the bulk dialog opens at its top, the chosen item and the amount in view', async ({ page }) => {
+    const body = dialog(page).locator('.bulk-body');
+    await expect(dialog(page).getByRole('radiogroup', { name: 'Item' }).getByRole('radio')).toHaveCount(SWORD_ENCHANTMENTS.length);
+    const amount = dialog(page).getByRole('textbox', { name: 'Amount' });
+    await expect(amount).toBeFocused();
+    const chosen = dialog(page).getByRole('radiogroup', { name: 'Item' }).locator('[aria-checked="true"]');
+    expect(await body.evaluate(element => element.scrollTop)).toBe(0);
+    const inBody = async (target: Locator): Promise<boolean> => {
+        const [box, frame] = await Promise.all([target.boundingBox(), body.boundingBox()]);
+        return box !== null && frame !== null && box.y >= frame.y && box.y + box.height <= frame.y + frame.height;
+    };
+    expect(await inBody(amount)).toBe(true);
+    expect(await inBody(chosen)).toBe(true);
+});
+
+/** The bulk footer's height, as noted */
+const footerHeights = new WeakMap<Page, number>();
+
+/**
+ * The bulk dialog's footer height
+ * @param page - Page
+ * @returns Pixels
+ */
+async function footerHeight(page: Page): Promise<number> {
+    return dialog(page).locator('.dialog-footer').evaluate(element => element.getBoundingClientRect().height);
+}
+
+When('I note the bulk footer\'s height', async ({ page }) => {
+    footerHeights.set(page, await footerHeight(page));
+});
+
+Then('the bulk footer is as tall as noted', async ({ page }) => {
+    expect(await footerHeight(page)).toBe(footerHeights.get(page));
+});
+
 Given('shops buy diamonds for emeralds, one with a full chest, one that wants dirt too, and others for inactivity tickets, gold, iron and netherite', async ({ page }) => {
     await openWithShops(page, [
         shop({ name: 'Diamond buyer', index: 1, gives: [1, 'EMERALD_BLOCK'], takes: [1, 'DIAMOND'], stock: 40 }),
@@ -331,7 +380,7 @@ Then('the plan says {string}', async ({ page }, text: string) => {
 });
 
 Then('the bulk dialog cannot add anything to the cart', async ({ page }) => {
-    await expect(dialog(page).locator('.bulk-count')).toHaveCount(0);
+    await expect(dialog(page).locator('.bulk-count')).toBeEmpty();
     await expect(dialog(page).getByRole('button', { name: 'Add to cart' })).toBeDisabled();
 });
 

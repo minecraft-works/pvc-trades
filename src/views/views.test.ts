@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { countShops, type KeyPress, parseViewHash, readViewEntry, shopSetKey, stepView, viewHash, VIEWS } from './views.js';
+import { countShops, type KeyPress, parseViewHash, readViewEntry, shopSetKey, stepView, tabKeyStep, viewHash, VIEWS } from './views.js';
 
 /**
  * A key press for the tests
@@ -101,5 +101,18 @@ describe('countShops', () => {
             { x: 1, y: 65, z: 2, world: 'overworld' },
         ];
         expect(countShops(trades)).toBe(3);
+    });
+});
+
+describe('a run of key moves along the tabs', () => {
+    it('makes one entry, then takes its place, and goes Back when it returns to where it started', () => {
+        expect(tabKeyStep(false, { viewBack: 'trades', steps: 1 }, 'map')).toBe('push');
+        expect(tabKeyStep(true, { viewBack: 'trades', steps: 1 }, 'map')).toBe('replace');
+        expect(tabKeyStep(true, { viewBack: 'trades', steps: 1 }, 'trades')).toBe('back');
+    });
+
+    it('starts a new step from an entry no run made: the page\'s first, a shop picked on the map', () => {
+        expect(tabKeyStep(true, undefined, 'map')).toBe('push');
+        expect(tabKeyStep(true, { viewBack: 'trades', steps: 2 }, 'trades')).toBe('push');
     });
 });

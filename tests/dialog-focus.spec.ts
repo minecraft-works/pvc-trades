@@ -4,6 +4,9 @@
  * closing on a backdrop click.
  */
 
+import type { Locator, Page, Route } from '@playwright/test';
+
+import { SYNC_ROUTE_PATTERN, SYNC_URL } from './helpers/endpoints';
 import { expect, test } from './helpers/global-setup';
 import { setupMockRoutes, VIEWPORT, waitForAppReady } from './helpers/layout-fixtures';
 import { mockConfigRoute } from './helpers/test-config';
@@ -81,6 +84,51 @@ test.describe('Dialog focus and backdrop', () => {
     }
 });
 
+test.describe('Focus given back', () => {
+    test.beforeEach(async ({ page }) => {
+        await setupMockRoutes(page);
+        await page.setViewportSize(VIEWPORT);
+        await page.goto('./');
+        await waitForAppReady(page);
+    });
+
+    test('no button that gets its focus back draws a ring, whichever layer draws its own', async ({ page }) => {
+        // Keyboard use first, so a focus moved by code counts as :focus-visible
+        await page.locator('#searchWant').press('Tab');
+        const rings = await page.evaluate(() => [...document.querySelectorAll('button')]
+            .filter(button => button.checkVisibility() && !button.disabled)
+            .map((button) => {
+                button.focus();
+                const ring = getComputedStyle(button).outlineStyle;
+                button.classList.add('focus-restored');
+                const restored = getComputedStyle(button).outlineStyle;
+                button.classList.remove('focus-restored');
+                return { button: button.id || button.className, ring, restored };
+            }));
+        // Sanity: buttons in the layout layer (the view tabs) draw their own ring
+        expect(rings.find(each => each.button === 'view-tab-trades')?.ring).toBe('solid');
+        expect(rings.filter(each => each.restored !== 'none')).toEqual([]);
+    });
+
+    test('a dialog closed with Escape and a view Back returns to give the focus back without a ring', async ({ page }) => {
+        await page.locator('#open-help').focus();
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#help-dialog')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#open-help')).toBeFocused();
+        await expect(page.locator('#open-help')).toHaveCSS('outline-style', 'none');
+
+        await expect(page.locator('#view-tab-collectables')).toBeEnabled();
+        await page.locator('#view-tab-collectables').focus();
+        await page.keyboard.press('Enter');
+        await expect(page).toHaveURL(/#collectables$/u);
+        await page.goBack();
+        await expect(page).not.toHaveURL(/#collectables$/u);
+        await expect(page.locator('#view-tab-collectables')).toBeFocused();
+        await expect(page.locator('#view-tab-collectables')).toHaveCSS('outline-style', 'none');
+    });
+});
+
 test.describe('Dialog focus after the rows re-render', () => {
     test.beforeEach(async ({ page }) => {
         await mockConfigRoute(page);
@@ -107,6 +155,114 @@ test.describe('Dialog focus after the rows re-render', () => {
         await expect(dialog).not.toBeVisible();
         await expect.poll(() => page.evaluate(() =>
             document.activeElement instanceof HTMLElement ? document.activeElement.dataset['tradeKey'] : undefined)).toBe(tradeKey);
+    });
+});
+
+/**
+ * Add the first three trades to the cart and open it with the keyboard
+ * @param page - Page
+ * @returns The cart's lines
+ */
+async function openCartWithThreeLines(page: Page): Promise<Locator> {
+    for (const index of [0, 1, 2]) {
+        await page.locator('#results .trade-row').nth(index).locator('.add-to-cart-btn').click();
+    }
+    await page.locator('#open-cart').focus();
+    await page.keyboard.press('Enter');
+    const lines = page.locator('#cart-items .cart-item');
+    await expect(lines).toHaveCount(3);
+    return lines;
+}
+
+test.describe('Dialog focus when an action redraws the dialog\'s rows', () => {
+    test.beforeEach(async ({ page }) => {
+        await setupMockRoutes(page);
+        await page.setViewportSize(VIEWPORT);
+        await page.goto('./');
+        await waitForAppReady(page);
+        await expect(page.locator('#results .trade-row')).toHaveCount(6);
+    });
+
+    test('the cart\'s stepper keeps the focus while the lines redraw', async ({ page }) => {
+        const lines = await openCartWithThreeLines(page);
+        await lines.nth(1).locator('.qty-plus').focus();
+        await page.keyboard.press('Enter');
+        await expect(lines.nth(1).locator('.qty-display')).toHaveText('2');
+        await expect(lines.nth(1).locator('.qty-plus')).toBeFocused();
+
+        // Down to 0 the − is disabled: the focus moves on to the line's +
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Enter');
+        await expect(lines.nth(1).locator('.qty-display')).toHaveText('0');
+        await expect(lines.nth(1).locator('.qty-plus')).toBeFocused();
+    });
+
+    test('removing a cart line gives the focus to the line that takes its place, the last one to the line above', async ({ page }) => {
+        const lines = await openCartWithThreeLines(page);
+        const second = await lines.nth(1).locator('.remove-btn').getAttribute('aria-label');
+        await lines.nth(0).locator('.remove-btn').focus();
+        await page.keyboard.press('Enter');
+        await expect(lines).toHaveCount(2);
+        await expect(page.locator('#cart-items .remove-btn').first()).toBeFocused();
+        await expect(page.locator('#cart-items .remove-btn').first()).toHaveAttribute('aria-label', second ?? '');
+
+        await lines.nth(1).locator('.remove-btn').focus();
+        await page.keyboard.press('Enter');
+        await expect(lines).toHaveCount(1);
+        await expect(lines.nth(0).locator('.remove-btn')).toBeFocused();
+
+        // The last line: the cart's content keeps the focus, inside the dialog
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#cart-items .cart-empty')).toBeVisible();
+        await expect(page.locator('#cart-dialog .dialog-body')).toBeFocused();
+    });
+
+    test('unwatching an item gives the focus to the next watched item\'s star', async ({ page }) => {
+        for (const index of [0, 1]) {
+            await page.locator('#results .trade-row').nth(index).locator('.favorite-star').click();
+        }
+        await page.locator('#open-watchlist').focus();
+        await page.keyboard.press('Enter');
+        const stars = page.locator('#favorites-list .remove-favorite');
+        await expect(stars).toHaveCount(2);
+        const next = await stars.nth(1).getAttribute('aria-label');
+        await stars.nth(0).focus();
+        await page.keyboard.press('Enter');
+        await expect(stars).toHaveCount(1);
+        await expect(stars.nth(0)).toBeFocused();
+        await expect(stars.nth(0)).toHaveAttribute('aria-label', next ?? '');
+    });
+});
+
+test.describe('Dialog focus while a request holds every button', () => {
+    test.beforeEach(async ({ page }) => {
+        await setupMockRoutes(page);
+        await mockConfigRoute(page, { syncUrl: SYNC_URL });
+        await page.setViewportSize(VIEWPORT);
+        await page.goto('./');
+        await waitForAppReady(page);
+    });
+
+    test('a footer whose every button waits keeps the focus in the dialog, on what it opened with', async ({ page }) => {
+        const held: Route[] = [];
+        await page.route(SYNC_ROUTE_PATTERN, (route) => { held.push(route); });
+        const dialog = page.locator('#sync-dialog');
+        await expect(page.locator('#open-sync')).toBeEnabled();
+        await page.locator('#open-sync').focus();
+        await page.keyboard.press('Enter');
+        await expect(dialog).toBeVisible();
+
+        // The footer's only button, disabled while the account is made: nothing in the footer can have the focus
+        await page.locator('#sync-turn-on').focus();
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#sync-turn-on')).toBeDisabled();
+        await expect(page.locator('#sync-content')).toBeFocused();
+
+        await expect.poll(() => held.length).toBe(1);
+        await held[0]?.abort('internetdisconnected');
+        await expect(dialog.locator('.sync-error')).toBeVisible();
+        await expect(page.locator('#sync-content')).toBeFocused();
     });
 });
 

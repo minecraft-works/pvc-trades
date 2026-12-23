@@ -42,6 +42,13 @@ Given('players sent {string}, {string}, {string} and {string}, newest first, in 
     await mockMapArt(page, [], names.map((name, at) => ({ picture: pictures[at] ?? plain(WATER), name })));
 });
 
+Given('players saw {string}, two maps tall with the shop\'s {string} on top, hanging in two item frames', async ({ page }, tall: string, sold: string) => {
+    const frames = [{ x: 812, y: 70, z: -1204, world: 'overworld' }, { x: 13, y: 79, z: -96, world: 'the_nether' }];
+    await mockMapArt(page, [{ type: 'FILLED_MAP', name: sold, pictures: [SUNSET] }], [{ picture: SUNSET, name: sold }], [
+        { name: tall, places: frames, width: 1, height: 2, cells: [{ picture: SUNSET, rotation: 0 }, { picture: plain(WATER), rotation: 0 }] },
+    ]);
+});
+
 Given('the app is open at the Map Art page', async ({ page }) => {
     await openApp(page, '#map-art');
     // The page opens once the history updates have loaded
@@ -120,6 +127,24 @@ Then('the photo {string} has a pin counting {int} places', async ({ page }, name
     const pin = photo(page, name).locator('.map-art-photo-places');
     await expect(pin).toHaveText(String(count));
     await expect(pin).toHaveAccessibleName(`Where ${name} hangs: ${String(count)} places`);
+});
+
+Then('the tag of the photo {string} stands above its pin, both whole inside it', async ({ page }, name: string) => {
+    const boxes = await photo(page, name).evaluate(element => [element, element.querySelector('.map-art-photo-places'), element.querySelector('.map-art-photo-trades')]
+        .map((node) => {
+            if (!node) { return; }
+            const { top, bottom, left, right } = node.getBoundingClientRect();
+            return { top, bottom, left, right };
+        }));
+    const [frame, pin, tag] = boxes;
+    if (!frame || !pin || !tag) { throw new Error(`The photo ${name} has no pin or no tag`); }
+    expect(tag.bottom).toBeLessThanOrEqual(pin.top);
+    for (const badge of [pin, tag]) {
+        expect(badge.left).toBeGreaterThanOrEqual(frame.left);
+        expect(badge.right).toBeLessThanOrEqual(frame.right);
+        expect(badge.top).toBeGreaterThanOrEqual(frame.top);
+        expect(badge.bottom).toBeLessThanOrEqual(frame.bottom);
+    }
 });
 
 Then('the photo {string} has no pin', async ({ page }, name: string) => {
@@ -262,6 +287,8 @@ When('I go to the next photo', async ({ page }) => {
 });
 
 Then('the viewer shows {string}', async ({ page }, name: string) => {
+    // Open: a closed viewer keeps what it showed last
+    await expect(page.locator(VIEWER)).toBeVisible();
     await expect(page.locator(`${VIEWER} .map-art-viewer-title`)).toHaveText(name);
 });
 

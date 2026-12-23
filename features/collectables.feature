@@ -104,6 +104,7 @@ Feature: Collectables
     And the app is open
     When I choose the "Map" tab
     And I show the "Collectables" layer on the map as "Placed"
+    And I show all on the map
     Then the map draws "Nerchius Poop" by its first letter
 
   @collectables @keyboard
@@ -114,6 +115,7 @@ Feature: Collectables
     When I open the Collectables view
     And I press "ArrowLeft" on the view's filter
     Then the collectables are "Nerchius Poop"
+    And the view's filter has the focus on "Placed"
 
   @collectables @touch
   Scenario: On a phone the filter is short, and a tap chooses Placed
@@ -164,6 +166,26 @@ Feature: Collectables
     Then the map is titled "Dragon egg: 3 places" and says "Overworld: 2 places"
 
   @collectables
+  Scenario: Placeholder tiles stand where the collectables will be while they load
+    Given the game's textures can be read, but their list is slow to arrive
+    And the app is open
+    When I open the Collectables view
+    Then the view shows placeholder tiles while it loads
+    When the list of the game's textures arrives
+    Then the collectables are "Revenge", "Playtime Certificate", "Dragon egg" and "Nerchius Poop"
+  @collectables
+  Scenario: New shop data keeps the items drawn where they are; another filter shows its items from the top
+    Given the game's textures can be read
+    And the app is open
+    When I open the Collectables view
+    And I scroll the Collectables view to its foot in a short window
+    And I mark what the Collectables view shows
+    And the shop data refreshes with one trade of "Playtime Certificate" gone
+    Then "Playtime Certificate" offers "1 trade →"
+    And the Collectables view kept what it showed, drawn, at the same place
+    When I show only the collectables in the shops of the search
+    Then the Collectables view shows from its top
+  @collectables
   Scenario: Without the textures every row shows its item's first letter
     Given the game's textures can't be had
     And the app is open
@@ -177,6 +199,18 @@ Feature: Collectables
     And the app is open
     When I open the Collectables view
     Then "Revenge" is drawn with the game's texture
+
+  @collectables @error
+  Scenario: Pictures that couldn't be had at first are drawn when the view shows again
+    Given the game's textures can be read
+    And the list of the game's textures can't be had until the connection is back
+    And the app is open
+    When I open the Collectables view
+    Then every row shows its item's first letter
+    When the connection is back
+    And I choose the "Trades" tab
+    And I choose the "Collectables" tab
+    Then "Revenge" is drawn with the game's texture, read from the jar in small ranges
 
   @collectables @keyboard
   Scenario: The keyboard reaches the view through the tabs, searches it and leaves it

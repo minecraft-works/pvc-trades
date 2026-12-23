@@ -94,13 +94,14 @@
    shared .view-divider: a fading hairline, sticky under the search) with a
    pill in its middle: the group's main colours as dots and its count ("by
    hand" for a group made by hand). The first group's line sits in the bar on
-   a wide screen (dialog-controls.css), else right under it */
+   a wide screen (dialog-controls.css), else right under it, where it also
+   sticks: the space is between groups, as in Collectables, none over the first */
 .map-art-group-divider {
-    margin: 14px 0 2px;
+    margin: 0 0 2px;
 }
 
-.map-art-group:first-child > .map-art-group-divider {
-    margin-top: 4px;
+.map-art-group + .map-art-group > .map-art-group-divider {
+    margin-top: 14px;
 }
 
 .map-art-group-pill {
@@ -216,8 +217,6 @@
     width: 100%;
     height: 100%;
     padding: 0;
-    overflow: hidden;
-    background: color-mix(in srgb, var(--color-border) 40%, transparent);
     border: none;
     border-radius: 2px;
     cursor: zoom-in;
@@ -243,38 +242,15 @@
     transition: opacity 200ms ease;
 }
 
-/* Its picture is in (or failed): it fades in over its placeholder */
+/* Its picture is in (or failed): it fades in over its placeholder (the
+   shared .view-placeholder, dialog-controls.css, which stops shimmering then) */
 .map-art-thumb[data-shown] {
     opacity: 1;
 }
 
-/* While the pictures load, each photo is a placeholder where it will be, a
-   light sweeping across it (transform only: the compositor moves it, also
-   for a screen of them); reduced motion leaves the plain tint */
+/* While the pictures load, each photo is a placeholder where it will be */
 .map-art-placeholder {
-    overflow: hidden;
-    background: color-mix(in srgb, var(--color-border) 40%, transparent);
     border-radius: 2px;
-}
-
-.map-art-photo-open:has(> .map-art-thumb:not([data-shown])) {
-    position: relative;
-}
-
-.map-art-placeholder::after,
-.map-art-photo-open:has(> .map-art-thumb:not([data-shown]))::after {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--color-text) 9%, transparent) 50%, transparent 80%);
-    transform: translateX(-100%);
-    animation: map-art-shimmer 1.4s ease-in-out infinite;
-    content: "";
-}
-
-@keyframes map-art-shimmer {
-    to {
-        transform: translateX(100%);
-    }
 }
 
 /* Where the next photos are drawn when it nears the view (map-art-batches-view.ts) */
@@ -284,11 +260,23 @@
 
 /* Where it hangs, and for sale: a faint pin with its count at the bottom left
    (to its places on the map) and a tag at the bottom right (to its trades),
-   clear on hover */
-.map-art-photo-places {
+   clear on hover. A photo too narrow for both side by side (a tall picture)
+   puts the tag above the pin; between them the photo takes the touch */
+.map-art-photo-badges {
     position: absolute;
-    bottom: 6px;
-    left: 6px;
+    inset: auto 6px 6px;
+    display: flex;
+    flex-wrap: wrap-reverse;
+    align-items: flex-end;
+    gap: 4px;
+    pointer-events: none;
+}
+
+.map-art-photo-badges > * {
+    pointer-events: auto;
+}
+
+.map-art-photo-places {
     display: inline-flex;
     gap: 2px;
     align-items: center;
@@ -318,13 +306,11 @@
 }
 
 .map-art-photo-trades {
-    position: absolute;
-    right: 6px;
-    bottom: 6px;
     display: grid;
     place-items: center;
     width: var(--dialog-control-small);
     height: var(--dialog-control-small);
+    margin-left: auto;
     padding: 0;
     color: #fff;
     background: rgb(0 0 0 / 55%);
@@ -532,6 +518,18 @@
     color: var(--color-text-muted);
 }
 
+.map-art-failed {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--spacing-sm);
+    margin: var(--spacing-lg) var(--spacing-md);
+}
+
+.map-art-failed > .map-art-empty {
+    margin: 0;
+}
+
 /* The viewer (#map-art-dialog, map-art-viewer.ts): full screen, like a photo
    viewer: the picture as large as it fits on a dark stage, ‹ › beside it, the
    details in a panel on the right (under it on a phone). Not the dialog
@@ -625,14 +623,21 @@
 }
 
 .map-art-viewer-info {
-    min-height: 0;
     padding: 20px;
-    overflow: auto;
-    overscroll-behavior: contain;
     background: var(--color-bg-secondary);
     border-left: 1px solid var(--color-border);
     outline: none;
     container-type: inline-size;
+}
+
+/* Beside the picture the panel scrolls in its own column; under it (a phone)
+   it is as tall as what it lists, and the whole viewer scrolls */
+@media (width > 760px) {
+    .map-art-viewer-info {
+        min-height: 0;
+        overflow: auto;
+        overscroll-behavior: contain;
+    }
 }
 
 .map-art-viewer-title {
@@ -662,7 +667,6 @@
     }
 
     .map-art-viewer-info {
-        overflow: visible;
         border-top: 1px solid var(--color-border);
         border-left: none;
     }
@@ -724,11 +728,19 @@
     border-color: var(--color-accent);
 }
 
+/* While arranging, at the window's foot over the photos (sticky, like the
+   gallery's bar at its top): what is picked, Done, Arrange… and the groups'
+   drop targets stay at hand however far the photos go */
 .map-art-arrange-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
     display: flex;
+    flex-wrap: wrap;
     gap: var(--spacing-sm);
     align-items: center;
     padding: var(--spacing-sm) var(--spacing-md);
+    padding-bottom: max(var(--spacing-sm), env(safe-area-inset-bottom));
     background: var(--color-bg-secondary);
     border-top: 1px solid var(--color-border);
 }
@@ -737,10 +749,11 @@
     display: none;
 }
 
+/* Never squeezed onto several lines: on a narrow screen the buttons wrap under it */
 .map-art-arrange-count {
-    flex: 1;
-    min-width: 0;
+    flex: 1 0 auto;
     color: var(--color-text-muted);
+    white-space: nowrap;
 }
 
 /* The arrange dialog (map-art-arrange.ts): a name, the grid, and under it the

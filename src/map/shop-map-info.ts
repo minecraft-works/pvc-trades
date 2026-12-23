@@ -6,11 +6,12 @@
  * @module map/shop-map-info
  */
 
-import { html, nothing, render, type TemplateResult } from 'lit-html';
+import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { RESULTS_MAP } from '../constants/thresholds.js';
 import { getResultTitle } from '../formatting.js';
 import { createAddToCartHandler } from '../rendering/cart-button.js';
+import { renderTemplate } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import type { DeviationResult } from '../search/deviation.js';
 import { isAdminShop, type ShopFilter } from '../search/shop-filter.js';
@@ -41,7 +42,7 @@ function appendTradesAction(element: HTMLElement, summary: ShopSummary, title: s
     }
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'map-shop-trades-btn';
+    button.className = 'map-shop-trades-btn touch-reach';
     button.textContent = tradeCount === 1 ? '1 trade →' : `All ${tradeCount} trades →`;
     button.title = title;
     button.addEventListener('click', () => onShowTrades(filter));
@@ -114,7 +115,7 @@ function resultItem(result: FilterResult, deviation: DeviationResult | undefined
     return html`<li>
         <span class="map-result-text trade-line">${tradeLineTemplate(line)}</span>
         <span class="map-result-deal ${tone}">${deviation?.text ?? ''}</span>
-        <button type="button" class="map-result-add" title="Add to cart" aria-label=${label} @click=${createAddToCartHandler(trade)}>+</button>
+        <button type="button" class="map-result-add touch-reach" title="Add to cart" aria-label=${label} @click=${createAddToCartHandler(trade)}>+</button>
     </li>`;
 }
 
@@ -143,6 +144,6 @@ export function renderResultShopInfo(
     const list = document.createElement('ul');
     list.className = 'map-shop-results';
     const moreItem = more > 0 ? html`<li class="map-result-more">and ${more} more</li>` : nothing;
-    render(html`${shown.map(result => resultItem(result, actions.getDeviation(result.trade)))}${moreItem}`, list);
+    renderTemplate(html`${shown.map(result => resultItem(result, actions.getDeviation(result.trade)))}${moreItem}`, list);
     element.append(list);
 }

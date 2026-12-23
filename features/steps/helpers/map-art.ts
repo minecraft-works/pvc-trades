@@ -88,6 +88,8 @@ export interface Place {
 export interface MockPiece {
     readonly name: string;
     readonly seen?: Place;
+    /** The item frames it hangs in */
+    readonly places?: readonly Place[];
     readonly width: number;
     readonly height: number;
     readonly cells: readonly ({ readonly picture: Buffer; readonly rotation: number } | null)[];
@@ -136,8 +138,9 @@ export async function mockMapArt(page: Page, items: readonly { type: string; nam
             const at = Math.floor(Date.now() / 1000) - order * 86_400;
             return { hash: hashOf(picture), name, ...(seen && { seen }), places: places.map(place => ({ ...place, at })), at };
         }),
-        pieces: pieces.map(({ name, seen, width, height, cells }) => ({
+        pieces: pieces.map(({ name, seen, places = [], width, height, cells }) => ({
             key: 'e'.repeat(64), name, ...(seen && { seen }), width, height, at: Math.floor(Date.now() / 1000) + 60,
+            places: places.map(place => ({ ...place, at: Math.floor(Date.now() / 1000) })),
             cells: cells.map(cell => (cell ? [hashOf(cell.picture), cell.rotation] : null)),
         })),
     };
@@ -231,10 +234,12 @@ export function row(page: Page, name: string): Locator {
  * @param to - Where to drop it
  */
 export async function drag(page: Page, from: Locator, to: Locator): Promise<void> {
-    const start = await from.boundingBox();
+    const size = await from.boundingBox();
+    if (!size) { throw new Error('Nothing to drag'); }
+    // Pressed near its top, where it shows: the arrange bar at the window's foot may cover the rest
+    await from.hover({ position: { x: size.width / 2, y: Math.min(size.height / 2, 24) } });
     const end = await to.boundingBox();
-    if (!start || !end) { throw new Error('Nothing to drag, or nowhere to drop it'); }
-    await page.mouse.move(start.x + (start.width / 2), start.y + (start.height / 2));
+    if (!end) { throw new Error('Nowhere to drop it'); }
     await page.mouse.down();
     await page.mouse.move(end.x + (end.width / 2), end.y + (end.height / 2), { steps: 8 });
     await page.mouse.up();

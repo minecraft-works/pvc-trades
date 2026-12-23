@@ -10,14 +10,15 @@
  * when there are several. A toast offers Undo, which restores the cart as
  * it was. The texts come from bulk/cheaper-cart-summary.ts.
  *
- * Loaded with app/cheaper-cart.ts when the cart dialog first opens (ADR-021).
+ * Loaded with app/cheaper-cart.ts after the first data load, and shown when the cart
+ * dialog opens, drawn before it is painted (ADR-021, ADR-066).
  * The comparison (bulk/cheaper-cart.ts) runs again only when the cart, the
  * shop data or the exchange rates changed.
  *
  * @module cart/cheaper-cart-notice
  */
 
-import { html, nothing, render, type TemplateResult } from 'lit-html';
+import { html, nothing, type TemplateResult } from 'lit-html';
 
 import type { RateSource } from '../bulk/bulk-rates.js';
 import { applySwaps, type CartSwap, type CheaperCart, findCheaperCart } from '../bulk/cheaper-cart.js';
@@ -26,6 +27,7 @@ import {
 } from '../bulk/cheaper-cart-summary.js';
 import { icon } from '../rendering/icons.js';
 import { extraIcon } from '../rendering/icons-extra.js';
+import { renderTemplate } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
 import { blockConversionsStore } from '../stores/block-conversions-store.js';
 import { cartStore } from '../stores/index.js';
@@ -228,7 +230,7 @@ export function createCheaperCartNotice(deps: CheaperCartNoticeDeps): CheaperCar
         const shown = cheaper !== undefined && getSuggestionKey(cheaper) !== dismissed;
         if (!shown) { expanded = false; }
         container.hidden = !shown;
-        render(shown && cheaper ? noticeTemplate(cheaper, expanded, actions) : nothing, container);
+        renderTemplate(shown && cheaper ? noticeTemplate(cheaper, expanded, actions) : nothing, container);
     }
 
     function update(): void {

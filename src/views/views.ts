@@ -142,6 +142,21 @@ export function stepView(enabled: readonly ViewId[], current: ViewId, press: Key
 }
 
 /**
+ * How a move along the tabs with the keys is kept in history. A run of key
+ * moves is one step, as typing a search is: the first makes an entry, the
+ * next ones take its place, and one that comes back to where the run
+ * started goes Back to it, so Back after the run returns there
+ * @param inRun - The keys moved along the tabs last, the focus still on them
+ * @param entry - The history entry shown (`readViewEntry`)
+ * @param next - The view the key moves to
+ * @returns A new entry, the entry shown replaced, or Back
+ */
+export function tabKeyStep(inRun: boolean, entry: ViewEntryState | undefined, next: ViewId): 'push' | 'replace' | 'back' {
+    if (!inRun || entry === undefined || (entry.steps ?? 1) !== 1) { return 'push'; }
+    return next === entry.viewBack ? 'back' : 'replace';
+}
+
+/**
  * How many shops trades are in: what the Map tab counts
  * @param trades - The search's trades
  * @returns Distinct shop positions

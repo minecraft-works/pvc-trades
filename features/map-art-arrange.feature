@@ -117,3 +117,18 @@ Feature: Arranging map art by hand
     And I drag the next map with a finger to the right of it
     And I tap Save, naming the picture "Chess at sunset"
     Then the sync Worker saved "Chess at sunset" as 2 × 1 maps
+
+  # The Arrange bar sticks to the window's bottom, and rests a gutter above it
+  # at the page's end: a toast stands above it either way (ADR-060 section 7)
+  @map-art @toast
+  Scenario: A toast stands above the Arrange bar, stuck or at rest at the page's end
+    Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
+    And this browser is paired with a trusted account
+    And the app is open
+    When I open the Map Art page
+    And I turn Arrange on in a window 420 pixels tall
+    And I scroll the page to its end
+    And a toast shows
+    Then the toast stands above the Arrange bar
+    When I scroll the page to its top
+    Then the toast stands above the Arrange bar

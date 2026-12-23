@@ -19,15 +19,24 @@ import { toastLoadFailure } from '../rendering/toast.js';
 import type { App } from './app.js';
 import { restoreActiveTab } from './cart-tabs.js';
 import { getElement } from './dom.js';
-import { loadOnce } from './load-once.js';
+import { loadOnce, loadOnceKeeping } from './load-once.js';
 import { shareCartClicked } from './share-setup.js';
 
 /** Time the clear-cart button waits for a confirming second click */
 const CLEAR_CART_CONFIRM_MS = 4000;
 
 const loadRouteCopy = loadOnce(() => import('../cart/route-copy.js'));
-/** The cheaper cart notice (ADR-041) and the tabs' slide, loaded when the cart first opens */
-const loadCartExtras = loadOnce(() => import('./cart-lazy.js'));
+/**
+ * The cheaper cart notice (ADR-041) and the tabs' slide: prefetched after the
+ * first data load, so the notice is drawn as the cart opens instead of
+ * arriving a moment later and pushing the lines down under the pointer
+ */
+const cartExtras = loadOnceKeeping(() => import('./cart-lazy.js'));
+
+/** Load the cart's extras before the cart first opens (main.ts, after the first data load) */
+export function prefetchCartExtras(): void {
+    cartExtras.load().catch(() => { /* loaded again when the cart opens */ });
+}
 
 /**
  * Create the cart dialog handler
@@ -47,7 +56,8 @@ export function openCartDialog(app: App, restoreTab: boolean): void {
         app.cart.renderCartDialog();
         if (restoreTab) { restoreActiveTab(app); }
     });
-    loadCartExtras().then(({ cartOpened }) => { cartOpened(app); }).catch(() => { /* the cart works without them; tried again on the next opening */ });
+    // At once when they are in (the notice is drawn before the dialog is painted), else once they load
+    cartExtras.use(({ cartOpened }) => { cartOpened(app); }, () => { /* the cart works without them; tried again on the next opening */ });
     cartUndo.load().catch(() => { /* tried again on the first removal */ });
 }
 

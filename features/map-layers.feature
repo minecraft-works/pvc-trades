@@ -16,6 +16,8 @@ Feature: Map layers
     And I open the results map with the players online
     Then the results map shows 2 shop dots
     And the player "Alice" is on the map
+    When I press Tab on the map
+    Then the Layers button has the focus
     When I turn the "Players" layer off
     Then no player is on the map
     And the results map shows 2 shop dots
@@ -24,6 +26,27 @@ Feature: Map layers
     And the results map says "Overworld: nothing"
     And the results map is titled "Diamond: nothing"
     And the results map hides the dot colours
+
+  @map @layers @players
+  Scenario: Choosing layers changes only what the map shows: it stays where it looks, and Show all fits it to them
+    Given the app is loaded with mock shop data
+    And there is a player "Alice" in the overworld at (50, 50)
+    When I search for "diamond" in the want field
+    And I open the results map with the players online
+    And I zoom the Map view in and move it
+    And I mark the Map view's map and its tiles
+    And I turn the "Players" layer off
+    And I turn the "Shops" layer off
+    Then the results map shows 0 shop dots
+    When I turn the "Players" layer on
+    And I turn the "Shops" layer on
+    Then the results map shows 2 shop dots
+    And there should be an edge marker pointing toward "Alice"
+    And the Map view's map is the one I marked, its tiles in place
+    And the Map view looks where I left it
+    When I show all on the map
+    Then the Map view no longer looks where I left it
+    And the Layers menu is closed, its button focused
 
   @map @layers @collectables
   Scenario: The Collectables layer draws the items in shops, placed, or both, and a pressed one shows in its view
@@ -34,8 +57,12 @@ Feature: Map layers
     When I choose the "Map" tab
     And I show the "Collectables" layer on the map as "Placed"
     Then the map's title counts "1 collectable"
-    And the map draws "Nerchius Poop" at 1 places
+    When I show all on the map
+    Then the map draws "Nerchius Poop" at 1 places
     And the map draws "Nerchius Poop" as the game draws it
+    When I mark the drawn "Nerchius Poop" on the map
+    And I turn the "Players" layer off
+    Then the map still shows the drawn "Nerchius Poop" I marked, not drawn again
     When I show the "Collectables" layer on the map as "All"
     Then the map draws "Nerchius Poop" at 2 places
     When I click the placed "Nerchius Poop" on the map
@@ -65,15 +92,54 @@ Feature: Map layers
     When I choose the "Map" tab
     And I show the "Art" layer on the map as "In shops"
     Then the map's title counts "1 picture"
-    And the map draws the picture "Sunset"
+    When I show all on the map
+    Then the map draws the picture "Sunset"
     When I show the "Art" layer on the map as "Placed"
     Then the map's title counts "2 pictures"
-    And the map draws the picture "Chess"
+    When I show all on the map
+    Then the map draws the picture "Chess"
     When I click the placed "Chess" on the map
     Then the viewer shows "Chess"
     When I go back in the browser
     Then the Map view shows the results map in the page, under the search
     And the viewer is closed
+
+  @map @layers @collectables
+  Scenario: With a gallery's layer on, the Map view stays where I moved it while the layer loads, and comes back there
+    Given shops trade "Nerchius Poop", a "Revenge" helmet and the "Playtime Certificate", and plain diamonds
+    And the game's textures can be read
+    And players' game mods saw "Nerchius Poop" in an item frame and a "Golden Poop" no shop trades
+    And the app is open
+    When I choose the "Map" tab
+    And I show the "Collectables" layer on the map as "All"
+    And I zoom the Map view in and move it
+    And I choose the "Collectables" tab
+    And I choose the "Map" tab
+    Then the Map view looks where I left it
+    When I zoom the Map view in and move it
+    And I go back in the browser
+    And I go forward in the browser
+    Then the Map view looks where I left it
+
+  @map @layers @map-art @keyboard
+  Scenario: Escape closes a picture opened on the map, back on the Map view; Forward opens it again
+    Given a map art shop sells "Sunset", "Unsent" and the bundle "Garden"
+    And players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
+    And the app is open
+    When I choose the "Map" tab
+    And I show the "Art" layer on the map as "Placed"
+    Then the map's title counts "2 pictures"
+    When I show all on the map
+    And I click the placed "Chess" on the map
+    Then the viewer shows "Chess"
+    When I press Escape in the viewer
+    Then the viewer is closed
+    And the Map view still shows
+    When I go forward in the browser
+    Then the viewer shows "Chess"
+    When I click the viewer's "Close" button
+    Then the viewer is closed
+    And the Map view still shows
 
   @map @layers @map-art @error
   Scenario: A layer whose items can't be had says so, and the map shows the rest
@@ -112,7 +178,7 @@ Feature: Map layers
     When I tap the "Map" tab
     And I tap "Placed" of the "Collectables" layer on the map
     Then the Layers menu's button and choices are at least 44 pixels tall
-    When I tap the Layers button to close its menu
+    When I tap Show all in the Layers menu
     And I tap the placed "Nerchius Poop" on the map
     Then the Collectables view shows "Nerchius Poop" in front of me, its place button focused
     And the collectables' filter is on "Placed"

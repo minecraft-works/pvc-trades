@@ -43,6 +43,23 @@ Feature: Sell in bulk
     Then the plan sells to "Diamond buyer 1" for "+ 40 Emerald block", "40 × 1"
     And the bulk buy footer reads "Sell 64 Diamond · 2 shops" for "+ 61 Emerald block + 3 Emerald"
 
+  # The footer is as tall for one currency as for several, or for nothing yet:
+  # a summary keeps its lines (dialog-design skill)
+  @bulk
+  Scenario: The footer keeps its height while the plan changes
+    When I search for "diamond" in the give field
+    And I open "Sell in bulk" from the Paying field
+    And I view the dialog on a phone 300 pixels wide
+    And I choose the unit "Items" with the arrow keys
+    And I type 1 as the bulk buy amount
+    And I note the bulk footer's height
+    And I show more currencies
+    And I choose to get paid in "Any currency"
+    And I type 300 as the bulk buy amount
+    Then the bulk footer is as tall as noted
+    When I clear the bulk amount
+    Then the bulk footer is as tall as noted
+
   @bulk
   Scenario: Say what is left when the buyers run out
     When I search for "diamond" in the give field

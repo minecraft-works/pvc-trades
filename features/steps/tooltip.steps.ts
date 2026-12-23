@@ -41,6 +41,8 @@ Given(String.raw`I have both trades of the shop at \({int}, {int}) in my cart`, 
 Given('{int} trade of the shop is bought', async ({ page }, count: number) => {
     await openNavigateTab(page);
     const stops = page.locator('.timeline-stop');
+    // The timeline is drawn by the navigation's code, which loads on demand
+    await expect(stops.first()).toBeVisible();
     const before = await stops.count();
     for (let index = 0; index < count; index++) {
         await page.locator('.timeline-dot').first().click();
@@ -80,6 +82,15 @@ When('the player leaves the shop area', async ({ page, playerMock }) => {
 
 Given('the shop tooltip is visible', async ({ page }) => {
     await expect(page.locator(SELECTOR_SHOP_TOOLTIP)).toBeVisible();
+});
+
+When('I end the route and navigate again as {string} where I stand', async ({ page }, playerName: string) => {
+    await page.locator('#stop-nav').click();
+    // End route opens the cart on its Route tab, where navigation starts again
+    await expect(page.locator('#cart-dialog')).toBeVisible();
+    await page.locator('#player-name-input').fill(playerName);
+    await page.locator('#start-navigation').click();
+    await expect.poll(() => page.evaluate(() => globalThis.__navMap !== undefined)).toBe(true);
 });
 
 Then('the shop tooltip should be hidden', async ({ page }) => {

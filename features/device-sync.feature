@@ -122,6 +122,14 @@ Feature: Sync my data between my devices and the game mod
     And my phone should be synced
 
   @sync @robustness
+  Scenario: A browser that goes offline says so at once, though its socket never closed
+    Given my laptop and my phone are synced
+    When my phone's browser goes offline without a word from its socket
+    Then my phone should say it is offline
+    When my phone's connection is back
+    Then my phone should be synced
+
+  @sync @robustness
   Scenario: A device removed while it was closed is told when it opens
     Given my laptop and my phone are synced
     When I close the app on my phone
@@ -129,6 +137,28 @@ Feature: Sync my data between my devices and the game mod
     And I open the app on my phone again
     Then my phone should show the message "this device was removed"
     And sync should be off on my phone
+
+  @sync @robustness
+  Scenario: The devices that can't be listed say so, and Try again lists them
+    Given sync is on on my laptop
+    And the sync server can't list the devices
+    When I open Sync on my laptop
+    Then my laptop should say it couldn't list the devices
+    When the sync server can list the devices again
+    And I press Try again under the devices on my laptop
+    Then my laptop should list 1 devices
+
+  @sync @robustness
+  Scenario: Sync turned on anew shows nothing of the account this browser left
+    Given sync is on on my laptop
+    And the sync server can't list the devices
+    When I open Sync on my laptop
+    And I press "Add a device" in Sync on my laptop
+    And I press "Stop syncing here" in Sync on my laptop
+    And the sync server can list the devices again
+    And I press "Turn on sync" in Sync on my laptop
+    Then my laptop should list 1 devices
+    And my laptop should show no pairing code
 
   # docs/sync-protocol.md: clients ignore fields and message types they don't know
   @sync @robustness

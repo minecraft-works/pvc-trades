@@ -61,10 +61,48 @@ Feature: Map art that shows at once and fills in as it loads
     And the app is open
     When I open the Map Art page
     Then the gallery's filter reads "Shops", "Placed" and "All"
+    And the first group's title stands as far from the gallery's bar at the page's top as when it sticks
     When I scroll down the page
     Then the search and the gallery's bar are tucked away above the window
     When I scroll up a little
     Then the search shows at the window's top, the gallery's bar and the group titles under it
-    And the search, the gallery's bar and the group title slide together
+    And the search, the gallery's bar with its background and the group title slide together
     When I scroll down the page
     Then the search and the gallery's bar are tucked away above the window
+
+  @map-art
+  Scenario: On a wide screen the first group's divider stands in the gallery's bar, whether the page was scrolled or not
+    Given players sent 300 pictures
+    And the app is open
+    When I open the Map Art page
+    Then the first group's divider stands in the gallery's bar, between its filter and its sizes
+    And the first group's title stands as far from the gallery's bar at the page's top as when it sticks
+    When I scroll down the page
+    And I scroll up a little
+    Then the first group's divider stands in the gallery's bar, between its filter and its sizes
+    When I scroll back to the page's top
+    Then the first group's divider stands in the gallery's bar, between its filter and its sizes
+
+  @map-art @keyboard
+  Scenario: The keyboard moves along the bars without scrolling the page, and a photo it goes back to shows clear of them
+    Given players sent 300 pictures
+    And the app is open
+    When I open the Map Art page
+    And I scroll down the page
+    And I scroll up a little
+    And I press Tab from the "Art" tab into the gallery's bar
+    Then the page stayed where it was
+    When the focus goes back to a photo above the window
+    Then the focused photo shows whole under the search, the gallery's bar and the divider stuck under it
+
+  @map-art @touch
+  Scenario: On a phone a photo size chosen in the gallery's bar leaves the bar in sight, wherever the photos move the page
+    Given the screen is a phone's, 390 pixels wide
+    And players sent 300 pictures
+    And the app is open
+    When I open the Map Art page
+    And I scroll down the page
+    And I scroll up a little
+    And I tap the photo size "S"
+    And I tap the photo size "L"
+    Then the search shows at the window's top, the gallery's bar and the group titles under it

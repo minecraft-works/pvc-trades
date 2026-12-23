@@ -45,6 +45,30 @@ Before anything else, `setupTelemetry()` installs the error buffer,
 `setupShare()` takes a cart link out of the address (below) and `setupSync()`
 takes a pairing link out of it (Device sync).
 
+**Rendering and the focus: one design** (ADR-066 §7, with ADR-063 and ADR-064).
+Every template goes into the page through `rendering/render.ts`:
+`renderTemplate()` (lit's diffing `render()`, which lint allows nowhere else)
+for content updated in place (cart and route lists, galleries, the map art
+viewer, the Opportunities cards: elements, focus, hover, scroll and painted
+canvases stay), `replaceContent()` for content replaced by another state.
+Both run the redraw through `keepingFocus()` (`rendering/focus-keeper.ts`,
+loaded by the first redraw), as does code that builds its elements itself
+(`keepFocusThrough()`: the virtual list's new rows): when a redraw removed or
+disabled the focused control and nothing else took the focus, the control at
+the same place in the new content takes it (the next line's ✕ after a
+removal, the line above after removing the last), with the scrolled parts on
+the way there scrolled back; with nothing left to focus in or around it (a
+dialog's footer whose buttons all wait for a request), the element its dialog
+opened with, never the page's body. So no view or dialog has focus code of its own
+for a redraw; a button that is done (a card's "✓ In cart",
+`rendering/cart-add-button.ts`) is `aria-disabled`, not `disabled`, so it
+keeps the focus. When something closes (a dialog, the row menu, the Layers
+panel, the arrange bar, Back to a view) the focus is given back through
+`giveFocusBack()` (`rendering/focus-back.ts`, no ring); a modal that gives way
+to another (`giveWay()`, the cart under a stop's map) gets it back on the
+control that had it when `openDialog()` opens it again; a dialog shown in the
+page (`showInPage()`: the Map and Route views) leaves it where it was.
+
 ## Startup and data flow
 
 1. **Share fragment.** `setupShare()` reads `#cart=…` and removes it with
@@ -113,7 +137,11 @@ takes a pairing link out of it (Device sync).
    every other, on the Buying or the Selling side of the graph.
 5. **First render.** `search-sort` filters and sorts, and `trade-renderer` renders
    the rows into the virtual list (ADR-007; an ARIA grid with
-   `aria-rowcount`/`aria-rowindex`, the header is row 1). The search callback
+   `aria-rowcount`/`aria-rowindex`, the header is row 1). The renderer owns
+   the table's frame: its column header is drawn with whatever the table
+   shows first, and every message in place of the rows ("No trades found",
+   the data loader's "Couldn't load shop data" and its "Loading…" on Retry)
+   goes through `renderer.showMessage()`, one row under that header. The search callback
    also runs the watchlist's price alert check. When the data is the service
    worker's stored copy, whatever needs current data (an opened cart link)
    waits for the refresh that follows at once
@@ -288,7 +316,7 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   matches the link's trade keys with current trades, offers replacements for
   changed prices and lists trades no longer sold. Limits are in
   `cart/share-limits.ts`.
-- **Cheaper cart** (ADR-041 section 6): when the cart dialog opens, the lazy
+- **Cheaper cart** (ADR-041 section 6): when the cart dialog opens, the lazy (prefetched)
   `cart-lazy` chunk (`app/cheaper-cart.ts`, `cart/cheaper-cart-notice.ts`)
   turns the cart into needs per item and plans them all with the bulk buy
   planner (`bulk/cheaper-cart.ts`, pure), cheapest in the currency the cart
@@ -313,7 +341,11 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   order (`step`: a flip or trade chain added from the exchange rates
   dialog, in its own order; `cart/cart-order.ts`, `cart/route-order.ts`,
   ADR-047). The Route tab says how many stops come first and offers
-  "Shortest route" to sort them all by distance again.
+  "Shortest route" to sort them all by distance again. A dynamic route starts
+  where the player is, or was last seen while navigating, else at spawn
+  (`getRouteOrigin()` in `cart/cart-route.ts`): the Route tab, its copy, the
+  navigation map and a static route planned now list the stops in the same
+  order.
 - Live navigation (`src/navigation/`) follows the player from the shared
   player feed, smooths the position with a spring-damper
   (`stores/player-position-service.ts`, ADR-011), marks the next stop done
@@ -330,7 +362,11 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   plain and persisted navigation settings (player name, mode, view world) and
   `routeProgressStore` the progress along the route (stops collected, current
   stop; synced between devices); the runtime state (map, layers, frame loop,
-  feed subscription) is `navigation/nav-state.ts`. The nav map shows every
+  feed subscription) is `navigation/nav-state.ts`, and what one navigation
+  learns while it runs (the tooltip's shop, the arrival and held stops, where
+  the route was planned from, the game's report) is its session
+  (`navigation/nav-session.ts`, ADR-065 §5): new at each start, ended with
+  its timers at End route. The nav map shows every
   stop of the viewed world, completed ones included (`currentWorldRoute`;
   `currentRoute` is the open stops), and is rebuilt whenever its world differs
   from the view world. The view mode and a manually chosen view world are
@@ -347,11 +383,23 @@ map dialog, which is the results map (`map/shop-map-dialog.ts` with `-session-vi
 `-markers`, `-groups`, `-players`, `-info`), and the navigation map (`navigation/nav-map.ts` with
 `nav-map-tiles`, `nav-route-layers`, `nav-player-marker`), shown in the Route view while navigating
 (`app/route-view-setup.ts`: its tab shows from Start to End route; leaving the view keeps
-navigating, and the map is measured again when it shows). Both use
+navigating). The Route view tells navigation when the map shows and hides (ADR-065): hidden, it
+neither moves nor loads tiles and its frame loop stops; a new map (start, portal, world toggle)
+draws the route and the player's layers and gets its first view when it shows, on the player
+when following them, else fitted to the route. The app moves a map only through
+`map/map-camera.ts` (`moveAsApp()`, `setViewAsApp()`); any other move is the user's
+(`onUserMove()`), which hands the navigation map to them (manual mode) whatever the gesture. The
+stops' markers are kept by stop and updated in place as the route changes
+(`navigation/nav-stop-markers.ts`). Both use
 `CRS.Simple` with coordinates relative to a centre tile (`lat = -z`,
 `lng = x`). Each opening of the shop map is a session: closing the dialog
 stops its listeners, player feed and frame loop and removes the map with
-`removeMap()`.
+`removeMap()`. A session keeps its map and tiles while it shows one world;
+what it shows (dots, placed things, the Nearby circle, players) changes in
+place through `MapSession.show()`, so the Map view's layers, the shop
+data's refresh and a search never rebuild the map, fetch its tiles again or
+move it (ADR-061). It is fitted again only when the player's search finds
+other shops (`views/map-draw.ts`) or on the Layers menu's Show all.
 
 The dialog shows the **results map** (ADR-043): in the Map view (ADR-058),
 opened with `show()` in the page instead of as a modal, fitted to the
@@ -581,7 +629,9 @@ it, `map-art-index-store.ts` stores it in parts under D1's 2 MB row limit)
 and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
 
 - **Rows:** after the first data load the `history-lazy` chunk loads the index
-  once (`map-art/map-art-rows.ts`, `map-art-client.ts`) and replaces the rows'
+  once (`map-art/map-art-rows.ts`, `map-art-client.ts`; when it can't be had
+  then, the rows wait for the next load that succeeds, `whenMapArtIndexLoads`,
+  ADR-067 §4) and replaces the rows'
   check and opener (`map-art/map-art-marks.ts`, the only part in the initial
   bundle): a map art row gets a picture icon after its name that opens the
   picture in the Map Art viewer, greyed on a filled map (or a bundle of maps a trade window showed) nobody sent yet; a bundle nobody sent takes the pictures of its name hanging near its shop.
@@ -604,7 +654,7 @@ and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
   The pictures as photos in justified rows, newest first, no text,
   a faint tag on those for sale (to their trades in the Trades view,
   as Collectables' `N trades →`); a click opens one full screen (the
-  viewer, `#map-art-dialog`, ‹ › to the next) with its name, **Seen at** the item frames it
+  viewer, `#map-art-dialog`, ‹ › to the next; a history entry of its own, ADR-063) with its name, **Seen at** the item frames it
   hangs in (the newest 3, the rest behind Show more; each shows on the shop
   map, titled with its name: `openShop`'s
   optional title) and **For sale** every trade that sells it, with its shop
@@ -617,12 +667,17 @@ and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
   (in localStorage, read only by this chunk). The bar (and
   Collectables') scrolls away with the photos and comes back under the
   search, which does the same on every view and screen, when the page
-  scrolls up a little (`rendering/top-bar-view.ts`, ADR-058 §6); on a
+  scrolls up a little (`rendering/top-bar-view.ts`, ADR-058 §6, its heights,
+  background layer and the content's clearance ADR-060); on a
   phone the filter reads Shops / Placed / All. Placeholder photos
-  shimmer while the index loads; the photos are drawn 120 at a time, the next
+  shimmer while the index loads (`.view-placeholder`, shared with the
+  Collectables view's placeholder tiles); the photos are drawn 120 at a time, the next
   batch as the end nears the view (`map-art-batches-view.ts`), and each
   picture is drawn as it scrolls into view, its photo shimmering until then
-  (ADR-049 §10). Maps seen side by side on a wall (`POST /map-art/piece`,
+  (ADR-049 §10). Drawn again (new shop data, an arrangement, the view shown
+  again) the view keeps each photo it showed, painted, and as many as it showed:
+  lit keys them by picture, and only a new filter or search starts at the top
+  (ADR-064); Arrange mode's picks stay while their photos show. Maps seen side by side on a wall (`POST /map-art/piece`,
   migration 0008, the index's `pieces`) show as one larger picture, there and
   in the trade details of its maps. The frames come from the mod
   (`POST /map-art/seen`, migration 0009 `map_place`,
@@ -641,18 +696,20 @@ Collectables · Map** (and **Route** while navigating; `app/views-setup.ts`, pur
 its own way, in place of the trade table (`main` is hidden), never wider than
 it; the search, pills and header tools stay. The fragment names the view
 (`#map`, `#map-art`, `#collectables`, none for Trades) and a tab click is a
-history entry. The Trades tab works at once; Map (`app/map-view-setup.ts`)
+history entry (a run of arrow keys along the tabs is one, `tabKeyStep`). The Trades tab works at once; Map (`app/map-view-setup.ts`)
 and Collectables are enabled after the first data load, Map Art with the
 history updates; each lazy view enables its tab with a `ViewHandler` (show,
 hide, searched) and gives a counter for its tab, shown while the search
-narrows. A view whose code fails to load falls back to the trades
-(`Views.fallBack`). The galleries' filter is shared (`views/gallery-filter.ts`):
+narrows. A view whose code fails to load undoes the step that chose it, back to the view before, or falls back to the trades for an address that named it
+(`Views.fallBack`, ADR-063). The galleries' filter is shared (`views/gallery-filter.ts`):
 the search filters them like the trades, pills and all; **In shops** shows
 what its trades have, **All** also every unsold item its Buying text,
 category and biome name (`app/gallery-search.ts` reads the fields and the
 scope), **Placed** those of them players saw placed in the world. A part of
 the search only shops can answer (Paying, a shop, Nearby, a price change, a
-trade filter) keeps them on In shops (`unsoldBlocker`). The Map view has
+trade filter) keeps them on In shops (`unsoldBlocker`). A gallery draws again in place (ADR-064):
+lit keeps each item it showed (keyed), so new shop data changes only what changed and the place
+stays; a new question (`galleryQuestion`: the filter and the search) shows its answer from the top. The Map view has
 layers, each on or off in its Layers menu (`map/map-layers-view.ts`, kept on
 the device by `stores/map-layers-store.ts`): Players, Shops, and each gallery
 view's items (`ViewHandler.mapLayer`, `PlacedMark`; `Views.mapLayers()` lists
@@ -661,11 +718,27 @@ them) in the search's shops, placed, or both (`layerSpots`,
 (`loadLayerItems`, `app/results-map-view.ts`) and puts each where it is, as
 itself (an item's icon, a picture's thumbnail) on a small framed tile, drawn
 by the gallery's own code once the tile is in sight (`shop-map-markers.ts`,
-`map-art/map-art-placed-view.ts`; ADR-058 §2a). Pressing a tile shows the thing in
+`map-art/map-art-placed-view.ts`; ADR-058 §2a); a drawing moves onto the
+next markers by its `PlacedMark.key`, never drawn twice (ADR-061). Pressing a tile shows the thing in
 its gallery, its filter on the layer's choice (`PlacedMark.open`: a collectable
 scrolled into view and lit up, a picture large in the viewer); the maps a
 gallery opens from an item's pin draw it the same way (`openPlaces(places,
 draw)`), and a tile there closes the map, back to the item.
+
+**Modals that are steps** (ADR-063): a modal the player opens to look at
+something (the modal map, the Map Art viewer) is a history entry, kept by
+`app/modal-history.ts`: the entry holds what it shows, beside the state of
+the entry it follows (`views/map-entry.ts`, `map-art/map-art-viewer-entry.ts`,
+pure). Back past the entry closes it, Back or Forward to it (or a reload on
+it) opens it again, and its ✕, Escape and backdrop go Back. Opened with a
+step that already made its entry (a picture pressed on the Map view shows
+the Art view), it joins that entry: one Back or one Escape returns to the
+map. A step out of the modal (the viewer's `N trades →`) leaves its entry
+below, so Back returns to the picture. A Back or Forward between entries of
+the search shown re-applies nothing (`quick-search/url-sync.ts`): the rows,
+the map and the focus stay. The focus given back (a dialog or menu closed,
+Back to a view) goes through `rendering/focus-back.ts` (Composition, above), which draws it without a ring
+(`.focus-restored`, in the `states` layer, after every component's own).
 
 ## Collectables and item textures
 
@@ -708,6 +781,12 @@ GET assets.mcasset.cloud/<version>/…/<path>.png  ►  data: URL
 item-icon-view.ts: layers at the game's pixels, blocks as CSS 3D cubes, the glint masked to the item
 ```
 
+The index, each texture and what the mods saw are loaded once through
+`LoadCache` (`src/load-cache.ts`, as the map art client's index and
+pictures): a failure is forgotten, so a card still showing its letter is
+drawn when the view shows again online (ADR-067 §4). The Art view's
+"Couldn't load the map art" has a Try again button (§5).
+
 ## Device sync
 
 Optional (`syncUrl`), ADR-045; the protocol is in
@@ -716,7 +795,11 @@ Optional (`syncUrl`), ADR-045; the protocol is in
 creates an account with this browser's data, **Add a device** shows a pairing
 code with a `#pair=` link and the game command, and a code (or link) joins an
 account, replacing this browser's data after naming it. A paired device
-resumes after the first data load.
+resumes after the first data load. What the dialog shows of an account (the
+code made for it, its devices, a request's error) is kept with that account's
+device id and starts empty for another (ADR-067 §1); a device list that can't
+be had says so with Try again, and is asked for again when the socket is back
+online (§2).
 
 ```
 stores ─onChange─► sync-stores (adapters) ─► sync-client ─► sync-engine (known, pending, baseline)
@@ -743,7 +826,9 @@ stores ─onChange─► sync-stores (adapters) ─► sync-client ─► sync-e
   for the game mod.
 - **Presence** from the mod goes to `map/player-presence.ts` (Live players).
 - The socket pings every 50 s, closes after the page is hidden for a minute
-  and reconnects with backoff; 4001/4003 (token refused, device removed) turn
+  and reconnects with backoff; it closes when the browser goes offline (the
+  dialog says Offline at once) and opens again when it is back online, with no
+  tries in between (ADR-067 §3); 4001/4003 (token refused, device removed) turn
   sync off with a toast.
 
 The Worker (`workers/sync`: `index.ts` with the route table, origins and CORS;
@@ -875,7 +960,7 @@ everything else loads on demand (ADR-021):
 | `exchange-rates-dialog` (the Exchange rates and Opportunities dialogs: rates panel, bargains, flips and trade chains on the Opportunities dialog's tabs; `app.exchangeRates.open('rates' \| 'flips', tab?)`) | Prefetched after the first load |
 | `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, the bulk dialog or the cheaper cart, or the `shop-pipeline` fallback |
 | `bulk-trade-dialog` (bulk planner, buying and selling, its wiring and the items a search names, ADR-041) | The bulk button of the Buying or Paying field |
-| `cart-lazy` (cheaper cart notice and the planner, ADR-041; the Cart/Route tabs' slide and swipe) | Opening the cart dialog |
+| `cart-lazy` (cheaper cart notice and the planner, ADR-041; the Cart/Route tabs' slide and swipe) | Prefetched after the first load, so the notice is drawn as the cart opens (ADR-066 §5); else opening the cart dialog |
 | `tab-swipe` (tab slide and swipe of the tabbed dialogs, ADR-036; shared by `cart-lazy`, `help-dialog` and the Opportunities dialog) | With any of them |
 | `trade-details`, `favorites-dialog`, `trade-context-menu-view` | Prefetched after the first load |
 | `help-dialog` (Table, Search and Keys tabs, each a legend of short captions and their samples; content in `dialogs/help-content.ts`) | Pointer or focus on the help button, or its click |

@@ -42,6 +42,16 @@ const scrollY = (page: Page): Promise<number> => page.evaluate(() => new Promise
 const scrollTop = (element: Locator): Promise<number> => element.evaluate(node => node.scrollTop);
 
 /**
+ * Where an element's top is in the window
+ * @param element - Element
+ * @returns Its top, or undefined while it isn't shown
+ */
+async function topOf(element: Locator): Promise<number | undefined> {
+    const box = await element.boundingBox();
+    return box?.y;
+}
+
+/**
  * Open the app and scroll the trade table (the window) down, then a little up:
  * the search comes back at the window's top, its buttons at hand
  * @param page - Page
@@ -250,6 +260,26 @@ test.describe('Scroll containment of a menu on a short desktop window', () => {
         await expect(menu).toBeVisible();
         expect(await scrollY(page)).toBe(PAGE_SCROLL);
     });
+
+    test('wheeling on the page beside the search menu moves neither the trade table nor the menu', async ({ page }) => {
+        await openScrolledApp(page);
+        await pressInPlace(page, page.locator('#searchWant'));
+        const menu = page.locator(WANT_MENU);
+        await expect(menu).toBeVisible();
+        const menuTop = await topOf(menu);
+
+        // Right of the menu, over the trades; then a wheel up in the menu shows both were handled
+        const end = await scrollToEnd(menu);
+        await page.mouse.move(1200, 350);
+        await page.mouse.wheel(0, 800);
+        const box = await menu.boundingBox();
+        if (!box) { throw new Error('menu not visible'); }
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.wheel(0, -100);
+        await expect.poll(() => scrollTop(menu)).toBeLessThan(end);
+        expect(await scrollY(page)).toBe(PAGE_SCROLL);
+        expect(await topOf(menu)).toBe(menuTop);
+    });
 });
 
 test.describe('Scroll containment on a phone', () => {
@@ -274,6 +304,23 @@ test.describe('Scroll containment on a phone', () => {
         await page.locator('#close-help').click();
         await expect(page.locator(HELP_DIALOG)).toBeHidden();
         expect(await scrollY(page)).toBe(PAGE_SCROLL);
+    });
+
+    test('swiping on the dimmed page behind the search menu moves neither the trade table nor the menu', async ({ page }) => {
+        await openScrolledApp(page);
+        await pressInPlace(page, page.locator('#searchWant'), true);
+        const menu = page.locator(WANT_MENU);
+        await expect(menu).toBeVisible();
+        const menuTop = await topOf(menu);
+
+        // Between the menu's foot and the bar that closes it
+        const menuBox = await menu.boundingBox();
+        const barBox = await page.locator('.search-menu-done').boundingBox();
+        if (!menuBox || !barBox) { throw new Error('menu or bar not visible'); }
+        await swipe(page, { x: 195, y: (menuBox.y + menuBox.height + barBox.y) / 2 }, -200);
+        await expect(menu).toBeVisible();
+        expect(await scrollY(page)).toBe(PAGE_SCROLL);
+        expect(await topOf(menu)).toBe(menuTop);
     });
 });
 

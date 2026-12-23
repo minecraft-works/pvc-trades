@@ -52,17 +52,17 @@
     {
       "name": "initial chunk",
       "path": "dist/assets/index-????????.js",
-      "limit": "40.3 kB"
+      "limit": "40.6 kB"
     },
     {
       "name": "service worker",
       "path": "dist/sw.js",
-      "limit": "2.8 kB"
+      "limit": "2.9 kB"
     },
     {
       "name": "lazy: maps and live navigation (maps-lazy)",
       "path": "dist/assets/maps-lazy-????????.js",
-      "limit": "22.8 kB"
+      "limit": "24 kB"
     },
     {
       "name": "lazy: Leaflet (leaflet-src)",
@@ -72,7 +72,7 @@
     {
       "name": "lazy: map art page (map-art-page)",
       "path": "dist/assets/map-art-page-????????.js",
-      "limit": "14.2 kB"
+      "limit": "14.9 kB"
     },
     {
       "name": "lazy: map art client (map-art-client)",
@@ -107,7 +107,7 @@
     {
       "name": "lazy: device sync (sync-lazy)",
       "path": "dist/assets/sync-lazy-????????.js",
-      "limit": "8.5 kB"
+      "limit": "9.1 kB"
     },
     {
       "name": "lazy: sync contracts (sync-devices)",
@@ -127,7 +127,7 @@
     {
       "name": "lazy: collectables tab and its count (collectables-page-loader)",
       "path": "dist/assets/collectables-page-loader-????????.js",
-      "limit": "3.6 kB"
+      "limit": "3.8 kB"
     },
     {
       "name": "lazy: bulk planner dialog (bulk-trade-dialog)",
@@ -167,7 +167,7 @@
     {
       "name": "lazy: watchlist dialog (favorites-dialog)",
       "path": "dist/assets/favorites-dialog-????????.js",
-      "limit": "2.4 kB"
+      "limit": "3 kB"
     },
     {
       "name": "lazy: price history chart (price-history-view)",

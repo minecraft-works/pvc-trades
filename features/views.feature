@@ -74,6 +74,15 @@ Feature: Views over one search
     And I choose the "Collectables" tab
     Then the collectables are "Revenge", "Playtime Certificate", "Dragon egg" and "Nerchius Poop"
 
+  @views @error @back
+  Scenario: A view whose code fails to load leaves no history entry behind
+    Given the code of "the Collectables view" fails to load
+    And the app is open
+    When I choose the "Collectables" tab
+    Then I should see the message "Couldn't load the collectables. Check your connection and try again."
+    And the trades show in the table
+    And the step that failed left no history entry: Back leaves the app
+
   @views @keyboard
   Scenario: The arrow keys move along the tabs, past those that can't be chosen yet
     Given the app is open
@@ -85,6 +94,18 @@ Feature: Views over one search
     When I press "ArrowRight" on the "Map" tab
     Then the "Trades" tab has the focus
     And the trades show in the table
+
+  @views @keyboard @back
+  Scenario: A run of arrow keys along the tabs is one step: Back returns to where it started
+    Given the app is open
+    When I press "ArrowRight" on the "Trades" tab
+    And I press "ArrowRight" on the "Collectables" tab
+    Then the Map view shows the results map in the page, under the search
+    When I go back in the browser
+    Then the trades show in the table
+    And the "Trades" tab has the focus
+    When I go forward in the browser
+    Then the Map view shows the results map in the page, under the search
 
   @views @keyboard
   Scenario: Alt with an arrow is left to the browser, on the tabs and on a view's filter
@@ -157,3 +178,31 @@ Feature: Views over one search
     Then a shop is selected on the Map view
     When I press "Escape"
     Then the trades show in the table
+
+  @views @map
+  Scenario: The Map view stays where it looks, its shop selected, when the shop data refreshes; a search that finds other shops fits it to them
+    Given the app is loaded with dynamic mock data
+    When I choose the "Map" tab
+    And I pick a shop on the Map view
+    And I zoom the Map view in and move it
+    And I mark the Map view's map and its tiles
+    And the shop data refreshes with a new "Iron Ingot" trade
+    Then the results map is titled "All results: 6 shops"
+    And the Map view's map is the one I marked, its tiles in place
+    And the Map view looks where I left it
+    And a shop is selected on the Map view
+    When I search for "iron" in the want field
+    Then the results map is titled "Iron: 2 shops"
+    And the Map view no longer looks where I left it
+
+  @views @map
+  Scenario: The Map view comes back as it was left: where it looked, its shop selected out of sight
+    Given the app is open
+    When I search the Buying field for "diamond"
+    And I choose the "Map" tab
+    And I pick a shop on the Map view
+    And I move the Map view far from the shop selected
+    And I choose the "Trades" tab
+    And I choose the "Map" tab
+    Then a shop is selected on the Map view
+    And the Map view looks where I left it

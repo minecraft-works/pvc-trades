@@ -9,7 +9,7 @@
  * @module rendering/trade-renderer
  */
 
-import { html, render, type TemplateResult } from 'lit-html';
+import { html, type TemplateResult } from 'lit-html';
 
 import { CSS_CLASSES } from '../constants/selectors.js';
 import type { PriceWindow } from '../history/price-trend.js';
@@ -24,7 +24,7 @@ import { getTradeKey } from '../trade-key.js';
 import type { Trade } from '../types.js';
 import { createAddToCartHandler, createRemoveFromCartHandler, flashRowButton } from './cart-button.js';
 import { getElement } from './dom.js';
-import { replaceContent } from './render.js';
+import { renderTemplate, replaceContent } from './render.js';
 import { createTableHeader } from './table-header.js';
 import { buildTradeRowTemplate } from './trade-cells.js';
 import { createTradeContextMenu, type TradeContextMenu } from './trade-context-menu.js';
@@ -63,10 +63,10 @@ export interface TradeRendererDeps {
  * Public API returned by the factory.
  */
 export interface TradeRendererHandler {
-    /** Render the table header with sort arrows and filter toggles */
-    renderHeader: () => void;
-    /** Render trade results using virtual scrolling */
+    /** Render trade results using virtual scrolling (the column header with the first drawing) */
     renderResults: (results: readonly FilterResult[], wantRegex: RegExp | undefined, giveRegex: RegExp | undefined, emptyHint?: EmptyResultsHint) => void;
+    /** Show a message in place of the rows (a load error, loading again): one row under the column header, as "No trades found" */
+    showMessage: (content: TemplateResult) => void;
     /** Update sort arrow indicators in the header */
     updateSortArrows: () => void;
     /** Whether the "cart only" filter is active */
@@ -88,9 +88,19 @@ export interface TradeRendererHandler {
 }
 
 /**
+ * A message in the trade table, in place of its rows: one row with one cell,
+ * under the column header, the same frame for every message
+ * @param content - What it says
+ * @returns The message row
+ */
+function messageRowTemplate(content: TemplateResult): TemplateResult {
+    return html`<div class="no-results" role="row"><div role="gridcell">${content}</div></div>`;
+}
+
+/**
  * The "no trades found" message
  * @param emptyHint - Why nothing was found and how to widen the search, if known
- * @returns The message row
+ * @returns What it says
  */
 function noResultsTemplate(emptyHint: EmptyResultsHint | undefined): TemplateResult {
     const action = emptyHint?.action;
@@ -98,7 +108,7 @@ function noResultsTemplate(emptyHint: EmptyResultsHint | undefined): TemplateRes
     const hint = emptyHint
         ? html`<p class="no-results-hint">${emptyHint.message}${button}</p>`
         : html`<p>Try a different search term</p>`;
-    return html`<div class="no-results" role="row"><div role="gridcell"><h2>No trades found</h2>${hint}</div></div>`;
+    return html`<h2>No trades found</h2>${hint}`;
 }
 
 /** What the rows of one rendering of the results share */
@@ -111,17 +121,15 @@ interface RowView {
 
 /**
  * The star's click: watch the item, or stop watching it. The search
- * re-renders the row: the new star takes over the focus and shows the click.
+ * redraws the row (the focus stays on its star, as in every redraw): the new star shows the click.
  * @param event - The click
  * @param tradeKey - The row's trade
  * @param toggle - Toggles the item on the watchlist
  */
 function onStarClick(event: Event, tradeKey: string, toggle: () => void): void {
     event.stopPropagation();
-    const hadFocus = event.currentTarget === document.activeElement;
     toggle();
     const newStar = getElement('results').querySelector<HTMLElement>(`[data-trade-key="${CSS.escape(tradeKey)}"] .favorite-star`);
-    if (hadFocus) { newStar?.focus(); }
     if (newStar) { flashRowButton(newStar); }
 }
 
@@ -167,7 +175,7 @@ function createTradeRowElement(
     setRowSelected(row, isSelected(tradeKey));
 
     // A new element per row: rendered once, never diffed
-    render(buildTradeRowTemplate(result, {
+    renderTemplate(buildTradeRowTemplate(result, {
         tradeKey,
         wantRegex: view.wantRegex,
         giveRegex: view.giveRegex,
@@ -222,8 +230,25 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
         contextMenu.bind(row, result);
     }
 
+    /** The table's frame, drawn with whatever it shows first (rows or a message): its column header */
+    let framed = false;
+    function frame(): HTMLElement {
+        if (!framed) {
+            header.render();
+            framed = true;
+        }
+        return getElement('results');
+    }
+
+    function showMessage(content: TemplateResult): void {
+        const container = frame();
+        virtualList?.destroy();
+        virtualList = undefined;
+        replaceContent(container, messageRowTemplate(content));
+    }
+
     function renderResults(results: readonly FilterResult[], wantRegex: RegExp | undefined, giveRegex: RegExp | undefined, emptyHint?: EmptyResultsHint): void {
-        const container = getElement('results');
+        const container = frame();
 
         currentResults = results;
         view = { wantRegex, giveRegex, distanceOrigin: deps.getDistanceOrigin() };
@@ -237,9 +262,7 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
 
         // Handle empty results
         if (results.length === 0) {
-            virtualList?.destroy();
-            virtualList = undefined;
-            replaceContent(container, noResultsTemplate(emptyHint));
+            showMessage(noResultsTemplate(emptyHint));
             return;
         }
 
@@ -253,10 +276,10 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
 
     return {
         renderResults,
+        showMessage,
         selectRow: selection.selectRow,
         selectAll: selection.selectAll,
         clearSelection: selection.clearSelection,
-        renderHeader: header.render,
         updateSortArrows: header.updateSortArrows,
         isFilterCartOnly: () => filterCartOnly,
         getResults: () => currentResults,

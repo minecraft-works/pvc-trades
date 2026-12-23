@@ -53,3 +53,15 @@ Feature: Shop Tooltip
     When the player leaves the shop area
     And the player enters the area of the shop at (50, 50)
     Then the shop tooltip is visible
+
+  # A navigation starts afresh: nothing the last one saw (the shop whose
+  # list showed, a stop being reached) carries over
+  @tooltip @restart
+  Scenario: A new navigation shows the list again at the shop where the last one ended
+    Given I am navigating as "TestPlayer" far from the shop
+    And the player enters the area of the shop at (50, 50)
+    And the shop tooltip is visible
+    And 4 seconds pass
+    And the shop tooltip should be hidden
+    When I end the route and navigate again as "TestPlayer" where I stand
+    Then the shop tooltip should list 2 items

@@ -9,11 +9,12 @@
  * @module dialogs/chains-panel
  */
 
-import { html, nothing, render, type TemplateResult } from 'lit-html';
+import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { currencyDisplayName } from '../formatting.js';
+import { cartAddButtonTemplate } from '../rendering/cart-add-button.js';
 import { icon } from '../rendering/icons.js';
-import { replaceContent } from '../rendering/render.js';
+import { renderTemplate } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import type { Trade } from '../types.js';
 import type { Chain, ChainLeg, Holding } from '../valuation/chain-model.js';
@@ -122,14 +123,16 @@ function buildCard(chain: Chain, state: PanelState): TemplateResult {
     const leftovers = chain.leftovers.map(holding => formatHolding(holding, state.search)).join(', ');
     // What it starts with and ends in are the first step's give and the last step's get
     const meta = `${String(chain.legs.length)} trades · ${formatDistance(chain.distance)}`;
-    const add = (): void => {
-        state.deps.addToCart(chain);
-        renderResults(state, undefined);
-    };
+    const addButton = cartAddButtonTemplate({
+        inCart,
+        className: 'flip-add',
+        label: `Add all ${String(chain.legs.length)} trades to the cart`,
+        add: () => { state.deps.addToCart(chain); renderResults(state, undefined); },
+    });
     return html`<li class="flip-card chain-card">
         <div class="flip-head">
             ${buildProfit(chain, state.search)}
-            <button type="button" class="dialog-button flip-add" aria-label="Add all ${String(chain.legs.length)} trades to the cart" ?disabled=${inCart} @click=${add}>${inCart ? '✓ In cart' : '+ Cart'}</button>
+            ${addButton}
         </div>
         <ol class="flip-steps chain-steps">${chain.legs.map((leg, index) => buildLeg(leg, index, state, chain.startValue))}</ol>
         ${leftovers ? html`<p class="flip-note" title="Left over along the way, counted in the profit when it is a currency">Left over: ${leftovers}</p>` : nothing}
@@ -144,7 +147,7 @@ function buildCard(chain: Chain, state: PanelState): TemplateResult {
  */
 function renderResults(state: PanelState, chains: readonly Chain[] | undefined): void {
     if (chains) { state.chains = chains; }
-    render(state.chains.length === 0
+    renderTemplate(state.chains.length === 0
         ? nothing
         : html`<ul class="flip-list chain-list">${state.chains.map(chain => buildCard(chain, state))}</ul>`, state.results);
 }
@@ -163,39 +166,52 @@ function statusTemplate(step: ChainScanStep, search: ChainSearch): TemplateResul
 
 /**
  * Show the scan's progress and, whenever the best chains change, the cards;
- * stop watching once the panel is gone (the dialog drawn again)
+ * stop watching once the panel is gone
  * @param state - Panel
+ * @returns Stops watching (the panel drawn again)
  */
-function watchScan(state: PanelState): void {
+function watchScan(state: PanelState): () => void {
     const stop = state.search.watch((step) => {
         if (!state.results.isConnected) {
             stop();
             return;
         }
-        render(statusTemplate(step, state.search), state.status);
+        renderTemplate(statusTemplate(step, state.search), state.status);
         if (step.chains !== state.chains) { renderResults(state, step.chains); }
     });
+    return stop;
 }
 
 /**
+ * The scan each chains panel watches, and stops watching when the panel is
+ * drawn again: the panel is kept between openings (ADR-066 §7), so it owns
+ * one subscription at a time (its buttons' handlers are in the templates)
+ */
+const watching = new WeakMap<HTMLElement, () => void>();
+
+/**
  * Render the chains panel and scan every likely start for the best chains
- * (ADR-047): no input, results show as they are found
- * @param panel - Panel element (its content is replaced)
+ * (ADR-047): no input, results show as they are found. Drawn in place: when
+ * the dialog opens again on the same shop data, the scan already ran and its
+ * cards stay where they were, scrolled as they were
+ * @param panel - Panel element
  * @param deps - Host callbacks
  */
 export function renderChainsPanel(panel: HTMLElement, deps: ChainsPanelDeps): void {
+    watching.get(panel)?.();
+    watching.delete(panel);
     const search = deps.getSearch();
     if (!search) {
-        replaceContent(panel, html`<p class="muted flips-empty">No trades to chain yet. Check back after the next shop update.</p>`);
+        renderTemplate(html`<p class="muted flips-empty">No trades to chain yet. Check back after the next shop update.</p>`, panel);
         return;
     }
 
-    replaceContent(panel, html`<p class="chains-intro">Starts from diamonds, emerald blocks, Bb coins, bank notes, Sota, inactivity tickets or certificates worth 1 to 64 diamonds, or a playtime certificate or netherite ingot. Trade at each shop in order; ×3 means you end with 3 times the value you started with.</p>
+    renderTemplate(html`<p class="chains-intro">Starts from diamonds, emerald blocks, Bb coins, bank notes, Sota, inactivity tickets or certificates worth 1 to 64 diamonds, or a playtime certificate or netherite ingot. Trade at each shop in order; ×3 means you end with 3 times the value you started with.</p>
         <div class="chains-status" role="status"></div>
-        <div class="chains-results"></div>`);
+        <div class="chains-results"></div>`, panel);
 
     const status = panel.querySelector<HTMLElement>('.chains-status');
     const results = panel.querySelector<HTMLElement>('.chains-results');
     if (!status || !results) { return; }
-    watchScan({ deps, search, status, results, chains: [] });
+    watching.set(panel, watchScan({ deps, search, status, results, chains: [] }));
 }

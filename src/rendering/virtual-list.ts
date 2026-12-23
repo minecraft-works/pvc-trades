@@ -8,6 +8,8 @@
  * @module rendering/virtual-list
  */
 
+import { keepFocusThrough } from './render.js';
+
 /** Rows rendered beyond each edge of the viewport */
 const OVERSCAN_ROWS = 10;
 
@@ -232,7 +234,8 @@ export function createVirtualList<T>(container: HTMLElement, renderItem: (item: 
     function apply(range: { start: number; end: number }, reset: boolean): void {
         const { start, end } = range;
         if (reset) {
-            container.replaceChildren(...renderRows(start, end));
+            // New items, rows built anew: as every redraw, it keeps the focus on the control at its place (ADR-066)
+            keepFocusThrough(container, () => { container.replaceChildren(...renderRows(start, end)); });
         } else {
             moveRows(container, { from: rendered, to: range, renderRows });
         }

@@ -81,6 +81,65 @@ Given('the app is loaded with a flip in a named shulker of emerald blocks', asyn
     await loadFlipShopData(page, NAMED_SHULKER_FLIP_DATA);
 });
 
+/** Items a mine sells and a smithy buys back for more: a round trip each */
+const FLIP_ITEMS = ['IRON_INGOT', 'GOLD_INGOT', 'COPPER_INGOT', 'COAL', 'REDSTONE', 'LAPIS_LAZULI', 'QUARTZ', 'AMETHYST_SHARD', 'FLINT', 'STRING', 'FEATHER', 'LEATHER'];
+
+Given('the app is loaded with many profitable flips', async ({ page }) => {
+    const shops = FLIP_ITEMS.flatMap((type, index) => [
+        { shopName: `Mine ${String(index)}`, shopOwner: 'Ann', location: `${String(index * 10)}.0, 64.0, 0.0`, world: 'World', recipes: [{ resultItem: { type, name: '', amount: 16 }, item1: { type: 'EMERALD', name: '', amount: 1 }, stock: 10 }] },
+        { shopName: `Smithy ${String(index)}`, shopOwner: 'Ben', location: `${String(index * 10)}.0, 64.0, 300.0`, world: 'World', recipes: [{ resultItem: { type: 'EMERALD', name: '', amount: 1 }, item1: { type, name: '', amount: 8 }, stock: 20 }] },
+    ]);
+    await loadFlipShopData(page, { data: shops });
+});
+
+When('I scroll the Round trips down', async ({ page }) => {
+    const panel = page.locator('#flips-body');
+    await expect(panel.locator('.flip-card')).toHaveCount(FLIP_ITEMS.length);
+    const top = await panel.evaluate((element) => {
+        element.scrollTop = element.scrollHeight / 2;
+        return element.scrollTop;
+    });
+    expect(top).toBeGreaterThan(0);
+    flipsScrolledTo.set(page, top);
+});
+
+/** Where the Round trips were scrolled to */
+const flipsScrolledTo = new WeakMap<Page, number>();
+
+When('I count the history entries the page adds', async ({ page }) => {
+    await page.evaluate(() => {
+        const counted = globalThis as unknown as { __pushes: number };
+        counted.__pushes = 0;
+        const push = history.pushState.bind(history);
+        history.pushState = (...arguments_: Parameters<History['pushState']>) => {
+            counted.__pushes++;
+            push(...arguments_);
+        };
+    });
+});
+
+/** The shop whose button was pressed */
+const shopsShown = new WeakMap<Page, string>();
+
+When('I show the shop of step {int} of flip {int} on the map', async ({ page }, step: number, card: number) => {
+    const shop = page.locator('#flips-body .flip-card').nth(card - 1).locator('.flip-shop').nth(step - 1);
+    shopsShown.set(page, await shop.innerText());
+    await shop.click();
+});
+
+Then('one map opened, on that shop', async ({ page }) => {
+    await expect(page.locator('#map-dialog')).toBeVisible();
+    await expect(page.locator('#map-title')).toContainText(shopsShown.get(page) ?? '-');
+    expect(await page.evaluate(() => (globalThis as unknown as { __pushes: number }).__pushes)).toBe(1);
+});
+
+Then('the Round trips show where I left them', async ({ page }) => {
+    await expect(page.locator('#flips-dialog').getByRole('tab', { name: 'Round trips' })).toHaveAttribute('aria-selected', 'true');
+    const panel = page.locator('#flips-body');
+    await expect(panel).toBeVisible();
+    await expect.poll(() => panel.evaluate(element => element.scrollTop)).toBe(flipsScrolledTo.get(page));
+});
+
 // ============================================================================
 // Shop filter
 // ============================================================================

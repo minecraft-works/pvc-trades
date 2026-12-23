@@ -15,7 +15,7 @@ import { readGallerySearch } from '../app/gallery-search.js';
 import type { PlacedMark } from '../map/result-shops.js';
 import { searchScopeStore } from '../stores/index.js';
 import { createShownCheck, type ViewShow } from '../views/gallery-filter.js';
-import { loadMapArtIndex, loadMapArtLookup } from './map-art-client.js';
+import { type LoadedIndex, loadMapArtIndexAndLookup, whenMapArtIndexLoads } from './map-art-client.js';
 import { buildGallery, findMapArt, pictureEntry } from './map-art-index.js';
 import { mapArtMarks } from './map-art-marks.js';
 import { createSellsCheck } from './map-art-sales.js';
@@ -32,6 +32,8 @@ export interface MapArtPageOpener {
     readonly layerMarks: (app: App, show: ViewShow) => Promise<readonly PlacedMark[]>;
     /** Show the pictures of what a trade gives in the viewer: their hashes in the item's order, and its name */
     readonly openPicturesOf: (app: App, item: { readonly hashes: readonly string[]; readonly name: string }) => void;
+    /** Keep the viewer's history entries from now on, and open the viewer the entry shown now names (a reload on it) */
+    readonly resume: (app: App) => void;
 }
 
 /**
@@ -49,9 +51,9 @@ function enablePage(app: App, page: MapArtPageOpener): void {
 }
 
 /**
- * Enable the Map Art view, then load the map art index once and give the
- * rows their map art icon: a picture to open, or greyed for a map (or a
- * bundle of maps a trade window showed) nobody sent. The tab counts the
+ * Enable the Map Art view, then load the map art index and give the rows
+ * their map art icon ({@link markRows}); an index that can't be had now
+ * marks them once a later load succeeds. The tab counts the
  * photos the view shows at first ("All"): those the search's trades
  * sell and those the Buying field names (a wall of maps is one photo)
  * @param app - The app's handlers
@@ -60,14 +62,36 @@ function enablePage(app: App, page: MapArtPageOpener): void {
  */
 export async function startMapArtMarks(app: App, baseUrl: string, page: MapArtPageOpener): Promise<void> {
     enablePage(app, page);
-    const [lookup, index] = await Promise.all([loadMapArtLookup(baseUrl), loadMapArtIndex(baseUrl)]);
-    if (!lookup) { return; }
-    if (index) {
-        app.views.setCounter('map-art', (trades) => {
-            const isShown = createShownCheck('all', readGallerySearch());
-            return buildGallery(index, trades, lookup).filter(picture => isShown(pictureEntry(picture))).length;
-        });
+    page.resume(app);
+    const loaded = await loadMapArtIndexAndLookup(baseUrl);
+    if (loaded) {
+        markRows(app, page, loaded);
+        return;
     }
+    // Not to be had now: the rows get their icons when a later load succeeds (the view's Try again, or back online)
+    const tryWhenOnline = (): void => {
+        globalThis.addEventListener('online', () => {
+            void loadMapArtIndexAndLookup(baseUrl).then((again) => { if (!again) { tryWhenOnline(); } });
+        }, { once: true });
+    };
+    tryWhenOnline();
+    markRows(app, page, await whenMapArtIndexLoads(baseUrl));
+}
+
+/**
+ * Give the rows their map art icon: a picture to open, or greyed for a map
+ * (or a bundle of maps a trade window showed) nobody sent; and count the
+ * Map Art tab's photos
+ * @param app - The app's handlers
+ * @param page - Opens the Map Art view and its viewer
+ * @param loaded - The map art index and its lookup
+ */
+function markRows(app: App, page: MapArtPageOpener, loaded: LoadedIndex): void {
+    const { index, lookup } = loaded;
+    app.views.setCounter('map-art', (trades) => {
+        const isShown = createShownCheck('all', readGallerySearch());
+        return buildGallery(index, trades, lookup).filter(picture => isShown(pictureEntry(picture))).length;
+    });
     mapArtMarks.has = (trade) => {
         const found = findMapArt(lookup, trade);
         if (found) { return found.pictures.some(hash => hash !== undefined); }

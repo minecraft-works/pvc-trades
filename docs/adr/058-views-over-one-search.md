@@ -65,7 +65,9 @@ without each view knowing them.
   only when the search shows other shops, other texts or another Nearby
   circle (`shopSetKey`): a search in the background (the shop data's
   refresh, the price trends) leaves the map, and where the player moved it,
-  as it is. A **trade row's click** (or Enter on it) opens the Map view on
+  as it is. (Amended by ADR-061: what changes is drawn in place, on the
+  same map; it is fitted again only when the player's search finds other
+  shops, `views/map-draw.ts`.) A **trade row's click** (or Enter on it) opens the Map view on
   that row's shop, selected among the results (`Views.show('map', shop)`;
   ADR-043 §6), instead of a modal map over the table. A
   modal map (a route stop from the cart, a place from a collectable) takes its
@@ -188,13 +190,14 @@ to draw it), so another gallery (banners) adds one the same way, and
 pure (`layerSpots` in `map/map-layers.ts`: once at each shop, then each
 place). The Map view loads the layers' items before it draws
 (`loadLayerItems` in `app/results-map-view.ts`; only the latest load
-draws), so the map is fitted to them too, and counts them by what they are
+draws), and counts them by what they are
 in its title and under it ("Elytra: 15 shops, 3 collectables, 2 pictures";
 "nothing" with every layer off). A layer whose code or data can't be had
 is told (`toastLoadFailure`, "Couldn't load the Art layer") and shows
-nothing; the next drawing tries again. A change of the layers draws the
-map again, fitted to what it shows now (on the shop selected, if any);
-turning the players on or off keeps where it looks.
+nothing; the next drawing tries again. A change of the layers shows on the
+same map, where it looks (amended by ADR-061: it was drawn again and fitted
+to what it shows, which made the map flicker and jump); the menu's **Show
+all** fits it to everything it shows.
 
 At first (2026-12) a gallery on Placed put its items on the map, and only
 then: the map's content hung on another view's filter, the player couldn't
@@ -218,9 +221,10 @@ on the Map view a collectable's tile goes to the Collectables view with its
 filter on the layer's choice (which shows it) and its item scrolled to the
 middle, lit up a moment and its pin focused; a picture's goes to the Art
 view, the same filter, with the picture open large in the viewer. Both are
-a view change, so Back returns to the map as it was left; the Art view
-closes its viewer when it hides, so one Back from a picture opened this way
-is enough. A tile is not selected like a shop: the player asked what it is,
+a view change, so Back returns to the map as it was left. The viewer joins
+the Art view's entry (ADR-063), so one Back, its ✕ or one Escape from a
+picture opened this way returns to the map (Escape used to close only the
+viewer and leave the player on the Art view, which they never chose). A tile is not selected like a shop: the player asked what it is,
 and the gallery says that better than a pin and coordinates.
 
 The maps a gallery opens itself (a collectable's or photo's pin, the
@@ -251,6 +255,10 @@ The fragment names the view: none for Trades, `#map`, `#map-art`,
 (`?buy=signpost#map-art`); the search's URL sync keeps the fragment. A tab
 click (or a row's click, to the Map view) is a history entry, typing isn't
 (the search's own entries settle as before): Back goes to the view before.
+A run of arrow keys along the tabs is one entry too, as typing is
+(`tabKeyStep`): the next key takes the run's entry, one back to where the run
+started goes Back, and the run ends when the focus leaves the tabs (before,
+every key was an entry, and Back went through each tab passed on the way).
 The entry remembers that view and the row's shop (`readViewEntry`), so
 Forward or a reload opens the Map view on the shop again, and the Map
 view's **Escape** goes Back to it (`Views.back`); without such an entry
@@ -300,7 +308,8 @@ started at the top, so the item the player came from was gone.
 The Map view keeps **where its map looked** (its centre in blocks, its
 zoom and world: `MapLook`, `readLook` when its map closes) and looks there
 again when shown with the same search (another search fits the map to its
-shops); a row's shop out of sight comes into the middle, zoomed in at least
+shops; since ADR-061 also the shop selected, `readView`, left where it is);
+a row's shop out of sight comes into the middle, zoomed in at least
 as far as on its own. **A shop picked on it** (a dot clicked) and **a group
 opened** (a grouped dot clicked) are history entries (`Views.step`, the
 entry's `steps` counting the view's entries, so Escape goes back past all of
@@ -341,7 +350,8 @@ player lost their bearings, and Back didn't zoom out.
 plan's shop, where a picture or a collectable hangs) is a history entry too
 (`app/modal-map-history.ts`, `mapEntryState`, holding its places): Back, its ✕, Escape and its
 backdrop close it (going Back), and what was under it is there again, the
-cart opened again; Forward opens it again. Any other modal has no entry:
+cart opened again; Forward opens it again. So is the Map Art viewer
+(ADR-063, which makes both one mechanism, `app/modal-history.ts`). Any other modal has no entry:
 with one open, Back and Forward go through the page beneath it.
 Everywhere an item was seen shows on one such map: a collectable's pin
 (with the count when there are several) and the Art viewer's "Show all N on
@@ -355,8 +365,9 @@ apart to show at once (a wall at spawn, another at the world border) open
 close up on the newest instead of on the whole world.
 A view whose code isn't
 in yet shows once its tab is enabled; one whose code fails to load is told
-(`toastLoadFailure`) and the trades show again in the same history entry
-(`Views.fallBack`), so the next click tries again.
+(`toastLoadFailure`) and the step that chose it is undone, back to the view
+before (the trades in the same entry for an address that named it;
+`Views.fallBack`, ADR-063), so the next click tries again.
 
 ### 5. Keys and touch
 
@@ -395,10 +406,10 @@ with a `top` that the state sets (`rendering/top-bar-view.ts` sets
 height, so it scrolls away from its own place and waits just above the
 window; shown, `top` is `--top-bar-top` (the body's padding on a desktop, 0
 on a phone). Sliding `top` (not `transform`) moves it from wherever it is
-without a jump. A gallery's bar takes the page's background only once stuck
-past its own place (`data-gallery-bar-stuck`, on the root: a view that shows
-again finds nothing in it written, §4), so on a wide screen the first group's
-line still shows in the bar's free middle. Showing a view shows the bar (its
+without a jump. A gallery's bar has its page background from a layer under
+it, not a state, and a first group's line standing in it sticks there too;
+the heights are measured as they change, and what scrolls under the bars
+clears them by its own `scroll-margin-top` (ADR-060). Showing a view shows the bar (its
 tabs chose it), the keyboard reaching it does too; an open field menu holds
 it (the menu hangs from it), and so does typing on a touch screen (the
 keyboard coming up scrolls the page). The Buying field still takes the

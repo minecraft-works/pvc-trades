@@ -5,8 +5,7 @@
  * and its group titles stick under it. Scrolling down tucks them away again;
  * a view that shows comes with the tabs that chose it in sight. This sets
  * `data-top-bar` on the root and the heights the stylesheets need (search.css,
- * dialog-controls.css), and `data-gallery-bar-stuck`: a gallery's bar takes the
- * page's background then. On a phone the field in use grows, but not for the Buying
+ * dialog-controls.css, base.css), measured as they change. On a phone the field in use grows, but not for the Buying
  * field's focus on load: only once a field is touched, a key pressed or the
  * focus moved on (`data-fields-used`). Lazy, with the search menus' chunk
  * (app/search-menu-lazy.ts), started as it arrives.
@@ -21,6 +20,9 @@ const TOUCH = '(pointer: coarse)';
 
 /** The bar of the view that shows, if it is a gallery */
 const GALLERY_BAR = '[role="tabpanel"]:not([hidden]) > .gallery-bar';
+
+/** The views' panels in place of the trades (index.html) */
+const VIEW_PANELS = 'body > [role="tabpanel"]';
 
 /**
  * Mark the search fields used once a field is touched or typed in, a key is pressed or the
@@ -55,20 +57,33 @@ function mark(element: HTMLElement, key: string, value: string): void {
 }
 
 /**
- * Measure the bars for the stylesheet, and mark (on the root) the gallery's bar stuck once
- * the page went past its own place (it then needs the page's background)
+ * Keep the heights the stylesheets need up to date: the search's, and the bar's of the gallery
+ * that shows. They change with the window's width, the search's pills, a gallery's controls (drawn
+ * once its view first shows) and the view that shows, never with the scroll: measured as they
+ * change, not per scrolled frame
  * @param header - The search card
- * @param shown - Whether the search shows
  */
-function measure(header: HTMLElement, shown: boolean): void {
+function measureBars(header: HTMLElement): void {
     const root = document.documentElement;
-    root.style.setProperty('--top-bar-height', `${String(header.offsetHeight)}px`);
-    const bar = document.querySelector<HTMLElement>(GALLERY_BAR);
-    if (!bar) { return; }
-    root.style.setProperty('--gallery-bar-height', `${String(bar.offsetHeight)}px`);
-    const top = Number.parseFloat(getComputedStyle(root).getPropertyValue('--top-bar-top')) || 0;
-    const sticksAt = shown ? top + header.offsetHeight : -bar.offsetHeight;
-    mark(root, 'galleryBarStuck', String((bar.parentElement?.getBoundingClientRect().top ?? 0) < sticksAt));
+    const watched = new WeakSet<Element>();
+    const setHeight = (name: string, element: HTMLElement): void => {
+        const value = `${String(element.offsetHeight)}px`;
+        if (root.style.getPropertyValue(name) !== value) { root.style.setProperty(name, value); }
+    };
+    const observer = new ResizeObserver(() => {
+        setHeight('--top-bar-height', header);
+        const bar = document.querySelector<HTMLElement>(GALLERY_BAR);
+        if (bar) {
+            setHeight('--gallery-bar-height', bar);
+            if (!watched.has(bar)) {
+                watched.add(bar);
+                observer.observe(bar);
+            }
+        }
+    });
+    observer.observe(header);
+    // A view's panel resizes as it shows, and as its bar and content are drawn
+    for (const panel of document.querySelectorAll(VIEW_PANELS)) { observer.observe(panel); }
 }
 
 /** Let the top bar follow the page's scroll, on every screen */
@@ -78,11 +93,12 @@ export function followTopBar(): void {
     const root = document.documentElement;
     const touch = globalThis.matchMedia(TOUCH);
     let last = globalThis.scrollY;
+    // The page's height when last seen: the browser moves the scroll itself when it changes
+    let height = root.scrollHeight;
     let state: TopBarState = { travel: 0, shown: false };
     let frame = 0;
 
     const apply = (): void => {
-        measure(header, state.shown);
         mark(root, 'topBar', state.shown ? 'shown' : 'tucked');
     };
     const show = (): void => {
@@ -101,7 +117,9 @@ export function followTopBar(): void {
         const y = globalThis.scrollY;
         const delta = y - last;
         last = y;
-        if (!holding()) { state = followScroll(state, delta); }
+        const resized = root.scrollHeight !== height;
+        height = root.scrollHeight;
+        if (!holding()) { state = followScroll(state, delta, resized); }
         apply();
     };
 
@@ -116,10 +134,15 @@ export function followTopBar(): void {
             show();
         }
     });
-    // Pills come and go, the window narrows: the bar tucks away by its whole height
-    new ResizeObserver(apply).observe(header);
     // Another view shows (app/views-setup.ts marks it on the root, then puts back its scroll place)
     new MutationObserver(show).observe(root, { attributeFilter: ['data-view'] });
+    // The page changing height moves the scroll itself (the browser keeping the reader's place as photos
+    // grow, a shorter page): from there on, and in the scroll it makes (followScroll), not the reader's
+    new ResizeObserver(() => {
+        last = globalThis.scrollY;
+        height = root.scrollHeight;
+    }).observe(document.body);
+    measureBars(header);
     markFieldsUsed(header);
     apply();
 }

@@ -1,10 +1,12 @@
 /**
  * Bulk dialog (ADR-041): "I need N of X" (buy) or "I have N of X" (sell).
  * Opened from the bulk button in the Buying or Paying search field, loaded
- * on demand (ADR-021) by app/bulk-trade.ts. When the search names several
- * items the dialog starts with a picker (bulk-variant-view.ts); the title
- * names the item as the table does; the amount is set with a stepper in
- * items, stacks or shulker boxes (bulk-amount-view.ts). The plan
+ * on demand (ADR-021) by app/bulk-trade.ts. The amount comes first, set
+ * with a stepper in items, stacks or shulker boxes (bulk-amount-view.ts):
+ * it takes the focus on opening, so nothing above it can grow and opening
+ * never scrolls the body; when the search names several items a picker
+ * (bulk-chips-view.ts) follows it. The title names the item as the table
+ * does. The plan
  * (bulk-plan.ts, bulk-sell.ts) is redrawn on every change: one row per
  * shop, and the footer sums it up next to "Add to cart", which sets the
  * cart quantities so the Route tab can plan the trip. Offers in different
@@ -16,13 +18,14 @@
  * @module bulk/bulk-dialog
  */
 
-import { html, nothing, render, type TemplateResult } from 'lit-html';
+import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { refreshCartButtonStates } from '../cart/index.js';
 import { getMaxStackSize } from '../chest-space.js';
 import { openDialog } from '../dialogs/dialog-utilities.js';
 import { isTradable } from '../library.js';
 import { icon } from '../rendering/icons.js';
+import { renderTemplate } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
 import { blockConversionsStore } from '../stores/block-conversions-store.js';
 import { cartStore } from '../stores/index.js';
@@ -205,15 +208,14 @@ function describeFooter(view: View): { readonly summary: string | undefined; rea
 
 function footerTemplate(view: View, addToCart: () => void): TemplateResult {
     const { summary, total } = describeFooter(view);
-    const detail = total.detail ? html`<span class="dialog-summary-detail bulk-total-detail" title=${total.title ?? 'All of it at the exchange rates'}>${total.detail}</span>` : nothing;
+    const detail = summary ? total.detail ?? '' : '';
+    // Always its three lines, one line each (dialog.css): the footer holds still while the plan changes; the full texts in the tooltips
     return html`
         <div class="dialog-footer">
             <p class="dialog-summary bulk-summary">
-                ${summary ? html`
-                    <span class="dialog-summary-label bulk-count">${summary}</span>
-                    <strong class="dialog-summary-total bulk-total" title=${total.title ?? nothing}>${total.total}</strong>
-                    ${detail}
-                ` : nothing}
+                <span class="dialog-summary-label bulk-count" title=${summary ?? nothing}>${summary ?? ''}</span>
+                <strong class="dialog-summary-total bulk-total" title=${summary ? total.title ?? total.total : nothing}>${summary ? total.total : ''}</strong>
+                <span class="dialog-summary-detail bulk-total-detail" title=${detail ? total.title ?? 'All of it at the exchange rates' : nothing}>${detail}</span>
             </p>
             <button type="button" class="dialog-button dialog-button--primary bulk-add" ?disabled=${!summary} @click=${addToCart}>${icon('cart')}<span>Add to cart</span></button>
         </div>
@@ -251,9 +253,9 @@ function dialogTemplate(current: State, view: View, handlers: Handlers): Templat
             <button type="button" class="dialog-close" aria-label="Close" @click=${closeDialog}>${icon('close')}</button>
         </header>
         <div class="dialog-body bulk-body" tabindex="-1" ?autofocus=${!view.focusAmount}>
-            ${variantPickerTemplate(current.variants, current.index, handlers.choose)}
             ${hint ? html`<p class="dialog-hint bulk-hint">${hint}</p>` : nothing}
             ${amountTemplate(current, { units: getAmountUnits(item?.type ?? ''), autofocus: view.focusAmount, update: handlers.changed })}
+            ${variantPickerTemplate(current.variants, current.index, handlers.choose)}
             ${view.planned.mode === 'sell'
                 ? payoutPickerTemplate({ ...view.payoutRow, payouts: view.planned.payouts, chosen: view.planned.payout, choose: handlers.choosePayout, toggle: handlers.togglePayouts })
                 : nothing}
@@ -335,7 +337,7 @@ function drawDialog(input: { readonly current: State; readonly planned: AnyPlan;
     const amount = toItemCount(parseBulkAmount(current.amount), current.unit, variant.item.type);
     const focusAmount = globalThis.matchMedia('(pointer: fine)').matches;
     fitPayoutRow(getDialogElement(), (shown) => {
-        render(dialogTemplate(current, { amount, focusAmount, planned, payoutRow: { shown, expanded }, title: variant.title }, handlers), getDialogElement());
+        renderTemplate(dialogTemplate(current, { amount, focusAmount, planned, payoutRow: { shown, expanded }, title: variant.title }, handlers), getDialogElement());
     });
 }
 

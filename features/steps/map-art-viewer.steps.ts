@@ -6,7 +6,7 @@
 import { expect } from '@playwright/test';
 
 import { Given, Then, When } from './fixtures';
-import { mockMapArt, PAGE, photo, plain, SUNSET, VIEWER } from './helpers/map-art';
+import { mockMapArt, PAGE, photo, type Place, plain, SUNSET, VIEWER } from './helpers/map-art';
 
 Given('players sent {string} from a shop and {string} on its own, but the picture of {string} is gone', async ({ page }, linked: string, alone: string, gone: string) => {
     const chess = plain(29 * 4 + 1);
@@ -29,6 +29,38 @@ When('I tap the photo {string}', async ({ page }, name: string) => {
 
 When('I go to the previous photo', async ({ page }) => {
     await page.keyboard.press('ArrowLeft');
+});
+
+When('I press Enter again', async ({ page }) => {
+    await page.keyboard.press('Enter');
+});
+
+/**
+ * Item frames in a row, one block apart
+ * @param count - How many
+ * @param z - Their row
+ * @returns The places
+ */
+function frames(count: number, z: number): Place[] {
+    return Array.from({ length: count }, (_unused, at) => ({ x: 100 + at, y: 64, z, world: 'overworld' }));
+}
+
+Given('players sent {string} seen in {int} item frames and {string} seen in {int}', async ({ page }, first: string, firstCount: number, second: string, secondCount: number) => {
+    await mockMapArt(page, [], [
+        { picture: plain(29 * 4 + 1), name: second, places: frames(secondCount, 20) },
+        { picture: SUNSET, name: first, places: frames(firstCount, 10) },
+    ]);
+});
+
+When('I show the viewer\'s older places', async ({ page }) => {
+    await page.locator(`${VIEWER} .map-art-more`).click();
+});
+
+Then('the viewer shows {int} places and offers {string}', async ({ page }, count: number, toggle: string) => {
+    const places = page.locator(`${VIEWER} .map-art-card-section`).first().locator('li .map-art-row-text').filter({ visible: true });
+    await expect(places).toHaveCount(count);
+    await expect(page.locator(`${VIEWER} .map-art-more`)).toHaveText(toggle);
+    await expect(page.locator(`${VIEWER} .map-art-more`)).toHaveAttribute('aria-expanded', String(toggle === 'Show fewer'));
 });
 
 When(/^I (click|tap) the viewer's "(Next picture|Previous picture|Close)" button$/u, async ({ page }, how: unknown, label: unknown) => {
@@ -84,4 +116,12 @@ Then('the viewer\'s buttons are at least {int} pixels', async ({ page }, pixels:
         const box = await page.locator(VIEWER).getByRole('button', { name: label, exact: true }).boundingBox();
         expect(Math.min(box?.width ?? 0, box?.height ?? 0), label).toBeGreaterThanOrEqual(pixels);
     }
+});
+
+Then('the viewer\'s details hold all they list', async ({ page }) => {
+    const info = page.locator(`${VIEWER} .map-art-viewer-info`);
+    await expect(info.locator('.map-art-all-places')).toBeVisible();
+    // Its own box reaches past its last line: nothing hangs out of it over the dark stage
+    const [box, last] = await Promise.all([info.boundingBox(), info.locator('.map-art-card-section').last().boundingBox()]);
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThanOrEqual((last?.y ?? 0) + (last?.height ?? 0));
 });

@@ -5,10 +5,11 @@
  * @module favorites/favorites-alert-fields
  */
 
-import { html, nothing, render, type TemplateResult } from 'lit-html';
+import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { ALERTS } from '../constants/thresholds.js';
 import { extraIcon } from '../rendering/icons-extra.js';
+import { renderTemplate } from '../rendering/render.js';
 import { disableNotifications, enableNotifications, getNotificationState } from './alert-notifications.js';
 import type { FavoriteItem } from './favorite-item.js';
 import { isAlerting } from './price-alerts.js';
@@ -59,7 +60,7 @@ export function renderAlertsBar(container: HTMLElement, deps: AlertsBarDeps): vo
     };
     const show = deps.hasAlerts();
     container.classList.toggle('hidden', !show);
-    render(show ? alertsBarTemplate(state, enable, disable) : nothing, container);
+    renderTemplate(show ? alertsBarTemplate(state, enable, disable) : nothing, container);
 }
 
 function alertsBarTemplate(state: ReturnType<typeof getNotificationState>, enable: () => void, disable: () => void): TemplateResult {

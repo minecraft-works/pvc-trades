@@ -326,6 +326,14 @@ history stays hidden and telemetry reports are dropped while those Workers answe
 - [ADR-057: Collectables, and Item Textures Read from the Game's Jar](docs/adr/057-collectables-and-item-textures.md)
 - [ADR-058: Views Over One Search](docs/adr/058-views-over-one-search.md)
 - [ADR-059: Bargains and the Opportunities Dialog](docs/adr/059-bargains-and-opportunities.md)
+- [ADR-060: Sticky Bars: Measured, Layered, Cleared by the Content](docs/adr/060-sticky-bars-measured-layered-cleared.md)
+- [ADR-061: The Map View's Map Stays; What It Shows Changes in Place](docs/adr/061-map-view-in-place.md)
+- [ADR-062: Touch Floors, Sized by the Pointer](docs/adr/062-touch-floors.md)
+- [ADR-063: Modals That Are Steps, and the Focus Given Back](docs/adr/063-modals-that-are-steps.md)
+- [ADR-064: A Gallery Draws Again in Place](docs/adr/064-gallery-redraws-in-place.md)
+- [ADR-065: Who Moves the Navigation Map, and When It Draws](docs/adr/065-navigation-map-camera.md)
+- [ADR-066: UI State Through Redraws](docs/adr/066-ui-state-through-redraws.md)
+- [ADR-067: State Kept for What It Is About, and Loads That Recover](docs/adr/067-state-for-its-owner-and-loads-that-recover.md)
 
 ## Troubleshooting
 

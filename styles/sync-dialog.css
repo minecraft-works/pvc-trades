@@ -42,7 +42,8 @@
     color: var(--color-warning);
 }
 
-.sync-pairing {
+.sync-pairing,
+.sync-devices-failed {
     display: flex;
     flex-direction: column;
     align-items: flex-start;

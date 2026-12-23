@@ -15,10 +15,11 @@
 
 import { VIEW_TIMING } from '../constants/thresholds.js';
 import type { ShopPosition } from '../map/result-shops.js';
+import { giveFocusBack } from '../rendering/focus-back.js';
 import { isScopeActive } from '../search/scope.js';
 import { searchScopeStore } from '../stores/index.js';
 import type { Trade } from '../types.js';
-import { isPlainKey, isTransientView, parseViewHash, readViewEntry, stepView, type ViewEntryState, viewHash, type ViewId, VIEWS } from '../views/views.js';
+import { isPlainKey, isTransientView, parseViewHash, readViewEntry, stepView, tabKeyStep, type ViewEntryState, viewHash, type ViewId, VIEWS } from '../views/views.js';
 import type { App, ViewHandler, Views } from './app.js';
 import { getInputValue, SEARCH_GIVE_ID, SEARCH_WANT_ID } from './dom.js';
 import { createScrollMemory } from './scroll-memory.js';
@@ -35,6 +36,8 @@ interface ViewsState {
     readonly focused: Map<ViewId, HTMLElement>;
     /** The counts and the view's redraw waiting for an idle moment after a search */
     pending: number | undefined;
+    /** The keys moved along the tabs last, the focus still on them: the next key move takes the run's entry (`tabKeyStep`) */
+    keyRun: boolean;
 }
 
 /**
@@ -111,7 +114,7 @@ function switchTo(app: App, state: ViewsState, view: ViewId, shop?: ShopPosition
  */
 function restoreFocus(state: ViewsState, view: ViewId): void {
     const element = state.focused.get(view);
-    if (element?.isConnected && element.checkVisibility()) { element.focus({ preventScroll: true }); }
+    if (element?.isConnected && element.checkVisibility()) { giveFocusBack(element, { preventScroll: true }); }
 }
 
 /**
@@ -120,6 +123,7 @@ function restoreFocus(state: ViewsState, view: ViewId): void {
  * @param state - The views' state
  */
 function follow(app: App, state: ViewsState): void {
+    state.keyRun = false;
     const named = parseViewHash(globalThis.location.hash) ?? 'trades';
     if (named !== 'trades' && !state.handlers.has(named)) {
         // The Route view after navigation ended (Forward, a reload): the trades, in the same entry
@@ -151,6 +155,7 @@ function follow(app: App, state: ViewsState): void {
  * @param shop - The shop the Map view opens on (a row's)
  */
 function choose(app: App, state: ViewsState, view: ViewId, shop?: ShopPosition): void {
+    state.keyRun = false;
     if (view === state.current) { return; }
     const { pathname, search } = globalThis.location;
     const entry: ViewEntryState = shop ? { viewBack: state.current, steps: 1, shop } : { viewBack: state.current, steps: 1 };
@@ -158,6 +163,29 @@ function choose(app: App, state: ViewsState, view: ViewId, shop?: ShopPosition):
     // A view whose code isn't in yet shows (on the entry's shop) when it enables its tab
     if (view !== 'trades' && !state.handlers.has(view)) { return; }
     switchTo(app, state, view, shop);
+}
+
+/**
+ * Show the view a key moved to along the tabs, as one step with the moves before it (`tabKeyStep`)
+ * @param app - The app's handlers
+ * @param state - The views' state
+ * @param view - The view
+ */
+function chooseByKey(app: App, state: ViewsState, view: ViewId): void {
+    const entry = readViewEntry(history.state);
+    const how = tabKeyStep(state.keyRun, entry, view);
+    if (how === 'push') {
+        choose(app, state, view);
+        state.keyRun = true;
+    } else if (how === 'back') {
+        // Back where the run started: Back to it, which shows it
+        state.keyRun = false;
+        history.back();
+    } else {
+        const { pathname, search } = globalThis.location;
+        history.replaceState({ viewBack: entry?.viewBack ?? 'trades', steps: 1 }, '', `${pathname}${search}${viewHash(view)}`);
+        if (view === 'trades' || state.handlers.has(view)) { switchTo(app, state, view); }
+    }
 }
 
 /**
@@ -225,8 +253,12 @@ function wireTabs(app: App, state: ViewsState): void {
         const next = stepView(enabledViews(), state.current, event);
         if (!next) { return; }
         event.preventDefault();
-        choose(app, state, next);
+        chooseByKey(app, state, next);
         tabOf(next)?.focus();
+    });
+    // The focus left the tabs: the run of key moves ended, the next is a step of its own
+    list?.addEventListener('focusout', (event) => {
+        if (!(event.relatedTarget instanceof Node && list.contains(event.relatedTarget))) { state.keyRun = false; }
     });
 }
 
@@ -263,7 +295,7 @@ function disableView(app: App, state: ViewsState, view: ViewId): void {
  * @returns The views
  */
 export function createViews(app: App): Views {
-    const state: ViewsState = { current: 'trades', handlers: new Map(), counters: new Map(), scrolls: new Map(), focused: new Map(), pending: undefined };
+    const state: ViewsState = { current: 'trades', handlers: new Map(), counters: new Map(), scrolls: new Map(), focused: new Map(), pending: undefined, keyRun: false };
     state.counters.set('trades', trades => trades.length);
     document.documentElement.dataset['view'] = 'trades';
     wireTabs(app, state);
@@ -306,6 +338,13 @@ export function createViews(app: App): Views {
         back: () => { leave(app, state); },
         fallBack: (view) => {
             if (state.current !== view) { return; }
+            const entry = readViewEntry(history.state);
+            if (entry) {
+                // The step that chose it is undone (no entry left behind that shows nothing new): the view before shows
+                history.go(-(entry.steps ?? 1));
+                return;
+            }
+            // An address that named it (a reload, a link): the trades, in the same entry
             const { pathname, search } = globalThis.location;
             history.replaceState(history.state, '', `${pathname}${search}`);
             switchTo(app, state, 'trades');
