@@ -104,6 +104,7 @@ Feature: Collectables
     And the app is open
     When I choose the "Map" tab
     And I show the "Collectables" layer on the map as "Placed"
+    And I show all on the map
     Then the map draws "Nerchius Poop" by its first letter
 
   @collectables @keyboard

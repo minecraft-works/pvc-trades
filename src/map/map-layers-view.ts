@@ -21,11 +21,13 @@ import { galleryLayer, type MapLayers, withGalleryLayer } from './map-layers.js'
 export interface LayersMenuDependencies {
     /** The gallery views with a layer, in the tabs' order, by their tab's name */
     readonly galleries: () => readonly { readonly id: string; readonly label: string }[];
-    /** Draw the map again with the layers as they are now; it keeps its look when only the players changed */
-    readonly redraw: (keepLook: boolean) => void;
+    /** Show the layers as they are now on the map, in place: it keeps where it looks */
+    readonly redraw: () => void;
+    /** Fit the map to everything it shows (choosing layers never moves it) */
+    readonly fit: () => void;
 }
 
-/** Whether the panel is open; it stays so while the map draws again */
+/** Whether the panel is open; it stays so while the map shows the layers chosen */
 let open = false;
 
 /** Ends the listener that closes the panel on a press outside it */
@@ -49,10 +51,13 @@ function switchTemplate(label: string, on: boolean, turn: (on: boolean) => void)
  * The panel's layers
  * @param layers - The layers chosen
  * @param deps - The galleries
- * @param set - Choose other layers
+ * @param act - Choose other layers; fit the map to what it shows
+ * @param act.set - Choose other layers
+ * @param act.fit - Fit the map to what it shows
  * @returns Template
  */
-function panelTemplate(layers: MapLayers, deps: LayersMenuDependencies, set: (layers: MapLayers) => void): TemplateResult {
+function panelTemplate(layers: MapLayers, deps: LayersMenuDependencies, act: { readonly set: (layers: MapLayers) => void; readonly fit: () => void }): TemplateResult {
+    const { set } = act;
     return html`
         ${switchTemplate('Players', layers.players, (on) => { set({ ...layers, players: on }); })}
         ${switchTemplate('Shops', layers.shops, (on) => { set({ ...layers, shops: on }); })}
@@ -63,6 +68,7 @@ function panelTemplate(layers: MapLayers, deps: LayersMenuDependencies, set: (la
                 ${segmentedTemplate({ label: `Which ${label.toLowerCase()} the map shows`, options: SHOW_OPTIONS, current: layer.show, choose: (show) => { set(withGalleryLayer(layers, id, { show, on: true })); } })}
             </div>`;
         })}
+        <button type="button" class="map-layers-fit" title="Zoom the map out to everything it shows" @click=${act.fit}>Show all</button>
     `;
 }
 
@@ -73,12 +79,15 @@ function panelTemplate(layers: MapLayers, deps: LayersMenuDependencies, set: (la
  */
 function draw(host: HTMLElement, deps: LayersMenuDependencies): void {
     const set = (layers: MapLayers): void => {
-        // Players take no part in where the map looks: it stays put for them
-        const before = mapLayersStore.get();
-        const keepLook = layers.shops === before.shops && layers.galleries === before.galleries;
         mapLayersStore.set(layers);
         draw(host, deps);
-        deps.redraw(keepLook);
+        deps.redraw();
+    };
+    const fit = (): void => {
+        // Closed, so the map shows: the focus back on its button
+        setOpen(host, deps, false);
+        host.querySelector<HTMLElement>('.map-layers-toggle')?.focus();
+        deps.fit();
     };
     const toggle = (): void => { setOpen(host, deps, !open); };
     const onKey = (event: KeyboardEvent): void => {
@@ -91,7 +100,7 @@ function draw(host: HTMLElement, deps: LayersMenuDependencies): void {
     render(html`<button type="button" class="map-layers-toggle" aria-expanded=${open ? 'true' : 'false'} aria-controls="map-layers-panel"
             aria-label="Layers" title="Choose what the map shows" @click=${toggle} @keydown=${onKey}>${extraIcon('layers')}<span class="map-layers-label">Layers</span></button>
         <div id="map-layers-panel" class="map-layers-panel" role="group" aria-label="What the map shows" ?hidden=${!open} @keydown=${onKey}>
-            ${open ? panelTemplate(mapLayersStore.get(), deps, set) : ''}
+            ${open ? panelTemplate(mapLayersStore.get(), deps, { set, fit }) : ''}
         </div>`, host);
 }
 
