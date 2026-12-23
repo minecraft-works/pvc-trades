@@ -14,7 +14,7 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 import { currencyDisplayName } from '../formatting.js';
 import { cartAddButtonTemplate } from '../rendering/cart-add-button.js';
 import { icon } from '../rendering/icons.js';
-import { renderTemplate, replaceContent } from '../rendering/render.js';
+import { renderTemplate } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import type { Trade } from '../types.js';
 import type { Chain, ChainLeg, Holding } from '../valuation/chain-model.js';
@@ -166,10 +166,11 @@ function statusTemplate(step: ChainScanStep, search: ChainSearch): TemplateResul
 
 /**
  * Show the scan's progress and, whenever the best chains change, the cards;
- * stop watching once the panel is gone (the dialog drawn again)
+ * stop watching once the panel is gone
  * @param state - Panel
+ * @returns Stops watching (the panel drawn again)
  */
-function watchScan(state: PanelState): void {
+function watchScan(state: PanelState): () => void {
     const stop = state.search.watch((step) => {
         if (!state.results.isConnected) {
             stop();
@@ -178,27 +179,35 @@ function watchScan(state: PanelState): void {
         renderTemplate(statusTemplate(step, state.search), state.status);
         if (step.chains !== state.chains) { renderResults(state, step.chains); }
     });
+    return stop;
 }
+
+/** What each chains panel watches: stopped when the panel is drawn again */
+const watching = new WeakMap<HTMLElement, () => void>();
 
 /**
  * Render the chains panel and scan every likely start for the best chains
- * (ADR-047): no input, results show as they are found
- * @param panel - Panel element (its content is replaced)
+ * (ADR-047): no input, results show as they are found. Drawn in place: when
+ * the dialog opens again on the same shop data, the scan already ran and its
+ * cards stay where they were, scrolled as they were
+ * @param panel - Panel element
  * @param deps - Host callbacks
  */
 export function renderChainsPanel(panel: HTMLElement, deps: ChainsPanelDeps): void {
+    watching.get(panel)?.();
+    watching.delete(panel);
     const search = deps.getSearch();
     if (!search) {
-        replaceContent(panel, html`<p class="muted flips-empty">No trades to chain yet. Check back after the next shop update.</p>`);
+        renderTemplate(html`<p class="muted flips-empty">No trades to chain yet. Check back after the next shop update.</p>`, panel);
         return;
     }
 
-    replaceContent(panel, html`<p class="chains-intro">Starts from diamonds, emerald blocks, Bb coins, bank notes, Sota, inactivity tickets or certificates worth 1 to 64 diamonds, or a playtime certificate or netherite ingot. Trade at each shop in order; ×3 means you end with 3 times the value you started with.</p>
+    renderTemplate(html`<p class="chains-intro">Starts from diamonds, emerald blocks, Bb coins, bank notes, Sota, inactivity tickets or certificates worth 1 to 64 diamonds, or a playtime certificate or netherite ingot. Trade at each shop in order; ×3 means you end with 3 times the value you started with.</p>
         <div class="chains-status" role="status"></div>
-        <div class="chains-results"></div>`);
+        <div class="chains-results"></div>`, panel);
 
     const status = panel.querySelector<HTMLElement>('.chains-status');
     const results = panel.querySelector<HTMLElement>('.chains-results');
     if (!status || !results) { return; }
-    watchScan({ deps, search, status, results, chains: [] });
+    watching.set(panel, watchScan({ deps, search, status, results, chains: [] }));
 }

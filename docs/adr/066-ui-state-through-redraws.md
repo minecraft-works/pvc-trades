@@ -143,6 +143,7 @@ hand in two places. They are one design now, each concern in one place:
 | A modal that gives way and opens again | `giveWay()` (`dialogs/dialog-utilities.ts`): the cart under a route stop's map, also on Forward (`modal-map-history.ts`); `openDialog()` gives the focus back to the control that had it |
 | A dialog shown in the page (Map, Route views) | `showInPage()` (`dialogs/dialog-utilities.ts`): the focus stays where it was |
 | A modal as a step in history | `createModalHistory()` (ADR-063) |
+| A dialog opened again | its frame built on the first opening and kept (the help, the cart, Opportunities: `renderOpportunitiesDialog()`), its content drawn again in place: it opens on the tab and at the scroll it was left at, unless the opener asks for a tab |
 | What shows above the top modal | the toast region follows `MODAL_OPENED_EVENT` (§4) |
 
 The virtual list keeps its own focus rule for scrolling only
