@@ -22,13 +22,13 @@ const focusKeeper = loadOnceKeeping(() => import('./focus-keeper.js'));
  * Run a redraw of a container, keeping the keyboard focus in it once the focus keeper is in:
  * what the helpers below run their rendering through, and the way for code that builds its
  * elements itself (the virtual list's rows) to redraw them
- * @param container - Element the update redraws
+ * @param container - Element the update redraws (a fragment holds no focus: just drawn)
  * @param update - The redraw
  */
-export function keepFocusThrough(container: Element, update: () => void): void {
-    const keeper = focusKeeper.loaded();
-    if (keeper) {
-        keeper.keepingFocus(container, update);
+export function keepFocusThrough(container: Element | DocumentFragment, update: () => void): void {
+    const keep = focusKeeper.loaded()?.keepingFocus;
+    if (keep && container instanceof Element) {
+        keep(container, update);
         return;
     }
     focusKeeper.load().catch(() => { /* redraws still work, only without keeping the focus */ });
@@ -117,10 +117,6 @@ export function replaceContent(container: Element, template: TemplateResult): vo
  * @param container - Element (or fragment) the template owns
  */
 export function renderTemplate(template: unknown, container: HTMLElement | DocumentFragment): void {
-    if (container instanceof DocumentFragment) {
-        render(template, container);
-        return;
-    }
     keepFocusThrough(container, () => { render(template, container); });
 }
 
