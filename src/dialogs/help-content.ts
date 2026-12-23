@@ -137,6 +137,10 @@ const MENUS_AND_CART: HelpGroup = {
             more: 'Cart, Route tab: copy the stops still open as one chat message, or their coordinates one per line',
         },
         {
+            sample: menuEntry('Copy'), caption: 'Copy by hand',
+            more: 'When the browser won\u2019t let the page copy, the text shows selected: press Ctrl+C, or long-press it. Copy tries again.',
+        },
+        {
             sample: muted(icon('trash')), name: 'Bin', caption: 'Remove line',
             more: 'Cart tab: first on each line, as the ★ on the watchlist. Removes the trade from the cart; Undo in the toast puts it back, and Clear Cart can be undone the same way.',
         },
@@ -239,7 +243,7 @@ const BUTTONS: HelpGroup = {
         },
         {
             sample: muted(extraIcon('sync')), name: 'Cloud button', caption: 'Sync devices',
-            more: 'Keep your cart, route, watchlist and hidden shops the same in every browser and in the game mod. Turn it on, then Add a device shows a code to enter on the other one. No account or password.',
+            more: 'Keep your cart, route, watchlist and hidden shops the same in every browser and in the game mod. Turn it on, then Add a device shows a code to enter on the other one: it works once, for five minutes, and Sync says when the device was added (New code makes another once it expired). No account or password.',
         },
         {
             sample: muted(icon('star')), name: 'Star button', caption: 'Watchlist',

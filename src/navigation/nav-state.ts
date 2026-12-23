@@ -11,6 +11,7 @@ import type * as L from 'leaflet';
 import { WORLDS } from '../constants/game.js';
 import { removeMap } from '../map/leaflet.js';
 import type { RouteStop } from '../routing/route-stop.js';
+import type { NextStopLine } from './nav-next-stop-line.js';
 import { createNavSession, type NavSession } from './nav-session.js';
 import type { StopMarker } from './nav-stop-markers.js';
 
@@ -18,7 +19,8 @@ import type { StopMarker } from './nav-stop-markers.js';
 export interface NavState {
     map: L.Map | undefined;
     routePolyline: L.Polyline | undefined;
-    playerToNextLine: L.Polyline | undefined;
+    /** The line from the player's marker to the next stop: one per map (nav-next-stop-line.ts) */
+    nextStopLine: NextStopLine | undefined;
     /** The stops' markers, by stop (nav-stop-markers.ts) */
     stopMarkers: Map<string, StopMarker>;
     /** {@link completedSignature} of the completed stops when the stop markers were drawn */
@@ -53,7 +55,7 @@ export function createNavState(): NavState {
     return {
         map: undefined,
         routePolyline: undefined,
-        playerToNextLine: undefined,
+        nextStopLine: undefined,
         stopMarkers: new Map(),
         drawnCompleted: '',
         playerMarker: undefined,
@@ -122,8 +124,8 @@ export function clearRouteLayers(state: NavState): void {
  */
 export function destroyNavMap(state: NavState): void {
     clearRouteLayers(state);
-    state.playerToNextLine?.remove();
-    state.playerToNextLine = undefined;
+    state.nextStopLine?.polyline.remove();
+    state.nextStopLine = undefined;
     state.playerMarker?.remove();
     state.playerMarker = undefined;
     state.lookMarker?.remove();

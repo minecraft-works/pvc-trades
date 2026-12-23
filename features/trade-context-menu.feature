@@ -25,6 +25,24 @@ Feature: Trade row context menu
     And I choose "Copy advertisement" from the context menu
     Then the clipboard should hold an advertisement listing 1 trade
 
+  @context-menu @copy @keyboard
+  Scenario: Coordinates the browser won't copy show selected, to copy by hand
+    Given the browser refuses to copy
+    When I right-click the first trade
+    And I choose "Copy coordinates" from the context menu
+    Then the context menu should be closed
+    And the copy dialog should show the coordinates of the first trade, selected
+    When I press "Escape"
+    Then the copy dialog should be closed
+    And the first trade should have the focus
+
+  @context-menu @copy
+  Scenario: On a touch screen too, what the browser won't copy shows selected
+    Given the browser refuses to copy
+    When I long-press the first trade
+    And I choose "Copy coordinates" from the context menu
+    Then the copy dialog should show the coordinates of the first trade, selected
+
   @context-menu @selection
   Scenario: Ctrl+click and Shift+click select trades without opening the map
     When I Ctrl+click the first trade

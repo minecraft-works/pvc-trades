@@ -2,11 +2,13 @@
  * The navigating player's marker on the navigation map (a dot at their
  * position, with how they travel when the game mod says it: nav-game-extras.ts,
  * and a beam the way they look), the frame loop that moves it
- * smoothly, and keeping the map centred on the player.
+ * smoothly (the line to the next stop starting where it is drawn), and
+ * keeping the map centred on the player.
  *
  * @module navigation/nav-player-marker
  */
 
+import type * as L from 'leaflet';
 import { html } from 'lit-html';
 
 import { debugInterpolation } from '../debug.js';
@@ -18,6 +20,7 @@ import { isNether } from '../map/worlds.js';
 import { renderToElement } from '../rendering/render.js';
 import { getZoomForHeight } from '../routing/navigation-helpers.js';
 import { toViewCoords } from '../routing/route-optimizer.js';
+import { startNextStopLineAt } from './nav-next-stop-line.js';
 import type { NavState } from './nav-state.js';
 
 /** Player marker, in pixels: the reach of the view beam around the dot */
@@ -66,6 +69,18 @@ function followOnMap(state: NavState, view: { x: number; z: number }, y: number)
 }
 
 /**
+ * Draw the player's marker at a point, and start the line to the next stop
+ * there: the one way the marker moves, so the line never leaves it (ADR-065 §6)
+ * @param state - Shared navigation state (the line)
+ * @param marker - The player's marker
+ * @param latLng - Where it goes
+ */
+function placeMarker(state: NavState, marker: L.Marker, latLng: L.LatLngTuple): void {
+    marker.setLatLng(latLng);
+    startNextStopLineAt(state.nextStopLine, marker.getLatLng());
+}
+
+/**
  * Create the player arrow controls.
  * @param state - Shared navigation state
  * @param deps - Navigation store and interpolated player positions
@@ -97,7 +112,7 @@ export function createNavPlayerMarker(state: NavState, deps: NavPlayerMarkerDeps
         const { lat, lng } = toLatLng(displayCoords.x, displayCoords.z);
         // Made once and then only moved: a new icon would replace the element and lose the heading for a frame
         if (state.playerMarker) {
-            state.playerMarker.setLatLng([lat, lng]);
+            placeMarker(state, state.playerMarker, [lat, lng]);
             state.playerMarker.setOpacity(1);
         } else {
             const icon = leaflet().divIcon({
@@ -115,7 +130,7 @@ export function createNavPlayerMarker(state: NavState, deps: NavPlayerMarkerDeps
     function updatePlayerMarkerPosition(displayX: number, displayZ: number, yaw?: number): void {
         if (!state.playerMarker || !state.map) { return; }
         const { lat, lng } = toLatLng(displayX, displayZ);
-        state.playerMarker.setLatLng([lat, lng]);
+        placeMarker(state, state.playerMarker, [lat, lng]);
         if (yaw !== undefined) { showHeading(yaw); }
     }
 

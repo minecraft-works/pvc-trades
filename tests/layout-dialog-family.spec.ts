@@ -130,6 +130,21 @@ function bulkBuy(item: string): DialogOpener {
 /** The list dialogs */
 const LIST_DIALOGS: readonly DialogOpener[] = [FLIPS, CART, bulkBuy('Iron ingot'), RATES, WATCHLIST];
 
+/** The copy dialog, over the cart: the route copied for chat in a browser that refuses the clipboard */
+const COPY: DialogOpener = {
+    name: 'Copy',
+    selector: '#copy-dialog',
+    open: async (page) => {
+        await page.evaluate(() => {
+            Object.defineProperty(navigator.clipboard, 'writeText', { value: () => Promise.reject(new DOMException('Denied', 'NotAllowedError')), configurable: true });
+        });
+        await page.locator('.trade-row .add-to-cart-btn').first().click();
+        await page.locator('#open-cart').click();
+        await page.locator('#tab-navigate').click();
+        await page.locator('#copy-route-chat').click();
+    },
+};
+
 /**
  * The dialog's height as a share of the most a dialog may take (min(84dvh, 760px))
  * @param dialog - An open dialog
@@ -215,6 +230,8 @@ test.describe('Dialog family', () => {
                 return box;
             }));
         }
+        await COPY.open(page);
+        await width(COPY.name, page.locator(COPY.selector));
         expect(new Set(widths.values()), JSON.stringify(Object.fromEntries(widths))).toEqual(new Set([900]));
     });
 
@@ -366,6 +383,7 @@ const ALL_DIALOGS: readonly DialogOpener[] = [
         open: async (page) => { await page.locator('.trade-row .result-name .info-icon').first().click(); },
     },
     { name: 'Help', selector: '#help-dialog', open: async (page) => { await page.locator('#open-help').click(); } },
+    COPY,
 ];
 
 test.describe('Round trips on a desktop', () => {

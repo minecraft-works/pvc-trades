@@ -213,6 +213,37 @@ export async function playerLineStart(page: Page): Promise<{ x: number; z: numbe
     });
 }
 
+/** A point of the navigation map, in its own coordinates */
+interface MapPoint {
+    lat: number;
+    lng: number;
+}
+
+/**
+ * The player's marker and the dotted line to the next stop on the navigation map
+ * @param page
+ * @returns Where the marker is drawn, where the line starts, and the line's Leaflet id (the same object keeps it)
+ */
+export async function playerMarkerAndLine(page: Page): Promise<{ marker?: MapPoint; lineStart?: MapPoint; lineId?: number }> {
+    return page.evaluate(() => {
+        const found: { marker?: { lat: number; lng: number }; lineStart?: { lat: number; lng: number }; lineId?: number } = {};
+        globalThis.__navMap?.eachLayer((layer) => {
+            const marker = layer as Partial<Pick<import('leaflet').Marker, 'getLatLng' | 'options'>>;
+            if (marker.options?.icon?.options.className === 'nav-player-marker' && marker.getLatLng) {
+                const { lat, lng } = marker.getLatLng();
+                found.marker = { lat, lng };
+                return;
+            }
+            const line = layer as Partial<Pick<import('leaflet').Polyline, 'getLatLngs' | 'options'>>;
+            if (line.options?.color !== '#22c55e' || !line.getLatLngs) { return; }
+            found.lineId = Reflect.get(layer, '_leaflet_id') as number;
+            const [first] = line.getLatLngs() as import('leaflet').LatLng[];
+            if (first) { found.lineStart = { lat: first.lat, lng: first.lng }; }
+        });
+        return found;
+    });
+}
+
 /**
  * Record the world ('overworld' | 'nether') of every tile the page requests.
  * @param page
