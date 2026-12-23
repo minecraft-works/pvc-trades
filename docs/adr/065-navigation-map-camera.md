@@ -1,4 +1,4 @@
-# ADR-060: Who Moves the Navigation Map, and When It Draws
+# ADR-065: Who Moves the Navigation Map, and When It Draws
 
 ## Status
 **Implemented** - 2026-12

@@ -5,7 +5,7 @@
  * goes through {@link moveAsApp}; any other change that starts is the
  * user's, whatever gesture made it, and {@link onUserMove} hears it. So code
  * that moves a map on its own (the navigation map's follow mode) can give
- * way to the user without listening to each kind of gesture (ADR-060).
+ * way to the user without listening to each kind of gesture (ADR-065).
  *
  * @module map/map-camera
  */

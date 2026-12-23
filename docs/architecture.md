@@ -351,7 +351,7 @@ map dialog, which is the results map (`map/shop-map-dialog.ts` with `-session-vi
 `-markers`, `-groups`, `-players`, `-info`), and the navigation map (`navigation/nav-map.ts` with
 `nav-map-tiles`, `nav-route-layers`, `nav-player-marker`), shown in the Route view while navigating
 (`app/route-view-setup.ts`: its tab shows from Start to End route; leaving the view keeps
-navigating). The Route view tells navigation when the map shows and hides (ADR-060): hidden, it
+navigating). The Route view tells navigation when the map shows and hides (ADR-065): hidden, it
 neither moves nor loads tiles and its frame loop stops; a new map (start, portal, world toggle)
 draws the route and the player's layers and gets its first view when it shows, on the player
 when following them, else fitted to the route. The app moves a map only through

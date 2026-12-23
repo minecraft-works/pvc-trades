@@ -115,7 +115,7 @@ Feature: Live Navigation
     Then the follow toggle button should show manual mode
     And the follow toggle button tooltip should say "Auto-follow disabled (click to re-center)"
 
-  # Any move the app does not make is mine (ADR-060), whatever the gesture
+  # Any move the app does not make is mine (ADR-065), whatever the gesture
   @navigation @follow-toggle @keyboard
   Scenario: Zooming the map with a key or the wheel hands it to me, and it stays where I put it
     Given I am navigating as "TestPlayer" at (100, 200)
@@ -380,7 +380,7 @@ Feature: Live Navigation
     And I start navigation as "TestPlayer"
     Then the first stop on the nav map should be the near shop at (50, 50)
 
-  # The stop markers are kept by stop and updated in place (ADR-060): the
+  # The stop markers are kept by stop and updated in place (ADR-065): the
   # numbers follow the new order, and the stop I am on keeps the focus and its tooltip
   @navigation @route-order @keyboard
   Scenario: When the route order changes as I walk, the stop marker I am on by keyboard keeps the focus
