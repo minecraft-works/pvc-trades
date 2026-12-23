@@ -177,6 +177,9 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   gallery's filter is In shops / Placed / All (`createShownCheck`, `SHOW_OPTIONS`), and a gallery gives the Map view a layer of its items (`ViewHandler.mapLayer`, chosen in its Layers menu). A view that
   exists only while something runs (the Route view, while navigating) is transient
   (`isTransientView`): its tab is hidden until enabled, and `app.views.disable()` removes it.
+  A gallery draws again in place (ADR-064): lit renders its frame and body (messages too, never
+  `replaceContent`), its items keyed (`repeat`) so a drawn one stays drawn, no state changed by
+  hand; the same question (`galleryQuestion`) keeps the player's place, a new one starts at the top.
 - The Map view's map is made once per world while it shows: anything else it shows (a layer, a
   refresh, a search) changes in place through `MapSession.show`, never by a new map session, and
   it moves only when the player's search finds other shops (`views/map-draw.ts`) or they ask for
@@ -429,7 +432,7 @@ the nav map state (`src/test-globals.d.ts`).
     041 bulk planner and cheaper cart, 042 exclusions and hidden shops, 043 Nearby and the results
     map, 057 the Collectables view and item textures read from the game's jar, 058 views over one search,
     060 sticky bars (measured heights, background layer, the content's scroll clearance),
-    062 touch floors sized by the pointer
+    062 touch floors sized by the pointer, 064 a gallery draws again in place
   - Maps and navigation: 004 route optimisation, 008 nether coordinates, 009/010 map server tiles
     and requests, 011 player interpolation, 027 player stream, 050 route modes (shared with the mod),
     061 the Map view's map changed in place (layers, refreshes) and fitted only for other shops

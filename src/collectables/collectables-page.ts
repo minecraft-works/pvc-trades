@@ -25,12 +25,12 @@ import { replaceContent } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
 import { isScopeActive } from '../search/scope.js';
 import { configStore } from '../stores/config-store.js';
-import type { Item } from '../types.js';
-import { layerSpots, unsoldBlocker, type ViewShow } from '../views/gallery-filter.js';
+import type { Item, Trade } from '../types.js';
+import { galleryQuestion, type GallerySearch, layerSpots, unsoldBlocker, type ViewShow } from '../views/gallery-filter.js';
 import { type Collectable, findCollectables } from './collectable-items.js';
 import { loadRestore, loadSeen } from './collectable-sources-loader.js';
 import { groupCollectables, type InShops, inShopsOf, layerCollectables, type PageState, showCollectables, START_STATE } from './collectables-page-state.js';
-import { barTemplate, type CardActions, emptyTemplate, frameTemplate, ICON_SLOT, listTemplate, PAGE_BODY } from './collectables-page-view.js';
+import { barTemplate, type CardActions, emptyTemplate, frameTemplate, ICON_SLOT, listTemplate, loadingTemplate, PAGE_BODY } from './collectables-page-view.js';
 import { type DrawnIcon, iconTemplate } from './item-icon-view.js';
 import { glintTexture, itemIcon, parseTextureIndex, type TextureIndex, type TextureSource } from './texture-index.js';
 import { loadTexture } from './texture-loader.js';
@@ -58,8 +58,14 @@ let seenItems: Awaited<ReturnType<typeof loadSeen>> = [];
 /** What the list shows, to leave it as it is when a search changes nothing in it */
 let drawnKey: string | undefined;
 
-/** The view showed again as it was left: the next search's check scrolls to its top if the list changed */
+/** The view showed again as it was left: the next search's check finds the collectables again (a shop hidden since) */
 let shownAgain = false;
+
+/** The shops' trades the collectables were found in: new shop data finds them again */
+let foundIn: readonly Trade[] | undefined;
+
+/** The question the list drawn answers (the filter and the search): a new one shows its answer from the top */
+let drawnQuestion: string | undefined;
 
 /** The item to bring in front of the player once the view shows (pressed on the Map view), until the search's check is done */
 let revealing: string | undefined;
@@ -290,12 +296,25 @@ function draw(page: HTMLElement, app: App, index: TextureIndex | undefined, only
         state,
         unsoldOff,
     }), bar);
-    const searched = search.buy.trim() !== '' || search.pay.trim() !== '' || isScopeActive(search.scope);
-    const noMatch = searched ? 'No collectables match your search.' : 'No collectables match.';
-    const empty = all.length === 0 ? 'No collectables in the shops right now.' : noMatch;
-    replaceContent(body, found.length === 0 ? emptyTemplate(empty) : listTemplate(groups, cardActions(app)));
-    drawInView(body, index);
+    // Lit keeps each item drawn before, its picture in; only new ones are drawn when they scroll into view
+    render(found.length === 0 ? emptyTemplate(describeEmpty(search)) : listTemplate(groups, cardActions(app)), body);
+    drawInView(body, index, `${ICON_SLOT}:not([data-drawn])`);
+    // The same question drawn again (new shop data, the view shown again) keeps the player's place; a new one starts at the top
+    const question = galleryQuestion(state.show, search);
+    if (drawnQuestion !== undefined && question !== drawnQuestion) { globalThis.scrollTo(0, 0); }
+    drawnQuestion = question;
     return true;
+}
+
+/**
+ * What the view says when it lists none
+ * @param search - The search
+ * @returns The text
+ */
+function describeEmpty(search: GallerySearch): string {
+    if (all.length === 0) { return 'No collectables in the shops right now.'; }
+    const searched = search.buy.trim() !== '' || search.pay.trim() !== '' || isScopeActive(search.scope);
+    return searched ? 'No collectables match your search.' : 'No collectables match.';
 }
 
 /**
@@ -303,7 +322,8 @@ function draw(page: HTMLElement, app: App, index: TextureIndex | undefined, only
  * @param app - The app's handlers
  */
 function findAll(app: App): void {
-    const trades = app.dataLoader.getAllTrades().filter(trade => !isHiddenTrade(trade));
+    foundIn = app.dataLoader.getAllTrades();
+    const trades = foundIn.filter(trade => !isHiddenTrade(trade));
     const known = SERVER_ITEM_RULES.RARE_TYPES;
     all = findCollectables(trades, restoreItem ? { restore: restoreItem, seen: seenItems, known } : { seen: seenItems, known });
 }
@@ -325,16 +345,15 @@ export function hideCollectablesPage(): void {
 export function followSearch(app: App): void {
     const page = pageElement();
     if (!page || page.hidden || page.dataset['loaded'] !== 'true') { return; }
-    // Showing again, the shops' trades may have changed since
+    // New shop data (also while the view shows), or shown again: a shop hidden since leaves them out
     const again = shownAgain;
     shownAgain = false;
-    if (again) { findAll(app); }
+    if (again || app.dataLoader.getAllTrades() !== foundIn) { findAll(app); }
     inShops = findInShops(app);
     void loadIndex().then((index) => {
         if (page.hidden) { return; }
-        // The list is left as it is when it would show the same: no flash, the scroll stays
+        // The list is left as it is when it would show the same; drawn again, each item shown before stays
         const drawn = draw(page, app, index, true);
-        if (drawn && again) { globalThis.scrollTo(0, 0); }
         // An item shown from the map stays in front of the player when the list is drawn again
         if (drawn && revealing !== undefined) { reveal(page, revealing); }
         revealing = undefined;
@@ -365,7 +384,7 @@ export function showCollectablesPage(app: App): void {
         return;
     }
     const body = page.querySelector<HTMLElement>(PAGE_BODY);
-    if (body) { replaceContent(body, emptyTemplate('Loading collectables\u2026')); }
+    if (body) { render(loadingTemplate(), body); }
     void Promise.all([loadIndex(), loadRestore(), loadSeen(configStore.get().historyUrl)]).then(([index, restore, seen]) => {
         if (page.hidden) { return; }
         restoreItem = restore;

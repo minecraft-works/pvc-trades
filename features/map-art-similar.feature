@@ -52,6 +52,43 @@ Feature: Map art grouped by colour
     And the sync Worker was told to put those 4 maps in one group
 
   @map-art
+  Scenario: While arranging, the arrange bar stays at the window's foot, however far the photos go
+    Given players sent 150 pictures, "Sunset" among them
+    And this browser is paired with a trusted account
+    And the app is open
+    When I open the Map Art page
+    And I turn on Arrange
+    And I scroll the page halfway down in a short window
+    Then the arrange bar stands at the window's foot
+  @map-art @touch
+  Scenario: On a phone the arrange bar says what is picked on one line, its buttons under it
+    Given players sent three pictures of water and three of fire, mixed
+    And this browser is paired with a trusted account
+    And the screen is a phone's, 390 pixels wide
+    And the app is open
+    When I open the Map Art page
+    And I turn on Arrange
+    Then the arrange bar says "Pick the maps to put together" on one line
+  @map-art @keyboard
+  Scenario: Done ends arranging and gives the focus back to Arrange
+    Given players sent three pictures of water and three of fire, mixed
+    And this browser is paired with a trusted account
+    And the app is open
+    When I open the Map Art page
+    And I turn on Arrange and pick "Water 1" with the keyboard
+    And I press Enter on the arrange bar's "Done"
+    Then Arrange is off, with the focus
+  @map-art @keyboard
+  Scenario: A picked photo stays picked when the view shows again
+    Given players sent three pictures of water and three of fire, mixed
+    And this browser is paired with a trusted account
+    And the app is open
+    When I open the Map Art page
+    And I turn on Arrange and pick "Water 1" with the keyboard
+    And I choose the "Trades" tab
+    And I open the Map Art page
+    Then "Water 1" is still picked, and the arrange bar says "1 map picked"
+  @map-art
   Scenario: A picked photo goes into a new group, and back to the colours
     Given players sent three pictures of water and three of fire, mixed
     And this browser is paired with a trusted account

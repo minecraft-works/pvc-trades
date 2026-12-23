@@ -260,6 +260,37 @@ input.dialog-stepper-value:focus {
     top: calc(var(--top-bar-top) + var(--top-bar-height, 0px) + var(--gallery-bar-height, 0px) - var(--view-divider-rise, 0px));
 }
 
+/* A gallery's item while it loads (Art's photos, Collectables' tiles): a tint
+   where it will be, a light sweeping across it (transform only: the
+   compositor moves it, also for a screen of them) until what it holds is
+   shown (`data-shown`); reduced motion leaves the plain tint */
+.view-placeholder {
+    position: relative;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--color-border) 40%, transparent);
+}
+
+.view-placeholder:not(:has(> [data-shown]))::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--color-text) 9%, transparent) 50%, transparent 80%);
+    transform: translateX(-100%);
+    animation: view-shimmer 1.4s ease-in-out infinite;
+    content: "";
+}
+
+@keyframes view-shimmer {
+    to {
+        transform: translateX(100%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .view-placeholder::after {
+        animation: none;
+    }
+}
+
 /* A gallery's bar (filter, size) scrolls away with its rows and comes back with the search, under
    it. Its background is its view's ::before, the same box sliding with it, one layer under it:
    the rows pass under both, and a divider standing in the bar (below) shows over the background,
