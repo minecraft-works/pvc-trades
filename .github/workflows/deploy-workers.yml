@@ -149,6 +149,11 @@ jobs:
         # A preflight: the step summary shows which migrations the next step applies, and a database
         # wrangler can't reach fails here, before anything changes. workers/history/migrations.test.ts
         # applies every migration to an empty database and to one with rows in every table.
+        #
+        # Over D1's daily read limit (error code 7500) even this listing fails. The Worker deploys
+        # all the same, since its fix may be what stops the reads: the migrations wait for a re-run
+        # after midnight UTC.
+        id: preflight
         if: env.HISTORY_CONFIGURED == 'true'
         working-directory: workers/history
         env:
@@ -165,10 +170,15 @@ jobs:
             echo "$output"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ] && echo "$output" | grep -q 'code: 7500'; then
+            echo "::warning::D1's daily read limit is used up: deploying without applying migrations. Re-run after midnight UTC to apply any pending ones."
+            echo 'quota_exhausted=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           exit "$status"
 
       - name: Apply database migrations
-        if: env.HISTORY_CONFIGURED == 'true'
+        if: env.HISTORY_CONFIGURED == 'true' && steps.preflight.outputs.quota_exhausted != 'true'
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
