@@ -71,7 +71,6 @@ interface CachedResponse {
 }
 
 let cached: CachedResponse | undefined;
-let inFlight: Promise<CachedResponse> | undefined;
 
 /** The last merge of the mapper's and the reported admin shops, reused while neither changed */
 let combined: { readonly mapper: AdminShops | undefined; readonly reported: readonly StoredReportedShop[]; readonly value: AdminShops } | undefined;
@@ -153,7 +152,10 @@ async function build(
 }
 
 /**
- * Get the shop list, reusing a fresh cached copy and sharing concurrent upstream requests.
+ * Get the shop list, reusing a fresh cached copy. A request never awaits a
+ * promise another request started: the runtime drops a promise whose request
+ * ended, and every request waiting on it would fail (ADR-040). Only the
+ * finished copy is shared.
  * @param env - Worker configuration
  * @returns Latest shop list and its validators
  */
@@ -161,13 +163,9 @@ async function getShops(env: Env): Promise<CachedResponse> {
     if (cached && Date.now() - cached.fetchedAt < UPSTREAM_CACHE_MS) {
         return cached;
     }
-    inFlight ??= fetchUpstream(env)
-        .then((response) => {
-            cached = response;
-            return response;
-        })
-        .finally(() => { inFlight = undefined; });
-    return inFlight;
+    const response = await fetchUpstream(env);
+    if (!cached || cached.fetchedAt <= response.fetchedAt) { cached = response; }
+    return response;
 }
 
 /**
@@ -189,7 +187,6 @@ function isNotModified(request: Request, validators: Readonly<Record<string, str
 /** Forget the cached upstream response (tests only) */
 export function resetCache(): void {
     cached = undefined;
-    inFlight = undefined;
     combined = undefined;
     resetAdminShops();
     resetReportedShops();

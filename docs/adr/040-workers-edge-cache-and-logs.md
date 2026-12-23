@@ -93,6 +93,21 @@ throwaway Worker with `[cache] enabled = true` and on `pvc-shops`:
 Turning Workers Caching off would not save any bytes: the Worker would answer
 the same 304s itself.
 
+#### No promise shared between requests (2026-12-23)
+
+The Worker shares only finished data between requests (the isolate copy, the
+admin shops), never a promise in flight. The runtime now drops a promise once
+the request that created it has ended ("This promise was created by a request
+that has since ended…", flag `handle_cross_request_promise_resolution`).
+Until 2026-12-23 the Worker shared one upstream request between concurrent
+requests. When the request that started it was cancelled, the shared promise
+never settled and its `finally` never cleared it, so every later request of
+that isolate answered 502 and the app showed no trades. Concurrent misses
+of one isolate now each send their own conditional request upstream (a 304
+of under 1 kB while the data is unchanged); the edge still collapses
+concurrent misses into one run. The players Worker still shares its upstream
+request, kept alive with `waitUntil` and abandoned after its timeout (§2).
+
 ### 2. Players: edge cache for the JSON list, shared upstream answers
 
 - `[cache] enabled = true`. The JSON list (`GET /` and every path but
