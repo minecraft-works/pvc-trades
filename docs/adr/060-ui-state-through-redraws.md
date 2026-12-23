@@ -91,6 +91,17 @@ modal, now sends `MODAL_OPENED_EVENT` (`constants/selectors.ts`) from the
 dialog, and the toast view moves its region into the new top dialog while
 toasts are on screen.
 
+### 5. What a dialog draws at its top is there when it opens
+
+The cheaper cart notice sits above the cart's lines, but its code (`cart-lazy`)
+loaded when the cart first opened, so a moment after the dialog showed the
+notice appeared and pushed every line down 48px, under a pointer about to
+press a line's − or +. Code that draws part of a dialog's first screen is
+prefetched after the first data load (`prefetchAfterLoad()` in main.ts, as
+the trade details and the watchlist already were) and run at once on
+opening when it is in (`loadOnceKeeping().use()`), so it is painted with
+the dialog. Only an opening before the prefetch is done still waits.
+
 ## Consequences
 
 - New rendering code gets the focus behaviour without doing anything; a
@@ -105,4 +116,5 @@ toasts are on screen.
   Bargains keyboard scenario; the menus by `tests/quick-search.spec.ts`
   ("Field menu layout": every submenu at the menu's place and width, no
   boundary with two lines) and `getListLayout()`'s unit test; the toasts by
-  `tests/toast.spec.ts` ("a dialog that opens over a toast takes it along").
+  `tests/toast.spec.ts` ("a dialog that opens over a toast takes it along");
+  the cheaper cart by its scenario "The notice is there as the cart opens".

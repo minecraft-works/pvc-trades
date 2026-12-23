@@ -24,6 +24,15 @@ Feature: Cheaper cart
     And the cart says "Save 50 % on 1 item"
     And the cheaper cart's Review has the focus
 
+  # Its code loads after the first data load (ADR-021): drawn as the cart opens, not a moment later above the lines
+  @cart @cheaper-cart
+  Scenario: The notice is there as the cart opens, so the lines never move down under the pointer
+    Given two farms sell golden carrots, one for half the price of the other
+    When I add the trade "64 Golden carrot for 64 Emerald" to the cart 1 time
+    And I open the cart dialog, noting where its first line is drawn
+    Then the cart says "Save 50 % on 1 item"
+    And the cart's first line is still where it was drawn
+
   @cart @cheaper-cart
   Scenario: Swap items one by one, one of them can't be bought in full
     Given two farms sell golden carrots and sand, one for half the price of the other
