@@ -300,7 +300,7 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   matches the link's trade keys with current trades, offers replacements for
   changed prices and lists trades no longer sold. Limits are in
   `cart/share-limits.ts`.
-- **Cheaper cart** (ADR-041 section 6): when the cart dialog opens, the lazy
+- **Cheaper cart** (ADR-041 section 6): when the cart dialog opens, the lazy (prefetched)
   `cart-lazy` chunk (`app/cheaper-cart.ts`, `cart/cheaper-cart-notice.ts`)
   turns the cart into needs per item and plans them all with the bulk buy
   planner (`bulk/cheaper-cart.ts`, pure), cheapest in the currency the cart
@@ -887,7 +887,7 @@ everything else loads on demand (ADR-021):
 | `exchange-rates-dialog` (the Exchange rates and Opportunities dialogs: rates panel, bargains, flips and trade chains on the Opportunities dialog's tabs; `app.exchangeRates.open('rates' \| 'flips', tab?)`) | Prefetched after the first load |
 | `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, the bulk dialog or the cheaper cart, or the `shop-pipeline` fallback |
 | `bulk-trade-dialog` (bulk planner, buying and selling, its wiring and the items a search names, ADR-041) | The bulk button of the Buying or Paying field |
-| `cart-lazy` (cheaper cart notice and the planner, ADR-041; the Cart/Route tabs' slide and swipe) | Opening the cart dialog |
+| `cart-lazy` (cheaper cart notice and the planner, ADR-041; the Cart/Route tabs' slide and swipe) | Prefetched after the first load, so the notice is drawn as the cart opens (ADR-060 §5); else opening the cart dialog |
 | `tab-swipe` (tab slide and swipe of the tabbed dialogs, ADR-036; shared by `cart-lazy`, `help-dialog` and the Opportunities dialog) | With any of them |
 | `trade-details`, `favorites-dialog`, `trade-context-menu-view` | Prefetched after the first load |
 | `help-dialog` (Table, Search and Keys tabs, each a legend of short captions and their samples; content in `dialogs/help-content.ts`) | Pointer or focus on the help button, or its click |
