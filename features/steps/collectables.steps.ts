@@ -13,6 +13,7 @@ import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
 import { refreshShopDataWith } from './helpers/dynamic-data';
 import { HISTORY_URL } from './helpers/map-art';
+import { failUntilBack } from './helpers/outage';
 import { leaveSearchFields } from './helpers/search-fields';
 
 const PAGE = '#collectables-page';
@@ -95,6 +96,10 @@ Given('the game\'s textures can be read', async ({ page }) => {
 
 Given('the game\'s textures can\'t be had', async ({ page }) => {
     asked.set(page, await mockItemTextures(page, { jar: 'down', files: 'down' }));
+});
+
+Given('the list of the game\'s textures can\'t be had until the connection is back', async ({ page }) => {
+    await failUntilBack(page, '**/item-textures.json', route => route.abort('internetdisconnected'));
 });
 
 Given('the game\'s jar answers with the whole file', async ({ page }) => {

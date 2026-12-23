@@ -34,6 +34,7 @@ Feature: Help and legend
     And the help should explain "diamond" with "Sell in bulk"
     And the help should draw the "Exchange rates" button's icon for "Rates"
     And the help should draw the "Opportunities: bargains and flips" button's icon for "Opportunities"
+    And every button of the header should be in the help's "Buttons", drawn with its icon
     When I open the "Keys" help tab
     Then the help should explain "Ctrl+Shift+X" with "Swap Buying, Paying"
     And the help should explain "Shift+F10" with "Row menu"

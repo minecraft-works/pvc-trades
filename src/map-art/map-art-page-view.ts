@@ -55,6 +55,18 @@ export function emptyTemplate(text: string): TemplateResult {
     return html`<p class="map-art-empty">${text}</p>`;
 }
 
+/**
+ * What the body says when the pictures can't be had, with a way to ask again
+ * @param retry - Loads them again
+ * @returns Template
+ */
+export function failedTemplate(retry: () => void): TemplateResult {
+    return html`<div class="map-art-failed" role="alert">
+        <p class="map-art-empty">Couldn't load the map art. Check your connection and try again.</p>
+        <button type="button" class="dialog-button map-art-retry" @click=${retry}>Try again</button>
+    </div>`;
+}
+
 /** The placeholder photos' shapes while the pictures load: a few rows of mixed widths, like a gallery's */
 const LOADING_SHAPES = [1, 1, 2, 1, 1, 1, 1.5, 1, 2, 1, 1, 1, 1, 3, 1, 1, 1, 2, 1, 1, 1.5, 1, 1, 1, 2, 1, 1, 1, 1, 2];
 

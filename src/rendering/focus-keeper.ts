@@ -3,8 +3,9 @@
  * element that had the focus (a cart line's + after its quantity changed, the
  * ★ of a watchlist row that is gone), the focus goes to the element at the
  * same place in the new content, the next control after it, or the nearest
- * focusable element around the content (a dialog's body), never back to the
- * page's body. Scrolling parts on the way down to it that were replaced get
+ * focusable element around the content (a dialog's body; for a dialog's
+ * footer whose buttons all wait, the element the dialog opened with), never
+ * back to the page's body. Scrolling parts on the way down to it that were replaced get
  * their scroll position back, so the focused control stays where it was.
  * Every helper in render.ts runs its redraws through it once it has loaded
  * (the first redraw loads it, ADR-021).
@@ -65,9 +66,25 @@ function follow(node: Element, path: readonly number[]): readonly Element[] {
 }
 
 /**
+ * Where the focus goes in the dialog around a container when nothing in or
+ * around the container can have it (a dialog's footer whose buttons all wait
+ * for a request): the element the dialog takes the focus with on opening
+ * (`autofocus`, its body), else its first control
+ * @param container - Container that was redrawn
+ * @returns Element to focus, or undefined outside a dialog
+ */
+function dialogFocus(container: Element): HTMLElement | undefined {
+    const dialog = container.closest('dialog');
+    if (!dialog) { return undefined; }
+    const opening = dialog.querySelector('[autofocus]');
+    if (opening && canFocus(opening)) { return opening; }
+    return [...dialog.querySelectorAll(FOCUSABLE)].find(element => canFocus(element));
+}
+
+/**
  * What takes the focus: the element at the old place, else the first control
  * at or after it, else the last control before it, else the nearest focusable
- * element around the container
+ * element around the container, else the dialog's own (see {@link dialogFocus})
  * @param container - Container that was redrawn
  * @param place - Element at the focused element's old place
  * @returns Element to focus, or undefined when there is none
@@ -78,7 +95,7 @@ function findTarget(container: Element, place: Element): HTMLElement | undefined
     const following = controls.find(control => place.contains(control)
         || (place.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
     const around = container.parentElement?.closest(FOCUSABLE);
-    return following ?? controls.at(-1) ?? (around && canFocus(around) ? around : undefined);
+    return following ?? controls.at(-1) ?? (around && canFocus(around) ? around : dialogFocus(container));
 }
 
 /**

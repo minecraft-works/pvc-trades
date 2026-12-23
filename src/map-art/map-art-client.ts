@@ -13,6 +13,7 @@ import * as v from 'valibot';
 
 import { type MapArtIndex, MapArtIndexSchema } from '../contracts/map-art-index.js';
 import { inflateMapPicture, isMapPicture, mapPictureHash } from '../contracts/map-colors.js';
+import { LoadCache } from '../load-cache.js';
 import { buildMapArtLookup, type MapArtLookup } from './map-art-index.js';
 import { decodeMapSignature, type MapSignature } from './map-art-signature.js';
 
@@ -23,10 +24,10 @@ export interface LoadedIndex {
 }
 
 /** The index, per history Worker URL */
-const indexes = new Map<string, Promise<LoadedIndex | undefined>>();
+const indexes = new LoadCache<LoadedIndex>();
 
 /** The colour signatures, per history Worker URL */
-const signatures = new Map<string, Promise<ReadonlyMap<string, MapSignature> | undefined>>();
+const signatures = new LoadCache<ReadonlyMap<string, MapSignature>>();
 
 /** The document of `GET /map-art/signatures`: a signature per published picture's hash (docs/map-art.md) */
 const SignaturesSchema = v.looseObject({
@@ -35,7 +36,7 @@ const SignaturesSchema = v.looseObject({
 });
 
 /** The groups made by hand (each map's group, by hash), per history Worker URL */
-const handGroups = new Map<string, Promise<ReadonlyMap<string, string> | undefined>>();
+const handGroups = new LoadCache<ReadonlyMap<string, string>>();
 
 /** The document of `GET /map-art/groups`: each group made by hand with its maps (docs/map-art.md) */
 const GroupsSchema = v.looseObject({
@@ -44,38 +45,7 @@ const GroupsSchema = v.looseObject({
 });
 
 /** Pictures by Worker URL and hash */
-const pictures = new Map<string, Promise<Uint8Array | undefined>>();
-
-/**
- * Run a load, a failure counting as nothing loaded
- * @param load - Loads the value
- * @returns The value, or undefined when loading threw
- */
-async function attempt<T>(load: () => Promise<T | undefined>): Promise<T | undefined> {
-    try {
-        return await load();
-    } catch {
-        return undefined;
-    }
-}
-
-/**
- * A value from a cache of promises, loading it once; a failure is forgotten, so the next call tries again
- * @param cache - The cache
- * @param key - Its key
- * @param load - Loads the value
- * @returns The value, or undefined when loading failed
- */
-async function cached<T>(cache: Map<string, Promise<T | undefined>>, key: string, load: () => Promise<T | undefined>): Promise<T | undefined> {
-    let entry = cache.get(key);
-    if (!entry) {
-        entry = attempt(load);
-        cache.set(key, entry);
-    }
-    const value = await entry;
-    if (value === undefined && cache.get(key) === entry) { cache.delete(key); }
-    return value;
-}
+const pictures = new LoadCache<Uint8Array>();
 
 async function requestIndex(baseUrl: string): Promise<LoadedIndex | undefined> {
     const response = await fetch(new URL('map-art', baseUrl));
@@ -97,7 +67,7 @@ async function requestPicture(baseUrl: string, hash: string): Promise<Uint8Array
  * @returns The index, or undefined when the Worker fails or answers nonsense
  */
 export async function loadMapArtIndex(baseUrl: string): Promise<MapArtIndex | undefined> {
-    const loaded = await cached(indexes, baseUrl, () => requestIndex(baseUrl));
+    const loaded = await indexes.load(baseUrl, () => requestIndex(baseUrl));
     return loaded?.index;
 }
 
@@ -118,7 +88,7 @@ async function requestSignatures(baseUrl: string): Promise<ReadonlyMap<string, M
  * @returns Signatures by picture hash (a picture signed later has none), or undefined when the Worker fails
  */
 export function loadMapArtSignatures(baseUrl: string): Promise<ReadonlyMap<string, MapSignature> | undefined> {
-    return cached(signatures, baseUrl, () => requestSignatures(baseUrl));
+    return signatures.load(baseUrl, () => requestSignatures(baseUrl));
 }
 
 async function requestGroups(baseUrl: string): Promise<ReadonlyMap<string, string> | undefined> {
@@ -134,7 +104,7 @@ async function requestGroups(baseUrl: string): Promise<ReadonlyMap<string, strin
  * @returns Each grouped map's group, by hash; undefined when the Worker fails
  */
 export function loadMapArtGroups(baseUrl: string): Promise<ReadonlyMap<string, string> | undefined> {
-    return cached(handGroups, baseUrl, () => requestGroups(baseUrl));
+    return handGroups.load(baseUrl, () => requestGroups(baseUrl));
 }
 
 /**
@@ -143,8 +113,8 @@ export function loadMapArtGroups(baseUrl: string): Promise<ReadonlyMap<string, s
  * @param change - Gives the new groups from the loaded ones
  */
 export async function changeMapArtGroups(baseUrl: string, change: (groups: ReadonlyMap<string, string>) => ReadonlyMap<string, string>): Promise<void> {
-    const loaded = await handGroups.get(baseUrl);
-    handGroups.set(baseUrl, Promise.resolve(change(loaded ?? new Map<string, string>())));
+    const loaded = await handGroups.loaded(baseUrl);
+    handGroups.put(baseUrl, change(loaded ?? new Map<string, string>()));
 }
 
 /**
@@ -153,7 +123,7 @@ export async function changeMapArtGroups(baseUrl: string, change: (groups: Reado
  * @returns The lookup, or undefined when the Worker fails or answers nonsense
  */
 export async function loadMapArtLookup(baseUrl: string): Promise<MapArtLookup | undefined> {
-    const loaded = await cached(indexes, baseUrl, () => requestIndex(baseUrl));
+    const loaded = await indexes.load(baseUrl, () => requestIndex(baseUrl));
     return loaded?.lookup;
 }
 
@@ -164,7 +134,18 @@ export async function loadMapArtLookup(baseUrl: string): Promise<MapArtLookup | 
  * @returns Both, or undefined when the Worker fails or answers nonsense
  */
 export async function loadMapArtIndexAndLookup(baseUrl: string): Promise<LoadedIndex | undefined> {
-    return cached(indexes, baseUrl, () => requestIndex(baseUrl));
+    return indexes.load(baseUrl, () => requestIndex(baseUrl));
+}
+
+/**
+ * The map art index with its lookup once some load of it succeeds: at once
+ * when it is in, else when the next load does (the Map Art view's Try
+ * again, a look back online)
+ * @param baseUrl - The history Worker (`historyUrl`)
+ * @returns Both
+ */
+export function whenMapArtIndexLoads(baseUrl: string): Promise<LoadedIndex> {
+    return indexes.whenLoaded(baseUrl);
 }
 
 /**
@@ -175,13 +156,13 @@ export async function loadMapArtIndexAndLookup(baseUrl: string): Promise<LoadedI
  * @param change - Gives the new index from the loaded one
  */
 export async function changeMapArtIndex(baseUrl: string, change: (index: MapArtIndex) => unknown): Promise<void> {
-    const loaded = await indexes.get(baseUrl);
+    const loaded = await indexes.loaded(baseUrl);
     if (!loaded) { return; }
     // Through JSON as the Worker's answer is: an empty square's undefined becomes null there
     const text = JSON.stringify(change(loaded.index));
     const parsed = v.safeParse(MapArtIndexSchema, JSON.parse(text));
     if (!parsed.success) { return; }
-    indexes.set(baseUrl, Promise.resolve({ index: parsed.output, lookup: buildMapArtLookup(parsed.output) }));
+    indexes.put(baseUrl, { index: parsed.output, lookup: buildMapArtLookup(parsed.output) });
 }
 
 /**
@@ -191,5 +172,5 @@ export async function changeMapArtIndex(baseUrl: string, change: (index: MapArtI
  * @returns The 16,384 indices, or undefined when it can't be loaded or isn't the picture its hash names
  */
 export function loadMapPicture(baseUrl: string, hash: string): Promise<Uint8Array | undefined> {
-    return cached(pictures, `${baseUrl}\u0000${hash}`, () => requestPicture(baseUrl, hash));
+    return pictures.load(`${baseUrl}\u0000${hash}`, () => requestPicture(baseUrl, hash));
 }
