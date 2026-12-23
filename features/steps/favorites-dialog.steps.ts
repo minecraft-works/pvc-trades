@@ -2,7 +2,7 @@
  * Favorites dialog step definitions: the add row, editing and deleting
  * favorites, and what the dialog lists.
  */
-import { expect } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { Then, When } from './fixtures';
 import {
@@ -87,6 +87,27 @@ Then('the edit button should have the focus', async ({ page }) => {
 
 When('I click the delete button for the item', async ({ page }) => {
     await page.locator(DELETE_BTN_SELECTOR).first().click();
+});
+
+/**
+ * A watched item's row that is not being renamed
+ * @param page - Page
+ * @returns The first such row
+ */
+function anotherRow(page: Page): Locator {
+    return page.locator(`${FAVORITES_ITEM_SELECTOR}:not(${FAVORITES_ADD_ROW_SELECTOR})`).filter({ has: page.locator(`${EDIT_BTN_SELECTOR}:visible`) }).first();
+}
+
+When('I turn the alert of another item on or off', async ({ page }) => {
+    await anotherRow(page).locator('.alert-favorite').click();
+});
+
+When('I stop watching another item', async ({ page }) => {
+    await anotherRow(page).locator(DELETE_BTN_SELECTOR).click();
+});
+
+Then('the edit input should contain {string}', async ({ page }, text: string) => {
+    await expect(page.locator(`${FAVORITES_ITEM_SELECTOR}:not(${FAVORITES_ADD_ROW_SELECTOR}) ${EDIT_INPUT_SELECTOR}:visible`)).toHaveValue(text);
 });
 
 // ============================================================================

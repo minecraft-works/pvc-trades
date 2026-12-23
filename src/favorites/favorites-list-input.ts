@@ -32,9 +32,13 @@ export interface FavoritesListInput {
     readonly handleKeydown: (event: KeyboardEvent) => void;
 }
 
+/** The add row fields given their suggestions and keys already */
+const wiredAddRows = new WeakSet<HTMLInputElement>();
+
 /**
- * Item-name suggestions for the add row (rebuilt with the list); Enter
- * adds the item unless it picks a suggestion
+ * Item-name suggestions for the add row; Enter adds the item unless it picks
+ * a suggestion. The list is drawn in place, so its field stays the same
+ * element: wired once
  * @param getItemNames - Item names to suggest
  * @param add - Adds the item of the add row
  * @param typed - Keeps what is typed, so a redraw of the list keeps it too
@@ -42,7 +46,8 @@ export interface FavoritesListInput {
 function wireAddRow(getItemNames: () => readonly string[], add: (row: HTMLElement) => void, typed: (text: string) => void): void {
     const input = document.querySelector(`#${NEW_ITEM_INPUT_ID}`);
     const row = input?.closest('.favorites-item');
-    if (!(input instanceof HTMLInputElement) || !(row instanceof HTMLElement)) { return; }
+    if (!(input instanceof HTMLInputElement) || !(row instanceof HTMLElement) || wiredAddRows.has(input)) { return; }
+    wiredAddRows.add(input);
     const autocomplete = createAutocomplete(input, getItemNames);
     input.addEventListener('keydown', (event) => {
         // Esc with suggestions open closes just them, not the dialog
@@ -65,15 +70,14 @@ function wireAddRow(getItemNames: () => readonly string[], add: (row: HTMLElemen
 }
 
 /**
- * Save a renamed favorites row; the alert setting moves with it
+ * Save a renamed item; the alert setting moves with it
  * @param favoritesStore - The watchlist
- * @param itemRow - The favorites row element containing the renamed item
- * @returns False when the row has no item (nothing saved)
+ * @param originalName - The item renamed
+ * @param typed - The new name as typed
+ * @returns False when no name was typed (nothing saved)
  */
-function saveRenamed(favoritesStore: FavoritesStore, itemRow: HTMLElement): boolean {
-    const originalName = itemRow.dataset['item'];
-    if (!originalName) { return false; }
-    const itemName = readFavoriteRow(itemRow);
+function saveRenamed(favoritesStore: FavoritesStore, originalName: string, typed: string): boolean {
+    const itemName = typed.trim().toLowerCase();
     if (!itemName) { return false; }
     if (itemName !== originalName) {
         const alert = favoritesStore.get(originalName)?.alert;
@@ -102,7 +106,7 @@ interface RowActions {
     readonly remove: (itemName: string) => void;
     readonly toggleAlert: (itemName: string) => void;
     readonly startEdit: (itemName: string) => void;
-    readonly save: (itemRow: HTMLElement) => void;
+    readonly save: () => void;
     readonly add: (itemRow: HTMLElement) => void;
 }
 
@@ -124,7 +128,7 @@ function dispatchClick(event: Event, actions: RowActions): void {
     if (is('alert-favorite') && itemName) { actions.toggleAlert(itemName); }
     if (!(itemRow instanceof HTMLElement)) { return; }
     if (is('edit-favorite') && itemName) { actions.startEdit(itemName); }
-    if (is('save-favorite')) { actions.save(itemRow); }
+    if (is('save-favorite')) { actions.save(); }
     if (is('add-favorite-btn')) { actions.add(itemRow); }
 }
 
@@ -135,12 +139,12 @@ function dispatchClick(event: Event, actions: RowActions): void {
  */
 export function createFavoritesListInput(deps: FavoritesListInputDeps): FavoritesListInput {
     const { favoritesStore } = deps;
-    // The list is drawn from these and the store: a redraw neither drops a rename nor what the add row holds
-    let editing: string | undefined;
+    // The list is drawn from these and the store: a redraw drops neither a rename (the row and its typed name) nor what the add row holds
+    let editing: { readonly name: string; text: string } | undefined;
     let draft = '';
 
     function render(): void {
-        renderFavoritesList(favoritesStore, { editing, draft });
+        renderFavoritesList(favoritesStore, { editing, draft, onRenameInput: (text) => { if (editing) { editing.text = text; } } });
         wireAddRow(deps.getItemNames, addFromRow, (text) => { draft = text; });
         const alertsBar = document.querySelector('#favorites-alerts-bar');
         if (alertsBar instanceof HTMLElement) {
@@ -180,16 +184,16 @@ export function createFavoritesListInput(deps: FavoritesListInputDeps): Favorite
     }
 
     /**
-     * Rename a row, or keep its name, and show it again: the focus goes back to its rename button
-     * @param itemRow - The row being renamed
-     * @param save - Whether to save the name in its field
+     * Rename the row being renamed, or keep its name, and show it again: the focus goes back to its rename button
+     * @param save - Whether to save the name typed for it
      */
-    function endEdit(itemRow: HTMLElement, save: boolean): void {
-        const name = save ? readFavoriteRow(itemRow) || editing : editing;
-        const saved = save && saveRenamed(favoritesStore, itemRow);
+    function endEdit(save: boolean): void {
+        if (!editing) { return; }
+        const { name, text } = editing;
+        const saved = save && saveRenamed(favoritesStore, name, text);
         editing = undefined;
         if (saved) { afterChange(); } else { render(); }
-        focusRowControl(name, '.edit-favorite');
+        focusRowControl(saved ? text.trim().toLowerCase() : name, '.edit-favorite');
     }
 
     /**
@@ -197,7 +201,7 @@ export function createFavoritesListInput(deps: FavoritesListInputDeps): Favorite
      * @param itemName - The watched item
      */
     function startEdit(itemName: string): void {
-        editing = itemName;
+        editing = { name: itemName, text: itemName };
         render();
         const input = focusRowControl(itemName, '.favorites-item-name-input');
         if (input instanceof HTMLInputElement) { input.select(); }
@@ -206,11 +210,11 @@ export function createFavoritesListInput(deps: FavoritesListInputDeps): Favorite
     function handleKeydown(event: KeyboardEvent): void {
         if (!(event.target instanceof HTMLInputElement) || event.isComposing) { return; }
         const itemRow = event.target.closest<HTMLElement>('.favorites-item');
-        if (!itemRow?.dataset['item'] || itemRow.dataset['item'] !== editing) { return; }
+        if (!itemRow?.dataset['item'] || itemRow.dataset['item'] !== editing?.name) { return; }
         if (event.key !== 'Enter' && event.key !== 'Escape') { return; }
         // Esc keeps the old name and the dialog open
         event.preventDefault();
-        endEdit(itemRow, event.key === 'Enter');
+        endEdit(event.key === 'Enter');
     }
 
     function open(): void {
@@ -223,7 +227,7 @@ export function createFavoritesListInput(deps: FavoritesListInputDeps): Favorite
         toggleAlert,
         startEdit,
         remove: (itemName) => { favoritesStore.remove(itemName); afterChange(); },
-        save: (itemRow) => { endEdit(itemRow, true); },
+        save: () => { endEdit(true); },
         add: addFromRow,
     };
     return { open, handleKeydown, handleClick: (event) => { dispatchClick(event, actions); } };

@@ -115,11 +115,15 @@ The watchlist switched a row to renaming by toggling classes on its elements,
 and kept what the add row held only in its input; every redraw (a ★ or a
 bell pressed on another row) drew them anew and lost both. Enter did nothing in the rename field and Esc closed the whole
 dialog, the new name with it. The list's owner (`favorites-list-input.ts`)
-now holds the row being renamed and the add row's text, and the template
-draws from them (`renderFavoritesList(store, { editing, draft })`): Enter
-saves, Esc keeps the old name and the dialog, and the focus goes back to the
-row's rename button. A row's state that only the DOM held is the same bug
-anywhere a list is drawn whole.
+now holds the row being renamed with the name typed for it so far, and the
+add row's text, and the template draws from them
+(`renderFavoritesList(store, { editing, draft })`, the fields bound with
+lit's `live()`, so a value the owner clears is cleared in the field too); the
+list is drawn in place (`renderTemplate()`), so the fields stay the same
+elements, caret and selection with them. A ★ or bell pressed on another row,
+or an item added, keeps the rename's text; Enter saves it, Esc keeps the old
+name and the dialog, and the focus goes back to the row's rename button. A
+row's state that only the DOM held is the same bug anywhere a list is drawn whole.
 
 ### 7. One design for rendering and the focus
 
@@ -162,5 +166,5 @@ index in the list), which no general redraw can know.
   boundary with two lines) and `getListLayout()`'s unit test; the toasts by
   `tests/toast.spec.ts` ("a dialog that opens over a toast takes it along");
   the cheaper cart by its scenario "The notice is there as the cart opens";
-  the watchlist by "Rename with the keyboard" and "What the add row holds
-  stays while the list changes".
+  the watchlist by "Rename with the keyboard" and "What the add row and a
+  rename hold stays while the list changes".
