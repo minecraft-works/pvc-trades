@@ -4,6 +4,8 @@
  * closing, and toasts over a modal dialog.
  */
 
+import type { Page } from '@playwright/test';
+
 import { expect, test } from './helpers/global-setup';
 import { setupMockRoutes, VIEWPORT, waitForAppReady } from './helpers/layout-fixtures';
 
@@ -47,9 +49,14 @@ test.describe('Toasts', () => {
     });
 
     test('a toast closes after its timeout, on its close button and on Escape', async ({ page }) => {
+        // The timeout runs on Playwright's clock: a 200 ms toast is seen before it closes, however busy the machine
+        await page.clock.install();
+        await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 500);
         await page.evaluate(() => { globalThis.__showToast({ message: 'Short', timeoutMs: 200 }); });
         await expect(page.locator('#toast-region .toast')).toHaveCount(1);
+        await page.clock.runFor(200);
         await expect(page.locator('#toast-region .toast')).toHaveCount(0);
+        await page.clock.resume();
 
         await page.evaluate(() => { globalThis.__showToast({ message: 'Closed by button', timeoutMs: 0 }); });
         await page.getByRole('button', { name: 'Dismiss' }).click();
@@ -101,5 +108,40 @@ test.describe('Toasts', () => {
         await page.keyboard.press('Escape');
         await expect(page.locator('#favorites-dialog')).toBeHidden();
         await expect(page.locator('body > #toast-region .toast')).toHaveText(/Still here/);
+    });
+});
+
+/**
+ * Whether the toast stands above the field menu's "Show N trades" bar
+ * @param page - Page
+ * @returns The toast's bottom and the bar's top
+ */
+async function toastAndBar(page: Page): Promise<{ toastBottom: number; barTop: number }> {
+    const [toast, bar] = await Promise.all([page.locator('#toast-region .toast').last().boundingBox(), page.locator('.search-menu-done').boundingBox()]);
+    return { toastBottom: (toast?.y ?? 0) + (toast?.height ?? 0), barTop: bar?.y ?? 0 };
+}
+
+test.describe('Toasts over the bars docked at the window\'s bottom', () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+    test('a toast shows above the field menu\'s "Show N trades" bar, whether it came first or the menu did', async ({ page }) => {
+        await setupMockRoutes(page);
+        await page.goto('./');
+        await waitForAppReady(page);
+        await expect(page.locator('.trade-row').first()).toBeVisible();
+        // The toast first, then the menu (and its bar, made as it first opens)
+        await page.evaluate(() => { globalThis.__showToast({ message: 'Removed 1 item', action: { label: 'Undo', run: () => { /* nothing */ } }, timeoutMs: 0 }); });
+        await page.locator('#searchWant').tap();
+        await expect(page.locator('.search-menu-done')).toBeVisible();
+        await expect.poll(async () => { const { toastBottom, barTop } = await toastAndBar(page); return toastBottom <= barTop; }).toBe(true);
+        // The menu closed: the toast goes back down
+        await page.locator('.search-menu-done').tap();
+        await expect(page.locator('.search-menu-done')).toBeHidden();
+        await expect.poll(() => page.locator('#toast-region .toast').evaluate(element => innerHeight - element.getBoundingClientRect().bottom)).toBeLessThan(30);
+        // The menu first, then a toast
+        await page.locator('#searchWant').tap();
+        await expect(page.locator('.search-menu-done')).toBeVisible();
+        await page.evaluate(() => { globalThis.__showToast({ message: 'Another one', timeoutMs: 0 }); });
+        await expect.poll(async () => { const { toastBottom, barTop } = await toastAndBar(page); return toastBottom <= barTop; }).toBe(true);
     });
 });

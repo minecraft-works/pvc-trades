@@ -232,7 +232,7 @@ export function arrangeBarTemplate(redraw: () => void, historyUrl: string, refre
         const toggle = page?.querySelector<HTMLElement>('.map-art-arrange-toggle');
         if (toggle) { giveFocusBack(toggle); }
     };
-    return html`<footer class="map-art-arrange-bar" ?hidden=${!arranging}>
+    return html`<footer class="map-art-arrange-bar" data-bottom-bar ?hidden=${!arranging}>
         <span class="map-art-arrange-count">${describePicked(maps)}</span>
         ${groups ?? nothing}
         <button type="button" class="dialog-button" @click=${done}>Done</button>
