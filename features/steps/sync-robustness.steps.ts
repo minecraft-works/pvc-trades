@@ -7,7 +7,8 @@
 import { expect } from '@playwright/test';
 
 import { waitForTrades } from '../../tests/helpers/app';
-import { Then, When } from './fixtures';
+import { SYNC_URL } from '../../tests/helpers/endpoints';
+import { Given, Then, When } from './fixtures';
 import { closeSyncDialog, openSyncDialog } from './helpers/sync';
 
 When('my phone loses its connection', async ({ phone, syncServer }) => {
@@ -39,6 +40,39 @@ When('I open the app on my phone again', async ({ phone }) => {
 Then('sync should be off on my phone', async ({ phone }) => {
     await openSyncDialog(phone);
     await expect(phone.locator('#sync-turn-on')).toBeVisible();
+});
+
+/** The sync Worker's device list (`GET /devices`) */
+const DEVICE_LIST = `${SYNC_URL}devices`;
+
+Given('the sync server can\'t list the devices', async ({ page }) => {
+    await page.route(DEVICE_LIST, route => (route.request().method() === 'GET' ? route.abort('internetdisconnected') : route.fallback()));
+});
+
+When('the sync server can list the devices again', async ({ page }) => {
+    await page.unroute(DEVICE_LIST);
+});
+
+When('I open Sync on my laptop', async ({ page }) => {
+    await openSyncDialog(page);
+});
+
+When('I press {string} in Sync on my laptop', async ({ page }, name: string) => {
+    await page.locator('#sync-dialog').getByRole('button', { name, exact: true }).click();
+});
+
+When('I press Try again under the devices on my laptop', async ({ page }) => {
+    await page.locator('#sync-devices-retry').click();
+});
+
+Then('my laptop should say it couldn\'t list the devices', async ({ page }) => {
+    await expect(page.locator('.sync-devices-failed')).toContainText('Couldn’t list the devices');
+    await expect(page.locator('#sync-dialog')).not.toContainText('Loading');
+});
+
+Then('my laptop should show no pairing code', async ({ page }) => {
+    await expect(page.locator('#sync-add-device')).toBeVisible();
+    await expect(page.locator('#sync-code')).toHaveCount(0);
 });
 
 When('the sync server sends my phone a message of a type it does not know', ({ phone, syncServer }) => {

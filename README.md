@@ -333,6 +333,7 @@ history stays hidden and telemetry reports are dropped while those Workers answe
 - [ADR-064: A Gallery Draws Again in Place](docs/adr/064-gallery-redraws-in-place.md)
 - [ADR-065: Who Moves the Navigation Map, and When It Draws](docs/adr/065-navigation-map-camera.md)
 - [ADR-066: UI State Through Redraws](docs/adr/066-ui-state-through-redraws.md)
+- [ADR-067: State Kept for What It Is About, and Loads That Recover](docs/adr/067-state-for-its-owner-and-loads-that-recover.md)
 
 ## Troubleshooting
 

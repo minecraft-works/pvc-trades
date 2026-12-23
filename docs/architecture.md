@@ -779,7 +779,11 @@ Optional (`syncUrl`), ADR-045; the protocol is in
 creates an account with this browser's data, **Add a device** shows a pairing
 code with a `#pair=` link and the game command, and a code (or link) joins an
 account, replacing this browser's data after naming it. A paired device
-resumes after the first data load.
+resumes after the first data load. What the dialog shows of an account (the
+code made for it, its devices, a request's error) is kept with that account's
+device id and starts empty for another (ADR-067 §1); a device list that can't
+be had says so with Try again, and is asked for again when the socket is back
+online (§2).
 
 ```
 stores ─onChange─► sync-stores (adapters) ─► sync-client ─► sync-engine (known, pending, baseline)
