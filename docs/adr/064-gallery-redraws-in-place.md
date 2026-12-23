@@ -1,7 +1,9 @@
 # ADR-064: A Gallery Draws Again in Place
 
 ## Status
-**Implemented** - 2026-12
+**Implemented** - 2026-12. Amended by ADR-066 §7: lit's `render()` is reached
+through `renderTemplate()` (`rendering/render.ts`), which also keeps the
+focus through the redraw.
 
 ## Context
 
@@ -30,7 +32,7 @@ what it showed and built it anew:
 ## Decision
 
 1. **lit owns everything a gallery draws, and keeps it.** The frame is
-   rendered with `render()` in place (its controls keep the focus); items are
+   rendered with `renderTemplate()` in place (its controls keep the focus); items are
    keyed by what they show (`repeat`: a picture's hash, a collectable's key,
    a group's label), so drawn again they keep their element and with it a
    painted canvas or loaded textures; only new items are drawn (the paint
@@ -55,7 +57,7 @@ what it showed and built it anew:
 - The Collectables view finds its items again when the shop data changes,
   also while it shows (the trades' identity, as the tab's counter does).
 - A new gallery item template must key its items and draw any state from its
-  owner. A gallery's body is drawn only with `render()`, its messages
+  owner. A gallery's body is drawn only with `renderTemplate()`, its messages
   (loading, none, a failure) too: `replaceContent()` would cut lit's markers
   and the next drawing would go nowhere.
 - Tested by "New shop data keeps … drawn where they are" in

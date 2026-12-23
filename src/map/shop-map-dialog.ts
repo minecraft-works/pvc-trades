@@ -18,7 +18,7 @@ import type * as L from 'leaflet';
 
 import { loadOnceKeeping } from '../app/load-once.js';
 import { DIALOG_IDS } from '../constants/selectors.js';
-import { openDialog } from '../dialogs/dialog-utilities.js';
+import { openDialog, showInPage } from '../dialogs/dialog-utilities.js';
 import { toastLoadFailure } from '../rendering/toast.js';
 import type { ShopFilter } from '../search/shop-filter.js';
 import type { ShopSummary } from '../search/shop-summary.js';
@@ -609,8 +609,5 @@ function openDialogFor(dialog: HTMLDialogElement, inPage: boolean): void {
         openDialog(DIALOG_IDS.MAP);
         return;
     }
-    // Shown in the page, the map leaves the focus where it was: a tab, or the search being typed in
-    const focused = document.activeElement;
-    dialog.show();
-    if (focused instanceof HTMLElement) { focused.focus({ preventScroll: true }); }
+    showInPage(dialog);
 }

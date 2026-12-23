@@ -3,7 +3,9 @@
 ## Status
 **Implemented** - 2026-12. Found in a UI audit of the Trades view and the
 dialogs (desktop and phone); builds on ADR-033 (lit-html rendering), ADR-036
-(dialog shell) and ADR-058 (views).
+(dialog shell) and ADR-058 (views). Amends ADR-063 §3, ADR-064 §1 and
+ADR-065 (§7: one design for rendering and the focus, which the branches
+behind ADR-063 to ADR-066 had each started on their own).
 
 ## Context
 
@@ -47,8 +49,13 @@ bundle, ADR-021):
 - It does nothing when the focus was outside the container, stayed where it
   was, or the update moved it on purpose.
 
-So a dialog redraws its rows whole after an action and needs no focus code of
-its own; the watchlist's bell lost its own refocusing. Arrow-key moves inside
+So a view or dialog redraws its rows after an action and needs no focus code of
+its own. Content updated in place (cart lines, route stops, a gallery, the map
+art viewer, the Opportunities cards) uses `renderTemplate()`, so lit keeps
+the elements and the focus, hover, scroll and painted canvases stay;
+`replaceContent()` is for content replaced by another state, and when it
+replaces the focused control the keeper puts the focus on the one that took
+its place; the watchlist's bell lost its own refocusing. Arrow-key moves inside
 a radio group still focus the checked radio themselves: that is a move, not a
 redraw.
 
@@ -114,10 +121,35 @@ saves, Esc keeps the old name and the dialog, and the focus goes back to the
 row's rename button. A row's state that only the DOM held is the same bug
 anywhere a list is drawn whole.
 
+### 7. One design for rendering and the focus
+
+Four branches met the same problems at once and solved them each their own
+way: lit's `render()` used directly in place (the cart and route lists, the
+galleries, the viewer), the focus set again by hand after a redraw (a row's
+★, the watchlist's bell), the focus given back with `.focus()` or with the
+helper of ADR-063 §3, a dialog shown in the page that put the focus back by
+hand in two places. They are one design now, each concern in one place:
+
+| Concern | The one way |
+|---|---|
+| Drawing a template | `rendering/render.ts`: `renderTemplate()` (in place), `replaceContent()` (another state), `renderToElement()` (Leaflet); lit's `render()` nowhere else (lint) |
+| The focus through a redraw | `keepingFocus()` (§1), which both helpers run; code that builds elements itself runs its redraw through `keepFocusThrough()` (render.ts): the virtual list's new rows, so a row's ★ keeps the focus with no code of its own |
+| A control that is done | `aria-disabled` (§2), the cards' `cartAddButtonTemplate()` |
+| The focus given back (something closed) | `giveFocusBack()` (`rendering/focus-back.ts`, ADR-063 §3, drawn without a ring): `openDialog()` on close, the views on Back, the row menu, the map's Layers panel, the arrange bar's Done |
+| A modal that gives way and opens again | `giveWay()` (`dialogs/dialog-utilities.ts`): the cart under a route stop's map, also on Forward (`modal-map-history.ts`); `openDialog()` gives the focus back to the control that had it |
+| A dialog shown in the page (Map, Route views) | `showInPage()` (`dialogs/dialog-utilities.ts`): the focus stays where it was |
+| A modal as a step in history | `createModalHistory()` (ADR-063) |
+| What shows above the top modal | the toast region follows `MODAL_OPENED_EVENT` (§4) |
+
+The virtual list keeps its own focus rule for scrolling only
+(`virtual-list-focus.ts`: a row scrolled out and back keeps the focus by its
+index in the list), which no general redraw can know.
+
 ## Consequences
 
 - New rendering code gets the focus behaviour without doing anything; a
-  direct `import { render } from 'lit-html'` fails lint.
+  direct `import { render } from 'lit-html'` fails lint. A new way to close
+  something gives the focus back with `giveFocusBack()`, never `.focus()`.
 - Positional matching assumes a redraw keeps the structure; where rows are
   reordered the focus goes to whatever row is at the old place, which is what
   a keyboard user expects after a removal, and still inside the dialog.

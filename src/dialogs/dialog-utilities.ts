@@ -166,6 +166,18 @@ export function openDialog(dialogOrId: HTMLDialogElement | string, prepare?: () 
 }
 
 /**
+ * Show a dialog in the page, not as a modal (the Map view, the Route view):
+ * the page stays usable, so the focus stays where it was (a view's tab, the
+ * search being typed in) instead of going into the dialog as `show()` moves it
+ * @param dialog - The dialog
+ */
+export function showInPage(dialog: HTMLDialogElement): void {
+    const focused = document.activeElement;
+    dialog.show();
+    if (focused instanceof HTMLElement && focused !== document.activeElement) { focused.focus({ preventScroll: true }); }
+}
+
+/**
  * Move the focus into a dialog that just opened: back to the control that
  * had it when the dialog gave way, else its `autofocus` or first control
  * @param dialog - The open dialog

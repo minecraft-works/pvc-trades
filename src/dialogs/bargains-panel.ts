@@ -11,7 +11,7 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { cartAddButtonTemplate } from '../rendering/cart-add-button.js';
-import { replaceContent } from '../rendering/render.js';
+import { renderTemplate } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import { getRealStock } from '../search/shop-filter.js';
 import { blockConversionsStore } from '../stores/block-conversions-store.js';
@@ -93,12 +93,12 @@ export function renderBargainsPanel(panel: HTMLElement, deps: BargainsPanelDeps)
     const list = deps.getBargains();
     const shown = list?.bargains.slice(0, MAX_BARGAINS_SHOWN) ?? [];
     if (list === undefined || shown.length === 0) {
-        replaceContent(panel, html`<p class="muted flips-empty">No bargains right now. Check back after the next shop update.</p>`);
+        renderTemplate(html`<p class="muted flips-empty">No bargains right now. Check back after the next shop update.</p>`, panel);
         return;
     }
-    // Drawn again, from the same list, when a card's trade goes in the cart
+    // Drawn again in place, from the same list, when a card's trade goes in the cart
     const redraw = (): void => {
-        replaceContent(panel, html`<ul class="flip-list">${shown.map(bargain => buildCard(bargain, list, { deps, redraw }))}</ul>`);
+        renderTemplate(html`<ul class="flip-list">${shown.map(bargain => buildCard(bargain, list, { deps, redraw }))}</ul>`, panel);
     };
     redraw();
 }

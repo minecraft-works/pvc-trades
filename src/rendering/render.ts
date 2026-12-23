@@ -19,11 +19,13 @@ import { loadOnceKeeping } from '../app/load-once.js';
 const focusKeeper = loadOnceKeeping(() => import('./focus-keeper.js'));
 
 /**
- * Run a redraw of a container, keeping the keyboard focus in it once the focus keeper is in
+ * Run a redraw of a container, keeping the keyboard focus in it once the focus keeper is in:
+ * what the helpers below run their rendering through, and the way for code that builds its
+ * elements itself (the virtual list's rows) to redraw them
  * @param container - Element the update redraws
  * @param update - The redraw
  */
-function redraw(container: Element, update: () => void): void {
+export function keepFocusThrough(container: Element, update: () => void): void {
     const keeper = focusKeeper.loaded();
     if (keeper) {
         keeper.keepingFocus(container, update);
@@ -99,7 +101,7 @@ registerDefaultTrustedTypesPolicy();
  * @param template - Template to render
  */
 export function replaceContent(container: Element, template: TemplateResult): void {
-    redraw(container, () => {
+    keepFocusThrough(container, () => {
         const fragment = document.createDocumentFragment();
         render(template, fragment);
         container.replaceChildren(fragment);
@@ -119,7 +121,7 @@ export function renderTemplate(template: unknown, container: HTMLElement | Docum
         render(template, container);
         return;
     }
-    redraw(container, () => { render(template, container); });
+    keepFocusThrough(container, () => { render(template, container); });
 }
 
 /**

@@ -11,6 +11,7 @@
 
 import { html, type TemplateResult } from 'lit-html';
 
+import { giveFocusBack } from '../rendering/focus-back.js';
 import { extraIcon } from '../rendering/icons-extra.js';
 import { renderTemplate } from '../rendering/render.js';
 import { segmentedTemplate } from '../rendering/segmented-view.js';
@@ -78,6 +79,15 @@ function panelTemplate(layers: MapLayers, deps: LayersMenuDependencies, act: { r
  * @param host - The menu's element on the map
  * @param deps - The galleries and the map's redraw
  */
+/**
+ * Give the focus back to the menu's button once its panel closed
+ * @param host - The menu's element
+ */
+function focusToggle(host: HTMLElement): void {
+    const toggle = host.querySelector<HTMLElement>('.map-layers-toggle');
+    if (toggle) { giveFocusBack(toggle); }
+}
+
 function draw(host: HTMLElement, deps: LayersMenuDependencies): void {
     const set = (layers: MapLayers): void => {
         mapLayersStore.set(layers);
@@ -87,7 +97,7 @@ function draw(host: HTMLElement, deps: LayersMenuDependencies): void {
     const fit = (): void => {
         // Closed, so the map shows: the focus back on its button
         setOpen(host, deps, false);
-        host.querySelector<HTMLElement>('.map-layers-toggle')?.focus();
+        focusToggle(host);
         deps.fit();
     };
     const toggle = (): void => { setOpen(host, deps, !open); };
@@ -96,7 +106,7 @@ function draw(host: HTMLElement, deps: LayersMenuDependencies): void {
         // The panel's, not the view's: Escape on the map otherwise leaves the Map view
         event.preventDefault();
         setOpen(host, deps, false);
-        host.querySelector<HTMLElement>('.map-layers-toggle')?.focus();
+        focusToggle(host);
     };
     renderTemplate(html`<button type="button" class="map-layers-toggle" aria-expanded=${open ? 'true' : 'false'} aria-controls="map-layers-panel"
             aria-label="Layers" title="Choose what the map shows" @click=${toggle} @keydown=${onKey}>${extraIcon('layers')}<span class="map-layers-label">Layers</span></button>

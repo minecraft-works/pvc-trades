@@ -1,7 +1,9 @@
 # ADR-065: Who Moves the Navigation Map, and When It Draws
 
 ## Status
-**Implemented** - 2026-12
+**Implemented** - 2026-12. Its branch also drew the cart and route lists in
+place and let the cart give way to a stop's map (`giveWay()`); those are part
+of the one rendering and focus design of ADR-066 §7.
 
 ## Context
 

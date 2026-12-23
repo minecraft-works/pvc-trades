@@ -2,7 +2,10 @@
 
 ## Status
 **Implemented** - 2026-12. Extends ADR-058 §4 (the address and Back) and
-ADR-033 (cascade layers).
+ADR-033 (cascade layers). Amended by ADR-066 §7: the helper of §3 is the
+one way the focus is given back, also by what closes without being a dialog
+(the row menu, the map's Layers panel, the arrange bar), and by a modal that
+gave way to another (`giveWay()`) when it opens again.
 
 ## Context
 
@@ -52,7 +55,8 @@ place they showed up:
    search's own (`searchHref`), the one serialisation of a search.
 3. **The focus given back goes through one helper**
    (`rendering/focus-back.ts`: `giveFocusBack`, `markFocusBack`), used by
-   `openDialog()` and the views, and its look lives in a new last-but-one
+   `openDialog()` and the views (and, ADR-066 §7, by everything else that
+   closes), and its look lives in a new last-but-one
    cascade layer, **`states`** (`styles/states.css`), for states of the page
    that every component's look gives way to. A component's ring in any
    layer, now or later, yields to it without `!important` or a selector

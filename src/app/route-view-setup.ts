@@ -10,6 +10,7 @@
  */
 
 import { SELECTORS } from '../constants/selectors.js';
+import { showInPage } from '../dialogs/dialog-utilities.js';
 import type { RouteView } from '../navigation/live-navigation.js';
 import type { App } from './app.js';
 
@@ -41,10 +42,7 @@ export function createRouteView(app: App, presenter: RouteMapPresenter): RouteVi
         show: (): void => {
             const element = navDialog();
             if (!element || element.open) { return; }
-            // Shown in the page, the map leaves the focus where it was (the tab)
-            const focused = document.activeElement;
-            element.show();
-            if (focused instanceof HTMLElement) { focused.focus({ preventScroll: true }); }
+            showInPage(element);
             presenter.shown();
         },
         hide: (): void => {
