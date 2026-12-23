@@ -176,7 +176,7 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   gallery's filter is In shops / Placed / All (`createShownCheck`, `SHOW_OPTIONS`), and a gallery gives the Map view a layer of its items (`ViewHandler.mapLayer`, chosen in its Layers menu). A view that
   exists only while something runs (the Route view, while navigating) is transient
   (`isTransientView`): its tab is hidden until enabled, and `app.views.disable()` removes it.
-  A gallery draws again in place (ADR-060): lit renders its frame and body (messages too, never
+  A gallery draws again in place (ADR-064): lit renders its frame and body (messages too, never
   `replaceContent`), its items keyed (`repeat`) so a drawn one stays drawn, no state changed by
   hand; the same question (`galleryQuestion`) keeps the player's place, a new one starts at the top.
 - Build every modal (other than the map dialogs and the full-screen Map Art viewer) from the shared
@@ -410,7 +410,7 @@ the nav map state (`src/test-globals.d.ts`).
   - Search and UI: 007 virtual scrolling, 023 lenses and scopes, 031 share links, 036 dialog shell,
     041 bulk planner and cheaper cart, 042 exclusions and hidden shops, 043 Nearby and the results
     map, 057 the Collectables view and item textures read from the game's jar, 058 views over one search,
-    060 a gallery draws again in place
+    064 a gallery draws again in place
   - Maps and navigation: 004 route optimisation, 008 nether coordinates, 009/010 map server tiles
     and requests, 011 player interpolation, 027 player stream, 050 route modes (shared with the mod)
   - Platform: 002 BDD tests, 003 animations off in tests, 005 stores, 006 zod (superseded by 039

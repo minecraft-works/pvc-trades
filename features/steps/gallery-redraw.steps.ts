@@ -1,5 +1,5 @@
 /**
- * Step definitions for drawing a gallery view again (ADR-060): the same
+ * Step definitions for drawing a gallery view again (ADR-064): the same
  * question asked again (new shop data) keeps what the Art and Collectables
  * views show, drawn, where the player was; a new question (another filter)
  * shows its answer from the top
