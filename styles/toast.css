@@ -4,8 +4,8 @@
 
 /* Above the page's own overlays (up to z-index 1003); inside an open modal
    dialog the region moves into the dialog, where this still applies. Above
-   the bars docked at the window's bottom: --toast-clearance is how far up
-   they reach, measured by toast-view.ts while toasts show */
+   the bars at the window's bottom, docked or sticky: --toast-clearance is how far
+   up they reach into the toasts' band, measured by toast-view.ts while toasts show */
 .toast-region {
     position: fixed;
     bottom: calc(var(--toast-clearance, 0px) + var(--spacing-md));

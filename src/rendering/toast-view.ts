@@ -81,36 +81,46 @@ function placeRegion(region: HTMLElement): void {
 }
 
 /**
- * How far up from the window's bottom the bars docked there reach (a touch
- * screen's "Show N trades" under a field menu, the Arrange bar): the bars
- * mark themselves `data-bottom-bar`
- * @returns Pixels, 0 with none shown
+ * How far up from the window's bottom the bars at the bottom reach into the
+ * band the toasts stand in (a touch screen's "Show N trades" under a field
+ * menu, docked to the edge; the Arrange bar, sticky, a gutter above the edge
+ * at the page's end): the bars mark themselves `data-bottom-bar`
+ * @param region - The live region: the band is its height and its gap above the window's bottom
+ * @returns Pixels, 0 with none in the band
  */
-function bottomBarsReach(): number {
+function bottomBarsReach(region: HTMLElement): number {
+    const gap = Number.parseFloat(getComputedStyle(region).getPropertyValue('--spacing-md')) || 0;
+    const bandTop = globalThis.innerHeight - gap - region.offsetHeight;
     const reaches = [...document.querySelectorAll(BOTTOM_BAR_SELECTOR)].map((bar) => {
         const { top, bottom, height } = bar.getBoundingClientRect();
-        // Docked: shown, and standing on the window's bottom edge
-        return height > 0 && bottom >= globalThis.innerHeight - 1 ? globalThis.innerHeight - top : 0;
+        // Shown, and in the toasts' band: anywhere from the band's top to the window's bottom
+        return height > 0 && top < globalThis.innerHeight && bottom > bandTop ? globalThis.innerHeight - top : 0;
     });
     return Math.max(0, ...reaches);
 }
 
-/** Watches the bottom bars while toasts are on screen: one that shows, hides, grows or is added moves the toasts */
-let barWatch: { readonly resizes: ResizeObserver; readonly additions: MutationObserver } | undefined;
+/**
+ * Watches what moves the toasts while they are on screen: a bottom bar that
+ * shows, hides, grows or is added, the toasts themselves coming and going,
+ * and any scroll or resize (a sticky bar sticks and comes loose as the page
+ * scrolls, which changes no size)
+ */
+let barWatch: { readonly resizes: ResizeObserver; readonly additions: MutationObserver; readonly scrolls: AbortController } | undefined;
 
 /**
- * Keep the toasts above the bars docked at the window's bottom, whatever
- * shows there while they are on screen; stop watching when none is
+ * Keep the toasts above the bars at the window's bottom, whatever shows
+ * there or scrolls while they are on screen; stop watching when none is
  * @param region - The live region
  */
 function clearBottomBars(region: HTMLElement): void {
     if (visible.length === 0) {
         barWatch?.resizes.disconnect();
         barWatch?.additions.disconnect();
+        barWatch?.scrolls.abort();
         barWatch = undefined;
         return;
     }
-    const measure = (): void => { region.style.setProperty('--toast-clearance', `${String(bottomBarsReach())}px`); };
+    const measure = (): void => { region.style.setProperty('--toast-clearance', `${String(bottomBarsReach(region))}px`); };
     const observeBars = (): void => {
         for (const bar of document.querySelectorAll(BOTTOM_BAR_SELECTOR)) { barWatch?.resizes.observe(bar); }
         measure();
@@ -120,8 +130,13 @@ function clearBottomBars(region: HTMLElement): void {
             const added = records.some(record => record.type === 'attributes' || [...record.addedNodes].some(node => node instanceof Element && (node.matches(BOTTOM_BAR_SELECTOR) || node.querySelector(BOTTOM_BAR_SELECTOR) !== null)));
             if (added) { observeBars(); }
         });
-        barWatch = { resizes: new ResizeObserver(measure), additions };
+        const scrolls = new AbortController();
+        barWatch = { resizes: new ResizeObserver(measure), additions, scrolls };
         additions.observe(document.body, { childList: true, subtree: true, attributeFilter: ['data-bottom-bar'] });
+        barWatch.resizes.observe(region);
+        // Capturing: the page's scroll and any scrolling part's
+        globalThis.addEventListener('scroll', measure, { capture: true, passive: true, signal: scrolls.signal });
+        globalThis.addEventListener('resize', measure, { passive: true, signal: scrolls.signal });
     }
     observeBars();
 }
