@@ -5,7 +5,7 @@
  * on a phone) says what it is, where it hangs (each place shows on the map)
  * and every trade that sells it with + Cart. A trusted player's paired
  * browser also gets Fix layout and Remove for a larger picture. Lazy, with the
- * page. It is a history entry (ADR-060): its opener gives it `dismiss`, which
+ * page. It is a history entry (ADR-063): its opener gives it `dismiss`, which
  * its ✕, Escape and backdrop call, and `moved`, told the photo ‹ › show.
  *
  * @module map-art/map-art-viewer

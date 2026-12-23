@@ -3,7 +3,7 @@
  * demand (ADR-021): the view's code stays out of the history updates' chunk,
  * and the rows know only {@link MapArtPageOpener}. A failed load is told and
  * tried again at the next use. It keeps the viewer's history entries
- * (ADR-060) from the rows' start, so Back or Forward to a picture, or a
+ * (ADR-063) from the rows' start, so Back or Forward to a picture, or a
  * reload on one, opens it again whether the view's code is in yet or not.
  *
  * @module map-art/map-art-page-loader

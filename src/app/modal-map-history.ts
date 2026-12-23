@@ -1,7 +1,7 @@
 /**
  * A map opened as a modal (a route stop from the cart, a flip's shop, where a
  * picture or a collectable hangs) is a history entry (ADR-058, kept by
- * app/modal-history.ts, ADR-060): Back, its ✕, Escape and its backdrop close
+ * app/modal-history.ts, ADR-063): Back, its ✕, Escape and its backdrop close
  * it, and what was under it is there again (the cart opens again); Forward
  * opens it again. With any other modal open, Back and Forward still go
  * through the page beneath it.

@@ -604,7 +604,7 @@ and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
   The pictures as photos in justified rows, newest first, no text,
   a faint tag on those for sale (to their trades in the Trades view,
   as Collectables' `N trades →`); a click opens one full screen (the
-  viewer, `#map-art-dialog`, ‹ › to the next; a history entry of its own, ADR-060) with its name, **Seen at** the item frames it
+  viewer, `#map-art-dialog`, ‹ › to the next; a history entry of its own, ADR-063) with its name, **Seen at** the item frames it
   hangs in (the newest 3, the rest behind Show more; each shows on the shop
   map, titled with its name: `openShop`'s
   optional title) and **For sale** every trade that sells it, with its shop
@@ -646,7 +646,7 @@ and Collectables are enabled after the first data load, Map Art with the
 history updates; each lazy view enables its tab with a `ViewHandler` (show,
 hide, searched) and gives a counter for its tab, shown while the search
 narrows. A view whose code fails to load undoes the step that chose it, back to the view before, or falls back to the trades for an address that named it
-(`Views.fallBack`, ADR-060). The galleries' filter is shared (`views/gallery-filter.ts`):
+(`Views.fallBack`, ADR-063). The galleries' filter is shared (`views/gallery-filter.ts`):
 the search filters them like the trades, pills and all; **In shops** shows
 what its trades have, **All** also every unsold item its Buying text,
 category and biome name (`app/gallery-search.ts` reads the fields and the
@@ -667,7 +667,7 @@ scrolled into view and lit up, a picture large in the viewer); the maps a
 gallery opens from an item's pin draw it the same way (`openPlaces(places,
 draw)`), and a tile there closes the map, back to the item.
 
-**Modals that are steps** (ADR-060): a modal the player opens to look at
+**Modals that are steps** (ADR-063): a modal the player opens to look at
 something (the modal map, the Map Art viewer) is a history entry, kept by
 `app/modal-history.ts`: the entry holds what it shows, beside the state of
 the entry it follows (`views/map-entry.ts`, `map-art/map-art-viewer-entry.ts`,
