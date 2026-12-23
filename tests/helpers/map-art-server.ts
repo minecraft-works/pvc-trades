@@ -2,7 +2,7 @@
  * Map art end to end for browser tests (ADR-049): the real sync Worker of the
  * scenario's fake sync server (sync-server-mock.ts) takes the game mod's
  * reports and a trusted browser's changes into its history database, the
- * snapshot job signs the pictures, and the real history Worker serves that
+ * snapshot job signs the pictures and finds their near copies, and the real history Worker serves that
  * database's index, pictures, signatures and groups to the page. Reloading
  * the page shows what the Workers stored, as the website does.
  * @module tests/helpers/map-art-server
@@ -11,6 +11,7 @@
 import type { Page } from '@playwright/test';
 
 import { signMapPictures } from '../../scripts/history/map-signatures.js';
+import { twinMapPictures } from '../../scripts/history/map-twins.js';
 import { stubClient } from '../../scripts/history/stub-client.js';
 import historyWorker from '../../workers/history/index.js';
 import { HISTORY_MAP_ART_ROUTE_PATTERN } from './endpoints.js';
@@ -93,6 +94,7 @@ export async function reportMapPicture(server: SyncServerMock, gameToken: string
     const { name, id, colors, seen } = picture;
     await expectStatus(await post(server, '/map-art', gameToken, { name, seen, map: { id, colors: colors.toString('base64') } }), 202, 204);
     await signMapPictures(stubClient(server.stub.historyDatabase));
+    await twinMapPictures(stubClient(server.stub.historyDatabase));
 }
 
 /**

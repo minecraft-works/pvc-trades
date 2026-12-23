@@ -47,6 +47,10 @@ export const SYNC_LIMITS = {
     MAX_GROUP_MAPS: 1024,
     /** Largest body of `POST /map-art/groups`: its maps' hashes */
     MAX_GROUP_BYTES: 81_920,
+    /** Most photos one `POST /map-art/stacks` stacks or sets apart: the picked ones, each with its copies */
+    MAX_STACK_PHOTOS: 128,
+    /** Largest body of `POST /map-art/stacks`: its photos' hashes */
+    MAX_STACK_BYTES: 10_240,
     /** Most places in one `POST /map-art/seen` */
     MAX_SEEN_PLACES: 32,
     /** Most places a picture or larger picture keeps; the newest stay */

@@ -4,8 +4,8 @@
  * map-art-index-store.ts, ADR-055), `GET /map-art/<hash>`, one picture as raw
  * deflate, `GET /map-art/signatures`, the published pictures' colour
  * signatures for the page's Similar order (written by the hourly snapshot
- * job), and `GET /map-art/groups`, the groups trusted players made by hand for
- * that order. The sync Worker writes them (`POST /map-art`,
+ * job) with the near copies among them, and `GET /map-art/groups`, the groups
+ * and stacks trusted players made by hand for the page. The sync Worker writes them (`POST /map-art`,
  * workers/sync/map-art-reports.ts); the daily retention run (retention.ts)
  * drops what nobody reported for a long time.
  *
@@ -30,33 +30,41 @@ const GROUPS_CACHE_CONTROL = 'public, max-age=300, stale-while-revalidate=60';
 /** A picture never changes under its hash */
 const PICTURE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 
+/** The published pictures: in the gallery, or a map of a shown larger picture */
+const PUBLISHED = `SELECT hash FROM map_gallery WHERE pending = 0
+    UNION SELECT c.hash FROM map_piece k JOIN map_piece_cell c ON c.key = k.key WHERE k.pending = 0`;
+
 /**
  * Answer `GET /map-art/signatures`: the colour signature of every published
- * picture that has one (in the gallery or a shown larger picture), by hash
+ * picture that has one (in the gallery or a shown larger picture), by hash,
+ * and the near copies among them (section 17)
  * @param database - Database
- * @returns The signatures with their entity tag
+ * @returns The signatures and near copies with their entity tag
  */
 async function respondMapArtSignatures(database: D1Database): Promise<Response> {
-    const { results } = await database.prepare(`SELECT p.hash, p.signature FROM map_gallery g JOIN map_picture p ON p.hash = g.hash
-            WHERE g.pending = 0 AND p.signature <> ''
-        UNION SELECT p.hash, p.signature FROM map_piece k JOIN map_piece_cell c ON c.key = k.key JOIN map_picture p ON p.hash = c.hash
-            WHERE k.pending = 0 AND p.signature <> ''
+    const { results } = await database.prepare(`SELECT p.hash, p.signature FROM map_picture p WHERE p.signature <> '' AND p.hash IN (${PUBLISHED})
         ORDER BY 1`).all();
     const signatures = Object.fromEntries(results.flatMap(row => (text(row, 'signature') === '' ? [] : [[text(row, 'hash'), text(row, 'signature')]])));
-    const body = JSON.stringify({ v: MAP_ART_VERSION, signatures });
+    const pairs = await database.prepare(`WITH published AS (${PUBLISHED})
+        SELECT a, b, pixels FROM map_twin WHERE a IN published AND b IN published ORDER BY a, b`).all();
+    const twins = pairs.results.map(row => [text(row, 'a'), text(row, 'b'), Number(row['pixels'])]);
+    const body = JSON.stringify({ v: MAP_ART_VERSION, signatures, twins });
     return new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': SIGNATURES_CACHE_CONTROL, 'ETag': await mapArtEntityTag(body) } });
 }
 
 /**
- * Answer `GET /map-art/groups`: the groups made by hand, each with its maps
+ * Answer `GET /map-art/groups`: the groups made by hand, each with its maps,
+ * and the stacks made by hand, each with its photos (section 17)
  * @param database - Database
- * @returns `{ v, groups: { <id>: [hash] } }` with its entity tag
+ * @returns `{ v, groups: { <id>: [hash] }, stacks: { <id>: [photo] } }` with its entity tag
  */
 async function respondMapArtGroups(database: D1Database): Promise<Response> {
     const { results } = await database.prepare('SELECT group_id, map FROM map_group_member ORDER BY group_id, map').all();
     // Ordered by group: each run of rows is one group
     const groups = Object.fromEntries(runs(results, row => text(row, 'group_id')).map(rows => [text(rows[0] ?? {}, 'group_id'), rows.map(row => text(row, 'map'))]));
-    const body = JSON.stringify({ v: MAP_ART_VERSION, groups });
+    const stacked = await database.prepare('SELECT stack, photo FROM map_stack_member ORDER BY stack, photo').all();
+    const stacks = Object.fromEntries(runs(stacked.results, row => text(row, 'stack')).map(rows => [text(rows[0] ?? {}, 'stack'), rows.map(row => text(row, 'photo'))]));
+    const body = JSON.stringify({ v: MAP_ART_VERSION, groups, stacks });
     return new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': GROUPS_CACHE_CONTROL, 'ETag': await mapArtEntityTag(body) } });
 }
 

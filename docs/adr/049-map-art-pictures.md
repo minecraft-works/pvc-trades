@@ -576,9 +576,9 @@ pictures arranged by hand (section 11):
 The trust is the shop reports' (ADR-048 section 5): a trusted account is a
 moderator, not proof of a real game, and a stolen token is the same as a
 moderator gone bad. Here it can publish pictures (linked to shops or in the
-gallery), places and bundles, arrange and remove larger pictures, and group
-maps. Every row keeps the account that last reported or changed it
-(`account`), and `map_group_log` keeps every group change.
+gallery), places and bundles, arrange and remove larger pictures, group
+maps and stack photos (section 17). Every row keeps the account that last reported or changed it
+(`account`), and `map_group_log` and `map_stack_log` keep every group and stack change.
 
 **Rolling back an account's map art**: untrust it first (ADR-048 section 5,
 step 1), or its next report publishes again. Then
@@ -598,6 +598,7 @@ DELETE FROM map_piece_cell WHERE key IN (SELECT key FROM map_piece WHERE account
 DELETE FROM map_piece WHERE account = ?1;
 DELETE FROM map_group_member WHERE account = ?1;
 DELETE FROM map_group WHERE account = ?1 AND id NOT IN (SELECT group_id FROM map_group_member);
+DELETE FROM map_stack_member WHERE account = ?1;
 ```
 
 The same runs by hand with `npx wrangler d1 execute pvc-history --remote
@@ -608,6 +609,72 @@ trusted player lays them out again; pictures no row uses go with the daily
 retention run. The index is edge-cached for 15 minutes. If a rollback was a
 mistake, D1 Time Travel restores the database to any minute of the last 7
 days (`npx wrangler d1 time-travel restore pvc-history --timestamp=…`).
+
+### 17. Near copies stacked (2026-12)
+
+Players make the same picture again (a map of an area redrawn, a marker
+moved, a copy signed "PIRATE COPY"), and the page showed each as a photo of
+its own: three walls of one aerial map stood side by side. Photos that show
+the same picture but for a few pixels now **stack** as one photo, the
+original (the oldest) in front, two card edges behind it and **×N** on it.
+
+- **Pixel by pixel, not by colour counts**: a histogram keeps no shapes, so
+  two different pictures of the same colours would stack. Two maps differ by
+  the pixels whose **base colour** differs (a map colour index is a base
+  colour × 4 plus one of four shades; transparent pixels are all alike), and
+  a quarter for each pixel only **shaded** otherwise: a map of an area made
+  again shades its blocks again by height, so counting every index kept
+  recaptured aerial maps apart (one cell of the three-wall ring town
+  differed in 1.8 % of its indices, 0.46 % weighted), while ignoring shades
+  would stack any two pictures drawn in shades of one colour. On the
+  server's 2,892 maps no two were equal (an equal picture is the same hash);
+  the weighting stacks 85 pairs within 1 % instead of 73, losing none.
+- **No shifts, no template matching**: OpenCV template matching (each map's
+  middle searched within ±8 pixels of the other) found no copy that only
+  matches shifted, apart from near-blank maps: maps hang on the game's
+  128-pixel grid, so a copy is always aligned. Its score mostly added
+  look-alikes (terminals with other lights, dominoes, signs); what it did
+  find (recaptured aerials, a copy with scan lines) the base colours find
+  too.
+- **Found by the hourly snapshot job** (`scripts/history/map-twins.ts`), after
+  signing: each map not compared yet (`map_picture.twinned`, migration 0017)
+  is compared with the **40 maps most like it by colour signature**
+  (`nearestPhotos()`, section 14). On the server's maps every pair within
+  1 % was among the 4 nearest, every pair within 5 % among the 40, so the
+  shortlist finds them all for ~40 comparisons instead of ~2,900. Pairs up
+  to 5 % are kept in `map_twin` (a, b, pixels). An hour without new pictures
+  reads one row; one with new pictures reads every signature once plus the
+  colours of their shortlists; the first run compares all ~2,900 maps at
+  once (about 10 s). A new map stacks within the hour, as its signature
+  does: comparing at report time would read every signature per report.
+  The page gets them with the signatures
+  (`GET /map-art/signatures` `twins`, ~600 pairs): no new request.
+- **Stacked by the page, by photo** (`map-art-stacks.ts`): two photos of one
+  shape, the same squares empty and each map turned alike differ by their
+  maps' pixels over all their pixels, so a wall with one map a bit more
+  changed still stacks. **1 %** of the photo: every recaptured aerial map
+  and signed copy on the server, and also some signs one letter apart (a
+  letter is 0.3 to 0.5 %): no threshold tells those apart, a trusted player
+  does. A stack only takes a photo within 1 % of **every** photo in it
+  (complete linkage), so a run of signs, each a letter from the next, doesn't
+  become one stack. Stacks form before the order and the groups, in every
+  order; a stack sorts and groups as its front photo.
+- **The viewer** steps through a stack's copies (‹ › at the stage's foot, or
+  ↑ ↓; ← → still go through the photos), each with its own places and sales,
+  and **Mark differences** paints the pixels that look different (any
+  shade) in the map marker colour, the rest dimmed: a copy against the
+  original, the original against every copy.
+- **Fixed by hand** in Arrange, shared like the groups (section 15):
+  **Unstack** on a stack sets each of its photos apart, **Stack** in the bar
+  stacks the picked photos (with the copies behind them), and **Automatic**
+  gives a photo stacked or set apart by hand back to the near copies.
+  Stored by photo (a picture's hash, a larger picture's key) in
+  `map_stack_member`, as a stack id or `apart`; the sync Worker writes
+  (`POST /map-art/stacks` `{ photos, to }`, without `to` back to automatic),
+  the history Worker serves them with the groups (`GET /map-art/groups`
+  `stacks`). Every change goes to `map_stack_log` for good: the stacks made
+  and taken apart by hand are the ground truth to tune the threshold, or
+  weigh where pixels differ, later.
 
 ## Alternatives
 
@@ -641,6 +708,13 @@ days (`npx wrangler d1 time-travel restore pvc-history --timestamp=…`).
   for an order few choose.
 - **Anyone may publish**: map art is user content, and a picture is easy to
   abuse; it follows the shop reports' trusted accounts instead.
+- **Near copies by colour signature** (section 17): the signatures are
+  already there, but they keep no shapes, and many different pictures share
+  their colours; they only shortlist the maps to compare pixel by pixel.
+- **Near copies found by the page**: it would have to load every picture
+  (~2,900 requests) to compare pixels; the job has them in D1 already.
+- **Only equal pictures stacked**: no two maps on the server are equal (an
+  equal picture is the same hash), so nothing would stack.
 
 ## Consequences
 

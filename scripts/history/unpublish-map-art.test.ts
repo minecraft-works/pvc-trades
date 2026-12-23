@@ -34,6 +34,7 @@ function seededDatabase(): D1Stub {
             ('overworld', 1, 2, 3, 'BUNDLE', 'Fake', 4, '${BAD}', 1, 0);
         INSERT INTO map_group (id, account, created_at) VALUES ('g-own', '${BAD}', 1), ('g-shared', '${BAD}', 1);
         INSERT INTO map_group_member (map, group_id, account, at) VALUES ('h1', 'g-own', '${BAD}', 1), ('h2', 'g-shared', '${GOOD}', 1);
+        INSERT INTO map_stack_member (photo, stack, account, at) VALUES ('h1', 'apart', '${BAD}', 1), ('h2', 's-good', '${GOOD}', 1);
     `);
     return database;
 }
@@ -41,7 +42,7 @@ function seededDatabase(): D1Stub {
 describe('unpublishMapArt', () => {
     test('counts what the account last reported', async () => {
         await expect(countAccountRows(stubClient(seededDatabase()), BAD)).resolves.toEqual({
-            map_art: 1, map_art_pending: 1, map_gallery: 1, map_piece: 2, map_place: 1, map_bundle: 1, map_group_member: 1,
+            map_art: 1, map_art_pending: 1, map_gallery: 1, map_piece: 2, map_place: 1, map_bundle: 1, map_group_member: 1, map_stack_member: 1,
         });
     });
 
@@ -61,6 +62,7 @@ describe('unpublishMapArt', () => {
         expect(database.rows('SELECT * FROM map_bundle')).toEqual([]);
         expect(database.rows('SELECT id FROM map_group')).toEqual([{ id: 'g-shared' }]);
         expect(database.rows('SELECT map FROM map_group_member')).toEqual([{ map: 'h2' }]);
+        expect(database.rows('SELECT photo FROM map_stack_member')).toEqual([{ photo: 'h2' }]);
         await expect(countAccountRows(stubClient(database), BAD)).resolves.toEqual(expect.objectContaining({ map_art: 0, map_piece: 0 }));
     });
 });

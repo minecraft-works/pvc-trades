@@ -3,7 +3,9 @@
  * page, full screen. The picture as large as it fits on a dark stage, ‹ › and
  * the arrow keys go through the photos shown, and a panel beside it (under it
  * on a phone) says what it is, where it hangs (each place shows on the map)
- * and every trade that sells it with + Cart. A trusted player's paired
+ * and every trade that sells it with + Cart. A stack of near copies has a bar
+ * on the stage: its copies one by one (also ↑ ↓) and Mark differences
+ * (ADR-049 section 17). A trusted player's paired
  * browser also gets Fix layout and Remove for a larger picture. Lazy, with the
  * page. It is a history entry (ADR-063): its opener gives it `dismiss`, which
  * its ✕, Escape and backdrop call, and `moved`, told the photo ‹ › show.
@@ -26,6 +28,7 @@ import type { Trade } from '../types.js';
 import { type CardActions, pictureRatio, pictureTemplate, pictureTitle } from './map-art-cards.js';
 import { describeDay, describePlace, type GalleryPicture, type MapArtPlace } from './map-art-index.js';
 import { describeSales } from './map-art-sales.js';
+import { stackOf } from './map-art-stacks.js';
 
 /** What the viewer shows, and how */
 export interface ViewerRequest {
@@ -33,14 +36,18 @@ export interface ViewerRequest {
     readonly pictures: readonly GalleryPicture[];
     /** The one opened */
     readonly index: number;
+    /** A stacked photo: the copy shown first (0, the front, when not given) */
+    readonly copy?: number;
     readonly actions: CardActions;
     /** Fix layout and Remove are offered (a trusted player's paired browser) */
     readonly arrangeable: boolean;
     /** Draws a canvas's picture */
     readonly paint: (canvas: HTMLCanvasElement) => void;
+    /** Draws a canvas's picture with the pixels that differ from the others in its stack marked */
+    readonly paintMarked: (canvas: HTMLCanvasElement, shown: GalleryPicture, others: readonly GalleryPicture[]) => void;
     /** The player closes it (its ✕, Escape, the backdrop, or a button that leaves it): ends its history entry, which closes it */
     readonly dismiss: () => void;
-    /** ‹ › showed another photo */
+    /** ‹ › (or a stack's copy buttons) showed another photo */
     readonly moved: (picture: GalleryPicture) => void;
 }
 
@@ -49,6 +56,10 @@ interface ViewerState {
     readonly dialog: HTMLDialogElement;
     readonly request: ViewerRequest;
     index: number;
+    /** The copy of a stacked photo shown: 0 is the front (the original) */
+    copy: number;
+    /** The differences within the stack are marked */
+    marking: boolean;
     /** The photo's older places show ("Show more"); closed again for the next photo */
     morePlaces: boolean;
 }
@@ -199,10 +210,67 @@ function go(current: ViewerState, step: number): void {
     const count = current.request.pictures.length;
     if (count < 2) { return; }
     current.index = (current.index + step + count) % count;
+    current.copy = 0;
+    current.marking = false;
     current.morePlaces = false;
     draw(current);
     const picture = current.request.pictures[current.index];
     if (picture) { current.request.moved(picture); }
+}
+
+/**
+ * The photos of the stack shown: the front one, then its copies
+ * @param current - The viewer's state
+ * @returns Them; one for a photo alone
+ */
+function stackShown(current: ViewerState): readonly GalleryPicture[] {
+    const front = current.request.pictures[current.index];
+    return front ? stackOf(front) : [];
+}
+
+/**
+ * Show another copy of a stacked photo: the previous (−1) or next (+1), going round
+ * @param current - The viewer's state
+ * @param step - −1 or +1
+ */
+function goCopy(current: ViewerState, step: number): void {
+    const copies = stackShown(current);
+    if (copies.length < 2) { return; }
+    current.copy = (current.copy + step + copies.length) % copies.length;
+    current.morePlaces = false;
+    draw(current);
+    const picture = copies[current.copy];
+    if (picture) { current.request.moved(picture); }
+}
+
+/**
+ * A stack's bar on the stage: which copy shows, its ‹ › and Mark differences
+ * @param current - The viewer's state
+ * @returns Template, or nothing for a photo alone
+ */
+function copiesTemplate(current: ViewerState): TemplateResult | typeof nothing {
+    const count = stackShown(current).length;
+    if (count < 2) { return nothing; }
+    const which = current.copy === 0 ? `The original, 1 of ${String(count)}` : `Copy ${String(current.copy + 1)} of ${String(count)}`;
+    return html`<div class="map-art-viewer-copies" role="group" aria-label="Near copies">
+        <button type="button" class="icon-button map-art-copy-step map-art-copy-step--previous" aria-label="Previous copy" title="Previous copy (\u2191)"
+            @click=${() => { goCopy(current, -1); }}>${extraIcon('chevronDown')}</button>
+        <span class="map-art-copies-count" aria-live="polite">${which}</span>
+        <button type="button" class="icon-button map-art-copy-step map-art-copy-step--next" aria-label="Next copy" title="Next copy (\u2193)"
+            @click=${() => { goCopy(current, 1); }}>${extraIcon('chevronDown')}</button>
+        <button type="button" class="dialog-button map-art-mark" aria-pressed=${String(current.marking)}
+            title=${current.copy === 0 ? 'Mark the pixels the copies change' : 'Mark the pixels that differ from the original'}
+            @click=${() => { current.marking = !current.marking; draw(current); }}>Mark differences</button>
+    </div>`;
+}
+
+/**
+ * The photo the viewer shows: a stack's front, or the copy chosen
+ * @param current - The viewer's state
+ * @returns It
+ */
+function shownPicture(current: ViewerState): GalleryPicture | undefined {
+    return stackShown(current)[current.copy] ?? current.request.pictures[current.index];
 }
 
 /**
@@ -217,11 +285,14 @@ function viewerTemplate(picture: GalleryPicture, current: ViewerState): Template
     const { request } = current;
     const many = request.pictures.length > 1;
     const close = (): void => { request.dismiss(); };
+    // A canvas of its own for each photo, and for its differences marked
+    const frameKey = `${picture.hash}:${String(current.marking)}`;
     return html`<div class="map-art-viewer-stage">
             <button type="button" class="icon-button map-art-viewer-close" aria-label="Close" title="Close (Esc)" @click=${close}>${icon('close')}</button>
             ${many ? html`<button type="button" class="icon-button map-art-viewer-step map-art-viewer-step--previous" aria-label="Previous picture" title="Previous (\u2190)" @click=${() => { go(current, -1); }}>${extraIcon('chevronDown')}</button>` : nothing}
-            ${keyed(picture.hash, html`<div class="map-art-viewer-frame" style="--ratio: ${pictureRatio(picture)}">${pictureTemplate(picture, 'map-art-viewer-picture')}</div>`)}
+            ${keyed(frameKey, html`<div class="map-art-viewer-frame" style="--ratio: ${pictureRatio(picture)}">${pictureTemplate(picture, 'map-art-viewer-picture')}</div>`)}
             ${many ? html`<button type="button" class="icon-button map-art-viewer-step map-art-viewer-step--next" aria-label="Next picture" title="Next (\u2192)" @click=${() => { go(current, 1); }}>${extraIcon('chevronDown')}</button>` : nothing}
+            ${copiesTemplate(current)}
         </div>
         ${keyed(picture.hash, infoTemplate(picture, current))}`;
 }
@@ -231,27 +302,51 @@ function viewerTemplate(picture: GalleryPicture, current: ViewerState): Template
  * @param current - The viewer's state
  */
 function draw(current: ViewerState): void {
-    const { dialog, request, index } = current;
-    const picture = request.pictures[index];
+    const { dialog, request } = current;
+    const picture = shownPicture(current);
     if (!picture) { return; }
     renderTemplate(viewerTemplate(picture, current), dialog);
     const canvas = dialog.querySelector('canvas.map-art-viewer-picture:not([data-painted])');
-    if (canvas instanceof HTMLCanvasElement) { request.paint(canvas); }
+    if (!(canvas instanceof HTMLCanvasElement)) { return; }
+    if (current.marking) {
+        // The original against every copy; a copy against the original
+        const [front, ...copies] = stackShown(current);
+        request.paintMarked(canvas, picture, current.copy === 0 ? copies : [front].filter(photo => photo !== undefined));
+    } else {
+        request.paint(canvas);
+    }
 }
 
 /**
- * The arrow keys go through the photos while the viewer is open: pressed in
- * it, or with the focus nowhere (a button that turned off, + Cart once in the
- * cart, gives it up), not in a dialog opened over it (a map's arrow keys)
+ * What an arrow key steps through in the viewer
+ * @param key - The key
+ * @returns ← → the photos, ↑ ↓ a stack's copies, each −1 or +1; undefined for another key
+ */
+function arrowStep(key: string): { readonly copies: boolean; readonly step: number } | undefined {
+    const step = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 } as Readonly<Record<string, number>>)[key];
+    return step === undefined ? undefined : { copies: key === 'ArrowUp' || key === 'ArrowDown', step };
+}
+
+/**
+ * The arrow keys go through the photos while the viewer is open (← →), and
+ * through a stack's copies (↑ ↓): pressed in it, or with the focus nowhere (a
+ * button that turned off, + Cart once in the cart, gives it up), not in a
+ * dialog opened over it (a map's arrow keys)
  * @param event - The key
  */
 function onKeyDown(event: KeyboardEvent): void {
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-    if (!state || step === undefined || event.defaultPrevented) { return; }
+    const arrow = arrowStep(event.key);
+    if (!state || !arrow || event.defaultPrevented) { return; }
     const { target } = event;
     if (!(target instanceof Node) || !(target === document.body || state.dialog.contains(target))) { return; }
+    // Up and down scroll the panel unless the photo is a stack
+    if (arrow.copies && stackShown(state).length < 2) { return; }
     event.preventDefault();
-    go(state, step);
+    if (arrow.copies) {
+        goCopy(state, arrow.step);
+        return;
+    }
+    go(state, arrow.step);
     state.dialog.querySelector<HTMLElement>('.map-art-viewer-info')?.focus();
 }
 
@@ -269,7 +364,7 @@ export function openViewer(request: ViewerRequest): void {
         // Escape and the backdrop close it as its ✕ does: its history entry ends
         setupDialogBackdropClose(dialog, () => { state?.request.dismiss(); });
     }
-    state = { dialog, request, index: request.index, morePlaces: false };
+    state = { dialog, request, index: request.index, copy: request.copy ?? 0, marking: false, morePlaces: false };
     draw(state);
     openDialog(dialog);
 }
@@ -283,8 +378,8 @@ export function closeViewer(): void {
 
 /**
  * The picture the viewer shows
- * @returns Its hash (a larger picture's key), or undefined while it is closed
+ * @returns Its hash (a larger picture's key; the copy shown of a stack), or undefined while it is closed
  */
 export function viewerPicture(): string | undefined {
-    return state ? state.request.pictures[state.index]?.hash : undefined;
+    return state ? shownPicture(state)?.hash : undefined;
 }

@@ -19,12 +19,15 @@ const LIST = /pvc-history\.minecraft-works\.workers\.dev\/map-art$/u;
 const PICTURE = /pvc-history\.minecraft-works\.workers\.dev\/map-art\/[0-9a-f]{64}$/u;
 
 /**
- * A picture of its own: water, with two pixels that number it
+ * A picture of its own: water with a band of colour, its length and colour
+ * telling it apart from every other by at least 200 pixels (more than near
+ * copies differ by, ADR-049 section 17), and two pixels that number it
  * @param number - Which picture
  * @returns Raw deflate of its indices
  */
 function numbered(number: number): Buffer {
     const indices = new Uint8Array(16_384).fill(4 * 12 + 2);
+    indices.fill(4 * (1 + Math.floor(number / 60)) + 2, 0, 200 * (1 + (number % 60)));
     indices[0] = 4 * (1 + (number % 50)) + 2;
     indices[1] = 4 * (1 + Math.floor(number / 50)) + 2;
     return deflateRawSync(indices);

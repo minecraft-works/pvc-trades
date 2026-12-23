@@ -115,6 +115,10 @@ async function deleteOldMapArt(database: D1Database, now: number): Promise<void>
         // A dropped picture leaves its group made by hand (the log keeps it), and an empty group goes
         database.prepare('DELETE FROM map_group_member WHERE map NOT IN (SELECT hash FROM map_picture)'),
         database.prepare('DELETE FROM map_group WHERE id NOT IN (SELECT group_id FROM map_group_member)'),
+        // And its near copies, and the stack made by hand of a photo gone (a picture, or a larger picture)
+        database.prepare('DELETE FROM map_twin WHERE a NOT IN (SELECT hash FROM map_picture) OR b NOT IN (SELECT hash FROM map_picture)'),
+        database.prepare(`DELETE FROM map_stack_member WHERE photo NOT IN (SELECT hash FROM map_picture)
+            AND photo NOT IN (SELECT key FROM map_piece)`),
     ]);
 }
 

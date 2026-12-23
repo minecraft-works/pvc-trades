@@ -39,8 +39,8 @@ From the history Worker (`historyUrl` of `public/config.json`,
 |---------|--------|
 | `GET /map-art` | The index below. `ETag`, `Cache-Control: public, max-age=900, stale-while-revalidate=3600`: send `If-None-Match`, a 304 is the usual answer |
 | `GET /map-art/<hash>` | The picture, raw deflate (`application/octet-stream`), `Cache-Control: public, max-age=31536000, immutable`: a hash never changes its picture. 404 for a hash nobody published |
-| `GET /map-art/groups` | `{ "v": 1, "groups": { "<id>": ["<hash>"] } }`: the groups trusted players made by hand for the website's Similar order, each with its maps (a photo is in the group most of its maps are in), `Cache-Control: public, max-age=300, stale-while-revalidate=60`, `ETag` |
-| `GET /map-art/signatures` | `{ "v": 1, "signatures": { "<hash>": "<signature>" } }`: the colour signature of every published picture signed so far (see below), `Cache-Control: public, max-age=3600, stale-while-revalidate=86400`, `ETag` |
+| `GET /map-art/groups` | `{ "v": 1, "groups": { "<id>": ["<hash>"] }, "stacks": { "<id>": ["<hash or key>"] } }`: the groups trusted players made by hand for the website's Similar order, each with its maps (a photo is in the group most of its maps are in), and the stacks of near copies they made by hand, each with its photos (a picture's hash or a larger picture's key; the stack `apart` holds the photos set apart), `Cache-Control: public, max-age=300, stale-while-revalidate=60`, `ETag` |
+| `GET /map-art/signatures` | `{ "v": 1, "signatures": { "<hash>": "<signature>" }, "twins": [["<hash>", "<hash>", <pixels>]] }`: the colour signature of every published picture signed so far, and the near copies among them (see below), `Cache-Control: public, max-age=3600, stale-while-revalidate=86400`, `ETag` |
 
 ## Index
 
@@ -80,6 +80,13 @@ first; the shares of a list add up to about 255. The blurred colours are each
 palette colour, at most 32; a quarter's are its pixels' own, at most 8. The
 website's `src/map-art/map-art-signature.ts` computes them; a picture is
 signed within an hour of being sent.
+
+**Near copies** (for the website's stacks, ADR-049 section 17): each pair of
+published maps that differ in at most 5 % of their pixels (819): a pixel of
+another base colour (a colour index divided by 4) counts one, a pixel only
+shaded otherwise a quarter, transparent pixels are all alike; the lower
+hash first, with that count. Found within an hour of signing, among the 40 maps most like
+each by signature; the website stacks photos within 1 % of each other.
 
 **Times are days:** every `at` is the start of its UTC day (unix seconds, a
 multiple of 86,400), so the public index doesn't tell when a player stood at a

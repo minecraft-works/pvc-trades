@@ -29,6 +29,9 @@
  * - `POST /map-art/groups` `{ maps, to }` (a trusted account's token) → 204: puts maps in a group
  *   made by hand for the page's Similar order, or back to the automatic grouping (without `to`);
  *   `DELETE /map-art/groups/<id>` → 204: ungroups it (map-art-groups.ts, ADR-049 section 15)
+ * - `POST /map-art/stacks` `{ photos, to }` (a trusted account's token) → 204: stacks photos by
+ *   hand, sets them apart (`to: "apart"`), or gives them back to the automatic stacks of near
+ *   copies (without `to`; map-art-stacks.ts, ADR-049 section 17)
  * - `POST /map-art/seen` (a game mod's token) → 204: item frames where pictures and pieces sent
  *   before hang (map-art-places.ts); 202 pending as for shops
  * - `POST /map-art/bundles` (a game mod's token) → 204: the bundles of maps a listed shop's trade

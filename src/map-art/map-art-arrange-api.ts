@@ -2,7 +2,8 @@
  * Saving and removing larger map art pictures arranged by hand (ADR-049): the
  * sync Worker's `POST /map-art/piece` and `DELETE /map-art/piece/<key>`, and
  * the groups made by hand for the Similar order (`POST /map-art/groups`,
- * `DELETE /map-art/groups/<id>`, section 15), with
+ * `DELETE /map-art/groups/<id>`, section 15) and the stacks of near copies
+ * (`POST /map-art/stacks`, section 17), with
  * this browser's device token (a trusted account's only). The page's loaded
  * index changes at once; the Worker's copy follows within minutes. Lazy, with
  * the Map Art page.
@@ -18,7 +19,7 @@ import { mapArtPieceKeyText } from '../contracts/map-art-piece-key.js';
 import { DeviceCredentialsSchema } from '../contracts/sync-devices.js';
 import { configStore } from '../stores/config-store.js';
 import type { Cell } from './map-art-arrange-model.js';
-import { changeMapArtGroups, changeMapArtIndex } from './map-art-client.js';
+import { changeMapArtGroups, changeMapArtIndex, changeMapArtStacks } from './map-art-client.js';
 
 /** A larger picture to save */
 export interface ArrangedPiece {
@@ -171,6 +172,29 @@ export async function ungroup(historyUrl: string, id: string): Promise<ArrangeOu
     const outcome = await send(`/map-art/groups/${id}`, { method: 'DELETE' });
     if (outcome === 'done') {
         await changeMapArtGroups(historyUrl, groups => new Map([...groups].filter(([, group]) => group !== id)));
+    }
+    return outcome;
+}
+
+/**
+ * Stack photos by hand (`to` a stack made if new, or `apart` each on its own),
+ * or give them back to the automatic stacks of near copies (section 17), and
+ * show it on the page at once
+ * @param historyUrl - The history Worker, whose loaded stacks change
+ * @param photos - The photos: pictures' hashes, larger pictures' keys
+ * @param to - The stack, `apart`, or undefined for back to automatic
+ * @returns How it went
+ */
+export async function stackByHand(historyUrl: string, photos: readonly string[], to: string | undefined): Promise<ArrangeOutcome> {
+    const outcome = await send('/map-art/stacks', { method: 'POST', body: to === undefined ? { photos } : { photos, to } });
+    if (outcome === 'done') {
+        await changeMapArtStacks(historyUrl, (stacks) => {
+            const changed = new Map(stacks);
+            for (const photo of photos) {
+                if (to === undefined) { changed.delete(photo); } else { changed.set(photo, to); }
+            }
+            return changed;
+        });
     }
     return outcome;
 }

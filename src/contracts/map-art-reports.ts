@@ -2,8 +2,8 @@
  * Map art the game mod reports to the sync Worker (ADR-049, docs/map-art.md,
  * docs/sync-protocol.md "What the mod does"): pictures (`POST /map-art`),
  * larger pictures (`/piece`), where they hang (`/seen`), bundles of maps a
- * trade window shows (`/bundles`), and the groups a trusted player's browser
- * makes by hand (`/groups`). A contract (ADR-051), shared by the sync Worker
+ * trade window shows (`/bundles`), and the groups and stacks a trusted player's browser
+ * makes by hand (`/groups`, `/stacks`). A contract (ADR-051), shared by the sync Worker
  * and the website's Arrange mode.
  *
  * @module contracts/map-art-reports
@@ -136,6 +136,22 @@ export const MapArtGroupMoveSchema = v.object({
 });
 
 export type MapArtGroupMove = v.InferOutput<typeof MapArtGroupMoveSchema>;
+
+/** A photo set apart by hand: it stands alone, whatever it looks like */
+export const MAP_ART_APART = 'apart';
+
+/**
+ * Body of `POST /map-art/stacks` (a trusted account's browser, ADR-049 section
+ * 17): stack photos (a picture's hash, or a larger picture's key) by hand,
+ * `to` a stack made by hand (made if new) or `apart` to set each apart;
+ * without `to`, back to the automatic stacks of near copies
+ */
+export const MapArtStackMoveSchema = v.object({
+    photos: v.pipe(v.array(PictureHash), v.minLength(1), v.maxLength(SYNC_LIMITS.MAX_STACK_PHOTOS), v.check(photos => new Set(photos).size === photos.length, 'each photo once')),
+    to: v.optional(v.union([MapArtGroupIdSchema, v.literal(MAP_ART_APART)])),
+});
+
+export type MapArtStackMove = v.InferOutput<typeof MapArtStackMoveSchema>;
 
 /**
  * Body of `POST /map-art/bundles`: the bundles of filled maps a listed shop's

@@ -16,7 +16,7 @@ import type * as v from 'valibot';
 
 import { CollectablesIndexSchema, CollectablesReportSchema } from '../../src/contracts/collectables.js';
 import { MapArtIndexSchema } from '../../src/contracts/map-art-index.js';
-import { MapArtBundlesSchema, MapArtGroupMoveSchema, MapArtPieceSchema, MapArtReportSchema, MapArtSeenSchema } from '../../src/contracts/map-art-reports.js';
+import { MapArtBundlesSchema, MapArtGroupMoveSchema, MapArtPieceSchema, MapArtReportSchema, MapArtSeenSchema, MapArtStackMoveSchema } from '../../src/contracts/map-art-reports.js';
 import { ReportedShopSchema } from '../../src/contracts/reported-shops.js';
 import { ShopDealsSchema } from '../../src/contracts/shop-deals.js';
 import { DeviceCredentialsSchema, DeviceListSchema, DeviceRegistrationSchema, PairingCodeSchema } from '../../src/contracts/sync-devices.js';
@@ -66,6 +66,7 @@ const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     { name: 'map-art-piece', title: 'Body of POST /map-art/piece', source: MAP_ART_REPORTS, schema: MapArtPieceSchema },
     { name: 'map-art-seen', title: 'Body of POST /map-art/seen', source: MAP_ART_REPORTS, schema: MapArtSeenSchema },
     { name: 'map-art-groups', title: 'Body of POST /map-art/groups', source: MAP_ART_REPORTS, schema: MapArtGroupMoveSchema },
+    { name: 'map-art-stacks', title: 'Body of POST /map-art/stacks', source: MAP_ART_REPORTS, schema: MapArtStackMoveSchema },
     { name: 'map-art-bundles', title: 'Body of POST /map-art/bundles', source: MAP_ART_REPORTS, schema: MapArtBundlesSchema },
     { name: 'map-art-index', title: 'The map art index, GET /map-art', source: 'src/contracts/map-art-index.ts', schema: MapArtIndexSchema },
     { name: 'collectables-report', title: 'Body of POST /collectables', source: 'src/contracts/collectables.ts', schema: CollectablesReportSchema },

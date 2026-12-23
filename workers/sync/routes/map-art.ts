@@ -2,7 +2,8 @@
  * Map art from the game and the website (ADR-049, docs/map-art.md): the
  * mod's reports (`POST /map-art`, `/map-art/piece`, `/map-art/seen`,
  * `/map-art/bundles`) into the history Worker's D1, and a trusted account's
- * edits by hand (a piece laid out or removed, groups for the Similar order).
+ * edits by hand (a piece laid out or removed, groups for the Similar order,
+ * stacks of near copies).
  * Map art requests share one limit: 30 a minute per account and IP address.
  *
  * @module workers/sync/routes/map-art
@@ -11,7 +12,7 @@
 import * as v from 'valibot';
 
 import { SYNC_LIMITS } from '../../../src/contracts/limits.js';
-import { MapArtBundlesSchema, MapArtGroupMoveSchema, MapArtPieceSchema, MapArtReportSchema, MapArtSeenSchema } from '../../../src/contracts/map-art-reports.js';
+import { MapArtBundlesSchema, MapArtGroupMoveSchema, MapArtPieceSchema, MapArtReportSchema, MapArtSeenSchema, MapArtStackMoveSchema } from '../../../src/contracts/map-art-reports.js';
 import type { D1Database } from '../../history/d1.js';
 import { error } from '../../shared/http.js';
 import type { Route } from '../../shared/router.js';
@@ -22,6 +23,7 @@ import { moveMapArtGroup, ungroupMapArt } from '../map-art-groups.js';
 import { hideMapArtPiece, storeMapArtPiece } from '../map-art-pieces.js';
 import { storeMapArtSeen } from '../map-art-places.js';
 import { storeMapArt } from '../map-art-reports.js';
+import { moveMapArtStack } from '../map-art-stacks.js';
 import { trustedAccounts } from '../shop-reports.js';
 import { gameReporter, type Reporter } from './callers.js';
 
@@ -187,6 +189,22 @@ async function ungroupMapArtGroup(request: Request, env: Env, parameters: Readon
     return ungrouped ? emptyResponse(204) : error(404, 'not-found');
 }
 
+/**
+ * `POST /map-art/stacks` `{ photos, to }`: stack photos by hand, set them apart, or give them back to the
+ * automatic stacks of near copies (ADR-049 section 17)
+ * @param request - Request with a token and the move
+ * @param env - Bindings
+ * @returns 204; 400 for an invalid body; else as {@link trustedEdit}
+ */
+async function moveMapArtToStack(request: Request, env: Env): Promise<Response> {
+    const edit = await trustedEdit(request, env);
+    if (edit instanceof Response) { return edit; }
+    const move = await readReport(request, MapArtStackMoveSchema, SYNC_LIMITS.MAX_STACK_BYTES);
+    if (!move) { return error(400, 'invalid'); }
+    await moveMapArtStack(edit.database, { move, by: edit.by, now: Date.now() });
+    return emptyResponse(204);
+}
+
 /** The map art routes */
 export const MAP_ART_ROUTES: readonly Route<Env>[] = [
     { method: 'POST', path: '/map-art', handle: reportMapArt },
@@ -194,6 +212,7 @@ export const MAP_ART_ROUTES: readonly Route<Env>[] = [
     { method: 'POST', path: '/map-art/seen', handle: reportMapArtSeen },
     { method: 'POST', path: '/map-art/bundles', handle: reportMapArtBundles },
     { method: 'POST', path: '/map-art/groups', handle: moveMapArtToGroup },
+    { method: 'POST', path: '/map-art/stacks', handle: moveMapArtToStack },
     { method: 'DELETE', path: /\/map-art\/groups\/(?<id>[\w-]{8,32})/u, handle: ungroupMapArtGroup },
     { method: 'DELETE', path: /\/map-art\/piece\/(?<key>[\da-f]{64})/u, handle: removeMapArtPiece },
 ];

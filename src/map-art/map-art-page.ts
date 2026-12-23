@@ -14,7 +14,7 @@
  * @module map-art/map-art-page
  */
 
-import { nothing, type TemplateResult } from 'lit-html';
+import { html, nothing, type TemplateResult } from 'lit-html';
 
 import type { App } from '../app/app.js';
 import { openCartDialog } from '../app/cart-setup.js';
@@ -35,7 +35,8 @@ import { canArrange } from './map-art-arrange-api.js';
 import { arrangeBarTemplate, arrangeToggleTemplate, clearSelection, isArranging, isPicked, keepPicked, pickedPictures, rearrange, removeClicked, toggleSelect } from './map-art-arrange-mode.js';
 import { drawInBatches, pauseBatches, redrawBatches, resumeBatches, stopBatches } from './map-art-batches-view.js';
 import { type CardActions, cardsTemplate } from './map-art-cards.js';
-import { loadMapArtGroups, loadMapArtIndexAndLookup, loadMapArtSignatures } from './map-art-client.js';
+import { loadMapArtGroups, loadMapArtIndexAndLookup, loadMapArtSignatures, loadMapArtStacks, loadMapArtTwins } from './map-art-client.js';
+import { paintDifferences } from './map-art-differences-view.js';
 import { attachGroupDrag, groupActions, groupBarTemplate, type GroupEditContext } from './map-art-group-edit.js';
 import { firstPhotos } from './map-art-grouping.js';
 import { buildGallery, type GalleryPicture, type MapArtLookup } from './map-art-index.js';
@@ -43,6 +44,8 @@ import { type CardSize, type PageState, parseCardSize, photosOf, showPhotos, sta
 import { emptyTemplate, failedTemplate, frameTemplate, loadingTemplate, PAGE_BODY, type PageControls } from './map-art-page-view.js';
 import { drawPictureOnMap, paint, pictureLayerMarks } from './map-art-placed-view.js';
 import { countSales, pictureSearch } from './map-art-sales.js';
+import { stackBarTemplate, stackEditTemplate } from './map-art-stack-view.js';
+import { stackOf } from './map-art-stacks.js';
 import { closeViewer, openViewer, viewerPicture, type ViewerRequest } from './map-art-viewer.js';
 import { readViewerEntry, type ViewerEntry } from './map-art-viewer-entry.js';
 
@@ -109,11 +112,11 @@ async function loadColours(tell: boolean): Promise<void> {
     const { historyUrl } = configStore.get();
     if (historyUrl === undefined) { return; }
     // Cached once loaded; a change by hand replaces the loaded copy
-    const handGroups = await loadMapArtGroups(historyUrl);
-    state = { ...state, handGroups };
+    const [handGroups, handStacks] = await Promise.all([loadMapArtGroups(historyUrl), loadMapArtStacks(historyUrl)]);
+    state = { ...state, handGroups, handStacks };
     if (state.signatures) { return; }
-    const signatures = await loadMapArtSignatures(historyUrl);
-    state = { ...state, signatures };
+    const [signatures, twins] = await Promise.all([loadMapArtSignatures(historyUrl), loadMapArtTwins(historyUrl)]);
+    state = { ...state, signatures, twins };
     if (!signatures && tell) { showToast({ message: 'Couldn\u2019t load the colours to group by. Check your connection and try again.', tone: 'alert' }); }
 }
 
@@ -226,6 +229,7 @@ function cardActions(app: App, page: HTMLElement): CardActions {
         toggleSelect: (picture) => { toggleSelect(picture, () => { redrawInPlace(page); }); },
         rearrange: (picture) => { rearrange(picture, historyUrl, refresh); },
         removePiece: (picture, button) => { removeClicked(picture, button, { historyUrl, refresh: () => { viewer?.dismiss(); refresh(); } }); },
+        stackEdit: picture => stackEditTemplate(picture, { picked: pickedPictures, historyUrl, refresh }),
     };
 }
 
@@ -241,6 +245,15 @@ function afterChange(page: HTMLElement, app: App): () => void {
         clearSelection();
         refreshPage(page, app);
     };
+}
+
+/**
+ * What a photo's stack holds, for the key of what the photos show
+ * @param picture - The photo
+ * @returns Its copies and whether it was stacked by hand; '' when not stacked
+ */
+function stackKey(picture: GalleryPicture): string {
+    return picture.stack ? [String(picture.stack.byHand), ...picture.stack.copies.map(copy => copy.hash)].join(',') : '';
 }
 
 /** The page, the app and every picture */
@@ -276,7 +289,7 @@ function drawCards(context: PageContext, filter: ViewShow, onlyIfChanged = false
     const search = readGallerySearch();
     const photos = showPhotos(pictures, state, search);
     // What the photos show: the size, arrange mode and picks change in place, without drawing them again
-    const key = JSON.stringify([filter, photos.counts, photos.empty, photos.grouped, photos.groups.map(group => [group.id, group.photos.map(picture => [picture.hash, picture.sales.length])])]);
+    const key = JSON.stringify([filter, photos.counts, photos.empty, photos.grouped, photos.groups.map(group => [group.id, group.photos.map(picture => [picture.hash, picture.sales.length, stackKey(picture)])])]);
     if (onlyIfChanged && key === drawnKey) { return false; }
     drawnKey = key;
     const refresh = afterChange(page, app);
@@ -295,7 +308,7 @@ function drawCards(context: PageContext, filter: ViewShow, onlyIfChanged = false
         chooseFilter: (next) => { drawCards(context, next); },
         chooseSize: (size) => { resizeCards(page, size); },
         arrangeToggle: canArrange() ? arrangeToggleTemplate(redraw) : nothing,
-        arrangeBar: arrangeBarTemplate(redraw, historyUrl, refresh, editing && groupBarTemplate(editing)),
+        arrangeBar: arrangeBarTemplate(redraw, historyUrl, refresh, html`${stackBarTemplate({ picked: pickedPictures, historyUrl, refresh })}${editing ? groupBarTemplate(editing) : nothing}`),
     });
     const body = drawFrame(page);
     if (!body) { return false; }
@@ -454,12 +467,18 @@ function showFromMap(app: App, hash: string, filter: ViewShow): void {
  */
 function viewerRequest(app: App, page: HTMLElement, listed: readonly GalleryPicture[], picture: GalleryPicture | undefined): ViewerRequest {
     const historyUrl = configStore.get().historyUrl ?? '';
+    // A copy behind a stack opens as its stack, at that copy
+    const shownHash = picture?.hash;
+    const front = listed.find(photo => stackOf(photo).some(({ hash }) => hash === shownHash));
+    const everyPhoto = listed.flatMap(photo => stackOf(photo));
     return {
         actions: cardActions(app, page),
         pictures: listed,
-        index: picture ? Math.max(0, listed.indexOf(picture)) : 0,
+        index: front ? Math.max(0, listed.indexOf(front)) : 0,
+        copy: front ? Math.max(0, stackOf(front).findIndex(({ hash }) => hash === shownHash)) : 0,
         arrangeable: canArrange(),
-        paint: (canvas) => { paint(canvas, listed, historyUrl); },
+        paint: (canvas) => { paint(canvas, everyPhoto, historyUrl); },
+        paintMarked: (canvas, shown, others) => { void paintDifferences(canvas, { shown, others }, historyUrl); },
         dismiss: () => { viewer?.dismiss(); },
         moved: (shown) => {
             const entry = readViewerEntry(history.state);
@@ -475,7 +494,8 @@ function viewerRequest(app: App, page: HTMLElement, listed: readonly GalleryPict
 function openRevealed(app: App): void {
     const page = pageElement();
     if (!page || page.hidden || drawnKey === undefined || revealing === undefined) { return; }
-    const picture = drawnPhotos.find(photo => photo.hash === revealing);
+    const shown = revealing;
+    const picture = drawnPhotos.flatMap(photo => stackOf(photo)).find(photo => photo.hash === shown);
     revealing = undefined;
     if (picture) { openViewer(viewerRequest(app, page, drawnPhotos, picture)); }
 }
@@ -498,7 +518,7 @@ export function showViewerEntry(app: App, entry: ViewerEntry): void {
     if (entry.show) { state = { ...state, filter: entry.show }; }
     const page = pageElement();
     if (!page || page.hidden || drawnKey === undefined) { return; }
-    if (drawnPhotos.some(photo => photo.hash === entry.picture)) {
+    if (drawnPhotos.some(photo => stackOf(photo).some(({ hash }) => hash === entry.picture))) {
         openRevealed(app);
     } else {
         refreshPage(page, app, true);
