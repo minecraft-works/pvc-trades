@@ -45,7 +45,7 @@ export interface Valuation {
  * threads (the shop data worker builds them, ADR-032). The price graph and the
  * yardsticks are only calculated there, so the page never loads that code.
  */
-export type PriceTables = Pick<Valuation, 'pairPrices' | 'itemValues' | 'marketReferences' | 'tightRates' | 'yardsticks'>;
+export type PriceTables = Readonly<Pick<Valuation, 'pairPrices' | 'itemValues' | 'marketReferences' | 'tightRates' | 'yardsticks'>>;
 
 /** Currency that item values are expressed in */
 export const BASE_CURRENCY = 'Emerald';
