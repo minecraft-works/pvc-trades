@@ -9,7 +9,7 @@
  */
 
 import { toLeafletCoordsRelative } from './map-math.js';
-import { isAtPlace, type MapLook, readMapViewEntry } from './map-view-entry.js';
+import { isAtPlace, type MapLook, type MapViewEntry, placeOf, readMapViewEntry } from './map-view-entry.js';
 import type { ResultShop } from './result-shops.js';
 import { describeResults, readMapLook, type ResultsMapView } from './results-map.js';
 import { flyMapTo } from './shop-map-groups.js';
@@ -39,8 +39,24 @@ export interface MapDialogState {
     shown: ShownMap | undefined;
     /** The shop selected on it, if any */
     selected: ResultShop | undefined;
-    /** Where the Map view's map looked when it last closed */
-    lastLook: MapLook | undefined;
+    /** The player selected on it instead, if any */
+    player: string | undefined;
+    /** Where the Map view's map looks, and the shop selected on it: now, or when it last showed */
+    last: MapViewEntry;
+}
+
+/**
+ * What the Map view's map shows now, or showed when it last closed (a modal
+ * map that took its place leaves it as it was): where it looks and the shop selected
+ * @param state - The dialog's state
+ * @returns Them, each undefined before it showed
+ */
+export function readView(state: MapDialogState): MapViewEntry {
+    const { shown, session, selected } = state;
+    if (shown?.inPage && session) {
+        state.last = { look: readMapLook(session.map, shown.content.worldId, shown.content.center), shop: selected && placeOf(selected) };
+    }
+    return state.last;
 }
 
 /**
@@ -49,9 +65,7 @@ export interface MapDialogState {
  * @returns Where, if it showed
  */
 export function readLook(state: MapDialogState): MapLook | undefined {
-    const { shown, session } = state;
-    if (shown?.inPage && session) { state.lastLook = readMapLook(session.map, shown.content.worldId, shown.content.center); }
-    return state.lastLook;
+    return readView(state).look;
 }
 
 /**
@@ -65,6 +79,7 @@ export function readLook(state: MapDialogState): MapLook | undefined {
 export function selectShop(state: MapDialogState, shop: ResultShop, content: SessionContent, pan = true): void {
     const { session } = state;
     state.selected = shop;
+    state.player = undefined;
     session?.players.select(undefined);
     content.showShop(shop);
     if (!session) { return; }
@@ -79,6 +94,8 @@ export function selectShop(state: MapDialogState, shop: ResultShop, content: Ses
  */
 function deselect(state: MapDialogState, shown: ShownMap): void {
     state.selected = undefined;
+    state.player = undefined;
+    state.session?.players.select(undefined);
     state.session?.markers.deselect();
     shown.elements.coords.textContent = describeResults(shown.view, shown.content.worldId);
     shown.elements.shopInfo?.classList.add('hidden');
@@ -90,7 +107,7 @@ function deselect(state: MapDialogState, shown: ShownMap): void {
  * @param look - The look
  * @returns True within a block and a hundredth of a zoom level
  */
-function looksAt(state: MapDialogState, look: MapLook): boolean {
+export function looksAt(state: MapDialogState, look: MapLook): boolean {
     const now = readLook(state);
     return now?.worldId === look.worldId && Math.abs(now.zoom - look.zoom) < 0.01 && Math.hypot(now.x - look.x, now.z - look.z) < 1;
 }

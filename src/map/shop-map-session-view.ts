@@ -17,7 +17,7 @@ import type { PlayerFeed } from './player-feed.js';
 import type { ResultShop } from './result-shops.js';
 import { createShopMapMarkers, type ShopMapMarkers, Z_BELOW_SHOP_DOTS, Z_OVER_SHOP_DOTS } from './shop-map-markers.js';
 import { createShopMapPlayers, type ShopMapPlayers } from './shop-map-players.js';
-import { createShopMapTiles } from './shop-map-tiles.js';
+import { createShopMapTiles, type ShopMapTiles } from './shop-map-tiles.js';
 import type { CenterTile } from './tile-pyramid.js';
 
 /** Elements of the map dialog */
@@ -47,6 +47,8 @@ export interface SessionContent {
     readonly selected: ResultShop | undefined;
     /** Set the first view, once the map has its size */
     readonly setView: (map: L.Map) => void;
+    /** Draw what goes over the map besides the markers (the Nearby circle), once it has a view; removed when the content changes */
+    readonly overlay: (map: L.Map) => L.Layer | undefined;
     /** Players stack over the shop dots (one shop alone); on the results map the shops stay on top */
     readonly playersOverShops: boolean;
     /** Whether the players show (the Map view's Players layer) */
@@ -56,8 +58,12 @@ export interface SessionContent {
 /** One opening of the map, from `open()` until the dialog closes */
 export interface MapSession {
     readonly map: L.Map;
+    /** The markers shown now: others take their place when the content changes */
     readonly markers: ShopMapMarkers<ResultShop>;
+    /** The players shown now: none while their layer is off */
     readonly players: ShopMapPlayers;
+    /** Show other content of the session's world (its centre tile too) on the same map: its tiles and view stay */
+    readonly show: (content: SessionContent) => void;
 }
 
 /** How a session runs and what it tells the dialog */
@@ -140,7 +146,10 @@ export function followMinZoom(map: L.Map): void {
 
 /**
  * Start a map session: the map, its tiles, shop dots and players. Leaflet
- * must be loaded.
+ * must be loaded. The map and its tiles last as long as the session; what
+ * it shows (dots, placed things, the Nearby circle, players) can change
+ * without them ({@link MapSession.show}), so the map never flickers or moves
+ * for it
  * @param elements - Map dialog elements
  * @param content - What the map shows
  * @param options - Signal, player feed and callbacks
@@ -152,37 +161,29 @@ export function startMapSession(elements: MapElements, content: SessionContent, 
     const map = leaflet().map(elements.container, createMapConfig());
     followMinZoom(map);
     const tiles = createShopMapTiles(map, { worldId, center });
-    const markers = createShopMapMarkers(map, {
+    const addMarkers = (shown: SessionContent, drawn?: ReadonlyMap<string, HTMLElement>): ShopMapMarkers<ResultShop> => createShopMapMarkers(map, {
         worldId,
         center,
+        drawn,
         container: elements.container,
-        selected: content.selected,
-        shops: content.shops,
+        selected: shown.selected,
+        shops: shown.shops,
         dotModifier: shop => shop.tone,
         placedDraw: shop => shop.draw,
+        placedKey: shop => shop.key,
         // Where dots would overlap the best deal shows: the lowest Deal %, a shop not judged last
         dotPriority: shop => shop.best?.percent ?? Number.POSITIVE_INFINITY,
         onSelectShop: options.onSelectShop,
         onOpenGroup: options.onOpenGroup,
     });
-    // The Players layer off: none follow the feed
-    const players = content.players ? createShopMapPlayers({
-        map,
-        worldId,
-        center,
-        tiles,
-        signal,
-        feed: options.feed,
-        dialog: elements.dialog,
-        coordsElement: elements.coords,
-        // The results map is about its shops: players go beneath them. One shop alone (a route stop, a flip):
-        // a player standing at it goes over its dot, so pressing the player selects the player
-        zIndexOffset: content.playersOverShops ? Z_OVER_SHOP_DOTS : Z_BELOW_SHOP_DOTS,
-        onPlayerClick: options.onPlayerClick,
-    }) : NO_PLAYERS;
+    const startPlayers = (shown: SessionContent): ShopMapPlayers => (shown.players ? followPlayers({ map, tiles, elements, signal, options }, shown) : NO_PLAYERS);
+    let markers = addMarkers(content);
+    let players = startPlayers(content);
+    let overlay: L.Layer | undefined;
 
     map.invalidateSize();
     content.setView(map);
+    overlay = content.overlay(map);
     markers.refresh();
     tiles.loadVisible();
     // Exposed for E2E tests
@@ -195,5 +196,68 @@ export function startMapSession(elements: MapElements, content: SessionContent, 
         if (globalThis.__leafletMap === map) { globalThis.__leafletMap = undefined; }
         options.onEnd(map);
     }, { once: true });
-    return { map, markers, players };
+    return {
+        map,
+        get markers() { return markers; },
+        get players() { return players; },
+        show(shown) {
+            // Placed things already drawn move onto the new markers: no picture is fetched or painted again
+            const drawn = markers.drawn();
+            markers.remove();
+            markers = addMarkers(shown, drawn);
+            // Players stay as they are (moving, selected) unless their layer was turned on or off
+            if (shown.players !== (players !== NO_PLAYERS)) {
+                players.dispose();
+                players = startPlayers(shown);
+            }
+            overlay?.remove();
+            overlay = shown.overlay(map);
+            markers.refresh();
+        },
+    };
+}
+
+/**
+ * Show the players of a session's world and keep them moving, until the
+ * session ends or they are disposed (their layer turned off)
+ * @param session - The session's map, tiles, elements, signal and options
+ * @param session.map - The map
+ * @param session.tiles - Its tiles
+ * @param session.elements - The map dialog's elements
+ * @param session.signal - Ends the session
+ * @param session.options - The player feed and what a click on a player does
+ * @param content - What the map shows: the world, the centre tile, the players' stacking
+ * @returns The players
+ */
+function followPlayers(
+    session: { readonly map: L.Map; readonly tiles: ShopMapTiles; readonly elements: MapElements; readonly signal: AbortSignal; readonly options: MapSessionOptions },
+    content: SessionContent,
+): ShopMapPlayers {
+    const { map, tiles, elements, signal, options } = session;
+    // Their own listeners end with them, so turning the layer on again doesn't listen twice
+    const own = new AbortController();
+    const end = (): void => { own.abort(); };
+    signal.addEventListener('abort', end, { once: true });
+    const players = createShopMapPlayers({
+        map,
+        tiles,
+        worldId: content.worldId,
+        center: content.center,
+        signal: own.signal,
+        feed: options.feed,
+        dialog: elements.dialog,
+        coordsElement: elements.coords,
+        // The results map is about its shops: players go beneath them. One shop alone (a route stop, a flip):
+        // a player standing at it goes over its dot, so pressing the player selects the player
+        zIndexOffset: content.playersOverShops ? Z_OVER_SHOP_DOTS : Z_BELOW_SHOP_DOTS,
+        onPlayerClick: options.onPlayerClick,
+    });
+    return {
+        select: players.select,
+        dispose: () => {
+            players.dispose();
+            signal.removeEventListener('abort', end);
+            end();
+        },
+    };
 }

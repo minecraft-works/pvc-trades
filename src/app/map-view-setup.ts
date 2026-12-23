@@ -2,15 +2,17 @@
  * The Map view (ADR-058): the results map, opened in the page in place of the
  * trades instead of as a modal, fitted to the results (its tab) or on one
  * shop, selected (a clicked row). Its ✕, Escape and Back go back to the view
- * before. It follows the search while it shows (a
- * moment after the typing stops, so the tiles aren't fetched at every key),
- * but only when the search shows other shops, or names them otherwise: a
- * search in the background (the shop data's refresh, the price trends) leaves
- * the map, and where the player moved it, as it is; so does showing it again\n * after another view (its zoom and place are kept). A shop picked on it is a\n * history entry, and so is a group opened; zooming and moving aren't (they\n * are kept in the entry). It comes back after a
+ * before. It follows the search while it shows (a moment after the typing
+ * stops, so the tiles aren't fetched at every key), keeping where the player
+ * zoomed and moved it unless their search found other shops (views/map-draw.ts,
+ * ADR-061): the shop data's refresh, a search that finds the same shops and
+ * showing it again after another view leave it looking where it looked. A
+ * shop picked on it is a history entry, and so is a group opened; zooming
+ * and moving aren't (they are kept in the entry). It comes back after a
  * modal map that took its place (a route stop from the cart) closes. Its tab
  * counts the search's shops. Its Layers menu chooses what it shows (players,
  * shops, and the galleries' items drawn as themselves; ADR-058 §2a): the map
- * draws again itself when they change (map/shop-map-dialog.ts).
+ * shows them in place, where it looks (map/shop-map-dialog.ts).
  *
  * @module app/map-view-setup
  */
@@ -19,20 +21,23 @@ import { SELECTORS } from '../constants/selectors.js';
 import { VIEW_TIMING } from '../constants/thresholds.js';
 import type { ShopPosition } from '../map/result-shops.js';
 import { searchScopeStore } from '../stores/index.js';
+import { canonicalJson, mapDraw, type MapSearch } from '../views/map-draw.js';
 import { countShops, shopSetKey } from '../views/views.js';
 import type { App } from './app.js';
 import { readSearchFields } from './dom.js';
 
 /**
- * What the map shows for the search now: its texts (the map's title), its
- * shops and the Nearby circle (the layers' items follow the texts and shops)
+ * The search now, as the map draws it: what the player asked (its texts,
+ * the map's title, and its scope, the Nearby circle with it) and the shops found
  * @param app - The app's handlers
- * @returns It, as one text
+ * @returns It
  */
-function drawnKey(app: App): string {
+function currentSearch(app: App): MapSearch {
     const { buy, pay } = readSearchFields();
-    const shops = shopSetKey(app.renderer.getResults().map(result => result.trade));
-    return JSON.stringify([buy.trim(), pay.trim(), shops, searchScopeStore.get().nearby ?? 'no nearby']);
+    return {
+        query: canonicalJson([buy.trim(), pay.trim(), searchScopeStore.get()]),
+        shops: shopSetKey(app.renderer.getResults().map(result => result.trade)),
+    };
 }
 
 /**
@@ -43,15 +48,15 @@ export function startMapView(app: App): void {
     const dialog = document.querySelector<HTMLDialogElement>(SELECTORS.MAP_DIALOG);
     if (!dialog) { return; }
     let refresh: ReturnType<typeof setTimeout> | undefined;
-    /** What the map drew last */
-    let drawn = '';
+    /** What the map drew for last */
+    let drawn: MapSearch | undefined;
     const shown = (): boolean => app.views.current() === 'map';
     const draw = (shop?: ShopPosition): void => {
-        // The same search: the map looks where it looked (zoomed and moved as it was left)
-        const key = drawnKey(app);
-        const look = key === drawn ? app.shopMapDialog.readLook() : undefined;
-        drawn = key;
-        app.shopMapDialog.showResultsView({ shop, look });
+        const now = currentSearch(app);
+        // Fitted to the results only when the player's search found other shops: else as it was left, its shop selected
+        const kept = mapDraw(drawn, now) === 'fit' ? undefined : app.shopMapDialog.readView();
+        drawn = now;
+        app.shopMapDialog.showResultsView({ shop, look: kept?.look, selected: kept?.shop });
     };
     dialog.addEventListener('close', () => {
         // A modal map that took the view's place closed, the view still shows: its map comes back
@@ -68,7 +73,7 @@ export function startMapView(app: App): void {
         },
         searched: () => {
             clearTimeout(refresh);
-            refresh = setTimeout(() => { if (shown() && drawnKey(app) !== drawn) { draw(); } }, VIEW_TIMING.MAP_REFRESH_MS);
+            refresh = setTimeout(() => { if (shown() && mapDraw(drawn, currentSearch(app)) !== 'none') { draw(); } }, VIEW_TIMING.MAP_REFRESH_MS);
         },
     });
 }
