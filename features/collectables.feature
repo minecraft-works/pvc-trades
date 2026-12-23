@@ -165,6 +165,14 @@ Feature: Collectables
     Then the map is titled "Dragon egg: 3 places" and says "Overworld: 2 places"
 
   @collectables
+  Scenario: Placeholder tiles stand where the collectables will be while they load
+    Given the game's textures can be read, but their list is slow to arrive
+    And the app is open
+    When I open the Collectables view
+    Then the view shows placeholder tiles while it loads
+    When the list of the game's textures arrives
+    Then the collectables are "Revenge", "Playtime Certificate", "Dragon egg" and "Nerchius Poop"
+  @collectables
   Scenario: New shop data keeps the items drawn where they are; another filter shows its items from the top
     Given the game's textures can be read
     And the app is open

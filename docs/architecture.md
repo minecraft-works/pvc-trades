@@ -619,7 +619,8 @@ and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
   search, which does the same on every view and screen, when the page
   scrolls up a little (`rendering/top-bar-view.ts`, ADR-058 §6); on a
   phone the filter reads Shops / Placed / All. Placeholder photos
-  shimmer while the index loads; the photos are drawn 120 at a time, the next
+  shimmer while the index loads (`.view-placeholder`, shared with the
+  Collectables view's placeholder tiles); the photos are drawn 120 at a time, the next
   batch as the end nears the view (`map-art-batches-view.ts`), and each
   picture is drawn as it scrolls into view, its photo shimmering until then
   (ADR-049 §10). Drawn again (new shop data, an arrangement, the view shown
