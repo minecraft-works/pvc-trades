@@ -4,17 +4,24 @@
  * it unless the player asked for other shops: a search of theirs that
  * finds other shops fits the map to them. Anything else that changes what
  * it shows (the shop data's refresh, a search that finds the same shops,
- * a layer turned on or off) is drawn where the map looks. Pure.
+ * a layer turned on or off, the player walking with Nearby around "me") is
+ * drawn where the map looks. Pure.
  *
  * @module views/map-draw
  */
 
-/** What the Map view drew for: the search asked, and the shops it found */
+/** What the Map view drew for: the search asked, the shops it found, and where its Nearby circle is */
 export interface MapSearch {
     /** The search as the player set it (fields and scope), as one text */
     readonly query: string;
     /** The shops of its results, as one text (`shopSetKey`) */
     readonly shops: string;
+    /**
+     * What else the map draws from the search that the player didn't ask
+     * for anew, as one text: where Nearby measures from ("me" moves as they
+     * walk). Drawn again where the map looks, never fitted
+     */
+    readonly around: string;
 }
 
 /**
@@ -40,12 +47,12 @@ export function canonicalJson(value: unknown): string {
  * What the Map view's map does for a search
  * @param drawn - What it drew for last; undefined before it drew
  * @param now - The search now
- * @returns 'fit' the first time and when the player's search found other shops; 'none' for the same; else 'keep'
+ * @returns 'fit' the first time and when the player's search found other shops; 'none' when nothing it draws changed; else 'keep'
  */
 export function mapDraw(drawn: MapSearch | undefined, now: MapSearch): MapDraw {
     if (!drawn) { return 'fit'; }
     const asked = drawn.query !== now.query;
     const found = drawn.shops !== now.shops;
     if (asked && found) { return 'fit'; }
-    return asked || found ? 'keep' : 'none';
+    return asked || found || drawn.around !== now.around ? 'keep' : 'none';
 }

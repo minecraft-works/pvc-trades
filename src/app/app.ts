@@ -10,8 +10,8 @@ import type { CartDialogHandler } from '../cart/index.js';
 import type { DataLoaderHandler } from '../data-loader/index.js';
 import type { OpportunityTab } from '../dialogs/rates-flips-dialogs.js';
 import type { FavoritesUIHandler } from '../favorites/index.js';
-import type { MapLook, MapViewEntry } from '../map/map-view-entry.js';
 import type { PlacedMark, ShopPosition } from '../map/result-shops.js';
+import type { ResultsViewRequest } from '../map/shop-map-dialog.js';
 import type { Autocomplete } from '../quick-search/autocomplete.js';
 import type { TradeRendererHandler } from '../rendering/index.js';
 import type { SearchSortHandler } from '../search/index.js';
@@ -81,12 +81,10 @@ export interface ShopMap {
     readonly openShop: (x: number, y: number, z: number, world: string, title?: string) => void;
     /** Open the map on several titled places at once (everywhere an item was seen), loading the code first if needed; drawn as the item when `draw` is given */
     readonly openPlaces: (places: readonly MapPlace[], draw?: PlacedMark['draw']) => void;
-    /** Show the map of the current results in the Map view, not as a modal (ADR-058), loading the code first if needed; with a shop (a row's), on it, selected; looking where it looked before, with the shop selected then, when given */
-    readonly showResultsView: (request: { readonly shop?: ShopPosition | undefined; readonly look?: MapLook | undefined; readonly selected?: ShopPosition | undefined }) => void;
+    /** Show the map of the current results in the Map view, not as a modal (ADR-058), loading the code first if needed; with a shop (a row's), on it, selected; kept: looking where it looks (or looked), its shop selected, read when it is drawn (`ResultsViewRequest`) */
+    readonly showResultsView: (request: ResultsViewRequest) => void;
     /** Back or Forward within the Map view: its map as the entry (`history.state`) left it */
     readonly restoreResultsView: (entry: unknown) => void;
-    /** Where the Map view's map looks and the shop selected on it: now, or when it last showed; undefined before its code is in */
-    readonly readView: () => MapViewEntry | undefined;
     /** Close the map opened as a modal: Back, ending its history entry */
     readonly closeModal: () => void;
 }

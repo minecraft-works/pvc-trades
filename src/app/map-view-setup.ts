@@ -25,18 +25,22 @@ import { canonicalJson, mapDraw, type MapSearch } from '../views/map-draw.js';
 import { countShops, shopSetKey } from '../views/views.js';
 import type { App } from './app.js';
 import { readSearchFields } from './dom.js';
+import { getDistanceOrigin } from './nearby-setup.js';
 
 /**
  * The search now, as the map draws it: what the player asked (its texts,
- * the map's title, and its scope, the Nearby circle with it) and the shops found
+ * the map's title, and its scope, the Nearby circle with it), the shops
+ * found, and where Nearby measures from ("me" walks)
  * @param app - The app's handlers
  * @returns It
  */
 function currentSearch(app: App): MapSearch {
     const { buy, pay } = readSearchFields();
+    const scope = searchScopeStore.get();
     return {
-        query: canonicalJson([buy.trim(), pay.trim(), searchScopeStore.get()]),
+        query: canonicalJson([buy.trim(), pay.trim(), scope]),
         shops: shopSetKey(app.renderer.getResults().map(result => result.trade)),
+        around: scope.nearby ? canonicalJson(getDistanceOrigin()) : '',
     };
 }
 
@@ -54,9 +58,9 @@ export function startMapView(app: App): void {
     const draw = (shop?: ShopPosition): void => {
         const now = currentSearch(app);
         // Fitted to the results only when the player's search found other shops: else as it was left, its shop selected
-        const kept = mapDraw(drawn, now) === 'fit' ? undefined : app.shopMapDialog.readView();
+        const keep = mapDraw(drawn, now) !== 'fit';
         drawn = now;
-        app.shopMapDialog.showResultsView({ shop, look: kept?.look, selected: kept?.shop });
+        app.shopMapDialog.showResultsView({ shop, keep });
     };
     dialog.addEventListener('close', () => {
         // A modal map that took the view's place closed, the view still shows: its map comes back

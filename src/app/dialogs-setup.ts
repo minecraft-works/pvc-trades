@@ -82,7 +82,6 @@ export function createShopMap(app: App): ShopMap {
             });
         },
         restoreResultsView: (entry) => { handler.loaded()?.restoreResultsView(entry); },
-        readView: () => handler.loaded()?.readView(),
         closeModal,
     };
 }

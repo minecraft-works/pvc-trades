@@ -75,13 +75,17 @@ export interface MapStep {
     readonly shop?: ShopPlace | undefined;
 }
 
-/** Where the Map view opens again: where it looked, and the shop to select */
+/** Where the Map view opens again */
 export interface ResultsViewRequest {
     /** A shop to show (a row's): selected, brought into sight */
     readonly shop?: ShopPosition | undefined;
-    readonly look?: MapLook | undefined;
-    /** The shop selected when the map was left: selected again, the map looking where it looked */
-    readonly selected?: ShopPosition | undefined;
+    /**
+     * Look where the map looks (or looked when it last showed), the shop
+     * selected then selected again wherever it is; else fitted to the
+     * results. Read when the map is drawn, once its layers are in: a move
+     * made meanwhile is kept, not undone
+     */
+    readonly keep: boolean;
 }
 
 /** Where a map looks again, and whether the shop selected comes into sight there */
@@ -91,18 +95,22 @@ interface LookAgain {
     readonly reveal?: boolean;
 }
 
+/** What the Map view's map shows once its layers are in: the shop to select, and where to look */
+interface InPagePlace {
+    readonly shop: ShopPosition | undefined;
+    readonly at: LookAgain;
+}
+
 /** Handler returned by factory */
 export interface ShopMapDialogHandler {
     /** Open the map on the shop at these coordinates alone, selected (a route stop, a flip); `title` names a place that isn't a shop (map art) */
     openShop: (x: number, y: number, z: number, world: string, title?: string) => void;
     /** Open the map on titled places that are no shops (everywhere an item was seen): one alone, selected; several fitted; drawn as the item when `draw` is given */
     openPlaces: (places: readonly MapPlace[], draw?: PlacedMark['draw']) => void;
-    /** Show the map of the current results in the page, not as a modal: the Map view (ADR-058); with a shop (a row's), on it, selected; where it looked before, when given */
+    /** Show the map of the current results in the page, not as a modal: the Map view (ADR-058); with a shop (a row's), on it, selected; where it looks, when kept */
     showResultsView: (request: ResultsViewRequest) => void;
     /** Back or Forward within the Map view: look where the entry's map looked, with its shop selected and its group spread */
     restoreResultsView: (entry: unknown) => void;
-    /** Where the Map view's map looks and the shop selected on it: now, or when it last showed */
-    readView: () => MapViewEntry;
     /** Get the current Leaflet map instance (for testing) */
     getMap: () => L.Map | undefined;
 }
@@ -337,7 +345,7 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
         // The layers show in place, where the map looks
         placeLayersMenu(elements.layers, inPage && {
             galleries: deps.galleryLayers,
-            redraw: () => { showInPage(state.selected, { look: readLook(state) }); },
+            redraw: () => { showInPage(() => ({ shop: state.selected, at: { look: readLook(state) } })); },
             fit: () => { fitShown(state); },
             shows: () => state.shown?.inPage === true,
         });
@@ -350,14 +358,16 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
 
     /**
      * Show the Map view's map once the layers' items are in (the map is
-     * fitted to them too): on a shop, selected, or the results. A modal map
-     * opened meanwhile (a route stop) stays, and so does another view
-     * @param shop - The shop to select, if any
-     * @param at - Where the map looked before, to look there again
+     * fitted to them too): on a shop, selected, or the results. Where it
+     * looks is read then, not when asked: the player may have moved the map
+     * while the layers loaded. A modal map opened meanwhile (a route stop)
+     * stays, and so does another view
+     * @param place - The shop to select, if any, and where to look: read once the layers are in
      */
-    function showInPage(shop: ShopPosition | undefined, at: LookAgain): void {
+    function showInPage(place: () => InPagePlace): void {
         void deps.loadLayers().then((latest) => {
             if (!latest || !deps.inView() || findMapElements()?.dialog.matches(':modal') === true) { return; }
+            const { shop, at } = place();
             show(shop ? () => ({ content: resultsAround(deps, shop), worldId: getWorldId(shop.world) }) : () => allResults(deps), true, at);
         });
     }
@@ -385,14 +395,8 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
                 show(() => placesAlone(places, draw));
             }
         },
-        showResultsView: ({ shop, look, selected }) => {
-            // The map as it was left: where it looked, its shop selected wherever it is
-            if (!shop) {
-                showInPage(selected, { look });
-                return;
-            }
-            // A shop in another world than the map looked at: its world, as on its own
-            showInPage(shop, { look: look && getWorldId(shop.world) !== look.worldId ? undefined : look, reveal: true });
+        showResultsView: ({ shop, keep }) => {
+            showInPage(() => placeAgain(keep ? readView(state) : undefined, shop));
         },
         restoreResultsView: (entry) => {
             // A shop picked in another world: the map shows its world, on it
@@ -401,9 +405,21 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
                 if (position) { show(() => ({ content: resultsAround(deps, position), worldId: getWorldId(position.world) }), true); }
             }
         },
-        readView: () => readView(state),
         getMap: () => state.session?.map
     };
+}
+
+/**
+ * Where the Map view's map looks when shown again
+ * @param kept - Where it looks now (or looked when it last showed) and its shop selected; undefined to fit it to the results
+ * @param shop - A shop to show (a row's), if any
+ * @returns As it was left, its shop selected wherever it is; a row's shop selected and brought into sight, in its own world
+ */
+function placeAgain(kept: MapViewEntry | undefined, shop: ShopPosition | undefined): InPagePlace {
+    const look = kept?.look;
+    if (!shop) { return { shop: kept?.shop, at: { look } }; }
+    // A shop in another world than the map looked at: its world, as on its own
+    return { shop, at: { look: look && getWorldId(shop.world) !== look.worldId ? undefined : look, reveal: true } };
 }
 
 /**

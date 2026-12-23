@@ -104,6 +104,23 @@ Feature: Map layers
     Then the Map view shows the results map in the page, under the search
     And the viewer is closed
 
+  @map @layers @collectables
+  Scenario: With a gallery's layer on, the Map view stays where I moved it while the layer loads, and comes back there
+    Given shops trade "Nerchius Poop", a "Revenge" helmet and the "Playtime Certificate", and plain diamonds
+    And the game's textures can be read
+    And players' game mods saw "Nerchius Poop" in an item frame and a "Golden Poop" no shop trades
+    And the app is open
+    When I choose the "Map" tab
+    And I show the "Collectables" layer on the map as "All"
+    And I zoom the Map view in and move it
+    And I choose the "Collectables" tab
+    And I choose the "Map" tab
+    Then the Map view looks where I left it
+    When I zoom the Map view in and move it
+    And I go back in the browser
+    And I go forward in the browser
+    Then the Map view looks where I left it
+
   @map @layers @map-art @keyboard
   Scenario: Escape closes a picture opened on the map, back on the Map view; Forward opens it again
     Given a map art shop sells "Sunset", "Unsent" and the bundle "Garden"
