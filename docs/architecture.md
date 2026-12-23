@@ -621,7 +621,9 @@ it, `map-art-index-store.ts` stores it in parts under D1's 2 MB row limit)
 and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
 
 - **Rows:** after the first data load the `history-lazy` chunk loads the index
-  once (`map-art/map-art-rows.ts`, `map-art-client.ts`) and replaces the rows'
+  once (`map-art/map-art-rows.ts`, `map-art-client.ts`; when it can't be had
+  then, the rows wait for the next load that succeeds, `whenMapArtIndexLoads`,
+  ADR-067 §4) and replaces the rows'
   check and opener (`map-art/map-art-marks.ts`, the only part in the initial
   bundle): a map art row gets a picture icon after its name that opens the
   picture in the Map Art viewer, greyed on a filled map (or a bundle of maps a trade window showed) nobody sent yet; a bundle nobody sent takes the pictures of its name hanging near its shop.

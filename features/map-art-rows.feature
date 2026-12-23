@@ -58,6 +58,8 @@ Feature: Map art icons on the trade rows
     When the connection is back
     And I press Try again on the Map Art page
     Then the page draws its pictures
+    When I choose the "Trades" tab
+    Then the row of "Sunset" has a picture icon
 
   @map-art @error
   Scenario: A picture the history Worker lost is marked in the viewer

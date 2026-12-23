@@ -120,6 +120,10 @@ Then('the viewer goes through {int} pictures', async ({ page }, count: number) =
     await expect.poll(shown).toBe(first);
 });
 
+Then('the row of {string} has a picture icon', async ({ page }, name: string) => {
+    await expect(row(page, name).locator('.map-art-icon')).toBeEnabled();
+});
+
 Then('the row of {string} has a greyed picture icon', async ({ page }, name: string) => {
     // The map art index has loaded once the row of the sent picture has its icon
     await expect(row(page, 'Sunset').locator('.map-art-icon')).toBeEnabled();

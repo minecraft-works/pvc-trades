@@ -138,6 +138,17 @@ export async function loadMapArtIndexAndLookup(baseUrl: string): Promise<LoadedI
 }
 
 /**
+ * The map art index with its lookup once some load of it succeeds: at once
+ * when it is in, else when the next load does (the Map Art view's Try
+ * again, a look back online)
+ * @param baseUrl - The history Worker (`historyUrl`)
+ * @returns Both
+ */
+export function whenMapArtIndexLoads(baseUrl: string): Promise<LoadedIndex> {
+    return indexes.whenLoaded(baseUrl);
+}
+
+/**
  * Change the loaded index in place, so the page shows a larger picture saved or
  * removed by hand at once (the Worker's copy is cached for minutes). The new
  * index goes through JSON and the schema, as one from the Worker would
