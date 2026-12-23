@@ -5,10 +5,10 @@
  * @module favorites/favorites-list-input
  */
 
-import { createAutocomplete } from '../quick-search/autocomplete.js';
+import { type Autocomplete, createAutocomplete } from '../quick-search/autocomplete.js';
 import type { FavoritesStore } from '../stores/favorites-store.js';
 import { renderAlertsBar } from './favorites-alert-fields.js';
-import { NEW_ITEM_INPUT_ID, readFavoriteRow, renderFavoritesList } from './favorites-list.js';
+import { type AddRowHandlers, readFavoriteRow, renderFavoritesList } from './favorites-list.js';
 import { isAlerting } from './price-alerts.js';
 
 /** What the list input needs */
@@ -32,41 +32,46 @@ export interface FavoritesListInput {
     readonly handleKeydown: (event: KeyboardEvent) => void;
 }
 
-/** The add row fields given their suggestions and keys already */
-const wiredAddRows = new WeakSet<HTMLInputElement>();
-
 /**
- * Item-name suggestions for the add row; Enter adds the item unless it picks
- * a suggestion. The list is drawn in place, so its field stays the same
- * element: wired once
+ * The add row's field: item-name suggestions, given once to each field the
+ * template makes as it first takes the focus, and its keys: Enter adds the item unless it
+ * picks a suggestion, Esc with suggestions open closes just them
  * @param getItemNames - Item names to suggest
  * @param add - Adds the item of the add row
  * @param typed - Keeps what is typed, so a redraw of the list keeps it too
+ * @returns The handlers the template binds
  */
-function wireAddRow(getItemNames: () => readonly string[], add: (row: HTMLElement) => void, typed: (text: string) => void): void {
-    const input = document.querySelector(`#${NEW_ITEM_INPUT_ID}`);
-    const row = input?.closest('.favorites-item');
-    if (!(input instanceof HTMLInputElement) || !(row instanceof HTMLElement) || wiredAddRows.has(input)) { return; }
-    wiredAddRows.add(input);
-    const autocomplete = createAutocomplete(input, getItemNames);
-    input.addEventListener('keydown', (event) => {
-        // Esc with suggestions open closes just them, not the dialog
-        if (event.key === 'Escape' && input.getAttribute('aria-expanded') === 'true') {
-            event.preventDefault();
-            autocomplete.close();
-            return;
-        }
-        if (autocomplete.handleKeydown(event)) { return; }
-        if (event.key === 'Enter' && !event.isComposing) {
-            event.preventDefault();
-            add(row);
-        }
-    });
-    // The add row is the last one in a scrolling list: keep its suggestions in view
-    input.addEventListener('input', () => {
-        typed(input.value);
-        input.parentElement?.querySelector('.search-suggestions:not(.hidden)')?.scrollIntoView({ block: 'nearest' });
-    });
+function createAddRow(getItemNames: () => readonly string[], add: (row: HTMLElement) => void, typed: (text: string) => void): AddRowHandlers {
+    let suggestions: { readonly field: HTMLInputElement; readonly autocomplete: Autocomplete } | undefined;
+    return {
+        attach: (event) => {
+            const field = event.currentTarget;
+            if (field instanceof HTMLInputElement && suggestions?.field !== field) {
+                suggestions = { field, autocomplete: createAutocomplete(field, getItemNames) };
+            }
+        },
+        keydown: (event) => {
+            if (!suggestions) { return; }
+            const { field } = suggestions;
+            if (event.key === 'Escape' && field.getAttribute('aria-expanded') === 'true') {
+                event.preventDefault();
+                suggestions.autocomplete.close();
+                return;
+            }
+            if (suggestions.autocomplete.handleKeydown(event)) { return; }
+            const row = field.closest<HTMLElement>('.favorites-item');
+            if (event.key === 'Enter' && !event.isComposing && row) {
+                event.preventDefault();
+                add(row);
+            }
+        },
+        input: (event) => {
+            if (!(event.target instanceof HTMLInputElement)) { return; }
+            typed(event.target.value);
+            // The add row is the last one in a scrolling list: keep its suggestions in view
+            event.target.parentElement?.querySelector('.search-suggestions:not(.hidden)')?.scrollIntoView({ block: 'nearest' });
+        },
+    };
 }
 
 /**
@@ -142,10 +147,10 @@ export function createFavoritesListInput(deps: FavoritesListInputDeps): Favorite
     // The list is drawn from these and the store: a redraw drops neither a rename (the row and its typed name) nor what the add row holds
     let editing: { readonly name: string; text: string } | undefined;
     let draft = '';
+    const addRow = createAddRow(deps.getItemNames, (row) => { addFromRow(row); }, (text) => { draft = text; });
 
     function render(): void {
-        renderFavoritesList(favoritesStore, { editing, draft, onRenameInput: (text) => { if (editing) { editing.text = text; } } });
-        wireAddRow(deps.getItemNames, addFromRow, (text) => { draft = text; });
+        renderFavoritesList(favoritesStore, { editing, draft, addRow, onRenameInput: (text) => { if (editing) { editing.text = text; } } });
         const alertsBar = document.querySelector('#favorites-alerts-bar');
         if (alertsBar instanceof HTMLElement) {
             renderAlertsBar(alertsBar, {

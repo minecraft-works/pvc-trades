@@ -144,6 +144,7 @@ hand in two places. They are one design now, each concern in one place:
 | A dialog shown in the page (Map, Route views) | `showInPage()` (`dialogs/dialog-utilities.ts`): the focus stays where it was |
 | A modal as a step in history | `createModalHistory()` (ADR-063) |
 | A dialog opened again | its frame built on the first opening and kept (the help, the cart, Opportunities: `renderOpportunitiesDialog()`), its content drawn again in place: it opens on the tab and at the scroll it was left at, unless the opener asks for a tab |
+| What a kept frame's content does | its handlers are in the templates (`@click`, `@input`, `@keydown`; a component given to a field once, as it first takes the focus (`@focus`)), reading the data drawn with them: nothing is added to a kept element per drawing, which piled up a handler per opening (the Round trips' shop buttons opened a map per opening). A subscription the content needs has one owner per kept element, stopped before the next (`watching` in `chains-panel.ts`) |
 | What shows above the top modal | the toast region follows `MODAL_OPENED_EVENT` (§4) |
 
 The virtual list keeps its own focus rule for scrolling only

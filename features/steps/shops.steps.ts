@@ -106,6 +106,33 @@ When('I scroll the Round trips down', async ({ page }) => {
 /** Where the Round trips were scrolled to */
 const flipsScrolledTo = new WeakMap<Page, number>();
 
+When('I count the history entries the page adds', async ({ page }) => {
+    await page.evaluate(() => {
+        const counted = globalThis as unknown as { __pushes: number };
+        counted.__pushes = 0;
+        const push = history.pushState.bind(history);
+        history.pushState = (...arguments_: Parameters<History['pushState']>) => {
+            counted.__pushes++;
+            push(...arguments_);
+        };
+    });
+});
+
+/** The shop whose button was pressed */
+const shopsShown = new WeakMap<Page, string>();
+
+When('I show the shop of step {int} of flip {int} on the map', async ({ page }, step: number, card: number) => {
+    const shop = page.locator('#flips-body .flip-card').nth(card - 1).locator('.flip-shop').nth(step - 1);
+    shopsShown.set(page, await shop.innerText());
+    await shop.click();
+});
+
+Then('one map opened, on that shop', async ({ page }) => {
+    await expect(page.locator('#map-dialog')).toBeVisible();
+    await expect(page.locator('#map-title')).toContainText(shopsShown.get(page) ?? '-');
+    expect(await page.evaluate(() => (globalThis as unknown as { __pushes: number }).__pushes)).toBe(1);
+});
+
 Then('the Round trips show where I left them', async ({ page }) => {
     await expect(page.locator('#flips-dialog').getByRole('tab', { name: 'Round trips' })).toHaveAttribute('aria-selected', 'true');
     const panel = page.locator('#flips-body');
