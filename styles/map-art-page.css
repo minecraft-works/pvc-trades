@@ -285,11 +285,23 @@
 
 /* Where it hangs, and for sale: a faint pin with its count at the bottom left
    (to its places on the map) and a tag at the bottom right (to its trades),
-   clear on hover */
-.map-art-photo-places {
+   clear on hover. A photo too narrow for both side by side (a tall picture)
+   puts the tag above the pin; between them the photo takes the touch */
+.map-art-photo-badges {
     position: absolute;
-    bottom: 6px;
-    left: 6px;
+    inset: auto 6px 6px;
+    display: flex;
+    flex-wrap: wrap-reverse;
+    align-items: flex-end;
+    gap: 4px;
+    pointer-events: none;
+}
+
+.map-art-photo-badges > * {
+    pointer-events: auto;
+}
+
+.map-art-photo-places {
     display: inline-flex;
     gap: 2px;
     align-items: center;
@@ -319,13 +331,11 @@
 }
 
 .map-art-photo-trades {
-    position: absolute;
-    right: 6px;
-    bottom: 6px;
     display: grid;
     place-items: center;
     width: var(--dialog-control-small);
     height: var(--dialog-control-small);
+    margin-left: auto;
     padding: 0;
     color: #fff;
     background: rgb(0 0 0 / 55%);

@@ -92,6 +92,11 @@
 }
 
 @media (pointer: coarse) {
+    /* Dim the page behind an open field menu: a tap there only closes the menu */
+    .search-menu-backdrop {
+        background: rgb(0 0 0 / 40%);
+    }
+
     .search-menu-done:not(.hidden) {
         position: fixed;
         inset: auto 0 0;
@@ -544,6 +549,13 @@
     align-items: center;
     gap: 8px;
     padding: 2px 0;
+}
+
+/* Room for the + to reach a finger's size (.touch-reach) without overlapping the next one */
+@media (pointer: coarse) {
+    .map-shop-results li {
+        min-height: var(--touch-target);
+    }
 }
 
 /* A long line wraps: the item got is the point, so it is never cut short */

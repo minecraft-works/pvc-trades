@@ -30,6 +30,26 @@
     --spacing-lg: 20px;
     --border-radius: 8px;
     --border-radius-lg: 12px;
+
+    /* How tall a control a finger hits is on a touch screen (ADR-062) */
+    --touch-target: 44px;
+}
+
+/* Touch reach (ADR-062): a small control drawn smaller than a finger takes the class: on a touch
+   screen of any width an invisible extension makes it --touch-target tall, without changing what
+   is drawn or the layout. Sideways it reaches --touch-reach-x (none by default): only into free
+   space, so its container sets it to half the gap between its controls. A stylesheet that moves
+   it into the flow keeps it positioned (relative), never static. */
+@media (pointer: coarse) {
+    .touch-reach {
+        position: relative;
+    }
+
+    .touch-reach::after {
+        content: "";
+        position: absolute;
+        inset: min(0px, (100% - var(--touch-target)) / 2) calc(-1 * var(--touch-reach-x, 0px));
+    }
 }
 
 * {
@@ -53,6 +73,16 @@ html {
    divider (dialog-controls.css) */
 :where(body > main, body > [role="tabpanel"]) * {
     scroll-margin-top: var(--page-clearance);
+}
+
+/* The page is locked while something covers it: a modal (the maps' too), or a shown layer marked
+   data-locks-page (an open field menu's backdrop). A wheel, swipe or page key that reaches the end
+   of the popup's scrolling part, or lands on what covers the page, never scrolls the trade table
+   behind it (nor the search, and a menu hanging from it, away), nor pulls to refresh. The page
+   keeps its scroll position and its scrollbar gutter, so nothing shifts when it unlocks. */
+html:has(dialog:modal, [data-locks-page]:not(.hidden, [hidden])) {
+    overflow: hidden;
+    overscroll-behavior: none;
 }
 
 /* Browsers without scrollbar-color (older Safari) */
@@ -126,6 +156,21 @@ body {
         animation-iteration-count: 1 !important;
         transition: none !important;
         scroll-behavior: auto !important;
+    }
+}
+
+/* A quick second tap on a control (a stepper's +, a row's +) is a second press, not iOS's
+   double-tap zoom; pinching still zooms (ADR-062). A component may still restrict more. */
+:where(button, a[href], input, select, textarea, label, summary, [role="button"], [role="tab"], [role="row"], [role="option"]) {
+    touch-action: manipulation;
+}
+
+/* On a touch screen the text of every field is 16px at least: iOS zooms the page in when a
+   smaller one takes the focus, and doesn't zoom back out. A floor no stylesheet can lower, like
+   reduced motion above: important in the first layer beats every later layer. */
+@media (pointer: coarse) {
+    :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"]), textarea, select) {
+        font-size: max(16px, 1rem) !important;
     }
 }
 
