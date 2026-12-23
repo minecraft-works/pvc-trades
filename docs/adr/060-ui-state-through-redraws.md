@@ -102,6 +102,18 @@ the trade details and the watchlist already were) and run at once on
 opening when it is in (`loadOnceKeeping().use()`), so it is painted with
 the dialog. Only an opening before the prefetch is done still waits.
 
+### 6. What a redraw must keep lives with the list's owner, not in the DOM
+
+The watchlist switched a row to renaming by toggling classes on its elements,
+and kept what the add row held only in its input; every redraw (a ★ or a
+bell pressed on another row) drew them anew and lost both. Enter did nothing in the rename field and Esc closed the whole
+dialog, the new name with it. The list's owner (`favorites-list-input.ts`)
+now holds the row being renamed and the add row's text, and the template
+draws from them (`renderFavoritesList(store, { editing, draft })`): Enter
+saves, Esc keeps the old name and the dialog, and the focus goes back to the
+row's rename button. A row's state that only the DOM held is the same bug
+anywhere a list is drawn whole.
+
 ## Consequences
 
 - New rendering code gets the focus behaviour without doing anything; a
@@ -117,4 +129,6 @@ the dialog. Only an opening before the prefetch is done still waits.
   ("Field menu layout": every submenu at the menu's place and width, no
   boundary with two lines) and `getListLayout()`'s unit test; the toasts by
   `tests/toast.spec.ts` ("a dialog that opens over a toast takes it along");
-  the cheaper cart by its scenario "The notice is there as the cart opens".
+  the cheaper cart by its scenario "The notice is there as the cart opens";
+  the watchlist by "Rename with the keyboard" and "What the add row holds
+  stays while the list changes".
