@@ -82,6 +82,12 @@ failure is told by the load that failed, not by every card waiting for it,
 and a view tries again when it shows again (the Collectables view draws the
 cards still showing letters, and adds what the game mods saw when it comes).
 A promise kept in a module variable (`x ??= fetch…`) is not used for data.
+What can't start without a value and must not give up after a failure waits
+with `whenLoaded(key)`, which settles when any later load of the key
+succeeds: the rows' map art icons and the Map Art tab's count, which came
+only from the load at the start, now come when the view's Try again (or a
+load once the browser is back online) brings the index; before, the rows
+stayed without icons for the visit.
 
 ### 5. A failure the player waits for can be tried again from where it is told
 
@@ -99,7 +105,8 @@ which shows the loading state and loads again.
   socket never closed" (`features/device-sync.feature`), `src/load-cache.test.ts`,
   "Pictures that couldn't be had at first are drawn when the view shows
   again" (`features/collectables.feature`) and "A Map Art page that couldn't
-  load its pictures loads them with Try again" (`features/map-art-rows.feature`).
+  load its pictures loads them with Try again" (`features/map-art-rows.feature`:
+  the rows' icons come with it).
 - A failure costs a request again at the next look, not at once: nothing
   retries on a timer, so a host that is down sees no more requests than
   the player's own looks.
