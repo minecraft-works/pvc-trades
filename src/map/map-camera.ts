@@ -13,31 +13,102 @@
 import type * as L from 'leaflet';
 
 /** The part of a Leaflet map this module uses */
-type MapEvents = Pick<L.Map, 'on' | 'off'>;
+type MapEvents = Pick<L.Map, 'on' | 'off' | 'once'>;
 
 /** The part of a Leaflet map {@link setViewAsApp} uses */
-type ViewedMap = Pick<L.Map, 'getCenter' | 'getZoom' | 'getMinZoom' | 'getMaxZoom' | 'project' | 'setView'> & { readonly options: Pick<L.MapOptions, 'zoomSnap'> };
+type ViewedMap = MapEvents & Pick<L.Map, 'getCenter' | 'getZoom' | 'getMinZoom' | 'getMaxZoom' | 'project' | 'setView'> & { readonly options: Pick<L.MapOptions, 'zoomSnap'> };
 
 /** A view less than this many pixels from the one asked for is the same view */
 const SAME_VIEW_PX = 0.5;
 
-/** Maps the app is moving now, with how deep the moves nest */
+/** The events a move starts with (a zoom fires both) */
+const MOVE_STARTS = 'zoomstart movestart';
+
+/** Maps the app is moving now, with how many of its moves are under way */
 const appMoves = new WeakMap<object, number>();
 
 /**
- * Change a map's view on the app's behalf: the moves this starts are not the user's
+ * Mark one more of the app's moves under way on a map
+ * @param map - The map
+ */
+function hold(map: object): void {
+    appMoves.set(map, (appMoves.get(map) ?? 0) + 1);
+}
+
+/**
+ * One of the app's moves on a map is over
+ * @param map - The map
+ */
+function release(map: object): void {
+    const depth = (appMoves.get(map) ?? 1) - 1;
+    if (depth === 0) { appMoves.delete(map); } else { appMoves.set(map, depth); }
+}
+
+/**
+ * Follow the move a call starts on a map: whether it started, and whether it ended since
+ * @param map - The map
+ * @returns What it saw so far; stop() stops watching
+ */
+function watchMove(map: MapEvents): { readonly started: () => boolean; readonly ended: () => boolean; readonly stop: () => void } {
+    let started = false;
+    let ended = false;
+    const onStart = (): void => {
+        started = true;
+        ended = false;
+    };
+    const onEnd = (): void => { ended = started; };
+    map.on(MOVE_STARTS, onStart);
+    map.on('moveend', onEnd);
+    return {
+        started: () => started,
+        ended: () => ended,
+        stop: () => {
+            map.off(MOVE_STARTS, onStart);
+            map.off('moveend', onEnd);
+        },
+    };
+}
+
+/**
+ * Change a map's view on the app's behalf: the moves this starts are not the
+ * user's, until they end. Leaflet ends every view change with `moveend`, but
+ * starts some later: an animated pan or flight ends after the call returned,
+ * and an animated zoom (`setZoom`, `setMinZoom` raising the zoom, a
+ * `fitBounds` that zooms) only starts in the next animation frame. So the
+ * map stays the app's until the move it started ends; a call that started
+ * nothing yet is given the next frame, Leaflet's, to start one (a call that
+ * changes nothing, a no-op, is then over)
  * @param map - The map
  * @param move - Changes its view (setView, fitBounds, setMinZoom…)
  * @returns What `move` returns
  */
-export function moveAsApp<T>(map: object, move: () => T): T {
-    appMoves.set(map, (appMoves.get(map) ?? 0) + 1);
+export function moveAsApp<T>(map: MapEvents, move: () => T): T {
+    hold(map);
+    const watch = watchMove(map);
+    const settle = (): void => {
+        if (watch.started() && !watch.ended()) {
+            // Under way: the app's until it ends
+            map.once('moveend', settle);
+            return;
+        }
+        watch.stop();
+        release(map);
+    };
+    let result: T;
     try {
-        return move();
-    } finally {
-        const depth = (appMoves.get(map) ?? 1) - 1;
-        if (depth === 0) { appMoves.delete(map); } else { appMoves.set(map, depth); }
+        result = move();
+    } catch (error: unknown) {
+        // Nothing moves after a call that failed
+        watch.stop();
+        release(map);
+        throw error;
     }
+    if (watch.started()) {
+        settle();
+    } else {
+        requestAnimationFrame(settle);
+    }
+    return result;
 }
 
 /**
@@ -77,6 +148,6 @@ export function onUserMove(map: MapEvents, listener: () => void): () => void {
     const onStart = (): void => {
         if (!appMoves.has(map)) { listener(); }
     };
-    map.on('zoomstart movestart', onStart);
-    return () => { map.off('zoomstart movestart', onStart); };
+    map.on(MOVE_STARTS, onStart);
+    return () => { map.off(MOVE_STARTS, onStart); };
 }

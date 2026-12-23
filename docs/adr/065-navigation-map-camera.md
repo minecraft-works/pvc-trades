@@ -46,6 +46,18 @@ the user's. The navigation map hands itself to the user on it (manual mode,
 the follow button to come back), as a drag did. `followMinZoom()` (both maps)
 raises the zoom to a new limit as the app.
 
+An app move lasts until it ends, not until its call returns. Leaflet starts
+some moves after the call: an animated zoom (`setMinZoom` raising the zoom,
+`setZoom`, a zooming `fitBounds`) fires its `zoomstart`/`movestart` in the
+next animation frame, and an animated pan or flight fires `moveend` later.
+The navigation map's own zoom limit, raised as the map was sized, therefore
+looked like the user's zoom and switched follow mode off. `moveAsApp()` now
+watches the move its call starts: the map stays the app's until that move's
+`moveend`; a call that started nothing yet gets the next frame (Leaflet's)
+to start one, and is over then if it did not (a no-op: the zoom already
+within the limit, the same view). So any animated app move, now or later,
+is the app's without code of its own.
+
 ### 2. The Route view owns the map's visibility
 
 The Route view tells navigation when its map shows (`liveNav.showMap()`)

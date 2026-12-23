@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { moveAsApp, onUserMove, reachableZoom, setViewAsApp } from './map-camera';
 
@@ -12,8 +12,28 @@ function point(x: number, y: number) {
     return { x, y, distanceTo: (other: { x: number; y: number }) => Math.hypot(x - other.x, y - other.y) };
 }
 
+/** The animation frames asked for and not run yet */
+let frames: (() => void)[] = [];
+
+/** Run the animation frames asked for so far, as the browser does at its next frame */
+function nextFrame(): void {
+    const due = frames;
+    frames = [];
+    for (const run of due) { run(); }
+}
+
+beforeEach(() => {
+    frames = [];
+    vi.stubGlobal('requestAnimationFrame', (run: () => void) => {
+        frames.push(run);
+        return frames.length;
+    });
+});
+
+afterEach(() => { vi.unstubAllGlobals(); });
+
 /**
- * A map that fires zoomstart/movestart as Leaflet does when its view changes
+ * A map that fires zoomstart/movestart and moveend as Leaflet does when its view changes
  * @returns The map, with gestures to play the user
  */
 function createFakeMap() {
@@ -30,6 +50,13 @@ function createFakeMap() {
         off(types: string, listener: () => void) {
             for (const type of types.split(' ')) { listeners.get(type)?.delete(listener); }
             return map;
+        },
+        once(types: string, listener: () => void) {
+            const once = (): void => {
+                map.off(types, once);
+                listener();
+            };
+            return map.on(types, once);
         },
         getZoom: () => view?.zoom,
         getMinZoom: () => -3,
@@ -49,16 +76,29 @@ function createFakeMap() {
             if (view?.zoom !== zoom) { fire('zoomstart'); }
             fire('movestart');
             view = { lat: center[0], lng: center[1], zoom };
+            fire('moveend');
             return map;
         },
+        /** An animated zoom, as setZoom or setMinZoom asks for: Leaflet starts it in the next frame and ends it later */
+        animatedZoom() {
+            requestAnimationFrame(() => {
+                fire('zoomstart');
+                fire('movestart');
+            });
+        },
+        /** An animated pan: it starts at once and ends later */
+        animatedPan() { fire('movestart'); },
+        /** The animation of a zoom or a pan is over */
+        animationEnds() { fire('moveend'); },
         /** What a gesture does: Leaflet's handlers move the map themselves */
-        userZoom() { fire('zoomstart'); fire('movestart'); },
-        userDrag() { fire('movestart'); },
+        userZoom() { fire('zoomstart'); fire('movestart'); fire('moveend'); },
+        userDrag() { fire('movestart'); fire('moveend'); },
     };
     return map;
 }
 
 type FakeMap = ReturnType<typeof createFakeMap>;
+const events = (map: FakeMap): Parameters<typeof moveAsApp>[0] => map as unknown as Parameters<typeof moveAsApp>[0];
 const asMap = (map: FakeMap): Parameters<typeof setViewAsApp>[0] => map as unknown as Parameters<typeof setViewAsApp>[0];
 
 describe('onUserMove', () => {
@@ -67,7 +107,7 @@ describe('onUserMove', () => {
         let heard = 0;
         onUserMove(map as unknown as Parameters<typeof onUserMove>[0], () => { heard++; });
 
-        moveAsApp(map, () => map.setView([10, 10], 1));
+        moveAsApp(events(map), () => map.setView([10, 10], 1));
         setViewAsApp(asMap(map), [20, 20], 2);
         expect(heard).toBe(0);
 
@@ -82,9 +122,46 @@ describe('onUserMove', () => {
         let heard = 0;
         onUserMove(map as unknown as Parameters<typeof onUserMove>[0], () => { heard++; });
 
-        expect(() => moveAsApp(map, () => { throw new Error('no view'); })).toThrow('no view');
-        moveAsApp(map, () => moveAsApp(map, () => map.setView([1, 1], 0)));
+        expect(() => moveAsApp(events(map), () => { throw new Error('no view'); })).toThrow('no view');
+        moveAsApp(events(map), () => moveAsApp(events(map), () => map.setView([1, 1], 0)));
         expect(heard).toBe(0);
+        map.userDrag();
+        expect(heard).toBe(1);
+    });
+
+    it('takes an animated zoom the app asked for as the app\'s, though it starts in the next frame, until it ends', () => {
+        const map = createFakeMap();
+        let heard = 0;
+        onUserMove(map as unknown as Parameters<typeof onUserMove>[0], () => { heard++; });
+
+        moveAsApp(events(map), () => { map.animatedZoom(); });
+        nextFrame();
+        expect(heard).toBe(0);
+        map.animationEnds();
+        map.userDrag();
+        expect(heard).toBe(1);
+    });
+
+    it('takes an animated pan as the app\'s until it ends', () => {
+        const map = createFakeMap();
+        let heard = 0;
+        onUserMove(map as unknown as Parameters<typeof onUserMove>[0], () => { heard++; });
+
+        moveAsApp(events(map), () => { map.animatedPan(); });
+        nextFrame();
+        map.animationEnds();
+        expect(heard).toBe(0);
+        map.userDrag();
+        expect(heard).toBe(1);
+    });
+
+    it('hears the user again a frame after an app move that changed nothing', () => {
+        const map = createFakeMap();
+        let heard = 0;
+        onUserMove(map as unknown as Parameters<typeof onUserMove>[0], () => { heard++; });
+
+        moveAsApp(events(map), () => map);
+        nextFrame();
         map.userDrag();
         expect(heard).toBe(1);
     });
