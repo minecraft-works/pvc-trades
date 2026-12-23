@@ -219,7 +219,7 @@ filter on the layer's choice (which shows it) and its item scrolled to the
 middle, lit up a moment and its pin focused; a picture's goes to the Art
 view, the same filter, with the picture open large in the viewer. Both are
 a view change, so Back returns to the map as it was left. The viewer joins
-the Art view's entry (ADR-060), so one Back, its ✕ or one Escape from a
+the Art view's entry (ADR-063), so one Back, its ✕ or one Escape from a
 picture opened this way returns to the map (Escape used to close only the
 viewer and leave the player on the Art view, which they never chose). A tile is not selected like a shop: the player asked what it is,
 and the gallery says that better than a pin and coordinates.
@@ -347,7 +347,7 @@ plan's shop, where a picture or a collectable hangs) is a history entry too
 (`app/modal-map-history.ts`, `mapEntryState`, holding its places): Back, its ✕, Escape and its
 backdrop close it (going Back), and what was under it is there again, the
 cart opened again; Forward opens it again. So is the Map Art viewer
-(ADR-060, which makes both one mechanism, `app/modal-history.ts`). Any other modal has no entry:
+(ADR-063, which makes both one mechanism, `app/modal-history.ts`). Any other modal has no entry:
 with one open, Back and Forward go through the page beneath it.
 Everywhere an item was seen shows on one such map: a collectable's pin
 (with the count when there are several) and the Art viewer's "Show all N on
@@ -363,7 +363,7 @@ A view whose code isn't
 in yet shows once its tab is enabled; one whose code fails to load is told
 (`toastLoadFailure`) and the step that chose it is undone, back to the view
 before (the trades in the same entry for an address that named it;
-`Views.fallBack`, ADR-060), so the next click tries again.
+`Views.fallBack`, ADR-063), so the next click tries again.
 
 ### 5. Keys and touch
 

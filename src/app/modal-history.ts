@@ -1,5 +1,5 @@
 /**
- * A modal that is a history entry (ADR-058 §4, ADR-060): a step the player
+ * A modal that is a history entry (ADR-058 §4, ADR-063): a step the player
  * takes into a modal (a map opened from the cart, a picture opened large) is
  * one entry, and the entry owns the modal. Back past the entry closes it,
  * Back or Forward to it opens it again, as the entry says; the player's

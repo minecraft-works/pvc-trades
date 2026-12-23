@@ -326,7 +326,7 @@ history stays hidden and telemetry reports are dropped while those Workers answe
 - [ADR-057: Collectables, and Item Textures Read from the Game's Jar](docs/adr/057-collectables-and-item-textures.md)
 - [ADR-058: Views Over One Search](docs/adr/058-views-over-one-search.md)
 - [ADR-059: Bargains and the Opportunities Dialog](docs/adr/059-bargains-and-opportunities.md)
-- [ADR-060: Modals That Are Steps, and the Focus Given Back](docs/adr/060-modals-that-are-steps.md)
+- [ADR-063: Modals That Are Steps, and the Focus Given Back](docs/adr/063-modals-that-are-steps.md)
 
 ## Troubleshooting
 

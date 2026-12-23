@@ -186,7 +186,7 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   back on Back and Forward (ADR-058 §4). Never scroll on `popstate` yourself, and keep a step the
   player takes as one entry (`urlSync.joinTopEntry`, `startStep`); `features/back.feature` walks
   the routes. A modal the player opens to look at something (the modal map, the Map Art viewer)
-  is a history entry through `createModalHistory()` (`app/modal-history.ts`, ADR-060): its ✕,
+  is a history entry through `createModalHistory()` (`app/modal-history.ts`, ADR-063): its ✕,
   Escape and backdrop call its `dismiss`, never `dialog.close()`; opened with a step that made
   its entry, it joins that entry. Give the focus back with `giveFocusBack()`
   (`rendering/focus-back.ts`), so it is drawn without a ring.
@@ -420,4 +420,4 @@ the nav map state (`src/test-globals.d.ts`).
     caching and logs, 045 device sync, 051 contracts as code, 052 ratchets, 053 test speed and
     coverage convention, 054 usage monitoring, 055 shared Worker HTTP and the map art index,
     056 faster CI (E2E container, incremental mutation testing) and the contract PR to the mod,
-    060 modals that are history entries and the focus given back
+    063 modals that are history entries and the focus given back

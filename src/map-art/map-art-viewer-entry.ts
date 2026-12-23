@@ -1,5 +1,5 @@
 /**
- * The history entry of the Map Art viewer (ADR-060): the picture it shows,
+ * The history entry of the Map Art viewer (ADR-063): the picture it shows,
  * and what its ‹ › go through: the pictures of a row's item, or the Art
  * view's photos with a filter. Held next to the entry it follows (a view's
  * entry keeps working under it), so Back closes the viewer and Forward, or a

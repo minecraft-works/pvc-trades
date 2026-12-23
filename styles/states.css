@@ -1,5 +1,5 @@
 /* States that override how every component looks, whatever its own layer
-   says (the `states` layer comes after all of them, ADR-033, ADR-060). A
+   says (the `states` layer comes after all of them, ADR-033, ADR-063). A
    rule here describes a state of the page, never a component. */
 
 /* The focus given back to a button (a dialog closed, Back returned to a
