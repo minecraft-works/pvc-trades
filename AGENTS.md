@@ -458,4 +458,5 @@ the nav map state (`src/test-globals.d.ts`).
     caching and logs, 045 device sync, 051 contracts as code, 052 ratchets, 053 test speed and
     coverage convention, 054 usage monitoring, 055 shared Worker HTTP and the map art index,
     056 faster CI (E2E container, incremental mutation testing) and the contract PR to the mod,
-    063 modals that are history entries and the focus given back
+    063 modals that are history entries and the focus given back,
+    067 state kept for what it is about (keyed by its owner) and loads that recover (fail, retry)
