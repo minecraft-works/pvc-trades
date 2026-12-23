@@ -1,4 +1,4 @@
-# ADR-060: The Map View's Map Stays; What It Shows Changes in Place
+# ADR-061: The Map View's Map Stays; What It Shows Changes in Place
 
 ## Status
 **Implemented** - 2026-12. Amends ADR-058 (§2 the Map view, §2a its layers)

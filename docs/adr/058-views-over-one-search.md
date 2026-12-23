@@ -65,7 +65,7 @@ without each view knowing them.
   only when the search shows other shops, other texts or another Nearby
   circle (`shopSetKey`): a search in the background (the shop data's
   refresh, the price trends) leaves the map, and where the player moved it,
-  as it is. (Amended by ADR-060: what changes is drawn in place, on the
+  as it is. (Amended by ADR-061: what changes is drawn in place, on the
   same map; it is fitted again only when the player's search finds other
   shops, `views/map-draw.ts`.) A **trade row's click** (or Enter on it) opens the Map view on
   that row's shop, selected among the results (`Views.show('map', shop)`;
@@ -195,7 +195,7 @@ in its title and under it ("Elytra: 15 shops, 3 collectables, 2 pictures";
 "nothing" with every layer off). A layer whose code or data can't be had
 is told (`toastLoadFailure`, "Couldn't load the Art layer") and shows
 nothing; the next drawing tries again. A change of the layers shows on the
-same map, where it looks (amended by ADR-060: it was drawn again and fitted
+same map, where it looks (amended by ADR-061: it was drawn again and fitted
 to what it shows, which made the map flicker and jump); the menu's **Show
 all** fits it to everything it shows.
 
@@ -303,7 +303,7 @@ started at the top, so the item the player came from was gone.
 The Map view keeps **where its map looked** (its centre in blocks, its
 zoom and world: `MapLook`, `readLook` when its map closes) and looks there
 again when shown with the same search (another search fits the map to its
-shops; since ADR-060 also the shop selected, `readView`, left where it is);
+shops; since ADR-061 also the shop selected, `readView`, left where it is);
 a row's shop out of sight comes into the middle, zoomed in at least
 as far as on its own. **A shop picked on it** (a dot clicked) and **a group
 opened** (a grouped dot clicked) are history entries (`Views.step`, the

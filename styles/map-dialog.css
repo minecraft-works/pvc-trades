@@ -586,7 +586,7 @@
     margin-left: 24px;
 }
 
-/* Fits the map to everything it shows: choosing layers never moves it (ADR-060) */
+/* Fits the map to everything it shows: choosing layers never moves it (ADR-061) */
 .map-layers-fit {
     min-height: var(--dialog-control);
     margin-top: 2px;
