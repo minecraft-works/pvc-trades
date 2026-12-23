@@ -13,7 +13,7 @@ import { render, type TemplateResult } from 'lit-html';
 import { loadOnceKeeping } from '../app/load-once.js';
 
 /**
- * The focus keeper (focus-keeper.ts, ADR-060), loaded on demand (ADR-021):
+ * The focus keeper (focus-keeper.ts, ADR-066), loaded on demand (ADR-021):
  * the first render doesn't need it, so the first redraw starts loading it
  */
 const focusKeeper = loadOnceKeeping(() => import('./focus-keeper.js'));
