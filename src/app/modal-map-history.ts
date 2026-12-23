@@ -1,17 +1,19 @@
 /**
  * A map opened as a modal (a route stop from the cart, a flip's shop, where a
- * picture or a collectable hangs) is a history entry (ADR-058): Back, its ✕,
- * Escape and its backdrop close it, and what was under it is there again (the
- * cart opens again); Forward opens it again. With any other modal open, Back
- * and Forward still go through the page beneath it.
+ * picture or a collectable hangs) is a history entry (ADR-058, kept by
+ * app/modal-history.ts, ADR-063): Back, its ✕, Escape and its backdrop close
+ * it, and what was under it is there again (the cart opens again); Forward
+ * opens it again. With any other modal open, Back and Forward still go
+ * through the page beneath it.
  *
  * @module app/modal-map-history
  */
 
 import { DIALOG_IDS, SELECTORS } from '../constants/selectors.js';
 import type { PlacedMark } from '../map/result-shops.js';
-import { mapEntryState, type MapPlace, readMapEntry } from '../views/map-entry.js';
+import { type MapEntryState, mapEntryState, type MapPlace, readMapEntry } from '../views/map-entry.js';
 import type { App } from './app.js';
+import { createModalHistory } from './modal-history.js';
 
 /**
  * The map dialog when it is open as a modal
@@ -39,29 +41,25 @@ export interface ModalMapHistory {
 export function createModalMapHistory(app: App, open: (places: readonly MapPlace[], draw?: PlacedMark['draw']) => void): ModalMapHistory {
     // How the item at the places is drawn: a function the entry can't hold, kept here for Forward
     const draws = new Map<string, PlacedMark['draw']>();
-    globalThis.addEventListener('popstate', () => {
-        const entry = readMapEntry(history.state);
-        if (!entry) {
-            // Back from the map's entry: it closes (the cart it came from opens again)
-            openModalMap()?.close();
-            return;
-        }
-        // Forward to it: the cart it came from gives way again
-        if (entry.dialog === DIALOG_IDS.CART) {
-            app.mapOpenedFromCart = true;
-            document.querySelector<HTMLDialogElement>(`#${DIALOG_IDS.CART}`)?.close();
-        }
-        open(entry.places, draws.get(JSON.stringify(entry.places)));
+    const entries = createModalHistory<MapEntryState>({
+        read: readMapEntry,
+        write: mapEntryState,
+        show: (entry) => {
+            // Forward to it: the cart it came from gives way again
+            if (entry.dialog === DIALOG_IDS.CART) {
+                app.mapOpenedFromCart = true;
+                document.querySelector<HTMLDialogElement>(`#${DIALOG_IDS.CART}`)?.close();
+            }
+            open(entry.places, draws.get(JSON.stringify(entry.places)));
+        },
+        // Back from the map's entry: it closes (the cart it came from opens again)
+        hide: () => { openModalMap()?.close(); },
     });
     return {
         open: (places, draw) => {
-            const dialog = app.mapOpenedFromCart ? DIALOG_IDS.CART : undefined;
             if (draw) { draws.set(JSON.stringify(places), draw); }
-            history.pushState(mapEntryState(history.state, { places, dialog }), '', globalThis.location.href);
-            open(places, draw);
+            entries.open({ places, dialog: app.mapOpenedFromCart ? DIALOG_IDS.CART : undefined });
         },
-        close: () => {
-            if (readMapEntry(history.state)) { history.back(); } else { openModalMap()?.close(); }
-        },
+        close: () => { entries.dismiss(); },
     };
 }

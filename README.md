@@ -329,6 +329,7 @@ history stays hidden and telemetry reports are dropped while those Workers answe
 - [ADR-060: Sticky Bars: Measured, Layered, Cleared by the Content](docs/adr/060-sticky-bars-measured-layered-cleared.md)
 - [ADR-061: The Map View's Map Stays; What It Shows Changes in Place](docs/adr/061-map-view-in-place.md)
 - [ADR-062: Touch Floors, Sized by the Pointer](docs/adr/062-touch-floors.md)
+- [ADR-063: Modals That Are Steps, and the Focus Given Back](docs/adr/063-modals-that-are-steps.md)
 
 ## Troubleshooting
 

@@ -6,6 +6,8 @@
  * @module dialogs/dialog-utils
  */
 
+import { giveFocusBack, markFocusBack } from '../rendering/focus-back.js';
+
 // ============================================================================
 // Dialog Backdrop Close
 // ============================================================================
@@ -109,13 +111,10 @@ function restoreFocus(dialog: HTMLDialogElement, opener: Element | null, tradeKe
     const active = document.activeElement;
     const focusLost = active === null || active === document.body || dialog.contains(active);
     if (focusLost) {
-        findFocusTarget(opener, tradeKey)?.focus();
-    }
-    // A button that gets its focus back is not drawn with a ring (see base.css) until the focus moves on
-    const focused = document.activeElement;
-    if (focused instanceof HTMLButtonElement && (focusLost || focused === opener)) {
-        focused.classList.add('focus-restored');
-        focused.addEventListener('blur', () => { focused.classList.remove('focus-restored'); }, { once: true });
+        const target = findFocusTarget(opener, tradeKey);
+        if (target) { giveFocusBack(target); }
+    } else if (active === opener) {
+        markFocusBack(active);
     }
 }
 

@@ -3,7 +3,7 @@
    Each file is a layer (or shares one) in the order below; unlayered rules would beat all of them.
    The order is the one the files used to be imported in, except that Leaflet's own rules come
    after base.css: its specificity used to win over base.css's `* { margin: 0 }` reset. */
-@layer base, leaflet, layout, dialogs, components, mobile, overlays, test;
+@layer base, leaflet, layout, dialogs, components, mobile, overlays, states, test;
 
 @import url("./styles/base.css") layer(base);
 @import url("leaflet/dist/leaflet.css") layer(leaflet);
@@ -28,4 +28,5 @@
 @import url("./styles/trade-details.css") layer(overlays);
 @import url("./styles/favorites.css") layer(overlays);
 @import url("./styles/toast.css") layer(overlays);
+@import url("./styles/states.css") layer(states);
 @import url("./styles/test-mode.css") layer(test);

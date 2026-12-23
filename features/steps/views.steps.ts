@@ -169,6 +169,12 @@ When('I go back in the browser', async ({ page }) => {
     await page.goBack();
 });
 
+Then('the step that failed left no history entry: Back leaves the app', async ({ page }) => {
+    // A step whose view or picture couldn't show is undone; Back would otherwise change nothing the player sees
+    await page.goBack();
+    await expect(page).not.toHaveURL(/\/pvc-trades\//u);
+});
+
 Then('the trades show in the table', async ({ page }) => {
     await expect(page.locator('#table-container')).toBeVisible();
     await expect(page.locator('.trade-row').first()).toBeVisible();
@@ -256,11 +262,12 @@ When('I scroll the {word} view to its foot in a short window', async ({ page }, 
     await page.setViewportSize({ width: 1280, height: 320 });
     // Its list drawn: a row or a photo
     await expect(page.locator(GALLERY_PAGES[view] ?? '').locator('.collectable, .map-art-photo').first()).toBeVisible();
-    await page.evaluate(() => {
+    // The window's new size settles a frame later: scroll until the page is taller than it
+    await expect.poll(() => page.evaluate(() => {
         globalThis.scrollTo(0, document.documentElement.scrollHeight);
         Object.assign(globalThis, { __leftAt: globalThis.scrollY });
-    });
-    expect(await page.evaluate(() => globalThis.scrollY)).toBeGreaterThan(0);
+        return globalThis.scrollY;
+    })).toBeGreaterThan(0);
 });
 
 When('I watch the {word} view for changes', async ({ page }, view: string) => {
@@ -268,8 +275,15 @@ When('I watch the {word} view for changes', async ({ page }, view: string) => {
         const changes: string[] = [];
         Object.assign(globalThis, { __viewChanges: changes });
         const root = document.querySelector(selector);
-        // Anything drawn again: rows, icons, pictures; the view's own hidden flag is expected
-        if (root) { new MutationObserver(records => { changes.push(...records.filter(record => record.target !== root).map(record => record.type)); }).observe(root, { subtree: true, childList: true, attributes: true, characterData: true }); }
+        // Anything drawn again: rows, icons, pictures; the view's own hidden flag is expected, and so is the mark of the
+        // focus given back (rendering/focus-back.ts, added last), which changes how a button is drawn, not what is drawn
+        if (root) {
+            new MutationObserver((records) => {
+                changes.push(...records.filter(record => record.target !== root && !(record.attributeName === 'class' && record.target instanceof Element
+                    && (record.oldValue ?? '').replace('focus-restored', '').trim() === (record.target.getAttribute('class') ?? '').replace('focus-restored', '').trim()))
+                    .map(record => record.type));
+            }).observe(root, { subtree: true, childList: true, attributes: true, attributeOldValue: true, characterData: true });
+        }
     }, GALLERY_PAGES[view] ?? '');
 });
 

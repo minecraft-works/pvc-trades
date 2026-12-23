@@ -62,6 +62,16 @@ function readState(search: string): UrlSearchState {
 }
 
 /**
+ * The address of a search
+ * @param base - The address it goes in (its fragment and other parameters stay)
+ * @param state - The search's terms and scope
+ * @returns The address with them
+ */
+function searchHref(base: string, state: UrlSearchState): string {
+    return buildScopeHref(buildSearchHref(base, state.buy, state.pay), state.scope);
+}
+
+/**
  * Restore search terms from the URL and keep them in sync.
  * @param deps - Host callbacks
  * @returns URL sync handler
@@ -93,12 +103,15 @@ export function createUrlSync(deps: UrlSyncDeps): UrlSync {
             if (menuHref !== previous) { history.pushState(undefined, '', menuHref); }
             return;
         }
+        // Back or Forward to an entry of the search shown (a view's, a modal's): nothing to put in or run again, so
+        // the rows, the map and the focus stay as they are
+        const entry = globalThis.location.href;
+        if (searchHref(entry, deps.getState()) === entry) { return; }
         deps.applyState(readState(globalThis.location.search), true);
     });
 
     function record(): void {
-        const { buy, pay, scope } = deps.getState();
-        const href = buildScopeHref(buildSearchHref(globalThis.location.href, buy, pay), scope);
+        const href = searchHref(globalThis.location.href, deps.getState());
         if (href === globalThis.location.href) { return; }
 
         if (menuEntry) {

@@ -221,9 +221,10 @@ on the Map view a collectable's tile goes to the Collectables view with its
 filter on the layer's choice (which shows it) and its item scrolled to the
 middle, lit up a moment and its pin focused; a picture's goes to the Art
 view, the same filter, with the picture open large in the viewer. Both are
-a view change, so Back returns to the map as it was left; the Art view
-closes its viewer when it hides, so one Back from a picture opened this way
-is enough. A tile is not selected like a shop: the player asked what it is,
+a view change, so Back returns to the map as it was left. The viewer joins
+the Art view's entry (ADR-063), so one Back, its ✕ or one Escape from a
+picture opened this way returns to the map (Escape used to close only the
+viewer and leave the player on the Art view, which they never chose). A tile is not selected like a shop: the player asked what it is,
 and the gallery says that better than a pin and coordinates.
 
 The maps a gallery opens itself (a collectable's or photo's pin, the
@@ -254,6 +255,10 @@ The fragment names the view: none for Trades, `#map`, `#map-art`,
 (`?buy=signpost#map-art`); the search's URL sync keeps the fragment. A tab
 click (or a row's click, to the Map view) is a history entry, typing isn't
 (the search's own entries settle as before): Back goes to the view before.
+A run of arrow keys along the tabs is one entry too, as typing is
+(`tabKeyStep`): the next key takes the run's entry, one back to where the run
+started goes Back, and the run ends when the focus leaves the tabs (before,
+every key was an entry, and Back went through each tab passed on the way).
 The entry remembers that view and the row's shop (`readViewEntry`), so
 Forward or a reload opens the Map view on the shop again, and the Map
 view's **Escape** goes Back to it (`Views.back`); without such an entry
@@ -345,7 +350,8 @@ player lost their bearings, and Back didn't zoom out.
 plan's shop, where a picture or a collectable hangs) is a history entry too
 (`app/modal-map-history.ts`, `mapEntryState`, holding its places): Back, its ✕, Escape and its
 backdrop close it (going Back), and what was under it is there again, the
-cart opened again; Forward opens it again. Any other modal has no entry:
+cart opened again; Forward opens it again. So is the Map Art viewer
+(ADR-063, which makes both one mechanism, `app/modal-history.ts`). Any other modal has no entry:
 with one open, Back and Forward go through the page beneath it.
 Everywhere an item was seen shows on one such map: a collectable's pin
 (with the count when there are several) and the Art viewer's "Show all N on
@@ -359,8 +365,9 @@ apart to show at once (a wall at spawn, another at the world border) open
 close up on the newest instead of on the whole world.
 A view whose code isn't
 in yet shows once its tab is enabled; one whose code fails to load is told
-(`toastLoadFailure`) and the trades show again in the same history entry
-(`Views.fallBack`), so the next click tries again.
+(`toastLoadFailure`) and the step that chose it is undone, back to the view
+before (the trades in the same entry for an address that named it;
+`Views.fallBack`, ADR-063), so the next click tries again.
 
 ### 5. Keys and touch
 
