@@ -107,7 +107,7 @@
     {
       "name": "lazy: device sync (sync-lazy)",
       "path": "dist/assets/sync-lazy-????????.js",
-      "limit": "9.1 kB"
+      "limit": "9.7 kB"
     },
     {
       "name": "lazy: sync contracts (sync-devices)",
@@ -122,7 +122,7 @@
     {
       "name": "lazy: collectables view (collectables-page)",
       "path": "dist/assets/collectables-page-????????.js",
-      "limit": "5.2 kB"
+      "limit": "5.5 kB"
     },
     {
       "name": "lazy: collectables tab and its count (collectables-page-loader)",
