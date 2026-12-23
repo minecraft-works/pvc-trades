@@ -17,6 +17,7 @@ import { calculateRouteDistance } from '../routing/route-distance.js';
 import type { RouteStop } from '../routing/route-stop.js';
 import type { PlayerPosition } from '../stores/navigation-store.js';
 import { describeTradeLine } from '../trade-line.js';
+import { type NavSession, sessionPart, sessionTimeout } from './nav-session.js';
 
 // ============================================================================
 // Constants
@@ -44,6 +45,8 @@ export interface ShopTooltipDependencies {
     getTooltipElement: () => Element | null;
     /** Get the current player position (undefined if not tracking) */
     getPlayerPosition: () => PlayerPosition | undefined;
+    /** The navigation running: the shop whose list showed is its own, and its list goes when it ends */
+    getSession: () => NavSession;
 }
 
 /**
@@ -138,7 +141,8 @@ function renderTooltipContent(items: CartItem[]): TemplateResult {
  *     getRoute: () => currentRoute,
  *     getActiveCartItemsAtLocation: (x, z) => cartStore.items.filter(...),
  *     getTooltipElement: () => document.querySelector('#nav-shop-tooltip'),
- *     getPlayerPosition: () => navigationStore.playerPosition
+ *     getPlayerPosition: () => navigationStore.playerPosition,
+ *     getSession: () => navState.session
  * });
  * 
  * // Call on each player position update
@@ -148,29 +152,26 @@ function renderTooltipContent(items: CartItem[]): TemplateResult {
 export function createShopTooltipHandler(
     dependencies: ShopTooltipDependencies
 ): () => void {
-    // Internal state
-    let currentNearbyShopKey: string | undefined;
-    let shopTooltipTimeout: ReturnType<typeof setTimeout> | undefined;
+    /** Each navigation's: the shop area the player is in, whose list showed, and the list's hiding */
+    const shownOf = sessionPart((): { shopKey: string | undefined; cancelHide: (() => void) | undefined } => ({ shopKey: undefined, cancelHide: undefined }));
+
+    function hideTooltip(): void {
+        dependencies.getTooltipElement()?.classList.add('hidden');
+    }
 
     /**
-     * Show the tooltip with auto-hide timer
-     * (Closure-bound to access shopTooltipTimeout state)
+     * Show the tooltip, hidden again after a while or when the navigation ends
+     * @param session - The navigation running
      * @param tooltip - The tooltip element to display
      * @param items - Cart items to render inside the tooltip
      */
-    function showTooltip(tooltip: Element, items: CartItem[]): void {
+    function showTooltip(session: NavSession, tooltip: Element, items: CartItem[]): void {
         replaceContent(tooltip, renderTooltipContent(items));
         tooltip.classList.remove('hidden');
-
-        // Clear existing timer
-        if (shopTooltipTimeout) {
-            clearTimeout(shopTooltipTimeout);
-        }
-
-        // Auto-hide after delay
-        shopTooltipTimeout = setTimeout(() => {
-            tooltip.classList.add('hidden');
-        }, AUTO_HIDE_DELAY_MS);
+        const shown = shownOf(session);
+        shown.cancelHide?.();
+        shown.cancelHide = sessionTimeout(session, hideTooltip, AUTO_HIDE_DELAY_MS);
+        session.signal.addEventListener('abort', hideTooltip, { once: true });
     }
 
     /**
@@ -184,6 +185,8 @@ export function createShopTooltipHandler(
             return;
         }
 
+        const session = dependencies.getSession();
+        const shown = shownOf(session);
         const route = dependencies.getRoute();
         const nearestResult = findNearestShop(playerPosition, route);
 
@@ -191,15 +194,15 @@ export function createShopTooltipHandler(
             const { shop, shopKey } = nearestResult;
 
             // Only show tooltip when ENTERING a new shop area
-            if (currentNearbyShopKey !== shopKey) {
-                currentNearbyShopKey = shopKey;
+            if (shown.shopKey !== shopKey) {
+                shown.shopKey = shopKey;
 
                 const itemsAtShop = dependencies.getActiveCartItemsAtLocation(shop.x, shop.z);
-                showTooltip(tooltip, itemsAtShop);
+                showTooltip(session, tooltip, itemsAtShop);
             }
         } else {
             // Left all shop areas
-            currentNearbyShopKey = undefined;
+            shown.shopKey = undefined;
         }
     };
 }

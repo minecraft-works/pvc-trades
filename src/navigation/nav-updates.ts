@@ -140,13 +140,13 @@ function createGameExtras(state: NavState, deps: NavLookDeps): () => void {
     const extras = loadOnceKeeping(() => import('./nav-game-extras.js'));
     let look: NavLook | undefined;
     return () => {
-        const shown = state.game?.travel !== undefined || state.game?.look !== undefined;
+        const shown = state.session.game?.travel !== undefined || state.session.game?.look !== undefined;
         // Nothing to show, and nothing was ever drawn
         if (!shown && !extras.loaded()) { return; }
         extras.use(({ createNavLook, showTravel }) => {
             look ??= createNavLook(state, deps);
             look.updateLook();
-            showTravel(state.playerMarker?.getElement(), state.game?.travel);
+            showTravel(state.playerMarker?.getElement(), state.session.game?.travel);
         }, (error: unknown) => { console.warn('Failed to load what the game mod shows on the navigation map:', error); });
     };
 }
@@ -176,7 +176,7 @@ export function createNavUpdatesHandler(state: NavState, deps: NavUpdatesDeps): 
         const complete = html`<span class="distance-label">Route complete! 🎉</span>`;
         const currentStop = route[0];
         const { distance, dialog } = currentStop
-            ? buildStopDistance(playerPos, currentStop, state.game)
+            ? buildStopDistance(playerPos, currentStop, state.session.game)
             : { distance: complete, dialog: complete };
 
         const liveDistance = document.querySelector('#nav-live-distance');

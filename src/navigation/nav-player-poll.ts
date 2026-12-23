@@ -14,6 +14,7 @@ import type { Player } from '../map/player-schema.js';
 import { fetchPlayers, getPlayerWorld } from '../map/players.js';
 import { hasPositionMoved } from '../routing/navigation-helpers.js';
 import type { RouteStop } from '../routing/route-stop.js';
+import { sessionPart } from './nav-session.js';
 import type { NavState } from './nav-state.js';
 
 /** The player moved this far (blocks, on x or z) since the route was last planned: plan it again (ADR-050) */
@@ -176,13 +177,13 @@ async function fetchInitialPlayerPosition(deps: NavPlayerPollDeps, playerName: s
  */
 export function createNavPlayerPoll(state: NavState, deps: NavPlayerPollDeps): NavPlayerPoll {
     const { navigationStore } = deps;
-    /** Where the route was last planned from: walking past REROUTE_DISTANCE plans it again, however slowly */
-    let plannedFrom: NavPlayerPosition | undefined;
+    /** Where the navigation last planned its route from: walking past REROUTE_DISTANCE plans it again, however slowly */
+    const planning = sessionPart((): { from: NavPlayerPosition | undefined } => ({ from: undefined }));
 
     function handleFoundPlayer(player: Player, previousPosition: NavPlayerPosition | undefined): void {
         const position = toNavPosition(player);
         setPosition(deps, position);
-        state.game = player.game;
+        state.session.game = player.game;
 
         const previousWorld = previousPosition?.world;
         const crossedPortal = previousWorld !== undefined && previousWorld !== position.world;
@@ -200,8 +201,9 @@ export function createNavPlayerPoll(state: NavState, deps: NavPlayerPollDeps): N
 
         const currentPos = navigationStore.playerPosition;
         if (!currentPos) { return; }
-        if (plannedFrom?.world !== currentPos.world || hasPositionMoved(plannedFrom, currentPos, REROUTE_DISTANCE)) {
-            plannedFrom = currentPos;
+        const planned = planning(state.session);
+        if (planned.from?.world !== currentPos.world || hasPositionMoved(planned.from, currentPos, REROUTE_DISTANCE)) {
+            planned.from = currentPos;
             updates.recalculateRouteFromPlayer();
         }
         updates.updatePlayerToNextLine();

@@ -10,8 +10,8 @@ import type * as L from 'leaflet';
 
 import { WORLDS } from '../constants/game.js';
 import { removeMap } from '../map/leaflet.js';
-import type { GameReport } from '../map/player-schema.js';
 import type { RouteStop } from '../routing/route-stop.js';
+import { createNavSession, type NavSession } from './nav-session.js';
 import type { StopMarker } from './nav-stop-markers.js';
 
 /** Shared mutable state passed to all navigation module factories */
@@ -39,8 +39,8 @@ export interface NavState {
     animationFrameId: number | undefined;
     /** Stops following the player feed; set while navigating */
     stopPlayerFeed: (() => void) | undefined;
-    /** What the game mod says about the player besides the position; undefined while the map server's position is shown */
-    game: GameReport | undefined;
+    /** The navigation running (or the next one): what it learns while it runs, new at each start (nav-session.ts) */
+    session: NavSession;
     /** The ring on the shop the player looks at in the game */
     lookMarker: L.Marker | undefined;
 }
@@ -66,9 +66,34 @@ export function createNavState(): NavState {
         framed: false,
         animationFrameId: undefined,
         stopPlayerFeed: undefined,
-        game: undefined,
+        session: createNavSession(),
         lookMarker: undefined,
     };
+}
+
+/**
+ * Start a navigation's session: whatever the last one learned is gone
+ * @param state - Navigation state
+ */
+export function startNavSession(state: NavState): void {
+    state.session.end();
+    state.session = createNavSession();
+}
+
+/**
+ * End the navigation: its session (its timers, what it showed), its map,
+ * and its route; the next one starts from nothing
+ * @param state - Navigation state
+ */
+export function endNavSession(state: NavState): void {
+    state.session.end();
+    state.session = createNavSession();
+    destroyNavMap(state);
+    state.currentRoute = [];
+    state.currentWorldRoute = [];
+    state.drawnCompleted = '';
+    state.mapWorld = WORLDS.OVERWORLD;
+    state.shown = false;
 }
 
 /**

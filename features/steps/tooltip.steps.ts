@@ -84,6 +84,15 @@ Given('the shop tooltip is visible', async ({ page }) => {
     await expect(page.locator(SELECTOR_SHOP_TOOLTIP)).toBeVisible();
 });
 
+When('I end the route and navigate again as {string} where I stand', async ({ page }, playerName: string) => {
+    await page.locator('#stop-nav').click();
+    // End route opens the cart on its Route tab, where navigation starts again
+    await expect(page.locator('#cart-dialog')).toBeVisible();
+    await page.locator('#player-name-input').fill(playerName);
+    await page.locator('#start-navigation').click();
+    await expect.poll(() => page.evaluate(() => globalThis.__navMap !== undefined)).toBe(true);
+});
+
 Then('the shop tooltip should be hidden', async ({ page }) => {
     // The hide timer has fired on the page clock by now; no real time is needed
     await expect(page.locator(SELECTOR_SHOP_TOOLTIP)).toBeHidden({ timeout: 500 });

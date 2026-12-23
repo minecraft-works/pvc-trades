@@ -155,7 +155,8 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
             !routeProgressStore.progress.completedKeys.has(getTradeKey(item.trade))
         ),
         getTooltipElement: () => document.querySelector('#nav-shop-tooltip'),
-        getPlayerPosition: () => navigationStore.playerPosition
+        getPlayerPosition: () => navigationStore.playerPosition,
+        getSession: () => navState.session,
     });
 
     const navMapHandler = createNavMapHandler(navState, {

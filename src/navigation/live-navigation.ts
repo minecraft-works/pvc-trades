@@ -11,7 +11,6 @@
  * @module navigation/live-navigation
  */
 
-import { WORLDS } from '../constants/game.js';
 import { DIALOG_IDS, SELECTORS } from '../constants/selectors.js';
 import { debugNavigation } from '../debug.js';
 import { openDialog } from '../dialogs/dialog-utilities.js';
@@ -23,7 +22,7 @@ import type { RouteStop } from '../routing/route-stop.js';
 import { createNavControls, type NavControls, type NavControlsDeps } from './nav-controls.js';
 import type { NavMapHandler } from './nav-map.js';
 import { createNavPlayerPoll, type NavPlayerPoll, type NavPlayerPollDeps } from './nav-player-poll.js';
-import { destroyNavMap, type NavState } from './nav-state.js';
+import { endNavSession, type NavState, startNavSession } from './nav-state.js';
 import type { NavUpdatesHandler } from './nav-updates.js';
 import { createNavigateTabRenderer, type NavigateTabDeps } from './navigate-tab.js';
 
@@ -149,6 +148,7 @@ export function createLiveNavigationHandler(state: NavState, deps: LiveNavigatio
         if (!playerName) { return; }
 
         debugNavigation('Starting navigation player=%s cartSize=%d', playerName, deps.cartStoreUniqueCount());
+        startNavSession(state);
         navigationStore.start(playerName);
         controls.renderFollowMode();
         controls.renderViewWorldButtons();
@@ -177,10 +177,8 @@ export function createLiveNavigationHandler(state: NavState, deps: LiveNavigatio
         deps.playerPositionService.removePlayer(navigationStore.playerName);
         navigationStore.stop();
 
-        destroyNavMap(state);
-        state.currentRoute = [];
-        state.mapWorld = WORLDS.OVERWORLD;
-        state.shown = false;
+        // Its session, map and route: nothing of this navigation carries into the next
+        endNavSession(state);
 
         deps.routeView.end();
 

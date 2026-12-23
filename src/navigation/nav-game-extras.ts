@@ -122,7 +122,7 @@ export function createNavLook(state: NavState, deps: NavLookDeps): NavLook {
     }
 
     function updateLook(): void {
-        const look = state.game?.look;
+        const look = state.session.game?.look;
         const key = placeKey(look);
         if (!look || key === undefined || !state.map) {
             clear();

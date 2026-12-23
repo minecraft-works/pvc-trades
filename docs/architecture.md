@@ -356,7 +356,11 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   plain and persisted navigation settings (player name, mode, view world) and
   `routeProgressStore` the progress along the route (stops collected, current
   stop; synced between devices); the runtime state (map, layers, frame loop,
-  feed subscription) is `navigation/nav-state.ts`. The nav map shows every
+  feed subscription) is `navigation/nav-state.ts`, and what one navigation
+  learns while it runs (the tooltip's shop, the arrival and held stops, where
+  the route was planned from, the game's report) is its session
+  (`navigation/nav-session.ts`, ADR-065 §5): new at each start, ended with
+  its timers at End route. The nav map shows every
   stop of the viewed world, completed ones included (`currentWorldRoute`;
   `currentRoute` is the open stops), and is rebuilt whenever its world differs
   from the view world. The view mode and a manually chosen view world are
