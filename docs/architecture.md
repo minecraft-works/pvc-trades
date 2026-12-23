@@ -386,7 +386,7 @@ cart's Route tab shows (`createShopMap()` in `app/dialogs-setup.ts`,
 `createNavigation()` in `app/navigation-setup.ts`). Two maps exist: the shop
 map dialog, which is the results map (`map/shop-map-dialog.ts` with `-session-view` (one map session: map, tiles, dots, players), `-tiles`,
 `-markers`, `-groups`, `-players`, `-info`), and the navigation map (`navigation/nav-map.ts` with
-`nav-map-tiles`, `nav-route-layers`, `nav-player-marker`), shown in the Route view while navigating
+`nav-map-tiles`, `nav-route-layers`, `nav-next-stop-line`, `nav-player-marker`), shown in the Route view while navigating
 (`app/route-view-setup.ts`: its tab shows from Start to End route; leaving the view keeps
 navigating). The Route view tells navigation when the map shows and hides (ADR-065): hidden, it
 neither moves nor loads tiles and its frame loop stops; a new map (start, portal, world toggle)
@@ -395,7 +395,9 @@ when following them, else fitted to the route. The app moves a map only through
 `map/map-camera.ts` (`moveAsApp()`, `setViewAsApp()`); any other move is the user's
 (`onUserMove()`), which hands the navigation map to them (manual mode) whatever the gesture. The
 stops' markers are kept by stop and updated in place as the route changes
-(`navigation/nav-stop-markers.ts`). Both use
+(`navigation/nav-stop-markers.ts`), and the dashed line to the next stop is one polyline per map
+(`navigation/nav-next-stop-line.ts`, ADR-065 §6): it starts wherever the player's marker is drawn,
+moved with it in the same frame as it glides, and its end moves only when the next stop changes. Both use
 `CRS.Simple` with coordinates relative to a centre tile (`lat = -z`,
 `lng = x`). Each opening of the shop map is a session: closing the dialog
 stops its listeners, player feed and frame loop and removes the map with

@@ -1,7 +1,7 @@
 /**
  * Route layers of the navigation map: the stop markers and route line,
  * updated in place when the route order or the completed stops change, and
- * the line from the player to the next stop.
+ * where the line from the player to the next stop ends (nav-next-stop-line.ts).
  *
  * @module navigation/nav-route-layers
  */
@@ -15,10 +15,8 @@ import { toViewCoords } from '../routing/route-optimizer.js';
 import type { RouteStop } from '../routing/route-stop.js';
 import { getTradeKey } from '../trade-key.js';
 import { addRouteLine, type NavMapHandler } from './nav-map.js';
+import { aimNextStopLine } from './nav-next-stop-line.js';
 import { clearRouteLayers, completedSignature, type NavState } from './nav-state.js';
-
-/** Style of the line from the player to the next stop */
-const PLAYER_TO_NEXT_STYLE: L.PolylineOptions = { color: '#22c55e', weight: 3, opacity: 0.9, dashArray: '5, 8' };
 
 /** Dependencies of {@link createNavRouteLayers} */
 export interface NavRouteLayersDeps {
@@ -100,29 +98,29 @@ export function createNavRouteLayers(state: NavState, deps: NavRouteLayersDeps):
         drawRoute(state.map, allStopsOrdered);
     }
 
+    /** Aim the line to the next stop at the first open stop of the route; it starts at the player's marker */
     function updatePlayerToNextLine(): void {
-        const playerPos = navigationStore.playerPosition;
-        if (!state.map || !playerPos) { return; }
-
-        state.playerToNextLine?.remove();
-        state.playerToNextLine = undefined;
+        const map = state.map;
+        const marker = state.playerMarker;
+        if (!map || !marker) { return; }
 
         // The stop the distance and the arrival check aim at: the first open one of the route from the player
         const nextStop = state.currentRoute.find(stop =>
             stop.cartItem && !routeProgress.progress.completedKeys.has(getTradeKey(stop.cartItem.trade)),
         );
-        if (!nextStop) { return; }
+        const to = nextStop ? toViewLatLng(nextStop) : undefined;
+        state.nextStopLine = aimNextStopLine(state.nextStopLine, { map, to, from: marker.getLatLng() });
+    }
 
-        const viewWorld = navigationStore.viewWorld;
-        const toLatLng = (x: number, z: number, world: string): L.LatLngTuple => {
-            const view = toViewCoords(x, z, world, viewWorld);
-            const { lat, lng } = toLeafletCoordsRelative(view.x, view.z, state.centerTileX, state.centerTileZ, TILE_CONFIG.tileSize);
-            return [lat, lng];
-        };
-        state.playerToNextLine = leaflet().polyline(
-            [toLatLng(playerPos.x, playerPos.z, playerPos.world), toLatLng(nextStop.x, nextStop.z, nextStop.world)],
-            PLAYER_TO_NEXT_STYLE,
-        ).addTo(state.map);
+    /**
+     * Where a stop is on the map, in the world it shows
+     * @param stop - The stop
+     * @returns Its point
+     */
+    function toViewLatLng(stop: RouteStop): L.LatLng {
+        const view = toViewCoords(stop.x, stop.z, stop.world, navigationStore.viewWorld);
+        const { lat, lng } = toLeafletCoordsRelative(view.x, view.z, state.centerTileX, state.centerTileZ, TILE_CONFIG.tileSize);
+        return leaflet().latLng(lat, lng);
     }
 
     return { recalculateRouteFromPlayer, updatePlayerToNextLine };
