@@ -41,7 +41,26 @@ describe('buildShopDeals', () => {
                     { item: 'Blaze rod', type: 'ELYTRA', amount: 1, costs: [{ name: 'Emerald', amount: 14 }], stock: 3 },
                 ] },
             ],
+            closed: [],
         });
+        expect(v.safeParse(ShopDealsSchema, deals).success).toBe(true);
+    });
+
+    test('gives the places of the shops with nothing tradable, once each', () => {
+        const trades = [
+            trade({ stock: 0 }),
+            trade({ resultName: 'Mace', stock: 0 }),
+            trade({ x: 5, world: 'world_nether', resultName: 'Trident', chestFull: true }),
+            trade({ x: 9, resultName: 'Beacon' }),
+        ];
+
+        const deals = buildShopDeals(trades, [], AT);
+
+        expect(deals.closed).toEqual([
+            { x: 100, y: 64, z: 200, world: 'overworld' },
+            { x: 5, y: 64, z: 200, world: 'the_nether' },
+        ]);
+        expect(deals.shops.map(shop => shop.x)).toEqual([9]);
         expect(v.safeParse(ShopDealsSchema, deals).success).toBe(true);
     });
 

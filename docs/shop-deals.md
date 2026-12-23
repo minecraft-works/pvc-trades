@@ -44,6 +44,7 @@ gains nothing. About 0.7 MB of JSON, 75 kB compressed (send
 | `offers[].deal` | Deal %: the price against the usual price, in whole percents (−18 is 18 % cheaper); missing when the app shows none |
 | `offers[].good` | `true` a good deal, `false` a bad one, missing neutral |
 | `offers[].estimate` | `true`: a thin market, shown as "≈" and never a deal (ADR-019, ADR-037) |
+| `closed` | The places (`x`, `y`, `z`, `world`) of the other shops: nothing tradable, no stock or every chest full. With `shops` they are every shopkeeper the website knows, so the mod can point out one it doesn't (a server shop to add, ADR-048). Missing in documents from before |
 
 The stock is as of `at`: up to an hour old. The Deal % is the app's own
 (ADR-018, ADR-037), calculated by the snapshot job with the app's pipeline.
