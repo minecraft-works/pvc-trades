@@ -5,7 +5,7 @@
  * before. It follows the search while it shows (a moment after the typing
  * stops, so the tiles aren't fetched at every key), keeping where the player
  * zoomed and moved it unless their search found other shops (views/map-draw.ts,
- * ADR-060): the shop data's refresh, a search that finds the same shops and
+ * ADR-061): the shop data's refresh, a search that finds the same shops and
  * showing it again after another view leave it looking where it looked. A
  * shop picked on it is a history entry, and so is a group opened; zooming
  * and moving aren't (they are kept in the entry). It comes back after a

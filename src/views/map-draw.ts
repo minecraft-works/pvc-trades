@@ -1,6 +1,6 @@
 /**
  * When the Map view draws its map again, and whether it looks at the
- * results anew (ADR-060). The map keeps where the player zoomed and moved
+ * results anew (ADR-061). The map keeps where the player zoomed and moved
  * it unless the player asked for other shops: a search of theirs that
  * finds other shops fits the map to them. Anything else that changes what
  * it shows (the shop data's refresh, a search that finds the same shops,
