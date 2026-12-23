@@ -13,6 +13,7 @@
  */
 
 import { html, nothing, type TemplateResult } from 'lit-html';
+import { repeat } from 'lit-html/directives/repeat.js';
 
 import { getEnchantmentLabel } from '../enchantments.js';
 import { icon } from '../rendering/icons.js';
@@ -76,6 +77,26 @@ export function barTemplate(bar: PageBar): TemplateResult {
  */
 export function emptyTemplate(text: string): TemplateResult {
     return html`<p class="collectables-empty">${text}</p>`;
+}
+
+/** The placeholder tiles while the collectables load: two rows of a wide page */
+const LOADING_TILES = 10;
+
+/**
+ * What the body shows while the collectables load: shimmering tiles where
+ * they will be, each as tall as a tile with two lines of lore
+ * @returns Template
+ */
+export function loadingTemplate(): TemplateResult {
+    const tile = html`<li class="collectable view-placeholder">
+        <span class="item-icon"></span>
+        <span class="collectable-text"><span class="collectable-name">\u00A0</span><span class="collectable-line">\u00A0</span><span class="collectable-line">\u00A0</span></span>
+        <span class="collectable-actions"><span class="collectable-seen">\u00A0</span></span>
+    </li>`;
+    return html`<div class="collectables-loading" role="status" aria-busy="true">
+        <span class="visually-hidden">Loading collectables\u2026</span>
+        <ul class="collectables-rows" aria-hidden="true">${Array.from({ length: LOADING_TILES }, () => tile)}</ul>
+    </div>`;
 }
 
 /**
@@ -200,7 +221,7 @@ function rowTemplate(collectable: Collectable, actions: CardActions): TemplateRe
  * @returns Template
  */
 function groupTemplate(group: CollectableGroup, actions: CardActions): TemplateResult {
-    const rows = group.items.map(collectable => rowTemplate(collectable, actions));
+    const rows = repeat(group.items, collectable => collectable.key, collectable => rowTemplate(collectable, actions));
     return html`<section class="collectables-group" aria-label=${group.label}>
         <h2 class="view-divider collectables-group-title"><span class="view-divider-pill">${group.label}<span class="view-divider-count">${group.items.length}</span></span></h2>
         <ul class="collectables-rows">${rows}</ul>
@@ -208,12 +229,14 @@ function groupTemplate(group: CollectableGroup, actions: CardActions): TemplateR
 }
 
 /**
- * The groups of rows, and where their textures come from
+ * The groups of rows, and where their textures come from. Each group and
+ * row is kept by its category and item from one drawing to the next: an
+ * item drawn stays drawn
  * @param groups - The categories shown, with their collectables
  * @param actions - What the buttons do
  * @returns Template
  */
 export function listTemplate(groups: readonly CollectableGroup[], actions: CardActions): TemplateResult {
-    const sections = groups.map(group => groupTemplate(group, actions));
+    const sections = repeat(groups, group => group.label, group => groupTemplate(group, actions));
     return html`<div class="collectables-list">${sections}</div>`;
 }

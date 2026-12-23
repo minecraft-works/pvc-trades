@@ -330,6 +330,7 @@ history stays hidden and telemetry reports are dropped while those Workers answe
 - [ADR-061: The Map View's Map Stays; What It Shows Changes in Place](docs/adr/061-map-view-in-place.md)
 - [ADR-062: Touch Floors, Sized by the Pointer](docs/adr/062-touch-floors.md)
 - [ADR-063: Modals That Are Steps, and the Focus Given Back](docs/adr/063-modals-that-are-steps.md)
+- [ADR-064: A Gallery Draws Again in Place](docs/adr/064-gallery-redraws-in-place.md)
 
 ## Troubleshooting
 

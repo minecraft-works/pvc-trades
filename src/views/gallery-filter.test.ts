@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { EMPTY_SCOPE, type SearchScope } from '../search/scope.js';
 import type { Item } from '../types.js';
-import { createShownCheck, type GalleryEntry, type GallerySearch, layerSpots, matchesBuyingText, stepOption, unsoldBlocker } from './gallery-filter.js';
+import { createShownCheck, type GalleryEntry, galleryQuestion, type GallerySearch, layerSpots, matchesBuyingText, stepOption, unsoldBlocker } from './gallery-filter.js';
 import type { KeyPress } from './views.js';
 
 /**
@@ -97,6 +97,19 @@ describe('createShownCheck', () => {
         // Sold and placed, with a part only shops can answer: the shop's item still shows
         expect(createShownCheck('placed', search({ pay: 'diamond' }))({ ...coin, sold: true, placed: true })).toBe(true);
         expect(createShownCheck('placed', search({ pay: 'diamond' }))({ ...signpost, placed: true })).toBe(false);
+    });
+});
+
+describe('galleryQuestion', () => {
+    it('is the same for the same filter and search, however it is typed', () => {
+        expect(galleryQuestion('all', search({ buy: 'Map ' }))).toBe(galleryQuestion('all', search({ buy: 'map' })));
+    });
+
+    it('is a new one for another filter, text or pill', () => {
+        const asked = galleryQuestion('all', search({ buy: 'map' }));
+        expect(galleryQuestion('shops', search({ buy: 'map' }))).not.toBe(asked);
+        expect(galleryQuestion('all', search({ buy: 'maps' }))).not.toBe(asked);
+        expect(galleryQuestion('all', search({ buy: 'map', scope: { excludedLenses: ['food'] } }))).not.toBe(asked);
     });
 });
 

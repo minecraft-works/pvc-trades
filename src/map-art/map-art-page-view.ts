@@ -66,7 +66,7 @@ export function loadingTemplate(): TemplateResult {
     return html`<div class="map-art-loading" role="status" aria-busy="true">
         <span class="visually-hidden">Loading map art\u2026</span>
         <ul class="map-art-photos" aria-hidden="true">
-            ${LOADING_SHAPES.map(ratio => html`<li class="map-art-photo map-art-placeholder" style="--ratio: ${ratio}"></li>`)}<li class="map-art-photos-end"></li>
+            ${LOADING_SHAPES.map(ratio => html`<li class="map-art-photo map-art-placeholder view-placeholder" style="--ratio: ${ratio}"></li>`)}<li class="map-art-photos-end"></li>
         </ul>
     </div>`;
 }
@@ -88,7 +88,10 @@ function controlsTemplate(controls: PageControls, frame: PageFrame): TemplateRes
 }
 
 /**
- * The view's frame: its bar and an empty body (with the arrange bar under it once the pictures are in)
+ * The view's frame: its bar, the body and the arrange bar under it once the
+ * pictures are in, drawn again in place: the bar's controls stay (and keep
+ * the focus), and so does the body, whose photos are drawn into it by lit
+ * too (map-art-page.ts), each kept from one drawing to the next
  * @param frame - What it shows and does
  * @returns Template
  */
@@ -99,31 +102,4 @@ export function frameTemplate(frame: PageFrame): TemplateResult {
         </div>
         <div class="map-art-page-body" tabindex="-1" data-size=${frame.cardSize} data-arranging=${String(frame.arranging)}></div>
         ${controls ? controls.arrangeBar : nothing}`;
-}
-
-/**
- * Give the focus back to a segmented control's chosen option after drawing
- * @param page - The page's element
- * @param group - The control: the filter or the photo size
- */
-export function focusChosen(page: HTMLElement, group: 'filter' | 'size'): void {
-    const label = group === 'filter' ? FILTER_LABEL : SIZE_LABEL;
-    page.querySelector<HTMLElement>(`[aria-label="${label}"] .dialog-segment[aria-checked="true"]`)?.focus();
-}
-
-/**
- * Show the photos at another size, in place: the photos stay as they are, and
- * so do the scroll and the drawn pictures; the size control follows
- * @param page - The page's element
- * @param size - The new size
- */
-export function showCardSize(page: HTMLElement, size: CardSize): void {
-    page.querySelector<HTMLElement>(PAGE_BODY)?.setAttribute('data-size', size);
-    const radios = page.querySelectorAll(`:scope [aria-label="${SIZE_LABEL}"] [role="radio"]`);
-    for (const [index, radio] of [...radios].entries()) {
-        const chosen = SIZES[index]?.value === size;
-        radio.setAttribute('aria-checked', String(chosen));
-        radio.setAttribute('tabindex', chosen ? '0' : '-1');
-    }
-    focusChosen(page, 'size');
 }

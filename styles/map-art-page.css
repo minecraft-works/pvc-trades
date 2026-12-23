@@ -217,8 +217,6 @@
     width: 100%;
     height: 100%;
     padding: 0;
-    overflow: hidden;
-    background: color-mix(in srgb, var(--color-border) 40%, transparent);
     border: none;
     border-radius: 2px;
     cursor: zoom-in;
@@ -244,38 +242,15 @@
     transition: opacity 200ms ease;
 }
 
-/* Its picture is in (or failed): it fades in over its placeholder */
+/* Its picture is in (or failed): it fades in over its placeholder (the
+   shared .view-placeholder, dialog-controls.css, which stops shimmering then) */
 .map-art-thumb[data-shown] {
     opacity: 1;
 }
 
-/* While the pictures load, each photo is a placeholder where it will be, a
-   light sweeping across it (transform only: the compositor moves it, also
-   for a screen of them); reduced motion leaves the plain tint */
+/* While the pictures load, each photo is a placeholder where it will be */
 .map-art-placeholder {
-    overflow: hidden;
-    background: color-mix(in srgb, var(--color-border) 40%, transparent);
     border-radius: 2px;
-}
-
-.map-art-photo-open:has(> .map-art-thumb:not([data-shown])) {
-    position: relative;
-}
-
-.map-art-placeholder::after,
-.map-art-photo-open:has(> .map-art-thumb:not([data-shown]))::after {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--color-text) 9%, transparent) 50%, transparent 80%);
-    transform: translateX(-100%);
-    animation: map-art-shimmer 1.4s ease-in-out infinite;
-    content: "";
-}
-
-@keyframes map-art-shimmer {
-    to {
-        transform: translateX(100%);
-    }
 }
 
 /* Where the next photos are drawn when it nears the view (map-art-batches-view.ts) */
@@ -636,14 +611,21 @@
 }
 
 .map-art-viewer-info {
-    min-height: 0;
     padding: 20px;
-    overflow: auto;
-    overscroll-behavior: contain;
     background: var(--color-bg-secondary);
     border-left: 1px solid var(--color-border);
     outline: none;
     container-type: inline-size;
+}
+
+/* Beside the picture the panel scrolls in its own column; under it (a phone)
+   it is as tall as what it lists, and the whole viewer scrolls */
+@media (width > 760px) {
+    .map-art-viewer-info {
+        min-height: 0;
+        overflow: auto;
+        overscroll-behavior: contain;
+    }
 }
 
 .map-art-viewer-title {
@@ -673,7 +655,6 @@
     }
 
     .map-art-viewer-info {
-        overflow: visible;
         border-top: 1px solid var(--color-border);
         border-left: none;
     }
@@ -735,11 +716,19 @@
     border-color: var(--color-accent);
 }
 
+/* While arranging, at the window's foot over the photos (sticky, like the
+   gallery's bar at its top): what is picked, Done, Arrange… and the groups'
+   drop targets stay at hand however far the photos go */
 .map-art-arrange-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
     display: flex;
+    flex-wrap: wrap;
     gap: var(--spacing-sm);
     align-items: center;
     padding: var(--spacing-sm) var(--spacing-md);
+    padding-bottom: max(var(--spacing-sm), env(safe-area-inset-bottom));
     background: var(--color-bg-secondary);
     border-top: 1px solid var(--color-border);
 }
@@ -748,10 +737,11 @@
     display: none;
 }
 
+/* Never squeezed onto several lines: on a narrow screen the buttons wrap under it */
 .map-art-arrange-count {
-    flex: 1;
-    min-width: 0;
+    flex: 1 0 auto;
     color: var(--color-text-muted);
+    white-space: nowrap;
 }
 
 /* The arrange dialog (map-art-arrange.ts): a name, the grid, and under it the
