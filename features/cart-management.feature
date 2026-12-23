@@ -26,6 +26,15 @@ Feature: Cart Management
     Then I should see total costs showing "3× Diamond"
     And I should see total gains showing "3× Emerald"
 
+  # The cart is redrawn in place, so the focus stays on the control just used
+  @cart @quantity @keyboard
+  Scenario: Raising a quantity by keyboard keeps the focus on its plus button
+    Given I add a trade to the cart
+    When I open the cart dialog
+    And I press Enter twice on the plus button of cart line 1
+    Then cart line 1 should have the quantity 3
+    And the plus button of cart line 1 has the focus
+
   @cart @button-state
   Scenario: Add button shows in-cart state
     When I click the add button for a trade

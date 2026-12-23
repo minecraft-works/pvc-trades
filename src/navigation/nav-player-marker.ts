@@ -11,6 +11,7 @@ import { html } from 'lit-html';
 
 import { debugInterpolation } from '../debug.js';
 import { leaflet } from '../map/leaflet.js';
+import { setViewAsApp } from '../map/map-camera.js';
 import { toLeafletCoordsRelative } from '../map/map-math.js';
 import { TILE_CONFIG } from '../map/tile-loader.js';
 import { isNether } from '../map/worlds.js';
@@ -45,7 +46,23 @@ export interface NavPlayerMarker {
     updatePlayerMarkerPosition: (displayX: number, displayZ: number, yaw?: number) => void;
     startNavAnimationLoop: () => void;
     stopNavAnimationLoop: () => void;
-    centerMapOnPlayer: () => void;
+    /** Centre the map on the player when following them; false when not following or without a position */
+    centerMapOnPlayer: () => boolean;
+}
+
+/**
+ * Put a place of the view world in the middle of the map, at the zoom of the player's altitude
+ * (the zoom follows flying and climbing); nothing happens when the map shows it already
+ * @param state - Shared navigation state (the map and its centre tile)
+ * @param view - The place, in the view world's blocks
+ * @param view.x - Its x
+ * @param view.z - Its z
+ * @param y - The player's altitude
+ */
+function followOnMap(state: NavState, view: { x: number; z: number }, y: number): void {
+    if (!state.map) { return; }
+    const { lat, lng } = toLeafletCoordsRelative(view.x, view.z, state.centerTileX, state.centerTileZ, TILE_CONFIG.tileSize);
+    setViewAsApp(state.map, [lat, lng], getZoomForHeight(y));
 }
 
 /**
@@ -112,13 +129,9 @@ export function createNavPlayerMarker(state: NavState, deps: NavPlayerMarkerDeps
         const viewCoords = toViewCoords(displayPos.x, displayPos.z, playerPos.world, navigationStore.viewWorld);
 
         if (navigationStore.mode === 'follow') {
-            // Pan the map to the interpolated position — spring smoothness is applied
-            // to the pan, not to the marker. The marker always stays at the same
-            // Leaflet coordinates as the map center, appearing fixed/sticky.
-            // Zoom is recalculated from hero Y each frame so altitude changes
-            // (e.g. flying, climbing) update the zoom level continuously.
-            const { lat, lng } = toLatLng(viewCoords.x, viewCoords.z);
-            state.map.setView([lat, lng], getZoomForHeight(playerPos.y), { animate: false });
+            // The map pans to the interpolated position (the spring smooths the pan, not the
+            // marker): the marker stays in the middle of the map
+            followOnMap(state, viewCoords, playerPos.y);
         }
 
         updatePlayerMarkerPosition(viewCoords.x, viewCoords.z, displayPos.yaw);
@@ -142,14 +155,12 @@ export function createNavPlayerMarker(state: NavState, deps: NavPlayerMarkerDeps
         debugInterpolation('Animation loop started');
     }
 
-    function centerMapOnPlayer(): void {
+    function centerMapOnPlayer(): boolean {
         const playerPos = navigationStore.playerPosition;
-        if (!state.map || !playerPos) { return; }
-        const displayCoords = toViewCoords(playerPos.x, playerPos.z, playerPos.world, navigationStore.viewWorld);
-        const { lat, lng } = toLatLng(displayCoords.x, displayCoords.z);
-        // Snap to position; the animation loop provides frame-by-frame smooth panning
-        // from this point onward via spring interpolation.
-        state.map.setView([lat, lng], getZoomForHeight(playerPos.y), { animate: false });
+        if (!state.map || !playerPos || navigationStore.mode !== 'follow') { return false; }
+        // Snap to the position; the frame loop pans smoothly from there
+        followOnMap(state, toViewCoords(playerPos.x, playerPos.z, playerPos.world, navigationStore.viewWorld), playerPos.y);
+        return true;
     }
 
     return { updatePlayerMarker, updatePlayerMarkerPosition, startNavAnimationLoop, stopNavAnimationLoop, centerMapOnPlayer };

@@ -12,13 +12,15 @@ import { WORLDS } from '../constants/game.js';
 import { removeMap } from '../map/leaflet.js';
 import type { GameReport } from '../map/player-schema.js';
 import type { RouteStop } from '../routing/route-stop.js';
+import type { StopMarker } from './nav-stop-markers.js';
 
 /** Shared mutable state passed to all navigation module factories */
 export interface NavState {
     map: L.Map | undefined;
     routePolyline: L.Polyline | undefined;
     playerToNextLine: L.Polyline | undefined;
-    stopMarkers: L.Marker[];
+    /** The stops' markers, by stop (nav-stop-markers.ts) */
+    stopMarkers: Map<string, StopMarker>;
     /** {@link completedSignature} of the completed stops when the stop markers were drawn */
     drawnCompleted: string;
     /** Stops not completed yet, in route order */
@@ -30,6 +32,10 @@ export interface NavState {
     mapWorld: string;
     centerTileX: number;
     centerTileZ: number;
+    /** The Route view shows the map: only then does it get a view, load tiles and run its frame loop */
+    shown: boolean;
+    /** The map has had its first view (framed on the player or the route); a map made while hidden waits for the Route view */
+    framed: boolean;
     animationFrameId: number | undefined;
     /** Stops following the player feed; set while navigating */
     stopPlayerFeed: (() => void) | undefined;
@@ -48,7 +54,7 @@ export function createNavState(): NavState {
         map: undefined,
         routePolyline: undefined,
         playerToNextLine: undefined,
-        stopMarkers: [],
+        stopMarkers: new Map(),
         drawnCompleted: '',
         playerMarker: undefined,
         currentRoute: [],
@@ -56,6 +62,8 @@ export function createNavState(): NavState {
         mapWorld: WORLDS.OVERWORLD,
         centerTileX: 0,
         centerTileZ: 0,
+        shown: false,
+        framed: false,
         animationFrameId: undefined,
         stopPlayerFeed: undefined,
         game: undefined,
@@ -79,8 +87,8 @@ export function completedSignature(completedKeys: ReadonlySet<string>): string {
 export function clearRouteLayers(state: NavState): void {
     state.routePolyline?.remove();
     state.routePolyline = undefined;
-    for (const marker of state.stopMarkers) { marker.remove(); }
-    state.stopMarkers = [];
+    for (const { marker } of state.stopMarkers.values()) { marker.remove(); }
+    state.stopMarkers.clear();
 }
 
 /**
@@ -99,4 +107,5 @@ export function destroyNavMap(state: NavState): void {
         try { removeMap(state.map); } catch { /* already removed */ }
     }
     state.map = undefined;
+    state.framed = false;
 }

@@ -8,7 +8,7 @@
 import { isNether } from '../map/worlds.js';
 import { toOverworldEquivalent } from '../routing/route-distance.js';
 import type { RouteStop } from '../routing/route-stop.js';
-import { cartStore } from '../stores/index.js';
+import { cartStore, navigationStore } from '../stores/index.js';
 import { getRoutePlan } from '../stores/route-plan-store.js';
 import { routeProgressStore } from '../stores/route-progress-store.js';
 import { getTradeKey } from '../trade-key.js';
@@ -44,15 +44,26 @@ function toShopStop(item: CartItem): RouteStop {
 }
 
 /**
+ * Where the route starts: where the player is (or was last seen while
+ * navigating), else spawn. Every view of the route (the Route tab, its copy,
+ * the navigation map, a static route planned now) starts from here, so they
+ * list the stops in the same order: "the shortest from where you are"
+ * @returns The player's last known position, else undefined (spawn)
+ */
+export function getRouteOrigin(): RouteOrigin | undefined {
+    return navigationStore.playerPosition;
+}
+
+/**
  * The cart's items to visit (a quantity above zero) in the route's order
  * (ADR-050). Static: the saved order, collected ones in their place.
  * Dynamic: the collected ones first, then the open ones: a flip's or trade
  * chain's in their own order, the rest in the shortest order found (nearest
  * neighbour + 2-opt) from the last of those, or from the origin
- * @param origin - Where a dynamic route starts (defaults to 0,0 in overworld)
+ * @param origin - Where a dynamic route starts ({@link getRouteOrigin} by default)
  * @returns Items in visiting order
  */
-export function orderRouteItems(origin?: RouteOrigin): CartItem[] {
+export function orderRouteItems(origin: RouteOrigin | undefined = getRouteOrigin()): CartItem[] {
     const active = cartStore.items.filter(item => item.quantity > 0);
     const plan = getRoutePlan();
     if (plan.mode === 'static') { return orderStatic(active, plan.order); }
@@ -64,11 +75,11 @@ export function orderRouteItems(origin?: RouteOrigin): CartItem[] {
 /**
  * The route through the cart, in its mode's order ({@link orderRouteItems})
  *
- * @param origin - Where a dynamic route starts (defaults to 0,0 in overworld)
+ * @param origin - Where a dynamic route starts ({@link getRouteOrigin} by default)
  * @param excludeCompleted - If true, exclude items marked as collected
  * @returns Array of RouteStop objects in visit order
  */
-export function computeRoute(origin?: RouteOrigin, excludeCompleted = false): RouteStop[] {
+export function computeRoute(origin: RouteOrigin | undefined = getRouteOrigin(), excludeCompleted = false): RouteStop[] {
     if (cartStore.isEmpty) { return []; }
     const { completedKeys } = routeProgressStore.progress;
     const items = orderRouteItems(origin);

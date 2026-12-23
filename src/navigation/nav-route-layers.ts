@@ -1,7 +1,7 @@
 /**
  * Route layers of the navigation map: the stop markers and route line,
- * redrawn when the route order or the completed stops change, and the line
- * from the player to the next stop.
+ * updated in place when the route order or the completed stops change, and
+ * the line from the player to the next stop.
  *
  * @module navigation/nav-route-layers
  */
@@ -31,13 +31,11 @@ export interface NavRouteLayersDeps {
     };
     navMapHandler: NavMapHandler;
     computeRoute: (origin?: { x: number; z: number; world: string }, excludeCompleted?: boolean) => RouteStop[];
-    getAllCartStops: () => RouteStop[];
 }
 
 /** Public API */
 export interface NavRouteLayers {
     recalculateRouteFromPlayer: () => void;
-    updateRouteMarkersForCompletion: () => void;
     updatePlayerToNextLine: () => void;
 }
 
@@ -65,17 +63,23 @@ export function createNavRouteLayers(state: NavState, deps: NavRouteLayersDeps):
     const { navigationStore, routeProgress } = deps;
 
     /**
-     * Replace the stop markers and route line with ones for these stops
+     * Bring the stop markers and route line up to date with these stops, in place
      * @param map - Navigation map
      * @param stops - Every stop in route order, completed ones included
      */
     function drawRoute(map: L.Map, stops: RouteStop[]): void {
-        clearRouteLayers(state);
-        if (stops.length === 0) { return; }
+        if (stops.length === 0) {
+            clearRouteLayers(state);
+            return;
+        }
         const routePoints = deps.navMapHandler.createRouteMarkersUnified(
             stops, state.centerTileX, state.centerTileZ, routeProgress.progress.completedKeys,
         );
-        if (routePoints.length > 0) { state.routePolyline = addRouteLine(map, routePoints); }
+        if (state.routePolyline) {
+            state.routePolyline.setLatLngs(routePoints);
+        } else {
+            state.routePolyline = addRouteLine(map, routePoints);
+        }
     }
 
     function recalculateRouteFromPlayer(): void {
@@ -94,13 +98,6 @@ export function createNavRouteLayers(state: NavState, deps: NavRouteLayersDeps):
             globalThis.__navCurrentWorldRoute = allStopsOrdered;
         }
         drawRoute(state.map, allStopsOrdered);
-    }
-
-    function updateRouteMarkersForCompletion(): void {
-        if (!state.map) { return; }
-        // Use optimized order for display; fall back to insertion order if no player position
-        const playerPos = navigationStore.playerPosition;
-        drawRoute(state.map, playerPos ? deps.computeRoute(playerPos, false) : deps.getAllCartStops());
     }
 
     function updatePlayerToNextLine(): void {
@@ -128,5 +125,5 @@ export function createNavRouteLayers(state: NavState, deps: NavRouteLayersDeps):
         ).addTo(state.map);
     }
 
-    return { recalculateRouteFromPlayer, updateRouteMarkersForCompletion, updatePlayerToNextLine };
+    return { recalculateRouteFromPlayer, updatePlayerToNextLine };
 }

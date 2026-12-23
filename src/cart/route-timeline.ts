@@ -5,7 +5,7 @@
  * @module cart/route-timeline
  */
 
-import { html, nothing, render } from 'lit-html';
+import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { WORLDS } from '../constants/game.js';
 import { isNether } from '../map/worlds.js';
@@ -38,6 +38,9 @@ function getStopCoords(stop: RouteStop): { overworld: string; nether: string } {
     return { overworld: `${overworld.x}, ${overworld.z}`, nether };
 }
 
+/** The mark of a stop not collected yet */
+const OPEN_MARK = html`<span class="timeline-mark"></span>`;
+
 /**
  * The stop's leading action: marks a shop stop collected or not. A dot
  * while open (filled for the next stop during navigation), a check when collected.
@@ -46,30 +49,25 @@ function getStopCoords(stop: RouteStop): { overworld: string; nether: string } {
  * @param onToggle - Marks a shop stop collected or not
  * @returns The button
  */
-function createDot(stop: RouteStop, status: string, onToggle: () => void): HTMLButtonElement {
-    const dot = document.createElement('button');
-    dot.type = 'button';
-    dot.className = 'icon-button dialog-row-lead timeline-dot';
+function dotTemplate(stop: RouteStop, status: string, onToggle: () => void): TemplateResult {
     const completed = status === 'completed';
-    dot.setAttribute('aria-label', completed ? 'Mark incomplete' : 'Mark complete');
-    dot.title = completed ? 'Collected: mark it not collected' : 'Mark collected';
-    render(completed ? extraIcon('check') : html`<span class="timeline-mark"></span>`, dot);
-
-    if (stop.type === 'shop') {
-        dot.addEventListener('click', (event) => {
+    const onClick = stop.type === 'shop'
+        ? (event: Event): void => {
             event.stopPropagation();
             onToggle();
-        });
-    }
-    return dot;
+        }
+        : undefined;
+    return html`<button type="button" class="icon-button dialog-row-lead timeline-dot"
+        aria-label=${completed ? 'Mark incomplete' : 'Mark complete'} title=${completed ? 'Collected: mark it not collected' : 'Mark collected'}
+        @click=${onClick}>${completed ? extraIcon('check') : OPEN_MARK}</button>`;
 }
 
 /**
  * Create the timeline stop factory
  * @param deps - What using a stop does
- * @returns Function that creates a stop's element
+ * @returns Function that creates a stop's row, to render in a list lit owns (rows update in place: the focus stays)
  */
-export function createRouteTimeline(deps: RouteTimelineDeps): (stop: RouteStop, stopIndex: number, route: RouteStop[], forNavPanel?: boolean) => HTMLElement {
+export function createRouteTimeline(deps: RouteTimelineDeps): (stop: RouteStop, stopIndex: number, route: RouteStop[], forNavPanel?: boolean) => TemplateResult {
     /**
      * Create a timeline stop: a dialog row (ADR-036) of the collected toggle,
      * what to hand over and get there in all (give → get) over the shop, and
@@ -79,18 +77,16 @@ export function createRouteTimeline(deps: RouteTimelineDeps): (stop: RouteStop, 
      * @param stopIndex - Index of this stop in the route array
      * @param route - Full route array for status calculation
      * @param forNavPanel If true, hide coordinates (shown on map instead)
-     * @returns Fully rendered HTMLElement for the timeline stop
+     * @returns The stop's row
      */
-    return (stop: RouteStop, stopIndex: number, route: RouteStop[], forNavPanel = false): HTMLElement => {
+    return (stop: RouteStop, stopIndex: number, route: RouteStop[], forNavPanel = false): TemplateResult => {
         const status = getStopStatus(stop, stopIndex);
-
-        const element = document.createElement('div');
         const netherClass = isNether(stop.world) ? ' timeline-stop-nether' : '';
-        element.className = `dialog-row timeline-stop timeline-stop-${stop.type}${netherClass} timeline-status-${status}`;
-        element.append(createDot(stop, status, () => { deps.toggleStopCompletion(stop, route); }));
-
-        if (!stop.cartItem) { return element; }
+        const dot = dotTemplate(stop, status, () => { deps.toggleStopCompletion(stop, route); });
         const item = stop.cartItem;
+        if (!item) {
+            return html`<div class="dialog-row timeline-stop timeline-stop-${stop.type}${netherClass} timeline-status-${status}">${dot}</div>`;
+        }
         const coords = getStopCoords(stop);
         const shopLabel = item.trade.shopName ?? item.trade.shopOwner;
         const showOnMap = (): void => {
@@ -101,7 +97,8 @@ export function createRouteTimeline(deps: RouteTimelineDeps): (stop: RouteStop, 
             }
         };
 
-        render(html`
+        return html`<div class="dialog-row timeline-stop timeline-stop-${stop.type}${netherClass} timeline-status-${status}">
+            ${dot}
             <button type="button" class="dialog-row-main timeline-content" @click=${showOnMap}>
                 <span class="dialog-row-title stop-text trade-line">${tradeLineTemplate(describeTradeLine(item.trade, { times: item.quantity }))}</span>
                 ${shopLabel ? html`<span class="dialog-row-meta stop-shop">${shopLabel}</span>` : nothing}
@@ -110,7 +107,6 @@ export function createRouteTimeline(deps: RouteTimelineDeps): (stop: RouteStop, 
                 <span class="dialog-row-figure coord-ow" title="Overworld">${coords.overworld}</span>
                 <span class="dialog-row-meta coord-nether" title="Nether">${coords.nether}</span>
             </span>`}
-        `, element);
-        return element;
+        </div>`;
     };
 }

@@ -12,6 +12,7 @@ import type * as L from 'leaflet';
 import { SELECTORS } from '../constants/selectors.js';
 import { shouldDisableAnimations } from '../rendering/animations.js';
 import { leaflet, removeMap } from './leaflet.js';
+import { moveAsApp } from './map-camera.js';
 import { getMinZoom } from './map-math.js';
 import type { PlayerFeed } from './player-feed.js';
 import type { ResultShop } from './result-shops.js';
@@ -138,7 +139,8 @@ function createMapConfig(): L.MapOptions {
 export function followMinZoom(map: L.Map): void {
     const limit = (): void => {
         const size = map.getSize();
-        map.setMinZoom(getMinZoom(size.x, size.y));
+        // Zooming in to the new limit is the app's move, not the user's
+        moveAsApp(map, () => map.setMinZoom(getMinZoom(size.x, size.y)));
     };
     limit();
     map.on('resize', limit);
