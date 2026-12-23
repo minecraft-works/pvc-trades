@@ -142,8 +142,8 @@ function historyTemplate(history: PriceHistory, pair: PairLot, options: PriceHis
             </figcaption>
             <svg class="trade-detail-sparkline" viewBox="0 0 240 56" role="img" aria-label="${label}">
                 <title>${label}</title>
-                <line class="sparkline-reference" x1="0" x2="240" y1="${referenceY}" y2="${referenceY}"></line>
                 <path class="sparkline-median" d="${chart.path}"></path>
+                <line class="sparkline-reference" x1="0" x2="240" y1="${referenceY}" y2="${referenceY}"></line>
             </svg>
             <div class="trade-detail-history-range">Low ${formatAmount(chart.low)} · High ${formatAmount(chart.high)} · This offer ${formatAmount(pair.price)} (dashed)</div>
             <div class="trade-detail-history-range">Updated ${updated}</div>

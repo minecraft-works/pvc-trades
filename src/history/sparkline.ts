@@ -3,8 +3,9 @@
  *
  * Geometry of the price history chart: a step line of the median (a point
  * holds until the next one), broken where the pair had no median, and an
- * optional reference line (this trade's price). Pure functions; the SVG is
- * rendered by price-history-view.ts.
+ * optional reference line (this trade's price), on the same scale: an offer
+ * below or above every median is drawn below or above them. Pure functions;
+ * the SVG is rendered by price-history-view.ts.
  *
  * @module history/sparkline
  */
@@ -19,7 +20,7 @@ export interface SparklineOptions {
     readonly from: number;
     /** Window end (unix seconds), the right edge */
     readonly to: number;
-    /** A value drawn as a horizontal line, clamped into the chart */
+    /** A value drawn as a horizontal line, on the medians' scale (which stretches to it) */
     readonly reference?: number;
     /** Space kept above the highest and below the lowest value */
     readonly padding?: number;
@@ -88,15 +89,13 @@ export function buildSparkline(points: readonly HistoryPoint[], options: Sparkli
 
     const low = Math.min(...values);
     const high = Math.max(...values);
+    // The reference shares the scale: an offer outside the medians' range is drawn beyond them, never onto the lowest or highest
+    const bottom = reference === undefined ? low : Math.min(low, reference);
+    const top = reference === undefined ? high : Math.max(high, reference);
     const scaleX = (ts: number): number => round(to > from ? (ts - from) / (to - from) * width : width);
-    const scaleY = (value: number): number => {
-        if (high === low) {
-            if (value === low) { return round(height / 2); }
-            return value > high ? padding : height - padding;
-        }
-        const y = padding + (high - value) / (high - low) * (height - 2 * padding);
-        return round(Math.min(height - padding, Math.max(padding, y)));
-    };
+    const scaleY = (value: number): number => (top === bottom
+        ? round(height / 2)
+        : round(padding + (top - value) / (top - bottom) * (height - 2 * padding)));
 
     let path = '';
     let drawing = false;
