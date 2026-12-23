@@ -11,6 +11,7 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { DIALOG_IDS } from '../constants/selectors.js';
 import type { SyncDevice } from '../contracts/sync-devices.js';
+import type { DevicesChange } from '../contracts/sync-messages.js';
 import { formatPairingCode } from '../contracts/sync-tokens.js';
 import { copyText } from '../dialogs/copy-dialog.js';
 import { openDialog } from '../dialogs/dialog-utilities.js';
@@ -18,15 +19,11 @@ import { getElement } from '../rendering/dom.js';
 import { replaceContent } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
 import { SyncApiError } from './sync-api.js';
+import { type DeviceList, type Pairing, PairingCode, showsChange, withoutDevice } from './sync-dialog-state.js';
 import type { LocalCounts, SyncService } from './sync-service.js';
 
 /** Time the delete button waits for a confirming second click */
 const CONFIRM_MS = 4000;
-
-/** The device list: loading, listed, or couldn't be listed (with Try again) */
-type DeviceList =
-    | { readonly status: 'loading' | 'failed' }
-    | { readonly status: 'listed'; readonly devices: readonly SyncDevice[]; readonly self: string };
 
 /**
  * What the dialog shows of the account this device syncs with, or of sync
@@ -38,8 +35,8 @@ type DeviceList =
 interface AccountState {
     /** This device's id in the account; undefined while sync is off */
     readonly deviceId: string | undefined;
-    /** A code this device made for another one */
-    pairing: { readonly code: string; readonly expiresAt: number } | undefined;
+    /** A code this device made for another one, with the timer that ends it (ADR-068) */
+    readonly pairing: PairingCode;
     devices: DeviceList;
     confirmDelete: boolean;
     error: string;
@@ -97,10 +94,16 @@ function describeSeen(seen: number): string {
 /**
  * An account's state with nothing in it yet
  * @param deviceId - This device's id in the account, undefined while sync is off
+ * @param onExpired - Its pairing code expired
  * @returns The state
  */
-function emptyAccount(deviceId: string | undefined): AccountState {
-    return { deviceId, pairing: undefined, devices: { status: 'loading' }, confirmDelete: false, error: '' };
+function emptyAccount(deviceId: string | undefined, onExpired: () => void): AccountState {
+    return { deviceId, pairing: new PairingCode({ onExpired }), devices: { status: 'loading' }, confirmDelete: false, error: '' };
+}
+
+/** While sync is off no code is made, so none expires */
+function ignoreExpiry(): void {
+    // Nothing to draw
 }
 
 /** The dialog, created on its first opening */
@@ -108,19 +111,24 @@ class SyncDialog {
     readonly #service: SyncService;
     readonly #dialog: HTMLDialogElement;
     #state: DialogState = { busy: false, codeInput: '', confirmJoin: undefined };
-    #accountState: AccountState = emptyAccount(undefined);
+    #accountState: AccountState = emptyAccount(undefined, ignoreExpiry);
     #confirmTimer: ReturnType<typeof setTimeout> | undefined;
+    /** The latest request for the device list: an answer to an earlier one is dropped */
+    #deviceLoad = 0;
 
     constructor(service: SyncService) {
         this.#service = service;
         this.#dialog = getElement<HTMLDialogElement>(DIALOG_IDS.SYNC);
         getElement('close-sync').addEventListener('click', () => { this.#dialog.close(); });
+        // A code is shown once: closing ends it, and its timer
+        this.#dialog.addEventListener('close', () => { this.#accountState.pairing.clear(); });
         service.onChange(() => {
             if (!this.#dialog.open) { return; }
             // Back online: a list that couldn't be had is asked for again
             if (service.state() === 'online' && this.#account().devices.status === 'failed') { void this.#loadDevices(); }
             this.render();
         });
+        service.onDevicesChanged((change) => { this.#devicesChanged(change); });
     }
 
     /**
@@ -132,7 +140,8 @@ class SyncDialog {
         const deviceId = this.#service.state() === 'off' ? undefined : this.#service.deviceId();
         if (this.#accountState.deviceId !== deviceId) {
             clearTimeout(this.#confirmTimer);
-            this.#accountState = emptyAccount(deviceId);
+            this.#accountState.pairing.clear();
+            this.#accountState = emptyAccount(deviceId, () => { if (this.#dialog.open) { this.render(); } });
         }
         return this.#accountState;
     }
@@ -145,7 +154,7 @@ class SyncDialog {
         this.#state = { busy: false, confirmJoin: undefined, codeInput: code ?? '' };
         // A code is shown once: made again for another device
         const account = this.#account();
-        account.pairing = undefined;
+        account.pairing.clear();
         account.confirmDelete = false;
         account.error = '';
         openDialog(this.#dialog, () => { this.render(); });
@@ -177,6 +186,7 @@ class SyncDialog {
     /** List the account's devices: "Loading…" until they are in, a failure with Try again */
     async #loadDevices(): Promise<void> {
         const account = this.#account();
+        const load = ++this.#deviceLoad;
         account.devices = { status: 'loading' };
         let devices: DeviceList;
         try {
@@ -185,10 +195,24 @@ class SyncDialog {
             console.warn('Could not list the synced devices:', error);
             devices = { status: 'failed' };
         }
-        // Another account's list by now (left, joined another): not this one's
-        if (this.#account() !== account) { return; }
+        // Another account's list by now (left, joined another), or a later request's answer is the one to show
+        if (this.#account() !== account || load !== this.#deviceLoad) { return; }
         account.devices = devices;
         if (this.#dialog.open) { this.render(); }
+    }
+
+    /**
+     * The server said the account's devices changed (ADR-068): a code a
+     * device joined with ends, and a list that doesn't show the change yet is
+     * asked for again
+     * @param change - The server's `devices`
+     */
+    #devicesChanged(change: DevicesChange): void {
+        if (!this.#dialog.open) { return; }
+        const account = this.#account();
+        account.pairing.devicesChanged(change);
+        if (!showsChange(account.devices, change)) { void this.#loadDevices(); }
+        this.render();
     }
 
     #askJoin(): void {
@@ -263,15 +287,16 @@ class SyncDialog {
     }
 
     #pairingSection(): TemplateResult {
-        const { busy } = this.#state;
         const account = this.#account();
-        const { pairing } = account;
+        const pairing = account.pairing.current();
         const makeCode = (): void => {
-            void this.#run(async () => { account.pairing = await this.#service.createPairingCode(); });
+            void this.#run(async () => {
+                const requestedAt = Date.now();
+                const made = await this.#service.createPairingCode();
+                if (this.#account() === account) { account.pairing.show(made.code, requestedAt); }
+            });
         };
-        if (!pairing) {
-            return html`<button id="sync-add-device" type="button" class="dialog-button" ?disabled=${busy} @click=${makeCode}>Add a device</button>`;
-        }
+        if (pairing.status !== 'shown') { return this.#noCodeSection(pairing, makeCode); }
         const code = formatPairingCode(pairing.code);
         const link = `${globalThis.location.origin}${globalThis.location.pathname}#pair=${pairing.code}`;
         const until = new Date(pairing.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -287,11 +312,39 @@ class SyncDialog {
         `;
     }
 
+    /**
+     * "Add a device", or what ended the last code (ADR-068): it expired, with
+     * New code (no request until pressed), or a device joined with it
+     * @param pairing - The code's state
+     * @param makeCode - Asks for a code
+     * @returns Template
+     */
+    #noCodeSection(pairing: Exclude<Pairing, { status: 'shown' }>, makeCode: () => void): TemplateResult {
+        const { busy } = this.#state;
+        if (pairing.status === 'expired') {
+            return html`<div class="sync-pairing">
+                <p class="dialog-hint" role="status">The code expired. Make a new one to add a device.</p>
+                <button id="sync-new-code" type="button" class="dialog-button" ?disabled=${busy} @click=${makeCode}>New code</button>
+            </div>`;
+        }
+        const addButton = html`<button id="sync-add-device" type="button" class="dialog-button" ?disabled=${busy} @click=${makeCode}>Add a device</button>`;
+        if (pairing.status === 'none') { return addButton; }
+        const { deviceId } = pairing;
+        const { devices } = this.#account();
+        const name = devices.status === 'listed' ? devices.devices.find(device => device.id === deviceId)?.name : undefined;
+        return html`<div class="sync-pairing">
+            <p id="sync-device-added" class="dialog-hint" role="status">${name ?? 'A device'} was added with the code.</p>
+            ${addButton}
+        </div>`;
+    }
+
     #deviceRow(device: SyncDevice, self: string): TemplateResult {
         const remove = (): void => {
             void this.#run(async () => {
                 await this.#service.removeDevice(device.id);
-                await this.#loadDevices();
+                // Shown at once; the server's `devices` that follows finds the list current (ADR-068)
+                const account = this.#account();
+                account.devices = withoutDevice(account.devices, device.id);
             });
         };
         const isSelf = device.id === self;

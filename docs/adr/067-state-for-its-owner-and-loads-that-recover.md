@@ -44,7 +44,8 @@ several glitches:
 
 The Sync dialog's state is split by what it is about: the dialog's own (a
 request running, the code typed) and the account's (`AccountState`: the code
-made for it, its devices, a failed request's words, a delete waiting for its
+made for it (a `PairingCode` with the timer that ends it, ADR-068), its
+devices, a failed request's words, a delete waiting for its
 confirming click), kept with the device id it was made for. The dialog reads
 it through `#account()`, which starts an empty one whenever the device's id
 in its account changed (sync turned off, turned on anew, another account
@@ -59,7 +60,10 @@ ways out.
 A list loads in three states, `loading`, `listed` and `failed`, never two
 (an undefined list was both "loading" and "failed"). A failed one says so
 in the dialog with a "Try again" button, and is asked for again by itself
-when the connection comes back (the sync connection going online).
+when the connection comes back (the sync connection going online). The Sync
+dialog's device list is also asked for again, through the same states, when
+the server says the account's devices changed (ADR-068); the latest request
+wins.
 
 ### 3. The browser's word on the network counts
 

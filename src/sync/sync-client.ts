@@ -7,7 +7,7 @@
  * @module sync/sync-client
  */
 
-import type { ClientMessage, ServerMessage } from '../contracts/sync-messages.js';
+import type { ClientMessage, DevicesChange, ServerMessage } from '../contracts/sync-messages.js';
 import { SYNC_COLLECTIONS, type SyncCollection, type SyncEntry } from '../contracts/sync-values.js';
 import type { SyncEngine, SyncSnapshot } from './sync-engine.js';
 import { type EntryMap, sameEntries } from './sync-entries.js';
@@ -33,6 +33,8 @@ export interface SyncClientOptions {
     readonly onRefused?: (code: string) => void;
     /** Another device's position */
     readonly onPresence?: (presence: Extract<ServerMessage, { type: 'presence' }>) => void;
+    /** The account's devices changed (ADR-068): a device joined or was removed */
+    readonly onDevices?: (change: DevicesChange) => void;
     /** Something synced changed: the account's data, or what is waiting to be sent */
     readonly onChange?: () => void;
     /** The stores show the account's data after a (re)connection */
@@ -124,10 +126,7 @@ class Client implements SyncClient {
                 return;
             }
             case 'changes': {
-                const changed = this.#engine.receive(message);
-                for (const collection of changed) { this.apply(collection); }
-                this.#options.onReceived?.([...changed]);
-                this.#save();
+                this.#changes(message);
                 return;
             }
             case 'ack':
@@ -139,6 +138,10 @@ class Client implements SyncClient {
             }
             case 'presence': {
                 this.#options.onPresence?.(message);
+                return;
+            }
+            case 'devices': {
+                this.#options.onDevices?.(message);
                 return;
             }
             default: { return; }
@@ -170,6 +173,13 @@ class Client implements SyncClient {
             if (!this.#options.send({ type: 'ops', id: message.id, ops: [...message.ops] })) { return; }
             this.#sent.add(message.id);
         }
+    }
+
+    #changes(message: Extract<ServerMessage, { type: 'changes' }>): void {
+        const changed = this.#engine.receive(message);
+        for (const collection of changed) { this.apply(collection); }
+        this.#options.onReceived?.([...changed]);
+        this.#save();
     }
 
     #welcome(message: Extract<ServerMessage, { type: 'welcome' }>): void {

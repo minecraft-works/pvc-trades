@@ -58,8 +58,8 @@ When('the sync server can list the devices again', async ({ page }) => {
     await page.unroute(DEVICE_LIST);
 });
 
-When('I open Sync on my laptop', async ({ page }) => {
-    await openSyncDialog(page);
+When(/^I open Sync on my (laptop|phone)$/u, async ({ page, phone }, device: string) => {
+    await openSyncDialog(device === 'phone' ? phone : page);
 });
 
 When('I press {string} in Sync on my laptop', async ({ page }, name: string) => {

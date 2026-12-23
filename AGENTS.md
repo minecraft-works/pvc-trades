@@ -136,7 +136,7 @@ src/
 ├── navigation/          Live navigation: nav-state, nav-session (one navigation's own state, new at each start, ended at End route: ADR-065 §5), nav map (+tiles, route layers, stop markers kept by stop, the line to the next stop: one per map, starting at the player marker as it glides, player marker; ADR-065), player poll, updates, arrival (nav-arrival: the 5 s dwell, unticked stops held, ADR-050), shop tooltip; lazy nav-game-extras (the game mod's travel icon and looked-at shop)
 ├── collectables/        The Collectables view at #collectables (ADR-057, ADR-058): pure collectable-items (the server's own items in the trades, the mapping rules undone, merged with what the game mods saw), collectables-page-state (the search's All seen / In shops, kinds, order), minecraft-text (§ codes), texture-index (public/item-textures.json: an item's textures in Mojang's jar), jar-entry (zip offsets, shared with the generator script); lazy page-loader (its tab and the tab's count), collectable-sources-loader (mapping rules and what the mods saw, loaded once), page, page-view, item-icon-view (flat layers, CSS cubes, glint), texture-loader (Range requests, mirror fallback, Cache Storage)
 ├── map/                 leaflet.ts, shop map dialog (+session, tiles, markers, players, info) and results map (result-shops, results-map), tile pyramid, player feed (ADR-027) with the game mod's reported positions (player-presence.ts), my-position tracker (lazy, ADR-043), the Map view's Layers menu (map-layers-view.ts; pure map-layers: the layers and where a gallery's item goes, ADR-058 §2a); map-camera (the app's moves and the user's, ADR-065); pure map-math (projection, zoom: map code only) and worlds (world names, also needed by the page)
-├── sync/                Device sync (ADR-045), lazy: pure sync-entries, sync-engine, sync-client; sync-connection (WebSocket), sync-api, sync-stores (store adapters), sync-service, sync-dialog
+├── sync/                Device sync (ADR-045), lazy: pure sync-entries, sync-engine, sync-client, sync-dialog-state (the dialog's pairing code with the timer that ends it, and its device list, ADR-068); sync-connection (WebSocket), sync-api, sync-stores (store adapters), sync-service, sync-dialog
 ├── pwa/                 Service worker (own tsconfig), pure sw-routes/sw-cache, lazy register.ts (ADR-026)
 └── telemetry/           Error buffer (initial), pure consent/batch/vitals-queue, lazy session/rum
 tools/chatlog/           Offline chat log parser (CLI)
@@ -468,4 +468,5 @@ the nav map state (`src/test-globals.d.ts`).
     coverage convention, 054 usage monitoring, 055 shared Worker HTTP and the map art index,
     056 faster CI (E2E container, incremental mutation testing) and the contract PR to the mod,
     063 modals that are history entries and the focus given back,
-    067 state kept for what it is about (keyed by its owner) and loads that recover (fail, retry)
+    067 state kept for what it is about (keyed by its owner) and loads that recover (fail, retry),
+    068 the device list pushed to the account's devices (`devices`) and pairing codes that end

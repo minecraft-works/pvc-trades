@@ -84,6 +84,14 @@ describe('ServerMessageSchema', () => {
         expect(server({ type: 'changes', rev: 1, by: 'a'.repeat(33), entries: [] })).toBe(false);
         expect(server({ type: 'changes', rev: 1, by: 'a.b', entries: [] })).toBe(false);
     });
+
+    test('devices may say which device joined or was removed, each a device id', () => {
+        expect(server({ type: 'devices' })).toBe(true);
+        expect(server({ type: 'devices', joined: 'bW9kIGRldmljZQ' })).toBe(true);
+        expect(server({ type: 'devices', removed: 'bW9kIGRldmljZQ' })).toBe(true);
+        expect(server({ type: 'devices', joined: 'a.b' })).toBe(false);
+        expect(server({ type: 'devices', removed: 7 })).toBe(false);
+    });
 });
 
 describe('readServerMessage', () => {
@@ -93,6 +101,18 @@ describe('readServerMessage', () => {
 
     test('ignores a message of a type it doesn\'t know', () => {
         expect(readServerMessage(read('server-unknown-type.json'))).toBeUndefined();
+    });
+
+    test('reads devices, and a field a newer server adds to it as missing', () => {
+        expect(readServerMessage(read('server-devices.json'))).toEqual({ type: 'devices', joined: 'bW9kIGRldmljZQ' });
+        expect(readServerMessage(read('server-devices-removed.json'))).toEqual({ type: 'devices', removed: 'bW9kIGRldmljZQ' });
+        expect(readServerMessage('{"type":"devices","renamed":"bW9kIGRldmljZQ"}')).toEqual({ type: 'devices' });
+    });
+
+    test('a reader of the version before devices ignores it, as any type it doesn\'t know, and reads the rest', () => {
+        const before = v.variant('type', ServerMessageSchema.options.filter(option => option.entries.type.literal !== 'devices'));
+        expect(v.safeParse(before, JSON.parse(read('server-devices.json'))).success).toBe(false);
+        expect(v.safeParse(before, JSON.parse(read('server-watchers.json'))).success).toBe(true);
     });
 
     test('reads a message with a field it doesn\'t know, without that field', () => {

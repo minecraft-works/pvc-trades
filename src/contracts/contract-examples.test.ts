@@ -62,7 +62,7 @@ describe('sync protocol examples', () => {
 
     test('every message type and collection has an example', () => {
         const types = files.map(name => /^(?:client|server)-(?<type>[a-z]+)\.json$/u.exec(name)?.groups?.['type']).filter(Boolean);
-        expect(new Set(types)).toEqual(new Set(['hello', 'ops', 'presence', 'ping', 'welcome', 'changes', 'ack', 'watchers', 'error', 'revoked', 'pong']));
+        expect(new Set(types)).toEqual(new Set(['hello', 'ops', 'presence', 'ping', 'welcome', 'changes', 'ack', 'watchers', 'devices', 'error', 'revoked', 'pong']));
         const collections = files.map(name => /^value-(?<collection>[a-z]+)/u.exec(name)?.groups?.['collection']).filter(Boolean);
         expect(new Set(collections)).toEqual(new Set(SYNC_COLLECTIONS));
     });

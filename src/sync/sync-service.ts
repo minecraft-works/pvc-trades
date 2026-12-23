@@ -13,7 +13,7 @@ import type { App } from '../app/app.js';
 import { getHiddenShops, loadHiddenShops } from '../app/hidden-shops-setup.js';
 import { STORAGE_KEYS } from '../constants/storage-keys.js';
 import { type DeviceCredentials, DeviceCredentialsSchema, type SyncDevice } from '../contracts/sync-devices.js';
-import { knownTravel, type ServerPresence } from '../contracts/sync-messages.js';
+import { type DevicesChange, knownTravel, type ServerPresence } from '../contracts/sync-messages.js';
 import { normalizePairingCode, splitToken } from '../contracts/sync-tokens.js';
 import { clearReportedPositions, forgetPosition, reportPosition } from '../map/player-presence.js';
 import { showToast } from '../rendering/toast.js';
@@ -39,6 +39,8 @@ export interface SyncService {
     readonly state: () => SyncState;
     /** Listen for changes of the state, the synced data or what is waiting to be sent */
     readonly onChange: (listener: () => void) => () => void;
+    /** Listen for the server saying the account's devices changed (ADR-068): a device joined or was removed */
+    readonly onDevicesChanged: (listener: (change: DevicesChange) => void) => () => void;
     /** This device's id while sync is on */
     readonly deviceId: () => string | undefined;
     /** Start an account with this device's data */
@@ -158,6 +160,7 @@ interface StartContext {
     readonly activate: (active: Active) => void;
     readonly onStatus: (status: SyncConnectionStatus) => void;
     readonly onChange: () => void;
+    readonly onDevices: (change: DevicesChange) => void;
     readonly onRefused: (code: string) => void;
     readonly onRevoked: () => void;
 }
@@ -197,6 +200,7 @@ async function startSync(context: StartContext, credentials: DeviceCredentials, 
         save: (snapshot) => { write(STORAGE_KEYS.SYNC_STATE, snapshot); },
         onRefused: context.onRefused,
         onPresence: showPresence,
+        onDevices: context.onDevices,
         onChange: context.onChange,
         onReceived: (collections) => {
             if (collections.includes('route')) { ready.applyRoute(engine.desired('route')); }
@@ -228,6 +232,7 @@ async function startSync(context: StartContext, credentials: DeviceCredentials, 
 class PageSync implements SyncService {
     readonly #app: App;
     readonly #listeners = new Set<() => void>();
+    readonly #deviceListeners = new Set<(change: DevicesChange) => void>();
     readonly #context: StartContext;
     #state: SyncState = 'off';
     #active: Active | undefined;
@@ -250,6 +255,9 @@ class PageSync implements SyncService {
                 this.#notify();
             },
             onChange: () => { this.#notify(); },
+            onDevices: (change) => {
+                for (const listener of this.#deviceListeners) { listener(change); }
+            },
             onRefused: refusalToast(),
             onRevoked: () => {
                 forget();
@@ -274,6 +282,11 @@ class PageSync implements SyncService {
     onChange(listener: () => void): () => void {
         this.#listeners.add(listener);
         return () => { this.#listeners.delete(listener); };
+    }
+
+    onDevicesChanged(listener: (change: DevicesChange) => void): () => void {
+        this.#deviceListeners.add(listener);
+        return () => { this.#deviceListeners.delete(listener); };
     }
 
     deviceId(): string | undefined {
