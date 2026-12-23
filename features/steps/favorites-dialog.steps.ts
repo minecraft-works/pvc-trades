@@ -73,6 +73,18 @@ When('I click the save button in the row', async ({ page }) => {
     await page.locator(SAVE_BTN_SELECTOR).first().click();
 });
 
+When('I press {string} in the edit input', async ({ page }, key: string) => {
+    await page.locator(`${FAVORITES_ITEM_SELECTOR}:not(${FAVORITES_ADD_ROW_SELECTOR}) ${EDIT_INPUT_SELECTOR}`).first().press(key);
+});
+
+Then('the edit input should have the focus', async ({ page }) => {
+    await expect(page.locator(`${FAVORITES_ITEM_SELECTOR}:not(${FAVORITES_ADD_ROW_SELECTOR}) ${EDIT_INPUT_SELECTOR}`).first()).toBeFocused();
+});
+
+Then('the edit button should have the focus', async ({ page }) => {
+    await expect(page.locator(EDIT_BTN_SELECTOR).first()).toBeFocused();
+});
+
 When('I click the delete button for the item', async ({ page }) => {
     await page.locator(DELETE_BTN_SELECTOR).first().click();
 });

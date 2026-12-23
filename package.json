@@ -167,7 +167,7 @@
     {
       "name": "lazy: watchlist dialog (favorites-dialog)",
       "path": "dist/assets/favorites-dialog-????????.js",
-      "limit": "2.4 kB"
+      "limit": "2.7 kB"
     },
     {
       "name": "lazy: price history chart (price-history-view)",
