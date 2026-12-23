@@ -63,17 +63,22 @@ fitted to other results, or to a history entry's look.
 
 `views/map-draw.ts` (pure) decides, from what the map drew for and the
 search now (`MapSearch`: the query as the player set it, `canonicalJson`
-of the fields and the scope, and the shops found, `shopSetKey`):
+of the fields and the scope, the shops found, `shopSetKey`, and `around`:
+what the map draws from the search that the player did not ask for anew,
+where Nearby measures from):
 
 | Query (the player's) | Shops found | The map |
 |---|---|---|
-| same | same | nothing (`none`) |
+| same | same | nothing (`none`), unless `around` changed: `keep` |
 | other | other | fitted to them (`fit`) |
 | other | same | drawn where it looks (`keep`): titles and layer items change |
-| same | other | drawn where it looks (`keep`): the shop data's refresh |
+| same | other | drawn where it looks (`keep`): the shop data's refresh, or "me" walked out of or into Nearby's reach |
 
 The first drawing fits. A row's shop out of sight still comes into the
-middle (it was asked for).
+middle (it was asked for). With Nearby around "me" the scope says only
+"me": the player walking is no search of theirs, so `around` (the origin,
+`getDistanceOrigin()`) moves the circle with them where the map looks and
+never fits it, whether or not the shops in reach changed.
 
 ### 3. The Map view comes back as it was left
 
@@ -82,7 +87,17 @@ the dialog keeps the last one of the Map view's map (`readView`, updated
 whenever its map is read, never by a modal map), and notes it in the
 view's history entry on every move (`note`). Shown again, the map looks
 where it looked with its shop selected, wherever that shop is
-(`ResultsViewRequest.selected`; only a row's `shop` is brought into sight).
+(`ResultsViewRequest.keep`; only a row's `shop` is brought into sight).
+
+**Where it looks is read when it is drawn, not when asked.** The Map view's
+map is drawn once its gallery layers' items are in (`loadLayers`, a fetch
+and textures for Collectables and Art). A look read before that wait was
+put back after it: a player who zoomed in while a layer loaded saw the map
+jump back, and left the view with that old look. So a request says only
+*keep* (`ResultsViewRequest.keep`), and the Layers menu's redraw asks the
+same way: `showInPage()` takes a function that reads the look and the shop
+selected (`readView`) once the layers are in. Anything new that redraws the
+Map view after a wait goes through it.
 
 ### 4. Layers never move the map; Show all does
 
@@ -107,10 +122,14 @@ Map view on it); Tab goes from the map to the Layers button.
 - `MapSession.markers` and `.players` are now the current ones (getters):
   code must not keep them across a `show`.
 - Tests: `features/map-layers.feature` (the same map and tiles after
-  toggles, the drawn item moved, Show all, Tab past the markers),
-  `features/views.feature` (a refresh keeps the map, its look and its shop;
-  a search with other shops fits; the view comes back as left),
-  `src/views/map-draw.test.ts`.
+  toggles, the drawn item moved, Show all, Tab past the markers, a move
+  made while a layer loads kept), `features/views.feature` (a refresh keeps
+  the map, its look and its shop; a search with other shops fits; the view
+  comes back as left), `features/game-mod-position.feature` (Nearby's
+  circle follows "me", the map where it looks), `src/views/map-draw.test.ts`.
+  The steps measure where the map looks as the player sees it (zoom, and
+  where its tiles are on the screen), not by Leaflet's coordinates, which
+  each new map counts from its own centre tile.
 
 ## Alternatives considered
 

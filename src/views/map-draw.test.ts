@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { canonicalJson, mapDraw } from './map-draw.js';
 
-const elytra = { query: 'elytra', shops: 'a|b' };
+const elytra = { query: 'elytra', shops: 'a|b', around: '' };
 
 describe('canonicalJson', () => {
     test('is the same whatever order the keys were set in', () => {
@@ -25,7 +25,13 @@ describe('mapDraw', () => {
     });
 
     test('fits the map when the player asks for other shops', () => {
-        expect(mapDraw(elytra, { query: 'diamond', shops: 'c' })).toBe('fit');
+        expect(mapDraw(elytra, { ...elytra, query: 'diamond', shops: 'c' })).toBe('fit');
+    });
+
+    test('draws the Nearby circle again where the map looks when "me" walks, with the same shops or other ones', () => {
+        const walked = { ...elytra, around: '{"x":900,"z":400}' };
+        expect(mapDraw(elytra, walked)).toBe('keep');
+        expect(mapDraw(elytra, { ...walked, shops: 'a' })).toBe('keep');
     });
 
     test('keeps where the map looks when a refresh changes the shops', () => {

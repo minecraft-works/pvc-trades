@@ -117,6 +117,24 @@ Feature: Navigating with the position my game reports
     And 5 seconds pass
     Then the "Iron Ingot" trade is 100 blocks away
 
+  # The Map view draws Nearby's circle where I am; I didn't ask for other
+  # shops when I walk, so the map stays where it looks (ADR-061 §2)
+  @game-position @source @map @nearby
+  Scenario: The Map view's Nearby circle follows me as I walk, the map staying where it looks
+    Given I open the app at "?near=me-250"
+    And the game reports me in the overworld at (800, 400)
+    When I choose the "Map" tab
+    And I note where the Map view looks and where its Nearby circle is
+    And the game reports me in the overworld at (900, 400)
+    And 6 seconds pass
+    Then the Map view's Nearby circle moved east
+    And the Map view looks where I left it
+    When I note where the Map view looks and where its Nearby circle is
+    And the game reports me in the overworld at (2000, 400)
+    And 6 seconds pass
+    Then the Map view's Nearby circle moved east
+    And the Map view looks where I left it
+
   # ============================================================================
   # Arriving and the route
   # ============================================================================
