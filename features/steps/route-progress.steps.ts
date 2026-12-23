@@ -9,7 +9,7 @@ import { expect } from '@playwright/test';
 import { ARRIVAL_DWELL_MS } from '../../src/contracts/route';
 import { Given, Then, When } from './fixtures';
 import { cartLineCount, undoBought } from './helpers/bought';
-import { openNavigateTab, startNavigation, stepClockUntilPosition } from './helpers/navigation';
+import { openNavigateTab, playerMarkerAndLine, startNavigation, stepClockUntilPosition } from './helpers/navigation';
 
 const SELECTOR_TRADE_ROW = '.trade-row';
 const SELECTOR_TIMELINE_STOP = '.timeline-stop';
@@ -235,6 +235,44 @@ Then('a dotted green line should connect player to shop', async ({ page }) => {
 
 Then('the dotted line should update to new positions', async ({ page }) => {
     await expect(page.locator(SELECTOR_PLAYER_LINE).first()).toBeVisible();
+});
+
+/** One animation frame of page time */
+const FRAME_MS = 16;
+
+/** Frames to watch the marker glide for: about half of its glide to a new position (ADR-011) */
+const GLIDE_FRAMES = 30;
+
+/** The dotted line noted, per page */
+const notedLine = new WeakMap<Page, number>();
+
+When('I note the dotted line', async ({ page }) => {
+    await expect.poll(async () => {
+        const { lineId } = await playerMarkerAndLine(page);
+        return lineId;
+    }, { message: 'the dotted line' }).toBeDefined();
+    const { lineId } = await playerMarkerAndLine(page);
+    if (lineId !== undefined) { notedLine.set(page, lineId); }
+});
+
+Then('the dotted line should start at the player\'s marker in every frame while the marker glides', async ({ page }) => {
+    const drawnAt = new Set<string>();
+    for (let frame = 0; frame < GLIDE_FRAMES; frame++) {
+        const { marker, lineStart } = await playerMarkerAndLine(page);
+        expect(marker, `the player's marker, frame ${String(frame)}`).toBeDefined();
+        expect(lineStart, `the start of the dotted line, frame ${String(frame)}`).toEqual(marker);
+        drawnAt.add(JSON.stringify(marker));
+        await page.clock.runFor(FRAME_MS);
+    }
+    // The marker did glide, not jump: it was drawn at many places on its way
+    expect(drawnAt.size, 'places the marker was drawn at').toBeGreaterThan(GLIDE_FRAMES / 2);
+});
+
+Then('the dotted line should be the one I noted', async ({ page }) => {
+    const noted = notedLine.get(page);
+    if (noted === undefined) { throw new Error('No dotted line was noted'); }
+    const { lineId } = await playerMarkerAndLine(page);
+    expect(lineId).toBe(noted);
 });
 
 // ============================================================================

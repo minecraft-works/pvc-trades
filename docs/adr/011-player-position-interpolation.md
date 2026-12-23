@@ -159,6 +159,7 @@ Two distinct update paths prevent expensive DOM operations at 60fps:
 
 - **On poll** (1000ms/5000ms): `updatePlayerMarker()` — creates the marker once (a dot and a view beam, `renderToElement()`), then only moves it and toggles its world class; updates authoritative distance/auto-advance calculations
 - **On rAF** (~16ms): `marker.setLatLng()` + the beam's heading through the `--heading` custom property — moves and turns the existing marker without DOM reconstruction
+- Whatever the navigation map draws from the player starts at the marker, not at the polled position: the line to the next stop is moved with the marker in the same frame (`placeMarker()`, ADR-065 §6)
 
 The shop map's other players follow the same rule (`src/map/player-layer.ts`): each player keeps one map marker and one rim marker for as long as they are online. A poll only adds or removes players; every frame moves the markers (rim markers via `transform`) and shows the right one, with no DOM rebuilds or layout reads. The shop map shows only the shops of the current results (at most 300, overlapping ones grouped, ADR-043), so a pan or zoom animation moves a few hundred markers at most instead of every shop.
 
