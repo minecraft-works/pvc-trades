@@ -51,7 +51,9 @@ deleted account gets `revoked`). The account's object holds:
   of another device (ids are random: two tabs of one browser are one device);
 - the WebSockets of its devices, accepted with the Hibernation API: an idle
   object is not billed, and pings are answered by the runtime
-  (`setWebSocketAutoResponse`) without waking it.
+  (`setWebSocketAutoResponse`) without waking it. A change of the device
+  list (a device joined with a code, or removed) is told to them as
+  `devices` (2026-12, ADR-068), so an open Sync dialog lists it at once.
 
 D1 would need polling from the account-wide Workers budget, and KV allows a
 thousand writes a day and is eventually consistent. A daily alarm prunes old

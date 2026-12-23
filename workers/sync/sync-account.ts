@@ -10,7 +10,7 @@
 import * as v from 'valibot';
 
 import { DeviceRegistrationSchema } from '../../src/contracts/sync-devices.js';
-import type { ServerMessage } from '../../src/contracts/sync-messages.js';
+import type { DevicesChange, ServerMessage } from '../../src/contracts/sync-messages.js';
 import { isAccountId, splitToken } from '../../src/contracts/sync-tokens.js';
 import { error } from '../shared/http.js';
 import { AccountStore } from './account-store.js';
@@ -209,22 +209,27 @@ export class SyncAccount {
         if (typeof accountId !== 'string' || !isAccountId(accountId)) { return error(400, 'invalid'); }
         if (!this.#store.init(accountId)) { return error(409, 'exists'); }
         await this.#ctx.storage.setAlarm(Date.now() + ALARM_INTERVAL_MS);
-        return this.#newDevice(body?.value);
+        const added = await this.#addDevice(body?.value);
+        return added instanceof Response ? added : jsonResponse(201, added);
     }
 
     async #register(request: Request): Promise<Response> {
         if (this.#store.accountId() === undefined) { return error(404, 'unknown-account'); }
         const body = await readJson(request);
-        return this.#newDevice(body?.value);
+        const added = await this.#addDevice(body?.value);
+        if (added instanceof Response) { return added; }
+        // The only way into an existing account is a pairing code: the account's one code is used up
+        this.#announceDevices({ type: 'devices', joined: added.deviceId });
+        return jsonResponse(201, added);
     }
 
-    async #newDevice(body: unknown): Promise<Response> {
+    async #addDevice(body: unknown): Promise<Response | { deviceId: string; secret: string }> {
         const parsed = v.safeParse(DeviceRegistrationSchema, body);
         if (!parsed.success) { return error(400, 'invalid'); }
         const id = randomBase64Url(DEVICE_ID_BYTES);
         const secret = randomBase64Url(SECRET_BYTES);
         const added = this.#store.addDevice({ id, hash: await sha256Hex(secret), name: parsed.output.name, kind: parsed.output.kind });
-        return added ? jsonResponse(201, { deviceId: id, secret }) : error(409, 'limit');
+        return added ? { deviceId: id, secret } : error(409, 'limit');
     }
 
     #upgrade(request: Request): Response {
@@ -258,6 +263,7 @@ export class SyncAccount {
             close(socket, CLOSE_CODES.REVOKED);
         }
         this.#broadcastWatchers(...sockets);
+        this.#announceDevices({ type: 'devices', removed: id }, ...sockets);
         return emptyResponse(204);
     }
 
@@ -310,5 +316,16 @@ export class SyncAccount {
     #broadcastWatchers(...except: readonly HibernatingSocket[]): void {
         const sockets = this.#authenticatedSockets(...except);
         for (const socket of sockets) { send(socket, { type: 'watchers', count: sockets.length - 1 }); }
+    }
+
+    /**
+     * Tell every authenticated socket that the account's devices changed
+     * (ADR-068): an outgoing message within the request that changed them,
+     * so no Durable Object request of its own
+     * @param change - What changed
+     * @param except - Sockets that are closing
+     */
+    #announceDevices(change: DevicesChange, ...except: readonly HibernatingSocket[]): void {
+        for (const socket of this.#authenticatedSockets(...except)) { send(socket, change); }
     }
 }

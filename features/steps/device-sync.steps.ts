@@ -163,9 +163,10 @@ Then('my phone\'s cart should be empty', async ({ phone }) => {
     await expect(phone.locator('#cart-badge')).toBeHidden();
 });
 
-Then('my laptop should list {int} devices', async ({ page }, count: number) => {
-    await openSyncDialog(page);
-    await expect(page.locator('.sync-device')).toHaveCount(count);
+Then(/^my (laptop|phone) should list (\d+) devices$/u, async ({ page, phone }, device: string, count: string) => {
+    const target = deviceOf(device, page, phone);
+    await openSyncDialog(target);
+    await expect(target.locator('.sync-device')).toHaveCount(Number(count));
 });
 
 Then('my laptop\'s watchlist should hold {string}', async ({ page }, item: string) => {

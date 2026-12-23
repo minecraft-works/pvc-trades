@@ -26,7 +26,7 @@ device or server show what each side does:
 | [`client-unknown-type`](sync-protocol/examples/client-unknown-type.json) | `error { code: "invalid" }`; the socket stays open |
 | [`client-unknown-field`](sync-protocol/examples/client-unknown-field.json) | As without the field: the other devices get the `presence` without it |
 | [`client-hello-unsupported-version`](sync-protocol/examples/client-hello-unsupported-version.json) | `error { code: "invalid" }`; the socket stays open and unauthenticated: send `hello` again with a version the server speaks, anything else closes it (4001) |
-| [`server-unknown-type`](sync-protocol/examples/server-unknown-type.json) | A client ignores it |
+| [`server-unknown-type`](sync-protocol/examples/server-unknown-type.json) | A client ignores it (so a client older than [`devices`](sync-protocol/examples/server-devices.json) ignores that) |
 | [`server-unknown-field`](sync-protocol/examples/server-unknown-field.json) | A client reads the message (an `ack`) and ignores the field |
 | [`server-changes-unknown-collection`](sync-protocol/examples/server-changes-unknown-collection.json), [`server-welcome-unknown-collection`](sync-protocol/examples/server-welcome-unknown-collection.json) | A client reads the message and ignores the entries of the collection it doesn't know (see below) |
 | [`client-ops-unknown-collection`](sync-protocol/examples/client-ops-unknown-collection.json) | `error { code: "invalid" }`: the whole `ops` is refused and nothing changes; the socket stays open |
@@ -70,6 +70,12 @@ sends no `Origin` header.
    minutes). 409 `limit`: the account has 10 devices.
 
 The mod can make codes for other devices too (`POST /pairing` with its token).
+An account has one code at a time: it ends when a device joins with it (the
+account's connected devices get [`devices`](sync-protocol/examples/server-devices.json)
+with `joined`), when a new code is made for the account, or after its five
+minutes. The web app counts those minutes on its own clock from when it asked
+for the code (never later than the server, whatever the clock says), then
+says the code expired and makes another only when asked (ADR-068).
 
 ## HTTP
 
@@ -136,6 +142,7 @@ opening: reconnect with backoff.
 | [`ack`](sync-protocol/examples/server-ack.json) | Your `ops` were applied: the new revision (unchanged when nothing changed) |
 | [`presence`](sync-protocol/examples/server-presence.json) | Another device's position ([with travel, speed, look](sync-protocol/examples/server-presence-travel.json)), or that its player is [gone](sync-protocol/examples/server-presence-gone.json): it said so, or the socket of a device that sent a position closed; `at` is the server's time (ms) |
 | [`watchers`](sync-protocol/examples/server-watchers.json) | The number of other connected devices changed |
+| [`devices`](sync-protocol/examples/server-devices.json) | The account's devices changed ([ADR-068](adr/068-device-list-pushed.md)): `joined` is a device that paired with a code (so the account's one pairing code is used up), [`removed`](sync-protocol/examples/server-devices-removed.json) one that was removed (its own sockets get `revoked` instead). Both are optional: a newer server may send neither, for another change. A device that shows the device list asks `GET /devices` again; one that shows a pairing code closes it on `joined`. Sent to every connected device of the account, the one that made the change too; since 2026-12, so an older client ignores it as a type it doesn't know |
 | [`error`](sync-protocol/examples/server-error.json) | `unauthorized`, `invalid`, `limit`, `too-large`, `hello-first`; with `id` for a refused `ops` |
 | `revoked`, `pong` | See above |
 
@@ -358,3 +365,7 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
 - **Reconnect** with backoff (1 s doubling to 60 s, with jitter), and send
   `hello` with the last revision seen; drop the pending `ops` whose ids are in
   `welcome.applied`, then resend the rest with their ids. Ping every 50 s so idle connections stay open.
+- **Devices:** the mod shows neither the device list nor a code it made, so
+  it ignores `devices`, as any message it has no use for. A mod that shows
+  them asks `GET /devices` again on `devices`, and closes a code it shows on
+  `joined`.
