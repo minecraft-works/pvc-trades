@@ -92,6 +92,27 @@ Merged and added shops carry `reportedAt` (ms) for a later "seen in the game"
 mark; the app ignores it today. Everything else about admin shops is unchanged:
 they count in the prices as one independent shop (ADR-024, section 3).
 
+### 6. The mod points out shopkeepers the website doesn't list (2026-12)
+
+The button only helps a player who opens the right shopkeeper, and server
+shops the mapper missed kept going unnoticed. So the mod points them out: a
+mob with a name tag and no AI (as the Shopkeepers plugin's are), in sight
+within the deals distance, where no shop the website knows stands, gets a
+black square over its head: the route marker's square, in a colour no world
+has, so it never reads as a stop. It shows only where the button
+would (paired, on the trade server, the shop deals in) and has its own
+setting.
+
+"Shops the website knows" must include the player shops with nothing to
+sell: 183 named player shops had no stock (2026-12-23), and in the game they
+look exactly like the server's. So the shop deals carry their places in the
+optional `closed` list (`docs/shop-deals.md`): about 15 kB more in a document
+the mod already fetches every 10 minutes, no extra request. The button uses the
+same list, so it no longer offers to report an empty player shop, which the
+shops Worker would leave out anyway. Villagers named "Lobotomite" (the
+server's villager optimisation freezes them) are no shop and are left out;
+a shop the player reported stops being pointed out at once.
+
 ### 5. Threat model: trusted accounts are moderators (2026-12)
 
 A trusted account is a **moderator the owner chose, not proof of a real
