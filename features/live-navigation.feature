@@ -391,3 +391,11 @@ Feature: Live Navigation
     And the player moves to (900, 450)
     Then the stop marker at (50, 50) shows the number 2
     And it still has the focus and its tooltip
+
+  # One origin for every view of the route: where the player is
+  @navigation @route-order
+  Scenario: While navigating, the Route tab lists the stops in the order the map numbers them
+    Given I clear the cart and add the far shop first then the near shop
+    And I am navigating as "TestPlayer" at (900, 450)
+    Then the first stop on the nav map should be the far shop at (800, 400)
+    And the cart's Route tab, opened while navigating, lists "Iron" first
