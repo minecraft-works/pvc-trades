@@ -135,7 +135,11 @@ page (`showInPage()`: the Map and Route views) leaves it where it was.
    every other, on the Buying or the Selling side of the graph.
 5. **First render.** `search-sort` filters and sorts, and `trade-renderer` renders
    the rows into the virtual list (ADR-007; an ARIA grid with
-   `aria-rowcount`/`aria-rowindex`, the header is row 1). The search callback
+   `aria-rowcount`/`aria-rowindex`, the header is row 1). The renderer owns
+   the table's frame: its column header is drawn with whatever the table
+   shows first, and every message in place of the rows ("No trades found",
+   the data loader's "Couldn't load shop data" and its "Loading…" on Retry)
+   goes through `renderer.showMessage()`, one row under that header. The search callback
    also runs the watchlist's price alert check. When the data is the service
    worker's stored copy, whatever needs current data (an opened cart link)
    waits for the refresh that follows at once
