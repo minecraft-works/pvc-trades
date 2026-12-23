@@ -518,6 +518,18 @@
     color: var(--color-text-muted);
 }
 
+.map-art-failed {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--spacing-sm);
+    margin: var(--spacing-lg) var(--spacing-md);
+}
+
+.map-art-failed > .map-art-empty {
+    margin: 0;
+}
+
 /* The viewer (#map-art-dialog, map-art-viewer.ts): full screen, like a photo
    viewer: the picture as large as it fits on a dark stage, ‹ › beside it, the
    details in a panel on the right (under it on a phone). Not the dialog

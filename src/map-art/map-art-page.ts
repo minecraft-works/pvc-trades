@@ -40,7 +40,7 @@ import { attachGroupDrag, groupActions, groupBarTemplate, type GroupEditContext 
 import { firstPhotos } from './map-art-grouping.js';
 import { buildGallery, type GalleryPicture, type MapArtLookup } from './map-art-index.js';
 import { type CardSize, type PageState, parseCardSize, photosOf, showPhotos, startPageState } from './map-art-page-state.js';
-import { emptyTemplate, frameTemplate, loadingTemplate, PAGE_BODY, type PageControls } from './map-art-page-view.js';
+import { emptyTemplate, failedTemplate, frameTemplate, loadingTemplate, PAGE_BODY, type PageControls } from './map-art-page-view.js';
 import { drawPictureOnMap, paint, pictureLayerMarks } from './map-art-placed-view.js';
 import { countSales, pictureSearch } from './map-art-sales.js';
 import { closeViewer, openViewer, viewerPicture, type ViewerRequest } from './map-art-viewer.js';
@@ -387,7 +387,11 @@ function refreshPage(page: HTMLElement, app: App, onlyIfChanged = false): void {
         if (page.hidden) { return; }
         if (!loaded) {
             const body = page.querySelector<HTMLElement>(PAGE_BODY);
-            if (body) { showInstead(body, emptyTemplate('Couldn\'t load the map art. Check your connection and try again.')); }
+            const retry = (): void => {
+                if (body) { showInstead(body, loadingTemplate()); }
+                refreshPage(page, app);
+            };
+            if (body) { showInstead(body, failedTemplate(retry)); }
             return;
         }
         loadedArt = loaded;

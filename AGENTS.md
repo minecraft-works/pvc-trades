@@ -107,6 +107,7 @@ src/
 ├── chest-space.ts       Pure: full chests deduced from stock, isTradable() (ADR-038)
 ├── identical-trades.ts  Pure: merges the trades a shop lists twice, when the feed fully describes them (ADR-045)
 ├── trade-key.ts         Pure: getTradeKey(), the stable identity of a trade
+├── load-cache.ts        Pure: LoadCache, data loaded once by key whose failures are forgotten (ADR-067 §4)
 ├── trade-cost.ts        Pure: cost parts and text
 ├── trade-line.ts        Pure: a trade as one line, give → get (drawn by rendering/trade-line-view.ts)
 ├── trade-share.ts       Pure: coordinates, chat sentence, advert text for selected trades
@@ -214,7 +215,10 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   (`app/load-once.ts`), prefetch it after the first data load if it is likely needed, and only
   `import type` it elsewhere. Until it is in, the UI must not act on what it cannot show; a failed
   load the user waits for is told with `toastLoadFailure()` (`rendering/toast.ts`, or
-  `createReportingUse()` in `app/lazy-feature.ts`) and tried again at the next use.
+  `createReportingUse()` in `app/lazy-feature.ts`) and tried again at the next use. Data loaded
+  once and shared (an index, pictures, textures) goes through `LoadCache` (`src/load-cache.ts`),
+  which forgets a failure so the next look loads again, never a promise kept in a module
+  variable; a view or dialog that tells a failed load offers Try again there (ADR-067).
 - CSS goes in the matching `styles/*.css` file and layer. Colours come from the tokens in
   `styles/base.css` (the Pale Garden palette, described there; tints are `color-mix()` of a token),
   never a new literal. Colour only carries meaning: deals, no stock, overworld and Nether

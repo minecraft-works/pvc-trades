@@ -28,6 +28,15 @@ several glitches:
   only from a close, which a dropped network often never sends (a train, a
   phone's Wi-Fi gone): the dialog said "Synced" for minutes while nothing
   could be sent.
+- **A load that failed once failed for the rest of the visit.** The
+  Collectables view kept its texture index, each item texture and what the
+  game mods saw as promises made once: offline at the first look, the
+  cards showed letters until the page was reloaded, however often the view
+  was shown again online. The map art client had the right rule (a failure
+  is forgotten) in a helper of its own.
+- **An error with no way to try again.** The Art view said "Couldn't load
+  the map art. Check your connection and try again." with nothing to try
+  again with.
 
 ## Decision
 
@@ -60,6 +69,26 @@ at once (the page says Offline), makes no tries that can't succeed, and
 opens again on `online`. A drop the browser doesn't notice is still caught
 by the close and the backoff.
 
+### 4. Data loaded once forgets a failure
+
+Data a view loads once and shares (the map art index, pictures, colour
+signatures and groups; the item texture index and each texture; what the
+game mods saw; the mapping rules undone) goes through one helper,
+`LoadCache` (`src/load-cache.ts`): a load per key, shared while under way
+and kept once it succeeded; one that throws or gives nothing is forgotten
+(by the load that failed, so a value put in meanwhile stays), so the next
+call loads again. It is to data what `loadOnce()` is to code chunks. A
+failure is told by the load that failed, not by every card waiting for it,
+and a view tries again when it shows again (the Collectables view draws the
+cards still showing letters, and adds what the game mods saw when it comes).
+A promise kept in a module variable (`x ??= fetch…`) is not used for data.
+
+### 5. A failure the player waits for can be tried again from where it is told
+
+A view or dialog body that says a load failed offers "Try again" right
+there (the Art view's `failedTemplate()`, the Sync dialog's device list),
+which shows the loading state and loads again.
+
 ## Consequences
 
 - Turning sync on anew, leaving or being removed shows only what belongs to
@@ -67,4 +96,10 @@ by the close and the backoff.
 - Guarded by the scenarios "The devices that can't be listed say so, and Try
   again lists them", "Sync turned on anew shows nothing of the account this
   browser left" and "A browser that goes offline says so at once, though its
-  socket never closed" (`features/device-sync.feature`).
+  socket never closed" (`features/device-sync.feature`), `src/load-cache.test.ts`,
+  "Pictures that couldn't be had at first are drawn when the view shows
+  again" (`features/collectables.feature`) and "A Map Art page that couldn't
+  load its pictures loads them with Try again" (`features/map-art-rows.feature`).
+- A failure costs a request again at the next look, not at once: nothing
+  retries on a timer, so a host that is down sees no more requests than
+  the player's own looks.

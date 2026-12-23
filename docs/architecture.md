@@ -771,6 +771,12 @@ GET assets.mcasset.cloud/<version>/…/<path>.png  ►  data: URL
 item-icon-view.ts: layers at the game's pixels, blocks as CSS 3D cubes, the glint masked to the item
 ```
 
+The index, each texture and what the mods saw are loaded once through
+`LoadCache` (`src/load-cache.ts`, as the map art client's index and
+pictures): a failure is forgotten, so a card still showing its letter is
+drawn when the view shows again online (ADR-067 §4). The Art view's
+"Couldn't load the map art" has a Try again button (§5).
+
 ## Device sync
 
 Optional (`syncUrl`), ADR-045; the protocol is in
