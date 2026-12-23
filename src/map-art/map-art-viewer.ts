@@ -11,13 +11,15 @@
  * @module map-art/map-art-viewer
  */
 
-import { html, nothing, render, type TemplateResult } from 'lit-html';
+import { html, nothing, type TemplateResult } from 'lit-html';
 import { keyed } from 'lit-html/directives/keyed.js';
 
 import { openDialog, setupDialogBackdropClose } from '../dialogs/dialog-utilities.js';
 import { isTradable } from '../library.js';
+import { cartAddButtonTemplate } from '../rendering/cart-add-button.js';
 import { icon } from '../rendering/icons.js';
 import { extraIcon } from '../rendering/icons-extra.js';
+import { renderTemplate } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import { describeTradeLine } from '../trade-line.js';
 import type { Trade } from '../types.js';
@@ -121,16 +123,19 @@ function saleTemplate(trade: Trade, current: ViewerState): TemplateResult {
     const inCart = actions.isInCart(trade);
     const line = describeTradeLine(trade);
     const stock = isTradable(trade) ? nothing : html`<span class="map-art-row-aside">out of stock</span>`;
-    const add = (): void => {
-        actions.addToCart(trade);
-        draw(current);
-    };
+    // The viewer draws again in place: the photo stays painted, the button keeps the focus
+    const addButton = cartAddButtonTemplate({
+        inCart,
+        className: 'map-art-add',
+        label: `Add ${line.get} from ${shop} to the cart`,
+        add: () => { actions.addToCart(trade); draw(current); },
+    });
     return html`<li class="map-art-sale">
         <span class="map-art-sale-line">${tradeLineTemplate(line)}</span>
         <button type="button" class="map-art-row-button map-art-shop" title="Show ${shop} on the map" @click=${() => { actions.showShop(trade); }}>
             ${icon('pin')}<span class="map-art-row-text">${shop}</span>${stock}
         </button>
-        <button type="button" class="dialog-button map-art-add" ?disabled=${inCart} aria-label="Add ${line.get} from ${shop} to the cart" @click=${add}>${inCart ? '\u2713 In cart' : '+ Cart'}</button>
+        ${addButton}
     </li>`;
 }
 
@@ -229,7 +234,7 @@ function draw(current: ViewerState): void {
     const { dialog, request, index } = current;
     const picture = request.pictures[index];
     if (!picture) { return; }
-    render(viewerTemplate(picture, current), dialog);
+    renderTemplate(viewerTemplate(picture, current), dialog);
     const canvas = dialog.querySelector('canvas.map-art-viewer-picture:not([data-painted])');
     if (canvas instanceof HTMLCanvasElement) { request.paint(canvas); }
 }

@@ -256,13 +256,16 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   (`v.pipe(v.number(), v.safeInteger(), v.gtValue(0))`); defaults as `v.optional(v.string(), '')`;
   `v.looseObject`, `v.strictTuple`; types via `v.InferOutput<typeof Schema>`.
 - **Rendering:** lit-html `html` templates, which insert values as text/attributes:
-  `replaceContent(container, template)` to (re)fill an element, `renderToElement(template)` for
-  Leaflet icons and tooltips (`src/rendering/render.ts`), lit's `render()` for a new element you
-  own. Content with controls that is drawn again while in use (cart lines, route stops, the route
-  mode switch) is rendered with lit's `render()` into an element only it fills, so a redraw
-  updates it in place and the focus stays on the control just used; `replaceContent()` and
-  `replaceChildren()` rebuild it and drop the focus. Never `innerHTML`/`outerHTML`/
-  `insertAdjacentHTML` (ESLint blocks them) or `unsafeHTML`:
+  every template reaches the page through `src/rendering/render.ts` (lint allows lit's `render()`
+  nowhere else). `renderTemplate(template, element)` for an element the template owns: lit's diff,
+  so a redraw (cart lines, route stops, a gallery, the map art viewer) updates it in place and the
+  focused control, hover, scroll and painted canvases stay; `replaceContent(container, template)`
+  only for content that is replaced rather than updated (a message, another state);
+  `renderToElement(template)` for Leaflet icons and tooltips. Both run through `keepingFocus()`
+  (ADR-066): when a redraw removes or disables the focused control, the one that took its place
+  gets the focus, so a view needs no focus code of its own; a control that is done is
+  `aria-disabled`, not `disabled`. Never `innerHTML`/`outerHTML`/`insertAdjacentHTML` (ESLint blocks
+  them) or `unsafeHTML`:
   shop, item, owner and player names are untrusted. Search highlighting: `highlightSegments()`
   (`search/text-match.ts`) and `<mark>`.
 - **Trusted Types** (ADR-033): the CSP requires them. The `default` policy in `render.ts` only
@@ -441,7 +444,8 @@ the nav map state (`src/test-globals.d.ts`).
     041 bulk planner and cheaper cart, 042 exclusions and hidden shops, 043 Nearby and the results
     map, 057 the Collectables view and item textures read from the game's jar, 058 views over one search,
     060 sticky bars (measured heights, background layer, the content's scroll clearance),
-    062 touch floors sized by the pointer, 064 a gallery draws again in place
+    062 touch floors sized by the pointer, 064 a gallery draws again in place,
+    066 UI state through redraws (focus kept by every redraw)
   - Maps and navigation: 004 route optimisation, 008 nether coordinates, 009/010 map server tiles
     and requests, 011 player interpolation, 027 player stream, 050 route modes (shared with the mod),
     061 the Map view's map changed in place (layers, refreshes) and fitted only for other shops,

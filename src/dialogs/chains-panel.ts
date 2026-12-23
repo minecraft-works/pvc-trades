@@ -9,11 +9,12 @@
  * @module dialogs/chains-panel
  */
 
-import { html, nothing, render, type TemplateResult } from 'lit-html';
+import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { currencyDisplayName } from '../formatting.js';
+import { cartAddButtonTemplate } from '../rendering/cart-add-button.js';
 import { icon } from '../rendering/icons.js';
-import { replaceContent } from '../rendering/render.js';
+import { renderTemplate, replaceContent } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import type { Trade } from '../types.js';
 import type { Chain, ChainLeg, Holding } from '../valuation/chain-model.js';
@@ -122,14 +123,16 @@ function buildCard(chain: Chain, state: PanelState): TemplateResult {
     const leftovers = chain.leftovers.map(holding => formatHolding(holding, state.search)).join(', ');
     // What it starts with and ends in are the first step's give and the last step's get
     const meta = `${String(chain.legs.length)} trades · ${formatDistance(chain.distance)}`;
-    const add = (): void => {
-        state.deps.addToCart(chain);
-        renderResults(state, undefined);
-    };
+    const addButton = cartAddButtonTemplate({
+        inCart,
+        className: 'flip-add',
+        label: `Add all ${String(chain.legs.length)} trades to the cart`,
+        add: () => { state.deps.addToCart(chain); renderResults(state, undefined); },
+    });
     return html`<li class="flip-card chain-card">
         <div class="flip-head">
             ${buildProfit(chain, state.search)}
-            <button type="button" class="dialog-button flip-add" aria-label="Add all ${String(chain.legs.length)} trades to the cart" ?disabled=${inCart} @click=${add}>${inCart ? '✓ In cart' : '+ Cart'}</button>
+            ${addButton}
         </div>
         <ol class="flip-steps chain-steps">${chain.legs.map((leg, index) => buildLeg(leg, index, state, chain.startValue))}</ol>
         ${leftovers ? html`<p class="flip-note" title="Left over along the way, counted in the profit when it is a currency">Left over: ${leftovers}</p>` : nothing}
@@ -144,7 +147,7 @@ function buildCard(chain: Chain, state: PanelState): TemplateResult {
  */
 function renderResults(state: PanelState, chains: readonly Chain[] | undefined): void {
     if (chains) { state.chains = chains; }
-    render(state.chains.length === 0
+    renderTemplate(state.chains.length === 0
         ? nothing
         : html`<ul class="flip-list chain-list">${state.chains.map(chain => buildCard(chain, state))}</ul>`, state.results);
 }
@@ -172,7 +175,7 @@ function watchScan(state: PanelState): void {
             stop();
             return;
         }
-        render(statusTemplate(step, state.search), state.status);
+        renderTemplate(statusTemplate(step, state.search), state.status);
         if (step.chains !== state.chains) { renderResults(state, step.chains); }
     });
 }

@@ -16,13 +16,14 @@
  * @module bulk/bulk-dialog
  */
 
-import { html, nothing, render, type TemplateResult } from 'lit-html';
+import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { refreshCartButtonStates } from '../cart/index.js';
 import { getMaxStackSize } from '../chest-space.js';
 import { openDialog } from '../dialogs/dialog-utilities.js';
 import { isTradable } from '../library.js';
 import { icon } from '../rendering/icons.js';
+import { renderTemplate } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
 import { blockConversionsStore } from '../stores/block-conversions-store.js';
 import { cartStore } from '../stores/index.js';
@@ -335,7 +336,7 @@ function drawDialog(input: { readonly current: State; readonly planned: AnyPlan;
     const amount = toItemCount(parseBulkAmount(current.amount), current.unit, variant.item.type);
     const focusAmount = globalThis.matchMedia('(pointer: fine)').matches;
     fitPayoutRow(getDialogElement(), (shown) => {
-        render(dialogTemplate(current, { amount, focusAmount, planned, payoutRow: { shown, expanded }, title: variant.title }, handlers), getDialogElement());
+        renderTemplate(dialogTemplate(current, { amount, focusAmount, planned, payoutRow: { shown, expanded }, title: variant.title }, handlers), getDialogElement());
     });
 }
 

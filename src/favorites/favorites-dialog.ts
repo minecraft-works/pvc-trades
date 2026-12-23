@@ -53,10 +53,12 @@ export function createFavoritesDialog(deps: FavoritesDialogDeps): FavoritesDialo
         ...deps,
         onAlertSettingsChange: alerts.check,
     });
-    document.querySelector('.favorites-content')?.addEventListener('click', listInput.handleClick);
+    const content = document.querySelector('.favorites-content');
+    content?.addEventListener('click', listInput.handleClick);
+    content?.addEventListener('keydown', (event) => { if (event instanceof KeyboardEvent) { listInput.handleKeydown(event); } });
 
     function open(): void {
-        openDialog('favorites-dialog', listInput.render);
+        openDialog('favorites-dialog', listInput.open);
     }
 
     /** The flip alert (ADR-044) rides on this check: this code is loaded after every first data load, so the page itself needs nothing more */

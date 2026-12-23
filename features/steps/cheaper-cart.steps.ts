@@ -125,6 +125,23 @@ Then('the cart says nothing about a cheaper cart', async ({ page }) => {
     await expect(page.locator(NOTICE)).toBeHidden();
 });
 
+When('I open the cart dialog, noting where its first line is drawn', async ({ page }) => {
+    // The app prefetches what the cart needs after the first data load: let those requests finish
+    await page.waitForLoadState('networkidle');
+    const top = await page.evaluate(() => new Promise<number>((resolve) => {
+        document.querySelector<HTMLElement>('#open-cart')?.click();
+        // The first frame the open dialog is painted in
+        requestAnimationFrame(() => { resolve(document.querySelector('#cart-items .cart-item')?.getBoundingClientRect().top ?? Number.NaN); });
+    }));
+    await page.evaluate((value) => { document.body.dataset['firstLineTop'] = String(value); }, top);
+});
+
+Then('the cart\'s first line is still where it was drawn', async ({ page }) => {
+    const drawn = Number(await page.locator('body').getAttribute('data-first-line-top'));
+    const now = await page.locator('#cart-items .cart-item').first().evaluate(line => line.getBoundingClientRect().top);
+    expect(now).toBe(drawn);
+});
+
 When('I review the cheaper cart', async ({ page }) => {
     const review = page.locator(`${NOTICE} .cheaper-cart-review`);
     await expect(review).toHaveAttribute('aria-expanded', 'false');

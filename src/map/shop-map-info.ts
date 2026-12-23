@@ -6,11 +6,12 @@
  * @module map/shop-map-info
  */
 
-import { html, nothing, render, type TemplateResult } from 'lit-html';
+import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { RESULTS_MAP } from '../constants/thresholds.js';
 import { getResultTitle } from '../formatting.js';
 import { createAddToCartHandler } from '../rendering/cart-button.js';
+import { renderTemplate } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import type { DeviationResult } from '../search/deviation.js';
 import { isAdminShop, type ShopFilter } from '../search/shop-filter.js';
@@ -143,6 +144,6 @@ export function renderResultShopInfo(
     const list = document.createElement('ul');
     list.className = 'map-shop-results';
     const moreItem = more > 0 ? html`<li class="map-result-more">and ${more} more</li>` : nothing;
-    render(html`${shown.map(result => resultItem(result, actions.getDeviation(result.trade)))}${moreItem}`, list);
+    renderTemplate(html`${shown.map(result => resultItem(result, actions.getDeviation(result.trade)))}${moreItem}`, list);
     element.append(list);
 }

@@ -45,6 +45,18 @@ Before anything else, `setupTelemetry()` installs the error buffer,
 `setupShare()` takes a cart link out of the address (below) and `setupSync()`
 takes a pairing link out of it (Device sync).
 
+**Rendering keeps the focus** (ADR-066). Every template goes into the page
+through `rendering/render.ts`: `replaceContent()` (a fresh copy each time) or
+`renderTemplate()` (lit's diffing `render()`, which lint allows nowhere else).
+Both run the redraw through `keepingFocus()` (`rendering/focus-keeper.ts`, loaded by the first redraw):
+when it removed or disabled the focused control and nothing else took the
+focus, the control at the same place in the new content takes it (the next
+line's ✕ after a removal, the line above after removing the last), with the
+scrolled parts on the way there scrolled back. A dialog that redraws its rows
+after an action (cart, watchlist, Opportunities) needs no focus code of its
+own; a button that is done (a card's "✓ In cart", `rendering/cart-add-button.ts`)
+is `aria-disabled`, not `disabled`, so it keeps the focus.
+
 ## Startup and data flow
 
 1. **Share fragment.** `setupShare()` reads `#cart=…` and removes it with
@@ -288,7 +300,7 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   matches the link's trade keys with current trades, offers replacements for
   changed prices and lists trades no longer sold. Limits are in
   `cart/share-limits.ts`.
-- **Cheaper cart** (ADR-041 section 6): when the cart dialog opens, the lazy
+- **Cheaper cart** (ADR-041 section 6): when the cart dialog opens, the lazy (prefetched)
   `cart-lazy` chunk (`app/cheaper-cart.ts`, `cart/cheaper-cart-notice.ts`)
   turns the cart into needs per item and plans them all with the bulk buy
   planner (`bulk/cheaper-cart.ts`, pure), cheapest in the currency the cart
@@ -914,7 +926,7 @@ everything else loads on demand (ADR-021):
 | `exchange-rates-dialog` (the Exchange rates and Opportunities dialogs: rates panel, bargains, flips and trade chains on the Opportunities dialog's tabs; `app.exchangeRates.open('rates' \| 'flips', tab?)`) | Prefetched after the first load |
 | `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, the bulk dialog or the cheaper cart, or the `shop-pipeline` fallback |
 | `bulk-trade-dialog` (bulk planner, buying and selling, its wiring and the items a search names, ADR-041) | The bulk button of the Buying or Paying field |
-| `cart-lazy` (cheaper cart notice and the planner, ADR-041; the Cart/Route tabs' slide and swipe) | Opening the cart dialog |
+| `cart-lazy` (cheaper cart notice and the planner, ADR-041; the Cart/Route tabs' slide and swipe) | Prefetched after the first load, so the notice is drawn as the cart opens (ADR-066 §5); else opening the cart dialog |
 | `tab-swipe` (tab slide and swipe of the tabbed dialogs, ADR-036; shared by `cart-lazy`, `help-dialog` and the Opportunities dialog) | With any of them |
 | `trade-details`, `favorites-dialog`, `trade-context-menu-view` | Prefetched after the first load |
 | `help-dialog` (Table, Search and Keys tabs, each a legend of short captions and their samples; content in `dialogs/help-content.ts`) | Pointer or focus on the help button, or its click |

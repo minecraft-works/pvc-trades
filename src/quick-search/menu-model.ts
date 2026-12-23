@@ -250,16 +250,20 @@ export function getSubmenuQuery(value: string, base: string): string {
 }
 
 /**
- * How the open list looks: a menu (anything but bare item names) and whether
- * it is a grid of tiles
+ * How the open list looks: a menu (anything but bare item names); whether
+ * its rows are a grid of tiles (the root's layout, or the submenu's own); and
+ * whether it is the field's wide panel, which every menu of a field with a
+ * grid menu is, its submenus too, so it keeps its place and width when a
+ * submenu opens
  * @param mode - What the list shows
  * @param suggestions - Rows of the list
  * @param rootLayout - Layout of the field's menu
- * @returns Menu and grid flags
+ * @returns Menu, grid and panel flags
  */
-export function getListLayout(mode: Mode, suggestions: readonly Suggestion[], rootLayout: FieldMenu['rootLayout']): { isMenu: boolean; isGrid: boolean } {
+export function getListLayout(mode: Mode, suggestions: readonly Suggestion[], rootLayout: FieldMenu['rootLayout']): { isMenu: boolean; isGrid: boolean; isPanel: boolean } {
     // While typing, the field's menu follows the item names
     const isMenu = mode.kind === 'root' || mode.kind === 'submenu' || suggestions.some(suggestion => suggestion.kind !== 'name');
-    const isGrid = mode.kind === 'submenu' ? mode.submenu.layout === 'grid' : isMenu && rootLayout === 'grid';
-    return { isMenu, isGrid };
+    const isPanel = isMenu && rootLayout === 'grid';
+    const isGrid = mode.kind === 'submenu' ? mode.submenu.layout === 'grid' : isPanel;
+    return { isMenu, isGrid, isPanel };
 }

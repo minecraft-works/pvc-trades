@@ -25,7 +25,7 @@
 
 import type { App } from './app/app.js';
 import { createBulkTrade } from './app/bulk-trade.js';
-import { createCart, setupCartDialog } from './app/cart-setup.js';
+import { createCart, prefetchCartExtras, setupCartDialog } from './app/cart-setup.js';
 import { setupCartTabs, setupPlayerNameInput } from './app/cart-tabs.js';
 import { createFavorites, createShopMap, setupDialogs } from './app/dialogs-setup.js';
 import { getElement } from './app/dom.js';
@@ -89,6 +89,7 @@ function prefetchAfterLoad(app: App): void {
     // A failed prefetch is retried, and reported, when the details are opened
     app.tradeDetails.load().catch(() => { /* see above */ });
     app.favoritesUI.loadDialog().catch(() => { /* retried when the watchlist opens */ });
+    prefetchCartExtras();
     loadTradeContextMenu().catch(() => { /* retried when the menu opens */ });
     loadHeaderMenu().catch(() => { /* retried when the menu opens */ });
     // The Map view and its tab: a small chunk (the map's own code is maps-lazy, prefetched above)

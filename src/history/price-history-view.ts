@@ -8,8 +8,9 @@
  * @module history/price-history-view
  */
 
-import { html, nothing, render, type TemplateResult } from 'lit-html';
+import { html, nothing, type TemplateResult } from 'lit-html';
 
+import { renderTemplate } from '../rendering/render.js';
 import { blockConversionsStore } from '../stores/block-conversions-store.js';
 import type { Trade } from '../types.js';
 import { getPairPrice, type PairLot } from '../valuation/item-identity.js';
@@ -169,7 +170,7 @@ export async function renderPriceHistory(slot: HTMLElement, options: PriceHistor
     const template = pair && history ? historyTemplate(history, pair, options) : undefined;
     if (!slot.isConnected) { return; }
     if (template) {
-        render(template, slot);
+        renderTemplate(template, slot);
     } else {
         slot.hidden = true;
     }

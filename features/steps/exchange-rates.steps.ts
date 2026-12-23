@@ -71,6 +71,17 @@ When('I type the amount {int}', async ({ page }, amount: number) => {
     await page.locator('#rates-amount').fill(String(amount));
 });
 
+Then('typing the amounts {string} never changes a rate row\'s height', async ({ page }, amounts: string) => {
+    const heights = (): Promise<number[]> => page.locator('.calc-row').evaluateAll(rows => rows.map(row => row.getBoundingClientRect().height));
+    const first = await heights();
+    for (const text of amounts.split(',')) {
+        const amount = text.trim();
+        await page.locator('#rates-amount').fill(amount);
+        await expect(page.locator('#rates-announce')).toContainText(`${amount} Diamond`);
+        expect({ amount, heights: await heights() }).toEqual({ amount, heights: first });
+    }
+});
+
 When('I tap {string}', async ({ page }, currency: string) => {
     await rowOf(page, currency).click();
 });

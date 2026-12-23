@@ -6,10 +6,11 @@
  * @module navigation/navigate-tab
  */
 
-import { html, nothing, render, type TemplateResult } from 'lit-html';
+import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { WORLDS } from '../constants/game.js';
 import { CSS_CLASSES } from '../constants/selectors.js';
+import { renderTemplate } from '../rendering/render.js';
 import { calculateTotalRouteDistance } from '../routing/navigation-helpers.js';
 import type { RouteStop } from '../routing/route-stop.js';
 import type { RouteMode } from '../stores/route-plan-store.js';
@@ -50,7 +51,7 @@ const MODES: readonly { readonly mode: RouteMode; readonly label: string; readon
 function renderMode(element: HTMLElement, deps: Pick<NavigateTabDeps, 'routeMode' | 'setRouteMode' | 'replanRoute'>, hasRoute: boolean): void {
     element.hidden = !hasRoute;
     if (!hasRoute) {
-        render(nothing, element);
+        renderTemplate(nothing, element);
         return;
     }
     const current = deps.routeMode();
@@ -60,7 +61,7 @@ function renderMode(element: HTMLElement, deps: Pick<NavigateTabDeps, 'routeMode
         deps.setRouteMode(current === 'dynamic' ? 'static' : 'dynamic');
         element.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
     };
-    render(html`
+    renderTemplate(html`
         <div class="dialog-segmented" role="radiogroup" aria-label="Route order" @keydown=${onKey}>
             ${MODES.map(({ mode, label, title }) => html`<button type="button" role="radio" class="dialog-segment" title=${title}
                 aria-checked=${mode === current ? 'true' : 'false'} tabindex=${mode === current ? '0' : '-1'}
@@ -82,11 +83,11 @@ function renderMode(element: HTMLElement, deps: Pick<NavigateTabDeps, 'routeMode
 function renderOrderNote(element: HTMLElement, ordered: number, clear: () => void): void {
     element.hidden = ordered === 0;
     if (ordered === 0) {
-        render(nothing, element);
+        renderTemplate(nothing, element);
         return;
     }
     const stops = ordered === 1 ? 'Stop 1 comes' : `Stops 1\u2013${ordered} come`;
-    render(html`<span>${stops} first, in trade order.</span>
+    renderTemplate(html`<span>${stops} first, in trade order.</span>
         <button type="button" class="dialog-button route-order-clear" title="Sort every stop by distance instead" @click=${clear}>Shortest route</button>`, element);
 }
 
@@ -97,17 +98,17 @@ function renderOrderNote(element: HTMLElement, ordered: number, clear: () => voi
  */
 function renderDistance(element: HTMLElement, route: RouteStop[]): void {
     if (route.length === 0) {
-        render(nothing, element);
+        renderTemplate(nothing, element);
         return;
     }
     const totalDistance = calculateTotalRouteDistance(route);
     const netherDistance = Math.round(totalDistance / WORLDS.NETHER_RATIO);
-    render(html`<span class="dist-label">Distance:</span><span class="dist-ow">${Math.round(totalDistance).toLocaleString()}</span><span class="dist-nether">${netherDistance.toLocaleString()}</span>`, element);
+    renderTemplate(html`<span class="dist-label">Distance:</span><span class="dist-ow">${Math.round(totalDistance).toLocaleString()}</span><span class="dist-nether">${netherDistance.toLocaleString()}</span>`, element);
 }
 
 /**
  * Create the renderer of the navigate tab. Its parts are drawn with lit's
- * render() into elements only it fills: a redraw (a stop collected, the mode
+ * renderTemplate() (lit's diff, rendering/render.ts) into elements only it fills: a redraw (a stop collected, the mode
  * chosen, a synced change) updates them in place, so the focus stays.
  * @param deps - Whether navigation runs, route computation and timeline rendering
  * @returns Function that renders the tab
@@ -115,11 +116,11 @@ function renderDistance(element: HTMLElement, route: RouteStop[]): void {
 export function createNavigateTabRenderer(deps: NavigateTabDeps): () => void {
     function renderTimeline(container: HTMLElement, route: RouteStop[]): void {
         if (route.length === 0) {
-            render(html`<p class="${CSS_CLASSES.CART_EMPTY}">Add items to cart to see route</p>`, container);
+            renderTemplate(html`<p class="${CSS_CLASSES.CART_EMPTY}">Add items to cart to see route</p>`, container);
             return;
         }
         deps.syncNavProgressWithCart(route);
-        render(html`${route.map((stop, index) => deps.createTimelineStop(stop, index, route, route[index - 1]))}`, container);
+        renderTemplate(html`${route.map((stop, index) => deps.createTimelineStop(stop, index, route, route[index - 1]))}`, container);
         container.classList.toggle('navigating', deps.navigationStore.isActive);
     }
 

@@ -164,8 +164,10 @@
     text-transform: uppercase;
 }
 
-/* The first heading ("Categories") opens the menu: no divider above it */
-.search-suggestion-section:first-child > .search-suggestion-heading {
+/* Each divider is drawn once: by a heading, or under the back row. The first heading opens
+   the menu, and one right under the back row is below its divider: no divider of its own */
+.search-suggestion-section:first-child > .search-suggestion-heading,
+.search-suggestion-section:has(.search-suggestion-back) + .search-suggestion-section > .search-suggestion-heading {
     margin-top: 0;
     border-top: none;
 }
@@ -424,35 +426,32 @@
     background: color-mix(in srgb, var(--color-bg) 25%, transparent);
 }
 
-/* Wider screens: the menu hangs from the search bar (the sticky
-   .search-container) instead of its field, just below the fields, in one
-   column. Paying has only its categories and biomes; the Biomes list fills
-   three columns. */
+/* Wider screens: a field's menu panel (--panel: every menu of a field whose
+   menu is a grid, its list submenus too, menu-model.ts getListLayout) hangs
+   from the search bar (the sticky .search-container) instead of its field,
+   just below the fields, one width whatever it shows. Paying has only its
+   categories and biomes; the Biomes list fills three columns. */
 @media (width > 600px) {
     /* The Buying menu hangs from the search bar; the Paying menu stays under its own field */
-    .search-box > .search-input-wrapper:has(> #searchWant-suggestions.search-suggestions--grid:not(.hidden)) {
+    .search-box > .search-input-wrapper:has(> #searchWant-suggestions.search-suggestions--panel:not(.hidden)) {
         position: static;
     }
 
     /* Both menus are as wide as the filter pills need; Paying's hangs from its own field, on its right edge */
-    #searchGive-suggestions.search-suggestions--grid {
+    #searchGive-suggestions.search-suggestions--panel {
         top: calc(100% + 4px);
         right: 0;
         left: auto;
         width: min(var(--menu-width), calc(100vw - 40px));
     }
 
-    .search-suggestions--grid {
+    .search-suggestions--panel {
         --menu-width: 620px;
 
         top: calc(var(--spacing-sm) + var(--search-field-height) + 2px + 4px);
         left: var(--spacing-sm);
         right: auto;
         width: min(var(--menu-width), calc(100% - 2 * var(--spacing-sm)));
-    }
-
-    .search-suggestions--grid > .search-suggestion-section:not([data-section]):has(+ .search-suggestion-section) {
-        border-bottom: 1px solid var(--color-border);
     }
 
     .search-suggestions--grid > [data-section="biomes"] > .search-suggestion-group,

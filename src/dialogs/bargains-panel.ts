@@ -10,6 +10,7 @@
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
+import { cartAddButtonTemplate } from '../rendering/cart-add-button.js';
 import { replaceContent } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import { getRealStock } from '../search/shop-filter.js';
@@ -51,7 +52,8 @@ function plural(count: number, word: string): string {
     return `${String(count)} other ${word}${count === 1 ? '' : 's'}`;
 }
 
-function buildCard(bargain: Bargain, list: BargainList, deps: BargainsPanelDeps): TemplateResult {
+function buildCard(bargain: Bargain, list: BargainList, host: { readonly deps: BargainsPanelDeps; readonly redraw: () => void }): TemplateResult {
+    const { deps } = host;
     const { trade, owners, samePrice } = bargain;
     const story = describeBargain(bargain, blockConversionsStore.get());
     const inCart = deps.isInCart(trade);
@@ -61,13 +63,12 @@ function buildCard(bargain: Bargain, list: BargainList, deps: BargainsPanelDeps)
     const meta = [`Usually ${story.usual} at ${plural(owners, owners === 1 ? 'shop' : 'owner')}`];
     if (stock !== undefined) { meta.push(`${stock.toLocaleString('en-US')} in stock`); }
     if (samePrice > 0) { meta.push(`same price at ${plural(samePrice, 'shop')}`); }
-    const add = (event: Event): void => {
-        deps.addToCart(trade);
-        if (event.currentTarget instanceof HTMLButtonElement) {
-            event.currentTarget.textContent = '✓ In cart';
-            event.currentTarget.disabled = true;
-        }
-    };
+    const addButton = cartAddButtonTemplate({
+        inCart,
+        className: 'flip-add',
+        label: `Add ${story.get} at ${shop} to the cart`,
+        add: () => { deps.addToCart(trade); host.redraw(); },
+    });
     return html`<li class="bargain-card">
         <div class="flip-head">
             <span class="flip-gain">
@@ -75,7 +76,7 @@ function buildCard(bargain: Bargain, list: BargainList, deps: BargainsPanelDeps)
                 <span class="flip-percent" title="${String(story.percent)}% below the usual price">−${String(story.percent)}%</span>
                 ${inDiamonds === undefined ? nothing : html`<span class="flip-percent" title="The saving in diamonds, at market value">${inDiamonds}</span>`}
             </span>
-            <button type="button" class="dialog-button flip-add" aria-label="Add ${story.get} at ${shop} to the cart" ?disabled=${inCart} @click=${add}>${inCart ? '✓ In cart' : '+ Cart'}</button>
+            ${addButton}
         </div>
         <p class="bargain-trade">${tradeLineTemplate({ give: story.give, get: story.get }, itemExtras(trade))}
             <span class="flip-step-shop">at <button type="button" class="flip-shop" title="${title} · show on map" @click=${() => { deps.openShop(trade); }}>${shop}</button></span></p>
@@ -91,7 +92,13 @@ function buildCard(bargain: Bargain, list: BargainList, deps: BargainsPanelDeps)
 export function renderBargainsPanel(panel: HTMLElement, deps: BargainsPanelDeps): void {
     const list = deps.getBargains();
     const shown = list?.bargains.slice(0, MAX_BARGAINS_SHOWN) ?? [];
-    replaceContent(panel, list === undefined || shown.length === 0
-        ? html`<p class="muted flips-empty">No bargains right now. Check back after the next shop update.</p>`
-        : html`<ul class="flip-list">${shown.map(bargain => buildCard(bargain, list, deps))}</ul>`);
+    if (list === undefined || shown.length === 0) {
+        replaceContent(panel, html`<p class="muted flips-empty">No bargains right now. Check back after the next shop update.</p>`);
+        return;
+    }
+    // Drawn again, from the same list, when a card's trade goes in the cart
+    const redraw = (): void => {
+        replaceContent(panel, html`<ul class="flip-list">${shown.map(bargain => buildCard(bargain, list, { deps, redraw }))}</ul>`);
+    };
+    redraw();
 }

@@ -242,6 +242,53 @@ test('pairs each amount with its item in a two-item cost', async ({ page }) => {
     await expect(row.locator('.cost-name')).toHaveAttribute('title', '2× Gold ingot + 6× Iron ingot');
 });
 
+/**
+ * Lines a menu draws between its sections, per boundary: the section's
+ * and its last row's bottom border, the next section's and its heading's top border
+ * @param page - Page
+ * @param menu - Selector of the open menu
+ * @returns How many lines each boundary draws
+ */
+function dividersPerBoundary(page: Page, menu: string): Promise<number[]> {
+    return page.locator(`${menu} > .search-suggestion-section`).evaluateAll(sections => sections.slice(1).map((section, index) => {
+        const previous = sections[index];
+        const borders = [
+            [previous, 'borderBottomWidth'],
+            [previous?.querySelector(':scope > .search-suggestion-group > li:last-child'), 'borderBottomWidth'],
+            [section, 'borderTopWidth'],
+            [section.querySelector(':scope > .search-suggestion-heading'), 'borderTopWidth'],
+        ] as const;
+        return borders.filter(([element, side]) => element && Number.parseFloat(getComputedStyle(element)[side]) > 0).length;
+    }));
+}
+
+test.describe('Field menu layout', () => {
+    test.beforeEach(async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await openApp(page);
+    });
+
+    test('every submenu opens in the menu\'s own place and width, and each boundary draws one line', async ({ page }) => {
+        await page.locator(WANT).click();
+        const menu = page.locator(WANT_MENU);
+        await expect(menu.locator('.search-suggestion-submenu').first()).toBeVisible();
+        const root = await menu.boundingBox();
+        expect(await dividersPerBoundary(page, WANT_MENU)).toEqual(expect.not.arrayContaining([2, 3, 4]));
+        const submenus = await menu.locator('.search-suggestion-submenu .suggestion-label').allTextContents();
+        // List submenus (Shops & owners) and grid ones (Biomes) alike
+        expect(submenus).toEqual(expect.arrayContaining(['Biomes', 'Shops & owners']));
+        for (const label of submenus) {
+            await menu.locator('.search-suggestion-submenu', { hasText: label }).click();
+            await expect(menu.locator('.search-suggestion-back')).toBeVisible();
+            const box = await menu.boundingBox();
+            expect({ label, x: box?.x, y: box?.y, width: box?.width }).toEqual({ label, x: root?.x, y: root?.y, width: root?.width });
+            expect({ label, lines: await dividersPerBoundary(page, WANT_MENU) }).toEqual({ label, lines: expect.not.arrayContaining([2, 3, 4]) });
+            await page.keyboard.press('Escape');
+            await expect(menu.locator('.search-suggestion-back')).toHaveCount(0);
+        }
+    });
+});
+
 test.describe('Lenses', () => {
     test.beforeEach(async ({ page }) => { await openApp(page); });
 
