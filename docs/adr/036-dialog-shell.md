@@ -119,7 +119,7 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   buttons, the ✕, steppers, segments, chips and fields;
   `--dialog-control-small` (28px) icon buttons and the steppers on rows.
   Both are 44px on `(pointer: coarse)`, where fields also get 16px text (iOS
-  zoom; since ADR-060 a floor in `base.css` for every field of the app). A desktop stays as compact as the trade table, a phone gets 44px
+  zoom; since ADR-062 a floor in `base.css` for every field of the app). A desktop stays as compact as the trade table, a phone gets 44px
   targets, and no dialog sets its own control sizes. Every dialog's
   stylesheet is in the `dialogs` layer: from a later layer (the watchlist's
   rules sat in `overlays`) a fixed size beats the shared one whatever the
@@ -171,7 +171,7 @@ rows at 0.8rem (cart, flips) or 0.85rem (bulk, watchlist).
   popups that scroll (the field menus' `.search-suggestions`, the row menu,
   the shop map's group list) have `overscroll-behavior: contain`. iOS
   Safari honours both from 16; a JavaScript lock (fixed body) was not worth
-  its code for older versions. Since ADR-060 the rule (in `base.css`) also
+  its code for older versions. Since ADR-062 the rule (in `base.css`) also
   locks the page while a layer marked `data-locks-page` shows: an open field
   menu's backdrop, which dims the page on a phone, so a swipe on it no
   longer scrolls the trades, and the search with its menu, away.

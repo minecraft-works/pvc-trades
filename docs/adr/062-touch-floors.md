@@ -1,4 +1,4 @@
-# ADR-060: Touch Floors, Sized by the Pointer
+# ADR-062: Touch Floors, Sized by the Pointer
 
 ## Status
 **Implemented** - 2026-12. Extends the touch sizes of the dialog shell
