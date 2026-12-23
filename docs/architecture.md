@@ -810,7 +810,9 @@ stores ─onChange─► sync-stores (adapters) ─► sync-client ─► sync-e
   for the game mod.
 - **Presence** from the mod goes to `map/player-presence.ts` (Live players).
 - The socket pings every 50 s, closes after the page is hidden for a minute
-  and reconnects with backoff; 4001/4003 (token refused, device removed) turn
+  and reconnects with backoff; it closes when the browser goes offline (the
+  dialog says Offline at once) and opens again when it is back online, with no
+  tries in between (ADR-067 §3); 4001/4003 (token refused, device removed) turn
   sync off with a toast.
 
 The Worker (`workers/sync`: `index.ts` with the route table, origins and CORS;

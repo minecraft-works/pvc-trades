@@ -24,6 +24,10 @@ several glitches:
   dialog's device list showed "Loading…" until the list came; when the
   request failed it stayed, with no way to ask again but closing the
   dialog.
+- **Offline, sync said "Synced".** The sync socket learnt of a lost network
+  only from a close, which a dropped network often never sends (a train, a
+  phone's Wi-Fi gone): the dialog said "Synced" for minutes while nothing
+  could be sent.
 
 ## Decision
 
@@ -48,10 +52,19 @@ A list loads in three states, `loading`, `listed` and `failed`, never two
 in the dialog with a "Try again" button, and is asked for again by itself
 when the connection comes back (the sync connection going online).
 
+### 3. The browser's word on the network counts
+
+A connection that lives on (the sync socket) listens to the browser's
+`offline` event as well as to its own close: offline, it closes the socket
+at once (the page says Offline), makes no tries that can't succeed, and
+opens again on `online`. A drop the browser doesn't notice is still caught
+by the close and the backoff.
+
 ## Consequences
 
 - Turning sync on anew, leaving or being removed shows only what belongs to
   the account in use; a late answer for another account never lands.
 - Guarded by the scenarios "The devices that can't be listed say so, and Try
-  again lists them" and "Sync turned on anew shows nothing of the account
-  this browser left" (`features/device-sync.feature`).
+  again lists them", "Sync turned on anew shows nothing of the account this
+  browser left" and "A browser that goes offline says so at once, though its
+  socket never closed" (`features/device-sync.feature`).

@@ -16,6 +16,11 @@ When('my phone loses its connection', async ({ phone, syncServer }) => {
     syncServer.disconnect(phone);
 });
 
+When('my phone\'s browser goes offline without a word from its socket', async ({ phone }) => {
+    // The network is gone but no close reaches the socket (as on a train): only the browser's `offline` event tells
+    await phone.context().setOffline(true);
+});
+
 When('my phone\'s connection is back', async ({ phone, syncServer }) => {
     syncServer.reconnect(phone);
     // The browser says it is online again, and the page reconnects at once
