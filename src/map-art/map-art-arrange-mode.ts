@@ -224,10 +224,16 @@ export function arrangeToggleTemplate(redraw: () => void): TemplateResult {
  */
 export function arrangeBarTemplate(redraw: () => void, historyUrl: string, refresh: () => void, groups?: TemplateResult): TemplateResult {
     const maps = mapsOf([...selected.values()]).length;
+    const done = (event: Event): void => {
+        const page = event.currentTarget instanceof HTMLElement ? event.currentTarget.closest('.map-art-page') : undefined;
+        setArranging(false, redraw);
+        // The bar goes with arrange mode: the focus goes back to the switch that turned it on
+        page?.querySelector<HTMLElement>('.map-art-arrange-toggle')?.focus();
+    };
     return html`<footer class="map-art-arrange-bar" ?hidden=${!arranging}>
         <span class="map-art-arrange-count">${describePicked(maps)}</span>
         ${groups ?? nothing}
-        <button type="button" class="dialog-button" @click=${() => { setArranging(false, redraw); }}>Done</button>
+        <button type="button" class="dialog-button" @click=${done}>Done</button>
         <button type="button" class="dialog-button dialog-button--primary map-art-arrange-go" ?disabled=${maps < 2} @click=${() => { arrangeSelected(historyUrl, refresh); }}>Arrange\u2026</button>
     </footer>`;
 }
