@@ -326,7 +326,7 @@ history stays hidden and telemetry reports are dropped while those Workers answe
 - [ADR-057: Collectables, and Item Textures Read from the Game's Jar](docs/adr/057-collectables-and-item-textures.md)
 - [ADR-058: Views Over One Search](docs/adr/058-views-over-one-search.md)
 - [ADR-059: Bargains and the Opportunities Dialog](docs/adr/059-bargains-and-opportunities.md)
-- [ADR-060: A Gallery Draws Again in Place](docs/adr/060-gallery-redraws-in-place.md)
+- [ADR-064: A Gallery Draws Again in Place](docs/adr/064-gallery-redraws-in-place.md)
 
 ## Troubleshooting
 

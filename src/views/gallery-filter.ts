@@ -106,7 +106,7 @@ export function matchesBuyingText(text: string, query: string): boolean {
 /**
  * What a gallery is asked: its filter and the search. Drawn again for the
  * same question (new shop data, the view shown again) it keeps the player's
- * place; a new question shows its answer from the start (ADR-060)
+ * place; a new question shows its answer from the start (ADR-064)
  * @param show - The filter
  * @param search - The search
  * @returns The question, comparable with `===`

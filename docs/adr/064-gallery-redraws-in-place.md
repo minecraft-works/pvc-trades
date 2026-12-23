@@ -1,4 +1,4 @@
-# ADR-060: A Gallery Draws Again in Place
+# ADR-064: A Gallery Draws Again in Place
 
 ## Status
 **Implemented** - 2026-12
