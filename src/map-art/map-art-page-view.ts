@@ -66,7 +66,7 @@ export function loadingTemplate(): TemplateResult {
     return html`<div class="map-art-loading" role="status" aria-busy="true">
         <span class="visually-hidden">Loading map art\u2026</span>
         <ul class="map-art-photos" aria-hidden="true">
-            ${LOADING_SHAPES.map(ratio => html`<li class="map-art-photo map-art-placeholder" style="--ratio: ${ratio}"></li>`)}<li class="map-art-photos-end"></li>
+            ${LOADING_SHAPES.map(ratio => html`<li class="map-art-photo map-art-placeholder view-placeholder" style="--ratio: ${ratio}"></li>`)}<li class="map-art-photos-end"></li>
         </ul>
     </div>`;
 }

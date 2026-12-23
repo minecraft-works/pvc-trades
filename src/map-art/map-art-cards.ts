@@ -129,7 +129,7 @@ function photoTemplate(picture: GalleryPicture, actions: CardActions): TemplateR
         actions.openDetails(picture);
     };
     return html`<li class="map-art-photo" style="--ratio: ${pictureRatio(picture)}" data-hash=${picture.hash}>
-        <button type="button" class="map-art-photo-open" aria-haspopup="dialog" aria-label=${title} title=${title} @click=${open}>
+        <button type="button" class="map-art-photo-open view-placeholder" aria-haspopup="dialog" aria-label=${title} title=${title} @click=${open}>
             ${pictureTemplate(picture, 'map-art-thumb')}
         </button>
         <button type="button" class="map-art-card-select" aria-pressed=${String(actions.isPicked(picture))} aria-label="Pick ${title} to arrange"

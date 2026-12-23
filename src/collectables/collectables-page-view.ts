@@ -79,6 +79,26 @@ export function emptyTemplate(text: string): TemplateResult {
     return html`<p class="collectables-empty">${text}</p>`;
 }
 
+/** The placeholder tiles while the collectables load: two rows of a wide page */
+const LOADING_TILES = 10;
+
+/**
+ * What the body shows while the collectables load: shimmering tiles where
+ * they will be, each as tall as a tile with two lines of lore
+ * @returns Template
+ */
+export function loadingTemplate(): TemplateResult {
+    const tile = html`<li class="collectable view-placeholder">
+        <span class="item-icon"></span>
+        <span class="collectable-text"><span class="collectable-name">\u00A0</span><span class="collectable-line">\u00A0</span><span class="collectable-line">\u00A0</span></span>
+        <span class="collectable-actions"><span class="collectable-seen">\u00A0</span></span>
+    </li>`;
+    return html`<div class="collectables-loading" role="status" aria-busy="true">
+        <span class="visually-hidden">Loading collectables\u2026</span>
+        <ul class="collectables-rows" aria-hidden="true">${Array.from({ length: LOADING_TILES }, () => tile)}</ul>
+    </div>`;
+}
+
 /**
  * The view's frame: its bar and its body, both drawn later
  * @returns Template

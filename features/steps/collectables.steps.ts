@@ -359,3 +359,33 @@ Then('the map shows {string} at {string}', async ({ page }, name: string, coordi
 Then('{string} offers {string}', async ({ page }, name: string, label: string) => {
     await expect(card(page, name).locator('.collectable-trades-button')).toHaveText(label);
 });
+
+/** The texture list held back, by page, until the test lets it through */
+const heldIndex = new WeakMap<Page, () => void>();
+
+Given('the game\'s textures can be read, but their list is slow to arrive', async ({ page }) => {
+    asked.set(page, await mockItemTextures(page));
+    const arrived = new Promise<void>((resolve) => { heldIndex.set(page, resolve); });
+    // Added later, it is asked first; it lets the list through to the mock once released
+    await page.route('**/item-textures.json', async (route) => {
+        await arrived;
+        await route.fallback();
+    });
+});
+
+When('the list of the game\'s textures arrives', ({ page }) => {
+    heldIndex.get(page)?.();
+});
+
+Then('the view shows placeholder tiles while it loads', async ({ page }) => {
+    const loading = page.locator(`${PAGE} .collectables-loading`);
+    await expect(loading).toHaveAttribute('role', 'status');
+    await expect(loading).toHaveAttribute('aria-busy', 'true');
+    await expect(loading).toHaveText(/Loading collectables/u);
+    const tiles = page.locator(`${PAGE} .collectable.view-placeholder`);
+    expect(await tiles.count()).toBeGreaterThan(4);
+    // Each where and as large as a tile: the shimmer runs over it
+    const [tile, icon] = await Promise.all([tiles.first().boundingBox(), tiles.first().locator('.item-icon').boundingBox()]);
+    expect(tile?.height ?? 0).toBeGreaterThan((icon?.height ?? 0) * 2);
+    expect(await tiles.first().evaluate(element => getComputedStyle(element, '::after').content)).not.toBe('none');
+});

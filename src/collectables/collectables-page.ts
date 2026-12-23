@@ -30,7 +30,7 @@ import { galleryQuestion, type GallerySearch, layerSpots, unsoldBlocker, type Vi
 import { type Collectable, findCollectables } from './collectable-items.js';
 import { loadRestore, loadSeen } from './collectable-sources-loader.js';
 import { groupCollectables, type InShops, inShopsOf, layerCollectables, type PageState, showCollectables, START_STATE } from './collectables-page-state.js';
-import { barTemplate, type CardActions, emptyTemplate, frameTemplate, ICON_SLOT, listTemplate, PAGE_BODY } from './collectables-page-view.js';
+import { barTemplate, type CardActions, emptyTemplate, frameTemplate, ICON_SLOT, listTemplate, loadingTemplate, PAGE_BODY } from './collectables-page-view.js';
 import { type DrawnIcon, iconTemplate } from './item-icon-view.js';
 import { glintTexture, itemIcon, parseTextureIndex, type TextureIndex, type TextureSource } from './texture-index.js';
 import { loadTexture } from './texture-loader.js';
@@ -384,7 +384,7 @@ export function showCollectablesPage(app: App): void {
         return;
     }
     const body = page.querySelector<HTMLElement>(PAGE_BODY);
-    if (body) { render(emptyTemplate('Loading collectables\u2026'), body); }
+    if (body) { render(loadingTemplate(), body); }
     void Promise.all([loadIndex(), loadRestore(), loadSeen(configStore.get().historyUrl)]).then(([index, restore, seen]) => {
         if (page.hidden) { return; }
         restoreItem = restore;
