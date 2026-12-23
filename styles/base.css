@@ -31,11 +31,11 @@
     --border-radius: 8px;
     --border-radius-lg: 12px;
 
-    /* How tall a control a finger hits is on a touch screen (ADR-060) */
+    /* How tall a control a finger hits is on a touch screen (ADR-062) */
     --touch-target: 44px;
 }
 
-/* Touch reach (ADR-060): a small control drawn smaller than a finger takes the class: on a touch
+/* Touch reach (ADR-062): a small control drawn smaller than a finger takes the class: on a touch
    screen of any width an invisible extension makes it --touch-target tall, without changing what
    is drawn or the layout. Sideways it reaches --touch-reach-x (none by default): only into free
    space, so its container sets it to half the gap between its controls. A stylesheet that moves
@@ -154,7 +154,7 @@ body {
 }
 
 /* A quick second tap on a control (a stepper's +, a row's +) is a second press, not iOS's
-   double-tap zoom; pinching still zooms (ADR-060). A component may still restrict more. */
+   double-tap zoom; pinching still zooms (ADR-062). A component may still restrict more. */
 :where(button, a[href], input, select, textarea, label, summary, [role="button"], [role="tab"], [role="row"], [role="option"]) {
     touch-action: manipulation;
 }
