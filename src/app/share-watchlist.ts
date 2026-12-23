@@ -1,12 +1,13 @@
 /**
  * Sharing the watchlist as a link (ADR-031): put the watched items in a link
- * and hand it to the share sheet or the clipboard, and open such a link by
+ * and hand it to the share sheet or copy it (`copyText()`), and open such a link by
  * showing only those items. Loaded on demand (ADR-021) through `share-lazy.ts`.
  *
  * @module app/share-watchlist
  */
 
 import { shareWithSystem } from '../cart/cart-share.js';
+import { copyText } from '../dialogs/copy-dialog.js';
 import { buildWatchlistFragment, parseWatchlistFragment, WATCHLIST_FRAGMENT_PREFIX } from '../favorites/watchlist-link.js';
 import { showToast } from '../rendering/toast.js';
 import { favoritesStore } from '../stores/index.js';
@@ -15,7 +16,8 @@ import type { App } from './app.js';
 const SHARE_TITLE = 'PVC watchlist';
 
 /**
- * Share the user's watchlist: the system share sheet if there is one, else the clipboard
+ * Share the user's watchlist: the system share sheet if there is one, else the
+ * clipboard (`copyText()`: a dialog to copy it from when the browser refuses)
  */
 export async function shareWatchlist(): Promise<void> {
     const fragment = buildWatchlistFragment(favoritesStore.getAll().map(item => item.itemName));
@@ -26,12 +28,7 @@ export async function shareWatchlist(): Promise<void> {
     const { origin, pathname } = globalThis.location;
     const url = `${origin}${pathname}${WATCHLIST_FRAGMENT_PREFIX}${fragment}`;
     if (await shareWithSystem(url, SHARE_TITLE)) { return; }
-    try {
-        await navigator.clipboard.writeText(url);
-        showToast({ message: 'Link copied' });
-    } catch {
-        showToast({ message: 'Could not copy the link', tone: 'alert' });
-    }
+    await copyText(url, { label: 'Watchlist link', success: 'Link copied' });
 }
 
 /**

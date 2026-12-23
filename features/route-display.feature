@@ -73,6 +73,18 @@ Feature: Route Display
     Then I should see the message "Copied 1 stop"
     And the clipboard should hold "1. 4× Emerald → 2× Blaze rod — Nether Coords Shop (NetherCoordsOwner): 100 64 50 nether (overworld 800 400)"
 
+  @route @copy
+  Scenario: A route the browser won't copy shows selected, over the cart
+    Given the browser refuses to copy
+    And I add an overworld shop at (100, 200) to my cart
+    And I add a nether shop at (100, 50) to my cart
+    When I open the navigate tab
+    And I copy the route as "Chat"
+    Then the copy dialog should show "Route: 1) 1× Diamond → 1× Emerald from TestOwner at 100, 64, 200; 2) 4× Emerald → 2× Blaze rod from NetherCoordsOwner at 100, 64, 50 in the Nether", selected
+    When I press "Escape"
+    Then the copy dialog should be closed
+    And the route's "Chat" copy button should have the focus
+
   # ============================================================================
   # Total Distance
   # ============================================================================

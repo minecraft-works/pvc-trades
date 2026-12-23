@@ -1,8 +1,8 @@
 /**
  * The trade row context menu itself, loaded on demand (ADR-021) by
  * trade-context-menu.ts: what is in it (copy actions, per item a wiki link
- * and buy/sell searches, and hiding the shop or its owner) and copying to
- * the clipboard. Placing and closing the menu is the shared popup's job.
+ * and buy/sell searches, and hiding the shop or its owner) and copying with
+ * `copyText()`. Placing and closing the menu is the shared popup's job.
  *
  * @module rendering/trade-context-menu-view
  */
@@ -11,6 +11,7 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { hideShop } from '../app/hidden-shops.js';
 import { CONTEXT_MENU } from '../constants/thresholds.js';
+import { copyText } from '../dialogs/copy-dialog.js';
 import { type HiddenShop, hiddenShopKey } from '../search/hidden-shops.js';
 import { ownerToHide, shopToHide } from '../search/hide-shop.js';
 import type { SearchSide } from '../search/scope.js';
@@ -97,17 +98,15 @@ export function createContextMenuView(actions: ContextMenuActions): ContextMenuV
             label: 'Trade actions',
             restoreFocusTo: row,
             content: (close, signal) => {
-                const copy = async (text: string, button: HTMLElement): Promise<void> => {
-                    try {
-                        await navigator.clipboard.writeText(text);
-                        replaceContent(button, html`${extraIcon('check')}<span>Copied</span>`);
-                    } catch {
-                        replaceContent(button, html`${icon('close')}<span>Failed</span>`);
-                    }
-                    setTimeout(() => { if (!signal.aborted) { close(true); } }, CONTEXT_MENU.COPY_FEEDBACK_MS);
+                // Refused, the menu closes first (the focus back on the row) and the copy dialog shows the text
+                const closeFirst = (): void => { if (!signal.aborted) { close(true); } };
+                const copy = async (text: string, label: string, button: HTMLElement): Promise<void> => {
+                    if (!await copyText(text, { label, beforeFallback: closeFirst })) { return; }
+                    replaceContent(button, html`${extraIcon('check')}<span>Copied</span>`);
+                    setTimeout(closeFirst, CONTEXT_MENU.COPY_FEEDBACK_MS);
                 };
-                const onCopy = (text: string) => (event: Event): void => {
-                    if (event.currentTarget instanceof HTMLElement) { void copy(text, event.currentTarget); }
+                const onCopy = (text: string, label: string) => (event: Event): void => {
+                    if (event.currentTarget instanceof HTMLElement) { void copy(text, label, event.currentTarget); }
                 };
 
                 const trades = results.map(result => result.trade);
@@ -117,7 +116,8 @@ export function createContextMenuView(actions: ContextMenuActions): ContextMenuV
                 const items = single ? getTradeItemLinks(single) : [];
                 const copyButton = (kind: string, glyph: TemplateResult, caption: string, text: string): TemplateResult => {
                     const label = `Copy ${kind}${suffix}`;
-                    return html`<button type="button" role="menuitem" class="context-menu-icon" data-copy=${kind} title=${label} aria-label=${label} @click=${onCopy(text)}>${glyph}<span>${caption}</span></button>`;
+                    const what = `${kind.charAt(0).toUpperCase()}${kind.slice(1)}${suffix}`;
+                    return html`<button type="button" role="menuitem" class="context-menu-icon" data-copy=${kind} title=${label} aria-label=${label} @click=${onCopy(text, what)}>${glyph}<span>${caption}</span></button>`;
                 };
                 const searchButton = (side: SearchSide, name: string): TemplateResult => {
                     const found = itemSearch.has(side, name);
