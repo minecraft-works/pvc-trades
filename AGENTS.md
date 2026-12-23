@@ -97,7 +97,7 @@ Workflow: `.github/skills/new-feature/SKILL.md`.
 ```
 src/
 ├── main.ts              Composition root: creates the handlers in order, calls the app/ setup
-├── views/               Pure: the views over one search (ADR-058): view ids and their address, the tabs' keys, the Map tab's count, the galleries' In shops / Placed / All check and the segmented control's options (views.ts); when the top bar shows (top-bar.ts); wired by app/views-setup.ts (the tabs) and app/map-view-setup.ts (the Map view)
+├── views/               Pure: the views over one search (ADR-058): view ids and their address, the tabs' keys, the Map tab's count, the galleries' In shops / Placed / All check and the segmented control's options (views.ts); when the top bar shows (top-bar.ts); when the Map view's map fits its results or stays where it looks (map-draw.ts, ADR-061); wired by app/views-setup.ts (the tabs) and app/map-view-setup.ts (the Map view)
 ├── app/                 Feature wiring sharing one App object (app.ts): *-setup.ts (views-setup: the view tabs and their address, ADR-058; map-view-setup: the Map view), lazy loaders, load-once.ts; the parts of createQuickSearch (search-field-menus, scope-reactions, scope-pill-row, item-search, search-suggestions, field-menu-host)
 ├── app-config.ts        Config schema, type and defaults (config.json)
 ├── contracts/           Pure contracts shared with the Workers, the scripts and the game mod (ADR-051): sync-messages, sync-values, sync-devices, sync-tokens, limits (SYNC_LIMITS, RATE_LIMITS, MAP_ART_PACING), route (arrival), reported-shops, collectables (SERVER_ITEM_RULES, POST and GET /collectables), map-art-reports, map-art-piece-key, map-art-index (the index schema), map-colors (the game's palette, picture checks, inflate), shop-deals, primitives; they import only valibot and each other; docs/contracts is generated from them
@@ -107,6 +107,7 @@ src/
 ├── chest-space.ts       Pure: full chests deduced from stock, isTradable() (ADR-038)
 ├── identical-trades.ts  Pure: merges the trades a shop lists twice, when the feed fully describes them (ADR-045)
 ├── trade-key.ts         Pure: getTradeKey(), the stable identity of a trade
+├── load-cache.ts        Pure: LoadCache, data loaded once by key whose failures are forgotten (ADR-067 §4)
 ├── trade-cost.ts        Pure: cost parts and text
 ├── trade-line.ts        Pure: a trade as one line, give → get (drawn by rendering/trade-line-view.ts)
 ├── trade-share.ts       Pure: coordinates, chat sentence, advert text for selected trades
@@ -132,9 +133,9 @@ src/
 ├── favorites/           Watchlist (dialog lazy; favorite-item.ts pure: the watchlist entry) and price alerts (price-alerts.ts pure, notifier lazy); flip alert text and identity (flip-alerts.ts pure, ADR-044), shared hidden-tab refresh
 ├── history/             Price history: client (and its cache lifetime), pure trend (price-trend.ts, with HISTORY) and sparkline maths, lazy view; lazy trends and new-trades clients (snapshot-updates.ts)
 ├── map-art/             Map art pictures from the game and the Map Art view (ADR-049, ADR-058; docs/architecture.md "Map art pictures"): pure map-art-index (lookup, the page's pictures with their places and sales; its schema and the palette are in contracts/), map-art-sales (a picture's search in the Trades view and what it lists), map-art-signature, -similarity, -seriation and -grouping (the photos' order by colour), map-art-arrange-model and map-art-page-state; map-art-marks (initial: the rows' icon state and opener); lazy client, rows (the view's tab and count; show the view through an opener they are given: map-art-page-loader.ts), view (trade details), page (wiring, its frame and loading placeholders in map-art-page-view.ts), cards (drawn a batch at a time by map-art-batches-view.ts; canvases painted by map-art-placed-view.ts, which also gives the Map view's Art layer its pictures), viewer, group-edit (Arrange mode), arrange (dialog, its templates in map-art-arrange-view.ts, mode and api)
-├── navigation/          Live navigation: nav-state, nav map (+tiles, route layers, player marker), player poll, updates, arrival (nav-arrival: the 5 s dwell, unticked stops held, ADR-050), shop tooltip; lazy nav-game-extras (the game mod's travel icon and looked-at shop)
+├── navigation/          Live navigation: nav-state, nav-session (one navigation's own state, new at each start, ended at End route: ADR-065 §5), nav map (+tiles, route layers, stop markers kept by stop, player marker; ADR-065), player poll, updates, arrival (nav-arrival: the 5 s dwell, unticked stops held, ADR-050), shop tooltip; lazy nav-game-extras (the game mod's travel icon and looked-at shop)
 ├── collectables/        The Collectables view at #collectables (ADR-057, ADR-058): pure collectable-items (the server's own items in the trades, the mapping rules undone, merged with what the game mods saw), collectables-page-state (the search's All seen / In shops, kinds, order), minecraft-text (§ codes), texture-index (public/item-textures.json: an item's textures in Mojang's jar), jar-entry (zip offsets, shared with the generator script); lazy page-loader (its tab and the tab's count), collectable-sources-loader (mapping rules and what the mods saw, loaded once), page, page-view, item-icon-view (flat layers, CSS cubes, glint), texture-loader (Range requests, mirror fallback, Cache Storage)
-├── map/                 leaflet.ts, shop map dialog (+session, tiles, markers, players, info) and results map (result-shops, results-map), tile pyramid, player feed (ADR-027) with the game mod's reported positions (player-presence.ts), my-position tracker (lazy, ADR-043), the Map view's Layers menu (map-layers-view.ts; pure map-layers: the layers and where a gallery's item goes, ADR-058 §2a); pure map-math (projection, zoom: map code only) and worlds (world names, also needed by the page)
+├── map/                 leaflet.ts, shop map dialog (+session, tiles, markers, players, info) and results map (result-shops, results-map), tile pyramid, player feed (ADR-027) with the game mod's reported positions (player-presence.ts), my-position tracker (lazy, ADR-043), the Map view's Layers menu (map-layers-view.ts; pure map-layers: the layers and where a gallery's item goes, ADR-058 §2a); map-camera (the app's moves and the user's, ADR-065); pure map-math (projection, zoom: map code only) and worlds (world names, also needed by the page)
 ├── sync/                Device sync (ADR-045), lazy: pure sync-entries, sync-engine, sync-client; sync-connection (WebSocket), sync-api, sync-stores (store adapters), sync-service, sync-dialog
 ├── pwa/                 Service worker (own tsconfig), pure sw-routes/sw-cache, lazy register.ts (ADR-026)
 └── telemetry/           Error buffer (initial), pure consent/batch/vitals-queue, lazy session/rum
@@ -165,9 +166,13 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   `App`. Shared state lives in a store class (`stores/`), exported as a singleton; runtime state
   that is not persisted stays in its feature (`navigation/nav-state.ts`).
 - Open a modal only with `openDialog()` (`dialogs/dialog-utilities.ts`: initial focus, backdrop
-  close, focus restore), never `showModal()`. The page is locked while a modal is open: a new
-  scrolling part of a dialog or menu gets `overscroll-behavior: contain`. (The Map view shows the
-  map dialog with `show()`, in the page: not a modal.)
+  close, focus restore), never `showModal()`. A modal that gives way to another and opens again
+  after it (the cart under a route stop's map) closes with `giveWay()`: it comes back with the
+  focus where it was; whatever closes gives the focus back with `giveFocusBack()`
+  (`rendering/focus-back.ts`), never `.focus()` (ADR-063, ADR-066 §7). The page is locked while a modal is open, and
+  while a layer marked `data-locks-page` shows (an open field menu's backdrop; `base.css`): a new
+  scrolling part of a dialog or menu gets `overscroll-behavior: contain`. (The Map and Route views
+  show their dialog in the page with `showInPage()`, not as a modal: the focus stays where it was.)
 - Another way to show the search's results is a view, not a page or a header button (ADR-058):
   a tab in `index.html`'s `.view-tabs`, its id in `VIEWS` (`views/views.ts`), a panel in place of
   the trade table and never wider than it, enabled through `app.views.enable()` with a
@@ -176,6 +181,13 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   gallery's filter is In shops / Placed / All (`createShownCheck`, `SHOW_OPTIONS`), and a gallery gives the Map view a layer of its items (`ViewHandler.mapLayer`, chosen in its Layers menu). A view that
   exists only while something runs (the Route view, while navigating) is transient
   (`isTransientView`): its tab is hidden until enabled, and `app.views.disable()` removes it.
+  A gallery draws again in place (ADR-064): lit renders its frame and body (messages too, never
+  `replaceContent`), its items keyed (`repeat`) so a drawn one stays drawn, no state changed by
+  hand; the same question (`galleryQuestion`) keeps the player's place, a new one starts at the top.
+- The Map view's map is made once per world while it shows: anything else it shows (a layer, a
+  refresh, a search) changes in place through `MapSession.show`, never by a new map session, and
+  it moves only when the player's search finds other shops (`views/map-draw.ts`) or they ask for
+  it (Show all, a row's shop) (ADR-061).
 - Build every modal (other than the map dialogs and the full-screen Map Art viewer) from the shared
   shell in `styles/dialog.css` and `styles/dialog-controls.css` (ADR-036), as
   `.github/skills/dialog-design/SKILL.md` says: one family. Its stylesheet goes in the `dialogs`
@@ -185,25 +197,45 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   `app/scroll-memory.ts` gives every entry an id and its scroll place, and the views put the place
   back on Back and Forward (ADR-058 §4). Never scroll on `popstate` yourself, and keep a step the
   player takes as one entry (`urlSync.joinTopEntry`, `startStep`); `features/back.feature` walks
-  the routes.
+  the routes. A modal the player opens to look at something (the modal map, the Map Art viewer)
+  is a history entry through `createModalHistory()` (`app/modal-history.ts`, ADR-063): its ✕,
+  Escape and backdrop call its `dismiss`, never `dialog.close()`; opened with a step that made
+  its entry, it joins that entry. Give the focus back with `giveFocusBack()`
+  (`rendering/focus-back.ts`), so it is drawn without a ring.
 - A trade shown outside the trade table reads give → get, the get side the stronger one:
   `describeTradeLine()`/`formatTradeLine()` (`trade-line.ts`), `tradeLineTemplate()`
   (`rendering/trade-line-view.ts`). Cart lines are shopping lines (product left, price right,
   ADR-041); the exceptions are in the dialog-design skill.
 - The help dialog explains every column, symbol, row action, search syntax and shortcut: add or
   update its item in `dialogs/help-content.ts` (and the column header's `title` in
-  `rendering/table-header.ts`), as "The help dialog" in the new-feature skill says.
+  `rendering/table-header.ts`), as "The help dialog" in the new-feature skill says. Every button
+  of the header is in its "Buttons" group, drawn with the button's own icon, with what its
+  right-click menu does (`help.feature` checks the icons).
 - Poll with `createVisibilityPoller()`: it pauses while the page is hidden, never overlaps polls and
   aborts slow ones. No `setInterval` for network.
 - Load what the first render does not need on demand (ADR-021): wrap the `import()` in `loadOnce()`
   (`app/load-once.ts`), prefetch it after the first data load if it is likely needed, and only
   `import type` it elsewhere. Until it is in, the UI must not act on what it cannot show; a failed
   load the user waits for is told with `toastLoadFailure()` (`rendering/toast.ts`, or
-  `createReportingUse()` in `app/lazy-feature.ts`) and tried again at the next use.
+  `createReportingUse()` in `app/lazy-feature.ts`) and tried again at the next use. Data loaded
+  once and shared (an index, pictures, textures) goes through `LoadCache` (`src/load-cache.ts`),
+  which forgets a failure so the next look loads again, never a promise kept in a module
+  variable; a view or dialog that tells a failed load offers Try again there (ADR-067).
 - CSS goes in the matching `styles/*.css` file and layer. Colours come from the tokens in
   `styles/base.css` (the Pale Garden palette, described there; tints are `color-mix()` of a token),
   never a new literal. Colour only carries meaning: deals, no stock, overworld and Nether
   coordinates, stale data; overlays on map tiles use `--color-map-marker`.
+- Sticky bars (the search, a gallery's bar and titles, ADR-060): their heights are measured by
+  `ResizeObserver` (`rendering/top-bar-view.ts`), never per scroll; what scrolls under them keeps
+  clear with its own `scroll-margin-top` (`--page-clearance`), never `scroll-padding` on the
+  window, which would scroll the page to the bars' own controls; a bar's background is a layer
+  sliding with it, not a "stuck" state; a scroll the page makes as it changes height never moves
+  the bar (`followScroll(…, resized)`); a gallery spaces its groups between them, none above the first.
+- Touch sizes follow the pointer (`@media (pointer: coarse)`), never the window's width
+  (ADR-062): a phone on its side and a tablet are touch screens too. A control a finger hits is
+  `--touch-target` tall, or takes the class `touch-reach` (an invisible extension; in a row its
+  container sets `--touch-reach-x` to half the gap). Fields need nothing: `base.css` gives every
+  field 16px text on touch (iOS zooms in on a smaller one).
 - A lint rule lives in exactly one linter: `.oxlintrc.json` if oxlint gives the same result here
   (type-aware rules included, through tsgolint), otherwise `eslint.config.js` (ADR-025). File and
   function size live in `lint:size`.
@@ -231,9 +263,17 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   (`v.pipe(v.number(), v.safeInteger(), v.gtValue(0))`); defaults as `v.optional(v.string(), '')`;
   `v.looseObject`, `v.strictTuple`; types via `v.InferOutput<typeof Schema>`.
 - **Rendering:** lit-html `html` templates, which insert values as text/attributes:
-  `replaceContent(container, template)` to (re)fill an element, `renderToElement(template)` for
-  Leaflet icons and tooltips (`src/rendering/render.ts`), lit's `render()` for a new element you
-  own. Never `innerHTML`/`outerHTML`/`insertAdjacentHTML` (ESLint blocks them) or `unsafeHTML`:
+  every template reaches the page through `src/rendering/render.ts` (lint allows lit's `render()`
+  nowhere else). `renderTemplate(template, element)` for an element the template owns: lit's diff,
+  so a redraw (cart lines, route stops, a gallery, the map art viewer) updates it in place and the
+  focused control, hover, scroll and painted canvases stay; `replaceContent(container, template)`
+  only for content that is replaced rather than updated (a message, another state);
+  `renderToElement(template)` for Leaflet icons and tooltips; code that builds its elements itself
+  redraws them through `keepFocusThrough()` (the virtual list). All run through `keepingFocus()`
+  (ADR-066): when a redraw removes or disables the focused control, the one that took its place
+  gets the focus, so a view needs no focus code of its own; a control that is done is
+  `aria-disabled`, not `disabled`. Never `innerHTML`/`outerHTML`/`insertAdjacentHTML` (ESLint blocks
+  them) or `unsafeHTML`:
   shop, item, owner and player names are untrusted. Search highlighting: `highlightSegments()`
   (`search/text-match.ts`) and `<mark>`.
 - **Trusted Types** (ADR-033): the CSP requires them. The `default` policy in `render.ts` only
@@ -241,13 +281,17 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   sink (`new Worker`, `serviceWorker.register`) gets a named policy that accepts only that URL,
   listed in the CSP's `trusted-types`.
 - **Cascade layers** (ADR-033): `styles.css` declares
-  `base, leaflet, layout, dialogs, components, mobile, overlays, test` and imports each
-  `styles/*.css` file into one; a later layer wins whatever the specificity. No `@layer` blocks or
+  `base, leaflet, layout, dialogs, components, mobile, overlays, states, test` and imports each
+  `styles/*.css` file into one; a later layer wins whatever the specificity (`states` holds only
+  states of the page every component's look gives way to). No `@layer` blocks or
   unlayered imports.
 - **Leaflet is loaded on demand:** await `loadLeaflet()` (`src/map/leaflet.ts`) before creating a
   map; code that runs only while a map exists calls `leaflet()`; remove a map with `removeMap()`,
   not `map.remove()`. Types via `import type * as L from 'leaflet'`; never import `leaflet` at
-  runtime elsewhere (it would land in the initial bundle).
+  runtime elsewhere (it would land in the initial bundle). The app changes a map's view only
+  through `moveAsApp()`/`setViewAsApp()` (`map/map-camera.ts`): any other move is the user's
+  (`onUserMove()`, ADR-065), whatever the gesture. A map hidden in the page (the Route view left)
+  neither moves nor requests tiles.
 - Test-only behaviour belongs in test fixtures, not production code (ADR-003). Test hooks on
   `globalThis` are guarded by `import.meta.env.DEV || import.meta.env.MODE === 'e2e'`.
 
@@ -311,8 +355,8 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   is drawn as the plain game draws it: no resource pack. The repository holds no texture. A new Minecraft version regenerates the index
   (`scripts/generate-item-textures.ts`); its hosts must stay in `connect-src` (`csp.test.ts`), and
   tests reach none of them (`tests/helpers/item-texture-mocks.ts`, blocked by the default mocks).
-- **Bundle budget** (ADR-021): initial JS ~40.1 kB brotli; `size-limit` fails CI above 40.3 kB (it
-  varies ~50 bytes per build), 2.8 kB for `sw.js` (~2.7 kB), and a named budget ~5 % over every
+- **Bundle budget** (ADR-021): initial JS ~40.4 kB brotli; `size-limit` fails CI above 40.6 kB (it
+  varies ~50 bytes per build), 2.9 kB for `sw.js` (~2.8 kB; its precache list names every chunk), and a named budget ~5 % over every
   lazy chunk or worker over ~2 kB (a `path` glob with the 8-character hash matching one file). A new
   chunk over ~2 kB gets an entry; raise a budget only in the change that grows it, saying why. Code
   only lazy code needs goes in its own module, never behind a barrel the initial code imports;
@@ -406,12 +450,19 @@ the nav map state (`src/test-globals.d.ts`).
     bargains and the Opportunities dialog
   - Search and UI: 007 virtual scrolling, 023 lenses and scopes, 031 share links, 036 dialog shell,
     041 bulk planner and cheaper cart, 042 exclusions and hidden shops, 043 Nearby and the results
-    map, 057 the Collectables view and item textures read from the game's jar, 058 views over one search
+    map, 057 the Collectables view and item textures read from the game's jar, 058 views over one search,
+    060 sticky bars (measured heights, background layer, the content's scroll clearance),
+    062 touch floors sized by the pointer, 064 a gallery draws again in place,
+    066 UI state through redraws (focus kept by every redraw)
   - Maps and navigation: 004 route optimisation, 008 nether coordinates, 009/010 map server tiles
-    and requests, 011 player interpolation, 027 player stream, 050 route modes (shared with the mod)
+    and requests, 011 player interpolation, 027 player stream, 050 route modes (shared with the mod),
+    061 the Map view's map changed in place (layers, refreshes) and fitted only for other shops,
+    065 who moves the navigation map (app or user) and when it draws
   - Platform: 002 BDD tests, 003 animations off in tests, 005 stores, 006 zod (superseded by 039
     Valibot), 021 lean dependencies and lazy chunks, 022 agent feedback loop, 025 tiered tooling,
     026 PWA, 028 real-user monitoring, 033 cascade layers and Trusted Types, 040 Workers edge
     caching and logs, 045 device sync, 051 contracts as code, 052 ratchets, 053 test speed and
     coverage convention, 054 usage monitoring, 055 shared Worker HTTP and the map art index,
-    056 faster CI (E2E container, incremental mutation testing) and the contract PR to the mod
+    056 faster CI (E2E container, incremental mutation testing) and the contract PR to the mod,
+    063 modals that are history entries and the focus given back,
+    067 state kept for what it is about (keyed by its owner) and loads that recover (fail, retry)

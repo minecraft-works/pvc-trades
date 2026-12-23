@@ -17,6 +17,15 @@ Feature: Route Display
     Then I should see 3 stops in the timeline
     And they should be numbered 1, 2, 3
 
+  # The timeline is redrawn in place: buying a stop by keyboard leaves the focus on the stop now in its place
+  @route @timeline @keyboard
+  Scenario: Buying a stop by keyboard keeps the focus in the route
+    Given I have 3 items from different shops in my cart
+    When I open the navigate tab
+    And I press Enter on the first stop's dot
+    Then I should see 2 stops in the timeline
+    And the first stop's dot has the focus
+
   @route @timeline
   Scenario: Timeline shows item details
     Given I add a trade for "Diamond" quantity 5 to my cart
@@ -124,6 +133,16 @@ Feature: Route Display
     When I click on a shop stop
     Then the map dialog should open
     And it should be centered on that shop
+
+  # The cart gives way to the stop's map and comes back as it was
+  @route @click @keyboard
+  Scenario: Closing a stop's map brings the cart back with the focus on that stop
+    Given I have 3 items from different shops in my cart
+    When I open the navigate tab
+    And I press Enter on the last stop
+    Then the map dialog should open
+    When I press "Escape"
+    Then the cart dialog is open again, the focus on the last stop
 
   @route @click
   Scenario: Clicking a route marker buys the stop: off the cart, the map stays open

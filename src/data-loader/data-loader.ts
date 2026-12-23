@@ -12,10 +12,9 @@
  * @module data/data-loader
  */
 
-import { html } from 'lit-html';
+import { html, type TemplateResult } from 'lit-html';
 
 import * as g from '../guards.js';
-import { replaceContent } from '../rendering/render.js';
 import type { DeviationResult } from '../search/deviation.js';
 import { createDeviationLookup } from '../search/index.js';
 import { blockConversionsStore } from '../stores/block-conversions-store.js';
@@ -41,15 +40,13 @@ import { createStartupTracker } from './startup-tracker.js';
 /**
  * Dependencies injected from the host module.
  *
- * Lazy callbacks (`renderHeader`, `search`) reference
+ * Lazy callbacks (`showMessage`, `search`) reference
  * handlers created _after_ the data loader but _before_ `loadShops`
  * resumes from its first `await`.
  */
 export interface DataLoaderDeps {
-    /** Get a DOM element by id (throws if missing) */
-    getElement: <T extends HTMLElement = HTMLElement>(id: string) => T;
-    /** Render table header (lazy: bound after renderer init) */
-    renderHeader: () => void;
+    /** Show a message in the trade table in place of its rows, under its column header: the renderer draws the table's frame for every state */
+    showMessage: (message: Readonly<TemplateResult>) => void;
     /** Execute a full search (lazy: bound after searchHandler init) */
     search: () => void;
 }
@@ -128,21 +125,20 @@ function createTradeState() {
 
 /**
  * Replace the results with a load error and a retry button
- * @param results - The results grid
+ * @param showMessage - Shows a message in the trade table, under its header
  * @param retry - Loads again, network first: the service worker's stored copy may be what failed
  */
-function showLoadError(results: Readonly<HTMLElement>, retry: () => void): void {
+function showLoadError(showMessage: DataLoaderDeps['showMessage'], retry: () => void): void {
     const retryLoad = (): void => {
-        replaceContent(results, html`<div class="no-results" role="row"><p role="gridcell">Loading…</p></div>`);
+        showMessage(html`<p>Loading…</p>`);
         retry();
     };
-    // A message inside the trade grid is a row with one cell
-    replaceContent(results, html`
-        <div class="no-results" role="row"><div role="gridcell"><div role="alert">
+    showMessage(html`
+        <div role="alert">
             <h2>Couldn't load shop data</h2>
             <p>Check your connection and try again.</p>
             <button type="button" class="retry-load-btn" @click=${retryLoad}>Retry</button>
-        </div></div></div>
+        </div>
     `);
 }
 
@@ -239,7 +235,6 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
         try {
             const initial = await fetchInitialData(cache, processPayload);
             apply(initial.data);
-            deps.renderHeader();
             // A stored copy is only shown until the refresh below brings current data
             startup.advance(initial.storedAt ? 'stored' : 'fresh', true);
             deps.search(); // Show all trades on load
@@ -260,7 +255,7 @@ export function createDataLoaderHandler(deps: DataLoaderDeps): DataLoaderHandler
             }
         } catch (error) {
             console.error('Failed to load shop data:', error);
-            showLoadError(deps.getElement('results'), () => { void loadShops('no-cache'); });
+            showLoadError(deps.showMessage, () => { void loadShops('no-cache'); });
         }
     }
 

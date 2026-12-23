@@ -106,6 +106,19 @@ Then('the help should draw the {string} button\'s icon for {string}', async ({ p
     await expect(item.locator('.help-sample svg path')).toHaveAttribute('d', icon ?? 'no icon');
 });
 
+Then('every button of the header should be in the help\'s {string}, drawn with its icon', async ({ page }, title: string) => {
+    const header = page.locator('.search-actions button:visible');
+    await expect(header.first()).toBeVisible();
+    const buttons = await header.evaluateAll(elements => elements.map(element => ({
+        label: element.getAttribute('aria-label') ?? '',
+        icon: element.querySelector(':scope svg path')?.getAttribute('d') ?? '',
+    })));
+    const section = page.locator(PANEL).locator('.help-section').filter({ has: page.locator('.dialog-section-title', { hasText: new RegExp(`^${title}$`, 'u') }) });
+    const drawn = await section.locator('.help-sample svg path').evaluateAll(paths => paths.map(path => path.getAttribute('d')));
+    // Every header button, named by its label when its icon is missing from the help
+    expect(buttons.filter(({ icon }) => !drawn.includes(icon)).map(({ label }) => label)).toEqual([]);
+});
+
 Then('the help should explain {string} with a struck-through row', async ({ page }, text: string) => {
     const stock = entry(page, text).locator('.help-sample .stock[data-full]');
     await expect(stock).toHaveCSS('text-decoration-line', 'line-through');

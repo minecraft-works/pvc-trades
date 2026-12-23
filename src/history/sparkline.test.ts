@@ -34,14 +34,21 @@ describe('buildSparkline', () => {
         expect(buildSparkline([point(0, 5), point(50, 5)], BOX).path).toBe('M0 10H50V10H100');
     });
 
-    test('keeps a padding and clamps the reference line into the chart', () => {
+    test('keeps a padding, and draws the reference line on the medians\' scale, beyond them when it is outside their range', () => {
         const points = [point(0, 10), point(50, 20)];
 
         expect(buildSparkline(points, { ...BOX, padding: 2, reference: 15 }).referenceY).toBe(10);
-        expect(buildSparkline(points, { ...BOX, padding: 2, reference: 100 }).referenceY).toBe(2);
-        expect(buildSparkline(points, { ...BOX, padding: 2, reference: 0 }).referenceY).toBe(18);
-        expect(buildSparkline([point(0, 5)], { ...BOX, padding: 2, reference: 6 }).referenceY).toBe(2);
-        expect(buildSparkline([point(0, 5)], { ...BOX, padding: 2, reference: 4 }).referenceY).toBe(18);
+        // An offer above every median: at the top, the medians below it
+        const above = buildSparkline(points, { ...BOX, padding: 2, reference: 100 });
+        expect(above.referenceY).toBe(2);
+        expect(above.path).toBe('M0 18H50V16.2H100');
+        // An offer below every median: under the lowest one, not on it
+        const below = buildSparkline(points, { ...BOX, padding: 2, reference: 0 });
+        expect(below.referenceY).toBe(18);
+        expect(below.path).toBe('M0 10H50V2H100');
+        expect(below).toMatchObject({ low: 10, high: 20 });
+        expect(buildSparkline([point(0, 5)], { ...BOX, padding: 2, reference: 6 })).toMatchObject({ referenceY: 2, path: 'M0 18H100' });
+        expect(buildSparkline([point(0, 5)], { ...BOX, padding: 2, reference: 4 })).toMatchObject({ referenceY: 18, path: 'M0 2H100' });
     });
 
     test('is empty without any median in the window', () => {

@@ -11,7 +11,9 @@ import { mockItemTextures } from '../../tests/helpers/item-texture-mocks';
 import { mockConfigRoute } from '../../tests/helpers/test-config';
 import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
+import { refreshShopDataWith } from './helpers/dynamic-data';
 import { HISTORY_URL } from './helpers/map-art';
+import { failUntilBack } from './helpers/outage';
 import { leaveSearchFields } from './helpers/search-fields';
 
 const PAGE = '#collectables-page';
@@ -49,13 +51,22 @@ async function cardNames(page: Page): Promise<string[]> {
     return page.locator(`${PAGE} .collectable-name`).allTextContents();
 }
 
-Given('shops trade {string}, a {string} helmet and the {string}, and plain diamonds', async ({ page }, poop: string, helmet: string, certificate: string) => {
+/**
+ * The shops of the test data
+ * @param names - The items' names
+ * @param names.poop - The dye's
+ * @param names.helmet - The helmet's
+ * @param names.certificate - The certificate's
+ * @param claims - How many trades take the certificate: 2, or 1 when one is gone
+ * @returns The shops
+ */
+function collectableShops({ poop, helmet, certificate }: { readonly poop: string; readonly helmet: string; readonly certificate: string }, claims = 2): unknown[] {
     const diamond = { type: 'DIAMOND', name: '', amount: 1 };
     const book = {
         type: 'BOOK', name: certificate, amount: 2, enchant: { 'minecraft:efficiency': 1 },
         lore: ['This is a certificate that', 'Use it to buy a claim block at the spawn'],
     };
-    await mockShopData(page, { data: [
+    return [
         shop('Museum', 100, [{
             resultItem: { type: 'BROWN_DYE', name: poop, amount: 1, lore: ['\u00A75Pray to our only lord N\u00A75\u00A7ke\u00A75rchius'], enchant: { 'minecraft:vanishing_curse': 1 } },
             item1: diamond, stock: 3,
@@ -67,8 +78,16 @@ Given('shops trade {string}, a {string} helmet and the {string}, and plain diamo
         shop('Claims', 300, [
             { resultItem: { ...diamond, amount: 4 }, item1: book, stock: 5 },
             { resultItem: { ...diamond, amount: 9 }, item1: { ...book, amount: 4 }, stock: 5 },
-        ]),
-    ] });
+        ].slice(0, claims)),
+    ];
+}
+
+Given('shops trade {string}, a {string} helmet and the {string}, and plain diamonds', async ({ page }, poop: string, helmet: string, certificate: string) => {
+    await mockShopData(page, { data: collectableShops({ poop, helmet, certificate }) });
+});
+
+When('the shop data refreshes with one trade of {string} gone', async ({ page }, certificate: string) => {
+    await refreshShopDataWith(page, { data: collectableShops({ poop: 'Nerchius Poop', helmet: 'Revenge', certificate }, 1) });
 });
 
 Given('the game\'s textures can be read', async ({ page }) => {
@@ -77,6 +96,10 @@ Given('the game\'s textures can be read', async ({ page }) => {
 
 Given('the game\'s textures can\'t be had', async ({ page }) => {
     asked.set(page, await mockItemTextures(page, { jar: 'down', files: 'down' }));
+});
+
+Given('the list of the game\'s textures can\'t be had until the connection is back', async ({ page }) => {
+    await failUntilBack(page, '**/item-textures.json', route => route.abort('internetdisconnected'));
 });
 
 Given('the game\'s jar answers with the whole file', async ({ page }) => {
@@ -122,25 +145,33 @@ Then('the filter can\'t show unsold collectables, because {string}', async ({ pa
 });
 
 Then('the category titles stick under the search and the bar while they show, at the window\'s top while they\'re away', async ({ page }) => {
-    // The page is too short to scroll: a scroll event has the bar measured, then its two states are set
-    // as rendering/top-bar-view.ts sets them
+    // The page is too short to scroll: once the bar is measured, its two states are set as rendering/top-bar-view.ts sets them
     await expect(page.locator(`${PAGE} .collectables-group-title`).first()).toBeVisible();
-    await page.evaluate(() => { globalThis.dispatchEvent(new Event('scroll')); });
     await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--gallery-bar-height'))).not.toBe('');
     const tops = await page.evaluate((selector) => {
-        const read = (state: string): readonly string[] => {
+        const titles = [...document.querySelectorAll(selector)];
+        const read = (state: string): { readonly sticky: readonly string[]; readonly places: readonly number[] } => {
             document.documentElement.dataset['topBar'] = state;
-            return [...document.querySelectorAll(selector)].map(title => `${getComputedStyle(title).position} ${getComputedStyle(title).top}`);
+            return {
+                sticky: titles.map(title => `${getComputedStyle(title).position} ${getComputedStyle(title).top}`),
+                places: titles.map(title => Math.round(title.getBoundingClientRect().top)),
+            };
         };
         // Where the search shows: under the body's padding on a desktop, at the window's top on a phone
         const shownAt = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top-bar-top')) || 0;
         const header = shownAt + (document.querySelector<HTMLElement>('body > header')?.offsetHeight ?? 0);
-        const bar = document.querySelector<HTMLElement>('#collectables-page > .gallery-bar')?.offsetHeight ?? 0;
-        return { shown: read('shown'), tucked: read('tucked'), under: `sticky ${String(header + bar)}px` };
+        const bar = document.querySelector<HTMLElement>('#collectables-page > .gallery-bar');
+        const tucked = read('tucked');
+        // A title standing in the bar (the first, on a wide screen) sticks where it stands, as far up in it
+        const barFoot = Math.round(bar?.getBoundingClientRect().bottom ?? 0);
+        const under = tucked.places.map(top => `sticky ${String(header + (bar?.offsetHeight ?? 0) - Math.max(0, barFoot - top))}px`);
+        return { shown: read('shown'), tucked, under };
     }, `${PAGE} .collectables-group-title`);
-    expect(tops.shown.length).toBeGreaterThan(0);
-    expect(new Set(tops.shown)).toEqual(new Set([tops.under]));
-    expect(new Set(tops.tucked)).toEqual(new Set(['sticky 0px']));
+    expect(tops.shown.sticky.length).toBeGreaterThan(0);
+    expect(tops.shown.sticky).toEqual(tops.under);
+    expect(new Set(tops.tucked.sticky)).toEqual(new Set(['sticky 0px']));
+    // At the page's top neither state moves a title from its place
+    expect(tops.shown.places).toEqual(tops.tucked.places);
 });
 
 Then('they are grouped as {string}, {string}, {string} and {string}', async ({ page }, first: string, second: string, third: string, fourth: string) => {
@@ -167,8 +198,10 @@ Then('{string} is drawn as the game\'s brown dye, glinting, its name in the site
             probe.remove();
             return value;
         }, text));
-    // The poop is cursed: it glints
+    // The poop is cursed: it glints, only on its pixels (the mask at the item's pixels), the glint itself smooth as in the game
     await expect(found.locator('.item-glint')).toHaveCount(1);
+    await expect(found.locator('.item-glint')).toHaveCSS('image-rendering', 'pixelated');
+    await expect(found.locator('.item-glint .item-glint-texture')).toHaveCSS('image-rendering', 'auto');
 });
 
 Then('its lore is in the game\'s purple, with scrambled letters where the game scrambles them', async ({ page }) => {
@@ -335,4 +368,37 @@ Then('the map is titled {string} and says {string}', async ({ page }, title: str
 Then('the map shows {string} at {string}', async ({ page }, name: string, coordinates: string) => {
     await expect(page.locator('#map-title')).toHaveText(name);
     await expect(page.locator('#map-coords')).toContainText(coordinates);
+});
+Then('{string} offers {string}', async ({ page }, name: string, label: string) => {
+    await expect(card(page, name).locator('.collectable-trades-button')).toHaveText(label);
+});
+
+/** The texture list held back, by page, until the test lets it through */
+const heldIndex = new WeakMap<Page, () => void>();
+
+Given('the game\'s textures can be read, but their list is slow to arrive', async ({ page }) => {
+    asked.set(page, await mockItemTextures(page));
+    const arrived = new Promise<void>((resolve) => { heldIndex.set(page, resolve); });
+    // Added later, it is asked first; it lets the list through to the mock once released
+    await page.route('**/item-textures.json', async (route) => {
+        await arrived;
+        await route.fallback();
+    });
+});
+
+When('the list of the game\'s textures arrives', ({ page }) => {
+    heldIndex.get(page)?.();
+});
+
+Then('the view shows placeholder tiles while it loads', async ({ page }) => {
+    const loading = page.locator(`${PAGE} .collectables-loading`);
+    await expect(loading).toHaveAttribute('role', 'status');
+    await expect(loading).toHaveAttribute('aria-busy', 'true');
+    await expect(loading).toHaveText(/Loading collectables/u);
+    const tiles = page.locator(`${PAGE} .collectable.view-placeholder`);
+    expect(await tiles.count()).toBeGreaterThan(4);
+    // Each where and as large as a tile: the shimmer runs over it
+    const [tile, icon] = await Promise.all([tiles.first().boundingBox(), tiles.first().locator('.item-icon').boundingBox()]);
+    expect(tile?.height ?? 0).toBeGreaterThan((icon?.height ?? 0) * 2);
+    expect(await tiles.first().evaluate(element => getComputedStyle(element, '::after').content)).not.toBe('none');
 });

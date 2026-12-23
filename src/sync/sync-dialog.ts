@@ -22,7 +22,29 @@ import type { LocalCounts, SyncService } from './sync-service.js';
 /** Time the delete button waits for a confirming second click */
 const CONFIRM_MS = 4000;
 
-/** What the dialog shows besides the service's state */
+/** The device list: loading, listed, or couldn't be listed (with Try again) */
+type DeviceList =
+    | { readonly status: 'loading' | 'failed' }
+    | { readonly status: 'listed'; readonly devices: readonly SyncDevice[]; readonly self: string };
+
+/**
+ * What the dialog shows of the account this device syncs with, or of sync
+ * being off: a code made for it, its devices, a failed request's words, a
+ * delete waiting for its confirming click. Kept for one account only: when
+ * the device leaves it, joins another or turns sync on anew, it starts empty
+ * (`#account()`), so nothing of an account shows under another
+ */
+interface AccountState {
+    /** This device's id in the account; undefined while sync is off */
+    readonly deviceId: string | undefined;
+    /** A code this device made for another one */
+    pairing: { readonly code: string; readonly expiresAt: number } | undefined;
+    devices: DeviceList;
+    confirmDelete: boolean;
+    error: string;
+}
+
+/** What the dialog shows besides the service's state and the account's */
 interface DialogState {
     /** A request is running: the buttons wait */
     busy: boolean;
@@ -30,11 +52,6 @@ interface DialogState {
     codeInput: string;
     /** Joining would replace local data: asking first */
     confirmJoin: LocalCounts | undefined;
-    /** A code this device made for another one */
-    pairing: { readonly code: string; readonly expiresAt: number } | undefined;
-    devices: { readonly devices: readonly SyncDevice[]; readonly self: string } | undefined;
-    confirmDelete: boolean;
-    error: string;
 }
 
 /**
@@ -76,18 +93,47 @@ function describeSeen(seen: number): string {
     return days === 1 ? 'yesterday' : `${days} days ago`;
 }
 
+/**
+ * An account's state with nothing in it yet
+ * @param deviceId - This device's id in the account, undefined while sync is off
+ * @returns The state
+ */
+function emptyAccount(deviceId: string | undefined): AccountState {
+    return { deviceId, pairing: undefined, devices: { status: 'loading' }, confirmDelete: false, error: '' };
+}
+
 /** The dialog, created on its first opening */
 class SyncDialog {
     readonly #service: SyncService;
     readonly #dialog: HTMLDialogElement;
-    #state: DialogState = { busy: false, codeInput: '', confirmJoin: undefined, pairing: undefined, devices: undefined, confirmDelete: false, error: '' };
+    #state: DialogState = { busy: false, codeInput: '', confirmJoin: undefined };
+    #accountState: AccountState = emptyAccount(undefined);
     #confirmTimer: ReturnType<typeof setTimeout> | undefined;
 
     constructor(service: SyncService) {
         this.#service = service;
         this.#dialog = getElement<HTMLDialogElement>(DIALOG_IDS.SYNC);
         getElement('close-sync').addEventListener('click', () => { this.#dialog.close(); });
-        service.onChange(() => { if (this.#dialog.open) { this.render(); } });
+        service.onChange(() => {
+            if (!this.#dialog.open) { return; }
+            // Back online: a list that couldn't be had is asked for again
+            if (service.state() === 'online' && this.#account().devices.status === 'failed') { void this.#loadDevices(); }
+            this.render();
+        });
+    }
+
+    /**
+     * The state of the account this device syncs with now: a new one, empty,
+     * once the device left the account it was kept for, or joined another
+     * @returns The state
+     */
+    #account(): AccountState {
+        const deviceId = this.#service.state() === 'off' ? undefined : this.#service.deviceId();
+        if (this.#accountState.deviceId !== deviceId) {
+            clearTimeout(this.#confirmTimer);
+            this.#accountState = emptyAccount(deviceId);
+        }
+        return this.#accountState;
     }
 
     /**
@@ -95,7 +141,12 @@ class SyncDialog {
      * @param code - A code from a `#pair=` link, to join with
      */
     open(code?: string): void {
-        this.#state = { ...this.#state, busy: false, confirmJoin: undefined, pairing: undefined, confirmDelete: false, error: '', codeInput: code ?? '' };
+        this.#state = { busy: false, confirmJoin: undefined, codeInput: code ?? '' };
+        // A code is shown once: made again for another device
+        const account = this.#account();
+        account.pairing = undefined;
+        account.confirmDelete = false;
+        account.error = '';
         openDialog(this.#dialog, () => { this.render(); });
         if (this.#service.state() !== 'off') { void this.#loadDevices(); }
         if (code !== undefined && this.#service.state() === 'off') { this.#askJoin(); }
@@ -109,25 +160,33 @@ class SyncDialog {
 
     async #run(task: () => Promise<void>): Promise<void> {
         this.#state.busy = true;
-        this.#state.error = '';
+        this.#account().error = '';
         this.render();
         try {
             await task();
         } catch (error) {
             console.warn('Sync request failed:', error);
-            this.#state.error = describeError(error);
+            this.#account().error = describeError(error);
         } finally {
             this.#state.busy = false;
             this.render();
         }
     }
 
+    /** List the account's devices: "Loading…" until they are in, a failure with Try again */
     async #loadDevices(): Promise<void> {
+        const account = this.#account();
+        account.devices = { status: 'loading' };
+        let devices: DeviceList;
         try {
-            this.#state.devices = await this.#service.devices();
+            devices = { status: 'listed', ...(await this.#service.devices()) };
         } catch (error) {
             console.warn('Could not list the synced devices:', error);
+            devices = { status: 'failed' };
         }
+        // Another account's list by now (left, joined another): not this one's
+        if (this.#account() !== account) { return; }
+        account.devices = devices;
         if (this.#dialog.open) { this.render(); }
     }
 
@@ -146,7 +205,7 @@ class SyncDialog {
         await this.#run(async () => {
             const result = await this.#service.join(this.#state.codeInput);
             if (result === 'invalid-code') {
-                this.#state.error = 'That code is wrong, used or expired. Make a new one on your other device.';
+                this.#account().error = 'That code is wrong, used or expired. Make a new one on your other device.';
                 return;
             }
             this.#state.codeInput = '';
@@ -156,7 +215,8 @@ class SyncDialog {
     }
 
     #offBody(): TemplateResult {
-        const { confirmJoin, busy, error } = this.#state;
+        const { confirmJoin, busy } = this.#state;
+        const { error } = this.#account();
         const submit = (event: Event): void => {
             event.preventDefault();
             this.#askJoin();
@@ -202,9 +262,11 @@ class SyncDialog {
     }
 
     #pairingSection(): TemplateResult {
-        const { pairing, busy } = this.#state;
+        const { busy } = this.#state;
+        const account = this.#account();
+        const { pairing } = account;
         const makeCode = (): void => {
-            void this.#run(async () => { this.#state.pairing = await this.#service.createPairingCode(); });
+            void this.#run(async () => { account.pairing = await this.#service.createPairingCode(); });
         };
         if (!pairing) {
             return html`<button id="sync-add-device" type="button" class="dialog-button" ?disabled=${busy} @click=${makeCode}>Add a device</button>`;
@@ -260,48 +322,60 @@ class SyncDialog {
         `;
     }
 
+    /**
+     * The devices, or where they will be: "Loading…", or a failure with Try again
+     * @param devices - The list's state
+     * @returns Template
+     */
+    #deviceList(devices: DeviceList): TemplateResult {
+        if (devices.status === 'listed') {
+            return html`<ul class="dialog-rows sync-devices">${devices.devices.map(device => this.#deviceRow(device, devices.self))}</ul>`;
+        }
+        if (devices.status === 'loading') { return html`<p class="dialog-hint">Loading…</p>`; }
+        return html`<div class="sync-devices-failed" role="alert">
+            <p class="sync-error">Couldn’t list the devices. Check your connection and try again.</p>
+            <button id="sync-devices-retry" type="button" class="dialog-button" @click=${(): void => { void this.#loadDevices(); this.render(); }}>Try again</button>
+        </div>`;
+    }
+
     #onBody(): TemplateResult {
-        const { devices, error } = this.#state;
-        const deviceList = devices
-            ? html`<ul class="dialog-rows sync-devices">${devices.devices.map(device => this.#deviceRow(device, devices.self))}</ul>`
-            : html`<p class="dialog-hint">Loading…</p>`;
+        const { devices, error } = this.#account();
         return html`
             ${this.#statusLine()}
             <h3 class="dialog-section-title">Add a device</h3>
             ${this.#pairingSection()}
             <h3 class="dialog-section-title">Devices</h3>
-            ${deviceList}
+            ${this.#deviceList(devices)}
             ${this.#unresolvedSection()}
             ${error ? html`<p class="sync-error" role="alert">${error}</p>` : nothing}
         `;
     }
 
     #onActions(): TemplateResult {
+        const account = this.#account();
         const leave = (): void => {
             this.#service.leave();
-            this.#state.devices = undefined;
             showToast({ message: 'Sync is off in this browser. Your data here stays as it is.' });
         };
         const remove = (): void => {
-            if (!this.#state.confirmDelete) {
-                this.#state.confirmDelete = true;
+            if (!account.confirmDelete) {
+                account.confirmDelete = true;
                 clearTimeout(this.#confirmTimer);
-                this.#confirmTimer = setTimeout(() => { this.#state.confirmDelete = false; this.render(); }, CONFIRM_MS);
+                this.#confirmTimer = setTimeout(() => { account.confirmDelete = false; this.render(); }, CONFIRM_MS);
                 this.render();
                 return;
             }
             clearTimeout(this.#confirmTimer);
-            this.#state.confirmDelete = false;
+            account.confirmDelete = false;
             void this.#run(async () => {
                 await this.#service.deleteAccount();
-                this.#state.devices = undefined;
                 showToast({ message: 'Synced data deleted. Every device stopped syncing.' });
             });
         };
         return html`
             <button id="sync-leave" type="button" class="dialog-button" ?disabled=${this.#state.busy} @click=${leave}>Stop syncing here</button>
-            <button id="sync-delete" type="button" class="dialog-button dialog-button--danger ${this.#state.confirmDelete ? 'confirming' : ''}" ?disabled=${this.#state.busy} @click=${remove}>
-                ${this.#state.confirmDelete ? 'Delete for every device?' : 'Delete synced data'}
+            <button id="sync-delete" type="button" class="dialog-button dialog-button--danger ${account.confirmDelete ? 'confirming' : ''}" ?disabled=${this.#state.busy} @click=${remove}>
+                ${account.confirmDelete ? 'Delete for every device?' : 'Delete synced data'}
             </button>
         `;
     }

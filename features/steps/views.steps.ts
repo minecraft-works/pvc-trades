@@ -169,6 +169,12 @@ When('I go back in the browser', async ({ page }) => {
     await page.goBack();
 });
 
+Then('the step that failed left no history entry: Back leaves the app', async ({ page }) => {
+    // A step whose view or picture couldn't show is undone; Back would otherwise change nothing the player sees
+    await page.goBack();
+    await expect(page).not.toHaveURL(/\/pvc-trades\//u);
+});
+
 Then('the trades show in the table', async ({ page }) => {
     await expect(page.locator('#table-container')).toBeVisible();
     await expect(page.locator('.trade-row').first()).toBeVisible();
@@ -256,11 +262,12 @@ When('I scroll the {word} view to its foot in a short window', async ({ page }, 
     await page.setViewportSize({ width: 1280, height: 320 });
     // Its list drawn: a row or a photo
     await expect(page.locator(GALLERY_PAGES[view] ?? '').locator('.collectable, .map-art-photo').first()).toBeVisible();
-    await page.evaluate(() => {
+    // The window's new size settles a frame later: scroll until the page is taller than it
+    await expect.poll(() => page.evaluate(() => {
         globalThis.scrollTo(0, document.documentElement.scrollHeight);
         Object.assign(globalThis, { __leftAt: globalThis.scrollY });
-    });
-    expect(await page.evaluate(() => globalThis.scrollY)).toBeGreaterThan(0);
+        return globalThis.scrollY;
+    })).toBeGreaterThan(0);
 });
 
 When('I watch the {word} view for changes', async ({ page }, view: string) => {
@@ -268,8 +275,15 @@ When('I watch the {word} view for changes', async ({ page }, view: string) => {
         const changes: string[] = [];
         Object.assign(globalThis, { __viewChanges: changes });
         const root = document.querySelector(selector);
-        // Anything drawn again: rows, icons, pictures; the view's own hidden flag is expected
-        if (root) { new MutationObserver(records => { changes.push(...records.filter(record => record.target !== root).map(record => record.type)); }).observe(root, { subtree: true, childList: true, attributes: true, characterData: true }); }
+        // Anything drawn again: rows, icons, pictures; the view's own hidden flag is expected, and so is the mark of the
+        // focus given back (rendering/focus-back.ts, added last), which changes how a button is drawn, not what is drawn
+        if (root) {
+            new MutationObserver((records) => {
+                changes.push(...records.filter(record => record.target !== root && !(record.attributeName === 'class' && record.target instanceof Element
+                    && (record.oldValue ?? '').replace('focus-restored', '').trim() === (record.target.getAttribute('class') ?? '').replace('focus-restored', '').trim()))
+                    .map(record => record.type));
+            }).observe(root, { subtree: true, childList: true, attributes: true, attributeOldValue: true, characterData: true });
+        }
     }, GALLERY_PAGES[view] ?? '');
 });
 
@@ -296,27 +310,113 @@ When('I zoom the Map view in and move it', async ({ page }) => {
         const map = (globalThis as unknown as { __leafletMap: TestMap }).__leafletMap;
         const centre = map.getCenter();
         map.setView({ lat: centre.lat + 40, lng: centre.lng - 60 }, map.getZoom() + 1.5, { animate: false });
-        Object.assign(globalThis, { __lookLeft: { zoom: map.getZoom(), ...map.getCenter() } });
     });
+    await noteLookLeft(page);
+});
+
+When('I move the Map view far from the shop selected', async ({ page }) => {
+    await page.evaluate(() => {
+        const map = (globalThis as unknown as { __leafletMap: TestMap }).__leafletMap;
+        const centre = map.getCenter();
+        // A few thousand blocks away, zoomed in: the shop is out of sight
+        map.setView({ lat: centre.lat + 3000, lng: centre.lng + 3000 }, Math.max(map.getZoom(), 0), { animate: false });
+    });
+    await noteLookLeft(page);
 });
 
 /**
- * How far the Map view's map is from where it was left
+ * Note where the Map view's map looks as the player sees it: its zoom, and
+ * where on the screen each of its tiles (a world place, by its URL) is drawn.
+ * Leaflet's coordinates are no measure: each new map counts them from its
+ * own centre tile
  * @param page - Page
- * @returns The zoom's and the centre's differences, undefined until a map shows
+ */
+async function noteLookLeft(page: Page): Promise<void> {
+    await expect(page.locator('#map-container img').first()).toBeAttached();
+    await page.evaluate(() => {
+        const map = (globalThis as unknown as { __leafletMap: TestMap }).__leafletMap;
+        const tiles = Object.fromEntries([...document.querySelectorAll<HTMLImageElement>('#map-container img')].map((tile) => {
+            const { left, top } = tile.getBoundingClientRect();
+            return [tile.src, { left, top }];
+        }));
+        Object.assign(globalThis, { __lookLeft: { zoom: map.getZoom(), tiles } });
+    });
+}
+
+/**
+ * How far the Map view's map is from where it was left, as the player sees it
+ * @param page - Page
+ * @returns The zoom's difference and how far the tiles drawn then and now moved on the screen (Infinity: none of them shows), undefined until the map shows tiles
  */
 async function offLook(page: Page): Promise<{ zoom: number; centre: number } | undefined> {
     return page.evaluate(() => {
-        const { __leafletMap: map, __lookLeft: left } = globalThis as unknown as { __leafletMap?: TestMap; __lookLeft: { zoom: number; lat: number; lng: number } };
-        if (!map) { return; }
-        const centre = map.getCenter();
-        return { zoom: Math.abs(map.getZoom() - left.zoom), centre: Math.hypot(centre.lat - left.lat, centre.lng - left.lng) };
+        const { __leafletMap: map, __lookLeft: left } = globalThis as unknown as { __leafletMap?: TestMap; __lookLeft: { zoom: number; tiles: Record<string, { left: number; top: number }> } };
+        const tiles = [...document.querySelectorAll<HTMLImageElement>('#map-container img')];
+        if (!map || tiles.length === 0) { return; }
+        const moves = tiles.flatMap((tile) => {
+            const then = left.tiles[tile.src];
+            if (!then) { return []; }
+            const { left: x, top: y } = tile.getBoundingClientRect();
+            return [Math.hypot(x - then.left, y - then.top)];
+        });
+        return { zoom: Math.abs(map.getZoom() - left.zoom), centre: moves.length === 0 ? Infinity : Math.max(...moves) };
     });
 }
 
 Then('the Map view looks where I left it', async ({ page }) => {
     await expect(page.locator(MAP_IN_PAGE)).toBeVisible();
-    await expect.poll(async () => { const off = await offLook(page); return off !== undefined && off.zoom < 0.01 && off.centre < 1; }).toBe(true);
+    await expect.poll(async () => { const off = await offLook(page); return off !== undefined && off.zoom < 0.01 && off.centre < 2; }).toBe(true);
+});
+
+Then('the Map view no longer looks where I left it', async ({ page }) => {
+    await expect(page.locator(MAP_IN_PAGE)).toBeVisible();
+    await expect.poll(async () => { const off = await offLook(page); return off !== undefined && (off.zoom > 0.01 || off.centre > 1); }).toBe(true);
+});
+
+When('I note where the Map view looks and where its Nearby circle is', async ({ page }) => {
+    await expect(page.locator('#map-container .results-map-origin')).toBeAttached();
+    await noteLookLeft(page);
+    circleLeft.set(page, await originOnScreen(page));
+});
+
+/** Where the Map view's Nearby circle was noted, on the screen */
+const circleLeft = new WeakMap<Page, { x: number; y: number }>();
+
+/**
+ * Where the Map view's Nearby circle (its middle's marker) is drawn
+ * @param page - Page
+ * @returns Its middle on the screen
+ */
+async function originOnScreen(page: Page): Promise<{ x: number; y: number }> {
+    const box = await page.locator('#map-container .results-map-origin').boundingBox();
+    return box ? { x: box.x + (box.width / 2), y: box.y + (box.height / 2) } : { x: Number.NaN, y: Number.NaN };
+}
+
+Then('the Map view\'s Nearby circle moved east', async ({ page }) => {
+    await expect.poll(async () => {
+        const [now, left] = [await originOnScreen(page), circleLeft.get(page)];
+        return left !== undefined && now.x > left.x + 5 && Math.abs(now.y - left.y) < 2;
+    }).toBe(true);
+});
+
+When('I mark the Map view\'s map and its tiles', async ({ page }) => {
+    // Tiles load as the map settles: mark them once some show
+    await expect(page.locator('#map-container img').first()).toBeAttached();
+    await page.evaluate(() => {
+        const tiles = [...document.querySelectorAll<HTMLImageElement>('#map-container img')];
+        for (const tile of tiles) { tile.dataset['marked'] = 'true'; }
+        Object.assign(globalThis, { __markedMap: (globalThis as unknown as { __leafletMap?: TestMap }).__leafletMap, __markedTiles: tiles.length });
+    });
+});
+
+Then('the Map view\'s map is the one I marked, its tiles in place', async ({ page }) => {
+    // Shown in place: the same map, none of its tiles taken off and fetched again
+    const kept = await page.evaluate(() => {
+        const { __leafletMap: map, __markedMap: marked, __markedTiles: tiles } = globalThis as unknown as { __leafletMap?: TestMap; __markedMap?: TestMap; __markedTiles: number };
+        return { sameMap: map !== undefined && map === marked, tiles: document.querySelectorAll('#map-container img[data-marked]').length, marked: tiles };
+    });
+    expect(kept.sameMap).toBe(true);
+    expect(kept.tiles).toBe(kept.marked);
 });
 
 Then('the Map view is zoomed in as I left it', async ({ page }) => {
@@ -336,3 +436,9 @@ Then('a shop is selected on the Map view', async ({ page }) => {
     await expect(page.locator('#map-container .leaflet-pin-marker')).toHaveCSS('opacity', '1');
     await expect(page.locator('#map-shop-info')).toBeVisible();
 });
+Then('the view\'s filter has the focus on {string}', async ({ page }, label: string) => {
+    const focused = page.locator('.dialog-segment:focus');
+    await expect(focused).toHaveAttribute('aria-checked', 'true');
+    await expect(focused).toContainText(label);
+});
+

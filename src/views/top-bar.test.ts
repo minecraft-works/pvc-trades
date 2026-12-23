@@ -37,4 +37,11 @@ describe('followScroll', () => {
         expect(scroll([-20, 0]).shown).toBe(true);
         expect(scroll([20, 0], scroll([-20])).shown).toBe(false);
     });
+
+    test('a scroll the page made as it changed size neither tucks nor shows the bar, and the count starts again', () => {
+        const shown = scroll([-20]);
+        expect(followScroll(shown, 1600, true)).toEqual({ travel: 0, shown: true });
+        expect(followScroll(tucked, -1600, true)).toEqual({ travel: 0, shown: false });
+        expect(followScroll(followScroll({ travel: -5, shown: false }, 300, true), -5).shown).toBe(false);
+    });
 });

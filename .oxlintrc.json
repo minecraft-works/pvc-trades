@@ -570,6 +570,33 @@
       "rules": {
         "typescript/no-unsafe-type-assertion": "off"
       }
+    },
+    {
+      "files": [
+        "src/**/*.ts"
+      ],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lit-html",
+                "importNames": ["render"],
+                "message": "Use renderTemplate() or replaceContent() from rendering/render.ts: they keep the keyboard focus through the redraw."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/rendering/render.ts"
+      ],
+      "rules": {
+        "eslint/no-restricted-imports": "off"
+      }
     }
   ],
   "ignorePatterns": [

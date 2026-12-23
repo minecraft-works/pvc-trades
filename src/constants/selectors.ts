@@ -30,3 +30,16 @@ export const DIALOG_IDS = {
     RATES: 'rates-dialog',
     SYNC: 'sync-dialog',
 } as const;
+
+/**
+ * Event openDialog() sends from a dialog it has just shown modally (it bubbles):
+ * what shows above the page (the toasts) moves into the new top dialog
+ */
+export const MODAL_OPENED_EVENT = 'app-modal-opened';
+
+/**
+ * A bar at the window's bottom, docked or sticky (a touch screen's "Show N
+ * trades" under a field menu, the Arrange bar), marks itself `data-bottom-bar`: the
+ * toasts stand above it (rendering/toast-view.ts, ADR-060 §7)
+ */
+export const BOTTOM_BAR_SELECTOR = '[data-bottom-bar]';

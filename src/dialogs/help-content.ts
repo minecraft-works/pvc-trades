@@ -29,6 +29,11 @@ const NEARBY_RADII = `${formatRadius(NEARBY.RADII[0])} to ${formatRadius(NEARBY.
 const DEAL_MORE = `Against the median of other shops selling the item for the same currency; when another currency is at least ×${String(PRICE_GRAPH.MIN_SWITCH_GAP)} cheaper for it, against that one.`;
 const SORT_MORE = 'a header to sort, again to reverse, once more to stop. The table starts with the best deals first.';
 const NEARBY_MORE = `Only shops within ${NEARBY_RADII} blocks of spawn, or of you (type your player name there). Dist then measures from there too.`;
+/** The menu of the header's cart and watchlist buttons (app/header-menu-setup.ts) */
+const HEADER_MENU_MORE = {
+    mouse: 'Right-click it (or Shift+F10 on it) to share it as a link or clear it.',
+    touch: 'Long press it to share it as a link or clear it.',
+} as const;
 
 /** The sample row's item and cost names, as the table draws them */
 const ITEM_NAME = html`<span class="name-text">Elytra</span><span class="item-enchants">Mending · Unb III</span><span class="info-icon">${icon('info')}</span>`;
@@ -186,7 +191,7 @@ const VIEWS: HelpGroup = {
     items: [
         {
             sample: html`Map <span class="view-tab-count">12</span>`, name: 'Map, 12', caption: 'Shops of your search',
-            more: `The search\u2019s shops on the map, the first ${String(RESULTS_MAP.MAX_SHOPS)}, coloured by their best Deal %: green below market, orange above. Close shops: the best deal shows with +N; click or tap it to zoom in. With Nearby on, its circle shows too. A trade row opens it on that row\u2019s shop; another tab, Esc or Back go back. A number on a tab is what your search has there.`,
+            more: `The search\u2019s shops on the map, the first ${String(RESULTS_MAP.MAX_SHOPS)}, coloured by their best Deal %: green below market, orange above. Close shops: the best deal shows with +N; click or tap it to zoom in. With Nearby on, its circle shows too. A trade row opens it on that row\u2019s shop; another tab, Esc or Back go back. It stays where you zoomed and moved it, with the shop you picked, until your search finds other shops. A number on a tab is what your search has there.`,
         },
         {
             sample: muted('Art'), caption: 'Map art from the game',
@@ -202,11 +207,11 @@ const VIEWS: HelpGroup = {
         },
         {
             sample: muted('Layers'), caption: 'What the Map tab shows',
-            more: 'The Layers button on the Map tab turns Players, Shops, Collectables and Art on or off, each on its own. Collectables and Art show what your search has, In shops (at the shops that trade it), Placed (where players placed it) or All, each drawn as itself: press one to see it in its tab (Back returns to the map). The map remembers your layers.',
+            more: 'The Layers button on the Map tab turns Players, Shops, Collectables and Art on or off, each on its own. Collectables and Art show what your search has, In shops (at the shops that trade it), Placed (where players placed it) or All, each drawn as itself: press one to see it in its tab (Back returns to the map). Choosing layers leaves the map where it is; Show all zooms it out to everything it shows. The map remembers your layers.',
         },
         {
             sample: muted('Route'), caption: 'Your route, while navigating',
-            more: 'Start in the cart\u2019s Route tab: your route and you, live on the map. Another tab, Esc or Back look elsewhere and keep navigating (stops still tick off when you arrive); the tab brings the map back. End route stops.',
+            more: 'Start in the cart\u2019s Route tab: your route and you, live on the map. Another tab, Esc or Back look elsewhere and keep navigating (stops still tick off when you arrive); the tab brings the map back. End route (or Stop Navigation in the cart) stops.',
         },
     ],
 };
@@ -214,6 +219,7 @@ const VIEWS: HelpGroup = {
 const BUTTONS: HelpGroup = {
     title: 'Buttons',
     items: [
+        { sample: muted(icon('help')), name: 'Question mark button', caption: 'This help', more: 'Or the ? key, anywhere but in a field' },
         { sample: muted(icon('swap')), name: 'Swap button', caption: 'Swap Buying, Paying' },
         {
             sample: html`${typed('glass')}${muted(BULK_ICON)}`, name: 'Bulk button in Buying', caption: 'Buy in bulk',
@@ -234,6 +240,14 @@ const BUTTONS: HelpGroup = {
         {
             sample: muted(extraIcon('sync')), name: 'Cloud button', caption: 'Sync devices',
             more: 'Keep your cart, route, watchlist and hidden shops the same in every browser and in the game mod. Turn it on, then Add a device shows a code to enter on the other one. No account or password.',
+        },
+        {
+            sample: muted(icon('star')), name: 'Star button', caption: 'Watchlist',
+            more: { mouse: `The items you watch, each with its price drop alert (the bell). ${HEADER_MENU_MORE.mouse}`, touch: `The items you watch, each with its price drop alert (the bell). ${HEADER_MENU_MORE.touch}` },
+        },
+        {
+            sample: muted(icon('cart')), name: 'Cart button', caption: 'Cart and route',
+            more: { mouse: `What you plan to buy, its route and navigation; Share puts the cart in a link. ${HEADER_MENU_MORE.mouse}`, touch: `What you plan to buy, its route and navigation; Share puts the cart in a link. ${HEADER_MENU_MORE.touch}` },
         },
     ],
 };

@@ -291,15 +291,23 @@
    least time after which both line up: 82.5 s, 3 glints to the right
    (12 items) and 11 up (44 items). A background 4 times the item moves by
    (1 - 4) times its position: -400% is 12 items right, 1466.67% 44 up. The
-   game also turns it 10 degrees; this doesn't. Strength 0.75, the default */
+   game also turns it 10 degrees; this doesn't. Strength 0.75, the default.
+   Its box is masked by the item's layers at their pixels (pixelated, from
+   .item-icon-layer's rule): a smoothed mask would let the glint bleed past
+   the item's edges. The texture inside is smooth, as the game filters it */
 .item-glint {
-    background-repeat: repeat;
-    background-size: 400% 400%;
     mix-blend-mode: plus-lighter;
     opacity: 0.75;
     mask-position: top;
     mask-repeat: no-repeat;
     mask-size: 100% auto;
+}
+
+.item-glint-texture {
+    position: absolute;
+    inset: 0;
+    background-repeat: repeat;
+    background-size: 400% 400%;
     animation: item-glint 82.5s linear infinite;
     image-rendering: auto;
 }
@@ -315,7 +323,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .item-glint {
+    .item-glint-texture {
         animation: none;
     }
 }

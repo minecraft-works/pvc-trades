@@ -10,6 +10,7 @@
  */
 
 import { html, nothing, type TemplateResult } from 'lit-html';
+import { repeat } from 'lit-html/directives/repeat.js';
 
 import { MAP_SIZE, mapColor } from '../contracts/map-colors.js';
 import { icon } from '../rendering/icons.js';
@@ -37,7 +38,9 @@ export interface CardActions {
     /** Show a picture large in the viewer */
     readonly openDetails: (picture: GalleryPicture) => void;
     /** Arrange mode: add a picture to the maps to arrange, or take it off */
-    readonly toggleSelect: (picture: GalleryPicture, button: HTMLButtonElement) => void;
+    readonly toggleSelect: (picture: GalleryPicture) => void;
+    /** Arrange mode: whether a picture is picked */
+    readonly isPicked: (picture: GalleryPicture) => boolean;
     /** Lay out a larger picture again */
     readonly rearrange: (picture: GalleryPicture) => void;
     /** Take a larger picture off the website (its button asks once more first) */
@@ -119,22 +122,19 @@ function photoTemplate(picture: GalleryPicture, actions: CardActions): TemplateR
     const title = pictureTitle(picture);
     // In arrange mode a click picks it; otherwise it opens large
     const open = (event: Event): void => {
-        const photo = event.currentTarget instanceof HTMLElement ? event.currentTarget.closest('.map-art-photo') : undefined;
-        const select = photo?.querySelector<HTMLButtonElement>('.map-art-card-select');
-        if (select && photo?.closest('[data-arranging="true"]')) {
-            actions.toggleSelect(picture, select);
+        if (event.currentTarget instanceof HTMLElement && event.currentTarget.closest('[data-arranging="true"]')) {
+            actions.toggleSelect(picture);
             return;
         }
         actions.openDetails(picture);
     };
     return html`<li class="map-art-photo" style="--ratio: ${pictureRatio(picture)}" data-hash=${picture.hash}>
-        <button type="button" class="map-art-photo-open" aria-haspopup="dialog" aria-label=${title} title=${title} @click=${open}>
+        <button type="button" class="map-art-photo-open view-placeholder" aria-haspopup="dialog" aria-label=${title} title=${title} @click=${open}>
             ${pictureTemplate(picture, 'map-art-thumb')}
         </button>
-        <button type="button" class="map-art-card-select" aria-pressed="false" aria-label="Pick ${title} to arrange"
-            @click=${(event: Event) => { if (event.currentTarget instanceof HTMLButtonElement) { actions.toggleSelect(picture, event.currentTarget); } }}>${extraIcon('check')}</button>
-        ${placesTemplate(picture, actions)}
-        ${tradesTemplate(picture, actions)}
+        <button type="button" class="map-art-card-select" aria-pressed=${String(actions.isPicked(picture))} aria-label="Pick ${title} to arrange"
+            @click=${() => { actions.toggleSelect(picture); }}>${extraIcon('check')}</button>
+        <div class="map-art-photo-badges">${placesTemplate(picture, actions)}${tradesTemplate(picture, actions)}</div>
     </li>`;
 }
 
@@ -185,8 +185,9 @@ function dividerTemplate(group: PhotoGroup<GalleryPicture>, index: number, actio
  * @returns Template
  */
 function groupTemplate(group: PhotoGroup<GalleryPicture>, index: number, context: CardsContext): TemplateResult {
-    // The last item takes the rest of the last row, so its photos keep their size
-    const photos = html`<ul class="map-art-photos">${group.photos.map(picture => photoTemplate(picture, context.actions))}<li class="map-art-photos-end" aria-hidden="true"></li></ul>`;
+    // The last item takes the rest of the last row, so its photos keep their size. Each photo
+    // is kept by its picture from one drawing to the next: its canvas stays painted
+    const photos = html`<ul class="map-art-photos">${repeat(group.photos, picture => picture.hash, picture => photoTemplate(picture, context.actions))}<li class="map-art-photos-end" aria-hidden="true"></li></ul>`;
     if (!context.groupActions) { return photos; }
     return html`<section class="map-art-group" data-group-index=${index} data-group=${group.id ?? nothing} data-by-hand=${String(group.id !== undefined)}>
         ${dividerTemplate(group, index, context.groupActions)}${photos}

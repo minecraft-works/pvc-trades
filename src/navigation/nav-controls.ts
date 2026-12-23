@@ -102,10 +102,8 @@ export function createNavControls(state: NavState, deps: NavControlsDeps): NavCo
         renderViewWorldButtons();
 
         if (state.map && state.mapWorld !== navigationStore.viewWorld) {
+            // The new map frames itself: on the player when following them
             deps.navMapHandler.initNavigationMapDialog(state.currentWorldRoute);
-            if (navigationStore.mode === 'follow') {
-                deps.navUpdatesHandler.centerMapOnPlayer();
-            }
         }
     }
 

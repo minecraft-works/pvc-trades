@@ -711,3 +711,29 @@ test.describe('CSS Layout - Header Alignment', () => {
         expect(['flex-start', 'normal', 'start']).toContain(costJustify);
     });
 });
+
+test.describe('CSS Layout - Messages in the table', () => {
+    test('a load error shows in the table under its column header, as "No trades found" does', async ({ page }) => {
+        await setupMockRoutes(page);
+        let fail = true;
+        await page.route('**/data.json', route => (fail ? route.fulfill({ status: 503, body: '' }) : route.fallback()));
+        await page.setViewportSize(VIEWPORT);
+        await page.goto('./');
+
+        await expect(page.locator('.retry-load-btn')).toBeVisible();
+        const header = page.locator('#table-header');
+        await expect(header.locator('.col').first()).toBeVisible();
+        const frame = async (): Promise<{ header: number; message: number }> => {
+            const [headerBox, messageBox] = await Promise.all([header.boundingBox(), page.locator('.no-results').boundingBox()]);
+            return { header: headerBox?.width ?? 0, message: messageBox?.width ?? 0 };
+        };
+        const withError = await frame();
+
+        fail = false;
+        await page.locator('.retry-load-btn').click();
+        await expect(page.locator('.trade-row').first()).toBeVisible();
+        await page.fill('#searchWant', 'xyznonexistent123');
+        await expect(page.locator('.no-results h2')).toHaveText('No trades found');
+        expect(await frame()).toEqual(withError);
+    });
+});

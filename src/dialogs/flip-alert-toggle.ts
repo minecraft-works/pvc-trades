@@ -7,11 +7,12 @@
  * @module dialogs/flip-alert-toggle
  */
 
-import { html, render, type TemplateResult } from 'lit-html';
+import { html, type TemplateResult } from 'lit-html';
 
 import { ALERTS } from '../constants/thresholds.js';
 import { enableNotifications, getNotificationState, type NotificationState } from '../favorites/alert-notifications.js';
 import { extraIcon } from '../rendering/icons-extra.js';
+import { renderTemplate } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
 
 /** What the bell needs from its host */
@@ -92,5 +93,5 @@ function bellTemplate(deps: FlipAlertDeps, rerender: () => void): TemplateResult
  */
 export function renderFlipAlertToggle(container: HTMLElement, deps: FlipAlertDeps): void {
     const rerender = (): void => { renderFlipAlertToggle(container, deps); };
-    render(bellTemplate(deps, rerender), container);
+    renderTemplate(bellTemplate(deps, rerender), container);
 }

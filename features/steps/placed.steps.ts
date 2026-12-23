@@ -56,6 +56,19 @@ Then('the map draws {string} as the game draws it', async ({ page }, name: strin
     await expect(placedTile(page, name).locator('.item-icon-layer').first()).toBeAttached();
 });
 
+When('I mark the drawn {string} on the map', async ({ page }, name: string) => {
+    await placedTile(page, name).first().evaluate((slot) => {
+        slot.dataset['marked'] = 'true';
+        slot.closest<HTMLElement>('.placed-marker')?.setAttribute('data-old-marker', 'true');
+    });
+});
+
+Then('the map still shows the drawn {string} I marked, not drawn again', async ({ page }, name: string) => {
+    // A new marker, the same drawing moved onto it: nothing fetched or painted again
+    const moved = page.locator('#map-dialog .placed-marker:not([data-old-marker])').locator(`.placed-marker-picture[data-marked="true"][aria-label=${JSON.stringify(name)}]`);
+    await expect(moved.locator('.item-icon-layer').first()).toBeAttached();
+});
+
 Then('the map draws {string} by its first letter', async ({ page }, name: string) => {
     await expect(placedTile(page, name).locator('.item-icon-letter')).toHaveText(name.charAt(0));
 });

@@ -5,18 +5,21 @@
  * on a phone) says what it is, where it hangs (each place shows on the map)
  * and every trade that sells it with + Cart. A trusted player's paired
  * browser also gets Fix layout and Remove for a larger picture. Lazy, with the
- * page.
+ * page. It is a history entry (ADR-063): its opener gives it `dismiss`, which
+ * its ✕, Escape and backdrop call, and `moved`, told the photo ‹ › show.
  *
  * @module map-art/map-art-viewer
  */
 
 import { html, nothing, type TemplateResult } from 'lit-html';
+import { keyed } from 'lit-html/directives/keyed.js';
 
-import { openDialog } from '../dialogs/dialog-utilities.js';
+import { openDialog, setupDialogBackdropClose } from '../dialogs/dialog-utilities.js';
 import { isTradable } from '../library.js';
+import { cartAddButtonTemplate } from '../rendering/cart-add-button.js';
 import { icon } from '../rendering/icons.js';
 import { extraIcon } from '../rendering/icons-extra.js';
-import { replaceContent } from '../rendering/render.js';
+import { renderTemplate } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import { describeTradeLine } from '../trade-line.js';
 import type { Trade } from '../types.js';
@@ -35,13 +38,19 @@ export interface ViewerRequest {
     readonly arrangeable: boolean;
     /** Draws a canvas's picture */
     readonly paint: (canvas: HTMLCanvasElement) => void;
+    /** The player closes it (its ✕, Escape, the backdrop, or a button that leaves it): ends its history entry, which closes it */
+    readonly dismiss: () => void;
+    /** ‹ › showed another photo */
+    readonly moved: (picture: GalleryPicture) => void;
 }
 
-/** The viewer's state while it is open */
+/** The viewer's state while it is open: what it shows, drawn again from it after each change */
 interface ViewerState {
     readonly dialog: HTMLDialogElement;
     readonly request: ViewerRequest;
     index: number;
+    /** The photo's older places show ("Show more"); closed again for the next photo */
+    morePlaces: boolean;
 }
 
 /** Places shown before "Show more": the newest */
@@ -68,25 +77,13 @@ function placeTemplate(place: MapArtPlace, { picture, title }: { readonly pictur
 }
 
 /**
- * Show or hide the older places
- * @param button - The "Show more" button
- */
-function togglePlaces(button: HTMLButtonElement): void {
-    const more = document.querySelector<HTMLElement>(`#${button.getAttribute('aria-controls') ?? ''}`);
-    if (!more) { return; }
-    more.hidden = !more.hidden;
-    button.setAttribute('aria-expanded', String(!more.hidden));
-    const label = button.querySelector('.map-art-row-text');
-    if (label) { label.textContent = more.hidden ? button.dataset['more'] ?? '' : 'Show fewer'; }
-}
-
-/**
  * Where it hangs: the newest item frames, the rest behind "Show more". Without a frame, where a player last saw it
  * @param picture - The picture
- * @param actions - What the rows do
+ * @param current - The viewer: what the rows do, and whether the older places show
  * @returns Template
  */
-function placesTemplate(picture: GalleryPicture, actions: CardActions): TemplateResult {
+function placesTemplate(picture: GalleryPicture, current: ViewerState): TemplateResult {
+    const { actions } = current.request;
     const title = pictureTitle(picture);
     const places = picture.places.length > 0 ? picture.places : [picture.seen].filter(place => place !== undefined);
     const heading = picture.places.length > 0 ? 'Seen at' : 'Last seen at';
@@ -95,12 +92,13 @@ function placesTemplate(picture: GalleryPicture, actions: CardActions): Template
     }
     const hidden = places.slice(PLACES_SHOWN);
     const id = `map-art-places-${picture.hash.slice(0, 16)}`;
-    const more = `Show ${String(hidden.length)} more`;
+    const open = current.morePlaces;
+    const label = open ? 'Show fewer' : `Show ${String(hidden.length)} more`;
     const toggle = hidden.length === 0 ? nothing : html`
-        <ul id=${id} class="map-art-rows" hidden>${hidden.map(place => placeTemplate(place, { picture, title }, actions))}</ul>
-        <button type="button" class="map-art-row-button map-art-more" aria-expanded="false" aria-controls=${id} data-more=${more}
-            @click=${(event: Event) => { if (event.currentTarget instanceof HTMLButtonElement) { togglePlaces(event.currentTarget); } }}>
-            ${extraIcon('chevronDown')}<span class="map-art-row-text">${more}</span>
+        <ul id=${id} class="map-art-rows" ?hidden=${!open}>${hidden.map(place => placeTemplate(place, { picture, title }, actions))}</ul>
+        <button type="button" class="map-art-row-button map-art-more" aria-expanded=${String(open)} aria-controls=${id}
+            @click=${() => { current.morePlaces = !open; draw(current); }}>
+            ${extraIcon('chevronDown')}<span class="map-art-row-text">${label}</span>
         </button>
     `;
     const all = places.length < 2 ? nothing : html`<button type="button" class="map-art-row-button map-art-all-places" title="Show every place it was seen at on one map"
@@ -116,26 +114,28 @@ function placesTemplate(picture: GalleryPicture, actions: CardActions): Template
 /**
  * A trade that sells it: the trade line over its shop (shown on the map), + Cart at the end
  * @param trade - The trade
- * @param actions - What its buttons do
+ * @param current - The viewer: what its buttons do
  * @returns Template
  */
-function saleTemplate(trade: Trade, actions: CardActions): TemplateResult {
+function saleTemplate(trade: Trade, current: ViewerState): TemplateResult {
+    const { actions } = current.request;
     const shop = trade.shopName ?? trade.shopOwner ?? 'Shop';
     const inCart = actions.isInCart(trade);
     const line = describeTradeLine(trade);
     const stock = isTradable(trade) ? nothing : html`<span class="map-art-row-aside">out of stock</span>`;
-    const add = (event: Event): void => {
-        if (!(event.currentTarget instanceof HTMLButtonElement)) { return; }
-        actions.addToCart(trade);
-        event.currentTarget.textContent = '\u2713 In cart';
-        event.currentTarget.disabled = true;
-    };
+    // The viewer draws again in place: the photo stays painted, the button keeps the focus
+    const addButton = cartAddButtonTemplate({
+        inCart,
+        className: 'map-art-add',
+        label: `Add ${line.get} from ${shop} to the cart`,
+        add: () => { actions.addToCart(trade); draw(current); },
+    });
     return html`<li class="map-art-sale">
         <span class="map-art-sale-line">${tradeLineTemplate(line)}</span>
         <button type="button" class="map-art-row-button map-art-shop" title="Show ${shop} on the map" @click=${() => { actions.showShop(trade); }}>
             ${icon('pin')}<span class="map-art-row-text">${shop}</span>${stock}
         </button>
-        <button type="button" class="dialog-button map-art-add" ?disabled=${inCart} aria-label="Add ${line.get} from ${shop} to the cart" @click=${add}>${inCart ? '\u2713 In cart' : '+ Cart'}</button>
+        ${addButton}
     </li>`;
 }
 
@@ -160,7 +160,7 @@ function arrangeTemplate(picture: GalleryPicture, request: ViewerRequest): Templ
     if (!picture.piece || !request.arrangeable) { return nothing; }
     const { actions } = request;
     return html`<div class="map-art-card-arrange">
-        <button type="button" class="dialog-button" @click=${() => { state?.dialog.close(); actions.rearrange(picture); }}>Fix layout</button>
+        <button type="button" class="dialog-button" @click=${() => { request.dismiss(); actions.rearrange(picture); }}>Fix layout</button>
         <button type="button" class="dialog-button dialog-button--danger" @click=${(event: Event) => { if (event.currentTarget instanceof HTMLButtonElement) { actions.removePiece(picture, event.currentTarget); } }}>Remove</button>
     </div>`;
 }
@@ -168,23 +168,24 @@ function arrangeTemplate(picture: GalleryPicture, request: ViewerRequest): Templ
 /**
  * The panel: name, size and day, Fix layout and Remove, where it hangs and who sells it
  * @param picture - The picture
- * @param request - What the viewer shows
+ * @param current - The viewer
  * @returns Template
  */
-function infoTemplate(picture: GalleryPicture, request: ViewerRequest): TemplateResult {
+function infoTemplate(picture: GalleryPicture, current: ViewerState): TemplateResult {
+    const { request } = current;
     const { actions } = request;
     const title = pictureTitle(picture);
     const search = actions.salesSearch(picture);
     const all = search ? html`<button type="button" class="map-art-all-trades" title="Show the trades of ${title}" aria-label="${describeSales(search)} of ${title}"
-        @click=${() => { state?.dialog.close(); actions.showTrades(search); }}>${describeSales(search)} \u2192</button>` : nothing;
+        @click=${() => { closeViewer(); actions.showTrades(search); }}>${describeSales(search)} \u2192</button>` : nothing;
     const sales = picture.sales.length > 0
-        ? html`<section class="map-art-card-section"><h3 class="map-art-card-heading map-art-sales-heading"><span>For sale</span>${all}</h3><ul class="map-art-rows">${picture.sales.map(trade => saleTemplate(trade, actions))}</ul></section>`
+        ? html`<section class="map-art-card-section"><h3 class="map-art-card-heading map-art-sales-heading"><span>For sale</span>${all}</h3><ul class="map-art-rows">${picture.sales.map(trade => saleTemplate(trade, current))}</ul></section>`
         : nothing;
     return html`<aside class="map-art-viewer-info" tabindex="-1" autofocus>
         <h2 id="map-art-dialog-title" class="map-art-viewer-title">${pictureTitle(picture)}</h2>
         <p class="map-art-card-meta">${describeMeta(picture)}</p>
         ${arrangeTemplate(picture, request)}
-        ${placesTemplate(picture, actions)}
+        ${placesTemplate(picture, current)}
         ${sales}
     </aside>`;
 }
@@ -198,37 +199,57 @@ function go(current: ViewerState, step: number): void {
     const count = current.request.pictures.length;
     if (count < 2) { return; }
     current.index = (current.index + step + count) % count;
+    current.morePlaces = false;
     draw(current);
+    const picture = current.request.pictures[current.index];
+    if (picture) { current.request.moved(picture); }
 }
 
 /**
- * Draw the viewer for its photo
+ * The viewer for its photo: the stage's buttons stay as they are from photo
+ * to photo (a button pressed keeps the focus); the picture and the panel are
+ * new for each photo (a canvas of its own, the panel scrolled to its top)
+ * @param picture - The photo shown
+ * @param current - The viewer's state
+ * @returns Template
+ */
+function viewerTemplate(picture: GalleryPicture, current: ViewerState): TemplateResult {
+    const { request } = current;
+    const many = request.pictures.length > 1;
+    const close = (): void => { request.dismiss(); };
+    return html`<div class="map-art-viewer-stage">
+            <button type="button" class="icon-button map-art-viewer-close" aria-label="Close" title="Close (Esc)" @click=${close}>${icon('close')}</button>
+            ${many ? html`<button type="button" class="icon-button map-art-viewer-step map-art-viewer-step--previous" aria-label="Previous picture" title="Previous (\u2190)" @click=${() => { go(current, -1); }}>${extraIcon('chevronDown')}</button>` : nothing}
+            ${keyed(picture.hash, html`<div class="map-art-viewer-frame" style="--ratio: ${pictureRatio(picture)}">${pictureTemplate(picture, 'map-art-viewer-picture')}</div>`)}
+            ${many ? html`<button type="button" class="icon-button map-art-viewer-step map-art-viewer-step--next" aria-label="Next picture" title="Next (\u2192)" @click=${() => { go(current, 1); }}>${extraIcon('chevronDown')}</button>` : nothing}
+        </div>
+        ${keyed(picture.hash, infoTemplate(picture, current))}`;
+}
+
+/**
+ * Draw the viewer for its state
  * @param current - The viewer's state
  */
 function draw(current: ViewerState): void {
     const { dialog, request, index } = current;
     const picture = request.pictures[index];
     if (!picture) { return; }
-    const many = request.pictures.length > 1;
-    const close = (): void => { dialog.close(); };
-    replaceContent(dialog, html`<div class="map-art-viewer-stage">
-            <button type="button" class="icon-button map-art-viewer-close" aria-label="Close" title="Close (Esc)" @click=${close}>${icon('close')}</button>
-            ${many ? html`<button type="button" class="icon-button map-art-viewer-step map-art-viewer-step--previous" aria-label="Previous picture" title="Previous (\u2190)" @click=${() => { go(current, -1); }}>${extraIcon('chevronDown')}</button>` : nothing}
-            <div class="map-art-viewer-frame" style="--ratio: ${pictureRatio(picture)}">${pictureTemplate(picture, 'map-art-viewer-picture')}</div>
-            ${many ? html`<button type="button" class="icon-button map-art-viewer-step map-art-viewer-step--next" aria-label="Next picture" title="Next (\u2192)" @click=${() => { go(current, 1); }}>${extraIcon('chevronDown')}</button>` : nothing}
-        </div>
-        ${infoTemplate(picture, request)}`);
-    const canvas = dialog.querySelector('canvas.map-art-viewer-picture');
+    renderTemplate(viewerTemplate(picture, current), dialog);
+    const canvas = dialog.querySelector('canvas.map-art-viewer-picture:not([data-painted])');
     if (canvas instanceof HTMLCanvasElement) { request.paint(canvas); }
 }
 
 /**
- * The arrow keys go through the photos
+ * The arrow keys go through the photos while the viewer is open: pressed in
+ * it, or with the focus nowhere (a button that turned off, + Cart once in the
+ * cart, gives it up), not in a dialog opened over it (a map's arrow keys)
  * @param event - The key
  */
 function onKeyDown(event: KeyboardEvent): void {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-    if (!state || step === undefined) { return; }
+    if (!state || step === undefined || event.defaultPrevented) { return; }
+    const { target } = event;
+    if (!(target instanceof Node) || !(target === document.body || state.dialog.contains(target))) { return; }
     event.preventDefault();
     go(state, step);
     state.dialog.querySelector<HTMLElement>('.map-art-viewer-info')?.focus();
@@ -243,17 +264,27 @@ export function openViewer(request: ViewerRequest): void {
     if (!dialog) { return; }
     if (dialog.dataset['listening'] !== 'true') {
         dialog.dataset['listening'] = 'true';
-        dialog.addEventListener('keydown', onKeyDown);
+        document.addEventListener('keydown', onKeyDown);
         dialog.addEventListener('close', () => { state = undefined; });
+        // Escape and the backdrop close it as its ✕ does: its history entry ends
+        setupDialogBackdropClose(dialog, () => { state?.request.dismiss(); });
     }
-    state = { dialog, request, index: request.index };
+    state = { dialog, request, index: request.index, morePlaces: false };
     draw(state);
     openDialog(dialog);
 }
 
 /**
- * Close the viewer, if it is open
+ * Close the viewer, if it is open, without going anywhere in history (its entry ended, or a step leaves it below)
  */
 export function closeViewer(): void {
     state?.dialog.close();
+}
+
+/**
+ * The picture the viewer shows
+ * @returns Its hash (a larger picture's key), or undefined while it is closed
+ */
+export function viewerPicture(): string | undefined {
+    return state ? state.request.pictures[state.index]?.hash : undefined;
 }

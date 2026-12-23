@@ -2,13 +2,14 @@ import { afterAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { RouteStop } from '../routing/route-stop.js';
 import { cartStore } from '../stores/cart-store.js';
+import { navigationStore } from '../stores/navigation-store.js';
 import { setRoutePlan } from '../stores/route-plan-store.js';
 import { routeProgressStore } from '../stores/route-progress-store.js';
 import { createTrade } from '../test-fixtures.js';
 import { getTradeKey } from '../trade-key.js';
 import type { Trade } from '../types.js';
 import type { CartItem } from './cart-item.js';
-import { computeRoute, getAllCartStops, getRemainingStops, getStopStatus, orderRouteItems, syncNavProgressWithCart } from './cart-route.js';
+import { computeRoute, getAllCartStops, getRemainingStops, getRouteOrigin, getStopStatus, orderRouteItems, syncNavProgressWithCart } from './cart-route.js';
 
 const storage = new Map<string, string>();
 vi.stubGlobal('localStorage', {
@@ -64,6 +65,18 @@ describe('orderRouteItems', () => {
     test('a static route keeps its saved order (ADR-050)', () => {
         setRoutePlan({ mode: 'static', order: [key(far), key(near)] });
         expect(names(orderRouteItems())).toEqual(['Far', 'Near']);
+    });
+
+    test('the route starts where the player was last seen, for every view of it; else at spawn', () => {
+        expect(getRouteOrigin()).toBeUndefined();
+        expect(names(orderRouteItems())).toEqual(['Near', 'Far']);
+        navigationStore.setPlayerPosition({ x: 400, y: 64, z: 0, world: 'overworld' });
+        try {
+            expect(names(orderRouteItems())).toEqual(['Far', 'Near']);
+            expect(stopNames(computeRoute(undefined, true))).toEqual(['Far', 'Near']);
+        } finally {
+            navigationStore._reset();
+        }
     });
 });
 

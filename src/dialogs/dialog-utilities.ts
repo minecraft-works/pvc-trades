@@ -6,6 +6,9 @@
  * @module dialogs/dialog-utils
  */
 
+import { MODAL_OPENED_EVENT } from '../constants/selectors.js';
+import { giveFocusBack, markFocusBack } from '../rendering/focus-back.js';
+
 // ============================================================================
 // Dialog Backdrop Close
 // ============================================================================
@@ -81,6 +84,21 @@ function getInitialFocus(dialog: HTMLDialogElement): HTMLElement | undefined {
 /** Where the focus goes when the opener is gone and no row for it can be found */
 const FALLBACK_FOCUS_SELECTOR = '#searchWant';
 
+/** Dialogs that gave way to another and open again after it, with the control that had the focus */
+const gaveWay = new WeakMap<HTMLDialogElement, HTMLElement>();
+
+/**
+ * Close a dialog that gives way to another and opens again when that one
+ * closes (the cart under a route stop's map): the next openDialog() of it
+ * gives the focus back to the control that had it, not its first control
+ * @param dialog - The dialog giving way
+ */
+export function giveWay(dialog: HTMLDialogElement): void {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && dialog.contains(active)) { gaveWay.set(dialog, active); }
+    dialog.close();
+}
+
 /**
  * What to give the focus back to: the opener itself, or, when the results
  * were re-rendered while the dialog was open (the virtual list replaces
@@ -109,13 +127,10 @@ function restoreFocus(dialog: HTMLDialogElement, opener: Element | null, tradeKe
     const active = document.activeElement;
     const focusLost = active === null || active === document.body || dialog.contains(active);
     if (focusLost) {
-        findFocusTarget(opener, tradeKey)?.focus();
-    }
-    // A button that gets its focus back is not drawn with a ring (see base.css) until the focus moves on
-    const focused = document.activeElement;
-    if (focused instanceof HTMLButtonElement && (focusLost || focused === opener)) {
-        focused.classList.add('focus-restored');
-        focused.addEventListener('blur', () => { focused.classList.remove('focus-restored'); }, { once: true });
+        const target = findFocusTarget(opener, tradeKey);
+        if (target) { giveFocusBack(target); }
+    } else if (active === opener) {
+        markFocusBack(active);
     }
 }
 
@@ -145,8 +160,34 @@ export function openDialog(dialogOrId: HTMLDialogElement | string, prepare?: () 
     const tradeKey = opener?.closest<HTMLElement>('[data-trade-key]')?.dataset['tradeKey'];
     setupDialogBackdropClose(dialog);
     dialog.showModal();
-    if (document.activeElement === dialog || !dialog.contains(document.activeElement)) {
+    dialog.dispatchEvent(new Event(MODAL_OPENED_EVENT, { bubbles: true }));
+    focusOnOpen(dialog);
+    dialog.addEventListener('close', () => { restoreFocus(dialog, opener, tradeKey); }, { once: true });
+}
+
+/**
+ * Show a dialog in the page, not as a modal (the Map view, the Route view):
+ * the page stays usable, so the focus stays where it was (a view's tab, the
+ * search being typed in) instead of going into the dialog as `show()` moves it
+ * @param dialog - The dialog
+ */
+export function showInPage(dialog: HTMLDialogElement): void {
+    const focused = document.activeElement;
+    dialog.show();
+    if (focused instanceof HTMLElement && focused !== document.activeElement) { focused.focus({ preventScroll: true }); }
+}
+
+/**
+ * Move the focus into a dialog that just opened: back to the control that
+ * had it when the dialog gave way, else its `autofocus` or first control
+ * @param dialog - The open dialog
+ */
+function focusOnOpen(dialog: HTMLDialogElement): void {
+    const before = gaveWay.get(dialog);
+    gaveWay.delete(dialog);
+    if (before?.isConnected === true && dialog.contains(before)) {
+        giveFocusBack(before);
+    } else if (document.activeElement === dialog || !dialog.contains(document.activeElement)) {
         getInitialFocus(dialog)?.focus();
     }
-    dialog.addEventListener('close', () => { restoreFocus(dialog, opener, tradeKey); }, { once: true });
 }

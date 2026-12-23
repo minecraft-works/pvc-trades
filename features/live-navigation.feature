@@ -52,6 +52,25 @@ Feature: Live Navigation
     Then the Route tab is gone
     And the shop at (100, 200) is bought: off my cart
 
+  @navigation @views
+  Scenario: Away from the Route view the map neither moves nor loads tiles; back, it follows me again
+    Given I am navigating as "TestPlayer" at (0, 0)
+    When I leave the Route view while the player walks to (3000, 3000)
+    Then the hidden map requested no tiles
+    When I choose the "Route" tab
+    Then the map should be centered on the player position
+    And the map loads the tiles around (3000, 3000)
+
+  # The cart's button follows navigation: it ends the one running, as End route does
+  @navigation @views
+  Scenario: While navigating, the cart's Route tab offers to stop navigating, not to start again
+    Given I am navigating as "TestPlayer" at (0, 0)
+    When I open the navigate tab
+    Then the navigation button says "Stop Navigation"
+    When I click "Stop Navigation"
+    Then the Route tab is gone
+    And the navigation button says "Start Navigation"
+
   @navigation @views @keyboard
   Scenario: Escape leaves the Route view, and the Route tab brings it back by keyboard
     Given I am navigating as "TestPlayer" at (0, 0)
@@ -95,6 +114,26 @@ Feature: Live Navigation
     When I pan the map
     Then the follow toggle button should show manual mode
     And the follow toggle button tooltip should say "Auto-follow disabled (click to re-center)"
+
+  # Any move the app does not make is mine (ADR-065), whatever the gesture
+  @navigation @follow-toggle @keyboard
+  Scenario: Zooming the map with a key or the wheel hands it to me, and it stays where I put it
+    Given I am navigating as "TestPlayer" at (100, 200)
+    When I zoom the navigation map out with the "-" key
+    Then the follow toggle button should show manual mode
+    And the map keeps the zoom I chose while the player moves
+    When I click the follow toggle button
+    And I zoom the navigation map out with the mouse wheel
+    Then the follow toggle button should show manual mode
+    And the map keeps the zoom I chose while the player moves
+
+  @navigation @follow-toggle @view-toggle
+  Scenario: Switching the world shown keeps me on the new map, without waiting for a new position
+    Given I am navigating as "TestPlayer" at (100, 200)
+    And I switch to manual view mode
+    And the clock is paused
+    When I click the world toggle button
+    Then the player marker is on the map at once
 
   @navigation @follow-toggle
   Scenario: Clicking toggle in manual mode re-centers on player
@@ -143,6 +182,16 @@ Feature: Live Navigation
     Then the distance display should show "224 blocks"
     When the player moves to (50, 100)
     Then the distance display should show "112 blocks"
+
+  # The name field may change while navigating (typing, a synced device): navigation keeps its player
+  @navigation @player-tracking @error
+  Scenario: Typing another name while navigating keeps following the player navigation started for
+    Given I am navigating as "TestPlayer" at (0, 0)
+    And the next shop is at (100, 200)
+    When I type "SomeoneElse" as the player name in the cart
+    And the player moves to (50, 100)
+    Then the distance display should show "112 blocks"
+    And I should not see "not found" in the distance display
 
   @navigation @distance @nether
   Scenario: Shows distance to nether shop using overworld-equivalent coordinates
@@ -330,3 +379,23 @@ Feature: Live Navigation
     And player "TestPlayer" is in the overworld at (0, 0)
     And I start navigation as "TestPlayer"
     Then the first stop on the nav map should be the near shop at (50, 50)
+
+  # The stop markers are kept by stop and updated in place (ADR-065): the
+  # numbers follow the new order, and the stop I am on keeps the focus and its tooltip
+  @navigation @route-order @keyboard
+  Scenario: When the route order changes as I walk, the stop marker I am on by keyboard keeps the focus
+    Given I clear the cart and add the far shop first then the near shop
+    And I am navigating as "TestPlayer" at (0, 0)
+    And the mode is manual
+    When I move the keyboard focus to the stop marker at (50, 50)
+    And the player moves to (900, 450)
+    Then the stop marker at (50, 50) shows the number 2
+    And it still has the focus and its tooltip
+
+  # One origin for every view of the route: where the player is
+  @navigation @route-order
+  Scenario: While navigating, the Route tab lists the stops in the order the map numbers them
+    Given I clear the cart and add the far shop first then the near shop
+    And I am navigating as "TestPlayer" at (900, 450)
+    Then the first stop on the nav map should be the far shop at (800, 400)
+    And the cart's Route tab, opened while navigating, lists "Iron" first

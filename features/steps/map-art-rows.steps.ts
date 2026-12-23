@@ -8,6 +8,7 @@ import { mockShopData, openApp } from '../../tests/helpers/app';
 import { mockConfigRoute } from '../../tests/helpers/test-config';
 import { Given, Then, When } from './fixtures';
 import { HISTORY_URL, mockMapArt, PLACE, plain, row, SKY, SUNSET, VIEWER } from './helpers/map-art';
+import { failUntilBack } from './helpers/outage';
 
 /**
  * A trade of the map art shop: one item for 2 diamonds
@@ -64,6 +65,14 @@ Given('the history Worker cannot serve the map art', async ({ page }) => {
     await page.route(/pvc-history\.minecraft-works\.workers\.dev\/map-art/u, route => route.fulfill({ status: 503, headers: { 'Access-Control-Allow-Origin': '*' } }));
 });
 
+Given('the history Worker cannot serve the map art index until the connection is back', async ({ page }) => {
+    await failUntilBack(page, /pvc-history\.minecraft-works\.workers\.dev\/map-art$/u, route => route.abort('internetdisconnected'));
+});
+
+When('I press Try again on the Map Art page', async ({ page }) => {
+    await page.locator('#map-art-page .map-art-retry').click();
+});
+
 Given('the app is open', async ({ page }) => {
     await openApp(page);
 });
@@ -109,6 +118,10 @@ Then('the viewer goes through {int} pictures', async ({ page }, count: number) =
     // and round again to the first
     await page.keyboard.press('ArrowRight');
     await expect.poll(shown).toBe(first);
+});
+
+Then('the row of {string} has a picture icon', async ({ page }, name: string) => {
+    await expect(row(page, name).locator('.map-art-icon')).toBeEnabled();
 });
 
 Then('the row of {string} has a greyed picture icon', async ({ page }, name: string) => {

@@ -9,6 +9,7 @@ import { Then, When } from './fixtures';
 
 const TOGGLE = '#map-layers .map-layers-toggle';
 const PANEL = '#map-layers-panel';
+const FIT = `${PANEL} .map-layers-fit`;
 
 /**
  * A layer's switch in the open menu
@@ -54,14 +55,26 @@ When('I tap {string} of the {string} layer on the map', async ({ page }, choice:
     await expect(layerSwitch(page, label)).toBeChecked();
 });
 
-When('I tap the Layers button to close its menu', async ({ page }) => {
-    await page.locator(TOGGLE).tap();
-    await expect(page.locator(PANEL)).toBeHidden();
-});
-
 When('I turn the {string} layer off', async ({ page }, label: string) => {
     await openLayers(page);
     await layerSwitch(page, label).uncheck();
+});
+
+When('I turn the {string} layer on', async ({ page }, label: string) => {
+    await openLayers(page);
+    await layerSwitch(page, label).check();
+});
+
+When('I show all on the map', async ({ page }) => {
+    await openLayers(page);
+    await page.locator(FIT).click();
+    await expect(page.locator(PANEL)).toBeHidden();
+});
+
+When('I tap Show all in the Layers menu', async ({ page }) => {
+    await openLayers(page, true);
+    await page.locator(FIT).tap();
+    await expect(page.locator(PANEL)).toBeHidden();
 });
 
 When('I open the map\'s Layers menu with the keyboard', async ({ page }) => {
@@ -106,6 +119,16 @@ Then('the results map hides the dot colours', async ({ page }) => {
     await expect(page.locator('#map-dialog .map-legend')).toBeHidden();
 });
 
+When('I press Tab on the map', async ({ page }) => {
+    await page.locator('#map-container').focus();
+    await page.keyboard.press('Tab');
+});
+
+Then('the Layers button has the focus', async ({ page }) => {
+    // Its markers are no tab stops: neither the players nor the pin of a shop not selected
+    await expect(page.locator(TOGGLE)).toBeFocused();
+});
+
 Then('the Layers menu is closed, its button focused', async ({ page }) => {
     await expect(page.locator(PANEL)).toBeHidden();
     await expect(page.locator(TOGGLE)).toBeFocused();
@@ -118,7 +141,7 @@ Then('the Map view still shows', async ({ page }) => {
 });
 
 Then('the Layers menu\'s button and choices are at least 44 pixels tall', async ({ page }) => {
-    const heights = await page.locator(`${TOGGLE}, ${PANEL} .map-layer, ${PANEL} [role="radio"]`).evaluateAll(elements => elements.map(element => element.getBoundingClientRect().height));
+    const heights = await page.locator(`${TOGGLE}, ${PANEL} .map-layer, ${PANEL} [role="radio"], ${FIT}`).evaluateAll(elements => elements.map(element => element.getBoundingClientRect().height));
     expect(heights.length).toBeGreaterThan(3);
     for (const height of heights) { expect(height).toBeGreaterThanOrEqual(44); }
 });

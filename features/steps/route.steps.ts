@@ -404,3 +404,24 @@ Then('the route copy buttons should be {word}', async ({ page }, state: string) 
     await expect(page.locator('.route-copy button')).toHaveCount(2);
     await expect(buttons).toHaveCount(state === 'disabled' ? 2 : 0);
 });
+
+When('I press Enter on the first stop\'s dot', async ({ page }) => {
+    const dot = page.locator('#nav-timeline .timeline-dot').first();
+    await dot.focus();
+    await page.keyboard.press('Enter');
+});
+
+Then('the first stop\'s dot has the focus', async ({ page }) => {
+    await expect(page.locator('#nav-timeline .timeline-dot').first()).toBeFocused();
+});
+
+When('I press Enter on the last stop', async ({ page }) => {
+    const stop = page.locator('#nav-timeline .timeline-content').last();
+    await stop.focus();
+    await page.keyboard.press('Enter');
+});
+
+Then('the cart dialog is open again, the focus on the last stop', async ({ page }) => {
+    await expect(page.locator('#cart-dialog')).toBeVisible();
+    await expect(page.locator('#nav-timeline .timeline-content').last()).toBeFocused();
+});

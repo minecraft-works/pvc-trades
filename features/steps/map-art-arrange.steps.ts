@@ -207,3 +207,27 @@ When('I tap Save, naming the picture {string}', async ({ page }, name: string) =
     await page.locator(`${ARRANGE} .map-art-arrange-save`).tap();
     await expect(page.locator(ARRANGE)).toBeHidden();
 });
+
+When('I turn Arrange on in a window {int} pixels tall', async ({ page }, height: number) => {
+    await page.setViewportSize({ width: 390, height });
+    await page.locator(`${PAGE} .map-art-arrange-toggle`).click();
+    await expect(page.locator(`${PAGE} .map-art-arrange-bar`)).toBeVisible();
+});
+
+When('a toast shows', async ({ page }) => {
+    await expect.poll(() => page.evaluate(() => typeof globalThis.__showToast)).toBe('function');
+    await page.evaluate(() => { globalThis.__showToast({ message: 'Saved', timeoutMs: 0 }); });
+    await expect(page.locator('#toast-region .toast')).toBeVisible();
+});
+
+When('I scroll the page to its {word}', async ({ page }, end: string) => {
+    await page.evaluate((top) => { globalThis.scrollTo(0, top ? 0 : document.documentElement.scrollHeight); }, end === 'top');
+});
+
+Then('the toast stands above the Arrange bar', async ({ page }) => {
+    await expect.poll(() => page.evaluate(() => {
+        const toast = document.querySelector('#toast-region .toast')?.getBoundingClientRect();
+        const bar = document.querySelector('.map-art-arrange-bar')?.getBoundingClientRect();
+        return toast !== undefined && bar !== undefined && toast.bottom <= bar.top;
+    })).toBe(true);
+});

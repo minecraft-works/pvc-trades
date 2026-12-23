@@ -91,6 +91,13 @@ class Connection implements SyncConnection {
     };
 
     /**
+     * The browser lost its network: the socket may stay open for minutes
+     * without a word (no close reaches it), so it is closed now, and the page
+     * says it is offline; it opens again when the browser is back online
+     */
+    readonly #onOffline = (): void => { this.#close(); };
+
+    /**
      * Open the connection
      * @param options - Account, token and callbacks
      */
@@ -98,6 +105,7 @@ class Connection implements SyncConnection {
         this.#options = options;
         document.addEventListener('visibilitychange', this.#onVisibilityChange);
         globalThis.addEventListener('online', this.#onOnline);
+        globalThis.addEventListener('offline', this.#onOffline);
         this.#open();
     }
 
@@ -113,6 +121,7 @@ class Connection implements SyncConnection {
         clearTimeout(this.#hiddenTimer);
         document.removeEventListener('visibilitychange', this.#onVisibilityChange);
         globalThis.removeEventListener('online', this.#onOnline);
+        globalThis.removeEventListener('offline', this.#onOffline);
         this.#close();
     }
 
@@ -124,7 +133,8 @@ class Connection implements SyncConnection {
     }
 
     #scheduleRetry(): void {
-        if (this.#stopped || document.visibilityState === 'hidden') { return; }
+        // Offline, a try can't succeed: the `online` event opens the socket
+        if (this.#stopped || document.visibilityState === 'hidden' || !navigator.onLine) { return; }
         const delay = Math.min(TIMING.MAX_RETRY_MS, TIMING.FIRST_RETRY_MS * 2 ** this.#attempts) * (0.5 + Math.random() / 2);
         this.#attempts += 1;
         this.#retryTimer = setTimeout(() => { this.#open(); }, delay);

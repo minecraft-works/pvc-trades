@@ -30,6 +30,35 @@
     --spacing-lg: 20px;
     --border-radius: 8px;
     --border-radius-lg: 12px;
+
+    /* How tall a control a finger hits is on a touch screen (ADR-062) */
+    --touch-target: 44px;
+
+    /* The page's padding at its sides: free space a row's first and last controls reach into on a touch screen */
+    --page-gutter: var(--spacing-lg);
+}
+
+/* Touch reach (ADR-062): a small control drawn smaller than a finger takes the class: on a touch
+   screen of any width an invisible extension makes it --touch-target tall, without changing what
+   is drawn or the layout. Sideways it reaches --touch-reach-x (none by default): only into free
+   space, so its container sets it to half the gap between its controls; a control with free space
+   on one side only (a row's first or last control, by the page's gutter) reaches that side alone,
+   --touch-reach-left or --touch-reach-right. A stylesheet that moves it into the flow keeps it
+   positioned (relative), never static. */
+@media (pointer: coarse) {
+    .touch-reach {
+        position: relative;
+    }
+
+    .touch-reach::after {
+        content: "";
+        position: absolute;
+        inset:
+            min(0px, (100% - var(--touch-target)) / 2)
+            calc(-1 * var(--touch-reach-right, var(--touch-reach-x, 0px)))
+            min(0px, (100% - var(--touch-target)) / 2)
+            calc(-1 * var(--touch-reach-left, var(--touch-reach-x, 0px)));
+    }
 }
 
 * {
@@ -39,14 +68,30 @@
     scrollbar-width: thin;
 }
 
-/* Keep keyboard-focused rows (and a kind's title the Collectables view jumps to)
-   clear of the sticky search bar with its view tabs, and always reserve
-   the scrollbar's space so the page doesn't jump sideways when results shrink.
+/* Always reserve the scrollbar's space so the page doesn't jump sideways when results shrink.
    The thin dark scrollbar colours are inherited by every scroll container. */
 html {
-    scroll-padding-top: 160px;
     scrollbar-gutter: stable;
     scrollbar-color: var(--color-border) transparent;
+}
+
+/* What scrolls under the search (the trades, a view's content) comes into view clear of it
+   (--page-clearance, search.css): a focused row, a title jumped to. The clearance is the
+   content's own margin, not the window's padding, which would count the search's own controls
+   as covered and scroll the page whenever one takes the focus. A gallery adds its bar and
+   divider (dialog-controls.css) */
+:where(body > main, body > [role="tabpanel"]) * {
+    scroll-margin-top: var(--page-clearance);
+}
+
+/* The page is locked while something covers it: a modal (the maps' too), or a shown layer marked
+   data-locks-page (an open field menu's backdrop). A wheel, swipe or page key that reaches the end
+   of the popup's scrolling part, or lands on what covers the page, never scrolls the trade table
+   behind it (nor the search, and a menu hanging from it, away), nor pulls to refresh. The page
+   keeps its scroll position and its scrollbar gutter, so nothing shifts when it unlocks. */
+html:has(dialog:modal, [data-locks-page]:not(.hidden, [hidden])) {
+    overflow: hidden;
+    overscroll-behavior: none;
 }
 
 /* Browsers without scrollbar-color (older Safari) */
@@ -73,7 +118,7 @@ body {
     font-family: system-ui, -apple-system, sans-serif;
     background: var(--color-bg);
     color: var(--color-text);
-    padding: var(--spacing-lg);
+    padding: var(--page-gutter);
     line-height: 1.5;
 }
 
@@ -123,9 +168,25 @@ body {
     }
 }
 
+/* A quick second tap on a control (a stepper's +, a row's +) is a second press, not iOS's
+   double-tap zoom; pinching still zooms (ADR-062). A component may still restrict more. */
+:where(button, a[href], input, select, textarea, label, summary, [role="button"], [role="tab"], [role="row"], [role="option"]) {
+    touch-action: manipulation;
+}
+
+/* On a touch screen the text of every field is 16px at least: iOS zooms the page in when a
+   smaller one takes the focus, and doesn't zoom back out. A floor no stylesheet can lower, like
+   reduced motion above: important in the first layer beats every later layer. */
+@media (pointer: coarse) {
+    :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"]), textarea, select) {
+        font-size: max(16px, 1rem) !important;
+    }
+}
+
 /* Focus: one indicator color everywhere. Free-standing controls get a ring
    just outside; controls that sit inside a framed container draw it inside,
-   so it follows the container's edges instead of crossing them. */
+   so it follows the container's edges instead of crossing them. A button
+   that gets its focus back is drawn without it: styles/states.css. */
 :focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
@@ -134,11 +195,6 @@ body {
 .search-input-wrapper > button:focus-visible,
 .trade-row > .col:focus-visible {
     outline-offset: -2px;
-}
-
-/* The focus a closing dialog gives back to its button is not a keyboard move: no ring */
-button.focus-restored:focus-visible {
-    outline: none;
 }
 
 /* Buttons inside a search field fill its full height, so their ring hugs the field's edges */

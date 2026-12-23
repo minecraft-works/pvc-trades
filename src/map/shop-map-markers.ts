@@ -59,6 +59,10 @@ export interface ShopMapMarkersOptions<S extends ShopLocation = ShopLocation> {
     readonly dotModifier: (shop: S) => string;
     /** How to draw a placed thing, which shows as itself, not as a dot; undefined for a shop */
     readonly placedDraw?: (shop: S) => PlacedMark['draw'] | undefined;
+    /** What a placed thing's drawing shows: the same key, the same drawing ({@link PlacedMark.key}) */
+    readonly placedKey?: (shop: S) => string | undefined;
+    /** Placed things earlier markers drew, by their key: moved onto these markers instead of drawn again */
+    readonly drawn?: ReadonlyMap<string, HTMLElement> | undefined;
     /** Which shop shows where dots would overlap: the lowest number */
     readonly dotPriority: (shop: S) => number;
     /** Called when a shop dot is clicked */
@@ -77,6 +81,10 @@ export interface ShopMapMarkers<S extends ShopLocation = ShopLocation> {
     deselect: () => void;
     /** Bring dots, marker size and zoom class up to date with the view (after setting it) */
     refresh: () => void;
+    /** The placed things drawn so far, by their key: hand them to the markers that take these ones' place */
+    drawn: () => ReadonlyMap<string, HTMLElement>;
+    /** Take the dots, the placed things, the pin and a group's list off the map, and stop following it */
+    remove: () => void;
 }
 
 /**
@@ -88,9 +96,9 @@ export interface ShopMapMarkers<S extends ShopLocation = ShopLocation> {
  * overlap only the best deal shows, with a "+N" (shop-map-groups.ts).
  * @param map - Results map
  * @param options - Shops, world and click handler
- * @returns The grouped dots
+ * @returns The grouped dots, and the layer that holds them
  */
-function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkersOptions<S>): ShopDotGroups<S> {
+function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkersOptions<S>): { readonly groups: ShopDotGroups<S>; readonly layer: L.LayerGroup } {
     const { shops, worldId, center, onSelectShop, onOpenGroup } = options;
     const dotSize = SHOP_DOT_ICON_SIZE;
     const half = dotSize / 2;
@@ -127,12 +135,15 @@ function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkers
         layer.addLayer(marker);
         dots.push({ shop, marker });
     }
-    return createShopDotGroups(map, { dots, onSelectShop, onOpenGroup, size: dotSize, priority: options.dotPriority });
+    return { layer, groups: createShopDotGroups(map, { dots, onSelectShop, onOpenGroup, size: dotSize, priority: options.dotPriority }) };
 }
 
 /** What players placed in the world, on the map: grouped like the dots, each drawn once it comes in sight */
 interface PlacedTiles<S extends ShopLocation> {
     readonly groups: ShopDotGroups<S>;
+    readonly layer: L.LayerGroup;
+    /** The tiles drawn so far, by their key */
+    readonly drawn: () => ReadonlyMap<string, HTMLElement>;
     /** Draw the tiles in sight (and a little past the edges) that show and aren't drawn yet */
     readonly drawInSight: () => void;
     /** Ring the selected thing's tile (the pin would cover it); undefined for none */
@@ -141,6 +152,20 @@ interface PlacedTiles<S extends ShopLocation> {
 
 /** A selected tile's class: ringed in the pin's colour, in place of the pin */
 const SELECTED_TILE = 'placed-marker--selected';
+
+/**
+ * A placed thing's tile: its picture's slot, drawn when it comes in sight,
+ * or the slot an earlier tile of the same thing drew (moved in, not drawn again)
+ * @param name - What it is
+ * @param drawn - The slot drawn before, if any
+ * @returns The tile's content
+ */
+function placedIcon(name: string, drawn: HTMLElement | undefined): HTMLElement {
+    const icon = renderToElement(html`<span class="placed-marker-picture" role="img" aria-label=${name}></span><span class="shop-dot-more"></span>`);
+    // A slot still on the map belongs to another tile (the same thing twice): this one draws its own
+    if (drawn && !drawn.isConnected) { icon.querySelector('.placed-marker-picture')?.replaceWith(drawn); }
+    return icon;
+}
 
 /**
  * Add a tile for everything placed in this world: the thing itself (an item,
@@ -155,28 +180,34 @@ function addPlacedTiles<S extends ShopLocation>(map: L.Map, options: ShopMapMark
     const { shops, worldId, center, onSelectShop, onOpenGroup, placedDraw } = options;
     const half = PLACED_SIZE / 2;
     const layer = leaflet().layerGroup();
-    const tiles: (ShopDot<S> & { readonly draw: PlacedMark['draw'] })[] = [];
+    const tiles: (ShopDot<S> & { readonly draw: PlacedMark['draw']; readonly key: string | undefined })[] = [];
     for (const shop of shops) {
         const draw = placedDraw?.(shop);
         if (!draw || getWorldId(shop.world) !== worldId) { continue; }
         const { lat, lng } = toLeafletCoordsRelative(shop.x, shop.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
         const name = shop.shopName ?? 'Placed';
+        const key = options.placedKey?.(shop);
         const icon = leaflet().divIcon({
             className: 'placed-marker',
-            html: renderToElement(html`<span class="placed-marker-picture" role="img" aria-label=${name}></span><span class="shop-dot-more"></span>`),
+            html: placedIcon(name, key === undefined ? undefined : options.drawn?.get(key)),
             iconSize: [PLACED_SIZE, PLACED_SIZE],
             iconAnchor: [half, half],
         });
         const marker = leaflet().marker([lat, lng], { icon, keyboard: false, zIndexOffset: Z_PLACED })
             .bindTooltip(() => renderToElement(html`<strong>${name}</strong>`), { className: 'map-shop-tooltip', direction: 'top', offset: [0, -half] });
         layer.addLayer(marker);
-        tiles.push({ shop, marker, draw });
+        tiles.push({ shop, marker, draw, key });
     }
     if (tiles.length === 0) { return undefined; }
     layer.addTo(map);
     const groups = createShopDotGroups(map, { onSelectShop, onOpenGroup, dots: tiles, size: PLACED_SIZE, collide: PLACED_COLLIDE_PX, priority: () => 0 });
     return {
         groups,
+        layer,
+        drawn: () => new Map(tiles.flatMap(({ marker, key }) => {
+            const slot = marker.getElement()?.querySelector<HTMLElement>('.placed-marker-picture');
+            return key !== undefined && slot?.dataset['drawn'] === 'true' ? [[key, slot] as const] : [];
+        })),
         drawInSight: () => {
             const near = map.getBounds().pad(DRAW_AHEAD);
             for (const { marker, draw } of tiles) {
@@ -200,9 +231,10 @@ function addPlacedTiles<S extends ShopLocation>(map: L.Map, options: ShopMapMark
  * the size only updates once it changed noticeably.
  * @param map - Shop map
  * @param container - Element that carries `--marker-scale`
+ * @param ends - Collects what stops following the zoom
  * @returns Function that sets the size for a zoom
  */
-function bindMarkerScale(map: L.Map, container: HTMLElement): (zoom: number) => void {
+function bindMarkerScale(map: L.Map, container: HTMLElement, ends: (() => void)[]): (zoom: number) => void {
     let markerScale = 0;
     const setMarkerScale = (zoom: number): void => {
         const scale = getMarkerScale(zoom);
@@ -210,34 +242,22 @@ function bindMarkerScale(map: L.Map, container: HTMLElement): (zoom: number) => 
         markerScale = scale;
         container.style.setProperty('--marker-scale', scale.toFixed(3));
     };
-    map.on('zoomanim', (event: L.ZoomAnimEvent) => { setMarkerScale(event.zoom); });
-    map.on('zoom', () => { setMarkerScale(map.getZoom()); });
+    const onZoomAnim = (event: L.ZoomAnimEvent): void => { setMarkerScale(event.zoom); };
+    const onZoom = (): void => { setMarkerScale(map.getZoom()); };
+    map.on('zoomanim', onZoomAnim);
+    map.on('zoom', onZoom);
+    ends.push(() => { map.off('zoomanim', onZoomAnim); map.off('zoom', onZoom); });
     return setMarkerScale;
 }
 
 /**
- * Add the shop dots and the pin to a shop map.
+ * The pin on the selected shop
  * @param map - Shop map
- * @param options - Container, shops, world and the selected shop
- * @returns Pin, selection and a refresh function
+ * @param at - Where the selected shop is, if any
+ * @returns The pin, on the map
  */
-export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options: ShopMapMarkersOptions<S>): ShopMapMarkers<S> {
-    const { container, center } = options;
-    const setMarkerScale = bindMarkerScale(map, container);
-    const groups = addShopDots(map, options);
-    const placed = addPlacedTiles(map, options);
-    let selected = options.selected;
-    const update = (always = false): void => {
-        groups.update(always);
-        placed?.groups.update(always);
-        placed?.drawInSight();
-        // The tiles are in the page only once the map has its view
-        placed?.ring(selected);
-    };
-    map.on('moveend', () => { update(); });
-    const toLatLng = (shop: S): L.LatLngLiteral => toLeafletCoordsRelative(shop.x, shop.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
-
-    const pin = leaflet().marker(options.selected ? toLatLng(options.selected) : [0, 0], {
+function addPin(map: L.Map, at: L.LatLngLiteral | undefined): L.Marker {
+    return leaflet().marker(at ?? [0, 0], {
         icon: leaflet().divIcon({
             className: 'leaflet-pin-marker',
             html: '<span class="pin-dot"></span>',
@@ -245,12 +265,42 @@ export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options
             iconAnchor: [PIN_SIZE / 2, PIN_SIZE / 2],
         }),
         interactive: false,
+        // Never a tab stop: invisible while nothing is selected
+        keyboard: false,
         zIndexOffset: Z_SELECTED_SHOP,
-        opacity: options.selected ? 1 : 0,
+        opacity: at ? 1 : 0,
     }).addTo(map);
+}
+
+/**
+ * Add the shop dots, the placed things and the pin to a shop map, until
+ * they are removed: the map, its view and its tiles stay when other markers
+ * take their place (the Map view's layers, a refresh)
+ * @param map - Shop map
+ * @param options - Container, shops, world and the selected shop
+ * @returns Pin, selection, a refresh function and their removal
+ */
+export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options: ShopMapMarkersOptions<S>): ShopMapMarkers<S> {
+    const { container, center } = options;
+    const ends: (() => void)[] = [];
+    const setMarkerScale = bindMarkerScale(map, container, ends);
+    const dots = addShopDots(map, options);
+    const placed = addPlacedTiles(map, options);
+    let selected = options.selected;
+    const update = (always = false): void => {
+        dots.groups.update(always);
+        placed?.groups.update(always);
+        placed?.drawInSight();
+        // The tiles are in the page only once the map has its view
+        placed?.ring(selected);
+    };
+    const onMoveEnd = (): void => { update(); };
+    map.on('moveend', onMoveEnd);
+    const toLatLng = (shop: S): L.LatLngLiteral => toLeafletCoordsRelative(shop.x, shop.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
+    const pin = addPin(map, options.selected && toLatLng(options.selected));
     const setSelected = (shop: S | undefined): void => {
         selected = shop;
-        groups.setSelected(shop);
+        dots.groups.setSelected(shop);
         placed?.groups.setSelected(shop);
         placed?.ring(shop);
         // A placed thing's tile is ringed instead: the pin would cover what it shows
@@ -260,6 +310,7 @@ export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options
 
     const updateZoomClass = (): void => { container.classList.toggle('zoomed-out', map.getZoom() < ZOOMED_OUT_BELOW); };
     map.on('zoomend', updateZoomClass);
+    ends.push(() => { map.off('moveend', onMoveEnd); map.off('zoomend', updateZoomClass); });
 
     return {
         pin,
@@ -276,6 +327,13 @@ export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options
             setMarkerScale(map.getZoom());
             update(true);
             updateZoomClass();
+        },
+        drawn: () => placed?.drawn() ?? new Map(),
+        remove() {
+            for (const end of ends) { end(); }
+            for (const layer of [dots.layer, placed?.layer, pin]) { layer?.remove(); }
+            // A group's list of shops picks among these dots
+            map.closePopup();
         },
     };
 }

@@ -8,9 +8,8 @@
  * @module map-art/map-art-placed-view
  */
 
-import { render } from 'lit-html';
-
 import type { PlacedMark } from '../map/result-shops.js';
+import { renderTemplate } from '../rendering/render.js';
 import { createShownCheck, type GallerySearch, layerSpots, type ViewShow } from '../views/gallery-filter.js';
 import { pictureTemplate } from './map-art-cards.js';
 import { loadMapPicture } from './map-art-client.js';
@@ -45,7 +44,7 @@ export function paint(canvas: HTMLCanvasElement, pictures: readonly GalleryPictu
  * @param historyUrl - The history Worker
  */
 export function drawPictureOnMap(slot: HTMLElement, picture: GalleryPicture, historyUrl: string): void {
-    render(pictureTemplate(picture, 'placed-marker-thumb'), slot);
+    renderTemplate(pictureTemplate(picture, 'placed-marker-thumb'), slot);
     const canvas = slot.querySelector('canvas');
     if (canvas) { paint(canvas, [picture], historyUrl); }
 }

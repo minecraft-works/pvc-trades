@@ -10,6 +10,7 @@
 
 import type { TemplateResult } from 'lit-html';
 
+import { giveFocusBack } from './focus-back.js';
 import { replaceContent } from './render.js';
 
 /** Where the menu opens, in viewport pixels */
@@ -100,7 +101,7 @@ export function createMenuPopup(): MenuPopup {
             abort.abort();
             element.classList.add('hidden');
             closeCurrent = undefined;
-            if (restoreFocus) { request.restoreFocusTo.focus(); }
+            if (restoreFocus) { giveFocusBack(request.restoreFocusTo); }
         };
         closeCurrent = () => { close(false); };
 

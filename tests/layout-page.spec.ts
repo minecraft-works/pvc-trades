@@ -154,6 +154,32 @@ test.describe('CSS Layout - Mobile Responsiveness', () => {
         }
     });
 
+    test('pills that don\'t fit beside the header buttons take the card\'s full width below them, never cut short', async ({ page }) => {
+        await page.setViewportSize({ width: 360, height: 740 });
+        for (const key of ['Alt+Digit1', 'Alt+Digit2', 'Alt+Digit3', 'Alt+Digit4']) { await page.keyboard.press(key); }
+        await expect(page.locator('#scope-pills .scope-pill')).toHaveCount(4);
+
+        const { pills, actions, fields } = await page.evaluate(() => {
+            const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+            const pills = [...document.querySelectorAll('#scope-pills .scope-pill')].map((pill) => {
+                const label = pill.querySelector('.scope-pill-label')!;
+                const { top, bottom, left, right } = pill.getBoundingClientRect();
+                return { top, bottom, left, right, cut: label.scrollWidth > label.clientWidth };
+            });
+            return { pills, actions: box('.search-actions'), fields: box('.search-box') };
+        });
+        for (const pill of pills) {
+            expect(pill.cut).toBe(false);
+            expect(pill.left).toBeGreaterThanOrEqual(fields.left - 1);
+            expect(pill.right).toBeLessThanOrEqual(fields.right + 1);
+            // Beside the buttons, or wholly below them
+            if (pill.top < actions.bottom) { expect(pill.right).toBeLessThanOrEqual(actions.left); }
+        }
+        // Some pills use the room under the buttons, and the first line is level with them
+        expect(pills.some(pill => pill.top >= actions.bottom && pill.right > actions.left)).toBe(true);
+        expect(Math.abs((pills[0]!.top + pills[0]!.bottom) / 2 - (actions.top + actions.bottom) / 2)).toBeLessThanOrEqual(1);
+    });
+
     test('table header adjusts columns for mobile', async ({ page }) => {
         const header = page.locator('#table-header');
         const gridCols = await header.evaluate(element => getComputedStyle(element).gridTemplateColumns);

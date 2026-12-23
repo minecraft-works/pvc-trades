@@ -104,6 +104,17 @@ export function matchesBuyingText(text: string, query: string): boolean {
 }
 
 /**
+ * What a gallery is asked: its filter and the search. Drawn again for the
+ * same question (new shop data, the view shown again) it keeps the player's
+ * place; a new question shows its answer from the start (ADR-064)
+ * @param show - The filter
+ * @param search - The search
+ * @returns The question, comparable with `===`
+ */
+export function galleryQuestion(show: ViewShow, search: GallerySearch): string {
+    return JSON.stringify([show, search.buy.trim().toLowerCase(), search.pay.trim().toLowerCase(), search.scope]);
+}
+/**
  * Why items no shop sells can't show: the search has a part only a shop can answer
  * @param search - The search
  * @returns What says so, or undefined when they can show

@@ -230,6 +230,9 @@ export function createTradeDetailsHandler(options: TradeDetailsOptions): (row: H
     const { getTrade } = options;
     /** Counts openings, so every opening gets a fresh history slot */
     let openings = 0;
+    // Its ✕ is part of the dialog's kept frame (index.html): wired once, not at every opening
+    const closeButton = document.querySelector('#trade-details-dialog #close-trade-details');
+    closeButton?.addEventListener('click', () => { closeButton.closest('dialog')?.close(); });
 
     return function openTradeDetailsPopover(row: HTMLElement, isResult: boolean): void {
         const tradeKey = row.dataset['tradeKey'];
@@ -252,10 +255,6 @@ export function createTradeDetailsHandler(options: TradeDetailsOptions): (row: H
         replaceContent(contentElement, html`${items.map(item => renderItemDetails(item))}${mapArtSlot(trade, isResult, openings)}${historySlot(trade, openings)}`);
         startMapArt(contentElement, trade);
         startPriceHistory(contentElement, trade);
-
-        // Set up close button
-        const closeButton = dialog.querySelector('#close-trade-details');
-        closeButton?.addEventListener('click', () => dialog.close(), { once: true });
 
         openDialog(dialog);
     };

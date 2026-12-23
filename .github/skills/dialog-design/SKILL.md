@@ -16,8 +16,15 @@ dialogs are one family; a dialog's own stylesheet only adds what is its own.
 
 1. **Open** it with `openDialog()`; never `showModal()`. Popups contain
    their scroll; the page is locked while a modal is open (`html:has(dialog:modal)`
-   in dialog.css): a
+   in base.css, with any shown layer marked `data-locks-page`): a
    scrolling part other than `.dialog-body` gets `overscroll-behavior: contain`.
+   Build its frame (header, tabs, panels) on the first opening and keep it;
+   each opening draws the content again in place (`renderTemplate()`), so the
+   dialog comes back on the tab and at the scroll it was left at, as the
+   help, the cart and Opportunities do (ADR-066 §7). The content's handlers
+   go in its templates (`@click`; a component on a field given to it as it first takes the focus),
+   never `addEventListener` on a kept element at each drawing: they would
+   pile up, one per opening.
 2. **Frame**: `<dialog class="app-dialog">`. A list (rows that come and
    go: cart, bulk, flips, watchlist, rates) adds `.app-dialog--tall`, as
    does a long dialog whose tabs must not resize it (help): it gets the full
@@ -37,6 +44,9 @@ dialogs are one family; a dialog's own stylesheet only adds what is its own.
    `.dialog-body` with `tabindex="-1" autofocus`: it takes the focus on
    opening, not the ✕
    (a dialog that asks for a decision puts `autofocus` on its main button).
+   A control that takes the focus on opening (the bulk planner's amount)
+   comes before anything that can grow (chips, rows): focusing it never
+   scrolls the body on opening.
    **Tabbed dialogs put their tabs on the header's line**, right after
    the title ("Shopping  Cart · Route  [Share] ✕", "Help  Table · Search ·
    Keys  ✕"): `.dialog-tabs` inside `.dialog-header`, the selected tab's
@@ -54,7 +64,9 @@ dialogs are one family; a dialog's own stylesheet only adds what is its own.
 4. **Rows**: `.dialog-rows` of `.dialog-row` = [`.dialog-row-lead` action]
    [`.dialog-row-main` with `.dialog-row-title` over a muted
    `.dialog-row-meta`] [`.dialog-row-figures`: `.dialog-row-figure` over a
-   meta] [trailing control: stepper, button]. Remove
+   meta] [trailing control: stepper, button]. A row keeps its lines whatever its
+   value (the rates' "1 per 72 Diamond" is one line, as an amount is), so a
+   list holds still while it updates. Remove
    (`.icon-button--danger`), the watchlist's ★ or a route stop's collected
    toggle leads the row, never next to a +. A row or main part that is a
    button (pick a currency, show a shop on the map) is a
@@ -89,10 +101,19 @@ dialogs are one family; a dialog's own stylesheet only adds what is its own.
    pixel sizes in a dialog's own CSS: they follow `--dialog-control` (32px)
    and `--dialog-control-small` (28px: icon buttons and steppers on rows),
    compact with a mouse and all 44px on `(pointer: coarse)`.
+   A card's "+ Cart" is `cartAddButtonTemplate()` (`rendering/cart-add-button.ts`):
+   its host adds and redraws, and it reads "✓ In cart". A control that is done
+   is `aria-disabled`, not `disabled`, and a dialog redraws its rows whole
+   after an action: `render.ts` keeps the focus (ADR-066).
 6. **Footer**: `.dialog-footer`, left to right: [a destructive `--danger`
    action such as Clear Cart, or Cancel] [`.dialog-summary`:
    `.dialog-summary-label` muted over `.dialog-summary-total` bold]
-   [`--primary` action, full width on a phone].
+   [`--primary` action, full width on a phone]. The summary keeps its lines
+   whatever its values, as a row does: each part is one line (cut short,
+   its full text in its `title`), and a part that may be empty is always
+   drawn (an empty part keeps its line, dialog.css), so the footer never
+   grows or shrinks while what it sums up changes (the bulk planner's
+   detail line).
 7. **Type and icons**: 0.85rem text, 0.75–0.8rem secondary; line icons from
    `icon()` (`rendering/icons.ts`) or `extraIcon()`, no emoji; colours from the `styles/base.css` tokens.
 8. **Layers and lazy code**: the dialog's `styles/*.css` file is imported

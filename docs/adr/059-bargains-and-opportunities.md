@@ -55,8 +55,12 @@ live data (7,213 trades, 20 December 2026):
    "+ Cart" adds the trade once and leaves the route order alone.
 
 3. **The Opportunities dialog.** The Flips dialog, renamed, holds three tabs:
-   **Bargains** (first, what the header button opens), **Round trips** (the
-   flips) and **Chains**. Each tab is drawn the first time it shows. The flip
+   **Bargains** (first, what the header button opens the first time),
+   **Round trips** (the flips) and **Chains**. Each tab is drawn when it
+   shows. The dialog's frame is built on its first opening and kept, as the
+   help's and the cart's (ADR-066 §7): it opens again on the tab it was left
+   on, each panel where it was scrolled, its cards drawn again in place with
+   the data now (a chain scan of the same data is not run again). The flip
    alert's bell stays in the header, and its notification opens the Round
    trips tab (`app.exchangeRates.open('flips', 'flips')`). The header button
    reads "Opportunities: bargains and flips"; the internal ids

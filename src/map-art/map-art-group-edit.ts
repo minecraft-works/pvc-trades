@@ -187,16 +187,18 @@ function follow(page: HTMLElement, drag: Drag, event: PointerEvent): void {
 }
 
 /**
- * Scroll the page while a drag is near the top (under the search header) or the bottom of the window
- * @param _page - The page's element
+ * Scroll the page while a drag is near the top (under the search header) or
+ * the bottom (over the arrange bar, whose drop targets don't scroll) of what shows the photos
+ * @param page - The page's element
  * @param drag - The drag
  * @param y - The pointer's client y
  */
-function scrollNearEdges(_page: HTMLElement, drag: Drag, y: number): void {
+function scrollNearEdges(page: HTMLElement, drag: Drag, y: number): void {
     const top = document.querySelector('body > header')?.getBoundingClientRect().bottom ?? 0;
+    const bottom = Math.min(globalThis.innerHeight, page.querySelector('.map-art-arrange-bar:not([hidden])')?.getBoundingClientRect().top ?? Infinity);
     drag.scroll = 0;
     if (y < Math.max(top, 0) + SCROLL_EDGE_PX) { drag.scroll = -SCROLL_STEP_PX; }
-    if (y > globalThis.innerHeight - SCROLL_EDGE_PX) { drag.scroll = SCROLL_STEP_PX; }
+    if (y > bottom - SCROLL_EDGE_PX && y < bottom) { drag.scroll = SCROLL_STEP_PX; }
     if (drag.scroll !== 0 && drag.frame === undefined) {
         const step = (): void => {
             globalThis.scrollBy(0, drag.scroll);

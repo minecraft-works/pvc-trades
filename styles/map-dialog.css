@@ -586,6 +586,24 @@
     margin-left: 24px;
 }
 
+/* Fits the map to everything it shows: choosing layers never moves it (ADR-061) */
+.map-layers-fit {
+    min-height: var(--dialog-control);
+    margin-top: 2px;
+    padding: 0 10px;
+    color: var(--color-text);
+    font: inherit;
+    background: var(--color-bg-tertiary);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    cursor: pointer;
+}
+
+.map-layers-fit:hover,
+.map-layers-fit:focus-visible {
+    border-color: var(--color-text-muted);
+}
+
 @media (pointer: coarse) {
     .map-layers-toggle {
         height: 44px;

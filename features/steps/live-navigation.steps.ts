@@ -7,7 +7,7 @@ import { expect } from '@playwright/test';
 
 import { PLAYERS_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
 import { Given, Then, When } from './fixtures';
-import { addTradeToCart, clearCart, startNavigation, waitForPlayerPolls, waitForPlayerPosition } from './helpers/navigation';
+import { addTradeToCart, clearCart, openNavigateTab, startNavigation, waitForPlayerPolls, waitForPlayerPosition } from './helpers/navigation';
 
 const SELECTOR_TRADE_ROW = '.trade-row';
 const SELECTOR_FOLLOW_TOGGLE = '#nav-follow-toggle';
@@ -136,6 +136,17 @@ When('I click the follow toggle button', async ({ page }) => {
     await page.locator(SELECTOR_FOLLOW_TOGGLE).click();
 });
 
+When('I type {string} as the player name in the cart', async ({ page }, name: string) => {
+    await openNavigateTab(page);
+    await page.locator('#player-name-input').fill(name);
+    await page.locator('#close-cart').click();
+    await expect(page.locator('#cart-dialog')).toBeHidden();
+});
+
+Then('the navigation button says {string}', async ({ page }, label: string) => {
+    await expect(page.locator('#start-navigation')).toHaveText(label);
+});
+
 // ============================================================================
 // THEN Steps
 // ============================================================================
@@ -190,10 +201,15 @@ Then('the distance display should show a fire indicator for nether', async ({ pa
     await expect(page.locator(SELECTOR_DISTANCE).first()).toContainText('🔥');
 });
 
-Then(String.raw`the first stop on the nav map should be the near shop at \({int}, {int})`, async ({ page }, expectedX: number, expectedZ: number) => {
+Then(String.raw`the first stop on the nav map should be the {word} shop at \({int}, {int})`, async ({ page }, _which: string, expectedX: number, expectedZ: number) => {
     // The nav map draws its stops in the optimised route order, not cart insertion order
     await expect.poll(() => page.evaluate(() => {
         const stop = globalThis.__navCurrentWorldRoute?.[0];
         return stop ? { x: stop.x, z: stop.z } : undefined;
     }), { message: 'first stop of the nav map route' }).toEqual({ x: expectedX, z: expectedZ });
+});
+
+Then('the cart\'s Route tab, opened while navigating, lists {string} first', async ({ page }, item: string) => {
+    await openNavigateTab(page);
+    await expect(page.locator('#nav-timeline .timeline-stop .stop-text').first()).toContainText(item);
 });

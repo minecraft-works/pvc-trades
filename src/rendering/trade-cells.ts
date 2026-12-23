@@ -227,7 +227,7 @@ export function buildTradeRowTemplate(result: FilterResult, view: TradeRowView):
     const starTitle = view.isFavorite ? 'Stop watching' : 'Watch: alert when its price drops';
 
     return html`
-        <button class="col ${view.starClass}" role="gridcell" data-item="${t.resultName}" title="${starTitle}" aria-label="${starTitle}: ${t.resultName}" @click=${view.onStarClick}><span class="row-glyph">★</span></button>
+        <button class="col ${view.starClass} touch-reach" role="gridcell" data-item="${t.resultName}" title="${starTitle}" aria-label="${starTitle}: ${t.resultName}" @click=${view.onStarClick}><span class="row-glyph">★</span></button>
         <span class="col result-amt" role="gridcell">${displayAmount}</span>
         <span class="col result-name" role="gridcell" title="${resultLabel.title}">${getFactBadge([t.resultItem], 'size')}<span class="name-text">${resultName}</span>${resultLabel.content}${getEnchantBadge(t.enchantments, result.resultEnchantMatches, wantRegex)}${trendButton(view.trend)}${getFactBadge([t.resultItem], 'restriction')}${infoButton([t.resultItem], 'result')}${mapArtButton(view.hasMapArt)}</span>
         <span class="col cost-amt" role="gridcell">${costAmt}</span>
@@ -235,6 +235,6 @@ export function buildTradeRowTemplate(result: FilterResult, view: TradeRowView):
         <span class="col dev ${devClass}" role="gridcell" title="${dealTitle}">${devText}</span>
         <span class="col stock ${stockClass}" ?data-full=${full} role="gridcell" title=${stockTitle}>${realStock ?? '∞'}</span>
         <span class="col coord distance" role="gridcell" title="${getDistanceTitle(t)}">${Math.round(view.distance)}</span>
-        <button class="col add-to-cart-btn${view.inCartClass}" role="gridcell" data-trade-key="${view.tradeKey}" data-qty=${view.cartQuantity > 0 ? String(view.cartQuantity) : nothing} title="Add to cart (+ on a focused row); right-click removes one" aria-label="Add ${resultLabel.title} to cart" @click=${view.onCartClick} @contextmenu=${view.onCartContextMenu}><span class="row-glyph">+</span></button>
+        <button class="col add-to-cart-btn touch-reach${view.inCartClass}" role="gridcell" data-trade-key="${view.tradeKey}" data-qty=${view.cartQuantity > 0 ? String(view.cartQuantity) : nothing} title="Add to cart (+ on a focused row); right-click removes one" aria-label="Add ${resultLabel.title} to cart" @click=${view.onCartClick} @contextmenu=${view.onCartContextMenu}><span class="row-glyph">+</span></button>
     `;
 }
