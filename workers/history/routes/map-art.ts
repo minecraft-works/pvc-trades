@@ -45,9 +45,10 @@ async function respondMapArtSignatures(database: D1Database): Promise<Response> 
     const { results } = await database.prepare(`SELECT p.hash, p.signature FROM map_picture p WHERE p.signature <> '' AND p.hash IN (${PUBLISHED})
         ORDER BY 1`).all();
     const signatures = Object.fromEntries(results.flatMap(row => (text(row, 'signature') === '' ? [] : [[text(row, 'hash'), text(row, 'signature')]])));
-    const pairs = await database.prepare(`WITH published AS (${PUBLISHED})
-        SELECT a, b, pixels FROM map_twin WHERE a IN published AND b IN published ORDER BY a, b`).all();
-    const twins = pairs.results.map(row => [text(row, 'a'), text(row, 'b'), Number(row['pixels'])]);
+    // Every pair once (~one row each), kept when both maps are published: SQL that checks each pair
+    // against the published pictures reads them all again per pair (8 million rows on the server's maps)
+    const pairs = await database.prepare('SELECT a, b, pixels FROM map_twin ORDER BY a, b').all();
+    const twins = pairs.results.flatMap(row => (text(row, 'a') in signatures && text(row, 'b') in signatures ? [[text(row, 'a'), text(row, 'b'), Number(row['pixels'])]] : []));
     const body = JSON.stringify({ v: MAP_ART_VERSION, signatures, twins });
     return new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': SIGNATURES_CACHE_CONTROL, 'ETag': await mapArtEntityTag(body) } });
 }
