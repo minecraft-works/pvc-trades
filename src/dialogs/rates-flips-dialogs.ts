@@ -80,15 +80,29 @@ export function renderRatesDialog(dialog: HTMLDialogElement, graph: CurrencyGrap
     if (graph && hint === undefined && body) { renderRatesPanel(body, graph); }
 }
 
+/** The Opportunities dialog as built on its first opening and kept, as the help and the cart are */
+interface OpportunitiesShell {
+    /** Gives the panels this opening's callbacks */
+    readonly setDeps: (deps: OpportunitiesDialogDeps) => void;
+    /** Panels drawn with an earlier opening's data: drawn again, in place, when they show */
+    readonly stale: Set<string>;
+    /** Shows a tab's panel */
+    readonly select: (tab: OpportunityTab) => void;
+    /** The tab shown */
+    readonly current: () => OpportunityTab;
+}
+
+/** Each Opportunities dialog's shell */
+const shells = new WeakMap<HTMLDialogElement, OpportunitiesShell>();
+
 /**
- * Render the Opportunities dialog: three tabs, Bargains, Round trips and
- * Chains, each drawn the first time it shows (the chains are searched then),
- * with the flip alert's bell in the header. None depends on the exchange
- * rates' quotes, so they show even without any rate.
+ * Build the Opportunities dialog's frame once: its header with the tabs and
+ * an empty panel per tab, wired to draw a panel as it shows
  * @param dialog - The Opportunities dialog
- * @param deps - Each tab's callbacks, the alert's switch and the tab to show first
+ * @param deps - The first opening's callbacks
+ * @returns Its shell
  */
-export function renderOpportunitiesDialog(dialog: HTMLDialogElement, deps: OpportunitiesDialogDeps): void {
+function buildShell(dialog: HTMLDialogElement, deps: OpportunitiesDialogDeps): OpportunitiesShell | undefined {
     const first = deps.tab ?? 'bargains';
     const bellSlot = html`<span class="flips-alert"></span>`;
     const tabs = OPPORTUNITY_TABS.map(tab => html`<button type="button" id="${tab.id}-tab" class="dialog-tab" role="tab" aria-selected=${String(tab.id === first)} aria-controls="${tab.id}-body" tabindex=${tab.id === first ? '0' : '-1'} title="${tab.title}">${tab.label}</button>`);
@@ -97,28 +111,51 @@ export function renderOpportunitiesDialog(dialog: HTMLDialogElement, deps: Oppor
             <div class="dialog-tabs" role="tablist" aria-label="Kinds of opportunities">${tabs}</div>${bellSlot}<button type="button" class="dialog-close" aria-label="Close">${icon('close')}</button></header>
         <div class="flips-content">${panels}</div>`);
     dialog.querySelector('.dialog-close')?.addEventListener('click', () => { dialog.close(); });
-    renderBell(dialog, deps.alert);
-
-    const renderers: Readonly<Record<string, (panel: HTMLElement) => void>> = {
-        'bargains-body': (panel) => { renderBargainsPanel(panel, deps.bargains); },
-        'flips-body': (panel) => { renderFlipsPanel(panel, deps); },
-        'chains-body': (panel) => { renderChainsPanel(panel, deps.chains); },
-    };
-    const drawn = new Set<string>();
-    const show = (panel: HTMLElement): void => {
-        if (drawn.has(panel.id)) { return; }
-        drawn.add(panel.id);
-        renderers[panel.id]?.(panel);
-    };
-    const firstPanel = dialog.querySelector<HTMLElement>(`#${first}-body`);
-    if (firstPanel) { show(firstPanel); }
     const tablist = dialog.querySelector<HTMLElement>('[role="tablist"]');
     const host = dialog.querySelector<HTMLElement>('.flips-content');
-    if (!tablist || !host) { return; }
-    wireTabs(tablist, show);
+    if (!tablist || !host) { return undefined; }
+
+    const renderers: Readonly<Record<string, (panel: HTMLElement, from: OpportunitiesDialogDeps) => void>> = {
+        'bargains-body': (panel, from) => { renderBargainsPanel(panel, from.bargains); },
+        'flips-body': (panel, from) => { renderFlipsPanel(panel, from); },
+        'chains-body': (panel, from) => { renderChainsPanel(panel, from.chains); },
+    };
+    const stale = new Set<string>(OPPORTUNITY_TABS.map(tab => `${tab.id}-body`));
+    let latest = deps;
+    const select = wireTabs(tablist, (panel) => {
+        if (stale.delete(panel.id)) { renderers[panel.id]?.(panel, latest); }
+    });
     // Its own chunk, shared with the cart and the help: the tabs switch at once without it
     import('./tab-swipe.js').then(({ attachTabSlide }) => { attachTabSlide({ tablist, host }); })
         .catch(() => { /* the tabs switch at once without it */ });
+    return {
+        stale,
+        select,
+        setDeps: (next) => { latest = next; },
+        current: () => OPPORTUNITY_TABS.find(tab => tablist.querySelector(`#${tab.id}-tab`)?.getAttribute('aria-selected') === 'true')?.id ?? first,
+    };
+}
+
+/**
+ * Render the Opportunities dialog: three tabs, Bargains, Round trips and
+ * Chains, each drawn when it shows (the chains are searched then), with the
+ * flip alert's bell in the header. None depends on the exchange rates'
+ * quotes, so they show even without any rate. Its frame is built on the
+ * first opening and kept, as the help's and the cart's: it opens again on
+ * the tab it was left on (unless another is asked for), each panel where it
+ * was scrolled, its cards drawn again in place with the data now
+ * @param dialog - The Opportunities dialog
+ * @param deps - Each tab's callbacks, the alert's switch and the tab to show, if one is asked for
+ */
+export function renderOpportunitiesDialog(dialog: HTMLDialogElement, deps: OpportunitiesDialogDeps): void {
+    const known = shells.get(dialog);
+    const shell = known ?? buildShell(dialog, deps);
+    if (!shell) { return; }
+    shells.set(dialog, shell);
+    shell.setDeps(deps);
+    renderBell(dialog, deps.alert);
+    for (const tab of OPPORTUNITY_TABS) { shell.stale.add(`${tab.id}-body`); }
+    shell.select(deps.tab ?? shell.current());
 }
 
 /**
@@ -143,8 +180,9 @@ const TAB_KEYS: Readonly<Record<string, (index: number, count: number) => number
  * Wire the tabs: a click, the arrow keys, Home or End show a tab's panel
  * @param tablist - The tabs
  * @param onShow - Called with the panel shown
+ * @returns Shows the panel of a tab, by the tab's id
  */
-function wireTabs(tablist: HTMLElement, onShow: (panel: HTMLElement) => void): void {
+function wireTabs(tablist: HTMLElement, onShow: (panel: HTMLElement) => void): (tabId: string) => void {
     const tabs = [...tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
     const select = (selected: HTMLButtonElement): void => {
         for (const tab of tabs) {
@@ -170,4 +208,8 @@ function wireTabs(tablist: HTMLElement, onShow: (panel: HTMLElement) => void): v
             next.focus();
         });
     }
+    return (tabId) => {
+        const tab = tabs.find(candidate => candidate.id === `${tabId}-tab`);
+        if (tab) { select(tab); }
+    };
 }

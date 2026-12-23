@@ -4,6 +4,15 @@ Feature: Flip finder
   So that I can make a profit, planned with the existing cart and route
 
   @flips
+  Scenario: The Opportunities dialog opens again on the tab and at the place I left it, as the help and the cart do
+    Given the app is loaded with many profitable flips
+    When I open the Round trips tab of the Opportunities dialog
+    And I scroll the Round trips down
+    And I close the Opportunities dialog
+    And I open the Opportunities dialog
+    Then the Round trips show where I left them
+
+  @flips
   Scenario: The Round trips tab lists a profitable round trip and adds it to the cart
     Given the app is loaded with a profitable flip between two players
     When I open the Round trips tab of the Opportunities dialog

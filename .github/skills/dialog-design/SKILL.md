@@ -18,6 +18,10 @@ dialogs are one family; a dialog's own stylesheet only adds what is its own.
    their scroll; the page is locked while a modal is open (`html:has(dialog:modal)`
    in base.css, with any shown layer marked `data-locks-page`): a
    scrolling part other than `.dialog-body` gets `overscroll-behavior: contain`.
+   Build its frame (header, tabs, panels) on the first opening and keep it;
+   each opening draws the content again in place (`renderTemplate()`), so the
+   dialog comes back on the tab and at the scroll it was left at, as the
+   help, the cart and Opportunities do (ADR-066 §7).
 2. **Frame**: `<dialog class="app-dialog">`. A list (rows that come and
    go: cart, bulk, flips, watchlist, rates) adds `.app-dialog--tall`, as
    does a long dialog whose tabs must not resize it (help): it gets the full
