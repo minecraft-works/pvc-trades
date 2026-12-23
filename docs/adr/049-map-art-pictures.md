@@ -648,7 +648,13 @@ original (the oldest) in front, two card edges behind it and **×N** on it.
   once (about 10 s). A new map stacks within the hour, as its signature
   does: comparing at report time would read every signature per report.
   The page gets them with the signatures
-  (`GET /map-art/signatures` `twins`, ~600 pairs): no new request.
+  (`GET /map-art/signatures` `twins`, ~600 pairs): no new request. The
+  Worker reads every pair (one row each) and keeps those whose maps it
+  serves a signature for. (Its first version checked each pair against the
+  published pictures in SQL, `a IN published` over a `WITH` table: SQLite
+  read that table again per pair, 8.4 million rows a run, and two runs used
+  the account's whole free day on 2026-12-23. Check a new query's rows read
+  with `wrangler d1 insights` before it serves the page.)
 - **Stacked by the page, by photo** (`map-art-stacks.ts`): two photos of one
   shape, the same squares empty and each map turned alike differ by their
   maps' pixels over all their pixels, so a wall with one map a bit more
