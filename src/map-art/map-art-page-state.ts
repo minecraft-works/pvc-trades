@@ -14,6 +14,8 @@ import type { PhotoGroup } from './map-art-grouping.js';
 import { type GalleryPicture, pictureEntry } from './map-art-index.js';
 import type { MapSignature } from './map-art-signature.js';
 import { groupPictures, type HandGroups } from './map-art-sort.js';
+import { type HandStacks, stackPhotos } from './map-art-stacks.js';
+import type { Twins } from './map-art-twins.js';
 
 /** How large the photos are: the height of their rows */
 export type CardSize = 'small' | 'medium' | 'large';
@@ -36,6 +38,10 @@ export interface PageState {
     readonly signatures: ReadonlyMap<string, MapSignature> | undefined;
     /** The groups trusted players made by hand, loaded with the signatures and again after each change */
     readonly handGroups: HandGroups | undefined;
+    /** The near copies among the maps, loaded with the signatures: the photos stack once they are in */
+    readonly twins: Twins | undefined;
+    /** The stacks trusted players made by hand, loaded with the groups */
+    readonly handStacks: HandStacks | undefined;
 }
 
 /** The photos to draw: in their groups, and in one list for the viewer's ‹ › */
@@ -68,14 +74,14 @@ export function parseCardSize(stored: string | null | undefined): CardSize {
  */
 export function startPageState(
     saved: { readonly cardSize: CardSize },
-    loaded?: Pick<PageState, 'signatures' | 'handGroups'>,
+    loaded?: Pick<PageState, 'signatures' | 'handGroups' | 'twins' | 'handStacks'>,
 ): PageState {
-    return { filter: 'all', ...saved, signatures: loaded?.signatures, handGroups: loaded?.handGroups };
+    return { filter: 'all', ...saved, signatures: loaded?.signatures, handGroups: loaded?.handGroups, twins: loaded?.twins, handStacks: loaded?.handStacks };
 }
 
 /**
  * The photos the page shows: those the search and the filter let through,
- * like colours side by side, in groups once the colours are in
+ * near copies stacked, like colours side by side, in groups once the colours are in
  * @param pictures - Every picture, with the sales the search's trades make
  * @param state - The page's state
  * @param search - The search: with "All", a picture no shop sells shows when its Buying side names it
@@ -87,7 +93,9 @@ export function showPhotos(pictures: readonly GalleryPicture[], state: Readonly<
     const count = (filter: ViewShow): number => entries.filter(({ entry }) => createShownCheck(filter, search)(entry)).length;
     const isShown = createShownCheck(show, search);
     const shown = entries.filter(({ entry }) => isShown(entry)).map(({ picture }) => picture);
-    const groups = groupPictures(shown, { signatures: state.signatures, handGroups: state.handGroups });
+    // Near copies stack first: a stack is sorted and grouped as its front photo
+    const stacked = state.twins ? stackPhotos(shown, state.twins, state.handStacks) : shown;
+    const groups = groupPictures(stacked, { signatures: state.signatures, handGroups: state.handGroups });
     const searched = search.buy.trim() !== '' || search.pay.trim() !== '' || isScopeActive(search.scope);
     return {
         groups,

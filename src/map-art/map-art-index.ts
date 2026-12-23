@@ -184,6 +184,14 @@ export interface GalleryPicture {
     readonly sales: readonly Trade[];
     /** A larger picture: its maps' layout */
     readonly piece?: MapArtPiece | undefined;
+    /** Its near copies stacked behind it (map-art-stacks.ts), oldest first, and whether a trusted player stacked (or unstacked) it by hand */
+    readonly stack?: PhotoStack | undefined;
+}
+
+/** The near copies of a photo, stacked behind it */
+export interface PhotoStack {
+    readonly copies: readonly GalleryPicture[];
+    readonly byHand: boolean;
 }
 
 /** The layout of a larger picture */

@@ -17,6 +17,7 @@ import { summarizeMarket } from '../src/valuation/market-summary';
 import { fetchBoundedText } from './history/bounded-fetch';
 import { createD1Client, type D1Client } from './history/d1-client';
 import { canSignMapPictures, signMapPictures } from './history/map-signatures';
+import { canTwinMapPictures, twinMapPictures } from './history/map-twins';
 import { buildShopDeals, SHOP_DEALS_TABLE } from './history/shop-deals';
 import { missingTables, runSnapshot, type SnapshotResult } from './history/snapshot-job';
 import { inStockKeys, type RecordTradesResult, TRADE_SEEN_TABLE } from './history/trade-seen';
@@ -44,7 +45,7 @@ function describeRun(result: SnapshotResult): string[] {
 }
 
 /**
- * Sign the new map art pictures for the Map Art page's Similar order (ADR-049 section 14)
+ * Sign the new map art pictures for the Map Art page's Similar order (ADR-049 section 14), and find their near copies (section 17)
  * @param client - D1 client
  */
 async function signMapArt(client: D1Client): Promise<void> {
@@ -56,6 +57,14 @@ async function signMapArt(client: D1Client): Promise<void> {
     const { signed, invalid } = await signMapPictures(client);
     const notPictures = invalid > 0 ? `, ${String(invalid)} not pictures` : '';
     if (signed + invalid > 0) { console.log(`Map art: ${String(signed)} pictures signed${notPictures}`); }
+    if (!await canTwinMapPictures(client)) {
+        // Migration 0017 not applied yet: the near copies once "Deploy Workers" has run
+        console.log('::notice::The history database has no map_picture.twinned column yet; not looking for near copies.');
+        return;
+    }
+    // Near copies for the Map Art page's stacks (section 17), among the pictures signed
+    const { compared, pairs } = await twinMapPictures(client);
+    if (compared > 0) { console.log(`Map art: ${String(compared)} pictures compared, ${String(pairs)} near copies`); }
 }
 
 function requireEnvironment(name: string): string {

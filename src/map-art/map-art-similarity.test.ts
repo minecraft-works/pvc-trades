@@ -4,7 +4,7 @@ import { MAP_PICTURE_BYTES, MAP_SIZE } from '../contracts/map-colors.js';
 import { similarGroups } from './map-art-grouping.js';
 import type { GalleryPicture, MapArtPiece } from './map-art-index.js';
 import { computeMapSignature, type MapSignature } from './map-art-signature.js';
-import { photoColors, similarPath } from './map-art-similarity.js';
+import { nearestPhotos, photoColors, similarPath } from './map-art-similarity.js';
 
 const RED = 4 * 4 + 2;
 const DARK_RED = 4 * 4 + 1;
@@ -78,5 +78,15 @@ describe('the Similar order', () => {
     test('a photo none of whose maps has a signature has no colours', () => {
         expect(colorsOf(photo('unknown'))).toBeUndefined();
         expect(colorsOf(photo('wall', { width: 2, height: 1, cells: [undefined, { hash: 'unknown', rotation: 0 }] }))).toBeUndefined();
+    });
+});
+
+describe('the photos that look most like one', () => {
+    test('the closest colours first, as many as asked for', () => {
+        const others = ['water', 'dotted-red', 'red-left', 'dark-red', 'deep-water'];
+        const nearest = nearestPhotos(others.map(hash => colorsOf(photo(hash)) ?? { parts: [] }));
+        const red = colorsOf(photo('red'));
+
+        expect(red && nearest(red, 2).map(place => others[place])).toEqual(['dark-red', 'dotted-red']);
     });
 });

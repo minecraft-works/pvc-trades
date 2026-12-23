@@ -11,7 +11,7 @@ import { createMapArtAccount, type MapArtAccount, reportMapPicture, reportMapPie
 import type { SyncServerMock } from '../../tests/helpers/sync-server-mock';
 import { mockConfigRoute } from '../../tests/helpers/test-config';
 import { Given, Then, When } from './fixtures';
-import { details, HISTORY_URL, plain, served, SUNSET, WATER_AND_FIRE } from './helpers/map-art';
+import { details, HISTORY_URL, nearCopy, plain, served, SUNSET, WATER_AND_FIRE } from './helpers/map-art';
 
 /** What a scenario's game mod sent: its account, and its pictures by name */
 interface Sent {
@@ -69,6 +69,10 @@ Given('a trusted player\'s game mod sent three pictures of water and three of fi
 
 Given('a trusted player\'s game mod sent {string} and {string} from item frames', async ({ syncServer }, first: string, second: string) => {
     await trustedGameSends(syncServer, [{ name: first, picture: SUNSET }, { name: second, picture: plain(29 * 4 + 1) }]);
+});
+
+Given('a trusted player\'s game mod sent {string} and a near copy of it', async ({ syncServer }, name: string) => {
+    await trustedGameSends(syncServer, [{ name, picture: SUNSET }, { name: `${name} (copy)`, picture: nearCopy(SUNSET, 40) }]);
 });
 
 Given('this browser is paired with the trusted player\'s account', async ({ page, syncServer }) => {

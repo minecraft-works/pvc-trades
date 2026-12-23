@@ -10,6 +10,7 @@ import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { computeMapSignature, encodeMapSignature } from '../../../src/map-art/map-art-signature';
+import { type TwinPair, twinPairs, TWINS } from '../../../src/map-art/map-art-twins';
 import { HISTORY_MAP_ART_ROUTE_PATTERN } from '../../../tests/helpers/endpoints';
 
 export const HISTORY_URL = 'https://pvc-history.minecraft-works.workers.dev/';
@@ -75,6 +76,50 @@ export const WATER_AND_FIRE: readonly { readonly name: string; readonly picture:
     { picture: plain(WATER), name: 'Water 1' }, { picture: plain(FIRE), name: 'Fire 1' }, { picture: dotted(WATER), name: 'Water 2' },
     { picture: dotted(FIRE), name: 'Fire 2' }, { picture: stripes(WATER), name: 'Water 3' }, { picture: stripes(FIRE), name: 'Fire 3' },
 ];
+
+/**
+ * A near copy of a picture: its first pixels another colour, as a marker that moved
+ * @param picture - Raw deflate of the picture's indices
+ * @param pixels - How many pixels differ
+ * @returns Raw deflate of the copy's indices
+ */
+export function nearCopy(picture: Buffer, pixels: number): Buffer {
+    const indices = new Uint8Array(inflateRawSync(picture));
+    indices.fill(FIRE, 0, pixels);
+    return deflateRawSync(indices);
+}
+
+/** "Sunset" with two near copies of it (40 and 80 of its 16,384 pixels changed), newest first: the original is the oldest */
+export const SUNSET_AND_COPIES: readonly { readonly name: string; readonly picture: Buffer }[] = [
+    { picture: nearCopy(SUNSET, 80), name: 'Sunset again' }, { picture: nearCopy(SUNSET, 40), name: 'Sunset (copy)' }, { picture: SUNSET, name: 'Sunset' },
+];
+
+/**
+ * Whether two maps may be near copies: they differ in few enough colour
+ * indices (an index only shaded otherwise counts a quarter, so up to four
+ * times the limit); stops counting as soon as they can't be
+ * @param a - A map's indices
+ * @param b - Another's
+ * @returns False when they are surely not near copies
+ */
+function mayBeNear(a: Uint8Array, b: Uint8Array): boolean {
+    let differing = 0;
+    for (const [pixel, index] of a.entries()) {
+        if (index !== b[pixel]) { differing++; }
+        if (differing > TWINS.MAX_PIXELS * 4) { return false; }
+    }
+    return true;
+}
+
+/**
+ * The near copies among pictures, as the hourly snapshot job finds them
+ * @param pictures - Raw deflate of each, by hash
+ * @returns The pairs up to 5 % apart, the lower hash first, and the pixels they differ in
+ */
+function nearCopies(pictures: ReadonlyMap<string, Buffer>): readonly TwinPair[] {
+    const maps = [...pictures].map(([hash, bytes]) => ({ hash, indices: new Uint8Array(inflateRawSync(bytes)) }));
+    return maps.flatMap((map, at) => twinPairs(map, maps.slice(at + 1).filter(other => mayBeNear(map.indices, other.indices))));
+}
 
 /** A block in a world */
 export interface Place {
@@ -145,6 +190,8 @@ export async function mockMapArt(page: Page, items: readonly { type: string; nam
         })),
     };
     const gone = new Set((options.missing ?? []).map(picture => served(picture).hash));
+    // Worked out before the page loads, so no answer waits for it
+    const twins = nearCopies(pictures);
     await page.route(HISTORY_MAP_ART_ROUTE_PATTERN, async (route) => {
         const hash = new URL(route.request().url()).pathname.split('/', 3)[2];
         if (hash === undefined) {
@@ -161,9 +208,9 @@ export async function mockMapArt(page: Page, items: readonly { type: string; nam
                 await route.fulfill({ status: 503, headers: CORS_HEADERS });
                 return;
             }
-            // As the hourly snapshot job signs them (ADR-049 section 14)
+            // As the hourly snapshot job signs them (ADR-049 section 14), with the near copies among them (section 17)
             const signatures = Object.fromEntries([...pictures].map(([key, bytes]) => [key, encodeMapSignature(computeMapSignature(inflateRawSync(bytes)))]));
-            await route.fulfill({ headers: CORS_HEADERS, contentType: 'application/json', body: JSON.stringify({ v: 1, signatures }) });
+            await route.fulfill({ headers: CORS_HEADERS, contentType: 'application/json', body: JSON.stringify({ v: 1, signatures, twins }) });
             return;
         }
         const bytes = gone.has(hash) ? undefined : pictures.get(hash);
@@ -172,13 +219,13 @@ export async function mockMapArt(page: Page, items: readonly { type: string; nam
 }
 
 /**
- * A photo of the Map Art page, by its picture's name
+ * A photo of the Map Art page, by its picture's name (a stack's front photo by its own name too)
  * @param page - Page
  * @param name - The picture's name
  * @returns Locator
  */
 export function photo(page: Page, name: string): Locator {
-    return page.locator(`${PAGE} .map-art-photo`).filter({ has: page.locator(`.map-art-photo-open[aria-label="${name}"]`) });
+    return page.locator(`${PAGE} .map-art-photo`).filter({ has: page.locator(`.map-art-photo-open:is([aria-label="${name}"], [aria-label^="${name}, "][aria-label$=" near copies"])`) });
 }
 
 /**

@@ -105,10 +105,12 @@ describe('GET /map-art/signatures', () => {
         database.rows('INSERT INTO map_piece_cell (key, hash) VALUES (?, ?)', 'f'.repeat(64), E);
         database.rows('UPDATE map_picture SET signature = ? WHERE hash IN (?, ?, ?)', 'c2ln', A, B, E);
         database.rows('UPDATE map_picture SET signature = \'\' WHERE hash = ?', D);
+        // Near copies among the published pictures only
+        database.rows('INSERT INTO map_twin (a, b, pixels) VALUES (?1, ?2, 12), (?1, ?3, 40)', A, E, B);
 
         const response = await get('/map-art/signatures');
 
-        expect(await response.json()).toEqual({ v: 1, signatures: { [A]: 'c2ln', [E]: 'c2ln' } });
+        expect(await response.json()).toEqual({ v: 1, signatures: { [A]: 'c2ln', [E]: 'c2ln' }, twins: [[A, E, 12]] });
         const etag = response.headers.get('ETag') ?? '';
         expect(etag).toMatch(/^"m1-[0-9a-f]{16}"$/u);
         expect(Object.fromEntries(response.headers)).toEqual({
@@ -119,13 +121,14 @@ describe('GET /map-art/signatures', () => {
 });
 
 describe('GET /map-art/groups', () => {
-    test('the groups made by hand, each with its maps, cached for minutes', async () => {
+    test('the groups and stacks made by hand, each with its maps or photos, cached for minutes', async () => {
         database.rows('INSERT INTO map_group (id, account, created_at) VALUES (\'g1\', \'acct\', 1), (\'g2\', \'acct\', 1)');
         database.rows('INSERT INTO map_group_member (map, group_id, account, at) VALUES (?1, \'g1\', \'acct\', 1), (?2, \'g2\', \'acct\', 1), (?3, \'g1\', \'acct\', 1)', B, C, A);
+        database.rows('INSERT INTO map_stack_member (photo, stack, account, at) VALUES (?1, \'s1\', \'acct\', 1), (?2, \'s1\', \'acct\', 1), (?3, \'apart\', \'acct\', 1)', B, A, C);
 
         const response = await get('/map-art/groups');
 
-        expect(await response.json()).toEqual({ v: 1, groups: { g1: [A, B], g2: [C] } });
+        expect(await response.json()).toEqual({ v: 1, groups: { g1: [A, B], g2: [C] }, stacks: { apart: [C], s1: [A, B] } });
         expect(response.headers.get('Cache-Control')).toBe('public, max-age=300, stale-while-revalidate=60');
         expect(response.headers.get('ETag')).toMatch(/^"m1-[0-9a-f]{16}"$/u);
     });

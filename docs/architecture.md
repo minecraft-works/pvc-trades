@@ -568,7 +568,9 @@ posts `open-search` with a `?flips=1` URL, which opens the Opportunities dialog 
   (`scripts/history/trade-seen.ts`, ADR-034), and the shop deals for the game
   mod (`scripts/history/shop-deals.ts`, ADR-046), before the snapshot row,
   and after it signs the new map art pictures for the Map Art page's Similar
-  order (`scripts/history/map-signatures.ts`, ADR-049 ?14).
+  order (`scripts/history/map-signatures.ts`, ADR-049 §14) and finds their
+  near copies, pixel by pixel among the 40 most alike by signature, for the
+  page's stacks (`scripts/history/map-twins.ts`, ADR-049 §17).
   Before the migrations ran it ends with a notice instead of failing.
 - **Worker** `workers/history`: read-only `GET /history?item=&currency=&days=`
   (`routes/history.ts`; the route table in `index.ts`, the daily run in
@@ -670,7 +672,13 @@ and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
   `map-art-seriation.ts`; each group of like photos starts a new line under
   a line with its count and colours, `map-art-grouping.ts`; trusted players
   drag photos between groups in Arrange mode, `map-art-group-edit.ts`,
-  `GET /map-art/groups`, ADR-049 §14, §15) and S / M / L set their height
+  `GET /map-art/groups`, ADR-049 §14, §15). Near copies stack as one photo,
+  the original in front with ×N, before the order and the groups
+  (`map-art-stacks.ts`, the pairs the job found coming with the signatures);
+  the viewer steps through a stack's copies and marks what differs
+  (`map-art-differences-view.ts`), and trusted players unstack or stack
+  photos in Arrange (`map-art-stack-view.ts`, `POST /map-art/stacks`, ADR-049
+  §17). S / M / L set their height
   (in localStorage, read only by this chunk). The bar (and
   Collectables') scrolls away with the photos and comes back under the
   search, which does the same on every view and screen, when the page

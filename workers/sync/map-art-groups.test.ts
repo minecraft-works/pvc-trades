@@ -61,7 +61,7 @@ describe('groups of map art made by hand', () => {
         const token = await browserToken(true);
 
         expect(await move(token, { maps: [A, B], to: 'group-one' })).toBe(204);
-        expect(await groups()).toEqual({ v: 1, groups: { 'group-one': [A, B] } });
+        expect(await groups()).toEqual({ v: 1, groups: { 'group-one': [A, B] }, stacks: {} });
         expect(await move(token, { maps: [A, A], to: 'group-one' })).toBe(400);
         expect(await move(token, { maps: [A], to: 'x' })).toBe(400);
     });
@@ -72,7 +72,7 @@ describe('groups of map art made by hand', () => {
         await move(token, { maps: [B, C], to: 'group-two' });
         await move(token, { maps: [A] });
 
-        expect(await groups()).toEqual({ v: 1, groups: { 'group-two': [B, C] } });
+        expect(await groups()).toEqual({ v: 1, groups: { 'group-two': [B, C] }, stacks: {} });
         expect(stub.historyDatabase.rows('SELECT id FROM map_group')).toEqual([{ id: 'group-two' }]);
         expect(stub.historyDatabase.rows('SELECT map, from_group, to_group, action FROM map_group_log ORDER BY id')).toEqual([
             { map: A, from_group: null, to_group: 'group-one', action: 'move' },
@@ -89,7 +89,7 @@ describe('groups of map art made by hand', () => {
 
         expect(await ungroup(token, 'group-one')).toBe(204);
         expect(await ungroup(token, 'group-one')).toBe(404);
-        expect(await groups()).toEqual({ v: 1, groups: {} });
+        expect(await groups()).toEqual({ v: 1, groups: {}, stacks: {} });
         expect(stub.historyDatabase.rows('SELECT map, to_group, action FROM map_group_log WHERE action = \'ungroup\' ORDER BY map'))
             .toEqual([{ map: A, to_group: null, action: 'ungroup' }, { map: B, to_group: null, action: 'ungroup' }]);
     });

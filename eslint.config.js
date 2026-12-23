@@ -438,6 +438,9 @@ export default tseslint.config(
             'src/map-art/map-art-sort-menu.ts',
             // Groups made by hand: dragging photos between groups
             'src/map-art/map-art-group-edit.ts',
+            // Stacks of near copies: their buttons, and a copy painted with its differences marked
+            'src/map-art/map-art-stack-view.ts',
+            'src/map-art/map-art-differences-view.ts',
             // Collectables (ADR-057): the view, its icons, the texture fetches with their cache, and the sources loaded once
             'src/collectables/collectables-page.ts',
             'src/collectables/collectables-page-view.ts',
@@ -511,6 +514,8 @@ export default tseslint.config(
             'src/map-art/map-art-signature.ts',
             'src/map-art/map-art-similarity.ts',
             'src/map-art/map-art-sort.ts',
+            'src/map-art/map-art-stacks.ts',
+            'src/map-art/map-art-twins.ts',
             'src/contracts/map-colors.ts',
             'src/collectables/collectable-items.ts',
             'src/collectables/collectables-page-state.ts',

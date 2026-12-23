@@ -344,6 +344,75 @@
     display: none;
 }
 
+/* A stack of near copies (map-art-stacks.ts): the photo a little down and to
+   the left in its box, the edges of two cards behind it at the top right
+   (inside the box, clear of the next photo), and their count on its corner */
+.map-art-photo[data-copies] {
+    isolation: isolate;
+}
+
+.map-art-photo[data-copies]::before,
+.map-art-photo[data-copies]::after {
+    position: absolute;
+    z-index: -1;
+    content: "";
+    background: color-mix(in srgb, var(--color-text-dimmed) 45%, var(--color-bg));
+    border: 1px solid var(--color-text-subtle);
+    border-radius: 2px;
+}
+
+.map-art-photo[data-copies]::before {
+    inset: 0 0 8px 8px;
+    opacity: 0.6;
+}
+
+.map-art-photo[data-copies]::after {
+    inset: 4px;
+}
+
+.map-art-photo[data-copies] .map-art-photo-open {
+    width: calc(100% - 8px);
+    height: calc(100% - 8px);
+    margin-top: 8px;
+}
+
+.map-art-photo-copies {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    min-width: 24px;
+    padding: 0 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 20px;
+    color: var(--color-bg);
+    text-align: center;
+    background: var(--color-accent);
+    border-radius: 10px;
+    pointer-events: none;
+}
+
+/* Unstack and Automatic: only while arranging, at the photo's foot */
+.map-art-stack-edit {
+    display: none;
+}
+
+[data-arranging="true"] .map-art-stack-edit {
+    position: absolute;
+    inset: auto 6px 6px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    justify-content: flex-end;
+}
+
+.map-art-stack-edit .dialog-button {
+    min-height: var(--dialog-control-small);
+    padding-block: 0;
+    font-size: 0.75rem;
+}
+
 /* The viewer's For sale heading, with its "N trades →" at the end */
 .map-art-sales-heading {
     display: flex;
@@ -622,6 +691,53 @@
     rotate: -90deg;
 }
 
+/* A stack's copies at the stage's foot: ‹ which copy › and Mark differences */
+.map-art-viewer-copies {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    display: flex;
+    gap: var(--spacing-sm);
+    align-items: center;
+    padding: 4px;
+    color: var(--color-text);
+    background: color-mix(in srgb, var(--color-bg) 85%, transparent);
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    translate: -50% 0;
+}
+
+.map-art-copies-count {
+    min-width: 9em;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.map-art-copy-step {
+    border-radius: 50%;
+}
+
+.map-art-copy-step--previous {
+    rotate: 180deg;
+}
+
+.map-art-mark {
+    border-radius: 999px;
+}
+
+.map-art-mark[aria-pressed="true"] {
+    color: var(--color-bg);
+    background: var(--color-map-marker);
+    border-color: var(--color-map-marker);
+}
+
+/* A stack leaves room under the picture for its copies' bar */
+.map-art-viewer-stage:has(.map-art-viewer-copies) .map-art-viewer-frame {
+    width: min(100cqw - 128px, (100cqh - 176px) * var(--ratio));
+}
+
 .map-art-viewer-info {
     padding: 20px;
     background: var(--color-bg-secondary);
@@ -664,6 +780,15 @@
         top: auto;
         bottom: 8px;
         translate: none;
+    }
+
+    /* Above the ‹ › at the foot */
+    .map-art-viewer-copies {
+        bottom: 60px;
+    }
+
+    .map-art-viewer-stage:has(.map-art-viewer-copies) .map-art-viewer-frame {
+        width: min(100cqw - 24px, (100cqh - 240px) * var(--ratio));
     }
 
     .map-art-viewer-info {

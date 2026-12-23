@@ -16,6 +16,8 @@ import { inflateMapPicture, isMapPicture, mapPictureHash } from '../contracts/ma
 import { LoadCache } from '../load-cache.js';
 import { buildMapArtLookup, type MapArtLookup } from './map-art-index.js';
 import { decodeMapSignature, type MapSignature } from './map-art-signature.js';
+import type { HandStacks } from './map-art-stacks.js';
+import { readTwins, type Twins } from './map-art-twins.js';
 
 /** An index and the lookup built from it (by shop item), kept together */
 export interface LoadedIndex {
@@ -26,22 +28,32 @@ export interface LoadedIndex {
 /** The index, per history Worker URL */
 const indexes = new LoadCache<LoadedIndex>();
 
-/** The colour signatures, per history Worker URL */
-const signatures = new LoadCache<ReadonlyMap<string, MapSignature>>();
+/** The colour signatures and the near copies among the pictures, per history Worker URL */
+const signatures = new LoadCache<{ readonly signatures: ReadonlyMap<string, MapSignature>; readonly twins: Twins }>();
 
-/** The document of `GET /map-art/signatures`: a signature per published picture's hash (docs/map-art.md) */
+const Hash = v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/u));
+
+/** The document of `GET /map-art/signatures`: a signature per published picture's hash, and the near copies among them (docs/map-art.md) */
 const SignaturesSchema = v.looseObject({
     v: v.literal(1),
-    signatures: v.record(v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/u)), v.string()),
+    signatures: v.record(Hash, v.string()),
+    twins: v.optional(v.array(v.strictTuple([Hash, Hash, v.pipe(v.number(), v.safeInteger(), v.minValue(0))])), []),
 });
 
-/** The groups made by hand (each map's group, by hash), per history Worker URL */
-const handGroups = new LoadCache<ReadonlyMap<string, string>>();
+/** What trusted players did by hand: each map's group, each photo's stack (by hash or key) */
+interface HandMade {
+    readonly groups: ReadonlyMap<string, string>;
+    readonly stacks: HandStacks;
+}
 
-/** The document of `GET /map-art/groups`: each group made by hand with its maps (docs/map-art.md) */
+/** The groups and stacks made by hand, per history Worker URL */
+const handMade = new LoadCache<HandMade>();
+
+/** The document of `GET /map-art/groups`: each group made by hand with its maps, each stack with its photos (docs/map-art.md) */
 const GroupsSchema = v.looseObject({
     v: v.literal(1),
-    groups: v.record(v.string(), v.array(v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/u)))),
+    groups: v.record(v.string(), v.array(Hash)),
+    stacks: v.optional(v.record(v.string(), v.array(Hash)), {}),
 });
 
 /** Pictures by Worker URL and hash */
@@ -71,15 +83,16 @@ export async function loadMapArtIndex(baseUrl: string): Promise<MapArtIndex | un
     return loaded?.index;
 }
 
-async function requestSignatures(baseUrl: string): Promise<ReadonlyMap<string, MapSignature> | undefined> {
+async function requestSignatures(baseUrl: string): Promise<{ readonly signatures: ReadonlyMap<string, MapSignature>; readonly twins: Twins } | undefined> {
     const response = await fetch(new URL('map-art/signatures', baseUrl));
     if (!response.ok) { return undefined; }
     const parsed = v.safeParse(SignaturesSchema, await response.json());
     if (!parsed.success) { return undefined; }
-    return new Map(Object.entries(parsed.output.signatures).flatMap(([hash, text]) => {
+    const decoded = new Map(Object.entries(parsed.output.signatures).flatMap(([hash, text]) => {
         const signature = decodeMapSignature(text);
         return signature ? [[hash, signature] as const] : [];
     }));
+    return { signatures: decoded, twins: readTwins(parsed.output.twins) };
 }
 
 /**
@@ -87,15 +100,36 @@ async function requestSignatures(baseUrl: string): Promise<ReadonlyMap<string, M
  * @param baseUrl - The history Worker (`historyUrl`)
  * @returns Signatures by picture hash (a picture signed later has none), or undefined when the Worker fails
  */
-export function loadMapArtSignatures(baseUrl: string): Promise<ReadonlyMap<string, MapSignature> | undefined> {
-    return signatures.load(baseUrl, () => requestSignatures(baseUrl));
+export async function loadMapArtSignatures(baseUrl: string): Promise<ReadonlyMap<string, MapSignature> | undefined> {
+    const loaded = await signatures.load(baseUrl, () => requestSignatures(baseUrl));
+    return loaded?.signatures;
 }
 
-async function requestGroups(baseUrl: string): Promise<ReadonlyMap<string, string> | undefined> {
+/**
+ * The near copies among the pictures, for the stacks (ADR-049 section 17), loaded with the signatures
+ * @param baseUrl - The history Worker (`historyUrl`)
+ * @returns Each map's near copies, or undefined when the Worker fails
+ */
+export async function loadMapArtTwins(baseUrl: string): Promise<Twins | undefined> {
+    const loaded = await signatures.load(baseUrl, () => requestSignatures(baseUrl));
+    return loaded?.twins;
+}
+
+/**
+ * Each member's list, from lists by id: a map's group, a photo's stack
+ * @param lists - Members by id
+ * @returns Each member's id
+ */
+function byMember(lists: Readonly<Record<string, readonly string[]>>): ReadonlyMap<string, string> {
+    return new Map(Object.entries(lists).flatMap(([id, members]) => members.map(hash => [hash, id] as const)));
+}
+
+async function requestHandMade(baseUrl: string): Promise<HandMade | undefined> {
     const response = await fetch(new URL('map-art/groups', baseUrl));
     if (!response.ok) { return undefined; }
     const parsed = v.safeParse(GroupsSchema, await response.json());
-    return parsed.success ? new Map(Object.entries(parsed.output.groups).flatMap(([id, maps]) => maps.map(hash => [hash, id] as const))) : undefined;
+    if (!parsed.success) { return undefined; }
+    return { groups: byMember(parsed.output.groups), stacks: byMember(parsed.output.stacks) };
 }
 
 /**
@@ -103,8 +137,19 @@ async function requestGroups(baseUrl: string): Promise<ReadonlyMap<string, strin
  * @param baseUrl - The history Worker (`historyUrl`)
  * @returns Each grouped map's group, by hash; undefined when the Worker fails
  */
-export function loadMapArtGroups(baseUrl: string): Promise<ReadonlyMap<string, string> | undefined> {
-    return handGroups.load(baseUrl, () => requestGroups(baseUrl));
+export async function loadMapArtGroups(baseUrl: string): Promise<ReadonlyMap<string, string> | undefined> {
+    const loaded = await handMade.load(baseUrl, () => requestHandMade(baseUrl));
+    return loaded?.groups;
+}
+
+/**
+ * The stacks made by hand (section 17), loaded with the groups
+ * @param baseUrl - The history Worker (`historyUrl`)
+ * @returns Each such photo's stack, by hash or key; undefined when the Worker fails
+ */
+export async function loadMapArtStacks(baseUrl: string): Promise<HandStacks | undefined> {
+    const loaded = await handMade.load(baseUrl, () => requestHandMade(baseUrl));
+    return loaded?.stacks;
 }
 
 /**
@@ -113,8 +158,18 @@ export function loadMapArtGroups(baseUrl: string): Promise<ReadonlyMap<string, s
  * @param change - Gives the new groups from the loaded ones
  */
 export async function changeMapArtGroups(baseUrl: string, change: (groups: ReadonlyMap<string, string>) => ReadonlyMap<string, string>): Promise<void> {
-    const loaded = await handGroups.loaded(baseUrl);
-    handGroups.put(baseUrl, change(loaded ?? new Map<string, string>()));
+    const loaded = await handMade.loaded(baseUrl);
+    handMade.put(baseUrl, { stacks: loaded?.stacks ?? new Map<string, string>(), groups: change(loaded?.groups ?? new Map<string, string>()) });
+}
+
+/**
+ * Change the loaded stacks made by hand in place, so the page shows a change at once
+ * @param baseUrl - The history Worker (`historyUrl`)
+ * @param change - Gives the new stacks from the loaded ones
+ */
+export async function changeMapArtStacks(baseUrl: string, change: (stacks: HandStacks) => HandStacks): Promise<void> {
+    const loaded = await handMade.loaded(baseUrl);
+    handMade.put(baseUrl, { groups: loaded?.groups ?? new Map<string, string>(), stacks: change(loaded?.stacks ?? new Map<string, string>()) });
 }
 
 /**

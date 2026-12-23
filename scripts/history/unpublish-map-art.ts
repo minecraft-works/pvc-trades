@@ -10,7 +10,7 @@
 import type { D1Client, D1Statement } from './d1-client.js';
 
 /** The tables a rollback changes, in the order the counts are shown */
-const TABLES = ['map_art', 'map_art_pending', 'map_gallery', 'map_piece', 'map_place', 'map_bundle', 'map_group_member'] as const;
+const TABLES = ['map_art', 'map_art_pending', 'map_gallery', 'map_piece', 'map_place', 'map_bundle', 'map_group_member', 'map_stack_member'] as const;
 
 /**
  * The statements that unpublish an account's map art
@@ -32,6 +32,8 @@ function unpublishStatements(account: string): D1Statement[] {
         'DELETE FROM map_group_member WHERE account = ?1',
         // Its groups go once nobody else's maps are in them; the group log keeps every change
         'DELETE FROM map_group WHERE account = ?1 AND id NOT IN (SELECT group_id FROM map_group_member)',
+        // Its stacks and photos set apart go back to the near copies; the stack log keeps every change
+        'DELETE FROM map_stack_member WHERE account = ?1',
     ];
     return statements.map(sql => ({ sql, parameters }));
 }

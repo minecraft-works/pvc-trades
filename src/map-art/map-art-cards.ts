@@ -19,6 +19,7 @@ import type { Trade } from '../types.js';
 import type { PhotoGroup } from './map-art-grouping.js';
 import type { GalleryPicture, MapArtPlace } from './map-art-index.js';
 import { describeSales, type PictureSearch } from './map-art-sales.js';
+import { stackBadgeTemplate, stackSize } from './map-art-stack-view.js';
 import { pieceCanvas } from './map-art-view.js';
 
 /** What the photos' and the viewer's buttons do */
@@ -45,6 +46,8 @@ export interface CardActions {
     readonly rearrange: (picture: GalleryPicture) => void;
     /** Take a larger picture off the website (its button asks once more first) */
     readonly removePiece: (picture: GalleryPicture, button: HTMLButtonElement) => void;
+    /** Arrange mode: a stack's buttons (Unstack, Automatic) */
+    readonly stackEdit: (picture: GalleryPicture) => TemplateResult | typeof nothing;
 }
 
 /** The widest and tallest a photo's shape is taken to be, so one wall can't take a whole row or none */
@@ -113,13 +116,17 @@ function placesTemplate(picture: GalleryPicture, actions: CardActions): Template
 }
 
 /**
- * A photo: the picture, a faint pin to where it hangs and a tag to its trades when it is for sale, and the pick button of arrange mode
+ * A photo: the picture (a stack of near copies drawn as cards behind it, with
+ * their count), a faint pin to where it hangs and a tag to its trades when it
+ * is for sale, and the pick button and stack buttons of arrange mode
  * @param picture - The picture
  * @param actions - What its buttons do
  * @returns Template
  */
 function photoTemplate(picture: GalleryPicture, actions: CardActions): TemplateResult {
     const title = pictureTitle(picture);
+    const size = stackSize(picture);
+    const label = size > 1 ? `${title}, ${String(size)} near copies` : title;
     // In arrange mode a click picks it; otherwise it opens large
     const open = (event: Event): void => {
         if (event.currentTarget instanceof HTMLElement && event.currentTarget.closest('[data-arranging="true"]')) {
@@ -128,13 +135,15 @@ function photoTemplate(picture: GalleryPicture, actions: CardActions): TemplateR
         }
         actions.openDetails(picture);
     };
-    return html`<li class="map-art-photo" style="--ratio: ${pictureRatio(picture)}" data-hash=${picture.hash}>
-        <button type="button" class="map-art-photo-open view-placeholder" aria-haspopup="dialog" aria-label=${title} title=${title} @click=${open}>
+    return html`<li class="map-art-photo" style="--ratio: ${pictureRatio(picture)}" data-hash=${picture.hash} data-copies=${size > 1 ? size : nothing}>
+        <button type="button" class="map-art-photo-open view-placeholder" aria-haspopup="dialog" aria-label=${label} title=${label} @click=${open}>
             ${pictureTemplate(picture, 'map-art-thumb')}
         </button>
         <button type="button" class="map-art-card-select" aria-pressed=${String(actions.isPicked(picture))} aria-label="Pick ${title} to arrange"
             @click=${() => { actions.toggleSelect(picture); }}>${extraIcon('check')}</button>
         <div class="map-art-photo-badges">${placesTemplate(picture, actions)}${tradesTemplate(picture, actions)}</div>
+        ${stackBadgeTemplate(picture)}
+        ${actions.stackEdit(picture)}
     </li>`;
 }
 

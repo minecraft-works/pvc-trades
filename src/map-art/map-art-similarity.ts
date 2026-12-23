@@ -218,6 +218,24 @@ function distances(photos: readonly PhotoColors[]): Float32Array {
     return matrix;
 }
 
+/**
+ * Finds the photos that look most like one, by colour: the shortlist the
+ * snapshot job compares pixel by pixel for near copies (map-art-twins.ts).
+ * The photos to choose from are flattened once
+ * @param others - The photos to choose from
+ * @returns For a photo's colours and a count, their places in `others`, the most alike first
+ */
+export function nearestPhotos(others: readonly PhotoColors[]): (photo: PhotoColors, count: number) => readonly number[] {
+    const flat = others.map(other => flatten(other));
+    const dense = new Float32Array((others[0]?.parts.length ?? 0) * MAP_COLOR_COUNT);
+    return (photo, count) => {
+        fillDense(dense, photo);
+        const own = flatten(photo);
+        const scored = flat.map((other, place) => ({ place, value: distance(dense, own, other) }));
+        return scored.toSorted((a, b) => a.value - b.value || a.place - b.place).slice(0, count).map(({ place }) => place);
+    };
+}
+
 /** Photos in the Similar order, with what grouping them needs */
 export interface SimilarPath<T> {
     /** The photos with colours in path order, then those without (not signed yet) in their own order */
