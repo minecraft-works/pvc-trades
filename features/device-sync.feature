@@ -122,6 +122,14 @@ Feature: Sync my data between my devices and the game mod
     And my phone should be synced
 
   @sync @robustness
+  Scenario: A browser that goes offline says so at once, though its socket never closed
+    Given my laptop and my phone are synced
+    When my phone's browser goes offline without a word from its socket
+    Then my phone should say it is offline
+    When my phone's connection is back
+    Then my phone should be synced
+
+  @sync @robustness
   Scenario: A device removed while it was closed is told when it opens
     Given my laptop and my phone are synced
     When I close the app on my phone
