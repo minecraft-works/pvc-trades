@@ -302,6 +302,11 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   characters (`MINECRAFT_CHAT_MAX_LENGTH`), with "+N more" for stops that do
   not fit; Coordinates lists every stop with its other-world equivalent. The
   buttons are disabled while no stop is open.
+- **Copying** (ADR-031 §5a): every copy action (share links, the route, the
+  row menu, Sync's pairing link) goes through `copyText()`
+  (`dialogs/copy-dialog.ts`); when the browser refuses the clipboard, a
+  modal shows the text selected in a read-only field with a Copy button,
+  and gives the focus back to what copied when it closes.
 - **Removing lines** can be undone: a line's remove button (a bin, set apart
   from the quantity buttons) and Clear Cart go through the lazy
   `cart/cart-undo.ts` (`useCartUndo()` in `cart/cart-actions.ts`; prefetched

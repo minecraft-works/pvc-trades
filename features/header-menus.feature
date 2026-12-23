@@ -74,6 +74,16 @@ Feature: Cart and watchlist menus
     And I click the favorites filter button
     Then I should see all trades
 
+  @header-menu @share @copy
+  Scenario: A watchlist link the browser won't copy shows selected, to copy by hand
+    Given the browser refuses to copy
+    And I have "Diamond" in my favorites
+    When I right-click the watchlist button
+    And I choose "Share" from the header menu
+    Then the copy dialog should show the link to my watchlist, selected
+    When I press "Escape"
+    Then the copy dialog should be closed
+
   @header-menu @share
   Scenario: An invalid watchlist link only shows a message
     When I open a watchlist link with the text "%E0%A4%A"
