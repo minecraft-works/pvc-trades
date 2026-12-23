@@ -22,7 +22,7 @@ const HIDDEN_CLASS = 'hidden';
 const ITEM_NAME_INPUT_SELECTOR = '.favorites-item-name-input';
 
 /** ID of the add row's item name field */
-export const NEW_ITEM_INPUT_ID = 'favorites-new-item-input';
+const NEW_ITEM_INPUT_ID = 'favorites-new-item-input';
 
 /** What the add row's field does: the list is kept between redraws (drawn in place), so its handlers are in the template, never added to the field per drawing */
 export interface AddRowHandlers {
