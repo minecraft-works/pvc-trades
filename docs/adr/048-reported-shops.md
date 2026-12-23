@@ -98,7 +98,8 @@ The button only helps a player who opens the right shopkeeper, and server
 shops the mapper missed kept going unnoticed. So the mod points them out: a
 mob with a name tag and no AI (as the Shopkeepers plugin's are), in sight
 within the deals distance, where no shop the website knows stands, gets a
-"Not on PVC Trades" label over its head. It shows only where the button
+black square over its head: the route marker's square, in a colour no world
+has, so it never reads as a stop. It shows only where the button
 would (paired, on the trade server, the shop deals in) and has its own
 setting.
 
