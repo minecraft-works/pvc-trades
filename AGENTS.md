@@ -356,7 +356,7 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   (`scripts/generate-item-textures.ts`); its hosts must stay in `connect-src` (`csp.test.ts`), and
   tests reach none of them (`tests/helpers/item-texture-mocks.ts`, blocked by the default mocks).
 - **Bundle budget** (ADR-021): initial JS ~40.4 kB brotli; `size-limit` fails CI above 40.6 kB (it
-  varies ~50 bytes per build), 2.8 kB for `sw.js` (~2.7 kB), and a named budget ~5 % over every
+  varies ~50 bytes per build), 2.9 kB for `sw.js` (~2.8 kB; its precache list names every chunk), and a named budget ~5 % over every
   lazy chunk or worker over ~2 kB (a `path` glob with the 8-character hash matching one file). A new
   chunk over ~2 kB gets an entry; raise a budget only in the change that grows it, saying why. Code
   only lazy code needs goes in its own module, never behind a barrel the initial code imports;
