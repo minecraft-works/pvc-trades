@@ -95,6 +95,12 @@ export const ServerMessageSchema = v.variant('type', [
     v.object({ type: v.literal('presence'), deviceId: DeviceId, ...PRESENCE_GONE, at: Count }),
     v.object({ type: v.literal('presence'), deviceId: DeviceId, ...PRESENCE_POSITION, at: Count }),
     v.object({ type: v.literal('watchers'), count: Count }),
+    /**
+     * The account's devices changed (ADR-068): `joined` paired with a code
+     * (so the account's one code is used up), `removed` was removed. Either
+     * may be missing (a newer server's reason): ask `GET /devices` again
+     */
+    v.object({ type: v.literal('devices'), joined: v.optional(DeviceId), removed: v.optional(DeviceId) }),
     v.object({ type: v.literal('error'), code: v.picklist(SYNC_ERROR_CODES), id: v.optional(Count) }),
     v.object({ type: v.literal('revoked') }),
     v.object({ type: v.literal('pong') }),
@@ -111,6 +117,9 @@ export type ServerMessage = WithKnownEntries<ReceivedServerMessage>;
 
 /** A `presence` from the server: another device's player, where they are, or that they are gone */
 export type ServerPresence = Extract<ServerMessage, { type: 'presence' }>;
+
+/** A `devices` from the server: the account's device list changed, and how if it says */
+export type DevicesChange = Extract<ServerMessage, { type: 'devices' }>;
 
 /**
  * A way of travelling `presence` names, if this version knows it

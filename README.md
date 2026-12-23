@@ -334,6 +334,7 @@ history stays hidden and telemetry reports are dropped while those Workers answe
 - [ADR-065: Who Moves the Navigation Map, and When It Draws](docs/adr/065-navigation-map-camera.md)
 - [ADR-066: UI State Through Redraws](docs/adr/066-ui-state-through-redraws.md)
 - [ADR-067: State Kept for What It Is About, and Loads That Recover](docs/adr/067-state-for-its-owner-and-loads-that-recover.md)
+- [ADR-068: The Device List Pushed, and Pairing Codes That End](docs/adr/068-device-list-pushed.md)
 
 ## Troubleshooting
 
