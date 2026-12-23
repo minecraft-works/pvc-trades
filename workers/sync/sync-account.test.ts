@@ -28,6 +28,57 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
+async function pair(token: string, name: string): Promise<{ token: string; deviceId: string }> {
+    const made = await stub.fetch('/pairing', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+    const { code } = await made.json() as { code: string };
+    const claimed = await stub.fetch('/pairing/claim', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ code, name, kind: 'mod' }) });
+    expect(claimed.status).toBe(201);
+    return await claimed.json() as { token: string; deviceId: string };
+}
+
+const devicesMessages = (socket: FakeSocket): unknown[] => socket.messages().filter(message => message.type === 'devices');
+
+describe('device list changes', () => {
+    test('a device that joins with a code is announced to every connected device', async () => {
+        const { token, accountId } = await createAccount();
+        const laptop = await connect(accountId, token);
+        const otherTab = await connect(accountId, token);
+        const silent = stub.connect(accountId);
+
+        const game = await pair(token, 'PVC Trades mod');
+
+        expect(devicesMessages(laptop)).toEqual([{ type: 'devices', joined: game.deviceId }]);
+        expect(devicesMessages(otherTab)).toEqual([{ type: 'devices', joined: game.deviceId }]);
+        expect(silent.messages()).toEqual([]);
+    });
+
+    test('a removed device is announced to the others, never to its own sockets, which are revoked', async () => {
+        const { token, accountId } = await createAccount();
+        const game = await pair(token, 'PVC Trades mod');
+        const laptop = await connect(accountId, token);
+        const gameSocket = await connect(accountId, game.token);
+        laptop.clear();
+        gameSocket.clear();
+
+        const removed = await stub.fetch(`/devices/${game.deviceId}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+
+        expect(removed.status).toBe(204);
+        expect(devicesMessages(laptop)).toEqual([{ type: 'devices', removed: game.deviceId }]);
+        expect(gameSocket.messages()).toEqual([{ type: 'revoked' }]);
+    });
+
+    test('a refused join or removal announces nothing', async () => {
+        const { token, accountId } = await createAccount();
+        const laptop = await connect(accountId, token);
+        laptop.clear();
+
+        await stub.fetch('/pairing/claim', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ code: 'AAAAAAAA', name: 'x', kind: 'web' }) });
+        await stub.fetch('/devices/unknown', { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+
+        expect(devicesMessages(laptop)).toEqual([]);
+    });
+});
+
 describe('WebSocket session', () => {
     test('hello is answered with everything and the number of other listening devices', async () => {
         const { token, accountId } = await createAccount();

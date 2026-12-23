@@ -205,4 +205,18 @@ describe('a paired page', () => {
         expect(await service.createPairingCode()).toEqual({ code: 'ABCDEFGH', expiresAt: 1 });
         expect(mocks.createPairingCode).toHaveBeenCalledWith('https://pvc-sync.test', CREDENTIALS.token);
     });
+
+    test('tells its listeners when the server says the account\'s devices changed, until they stop listening', async () => {
+        mocks.createAccount.mockResolvedValue(CREDENTIALS);
+        const service = await openPage();
+        await service.turnOn();
+        const changes = vi.fn();
+        const stop = service.onDevicesChanged(changes);
+
+        mocks.connections[0]?.options.onMessage({ type: 'devices', joined: 'game' });
+        stop();
+        mocks.connections[0]?.options.onMessage({ type: 'devices', removed: 'game' });
+
+        expect(changes.mock.calls).toEqual([[{ type: 'devices', joined: 'game' }]]);
+    });
 });

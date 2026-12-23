@@ -806,13 +806,17 @@ resumes after the first data load. What the dialog shows of an account (the
 code made for it, its devices, a request's error) is kept with that account's
 device id and starts empty for another (ADR-067 §1); a device list that can't
 be had says so with Try again, and is asked for again when the socket is back
-online (§2).
+online (§2). The account's Durable Object tells its connected devices when its
+device list changes (`devices`: a device joined with a code, or was removed);
+an open dialog lists it again and closes a code a device joined with, and a
+code shown expires after five minutes on the device's clock, with New code
+(`sync/sync-dialog-state.ts`, ADR-068).
 
 ```
 stores ─onChange─► sync-stores (adapters) ─► sync-client ─► sync-engine (known, pending, baseline)
    ▲                                              │  ▲                 │ saved: shop-trades-sync-state
    └──── write(desired) ◄─────────────────────────┘  │                 ▼
-                                   sync-connection (WebSocket: hello, ops, changes, ack, presence)
+                                   sync-connection (WebSocket: hello, ops, changes, ack, presence, devices)
                                                      │
                        pvc-sync Worker ─► SyncAccount Durable Object (SQLite entries + device sockets)
 ```

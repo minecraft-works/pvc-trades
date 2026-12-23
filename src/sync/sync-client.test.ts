@@ -290,6 +290,24 @@ describe('sync client without a store', () => {
         client.disconnected();
         expect(client.isOnline()).toBe(false);
     });
+
+    test('passes on that the account\'s devices changed, which changes no synced data', () => {
+        const changes: unknown[] = [];
+        let saved = 0;
+        const client = createSyncClient({
+            engine: SyncEngine.start('create'),
+            adapters: [],
+            send: () => true,
+            save: () => { saved += 1; },
+            onDevices: (change) => { changes.push(change); },
+        });
+
+        client.receive({ type: 'devices', joined: 'mod' });
+        client.receive({ type: 'devices' });
+
+        expect(changes).toEqual([{ type: 'devices', joined: 'mod' }, { type: 'devices' }]);
+        expect(saved).toBe(0);
+    });
 });
 function snapshot(result: string): object {
     return { result, x: 1, y: 64, z: 2, world: 'overworld', resultAmount: 1, costs: [{ name: 'Emerald', amount: 1 }] };

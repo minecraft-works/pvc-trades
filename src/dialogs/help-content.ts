@@ -243,7 +243,7 @@ const BUTTONS: HelpGroup = {
         },
         {
             sample: muted(extraIcon('sync')), name: 'Cloud button', caption: 'Sync devices',
-            more: 'Keep your cart, route, watchlist and hidden shops the same in every browser and in the game mod. Turn it on, then Add a device shows a code to enter on the other one. No account or password.',
+            more: 'Keep your cart, route, watchlist and hidden shops the same in every browser and in the game mod. Turn it on, then Add a device shows a code to enter on the other one: it works once, for five minutes, and Sync says when the device was added (New code makes another once it expired). No account or password.',
         },
         {
             sample: muted(icon('star')), name: 'Star button', caption: 'Watchlist',
