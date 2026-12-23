@@ -10,6 +10,7 @@
  */
 
 import { DIALOG_IDS, SELECTORS } from '../constants/selectors.js';
+import { giveWay } from '../dialogs/dialog-utilities.js';
 import type { PlacedMark } from '../map/result-shops.js';
 import { type MapEntryState, mapEntryState, type MapPlace, readMapEntry } from '../views/map-entry.js';
 import type { App } from './app.js';
@@ -46,9 +47,10 @@ export function createModalMapHistory(app: App, open: (places: readonly MapPlace
         write: mapEntryState,
         show: (entry) => {
             // Forward to it: the cart it came from gives way again
-            if (entry.dialog === DIALOG_IDS.CART) {
+            const cart = document.querySelector<HTMLDialogElement>(`#${DIALOG_IDS.CART}`);
+            if (entry.dialog === DIALOG_IDS.CART && cart) {
                 app.mapOpenedFromCart = true;
-                document.querySelector<HTMLDialogElement>(`#${DIALOG_IDS.CART}`)?.close();
+                giveWay(cart);
             }
             open(entry.places, draws.get(JSON.stringify(entry.places)));
         },

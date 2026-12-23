@@ -313,7 +313,11 @@ online refreshes at once. The freshness line is only shown when it matters: "ref
   order (`step`: a flip or trade chain added from the exchange rates
   dialog, in its own order; `cart/cart-order.ts`, `cart/route-order.ts`,
   ADR-047). The Route tab says how many stops come first and offers
-  "Shortest route" to sort them all by distance again.
+  "Shortest route" to sort them all by distance again. A dynamic route starts
+  where the player is, or was last seen while navigating, else at spawn
+  (`getRouteOrigin()` in `cart/cart-route.ts`): the Route tab, its copy, the
+  navigation map and a static route planned now list the stops in the same
+  order.
 - Live navigation (`src/navigation/`) follows the player from the shared
   player feed, smooths the position with a spring-damper
   (`stores/player-position-service.ts`, ADR-011), marks the next stop done
@@ -347,7 +351,14 @@ map dialog, which is the results map (`map/shop-map-dialog.ts` with `-session-vi
 `-markers`, `-groups`, `-players`, `-info`), and the navigation map (`navigation/nav-map.ts` with
 `nav-map-tiles`, `nav-route-layers`, `nav-player-marker`), shown in the Route view while navigating
 (`app/route-view-setup.ts`: its tab shows from Start to End route; leaving the view keeps
-navigating, and the map is measured again when it shows). Both use
+navigating). The Route view tells navigation when the map shows and hides (ADR-065): hidden, it
+neither moves nor loads tiles and its frame loop stops; a new map (start, portal, world toggle)
+draws the route and the player's layers and gets its first view when it shows, on the player
+when following them, else fitted to the route. The app moves a map only through
+`map/map-camera.ts` (`moveAsApp()`, `setViewAsApp()`); any other move is the user's
+(`onUserMove()`), which hands the navigation map to them (manual mode) whatever the gesture. The
+stops' markers are kept by stop and updated in place as the route changes
+(`navigation/nav-stop-markers.ts`). Both use
 `CRS.Simple` with coordinates relative to a centre tile (`lat = -z`,
 `lng = x`). Each opening of the shop map is a session: closing the dialog
 stops its listeners, player feed and frame loop and removes the map with

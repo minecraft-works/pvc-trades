@@ -331,6 +331,7 @@ history stays hidden and telemetry reports are dropped while those Workers answe
 - [ADR-062: Touch Floors, Sized by the Pointer](docs/adr/062-touch-floors.md)
 - [ADR-063: Modals That Are Steps, and the Focus Given Back](docs/adr/063-modals-that-are-steps.md)
 - [ADR-064: A Gallery Draws Again in Place](docs/adr/064-gallery-redraws-in-place.md)
+- [ADR-065: Who Moves the Navigation Map, and When It Draws](docs/adr/065-navigation-map-camera.md)
 
 ## Troubleshooting
 

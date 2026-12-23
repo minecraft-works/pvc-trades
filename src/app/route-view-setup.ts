@@ -9,8 +9,6 @@
  * @module app/route-view-setup
  */
 
-import type * as L from 'leaflet';
-
 import { SELECTORS } from '../constants/selectors.js';
 import type { RouteView } from '../navigation/live-navigation.js';
 import type { App } from './app.js';
@@ -23,13 +21,21 @@ function navDialog(): HTMLDialogElement | undefined {
     return document.querySelector<HTMLDialogElement>(SELECTORS.NAV_DIALOG) ?? undefined;
 }
 
+/** What the navigation does as the Route view shows and hides its map */
+export interface RouteMapPresenter {
+    /** The map shows: it gets its view and follows the player again */
+    readonly shown: () => void;
+    /** The map is hidden: it stops moving and loading tiles */
+    readonly hidden: () => void;
+}
+
 /**
  * Create the Route view
  * @param app - The app's handlers
- * @param getMap - The navigation map, once it is drawn
+ * @param presenter - The navigation map's side of showing and hiding it
  * @returns Its entry points for live navigation
  */
-export function createRouteView(app: App, getMap: () => L.Map | undefined): RouteView {
+export function createRouteView(app: App, presenter: RouteMapPresenter): RouteView {
     const handler = {
         leavesOnEscape: true,
         show: (): void => {
@@ -39,10 +45,12 @@ export function createRouteView(app: App, getMap: () => L.Map | undefined): Rout
             const focused = document.activeElement;
             element.show();
             if (focused instanceof HTMLElement) { focused.focus({ preventScroll: true }); }
-            // Hidden, the map kept its old size: measure it again
-            getMap()?.invalidateSize();
+            presenter.shown();
         },
-        hide: (): void => { navDialog()?.close(); },
+        hide: (): void => {
+            navDialog()?.close();
+            presenter.hidden();
+        },
     };
     return {
         show: () => {

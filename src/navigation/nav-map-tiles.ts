@@ -135,22 +135,25 @@ function loadNavMapTiles(map: L.Map, options: Omit<TileLoadContext, 'map'>): voi
 }
 
 /**
- * Load the tiles in view now and after every pan and zoom
- * @param map - Navigation map
- * @param options - World and centre tile
+ * Load the tiles in view now and after every pan and zoom, while the map shows
+ * @param map - Navigation map, with its view
+ * @param options - World, centre tile and whether the map shows
  * @param options.worldId - World whose tiles the map shows
  * @param options.center - Tile the map's coordinates are relative to
+ * @param options.isShown - Whether the map shows: a hidden map (a resize while it is hidden) requests nothing
  */
 export function loadNavMapTilesInView(
     map: L.Map,
-    options: { readonly worldId: string; readonly center: CenterTile },
+    options: { readonly worldId: string; readonly center: CenterTile; readonly isShown: () => boolean },
 ): void {
-    const { center, worldId } = options;
+    const { center, worldId, isShown } = options;
     const addedToMap = new Set<string>();
-    loadNavMapTiles(map, { center, addedToMap, worldId, range: getViewTileRange(map, center) });
-    map.on('moveend zoomend', () => {
+    const loadInView = (): void => {
+        if (!isShown()) { return; }
         const range = getViewTileRange(map, center);
         debugTiles('loadVisibleNavMapTiles: view range [%d,%d]->[%d,%d]', range.minTileX, range.minTileZ, range.maxTileX, range.maxTileZ);
         loadNavMapTiles(map, { center, range, addedToMap, worldId });
-    });
+    };
+    loadInView();
+    map.on('moveend zoomend', loadInView);
 }

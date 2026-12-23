@@ -1,0 +1,90 @@
+# ADR-065: Who Moves the Navigation Map, and When It Draws
+
+## Status
+**Implemented** - 2026-12
+
+## Context
+
+The navigation map (live navigation, shown in the Route view since ADR-058)
+follows the player: every animation frame its follow mode sets the view on
+the player, at a zoom from their altitude. Three things went wrong, each
+patched where it showed:
+
+1. **The user's moves were taken back.** Only a drag (`dragstart`) switched
+   the map to manual mode. A zoom by the wheel, a pinch, a double click, the
+   keyboard (+/−, arrows) or a box zoom was undone on the next frame: the map
+   fought the user. Listening to each kind of gesture would miss the next one
+   Leaflet adds.
+2. **A hidden map kept moving and loading tiles.** The frame loop ran while
+   the Route view was left for another view (navigation goes on there), so
+   the hidden map was moved 60 times a second and requested the tiles around
+   the walking player from the community map server, which the runtime
+   constraints forbid (ADR-009/010: request only what is visible). Standing
+   still, the same view was set every frame: a `moveend` and a redraw of
+   every layer each frame.
+3. **A new map forgot the player.** The map is rebuilt when its world
+   changes (a portal in auto mode, the world toggle). Each caller patched up
+   part of what a new map needs: the start centred it, the toggle centred it
+   in follow mode, the portal skipped the marker update; none drew the
+   player's marker, the line to the next stop or the game mod's extras, which
+   came back only with the next position (with the player stream, none comes
+   while the player stands still). Every map was also first fitted to the
+   route and its tiles requested, then moved to the player.
+
+## Decision
+
+### 1. The app's moves are marked; any other move is the user's
+
+`map/map-camera.ts` holds the rule for any Leaflet map: the app changes a
+view only through `moveAsApp(map, move)` (or `setViewAsApp()`, which also
+does nothing when the map shows that view already, to the pixel, at the zoom
+the map would snap to). `onUserMove(map, listener)` hears every `zoomstart`
+or `movestart` that starts outside such a move: whatever the gesture, it is
+the user's. The navigation map hands itself to the user on it (manual mode,
+the follow button to come back), as a drag did. `followMinZoom()` (both maps)
+raises the zoom to a new limit as the app.
+
+### 2. The Route view owns the map's visibility
+
+The Route view tells navigation when its map shows (`liveNav.showMap()`)
+and hides (`hideMap()`), kept as `NavState.shown`. Hidden, the frame loop
+stops and the tile loader requests nothing (also on a resize while hidden);
+the player's position, the arrival and the route still follow the feed.
+Shown again, the map is measured, follows the player again (follow mode) and
+loads the tiles of its view.
+
+### 3. A new map draws everything, then gets its view once
+
+`nav-map.initNavigationMapDialog()` builds the map, its stops and route line,
+and `frameNavMap()` gives it its first view when it shows (`NavState.framed`):
+on the player when following them, else fitted to the route; then it draws
+the player's layers (`navUpdatesHandler.drawPlayerLayers()`: marker, line to
+the next stop, the game's extras) and loads the tiles of that view only. A
+map built while hidden (a portal crossed away from the Route view) waits for
+the view to show. The callers (start, portal, world toggle) only ask for a
+new map.
+
+### 4. The stops' markers are kept, not redrawn
+
+The route's markers were removed and drawn again whenever the order changed
+(a dynamic route as the player walks) or a stop was collected: a marker
+focused by keyboard lost the focus and its tooltip. They are now kept by
+stop (`navigation/nav-stop-markers.ts`): a redraw moves them, draws an icon
+again only when its number or look changed (a `DivIcon` keeps its element),
+removes the markers of stops that left the route, and the route line takes
+its new points (`setLatLngs()`), as the shop map's player layer keeps its
+players by name.
+
+## Consequences
+
+- Any new gesture or control that moves the navigation map hands it to the
+  user without code of its own; any new app move must go through
+  `moveAsApp()`/`setViewAsApp()`, or it will be taken for the user's.
+- Following a player who stands still costs nothing per frame; leaving the
+  Route view costs no tiles and no frames.
+- A new layer the navigation map draws from the player's state goes in
+  `drawPlayerLayers()`, and every new map has it at once.
+- Scenarios in `features/live-navigation.feature` (zooming by key and wheel,
+  leaving the Route view while the player walks, the world toggle with the
+  clock paused, a focused stop marker while the order changes) and
+  `map/map-camera.test.ts` guard the rule.

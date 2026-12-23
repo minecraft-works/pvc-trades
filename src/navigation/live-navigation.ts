@@ -66,6 +66,10 @@ export interface RouteView {
 export interface LiveNavigationHandler {
     startNavigation: () => Promise<void>;
     stopNavigation: () => void;
+    /** The Route view shows the navigation map: it gets its view and follows the player again */
+    showMap: () => void;
+    /** The Route view hides it: navigation goes on without moving the map */
+    hideMap: () => void;
     toggleNavigation: () => void;
     setupNavigationControls: () => void;
     switchToManualMode: () => void;
@@ -93,24 +97,22 @@ function readPlayerName(): string | undefined {
 
 /**
  * Draw the route on a new map and follow the player in the feed
+ * @param state - Shared navigation state
  * @param deps - Stores and handlers
  * @param playerPoll - The player tracking
  * @param feed - The shared player feed
  */
-function initMapAndStartTracking(deps: LiveNavigationDeps, playerPoll: NavPlayerPoll, feed: PlayerFeed): void {
+function initMapAndStartTracking(state: NavState, deps: LiveNavigationDeps, playerPoll: NavPlayerPoll, feed: PlayerFeed): void {
     const { navigationStore } = deps;
     // Every stop, so completed ones stay on the map (and in the progress when one is clicked)
     const route = deps.computeRoute(navigationStore.playerPosition, false);
     debugNavigation('Initializing map stops=%d viewWorld=%s playerWorld=%s worlds=%o', route.length, navigationStore.viewWorld,
         navigationStore.playerPosition?.world, [...new Set(route.map(stop => getWorldId(stop.world)))]);
+    // Framed on the player (follow mode) or the route, once the Route view shows it
     deps.navMapHandler.initNavigationMapDialog(route);
 
-    if (navigationStore.mode === 'follow' && navigationStore.playerPosition) {
-        deps.navUpdatesHandler.centerMapOnPlayer();
-    }
-
     playerPoll.startTracking(feed);
-    deps.navUpdatesHandler.startNavAnimationLoop();
+    if (state.shown) { deps.navUpdatesHandler.startNavAnimationLoop(); }
 }
 
 /**
@@ -165,7 +167,7 @@ export function createLiveNavigationHandler(state: NavState, deps: LiveNavigatio
         ]);
         requestAnimationFrame(() => {
             // Navigation may have stopped while the position and Leaflet loaded
-            if (navigationStore.isActive) { initMapAndStartTracking(deps, playerPoll, feed); }
+            if (navigationStore.isActive) { initMapAndStartTracking(state, deps, playerPoll, feed); }
         });
     }
 
@@ -178,6 +180,7 @@ export function createLiveNavigationHandler(state: NavState, deps: LiveNavigatio
         destroyNavMap(state);
         state.currentRoute = [];
         state.mapWorld = WORLDS.OVERWORLD;
+        state.shown = false;
 
         deps.routeView.end();
 
@@ -190,6 +193,17 @@ export function createLiveNavigationHandler(state: NavState, deps: LiveNavigatio
     return {
         startNavigation,
         stopNavigation,
+        showMap() {
+            state.shown = true;
+            // Before Leaflet is in there is no map yet: it is framed when drawn
+            deps.navMapHandler.frameNavMap();
+            if (state.map) { deps.navUpdatesHandler.startNavAnimationLoop(); }
+        },
+        hideMap() {
+            // Hidden, the map neither moves nor loads tiles; the position is still followed
+            state.shown = false;
+            deps.navUpdatesHandler.stopNavAnimationLoop();
+        },
         toggleNavigation() {
             if (navigationStore.isActive) {
                 stopNavigation();
@@ -200,6 +214,6 @@ export function createLiveNavigationHandler(state: NavState, deps: LiveNavigatio
         setupNavigationControls: () => { wireNavigationControls(controls, stopNavigation); },
         switchToManualMode: controls.switchToManualMode,
         initViewWorldButtons: controls.renderViewWorldButtons,
-        renderNavigateTab: createNavigateTabRenderer(state, deps),
+        renderNavigateTab: createNavigateTabRenderer(deps),
     };
 }

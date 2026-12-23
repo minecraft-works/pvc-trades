@@ -83,6 +83,21 @@ function getInitialFocus(dialog: HTMLDialogElement): HTMLElement | undefined {
 /** Where the focus goes when the opener is gone and no row for it can be found */
 const FALLBACK_FOCUS_SELECTOR = '#searchWant';
 
+/** Dialogs that gave way to another and open again after it, with the control that had the focus */
+const gaveWay = new WeakMap<HTMLDialogElement, HTMLElement>();
+
+/**
+ * Close a dialog that gives way to another and opens again when that one
+ * closes (the cart under a route stop's map): the next openDialog() of it
+ * gives the focus back to the control that had it, not its first control
+ * @param dialog - The dialog giving way
+ */
+export function giveWay(dialog: HTMLDialogElement): void {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && dialog.contains(active)) { gaveWay.set(dialog, active); }
+    dialog.close();
+}
+
 /**
  * What to give the focus back to: the opener itself, or, when the results
  * were re-rendered while the dialog was open (the virtual list replaces
@@ -144,8 +159,21 @@ export function openDialog(dialogOrId: HTMLDialogElement | string, prepare?: () 
     const tradeKey = opener?.closest<HTMLElement>('[data-trade-key]')?.dataset['tradeKey'];
     setupDialogBackdropClose(dialog);
     dialog.showModal();
-    if (document.activeElement === dialog || !dialog.contains(document.activeElement)) {
+    focusOnOpen(dialog);
+    dialog.addEventListener('close', () => { restoreFocus(dialog, opener, tradeKey); }, { once: true });
+}
+
+/**
+ * Move the focus into a dialog that just opened: back to the control that
+ * had it when the dialog gave way, else its `autofocus` or first control
+ * @param dialog - The open dialog
+ */
+function focusOnOpen(dialog: HTMLDialogElement): void {
+    const before = gaveWay.get(dialog);
+    gaveWay.delete(dialog);
+    if (before?.isConnected === true && dialog.contains(before)) {
+        giveFocusBack(before);
+    } else if (document.activeElement === dialog || !dialog.contains(document.activeElement)) {
         getInitialFocus(dialog)?.focus();
     }
-    dialog.addEventListener('close', () => { restoreFocus(dialog, opener, tradeKey); }, { once: true });
 }
