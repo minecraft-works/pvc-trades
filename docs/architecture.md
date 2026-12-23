@@ -609,7 +609,7 @@ and otherwise reads 1–4 rows; the routes are in `routes/map-art.ts`.
   The pictures as photos in justified rows, newest first, no text,
   a faint tag on those for sale (to their trades in the Trades view,
   as Collectables' `N trades →`); a click opens one full screen (the
-  viewer, `#map-art-dialog`, ‹ › to the next) with its name, **Seen at** the item frames it
+  viewer, `#map-art-dialog`, ‹ › to the next; a history entry of its own, ADR-063) with its name, **Seen at** the item frames it
   hangs in (the newest 3, the rest behind Show more; each shows on the shop
   map, titled with its name: `openShop`'s
   optional title) and **For sale** every trade that sells it, with its shop
@@ -647,12 +647,12 @@ Collectables · Map** (and **Route** while navigating; `app/views-setup.ts`, pur
 its own way, in place of the trade table (`main` is hidden), never wider than
 it; the search, pills and header tools stay. The fragment names the view
 (`#map`, `#map-art`, `#collectables`, none for Trades) and a tab click is a
-history entry. The Trades tab works at once; Map (`app/map-view-setup.ts`)
+history entry (a run of arrow keys along the tabs is one, `tabKeyStep`). The Trades tab works at once; Map (`app/map-view-setup.ts`)
 and Collectables are enabled after the first data load, Map Art with the
 history updates; each lazy view enables its tab with a `ViewHandler` (show,
 hide, searched) and gives a counter for its tab, shown while the search
-narrows. A view whose code fails to load falls back to the trades
-(`Views.fallBack`). The galleries' filter is shared (`views/gallery-filter.ts`):
+narrows. A view whose code fails to load undoes the step that chose it, back to the view before, or falls back to the trades for an address that named it
+(`Views.fallBack`, ADR-063). The galleries' filter is shared (`views/gallery-filter.ts`):
 the search filters them like the trades, pills and all; **In shops** shows
 what its trades have, **All** also every unsold item its Buying text,
 category and biome name (`app/gallery-search.ts` reads the fields and the
@@ -673,6 +673,21 @@ its gallery, its filter on the layer's choice (`PlacedMark.open`: a collectable
 scrolled into view and lit up, a picture large in the viewer); the maps a
 gallery opens from an item's pin draw it the same way (`openPlaces(places,
 draw)`), and a tile there closes the map, back to the item.
+
+**Modals that are steps** (ADR-063): a modal the player opens to look at
+something (the modal map, the Map Art viewer) is a history entry, kept by
+`app/modal-history.ts`: the entry holds what it shows, beside the state of
+the entry it follows (`views/map-entry.ts`, `map-art/map-art-viewer-entry.ts`,
+pure). Back past the entry closes it, Back or Forward to it (or a reload on
+it) opens it again, and its ✕, Escape and backdrop go Back. Opened with a
+step that already made its entry (a picture pressed on the Map view shows
+the Art view), it joins that entry: one Back or one Escape returns to the
+map. A step out of the modal (the viewer's `N trades →`) leaves its entry
+below, so Back returns to the picture. A Back or Forward between entries of
+the search shown re-applies nothing (`quick-search/url-sync.ts`): the rows,
+the map and the focus stay. The focus given back (a dialog closed, Back to a
+view) goes through `rendering/focus-back.ts`, which draws it without a ring
+(`.focus-restored`, in the `states` layer, after every component's own).
 
 ## Collectables and item textures
 

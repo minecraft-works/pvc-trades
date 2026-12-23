@@ -24,6 +24,22 @@ Feature: Map art icons on the trade rows
     Then the viewer shows "Garden"
     And the viewer offers no previous or next picture
 
+  @map-art @back
+  Scenario: Back closes a row's picture and the trades stay; Forward and a reload open it again
+    Given players saw "Garden" side by side on a wall next to the shop
+    And the app is open
+    When I open the picture of "Garden" from its row
+    And I go back in the browser
+    Then the viewer is closed
+    And the trades show in the table
+    When I go forward in the browser
+    Then the viewer shows "Garden"
+    When I reload the page
+    Then the viewer shows "Garden"
+    When I press Escape in the viewer
+    Then the viewer is closed
+    And the trades show in the table
+
   @map-art @error
   Scenario: Without the map art index no row has an icon, and the page says why
     Given the history Worker cannot serve the map art
@@ -50,6 +66,15 @@ Feature: Map art icons on the trade rows
     When the connection is back
     And I open the picture of "Sunset" from its row
     Then the viewer shows "Sunset"
+
+  @map-art @error @back
+  Scenario: A row's picture whose code fails to load leaves no history entry behind
+    Given a player sent the picture of "Sunset" from the game
+    And the code of "the Map Art page" fails to load
+    And the app is open
+    When I try to open the picture of "Sunset" from its row
+    Then I should see the message "Couldn't load the map art. Check your connection and try again."
+    And the step that failed left no history entry: Back leaves the app
 
   @map-art @error
   Scenario: A Map Art page that fails to load is told, and opens on the next try

@@ -190,7 +190,11 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   `app/scroll-memory.ts` gives every entry an id and its scroll place, and the views put the place
   back on Back and Forward (ADR-058 §4). Never scroll on `popstate` yourself, and keep a step the
   player takes as one entry (`urlSync.joinTopEntry`, `startStep`); `features/back.feature` walks
-  the routes.
+  the routes. A modal the player opens to look at something (the modal map, the Map Art viewer)
+  is a history entry through `createModalHistory()` (`app/modal-history.ts`, ADR-063): its ✕,
+  Escape and backdrop call its `dismiss`, never `dialog.close()`; opened with a step that made
+  its entry, it joins that entry. Give the focus back with `giveFocusBack()`
+  (`rendering/focus-back.ts`), so it is drawn without a ring.
 - A trade shown outside the trade table reads give → get, the get side the stronger one:
   `describeTradeLine()`/`formatTradeLine()` (`trade-line.ts`), `tradeLineTemplate()`
   (`rendering/trade-line-view.ts`). Cart lines are shopping lines (product left, price right,
@@ -257,8 +261,9 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   sink (`new Worker`, `serviceWorker.register`) gets a named policy that accepts only that URL,
   listed in the CSP's `trusted-types`.
 - **Cascade layers** (ADR-033): `styles.css` declares
-  `base, leaflet, layout, dialogs, components, mobile, overlays, test` and imports each
-  `styles/*.css` file into one; a later layer wins whatever the specificity. No `@layer` blocks or
+  `base, leaflet, layout, dialogs, components, mobile, overlays, states, test` and imports each
+  `styles/*.css` file into one; a later layer wins whatever the specificity (`states` holds only
+  states of the page every component's look gives way to). No `@layer` blocks or
   unlayered imports.
 - **Leaflet is loaded on demand:** await `loadLeaflet()` (`src/map/leaflet.ts`) before creating a
   map; code that runs only while a map exists calls `leaflet()`; remove a map with `removeMap()`,
@@ -433,4 +438,5 @@ the nav map state (`src/test-globals.d.ts`).
     026 PWA, 028 real-user monitoring, 033 cascade layers and Trusted Types, 040 Workers edge
     caching and logs, 045 device sync, 051 contracts as code, 052 ratchets, 053 test speed and
     coverage convention, 054 usage monitoring, 055 shared Worker HTTP and the map art index,
-    056 faster CI (E2E container, incremental mutation testing) and the contract PR to the mod
+    056 faster CI (E2E container, incremental mutation testing) and the contract PR to the mod,
+    063 modals that are history entries and the focus given back

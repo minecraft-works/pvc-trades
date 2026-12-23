@@ -287,6 +287,8 @@ When('I go to the next photo', async ({ page }) => {
 });
 
 Then('the viewer shows {string}', async ({ page }, name: string) => {
+    // Open: a closed viewer keeps what it showed last
+    await expect(page.locator(VIEWER)).toBeVisible();
     await expect(page.locator(`${VIEWER} .map-art-viewer-title`)).toHaveText(name);
 });
 

@@ -81,6 +81,51 @@ test.describe('Dialog focus and backdrop', () => {
     }
 });
 
+test.describe('Focus given back', () => {
+    test.beforeEach(async ({ page }) => {
+        await setupMockRoutes(page);
+        await page.setViewportSize(VIEWPORT);
+        await page.goto('./');
+        await waitForAppReady(page);
+    });
+
+    test('no button that gets its focus back draws a ring, whichever layer draws its own', async ({ page }) => {
+        // Keyboard use first, so a focus moved by code counts as :focus-visible
+        await page.locator('#searchWant').press('Tab');
+        const rings = await page.evaluate(() => [...document.querySelectorAll('button')]
+            .filter(button => button.checkVisibility() && !button.disabled)
+            .map((button) => {
+                button.focus();
+                const ring = getComputedStyle(button).outlineStyle;
+                button.classList.add('focus-restored');
+                const restored = getComputedStyle(button).outlineStyle;
+                button.classList.remove('focus-restored');
+                return { button: button.id || button.className, ring, restored };
+            }));
+        // Sanity: buttons in the layout layer (the view tabs) draw their own ring
+        expect(rings.find(each => each.button === 'view-tab-trades')?.ring).toBe('solid');
+        expect(rings.filter(each => each.restored !== 'none')).toEqual([]);
+    });
+
+    test('a dialog closed with Escape and a view Back returns to give the focus back without a ring', async ({ page }) => {
+        await page.locator('#open-help').focus();
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#help-dialog')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#open-help')).toBeFocused();
+        await expect(page.locator('#open-help')).toHaveCSS('outline-style', 'none');
+
+        await expect(page.locator('#view-tab-collectables')).toBeEnabled();
+        await page.locator('#view-tab-collectables').focus();
+        await page.keyboard.press('Enter');
+        await expect(page).toHaveURL(/#collectables$/u);
+        await page.goBack();
+        await expect(page).not.toHaveURL(/#collectables$/u);
+        await expect(page.locator('#view-tab-collectables')).toBeFocused();
+        await expect(page.locator('#view-tab-collectables')).toHaveCSS('outline-style', 'none');
+    });
+});
+
 test.describe('Dialog focus after the rows re-render', () => {
     test.beforeEach(async ({ page }) => {
         await mockConfigRoute(page);

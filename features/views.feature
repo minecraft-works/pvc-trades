@@ -74,6 +74,15 @@ Feature: Views over one search
     And I choose the "Collectables" tab
     Then the collectables are "Revenge", "Playtime Certificate", "Dragon egg" and "Nerchius Poop"
 
+  @views @error @back
+  Scenario: A view whose code fails to load leaves no history entry behind
+    Given the code of "the Collectables view" fails to load
+    And the app is open
+    When I choose the "Collectables" tab
+    Then I should see the message "Couldn't load the collectables. Check your connection and try again."
+    And the trades show in the table
+    And the step that failed left no history entry: Back leaves the app
+
   @views @keyboard
   Scenario: The arrow keys move along the tabs, past those that can't be chosen yet
     Given the app is open
@@ -85,6 +94,18 @@ Feature: Views over one search
     When I press "ArrowRight" on the "Map" tab
     Then the "Trades" tab has the focus
     And the trades show in the table
+
+  @views @keyboard @back
+  Scenario: A run of arrow keys along the tabs is one step: Back returns to where it started
+    Given the app is open
+    When I press "ArrowRight" on the "Trades" tab
+    And I press "ArrowRight" on the "Collectables" tab
+    Then the Map view shows the results map in the page, under the search
+    When I go back in the browser
+    Then the trades show in the table
+    And the "Trades" tab has the focus
+    When I go forward in the browser
+    Then the Map view shows the results map in the page, under the search
 
   @views @keyboard
   Scenario: Alt with an arrow is left to the browser, on the tabs and on a view's filter
