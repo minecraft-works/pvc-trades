@@ -3,7 +3,7 @@
  * route order (a check when collected), kept by the stop's key. Redrawing
  * the route (the order changed as the player walked, a stop collected)
  * updates the markers in place: a marker's element, its open tooltip and its
- * keyboard focus stay; only stops that left the route are removed (ADR-060).
+ * keyboard focus stay; only stops that left the route are removed (ADR-065).
  *
  * @module navigation/nav-stop-markers
  */

@@ -1,5 +1,5 @@
 /**
- * The navigation map as I use it (ADR-060): any gesture of mine hands it over
+ * The navigation map as I use it (ADR-065): any gesture of mine hands it over
  * from following the player, away from the Route view it neither moves nor
  * loads tiles, and the stops' markers are updated in place.
  */
