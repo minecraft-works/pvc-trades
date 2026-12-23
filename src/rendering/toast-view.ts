@@ -7,8 +7,10 @@
  * @module rendering/toast-view
  */
 
-import { html, nothing, render } from 'lit-html';
+import { html, nothing } from 'lit-html';
 
+import { MODAL_OPENED_EVENT } from '../constants/selectors.js';
+import { renderTemplate } from './render.js';
 import { pushToast, type ToastOptions,toastTimeout } from './toast-model.js';
 
 /** Toast notifications */
@@ -77,6 +79,11 @@ function placeRegion(region: HTMLElement): void {
     }
 }
 
+// A dialog that opens over toasts on screen takes them along: left behind, its backdrop would cover them
+document.addEventListener(MODAL_OPENED_EVENT, () => {
+    if (visible.length > 0) { placeRegion(getRegion()); }
+});
+
 function startTimer(toast: Toast): void {
     clearTimeout(toast.timer);
     // Removing a focused toast also ends its focus
@@ -111,7 +118,7 @@ function createToast(options: ToastOptions): Toast {
         dismiss(toast);
         action?.run();
     };
-    render(html`
+    renderTemplate(html`
         <p class="toast-message">${message}</p>
         ${action ? html`<button type="button" class="toast-action" @click=${runAction}>${action.label}</button>` : nothing}
         <button type="button" class="toast-close" aria-label="Dismiss" @click=${() => { dismiss(toast); }}>&times;</button>

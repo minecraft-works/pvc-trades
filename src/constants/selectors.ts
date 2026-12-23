@@ -30,3 +30,9 @@ export const DIALOG_IDS = {
     RATES: 'rates-dialog',
     SYNC: 'sync-dialog',
 } as const;
+
+/**
+ * Event openDialog() sends from a dialog it has just shown modally (it bubbles):
+ * what shows above the page (the toasts) moves into the new top dialog
+ */
+export const MODAL_OPENED_EVENT = 'app-modal-opened';

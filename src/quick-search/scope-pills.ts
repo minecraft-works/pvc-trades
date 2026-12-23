@@ -8,8 +8,9 @@
  * @module quick-search/scope-pills
  */
 
-import { html, nothing, render, type TemplateResult } from 'lit-html';
+import { html, nothing, type TemplateResult } from 'lit-html';
 
+import { renderTemplate } from '../rendering/render.js';
 import { isScopeActive, type SearchSide } from '../search/scope.js';
 import { collectPills, type PillSpec, type ScopePillActions } from './scope-pill-specs.js';
 
@@ -62,7 +63,7 @@ export function createScopePills(container: HTMLElement, deps: ScopePillsDeps): 
     function renderPills(): void {
         const scope = deps.getScope();
         container.classList.toggle('hidden', !isScopeActive(scope));
-        render(html`${collectPills(scope, deps).map(pill => pillTemplate(pill, () => { removePill(pill); }))}`, container);
+        renderTemplate(html`${collectPills(scope, deps).map(pill => pillTemplate(pill, () => { removePill(pill); }))}`, container);
     }
 
     renderPills();

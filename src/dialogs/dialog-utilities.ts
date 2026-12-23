@@ -6,6 +6,7 @@
  * @module dialogs/dialog-utils
  */
 
+import { MODAL_OPENED_EVENT } from '../constants/selectors.js';
 import { giveFocusBack, markFocusBack } from '../rendering/focus-back.js';
 
 // ============================================================================
@@ -159,6 +160,7 @@ export function openDialog(dialogOrId: HTMLDialogElement | string, prepare?: () 
     const tradeKey = opener?.closest<HTMLElement>('[data-trade-key]')?.dataset['tradeKey'];
     setupDialogBackdropClose(dialog);
     dialog.showModal();
+    dialog.dispatchEvent(new Event(MODAL_OPENED_EVENT, { bubbles: true }));
     focusOnOpen(dialog);
     dialog.addEventListener('close', () => { restoreFocus(dialog, opener, tradeKey); }, { once: true });
 }

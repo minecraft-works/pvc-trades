@@ -12,6 +12,7 @@
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
+import { cartAddButtonTemplate } from '../rendering/cart-add-button.js';
 import { replaceContent } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import { blockConversionsStore } from '../stores/block-conversions-store.js';
@@ -89,7 +90,25 @@ function buildStep(options: StepOptions): TemplateResult {
     </li>`;
 }
 
-function buildCard(group: FlipGroup, index: number, inCart: boolean): TemplateResult {
+/**
+ * A card's "+ Cart": the nearest pair of shops
+ * @param group - The card's flips
+ * @param deps - Host callbacks
+ * @param redraw - Draws the cards again
+ * @returns The button
+ */
+function addButton(group: FlipGroup, deps: FlipsPanelDeps, redraw: () => void): TemplateResult {
+    const many = group.flips.length > 1;
+    return cartAddButtonTemplate({
+        inCart: deps.isInCart(group.nearest),
+        className: 'flip-add',
+        title: many ? 'Adds the nearest pair' : undefined,
+        label: many ? `Add the nearest pair of trades in ${group.story.item} to the cart` : `Add both trades in ${group.story.item} to the cart`,
+        add: () => { deps.addToCart(group.nearest); redraw(); },
+    });
+}
+
+function buildCard(group: FlipGroup, index: number, addButton: TemplateResult): TemplateResult {
     const { story, nearest: flip } = group;
     const pairs = group.flips.length;
     const { percent } = story.profit;
@@ -105,10 +124,7 @@ function buildCard(group: FlipGroup, index: number, inCart: boolean): TemplateRe
                 <span class="flip-percent" title="Sells for ${String(percent)}% more than it costs">+${String(percent)}%</span>
                 ${count}
             </span>
-            <button type="button" class="dialog-button flip-add" data-flip="${index}"
-                title="${pairs > 1 ? 'Adds the nearest pair' : nothing}"
-                aria-label="${pairs > 1 ? `Add the nearest pair of trades in ${story.item} to the cart` : `Add both trades in ${story.item} to the cart`}"
-                ?disabled=${inCart}>${inCart ? '✓ In cart' : '+ Cart'}</button>
+            ${addButton}
         </div>
         <ol class="flip-steps">
             ${buildStep({ index, step: story.buy, leg: 'buy', extras: itemExtras(flip.buy.trade) })}
@@ -128,23 +144,21 @@ function buildCard(group: FlipGroup, index: number, inCart: boolean): TemplateRe
  */
 export function renderFlipsPanel(panel: HTMLElement, deps: FlipsPanelDeps): void {
     const groups = groupFlips(deps.getFlips(), blockConversionsStore.get()).slice(0, MAX_FLIPS_SHOWN);
-    replaceContent(panel, groups.length === 0
-        ? html`<p class="muted flips-empty">No flips right now. Check back after the next shop update.</p>`
-        : html`<ul class="flip-list">${groups.map((group, index) => buildCard(group, index, deps.isInCart(group.nearest)))}</ul>`);
-    if (groups.length === 0) { return; }
+    if (groups.length === 0) {
+        replaceContent(panel, html`<p class="muted flips-empty">No flips right now. Check back after the next shop update.</p>`);
+        return;
+    }
+    // Drawn again, from the same flips, when a card's trades go in the cart
+    const redraw = (): void => {
+        replaceContent(panel, html`<ul class="flip-list">${groups.map((group, index) => buildCard(group, index, addButton(group, deps, redraw)))}</ul>`);
+    };
+    redraw();
 
     panel.addEventListener('click', event => {
         if (!(event.target instanceof Element)) { return; }
         const button = event.target.closest<HTMLButtonElement>('button[data-flip]');
         const flip = groups[Number(button?.dataset['flip'])]?.nearest;
         if (!button || !flip) { return; }
-
-        if (button.classList.contains('flip-add')) {
-            deps.addToCart(flip);
-            button.textContent = '✓ In cart';
-            button.disabled = true;
-            return;
-        }
         deps.openShop(button.dataset['leg'] === 'buy' ? flip.buy.trade : flip.sell.trade);
     });
 }

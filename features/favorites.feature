@@ -87,6 +87,32 @@ Feature: Favorites Watchlist
     And "Elytra" should not be in my favorites
     And "Mending Book" should have price drop alerts off
 
+  @favorites @edit @keyboard
+  Scenario: Rename with the keyboard: Enter saves, Esc keeps the name and the dialog
+    Given I have "Elytra" in my favorites
+    When I open the favorites dialog
+    And I click the edit button for the item
+    Then the edit input should have the focus
+    When I type "Mending Book" in the edit input
+    And I press "Escape" in the edit input
+    Then I should see the favorites dialog
+    And "Elytra" should be in my favorites
+    And the edit button should have the focus
+    When I press "Enter"
+    And I type "Mending Book" in the edit input
+    And I press "Enter" in the edit input
+    Then "Mending Book" should be in my favorites
+    And "Elytra" should not be in my favorites
+    And the edit button should have the focus
+
+  @favorites @add
+  Scenario: What the add row holds stays while the list changes
+    Given I have "Elytra" in my favorites
+    When I open the favorites dialog
+    And I type "Diamond" in the add input
+    And I click the delete button for the item
+    Then the add input should contain "Diamond"
+
   # ============================================================================
   # Removing Favorites
   # ============================================================================

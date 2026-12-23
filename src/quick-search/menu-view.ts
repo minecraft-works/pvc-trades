@@ -133,10 +133,11 @@ function renderHighlight(input: HTMLInputElement, options: readonly (HTMLLIEleme
  */
 function renderListLayout(list: HTMLUListElement, input: HTMLInputElement, state: MenuState, rootLayout: FieldMenu['rootLayout']): boolean {
     const isOpen = state.suggestions.length > 0;
-    const { isMenu, isGrid } = getListLayout(state.mode, state.suggestions, rootLayout);
+    const { isMenu, isGrid, isPanel } = getListLayout(state.mode, state.suggestions, rootLayout);
     list.classList.toggle('hidden', !isOpen);
     list.classList.toggle('search-suggestions--menu', isMenu);
     list.classList.toggle('search-suggestions--grid', isGrid);
+    list.classList.toggle('search-suggestions--panel', isPanel);
     list.setAttribute('aria-label', isMenu ? 'Search options' : 'Item suggestions');
     input.setAttribute('aria-expanded', String(isOpen));
     return isOpen;

@@ -9,12 +9,13 @@
  * @module cart/cart-dialog
  */
 
-import { html, nothing, render, type TemplateResult } from 'lit-html';
+import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { CSS_CLASSES } from '../constants/selectors.js';
 import { formatQuantity } from '../formatting.js';
 import { getElement } from '../rendering/dom.js';
 import { icon } from '../rendering/icons.js';
+import { renderTemplate } from '../rendering/render.js';
 import { getEnchantBadge } from '../rendering/trade-cells.js';
 import { cartStore } from '../stores/index.js';
 import { describeTradeLine } from '../trade-line.js';
@@ -50,7 +51,7 @@ function totalsTemplate(totals: ReadonlyMap<string, number>): TemplateResult {
 /**
  * Create the cart dialog handler.
  *
- * Its lists are drawn with lit's render() into elements only they fill: a
+ * Its lists are drawn with renderTemplate() (lit's diff) into elements only they fill: a
  * redraw updates the rows in place, so the focus (a "+" pressed by keyboard),
  * hover and scroll stay where they are.
  *
@@ -100,11 +101,11 @@ export function createCartDialogHandler(): CartDialogHandler {
         const isCartTabActive = document.querySelector('#tab-cart')?.classList.contains('active') ?? true;
 
         const shoppingList = aggregateShoppingList(cartStore.items);
-        render(totalsTemplate(shoppingList.costs), costsContainer);
-        render(totalsTemplate(shoppingList.gains), gainsContainer);
+        renderTemplate(totalsTemplate(shoppingList.costs), costsContainer);
+        renderTemplate(totalsTemplate(shoppingList.gains), gainsContainer);
 
         if (cartStore.isEmpty) {
-            render(html`<p class="${CSS_CLASSES.CART_EMPTY}">Your cart is empty</p>`, itemsContainer);
+            renderTemplate(html`<p class="${CSS_CLASSES.CART_EMPTY}">Your cart is empty</p>`, itemsContainer);
             clearCartButton.classList.add('hidden');
             return;
         }
@@ -113,7 +114,7 @@ export function createCartDialogHandler(): CartDialogHandler {
             clearCartButton.classList.remove('hidden');
         }
 
-        render(html`${cartStore.items.map(cartItem => cartItemTemplate(cartItem.trade, cartItem.quantity))}`, itemsContainer);
+        renderTemplate(html`${cartStore.items.map(cartItem => cartItemTemplate(cartItem.trade, cartItem.quantity))}`, itemsContainer);
     }
 
     return {

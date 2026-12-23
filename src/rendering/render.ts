@@ -10,6 +10,29 @@
 
 import { render, type TemplateResult } from 'lit-html';
 
+import { loadOnceKeeping } from '../app/load-once.js';
+
+/**
+ * The focus keeper (focus-keeper.ts, ADR-066), loaded on demand (ADR-021):
+ * the first render doesn't need it, so the first redraw starts loading it
+ */
+const focusKeeper = loadOnceKeeping(() => import('./focus-keeper.js'));
+
+/**
+ * Run a redraw of a container, keeping the keyboard focus in it once the focus keeper is in
+ * @param container - Element the update redraws
+ * @param update - The redraw
+ */
+function redraw(container: Element, update: () => void): void {
+    const keeper = focusKeeper.loaded();
+    if (keeper) {
+        keeper.keepingFocus(container, update);
+        return;
+    }
+    focusKeeper.load().catch(() => { /* redraws still work, only without keeping the focus */ });
+    update();
+}
+
 /** Anything that looks like a tag; split on it, so every other index of the parts is a tag */
 const TAG = /(?<tag><[^<>]*>)/;
 
@@ -71,14 +94,32 @@ registerDefaultTrustedTypesPolicy();
  * fragment every time instead of being diffed into the element. lit's own
  * `render(template, element)` keeps state on the element, which goes stale
  * when other code (a virtual list, `replaceChildren()`) also changes its
- * children.
+ * children. The keyboard focus stays in the content (`keepingFocus()`).
  * @param container - Element whose children are replaced
  * @param template - Template to render
  */
 export function replaceContent(container: Element, template: TemplateResult): void {
-    const fragment = document.createDocumentFragment();
-    render(template, fragment);
-    container.replaceChildren(fragment);
+    redraw(container, () => {
+        const fragment = document.createDocumentFragment();
+        render(template, fragment);
+        container.replaceChildren(fragment);
+    });
+}
+
+/**
+ * Render a template into an element that only this template fills, diffed
+ * into what it drew last time (lit's `render()`), keeping the keyboard focus
+ * in it when the focused element goes (`keepingFocus()`). The way to use
+ * lit's `render()`: lint allows it only here.
+ * @param template - Template to render (or `nothing`)
+ * @param container - Element (or fragment) the template owns
+ */
+export function renderTemplate(template: unknown, container: HTMLElement | DocumentFragment): void {
+    if (container instanceof DocumentFragment) {
+        render(template, container);
+        return;
+    }
+    redraw(container, () => { render(template, container); });
 }
 
 /**

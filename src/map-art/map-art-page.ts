@@ -14,7 +14,7 @@
  * @module map-art/map-art-page
  */
 
-import { nothing, render, type TemplateResult } from 'lit-html';
+import { nothing, type TemplateResult } from 'lit-html';
 
 import type { App } from '../app/app.js';
 import { openCartDialog } from '../app/cart-setup.js';
@@ -24,6 +24,7 @@ import type { ModalHistory } from '../app/modal-history.js';
 import { refreshCartButtonStates } from '../cart/cart-actions.js';
 import type { MapArtIndex } from '../contracts/map-art-index.js';
 import type { PlacedMark } from '../map/result-shops.js';
+import { renderTemplate } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
 import { configStore } from '../stores/config-store.js';
 import { cartStore } from '../stores/index.js';
@@ -154,7 +155,7 @@ let controlsOf: (() => PageControls) | undefined;
  */
 function drawFrame(page: HTMLElement): HTMLElement | undefined {
     const unsoldOff = unsoldBlocker(readGallerySearch());
-    render(frameTemplate({ cardSize: state.cardSize, arranging: isArranging(), controls: controlsOf?.(), unsoldOff }), page);
+    renderTemplate(frameTemplate({ cardSize: state.cardSize, arranging: isArranging(), controls: controlsOf?.(), unsoldOff }), page);
     return page.querySelector<HTMLElement>(PAGE_BODY) ?? undefined;
 }
 
@@ -167,7 +168,7 @@ function showInstead(body: HTMLElement, message: TemplateResult): void {
     stopBatches();
     observer?.disconnect();
     drawnPhotos = [];
-    render(message, body);
+    renderTemplate(message, body);
 }
 
 /**
@@ -306,7 +307,7 @@ function drawCards(context: PageContext, filter: ViewShow, onlyIfChanged = false
         const groupEdit = editing && groupActions(editing);
         // A batch at a time; lit keeps each photo drawn before, its canvas painted, and adds the new ones
         drawInBatches(body, photos.listed.length, (count, more) => {
-            render(cardsTemplate(firstPhotos(photos.groups, count), actions, groupEdit, more), body);
+            renderTemplate(cardsTemplate(firstPhotos(photos.groups, count), actions, groupEdit, more), body);
             paintInView(body, photos.listed, historyUrl, UNPAINTED);
         }, !asked);
     }

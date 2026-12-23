@@ -54,7 +54,9 @@ dialogs are one family; a dialog's own stylesheet only adds what is its own.
 4. **Rows**: `.dialog-rows` of `.dialog-row` = [`.dialog-row-lead` action]
    [`.dialog-row-main` with `.dialog-row-title` over a muted
    `.dialog-row-meta`] [`.dialog-row-figures`: `.dialog-row-figure` over a
-   meta] [trailing control: stepper, button]. Remove
+   meta] [trailing control: stepper, button]. A row keeps its lines whatever its
+   value (the rates' "1 per 72 Diamond" is one line, as an amount is), so a
+   list holds still while it updates. Remove
    (`.icon-button--danger`), the watchlist's ★ or a route stop's collected
    toggle leads the row, never next to a +. A row or main part that is a
    button (pick a currency, show a shop on the map) is a
@@ -89,6 +91,10 @@ dialogs are one family; a dialog's own stylesheet only adds what is its own.
    pixel sizes in a dialog's own CSS: they follow `--dialog-control` (32px)
    and `--dialog-control-small` (28px: icon buttons and steppers on rows),
    compact with a mouse and all 44px on `(pointer: coarse)`.
+   A card's "+ Cart" is `cartAddButtonTemplate()` (`rendering/cart-add-button.ts`):
+   its host adds and redraws, and it reads "✓ In cart". A control that is done
+   is `aria-disabled`, not `disabled`, and a dialog redraws its rows whole
+   after an action: `render.ts` keeps the focus (ADR-066).
 6. **Footer**: `.dialog-footer`, left to right: [a destructive `--danger`
    action such as Clear Cart, or Cancel] [`.dialog-summary`:
    `.dialog-summary-label` muted over `.dialog-summary-total` bold]

@@ -332,6 +332,7 @@ history stays hidden and telemetry reports are dropped while those Workers answe
 - [ADR-063: Modals That Are Steps, and the Focus Given Back](docs/adr/063-modals-that-are-steps.md)
 - [ADR-064: A Gallery Draws Again in Place](docs/adr/064-gallery-redraws-in-place.md)
 - [ADR-065: Who Moves the Navigation Map, and When It Draws](docs/adr/065-navigation-map-camera.md)
+- [ADR-066: UI State Through Redraws](docs/adr/066-ui-state-through-redraws.md)
 
 ## Troubleshooting
 

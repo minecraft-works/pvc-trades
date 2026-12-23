@@ -9,7 +9,7 @@
  * @module rendering/trade-renderer
  */
 
-import { html, render, type TemplateResult } from 'lit-html';
+import { html, type TemplateResult } from 'lit-html';
 
 import { CSS_CLASSES } from '../constants/selectors.js';
 import type { PriceWindow } from '../history/price-trend.js';
@@ -24,7 +24,7 @@ import { getTradeKey } from '../trade-key.js';
 import type { Trade } from '../types.js';
 import { createAddToCartHandler, createRemoveFromCartHandler, flashRowButton } from './cart-button.js';
 import { getElement } from './dom.js';
-import { replaceContent } from './render.js';
+import { renderTemplate, replaceContent } from './render.js';
 import { createTableHeader } from './table-header.js';
 import { buildTradeRowTemplate } from './trade-cells.js';
 import { createTradeContextMenu, type TradeContextMenu } from './trade-context-menu.js';
@@ -167,7 +167,7 @@ function createTradeRowElement(
     setRowSelected(row, isSelected(tradeKey));
 
     // A new element per row: rendered once, never diffed
-    render(buildTradeRowTemplate(result, {
+    renderTemplate(buildTradeRowTemplate(result, {
         tradeKey,
         wantRegex: view.wantRegex,
         giveRegex: view.giveRegex,
