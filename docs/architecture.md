@@ -45,7 +45,7 @@ Before anything else, `setupTelemetry()` installs the error buffer,
 `setupShare()` takes a cart link out of the address (below) and `setupSync()`
 takes a pairing link out of it (Device sync).
 
-**Rendering keeps the focus** (ADR-060). Every template goes into the page
+**Rendering keeps the focus** (ADR-066). Every template goes into the page
 through `rendering/render.ts`: `replaceContent()` (a fresh copy each time) or
 `renderTemplate()` (lit's diffing `render()`, which lint allows nowhere else).
 Both run the redraw through `keepingFocus()` (`rendering/focus-keeper.ts`, loaded by the first redraw):
@@ -887,7 +887,7 @@ everything else loads on demand (ADR-021):
 | `exchange-rates-dialog` (the Exchange rates and Opportunities dialogs: rates panel, bargains, flips and trade chains on the Opportunities dialog's tabs; `app.exchangeRates.open('rates' \| 'flips', tab?)`) | Prefetched after the first load |
 | `valuation-model` (currency graph, `restoreValuation()`) | With the exchange rates dialog, the bulk dialog or the cheaper cart, or the `shop-pipeline` fallback |
 | `bulk-trade-dialog` (bulk planner, buying and selling, its wiring and the items a search names, ADR-041) | The bulk button of the Buying or Paying field |
-| `cart-lazy` (cheaper cart notice and the planner, ADR-041; the Cart/Route tabs' slide and swipe) | Prefetched after the first load, so the notice is drawn as the cart opens (ADR-060 §5); else opening the cart dialog |
+| `cart-lazy` (cheaper cart notice and the planner, ADR-041; the Cart/Route tabs' slide and swipe) | Prefetched after the first load, so the notice is drawn as the cart opens (ADR-066 §5); else opening the cart dialog |
 | `tab-swipe` (tab slide and swipe of the tabbed dialogs, ADR-036; shared by `cart-lazy`, `help-dialog` and the Opportunities dialog) | With any of them |
 | `trade-details`, `favorites-dialog`, `trade-context-menu-view` | Prefetched after the first load |
 | `help-dialog` (Table, Search and Keys tabs, each a legend of short captions and their samples; content in `dialogs/help-content.ts`) | Pointer or focus on the help button, or its click |

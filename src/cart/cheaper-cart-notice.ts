@@ -11,7 +11,7 @@
  * it was. The texts come from bulk/cheaper-cart-summary.ts.
  *
  * Loaded with app/cheaper-cart.ts after the first data load, and shown when the cart
- * dialog opens, drawn before it is painted (ADR-021, ADR-060).
+ * dialog opens, drawn before it is painted (ADR-021, ADR-066).
  * The comparison (bulk/cheaper-cart.ts) runs again only when the cart, the
  * shop data or the exchange rates changed.
  *

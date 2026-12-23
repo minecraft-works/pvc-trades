@@ -94,7 +94,7 @@ dialogs are one family; a dialog's own stylesheet only adds what is its own.
    A card's "+ Cart" is `cartAddButtonTemplate()` (`rendering/cart-add-button.ts`):
    its host adds and redraws, and it reads "✓ In cart". A control that is done
    is `aria-disabled`, not `disabled`, and a dialog redraws its rows whole
-   after an action: `render.ts` keeps the focus (ADR-060).
+   after an action: `render.ts` keeps the focus (ADR-066).
 6. **Footer**: `.dialog-footer`, left to right: [a destructive `--danger`
    action such as Clear Cart, or Cancel] [`.dialog-summary`:
    `.dialog-summary-label` muted over `.dialog-summary-total` bold]

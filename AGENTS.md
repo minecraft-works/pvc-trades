@@ -234,7 +234,7 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   `replaceContent(container, template)` to (re)fill an element, `renderTemplate(template, element)`
   (lit's diffing `render()`, which lint allows only in `render.ts`) for an element the template
   owns, `renderToElement(template)` for Leaflet icons and tooltips (`src/rendering/render.ts`).
-  Both keep the keyboard focus through the redraw (ADR-060): redraw rows whole, without focus code
+  Both keep the keyboard focus through the redraw (ADR-066): redraw rows whole, without focus code
   of your own; a control that is done is `aria-disabled`, not `disabled`. Never `innerHTML`/`outerHTML`/`insertAdjacentHTML` (ESLint blocks them) or `unsafeHTML`:
   shop, item, owner and player names are untrusted. Search highlighting: `highlightSegments()`
   (`search/text-match.ts`) and `<mark>`.
@@ -409,7 +409,7 @@ the nav map state (`src/test-globals.d.ts`).
   - Search and UI: 007 virtual scrolling, 023 lenses and scopes, 031 share links, 036 dialog shell,
     041 bulk planner and cheaper cart, 042 exclusions and hidden shops, 043 Nearby and the results
     map, 057 the Collectables view and item textures read from the game's jar, 058 views over one search,
-    060 UI state through redraws (focus kept by every redraw)
+    066 UI state through redraws (focus kept by every redraw)
   - Maps and navigation: 004 route optimisation, 008 nether coordinates, 009/010 map server tiles
     and requests, 011 player interpolation, 027 player stream, 050 route modes (shared with the mod)
   - Platform: 002 BDD tests, 003 animations off in tests, 005 stores, 006 zod (superseded by 039

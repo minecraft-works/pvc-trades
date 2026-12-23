@@ -1,4 +1,4 @@
-# ADR-060: UI State Through Redraws
+# ADR-066: UI State Through Redraws
 
 ## Status
 **Implemented** - 2026-12. Found in a UI audit of the Trades view and the
