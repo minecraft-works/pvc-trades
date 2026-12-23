@@ -28,7 +28,6 @@ import { createBulkTrade } from './app/bulk-trade.js';
 import { createCart, prefetchCartExtras, setupCartDialog } from './app/cart-setup.js';
 import { setupCartTabs, setupPlayerNameInput } from './app/cart-tabs.js';
 import { createFavorites, createShopMap, setupDialogs } from './app/dialogs-setup.js';
-import { getElement } from './app/dom.js';
 import { createExchangeRates } from './app/exchange-rates.js';
 import { loadHeaderMenu, setupHeaderMenus } from './app/header-menu-setup.js';
 import { setupHelp } from './app/help-setup.js';
@@ -130,8 +129,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Initialize data loader (owns trade state, item values, deviation calculator)
     const dataLoader = createDataLoaderHandler({
-        getElement,
-        renderHeader: () => renderer.renderHeader(),
+        showMessage: (message) => { renderer.showMessage(message); },
         // After the first load and each refresh that brought new data: also the moment to check the price alerts
         // and to start the history updates (once; they follow the hourly snapshots)
         search: () => {
