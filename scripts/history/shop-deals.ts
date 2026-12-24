@@ -8,9 +8,12 @@
  * @module scripts/history/shop-deals
  */
 
+import * as v from 'valibot';
+
 import { SHOP_DEALS_VERSION, type ShopDeals } from '../../src/contracts/shop-deals.js';
+import { ShopDataSchema } from '../../src/data-loader/shop-data-schema.js';
 import { getResultTitle } from '../../src/formatting.js';
-import { isTradable } from '../../src/library.js';
+import { isTradable, parseLocation } from '../../src/library.js';
 import { getWorldId } from '../../src/map/worlds.js';
 import type { DeviationResult } from '../../src/search/deviation.js';
 import { getRealStock } from '../../src/search/shop-filter.js';
@@ -44,21 +47,45 @@ function toOffer(trade: Readonly<Trade>, deviation: Readonly<DeviationResult> | 
     };
 }
 
+/** A shop's place in the document */
+export type ShopPlace = NonNullable<ShopDeals['closed']>[number];
+
+/**
+ * The places of every shop of the shop data, those without any trade too,
+ * which leave no trade to take a place from
+ * @param payload - The shop data (parsed JSON)
+ * @returns The places, none when it isn't shop data
+ */
+export function readShopPlaces(payload: unknown): ShopPlace[] {
+    const parsed = v.safeParse(ShopDataSchema, payload);
+    if (!parsed.success) { return []; }
+    return parsed.output.data.map(shop => {
+        const { x, y, z } = parseLocation(shop.location);
+        return { x, y, z, world: getWorldId(shop.world.replace('minecraft:', '')) };
+    });
+}
+
+const placeKey = (place: Readonly<ShopPlace>): string =>
+    `${String(place.x)},${String(place.y)},${String(place.z)},${place.world}`;
+
 /**
  * The shop deals document: the tradable offers (in stock, chest not full,
  * ADR-038) grouped by shop, in the order of the trades, and the places of the
- * shops with none
+ * shops with none (also those without any trade)
  * @param trades - Processed trades (the app's pipeline)
  * @param deviations - Each trade's deviation, in the same order
  * @param at - Snapshot time (unix seconds)
+ * @param places - Every shop's place ({@link readShopPlaces})
  * @returns The document
  */
-export function buildShopDeals(trades: readonly Trade[], deviations: readonly (DeviationResult | undefined)[], at: number): ShopDeals {
+export function buildShopDeals(
+    trades: readonly Trade[], deviations: readonly (DeviationResult | undefined)[], at: number, places: readonly ShopPlace[] = [],
+): ShopDeals {
     const shops = new Map<string, ShopDeals['shops'][number] & { offers: Offer[] }>();
-    const others = new Map<string, NonNullable<ShopDeals['closed']>[number]>();
+    const others = new Map<string, ShopPlace>();
     for (const [index, trade] of trades.entries()) {
         const world = getWorldId(trade.world);
-        const place = `${String(trade.x)},${String(trade.y)},${String(trade.z)},${world}`;
+        const place = placeKey({ x: trade.x, y: trade.y, z: trade.z, world });
         if (!isTradable(trade)) {
             others.set(place, { x: trade.x, y: trade.y, z: trade.z, world });
             continue;
@@ -74,6 +101,10 @@ export function buildShopDeals(trades: readonly Trade[], deviations: readonly (D
             shops.set(place, shop);
         }
         shop.offers.push(toOffer(trade, deviations[index]));
+    }
+    for (const place of places) {
+        const key = placeKey(place);
+        if (!others.has(key)) { others.set(key, place); }
     }
     const closedPlaces = [...others].filter(([place]) => !shops.has(place)).map(([, place]) => place);
     return { at, v: SHOP_DEALS_VERSION, shops: [...shops.values()], closed: closedPlaces };

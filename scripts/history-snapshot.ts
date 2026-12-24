@@ -18,7 +18,7 @@ import { fetchBoundedText } from './history/bounded-fetch';
 import { createD1Client, type D1Client } from './history/d1-client';
 import { canSignMapPictures, signMapPictures } from './history/map-signatures';
 import { canTwinMapPictures, twinMapPictures } from './history/map-twins';
-import { buildShopDeals, SHOP_DEALS_TABLE } from './history/shop-deals';
+import { buildShopDeals, readShopPlaces, SHOP_DEALS_TABLE } from './history/shop-deals';
 import { missingTables, runSnapshot, type SnapshotResult } from './history/snapshot-job';
 import { inStockKeys, type RecordTradesResult, TRADE_SEEN_TABLE } from './history/trade-seen';
 import { loadPipelineSettings } from './pipeline/pipeline-settings';
@@ -79,18 +79,21 @@ const settings = loadPipelineSettings();
 const { config } = settings;
 
 // The app's own pipeline (shop data worker, ADR-032): the same trades, so the same trade keys as the rows
-const processed = processShopPayload(await fetchBoundedText(config.dataUrl), settings);
+const payload = await fetchBoundedText(config.dataUrl);
+const processed = processShopPayload(payload, settings);
 if (processed.kind !== 'processed') {
     throw new Error('Shop data does not match ShopDataSchema; nothing written');
 }
 const { trades } = processed.data;
+// A shop without any trade leaves no trade to take its place from: the mod must still know it (ADR-048 section 6)
+const shopPlaces = readShopPlaces(JSON.parse(payload));
 const minShops = config.analysis.minIndependentShopsPerItem ?? DEFAULT_MIN_ITEM_SHOPS;
 
 if (process.argv.includes('--dry-run')) {
     const rows = summarizeMarket(trades, settings, { minShops, maxNameLength: HISTORY_SNAPSHOT.MAX_NAME_LENGTH });
     console.log(`Dry run: ${String(trades.length)} trades (${String(inStockKeys(trades).size)} in stock), ${String(rows.length)} pairs; nothing written`);
-    const deals = buildShopDeals(trades, processed.data.deviations, 0);
-    console.log(`Shop deals: ${String(deals.shops.length)} shops, ${String(JSON.stringify(deals).length)} bytes`);
+    const deals = buildShopDeals(trades, processed.data.deviations, 0, shopPlaces);
+    console.log(`Shop deals: ${String(deals.shops.length)} shops, ${String(deals.closed?.length ?? 0)} closed, ${String(JSON.stringify(deals).length)} bytes`);
 } else {
     const client = createD1Client({
         accountId: requireEnvironment('CLOUDFLARE_ACCOUNT_ID'),
@@ -114,7 +117,7 @@ if (process.argv.includes('--dry-run')) {
             console.log(`::notice::The history database has no ${SHOP_DEALS_TABLE} table yet; not recording the shop deals.`);
         }
         const deviations = recordDeals ? processed.data.deviations : undefined;
-        const result = await runSnapshot({ client, trades, deviations, minShops, settings, trackTrades, now: Date.now(), model: HISTORY_MODEL_VERSION });
+        const result = await runSnapshot({ client, trades, deviations, shopPlaces, minShops, settings, trackTrades, now: Date.now(), model: HISTORY_MODEL_VERSION });
         for (const line of describeRun(result)) { console.log(line); }
         await signMapArt(client);
     }

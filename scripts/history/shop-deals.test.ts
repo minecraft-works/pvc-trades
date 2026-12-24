@@ -6,7 +6,7 @@ import { ShopDealsSchema } from '../../src/contracts/shop-deals.js';
 import type { DeviationResult } from '../../src/search/deviation.js';
 import { createTrade } from '../../src/test-fixtures.js';
 import type { Trade } from '../../src/types.js';
-import { buildShopDeals } from './shop-deals.js';
+import { buildShopDeals, readShopPlaces } from './shop-deals.js';
 
 const AT = 1_800_000_000;
 
@@ -62,6 +62,24 @@ describe('buildShopDeals', () => {
         ]);
         expect(deals.shops.map(shop => shop.x)).toEqual([9]);
         expect(v.safeParse(ShopDealsSchema, deals).success).toBe(true);
+    });
+
+    test('gives the places of shops without any trade too, from every shop\'s place', () => {
+        const places = readShopPlaces({ data: [
+            { shopName: 'Wings', location: '100.0, 64.0, 200.0', world: 'World', recipes: [] },
+            { location: '-49.0, 65.0, 73.0', world: 'minecraft:world_nether', recipes: [] },
+            { location: '9.0, 64.0, 200.0', world: 'World', recipes: [] },
+        ] });
+
+        const deals = buildShopDeals([trade({ x: 9 })], [], AT, places);
+
+        expect(places).toEqual([
+            { x: 100, y: 64, z: 200, world: 'overworld' },
+            { x: -49, y: 65, z: 73, world: 'the_nether' },
+            { x: 9, y: 64, z: 200, world: 'overworld' },
+        ]);
+        expect(deals.closed).toEqual(places.slice(0, 2));
+        expect(readShopPlaces({ shops: [] })).toEqual([]);
     });
 
     test('gives the Deal % in whole percents, whether it is good, and estimates', () => {
