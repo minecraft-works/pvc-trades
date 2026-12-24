@@ -12,7 +12,7 @@ import { diffSnapshot, indexRows } from '../../src/valuation/history-diff.js';
 import { type MarketRow, summarizeMarket } from '../../src/valuation/market-summary.js';
 import type { ValuationSettings } from '../../src/valuation/valuation-settings.js';
 import { type D1Client, type D1Statement, runStatements } from './d1-client.js';
-import { buildShopDeals, recordShopDeals, SHOP_DEALS_TABLE } from './shop-deals.js';
+import { buildShopDeals, recordShopDeals, SHOP_DEALS_TABLE, type ShopPlace } from './shop-deals.js';
 import { recordTrades, type RecordTradesResult, TRADE_SEEN_TABLE } from './trade-seen.js';
 
 const SECONDS_PER_HOUR = 3600;
@@ -55,6 +55,8 @@ export interface SnapshotOptions {
      * recorded too (ADR-046, shop-deals.ts). Left out while the database lacks their table
      */
     readonly deviations?: readonly (DeviationResult | undefined)[] | undefined;
+    /** Every shop's place, for the shop deals' closed shops (readShopPlaces in shop-deals.ts) */
+    readonly shopPlaces?: readonly ShopPlace[];
 }
 
 /** What a snapshot wrote */
@@ -157,7 +159,7 @@ export async function runSnapshot(options: SnapshotOptions): Promise<SnapshotRes
     // Before the snapshot row, which the Worker takes as the latest complete snapshot: a run that fails in
     // here is completed by the next run of the hour, which finds the trades written so far as present
     const tradesResult = options.trackTrades === false ? undefined : await recordTrades({ client, trades, ts, keyframe });
-    if (options.deviations) { await recordShopDeals(client, buildShopDeals(trades, options.deviations, ts)); }
+    if (options.deviations) { await recordShopDeals(client, buildShopDeals(trades, options.deviations, ts, options.shopPlaces)); }
     const inStock = trades.filter(trade => trade.stock > 0).length;
     await client.query('INSERT OR IGNORE INTO snapshot(ts, model, trades, pairs, changed) VALUES (?1, ?2, ?3, ?4, ?5)',
         [ts, model, inStock, rows.length, changed.length]);

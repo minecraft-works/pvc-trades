@@ -58,8 +58,9 @@ export const ShopDealsSchema = v.object({
     at: Count,
     shops: v.array(ShopDealsShopSchema),
     /**
-     * The places of the other shops: nothing tradable (no stock, or every chest
-     * full), so the mod knows every shopkeeper. Missing in documents from before
+     * The places of the other shops: nothing tradable (no stock, every chest
+     * full, or no trades at all), so the mod knows every shopkeeper. Missing in
+     * documents from before
      */
     closed: v.optional(v.array(ShopDealsPlaceSchema)),
 });
