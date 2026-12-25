@@ -86,7 +86,13 @@ the feed:
   the feed's world names, the admin stock placeholder (unlimited, ADR-024).
 - A reported shop **at the place of a player shop** is left out: the mod can't
   tell a server shopkeeper from a player's, and an unstocked player shop isn't
-  in the shop deals the mod checks.
+  in the shop deals the mod checks. Since 2026-12-25 the page's pipeline does
+  this (`src/data-loader/reported-shop-places.ts`, so the snapshot and the
+  shop deals too), not the shops Worker: the Worker appends the admin shops to
+  the map server's list as text, never parsing it. Parsing and writing back the
+  list (about 2 MB) took about 100 ms of CPU, ten times the Free plan's 10 ms,
+  and the Worker answered 503 ("exceeded CPU") until fixed. Its `ETag` is a hash
+  of the upstream's own validator and the admin shops, not of the 2 MB body.
 
 Merged and added shops carry `reportedAt` (ms) for a later "seen in the game"
 mark; the app ignores it today. Everything else about admin shops is unchanged:
