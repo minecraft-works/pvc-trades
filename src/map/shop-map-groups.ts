@@ -5,10 +5,10 @@
  * shows (the lowest Deal %; the selected shop always), with a small "+N" for
  * the shops behind it; the others fade out, and fade in once the map is
  * zoomed in far enough to set them apart (collision hiding, as Mapbox and
- * Google Maps do with their symbols). Clicking a dot with a "+N" flies in
- * (at most two zoom levels, so the player keeps their bearings); shops that
- * zooming can't set apart (one spot, or zoomed in as far as it goes for
- * this) are listed to pick from.
+ * Google Maps do with their symbols). Clicking a dot always selects its shop;
+ * with a "+N" the map also flies in (at most two zoom levels, so the player
+ * keeps their bearings); shops that zooming can't set apart (one spot, or
+ * zoomed in as far as it goes for this) are listed to pick from.
  *
  * @module map/shop-map-groups
  */
@@ -43,6 +43,12 @@ export interface ShopDot<S extends ShopLocation> {
     readonly marker: L.Marker;
 }
 
+/** How a clicked shop becomes the selected one */
+export interface ShopSelection {
+    /** Bring it into the middle; not when the map flies in on the shops behind its dot */
+    readonly pan: boolean;
+}
+
 /** Options for {@link createShopDotGroups} */
 export interface ShopDotGroupsOptions<S extends ShopLocation> {
     /** The shops' own dots, in the results' order */
@@ -53,10 +59,8 @@ export interface ShopDotGroupsOptions<S extends ShopLocation> {
     readonly collide?: number;
     /** Which shop shows where dots overlap: the lowest number (the lowest Deal %); ties keep the results' order */
     readonly priority: (shop: S) => number;
-    /** A shop's dot was clicked (or picked from a list) */
-    readonly onSelectShop: (shop: S) => void;
-    /** A "+N" click is about to fly in (the Map view makes it a step Back undoes) */
-    readonly onOpenGroup?: (() => void) | undefined;
+    /** A shop's dot was clicked (with a "+N" too, before the map flies in), or the shop was picked from a list */
+    readonly onSelectShop: (shop: S, selection: ShopSelection) => void;
 }
 
 /**
@@ -88,7 +92,7 @@ export function flyMapTo(map: L.Map, center: L.LatLngExpression, zoom: number): 
 function listShops<S extends ShopLocation>(map: L.Map, shops: readonly S[], at: L.LatLng, options: ShopDotGroupsOptions<S>): void {
     const pick = (shop: S): void => {
         map.closePopup();
-        options.onSelectShop(shop);
+        options.onSelectShop(shop, { pan: true });
     };
     const pickButton = (shop: S): TemplateResult => html`<li>
         <button type="button" class="map-shop-group-pick" @click=${() => { pick(shop); }}>${shopLabel(shop)}</button>
@@ -167,14 +171,16 @@ export function createShopDotGroups<S extends ShopLocation>(map: L.Map, options:
             listShops(map, group.map(({ shop }) => shop), bounds.getCenter(), options);
             return;
         }
-        options.onOpenGroup?.();
         flyMapTo(map, bounds.getCenter(), zoom);
     };
 
     for (const dot of dots) {
         dot.marker.on('click', () => {
+            // Read before the selection sorts the dots out again
             const hidden = behind.get(dot) ?? [];
-            if (hidden.length > 0) { openGroup([dot, ...hidden]); } else { options.onSelectShop(dot.shop); }
+            // The dot is its shop's own, "+N" or not: the press selects it, so the card never describes another shop
+            options.onSelectShop(dot.shop, { pan: hidden.length === 0 });
+            if (hidden.length > 0) { openGroup([dot, ...hidden]); }
         });
     }
 

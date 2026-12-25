@@ -15,7 +15,7 @@ import { isAdminShop, type ShopLocation } from '../search/shop-filter.js';
 import { leaflet } from './leaflet.js';
 import { getMarkerScale, toLeafletCoordsRelative } from './map-math.js';
 import type { PlacedMark } from './result-shops.js';
-import { createShopDotGroups, HIDDEN_DOT, type ShopDot, type ShopDotGroups } from './shop-map-groups.js';
+import { createShopDotGroups, HIDDEN_DOT, type ShopDot, type ShopDotGroups, type ShopSelection } from './shop-map-groups.js';
 import { TILE_CONFIG } from './tile-loader.js';
 import type { CenterTile } from './tile-pyramid.js';
 import { getWorldId } from './worlds.js';
@@ -65,10 +65,8 @@ export interface ShopMapMarkersOptions<S extends ShopLocation = ShopLocation> {
     readonly drawn?: ReadonlyMap<string, HTMLElement> | undefined;
     /** Which shop shows where dots would overlap: the lowest number */
     readonly dotPriority: (shop: S) => number;
-    /** Called when a shop dot is clicked */
-    readonly onSelectShop: (shop: S) => void;
-    /** A dot's "+N" was clicked, before the map flies in */
-    readonly onOpenGroup?: (() => void) | undefined;
+    /** Called when a shop dot or a placed tile is clicked (with a "+N" too, before the map flies in) */
+    readonly onSelectShop: (shop: S, selection: ShopSelection) => void;
 }
 
 /** Public API */
@@ -99,7 +97,7 @@ export interface ShopMapMarkers<S extends ShopLocation = ShopLocation> {
  * @returns The grouped dots, and the layer that holds them
  */
 function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkersOptions<S>): { readonly groups: ShopDotGroups<S>; readonly layer: L.LayerGroup } {
-    const { shops, worldId, center, onSelectShop, onOpenGroup } = options;
+    const { shops, worldId, center, onSelectShop } = options;
     const dotSize = SHOP_DOT_ICON_SIZE;
     const half = dotSize / 2;
     const icons = new Map<string, L.DivIcon>();
@@ -135,7 +133,7 @@ function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkers
         layer.addLayer(marker);
         dots.push({ shop, marker });
     }
-    return { layer, groups: createShopDotGroups(map, { dots, onSelectShop, onOpenGroup, size: dotSize, priority: options.dotPriority }) };
+    return { layer, groups: createShopDotGroups(map, { dots, onSelectShop, size: dotSize, priority: options.dotPriority }) };
 }
 
 /** What players placed in the world, on the map: grouped like the dots, each drawn once it comes in sight */
@@ -177,7 +175,7 @@ function placedIcon(name: string, drawn: HTMLElement | undefined): HTMLElement {
  * @returns The grouped tiles, or undefined without any
  */
 function addPlacedTiles<S extends ShopLocation>(map: L.Map, options: ShopMapMarkersOptions<S>): PlacedTiles<S> | undefined {
-    const { shops, worldId, center, onSelectShop, onOpenGroup, placedDraw } = options;
+    const { shops, worldId, center, onSelectShop, placedDraw } = options;
     const half = PLACED_SIZE / 2;
     const layer = leaflet().layerGroup();
     const tiles: (ShopDot<S> & { readonly draw: PlacedMark['draw']; readonly key: string | undefined })[] = [];
@@ -200,7 +198,7 @@ function addPlacedTiles<S extends ShopLocation>(map: L.Map, options: ShopMapMark
     }
     if (tiles.length === 0) { return undefined; }
     layer.addTo(map);
-    const groups = createShopDotGroups(map, { onSelectShop, onOpenGroup, dots: tiles, size: PLACED_SIZE, collide: PLACED_COLLIDE_PX, priority: () => 0 });
+    const groups = createShopDotGroups(map, { onSelectShop, dots: tiles, size: PLACED_SIZE, collide: PLACED_COLLIDE_PX, priority: () => 0 });
     return {
         groups,
         layer,

@@ -425,7 +425,9 @@ selected shop's matching trades with + buttons for the cart
 (`map/results-map.ts`, `renderResultShopInfo()`). A title names the search;
 dots that would overlap (except the selected shop's) are drawn as one with a
 count (`map/dot-groups.ts`, `map/shop-map-groups.ts`), and players sit faintly beneath the shops, in a
-neutral grey so they never pass for a deal colour.
+neutral grey so they never pass for a deal colour. A click on a dot (with a
+count too, which also zooms in) selects its shop; a click on the map's ground
+selects nothing (`map/shop-map-selection-view.ts`).
 
 Tiles come from a Squaremap zoom pyramid:
 
