@@ -13,7 +13,6 @@ import {
     REPORTED_SHOPS_KV_KEY,
     resetReportedShops,
     type StoredReportedShop,
-    withoutPlayerShopPlaces,
 } from './reported-shops.js';
 
 /** The protocol's example: Megatron, two trades of inactivity tickets and playtime certificates */
@@ -88,17 +87,6 @@ describe('mergeReportedShops', () => {
 
         expect(merged[0]).toBe(mapper[0]);
         expect(merged).toHaveLength(2);
-    });
-});
-
-describe('withoutPlayerShopPlaces', () => {
-    test('leaves out a reported shop where a player has a shop, and keeps the mapper\'s shops', () => {
-        const admin = mergeReportedShops([mapperShop('-187.0, 109.0, 122.0', [])], [{ ...MEGATRON, at: NOW }, { ...MEGATRON, x: 800, at: NOW }]);
-        const players = [{ shopOwner: '5thGearDrifting', location: '-355.0, 99.0, 54.0', world: 'World', recipes: [] }, 'not a shop'];
-
-        const kept = withoutPlayerShopPlaces(admin, players);
-
-        expect(kept.map(shop => String(Reflect.get(shop, 'location')))).toEqual(['-187.0, 109.0, 122.0', '800, 99, 54']);
     });
 });
 

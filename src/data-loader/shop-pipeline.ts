@@ -20,6 +20,7 @@ import { getTradeKey } from '../trade-key.js';
 import type { Trade } from '../types.js';
 import { buildValuation } from '../valuation/valuation.js';
 import { toPriceTables } from '../valuation/valuation-model.js';
+import { withoutReportedAtPlayerShops } from './reported-shop-places.js';
 import { ShopDataSchema } from './shop-data-schema.js';
 import type { PipelineResult, PipelineSettings } from './shop-worker-protocol.js';
 
@@ -46,7 +47,7 @@ export function processShopPayload(payload: string, settings: PipelineSettings):
 
     const trades: Trade[] = [];
     const keys: string[] = [];
-    for (const shop of parsed.output.data) {
+    for (const shop of withoutReportedAtPlayerShops(parsed.output.data)) {
         const chestFull = isChestFull(shop);
         for (const recipe of mergeIdenticalRecipes(shop.recipes)) {
             const processed = processTrade(recipe, shop, settings.rules);

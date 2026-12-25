@@ -11,7 +11,6 @@
 import * as v from 'valibot';
 
 import type { KvStore } from './kv-store.js';
-import { withoutPlayerShopPlaces } from './reported-shops.js';
 
 export interface AdminShopsSource {
     /** Mapper API URL listing all shops (`…/api/v2/fetch/all`); no admin shops when unset */
@@ -58,8 +57,6 @@ const AdminShopSchema = v.looseObject({
 });
 
 const StoredSchema = v.object({ fetchedAt: v.number(), shops: v.array(v.looseObject({})) });
-
-const UpstreamSchema = v.looseObject({ data: v.array(v.unknown()) });
 
 interface Stored {
     readonly fetchedAt: number;
@@ -151,18 +148,22 @@ export async function getAdminShops(source: AdminShopsSource): Promise<AdminShop
 }
 
 /**
- * Append admin shops to an upstream shop list. A shop reported from the game
- * at the place of a player shop is left out (reported-shops.ts).
+ * Append admin shops to an upstream shop list, as text: the map server's list
+ * (`{"information":{…},"data":[…]}`, about 2 MB) is never parsed, which would
+ * take more than the Free plan's 10 ms of CPU (ADR-040). The admin shops go
+ * before the data array's closing bracket. A list of another shape is served
+ * unchanged, without admin shops. A shop reported from the game at the place
+ * of a player shop is left out by the page's pipeline
+ * (src/data-loader/reported-shop-places.ts), which reads every shop anyway.
  * @param body - Upstream response body
  * @param admin - Admin shops to add
- * @returns The merged body, or the upstream body unchanged when it is not a shop list
+ * @returns The merged body, or the upstream body unchanged when it is not a shop list ending in its data array
  */
 export function mergeAdminShops(body: string, admin: AdminShops): string {
-    try {
-        const parsed = v.safeParse(UpstreamSchema, JSON.parse(body));
-        if (!parsed.success) { return body; }
-        return JSON.stringify({ ...parsed.output, data: [...parsed.output.data, ...withoutPlayerShopPlaces(admin.shops, parsed.output.data)] });
-    } catch {
-        return body;
-    }
+    const items = admin.json.slice(1, -1);
+    const end = body.trimEnd();
+    if (items === '' || !end.endsWith(']}') || !body.includes('"data":[')) { return body; }
+    const close = end.length - 2;
+    const separator = end.slice(0, close).trimEnd().endsWith('[') ? '' : ',';
+    return `${end.slice(0, close)}${separator}${items}]}`;
 }

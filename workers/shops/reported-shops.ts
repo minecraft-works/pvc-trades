@@ -245,27 +245,6 @@ export function mergeReportedShops(adminShops: readonly object[], reported: read
     return [...merged, ...added];
 }
 
-/**
- * Leave out the reported shops at the place of a player shop: the game mod
- * can't tell a server shop from a player's, so a report there would list the
- * player's shop a second time, as an admin shop
- * @param adminShops - Admin shops, reported ones merged in
- * @param playerShops - The map server's shops
- * @returns The admin shops without those reported where a player has a shop
- */
-export function withoutPlayerShopPlaces(adminShops: readonly object[], playerShops: readonly unknown[]): object[] {
-    const reported = adminShops.filter(shop => Reflect.has(shop, 'reportedAt'));
-    if (reported.length === 0) { return [...adminShops]; }
-    const playerPlaces = playerShops
-        .map(shop => (typeof shop === 'object' && shop !== null ? feedPlace(shop) : undefined))
-        .filter(place => place !== undefined);
-    return adminShops.filter((shop) => {
-        if (!Reflect.has(shop, 'reportedAt')) { return true; }
-        const place = feedPlace(shop);
-        return !place || !playerPlaces.some(player => isSamePlace(player, place));
-    });
-}
-
 let memory: { readonly shops: readonly StoredReportedShop[]; readonly json: string; readonly expiresAt: number } | undefined;
 
 /** Forget the in-memory copy (tests only) */
