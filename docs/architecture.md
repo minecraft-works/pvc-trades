@@ -419,7 +419,7 @@ and down to the window's foot; Escape and Back go back to the view
 before (a view has no ✕: its tabs leave it). A route stop or a flip
 shows its shop alone in a modal (`openShop()`); a modal map takes the Map view's place
 while open, and gives it back when it closes (`app/map-view-setup.ts`). It has one dot per shop of the current results (`map/result-shops.ts`,
-capped at `RESULTS_MAP.MAX_SHOPS`), coloured by its best deal, the Nearby
+every shop, uncapped), coloured by its best deal, the Nearby
 circle while that filter is on, one world at a time with a toggle, and the
 selected shop's matching trades with + buttons for the cart
 (`map/results-map.ts`, `renderResultShopInfo()`). A title names the search;

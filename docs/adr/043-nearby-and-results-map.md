@@ -104,12 +104,15 @@ different content (`openResults()` in `map/shop-map-dialog.ts`,
 `map/results-map.ts`):
 
 - **One dot per shop, not per trade** (`map/result-shops.ts`, pure): the
-  results grouped by location in the order they are listed, capped at
-  `RESULTS_MAP.MAX_SHOPS` (300) shops, the first ones in the results' order
-  (with the deal sort, the best deals).
+  results grouped by location in the order they are listed, every shop of
+  the results. (Until December 2026 it kept only the first 300 shops in the
+  results' order; with the deal sort the shops whose trades have no Deal %,
+  such as nearly all the admin shops at spawn, never made it onto the map of
+  an open search. The dot groups below keep a map of all ~1,300 shops
+  readable.)
 - A **title** at the top says what the map shows: the search as its recent
   search pill reads, or "All results", and how many shops, e.g. "Elytra: 15
-  shops" or "All results: the first 300 of 812 shops" when capped. A selected
+  shops" or "All results: 998 shops". A selected
   shop's pill takes its place. The label at the bottom counts the viewed
   world's shops, and a legend under it explains the colours. The header
   button is named "Map of these results".
@@ -175,9 +178,7 @@ view load (ADR-010). The title, legend, grouped dots, Nearby circle and
 faint players are the results map's.
 
 - **The focused shop belongs to the map**, not to one session: it is in the
-  world toggle's cycle and has a dot in every session of its world, also
-  when it is past the 300-shop cap (`aggregateResultShops()` finds it among
-  all results). Switching to another world shows that world fitted, nothing
+  world toggle's cycle and has a dot in every session of its world. Switching to another world shows that world fitted, nothing
   selected; switching back selects the shop again and zooms in on it.
 - **The selected shop stands alone**: its dot leaves the groups
   (`createShopDotGroups().setSelected()`), so the pin never sits on a group

@@ -10,7 +10,7 @@
 
 import { html } from 'lit-html';
 
-import { NEARBY, PRICE_GRAPH, RESULTS_MAP } from '../constants/thresholds.js';
+import { NEARBY, PRICE_GRAPH } from '../constants/thresholds.js';
 import { icon } from '../rendering/icons.js';
 import { extraIcon } from '../rendering/icons-extra.js';
 import { formatRadius } from '../search/nearby.js';
@@ -195,7 +195,7 @@ const VIEWS: HelpGroup = {
     items: [
         {
             sample: html`Map <span class="view-tab-count">12</span>`, name: 'Map, 12', caption: 'Shops of your search',
-            more: `The search\u2019s shops on the map, the first ${String(RESULTS_MAP.MAX_SHOPS)}, coloured by their best Deal %: green below market, orange above. Close shops: the best deal shows with +N; click or tap it to see that shop and zoom in on the others. Click or tap the map where no shop is to put the shop away. With Nearby on, its circle shows too. A trade row opens it on that row\u2019s shop; another tab, Esc or Back go back. It stays where you zoomed and moved it, with the shop you picked, until your search finds other shops. A number on a tab is what your search has there.`,
+            more: 'Every shop of the search on the map, coloured by their best Deal %: green below market, orange above. Close shops: the best deal shows with +N; click or tap it to see that shop and zoom in on the others. Click or tap the map where no shop is to put the shop away. With Nearby on, its circle shows too. A trade row opens it on that row\u2019s shop; another tab, Esc or Back go back. It stays where you zoomed and moved it, with the shop you picked, until your search finds other shops. A number on a tab is what your search has there.',
         },
         {
             sample: muted('Art'), caption: 'Map art from the game',
