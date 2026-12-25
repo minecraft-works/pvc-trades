@@ -9,7 +9,7 @@ import { type ResultShop, toPlacedShop } from './result-shops.js';
 import { describePlacesTitle, describeResults, describeResultsTitle, describeShopTitle, getResultsCenter, openingCenter, type ResultsMapView, viewOfPlaces, viewOfShop } from './results-map.js';
 
 const shop = (x: number, z: number, world: string): ResultShop => ({
-    x, z, world, y: 64, shopName: undefined, shopOwner: undefined, best: undefined, tone: 'none',
+    x, z, world, y: 64, shopName: undefined, shopOwner: undefined, best: undefined, kind: 'player',
     results: [{ trade: createTrade(1, 1, 'A', 1), matchResult: true, matchCost: false, displayName: 'A', displayAmount: 1 }],
 });
 

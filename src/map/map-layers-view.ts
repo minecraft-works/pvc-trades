@@ -1,6 +1,6 @@
 /**
  * The Map view's Layers menu (ADR-058 §2a): a button on the map that opens a
- * panel of what the map shows, each on or off apart: Players, Shops, and a
+ * panel of what the map shows, each on or off apart: Players, Player shops, Admin shops, and a
  * layer for each gallery view (Collectables, Art) with its choice: In shops,
  * Placed or All (a choice turns its layer on). Only on the Map view: a map
  * opened as a modal shows what it was opened for. Escape, the button again
@@ -62,7 +62,8 @@ function panelTemplate(layers: MapLayers, deps: LayersMenuDependencies, act: { r
     const { set } = act;
     return html`
         ${switchTemplate('Players', layers.players, (on) => { set({ ...layers, players: on }); })}
-        ${switchTemplate('Shops', layers.shops, (on) => { set({ ...layers, shops: on }); })}
+        ${switchTemplate('Player shops', layers.shops, (on) => { set({ ...layers, shops: on }); })}
+        ${switchTemplate('Admin shops', layers.adminShops, (on) => { set({ ...layers, adminShops: on }); })}
         ${deps.galleries().map(({ id, label }) => {
             const layer = galleryLayer(layers, id);
             return html`<div class="map-layer-gallery">

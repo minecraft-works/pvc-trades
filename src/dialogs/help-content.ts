@@ -195,7 +195,7 @@ const VIEWS: HelpGroup = {
     items: [
         {
             sample: html`Map <span class="view-tab-count">12</span>`, name: 'Map, 12', caption: 'Shops of your search',
-            more: 'Every shop of the search on the map, coloured by their best Deal %: green below market, orange above. Close shops: the best deal shows with +N; click or tap it to see that shop and zoom in on the others. Click or tap the map where no shop is to put the shop away. With Nearby on, its circle shows too. A trade row opens it on that row\u2019s shop; another tab, Esc or Back go back. It stays where you zoomed and moved it, with the shop you picked, until your search finds other shops. A number on a tab is what your search has there.',
+            more: 'Every shop of the search on the map: player shops white, admin shops black. Close shops: the best deal shows with +N; click or tap it to see that shop and zoom in on the others. Click or tap the map where no shop is to put the shop away. With Nearby on, its circle shows too. A trade row opens it on that row\u2019s shop; another tab, Esc or Back go back. It stays where you zoomed and moved it, with the shop you picked, until your search finds other shops. A number on a tab is what your search has there.',
         },
         {
             sample: muted('Art'), caption: 'Map art from the game',
@@ -211,7 +211,7 @@ const VIEWS: HelpGroup = {
         },
         {
             sample: muted('Layers'), caption: 'What the Map tab shows',
-            more: 'The Layers button on the Map tab turns Players, Shops, Collectables and Art on or off, each on its own. Collectables and Art show what your search has, In shops (at the shops that trade it), Placed (where players placed it) or All, each drawn as itself: press one to see it in its tab (Back returns to the map). Choosing layers leaves the map where it is; Show all zooms it out to everything it shows. The map remembers your layers.',
+            more: 'The Layers button on the Map tab turns Players, Player shops, Admin shops, Collectables and Art on or off, each on its own. Collectables and Art show what your search has, In shops (at the shops that trade it), Placed (where players placed it) or All, each drawn as itself: press one to see it in its tab (Back returns to the map). Choosing layers leaves the map where it is; Show all zooms it out to everything it shows. The map remembers your layers.',
         },
         {
             sample: muted('Route'), caption: 'Your route, while navigating',

@@ -55,14 +55,15 @@ Then('the results map shows its shops above the player {string}', async ({ page 
             z: Number(getComputedStyle(element).zIndex),
             width: element.getBoundingClientRect().width,
             ring: dot ? getComputedStyle(dot).borderTopColor : '',
+            fill: dot ? getComputedStyle(dot).backgroundColor : '',
         };
     }));
     expect(dots.length).toBeGreaterThan(0);
     for (const dot of dots) {
         expect(dot.z).toBeGreaterThan(playerZ);
-        // Big enough to tap (22 px), with the white ring that shows on any terrain
+        // Big enough to tap (22 px), its ring light around a dark dot or dark around a light one: it shows on any terrain
         expect(dot.width).toBeGreaterThan(16);
-        expect(dot.ring).toBe('rgb(255, 255, 255)');
+        expect(Math.abs(lightness(dot.ring) - lightness(dot.fill))).toBeGreaterThan(150);
     }
 });
 
@@ -73,10 +74,17 @@ Then('the results map shows its shops above the player {string}', async ({ page 
  */
 const rgbChannels = (colour: string): number[] => (colour.match(/\d+(?:\.\d+)?/g) ?? []).slice(0, 3).map(Number);
 
+/**
+ * How light a computed colour is
+ * @param colour - Computed colour
+ * @returns The mean of its channels, 0 to 255
+ */
+const lightness = (colour: string): number => rgbChannels(colour).reduce((sum, channel) => sum + channel, 0) / 3;
+
 Then('the results map colours the players {string} and {string} unlike its legend', async ({ page }, onMap: string, offMap: string) => {
-    // A player is no shop: grey, and far from the deal colours and the plain shop dot alike
+    // A player is no shop: grey, and far from the player shops' white and the admin shops' black alike
     const legend = await page.locator('#map-dialog .map-legend-dot').evaluateAll(dots => dots.map(dot => getComputedStyle(dot).backgroundColor));
-    expect(legend).toHaveLength(3);
+    expect(legend).toHaveLength(2);
     const players = [
         page.locator(`#map-container .leaflet-player-marker[data-player="${onMap}"] .player-dot`),
         page.locator(`#map-dialog .player-edge-marker[data-player="${offMap}"]`),
