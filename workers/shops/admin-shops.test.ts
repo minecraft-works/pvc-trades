@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { getAdminShops, resetAdminShops } from './admin-shops.js';
+import { getAdminShops, mergeAdminShops, resetAdminShops } from './admin-shops.js';
 import type { KvStore } from './kv-store.js';
 
 const URL_ = 'https://mapper.test/api/v2/fetch/all';
@@ -79,5 +79,39 @@ describe('admin shops cache', () => {
     test('serves nothing without a mapper URL', async () => {
         expect(await getAdminShops({ url: undefined, kv: memoryKv() })).toBeUndefined();
         expect(mapper).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * Admin shops as the Worker keeps them
+ * @param shops - The shops
+ * @returns Them, with their JSON
+ */
+function admin(shops: readonly object[]): { readonly shops: readonly object[]; readonly json: string } {
+    return { shops, json: JSON.stringify(shops) };
+}
+
+describe('mergeAdminShops', () => {
+    const bimbus = { shopName: 'Bimbus', shopOwner: 'Server Admins', location: '1, 2, 3', world: 'World', recipes: [] };
+
+    test('appends the admin shops to the upstream text as it is, without parsing it', () => {
+        const upstream = '{"information":{"timeDumped":"now"},"data":[{"shopOwner":"Steve", "recipes":[]}]}\n';
+
+        const merged = mergeAdminShops(upstream, admin([bimbus]));
+
+        expect(merged).toBe(`{"information":{"timeDumped":"now"},"data":[{"shopOwner":"Steve", "recipes":[]},${JSON.stringify(bimbus)}]}`);
+        expect(JSON.parse(merged)).toMatchObject({ data: [{ shopOwner: 'Steve' }, { shopName: 'Bimbus' }] });
+    });
+
+    test('adds to an empty list without a comma', () => {
+        expect(JSON.parse(mergeAdminShops('{"information":{},"data":[ ]}', admin([bimbus])))).toEqual({ information: {}, data: [bimbus] });
+    });
+
+    test('serves a list of another shape, or no admin shops, unchanged', () => {
+        const otherShape = '{"data":[{"shopOwner":"Steve"}],"information":{}}';
+
+        expect(mergeAdminShops(otherShape, admin([bimbus]))).toBe(otherShape);
+        expect(mergeAdminShops('{"error":"down"}', admin([bimbus]))).toBe('{"error":"down"}');
+        expect(mergeAdminShops('{"data":[]}', admin([]))).toBe('{"data":[]}');
     });
 });
