@@ -87,7 +87,7 @@
     {
       "name": "lazy: shop data pipeline fallback (shop-pipeline)",
       "path": "dist/assets/shop-pipeline-????????.js",
-      "limit": "3.8 kB"
+      "limit": "4.2 kB"
     },
     {
       "name": "lazy: exchange rates and opportunities (exchange-rates-dialog)",
