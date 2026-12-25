@@ -1,8 +1,8 @@
 /**
  * Shop Map Dialog Module
  *
- * The results map (ADR-043): the shops of the current results, coloured by
- * their best deal, with the Nearby circle, one world at a time, players
+ * The results map (ADR-043): the shops of the current results, player shops
+ * white and admin shops black, with the Nearby circle, one world at a time, players
  * faint beneath the shops. The Map view shows it in the page (ADR-058),
  * fitted to the results (its tab) or on one shop, selected (a clicked row);
  * a modal shows one shop alone (a flip, a route stop).
@@ -264,7 +264,7 @@ function resultsAround(deps: ShopMapDialogDependencies, position: ShopPosition):
 function shopAlone(deps: ShopMapDialogDependencies, position: ShopPosition, title: string | undefined, draw?: PlacedMark['draw']): MapContent {
     // A titled place's dot carries the title
     const place = title === undefined ? shopAt(deps, position) : toShopWithoutResults({ ...position, shopName: title, shopOwner: undefined });
-    const focus = draw ? { ...place, draw, tone: 'place' as const } : place;
+    const focus = draw ? { ...place, draw, kind: 'place' as const } : place;
     // Only this shop: the current search has nothing to do with a route stop or a flip
     const view = viewOfShop(focus);
     return { view, focus, shops: view.shops, title: describeShopTitle(focus), playersOverShops: true };
@@ -278,7 +278,7 @@ function shopAlone(deps: ShopMapDialogDependencies, position: ShopPosition, titl
  */
 function placesAlone(places: readonly MapPlace[], draw?: PlacedMark['draw']): { content: MapContent; worldId: string } {
     // Drawn as places, not shops: they stand out on any ground, as the pin does; as the thing itself when it can be drawn
-    const shops = places.map(place => ({ ...toShopWithoutResults({ ...place, shopName: place.title, shopOwner: undefined }), tone: 'place' as const, ...(draw && { draw }) }));
+    const shops = places.map(place => ({ ...toShopWithoutResults({ ...place, shopName: place.title, shopOwner: undefined }), kind: 'place' as const, ...(draw && { draw }) }));
     const title = describePlacesTitle(places.map(place => place.title));
     const content = { shops, title, view: viewOfPlaces(shops), focus: undefined, playersOverShops: true };
     return { content, worldId: pickStartWorld(countShopsPerWorld(shops), undefined) };

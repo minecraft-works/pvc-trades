@@ -1,6 +1,6 @@
 Feature: Map layers
   As a player looking at my search on the map
-  I want to choose what the map shows: players, shops, collectables and map art
+  I want to choose what the map shows: players, player shops, admin shops, collectables and map art
   So that I see the shops, or where the server's own items and pictures are, without the rest in the way
 
   # The Map view's Layers menu (ADR-058 §2a): each layer on or off apart; a
@@ -21,11 +21,36 @@ Feature: Map layers
     When I turn the "Players" layer off
     Then no player is on the map
     And the results map shows 2 shop dots
-    When I turn the "Shops" layer off
+    When I turn the "Player shops" layer off
     Then the results map shows 0 shop dots
-    And the results map says "Overworld: nothing"
+    When I turn the "Admin shops" layer off
+    Then the results map says "Overworld: nothing"
     And the results map is titled "Diamond: nothing"
     And the results map hides the dot colours
+
+  @map @layers @admin @keyboard
+  Scenario: Player shops and admin shops are layers of their own, the admin shops black
+    Given the app is loaded with player and admin shops
+    When I choose the "Map" tab
+    Then the map draws 2 player shops and 2 admin shops
+    And the player shops' dots are white and the admin shops' black
+    And the map's legend reads "Player shop" and "Admin shop"
+    When I turn the "Admin shops" layer off
+    Then the map draws 2 player shops and 0 admin shops
+    When I turn the "Player shops" layer off
+    Then the map draws 0 player shops and 0 admin shops
+    And the results map is titled "All results: nothing"
+    When I press Space on the "Admin shops" layer's switch
+    Then the map draws 0 player shops and 2 admin shops
+
+  @map @layers @admin @touch
+  Scenario: On a phone the admin shops' layer is a tap away
+    Given the screen is a phone's, 390 pixels wide
+    And the app is loaded with player and admin shops
+    When I tap the "Map" tab
+    And I tap the "Admin shops" layer
+    Then the map draws 2 player shops and 0 admin shops
+    And the Layers menu's button and choices are at least 44 pixels tall
 
   @map @layers @players
   Scenario: Choosing layers changes only what the map shows: it stays where it looks, and Show all fits it to them
@@ -36,10 +61,10 @@ Feature: Map layers
     And I zoom the Map view in and move it
     And I mark the Map view's map and its tiles
     And I turn the "Players" layer off
-    And I turn the "Shops" layer off
+    And I turn the "Player shops" layer off
     Then the results map shows 0 shop dots
     When I turn the "Players" layer on
-    And I turn the "Shops" layer on
+    And I turn the "Player shops" layer on
     Then the results map shows 2 shop dots
     And there should be an edge marker pointing toward "Alice"
     And the Map view's map is the one I marked, its tiles in place

@@ -67,7 +67,7 @@
             <button id="view-tab-trades" type="button" role="tab" class="view-tab" data-view="trades" aria-controls="table-container" aria-selected="true" title="The trades of your search">Trades<span class="view-tab-count"></span></button>
             <button id="view-tab-map-art" type="button" role="tab" class="view-tab" data-view="map-art" aria-controls="map-art-page" aria-selected="false" tabindex="-1" disabled title="The pictures players saw in the game, where they hang and who sells them">Art<span class="view-tab-count"></span></button>
             <button id="view-tab-collectables" type="button" role="tab" class="view-tab" data-view="collectables" aria-controls="collectables-page" aria-selected="false" tabindex="-1" disabled title="The server's own items, who sells them and who takes them">Collectables<span class="view-tab-count"></span></button>
-            <button id="view-tab-map" type="button" role="tab" class="view-tab" data-view="map" aria-controls="map-dialog" aria-selected="false" tabindex="-1" disabled title="Your search on the map: its shops coloured by price, players, and from its Layers menu collectables and map art, drawn as themselves">Map<span class="view-tab-count"></span></button>
+            <button id="view-tab-map" type="button" role="tab" class="view-tab" data-view="map" aria-controls="map-dialog" aria-selected="false" tabindex="-1" disabled title="Your search on the map: its player shops and admin shops, players, and from its Layers menu collectables and map art, drawn as themselves">Map<span class="view-tab-count"></span></button>
             <!-- Only while navigating: the live route map (navigation/live-navigation.ts) -->
             <button id="view-tab-route" type="button" role="tab" class="view-tab" data-view="route" aria-controls="nav-dialog" aria-selected="false" tabindex="-1" disabled hidden title="Your route, live on the map, while you navigate">Route</button>
         </nav>
@@ -109,9 +109,8 @@
         <div class="map-footer">
             <ul id="map-coords"></ul>
             <ul class="map-legend" aria-label="Shop dot colours">
-                <li><span class="map-legend-dot map-legend-dot--good"></span>Below market</li>
-                <li><span class="map-legend-dot map-legend-dot--bad"></span>Above market</li>
-                <li><span class="map-legend-dot"></span>Not judged</li>
+                <li><span class="map-legend-dot"></span>Player shop</li>
+                <li><span class="map-legend-dot map-legend-dot--admin"></span>Admin shop</li>
             </ul>
             <button id="map-world-toggle" type="button" class="map-world-toggle touch-reach hidden"></button>
         </div>

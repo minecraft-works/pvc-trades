@@ -1,6 +1,6 @@
 Feature: Results map
   As a buyer comparing offers
-  I want to see the shops of my search on the map, coloured by their best deal
+  I want to see the shops of my search on the map, the admin shops apart from the players'
   So that I can pick the shops worth the walk and add their trades to the cart
 
   # One dot per shop of the results, the Nearby circle while that filter is on,

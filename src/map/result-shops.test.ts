@@ -7,7 +7,7 @@ import type { DeviationResult } from '../search/deviation.js';
 import type { FilterResult } from '../search/trade-filter.js';
 import { createTrade } from '../test-fixtures.js';
 import type { Trade } from '../types.js';
-import { aggregateResultShops, countShopsPerWorld, pickStartWorld } from './result-shops.js';
+import { aggregateResultShops, countShopsPerWorld, pickStartWorld, toShopWithoutResults } from './result-shops.js';
 
 const at = (name: string, x: number, world = 'world', extra: Partial<Trade> = {}): Trade => ({ ...createTrade(1, 1, name, 1), x, y: 64, z: 0, world, ...extra });
 const resultOf = (trade: Trade): FilterResult => ({ trade, matchResult: true, matchCost: false, displayName: trade.resultName, displayAmount: 1 });
@@ -33,8 +33,15 @@ describe('aggregateResultShops', () => {
 
     test('a shop takes its best deal, leaving out full chests and estimates', () => {
         const { shops } = aggregateResultShops(results, trade => deviations.get(trade));
-        expect(shops.map(shop => [shop.best?.percent, shop.tone])).toEqual([[-30, 'good'], [undefined, 'none'], [undefined, 'none']]);
-        expect(aggregateResultShops([resultOf(dear)], trade => deviations.get(trade)).shops[0]?.tone).toBe('bad');
+        expect(shops.map(shop => shop.best?.percent)).toEqual([-30, undefined, undefined]);
+        expect(aggregateResultShops([resultOf(dear)], trade => deviations.get(trade)).shops[0]?.best?.percent).toBe(40);
+    });
+
+    test('an admin shop is drawn as one, whatever its deals', () => {
+        const admin = at('Voucher', 300, 'world', { shopOwner: 'Server Admins' });
+        const { shops } = aggregateResultShops([resultOf(cheap), resultOf(admin)], trade => deviations.get(trade));
+        expect(shops.map(shop => shop.kind)).toEqual(['player', 'admin']);
+        expect(toShopWithoutResults({ x: 0, y: 64, z: 0, world: 'world', shopName: 'Bulk', shopOwner: 'Server Admins' }).kind).toBe('admin');
     });
 
     test('finds the focused shop among the shops, or not at all', () => {

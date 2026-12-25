@@ -419,13 +419,13 @@ and down to the window's foot; Escape and Back go back to the view
 before (a view has no ✕: its tabs leave it). A route stop or a flip
 shows its shop alone in a modal (`openShop()`); a modal map takes the Map view's place
 while open, and gives it back when it closes (`app/map-view-setup.ts`). It has one dot per shop of the current results (`map/result-shops.ts`,
-every shop, uncapped), coloured by its best deal, the Nearby
+every shop, uncapped), white for a player's shop and black for an admin shop, the Nearby
 circle while that filter is on, one world at a time with a toggle, and the
 selected shop's matching trades with + buttons for the cart
 (`map/results-map.ts`, `renderResultShopInfo()`). A title names the search;
 dots that would overlap (except the selected shop's) are drawn as one with a
 count (`map/dot-groups.ts`, `map/shop-map-groups.ts`), and players sit faintly beneath the shops, in a
-neutral grey so they never pass for a deal colour. A click on a dot (with a
+neutral grey so they never pass for a shop. A click on a dot (with a
 count too, which also zooms in) selects its shop; a click on the map's ground
 selects nothing (`map/shop-map-selection-view.ts`).
 
@@ -728,7 +728,7 @@ trade filter) keeps them on In shops (`unsoldBlocker`). A gallery draws again in
 lit keeps each item it showed (keyed), so new shop data changes only what changed and the place
 stays; a new question (`galleryQuestion`: the filter and the search) shows its answer from the top. The Map view has
 layers, each on or off in its Layers menu (`map/map-layers-view.ts`, kept on
-the device by `stores/map-layers-store.ts`): Players, Shops, and each gallery
+the device by `stores/map-layers-store.ts`): Players, Player shops, Admin shops, and each gallery
 view's items (`ViewHandler.mapLayer`, `PlacedMark`; `Views.mapLayers()` lists
 them) in the search's shops, placed, or both (`layerSpots`,
 `map/map-layers.ts`). The map loads the layers' items before it draws

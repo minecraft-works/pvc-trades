@@ -1,27 +1,29 @@
 /**
  * The shops of the current results, for the results map (ADR-043): one entry
  * per shop location (not per trade), in the order the results list them,
- * with the shop's matching trades and its best Deal %. Pure.
+ * with the shop's matching trades and its best Deal % (which of overlapping
+ * dots shows). A dot is a player's shop or an admin shop, never coloured
+ * by its deals. Pure.
  *
  * @module map/result-shops
  */
 
 import type { DeviationResult } from '../search/deviation.js';
-import type { ShopLocation } from '../search/shop-filter.js';
+import { isAdminShop, type ShopLocation } from '../search/shop-filter.js';
 import type { FilterResult } from '../search/trade-filter.js';
 import type { Trade } from '../types.js';
 import { getWorldId } from './worlds.js';
 
-/** How a shop's best deal colours its marker: below market, above it, or not judged */
-export type DealTone = 'good' | 'bad' | 'none' | 'place';
+/** What a dot is: a player's shop, an admin shop (black), or a place that is no shop */
+export type DotKind = 'player' | 'admin' | 'place';
 
 /** A shop on the results map; `place` for a place that is no shop (where an item was seen), drawn to stand out */
 export interface ResultShop extends ShopLocation {
     /** The shop's trades among the results, in their order */
     readonly results: readonly FilterResult[];
-    /** Its best Deal % among them, if any can be judged and bought */
+    /** Its best Deal % among them, if any can be judged and bought: it leads overlapping dots */
     readonly best: DeviationResult | undefined;
-    readonly tone: DealTone;
+    readonly kind: DotKind;
     /** Something placed in the world, drawn on the map as itself, not as a dot ({@link PlacedMark}) */
     readonly draw?: PlacedMark['draw'];
     /** Show it in its gallery, in front of the player: pressing it on the Map view does */
@@ -67,7 +69,7 @@ export interface PlacedMark extends ShopPosition {
  */
 export function toPlacedShop(mark: PlacedMark, noun?: readonly [string, string]): ResultShop {
     const { x, y, z, world, key, title, draw, open } = mark;
-    return { x, y, z, world, key, draw, open, ...(noun && { noun }), shopName: title, shopOwner: undefined, best: undefined, results: [], tone: 'place' };
+    return { x, y, z, world, key, draw, open, ...(noun && { noun }), shopName: title, shopOwner: undefined, best: undefined, results: [], kind: 'place' };
 }
 
 /**
@@ -93,7 +95,7 @@ function toResultShop(
 ): ResultShop {
     const best = findBestDeal(results, getDeviation);
     const { x, y, z, world, shopName, shopOwner } = first;
-    return { x, y, z, world, shopName, shopOwner, best, results, tone: toneOf(best) };
+    return { x, y, z, world, shopName, shopOwner, best, results, kind: kindOf(first) };
 }
 
 /**
@@ -104,7 +106,7 @@ function toResultShop(
  * @returns Shops with their trades and best deal, and the focused shop
  *
  * @example
- * aggregateResultShops(results, getDeviation).shops[0]?.tone // 'good'
+ * aggregateResultShops(results, getDeviation).shops[0]?.kind // 'player'
  */
 export function aggregateResultShops(
     results: readonly FilterResult[],
@@ -129,17 +131,16 @@ export function aggregateResultShops(
  */
 export function toShopWithoutResults(shop: ShopLocation): ResultShop {
     const { x, y, z, world, shopName, shopOwner } = shop;
-    return { x, y, z, world, shopName, shopOwner, best: undefined, results: [], tone: 'none' };
+    return { x, y, z, world, shopName, shopOwner, best: undefined, results: [], kind: kindOf(shop) };
 }
 
 /**
- * The marker colour of a best deal
- * @param best - The shop's best deviation, if any
- * @returns Good below market, bad above it, none when not judged
+ * What a shop's dot is
+ * @param shop - Its owner
+ * @returns An admin shop, or a player's
  */
-function toneOf(best: DeviationResult | undefined): DealTone {
-    if (best?.isGood === undefined) { return 'none'; }
-    return best.isGood ? 'good' : 'bad';
+function kindOf(shop: Readonly<Pick<Trade, 'shopOwner'>>): DotKind {
+    return isAdminShop(shop) ? 'admin' : 'player';
 }
 
 /**
