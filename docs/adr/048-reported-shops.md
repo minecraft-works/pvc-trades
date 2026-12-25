@@ -119,6 +119,20 @@ a shop the player reported stops being pointed out at once. The button follows
 the same rule, and names a shopkeeper without a name tag by its trade window's
 title. `/pvctrades shopkeepers` says why each mob around is marked or not.
 
+### 7. The mod updates a listed server shop whose trades changed (2026-12)
+
+Once a server shop was listed, the button never showed again: its price
+changes and new trades never reached the website, and a shop reported from
+the game was dropped after 90 days because nobody could report it again. So
+the trade window of a listed admin shop whose trades differ from the shop
+deals' gets **Update on PVC Trades**, which sends the same `POST /shops`.
+Nothing changes in the Workers: a report at a reported shop's place replaces
+it and starts its 90 days again, and at a place the mapper knows it still
+only adds the trades the mapper lacks (section 4), so the mapper's trades
+stay protected. The mod compares loosely, as the website renames some items
+(the mapping rules): the same amounts given and paid, and the same item type
+unless the window's item has a custom name.
+
 ### 5. Threat model: trusted accounts are moderators (2026-12)
 
 A trusted account is a **moderator the owner chose, not proof of a real
