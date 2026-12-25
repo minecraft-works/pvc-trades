@@ -8,19 +8,19 @@ import { describePlace, groupCollectables, type InShops, inShopsOf, layerCollect
 
 const trade = { resultItem: { name: '', type: 'PAPER', amount: 1 } } as Trade;
 
-function collectable(name: string, category: Collectable['category'], sold: number, wanted: number, searchText = name.toLowerCase()): Collectable {
+function collectable(name: string, group: Collectable['group'], sold: number, wanted: number, searchText = name.toLowerCase()): Collectable {
     return {
-        name, category, searchText, key: name, item: { name, type: 'PAPER', amount: 1 }, reasons: ['lore'], overMax: [], variants: 1, seenInGame: false, places: [],
+        name, group, searchText, key: name, item: { name, type: 'PAPER', amount: 1 }, reasons: ['lore'], overMax: [], variants: 1, seenInGame: false, places: [],
         sold: Array.from({ length: sold }, () => trade), wanted: Array.from({ length: wanted }, () => trade), tradeSearch: undefined,
     };
 }
 
 const all = [
     collectable('BB Coin', 'community', 5, 9),
-    collectable('Revenge', 'gear', 4, 3, 'revenge part of the warden set netherite helmet'),
-    collectable('GCU Coin', 'community', 0, 20),
-    collectable('Playtime Certificate', 'currency', 1, 1),
-    collectable('Nerchius Poop', undefined, 1, 1),
+    collectable('Revenge', 'wearables', 4, 3, 'revenge part of the warden set netherite helmet'),
+    collectable('GCU Coin', 'gcu', 0, 20),
+    collectable('Playtime Certificate', 'playtime', 1, 1),
+    collectable('Nerchius Poop', 'other', 1, 1),
 ];
 
 /**
@@ -42,11 +42,13 @@ function keys(shown: ReturnType<typeof showCollectables>): string[] {
 }
 
 describe('groupCollectables', () => {
-    test('grouped by the Buying menu\'s categories, in the menu\'s order, those in none last, by name in each', () => {
-        expect(names(groupCollectables(all))).toEqual([
-            ['Gear', ['Revenge']],
-            ['Admin Currency', ['Playtime Certificate']],
-            ['Community Currency', ['BB Coin', 'GCU Coin']],
+    test('grouped by name, those in none last, by name in each with numbers as numbers', () => {
+        const events = [collectable('GCU Events Collectible: 10', 'gcu', 1, 0), collectable('GCU Events Collectible: 9', 'gcu', 1, 0)];
+        expect(names(groupCollectables([...all, ...events]))).toEqual([
+            ['Armor & Wings', ['Revenge']],
+            ['Community Coins', ['BB Coin']],
+            ['GCU Union', ['GCU Coin', 'GCU Events Collectible: 9', 'GCU Events Collectible: 10']],
+            ['Playtime & AFK', ['Playtime Certificate']],
             ['Other', ['Nerchius Poop']],
         ]);
     });

@@ -15,12 +15,12 @@
 import { overMaxLevels, type SeenCollectable, type ServerItemReason, serverItemReasons } from '../contracts/collectables.js';
 import { withoutFormatCodes } from '../item-facts.js';
 import { isTradable } from '../library.js';
-import { isStackInLens, LENSES,type LensId } from '../search/lenses.js';
 import { exactName } from '../search/query.js';
 import type { SearchSide } from '../search/scope.js';
 import { exactResultName } from '../search/trade-filter.js';
 import type { Item, Trade } from '../types.js';
 import { getItemName, getItemStackNames } from '../valuation/item-names.js';
+import { collectableGroupOf } from './collectable-groups.js';
 
 /** An item frame or item display a collectable was seen in */
 export type CollectablePlace = SeenCollectable['places'][number];
@@ -35,8 +35,8 @@ export interface Collectable {
     readonly item: Item;
     /** Its name without colour codes, or the item type's for an unnamed one */
     readonly name: string;
-    /** The Buying menu's category it is in, the first in the menu's order; undefined for none */
-    readonly category: LensId | undefined;
+    /** The id of the page's group it is in (collectable-groups.ts) */
+    readonly group: string;
     readonly reasons: readonly CollectableReason[];
     /** Enchantments above the game's highest level, as `[id, level]` */
     readonly overMax: readonly (readonly [string, number])[];
@@ -117,16 +117,6 @@ function baseName(item: Item): string {
  */
 function enchantmentId(key: string): string {
     return key.replace(/^minecraft:/, '');
-}
-
-/**
- * The Buying menu's category a collectable is in: the page groups by the
- * same words the search filters by (ADR-058)
- * @param item - The stack
- * @returns The first category, in the menu's order, that has it; undefined for none
- */
-function categoryOf(item: Item): LensId | undefined {
-    return LENSES.find(lens => isStackInLens(item, lens))?.id;
 }
 
 /**
@@ -266,7 +256,7 @@ function finish(key: string, draft: Draft, listed: ListedNames): Collectable {
         key,
         item,
         name,
-        category: categoryOf(item),
+        group: collectableGroupOf({ item, name, lore }),
         reasons: [...draft.reasons],
         overMax: overMaxLevels(item),
         variants: stacks.length,
