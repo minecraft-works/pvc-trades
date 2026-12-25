@@ -2,16 +2,16 @@
  * What the Collectables view shows (ADR-057, ADR-058): the collectables the
  * search finds (those its trades sell, or take, with "All" every other one
  * its Buying side names, and with "Placed" those of them players saw in an
- * item frame or display), grouped by the Buying menu's categories
- * (the words the search filters by), each
+ * item frame or display), grouped by what they are for (the GCU Union's
+ * event collectibles, vouchers, currency, gear …), each
  * group in the chosen order. Pure; the view (collectables-page.ts) keeps the
  * state and draws it.
  *
  * @module collectables/collectables-page-state
  */
 
-import { LENSES } from '../search/lenses.js';
 import { createShownCheck, type GalleryEntry, type GallerySearch, type LayerItem, type ViewShow } from '../views/gallery-filter.js';
+import { COLLECTABLE_GROUPS, OTHER_GROUP } from './collectable-groups.js';
 import type { Collectable, CollectablePlace } from './collectable-items.js';
 
 /** What the page shows */
@@ -19,7 +19,7 @@ export interface PageState {
     readonly show: ViewShow;
 }
 
-/** The collectables of one category of the Buying menu, or of none ("Other"), as the page lists them */
+/** The collectables of one group, as the page lists them */
 export interface CollectableGroup {
     readonly label: string;
     readonly items: readonly Collectable[];
@@ -30,9 +30,6 @@ export interface InShops {
     readonly sold: ReadonlySet<string>;
     readonly wanted: ReadonlySet<string>;
 }
-
-/** The group of the collectables in no category, last */
-const OTHER = 'Other';
 
 /** What the page shows at first */
 export const START_STATE: PageState = { show: 'all' };
@@ -105,20 +102,19 @@ export function layerCollectables(all: readonly Collectable[], inSearch: readonl
 }
 
 /**
- * The collectables to show, by the Buying menu's categories: the page groups
- * by the words the search filters by
+ * The collectables to show, by what they are for (collectable-groups.ts)
  * @param shown - The collectables the search finds
- * @returns The categories that have one, in the menu's order, then those in none ("Other"), each by name
+ * @returns The groups that have one by name, the rest ("Other") last, each by name
  *
  * @example
- * groupCollectables(found) // [{ label: 'Gear', items: [Berserk, …] }, …, { label: 'Other', items: [Nerchius Poop] }]
+ * groupCollectables(found) // [{ label: 'GCU Union', items: [GCU Events Collectible: 9, …] }, …, { label: 'Other', items: [Nerchius Poop] }]
  */
 export function groupCollectables(shown: readonly Collectable[]): readonly CollectableGroup[] {
-    const sorted = shown.toSorted((a, b) => a.name.localeCompare(b.name));
-    return [
-        ...LENSES.map(lens => ({ label: lens.label, items: sorted.filter(collectable => collectable.category === lens.id) })),
-        { label: OTHER, items: sorted.filter(collectable => collectable.category === undefined) },
-    ].filter(group => group.items.length > 0);
+    const sorted = shown.toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const byName = COLLECTABLE_GROUPS.toSorted((a, b) => a.label.localeCompare(b.label));
+    return [...byName, OTHER_GROUP]
+        .map(group => ({ label: group.label, items: sorted.filter(collectable => collectable.group === group.id) }))
+        .filter(group => group.items.length > 0);
 }
 
 /** How a place's world is told after its coordinates; the overworld goes without */

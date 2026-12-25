@@ -766,9 +766,8 @@ own items in the trades (`collectable-items.ts`: lore, a glint on an item
 that can't be enchanted, or a level above the game's;
 the mapping rules of `trade_conversions.json` undone so each item is the
 game's again, `collectable-sources-loader.ts`; hidden shops left out) and draws one tile each, like a museum's
-case, grouped by the Buying menu's categories (`categoryOf` in
-`collectable-items.ts`: the first lens that has the item, in the menu's
-order, else Other), each under a divider that sticks under the search (.view-divider, shared with Art's groups by Similar)
+case, grouped by what the items are for (`collectable-groups.ts`: the first
+group, in its rule order, that has the item, else Other; listed by name, Other last), each under a divider that sticks under the search (.view-divider, shared with Art's groups by Similar)
 (`collectables-page-view.ts`, names and lore through
 `minecraft-text.ts`), with one quiet "N trades →" that goes to the Trades
 view with the item's exact-name search (`QuickSearch.showItemTrades`: the tab the search are one history entry, so one Back returns to the view and the before, ADR-058 §2). The search filters them as it

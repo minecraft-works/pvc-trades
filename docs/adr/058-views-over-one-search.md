@@ -112,7 +112,7 @@ without each view knowing them.
   filters that disagreed; Collectables had a third, its kind chips, a
   second list of categories ("Claim blocks" there and "Claim Blocks" in
   the Buying menu, "Coins & tokens" against Admin and Community Currency).
-  So the Collectables list is grouped by the Buying menu's categories
+  So the Collectables list was grouped by the Buying menu's categories
   themselves (the first that has the item, in the menu's order, else
   Other), with no row of its own above it: each group starts under the
   same divider as Art's groups by Similar (a fading hairline with the
@@ -123,6 +123,19 @@ without each view knowing them.
   Enchanting, as "buying Enchanting" finds it among the trades). The
   category "Collectibles & Rarities" became "Collectables & Rarities", the
   tab's spelling.
+
+  *Revised.* The rough spots were too many: the 26 numbered "GCU Events
+  Collectible"s were scattered over Gear, Food, Flowers, Redstone and
+  Other by the type each happens to be, Gift Cards and vouchers sat in
+  Enchanting as books, and Other held coins nobody recognised. What the
+  server's items are for is in their names and lore, which categories (item
+  types) never read. So the list has groups of its own again
+  (`collectable-groups.ts`: GCU Union, Playtime & AFK, Vouchers & Rewards,
+  Community Coins, Server Currency, Claim Blocks, Armor & Wings, Weapons &
+  Tools, Spawn Eggs, Rarities, Curiosities, Other; the first that has the
+  item wins, and the page lists the groups by name, Other last). This is not the third filter the page once had: the groups
+  are only headings (no chips), and the search's category still filters the
+  list, as it filters the trades.
 
   **An item's trades**: both galleries go to the Trades view for them, the
   same way. A collectable's row has a quiet "N trades →"; a photo for sale

@@ -40,10 +40,15 @@ obfuscated letters scrambled) and its real enchantments on one line.
 Nothing else: the picture and the lore are what make it interesting. One
 quiet button, "N trades →", leaves the page for the item's trades (sold by,
 or taken as payment by, the shops) in the trade table.
-The rows are grouped by the Buying menu's categories (since ADR-058 §2; at
-first by kinds of their own: armour & tools, tickets & certificates, coins &
-tokens, claim blocks, mob eggs, other, with chips to pick one); a search
-goes over names and lore; each group is in name order (a menu also offered
+The rows are grouped by what the items are for: Armor & Wings, Claim Blocks,
+Community Coins, Curiosities (renamed and glinting, nothing to read), GCU
+Union (the numbered event collectibles and its coin), Playtime & AFK,
+Rarities, Server Currency, Spawn Eggs, Vouchers & Rewards, Weapons & Tools,
+by name, then Other (`collectable-groups.ts`: the first group in its rule
+order that has an item wins; ADR-058 §2 says why it is no longer the Buying
+menu's categories); a search
+goes over names and lore; each group is in name order, numbers as numbers
+(a menu also offered
 most traded first until 2026-12: on a phone it crowded the bar, and a player
 looks for an item by its name).
 
