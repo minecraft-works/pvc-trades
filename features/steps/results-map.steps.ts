@@ -174,7 +174,7 @@ const NETHER_ROW = '.trade-row[data-world*="nether" i]';
 Given('the app is loaded with 300 overworld elytra shops and a dearer one in the Nether', async ({ page }) => {
     await setupColoredTileMocks(page);
     const shops = Array.from({ length: 300 }, (_, index) => elytraShop(`Elytras ${String(index)}`, `${String(index * 20)}.0, 64.0, 1000.0`));
-    // Twice the price: the worst deal, so the last row and past the map's 300 shops
+    // Twice the price: the worst deal, so the last row of the results
     const nether = { ...elytraShop('Nether Elytras', '100.0, 64.0, 100.0', 40), world: 'World_nether' };
     await mockShopData(page, { data: [...shops, nether] });
     await openApp(page);

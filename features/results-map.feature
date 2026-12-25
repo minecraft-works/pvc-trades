@@ -116,16 +116,17 @@ Feature: Results map
     And the map coordinates should start with "Nether: "
 
   @results-map @map
-  Scenario: A row's shop past the map's cap keeps its world and is selected again on return
+  Scenario: Every shop of the search is on the map; a row's Nether shop is selected again on return
     Given the app is loaded with 300 overworld elytra shops and a dearer one in the Nether
     When I search for "elytra" in the want field
     And I click the row of the Nether shop
     Then the results map is centred on the selected shop
-    And the results map is titled "Elytra: the first 300 of 301 shops"
+    And the results map is titled "Elytra: 301 shops"
     And the map coordinates should read "Nether: 100, 64, 100"
     And the results map offers the "Overworld"
     When I switch the results map to "Overworld"
     Then the results map has no shop selected
+    And the results map says "Overworld: 300 shops"
     And the results map offers the "Nether"
     When I switch the results map to "Nether"
     Then the results map is centred on the selected shop

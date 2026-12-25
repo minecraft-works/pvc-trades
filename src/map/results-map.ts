@@ -33,10 +33,8 @@ const FOCUS_VISIBLE_TILES = 3;
 export interface ResultsMapView {
     /** The search, as its recent-search pill reads ("elytra · by ValeriaShares"); empty without one */
     readonly search: string;
-    /** The first shops in the results' order (`RESULTS_MAP.MAX_SHOPS`) */
+    /** Every shop in the results, in their order */
     readonly shops: readonly ResultShop[];
-    /** All shops in the results */
-    readonly total: number;
     readonly getDeviation: (trade: Trade) => DeviationResult | undefined;
     /** Nearby's origin and radius while the filter is on */
     readonly nearby: { readonly origin: DistanceOrigin; readonly radius: number } | undefined;
@@ -288,14 +286,12 @@ export function describeResults(view: ResultsMapView, worldId: string): string {
 /**
  * The results map's title: what was searched and what it marks
  * @param view - Results map view
- * @returns E.g. "Elytra: 15 shops", "All results: the first 300 of 812 shops", or "Dragon egg: 0 shops, 2 collectables"
+ * @returns E.g. "Elytra: 15 shops", "All results: 998 shops", or "Dragon egg: 0 shops, 2 collectables"
  */
 export function describeResultsTitle(view: ResultsMapView): string {
     const search = view.search ? `${view.search.charAt(0).toUpperCase()}${view.search.slice(1)}` : 'All results';
-    const { total } = view;
-    const shown = view.shops.length;
-    const all = `${String(total)} shop${total === 1 ? '' : 's'}`;
-    const counted = total > shown ? `the first ${String(shown)} of ${String(total)} shops` : all;
+    const count = view.shops.length;
+    const counted = `${String(count)} shop${count === 1 ? '' : 's'}`;
     return `${search}: ${countShown(view.shopsOff === true ? undefined : counted, view.placed ?? [])}`;
 }
 
@@ -313,7 +309,7 @@ function noDeviation(): DeviationResult | undefined {
  * @returns A view with only that shop
  */
 export function viewOfShop(shop: ResultShop): ResultsMapView {
-    return { shops: [shop], search: '', total: 1, nearby: undefined, getDeviation: noDeviation, unjudged: true };
+    return { shops: [shop], search: '', nearby: undefined, getDeviation: noDeviation, unjudged: true };
 }
 
 /**
@@ -322,7 +318,7 @@ export function viewOfShop(shop: ResultShop): ResultsMapView {
  * @returns A view with only those places, counted as places
  */
 export function viewOfPlaces(places: readonly ResultShop[]): ResultsMapView {
-    return { shops: places, search: '', total: places.length, nearby: undefined, getDeviation: noDeviation, places: true, unjudged: true };
+    return { shops: places, search: '', nearby: undefined, getDeviation: noDeviation, places: true, unjudged: true };
 }
 
 /**
