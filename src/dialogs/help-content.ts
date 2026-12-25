@@ -195,7 +195,7 @@ const VIEWS: HelpGroup = {
     items: [
         {
             sample: html`Map <span class="view-tab-count">12</span>`, name: 'Map, 12', caption: 'Shops of your search',
-            more: 'Every shop of the search on the map: player shops white, admin shops black. Close shops: the best deal shows with +N; click or tap it to see that shop and zoom in on the others. Click or tap the map where no shop is to put the shop away. With Nearby on, its circle shows too. A trade row opens it on that row\u2019s shop; another tab, Esc or Back go back. It stays where you zoomed and moved it, with the shop you picked, until your search finds other shops. A number on a tab is what your search has there.',
+            more: 'Every shop of the search on the map: player shops white, admin shops black. Close shops show as one stacked dot, the best deal in front; click or tap it to see that shop and zoom in on the others. Click or tap the map where no shop is to put the shop away. With Nearby on, its circle shows too. A trade row opens it on that row\u2019s shop; another tab, Esc or Back go back. It stays where you zoomed and moved it, with the shop you picked, until your search finds other shops. A number on a tab is what your search has there.',
         },
         {
             sample: muted('Art'), caption: 'Map art from the game',

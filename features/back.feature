@@ -4,7 +4,7 @@ Feature: Back goes back
   So that I land where I was, with the search, filters and map as they were
 
   # Each step that takes the player somewhere is one history entry (ADR-058
-  # §4): a view chosen, a row's map, a shop picked on the map (a "+N" dot
+  # §4): a view chosen, a row's map, a shop picked on the map (a stacked dot
   # too, which also flies in), the shop put away by a click on the map's ground,
   # a map opened from a dialog, and a jump to the Trades view with a search
   # (a shop's "All N trades", a collectable's "N trades →"). Back restores

@@ -2,11 +2,12 @@
  * The shop dots of the results map (ADR-043, ADR-058): every shop's dot sits
  * on its own spot, at one size, and never moves, so zooming is smooth. Where
  * dots would overlap at the current zoom, only the best deal among them
- * shows (the lowest Deal %; the selected shop always), with a small "+N" for
- * the shops behind it; the others fade out, and fade in once the map is
+ * shows (the lowest Deal %; the selected shop always), stacked: a second dot
+ * peeks out behind it for the shops behind it (no count, which cluttered a
+ * busy map); the others fade out, and fade in once the map is
  * zoomed in far enough to set them apart (collision hiding, as Mapbox and
  * Google Maps do with their symbols). Clicking a dot always selects its shop;
- * with a "+N" the map also flies in (at most two zoom levels, so the player
+ * on a stacked dot the map also flies in (at most two zoom levels, so the player
  * keeps their bearings); shops that zooming can't set apart (one spot, or
  * zoomed in as far as it goes for this) are listed to pick from.
  *
@@ -22,13 +23,13 @@ import type { ShopLocation } from '../search/shop-filter.js';
 import { groupNearby } from './dot-groups.js';
 import { leaflet } from './leaflet.js';
 
-/** Dots whose centres are closer than this (pixels) would overlap: a dot is 12 px across, with room for a "+N" */
+/** Dots whose centres are closer than this (pixels) would overlap: a dot is 12 px across, with room for its stack */
 const COLLIDE_PX = 18;
 /** Share of the map's width kept free on each side when zooming in on hidden shops */
 const ZOOM_IN_PADDING = 0.1;
-/** The most a "+N" click zooms in: two levels (four times closer), so the player keeps their bearings */
+/** The most a click on a stacked dot zooms in: two levels (four times closer), so the player keeps their bearings */
 const GROUP_ZOOM_STEP = 2;
-/** The deepest a "+N" click zooms in: 16 pixels a block; closer shops are listed */
+/** The deepest a click on a stacked dot zooms in: 16 pixels a block; closer shops are listed */
 const GROUP_MAX_ZOOM = 4;
 /** Zoom steps smaller than this set nothing apart: the shops are listed instead */
 const MIN_ZOOM_STEP = 0.25;
@@ -36,6 +37,8 @@ const MIN_ZOOM_STEP = 0.25;
 const FLY_SECONDS = 0.6;
 /** A hidden dot's class: faded out, not clickable */
 export const HIDDEN_DOT = 'shop-dot-marker--hidden';
+/** How many dots hide behind a shown one (a data attribute on its marker), which then shows stacked */
+const BEHIND = 'data-behind';
 
 /** A shop with its own dot */
 export interface ShopDot<S extends ShopLocation> {
@@ -105,17 +108,32 @@ function listShops<S extends ShopLocation>(map: L.Map, shops: readonly S[], at: 
 }
 
 /**
- * Show a dot, with how many shops hide behind it
+ * Show a dot, stacked when shops hide behind it
  * @param dot - The dot
  * @param behind - How many
  */
 function showDot<S extends ShopLocation>(dot: ShopDot<S>, behind: number): void {
     const element = dot.marker.getElement();
-    element?.classList.remove(HIDDEN_DOT);
-    const more = element?.querySelector('.shop-dot-more');
-    const text = behind > 0 ? `+${String(behind)}` : '';
+    if (!element) { return; }
+    element.classList.remove(HIDDEN_DOT);
+    const count = behind > 0 ? String(behind) : undefined;
     // Only what changed: a zoom sorts out every dot
-    if (more && more.textContent !== text) { more.textContent = text; }
+    if ((element.getAttribute(BEHIND) ?? undefined) === count) { return; }
+    if (count === undefined) {
+        element.removeAttribute(BEHIND);
+        return;
+    }
+    element.setAttribute(BEHIND, count);
+}
+
+/**
+ * Hide a dot behind a shown one
+ * @param dot - The dot
+ */
+function hideDot<S extends ShopLocation>(dot: ShopDot<S>): void {
+    const element = dot.marker.getElement();
+    element?.classList.add(HIDDEN_DOT);
+    element?.removeAttribute(BEHIND);
 }
 
 /** The dots of a map */
@@ -154,7 +172,7 @@ export function createShopDotGroups<S extends ShopLocation>(map: L.Map, options:
             if (!first) { continue; }
             showDot(first, rest.length);
             behind.set(first, rest);
-            for (const dot of rest) { dot.marker.getElement()?.classList.add(HIDDEN_DOT); }
+            for (const dot of rest) { hideDot(dot); }
         }
     };
 
