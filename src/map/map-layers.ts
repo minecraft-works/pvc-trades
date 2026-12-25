@@ -1,5 +1,6 @@
 /**
- * The Map view's layers (ADR-058 §2a): players, the search's shops and, for
+ * The Map view's layers (ADR-058 §2a): players, the search's player shops,
+ * its admin shops and, for
  * each gallery view (Collectables, Art), its items, each on or off apart.
  * A gallery's layer shows its items in the search's shops, where players
  * placed them, or both, drawn as themselves (where: layerSpots in
@@ -10,6 +11,7 @@
 
 import * as v from 'valibot';
 
+import { isAdminShop } from '../search/shop-filter.js';
 import type { ViewShow } from '../views/gallery-filter.js';
 
 /** A gallery's layer: on or off, and which of its items it shows */
@@ -21,13 +23,16 @@ export interface GalleryLayer {
 /** What the Map view shows, each on its own */
 export interface MapLayers {
     readonly players: boolean;
+    /** The players' shops (stored as `shops`, from before admin shops were a layer of their own) */
     readonly shops: boolean;
+    /** The server's admin shops */
+    readonly adminShops: boolean;
     /** By gallery view id; a gallery not listed is off */
     readonly galleries: Readonly<Record<string, GalleryLayer>>;
 }
 
 /** Players and shops, as the map always showed them; the galleries off until chosen */
-export const DEFAULT_MAP_LAYERS: MapLayers = { players: true, shops: true, galleries: {} };
+export const DEFAULT_MAP_LAYERS: MapLayers = { players: true, shops: true, adminShops: true, galleries: {} };
 
 /** A gallery's layer until chosen: off, showing all once turned on */
 const DEFAULT_GALLERY_LAYER: GalleryLayer = { on: false, show: 'all' };
@@ -37,6 +42,7 @@ const GalleryLayerSchema = v.object({ on: v.boolean(), show: v.picklist(['shops'
 const MapLayersSchema = v.object({
     players: v.optional(v.boolean(), true),
     shops: v.optional(v.boolean(), true),
+    adminShops: v.optional(v.boolean(), true),
     galleries: v.optional(v.record(v.string(), GalleryLayerSchema), {}),
 });
 
@@ -82,4 +88,24 @@ export function galleriesOn(layers: MapLayers, ids: readonly string[]): readonly
         const layer = galleryLayer(layers, id);
         return layer.on ? [{ id, show: layer.show }] : [];
     });
+}
+
+/**
+ * The shops whose layer is on: the players' and the admin shops apart
+ * @param shops - The search's shops
+ * @param layers - The layers
+ * @returns Those shown, in their order
+ */
+export function shopsOfLayers<T extends { readonly shopOwner?: string | undefined }>(shops: readonly T[], layers: MapLayers): readonly T[] {
+    if (layers.shops && layers.adminShops) { return shops; }
+    return shops.filter(shop => (isAdminShop(shop) ? layers.adminShops : layers.shops));
+}
+
+/**
+ * Whether no shop layer is on
+ * @param layers - The layers
+ * @returns True with the players' and the admin shops both off
+ */
+export function shopLayersOff(layers: MapLayers): boolean {
+    return !layers.shops && !layers.adminShops;
 }

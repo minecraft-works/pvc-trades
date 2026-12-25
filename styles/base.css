@@ -25,6 +25,7 @@
 
     /* Overlays on the map tiles keep a strong colour, to stand out on any terrain */
     --color-map-marker: #4fc3f7;
+    --color-admin-shop: #000; /* the server's shops on the map, black as the game mod marks them */
     --spacing-sm: 8px;
     --spacing-md: 16px;
     --spacing-lg: 20px;

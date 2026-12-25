@@ -116,11 +116,13 @@ different content (`openResults()` in `map/shop-map-dialog.ts`,
   shop's pill takes its place. The label at the bottom counts the viewed
   world's shops, and a legend under it explains the colours. The header
   button is named "Map of these results".
-- A dot takes the colour of its shop's **best Deal %** among the shown trades
-  (`--color-good-deal`, `--color-bad-deal`, else the usual black and white);
-  full chests and estimates don't count, as for the Deals filter. A coloured
-  dot keeps the white ring with a dark halo, so it shows on grass, snow and
-  netherrack alike; the results map's dots are bigger (22 px markers) and
+- A dot tells **what the shop is**: white in a dark ring for a player's
+  shop, black (`--color-admin-shop`) in a white ring for an admin shop, the
+  two told apart on any terrain. (Until December 2026 a dot took the colour
+  of its shop's best Deal %, green or orange, else black; players found the
+  admin shops, which have no Deal %, the harder to tell, and the Trades
+  table already shows every deal, so the map now shows only what a shop is.)
+  The results map's dots are bigger (22 px markers) and
   don't shrink below full size when zoomed out.
 - **Dots that would overlap** at the current zoom (within 18 px of a better
   one, `map/dot-groups.ts`, pure): only the best deal shows, with a "+N" for
@@ -138,8 +140,8 @@ different content (`openResults()` in `map/shop-map-dialog.ts`,
 - The **shops are the point**: player markers stack beneath the shop dots
   (and the Nearby origin, which sits on the spawn's admin shops) and shrink
   to faint dots, named on hover; the rim markers fade too. Both are a
-  neutral grey in a dark ring, the reverse of a shop dot, so no player reads
-  as a deal colour of the legend. Live navigation keeps its players as they
+  neutral grey in a dark ring, so no player reads as a shop of the legend.
+  Live navigation keeps its players as they
   were.
 - With Nearby on, the **circle** of its radius and its origin (spawn, or me)
   are drawn.

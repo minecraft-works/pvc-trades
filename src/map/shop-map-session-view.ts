@@ -41,7 +41,7 @@ export interface SessionContent {
     readonly worldId: string;
     /** Tile the map's coordinates are relative to */
     readonly center: CenterTile;
-    /** Shops shown as dots, coloured by their best deal */
+    /** Shops shown as dots: player shops white, admin shops black */
     readonly shops: readonly ResultShop[];
     /** Show a clicked shop's details */
     readonly showShop: (shop: ResultShop) => void;
@@ -171,7 +171,7 @@ export function startMapSession(elements: MapElements, content: SessionContent, 
         container: elements.container,
         selected: shown.selected,
         shops: shown.shops,
-        dotModifier: shop => shop.tone,
+        dotModifier: shop => shop.kind,
         placedDraw: shop => shop.draw,
         placedKey: shop => shop.key,
         // Where dots would overlap the best deal shows: the lowest Deal %, a shop not judged last

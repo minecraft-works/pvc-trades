@@ -1,7 +1,7 @@
 /**
  * What the results map shows (ADR-043): the shops of the results on the
- * page, their best deals, the Nearby circle while that filter is on, and the
- * Map view's layers (ADR-058 §2a): players and shops, each on or off, and
+ * page, the Nearby circle while that filter is on, and the Map view's
+ * layers (ADR-058 §2a): players, player shops and admin shops, each on or off, and
  * the gallery views' items (Collectables, Art) in the search's shops, placed
  * in the world, or both. In the maps chunk (app/maps-lazy.ts), so the
  * grouping loads with the map.
@@ -9,7 +9,7 @@
  * @module app/results-map-view
  */
 
-import { galleriesOn } from '../map/map-layers.js';
+import { galleriesOn, shopLayersOff, shopsOfLayers } from '../map/map-layers.js';
 import { aggregateResultShops, type ResultShop, type ShopPosition, toPlacedShop } from '../map/result-shops.js';
 import type { ResultsMapView } from '../map/results-map.js';
 import type { ShopMapDialogDependencies } from '../map/shop-map-dialog.js';
@@ -116,9 +116,9 @@ function getResultsMapView(app: App, focus?: ShopPosition): ResultsMapView {
     const layers = mapLayersStore.get();
     return {
         search, getDeviation, focused,
-        shops: layers.shops ? shops : [],
+        shops: shopsOfLayers(shops, layers),
         placed: layerItems,
-        ...(!layers.shops && { shopsOff: true as const }),
+        ...(shopLayersOff(layers) && { shopsOff: true as const }),
         ...(!layers.players && { playersOff: true as const }),
         nearby: nearby && { origin: getDistanceOrigin(), radius: nearby.radius },
     };

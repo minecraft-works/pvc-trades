@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest';
 
-import { DEFAULT_MAP_LAYERS, galleriesOn, galleryLayer, parseMapLayers, withGalleryLayer } from './map-layers.js';
+import { DEFAULT_MAP_LAYERS, galleriesOn, galleryLayer, parseMapLayers, shopLayersOff, shopsOfLayers, withGalleryLayer } from './map-layers.js';
 
 describe('parseMapLayers', () => {
     test('keeps stored layers, and fills what an older copy lacks', () => {
         expect(parseMapLayers({ players: false, galleries: { art: { on: true, show: 'placed' } } }))
-            .toEqual({ players: false, shops: true, galleries: { art: { on: true, show: 'placed' } } });
+            .toEqual({ players: false, shops: true, adminShops: true, galleries: { art: { on: true, show: 'placed' } } });
     });
 
     test('falls back to players and shops for anything else', () => {
@@ -22,5 +22,22 @@ describe('gallery layers', () => {
         expect(galleryLayer(on, 'art')).toEqual({ on: true, show: 'placed' });
         expect(galleriesOn(on, ['collectables', 'art'])).toEqual([{ id: 'art', show: 'placed' }]);
         expect(galleriesOn(withGalleryLayer(on, 'art', { on: false }), ['collectables', 'art'])).toEqual([]);
+    });
+});
+
+describe('shop layers', () => {
+    const player = { shopOwner: 'PlayerOne' };
+    const admin = { shopOwner: 'Server Admins' };
+    const shops = [player, admin];
+
+    test('the players\' shops and the admin shops show apart', () => {
+        expect(shopsOfLayers(shops, DEFAULT_MAP_LAYERS)).toEqual([player, admin]);
+        expect(shopsOfLayers(shops, { ...DEFAULT_MAP_LAYERS, shops: false })).toEqual([admin]);
+        expect(shopsOfLayers(shops, { ...DEFAULT_MAP_LAYERS, adminShops: false })).toEqual([player]);
+    });
+
+    test('no shop shows only with both off', () => {
+        expect(shopLayersOff({ ...DEFAULT_MAP_LAYERS, shops: false })).toBe(false);
+        expect(shopLayersOff({ ...DEFAULT_MAP_LAYERS, shops: false, adminShops: false })).toBe(true);
     });
 });
