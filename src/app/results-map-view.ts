@@ -9,7 +9,6 @@
  * @module app/results-map-view
  */
 
-import { RESULTS_MAP } from '../constants/thresholds.js';
 import { galleriesOn } from '../map/map-layers.js';
 import { aggregateResultShops, type ResultShop, type ShopPosition, toPlacedShop } from '../map/result-shops.js';
 import type { ResultsMapView } from '../map/results-map.js';
@@ -110,13 +109,13 @@ export function resultsMapDependencies(app: App): Pick<ShopMapDialogDependencies
  */
 function getResultsMapView(app: App, focus?: ShopPosition): ResultsMapView {
     const getDeviation = app.dataLoader.getDeviation();
-    const { shops, total, focused } = aggregateResultShops(app.renderer.getResults(), getDeviation, RESULTS_MAP.MAX_SHOPS, focus);
+    const { shops, focused } = aggregateResultShops(app.renderer.getResults(), getDeviation, focus);
     const scope = searchScopeStore.get();
     const search = describeRecentSearch({ buy: searchTerm(SEARCH_WANT_ID), pay: searchTerm(SEARCH_GIVE_ID), scope }).label;
     const { nearby } = scope;
     const layers = mapLayersStore.get();
     return {
-        search, total, getDeviation, focused,
+        search, getDeviation, focused,
         shops: layers.shops ? shops : [],
         placed: layerItems,
         ...(!layers.shops && { shopsOff: true as const }),

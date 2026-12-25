@@ -76,8 +76,6 @@ export const NEARBY = {
 
 /** The results map (ADR-043) */
 export const RESULTS_MAP = {
-    /** Most shops it marks: the first ones in the results' order */
-    MAX_SHOPS: 300,
     /** Matching trades listed for a selected shop */
     MAX_SHOP_TRADES: 5,
     /** Most zoom when fitting the shops into view */

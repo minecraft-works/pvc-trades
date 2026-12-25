@@ -247,7 +247,7 @@ function shopAt(deps: ShopMapDialogDependencies, position: ShopPosition): Result
 function resultsAround(deps: ShopMapDialogDependencies, position: ShopPosition): MapContent {
     const view = deps.getResultsView(position);
     const focus = view.focused ?? shopAt(deps, position);
-    // A shop past the cap, or not among the results, still gets its dot and its world
+    // A shop not among the results (or the Shops layer off) still gets its dot and its world
     const spots = spotsOf(view);
     const shops = spots.includes(focus) ? spots : [...spots, focus];
     return { view, focus, shops, title: describeResultsTitle(view) };
