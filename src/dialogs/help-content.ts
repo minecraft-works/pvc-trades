@@ -203,7 +203,7 @@ const VIEWS: HelpGroup = {
         },
         {
             sample: muted('Collectables'), caption: 'The server\u2019s own items',
-            more: 'The server\u2019s own items the shops trade or the game mod saw: coins, certificates, vouchers, named gear, mob eggs, claim blocks\u2026, items with lore, a glint or levels no player can give. One tile each, grouped by the Buying menu\u2019s categories: the item as the game draws it, its name and lore; \u201CN trades \u2192\u201D lists its trades, a pin with the count of its places shows on one map everywhere it was seen: item frames, displays, a placed dragon egg. Buying finds them by name and lore too.',
+            more: 'The server\u2019s own items the shops trade or the game mod saw: coins, certificates, vouchers, named gear, mob eggs, claim blocks\u2026, items with lore, a glint or levels no player can give. One tile each, grouped by what they are for, by name (the GCU Union\u2019s event collectibles, playtime rewards, vouchers, coins, claim blocks, armor, tools, mob eggs\u2026): the item as the game draws it, its name and lore; \u201CN trades \u2192\u201D lists its trades, a pin with the count of its places shows on one map everywhere it was seen: item frames, displays, a placed dragon egg. Buying finds them by name and lore too.',
         },
         {
             sample: muted('In shops \u00B7 Placed \u00B7 All'), caption: 'Sold, placed, or all',

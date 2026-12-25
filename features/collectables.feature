@@ -19,7 +19,7 @@ Feature: Collectables
     And the app is open
     When I open the Collectables view
     Then the collectables are "Revenge", "Playtime Certificate", "Dragon egg" and "Nerchius Poop"
-    And they are grouped as "Gear", "Admin Currency", "Collectables & Rarities" and "Other"
+    And they are grouped as "Armor & Wings", "Playtime & AFK", "Rarities" and "Other"
     # Rare by nature, known before anyone trades or sees one
     And "Dragon egg" says it was not seen yet, without a trades button or a place
     And "Nerchius Poop" is drawn as the game's brown dye, glinting, its name in the site's text
@@ -53,7 +53,7 @@ Feature: Collectables
     And the give field should contain '"playtime certificate"'
 
   @collectables
-  Scenario: The search's category filters the collectables like the trades, which are grouped by the same categories
+  Scenario: The search's category filters the collectables like the trades, whatever the groups they are listed in
     Given the game's textures can be read
     And the app is open at "?lens=gear#collectables"
     Then the collectables are "Revenge"

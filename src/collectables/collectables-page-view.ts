@@ -1,7 +1,7 @@
 /**
  * The Collectables view drawn (ADR-057, ADR-058): its bar (In shops or Also
  * unsold, each with its count, the order) and its rows, in the
- * site's own style, grouped by the Buying menu's categories under titles that
+ * site's own style, grouped by what they are for (collectable-groups.ts) under titles that
  * stick under the search: per collectable the item as the game
  * draws it, its name, its lore (with the colours its own codes give it) and
  * real enchantments, and one quiet button to its trades. Its tab names it and
@@ -55,8 +55,7 @@ export interface CardActions {
 }
 
 /**
- * The view's bar: the filter. The groups are the Buying menu's categories,
- * which the search filters by, each by name: their titles stick under the
+ * The view's bar: the filter. The groups are what the items are for, each by name: their titles stick under the
  * search while their rows scroll past, so the bar needs no list of them
  * @param bar - What it shows and does
  * @returns Template
