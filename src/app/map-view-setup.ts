@@ -7,8 +7,8 @@
  * zoomed and moved it unless their search found other shops (views/map-draw.ts,
  * ADR-061): the shop data's refresh, a search that finds the same shops and
  * showing it again after another view leave it looking where it looked. A
- * shop picked on it is a history entry, and so is a group opened; zooming
- * and moving aren't (they are kept in the entry). It comes back after a
+ * shop picked on it (a "+N" dot too) is a history entry, and so is the shop
+ * put away (a click on the map's ground); zooming and moving aren't (they are kept in the entry). It comes back after a
  * modal map that took its place (a route stop from the cart) closes. Its tab
  * counts the search's shops. Its Layers menu chooses what it shows (players,
  * shops, and the galleries' items drawn as themselves; ADR-058 §2a): the map
