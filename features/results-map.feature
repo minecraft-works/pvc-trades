@@ -18,7 +18,7 @@ Feature: Results map
     And the results map offers no other world
 
   @results-map @map
-  Scenario: Where shops' dots would overlap the best deal shows with a "+N"; its click flies in, and shops on one spot are listed
+  Scenario: Where shops' dots would overlap the best deal shows with a "+N"; its click selects it and flies in, and shops on one spot are listed
     Given the app is loaded with elytra shops at spawn and one far away
     When I search for "elytra" in the want field
     And I open the results map
@@ -28,8 +28,10 @@ Feature: Results map
     And the shop dots move with the map while it zooms
     When I click the dot for 4 shops
     Then the results map zooms in at most two levels
+    And a shop is selected on the Map view
     When I go back in the browser
     Then the results map stays at its zoom
+    And the results map has no shop selected
     And the results map shows a dot for 4 shops
     When I zoom the results map in to 16 pixels a block on the dot for 4 shops
     Then the results map shows a dot for 2 shops
@@ -39,6 +41,23 @@ Feature: Results map
     Then the results map lists the shops "Ground Elytras" and "Upper Elytras" to pick from
     When I pick "Upper Elytras" from the list
     Then the map should show the shop "Upper Elytras" by "Upper Elytras Owner"
+
+  @results-map @map @touch
+  Scenario: A tap on a "+N" dot replaces the shop shown; a tap on the map's ground puts it away, and Back brings it back
+    # The card used to keep the shop picked before: a "+N" tap only zoomed, and nothing put it away
+    Given the app is loaded with elytra shops at spawn and one far away
+    When I search for "elytra" in the want field
+    And I open the results map
+    And I zoom the results map in to 16 pixels a block on the dot for 4 shops
+    And I tap the shop "East Elytras" on the map
+    Then the map should show the shop "East Elytras" by "East Elytras Owner"
+    When I tap the dot for 2 shops
+    Then the map shows the shop whose dot I tapped
+    And the results map lists the shops "Ground Elytras" and "Upper Elytras" to pick from
+    When I tap the map where no shop is
+    Then the results map has no shop selected
+    When I go back in the browser
+    Then the map shows the shop whose dot I tapped
 
   @results-map @map @players
   Scenario: The results map puts its shops above the players, in a colour of their own

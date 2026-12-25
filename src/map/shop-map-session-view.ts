@@ -16,6 +16,7 @@ import { moveAsApp } from './map-camera.js';
 import { getMinZoom } from './map-math.js';
 import type { PlayerFeed } from './player-feed.js';
 import type { ResultShop } from './result-shops.js';
+import type { ShopSelection } from './shop-map-groups.js';
 import { createShopMapMarkers, type ShopMapMarkers, Z_BELOW_SHOP_DOTS, Z_OVER_SHOP_DOTS } from './shop-map-markers.js';
 import { createShopMapPlayers, type ShopMapPlayers } from './shop-map-players.js';
 import { createShopMapTiles, type ShopMapTiles } from './shop-map-tiles.js';
@@ -72,10 +73,10 @@ export interface MapSessionOptions {
     /** Ends the session when aborted */
     readonly signal: AbortSignal;
     readonly feed: PlayerFeed;
-    /** A shop dot was clicked */
-    readonly onSelectShop: (shop: ResultShop) => void;
-    /** A grouped dot was clicked, before the map flies in */
-    readonly onOpenGroup?: (() => void) | undefined;
+    /** A shop dot was clicked (with a "+N" too: the map then flies in, unpanned) */
+    readonly onSelectShop: (shop: ResultShop, selection: ShopSelection) => void;
+    /** The map's ground was clicked: no marker, and not a drag */
+    readonly onGroundClick: () => void;
     /** A player was clicked */
     readonly onPlayerClick: (name: string) => void;
     /** The session ended and its map is gone */
@@ -176,7 +177,6 @@ export function startMapSession(elements: MapElements, content: SessionContent, 
         // Where dots would overlap the best deal shows: the lowest Deal %, a shop not judged last
         dotPriority: shop => shop.best?.percent ?? Number.POSITIVE_INFINITY,
         onSelectShop: options.onSelectShop,
-        onOpenGroup: options.onOpenGroup,
     });
     const startPlayers = (shown: SessionContent): ShopMapPlayers => (shown.players ? followPlayers({ map, tiles, elements, signal, options }, shown) : NO_PLAYERS);
     let markers = addMarkers(content);
@@ -188,6 +188,8 @@ export function startMapSession(elements: MapElements, content: SessionContent, 
     overlay = content.overlay(map);
     markers.refresh();
     tiles.loadVisible();
+    // Markers keep their clicks to themselves, and Leaflet sends none after a drag: this is the ground
+    map.on('click', options.onGroundClick);
     // Exposed for E2E tests
     globalThis.__leafletMap = map;
 

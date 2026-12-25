@@ -123,7 +123,7 @@ export interface Views {
     readonly setCounter: (view: ViewId, count: (trades: readonly Trade[]) => number | undefined) => void;
     /** Show a view, with a history entry; the Map view on a shop when given one (a row's) */
     readonly show: (view: ViewId, shop?: ShopPosition) => void;
-    /** A step on the shown view's map (a shop picked, a group opened): a history entry with what it shows, so Back returns to the one before */
+    /** A step on the shown view's map (a shop picked, the shop put away): a history entry with what it shows, so Back returns to the one before */
     readonly step: (shown: object) => void;
     /** Keep something in the current history entry without a new one (where the Map view's map looks) */
     readonly note: (patch: object) => void;

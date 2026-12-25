@@ -268,7 +268,8 @@ code) is left to its owner, which takes it out first.
 
 **Back undoes exactly the last step** (`features/back.feature` walks the
 routes). Each step is one history entry: a view chosen, a row's map, a
-shop picked or a "+N" flight on the map, a map opened from a dialog, and a
+shop picked on the map (a "+N" dot too, which also flies in), the shop put
+away (a click on the map's ground), a map opened from a dialog, and a
 jump to the Trades view with a search: a shop's or a player's "All N
 trades" from the map does what a collectable's "N trades →" does, the view
 and the search one entry (`QuickSearch.showShopTrades`, `inTradesView`).
@@ -310,13 +311,14 @@ zoom and world: `MapLook`, `readLook` when its map closes) and looks there
 again when shown with the same search (another search fits the map to its
 shops; since ADR-061 also the shop selected, `readView`, left where it is);
 a row's shop out of sight comes into the middle, zoomed in at least
-as far as on its own. **A shop picked on it** (a dot clicked) and **a group
-opened** (a grouped dot clicked) are history entries (`Views.step`, the
+as far as on its own. **A shop picked on it** (a dot clicked, with a "+N"
+too: the map then also flies in on the shops behind it) and **the shop put
+away** (a click on the map's ground) are history entries (`Views.step`, the
 entry's `steps` counting the view's entries, so Escape goes back past all of
 them, `history.go`). Zooming and moving are no entries, but each entry
 keeps where its map looks (`Views.note` on every move, `look`), with the
-shop selected (`shop`) and the group spread (`spread`): Back and Forward fly
-the map there and select and spread as the entry says
+shop selected (`shop`): Back and Forward fly
+the map there and select as the entry says
 (`ViewHandler.restore`, `map/map-view-entry.ts`).
 
 **Every shop's dot sits on its spot, at one size, and never moves**, so
@@ -325,9 +327,12 @@ best deal among them shows (the lowest Deal %, the selected shop always),
 with a small **"+N"** for the shops behind it; those fade out, and fade in once
 the map is zoomed in far enough to set them apart (`map/shop-map-groups.ts`;
 collision hiding, as Mapbox and Google Maps place their symbols). Clicking a
-dot with a "+N" **flies in** (animated, 0.6 s) at most two zoom levels, at most
+dot with a "+N" **selects its shop and flies in** (animated, 0.6 s) at most two zoom levels, at most
 to 16 pixels a block; shops zooming can't set apart (one spot) are listed to
-pick from. The dots are 12 px, smaller than before (16 px, growing with the
+pick from. A "+N" click once flew in only, and the card kept the shop picked
+before: on a phone, where most dots carry a "+N", tapping another shop
+seemed to do nothing (ADR-043). A placed thing's tile with a "+N" still only
+flies in: one is opened once they stand apart. The dots are 12 px, smaller than before (16 px, growing with the
 zoom). The fade is on the dot inside each marker: a transition on the marker
 itself replaces Leaflet's own transform transition, and the dots then jumped
 to their places while the map was still zooming (a step of the results map
