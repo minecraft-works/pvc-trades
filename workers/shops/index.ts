@@ -147,7 +147,9 @@ async function build(
     admin: AdminShops | undefined
 ): Promise<CachedResponse> {
     const body = admin ? mergeAdminShops(upstreamBody, admin) : upstreamBody;
-    const validators = body === upstreamBody ? upstreamValidators : { etag: await contentTag(body) };
+    // The upstream's own validator and the admin shops describe the merged body: hashing its 2 MB would cost CPU
+    const upstreamTag = upstreamValidators['etag'] ?? upstreamValidators['last-modified'] ?? upstreamBody;
+    const validators = body === upstreamBody ? upstreamValidators : { etag: await contentTag(`${upstreamTag}\n${admin?.json ?? ''}`) };
     return { fetchedAt: Date.now(), body, validators, upstreamBody, upstreamValidators, admin };
 }
 
