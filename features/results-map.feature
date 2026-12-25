@@ -18,12 +18,13 @@ Feature: Results map
     And the results map offers no other world
 
   @results-map @map
-  Scenario: Where shops' dots would overlap the best deal shows with a "+N"; its click selects it and flies in, and shops on one spot are listed
+  Scenario: Where shops' dots would overlap the best deal shows stacked; its click selects it and flies in, and shops on one spot are listed
     Given the app is loaded with elytra shops at spawn and one far away
     When I search for "elytra" in the want field
     And I open the results map
     Then the results map is titled "Elytra: 5 shops"
     And the results map shows a dot for 4 shops
+    And the results map shows the dot for 4 shops stacked, without a count
     And the results map shows 2 shop dots
     And the shop dots move with the map while it zooms
     When I click the dot for 4 shops
@@ -43,8 +44,8 @@ Feature: Results map
     Then the map should show the shop "Upper Elytras" by "Upper Elytras Owner"
 
   @results-map @map @touch
-  Scenario: A tap on a "+N" dot replaces the shop shown; a tap on the map's ground puts it away, and Back brings it back
-    # The card used to keep the shop picked before: a "+N" tap only zoomed, and nothing put it away
+  Scenario: A tap on a stacked dot replaces the shop shown; a tap on the map's ground puts it away, and Back brings it back
+    # The card used to keep the shop picked before: a tap on a dot for several shops only zoomed, and nothing put it away
     Given the app is loaded with elytra shops at spawn and one far away
     When I search for "elytra" in the want field
     And I open the results map
